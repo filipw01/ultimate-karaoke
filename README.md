@@ -48,8 +48,9 @@ install this one.
 
 - Choose your UltraStar songs folder on the home screen and search for a chart to open in the editor.
 - Add several audio files to the processing queue. Keep the app open while it separates vocals, looks up lyrics and generates charts. Review each song from the queue.
+- A generated chart is a draft until you mark it done, and songs can have tags such as Christmas. Both are saved in the song's `#TAGS`, so a karaoke game can show them.
 - Search YouTube by artist or title when creating a song or importing a chart. Select a result to use its audio.
-- Choose a Songs folder and video quality in Settings. The editor saves game-ready song files automatically, including video by default.
+- Choose a Songs folder and video quality in Settings. The editor and the processing queue save game-ready song files automatically, including video by default.
 
 These features are available when running this fork from source.
 
@@ -117,7 +118,7 @@ npm run dev                      # open http://localhost:5173
 
 Intel Macs need older AI packages: see the versions in [the build workflow](.github/workflows/release.yml). To build the
 desktop app, see the guides for [macOS](docs/development/building/macos.md) and
-[Windows](docs/development/building/windows.md).
+[Windows](docs/development/building/windows.md). On Linux you can [build and run the app locally in your browser](docs/development/building/linux.md).
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers tests and conventions, and [docs/](docs/README.md) covers the architecture.
 

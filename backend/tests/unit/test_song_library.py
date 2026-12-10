@@ -20,8 +20,36 @@ def test_nested_charts_indexed_by_metadata_not_filename(tmp_path):
     (album / "lyrics.txt").write_text("ordinary text")
     (album / "invalid.txt").write_text("#BPM:nan\n: 0 2 1 hi")
     assert list_charts(str(tmp_path)) == [
-        {"artist": "Renée", "title": "La nuit", "chart": "Collection/track.TXT"}
+        {"artist": "Renée", "title": "La nuit", "chart": "Collection/track.TXT",
+         "creator": "", "year": "", "language": "", "genre": "", "edition": "",
+         "bpm": "120,5", "gap": "", "tags": [], "draft": False}
     ]
+
+
+def test_library_includes_searchable_chart_metadata(tmp_path):
+    write_chart(tmp_path / "metadata.txt", "#CREATOR:Chart Maker\n#YEAR:2024\n#LANGUAGE:English\n"
+                "#GENRE:Pop\n#EDITION:Community\n#GAP:1234")
+
+    row = list_charts(str(tmp_path))[0]
+
+    assert {key: row[key] for key in ("creator", "year", "language", "genre", "edition", "bpm", "gap")} == {
+        "creator": "Chart Maker", "year": "2024", "language": "English", "genre": "Pop",
+        "edition": "Community", "bpm": "120,5", "gap": "1234",
+    }
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_library_reads_metadata_from_utf16_charts(tmp_path, encoding):
+    chart = tmp_path / "unicode.txt"
+    text = "#ARTIST:Renée\n#TITLE:La nuit\n#BPM:128.5\n#GAP:1234\n: 0 2 60 nuit\nE\n"
+    encoded = text.encode(encoding)
+    chart.write_bytes(encoded)
+
+    row = list_charts(str(tmp_path))[0]
+
+    assert (row["artist"], row["title"], row["bpm"], row["gap"]) == (
+        "Renée", "La nuit", "128.5", "1234",
+    )
 
 
 def test_mix_and_vocal_references_relative_to_the_chart(tmp_path):

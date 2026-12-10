@@ -76,6 +76,7 @@ class TestErrors:
         ("ERROR: [youtube] abcdefghijk: Private video. Sign in", "private", False),
         ("ERROR: [youtube] abcdefghijk: Sign in to confirm your age", "adults", False),
         ("ERROR: [youtube] abcdefghijk: Video unavailable", "isn't available on YouTube", False),
+        ("ERROR: [youtube] abcdefghijk: This video is unavailable", "isn't available on YouTube", False),
         ("ERROR: Sign in to confirm you're not a bot", "bot", False),
         ("ERROR: [youtube] abcdefghijk: nsig extraction failed", "Couldn't get the song", True),
     ])
@@ -207,9 +208,9 @@ def test_search_returns_video_choices_without_downloading_anything():
     videos = YouTube(FakeTools(), None, run=run).search("  --version café  ")
     assert videos == [
         {"url": "https://www.youtube.com/watch?v=_KztNIg4cvE", "title": "A - B", "channel": "Official", "duration": 207,
-         "song": {"artist": "A", "title": "B"}},
+         "song": {"artist": "A", "title": "B"}, "thumbnail": "https://i.ytimg.com/vi/_KztNIg4cvE/mqdefault.jpg"},
         {"url": "https://www.youtube.com/watch?v=yyyyyyyyyyy", "title": "A cover", "channel": "Singer", "duration": None,
-         "song": {"artist": "Singer", "title": "A cover"}},
+         "song": {"artist": "Singer", "title": "A cover"}, "thumbnail": "https://i.ytimg.com/vi/yyyyyyyyyyy/mqdefault.jpg"},
     ]
     assert len(seen) == 1
     assert "--flat-playlist" in seen[0] and "--skip-download" in seen[0]

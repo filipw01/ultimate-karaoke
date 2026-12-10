@@ -34,6 +34,44 @@ def video_format(max_height: int) -> str:
     return f"bv*[vcodec^=avc1]{cap}+ba[ext=m4a]/b[vcodec^=avc1]{cap}/bv*{cap}+ba/b{cap}"
 
 
+# A search result's preview (services/youtube_preview.py): one small file with picture and sound that a <video> element
+# plays while it arrives. YouTube's 360p MP4 (format 18: H.264 and AAC) is the only such file most videos still have.
+PREVIEW_FORMAT = "18/b[height<=360][ext=mp4][protocol=https]/b[height<=480][protocol=https]"
+NO_PREVIEW = "YouTube has no small version of this video to play here."
+_PREVIEW_TYPES = {"mp4": "video/mp4", "webm": "video/webm"}
+
+
+def is_video_server(url: str) -> bool:
+    """An HTTPS address on YouTube's video servers (*.googlevideo.com): the only place previews are fetched from."""
+    try:
+        parsed = urlparse(url or "")
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and host.endswith(".googlevideo.com")
+
+
+def preview_source(info: dict) -> dict:
+    """The file yt-dlp chose for the preview: {"url", "headers" (to send with it), "type", "expires" (epoch seconds
+    or None), "available_at" (epoch seconds or None: YouTube refuses the address before then, as long as the video's
+    pre-roll ad would play), "height"}. Only one file with picture and sound, over HTTPS from YouTube's video servers,
+    can be relayed: anything else raises YouTubeError."""
+    url = info.get("url") or ""
+    if (info.get("requested_formats") or info.get("protocol") != "https" or not is_video_server(url)
+            or "none" in (info.get("vcodec"), info.get("acodec"))):
+        raise YouTubeError(NO_PREVIEW, retryable=False)
+    headers = {key: value for key, value in (info.get("http_headers") or {}).items()
+               if isinstance(key, str) and isinstance(value, str) and key.lower() not in ("range", "host")}
+    try:
+        expires = int((parse_qs(urlparse(url).query).get("expire") or ["0"])[0]) or None
+    except ValueError:
+        expires = None
+    available_at = info.get("available_at")
+    return {"url": url, "headers": headers, "type": _PREVIEW_TYPES.get(info.get("ext"), "video/mp4"),
+            "expires": expires, "height": info.get("height"),
+            "available_at": available_at if isinstance(available_at, (int, float)) else None}
+
+
 class YouTubeError(Exception):
     """Something to tell the user. `retryable` is False when the video itself can't be had."""
 
@@ -264,7 +302,7 @@ def explain(stderr: str) -> YouTubeError:
         return final("This video isn't available in your country.")
     if re.search(r"live event|is live|premieres in", error, re.I):
         return final("This video is live or hasn't premiered yet. Try again once it can be watched in full.")
-    if re.search(r"video unavailable|has been removed|no longer available|does not exist|account .* terminated",
+    if re.search(r"video (?:is )?unavailable|has been removed|no longer available|does not exist|account .* terminated",
                  error, re.I):
         return final("This video isn't available on YouTube anymore.")
     if re.search(r"getaddrinfo|name resolution|resolve host|network is unreachable|timed out|connection (refused|reset)",
@@ -350,6 +388,18 @@ class YouTube:
             raise YouTubeError("That isn't a YouTube video.", retryable=False)
         return self._metadata(watch_url(vid))
 
+    def preview_stream(self, vid: str) -> dict:
+        """Where the video's preview file is (see preview_source); nothing is downloaded. Raises YouTubeError."""
+        if not ID.match(vid or ""):
+            raise YouTubeError("That isn't a YouTube video.", retryable=False)
+        try:
+            info = self._metadata(watch_url(vid), "-f", PREVIEW_FORMAT)
+        except YouTubeError as error:
+            if "requested format is not available" in str(error).lower():
+                raise YouTubeError(NO_PREVIEW, retryable=False) from error
+            raise
+        return preview_source(info)
+
     def search(self, query: str) -> List[dict]:
         """A short list of videos in YouTube's search order, without downloading or inspecting each one."""
         query = query.strip() if isinstance(query, str) else ""
@@ -364,7 +414,9 @@ class YouTube:
                 continue
             videos.append({"url": watch_url(entry["id"]), "title": entry["title"],
                            "channel": entry.get("channel") or entry.get("uploader") or "",
-                           "duration": entry.get("duration"), "song": song_details(entry)})
+                           "duration": entry.get("duration"), "song": song_details(entry),
+                           # Every video has this 320×180 poster; the search's own thumbnail list varies
+                           "thumbnail": f"https://i.ytimg.com/vi/{entry['id']}/mqdefault.jpg"})
         return videos
 
     def subtitles(self, vid: str, track: dict, folder: str) -> str:

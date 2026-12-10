@@ -1,6 +1,6 @@
 <script>
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { checkSetupStatus, streamSetupDownload } from '../services/api.js';
+  import { inTauriApp, streamSetupDownload } from '../services/api.js';
 
   export let status = null; // { ffmpeg, whisperx, demucs, wav2vec2, aligner, pitch, notes, ready }
 
@@ -101,8 +101,7 @@
     <h1>UltrastarCreatorTool</h1>
     <p class="subtitle">First-time setup — downloading AI models</p>
 
-    {#if status?.missing_packages?.length}
-      <!-- Built into the app, so they can't be downloaded: the installation is broken. -->
+    {#if status?.missing_packages?.length && inTauriApp}
       <div class="install-broken">
         <strong>❌ The installation is incomplete</strong>
         <p>These parts of the app are missing: {status.missing_packages.join(', ')}.</p>
@@ -149,6 +148,9 @@
       <button class="btn-primary" on:click={startDownload}>
         Download Models
       </button>
+      {#if !inTauriApp && status?.ffmpeg}
+        <button class="btn-secondary" on:click={continueToApp}>Continue without models</button>
+      {/if}
     {:else if downloading}
       <p class="hint">Downloading… this may take several minutes on first run.</p>
     {:else if allDone}
@@ -307,6 +309,18 @@
   }
 
   .btn-primary:hover { background: #2ea043; }
+
+  .btn-secondary {
+    display: block;
+    margin: .75rem auto 0;
+    padding: .35rem .7rem;
+    color: #c9d1d9;
+    background: transparent;
+    border: 1px solid #484f58;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-secondary:hover { background: #21262d; }
 
   .hint {
     color: #8b949e;

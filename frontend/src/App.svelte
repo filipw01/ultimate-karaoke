@@ -160,7 +160,7 @@
   <SetupScreen status={setupStatus} on:done={onSetupDone} />
 {/if}
 
-<div class="app" class:wide-width={$currentStep === 2} class:full-width={$currentStep === 4}>
+<div class="app" class:wide-width={$currentStep === 2} class:full-width={$currentStep === 4} class:home-screen={$currentStep === 0}>
   <Toasts />
   <UpdateDialog />
   {#if $currentStep === 0}
@@ -218,6 +218,14 @@
     max-width: 900px;
     margin: 0 auto;
     padding: 1rem;
+  }
+
+  .app.home-screen {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
   }
 
   .app.wide-width {

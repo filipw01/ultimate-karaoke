@@ -2,14 +2,20 @@
  * API service — all AJAX calls to the backend.
  * 
  * Uses the Vite proxy so all requests go to /api/... 
- * which gets forwarded to http://localhost:8001/api/...
+ * which gets forwarded to http://127.0.0.1:8001/api/...
  */
 
 // When running inside a Tauri bundle there is no Vite dev-server proxy,
 // so we call the FastAPI backend directly on its port.
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 export const inTauriApp = isTauri;
-const BASE = isTauri ? 'http://localhost:8001/api' : '/api';
+// The backend binds to IPv4 loopback only. WebKit's media loader may resolve
+// `localhost` to ::1 without falling back to IPv4, so use the matching address.
+const BASE = isTauri ? 'http://127.0.0.1:8001/api' : '/api';
+// In Tauri dev mode, send media through Vite's same-origin /api proxy. This
+// avoids WebKit's cross-origin media path while still exercising the same
+// backend endpoint; packaged Tauri builds use the backend's loopback URL.
+const MEDIA_BASE = isTauri && import.meta.env.DEV ? '/api' : BASE;
 
 async function request(method, path, body = null, isFormData = false, silent = false, signal = null) {
   const url = `${BASE}${path}`;
@@ -95,12 +101,38 @@ export function saveSongSettings(settings) {
   return request('POST', '/song-settings', settings);
 }
 
+// ─── USDB (usdb.animux.de) ─────────────────────
+export function getUsdbAccount() {
+  return request('GET', '/usdb/account', null, false, true);
+}
+
+/** Store the USDB login after USDB accepted it; an empty username signs out. */
+export function setUsdbAccount(username, password) {
+  return request('POST', '/usdb/account', { username, password }, false, true);
+}
+
+/** USDB's charts of the session's song, best first. Once per song unless `force`. */
+export function findUsdbCharts(sessionId, force = false) {
+  return request('POST', `/usdb/match/${sessionId}`, { force }, false, true);
+}
+
+/** Replace the session's chart with USDB's chart `songId` (the replaced chart is kept as a backup). */
+export function useUsdbChart(sessionId, songId) {
+  return request('POST', `/usdb/apply/${sessionId}`, { song_id: songId });
+}
+
 export function getSongOutput(id) {
   return request('GET', `/song-output/${id}`, null, false, true);
 }
 
 export function syncSongOutput(id, options = {}) {
   return request('POST', `/song-output/${id}`, options, false, true);
+}
+
+/** Set the song's tags and/or draft status ({tags: [...], draft: bool}; what's left out stays), written to the chart's
+ * #TAGS header and the song folder. Resolves to {tags, draft}. */
+export function setSongTags(id, changes) {
+  return request('POST', `/song-tags/${id}`, changes);
 }
 
 export function openLibraryChart(folder, chart) {
@@ -175,6 +207,13 @@ export async function searchYouTube(query, signal = null) {
 
 export async function inspectYouTube(url, signal = null) {
   return request('POST', '/youtube/inspect', { url }, false, false, signal);
+}
+
+/** Gets a YouTube video ready to play before it is chosen (a search result). Returns the address for a <video>
+ *  element: the backend relays a small version with sound (YouTube's own player doesn't work in the app). */
+export async function previewYouTube(url, signal = null) {
+  const { src } = await request('POST', '/youtube/preview', { url }, false, false, signal);
+  return `${MEDIA_BASE}${src}`;
 }
 
 /** Downloads a YouTube video's audio as the full mix (into `sessionId`, or a new session). Returns a function that
@@ -276,7 +315,7 @@ export function getExportAudioUrl(sessionId, kind, audioFormat = 'mp3') {
 }
 
 export function getAudioUrl(sessionId, type) {
-  const url = `${BASE}/preview-audio/${sessionId}/${type}`;
+  const url = `${MEDIA_BASE}/preview-audio/${sessionId}/${type}`;
   console.log(`[API] Audio URL: ${url}`);
   return url;
 }

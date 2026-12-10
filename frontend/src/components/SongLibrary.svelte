@@ -1,7 +1,8 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
   import { open as chooseDirectory } from '@tauri-apps/plugin-dialog';
-  import { inTauriApp, listLibraryCharts, openLibraryChart } from '../services/api.js';
+  import { getSongSettings, inTauriApp, listLibraryCharts, openLibraryChart, saveSongSettings } from '../services/api.js';
+  import { knownTags, matchesTagFilter, searchText } from '../lib/songTags.js';
 
   const dispatch = createEventDispatcher();
   const storageKey = 'songLibraryFolder';
@@ -9,25 +10,38 @@
   let typedFolder = '';
   let songs = [];
   let query = '';
+  let tagFilter = '';   // '', 'draft' or 'tag:<tag>' (lib/songTags.js)
   let busy = false;
   let opening = '';
   let error = '';
-  let limit = 100;
   let active = true;
   $: terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  $: libraryTags = knownTags(songs.map(song => song.tags || []));
+  $: hasDrafts = songs.some(song => song.draft);
   $: matches = songs.filter(song => {
-    const text = `${song.artist} ${song.title} ${song.chart}`.toLowerCase();
-    return terms.every(term => text.includes(term));
+    const text = searchText(song);
+    return matchesTagFilter(song, tagFilter) && terms.every(term => text.includes(term));
   });
 
   onMount(() => {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      folder = typedFolder = saved;
-      scan(saved);
-    }
+    restoreLibraryFolder();
     return () => { active = false; };
   });
+
+  async function restoreLibraryFolder() {
+    let saved = '';
+    try {
+      const settings = await getSongSettings();
+      saved = settings.folder || '';
+    } catch {
+      // Keep the previous UI-only preference as a fallback if settings aren't available yet.
+    }
+    saved ||= localStorage.getItem(storageKey) || '';
+    if (saved && active) {
+      folder = typedFolder = saved;
+      await scan(saved);
+    }
+  }
 
   async function scan(path) {
     if (busy || !path.trim()) return;
@@ -35,10 +49,12 @@
     error = '';
     try {
       const result = await listLibraryCharts(path);
+      const settings = await getSongSettings();
+      if (settings.folder !== path) await saveSongSettings({ ...settings, folder: path });
       folder = typedFolder = path;
       songs = result.charts;
       query = '';
-      limit = 100;
+      tagFilter = '';
       localStorage.setItem(storageKey, path);
     } catch (e) {
       error = e.message;
@@ -70,10 +86,17 @@
       opening = '';
     }
   }
+
+  function openOnKey(event, song) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open(song);
+    }
+  }
 </script>
 
 <section class="library" aria-label="Song library">
-  <h2>Song library</h2>
+  <h2>Song library <span class="count">{songs.length ? `${matches.length} of ${songs.length}` : ''}</span></h2>
   {#if inTauriApp}
     <div class="controls">
       <button on:click={choose} disabled={busy || !!opening}>{folder ? 'Change folder' : 'Choose songs folder'}</button>
@@ -91,42 +114,83 @@
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if busy}
-    <p role="status">Finding charts…</p>
+    <p class="library-status" role="status">Finding charts…</p>
   {:else if songs.length}
-    <input type="search" bind:value={query} on:input={() => limit = 100}
-      aria-label="Search song library" placeholder="Search by artist, title or filename" />
-    {#if matches.length}
-      <ul>
-        {#each matches.slice(0, limit) as song (song.chart)}
-          <li><button class="song" on:click={() => open(song)} disabled={!!opening}>
-            <strong>{song.artist ? song.artist + ' — ' : ''}{song.title}</strong>
-            <span>{opening === song.chart ? 'Opening in editor…' : song.chart}</span>
-          </button></li>
-        {/each}
-      </ul>
-      {#if limit < matches.length}
-        <button on:click={() => limit += 100}>Show more ({matches.length - limit} remaining)</button>
+    <div class="search-row">
+      <input type="search" bind:value={query}
+        aria-label="Search song library" placeholder="Search title, artist, year, language, genre, tags, BPM, filename…" />
+      {#if hasDrafts || libraryTags.length}
+        <select bind:value={tagFilter} aria-label="Show songs by tag">
+          <option value="">All songs</option>
+          {#if hasDrafts}<option value="draft">Drafts</option>{/if}
+          {#each libraryTags as tag (tag)}<option value={`tag:${tag}`}>{tag}</option>{/each}
+        </select>
       {/if}
+    </div>
+    {#if matches.length}
+      <div class="table-scroll" role="region" aria-label="Song library results">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th><th>Artist</th><th>Year</th><th>Language</th>
+              <th>Genre</th><th>Tags</th><th>BPM</th><th>Gap</th><th>Chart file</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each matches as song (song.chart)}
+              <tr class="song-row" role="button" tabindex="0" on:click={() => open(song)}
+                  on:keydown={(event) => openOnKey(event, song)} aria-label={`Open ${song.artist ? `${song.artist} — ` : ''}${song.title}`}>
+                <td class="title-cell"><button on:click|stopPropagation={() => open(song)}
+                  on:keydown|stopPropagation disabled={!!opening}>
+                  {opening === song.chart ? 'Opening…' : song.title}
+                </button></td>
+                <td>{song.artist || '—'}</td><td>{song.year || '—'}</td><td>{song.language || '—'}</td>
+                <td>{song.genre || '—'}</td>
+                <td class="tags-cell">{#if song.draft}<span class="draft-badge" title="Generated by the app and not marked done yet: singable, but it may be inaccurate">Draft</span>{/if}{song.tags?.join(', ') || (song.draft ? '' : '—')}</td>
+                <td>{song.bpm || '—'}</td><td>{song.gap || '—'}</td>
+                <td class="chart-cell">{song.chart}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
     {:else}
-      <p>No matching songs.</p>
+      <p class="library-status">No matching songs.</p>
     {/if}
   {:else if folder && !error}
-    <p>No UltraStar charts found in this folder.</p>
+    <p class="library-status">No UltraStar charts found in this folder.</p>
+  {:else}
+    <p class="library-status">Choose a songs folder to see its charts.</p>
   {/if}
 </section>
 
 <style>
-  .library { margin: 1.5rem 0; }
-  h2 { font-size: 1.15rem; color: #cbd5e1; }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .65rem; }
+  .library { flex: none; display: flex; flex-direction: column; margin: .25rem 0 1.25rem; }
+  h2 { display: flex; align-items: baseline; gap: .55rem; flex: none; font-size: 1.05rem; color: #cbd5e1; margin: 0 0 .45rem; }
+  .count { color: #718096; font-size: .78rem; font-weight: 400; }
+  .controls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .55rem; }
   input { box-sizing: border-box; padding: .55rem; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #e2e8f0; }
   input[type="text"] { flex: 1; min-width: 12rem; }
-  input[type="search"] { width: 100%; }
+  .search-row { flex: none; display: flex; gap: .5rem; margin-bottom: .5rem; }
+  input[type="search"] { flex: 1; min-width: 0; }
+  select { flex: none; max-width: 14rem; padding: .5rem; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #e2e8f0; font: inherit; font-size: .85rem; }
   button { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; border-radius: 6px; padding: .45rem .7rem; cursor: pointer; }
   button:hover:not(:disabled) { border-color: #4fc3f7; }
   button:disabled { opacity: .65; cursor: wait; }
-  .path, .song span, p { color: #94a3b8; font-size: .85rem; overflow-wrap: anywhere; }
+  .path, p { color: #94a3b8; font-size: .85rem; overflow-wrap: anywhere; }
   .error { color: #fca5a5; }
-  ul { list-style: none; max-height: 18rem; overflow-y: auto; padding: 0; margin: .5rem 0; }
-  .song { display: grid; width: 100%; text-align: left; gap: .15rem; margin-bottom: .2rem; }
+  .library-status { margin: 0; padding: .8rem 0; }
+  /* Its own scroll area, as tall as the window allows but never squeezed below a few rows */
+  .table-scroll { height: clamp(14rem, calc(100vh - 22rem), 40rem); overflow: auto; border: 1px solid #30363d; border-radius: 8px; background: #0d1117; }
+  table { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0; font-size: .82rem; }
+  th { position: sticky; top: 0; z-index: 1; background: #161b22; color: #9fb0c5; text-align: left; font-weight: 600; }
+  th, td { padding: .55rem .7rem; border-bottom: 1px solid #21262d; white-space: nowrap; }
+  .song-row { cursor: pointer; }
+  tbody .song-row:hover, tbody .song-row:focus { background: #141d29; outline: none; }
+  .title-cell button { border: 0; padding: 0; background: transparent; color: #dce8f7; text-align: left; font: inherit; }
+  .title-cell button:hover:not(:disabled) { color: #4fc3f7; }
+  .chart-cell { color: #7f8da1; }
+  .tags-cell { color: #8fb3d9; }
+  .draft-badge { margin-right: .35rem; padding: 0 .4rem; border: 1px solid #d29922; border-radius: 8px; color: #e3b341;
+                 font-size: .72rem; font-weight: 600; }
 </style>

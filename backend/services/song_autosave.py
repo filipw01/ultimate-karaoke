@@ -48,16 +48,24 @@ def write_settings(path, values):
     return settings
 
 
-def output_folder(root, stem, session_id, previous=None):
+def output_folder(root, stem, session_id, previous=None, library_chart=None):
+    root = Path(root).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError("The songs folder is unavailable. Choose a songs library folder.")
+    if library_chart:
+        chart = Path(library_chart).resolve()
+        if not chart.is_file() or not chart.is_relative_to(root):
+            raise ValueError("The chart is outside the selected songs library. Choose its parent library folder.")
+        target = chart.parent
+        if previous and Path(previous).resolve() != target:
+            raise ValueError("The song's output folder changed. Reopen the chart from the songs library.")
+        return target
     if previous:
         target = Path(previous)
         marker = target / ".ultrastar-creator"
         if target.is_symlink() or marker.is_symlink() or not marker.is_file() or marker.read_text() != session_id:
             raise ValueError("The song's output folder was moved or changed. Restore it to resume autosaving.")
         return target
-    root = Path(root)
-    if not root.is_dir():
-        raise ValueError("The songs folder is unavailable. Check the folder in Settings.")
     # Existing folders may be unrelated songs. Reserve a new one without overwriting them.
     number = 1
     while True:
@@ -214,8 +222,10 @@ class SongAutosave:
         output = session.get("song_output", {})
         if not settings["folder"] and not output.get("directory"):
             return
-        stem = output.get("stem") or self.song_name(session)
-        directory = output_folder(settings["folder"], stem, session["id"], output.get("directory"))
+        library_chart = session.get("library_chart")
+        stem = output.get("stem") or (Path(library_chart).stem if library_chart else self.song_name(session))
+        directory = output_folder(settings["folder"], stem, session["id"], output.get("directory"),
+                                  library_chart)
         if not output:
             output = session["song_output"] = {"directory": str(directory), "stem": stem}
             self.persist(session["id"])

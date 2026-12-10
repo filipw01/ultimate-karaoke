@@ -34,6 +34,8 @@ Legend: ⏳ not tested · ✅ pass · ❌ fail
 
 **Song files**
 - [ ] Choose a Songs folder and verify that editor changes update the chart file
+- [ ] Queue a song with a Songs folder set: its folder appears when the chart is generated, with `#TAGS:Draft`;
+      **Mark as done** and a tag added in the editor update `#TAGS` there, and an editor save keeps them
 - [ ] Verify the saved video's resolution and the per-song video opt-out
 
 ---

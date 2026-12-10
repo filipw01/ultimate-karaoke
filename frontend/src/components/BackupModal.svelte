@@ -26,7 +26,7 @@
 
   // ── API helpers ──────────────────────────────────────────
   const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-  const BASE = isTauri ? 'http://localhost:8001/api' : '/api';
+  const BASE = isTauri ? 'http://127.0.0.1:8001/api' : '/api';
 
   async function apiFetch(method, path, body = null) {
     const opts = { method };

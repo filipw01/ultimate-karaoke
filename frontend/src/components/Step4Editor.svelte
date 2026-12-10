@@ -7,7 +7,7 @@
   import FixSpacesModal from './FixSpacesModal.svelte';
   import { sessionId, generationResult, editorState, errorMessage, lyricsData, currentStep, uploadData, recordingActive, storageManagerOpen, editorHelpOpen, editorFindOpen, editorLayoutOpen, hiddenEditorTools, songFilesOpen, appSettingsOpen } from '../stores/appStore.js';
   import { waveformPeaksCache } from '../stores/appStore.js';
-  import { getEditorData, getAudioUrl, saveEditorState, generateCleanedAudio, suggestVibrato, getLiveWordsWindow, updateMetadata } from '../services/api.js';
+  import { getEditorData, getAudioUrl, saveEditorState, generateCleanedAudio, suggestVibrato, getLiveWordsWindow, updateMetadata, setSongTags } from '../services/api.js';
   import { SUPPORTED_LANGUAGES, languageHeader, parseLanguageHeader } from '../lib/languages';
   import { parseUltrastar, notesToUltrastar, singerNames, duetHeaderLines, DUET_HEADERS, cleanSyllable } from '../lib/ultrastar.js';
   import DuetModal from './DuetModal.svelte';
@@ -18,11 +18,14 @@
   import { medianPitch, groupPitchFrames, mergePlaceholderNotes, trimPlaceholdersAgainstNotes, buildPitchSplitGroups, splitPlaceholderNotesByPitchRuns } from '../lib/pitchUtils.js';
   import { createAutoBackup, getStoredIntervalMin, getStoredAutoEnabled } from '../lib/autoBackup.js';
   import BackupModal from './BackupModal.svelte';
+  import UsdbChartOffer from './UsdbChartOffer.svelte';
   import SongFiles from './SongFiles.svelte';
+  import SongTags from './SongTags.svelte';
+  import { songStatus, tagsHeader } from '../lib/songTags.js';
 
   // In packaged Tauri there is no Vite proxy — call the backend directly.
   const API_BASE = (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window)
-    ? 'http://localhost:8001/api'
+    ? 'http://127.0.0.1:8001/api'
     : '/api';
   import { showConfirm, showAlert } from '../stores/dialogStore.js';
   import { PitchDetector } from 'pitchy';
@@ -1051,6 +1054,8 @@
 
   // Playback
   let audioEl;
+  let audioPlaybackStatus = '';
+  let playAttemptId = 0;
   let isPlaying = false;
   let playbackBeat = 0;
   let playStartBeat = 0; // beat position when play was last started
@@ -1561,6 +1566,11 @@
 
   // Extra Ultrastar headers (e.g. #YOUTUBE, #COVER, etc.) — preserved across edits
   let extraHeaders = [];
+  // The song's tags and draft status (#TAGS, docs/features/song-tags.md): not an extra header. They are saved through
+  // the backend at once (SongTags), outside the undo history, and every editor save keeps the stored ones.
+  let songTags = [];
+  let songDraft = false;
+  let songTagsSession = null;   // the session they were read for
 
   // ──── Duet (docs/plans/duets.md) ────
   // Notes and breaks carry singer 1, 2 or 'both'; a solo chart has none. The names are the #P1/#P2 headers.
@@ -2083,6 +2093,19 @@
       if (!ok) return;
     }
     dataLoadedSession = null; // Force re-load
+    await loadData();
+    hasUnsavedChanges = false;
+    editorState.update(s => ({ ...s, hasChanges: false }));
+  }
+
+  // The song's chart from USDB replaced the generated one (UsdbChartOffer): load it like a fresh chart. Undo
+  // snapshots and pitch lines were on the old chart's beat grid (as after a BPM change).
+  async function handleUsdbChartApplied() {
+    undoStack = [];
+    redoStack = [];
+    pitchLineFrames = [];
+    recordedPitchFrames = [];
+    dataLoadedSession = null;
     await loadData();
     hasUnsavedChanges = false;
     editorState.update(s => ({ ...s, hasChanges: false }));
@@ -6337,6 +6360,9 @@
         lines.push(`#${h.key}:${value}`);
       }
     }
+    // Tags and draft status (saved apart, see applyTextEditorContent)
+    const tagsValue = tagsHeader(songTags, songDraft);
+    if (tagsValue) lines.push(`#TAGS:${tagsValue}`);
     // Notes
     lines.push(notesToUltrastar(notes));
     lines.push('E');
@@ -6352,6 +6378,7 @@
     // Extract all headers from edited text
     const parsedHeaders = [];
     const song = { artist: $lyricsData?.artist || '', title: $lyricsData?.title || '', languageValue: null };
+    let tagsValue = null;
     startSec = null;
     for (const line of textEditorContent.split('\n')) {
       const m = line.match(/^#([\w]+):(.*)/);
@@ -6365,10 +6392,12 @@
         else if (key.toUpperCase() === 'TITLE') song.title = value.trim();
         else if (key.toUpperCase() === 'ARTIST') song.artist = value.trim();
         else if (key.toUpperCase() === 'LANGUAGE') song.languageValue = value;
+        else if (key.toUpperCase() === 'TAGS') { if (tagsValue === null) tagsValue = value; }
         else parsedHeaders.push({ key, value });
       }
     }
     if (!(await applySongHeaders(song))) return;
+    if (!(await applySongTags(tagsValue ?? ''))) return;
     extraHeaders = parsedHeaders;
     pushUndo();
     notes = newNotes;
@@ -6379,6 +6408,20 @@
     console.log(`[TextEditor] Applied: ${notes.length} notes, BPM=${bpm}, GAP=${gapMs}, ${extraHeaders.length} extra headers`);
     // Auto-save to backend
     handleSave();
+  }
+
+  /** #TAGS changed in the text: the song's tags and draft status, saved through the backend like the toolbar's (an
+   *  editor save keeps the stored ones). False if they can't be saved. */
+  async function applySongTags(value) {
+    const wanted = songStatus(value);
+    if (tagsHeader(wanted.tags, wanted.draft) === tagsHeader(songTags, songDraft)) return true;
+    try {
+      ({ tags: songTags, draft: songDraft } = await setSongTags($sessionId, wanted));
+      return true;
+    } catch (err) {
+      showAlert(`Could not save the tags: ${err.message}`);
+      return false;
+    }
   }
 
   /** Artist, title and language changed in the text go through the song's metadata save, like in every step
@@ -6513,6 +6556,21 @@
   }
 
   // ──── Playback ───────────────────────────────
+  function reportAudioState(eventName) {
+    const error = audioEl?.error;
+    const errorNames = { 1: 'aborted', 2: 'network', 3: 'decode', 4: 'unsupported source' };
+    const details = [
+      `ready ${audioEl?.readyState ?? '?'}/4`,
+      `network ${audioEl?.networkState ?? '?'}/3`,
+      `time ${(audioEl?.currentTime || 0).toFixed(2)}s`,
+      `types wav=${audioEl?.canPlayType('audio/wav') || 'no'}, x-wav=${audioEl?.canPlayType('audio/x-wav') || 'no'}, mp3=${audioEl?.canPlayType('audio/mpeg') || 'no'}`,
+      `src ${audioEl?.currentSrc || audioEl?.src || '(empty)'}`,
+      error ? `media error ${error.code} (${errorNames[error.code] || error.message || 'unknown'})` : '',
+    ].filter(Boolean).join(' · ');
+    audioPlaybackStatus = `${eventName} · ${details}`;
+    console.info('[AudioPlayback]', audioPlaybackStatus);
+  }
+
   function togglePlayback() {
     if (!audioEl) {
       console.log('[Play] No audioEl');
@@ -6521,10 +6579,12 @@
     if (setGapMode || metronomePickTarget !== 0) return; // block playback during transient editing modes
 
     if (isPlaying) {
+      playAttemptId++;
       console.log(`[Play] Pausing at ${audioEl.currentTime.toFixed(2)}s, beat=${playbackBeat.toFixed(1)}`);
       quickTraceActive = false;
       quickTraceEndSec = null;
       audioEl.pause();
+      reportAudioState('Paused');
       currentTimeSec = audioEl.currentTime;
       isPlaying = false;
       cancelAnimationFrame(animFrame);
@@ -6557,10 +6617,14 @@
       audioEl.playbackRate = playbackRate;
       audioEl.preservesPitch = true;
       audioEl.volume = muteVocal ? 0 : audioVolume;
+      const attempt = ++playAttemptId;
+      reportAudioState('Play requested');
       audioEl.play().catch(err => {
-        console.warn('[Play] audioEl.play() rejected (autoplay policy?):', err.message);
+        if (attempt !== playAttemptId) return;
         isPlaying = false;
-        return;
+        cancelAnimationFrame(animFrame);
+        reportAudioState(`Play rejected: ${err.name}: ${err.message}`);
+        draw();
       });
       isPlaying = true;
       // Leave existing vocal trace frames in place — new frames overwrite old
@@ -9575,6 +9639,7 @@
       extraHeaders = [];
       startSec = null;
       endMs = null;
+      let tagsValue = null;
       let foundDownbeatOffset = false;
       let loadedMetronomeAnchorBeat = null;
       let loadedMetronomeIg = null;
@@ -9597,11 +9662,15 @@
             loadedMetronomeIg = m[2].trim();
           } else if (key === 'METRONOMESPEED') {
             loadedMetronomeSpeed = parseFloat(m[2]) || 1;
+          } else if (key === 'TAGS') {
+            if (tagsValue === null) tagsValue = m[2];   // the first one, as the backend reads it
           } else if (!standardKeys.has(key)) {
             extraHeaders.push({ key: m[1], value: m[2] });
           }
         }
       }
+      ({ tags: songTags, draft: songDraft } = songStatus(tagsValue ?? ''));
+      songTagsSession = session;
       if (foundDownbeatOffset) {
         console.log(`%c🎵 [Downbeat] Found in header: ${downbeatOffsetMs}ms`, 'color: #ff69b4; font-weight: bold');
       } else {
@@ -10131,6 +10200,9 @@
     <div class="save-controls">
       {#if $sessionId}
         {#key $sessionId}
+          {#if songTagsSession === $sessionId}
+            <SongTags id={$sessionId} bind:tags={songTags} bind:draft={songDraft} />
+          {/if}
           <SongFiles id={$sessionId} />
         {/key}
       {/if}
@@ -10388,6 +10460,9 @@
       </div>
       <div id="time-display-wrapper">
         <span class="time-display">{formatTime(currentTimeSec)}</span>
+        {#if audioPlaybackStatus}
+          <span class="audio-playback-status" role="status" title={audioPlaybackStatus}>{audioPlaybackStatus}</span>
+        {/if}
       </div>
       <div class="speed-controls" class:tool-hidden={!showSpeed}>
         <span class="speed-label">Speed</span>
@@ -10492,6 +10567,12 @@
       on:close={draw}
       on:redraw={draw}
     />
+
+    {#if $sessionId && dataLoadedSession === $sessionId}
+      {#key $sessionId}
+        <UsdbChartOffer sessionId={$sessionId} on:applied={handleUsdbChartApplied} />
+      {/key}
+    {/if}
 
     <BackupModal
       bind:open={backupModalOpen}
@@ -11059,9 +11140,11 @@
   </div>
 
   <!-- Hidden audio element for playback -->
-  <audio bind:this={audioEl} src={currentAudioUrl} preload="auto"
+  <audio bind:this={audioEl} src={currentAudioUrl} preload="auto" crossorigin="anonymous"
+    on:loadedmetadata={() => reportAudioState('Audio metadata loaded')}
     on:canplay={() => {
       editedAudioLoading = false;
+      reportAudioState('Audio ready')
       console.log('[canplay] fired, pendingPlayheadRestore=', pendingPlayheadRestore);
       if (pendingPlayheadRestore !== null) {
         const t = Math.max(0, beatToTime(pendingPlayheadRestore));
@@ -11073,7 +11156,10 @@
         draw();
       }
     }}
-    on:error={() => { editedAudioLoading = false; }}
+    on:playing={() => reportAudioState('Playing')}
+    on:waiting={() => reportAudioState('Waiting for audio data')}
+    on:stalled={() => reportAudioState('Audio stream stalled')}
+    on:error={() => { editedAudioLoading = false; reportAudioState('Audio load failed'); }}
     on:ended={() => {
       isPlaying = false;
       cancelAnimationFrame(animFrame);
@@ -11921,6 +12007,15 @@
     font-size: 14px;
     font-family: monospace;
     margin-left: 6px;
+  }
+
+  .audio-playback-status {
+    max-width: 22rem;
+    overflow: hidden;
+    color: #f0bb70;
+    font: 10px monospace;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .seg-rec-modal {

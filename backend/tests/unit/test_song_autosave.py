@@ -51,6 +51,32 @@ def test_same_title_uses_new_folder_and_never_replaces_unowned_chart(tmp_path):
         output_folder("", "", "another-session", output)
 
 
+def test_library_chart_autosaves_in_its_existing_song_directory(tmp_path, monkeypatch):
+    library = tmp_path / "Songs"
+    song_dir = library / "Existing Song"
+    song_dir.mkdir(parents=True)
+    chart = song_dir / "Existing Song.txt"
+    chart.write_text("old chart", encoding="utf-8")
+    monkeypatch.setattr(song_autosave, "audio_for_export", lambda path, *_: (str(path), False))
+    session = {
+        "id": "library-session", "library_chart": str(chart), "song_video_excluded": True,
+        "artist": "Artist", "title": "Different Display Name",
+        "result": {"ultrastar_content": "#BPM:128\n: 0 2 60 hello\nE\n"},
+    }
+    writer = SongAutosave(lambda: {"folder": str(library), "audio_format": "mp3", "video_height": 720},
+                          Mock(), lambda song: f"{song['artist']} - {song['title']}", None, lambda: None)
+
+    async def save():
+        writer.schedule(session)
+        await writer.jobs[session["id"]]["writer"]
+
+    asyncio.run(save())
+
+    assert Path(writer.status(session)["path"]) == chart
+    assert "#BPM:128" in chart.read_text(encoding="utf-8")
+    assert not (library / "Artist - Different Display Name").exists()
+
+
 def test_chart_is_saved_before_video_and_edits_do_not_reencode_audio(tmp_path, monkeypatch):
     folder = tmp_path / "songs"
     folder.mkdir()
@@ -112,3 +138,37 @@ def test_chart_is_saved_before_video_and_edits_do_not_reencode_audio(tmp_path, m
         convert.assert_called_once()
 
     asyncio.run(verify())
+
+
+def test_separated_instrumental_is_saved_with_its_chart_reference(tmp_path, monkeypatch):
+    folder = tmp_path / "songs"
+    folder.mkdir()
+    assets = {}
+    for key, filename, content in (
+        ("original_audio", "mix.mp3", b"mix"),
+        ("vocal_audio", "vocals.wav", b"vocals"),
+        ("instrumental_audio", "no_vocals.wav", b"instrumental"),
+    ):
+        path = tmp_path / filename
+        path.write_bytes(content)
+        assets[key] = str(path)
+
+    monkeypatch.setattr(song_autosave, "audio_for_export", lambda path, *_: (str(path), False))
+    session = {
+        "id": "separated-song", "artist": "Singer", "title": "Song",
+        "song_video_excluded": True, **assets,
+        "result": {"ultrastar_content": "#BPM:120\n#GAP:0\n: 0 2 60 hello\nE\n"},
+    }
+    writer = SongAutosave(lambda: {"folder": str(folder), "audio_format": "mp3", "video_height": 720},
+                          Mock(), lambda song: f"{song['artist']} - {song['title']}", None, lambda: None)
+
+    async def save():
+        writer.schedule(session)
+        await writer.jobs[session["id"]]["writer"]
+
+    asyncio.run(save())
+
+    output = Path(writer.status(session)["path"]).parent
+    chart = (output / "Singer - Song.txt").read_text(encoding="utf-8")
+    assert (output / "Singer - Song [INSTR].wav").read_bytes() == b"instrumental"
+    assert "#INSTRUMENTAL:Singer - Song [INSTR].wav" in chart

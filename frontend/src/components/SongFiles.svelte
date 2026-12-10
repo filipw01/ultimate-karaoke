@@ -67,7 +67,7 @@
   {#if output?.saving}<span role="status">Saving song…</span>
   {:else if output?.error}<span class="error" role="status">{output.error}</span>
   {:else if output?.path}<span title={output.path}>Song autosaved</span>
-  {:else if output}<button type="button" on:click={() => appSettingsOpen.set(true)}>Choose songs folder…</button>{/if}
+  {:else if output}<span>Choose a songs library folder on the main screen to enable autosave.</span>{/if}
   {#if error && !$songFilesOpen}<span class="error" role="alert">{error}</span>{/if}
 </div>
 

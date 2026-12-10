@@ -1,8 +1,8 @@
 <script>
   import YouTubeSearch from './YouTubeSearch.svelte';
   import { onDestroy, onMount } from 'svelte';
-  import { appSettingsOpen, currentStep, sessionId, uploadData, lyricsData, generationResult, resetSession } from '../stores/appStore.js';
-  import { checkHealth, listSessions, deleteSession, importUltrastar, resumeSession, getAudioUrl, inspectYouTube, streamYouTubeImport } from '../services/api.js';
+  import { appSettingsOpen, currentStep, resetSession } from '../stores/appStore.js';
+  import { checkHealth, listSessions, deleteSession, importUltrastar, inspectYouTube, streamYouTubeImport } from '../services/api.js';
   import { showConfirm } from '../stores/dialogStore.js';
   import StorageManager from './StorageManager.svelte';
   import SongLibrary from './SongLibrary.svelte';
@@ -10,6 +10,7 @@
   import TransferModal from './TransferModal.svelte';
   import { isDuet, singerNames, chartHeaders } from '../lib/ultrastar.js';
   import { resetEditorState } from '../lib/editorPrefs.js';
+  import { openSession, enterEditor } from '../lib/openSong.js';
 
   let showStorage = false;
   let showQueue = false;
@@ -87,60 +88,6 @@
   function startNewSong() {
     resetSession();
     currentStep.set(1);
-  }
-
-  async function openSession(session) {
-    try {
-      const data = await resumeSession(session.id, { silent: true });
-      sessionId.set(data.session_id);
-      const hasVocals = data.has_vocals !== false;
-      const hasOriginal = data.has_original === true;
-      uploadData.set({
-        filename: data.filename,
-        hasVocals,
-        hasOriginal,
-        vocalUrl: hasVocals ? getAudioUrl(data.session_id, 'vocals') : (hasOriginal ? getAudioUrl(data.session_id, 'original') : null),
-      });
-      lyricsData.set({
-        text: data.lyrics || '',
-        artist: data.artist || '',
-        title: data.title || '',
-        language: data.language || 'en',
-        language2: data.language2 || '',
-        syllableCount: data.syllable_count || 0,
-        lineCount: data.line_count || 0,
-        preview: [],
-      });
-      if (data.has_result) {
-        generationResult.set(data.result || {});
-        currentStep.set(4);
-      } else if (session.state === 'failed' && !hasVocals) {
-        currentStep.set(1);
-      } else {
-        currentStep.set(2);
-      }
-    } catch (e) {
-      const msg = e?.message || '';
-      const isAudioMissing = msg.includes('404') || msg.toLowerCase().includes('audio') || msg.toLowerCase().includes('no longer');
-      if (isAudioMissing) {
-        // Audio files deleted — load what we know from the session list and go to Step 1
-        console.log('[Session] Audio missing — opening at Step 1:', session.id);
-        sessionId.set(session.id);
-        uploadData.set({ filename: null, hasVocals: false, hasOriginal: false, vocalUrl: null });
-        lyricsData.set({
-          text: '',
-          artist: session.artist || '',
-          title: session.title || '',
-          language: 'en',
-          syllableCount: 0,
-          lineCount: 0,
-          preview: [],
-        });
-        currentStep.set(1);
-      } else {
-        console.error('Failed to open session:', e);
-      }
-    }
   }
 
   async function removeSession(e, session) {
@@ -284,31 +231,6 @@
     }
   }
 
-  function enterEditor(data) {
-    sessionId.set(data.session_id);
-    const hasVocals = !!data.has_vocals;
-    const hasOriginal = !!data.has_original;
-    uploadData.set({
-      filename: data.filename,
-      hasVocals,
-      vocalsFilename: data.vocals_filename || null,
-      hasOriginal,
-      vocalUrl: hasVocals ? getAudioUrl(data.session_id, 'vocals') : (hasOriginal ? getAudioUrl(data.session_id, 'original') : null),
-    });
-    lyricsData.set({
-      text: data.lyrics || '',
-      artist: data.artist || '',
-      title: data.title || '',
-      language: data.language || 'en',
-      language2: data.language2 || '',
-      syllableCount: data.syllable_count || 0,
-      lineCount: data.line_count || 0,
-      preview: [],
-    });
-    generationResult.set(data.result || {});
-    currentStep.set(4);
-  }
-
   function formatTime(timestamp) {
     if (!timestamp) return '';
     const d = new Date(timestamp * 1000);
@@ -341,12 +263,14 @@
 </script>
 
 <div class="launcher">
-  {#if showImportPanel}
-    <!-- Back to the start screen as it was: closes the import (and drops a download not imported) -->
-    <button class="launcher-home" on:click={toggleImportPanel} disabled={importing || importDownloading} title="Back to Home">🏠</button>
-  {/if}
-  <button class="launcher-gear" on:click={() => showStorage = !showStorage} title="Storage Manager">⚙️</button>
-  <button class="launcher-settings" on:click={() => appSettingsOpen.set(true)}>Settings</button>
+  <div class="launcher-bar">
+    {#if showImportPanel}
+      <!-- Back to the start screen as it was: closes the import (and drops a download not imported) -->
+      <button class="launcher-home" on:click={toggleImportPanel} disabled={importing || importDownloading} title="Back to Home">🏠</button>
+    {/if}
+    <button class="launcher-settings" on:click={() => appSettingsOpen.set(true)}>Settings</button>
+    <button class="launcher-gear" on:click={() => showStorage = !showStorage} title="Storage Manager">⚙️</button>
+  </div>
   {#if showStorage}<StorageManager on:close={() => showStorage = false} />{/if}
   <div class="hero">
     <h1>🎤 UltrastarCreatorTool</h1>
@@ -428,21 +352,23 @@
             </div>
           {:else}
             <button class="slot-pick" on:click={() => pickFile('mix')} disabled={importDownloading}>Select audio file</button>
-            <span class="slot-or">or from YouTube</span>
-            <div class="slot-link-row">
-              <input class="slot-link" type="text" bind:value={importYouTube} placeholder="YouTube link"
-                disabled={importDownloading}
-                on:input={() => (importYouTubeFromChart = false)}
-                on:keydown={(e) => e.key === 'Enter' && handleImportDownload()} />
-              <button class="slot-pick" on:click={handleImportDownload} disabled={!importYouTube.trim() || importDownloading}
-                title="Download the video's audio as the full mix">⬇ Download</button>
-            </div>
-            {#if importYouTubeFromChart}<span class="slot-note">Link from the .txt</span>{/if}
             <YouTubeSearch disabled={importDownloading || importing} on:select={(e) => {
               importYouTube = e.detail.url;
               importYouTubeFromChart = false;
               handleImportDownload();
             }} />
+            <details class="slot-link-fallback">
+              <summary>Use a YouTube link instead</summary>
+              <div class="slot-link-row">
+                <input class="slot-link" type="text" bind:value={importYouTube} placeholder="YouTube link"
+                  disabled={importDownloading}
+                  on:input={() => (importYouTubeFromChart = false)}
+                  on:keydown={(e) => e.key === 'Enter' && handleImportDownload()} />
+                <button class="slot-pick" on:click={handleImportDownload} disabled={!importYouTube.trim() || importDownloading}
+                  title="Download the video's audio as the full mix">⬇ Download</button>
+              </div>
+              {#if importYouTubeFromChart}<span class="slot-note">Link from the .txt</span>{/if}
+            </details>
           {/if}
         </div>
 
@@ -501,9 +427,11 @@
             <button class="session-info" disabled={session.queue_active} on:click={() => openSession(session)}>
               <span class="session-title">{session.artist || 'Unknown'} — {session.title || 'Untitled'}
                 {#if session.duet}<span class="duet-badge" title={duetLabel(session.duet)}>🎤 Duet</span>{/if}
+                {#if session.draft}<span class="draft-badge" title="Generated by the app and not marked done yet: singable, but it may be inaccurate">Draft</span>{/if}
               </span>
               <span class="session-meta">
                 <span class="session-status" style="color: {getStatusColor(session.status)}">{session.queue_active ? 'In processing queue' : getStatusLabel(session.status)}</span>
+                {#if session.tags?.length}<span class="session-tags" title="Tags">{session.tags.join(', ')}</span>{/if}
                 <span class="session-time">{formatTime(session.created_at)}</span>
               </span>
             </button>
@@ -516,21 +444,34 @@
 </div>
 
 <style>
-  .launcher-settings {
-    position: absolute; top: .75rem; right: 2.8rem; color: #b6c4d6; background: #161b22;
-    border: 1px solid #30363d; border-radius: 6px; padding: .35rem .6rem; cursor: pointer;
-  }
+  /* The home page scrolls as one page: open panels (queue, import, library) take the room they need instead of
+     squeezing each other into the window height */
   .launcher {
-    max-width: 700px;
+    width: 100%;
+    max-width: 1400px;
+    min-height: 100vh;
     margin: 0 auto;
-    padding: 2rem 1rem;
-    position: relative;
+    padding: .75rem 2rem 2rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .launcher-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.2rem;
+    margin-bottom: .25rem;
+  }
+  .launcher-bar .launcher-settings { margin-left: auto; }
+
+  .launcher-settings {
+    color: #b6c4d6; background: #161b22;
+    border: 1px solid #30363d; border-radius: 6px; padding: .35rem .6rem; cursor: pointer;
   }
 
   .launcher-home {
-    position: absolute;
-    top: 0.75rem;
-    left: 0;
     background: none;
     border: 1px solid #2d3748;
     border-radius: 8px;
@@ -549,9 +490,6 @@
   .launcher-home:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .launcher-gear {
-    position: absolute;
-    top: 0.75rem;
-    right: 0;
     background: none;
     border: 1px solid #333;
     border-radius: 6px;
@@ -567,8 +505,9 @@
   }
 
   .hero {
+    flex: none;
     text-align: center;
-    margin-bottom: 2rem;
+    margin-bottom: 1.25rem;
   }
 
   .hero h1 {
@@ -622,23 +561,24 @@
   }
 
   .cards {
+    flex: none;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-    padding: 4px;
-    border-radius: 16px;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
   }
 
   .card {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    text-align: center;
-    padding: 2rem 1.5rem;
+    text-align: left;
+    gap: 0.6rem;
+    min-height: 46px;
+    padding: 0.5rem 0.85rem;
     background: #161b22;
-    border: 2px solid #30363d;
-    border-radius: 12px;
+    border: 1px solid #30363d;
+    border-radius: 8px;
     cursor: pointer;
     transition: all 0.2s;
     color: #e0e0e0;
@@ -648,7 +588,6 @@
   .card:hover:not(:disabled) {
     border-color: #4fc3f7;
     background: #1a2a3e;
-    transform: translateY(-2px);
   }
 
   .card:disabled {
@@ -657,14 +596,18 @@
   }
 
   .card-icon {
-    font-size: 2.5rem;
-    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    flex: 0 0 auto;
   }
 
   .card h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1.1rem;
+    margin: 0;
+    font-size: 0.9rem;
     color: #e0e0e0;
+  }
+
+  .card p, .card-hint {
+    display: none;
   }
 
   .card p {
@@ -789,6 +732,13 @@
     display: flex;
     gap: 0.35rem;
   }
+  .slot-link-fallback {
+    margin-top: 0.35rem;
+    color: #8b949e;
+    font-size: 0.75rem;
+  }
+  .slot-link-fallback summary { cursor: pointer; }
+  .slot-link-fallback .slot-link-row { margin-top: 0.35rem; }
   .slot-link-row .slot-pick {
     white-space: nowrap;
   }
@@ -984,6 +934,27 @@
     vertical-align: middle;
   }
 
+  .draft-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid #d29922;
+    border-radius: 8px;
+    color: #e3b341;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .session-tags {
+    color: #8fb3d9;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .slot-file + .duet-badge {
     margin: 4px 0 0;
   }
@@ -1006,5 +977,15 @@
   .session-delete:hover {
     color: #ef5350;
     background: rgba(239, 83, 80, 0.1);
+  }
+
+  .recent {
+    flex: none;
+  }
+
+  @media (max-width: 640px) {
+    .launcher { padding: .75rem 1rem 1.5rem; }
+    .cards { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 1.7rem; }
   }
 </style>

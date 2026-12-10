@@ -4,6 +4,38 @@ All notable changes to Ultrastar Creator Tool. Newest first.
 
 ## Unreleased
 
+### 🏷 Tags and drafts
+- A chart the app generates is a **Draft** until you click **Mark as done** in the editor: singable, but possibly
+  inaccurate. Songs can also get **Tags** such as Christmas or Party, with suggestions from your other songs. Both are
+  saved in the song file's `#TAGS` header (`#TAGS:Draft, Christmas`), so a karaoke game that reads it can filter by them
+- Recent projects and the processing queue show drafts and tags; the song library has a Tags column and can show only
+  drafts or one tag. Imported and library charts keep what their file says; older projects aren't marked as drafts
+- With a Songs folder set, the processing queue saves each finished song there at once, game-ready and marked as a
+  draft, instead of when the song is first opened
+- The USDB `.txt` leaves the draft status out; using USDB's chart in place of the generated one ends it
+
+### ▶ YouTube previews
+- YouTube search results can be played before choosing one: click the poster to watch and hear the video below the
+  result, in Step 1, the processing queue, the import panel and **Song files**. One plays at a time; **Open on
+  YouTube** opens it in the browser, also when it can't be played in the app
+
+### 🐞 Fixes
+- Opening a chart from the song library (or importing one) keeps its `#CREATOR`. Before, the autosave wrote the library
+  file back without it
+- `#GENRE`, `#YEAR`, `#EDITION` and `#CREATOR` typed in the editor's text view stay after saving; they were reset to
+  the old values
+- A YouTube video that no longer exists says so, instead of a general error after trying to update yt-dlp
+
+### 🏠 Home page
+- The home page scrolls as one page: the processing queue, import panel, song library and recent projects no longer
+  squeeze each other into the window height; the library and a long queue scroll in their own area
+- Searching YouTube for a new song or the queue lists **Already in your songs**: matching projects and library charts,
+  with **Open**, so a song isn't added twice. YouTube results show the video's poster
+
+### 🔎 USDB lookup
+- The first time a processed song opens in the editor, the app looks it up on USDB and offers the chart found there in
+  place of the generated one. Sign in to USDB in **Settings**. The generated chart is kept in **Backups**
+
 ### 🎵 OGG export
 - The export page has an **Audio format** choice: MP3 or OGG (Ogg Vorbis, which UltraStar Play and Melody Mania
   recommend). The song folder, the ZIP and single saves use it, and the `.txt` names the `.ogg` files. Remembered for all

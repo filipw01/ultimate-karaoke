@@ -27,6 +27,8 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 **Features**
 - [Overview](features/overview.md): everything the app can do
 - [YouTube import](features/youtube-import.md)
+- [USDB lookup](features/usdb-lookup.md): offering the song's chart from USDB
+- [Song tags and drafts](features/song-tags.md): tags such as Christmas, and the draft status, in `#TAGS`
 - [Backup](features/backup.md)
 - [Cleanup sections](features/cleanup-sections.md)
 - [Segment-local regenerate](features/segment-regenerate.md)
@@ -44,6 +46,7 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 - [0001: Keep the Python sidecar](decisions/0001-keep-python-sidecar.md)
 - [0002: Forced alignment of user lyrics](decisions/0002-forced-alignment-of-user-lyrics.md)
 - [0003: GAME decides syllable pitches](decisions/0003-game-note-model.md)
+- [0004: Play YouTube previews through the backend](decisions/0004-youtube-preview-through-the-backend.md)
 
 **Plans**
 - [Forced alignment of user lyrics](plans/forced-alignment.md)

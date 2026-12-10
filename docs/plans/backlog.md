@@ -1,6 +1,6 @@
 # Backlog
 
-> **Status:** Current · **Last updated:** 2026-11-06
+> **Status:** Current · **Last updated:** 2026-12-09
 
 Open ideas and tasks that aren't planned in detail yet. When one is started, it gets its own plan in this folder
 (or goes straight into the code if it is small) and is removed here.
@@ -47,10 +47,11 @@ Open ideas and tasks that aren't planned in detail yet. When one is started, it 
 
 - **Work out `#VIDEOGAP` automatically** when the audio comes from elsewhere: compare the video's sound with the
   song's audio. There is no video in the editor to line it up by eye.
-- **Linux without WebKitGTK**: Tauri's Linux web view (WebKitGTK) is the weak spot for audio, keys and drawing
-  (silent players, Space delivered twice). Check Tauri's Chromium runtime (`tauri-runtime-cef`, alpha in
-  2026-11) once it is stable, or open the app in the system browser on Linux. 5.0 ships without Linux: after the
-  fixes (audio endpoint, Space once) playback still didn't work reliably on an Ubuntu 24.04 laptop. The release
-  workflow keeps its Linux steps (.deb with GStreamer dependencies) for a later try.
+- **Linux without WebKitGTK**: Tauri's Linux web view still needs checks for audio, keys and drawing. The Fedora
+  playback failure was traced to WebKit/GStreamer trying to spool HTTP audio into `/var/tmp` inside a read-only
+  agent sandbox; playback works with normal host access, and `TMPDIR` does not override WebKit's media cache
+  path. Retest the packaged `.deb` on clean Fedora and Ubuntu 24.04 systems, including the earlier Ubuntu playback
+  report, before enabling Linux releases. Keep the system-browser path available until then; check Tauri's
+  Chromium runtime once it is stable if the remaining WebKit issues persist.
 - GitHub Actions builds (when publishing).
 - Text recognition for lyrics burned into a video.

@@ -13,6 +13,7 @@ import os
 # enabling progressive filesystem-based progress tracking.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 import sys
+from pathlib import Path
 
 # Tauri spawns the packaged backend with piped stdout/stderr. When the app ends without stopping us
 # (Cmd+Q, crash, update), the pipe loses its reader: writes then fail with BrokenPipe / Errno 22, and
@@ -68,11 +69,13 @@ from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException, Requ
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 # Add parent dir to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
+from utils.app_paths import BROWSER_MODE, user_data_dir
 from utils.error_handler import (
     global_exception_handler,
     service_exception_handler,
@@ -80,6 +83,7 @@ from utils.error_handler import (
 )
 from services.http_range import RangeNotSatisfiable, parse_range
 from services.processing_queue import ProcessingQueue, queue_active
+from services.song_tags import carry_tags, song_tags, update_tags
 from services.hf_cache import fix_windows_cache
 from services.ultrastar import video_assets_from_headers, video_gap_header
 
@@ -95,6 +99,10 @@ app = FastAPI(title="Ultrastar Song Generator", version="2.0.0")
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "tauri://localhost",
                    "http://tauri.localhost"]
+
+if BROWSER_MODE:
+    ALLOWED_ORIGINS.append("http://127.0.0.1:8001")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
 
 
 def _require_app_origin(origin: Optional[str]) -> None:
@@ -114,23 +122,7 @@ app.add_middleware(
 app.add_exception_handler(Exception, global_exception_handler)
 app.add_exception_handler(ServiceError, service_exception_handler)
 
-# Directories — use persistent user data dir when running as frozen sidecar,
-# so sessions/uploads survive backend restarts between app launches.
-def _user_data_dir() -> str:
-    """Return a persistent data directory that survives PyInstaller temp extraction."""
-    if getattr(sys, 'frozen', False):
-        if sys.platform == 'win32':
-            # Windows: store in %APPDATA%\com.ultrastar.creator
-            base = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'com.ultrastar.creator')
-        else:
-            # macOS: store in ~/Library/Application Support/com.ultrastar.creator
-            base = os.path.expanduser("~/Library/Application Support/com.ultrastar.creator")
-    else:
-        # Dev mode — store alongside source files as before
-        base = os.path.dirname(__file__)
-    return base
-
-_DATA_DIR = _user_data_dir()
+_DATA_DIR = str(user_data_dir())
 DOWNLOADS_DIR = os.path.join(_DATA_DIR, "downloads")
 CORRECTIONS_DIR = os.path.join(_DATA_DIR, "corrections")
 UPLOAD_DIR = os.path.join(_DATA_DIR, "uploads")
@@ -874,6 +866,7 @@ async def list_all_sessions():
             "has_result": has_result,
             "queue_active": queue_active(s),
             "duet": s.get("duet"),   # the singers' names, or None
+            **song_tags((s.get("result") or {}).get("ultrastar_content") or ""),   # tags, draft (docs/features/song-tags.md)
         })
     # Sort newest first
     result.sort(key=lambda x: x["created_at"], reverse=True)
@@ -1512,6 +1505,35 @@ def _normalize_audio_to_mp3(file_path: str, orig_filename: str) -> tuple[str, st
     return file_path, orig_filename
 
 
+def _prepare_chart(txt_content: str) -> tuple:
+    """An existing chart (an import, or one from USDB) ready for a session: (content, parsed). Raises a 400 when it
+    has no notes."""
+    from services.reference_comparison import parse_ultrastar_file
+    from services.ultrastar import strip_added_hyphens, to_midi_pitches
+    # One line ending inside the app: a CRLF file written with newline="\r\n" would get \r\r\n, read as blank lines
+    txt_content = strip_added_hyphens(txt_content.replace("\r\n", "\n").replace("\r", "\n"))
+    # Relative pitches (USDB: C4 = 0) as MIDI numbers like the app's own charts (C4 = 60)
+    txt_content, pitches_shifted = to_midi_pitches(txt_content)
+    if pitches_shifted:
+        log_step("IMPORT", "Relative pitches (C4 = 0) moved up 5 octaves to MIDI numbers (C4 = 60)")
+    parsed = parse_ultrastar_file(txt_content)
+
+    if not parsed["notes"]:
+        # Give a specific error depending on what's missing
+        if not parsed["headers"]:
+            raise HTTPException(status_code=400, detail="Not a valid Ultrastar file — no #TITLE, #BPM or other headers found")
+        if not parsed["bpm"] > 0:
+            raise HTTPException(status_code=400, detail="Ultrastar file has no #BPM header — cannot parse notes")
+        raise HTTPException(status_code=400, detail="No notes found in Ultrastar file (expected lines starting with : or * or F:)")
+
+    # A duet's singer names as #P1/#P2 in the chart (they may only be in old headers or USDB's #VIDEO, which the
+    # asset headers rewrite): the editor and every save read them from there
+    if parsed["duet"]:
+        txt_content = _set_header(txt_content, "P1", parsed["duet"]["p1"])
+        txt_content = _set_header(txt_content, "P2", parsed["duet"]["p2"])
+    return txt_content, parsed
+
+
 @app.post("/api/import")
 async def import_ultrastar(
     txt_file: UploadFile = File(...),
@@ -1532,7 +1554,6 @@ async def import_ultrastar(
     Parses the Ultrastar .txt to extract notes, BPM, GAP, and metadata.
     Creates a session with a pre-populated result so the editor opens directly.
     """
-    from services.reference_comparison import parse_ultrastar_file
     import librosa
 
     downloaded = sessions.get(session_id) if session_id else None
@@ -1542,27 +1563,8 @@ async def import_ultrastar(
     if not audio_file and not vocal_file and not downloaded_mix:
         raise HTTPException(status_code=400, detail="At least one audio file is required (mix or vocals)")
 
-    # Read .txt content; relative pitches (USDB: C4 = 0) as MIDI numbers like the app's own charts (C4 = 60)
-    from services.ultrastar import strip_added_hyphens, to_midi_pitches
-    # One line ending inside the app: a CRLF file written with newline="\r\n" below would get \r\r\n, read as blank lines
     from services.song_library import decode_chart
-    txt_content = decode_chart(await txt_file.read()).replace("\r\n", "\n").replace("\r", "\n")
-    txt_content = strip_added_hyphens(txt_content)
-    txt_content, pitches_shifted = to_midi_pitches(txt_content)
-    if pitches_shifted:
-        log_step("IMPORT", "Relative pitches (C4 = 0) moved up 5 octaves to MIDI numbers (C4 = 60)")
-    parsed = parse_ultrastar_file(txt_content)
-
-    if not parsed["notes"]:
-        # Give a specific error depending on what's missing
-        has_headers = bool(parsed["headers"])
-        has_bpm = parsed["bpm"] > 0
-        if not has_headers:
-            raise HTTPException(status_code=400, detail="Not a valid Ultrastar file — no #TITLE, #BPM or other headers found")
-        elif not has_bpm:
-            raise HTTPException(status_code=400, detail="Ultrastar file has no #BPM header — cannot parse notes")
-        else:
-            raise HTTPException(status_code=400, detail="No notes found in Ultrastar file (expected lines starting with : or * or F:)")
+    txt_content, parsed = _prepare_chart(decode_chart(await txt_file.read()))
 
     bpm = parsed["bpm"]
     gap_ms = int(parsed["gap"])
@@ -1573,9 +1575,8 @@ async def import_ultrastar(
     from services.ultrastar import parse_language_header
     language, language2 = parse_language_header(headers.get("LANGUAGE", ""))  # "English, German" → en, de
     language = language or "en"
-    genre = headers.get("GENRE", "")
-    year = headers.get("YEAR", "")
-    edition = headers.get("EDITION", "")
+    from services.song_metadata import metadata_from_headers
+    metadata = metadata_from_headers(headers)   # #GENRE, #YEAR, #EDITION, #CREATOR: kept, the session is their source
 
     # Save audio files
     session_id = session_id if downloaded else str(uuid.uuid4())[:8]
@@ -1609,30 +1610,8 @@ async def import_ultrastar(
     except Exception:
         audio_duration = 0.0
 
-    # Build syllable_timings from parsed notes (convert beats to seconds). A duet's notes sung by both are in both
-    # tracks: once here.
-    syllable_timings = []
-    first_track = {(n["start_beat"], n["duration"], n["pitch"], n["syllable"]) for n in parsed["notes"] if n.get("singer") == 1}
-    for note in parsed["notes"]:
-        if note.get("singer") == 2 and (note["start_beat"], note["duration"], note["pitch"], note["syllable"]) in first_track:
-            continue
-        start_sec = gap_ms / 1000.0 + note["start_beat"] * 15.0 / bpm
-        end_sec = gap_ms / 1000.0 + (note["start_beat"] + note["duration"]) * 15.0 / bpm
-        syllable_timings.append({
-            "syllable": note["syllable"],
-            "start": round(start_sec, 4),
-            "end": round(end_sec, 4),
-            "midi_note": note["pitch"],
-            "confidence": 1.0,
-            "method": "imported",
-            "is_rap": note.get("is_rap", False),
-        })
-
-    # A duet's singer names as #P1/#P2 in the chart (they may only be in old headers or USDB's #VIDEO, which the
-    # asset headers rewrite): the editor and every save read them from there
-    if parsed["duet"]:
-        txt_content = _set_header(txt_content, "P1", parsed["duet"]["p1"])
-        txt_content = _set_header(txt_content, "P2", parsed["duet"]["p2"])
+    from services.ultrastar import timings_from_chart
+    syllable_timings = timings_from_chart(parsed)
 
     # Give each imported chart its own file, including simultaneous imports.
     txt_filename = f"song_{session_id}.txt"
@@ -1650,9 +1629,7 @@ async def import_ultrastar(
         "title": title,
         "language": language,
         "language2": language2,
-        "genre": genre,
-        "year": year,
-        "edition": edition,
+        **{field: value for field, value in metadata.items() if value},
         "status": "generated",
         "created_at": time.time(),
         "imported": True,
@@ -1887,6 +1864,67 @@ async def youtube_inspect(request: Request):
     return details
 
 
+_preview_streams = None
+
+
+def _youtube_previews():
+    """The search-result previews the app asked for (services/youtube_preview.py), made on first use."""
+    global _preview_streams
+    if _preview_streams is None:
+        from services.youtube_preview import PreviewStreams
+        _preview_streams = PreviewStreams(lambda vid: _youtube().preview_stream(vid))
+    return _preview_streams
+
+
+@app.post("/api/youtube/preview")
+async def youtube_preview(request: Request):
+    """Get a YouTube video ready to play before it is chosen (a search result): {"src"}, the address of its picture
+    and sound for a <video> element, after /api. Takes a few seconds (yt-dlp; on first use the tools are installed)."""
+    from services.youtube import YouTubeError, video_id
+    _require_this_app(request)
+    body = await request.json()
+    vid = video_id(str(body.get("url") or "")) if isinstance(body, dict) else None
+    if not vid:
+        raise ServiceError("Not a YouTube link", "Choose a video from the YouTube search results.")
+    try:
+        stream = await asyncio.to_thread(_youtube_previews().open, vid)
+    except YouTubeError as e:
+        raise ServiceError("YouTube preview", str(e))
+    log_step("YOUTUBE", f"Preview of {vid}: {stream.get('height') or '?'}p, {stream['size']:,} bytes")
+    return {"src": f"/youtube/preview/{vid}"}
+
+
+class _ClosingStreamingResponse(StreamingResponse):
+    """Closes its body however the response ends: sent, the player went away, or an error."""
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.body_iterator.close()
+
+
+@app.get("/api/youtube/preview/{vid}")
+async def youtube_preview_stream(vid: str, request: Request):
+    """The preview's picture and sound for a <video> element, with ranges, relayed from YouTube. A media element can't
+    send JSON or headers, so only videos the app asked for with POST /api/youtube/preview in the last hour play."""
+    from services.youtube import ID, YouTubeError
+    from services.youtube_preview import relay
+    _require_app_origin(request.headers.get("origin"))
+    if not ID.fullmatch(vid):
+        raise HTTPException(status_code=404, detail="Not a YouTube video")
+    try:
+        reply = await relay(_youtube_previews(), vid, request.headers.get("range"))
+    except YouTubeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    if reply.status == 404:
+        raise HTTPException(status_code=404, detail="This preview has ended. Start it again.")
+    if reply.body is None:
+        return Response(status_code=reply.status, headers=reply.headers)
+    # A media response, not a download: no Content-Disposition (see preview_audio)
+    return _ClosingStreamingResponse(reply.body, status_code=reply.status, headers=reply.headers)
+
+
 def _stored_txt(session: dict) -> Optional[str]:
     """The session's chart with the asset headers up to date."""
     result = session.get("result") or {}
@@ -2039,7 +2077,10 @@ async def set_song_settings(request: Request):
     _require_this_app(request)
     body = await request.json()
     try:
-        return write_song_settings(_song_settings_path(), body)
+        settings = write_song_settings(_song_settings_path(), body)
+        for session in sessions.values():
+            song_autosave.schedule(session)
+        return settings
     except (ValueError, OSError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -2076,6 +2117,43 @@ async def sync_song_output(session_id: str, request: Request):
         save_session(session_id)
     song_autosave.schedule(session, retry_video=bool(body.get("retry_video")))
     return song_autosave.status(session)
+
+
+def _rewrite_chart(session: dict, change) -> None:
+    """Apply `change` (chart text → chart text) to the session's chart and to its stored .txt files, which the asset
+    headers are rewritten from."""
+    result = session["result"]
+    for name in {result.get("txt_file"), result.get("corrected_txt_file")} - {None}:
+        path = os.path.join(DOWNLOADS_DIR, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(change(content))
+    result["ultrastar_content"] = change(result["ultrastar_content"])
+
+
+@app.post("/api/song-tags/{session_id}")
+async def set_song_tags(session_id: str, request: Request):
+    """Set the song's tags and/or draft status: {"tags": [...], "draft": bool}, a missing key keeps its value. Both are
+    the chart's #TAGS header (services/song_tags.py); the song folder is updated. Returns {"tags", "draft"}."""
+    _require_this_app(request)
+    session = sessions.get(session_id)
+    if not session or not (session.get("result") or {}).get("ultrastar_content"):
+        raise HTTPException(status_code=404, detail="Song chart not found")
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Send the tags and draft status.")
+    try:
+        update_tags("", body)   # checks the values before any file changes
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _rewrite_chart(session, lambda content: update_tags(content, body))
+    save_session(session_id)
+    song_autosave.schedule(session)
+    tags = song_tags(session["result"]["ultrastar_content"])
+    log_step("TAGS", f"Session {session_id}: {'draft' if tags['draft'] else 'done'}, tags={tags['tags']}")
+    return tags
 
 
 @app.post("/api/song-library")
@@ -2550,16 +2628,7 @@ async def extract_vocals(session_id: str):
         if session.get("extract_cancelled"):
             raise HTTPException(status_code=499, detail="Extraction cancelled")
 
-        session["vocal_audio"] = vocal_path
-        if instrumental_path:
-            session["instrumental_audio"] = instrumental_path
-        if not session.get("vocals_header"):
-            session["vocals_header"] = os.path.basename(vocal_path)
-        if instrumental_path and not session.get("instrumental_header"):
-            session["instrumental_header"] = os.path.basename(instrumental_path)
-        session["status"] = "vocals_extracted"
-        _update_txt_asset_headers(session)
-        save_session(session_id)
+        _store_extracted(session, session_id, vocal_path, instrumental_path)
         
         return {
             "status": "ok",
@@ -2655,16 +2724,7 @@ async def extract_vocals_stream(session_id: str, engine: str = "demucs"):
             return
 
         vocal_path, instrumental_path = executor_future.result()
-        session["vocal_audio"] = vocal_path
-        if instrumental_path:
-            session["instrumental_audio"] = instrumental_path
-        if not session.get("vocals_header"):
-            session["vocals_header"] = os.path.basename(vocal_path)
-        if instrumental_path and not session.get("instrumental_header"):
-            session["instrumental_header"] = os.path.basename(instrumental_path)
-        session["status"] = "vocals_extracted"
-        _update_txt_asset_headers(session)
-        save_session(session_id)
+        _store_extracted(session, session_id, vocal_path, instrumental_path)
         log_step("SEPARATE", f"Session {session_id}: vocals extracted via SSE stream")
         yield _send("done", "Vocals extracted successfully!", vocal_url=f"/api/preview-audio/{session_id}/vocals")
 
@@ -2686,6 +2746,9 @@ def _store_extracted(session: dict, session_id: str, vocal_path: str, instrument
     session["status"] = "vocals_extracted"
     _update_txt_asset_headers(session)
     save_session(session_id)
+    # If the chart was already generated, refresh its game-ready song folder with
+    # the newly available stems and matching #VOCALS/#INSTRUMENTAL references.
+    song_autosave.schedule(session)
 
 
 async def _roformer_extraction(session: dict, session_id: str, send):
@@ -2939,19 +3002,11 @@ async def preview_audio(session_id: str, audio_type: str, request: Request):
             }
         )
 
-    # The whole file, with a name from artist/title for "Save as"
-    artist = session.get("artist", "").strip()
-    title_name = session.get("title", "").strip()
-    if artist and title_name:
-        base = f"{artist} - {title_name}"
-    elif title_name:
-        base = title_name
-    elif artist:
-        base = artist
-    else:
-        base = "Untitled Song"
-    suffix = " [VOC]" if audio_type == "vocals" else ""
-    return FileResponse(path, media_type=content_type, filename=base + suffix + ext,
+    # This route feeds HTML media elements. Don't mark whole-file responses as
+    # attachments: WebKit/GStreamer may make full and ranged requests for the
+    # same source, and an attachment disposition can turn a media response into
+    # a download. Export routes provide filenames when the user explicitly saves.
+    return FileResponse(path, media_type=content_type,
                         headers={'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store'})
 
 
@@ -4504,6 +4559,8 @@ def generate_lyrics_only(session_id: str):
             mp3_filename=f"{artist} - {title}{_audio_ext}",
             language2=session.get("language2"),
         )
+        # A generated chart is a draft until the user marks it done; the song keeps its tags
+        txt_content = carry_tags(txt_content, (session.get("result") or {}).get("ultrastar_content"), draft=True)
 
         timestamp = int(time.time())
         txt_filename = f"song_{timestamp}.txt"
@@ -4697,6 +4754,8 @@ def generate_ultrastar_files(session_id: str):
             mp3_filename=f"{artist} - {title}{_audio_ext}",
             language2=session.get("language2"),
         )
+        # A generated chart is a draft until the user marks it done; the song keeps its tags (docs/features/song-tags.md)
+        txt_content = carry_tags(txt_content, (session.get("result") or {}).get("ultrastar_content"), draft=True)
         
         # Determine pitch/alignment methods (from actual results)
         pitch_method = pitch_data.get("method", "PYIN")  # the engine that actually ran (FCPE, or PYIN as fallback)
@@ -4853,8 +4912,10 @@ async def _download_queued_song(session):
     session["original_audio"], session["filename"] = await asyncio.to_thread(download)
 
 
+# A finished chart goes to the songs folder as a draft (when one is set), without opening the song first
 processing_queue = ProcessingQueue(sessions, save_session, extract_vocals, lyrics_search,
-                                   submit_lyrics, generate_ultrastar_files, _download_queued_song)
+                                   submit_lyrics, generate_ultrastar_files, _download_queued_song,
+                                   song_autosave.schedule)
 
 
 @app.on_event("startup")
@@ -5047,7 +5108,8 @@ async def generate_empty(session_id: str):
         f"#GAP:{gap_ms}\n"
         f"#YEAR:{info.get('year', '')}\n"
     )
-    ultrastar_content = header + "E\n"
+    # A draft until the user marks it done, like every chart the app makes; the song keeps its tags
+    ultrastar_content = carry_tags(header + "E\n", (session.get("result") or {}).get("ultrastar_content"), draft=True)
 
     result = {
         "bpm": bpm,
@@ -5271,7 +5333,8 @@ async def save_editor_state(session_id: str, request: Request):
     # Extra headers from the editor (e.g. YOUTUBE, COVER, etc.)
     from services.duet import DUET_HEADERS, body_lines, header_lines, singer_names
     duet = any(n.get("singer") is not None for n in editor_notes)
-    standard_keys = {'TITLE', 'ARTIST', 'BPM', 'GAP', 'LANGUAGE', 'MP3'}
+    # #TAGS (tags and draft status) isn't the editor's: it's set through /api/song-tags and kept from the stored chart
+    standard_keys = {'TITLE', 'ARTIST', 'BPM', 'GAP', 'LANGUAGE', 'MP3', 'TAGS'}
     if duet:
         # Singer names as #P1/#P2 and #DUETSINGERP1/P2; no medley (off for duets in UltraStar Deluxe)
         standard_keys |= DUET_HEADERS | {'MEDLEYSTARTBEAT', 'MEDLEYENDBEAT'}
@@ -5285,11 +5348,15 @@ async def save_editor_state(session_id: str, request: Request):
         value = header.get('value', '')
         if key.upper() not in standard_keys:
             lines.append(f"#{key}:{value}")
+    if "extra_headers" in body:
+        # #GENRE, #YEAR, #EDITION, #CREATOR typed in the editor: the asset headers are rewritten from the session
+        from services.song_metadata import apply_metadata, editor_metadata
+        apply_metadata(session, editor_metadata(extra_headers))
 
     lines += body_lines(editor_notes)
 
     lines.append("E")
-    ultrastar_content = "\n".join(lines)
+    ultrastar_content = carry_tags("\n".join(lines), result.get("ultrastar_content"))
 
     # Update session result
     result["bpm"] = editor_bpm
@@ -5409,6 +5476,9 @@ async def backup_restore(session_id: str, ts: int):
     parsed = parse_ultrastar_file(txt_content)
     restored_bpm = float(parsed.get("bpm", result["bpm"]))
     restored_gap = int(float(parsed.get("gap", result["gap_ms"])))
+
+    # The song keeps its tags and draft status: they aren't part of a chart version (docs/features/song-tags.md)
+    txt_content = carry_tags(txt_content, result.get("ultrastar_content"))
 
     # Overwrite session result
     result["ultrastar_content"] = txt_content
@@ -6449,6 +6519,170 @@ async def download_zip(
 
 
 # ────────────────────────────────────────────────────────────
+# USDB: the song's chart from usdb.animux.de, offered when a processed song is first opened in the editor
+# ────────────────────────────────────────────────────────────
+from services import usdb as _usdb
+
+_usdb_clients = {}
+
+
+def _usdb_account_path():
+    return os.path.join(_DATA_DIR, "usdb-account.json")
+
+
+def _usdb_client() -> "_usdb.UsdbClient":
+    """The USDB session for the stored account (one, so it logs in once). Raises UsdbLoginError without an account."""
+    account = _usdb.read_account(_usdb_account_path())
+    if not account["username"] or not account["password"]:
+        raise _usdb.UsdbLoginError("Add your USDB account in Settings to look songs up on USDB.")
+    key = (account["username"], account["password"])
+    if key not in _usdb_clients:
+        _usdb_clients.clear()
+        _usdb_clients[key] = _usdb.UsdbClient(*key)
+    return _usdb_clients[key]
+
+
+@app.get("/api/usdb/account")
+async def get_usdb_account():
+    account = _usdb.read_account(_usdb_account_path())
+    return {"username": account["username"], "configured": bool(account["username"] and account["password"])}
+
+
+@app.post("/api/usdb/account")
+async def set_usdb_account(request: Request):
+    """Store the USDB login after USDB accepted it; an empty username removes it."""
+    _require_this_app(request)
+    body = await request.json()
+    username = str(body.get("username") or "").strip()
+    password = str(body.get("password") or "")
+    if username:
+        if not password:
+            raise HTTPException(status_code=400, detail="Enter your USDB password.")
+        try:
+            await asyncio.to_thread(_usdb.UsdbClient(username, password).login)
+        except _usdb.UsdbLoginError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except _usdb.UsdbError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    try:
+        _usdb.write_account(_usdb_account_path(), username, password)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Couldn't store the USDB account: {exc}") from exc
+    _usdb_clients.clear()
+    log_step("USDB", f"Account {'set' if username else 'removed'}")
+    return {"username": username, "configured": bool(username)}
+
+
+@app.post("/api/usdb/match/{session_id}")
+async def usdb_match(session_id: str, request: Request):
+    """USDB's charts of the session's song. Once per song unless `force`: imported charts and songs already looked up
+    are skipped. A song counts as looked up once USDB answered, so an offline first open tries again next time.
+
+    status: "ok" (with matches, best first), "skipped", "no_account", "login_failed" or "unavailable" (with message).
+    """
+    _require_this_app(request)
+    body = await request.json()
+    session = sessions.get(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not body.get("force") and (session.get("usdb_checked") or session.get("imported")):
+        return {"status": "skipped", "matches": []}
+    try:
+        client = _usdb_client()
+    except _usdb.UsdbLoginError:
+        return {"status": "no_account", "matches": []}
+    try:
+        matches = await asyncio.to_thread(_usdb.find_matches, client, session.get("artist") or "",
+                                          session.get("title") or "", bool(session.get("duet")))
+    except _usdb.UsdbLoginError as exc:
+        return {"status": "login_failed", "message": str(exc), "matches": []}
+    except _usdb.UsdbError as exc:
+        log_step("USDB", f"Session {session_id}: lookup failed: {exc}")
+        return {"status": "unavailable", "message": str(exc), "matches": []}
+    session["usdb_checked"] = True
+    save_session(session_id)
+    log_step("USDB", f"Session {session_id}: {len(matches)} chart(s) for '{session.get('artist')} - {session.get('title')}'")
+    return {"status": "ok", "matches": matches}
+
+
+@app.post("/api/usdb/apply/{session_id}")
+async def usdb_apply(session_id: str, request: Request):
+    """Replace the session's chart with USDB's chart `song_id`. The chart it replaces is kept as a backup."""
+    _require_this_app(request)
+    body = await request.json()
+    session = sessions.get(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    result = session.get("result")
+    if not result:
+        raise ServiceError("No generation result", "Run generation first")
+    try:
+        song_id = int(body.get("song_id"))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Choose a USDB song.") from exc
+    try:
+        content = await asyncio.to_thread(_usdb_client().chart, song_id)
+    except _usdb.UsdbLoginError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except _usdb.UsdbError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    txt_content, parsed = _prepare_chart(content)
+    # The song keeps its name in the app (files, song folder): USDB's spelling may differ
+    for key, field in (("ARTIST", "artist"), ("TITLE", "title")):
+        if session.get(field):
+            txt_content = _set_header(txt_content, key, session[field])
+    # The song keeps its tags (USDB's own are added); a published chart isn't one of the app's drafts
+    txt_content = carry_tags(txt_content, result.get("ultrastar_content"), draft=False, merge=True)
+
+    if result.get("ultrastar_content"):
+        _create_backup(SESSIONS_DIR, session_id, result["ultrastar_content"])
+
+    from services.ultrastar import timings_from_chart
+    syllable_timings = timings_from_chart(parsed, method="usdb")
+    txt_filename = f"song_{session_id}_{uuid.uuid4().hex[:8]}.txt"
+    with open(os.path.join(DOWNLOADS_DIR, txt_filename), "w", encoding="utf-8", newline="\r\n") as f:
+        f.write(txt_content)
+    for old in {result.get("txt_file"), result.get("corrected_txt_file")} - {None, txt_filename}:
+        _safe_unlink_download_name(old)
+
+    result.update({
+        "txt_file": txt_filename,
+        "corrected_txt_file": txt_filename,
+        "bpm": parsed["bpm"],
+        "gap_ms": int(parsed["gap"]),
+        "beat_phase_sec": 0.0,
+        "syllable_timings": syllable_timings,
+        "syllable_count": len(syllable_timings),
+        "ultrastar_content": txt_content,
+        "pitch_method": "usdb",
+        "alignment_method": "usdb",
+        "last_saved": time.time(),
+    })
+    if parsed["duet"]:
+        session["duet"] = parsed["duet"]
+    else:
+        session.pop("duet", None)
+    # The chart's video link when the song has none yet
+    from services.ultrastar import video_assets_from_headers
+    for key, value in video_assets_from_headers(parsed["headers"]).items():
+        if key == "youtube_url":
+            session.setdefault(key, value)
+    # The chart's credits when the song has none (the asset headers write them from the session)
+    for key, field in (("CREATOR", "creator"), ("GENRE", "genre"), ("YEAR", "year"), ("EDITION", "edition")):
+        if not (session.get(field) or "").strip() and (parsed["headers"].get(key) or "").strip():
+            session[field] = parsed["headers"][key].strip()
+    session["usdb_id"] = song_id
+    _delete_pitch_lines(session_id)   # drawn on the replaced chart's beat grid
+    _update_txt_asset_headers(session)   # also into result["ultrastar_content"]
+    save_session(session_id)
+    song_autosave.schedule(session)
+    log_step("USDB", f"Session {session_id}: chart replaced by USDB #{song_id} ({len(syllable_timings)} notes, "
+             f"BPM={parsed['bpm']}, GAP={int(parsed['gap'])}ms)")
+    return {"status": "ok", "song_id": song_id, "note_count": len(syllable_timings)}
+
+
+# ────────────────────────────────────────────────────────────
 # Reference comparison (learning from verified Ultrastar files)
 # ────────────────────────────────────────────────────────────
 @app.post("/api/reference/upload/{session_id}")
@@ -6618,6 +6852,16 @@ async def save_mic_trail(session_id: str, trail: str = Form(...), audio: UploadF
 
 
 if __name__ == "__main__":
+    if BROWSER_MODE:
+        if getattr(sys, 'frozen', False):
+            frontend_dir = Path(sys.executable).resolve().parent.parent / "frontend"
+        else:
+            frontend_dir = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+        if not (frontend_dir / "index.html").is_file():
+            sys.exit(f"Frontend build not found at {frontend_dir}. Run npm run build in frontend/ first.")
+        # Register after the API routes so media requests and exports reach their handlers.
+        app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+
     import uvicorn
 
     # Pre-load essentia (and its bundled libSDL-1.2.0.dylib) on the main thread

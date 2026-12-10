@@ -176,8 +176,11 @@ def format_for_download(content: str, include_vocals: bool = True, include_instr
 def format_for_usdb(content: str, youtube_id: Optional[str]) -> str:
     """The downloaded .txt for uploading to USDB. It differs from the file for the game only where USDB's tools need it:
     `#VIDEO` holds the YouTube id (`v=…`, the one thing USDB Syncer finds the video by) instead of a file name, no
-    `#YOUTUBE`, no vocals and instrumental files. A duet has its singers in the tags and [DUET] in the title."""
+    `#YOUTUBE`, no vocals and instrumental files. A duet has its singers in the tags and [DUET] in the title. The draft
+    status is the user's own (services/song_tags.py): `#TAGS` keeps their tags without `Draft`."""
     from services.duet import DUET_HEADERS, is_duet, singer_names
+    from services.song_tags import without_draft
+    content = without_draft(content)
     headers = {ln[1:].partition(':')[0].upper(): ln[1:].partition(':')[2].strip()
                for ln in content.splitlines() if ln.startswith('#')}
     tags = [f"v={youtube_id}"] if youtube_id else []
@@ -257,6 +260,28 @@ def to_midi_pitches(content: str) -> tuple:
         m = _NOTE_LINE.match(line)
         lines.append(f"{m.group(1)}{int(m.group(2)) + MIDI_C4}{m.group(3)}" if m else line)
     return "\n".join(lines), True
+
+
+def timings_from_chart(parsed: dict, method: str = "imported") -> list:
+    """An existing chart's notes (`parse_ultrastar_file`) as the app's syllable timings, in seconds. A duet's notes
+    sung by both are in both tracks: once here."""
+    bpm, gap_sec = parsed["bpm"], int(parsed["gap"]) / 1000.0   # the GAP in whole ms, as the session keeps it
+    first_track = {(n["start_beat"], n["duration"], n["pitch"], n["syllable"])
+                   for n in parsed["notes"] if n.get("singer") == 1}
+    timings = []
+    for note in parsed["notes"]:
+        if note.get("singer") == 2 and (note["start_beat"], note["duration"], note["pitch"], note["syllable"]) in first_track:
+            continue
+        timings.append({
+            "syllable": note["syllable"],
+            "start": round(gap_sec + note["start_beat"] * 15.0 / bpm, 4),
+            "end": round(gap_sec + (note["start_beat"] + note["duration"]) * 15.0 / bpm, 4),
+            "midi_note": note["pitch"],
+            "confidence": 1.0,
+            "method": method,
+            "is_rap": note.get("is_rap", False),
+        })
+    return timings
 
 
 def language_header(language: str, language2: Optional[str] = None) -> str:

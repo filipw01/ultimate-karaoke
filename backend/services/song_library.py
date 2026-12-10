@@ -7,11 +7,25 @@ import shutil
 import tempfile
 from pathlib import Path, PureWindowsPath
 
+from services.song_tags import parse_tags
+
 AUDIO_TYPES = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac", ".mp4", ".webm"}
 
 
 def decode_chart(data: bytes) -> str:
-    """Older song packs often use Windows-1252."""
+    """Decode common UltraStar chart encodings, including UTF-16 exports."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16")
+    # Some Windows tools emit UTF-16 without a BOM. UltraStar headers are
+    # mostly ASCII, so alternating NUL bytes reliably identify its byte order.
+    sample = data[:256]
+    if len(sample) >= 4:
+        even_nuls = sample[0::2].count(0)
+        odd_nuls = sample[1::2].count(0)
+        if odd_nuls > len(sample) // 8:
+            return data.decode("utf-16-le")
+        if even_nuls > len(sample) // 8:
+            return data.decode("utf-16-be")
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -69,8 +83,19 @@ def list_charts(folder: str) -> list:
             except OSError:
                 continue
             if headers:
-                charts.append({"chart": path.relative_to(root).as_posix(), "artist": headers.get("ARTIST", ""),
-                               "title": headers.get("TITLE") or path.stem})
+                charts.append({
+                    "chart": path.relative_to(root).as_posix(),
+                    "artist": headers.get("ARTIST", ""),
+                    "title": headers.get("TITLE") or path.stem,
+                    "creator": headers.get("CREATOR", ""),
+                    "year": headers.get("YEAR", ""),
+                    "language": headers.get("LANGUAGE", ""),
+                    "genre": headers.get("GENRE", ""),
+                    "edition": headers.get("EDITION", ""),
+                    "bpm": headers.get("BPM", ""),
+                    "gap": headers.get("GAP", ""),
+                    **parse_tags(headers.get("TAGS")),   # {"tags": [...], "draft": bool}
+                })
     return sorted(charts, key=lambda row: (row["artist"].casefold(), row["title"].casefold(), row["chart"]))
 
 

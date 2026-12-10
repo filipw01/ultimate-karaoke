@@ -1,6 +1,6 @@
 # Architecture Overview
 
-> **Status:** Current · **Last updated:** 2026-10-19
+> **Status:** Current · **Last updated:** 2026-12-10
 
 ## Components
 
@@ -43,6 +43,7 @@ See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the backend sta
 | `services/lyrics_search.py` | Lyrics from LRCLIB |
 | `services/melisma.py` | Splits long syllables into `~` notes where the pitch moves |
 | `services/youtube.py` | YouTube links: video details and audio download through yt-dlp |
+| `services/youtube_preview.py` | Plays a YouTube result before it is chosen: relays a small video file to the player, with ranges |
 | `services/download_tools.py` | Downloads and updates yt-dlp and QuickJS on first use |
 | `services/alignment_whisper.py` | Syllable timing from WhisperX word/char timestamps (current primary aligner) |
 | `services/alignment.py` | Energy-based fallback aligner |
@@ -70,7 +71,9 @@ On Windows the app data lives in `%APPDATA%\com.ultrastar.creator`.
    separates the vocals.
 2. **Lyrics** (Step 2): WhisperX transcribes the vocals as a suggestion; the user corrects and hyphenates. Whisper
    word/char timestamps are stored in the session (`whisper_words`, `whisper_chars`).
-3. **Generate** (Step 3): BPM → pitch → alignment → `.txt` / MIDI / summary, stored in `session["result"]`.
+3. **Generate** (Step 3): BPM → pitch → alignment → `.txt` / MIDI / summary, stored in `session["result"]`. The
+   chart is a draft (`#TAGS:Draft`) until the user marks it done ([Song tags and drafts](../features/song-tags.md)).
+   A song from the processing queue is written to the Songs folder at this point.
 4. **Edit** (final step): the editor saves notes and metadata to the session. If a Songs folder is configured,
    the sidecar writes a game-ready song folder and prepares the video in the background.
 

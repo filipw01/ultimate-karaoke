@@ -5,6 +5,7 @@ import time
 
 from services.hyphenation import hyphenate_lyrics
 from services.lyrics_sources import merge
+from services.song_tags import song_tags
 
 
 ACTIVE = {'waiting', 'downloading', 'separating', 'lyrics', 'generating'}
@@ -15,7 +16,7 @@ def queue_active(session):
 
 
 class ProcessingQueue:
-    def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None):
+    def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None, publish=None):
         self.sessions = sessions
         self.save = save
         self.separate = separate
@@ -23,6 +24,9 @@ class ProcessingQueue:
         self.submit = submit
         self.generate = generate
         self.download = download
+        # Called with each song whose chart is ready: the songs-folder autosave, which writes it game-ready (as a draft)
+        # when a songs folder is set, instead of waiting until the song is opened.
+        self.publish = publish
         self.worker = None
 
     def enqueue(self, session, filename, language):
@@ -58,6 +62,9 @@ class ProcessingQueue:
             except Exception as exc:
                 message = getattr(exc, 'detail', '') or str(exc) or type(exc).__name__
                 self._set_state(session, 'failed', str(message))
+            else:
+                if self.publish:
+                    self.publish(session)
 
     async def _process(self, session):
         sid = session['id']
@@ -94,7 +101,9 @@ class ProcessingQueue:
             if item:
                 result = session.get('result')
                 row = {**item, 'id': session['id'], 'artist': session.get('artist'), 'title': session.get('title'),
-                       'alignment': (result or {}).get('alignment_method'), 'progress': session.get('generation_progress')}
+                       'alignment': (result or {}).get('alignment_method'), 'progress': session.get('generation_progress'),
+                       **song_tags((result or {}).get('ultrastar_content') or ''),   # tags, draft
+                       'song_path': (session.get('song_output') or {}).get('path')}   # the autosaved chart
                 # The worker may have failed before the user completed the chart manually.
                 if row['state'] == 'failed' and result is not None:
                     row['state'] = 'ready'

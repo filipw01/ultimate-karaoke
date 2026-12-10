@@ -1,6 +1,6 @@
 # Ultrastar Grid, Beats & GAP — Domain Knowledge
 
-> **Status:** Current · **Last updated:** 2026-10-27
+> **Status:** Current · **Last updated:** 2026-12-09
 
 ## Ultrastar Beat System
 
@@ -68,14 +68,16 @@ of the app added a `-` to mid-word syllables: `strip_added_hyphens` removes them
 by a chart where mid-word syllables without one are at most half as many as those with one (38 of USDB's 28,868 charts).
 
 **Where it goes.** Set the Songs folder in Settings. The editor publishes an `Artist - Title/` subfolder for each
-song. The sidecar writes the chart atomically and updates its media references to the files in that folder.
+song; the processing queue publishes a song as soon as its chart is generated. The sidecar writes the chart atomically
+and updates its media references to the files in that folder.
 Video preparation runs independently of chart saves. An existing unrelated folder with the same name is left intact.
 
 **The USDB `.txt`** (`format_for_usdb`) differs only where USDB's tools need it. `#VIDEO` can't serve both: a game needs
 the video's file name there, while USDB Syncer and Tune Studio find the video by the tag `v=<YouTube id>` and ignore a
 file name and `#YOUTUBE`. So the upload file has `#VIDEO:v=<id>`, no `#YOUTUBE`, no vocals or instrumental files, and a
-duet has its singers as `p1=`/`p2=` in the tags and [DUET] in the title, and a `#VIDEOGAP` of 0 is left out. It isn't put
-in the ZIP or the folder: a game would probably list the song twice.
+duet has its singers as `p1=`/`p2=` in the tags and [DUET] in the title, and a `#VIDEOGAP` of 0 is left out. `#TAGS`
+keeps the user's tags without `Draft`, the app's own draft status ([Song tags and drafts](../features/song-tags.md));
+the game files keep it. It isn't put in the ZIP or the folder: a game would probably list the song twice.
 
 USDB reviews uploads by hand. A reviewed chart (Fire Lake, 2026-11) came back with `#VIDEO:v=<id>,co=<cover URL>`, no
 `#YOUTUBE` or zero `#VIDEOGAP`, its `-` removed, and word spaces and lyrics corrected. Its pitches stayed as uploaded, so

@@ -1,11 +1,11 @@
 # Features
 
-> **Status:** Current · **Last updated:** 2026-11-06
+> **Status:** Current · **Last updated:** 2026-12-10
 
 What the app can do, in full. The short version is in the [README](../../README.md).
 
 ## AI Pipeline
-- **Processing queue** — on Home, choose **Process a queue of songs**. Select the lyrics language to add local audio files with artist and title tags or names like `Artist - Title.mp3`. To queue a YouTube song, search or paste its link, then confirm the artist, title and language. The queue downloads the audio in the background. The app processes one song at a time and saves each chart for review. A failed song stays available for manual editing while the queue continues.
+- **Processing queue** — on Home, choose **Process a queue of songs**. Select the lyrics language to add local audio files with artist and title tags or names like `Artist - Title.mp3`. To queue a YouTube song, search or paste its link, then confirm the artist, title and language. The queue downloads the audio in the background. The app processes one song at a time and saves each chart for review; with a Songs folder set, each finished chart is saved there at once, game-ready and marked as a draft. A failed song stays available for manual editing while the queue continues.
 - **Vocal separation** — Demucs v4, or optionally Mel-Band RoFormer, which is slower but much cleaner where voices overlap
 - **Forced alignment** — aligns your lyrics directly to the vocals, in every script, with a model tuned for singing
 - **Notes** — a note model (GAME) and neural pitch detection (FCPE) find each syllable's pitch; octave errors are checked against repeated lines
@@ -36,6 +36,7 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Downbeat alignment** — independent measure grid offset stored as `#DOWNBEATOFFSET` header
 - **Metronome** — accent clicks aligned to the downbeat for timing reference
 - **Extra headers** — YOUTUBE, COVER, GENRE and other Ultrastar tags
+- **Draft or done, and tags** — a chart the app generated is a **Draft** until you click **Mark as done**; **Tags** such as Christmas, with suggestions from your other songs. Both are saved in the song's `#TAGS` (see [Song tags and drafts](song-tags.md))
 - **Context menus** — right-click on notes or empty space for quick actions
 
 ## Playback & Audio
@@ -65,10 +66,12 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Song library** — choose your UltraStar songs folder on Home, then search its subfolders by artist, title or filename. Opening a chart copies its mix, vocals, instrumental, artwork and video into an editing session when those files are present. Select it again to resume your edits. If a session audio copy is missing, the app recovers it from the songs folder when available. Autosaved song folders include the chart’s local media.
 - **Session persistence** — projects survive server restarts
 - **Import** — existing charts with their duets, video link and notes kept; USDB's pitches are converted automatically
-- **YouTube import** — search for a recording or paste its link to get audio, artist, title and language from the video
+- **Drafts and tags on Home** — recent projects and the queue show drafts and tags; the song library has a Tags column and shows only drafts or one tag on request
+- **USDB lookup** — the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
+- **YouTube import** — search for a recording or paste its link to get audio, artist, title and language from the video. Click a result's poster to watch and hear it in the app before choosing it, or open it on YouTube
 
 ## Song files
-- **Autosave** — choose a Songs folder in Settings. Opening the editor creates a game-ready folder for the song and subsequent edits update its `.txt`. The output stays in its assigned folder.
+- **Autosave** — choose a Songs folder in Settings. Opening the editor, or the processing queue finishing a song's chart, creates a game-ready folder for the song and subsequent edits update its `.txt`. The output stays in its assigned folder.
 - **Audio and artwork** — the mix, available stems, cover and background are saved alongside the chart with matching file references. Choose MP3 or Ogg Vorbis in Settings.
 - **Music video** — a local or linked video is included by default. When neither is available, the app looks up a matching YouTube video and adds it in the background. Set a link, adjust its offset, or turn off video in **Song files**.
 - **Video quality** — choose a maximum resolution of 360p, 480p, 720p or 1080p in Settings. The default is 720p.

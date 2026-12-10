@@ -1,7 +1,6 @@
 <script>
   import { createEventDispatcher, onMount } from 'svelte';
-  import { open } from '@tauri-apps/plugin-dialog';
-  import { getSongSettings, inTauriApp, saveSongSettings } from '../services/api.js';
+  import { getSongSettings, saveSongSettings, getUsdbAccount, setUsdbAccount } from '../services/api.js';
   import { songSettingsRevision } from '../stores/appStore.js';
 
   const dispatch = createEventDispatcher();
@@ -9,18 +8,29 @@
   let settings = null;
   let error = '';
   let saving = false;
+  // USDB account: charts found on usdb.animux.de are offered when a processed song is first opened
+  let usdb = null;
+  let usdbUser = '';
+  let usdbPassword = '';
+  let usdbError = '';
+  let usdbBusy = false;
 
   onMount(async () => {
     dialog.showModal();
     try { settings = await getSongSettings(); }
     catch (e) { error = e.message; }
+    try { usdb = await getUsdbAccount(); usdbUser = usdb.username; }
+    catch (e) { usdbError = e.message; }
   });
 
-  async function chooseFolder() {
+  async function saveUsdb(username, password) {
+    usdbBusy = true;
+    usdbError = '';
     try {
-      const path = await open({ directory: true, title: 'Choose your songs folder', defaultPath: settings.folder || undefined });
-      if (path) settings.folder = path;
-    } catch (e) { error = e.message; }
+      usdb = await setUsdbAccount(username, password);
+      usdbPassword = '';
+    } catch (e) { usdbError = e.message.replace(/^API error \d+: /, ''); }
+    finally { usdbBusy = false; }
   }
 
   async function save() {
@@ -40,8 +50,7 @@
   {#if error}<p role="alert">{error}</p>{/if}
   {#if settings}
     <form on:submit|preventDefault={save}>
-      <label>Songs folder <input bind:value={settings.folder} readonly={inTauriApp} placeholder="Choose a folder for autosaved songs" /></label>
-      {#if inTauriApp}<button type="button" on:click={chooseFolder}>Choose folder…</button>{/if}
+      <label>Songs library folder <input value={settings.folder} readonly placeholder="Choose a folder in Song library" /></label>
       <label>Preferred video quality
         <select bind:value={settings.video_height}>
           <option value={360}>360p</option>
@@ -64,6 +73,26 @@
   {:else}
     <button on:click={() => dialog.close()}>Close</button>
   {/if}
+  {#if usdb}
+    <form class="usdb" on:submit|preventDefault={() => saveUsdb(usdbUser.trim(), usdbPassword)}>
+      <h3>USDB account</h3>
+      <small>Looks the song up on usdb.animux.de
+        the first time a processed song opens in the editor, and offers its chart.</small>
+      {#if usdbError}<p role="alert">{usdbError}</p>{/if}
+      {#if usdb.configured}
+        <div class="signed-in">
+          <span>Signed in as <strong>{usdb.username}</strong></span>
+          <button type="button" disabled={usdbBusy} on:click={() => saveUsdb('', '')}>Sign out</button>
+        </div>
+      {:else}
+        <label>Username <input bind:value={usdbUser} autocomplete="username" /></label>
+        <label>Password <input type="password" bind:value={usdbPassword} autocomplete="current-password" /></label>
+        <div class="actions">
+          <button disabled={usdbBusy || !usdbUser.trim() || !usdbPassword}>{usdbBusy ? 'Signing in…' : 'Sign in to USDB'}</button>
+        </div>
+      {/if}
+    </form>
+  {/if}
 </dialog>
 
 <style>
@@ -76,4 +105,8 @@
   button { cursor: pointer; }
   .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .5rem; }
   p { color: #ffaba2; }
+  .usdb { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #364153; }
+  h3 { margin: 0; font-size: 1rem; }
+  small { color: #94a3b8; }
+  .signed-in { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 </style>
