@@ -386,6 +386,10 @@ export interface QueueItem extends TagsAndDraft {
   progress: GenerationProgress | null;
   /** The chart in the songs folder. */
   song_path: string | null;
+  /** The library song's chart it was opened from (absolute path). */
+  library_chart: string | null;
+  /** Why the chart couldn't be written to the song's folder. The state stays "ready"; null again after a save that worked. */
+  autosave_error: string | null;
 }
 
 export interface RetryRequest {
