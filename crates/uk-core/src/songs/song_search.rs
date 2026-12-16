@@ -1,0 +1,223 @@
+use std::sync::OnceLock;
+
+use super::Song;
+use crate::casing::{is_letter_or_digit, is_non_spacing_mark, lower};
+
+/// The library search, forgiving the way people type:
+///
+/// 1. accents and special letters do not matter — "beyonce" finds "Beyoncé", "motorhead" "Motörhead", "strasse"
+///    "Straße";
+/// 2. punctuation does not matter — "dont" finds "Don't", "acdc" "AC/DC"; "&" and "and" are the same;
+/// 3. every typed word only has to appear somewhere in title or artist, in any order — "queen bohemian";
+/// 4. [`matches_similar`](Self::matches_similar) also forgives typos: one per word from 4 letters, two from 8
+///    ("bohemain"). The library adds those matches only when the plain search finds few songs.
+///
+/// The songbook page (songbook.html) runs the same rules on the guests' phones.
+#[derive(Debug, Clone)]
+pub struct SongSearch {
+    tokens: Vec<Token>,
+}
+
+#[derive(Debug, Clone)]
+struct Token {
+    text: String,
+    chars: Vec<char>,
+}
+
+impl SongSearch {
+    pub fn new(query: &str) -> Self {
+        let tokens = words(&fold(query)).map(|w| Token { text: w.to_owned(), chars: w.chars().collect() }).collect();
+        Self { tokens }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tokens.is_empty()
+    }
+
+    /// Every typed word appears in title or artist (accents, punctuation and order ignored).
+    pub fn matches(&self, song: &Song) -> bool {
+        self.is_empty() || song.search_key.with(song, |key| self.tokens.iter().all(|t| key.compact.contains(&t.text)))
+    }
+
+    /// Like [`matches`](Self::matches), but each word may also be a word of the song with a typo or two.
+    pub fn matches_similar(&self, song: &Song) -> bool {
+        self.is_empty()
+            || song.search_key.with(song, |key| {
+                self.tokens.iter().all(|t| key.compact.contains(&t.text) || key.words.iter().any(|w| is_close(&t.chars, w)))
+            })
+    }
+}
+
+/// Typos a word may have: none up to 3 letters (else "love" finds "live"), one from 4, two from 8.
+pub fn allowed_typos(length: usize) -> usize {
+    match length {
+        8.. => 2,
+        4.. => 1,
+        _ => 0,
+    }
+}
+
+/// The typed word against a word of the song — or its beginning, while the DJ is still typing it.
+fn is_close(typed: &[char], word: &[char]) -> bool {
+    let allowed = allowed_typos(typed.len());
+    allowed > 0
+        && (char_distance(typed, word, allowed) <= allowed
+            || (word.len() > typed.len() && char_distance(typed, &word[..typed.len()], allowed) <= allowed))
+}
+
+/// Letters to their plain form, in lower case: accents dropped (é → e, ö → o, ñ → n), letters without a plain form
+/// spelled out (ß → ss, æ → ae, ø → o), "&" → " and "; anything else that is not a letter or digit → a space. Other
+/// scripts (Cyrillic, Japanese …) stay as they are.
+pub fn fold(text: &str) -> String {
+    let mut folded = String::with_capacity(text.len());
+    for c in text.chars() {
+        // Accents that come as a separate mark (decomposed text) are dropped.
+        if is_non_spacing_mark(c) {
+            continue;
+        }
+
+        let lower = lower(c);
+        match lower {
+            'a'..='z' | '0'..='9' => folded.push(lower),
+            'ß' => folded.push_str("ss"),
+            'æ' => folded.push_str("ae"),
+            'œ' => folded.push_str("oe"),
+            'ø' => folded.push('o'),
+            'ł' => folded.push('l'),
+            'đ' | 'ð' => folded.push('d'),
+            'þ' => folded.push_str("th"),
+            'ı' | 'İ' => folded.push('i'),
+            '&' => folded.push_str(" and "),
+            // Apostrophes join: "don't" is one word, "dont".
+            '\'' | '’' | '`' | '´' => {}
+            _ => folded.push(match plain_letter(lower) {
+                Some(plain) => plain,
+                // .NET sees characters beyond U+FFFF (emoji, 𝄞) as two halves, neither of them a letter.
+                None if lower <= '\u{ffff}' && is_letter_or_digit(lower) => lower,
+                None => ' ',
+            }),
+        }
+    }
+
+    folded
+}
+
+fn plain_letter(c: char) -> Option<char> {
+    if c.is_ascii() {
+        return None;
+    }
+
+    ACCENTED_LETTERS.iter().find(|(_, accented)| accented.contains(c)).map(|(plain, _)| *plain)
+}
+
+/// Accented Latin letters (Latin-1, Latin Extended-A/B, Vietnamese) by their plain letter.
+const ACCENTED_LETTERS: [(char, &str); 25] = [
+    ('a', "àáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ"),
+    ('b', "ḃḅḇ"),
+    ('c', "çćĉċčḉ"),
+    ('d', "ďḋḍḏḑḓ"),
+    ('e', "èéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ"),
+    ('f', "ḟ"),
+    ('g', "ĝğġģǧǵḡ"),
+    ('h', "ĥȟḣḥḧḩḫẖ"),
+    ('i', "ìíîïĩīĭįǐȉȋḭḯỉị"),
+    ('j', "ĵǰ"),
+    ('k', "ķǩḱḳḵ"),
+    ('l', "ĺļľḷḹḻḽ"),
+    ('m', "ḿṁṃ"),
+    ('n', "ñńņňǹṅṇṉṋ"),
+    ('o', "òóôõöōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ"),
+    ('p', "ṕṗ"),
+    ('r', "ŕŗřȑȓṙṛṝṟ"),
+    ('s', "śŝşšșṡṣṥṧṩ"),
+    ('t', "ţťțṫṭṯṱẗ"),
+    ('u', "ùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự"),
+    ('v', "ṽṿ"),
+    ('w', "ŵẁẃẅẇẉẘ"),
+    ('x', "ẋẍ"),
+    ('y', "ýÿŷȳẏẙỳỵỷỹ"),
+    ('z', "źżžẑẓẕ"),
+];
+
+fn words(folded: &str) -> impl Iterator<Item = &str> {
+    folded.split(' ').filter(|w| !w.is_empty())
+}
+
+#[derive(Debug, Clone)]
+struct SearchKey {
+    title: String,
+    artist: String,
+    /// Letters and digits only: "AC/DC" → "acdc", so "acdc" and "ac dc" both find it.
+    compact: String,
+    words: Vec<Vec<char>>,
+}
+
+impl SearchKey {
+    fn of(song: &Song) -> Self {
+        let folded = fold(&format!("{} {}", song.title, song.artist));
+        Self {
+            title: song.title.clone(),
+            artist: song.artist.clone(),
+            compact: folded.chars().filter(|&c| c != ' ').collect(),
+            words: words(&folded).map(|w| w.chars().collect()).collect(),
+        }
+    }
+}
+
+/// A song's title and artist prepared for the search, computed once. It notices when the song got another title or
+/// artist after that, so it can be copied along with the song.
+#[derive(Debug, Clone, Default)]
+pub struct SearchKeyCache(OnceLock<Box<SearchKey>>);
+
+impl SearchKeyCache {
+    fn with<T>(&self, song: &Song, use_key: impl FnOnce(&SearchKey) -> T) -> T {
+        let key = self.0.get_or_init(|| Box::new(SearchKey::of(song)));
+        if key.title == song.title && key.artist == song.artist { use_key(key) } else { use_key(&SearchKey::of(song)) }
+    }
+}
+
+/// Never a difference between two songs.
+impl PartialEq for SearchKeyCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// Typing distance (optimal string alignment: a wrong, missing or extra letter, or two swapped ones, is one step),
+/// giving up beyond `max`.
+pub fn distance(a: &str, b: &str, max: usize) -> usize {
+    char_distance(&a.chars().collect::<Vec<_>>(), &b.chars().collect::<Vec<_>>(), max)
+}
+
+fn char_distance(a: &[char], b: &[char], max: usize) -> usize {
+    if a.len().abs_diff(b.len()) > max {
+        return max + 1;
+    }
+
+    let mut before = vec![0; b.len() + 1];
+    let mut previous: Vec<usize> = (0..=b.len()).collect();
+    let mut current = vec![0; b.len() + 1];
+    for i in 1..=a.len() {
+        current[0] = i;
+        let mut row_min = i;
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut d = (previous[j] + 1).min(current[j - 1] + 1).min(previous[j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d = d.min(before[j - 2] + 1);
+            }
+
+            current[j] = d;
+            row_min = row_min.min(d);
+        }
+
+        if row_min > max {
+            return max + 1;
+        }
+
+        std::mem::swap(&mut before, &mut previous);
+        std::mem::swap(&mut previous, &mut current);
+    }
+
+    previous[b.len()]
+}
