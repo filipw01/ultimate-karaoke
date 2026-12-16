@@ -1,0 +1,156 @@
+import { Match, Show, Switch, createSignal } from "solid-js";
+import { setShortcutsOpen, tip } from "../app-state";
+import { addFolder } from "../panels/sources";
+import { number, t } from "../texts";
+import { Dropdown } from "../ui/controls";
+import { Icon } from "../ui/icon";
+import type { LibraryQuery, RatingFilter } from "../bindings";
+import { NO_FILTERS, hasFilters, listOptions, ratingOptions, sourceIdsOf, sourceOptions, tagOptions } from "./filters";
+import { changeQuery, query, result, scanning, select, songAt, sources } from "./state";
+import { SongTable } from "./table";
+
+export const SEARCH_ID = "search";
+
+/** Search and filters, in the top bar. */
+export function LibraryBar() {
+  const filters = () => result()?.filters;
+  // The chosen entry of the source filter; the query has only its source ids
+  const [source, setSource] = createSignal("");
+  const sourceShown = () => (query().sourceIds === null ? "" : source());
+
+  const set = (change: Partial<LibraryQuery>) => void changeQuery(change);
+  const onSearchKey = (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "ArrowDown" || event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      const field = event.currentTarget;
+      // The answer to the last letter may be on its way
+      void changeQuery({}).then(() => {
+        select(songAt(0)?.id);
+        field.blur();
+      });
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      if (query().search) set({ search: "" });
+      else event.currentTarget.blur();
+    }
+  };
+
+  return (
+    <>
+      <div class="search">
+        <input
+          id={SEARCH_ID}
+          class="text"
+          placeholder={t("library.search_title_artist")}
+          spellcheck={false}
+          autocomplete="off"
+          value={query().search}
+          onInput={(event) => set({ search: event.currentTarget.value })}
+          onKeyDown={onSearchKey}
+        />
+        <Show when={query().search}>
+          <button type="button" class="icon-button" title={tip(t("library.clear_search"))} onClick={() => set({ search: "" })}>
+            <Icon name="close" class="md" />
+          </button>
+        </Show>
+      </div>
+      <Show when={filters()}>
+        {(filters) => (
+          <>
+            <Dropdown
+              isFilter
+              width="132px"
+              options={ratingOptions(filters(), t)}
+              value={query().rating ?? ""}
+              tip={t("library.popularity_usdb_100_499")}
+              change={(value) => set({ rating: (value || null) as RatingFilter | null })}
+            />
+            <Dropdown
+              isFilter
+              width="132px"
+              options={listOptions(t("library.filter_language"), filters().languageTotal, filters().languages)}
+              value={query().language ?? ""}
+              tip={t("library.language")}
+              change={(value) => set({ language: value || null })}
+            />
+            <Dropdown
+              isFilter
+              width="132px"
+              options={listOptions(t("library.filter_genre"), filters().genreTotal, filters().genres)}
+              value={query().genre ?? ""}
+              tip={t("library.genre")}
+              change={(value) => set({ genre: value || null })}
+            />
+            <Show when={filters().tags.length > 0 || query().tag}>
+              <Dropdown
+                isFilter
+                width="120px"
+                options={tagOptions(filters(), t)}
+                value={query().tag ?? ""}
+                tip={t("library.tags_filter_tip")}
+                change={(value) => set({ tag: value || null })}
+              />
+            </Show>
+            <Dropdown
+              isFilter
+              width="148px"
+              options={sourceOptions(filters(), sources(), t)}
+              value={sourceShown()}
+              tip={t("library.song_source")}
+              change={(value) => {
+                setSource(value);
+                set({ sourceIds: sourceIdsOf(value, sources()) });
+              }}
+            />
+          </>
+        )}
+      </Show>
+      <button
+        type="button"
+        class="icon-button"
+        disabled={!hasFilters(query())}
+        title={tip(t("library.clear_search_filters_rating"))}
+        onClick={() => set(NO_FILTERS)}
+      >
+        <Icon name="filterOff" class="md" />
+      </button>
+    </>
+  );
+}
+
+export function Library() {
+  return (
+    <div class="library">
+      <div style={{ position: "relative", display: "grid", "min-height": 0 }}>
+        <SongTable />
+        <Show when={result()?.order.length === 0}>
+          <div class="empty">
+            <Switch fallback={<p>{t("app.no_match")}</p>}>
+              <Match when={scanning()}>{(scan) => <p>{t("sources.scanning", scan().songs, scan().files)}</p>}</Match>
+              <Match when={sources().length === 0}>
+                <p>{t("library.no_songs_yet_add")}</p>
+                <button type="button" class="button go" onClick={() => void addFolder()}>
+                  <Icon name="addFolder" class="md" />
+                  {t("sources.add_folder")}
+                </button>
+              </Match>
+            </Switch>
+          </div>
+        </Show>
+      </div>
+      <div class="status-bar">
+        <span class="muted">
+          {number(result()?.order.length ?? 0)} / {number(result()?.total ?? 0)}
+          {t("library.songs")}
+        </span>
+        <Show when={scanning()}>{(scan) => <span class="muted">{t("sources.scanning", scan().songs, scan().files)}</span>}</Show>
+        <button type="button" class="button plain" onClick={() => setShortcutsOpen(true)}>
+          <Icon name="keyboard" class="md" />
+          {t("shortcuts.button")}
+        </button>
+      </div>
+    </div>
+  );
+}

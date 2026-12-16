@@ -1,0 +1,169 @@
+import { For, Show, onSettled } from "solid-js";
+import { type PanelName, mode, notYet, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
+import { Creator } from "./creator/creator";
+import { Details } from "./library/details";
+import { Library, LibraryBar, SEARCH_ID } from "./library/library";
+import { SongMenu } from "./library/menu";
+import { changeMark, detailsId, markOf, menu, openDetails, result, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
+import { moved } from "./library/window";
+import { LayoutPanel } from "./panels/layout";
+import { SettingsPanel } from "./panels/settings";
+import { Shortcuts } from "./panels/shortcuts";
+import { SourcesPanel } from "./panels/sources";
+import { type Action, type Focus, actionOf } from "./shortcuts";
+import { type TextKey, t } from "./texts";
+import { Icon, type IconName } from "./ui/icon";
+import { Toasts } from "./ui/toasts";
+
+/** In the order of the keys 1 to 7. Without a panel: not built yet. */
+const SIDEBAR: { icon: IconName; label: TextKey; panel?: PanelName }[] = [
+  { icon: "table", label: "panel.Layout", panel: "Layout" },
+  { icon: "songs", label: "panel.Sources", panel: "Sources" },
+  { icon: "speaker", label: "panel.AudioOutput" },
+  { icon: "mic", label: "panel.AudioInput" },
+  { icon: "tv", label: "panel.Displays" },
+  { icon: "phone", label: "panel.Songbook" },
+  { icon: "settings", label: "panel.Settings", panel: "Settings" },
+];
+
+export function App() {
+  onSettled(() => {
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  return (
+    <div class="app">
+      <nav class="sidebar">
+        <button type="button" title={tip(`${t("shortcuts.game_player")} (G) – ${t("app.not_yet")}`)} disabled>
+          <Icon name="playCircle" />
+        </button>
+        <For each={SIDEBAR}>
+          {(item, index) => (
+            <button
+              type="button"
+              aria-label={t(item.label)}
+              aria-expanded={item.panel && panel() === item.panel ? "true" : "false"}
+              disabled={!item.panel}
+              title={tip(`${t(item.label)} (${index() + 1})${item.panel ? "" : ` – ${t("app.not_yet")}`}`)}
+              onClick={() => item.panel && togglePanel(item.panel)}
+            >
+              <Icon name={item.icon} />
+            </button>
+          )}
+        </For>
+      </nav>
+
+      <header class="top-bar">
+        <Show when={mode() === "dj"} fallback={<span class="title">{t("mode.creator")}</span>}>
+          <LibraryBar />
+        </Show>
+      </header>
+      <div class="mode-bar">
+        <div class="segments">
+          <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => setMode("dj")}>
+            {t("mode.dj")}
+          </button>
+          <button type="button" aria-pressed={mode() === "creator" ? "true" : "false"} onClick={() => setMode("creator")}>
+            {t("mode.creator")}
+          </button>
+        </div>
+      </div>
+
+      <main class="main">
+        {/* Both stay: the library keeps its place while the Creator is open */}
+        <div style={{ display: mode() === "dj" ? "contents" : "none" }}>
+          <Library />
+        </div>
+        <Show when={mode() === "creator"}>
+          <Creator />
+        </Show>
+      </main>
+
+      <aside class="right-panel">
+        <span class="label">{t("preview.preview_player")}</span>
+        <div class="preview-picture">{t("app.not_yet")}</div>
+        <div class="row-of-buttons">
+          <button type="button" class="button" disabled>
+            <Icon name="queue" class="md" />
+            {t("preview.queue")}
+          </button>
+          <button type="button" class="button go" disabled>
+            <Icon name="playCircle" class="md" />
+            {t("preview.load")}
+          </button>
+        </div>
+        <span class="label">{t("queue.queue_title", 0)}</span>
+        <p class="muted">{t("app.not_yet")}</p>
+      </aside>
+
+      <Show when={panel() === "Layout"}>
+        <LayoutPanel />
+      </Show>
+      <Show when={panel() === "Sources"}>
+        <SourcesPanel />
+      </Show>
+      <Show when={panel() === "Settings"}>
+        <SettingsPanel />
+      </Show>
+      <Show when={menu()} keyed>
+        {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
+      </Show>
+      <Show when={songById(detailsId())}>{(song) => <Details song={song()} />}</Show>
+      <Show when={shortcutsOpen()}>
+        <Shortcuts />
+      </Show>
+      <Toasts />
+    </div>
+  );
+}
+
+function focusNow(): Focus {
+  const element = document.activeElement;
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) return "text";
+  return element instanceof HTMLButtonElement ? "button" : "page";
+}
+
+/** All shortcuts are here, on the window: never on the toolkit's side, which sees keys a text field needs. */
+function onKey(event: KeyboardEvent) {
+  // A dialog has its own keys, Escape is one of them
+  if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  const action = actionOf(event, focusNow());
+  if (!action || (mode() === "creator" && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  event.preventDefault();
+  run(action);
+}
+
+function run(action: Action) {
+  const song = selectedId();
+  switch (action.do) {
+    case "search": {
+      closeAll();
+      const field = document.getElementById(SEARCH_ID) as HTMLInputElement | null;
+      field?.focus();
+      return field?.select();
+    }
+    case "move":
+      // The focus of a clicked button would take the next Enter
+      (document.activeElement as HTMLElement | null)?.blur();
+      return void select(songAt(moved(selectedRow(), action.by, result()?.order.length ?? 0))?.id);
+    case "panel": {
+      const item = SIDEBAR[action.number - 1];
+      return item?.panel ? void togglePanel(item.panel) : notYet();
+    }
+    case "details":
+      return void (song && openDetails(song));
+    case "favourite":
+      return void (song && changeMark(song, { favourite: !markOf(song).favourite }));
+    case "shortcuts":
+      return void setShortcutsOpen(true);
+    case "close":
+      return closeAll();
+    default:
+      return notYet();
+  }
+}
+
+function closeAll() {
+  setMenu(undefined);
+  setPanel(undefined);
+}

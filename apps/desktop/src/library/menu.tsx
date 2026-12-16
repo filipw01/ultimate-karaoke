@@ -1,0 +1,63 @@
+import { onSettled } from "solid-js";
+import { attempt, tip } from "../app-state";
+import { type SongRow, commands } from "../bindings";
+import { t } from "../texts";
+import { listKeys } from "../ui/controls";
+import { Icon, type IconName } from "../ui/icon";
+import { changeMark, markOf, openDetails, setMenu } from "./state";
+
+/** What can be done with a song: right click, or the three dots of its row. */
+export function SongMenu(props: { song: SongRow; x: number; y: number }) {
+  let menu!: HTMLDivElement;
+  const close = () => setMenu(undefined);
+  const mark = () => markOf(props.song.id);
+
+  onSettled(() => {
+    // Beside the pointer, but in the window
+    menu.style.left = `${Math.min(props.x, innerWidth - menu.offsetWidth - 8)}px`;
+    menu.style.top = `${Math.min(props.y, innerHeight - menu.offsetHeight - 8)}px`;
+    menu.focus();
+    const outside = (event: PointerEvent) => {
+      if (!menu.contains(event.target as Node)) close();
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("wheel", close, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("wheel", close);
+    };
+  });
+
+  const item = (icon: IconName, label: () => string, key: string, act?: () => void) => (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={!act}
+      title={act ? undefined : tip(t("app.not_yet"))}
+      onClick={() => {
+        close();
+        act?.();
+      }}
+    >
+      <Icon name={icon} />
+      {label()}
+      <kbd>{key}</kbd>
+    </button>
+  );
+  const song = () => props.song.id;
+  return (
+    <div class="menu" role="menu" tabindex="-1" ref={(el) => (menu = el)} onKeyDown={(event) => listKeys(event, close)}>
+      {item("play", () => t("library.preview"), t("keys.enter"))}
+      {item("queue", () => t("library.add_queue"), "Q")}
+      {item("playCircle", () => t("library.load_into_game"), "L")}
+      <hr />
+      {item("favourite", () => t(mark().favourite ? "library.remove_favourite" : "library.favourite_menu"), "H", () =>
+        void changeMark(song(), { favourite: !mark().favourite }))}
+      {item("report", () => t(mark().broken ? "library.not_broken" : "library.mark_broken"), "", () =>
+        void changeMark(song(), { broken: !mark().broken }))}
+      <hr />
+      {item("folder", () => t("app.show_in_folder"), "", () => void attempt(commands.showSongInFolder(song())))}
+      {item("info", () => t("library.details"), "I", () => void openDetails(song()))}
+    </div>
+  );
+}

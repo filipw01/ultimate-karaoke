@@ -1,0 +1,20 @@
+import { createSignal } from "solid-js";
+import type en from "../../../languages/en.json";
+import type { Texts } from "./bindings";
+import { type TextArg, fill } from "./format.ts";
+
+/** A key of `languages/en.json`: a wrong one does not compile. */
+export type TextKey = keyof typeof en;
+
+const [texts, setTexts] = createSignal<Texts | undefined>(undefined);
+export { setTexts };
+export const language = () => texts()?.language ?? "en";
+
+export function lookUp(texts: Texts | undefined, key: TextKey): string {
+  return texts ? (texts.texts[key] ?? `⟦${key}⟧`) : "";
+}
+
+/** The text in the interface's language. Read it in JSX or a memo: then it changes with the language. */
+export const t = (key: TextKey, ...args: TextArg[]): string => fill(lookUp(texts(), key), args, language());
+
+export const number = (value: number) => fill("{0:N0}", [value], language());

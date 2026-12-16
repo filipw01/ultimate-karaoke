@@ -1,0 +1,107 @@
+/* Design tokens, from Ultrastar DJ's Tokens.axaml: the only place where colours, sizes and radii are set. */
+
+:root {
+  --accent: #2f80ed;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.6);
+  --disabled: 0.4;
+
+  --sidebar-width: 56px;
+  --top-bar-height: 57px;
+  --right-panel-width: 340px;
+  --popover-width: 432px;
+
+  --golden: #ffd700;
+  --usdb: #2e9e5b;
+  --favourite: #e91e63;
+  --duet: #7e57c2;
+  --on-go-stop: #ffffff;
+
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #90c8ff;
+  --on-primary: #003354;
+  --secondary-container: #2a4a62;
+  --on-secondary-container: #d6eaf8;
+  --tertiary: #80cbc4;
+  --error: #f2b8b5;
+  --background: #121212;
+  --surface: #121212;
+  --on-surface: #e3e3e3;
+  --on-surface-variant: #c8c8c8;
+  --surface-container-low: #1a1a1a;
+  --surface-container: #1e1e1e;
+  --surface-container-high: #282828;
+  --outline: #8a8a8a;
+  --outline-variant: #444444;
+  --table-row-alt: rgb(255 255 255 / 0.04);
+  --go: #2d9b57;
+  --go-hover: #36ad63;
+  --stop: #d93025;
+  --stop-hover: #e8453c;
+  --button: #1d3a52;
+  --button-hover: #264b69;
+  --button-border: #2f5878;
+  --on-button: #d6eaf8;
+  --selected: color-mix(in srgb, var(--accent) 60%, transparent);
+  --selected-hover: color-mix(in srgb, var(--accent) 80%, transparent);
+  --pressed: color-mix(in srgb, var(--accent) 90%, transparent);
+  --hover: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --primary: #1a73e8;
+  --on-primary: #ffffff;
+  --secondary-container: #dde3ea;
+  --on-secondary-container: #1f2a32;
+  --tertiary: #00796b;
+  --error: #b3261e;
+  --background: #f8f9fa;
+  --surface: #ffffff;
+  --on-surface: #1f1f1f;
+  --on-surface-variant: #444746;
+  --surface-container-low: #f3f4f6;
+  --surface-container: #eef0f2;
+  --surface-container-high: #e7e9ec;
+  --outline: #747775;
+  --outline-variant: #c4c7c5;
+  --table-row-alt: rgb(0 0 0 / 0.03);
+  --go: #1e8e3e;
+  --go-hover: #188038;
+  --stop: #c5221f;
+  --stop-hover: #a50e0e;
+  --button: #e3edfb;
+  --button-hover: #d3e3fd;
+  --button-border: #c2d5f2;
+  --on-button: #0b2a55;
+  --selected: color-mix(in srgb, var(--accent) 40%, transparent);
+  --selected-hover: color-mix(in srgb, var(--accent) 60%, transparent);
+  --pressed: color-mix(in srgb, var(--accent) 70%, transparent);
+}

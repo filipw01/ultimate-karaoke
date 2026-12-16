@@ -1,0 +1,16 @@
+import { render } from "@solidjs/web";
+import { App } from "./app";
+import { attempt, start } from "./app-state";
+import { startEngineState } from "./creator/creator";
+import { startLibrary } from "./library/state";
+
+async function main() {
+  const info = await start();
+  render(() => <App />, document.getElementById("root")!);
+  // Other weights of the font are fetched when first used, which would shift the text: fetch them now (spike S5)
+  void Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)));
+  await Promise.all([attempt(startLibrary()), attempt(startEngineState())]);
+  if (info.check) (await import("./check")).runCheck();
+}
+
+void main();
