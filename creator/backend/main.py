@@ -5064,14 +5064,20 @@ async def generate_start(session_id: str, use_cleaned: bool = False):
             cleaned_path = result.get("cleaned_vocal_path")
         if not cleaned_path or not os.path.exists(cleaned_path):
             raise HTTPException(status_code=400, detail="No edited/cleaned audio found. Add cleanup sections first.")
+    session.pop("error", None)   # of an earlier attempt
+
     def run_generation():
         original_vocal = session.get("vocal_audio")
         try:
             if use_cleaned:
                 session["vocal_audio"] = cleaned_path
             generate_ultrastar_files(session_id)
-        except Exception:
-            pass
+        except Exception as e:
+            # Nobody waits for this thread: what went wrong before the first step (no vocals, no lyrics) is only seen by
+            # polling. A failed step has said so already.
+            if not session.get("error"):
+                session.update(status="generation_failed", error=str(getattr(e, "detail", "") or e))
+                log_step("GENERATE", f"Session {session_id}: not started: {session['error']}")
         finally:
             if use_cleaned:
                 session["vocal_audio"] = original_vocal
