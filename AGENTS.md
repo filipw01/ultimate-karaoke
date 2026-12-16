@@ -43,6 +43,15 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
 - Python 3.12 is not installed. The Creator Tool's old virtual environment
   (`/var/home/filip/Projekty/UltrastarCreatorTool/.venv`, with torch, WhisperX, Demucs and onnxruntime) points to an
   interpreter that no longer exists (`/tmp/uct-python/…`). Do not repair it in place.
+- **Memory is the limit: one heavy job at a time, for all agents together.** On 2026-12-16 the machine ran out
+  of memory twice (the kernel killed a model run and bb restarted, which interrupted every agent). A heavy job is
+  anything that may use more than about 2 GB or all cores: a `cargo` build or test run, an `npm install` or a
+  bundler build, a model run (separation, alignment, Whisper, GAME, a live evaluation), a long measurement. Run
+  each one through the shared lock, at low priority, and limit `cargo` to six jobs:
+  `flock local/locks/heavy.lock nice -n 10 <command>` (for cargo add `-j 6`; create `local/locks/` if it is
+  missing). The lock makes you wait while another agent's heavy job runs, so start such commands in the
+  background and do something light meanwhile. Never run two model runs or two builds side by side yourself, and
+  do not leave a dev server, a watcher or an engine running when you are not using it.
 - The owner uses this computer while you work. A program that opens a window or plays sound must close by itself
   after a short time, stay quiet (low volume, a few seconds), never go fullscreen and never take the microphone for
   longer than a test needs.
