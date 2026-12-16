@@ -1,6 +1,8 @@
 """Pitch detection: FCPE (neural, default) or librosa PYIN, and the pitch of each syllable."""
 
 import time
+from typing import Optional
+
 import numpy as np
 import librosa
 from utils.logger import log_step
@@ -27,14 +29,20 @@ def midi_to_note_name(midi_note: int) -> str:
     return f"{note}{octave}"
 
 
-def detect_pitches(audio_path: str) -> dict:
-    """Pitch track of the vocals: FCPE by default, PYIN if FCPE can't run or ULTRASTAR_PITCH_ENGINE=pyin.
+def configured_engine() -> str:
+    """"fcpe", or "pyin" with ULTRASTAR_PITCH_ENGINE=pyin."""
+    import os
+    return "pyin" if os.environ.get("ULTRASTAR_PITCH_ENGINE", "fcpe").strip().lower() == "pyin" else "fcpe"
+
+
+def detect_pitches(audio_path: str, engine: Optional[str] = None) -> dict:
+    """Pitch track of the vocals: FCPE by default, PYIN if FCPE can't run or `engine` (default:
+    ULTRASTAR_PITCH_ENGINE) is "pyin".
 
     On 6 reference songs FCPE found the chart's pitch class for 57.6 % of syllables (PYIN 52.7 %),
     77.5 % within a semitone (PYIN 70.5 %), and a pitch for every sung syllable (PYIN: up to 44 % none).
     """
-    import os
-    if os.environ.get("ULTRASTAR_PITCH_ENGINE", "fcpe").strip().lower() != "pyin":
+    if (engine or configured_engine()) != "pyin":
         try:
             return detect_pitches_fcpe(audio_path)
         except Exception as error:  # model can't be downloaded/loaded, audio too short, ...

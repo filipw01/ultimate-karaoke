@@ -34,7 +34,8 @@ def align_syllables(
     """Syllable timings for `lyrics` in `audio_path`, and the engine that made them.
 
     `whisper_words` / `whisper_chars` are used by the legacy engine. `get_whisper` produces them on
-    demand, so callers that only have audio (segment regenerate) transcribe only when needed.
+    demand, so callers that only have audio (segment regenerate) transcribe only when needed. `engine` (default: the
+    environment variable) can also be "energy", which uses neither.
     Returns (timings, engine) with engine "ctc", "legacy" or "energy". `on_progress(done, total)` follows forced
     alignment; the fallbacks can't count.
     """
@@ -53,6 +54,9 @@ def align_syllables(
         except Exception as error:  # AlignmentError, model download/load problems, ...
             log_step("ALIGN", f"Forced alignment failed ({type(error).__name__}: {error}), "
                               "falling back to WhisperX matching")
+
+    if engine == "energy":
+        whisper_words, get_whisper = None, None
 
     if not whisper_words and get_whisper is not None:
         try:

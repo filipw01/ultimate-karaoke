@@ -99,10 +99,10 @@ def download(models_dir: str, on_progress: Optional[Callable[[int, int], None]] 
 
 
 def apply(models_dir: str, vocal_path: str, syllable_timings: list, language: str = "en",
-          on_progress: Optional[Callable[[int, int], None]] = None) -> int:
+          on_progress: Optional[Callable[[int, int], None]] = None, use: Optional[bool] = None) -> int:
     """Set GAME's pitch on the syllables that have none yet (melisma parts bring their own); returns how many.
-    Does nothing when the model isn't downloaded or GAME is turned off."""
-    if not enabled() or not is_downloaded(models_dir) or not syllable_timings:
+    Does nothing when the model isn't downloaded or GAME is turned off (`use`, default: the environment variable)."""
+    if not (enabled() if use is None else use) or not is_downloaded(models_dir) or not syllable_timings:
         return 0
     import librosa
     samples, _ = librosa.load(vocal_path, sr=SAMPLE_RATE, mono=True)
