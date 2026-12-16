@@ -197,6 +197,7 @@ def test_an_alignment_asked_for_is_not_replaced_by_a_worse_one(studio):
         assert await studio.finish() == ["align legacy"]
         row = studio.row()
         assert row["state"] == "failed" and "left as it is" in row["error"]
+        assert studio.sessions["song"]["status"] == "generated"
         assert studio.sessions["song"]["result"]["txt_file"] == chart
         studio.engine_used = None
         studio.queue.retry(studio.sessions["song"])

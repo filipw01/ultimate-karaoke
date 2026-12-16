@@ -4749,8 +4749,8 @@ def _generate(session_id: str, queued: bool = False):
             # The fallbacks are for songs nobody has chosen an engine for. Here they would put a worse chart in place of
             # the one the user wants to improve.
             if asked_for and result["engine"] != asked_for:
-                raise ServiceError("Alignment failed", "The alignment chosen for this song didn't work, so its chart was "
-                                   "left as it is. The log of this step says why. Retry, or choose another one.")
+                raise ValueError("The alignment chosen for this song didn't work, so its chart was left as it is. "
+                                 "The log of this step says why. Retry, or choose another one.")
             return result
 
         aligned = records.run("align", settings["align"], {
@@ -4836,7 +4836,8 @@ def _generate(session_id: str, queued: bool = False):
         session.pop("generation_progress", None)
         raise
     except Exception as e:
-        session["status"] = "generation_failed"
+        # A song whose regeneration in the queue fails still has the chart it had
+        session["status"] = status_before if queued and session.get("result") else "generation_failed"
         session.pop("generation_progress", None)
         session["error"] = str(e)
         log.error(f"Generation failed for session {session_id}: {e}")
