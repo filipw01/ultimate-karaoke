@@ -58,8 +58,8 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
 - **Port behaviour with its tests.** For code ported from Ultrastar DJ, port the tests first, then the code that
   makes them pass. Units in names (`gap_ms`, `video_gap_sec`). Nothing in an audio callback allocates, locks or
   logs.
-- Dependency rule for `crates/`: `us-core` depends on no other crate of ours and does no I/O; the other crates
-  depend on `us-core` only; only the app wires them together.
+- Dependency rule for `crates/`: `uk-core` depends on no other crate of ours and does no I/O; the other crates
+  depend on `uk-core` only; only the app wires them together.
 - Few dependencies in the interface; exact versions pinned. Solid 2.0 is new: check a library supports it before
   adding it.
 - Tests for new behaviour, and they pass before you report. Say plainly what you could not test (other operating

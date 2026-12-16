@@ -7,7 +7,7 @@
 | **Approved** | 2026-12-16 (direction). Nothing is built yet; the stack is confirmed at the Phase 0 gate |
 | **Goal** | One desktop app to create, review and sing UltraStar songs: Ultrastar DJ's library and party features, the Creator Tool's AI pipeline and editor, one interface |
 | **Stack** | Tauri 2 + SolidJS 2 for the interface, a Rust core for media, audio, library and game, the existing Python backend for all AI processing |
-| **Code** | A new repository of its own, `~/Projekty/ultrastar_ultimate`. This repository and its sibling `Ultrastar-DJ` are the sources and are not changed |
+| **Code** | A new repository of its own, `~/Projekty/ultimate_karaoke`. This repository and its sibling `Ultrastar-DJ` are the sources and are not changed |
 
 ## 1. What we are building
 
@@ -198,24 +198,24 @@ recordings), and locally on the golden songs.
 
 ### 5.2 Repository layout
 
-The app is built in a new repository, `~/Projekty/ultrastar_ultimate` ([decision D8](#11-decisions)). The two
+The app is built in a new repository, `~/Projekty/ultimate_karaoke` ([decision D8](#11-decisions)). The two
 existing repositories are read as sources and stay as they are, so both old apps keep working whatever happens
 there.
 
 ```
-ultrastar_ultimate/
+ultimate_karaoke/
 ├── apps/desktop/                 Tauri app
 │   ├── src/                      SolidJS: library/ dj/ creator/ editor/ game/ settings/ ui/
-│   └── src-tauri/                commands, windows, video layer, orchestration (us-app)
+│   └── src-tauri/                commands, windows, video layer, orchestration (uk-app)
 ├── crates/
-│   ├── us-core/                  ← UltrastarDJ.Core: songs, parser, beats, scoring, queue, rules. No I/O
-│   ├── us-media/                 ← UltrastarDJ.Media: libmpv, channels, media plan, frames, clock, YouTube
-│   ├── us-audio/                 ← UltrastarDJ.Audio: devices, mics, YIN, monitor mix, calibration
+│   ├── uk-core/                  ← UltrastarDJ.Core: songs, parser, beats, scoring, queue, rules. No I/O
+│   ├── uk-media/                 ← UltrastarDJ.Media: libmpv, channels, media plan, frames, clock, YouTube
+│   ├── uk-audio/                 ← UltrastarDJ.Audio: devices, mics, YIN, monitor mix, calibration
 │   │                               + new: editor mixer, synth, metronome, recorder
-│   ├── us-store/                 ← Infrastructure: SQLite, settings documents, scanner, watcher, backup
-│   ├── us-usdb/                  ← Infrastructure/Usdb
-│   ├── us-songbook/              ← Infrastructure/Songbook: HTTP server + the two phone pages as they are
-│   └── us-engine/                starts and supervises the Python engine
+│   ├── uk-store/                 ← Infrastructure: SQLite, settings documents, scanner, watcher, backup
+│   ├── uk-usdb/                  ← Infrastructure/Usdb
+│   ├── uk-songbook/              ← Infrastructure/Songbook: HTTP server + the two phone pages as they are
+│   └── uk-engine/                starts and supervises the Python engine
 ├── packages/
 │   ├── chart/                    ← frontend/src/lib of the Creator Tool: ultrastar, duet, regrid, checks, tags
 │   └── engine-client/            ← frontend/src/services/api.js, in TypeScript
@@ -226,8 +226,8 @@ ultrastar_ultimate/
 └── docs/
 ```
 
-The dependency rule of DJ's architecture stays: `us-core` depends on nothing, the other crates depend on
-`us-core` only, and only the app crate wires them together.
+The dependency rule of DJ's architecture stays: `uk-core` depends on nothing, the other crates depend on
+`uk-core` only, and only the app crate wires them together.
 
 ### 5.3 The Rust core
 
@@ -294,8 +294,7 @@ The dependency rule of DJ's architecture stays: `us-core` depends on nothing, th
 - **Opening a song for editing** uses the existing `POST /api/song-library/open`. USDB songs without local files
   are not editable.
 - **Data folders.** The engine keeps its own (`com.ultrastar.creator`), shared with the old Creator app. The new
-  app gets its own folder while the Avalonia app is still in use, and imports DJ's settings documents once; it
-  takes over DJ's folder only in Phase 7.
+  app has its own folder (`UltimateKaraoke`) and imports DJ's settings documents once.
 
 ## 6. Processing: queue by default, retry from a step
 
@@ -447,14 +446,14 @@ stems and pitch are reused (visible in the step list and in the time it takes).
 ### Phase 2: The shell and the library
 
 - [ ] Workspace: Tauri app, crates, packages, CI (build and tests on three systems), formatting and lint rules.
-- [ ] `us-engine` starts the engine (`creator/backend/`) in development from the virtual environment and in a
+- [ ] `uk-engine` starts the engine (`creator/backend/`) in development from the virtual environment and in a
       release from the installed engine folder.
-- [ ] `us-core`: song model, parser, beat maths, search, facets, validator, **with their tests ported first**.
-- [ ] `us-store`: SQLite schema, scanner, watcher, settings documents; import of DJ's settings.
+- [ ] `uk-core`: song model, parser, beat maths, search, facets, validator, **with their tests ported first**.
+- [ ] `uk-store`: SQLite schema, scanner, watcher, settings documents; import of DJ's settings.
 - [ ] Typed bridge; the clock and meter channels.
 - [ ] Interface: main window, design tokens, themes, language lookup with the 13 files, the song table with
       virtual scrolling, search, filters with counts, column layout, details popup, marks.
-- [ ] `us-media`: the libmpv wrapper and the **preview player** on its own output device, local files and
+- [ ] `uk-media`: the libmpv wrapper and the **preview player** on its own output device, local files and
       YouTube (one lookup per song), with the video layer from S1. This is the first production use of the media
       engine and deliberately small.
 - [ ] Local sources only; USDB comes in Phase 6.
@@ -511,10 +510,10 @@ frontend and the Creator's Tauri shell are removed from `creator/`, and its docs
 
 Port in the order of DJ's own first sprints, tests first each time.
 
-- [ ] `us-audio`: devices per system, mic engine and pipeline, YIN, rings, monitor mixer, sync clicks, latency
+- [ ] `uk-audio`: devices per system, mic engine and pipeline, YIN, rings, monitor mixer, sync clicks, latency
       test. Realtime rule as in DJ: nothing in an audio callback allocates, locks or logs.
-- [ ] `us-core`: scorer, pitch matching, lane geometry, duet voices, playback rules, latency model.
-- [ ] `us-media`: game audio and visual roles, the media plan for the six cases, the clock and follower,
+- [ ] `uk-core`: scorer, pitch matching, lane geometry, duet voices, playback rules, latency model.
+- [ ] `uk-media`: game audio and visual roles, the media plan for the six cases, the clock and follower,
       stems with their own gains, readiness rules.
 - [ ] Orchestration: playback state machine, game session at 60 Hz, outputs, players, displays (windows the DJ
       drags to the projector, remembered per screen), single-screen mode.
@@ -545,7 +544,8 @@ measured against (see [O3](#11-decisions)).
 - [ ] The app checks the engine's version and offers its update.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
       that points to the new app).
-- [ ] The new app takes over DJ's data folder; the Creator's sessions are already where the engine expects them.
+- [ ] An import of DJ's settings, marks and saved party on first start; the Creator's sessions are already where
+      the engine expects them.
 - [ ] Write the docs for the one app from the docs of both sources; one website.
 - [ ] The two old repositories get a last release that points to the new app.
 
@@ -601,7 +601,8 @@ measured against (see [O3](#11-decisions)).
 | D5 | The library is DJ's SQLite library; chart state is `#TAGS`; job state comes live from the engine |
 | D6 | The Creator workflow is built first (Phases 1–4), singing second (5–6) |
 | D7 | No algorithm, model or default changes as part of this plan |
-| D8 | The code lives in a new repository, `~/Projekty/ultrastar_ultimate` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
+| D8 | The code lives in a new repository, `~/Projekty/ultimate_karaoke` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
+| D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
 ### Open (none blocks Phase 0 or Phase 1)
 
@@ -611,7 +612,6 @@ measured against (see [O3](#11-decisions)).
 | O2 | Game view drawn by the web view over native video (this plan) or fully native (the sketch in the thread) | This plan's version, decided by S1 and S5 |
 | O3 | Which DJ commit the port is measured against; work in progress there (background music, songbook rework) | Fix it at the start of Phase 5; list later upstream changes and port them at the end of Phase 6 |
 | O4 | Is showing the model licences enough when the creating part ships next to an app used commercially? | Ask upstream, who chose the models; keep the engine optional either way |
-| O5 | The name | Stays "Ultrastar DJ" until someone wants another |
 
 ## 12. First steps
 

@@ -1,4 +1,4 @@
-# Ultrastar Ultimate (working title)
+# Ultimate Karaoke
 
 One desktop app to create, review and sing UltraStar songs: Ultrastar DJ's library and party features with the
 Ultrastar Creator Tool's AI pipeline and editor, on Tauri 2 + SolidJS 2, a Rust core and the Creator Tool's
