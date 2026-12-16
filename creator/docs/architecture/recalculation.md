@@ -1,6 +1,6 @@
 # BPM / GAP Change — Recalculation Rules
 
-> **Status:** Current · **Last updated:** 2026-11-25
+> **Status:** Current · **Last updated:** 2026-12-16
 
 ---
 
@@ -59,13 +59,16 @@ We scale beats directly — no conversion to ms and back.
 - Source of truth: `startBeat` and `duration` (from `.txt`)
 - On BPM change:
   ```
-  newStart    = snapToGrid(round(oldStart    × newBpm / oldBpm))
+  newStart    = round(oldStart    × newBpm / oldBpm)
   newDuration = round(oldDuration × newBpm / oldBpm)   (min 1)
   ```
 
 ### Breaks
 - Source of truth: `startBeat` and `endBeat` (from `.txt`)
-- On BPM change: identical formula to notes — both use `snapToGrid(round(...))`.
+- On BPM change: the same formula for both beats (`endBeat` at least one beat after `startBeat`)
+- **Snapping to the editor's grid** (`snap`, the editor's `snapBeatValue`) depends on the path, see
+  [Implementation](#implementation-resyncalltogridprevioustimingref): notes are only rounded to whole beats when
+  `rawTimings` is present.
 
 ### Flags
 - Source of truth: `timeMs` in localStorage
@@ -116,7 +119,7 @@ Called after every BPM or GAP change.
 
 ```
 1. GAP                 → unchanged (it is beat 0, the grid origin)
-2. Move notes          → snapToGrid(round((oldGap + oldBeat × 15000/oldBpm − newGap) × newBpm/15000)), regridNotes
+2. Move notes          → snap(round((oldGap + oldBeat × 15000/oldBpm − newGap) × newBpm/15000)), regridNotes
 3. Move breaks         → same formula as notes
 4. Recalc flags        → msToBeat(flag.timeMs) via normalizeFlag()
 5. Recalc downbeat     → (downbeatOffsetMs - gapMs) × newBpm / 15000
@@ -131,6 +134,14 @@ are on the old grid, so every edit counts, not only mouse drags. It rebuilds the
 the notes and breaks it has (all their fields kept). A **duet always scales**: a rebuild would lose each note's
 `singer` and its overlap guard would push apart notes the two singers sing at the same time. A rebuild keeps each
 note's syllable, pitch and type (rap, golden, freestyle).
+
+What is snapped to the editor's grid, and what is only rounded to a whole beat:
+
+| Path | Notes | Line breaks |
+|---|---|---|
+| `regridNotes` (no `rawTimings`) | snapped (durations rounded) | snapped |
+| `requantize`, rebuilt from `rawTimings` | rounded | snapped |
+| `requantize`, scaled (notes added or split, duets) | rounded | rounded |
 
 ---
 
