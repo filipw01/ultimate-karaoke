@@ -1,5 +1,5 @@
 use editor_audio::chart::Chart;
-use editor_audio::engine::{EditorAudio, device_rate};
+use editor_audio::engine::{EditorAudio, device_rate, force_short_cycle};
 use editor_audio::mixer::{Command, Mixer, Plan};
 use editor_audio::song::{Song, Stem, decode};
 use s3_mics::portaudio::Backend;
@@ -15,12 +15,13 @@ static ALLOC: RtAlloc = RtAlloc;
 const USAGE: &str = "s4 render <song folder> <out.wav> [speed] [from s] [seconds]   vocals, instrumental, note tones, metronome
 s4 prove <song folder>                  every note of the chart: does its tone start where the song has it?
 s4 align <audio> <ffmpeg.f32>           is our decoding shifted against ffmpeg's? (ffmpeg -i … -f f32le -ac 2 …)
-s4 play <device> <song folder> [speed] [seconds] [loudness]
+s4 play <device> <song folder> [speed] [seconds] [loudness] [buffer ms]
 A song folder holds one .txt, '… [VOC].mp3' and '… [INSTR].mp3'.";
 
 type Res = Result<(), Box<dyn std::error::Error>>;
 
 fn main() -> Res {
+    force_short_cycle();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     let num = |i: usize, d: f64| a.get(i).map_or(Ok(d), |v| v.parse::<f64>());
@@ -28,7 +29,7 @@ fn main() -> Res {
         ["render", dir, out, ..] => render(Path::new(dir), Path::new(out), num(3, 1.0)?, num(4, 0.0)?, num(5, 30.0)?),
         ["prove", dir] => prove(Path::new(dir)),
         ["align", file, raw] => align(Path::new(file), Path::new(raw)),
-        ["play", device, dir, ..] => play(device, Path::new(dir), num(3, 1.0)?, num(4, 5.0)?, num(5, 0.1)? as f32),
+        ["play", device, dir, ..] => play(device, Path::new(dir), num(3, 1.0)?, num(4, 5.0)?, num(5, 0.1)? as f32, num(6, 50.0)? / 1000.0),
         _ => Err(USAGE.into()),
     }
 }
@@ -119,11 +120,11 @@ fn align(file: &Path, raw: &Path) -> Res {
     Ok(())
 }
 
-fn play(device: &str, dir: &Path, speed: f64, seconds: f64, loudness: f32) -> Res {
+fn play(device: &str, dir: &Path, speed: f64, seconds: f64, loudness: f32, buffer_sec: f64) -> Res {
     let b = Backend::new()?;
     let (song, chart) = open(dir, device_rate(&b, device)?)?;
     let plan = Arc::new(Plan::of_chart(&chart, &song, true, true));
-    let mut e = EditorAudio::open(&b, device, song, 0)?;
+    let mut e = EditorAudio::open(&b, device, song, buffer_sec, 0)?;
     for c in [Command::Plan(plan), Command::Master(loudness.min(1.0)), Command::Speed(speed), Command::Seek((chart.gap_ms * e.line.sample_rate_hz / 1000.0) as i64), Command::Play] {
         e.remote.send(c);
     }
@@ -131,6 +132,6 @@ fn play(device: &str, dir: &Path, speed: f64, seconds: f64, loudness: f32) -> Re
     e.remote.send(Command::Pause);
     std::thread::sleep(Duration::from_millis(100));
     let s = &e.line.stats;
-    println!("{} callbacks, longest {:.2} ms of {:.1} ms; underflows {}; allocations {}; panicked {}", s.callbacks.load(Relaxed), s.longest_ns.load(Relaxed) as f64 / 1e6, s.max_block.load(Relaxed) as f64 / e.line.sample_rate_hz * 1000.0, s.output_underflows.load(Relaxed), rt_alloc::violations(), s.panicked.load(Relaxed));
+    println!("buffer {:.0} ms; {} callbacks, longest {:.2} ms of {:.1} ms; underflows {}; allocations {}; panicked {}", e.line.latency_sec * 1000.0, s.callbacks.load(Relaxed), s.longest_ns.load(Relaxed) as f64 / 1e6, s.max_block.load(Relaxed) as f64 / e.line.sample_rate_hz * 1000.0, s.output_underflows.load(Relaxed), rt_alloc::violations(), s.panicked.load(Relaxed));
     Ok(())
 }
