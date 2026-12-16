@@ -12,6 +12,7 @@ npm test        # Node's test runner
 |---|---|
 | `@uk/chart` | Everything about a chart's text: reading and writing UltraStar files, duets, the beat grid, checks, tags, the editor's tools, pitch. No DOM, no dependencies. Its charts for tests are in [fixtures/charts](../fixtures/charts/README.md) |
 | `@uk/engine-client` | The engine's HTTP API: typed requests and answers, event streams, polling |
+| `@uk/editor-model` | The chart editor without its view: the state, every command as a pure function, undo, the key map, opening, saving and the text view. No DOM, no audio, no network |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
 app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vite's template. Node needs version 26.
@@ -57,3 +58,21 @@ const { items } = await engine.getProcessingQueue();
 - A request that doesn't fit an endpoint (status 422) says which field: "artist: Field required".
 - The log has addresses and errors, never answers; silent requests aren't logged.
 - New: `retryQueuedSongs` and `queueLibraryChart`.
+
+## `@uk/editor-model`
+
+```ts
+let state = openChart(await engine.getEditorData(id), { flags, sessionNotes });
+state = moveNotes(selectNote(state, noteId), { beats: 4 });
+const { notes, bpm, gapMs, extraHeaders, cleanupSegments } = saveRequest(state);
+```
+
+- **A command** takes the state and returns a new one. If it has nothing to do, it returns the state it was given. What the
+  user should be told is in `state.notice`, as a code: the interface has the words.
+- **A drag**: keep the state from before it, and call the command on that one with the whole distance for each mouse movement.
+- **A key**: `keyName(event)`, `lookUpKey`, `runKey`. `runKey` returns null for what the view or the audio has to do.
+- **Cleanup ranges**: after each change, undo too, send the engine `audioEdits(before, after)`.
+- **Saving**: `unsaved(state)` says what to save. Call `markSaved` with the state that was sent: what changed meanwhile stays unsaved.
+- [PARITY.md](editor-model/PARITY.md) lists everything the old editor does, who does it in the new one, and where the
+  model differs.
+- `UK_SONGS=<folder> npm test -w editor-model` opens and saves every chart in a folder of songs as well. It only reads.
