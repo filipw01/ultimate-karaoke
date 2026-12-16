@@ -13,6 +13,7 @@ npm test        # Node's test runner
 | `@uk/chart` | Everything about a chart's text: reading and writing UltraStar files, duets, the beat grid, checks, tags, the editor's tools, pitch. No DOM, no dependencies. Its charts for tests are in [fixtures/charts](../fixtures/charts/README.md) |
 | `@uk/engine-client` | The engine's HTTP API: typed requests and answers, event streams, polling |
 | `@uk/editor-model` | The chart editor without its view: the state, every command as a pure function, undo, the key map, opening, saving and the text view. No DOM, no audio, no network |
+| `@uk/editor-view` | The editor's canvas (piano roll) without a framework: where things are, what is under the pointer, what a drag does, drawing a frame. No clock, no audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
 app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vite's template. Node needs version 26.
@@ -76,3 +77,41 @@ const { notes, bpm, gapMs, extraHeaders, cleanupSegments } = saveRequest(state);
 - [PARITY.md](editor-model/PARITY.md) lists everything the old editor does, who does it in the new one, and where the
   model differs.
 - `UK_SONGS=<folder> npm test -w editor-model` opens and saves every chart in a folder of songs as well. It only reads.
+
+## `@uk/editor-view`
+
+```ts
+let stage = createStage(editor, createViewport(editor, width, height)); // the app keeps it, and replaces it
+canvas.onpointerdown = event => {
+  canvas.setPointerCapture(event.pointerId);
+  const { stage: next, effects } = pointerDown(stage, playback, pressOf(event, canvas.getBoundingClientRect()));
+  …
+};
+drawFrame(ctx, { ...stage, ...playback, theme, arranged, peaks, pitchLine, voice, mic });
+```
+
+Look at it: `npm run demo -w editor-view`, then open `packages/editor-view/local/demo.html` in a browser as a file. It shows
+two charts of the fixtures with a made-up voice and a playhead that only pretends to play. `demo/demo.ts` is also the
+example for everything below.
+
+What the app gives:
+
+- **The canvas**: its size in CSS pixels in `stage.view` (`width`, `height`), its own size times `devicePixelRatio`, and the
+  context scaled by that (`setTransform`).
+- **Its events**: `pointerdown` (with pointer capture, so a drag goes on outside), `pointermove`, `pointerup`, `pointercancel`
+  and Escape (`cancelGesture`), `pointerleave`, `dblclick`, `contextmenu`, `wheel` (the last two with `preventDefault`).
+  While something is dragged beyond the canvas, call `pointerMove` with the same press for every frame: it scrolls a step each time.
+- **What the gestures ask for** (`effects`): `seek`, `scrub` and `scrubEnd`, `tone` and `toneEnd`, `openMenu` with its target.
+- **The playhead** (`playback`): `playheadMs`, `playing`, `metronome`, from the core's clock. While playing, for every frame:
+  `follow`, then `drawFrame`. Otherwise draw when something changed.
+- **`arranged`**: `arrange(editor)`, anew when `arrangedFor` says no. It holds what would be slow to work out for every frame.
+- **Sound as numbers**, all optional: the `peaks` (0 to 1, with how many a second), and the pitch line, the vocal trace and the
+  microphone as `PitchTrack`s: times in ms in song order, and MIDI pitches as they were sung. The view compares them with
+  the notes. A track can grow in place; after a jump back take out what comes later.
+- **The theme**: `DEFAULT_THEME` has the old editor's colours and fonts. Any CSS colour works. Heights are in `view.sizes`.
+
+And after a command that isn't the pointer's (a key, a button, undo): `settle`, for arrow keys then `showSelection`, after a
+jump `showPlayhead`. No keys but Escape while `stage.gesture` is there. What answers later (`markSaved`) goes through
+`changeEditor`. Save when no gesture is going on.
+
+The bar below the canvas is HTML: `barHandle`, `scrollToBar`, `barMarks` and `barPlace` give the places on it.
