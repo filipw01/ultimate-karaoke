@@ -26,6 +26,7 @@ fn config() -> Config {
         port: 8016,
         app_version: std::env::var("S6_VERSION").unwrap_or_else(|_| "0.1.0-s6".into()),
         start_timeout: Duration::from_secs(120),
+        memory_max: std::env::var("S6_MEMORY").ok(),
     }
 }
 
@@ -98,10 +99,11 @@ fn run(config: &Config, audio: &Path, language: &str) -> Result<()> {
         }
         sleep(Duration::from_millis(250));
     }
+    println!("memory now and at most, MB: {:?}", engine.memory_mb());
     println!("slowest answer to /api/health: {:.0} ms", slowest.as_secs_f64() * 1e3);
     if last == "ready" {
-        let session = get(&engine, &format!("/api/session/{id}"))?;
-        let chart = session["result"]["ultrastar_content"].as_str().or(session["ultrastar_content"].as_str()).unwrap_or("");
+        let chart = ureq::get(engine.url(&format!("/api/download/{id}/txt"))).call()?.body_mut().read_to_string()?;
+        std::fs::write(config.data_dir.join("chart.txt"), &chart)?;
         println!("chart: {} lines, {} notes\n{}", chart.lines().count(), chart.lines().filter(|l| l.starts_with([':', '*', 'F', 'R', 'G'])).count(), chart.lines().take(16).collect::<Vec<_>>().join("\n"));
     }
     let t = Instant::now();

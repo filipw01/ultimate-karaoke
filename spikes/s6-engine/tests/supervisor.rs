@@ -19,7 +19,7 @@ fn setup(name: &str, environment: &[(&str, &str)]) -> Config {
     let mut command = vec!["/usr/bin/env".to_string()];
     command.extend(environment.iter().map(|(k, v)| format!("{k}={v}")));
     command.extend(["python3".into(), concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake_engine.py").into()]);
-    Config { command, working_dir: "/".into(), data_dir, port, app_version: "1".into(), start_timeout: Duration::from_secs(15) }
+    Config { command, working_dir: "/".into(), data_dir, port, app_version: "1".into(), start_timeout: Duration::from_secs(15), memory_max: None }
 }
 
 fn starts(dir: &Path) -> usize {

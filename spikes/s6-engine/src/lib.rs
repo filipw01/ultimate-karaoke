@@ -29,6 +29,9 @@ pub struct Config {
     /// Reported by the engine in `/api/health`, to recognise one left over from another version of the app.
     pub app_version: String,
     pub start_timeout: Duration,
+    /// Most memory the engine and its helpers may use, as systemd writes it ("6G"). Beyond it the kernel ends the
+    /// engine, not whatever else is open.
+    pub memory_max: Option<String>,
 }
 
 /// The engine of a data folder, written next to its data while it runs.
@@ -127,6 +130,9 @@ fn start(config: &Config) -> Result<Engine, Error> {
     if let Some(name) = &scope {
         // Puts itself into a new control group, then becomes the engine: the process id stays the same.
         words.extend(["systemd-run", "--user", "--scope", "--quiet", "--collect"].map(String::from));
+        if let Some(limit) = &config.memory_max {
+            words.extend([format!("--property=MemoryMax={limit}"), "--property=MemorySwapMax=1G".into()]);
+        }
         words.extend([format!("--unit={name}"), "--".into()]);
     }
     words.extend(config.command.iter().cloned());
@@ -174,6 +180,15 @@ fn start(config: &Config) -> Result<Engine, Error> {
 impl Engine {
     pub fn url(&self, path: &str) -> String {
         format!("http://127.0.0.1:{}{path}", self.record.port)
+    }
+
+    /// Memory of the engine and its helpers: now and at most so far, in MB.
+    pub fn memory_mb(&self) -> Option<(u64, u64)> {
+        let group = fs::read_to_string(format!("/proc/{}/cgroup", self.record.pid)).ok()?;
+        let dir = format!("/sys/fs/cgroup{}", group.trim().strip_prefix("0::")?);
+        let read = |name: &str| Some(fs::read_to_string(format!("{dir}/{name}")).ok()?.trim().parse::<u64>().ok()? >> 20);
+        self.record.scope.as_ref()?;
+        Some((read("memory.current")?, read("memory.peak")?))
     }
 
     pub fn health(&self) -> Option<Health> {

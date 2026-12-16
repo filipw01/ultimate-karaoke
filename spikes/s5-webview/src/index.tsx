@@ -9,6 +9,15 @@ import { BridgePage } from "./bridge";
 window.addEventListener("error", (e) => void commands.logLine(`ERROR ${e.message} ${e.filename}:${e.lineno}`));
 window.addEventListener("unhandledrejection", (e) => void commands.logLine(`REJECTED ${String(e.reason)}`));
 
+// Solid's development warnings come through the console; show them in the terminal.
+for (const level of ["warn", "error"] as const) {
+  const original = console[level];
+  console[level] = (...args: unknown[]) => {
+    original(...args);
+    void commands.logLine(`${level}: ${args.map(String).join(" ").slice(0, 600)}`);
+  };
+}
+
 const config = await commands.runConfig();
 
 function Menu(props: { onPick: (scenario: string) => void }) {

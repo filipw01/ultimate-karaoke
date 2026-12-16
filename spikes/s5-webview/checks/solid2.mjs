@@ -166,6 +166,16 @@ for (const sub of ["web", "store"]) {
   const three = await held(createDeferred, together);
   check("createDeferred: nothing waits, the data comes later", three.early.id === 2 && three.early.menu === "shut", JSON.stringify(three.early));
 }
+{
+  const [id, setId] = createSignal(1);
+  const log = [];
+  root(() => {
+    const song = createDeferred(async () => { const i = id(); await tick(30); return i; });
+    createRenderEffect(() => `${song()} ${isPending(() => song())}`, (v) => { log.push(v); });
+  });
+  flush(); await tick(60); setId(2); flush(); await tick(60);
+  check("createDeferred with isPending: old value + pending, then the new one", log.join() === "1 false,1 true,2 false", log.join());
+}
 { // actions
   const log = [];
   const [saving, setSaving] = root(() => createOptimistic(false));
