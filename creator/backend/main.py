@@ -75,7 +75,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import BROWSER_MODE, user_data_dir
+from utils.app_paths import BROWSER_MODE, PORT, user_data_dir
 from utils.error_handler import (
     global_exception_handler,
     service_exception_handler,
@@ -101,7 +101,7 @@ ALLOWED_ORIGINS = ["http://localhost:5173", "http://localhost:3000", "http://127
                    "http://tauri.localhost"]
 
 if BROWSER_MODE:
-    ALLOWED_ORIGINS.append("http://127.0.0.1:8001")
+    ALLOWED_ORIGINS.append(f"http://127.0.0.1:{PORT}")
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
 
 
@@ -6902,4 +6902,4 @@ if __name__ == "__main__":
 
     log_step("SERVER", "Starting Ultrastar Song Generator v2.0")
     # Only this computer: the export endpoints write to any folder the user chooses
-    uvicorn.run(app, host="127.0.0.1", port=8001, log_level="info")
+    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="info")

@@ -1,10 +1,35 @@
+import argparse
 import os
 import sys
 from pathlib import Path
+from typing import List, Optional
 
 
-BROWSER_MODE = sys.argv[1:] == ["--browser"]
+DEFAULT_PORT = 8001
 APP_ID = "com.ultrastar.creator"
+
+
+def parse_options(argv: List[str]) -> argparse.Namespace:
+    """main.py's options. Read here, at import time, because the data folder is needed before the app is built.
+
+    Unknown arguments are ignored: this module is also imported by the tests and the evaluation, which have their own.
+    """
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--data-dir", type=Path, default=None)
+    return parser.parse_known_args(argv)[0]
+
+
+def _is_server_start(argv0: str) -> bool:
+    """Only the server itself has these options (`python main.py`, or the packaged backend)."""
+    return getattr(sys, 'frozen', False) or os.path.basename(argv0) == "main.py"
+
+
+OPTIONS = parse_options(sys.argv[1:] if sys.argv and _is_server_start(sys.argv[0]) else [])
+BROWSER_MODE: bool = OPTIONS.browser
+PORT: int = OPTIONS.port
+DATA_DIR: Optional[Path] = OPTIONS.data_dir and OPTIONS.data_dir.expanduser().resolve()
 
 
 def _linux_data_base() -> Path:
@@ -14,7 +39,9 @@ def _linux_data_base() -> Path:
 
 
 def user_data_dir() -> Path:
-    """Keep installed app data across runs, and source dev data alongside the backend."""
+    """Keep installed app data across runs, and source dev data alongside the backend. `--data-dir` overrides both."""
+    if DATA_DIR is not None:
+        return DATA_DIR
     frozen = getattr(sys, 'frozen', False)
     if sys.platform == 'linux' and (BROWSER_MODE or frozen):
         return _linux_data_base() / APP_ID
