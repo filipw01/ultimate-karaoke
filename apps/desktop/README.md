@@ -37,6 +37,9 @@ tools/nested.sh src-tauri/target/release/ultimate-karaoke --data-dir local/data 
 `tools/nested.sh` runs a program in a screen of its own that nobody sees (KWin, Linux only). `tools/make-songs.mjs`
 writes a folder of invented songs to try a large library.
 
+A check on the real desktop needs the screen switched on: a screen that is off draws no frames, and the check gives up
+after two minutes (exit code 3).
+
 ## Where things are
 
 | | |
