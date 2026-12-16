@@ -1,0 +1,114 @@
+[
+ {
+  "file": "Retotito/ultrastar-models/aligner/aligner.onnx",
+  "used_for": "alignment (ctc)",
+  "revision": "75854108a364f01f8ee0a3df0db9ce8eb902beca",
+  "bytes": 1262284621,
+  "sha256": "597a1d775df8f7fe3c94310568751ef9253645b4d8cdf21bb7a3da1ab80225a1",
+  "checked": true
+ },
+ {
+  "file": "Retotito/ultrastar-models/fcpe/fcpe.onnx",
+  "used_for": "pitch (fcpe)",
+  "revision": "75854108a364f01f8ee0a3df0db9ce8eb902beca",
+  "bytes": 47805126,
+  "sha256": "09c5717de92ddd5e4efc5177104f973d205102b2b5596ba91eeb19711cb90d12",
+  "checked": true
+ },
+ {
+  "file": "GAME-1.0.3/encoder.onnx",
+  "used_for": "notes (game)",
+  "revision": "v1.0.3",
+  "bytes": 80398908,
+  "sha256": "fbda7df8791d5cafd02ed33c65f9926c5514c750278c27fb8a59259b4c1d7464",
+  "checked": true
+ },
+ {
+  "file": "GAME-1.0.3/segmenter.onnx",
+  "used_for": "notes (game)",
+  "revision": "v1.0.3",
+  "bytes": 159935922,
+  "sha256": "bf05ba683f47f605bc154519032bee0141d3630febccb40e9545ab4a92b28e66",
+  "checked": true
+ },
+ {
+  "file": "GAME-1.0.3/estimator.onnx",
+  "used_for": "notes (game)",
+  "revision": "v1.0.3",
+  "bytes": 153459702,
+  "sha256": "0d4a6e13bf475f79967e252b401bb5f317aa6b96bbe6665d5f8b14b42b179926",
+  "checked": true
+ },
+ {
+  "file": "GAME-1.0.3/dur2bd.onnx",
+  "used_for": "notes (game)",
+  "revision": "v1.0.3",
+  "bytes": 2632,
+  "sha256": "49d10d1ea186e43c51fd2c51cedb01a3852d363f1c7056ae77df50f7e8dd0996",
+  "checked": true
+ },
+ {
+  "file": "GAME-1.0.3/bd2dur.onnx",
+  "used_for": "notes (game)",
+  "revision": "v1.0.3",
+  "bytes": 4569,
+  "sha256": "6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402",
+  "checked": true
+ },
+ {
+  "file": "mel-roformer.fp16.onnx",
+  "used_for": "separation (roformer, optional)",
+  "revision": "mel-roformer-c1aba02",
+  "bytes": 464050097,
+  "sha256": "adcbbb826f12453fbb86652b503242d565a9c81cdef1bca2fe0e54752eba91ef",
+  "checked": false
+ },
+ {
+  "file": "955717e8-8726e21a.th",
+  "used_for": "separation (demucs htdemucs)",
+  "revision": "955717e8-8726e21a.th",
+  "bytes": 84141911,
+  "sha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
+  "checked": true
+ },
+ {
+  "file": "wav2vec2_fairseq_base_ls960_asr_ls960.pth",
+  "used_for": "WhisperX word times, English (legacy alignment)",
+  "revision": "wav2vec2_fairseq_base_ls960_asr_ls960.pth",
+  "bytes": 377664473,
+  "sha256": "488fd4f16de84438ffc945334278c1b9fb9b7159a806c1080b16111a958c945d",
+  "checked": true
+ },
+ {
+  "file": "Systran/faster-whisper-medium/config.json",
+  "used_for": "transcription (Whisper)",
+  "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+  "bytes": 2257,
+  "sha256": "3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807",
+  "checked": true
+ },
+ {
+  "file": "Systran/faster-whisper-medium/model.bin",
+  "used_for": "transcription (Whisper)",
+  "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+  "bytes": 1527906378,
+  "sha256": "9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae",
+  "checked": true
+ },
+ {
+  "file": "Systran/faster-whisper-medium/tokenizer.json",
+  "used_for": "transcription (Whisper)",
+  "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+  "bytes": 2203239,
+  "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+  "checked": true
+ },
+ {
+  "file": "Systran/faster-whisper-medium/vocabulary.txt",
+  "used_for": "transcription (Whisper)",
+  "revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+  "bytes": 459861,
+  "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+  "checked": true
+ }
+]

@@ -16,6 +16,14 @@ Engines:
   ctc-voice     as ctc, plus snapping word starts to voiced pitch
   ctc-ungated   as ctc, without the silence gate
   ctc-onsets    as ctc, plus the app's onset snapping
+
+Guarding a code change (docs/development/testing.md, "Record, replay, compare"): the songs through the queue's default
+path, from the audio file to the chart. Runs are kept in eval/recordings/<name>/.
+
+    ../.venv/bin/python -m eval.run_eval --record base1            # run live, keep the charts and the models' answers
+    ../.venv/bin/python -m eval.run_eval --replay base1            # today's code on those answers: byte-identical?
+    ../.venv/bin/python -m eval.run_eval --spread base1 base2 base3                  # how much live runs differ
+    ../.venv/bin/python -m eval.run_eval --compare new --baseline base1 base2 base3  # is a live run within that?
 """
 
 import argparse
@@ -38,6 +46,7 @@ from eval.reference import audio_file, lyrics_text, parse_reference  # noqa: E40
 
 CACHE = os.path.join(HERE, "cache")
 REPORTS = os.path.join(HERE, "reports")
+RECORDINGS = os.path.join(HERE, "recordings")
 ENGINES = ["legacy", "ctc", "ctc-split", "ctc-split-old", "ctc-mms", "ctc-voice", "ctc-ungated", "ctc-onsets"]
 SPLITTING = {"ctc-split": "new", "ctc-split-old": "old"}
 
@@ -204,13 +213,105 @@ def worst(results: list, ref, errors: np.ndarray, count: int = 8) -> str:
     return "\n".join(lines)
 
 
+def chart_and_audio(song: dict) -> tuple:
+    """A song's reference chart (text) and the audio file it names."""
+    folder = os.path.expanduser(song["folder"])
+    txt = os.path.join(folder, song["txt"]) if song.get("txt") else glob.glob(os.path.join(glob.escape(folder), "*.txt"))[0]
+    with open(txt, encoding="utf-8", errors="replace") as f:
+        content = f.read()
+    return content, os.path.join(folder, audio_file(content))
+
+
+# ── record, replay, compare (eval/recording.py, eval/compare.py) ─
+def run_folder(name: str) -> str:
+    return os.path.join(RECORDINGS, name)
+
+
+def run_songs(songs: list, name: str, recording: bool, models_dir: str) -> int:
+    """Record the songs as run `name`, or replay them and compare with what was recorded."""
+    from eval.compare import exact_differences
+    from eval.recording import engine_for_runs, run_song
+    main_module, data = engine_for_runs(models_dir)
+    failed = []
+    try:
+        if recording:
+            from services.game_notes import is_downloaded
+            if not is_downloaded(main_module.MODELS_DIR):
+                print(f"GAME isn't in {main_module.MODELS_DIR} (--models-dir): the charts would be made without it.")
+                return 1
+        for song in songs:
+            folder = os.path.join(run_folder(name), slug(song["name"]))
+            if not recording and not os.path.isdir(folder):
+                failed.append(song["name"])
+                log(f"{song['name']}: not in the recording")
+                continue
+            out = folder if recording else os.path.join(data, "replay", slug(song["name"]))
+            started = time.time()
+            problems = run_song(main_module, song, chart_and_audio(song)[1], out, os.path.join(folder, "models"), recording)
+            if recording:
+                with open(os.path.join(out, "result.json"), encoding="utf-8") as f:
+                    result = json.load(f)
+                log(f"{song['name']}: {result['state']} {result['error'] or ''} in {time.time() - started:.0f}s")
+                continue
+            problems += exact_differences(folder, out)
+            log(f"{song['name']}: " + (f"{len(problems)} DIFFERENCES" if problems else "identical")
+                + f" ({time.time() - started:.0f}s)")
+            for problem in problems[:20]:
+                print(f"    {problem}", flush=True)
+            if problems:
+                failed.append(song["name"])
+    finally:
+        shutil.rmtree(data, ignore_errors=True)
+    if not recording:
+        print(f"\nReplay of {name}: {len(songs) - len(failed)} of {len(songs)} songs byte-identical")
+    return 1 if failed else 0
+
+
+def compare_runs(songs: list, baseline: list, candidate: str = None) -> int:
+    """The spread of the `baseline` runs, or whether the run `candidate` is within it. Writes a report."""
+    from eval.compare import compare_to_spread, comparison_table, load_song, spread, spread_table
+    rows = {}
+    for song in songs:
+        folders = [os.path.join(run_folder(name), slug(song["name"])) for name in [*baseline, *([candidate] if candidate else [])]]
+        missing = [f for f in folders if not os.path.isfile(os.path.join(f, "result.json"))]
+        if missing:
+            log(f"{song['name']}: skipped, not in {', '.join(os.path.relpath(f, RECORDINGS) for f in missing)}")
+            continue
+        runs = [load_song(f) for f in folders]
+        rows[song["name"]] = compare_to_spread(runs[-1], runs[:-1]) if candidate else spread(runs)
+    bad = [name for name, row in rows.items() if row.get("problems")]
+    what = f"{candidate} against {', '.join(baseline)}" if candidate else f"Spread of {', '.join(baseline)}"
+    explanation = ("Distance to the nearest baseline run, in brackets the largest distance between two of them."
+                   if candidate else "The largest distance between two of these runs of the same code.")
+    table_text = comparison_table(rows) if candidate else spread_table(rows)
+    verdict = f"{len(rows) - len(bad)} of {len(rows)} songs within the spread" if candidate else f"{len(rows)} songs"
+    os.makedirs(REPORTS, exist_ok=True)
+    path = os.path.join(REPORTS, f"{'compare' if candidate else 'spread'}_{datetime.now():%Y%m%d_%H%M%S}.md")
+    with open(path, "w") as f:
+        f.write(f"# {what}\n\n{explanation}\n\n{table_text}\n\n{verdict}\n")
+    print(table_text)
+    print(f"\n{what}: {verdict}\nreport: {path}")
+    return 1 if bad or not rows else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--songs-file", default=os.path.join(HERE, "songs.yaml"))
     parser.add_argument("--songs", nargs="*", help="only these song names")
     parser.add_argument("--engines", nargs="*", default=ENGINES, choices=ENGINES)
     parser.add_argument("--whisper-model", default="medium", help="model for the legacy engine (app default: medium)")
+    guard = parser.add_argument_group("record, replay, compare")
+    mode = guard.add_mutually_exclusive_group()
+    mode.add_argument("--record", metavar="RUN", help="run the songs live through the queue and keep everything as RUN")
+    mode.add_argument("--replay", metavar="RUN", help="run the code on RUN's recorded model answers; must be identical")
+    mode.add_argument("--spread", metavar="RUN", nargs="+", help="how much these live runs differ")
+    mode.add_argument("--compare", metavar="RUN", help="is this live run within the spread of --baseline?")
+    guard.add_argument("--baseline", metavar="RUN", nargs="+", default=[], help="the live runs --compare measures against")
+    guard.add_argument("--models-dir", default=os.path.join(os.path.dirname(HERE), "models"),
+                       help="where GAME is installed (default: the development data folder)")
     args = parser.parse_args()
+    if (args.spread and len(args.spread) < 2) or (args.compare and len(args.baseline) < 2):
+        parser.error("the spread needs at least two live runs")
 
     if not os.path.isfile(args.songs_file):
         print(f"No {args.songs_file}: copy eval/songs.example.yaml to eval/songs.yaml and edit it.")
@@ -219,17 +320,18 @@ def main() -> int:
         songs = yaml.safe_load(f)["songs"]
     if args.songs:
         songs = [s for s in songs if s["name"] in args.songs]
+    if args.record or args.replay:
+        return run_songs(songs, args.record or args.replay, bool(args.record), args.models_dir)
+    if args.spread or args.compare:
+        return compare_runs(songs, args.spread or args.baseline, args.compare)
 
     rows, details = [], []
     for song in songs:
-        folder = os.path.expanduser(song["folder"])
-        txt = os.path.join(folder, song["txt"]) if song.get("txt") else glob.glob(os.path.join(glob.escape(folder), "*.txt"))[0]
-        with open(txt, encoding="utf-8", errors="replace") as f:
-            content = f.read()
+        content, audio_path = chart_and_audio(song)
         ref = parse_reference(content)
         lyrics = lyrics_text(ref)
         log(f"{song['name']}: {len(ref)} syllables")
-        vocals = vocals_for(song, os.path.join(folder, audio_file(content)))
+        vocals = vocals_for(song, audio_path)
         details.append(f"## {song['name']}\n")
         for engine in args.engines:
             started = time.time()
