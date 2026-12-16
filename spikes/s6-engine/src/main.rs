@@ -2,6 +2,7 @@
 //!
 //!   s6-engine ensure              start the engine, or attach to the running one, and leave it running
 //!   s6-engine run <audio> <lang>  ensure, queue the song, slow the engine down while "singing", show the chart, stop
+//!   s6-engine interrupt <audio> <lang>  stop in the middle of a separation, start again: the song goes on
 //!   s6-engine background|normal   change its priority
 //!   s6-engine status | stop
 
@@ -112,6 +113,25 @@ fn run(config: &Config, audio: &Path, language: &str) -> Result<()> {
     Ok(())
 }
 
+fn interrupt(config: &Config, audio: &Path, language: &str) -> Result<()> {
+    let mut engine = ensure_and_tell(config)?;
+    let id = upload(&engine, audio, language)?["session_id"].as_str().ok_or("session id")?.to_string();
+    let state = |engine: &Engine| -> Result<String> {
+        let queue = get(engine, "/api/processing-queue")?;
+        Ok(queue["items"].as_array().and_then(|i| i.iter().find(|s| s["id"] == id.as_str())).map_or("gone".into(), |s| s["state"].to_string()))
+    };
+    sleep(Duration::from_secs(8));
+    println!("{id} after 8 s: {}", state(&engine)?);
+    let t = Instant::now();
+    let gently = engine.stop(Duration::from_secs(3))?;
+    println!("stopped in {:.2} s, {}", t.elapsed().as_secs_f64(), if gently { "by itself" } else { "by force" });
+    let mut engine = ensure_and_tell(config)?;
+    sleep(Duration::from_secs(2));
+    println!("{id} after the new start: {}", state(&engine)?);
+    engine.stop(Duration::from_secs(3))?;
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let config = config();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -119,6 +139,7 @@ fn main() -> Result<()> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["ensure"] => drop(ensure_and_tell(&config)?),
         ["run", audio, language] => run(&config, Path::new(audio), language)?,
+        ["interrupt", audio, language] => interrupt(&config, Path::new(audio), language)?,
         ["background"] => println!("background: {}", current()?.set_background(true)?),
         ["normal"] => println!("normal: {}", current()?.set_background(false)?),
         ["status"] => println!("{:?} {:?}", current()?.record, current()?.health()),
@@ -127,7 +148,7 @@ fn main() -> Result<()> {
             let gently = current()?.stop(Duration::from_secs(10))?;
             println!("stopped in {:.2} s, {}", t.elapsed().as_secs_f64(), if gently { "by itself" } else { "by force" });
         }
-        _ => println!("ensure | run <audio> <language> | background | normal | status | stop; log: {}", log_path(&config.data_dir).display()),
+        _ => println!("ensure | run <audio> <language> | interrupt <audio> <language> | background | normal | status | stop; log: {}", log_path(&config.data_dir).display()),
     }
     Ok(())
 }

@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread::sleep,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
@@ -125,7 +125,9 @@ fn start(config: &Config) -> Result<Engine, Error> {
     let log = open_log(&config.data_dir)?;
     let log_start = log.metadata()?.len();
 
-    let scope = has_user_systemd().then(|| format!("ultimate-karaoke-engine-{}-{port}.scope", std::process::id()));
+    // A new name every time: systemd keeps the old scope for a moment after its last process has ended.
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let scope = has_user_systemd().then(|| format!("ultimate-karaoke-engine-{port}-{now}.scope"));
     let mut words: Vec<String> = Vec::new();
     if let Some(name) = &scope {
         // Puts itself into a new control group, then becomes the engine: the process id stays the same.
@@ -281,7 +283,7 @@ fn open_log(data_dir: &Path) -> io::Result<File> {
         fs::rename(&path, path.with_extension("log.1"))?;
     }
     let mut log = OpenOptions::new().create(true).append(true).open(path)?;
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     writeln!(log, "\n--- engine start (t={now}) ---")?;
     Ok(log)
 }

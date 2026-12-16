@@ -140,3 +140,55 @@ fn never_port_8001() {
     let config = Config { port: FORBIDDEN_PORT, ..setup("forbidden", &[]) };
     assert!(matches!(ensure(&config), Err(Error::ForbiddenPort)));
 }
+
+#[test]
+fn starts_again_right_after_a_stop() {
+    let config = setup("again", &[]);
+    for round in 1..=4 {
+        let mut engine = ensure(&config).unwrap();
+        assert!(!engine.attached);
+        assert!(engine.stop(PATIENCE).unwrap());
+        assert_eq!(starts(&config.data_dir), round);
+    }
+}
+
+/// Processor time of a process in seconds.
+fn used(pid: i32) -> f64 {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    let fields: Vec<&str> = stat.rsplit_once(')').unwrap().1.split_whitespace().collect();
+    (fields[11].parse::<f64>().unwrap() + fields[12].parse::<f64>().unwrap()) / 100.0
+}
+
+/// On one core with a busy rival (the "game"): about half each, then almost nothing for the engine, then half again.
+#[test]
+fn background_gives_way_and_comes_back() {
+    let config = setup("background", &[("FAKE_SPIN", "3")]);
+    let mut engine = ensure(&config).unwrap();
+    if engine.record.scope.is_none() {
+        eprintln!("skipped: no user systemd here");
+        assert!(!engine.set_background(true).unwrap(), "and it says so");
+        engine.stop(PATIENCE).unwrap();
+        return;
+    }
+    // In a scope of its own, with the same weight: desktops raise the weight of some apps' scopes a hundredfold.
+    let mut rival = std::process::Command::new("systemd-run")
+        .args(["--user", "--scope", "--quiet", "--collect", "taskset", "-c", "3", "sh", "-c", "while :; do :; done"])
+        .spawn()
+        .unwrap();
+    let share = || {
+        std::thread::sleep(Duration::from_millis(300));
+        let before = used(engine.record.pid);
+        std::thread::sleep(Duration::from_secs(2));
+        (used(engine.record.pid) - before) / 2.0
+    };
+    let normal = share();
+    assert!(engine.set_background(true).unwrap());
+    let background = share();
+    assert!(engine.set_background(false).unwrap());
+    let again = share();
+    rival.kill().unwrap();
+    rival.wait().unwrap();
+    engine.stop(PATIENCE).unwrap();
+    println!("share of the core: normal {normal:.2}, background {background:.2}, normal again {again:.2}");
+    assert!(background < 0.1 && background < normal / 3.0 && again > background * 3.0);
+}

@@ -1,7 +1,7 @@
 """A stand-in for the engine in the tests: /api/health, --port, --data-dir. Standard library only.
 
 FAKE_DELAY: seconds before it listens. FAKE_STUBBORN=1: ignores SIGTERM and starts a helper process.
-FAKE_CRASH=1: fails at the start. A count of starts is kept in <data-dir>/starts."""
+FAKE_CRASH=1: fails at the start. FAKE_SPIN=<core>: keeps that processor core busy. A count of starts is kept in <data-dir>/starts."""
 import argparse, json, os, signal, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -20,6 +20,13 @@ if os.environ.get("FAKE_STUBBORN"):
     helper = subprocess.Popen(["sleep", "300"])
     with open(os.path.join(options.data_dir, "helper"), "w") as f:
         f.write(str(helper.pid))
+if core := os.environ.get("FAKE_SPIN"):
+    import threading
+    os.sched_setaffinity(0, {int(core)})
+    def spin():
+        while True:
+            pass
+    threading.Thread(target=spin, daemon=True).start()
 time.sleep(float(os.environ.get("FAKE_DELAY", "0")))
 
 
