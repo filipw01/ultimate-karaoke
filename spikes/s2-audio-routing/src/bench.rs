@@ -15,6 +15,11 @@ pub fn default_sink() -> String {
     pactl(&["get-default-sink"])
 }
 
+/// The order FFmpeg and mpv use for 5.1.
+fn channel_map(n: usize) -> String {
+    ["front-left", "front-right", "front-center", "lfe", "rear-left", "rear-right"][..n].join(",")
+}
+
 pub struct Sink {
     pub name: String,
     pub channels: usize,
@@ -22,7 +27,7 @@ pub struct Sink {
 }
 impl Sink {
     pub fn virtual_(name: &str, channels: usize) -> Self {
-        let map = ["front-left", "front-right", "front-center", "lfe", "rear-left", "rear-right"][..channels].join(",");
+        let map = channel_map(channels);
         let m = pactl(&["load-module", "module-null-sink", &format!("sink_name={name}"), &format!("rate={RATE}"), &format!("channels={channels}"), &format!("channel_map={map}")]);
         Self { name: name.into(), channels, module: Some(m) }
     }
@@ -52,7 +57,7 @@ pub struct Ear {
 impl Ear {
     pub fn on(s: &Sink) -> Self {
         let mut child = Command::new("parec")
-            .args([&format!("--device={}.monitor", s.name), "--format=float32le", &format!("--rate={RATE}"), &format!("--channels={}", s.channels), "--raw", "--latency-msec=20"])
+            .args([&*format!("--device={}.monitor", s.name), "--format=float32le", &format!("--rate={RATE}"), &format!("--channels={}", s.channels), &format!("--channel-map={}", channel_map(s.channels)), "--no-remix", "--raw", "--latency-msec=20"])
             .stdout(Stdio::piped()).spawn().expect("parec");
         let (mut out, data) = (child.stdout.take().unwrap(), Arc::new(Mutex::new(vec![])));
         let d = data.clone();
