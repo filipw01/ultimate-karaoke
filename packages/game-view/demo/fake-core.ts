@@ -1,0 +1,217 @@
+/** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
+import { isNote, parseUltrastar } from '@uk/chart';
+import { endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
+import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, PlaybackMode, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
+
+const COLORS: readonly PlayerColor[] = ['blue', 'red', 'green', 'yellow'];
+const TICK_SEC = 1 / 20;
+const MIC_DELAYS_MS = [140, 220, 90, 340];
+
+/** Invented lines in scripts that need their own fonts. */
+const SCRIPTS = [
+  'Za|żół|ć |gę|ślą |jaźń |i |śpie|waj |do |ra|na', 'ね|こ|の|う|た|を|う|た|お|う|よ', 'बिल्|ली |गा|ती |है |रा|त |को |क्षि|तिज |पर',
+  'แมว|ร้อง|เพลง|น้ำ|ตา|ไหล|ทุก|คืน|ที่|นี่', 'القط |يغ|ني |في |الل|يل |مع |القم|ر', 'Six|teen |kit|tens |sing |a |song |a|bout |the |sil|ver |moon',
+];
+const TYPES: readonly NoteType[] = ['Normal', 'Normal', 'Normal', 'Golden', 'Normal', 'Normal', 'Golden', 'Normal', 'Normal', 'Normal', 'Rap', 'Freestyle'];
+
+const scriptLine = (text: string, n: number, at: number): LyricLine => ({
+  startBeat: at,
+  notes: text.split('|').map((syllable, i) =>
+    ({ type: TYPES[(i + n) % TYPES.length]!, startBeat: at + i * 4, lengthBeats: 3 + ((i + n) % 3 === 0 ? 1 : 0), usPitch: (i * 5 + n * 3) % 13, syllable })),
+});
+
+/** A fixture's voices, as the core would have read them. */
+function voicesOf(text: string): NoteTrack[] {
+  const typeOf = (n: { isRap?: boolean; isGolden?: boolean; isFreestyle?: boolean }): NoteType =>
+    n.isFreestyle ? 'Freestyle' : n.isRap ? (n.isGolden ? 'RapGolden' : 'Rap') : n.isGolden ? 'Golden' : 'Normal';
+  return text.split(/^P(?=\d$)/m).slice(text.includes('\nP1\n') ? 1 : 0).map((part, player) => {
+    const lines: { startBeat: number; notes: Note[] }[] = [{ startBeat: 0, notes: [] }];
+    for (const element of parseUltrastar(part)) {
+      if (!isNote(element)) lines.push({ startBeat: element.startBeat, notes: [] });
+      else lines.at(-1)!.notes.push({
+        type: typeOf(element), startBeat: element.startBeat, lengthBeats: element.duration, usPitch: element.pitch % 60, syllable: element.syllable,
+      });
+    }
+    return { player, lines: lines.filter(l => l.notes.length) };
+  });
+}
+
+const moved = (line: LyricLine, by: number): LyricLine =>
+  ({ startBeat: line.startBeat + by, notes: line.notes.map(n => ({ ...n, startBeat: n.startBeat + by })) });
+
+/** The fixture again and again; with `scripts` a line of another script after each round. */
+function longSong(text: string, scripts: boolean): NoteTrack[] {
+  const every = scripts ? 100 : 60;
+  return voicesOf(text).map(voice => ({
+    ...voice,
+    lines: SCRIPTS.flatMap((script, i) => [
+      ...voice.lines.map(line => moved(line, i * every)),
+      ...(scripts ? [scriptLine(script, i, i * every + 42)] : []),
+    ]),
+  }));
+}
+
+const points = (note: Note): number => (isScorable(note) ? (note.type.endsWith('olden') ? 2 : 1) : 0);
+const pointsOf = (notes: readonly Note[]): number => notes.reduce((sum, n) => sum + points(n) * n.lengthBeats, 0);
+
+interface Singer { readonly lane: LaneInfo; readonly track: NoteTrack; readonly right: Set<number>; told: number; phrase: number }
+
+export interface FakeCore {
+  readonly state: PlaybackState;
+  /** Moves the time on and sends what is due. */
+  run(nowSec: number): void;
+  load(song: string, players: number): void;
+  go(state: PlaybackState): void;
+  pause(): void;
+  setMode(mode: PlaybackMode): void;
+  setSpeed(speed: number): void;
+  setVideo(on: boolean): void;
+  jumpTo(sec: number): void;
+}
+
+export function createFakeCore(fixtures: Record<string, string>, send: (message: GameMessage) => void): FakeCore {
+  const gapMs = 4000;
+  const bpm = 100;
+  const beatSec = 15 / bpm;
+  let state: PlaybackState = 'Idle';
+  let hasVideo = true;
+  let voices: NoteTrack[] = [];
+  let title = '';
+  let singers: Singer[] = [];
+  let endSec = 0;
+  let speed = 1;
+  let songSec = 0;
+  let now = 0;
+  let sinceSec = 0;
+  let tickDue = 0;
+  let count = 0;
+
+  const beatAt = (sec: number) => (sec - gapMs / 1000) / beatSec;
+  const stage = () => send({ type: 'stage', state, countdown: count, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
+  const scoreOf = ({ track, right }: Singer, notes = track.lines.flatMap(l => l.notes), all = pointsOf(notes)) =>
+    Math.round((10_000 * notes.reduce((sum, n) => sum + points(n) * Array.from({ length: n.lengthBeats }, (_, i) => right.has(n.startBeat + i)).filter(Boolean).length, 0)) / all);
+
+  const song = () => {
+    singers = singers.map(s => ({ ...s, right: new Set(), told: -Infinity, phrase: 0 }));
+    send({
+      type: 'song', title, artist: 'The Test Cats', bpm, gapMs, timeline: { startSec: 0, endSec }, voices, lanes: singers.map(s => s.lane),
+    });
+  };
+
+  /** Player 1 is nearly perfect, the others less so. Sorted out by note, so every run is the same. */
+  const sung = (note: Note, beat: number, player: number): { correct: boolean; rowPitch: number } | null => {
+    const luck = (note.startBeat * 7 + player * 5) % 10;
+    if (isRap(note) || note.type === 'Freestyle') return luck < 8 ? { correct: true, rowPitch: note.usPitch } : null;
+    const late = beat === note.startBeat && luck % 3 === 1 && player > 1;
+    if (luck >= 11 - player || late) return luck === 9 ? null : { correct: false, rowPitch: note.usPitch + (luck % 2 ? 3 : -2) };
+    return { correct: true, rowPitch: note.usPitch };
+  };
+
+  const tick = () => {
+    const beats: number[] = [];
+    for (const [i, singer] of singers.entries()) {
+      const sungBeat = Math.floor(beatAt(songSec - (singer.lane.micDelayMs / 1000) * speed));
+      for (const note of singer.track.lines.flatMap(l => l.notes)) {
+        for (let beat = Math.max(note.startBeat, singer.told + 1); beat < Math.min(endBeatOf(note), sungBeat + 1); beat++) {
+          const result = sung(note, beat, i + 1);
+          if (!result) continue;
+          if (result.correct) singer.right.add(beat);
+          beats.push(i, beat, result.correct ? 1 : 0, result.rowPitch);
+        }
+      }
+      singer.told = sungBeat;
+    }
+    const levelOf = (s: Singer) => (s.track.lines.some(l => l.notes.some(n => s.told >= n.startBeat && s.told < endBeatOf(n))) ? 0.8 : 0);
+    send({
+      type: 'tick', atCoreSec: now, displaySec: songSec, clockSec: songSec, speed, running: state === 'Playing', beats,
+      scores: singers.map(s => scoreOf(s)), levels: singers.map(levelOf),
+    });
+    for (const [lane, s] of singers.entries()) {
+      for (let line = s.track.lines[s.phrase]; line && endBeat(line) <= s.told; line = s.track.lines[++s.phrase]) {
+        const share = scoreOf(s, [...line.notes]) / 10_000;
+        const rating = Math.round(share * 8);
+        if (rating >= 6) send({ type: 'phrase', lane, atSec: songSec, rating, full: share === 1 });
+      }
+    }
+  };
+
+  const score = () => {
+    const stopped = songSec < endSec - 0.1;
+    const rows = singers.map((s): Omit<ScoreRow, 'place'> => {
+      const all = s.track.lines.flatMap(l => l.notes);
+      return { ...s.lane, score: scoreOf(s), possibleScore: Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all)) };
+    });
+    const place = (points: number) => (points > 0 ? 1 + rows.filter(r => r.score > points).length : 0);
+    send({
+      type: 'score', atCoreSec: now, speed, stoppedAtSec: stopped ? songSec : null,
+      rows: rows.map(r => ({ ...r, place: place(r.score) > 3 ? 0 : place(r.score) })),
+    });
+  };
+
+  const go = (next: PlaybackState) => {
+    if (next === 'Playing' && state !== 'Paused') {
+      songSec = 0;
+      song();
+    }
+    if (next === 'Score') score();
+    state = next;
+    sinceSec = now;
+    tickDue = now;
+    count = next === 'Countdown' ? 3 : 0;
+    stage();
+    if (next === 'Playing' || next === 'Paused') tick();
+  };
+
+  return {
+    get state() { return state; },
+    run(nowSec) {
+      const passed = Math.min(0.1, nowSec - now);
+      now = nowSec;
+      if (state === 'Preview' && now - sinceSec > 4) go('Countdown');
+      else if (state === 'Countdown') {
+        const left = 3 - Math.floor(now - sinceSec);
+        if (left <= 0) go('Playing');
+        else if (left !== count) {
+          count = left;
+          stage();
+        }
+      } else if (state === 'Playing') {
+        songSec += passed * speed;
+        if (songSec >= endSec) go('Score');
+        else if (now >= tickDue) {
+          tick();
+          tickDue = Math.max(tickDue + TICK_SEC, now);
+        }
+      }
+    },
+    load(name, players) {
+      title = name === 'note-types' ? 'All Five Kinds' : 'Two Of Us Cats';
+      voices = longSong(fixtures[name]!, name === 'note-types');
+      singers = COLORS.slice(0, players).map((color, i) => {
+        const voice = i % voices.length;
+        return { lane: { playerId: i + 1, name: `Player ${i + 1}`, color, voice, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
+      });
+      endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
+      songSec = 0;
+      const qr = Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => x > 3 && y > 3 && x < 29 && y < 29 && (x * 7 + y * 13 + x * y) % 3 === 0));
+      send({ type: 'display', number: 1, windowHint: true, players: singers.map(s => s.lane), songbook: { qr, pin: '4711' } });
+      song();
+      go('Idle');
+    },
+    go,
+    pause: () => (state === 'Playing' ? go('Paused') : state === 'Paused' ? go('Playing') : undefined),
+    setMode: mode => send({ type: 'mode', mode }),
+    setSpeed(next) {
+      speed = next;
+      if (state === 'Playing' || state === 'Paused') tick();
+    },
+    setVideo(on) {
+      hasVideo = on;
+      stage();
+    },
+    jumpTo(sec) {
+      songSec = sec;
+      if (state === 'Playing' || state === 'Paused') tick();
+    },
+  };
+}

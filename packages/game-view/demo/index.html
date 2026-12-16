@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Singers' screen: demo of packages/game-view</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #121212; color: #e3e3e3; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px; }
+  button, select { font: inherit; color: inherit; background: #282828; border: 1px solid #444; border-radius: 4px; padding: 4px 10px; }
+  main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  #video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #video { background: linear-gradient(120deg, #7a2e12, #14406b, #1f6b3a, #8a7a1c) 0 0 / 300% 300%; animation: move 20s infinite alternate linear; }
+  @keyframes move { to { background-position: 100% 100%; } }
+  body.full header, body.full footer { display: none; }
+  footer { padding: 6px 12px; color: #c8c8c8; }
+</style>
+<header>
+  <select id="song" aria-label="Song"><option value="note-types">All Five Kinds</option><option value="duet-p1-p2">Two Of Us Cats (duet)</option></select>
+  <select id="players" aria-label="Players"><option value="0">Nobody sings</option><option value="1">1 player</option><option value="2" selected>2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
+  <button id="ready">Get ready</button><button id="pause">Pause (Space)</button><button id="stop">Stop</button><button id="idle">Start view</button>
+  <select id="mode" aria-label="Mode"><option>Normal</option><option>NoLyrics</option><option>FirstWord</option><option>WordBlackout</option><option>SpeedRound</option></select>
+  <select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+  <label><input type="checkbox" id="white"> White bars</label>
+  <label><input type="checkbox" id="lines" checked> Grid lines</label>
+  <label><input type="checkbox" id="reduce"> Reduce effects</label>
+  <label><input type="checkbox" id="video-on" checked> Video</label>
+  <label><input type="checkbox" id="playhead"> Playhead</label>
+  <label><input type="checkbox" id="sync"> Sync test</label>
+  <button id="full">Larger (Esc: back)</button>
+</header>
+<main><div id="video"></div><canvas></canvas></main>
+<footer><span id="cost"></span> No sound, and nobody sings: the singers are made up. The moving colours stand for the video, which is not in the canvas.</footer>
+<script type="importmap">/* modules */</script>
+<script type="module">import 'demo/demo.ts';</script>
+</html>

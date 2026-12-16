@@ -1,0 +1,136 @@
+/**
+ * What the Rust core sends. Everything here is plain JSON, without NaN or infinity.
+ *
+ * Two times: **core time** (`…CoreSec`) is the core's own steady clock, which the app maps to `performance.now()`;
+ * **song time** is in seconds of the song, 0 = its audio starts.
+ */
+import type { NoteBarStyle, NoteTrack, PlaybackMode, PlaybackState, PlayerColor, SongTimeline } from './core.ts';
+
+export interface ScreenPlayer {
+  readonly playerId: number;
+  readonly name: string;
+  readonly color: PlayerColor;
+}
+
+/** When a setting changes. The names are those of the settings document. */
+export interface SettingsMessage {
+  readonly type: 'settings';
+  readonly noteBarStyle: NoteBarStyle;
+  readonly hideGridLines: boolean;
+  /** For slow computers: no glows, stars, sparkles or shimmer. Hits still show by their border. */
+  readonly reduceEffects: boolean;
+}
+
+/** When the display's players or the songbook's address change. */
+export interface DisplayMessage {
+  readonly type: 'display';
+  readonly number: number;
+  /** Everyone on this display with a microphone, for the start view and "get ready". */
+  readonly players: readonly ScreenPlayer[];
+  /** `null`: the songbook is off. */
+  readonly songbook: { readonly qr: readonly (readonly boolean[])[]; readonly pin: string | null } | null;
+  /** "Double-click or F: fullscreen" on the start view: not in single-screen mode. */
+  readonly windowHint: boolean;
+}
+
+/** When the playback state, the countdown or the video changes. */
+export interface StageMessage {
+  readonly type: 'stage';
+  readonly state: PlaybackState;
+  /** 3, 2, 1 during the countdown. The core counts. */
+  readonly countdown: number;
+  /** A frame of the video is on the screen. Until then the picture is drawn. */
+  readonly hasVideo: boolean;
+}
+
+/** One player who sings on this display. */
+export interface LaneInfo extends ScreenPlayer {
+  /** Index into `voices`. */
+  readonly voice: number;
+  readonly micDelayMs: number;
+}
+
+/** When a song is loaded, and again at the start of every round: it forgets what was sung. */
+export interface SongMessage {
+  readonly type: 'song';
+  readonly title: string;
+  readonly artist: string;
+  readonly bpm: number;
+  readonly gapMs: number;
+  readonly timeline: SongTimeline | null;
+  /** The song's voices. Who sings both gets the merged track, sent as one more voice to that player's display only. */
+  readonly voices: readonly NoteTrack[];
+  /** Top to bottom. Empty: lyrics without notes. */
+  readonly lanes: readonly LaneInfo[];
+}
+
+export interface ModeMessage {
+  readonly type: 'mode';
+  readonly mode: PlaybackMode;
+}
+
+/** 20 to 60 times a second while a song plays, and once when it pauses or continues. */
+export interface TickMessage {
+  readonly type: 'tick';
+  /** When the two positions were read. */
+  readonly atCoreSec: number;
+  /** What the audience hears now: `latency_model::display_sec`. */
+  readonly displaySec: number;
+  /** The player's clock, for elapsed and remaining. */
+  readonly clockSec: number;
+  readonly speed: number;
+  readonly running: boolean;
+  /** Per lane, in the order of `lanes`. */
+  readonly scores: readonly number[];
+  /** Per lane, `mic_activity::level`: 0 at the gate, 1 at full. */
+  readonly levels: readonly number[];
+  /**
+   * Beats judged since the last tick, four numbers each: lane, beat, 1 right or 0 wrong, row pitch (`PitchTick`). Silent
+   * ones are left out, the same beat may come again. The first tick after `song` carries all so far.
+   */
+  readonly beats: readonly number[];
+}
+
+/** When a lane's phrase ends, for ratings from 6 up and for full phrases. */
+export interface PhraseMessage {
+  readonly type: 'phrase';
+  readonly lane: number;
+  /** Display time. */
+  readonly atSec: number;
+  /** `phrase_rating::rate`: 6 great, 7 awesome, 8 perfect. */
+  readonly rating: number;
+  /** Every beat right: the stars burst. */
+  readonly full: boolean;
+}
+
+export interface ScoreRow extends ScreenPlayer {
+  readonly score: number;
+  /** The most this player could have had until the end or the stop. */
+  readonly possibleScore: number;
+  /** `podium::places`: 1 to 3, or 0 for no trophy. */
+  readonly place: number;
+}
+
+/** Before the state becomes `Score`. All players of the song, by number, on every display that was open. */
+export interface ScoreMessage {
+  readonly type: 'score';
+  /** When the bars start to grow. */
+  readonly atCoreSec: number;
+  readonly rows: readonly ScoreRow[];
+  /** Elapsed time of an early stop; `null`: sung through. */
+  readonly stoppedAtSec: number | null;
+  readonly speed: number;
+}
+
+/** When the sync test starts, its latency changes or it ends. */
+export interface SyncTestMessage {
+  readonly type: 'syncTest';
+  readonly running: boolean;
+  /** `null`: no click yet. */
+  readonly firstClickCoreSec: number | null;
+  readonly latencyMs: number;
+}
+
+export type GameMessage =
+  | SettingsMessage | DisplayMessage | StageMessage | SongMessage | ModeMessage | TickMessage | PhraseMessage | ScoreMessage
+  | SyncTestMessage;

@@ -1,0 +1,98 @@
+/** All a display knows. Messages change it, frames only read it (and move the meters on). */
+import type { PlaybackMode } from './core.ts';
+import { METER_BARS, moveMeter } from './effects.ts';
+import type { Voice } from './lyrics.ts';
+import { voicesOf } from './lyrics.ts';
+import type {
+  DisplayMessage, GameMessage, ScoreMessage, SettingsMessage, SongMessage, StageMessage, SyncTestMessage, TickMessage,
+} from './messages.ts';
+import type { PlayerColor } from './core.ts';
+import { scoreSettledSec } from './score.ts';
+import { createLane, singBeat } from './sung.ts';
+import type { SungLane } from './sung.ts';
+
+export interface SongOnScreen {
+  readonly info: SongMessage;
+  readonly lanes: readonly SungLane[];
+  readonly voices: readonly Voice<PlayerColor>[];
+  readonly meters: readonly number[][];
+}
+
+export interface GameScreen {
+  settings: Omit<SettingsMessage, 'type'>;
+  display: Omit<DisplayMessage, 'type'>;
+  stage: Omit<StageMessage, 'type'>;
+  mode: PlaybackMode;
+  song: SongOnScreen | null;
+  tick: TickMessage | null;
+  score: ScoreMessage | null;
+  syncTest: SyncTestMessage | null;
+  metersAtSec: number;
+}
+
+/** Before any message: the start view. */
+export const createScreen = (): GameScreen => ({
+  settings: { noteBarStyle: 'Black', hideGridLines: false, reduceEffects: false },
+  display: { number: 1, players: [], songbook: null, windowHint: false },
+  stage: { state: 'Idle', countdown: 0, hasVideo: false },
+  mode: 'Normal', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
+});
+
+/** Takes in one message. */
+export function receive(screen: GameScreen, message: GameMessage): void {
+  switch (message.type) {
+    case 'settings': screen.settings = message; break;
+    case 'display': screen.display = message; break;
+    case 'stage': screen.stage = message; break;
+    case 'mode': screen.mode = message.mode; break;
+    case 'score': screen.score = message; break;
+    case 'syncTest': screen.syncTest = message.running ? message : null; break;
+    case 'song': startSong(screen, message); break;
+    case 'tick': takeTick(screen, message); break;
+    case 'phrase': {
+      const lane = screen.song?.lanes[message.lane];
+      if (lane) lane.rated = message;
+    }
+  }
+}
+
+function startSong(screen: GameScreen, info: SongMessage): void {
+  const lanes = info.lanes.map(lane => {
+    const track = info.voices[lane.voice];
+    if (!track) throw new Error(`Player ${lane.playerId} sings voice ${lane.voice}, but the song has ${info.voices.length}`);
+    return createLane(lane, track);
+  });
+  screen.song = { info, lanes, voices: voicesOf(info.lanes, info.voices), meters: lanes.map(() => Array<number>(METER_BARS).fill(0)) };
+  screen.tick = null;
+}
+
+function takeTick(screen: GameScreen, tick: TickMessage): void {
+  const { song } = screen;
+  if (!song) return;
+  // What the first tick tells was sung before: it is drawn settled.
+  const atSec = screen.tick ? tick.displaySec : -Infinity;
+  const { beats } = tick;
+  for (let i = 0; i + 3 < beats.length; i += 4) {
+    const lane = song.lanes[beats[i]!];
+    if (lane) singBeat(lane, beats[i + 1]!, beats[i + 2] === 1, beats[i + 3]!, atSec);
+  }
+  song.lanes.forEach((lane, i) => {
+    lane.score = tick.scores[i] ?? lane.score;
+    lane.level = tick.levels[i] ?? 0;
+  });
+  screen.tick = tick;
+}
+
+export function moveMeters(screen: GameScreen, nowCoreSec: number): void {
+  const passedSec = nowCoreSec - screen.metersAtSec;
+  screen.song?.lanes.forEach((lane, i) => moveMeter(screen.song!.meters[i]!, lane.level, nowCoreSec, passedSec));
+  screen.metersAtSec = nowCoreSec;
+}
+
+/** Whether the next frame differs without a new message. If not, draw again only after `receive` or a new size. */
+export function isMoving(screen: GameScreen, nowCoreSec: number): boolean {
+  if (screen.syncTest) return true;
+  const { state } = screen.stage;
+  if (state === 'Playing' || state === 'Paused') return true;
+  return state === 'Score' && screen.score !== null && nowCoreSec - screen.score.atCoreSec < scoreSettledSec(screen.score);
+}

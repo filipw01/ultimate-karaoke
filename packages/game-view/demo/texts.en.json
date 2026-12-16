@@ -1,0 +1,14 @@
+{
+  "display.double_click_f_fullscreen": "Double-click or F: fullscreen · Esc: leave fullscreen",
+  "display.get_ready": "GET READY",
+  "display.label": "Display {0}",
+  "display.paused": "PAUSED",
+  "display.pin": "PIN {0}",
+  "display.songbook": "Songbook",
+  "display.stopped_at": "Stopped at {0:m\\:ss} — percentages of the points possible until then",
+  "display.sung_at_speed": "Sung at {0}",
+  "display.test_sync_move_latency": "Test sync — move LATENCY until flash and click happen together",
+  "rating.awesome": "AWESOME!",
+  "rating.great": "GREAT!",
+  "rating.perfect": "PERFECT!"
+}

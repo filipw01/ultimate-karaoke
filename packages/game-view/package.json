@@ -1,0 +1,15 @@
+{
+  "name": "@uk/game-view",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "demo": "node demo/build.ts"
+  },
+  "devDependencies": {
+    "@uk/chart": "0.1.0"
+  }
+}
