@@ -66,6 +66,7 @@ mod yt_dlp_version_tests;
 
 /// Not from C#: the charts all three parsers of the app are tested with.
 mod chart_fixtures_tests;
+mod settings_json_tests;
 
 /// Equal to `digits` decimals, as xUnit's `Assert.Equal(expected, actual, precision)`.
 #[track_caller]
