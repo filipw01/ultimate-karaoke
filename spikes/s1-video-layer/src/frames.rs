@@ -109,17 +109,20 @@ pub struct FrameBus {
     latest: Mutex<Option<Arc<Frame>>>,
     subs: Mutex<Vec<Subscriber>>,
     pub published: AtomicU64,
+    /// When each frame was published, for the report.
+    pub times: Mutex<Vec<u64>>,
 }
 
 impl FrameBus {
     pub fn new() -> Arc<Self> {
-        Arc::new(Self { pool: FramePool::new(), latest: Mutex::new(None), subs: Mutex::new(vec![]), published: AtomicU64::new(0) })
+        Arc::new(Self { pool: FramePool::new(), latest: Mutex::new(None), subs: Mutex::new(vec![]), published: AtomicU64::new(0), times: Mutex::new(Vec::with_capacity(1 << 16)) })
     }
     pub fn publish(&self, mut f: Frame) {
         f.seq = self.pool.seq.fetch_add(1, Relaxed) + 1;
         f.published_ns = now_ns();
         let f = Arc::new(f);
         *self.latest.lock().unwrap() = Some(f.clone());
+        self.times.lock().unwrap().push(f.published_ns);
         self.published.fetch_add(1, Relaxed);
         for s in self.subs.lock().unwrap().iter() {
             s(&f);

@@ -6,7 +6,7 @@ for f in sys.argv[1:]:
     except Exception as e: print(f, e); continue
     v, c = d["video"] or {}, d["cpu_percent_of_one_core"]
     g = lambda p: round(sum(x for k, x in c.items() if k.startswith(p)), 1)
-    print(f"{f}: {d['layer']} {d['session']} {v.get('size')}@{v.get('fps')} {v.get('hwdec')} published {v.get('published')} ({v.get('published_fps')}/s) drops dec {v.get('decoder_drops')} vo {v.get('vo_drops')} | CPU app {g('app')} webkit {g('WebKit')} compositor {g('kwin')} | GPU {d['gpu_busy_percent_mean']}")
+    print(f"{f}: {d['layer']} {d['session']} {v.get('size')}@{v.get('fps')} {v.get('hwdec')} published {v.get('published')} ({v.get('published_fps')}/s) drops dec {v.get('decoder_drops')} vo {v.get('vo_drops')} gaps {v.get('publish_gap_ms')} | CPU app {g('app')} webkit {g('WebKit')} compositor {g('kwin')} | GPU {d['gpu_busy_percent_mean']}")
     for k in sorted(d["page"], reverse=True):
         n, p = d["native"][k], d["page"][k]
         l, i, cf = n["latency_ms"] or {}, n["interval_ms"] or {}, p["canvas_frame_ms"] or {}

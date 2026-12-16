@@ -7,9 +7,9 @@ trap 'kill $ra $rb 2>/dev/null; for i in "${ids[@]}"; do pactl unload-module "$i
 for s in a b; do ids+=("$(pactl load-module module-null-sink sink_name=uk_s1_$s rate=48000 channels=2)"); done
 parec --device=uk_s1_a.monitor --format=float32le --rate=48000 --channels=2 --raw > "out/$n-a.raw" & ra=$!
 parec --device=uk_s1_b.monitor --format=float32le --rate=48000 --channels=2 --raw > "out/$n-b.raw" & rb=$!
-PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native LIMIT=60 bench/nested.sh 3 target/release/s1-video-layer \
-  --layer subsurface --windows 3 --fullscreen-displays --media yt:aqz-KE-bpKQ --seconds 20 --volume 100 --audio-device pulse/uk_s1_b \
-  --preview "$media/test_tone.mp3" --preview-device pulse/uk_s1_a --mpv-log --report "out/$n.json" > "out/$n.log" 2>&1
+PIPEWIRE_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native LIMIT=60 bench/nested.sh 3 target/release/s1-video-layer \
+  --layer subsurface --windows 3 --fullscreen-displays --media yt:aqz-KE-bpKQ --seconds 20 --volume 100 --audio-device ${AO:-pipewire}/uk_s1_b \
+  --preview "$media/test_tone.mp3" --preview-device ${AO:-pipewire}/uk_s1_a --mpv-log --report "out/$n.json" > "out/$n.log" 2>&1
 kill $ra $rb
 python3 - "out/$n" <<'P'
 import array, math, sys

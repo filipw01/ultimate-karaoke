@@ -35,7 +35,8 @@ impl Sink {
         Self { name: name.into(), channels: 2, module: None }
     }
     pub fn mpv(&self) -> String {
-        format!("pulse/{}", self.name)
+        // UK_AO=pipewire runs the same list through mpv's other output.
+        format!("{}/{}", std::env::var("UK_AO").unwrap_or("pulse".into()), self.name)
     }
     pub fn unplug(&mut self) {
         if let Some(m) = self.module.take() {

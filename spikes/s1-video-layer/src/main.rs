@@ -199,6 +199,8 @@ fn run(handle: &tauri::AppHandle, app: &Arc<App>, args: &Args, labels: &[String]
         Some(d) => extra.push(("audio-device", d)),
         None => extra.push(("ao", "null")),
     }
+    // Any other mpv option: --mpv name=value,name=value
+    extra.extend(args.get("mpv").unwrap_or("").split(',').filter_map(|o| o.split_once('=')));
     let mut player = None;
     if app.kind != "none" {
         let media = args.get("media").map(str::to_string).unwrap_or(format!("{media_dir}/test_720p30.mp4"));
@@ -293,7 +295,7 @@ fn run(handle: &tauri::AppHandle, app: &Arc<App>, args: &Args, labels: &[String]
         "libmpv": mpv::version(), "webkit": tauri::webview_version().unwrap_or_default(),
         "video": player.as_ref().map(|p| json!({ "size": p.size(), "hwdec": p.get("hwdec-current"), "codec": p.get("video-codec"), "ao": p.get("current-ao"),
             "audio_device": p.get("audio-device"), "fps": p.get("container-fps"), "published": published, "published_fps": (published as f64 / dt * 10.0).round() / 10.0,
-            "decoder_drops": d1.unwrap().0 - drops0.unwrap().0, "vo_drops": d1.unwrap().1 - drops0.unwrap().1, "pool_starved": app.bus.pool.starved.load(Relaxed), "time_pos_went_back": pos_back })),
+            "decoder_drops": d1.unwrap().0 - drops0.unwrap().0, "vo_drops": d1.unwrap().1 - drops0.unwrap().1, "publish_gap_ms": stats::pct(app.bus.times.lock().unwrap().windows(2).skip(30).map(|w| (w[1] - w[0]) as f64 / 1e6).collect()), "pool_starved": app.bus.pool.starved.load(Relaxed), "time_pos_went_back": pos_back })),
         "cpu_percent_of_one_core": cpu.iter().cloned().collect::<HashMap<_, _>>(),
         "cpu_total_without_compositor": (cpu.iter().filter(|c| !c.0.starts_with("kwin")).map(|c| c.1).sum::<f64>() * 10.0).round() / 10.0,
         "gpu_busy_percent_mean": gpu.iter().map(|(k, g)| (k.clone(), (g.0 / g.1).round())).collect::<HashMap<_, _>>(),
