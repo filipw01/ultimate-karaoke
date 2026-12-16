@@ -1,0 +1,81 @@
+# Features
+
+> **Status:** Current · **Last updated:** 2026-12-10
+
+What the app can do, in full. The short version is in the [README](../../README.md).
+
+## AI Pipeline
+- **Processing queue** — on Home, choose **Process a queue of songs**. Select the lyrics language to add local audio files with artist and title tags or names like `Artist - Title.mp3`. To queue a YouTube song, search or paste its link, then confirm the artist, title and language. The queue downloads the audio in the background. The app processes one song at a time and saves each chart for review; with a Songs folder set, each finished chart is saved there at once, game-ready and marked as a draft. A failed song stays available for manual editing while the queue continues.
+- **Vocal separation** — Demucs v4, or optionally Mel-Band RoFormer, which is slower but much cleaner where voices overlap
+- **Forced alignment** — aligns your lyrics directly to the vocals, in every script, with a model tuned for singing
+- **Notes** — a note model (GAME) and neural pitch detection (FCPE) find each syllable's pitch; octave errors are checked against repeated lines
+- **Sung like by hand** — notes start on the sung vowel, long notes keep their length, melodies within a syllable become `~` notes
+- **Syllables** — split as they are sung, for each language and line by line in two-language songs
+- **BPM detection** — automatic tempo analysis with beat-phase alignment
+- **Lyrics from several sources** — published lyrics (LRCLIB), Whisper on the vocals, or a YouTube video's subtitles
+- **One-click generation** — audio → Ultrastar format in minutes, with real progress
+
+## Piano Roll Editor
+- **Full note editing** — move, resize, split, merge, delete notes
+- **Duets** — two singers, shown together, edited one at a time (D switches); notes can be moved or linked between them, and tools act on the singer you edit
+- **Golden, rap, golden rap and freestyle notes** — each with its own look
+- **Warnings** — notes overlapping within a singer, line breaks inside a note and notes without text are marked, with a button that goes through them
+- **Set START and END** — where the game starts and stops playing
+- **Find** (Ctrl/Cmd+F) — search for a syllable
+- **Toolbar layout** — hide the tools you don't need on small screens
+- **Grid alignment** (Ctrl+B) — snap the entire beat grid to match the audio
+- **GAP adjustment** (Ctrl+G) — click any grid line to set the GAP position
+- **BPM tapper** — tap the beat in a modal (click or press Enter) to measure BPM; shows live BPM with apply buttons for 1×–8× multipliers; play/pause and jump-to-GAP controls included; metronome muted while tapper is open
+- **Text editor** — edit raw Ultrastar content with live preview
+- **Session notes** — jot down reminders while editing; saved automatically per session and restored next time you open the editor
+- **Flag markers** — place green marker lines anywhere on the canvas (right-click → Add Flag); drag, nudge ±1 beat, or delete via right-click; shown as green ticks on the scrollbar; persisted per session
+- **Custom scrollbar** — fully custom div-based slider; the handle tracks the canvas center beat so zooming in/out never moves it; playhead and flag ticks align perfectly with no browser-offset math
+- **Select all** (Ctrl+A) — select all notes for bulk move
+- **Undo/Redo** — full snapshot history (notes, BPM, GAP, downbeat offset, headers)
+- **Waveform display** — smooth high-resolution waveform (750 peaks/sec) showing full-mix or vocal track alongside notes
+- **Downbeat alignment** — independent measure grid offset stored as `#DOWNBEATOFFSET` header
+- **Metronome** — accent clicks aligned to the downbeat for timing reference
+- **Extra headers** — YOUTUBE, COVER, GENRE and other Ultrastar tags
+- **Draft or done, and tags** — a chart the app generated is a **Draft** until you click **Mark as done**; **Tags** such as Christmas, with suggestions from your other songs. Both are saved in the song's `#TAGS` (see [Song tags and drafts](song-tags.md))
+- **Context menus** — right-click on notes or empty space for quick actions
+
+## Playback & Audio
+- **Sing-along mode** — use your microphone to sing along with the song in real time, see your pitch trail overlaid on the notes for realistic editing
+- **Pitch tolerance / difficulty** — select Hard (±1), Medium (±2), or Easy (±3) semitone tolerance for hit detection in both mic and vocal trace modes
+- **Pitch line** — precomputes an offline full-song pitch analysis of the vocal audio and draws it as thin continuous dots across the entire canvas (behind all other overlays); toggled on/off with a dedicated button; useful for a quick global pitch overview without running the vocal trace in real time
+- **Vocal trace** — automatically runs the separated vocal audio through the same pitch detector as the mic; draws a pink trail behind the notes so you can see exactly where the vocals land and align notes by eye. Right-click a pink frame to insert a note at the exact position and pitch (snapped to grid). Toggle with **V**.
+- **Mic device selection** — choose from available microphones with volume gain control
+- **Active mode badge** — pulsing red MIC / pink VOCAL indicator on the canvas when recording
+- **MIDI pitch playback** — hear synthesized pitches during playback (triangle wave)
+- **Vocal mute toggle** — isolate MIDI pitches or hear both
+- **Audio scrub** — drag the playhead to hear frozen audio grains at any position
+- **Drag pitch preview** — hear the pitch while moving notes
+
+## Loop & Navigation
+- **Loop regions** — Shift+drag on the time ruler to set a loop, with draggable handles
+- **Playhead scrub** — drag the playhead handle with audio + MIDI preview
+- **Smart cursors** — move/resize indicators when hovering over notes
+- **Keyboard shortcuts** — Space (play/pause), L (loop), Escape (clear loop/deselect)
+  - **←/→** — seek −5s/+5s (no selection), or move selected note(s) ±1 beat
+  - **Shift+←/→** — seek −1s/+1s (no selection), or move selected note(s) ±4 beats
+  - **↑/↓** — shift selected note(s) pitch ±1 semitone
+  - **Shift+↑/↓** — shift selected note(s) pitch ±1 octave
+
+## Project Management
+- **Project launcher** — create, open, rename, and delete song projects
+- **Song library** — choose your UltraStar songs folder on Home, then search its subfolders by artist, title or filename. Opening a chart copies its mix, vocals, instrumental, artwork and video into an editing session when those files are present. Select it again to resume your edits. If a session audio copy is missing, the app recovers it from the songs folder when available. Autosaved song folders include the chart’s local media.
+- **Session persistence** — projects survive server restarts
+- **Import** — existing charts with their duets, video link and notes kept; USDB's pitches are converted automatically
+- **Drafts and tags on Home** — recent projects and the queue show drafts and tags; the song library has a Tags column and shows only drafts or one tag on request
+- **USDB lookup** — the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
+- **YouTube import** — search for a recording or paste its link to get audio, artist, title and language from the video. Click a result's poster to watch and hear it in the app before choosing it, or open it on YouTube
+
+## Song files
+- **Autosave** — choose a Songs folder in Settings. Opening the editor, or the processing queue finishing a song's chart, creates a game-ready folder for the song and subsequent edits update its `.txt`. The output stays in its assigned folder.
+- **Audio and artwork** — the mix, available stems, cover and background are saved alongside the chart with matching file references. Choose MP3 or Ogg Vorbis in Settings.
+- **Music video** — a local or linked video is included by default. When neither is available, the app looks up a matching YouTube video and adds it in the background. Set a link, adjust its offset, or turn off video in **Song files**.
+- **Video quality** — choose a maximum resolution of 360p, 480p, 720p or 1080p in Settings. The default is 720p.
+
+## Languages
+
+Lyrics transcription and song generation work in the 97 languages Whisper supports.
