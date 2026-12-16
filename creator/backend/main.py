@@ -588,12 +588,14 @@ async def setup_download():
             data = {"type": type, "step": step, "message": message}
             if percent is not None:
                 data["percent"] = percent
+            if error:
+                data["error"] = True
             return f"data: {json.dumps(data)}\n\n"
 
         status = _check_model_status()
         log_step("DOWNLOAD", f"setup/download triggered. status={status}")
         if not status["ffmpeg"]:
-            yield send("progress", "ffmpeg", "ffmpeg not found — please reinstall the app", error=True)
+            yield send("error", "ffmpeg", "ffmpeg not found — please reinstall the app", error=True)
         else:
             yield send("done", "ffmpeg", "ffmpeg found")
 
@@ -689,7 +691,7 @@ async def setup_download():
                 else:
                     yield send("done", "whisperx", "WhisperX medium model ready")
             except ImportError as e:
-                yield send("done", "whisperx", f"WhisperX not installed — {e}", error=True)
+                yield send("error", "whisperx", f"WhisperX not installed — {e}", error=True)
             except Exception as e:
                 yield send("error", "whisperx", f"Download failed: {e}")
         else:
@@ -724,7 +726,7 @@ async def setup_download():
 
                 yield send("done", "demucs", "Demucs model ready")
             except ImportError:
-                yield send("done", "demucs", "Demucs not installed — vocals must be provided manually", error=True)
+                yield send("error", "demucs", "Demucs not installed — vocals must be provided manually", error=True)
             except Exception as e:
                 yield send("error", "demucs", f"Download failed: {e}")
         else:
@@ -761,7 +763,7 @@ async def setup_download():
 
                 yield send("done", "wav2vec2", "Alignment model ready")
             except ImportError:
-                yield send("done", "wav2vec2", "WhisperX not installed — skipping", error=True)
+                yield send("error", "wav2vec2", "WhisperX not installed", error=True)
             except Exception as e:
                 yield send("error", "wav2vec2", f"Download failed: {e}")
         else:
