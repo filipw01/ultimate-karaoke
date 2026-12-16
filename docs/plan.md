@@ -210,6 +210,7 @@ ultimate_karaoke/
 ├── crates/
 │   ├── uk-core/                  ← UltrastarDJ.Core: songs, parser, beats, scoring, queue, rules. No I/O
 │   ├── uk-media/                 ← UltrastarDJ.Media: libmpv, channels, media plan, frames, clock, YouTube
+│   ├── uk-video-layer/           the layer that shows video frames under a window, one per system
 │   ├── uk-audio/                 ← UltrastarDJ.Audio: devices, mics, YIN, monitor mix, calibration
 │   │                               + new: editor mixer, synth, metronome, recorder
 │   ├── uk-store/                 ← Infrastructure: SQLite, settings documents, scanner, watcher, backup
@@ -218,7 +219,13 @@ ultimate_karaoke/
 │   └── uk-engine/                starts and supervises the Python engine
 ├── packages/
 │   ├── chart/                    ← frontend/src/lib of the Creator Tool: ultrastar, duet, regrid, checks, tags
-│   └── engine-client/            ← frontend/src/services/api.js, in TypeScript
+│   ├── engine-client/            ← frontend/src/services/api.js, in TypeScript
+│   ├── editor-model/             the editor's edits as pure functions with undo (parity list in PARITY.md)
+│   ├── editor-view/              the piano roll drawn on a canvas
+│   └── game-view/                the singers' screen drawn on a canvas
+├── fixtures/charts/              charts with their expected reading, shared by the Rust, TypeScript and
+│                                   Python readers
+├── spikes/                       the six Phase 0 spikes, kept for the record
 ├── creator/                      ← the whole Creator Tool repository as a git subtree (upstream stays
 │                                   mergeable). `creator/backend/` is the engine; its Svelte frontend
 │                                   is the bridge until Phase 4 and is deleted then
@@ -293,8 +300,10 @@ The dependency rule of DJ's architecture stays: `uk-core` depends on nothing, th
   chosen in the Add songs dialog and written to the engine through its existing `POST /api/song-settings`.
 - **Opening a song for editing** uses the existing `POST /api/song-library/open`. USDB songs without local files
   are not editable.
-- **Data folders.** The engine keeps its own (`com.ultrastar.creator`), shared with the old Creator app. The new
-  app has its own folder (`UltimateKaraoke`) and imports DJ's settings documents once.
+- **Data folders.** The new app has its own folder (`UltimateKaraoke`) and imports DJ's settings documents once.
+  Its engine keeps its data in `<app data>/creator`, apart from the old Creator app's `com.ultrastar.creator`;
+  the old sessions are imported later (changed after spike S6, see the results in
+  [Phase 0](#results-of-the-spikes-2026-12-17)).
 
 ## 6. Processing: queue by default, retry from a step
 
@@ -419,6 +428,50 @@ this (`tauri-plugin-libmpv` reports Linux embedding as not working), so the laye
 | S5 fails on frame rate somewhere, S1 passes | Go; that system's displays use a native renderer for the game view |
 | Linux web view fails on keys or drawing | Go on macOS and Windows; for Linux evaluate Tauri's Chromium (CEF) runtime, whose state has to be checked then |
 | S1 fails on a system with no fallback, or S2/S3 cannot match DJ | **No-go for DJ on Tauri.** Plan B: the Avalonia app stays the host and gets a Creator mode against the same engine (the first proposal in the thread). Phases 0A, 1 and the engine parts of 3 carry over unchanged |
+
+#### Results of the spikes (2026-12-17)
+
+All six spikes pass on the owner's machine (Fedora 45, KDE, Wayland, WebKitGTK 2.54.3, PipeWire 1.6). **Nothing was
+run on Windows, macOS or Ubuntu**, and nobody has looked or listened yet: the numbers come from counters, captures
+and recordings. Each spike's `RESULT.md` has the details and the steps for the owner.
+
+| Spike | Verdict here | Measured | Open |
+|---|---|---|---|
+| [S1 Video layer](../spikes/s1-video-layer/RESULT.md) | Pass | One decode in three windows, every frame shown (483 of 483 at 1080p60) on the real 4K screen; clicks reach the page; the video trails a resized window by at most 22 px | YouTube is proven for the first minute of a video only; Windows, macOS, GNOME |
+| [S2 Audio routing](../spikes/s2-audio-routing/RESULT.md) | Pass, on virtual outputs | All seven items of DJ's list; drift after three minutes 37 ms (4 of 3,560 samples over 50 ms); channel pairs on a virtual 6-channel output | Two real outputs, a real multichannel interface, by ear |
+| [S3 Mics](../spikes/s3-mics/RESULT.md) | Pass | Tone to note 60 ms as in DJ (median 48–51 ms); 100 of 100 runs give identical pitches; no allocation in the callback; the dongle's two channels differ | Voices in the two SingStar mics (they were off); WASAPI exclusive |
+| [S4 Editor audio](../spikes/s4-editor-audio/RESULT.md) | Pass | 287 of 287 tones on the sample at six speeds; pitch within 3 cents; playhead at most 0.34 ms off over ten minutes | How slowed sound sounds |
+| [S5 Web view](../spikes/s5-webview/RESULT.md) | Pass | 30,000 rows at 60 frames/s; the game canvas over playing 1080p video on the integrated GPU: 60.0 frames/s for a minute, none over 25 ms (measured in S1); Space once; input methods work; bridge delay 0.4 ms | The owner's keyboard; a real 2020 laptop |
+| [S6 Engine](../spikes/s6-engine/RESULT.md) | Pass | Starts in 0.4 s; a second start attaches; a 125 s song charted in 88 s; priority lowered and restored | Priority and stopping on Windows and macOS |
+
+Against the gate table this is the first row for Linux and "not known" for the other systems. The decision is in
+[decision 0005](decisions/0005-one-app-on-tauri.md).
+
+**What the spikes changed in this plan** (accepted):
+
+- **Video layer per system**: a Wayland subsurface under the window on Linux/Wayland; a cairo widget on X11; a
+  GtkGLArea as the fallback. Proposed and not run: a DirectComposition visual under WebView2 on Windows, a layer
+  view under WKWebView on macOS ([proposal](../spikes/s1-video-layer/WINDOWS-MACOS.md)). Frames drawn in the page work
+  everywhere measured but cost twice the processor time: the last resort. The layer is its own crate,
+  `uk-video-layer`.
+- **mpv's sound goes to `pipewire` on Linux, not `pulse`** (DJ prefers `pulse`): with `pulse` a third of a
+  60 frames/s video is never shown. To be confirmed once on a real sound card.
+- **YouTube is read in bounded pieces** through libmpv's stream callback, with the sound as a second track (not
+  DJ's EDL); an external picture needs `cache=yes`. Playing a whole video with a current yt-dlp is the first task
+  of the media work.
+- **PortAudio**, loaded at runtime and shipped with the app; not `cpal`. On Linux `PIPEWIRE_QUANTUM=512/48000`
+  and a 50 ms buffer; the device list is ALSA's, matched by the name before `(hw:`.
+- **Our own time stretch** for the editor (about 150 lines, no dependency).
+- **Playback messages carry two times** (the song's position and the core's clock), sent 20 times a second and
+  at once after a jump; the view extrapolates.
+- **Interface**: Solid 2, canvas, own virtual scrolling; fonts are warmed before a song; the four key rules of
+  [S5](../spikes/s5-webview/RESULT.md) apply to every screen. Windows on Wayland cannot be placed: a display is
+  chosen with `fullscreen_on_monitor`.
+- **Engine**: one engine per data folder, found through a lock and `engine.json`; it counts as dead only when its
+  process is gone; the queue pauses and the priority drops while a song is sung. During development its data is
+  `<app data>/creator` and its port 8011, so the old Creator app (port 8001, `com.ultrastar.creator`) is never
+  touched; its sessions are imported later.
+- **The noise gate works on fixed-size blocks**, a deliberate difference from DJ.
 
 ### Phase 1: Retry from a step (in today's app)
 
@@ -594,7 +647,7 @@ measured against (see [O3](#11-decisions)).
 
 | # | Decision |
 |---|---|
-| D1 | One app: Tauri 2 + SolidJS 2 + Rust core + the Python engine. Confirmed or changed at the Phase 0 gate |
+| D1 | One app: Tauri 2 + SolidJS 2 + Rust core + the Python engine. The Phase 0 spikes pass on Linux; Windows and macOS are not run. Proposed as a go in [decision 0005](decisions/0005-one-app-on-tauri.md), which waits for the owner |
 | D2 | The Python engine stays for good; no port of the pipeline to Rust or C# ([ADR 0001](../creator/docs/decisions/0001-keep-python-sidecar.md) continues) |
 | D3 | "No media in the web view" replaces "no WebView" |
 | D4 | The Python queue is the only scheduler; the default path is automatic; retries are per step |
