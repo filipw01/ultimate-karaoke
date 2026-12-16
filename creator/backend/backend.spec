@@ -237,7 +237,6 @@ backend_dir = os.path.abspath('backend')
 datas += [
     (os.path.join(backend_dir, 'services'), 'services'),
     (os.path.join(backend_dir, 'utils'), 'utils'),
-    (os.path.join(backend_dir, 'workers'), 'workers'),
 ]
 
 # ── Analysis ──────────────────────────────────────────────────────────────────
