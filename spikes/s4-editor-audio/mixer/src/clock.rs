@@ -16,6 +16,8 @@ pub struct Heard {
     pub loop_end_sec: f64,
     /// Counts seeks, pauses, speed and loop changes: a new number means "do not expect it to continue the last one".
     pub jump: f64,
+    /// When that jump is heard. Blocks can come in pairs, so a reader may never see the block that jumped.
+    pub jump_at_us: f64,
 }
 
 impl Heard {
@@ -25,11 +27,11 @@ impl Heard {
     }
 }
 
-/// A sequence lock over the six numbers.
+/// A sequence lock over the seven numbers.
 #[derive(Default)]
 pub struct Published {
     sequence: AtomicU64,
-    values: [AtomicU64; 6],
+    values: [AtomicU64; 7],
 }
 
 impl Published {
@@ -38,7 +40,7 @@ impl Published {
         let s = self.sequence.load(Relaxed);
         self.sequence.store(s + 1, Relaxed);
         fence(Release);
-        for (a, v) in self.values.iter().zip([h.at_us, h.position_sec, h.speed, h.loop_start_sec, h.loop_end_sec, h.jump]) {
+        for (a, v) in self.values.iter().zip([h.at_us, h.position_sec, h.speed, h.loop_start_sec, h.loop_end_sec, h.jump, h.jump_at_us]) {
             a.store(v.to_bits(), Relaxed);
         }
         self.sequence.store(s + 2, Release);
@@ -47,10 +49,10 @@ impl Published {
     pub fn get(&self) -> Heard {
         loop {
             let s = self.sequence.load(Acquire);
-            let v = [0, 1, 2, 3, 4, 5].map(|i| f64::from_bits(self.values[i].load(Relaxed)));
+            let v = [0, 1, 2, 3, 4, 5, 6].map(|i| f64::from_bits(self.values[i].load(Relaxed)));
             fence(Acquire);
             if s % 2 == 0 && self.sequence.load(Relaxed) == s {
-                return Heard { at_us: v[0], position_sec: v[1], speed: v[2], loop_start_sec: v[3], loop_end_sec: v[4], jump: v[5] };
+                return Heard { at_us: v[0], position_sec: v[1], speed: v[2], loop_start_sec: v[3], loop_end_sec: v[4], jump: v[5], jump_at_us: v[6] };
             }
             std::hint::spin_loop();
         }
@@ -121,7 +123,7 @@ mod tests {
 
     #[test]
     fn positions_wrap_in_the_loop() {
-        let h = Heard { at_us: 1e6, position_sec: 9.0, speed: 0.5, loop_start_sec: 4.0, loop_end_sec: 10.0, jump: 0.0 };
+        let h = Heard { at_us: 1e6, position_sec: 9.0, speed: 0.5, loop_start_sec: 4.0, loop_end_sec: 10.0, ..Heard::default() };
         assert_eq!(9.5, h.position_at(2e6));
         assert_eq!(4.5, h.position_at(4e6));
     }

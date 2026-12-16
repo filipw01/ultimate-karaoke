@@ -41,24 +41,31 @@ pub struct App {
     pub frames: Mutex<Vec<[f64; 3]>>,
     /// performance.now() before and after, the core's time in between.
     pub pings: Mutex<Vec<[f64; 3]>>,
+    /// performance.now() when a message came, its `at_us`, its `sent_us`.
+    pub arrivals: Mutex<Vec<[f64; 3]>>,
     pub offset: Mutex<f64>,
     pub marks: Mutex<Vec<Mark>>,
     pub sent: Mutex<u64>,
+    /// Is the page cross-origin isolated, and how coarse is its performance.now(), ms?
+    pub page_clock: Mutex<(bool, f64)>,
 }
 
 #[derive(Clone, Serialize)]
 struct Message {
     at_us: f64,
+    /// Only for the measurement.
+    sent_us: f64,
     position_sec: f64,
     speed: f64,
     loop_start_sec: f64,
     loop_end_sec: f64,
     jump: f64,
+    jump_at_us: f64,
 }
 
 impl From<Heard> for Message {
     fn from(h: Heard) -> Self {
-        Message { at_us: h.at_us, position_sec: h.position_sec, speed: h.speed, loop_start_sec: h.loop_start_sec, loop_end_sec: h.loop_end_sec, jump: h.jump }
+        Message { at_us: h.at_us, sent_us: now_us(), position_sec: h.position_sec, speed: h.speed, loop_start_sec: h.loop_start_sec, loop_end_sec: h.loop_end_sec, jump: h.jump, jump_at_us: h.jump_at_us }
     }
 }
 
@@ -80,9 +87,15 @@ fn report(app: Core, frames: Vec<[f64; 3]>) {
 }
 
 #[tauri::command(async)]
-fn report_pings(app: Core, pings: Vec<[f64; 3]>, offset: f64) {
+fn report_pings(app: Core, pings: Vec<[f64; 3]>, arrivals: Vec<[f64; 3]>, offset: f64) {
+    app.arrivals.lock().unwrap().extend(arrivals);
     app.pings.lock().unwrap().extend(pings);
     *app.offset.lock().unwrap() = offset;
+}
+
+#[tauri::command(async)]
+fn page_clock(app: Core, isolated: bool, step_ms: f64) {
+    *app.page_clock.lock().unwrap() = (isolated, step_ms);
 }
 
 #[tauri::command(async)]
@@ -177,11 +190,11 @@ fn main() -> Res<()> {
         audio.remote.send(c);
     }
     let heard = audio.heard.clone();
-    let app = Arc::new(App { audio: Mutex::new(audio), heard, notes: shown_notes, frames: Default::default(), pings: Default::default(), offset: Default::default(), marks: Default::default(), sent: Default::default() });
+    let app = Arc::new(App { audio: Mutex::new(audio), heard, notes: shown_notes, frames: Default::default(), pings: Default::default(), arrivals: Default::default(), offset: Default::default(), marks: Default::default(), sent: Default::default(), page_clock: Default::default() });
 
     tauri::Builder::default()
         .manage(app.clone())
-        .invoke_handler(tauri::generate_handler![ping, notes, report, report_pings, failed, follow])
+        .invoke_handler(tauri::generate_handler![ping, notes, report, report_pings, page_clock, failed, follow])
         .setup(move |tauri| {
             WebviewWindowBuilder::new(tauri, "main", WebviewUrl::App("index.html".into()))
                 .title("S4 playhead (closes by itself)")

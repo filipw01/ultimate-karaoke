@@ -12,17 +12,23 @@ async function ping() {
   return { trip: after - before, offset: core - ((before + after) / 2) * 1000 }
 }
 
-/** The last message and the one before: a message may speak of a moment that is still to come. */
+/** The newest message and the last one before its jump (seek, speed, loop): messages speak of a moment that is still to
+ *  come, about an output buffer ahead. */
 let now = null, last = null
+const arrivals = []
 function heard(m) {
+  arrivals.push([performance.now(), m.at_us, m.sent_us])
   if (now && m.jump !== now.jump) last = now
   now = m
 }
 function positionAt(core) {
-  const m = last && core < now.at_us ? last : now
+  const m = last && core < now.jump_at_us ? last : now
   const p = m.position_sec + (core - m.at_us) / 1e6 * m.speed
   const length = m.loop_end_sec - m.loop_start_sec
-  return length > 0 && p >= m.loop_end_sec ? m.loop_start_sec + (p - m.loop_end_sec) % length : p
+  if (length <= 0) return p
+  if (p >= m.loop_end_sec) return m.loop_start_sec + (p - m.loop_end_sec) % length
+  // The message speaks of the next time round, this frame is still at the end of the loop.
+  return p < m.loop_start_sec && m.position_sec >= m.loop_start_sec ? p + length : p
 }
 
 let notes = []
@@ -62,7 +68,18 @@ function frame(raf) {
   }
 }
 
+/** The smallest step performance.now() makes, in ms. Web views round it on purpose. */
+function clockStep() {
+  let step = Infinity
+  for (let i = 0, t = performance.now(); i < 20;) {
+    const n = performance.now()
+    if (n > t) { step = Math.min(step, n - t); t = n; i++ }
+  }
+  return step
+}
+
 async function main() {
+  await invoke('page_clock', { isolated: crossOriginIsolated, stepMs: clockStep() })
   notes = await invoke('notes')
   let best = { trip: Infinity }
   for (let i = 0; i < 20; i++) {
@@ -80,7 +97,7 @@ async function main() {
     frames = []
     await invoke('report', { frames: batch })
     for (let i = 0; i < 3; i++) await ping()
-    await invoke('report_pings', { pings: pings.splice(0), offset })
+    await invoke('report_pings', { pings: pings.splice(0), arrivals: arrivals.splice(0), offset })
   }, 1000)
 }
 main().catch(e => {

@@ -80,10 +80,11 @@ impl EditorAudio {
             mixer.prepare();
             let (position, speed) = mixer.position();
             let region = mixer.region().unwrap_or((0, 0));
-            let mut now = Heard { at_us: smoothed, position_sec: position / rate, speed, loop_start_sec: region.0 as f64 / rate, loop_end_sec: region.1 as f64 / rate, jump };
+            let mut now = Heard { at_us: smoothed, position_sec: position / rate, speed, loop_start_sec: region.0 as f64 / rate, loop_end_sec: region.1 as f64 / rate, jump, jump_at_us: last.jump_at_us };
             if speed != last.speed || now.loop_end_sec != last.loop_end_sec || (now.position_sec - last.position_at(smoothed)).abs() > 0.02 {
                 jump += 1.0;
                 now.jump = jump;
+                now.jump_at_us = smoothed;
             }
             last = now;
             h.set(now);
