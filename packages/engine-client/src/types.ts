@@ -98,6 +98,10 @@ export interface ResultSummary {
   cleanup_segments?: CleanupSegment[];
   cleaned_vocal_path?: string | null;
   cleaned_vocal_file?: string | null;
+  /** Unix seconds. */
+  cleanup_audio_generated_at?: number;
+  /** The ranges `cleaned_vocal_file` was made for. */
+  cleaned_for_segments?: CleanupSegment[];
   corrected_txt_file?: string;
   has_edits?: boolean;
   edit_count?: number;
