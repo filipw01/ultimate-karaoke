@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>S1</title>
+<style>
+  /* The page is transparent; #video is the hole. Everything around it is painted by the page. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 15px/1.4 system-ui, sans-serif; color: #eef; }
+  #shell { display: none; }
+  .main #shell { display: grid; position: absolute; inset: 0; grid-template: 56px 1fr 44px / 300px 1fr; }
+  .main #shell > * { background: #14171f; padding: 12px 16px; box-sizing: border-box; }
+  .main header, .main footer { grid-column: 1 / 3; }
+  .main #hole { padding: 0; background: transparent; position: relative; }
+  #video { position: absolute; inset: 0; margin: auto; aspect-ratio: 16 / 9; max-width: 100%; max-height: 100%; }
+  .main #video { inset: 24px; }
+  #video::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 0 4000px #0b0d12; pointer-events: none; }
+  .main #hole { overflow: hidden; }
+  #fx, #vid { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #label { position: absolute; left: 12px; top: 10px; background: #000a; border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+  button { position: absolute; right: 16px; bottom: 16px; font: 600 16px system-ui; color: #fff; background: #3b6cff; border: 0; border-radius: 10px; padding: 12px 20px; }
+  button:hover { background: #ff3b8d; }
+  .small { font-size: 11px; opacity: .8; }
+</style>
+<body>
+<div id="shell">
+  <header><b>Main window</b> <span class="small">video in a rectangle, web content around and above it</span></header>
+  <aside>Library (opaque page content)<p class="small">The quick brown fox jumps over the lazy dog. Zażółć gęślą jaźń. 0123456789</p></aside>
+  <div id="hole"></div>
+  <footer class="small" id="stats">–</footer>
+</div>
+<div id="video"><canvas id="vid" hidden></canvas><canvas id="fx"></canvas><div id="label">–</div><button>Clicked 0×</button></div>
+<script src="view.js"></script>

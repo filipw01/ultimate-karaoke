@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "s1-video-layer",
+  "version": "0.0.0",
+  "identifier": "spike.s1.videolayer",
+  "build": { "frontendDist": "ui" },
+  "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null } },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}

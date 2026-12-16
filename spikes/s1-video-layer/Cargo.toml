@@ -1,0 +1,43 @@
+[package]
+name = "s1-video-layer"
+version = "0.0.0"
+default-run = "s1-video-layer"
+edition = "2021"
+publish = false
+
+# A spike is its own workspace (AGENTS.md), so builds do not wait for each other.
+[workspace]
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[[bin]]
+name = "s1-video-layer"
+path = "src/main.rs"
+
+[[bin]]
+name = "kwin-click"
+path = "src/bin/kwin-click.rs"
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+libloading = "0.8"
+glow = "0.16"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+debug = 1
+panic = "abort"
