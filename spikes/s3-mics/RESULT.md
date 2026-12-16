@@ -114,5 +114,5 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
    "heard 0", raise the gain (the `1`) or the loudness (the `0.1`).
 
 **Not tested:** Windows (the exclusive-mode code follows DJ's but was never compiled there), macOS, unplugging while a
-stream runs, a driver that hangs on a real device (only simulated), long runs. **Not built:** sending pitch samples to the web
-view; S4 measures that path with playback positions.
+stream runs, a driver that hangs on a real device (only simulated), long runs. **Not built:** sending
+pitch samples to the web view. [S4](../s4-editor-audio/RESULT.md) measured that path with playback positions: 0.3 ms.
