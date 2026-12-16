@@ -1,0 +1,17 @@
+[package]
+name = "s3-mics"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Spike S3: microphones through PortAudio, pitch pipeline ported from Ultrastar DJ"
+
+[dependencies]
+libloading = "=0.9.1"
+
+[workspace]
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+debug = 1
