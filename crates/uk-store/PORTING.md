@@ -57,6 +57,7 @@ New, because there were none: `app_paths_tests`, `chart_file_tests`, `database_t
 | Messages ("Drive removed: …") | Sent by the service | `LibraryEvent`; the app has the texts | `uk-store` has no interface |
 | Staging a backup that breaks off | Half of it is applied at the next start | Only complete ones are | – |
 | Backup manifest | `"app": "Ultrastar DJ"` | `"app": "Ultimate Karaoke"` | Same file name, so each app restores the other's backups |
+| Settings files | Readable as the system decides | Readable by the user only | `usdb.json` holds a password (the engine protects its own the same way) |
 | Random source id | `Guid` "N" | 32 random hexadecimal digits | Looks the same |
 
 A settings document is the same JSON. Only its spelling differs, which both apps read: letters such as "é" are written as

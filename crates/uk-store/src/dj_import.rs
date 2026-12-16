@@ -1,5 +1,4 @@
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use uk_core::players::DjMicConfig;
@@ -10,7 +9,7 @@ use crate::documents::{
     AppDocument, DisplaysDocument, Document, MarksDocument, OutputsDocument, PlayersDocument, SongbookDocument, SourcesDocument,
     UsdbDocument, UsdbTextsDocument,
 };
-use crate::settings_store::{read_document, write_atomically};
+use crate::settings_store::{read_document, write_private};
 
 /// What an import did, by document name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -69,7 +68,7 @@ fn copy_changed<T: Document>(
         Ok(Some(document)) => {
             let json = serde_json::to_vec_pretty(&change(document))?;
             fs::create_dir_all(to)?;
-            write_atomically(&target, |file| file.write_all(&json))?;
+            write_private(&target, &json)?;
             import.imported.push(T::NAME);
         }
         Err(e) => {

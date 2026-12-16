@@ -38,7 +38,7 @@ impl SettingsStore for JsonSettingsStore {
 
     fn save<T: Serialize>(&self, name: &str, value: &T) -> Result<(), StoreError> {
         let json = serde_json::to_vec_pretty(value)?;
-        write_atomically(&self.path_of(name), |file| file.write_all(&json))?;
+        write_private(&self.path_of(name), &json)?;
         Ok(())
     }
 }
@@ -51,6 +51,15 @@ pub(crate) fn read_document<T: DeserializeOwned>(path: &Path) -> Result<Option<T
         Err(e) => return Err(e.into()),
     };
     Ok(serde_json::from_slice(json.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&json))?)
+}
+
+/// As [`write_atomically`], readable by this user only: one of the documents holds a password.
+pub(crate) fn write_private(path: &Path, content: &[u8]) -> io::Result<()> {
+    write_atomically(path, |file| {
+        #[cfg(unix)]
+        file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+        file.write_all(content)
+    })
 }
 
 /// Writes beside the target and renames, so a crash leaves the old file or the new one, never half of one.

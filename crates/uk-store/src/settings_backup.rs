@@ -16,7 +16,7 @@ use uk_core::localization::text;
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
-use crate::settings_store::write_atomically;
+use crate::settings_store::{write_atomically, write_private};
 
 pub const MANIFEST_NAME: &str = "ultrastar-dj-backup.json";
 const PENDING_FOLDER: &str = "restore-pending";
@@ -126,7 +126,7 @@ pub fn apply_pending(settings_folder: &Path) -> io::Result<usize> {
     let documents = json_files(&pending)?;
     for path in &documents {
         let content = fs::read(path)?;
-        write_atomically(&settings_folder.join(path.file_name().unwrap_or_default()), |file| file.write_all(&content))?;
+        write_private(&settings_folder.join(path.file_name().unwrap_or_default()), &content)?;
     }
 
     fs::remove_dir_all(&pending)?;

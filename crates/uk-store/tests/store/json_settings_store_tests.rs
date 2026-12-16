@@ -55,3 +55,13 @@ fn failed_save_is_an_error_and_keeps_the_old_document() {
     assert!(store.save("app", &2).is_err());
     assert_eq!(1, store.load("app", 0));
 }
+
+#[cfg(unix)]
+#[test]
+fn only_the_user_can_read_the_documents() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir();
+    JsonSettingsStore::new(dir.path()).save("usdb", &json!({ "password": "secret" })).unwrap();
+
+    assert_eq!(0o600, fs::metadata(dir.path().join("usdb.json")).unwrap().permissions().mode() & 0o777);
+}
