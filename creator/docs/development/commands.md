@@ -34,6 +34,8 @@ A second engine next to the installed app, with its own port and data folder (se
 .venv/bin/python backend/main.py --port 8011 --data-dir /path/to/data
 ```
 
+`/api/health` says which engine answers: its `pid` and `data_dir`. Two engines must not share a data folder.
+
 `--browser` also serves the built UI (`frontend/dist`) on that port.
 
 ---

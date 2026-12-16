@@ -15,3 +15,14 @@ def test_all_libraries_are_there_in_development():
 def test_a_missing_library_is_named_with_what_needs_it(monkeypatch):
     monkeypatch.setattr(app_check, "REQUIRED", {"numpy": "everything", "not_a_real_module_xyz": "numbers in lyrics"})
     assert app_check.missing_packages() == ["not_a_real_module_xyz (numbers in lyrics)"]
+
+
+def test_health_says_which_engine_answers_and_on_which_data():
+    import asyncio
+    import os
+
+    import main
+    health = asyncio.run(main.health_check())
+    assert health["pid"] == os.getpid()
+    assert os.path.isabs(health["data_dir"]) and os.path.samefile(health["data_dir"], main._DATA_DIR)
+    assert {"status", "version", "models"} <= set(health)

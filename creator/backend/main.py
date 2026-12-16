@@ -418,6 +418,9 @@ async def health_check():
         # The app's version, passed by the desktop shell (src-tauri main.rs); "dev" when started by hand. The
         # start screen compares it with its own, so a backend left over from an older version is noticed.
         "version": os.environ.get("ULTRASTAR_APP_VERSION", "dev"),
+        # Which engine this is: tells one started by hand from the app's own, and shows who uses a data folder
+        "pid": os.getpid(),
+        "data_dir": os.path.abspath(_DATA_DIR),
         "models": {
             "pitch": "PYIN" if os.environ.get("ULTRASTAR_PITCH_ENGINE", "fcpe").lower() == "pyin" else "FCPE + GAME",
             "alignment": _alignment_engine_label(),
