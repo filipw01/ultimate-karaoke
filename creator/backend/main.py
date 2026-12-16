@@ -797,7 +797,7 @@ async def setup_download():
                 await fut
                 yield send("done", "aligner", "Lyrics aligner ready")
             except ImportError as e:
-                yield send("done", "aligner", f"Aligner needs onnxruntime — {e}", error=True)
+                yield send("error", "aligner", f"Aligner needs onnxruntime — {e}", error=True)
             except Exception as e:
                 yield send("error", "aligner", f"Download failed: {e}")
         else:
