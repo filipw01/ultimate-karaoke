@@ -136,7 +136,8 @@
               {@const log = item.steps?.find(step => step.state === 'failed')?.log}
               {#if log}<details><summary>Log of this step</summary><pre>{log.join('\n')}</pre></details>{/if}
             {:else if item.alignment}<small>{item.alignment}</small>{/if}
-            {#if item.song_path}<small title={item.song_path}>In your songs folder{item.draft ? ' as a draft' : ''}{item.tags?.length ? ` · ${item.tags.join(', ')}` : ''}</small>{/if}
+            {#if item.autosave_error}<small class="error">Not saved in your songs folder: {item.autosave_error}</small>
+            {:else if item.song_path}<small title={item.song_path}>In your songs folder{item.draft ? ' as a draft' : ''}{item.tags?.length ? ` · ${item.tags.join(', ')}` : ''}</small>{/if}
           </div>
           <div class="actions">
             {#if item.state === 'ready' || item.state === 'failed'}

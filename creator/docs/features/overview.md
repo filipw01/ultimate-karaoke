@@ -74,6 +74,7 @@ What the app can do, in full. The short version is in the [README](../../README.
 
 ## Song files
 - **Autosave** — choose a Songs folder in Settings. Opening the editor, or the processing queue finishing a song's chart, creates a game-ready folder for the song and subsequent edits update its `.txt`. The output stays in its assigned folder.
+- **Songs from your library** are saved in the folder they were opened from, whichever Songs folder is set. The files that were there are never replaced or removed, except the chart itself: the chart keeps referring to them, and audio, artwork or video you change is saved next to them under a name of its own (`Song [VOC] (2).mp3`). Saving the settings doesn't write library songs that were only opened
 - **Audio and artwork** — the mix, available stems, cover and background are saved alongside the chart with matching file references. Choose MP3 or Ogg Vorbis in Settings.
 - **Music video** — a local or linked video is included by default. When neither is available, the app looks up a matching YouTube video and adds it in the background. Set a link, adjust its offset, or turn off video in **Song files**.
 - **Video quality** — choose a maximum resolution of 360p, 480p, 720p or 1080p in Settings. The default is 720p.

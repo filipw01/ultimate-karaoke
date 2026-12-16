@@ -84,11 +84,53 @@ def source_signature(path):
     return [str(path), info.st_size, info.st_mtime_ns]
 
 
+def remember_library_media(session, directory, sources):
+    """Which file of a library song's folder each of the session's copies was made from, and all files that were there:
+    the autosave refers to the first while the copy is unchanged, and never replaces or removes any of them."""
+    directory = Path(directory)
+    session["library_media"] = {**session.get("library_media", {}), **{
+        key: {"name": Path(source).relative_to(directory).as_posix(), "signature": source_signature(session[key])}
+        for key, source in sources.items() if session.get(key) and Path(session[key]).is_file()}}
+    if "library_files" not in session:
+        output = session.get("song_output", {})   # a session from before this record: the app's files are known
+        own = {asset["name"] for asset in [*output.get("media", {}).values(), output.get("video", {})] if asset}
+        own.add(output.get("obsolete_video"))
+        session["library_files"] = sorted(p.name for p in directory.iterdir() if p.is_file() and p.name not in own)
+
+
+def library_original(directory, session, key):
+    """The name of the library song's own file for `key`, if the session still has what was opened."""
+    known = session.get("library_media", {}).get(key)
+    path = session.get(key)
+    if known and path and Path(path).is_file() and source_signature(path) == known["signature"] \
+            and (directory / known["name"]).is_file():
+        return known["name"]
+    return None
+
+
+def is_library_file(session, name):
+    """Whether the file was in the library song's folder before the app wrote there (in any case: SONG.MP3 is song.mp3
+    on Windows and macOS)."""
+    return name.casefold() in {known.casefold() for known in session.get("library_files", [])}
+
+
+def free_name(session, stem, suffix):
+    name, number = f"{stem}{suffix}", 1
+    while is_library_file(session, name):
+        number += 1
+        name = f"{stem} ({number}){suffix}"
+    return name
+
+
 def sync_media(directory, stem, session, saved, audio_format, ffmpeg):
     media = {}
     for tag, (key, label) in _MEDIA.items():
         path = session.get(key)
         if not path or not Path(path).is_file():
+            continue
+        original = library_original(directory, session, key)
+        if original:
+            media[tag] = {"name": original}
             continue
         audio = tag in {"MP3", "VOCALS", "INSTRUMENTAL"}
         signature = [*source_signature(path), audio_format if audio else None]
@@ -97,7 +139,7 @@ def sync_media(directory, stem, session, saved, audio_format, ffmpeg):
             media[tag] = old
             continue
         source, temporary = audio_for_export(path, audio_format, ffmpeg) if audio else (path, False)
-        name = f"{stem}{label}{Path(source).suffix.lower()}"
+        name = free_name(session, f"{stem}{label}", Path(source).suffix.lower())
         try:
             export_file(str(directory / name), source)
         finally:
@@ -191,7 +233,7 @@ class SongAutosave:
         job = self.jobs.get(session["id"], {})
         output = session.get("song_output", {})
         return {"path": output.get("path"), "saving": bool(job.get("writer")),
-                "error": job.get("error"), "video_status": job.get("video_status"),
+                "error": session.get("autosave_error"), "video_status": job.get("video_status"),
                 "include_video": not session.get("song_video_excluded"),
                 "video_url": session.get("song_video_url") or "",
                 "video_gap": session.get("video_gap") or 0}
@@ -212,20 +254,27 @@ class SongAutosave:
             while job.pop("dirty", False):
                 try:
                     await self._write(session, job, self.settings())
-                    job.pop("error", None)
-                except (OSError, ValueError) as error:
-                    job["error"] = str(error)
+                    error = None
+                except Exception as exc:
+                    error = str(exc) or type(exc).__name__
+                if error != session.get("autosave_error"):   # kept with the session: the queue's list shows it
+                    session["autosave_error"] = error
+                    self.persist(session["id"])
         finally:
             job.pop("writer", None)
 
     async def _write(self, session, job, settings):
         output = session.get("song_output", {})
-        if not settings["folder"] and not output.get("directory"):
-            return
         library_chart = session.get("library_chart")
+        # A library song belongs in the folder it was opened from, which needn't be the app's songs folder.
+        root = (library_chart and session.get("library_folder")) or settings["folder"]
+        if not root and not output.get("directory"):
+            return
         stem = output.get("stem") or (Path(library_chart).stem if library_chart else self.song_name(session))
-        directory = output_folder(settings["folder"], stem, session["id"], output.get("directory"),
+        directory = output_folder(root, stem, session["id"], output.get("directory"),
                                   library_chart)
+        if library_chart and "library_files" not in session:
+            remember_library_media(session, directory, {})
         if not output:
             output = session["song_output"] = {"directory": str(directory), "stem": stem}
             self.persist(session["id"])
@@ -236,6 +285,10 @@ class SongAutosave:
         video = output.get("video", {})
         if spec is not None and video.get("spec") == spec and (directory / video["name"]).is_file():
             media["VIDEO"] = video
+            job["video_status"] = "Video saved"
+        original = library_original(directory, session, "video_file") if spec and spec[1] == "local" else None
+        if original:
+            media["VIDEO"] = {"name": original}
             job["video_status"] = "Video saved"
         content = session["result"]["ultrastar_content"]
         # Video timing comes from the current song options, including changes made between chart edits.
@@ -248,7 +301,7 @@ class SongAutosave:
         # Remove obsolete app-owned files only after publishing the new chart.
         names = {asset["name"] for asset in media.values()}
         for entry in previous.values():
-            if entry["name"] not in names:
+            if entry["name"] not in names and not is_library_file(session, entry["name"]):
                 (directory / entry["name"]).unlink(missing_ok=True)
         obsolete = output.pop("obsolete_video", None)
         if obsolete and obsolete not in names:
@@ -275,7 +328,7 @@ class SongAutosave:
                                                  dict(session), work, cancelled)
                 if cancelled.is_set() or spec != video_spec(session, self.settings()):
                     return
-                name = f"{stem}{Path(source).suffix.lower()}"
+                name = free_name(session, stem, Path(source).suffix.lower())
                 output = session["song_output"]
                 previous = output.get("video", {})
                 # Publish a file of the new quality before switching the chart's reference.

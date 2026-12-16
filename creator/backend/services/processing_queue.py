@@ -257,6 +257,8 @@ class ProcessingQueue:
                        'alignment': (result or {}).get('alignment_method'), 'progress': session.get('generation_progress'),
                        **song_tags((result or {}).get('ultrastar_content') or ''),   # tags, draft
                        'song_path': (session.get('song_output') or {}).get('path'),   # the autosaved chart
+                       'autosave_error': session.get('autosave_error'),
+                       'library_chart': session.get('library_chart'),   # the chart of the library song this is
                        'steps': summary(session)}
                 kept_chart = 'replaces' in row and row.pop('replaces') == (result or {}).get('txt_file')
                 row.pop('lyrics_before', None)

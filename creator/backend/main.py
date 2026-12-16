@@ -2066,7 +2066,7 @@ def _require_this_app(request: Request) -> None:
         raise HTTPException(status_code=415, detail="JSON expected")
 
 
-from services.song_autosave import SongAutosave, read_settings as read_song_settings, write_settings as write_song_settings
+from services.song_autosave import SongAutosave, remember_library_media, read_settings as read_song_settings, write_settings as write_song_settings
 
 
 def _song_settings_path():
@@ -2088,8 +2088,11 @@ async def set_song_settings(request: Request):
     body = await request.json()
     try:
         settings = write_song_settings(_song_settings_path(), body)
+        # Songs the app saves already, and charts the queue made before there was a songs folder. A library song that was
+        # only opened isn't the app's to write.
         for session in sessions.values():
-            song_autosave.schedule(session)
+            if session.get("song_output") or (session.get("processing_queue") or {}).get("state") == "ready":
+                song_autosave.schedule(session)
         return settings
     except (ValueError, OSError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -2202,6 +2205,7 @@ async def _load_library_media(session: dict, path, media=None):
         destination = Path(UPLOAD_DIR, session["id"])
         copied = await asyncio.to_thread(copy_library_media, sources, destination, _normalize_audio_to_wav)
         session.update(copied)
+        remember_library_media(session, path.parent, {key: sources[key] for key in copied})
     session["library_assets_imported"] = True
 
 
@@ -2215,11 +2219,15 @@ async def _open_library_chart(folder: str, chart: str) -> tuple[str, Optional[di
         path = library_chart_path(folder, chart)
         async with _library_import_lock:
             for session in sessions.values():
-                if (session.get("song_output") or {}).get("path") == str(path):
-                    return session["id"], None
-                if session.get("library_chart") == str(path):
+                saved_here = (session.get("song_output") or {}).get("path") == str(path)
+                if not saved_here and session.get("library_chart") != str(path):
+                    continue
+                if not saved_here:
                     await _load_library_media(session, path)
-                    return session["id"], None
+                if session.get("library_chart"):
+                    session["library_folder"] = str(Path(folder).expanduser().resolve())
+                    save_session(session["id"])
+                return session["id"], None
             media = chart_media(path)
             mix, vocals = media.get("original_audio"), media.get("vocal_audio")
             with ExitStack() as stack:
@@ -2239,6 +2247,8 @@ async def _open_library_chart(folder: str, chart: str) -> tuple[str, Optional[di
             try:
                 await _load_library_media(session, path, media)
                 session["library_chart"] = str(path)
+                session["library_folder"] = str(Path(folder).expanduser().resolve())
+                remember_library_media(session, path.parent, media)
                 _update_txt_asset_headers(session)
                 save_session(session_id)
             except Exception:

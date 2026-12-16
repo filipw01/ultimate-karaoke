@@ -71,7 +71,7 @@ status: mark it as a draft again if needed.
 When a queued song's chart is generated, the queue schedules the song-folder autosave
 (`ProcessingQueue(publish=song_autosave.schedule)`). With a Songs folder set, the song gets its `Artist - Title/`
 folder at once, game-ready and marked as a draft, without being opened. Without a Songs folder nothing is written;
-choosing one later writes every song, as before.
+choosing one later writes the songs the queue has made. If writing fails, the song's row in the queue says why.
 
 - The autosave also prepares the music video in the background, as it does for an opened song: the song's YouTube
   link, otherwise a YouTube search for the official video (turned off per song in **Song files**). The queue goes on
