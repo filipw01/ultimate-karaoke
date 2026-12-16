@@ -1,0 +1,622 @@
+# Plan: The great unification (Creator Tool and Ultrastar DJ in one app)
+
+> **Status:** Current · **Last updated:** 2026-12-16
+
+| | |
+|---|---|
+| **Approved** | 2026-12-16 (direction). Nothing is built yet; the stack is confirmed at the Phase 0 gate |
+| **Goal** | One desktop app to create, review and sing UltraStar songs: Ultrastar DJ's library and party features, the Creator Tool's AI pipeline and editor, one interface |
+| **Stack** | Tauri 2 + SolidJS 2 for the interface, a Rust core for media, audio, library and game, the existing Python backend for all AI processing |
+| **Code** | A new repository of its own, `~/Projekty/ultrastar_ultimate`. This repository and its sibling `Ultrastar-DJ` are the sources and are not changed |
+
+## 1. What we are building
+
+Three everyday activities in one app, on one song library:
+
+- **Create**: drop files or YouTube links, they are queued and processed with no further questions.
+- **Review**: go through the drafts in the library, fix a chart in the editor, or retry one processing step with
+  another setting when the automatic run failed.
+- **Play**: sing the songs with everything Ultrastar DJ does today.
+
+### Requirements (from the owner)
+
+| # | Requirement | Where it is met |
+|---|---|---|
+| Q1 | The DJ app's song list is the place to find a song and adjust it | [§5.5](#55-one-library), Phases 2–4 |
+| Q2 | Songs are queued and processed automatically by default | Phase 3; the queue exists today ([§2](#2-where-we-start)) |
+| Q3 | Only when that fails: retry from a chosen step with a different configuration | [§6](#6-processing-queue-by-default-retry-from-a-step), Phases 1 and 3 |
+| Q4 | The interface may change completely; both apps on Tauri + Solid 2.0 | [§5](#5-target-architecture) |
+| Q5 | Reuse the processing technology as it is: models, their configuration, the logic. The current results stay | [§4](#4-engine-preservation-protocol) |
+
+### Not in this plan
+
+- New or changed AI algorithms, models or defaults (language auto-detection, new aligners, ONNX ports). They stay
+  on the [backlog](../creator/docs/plans/backlog.md) and in [future-stack.md](../creator/docs/plans/future-stack.md), and come after the unification.
+- A revision history with side-by-side comparison of charts. Replacing a chart takes a backup first (the existing
+  backups); that is all for now.
+- New review states beyond **Draft** and done. `#TAGS:Draft` is what both apps understand today.
+- Mobile apps, online features, a plugin system.
+
+## 2. Where we start
+
+| | Creator Tool 5.0 | Ultrastar DJ 0.9.0-beta.5 |
+|---|---|---|
+| Shell and UI | Tauri 2 + Svelte 4, 25,200 lines; the editor is one 13,700-line component | .NET 10 + Avalonia 12, 27,500 lines of C# + 3,600 of XAML |
+| Backend | Python 3.12 FastAPI sidecar on `127.0.0.1:8001`, 99 endpoints in `main.py` (6,900 lines), one service module per pipeline stage | in-process: `Core` 3,700 · `Media` 3,000 · `Audio` 1,700 · `Infrastructure` 1,600 · `App` 17,500 lines |
+| Audio and video | `<audio>`, WebAudio, `getUserMedia` in the web view | libmpv (software render API, frames capped at 1280×720), PortAudio, own YIN port |
+| Library | scans the Songs folder on request | SQLite (`songs`, `usdb_catalog`, `load_failures`), local folders + USDB, filters, search, 27k+ rows |
+| Tests | 447 backend unit tests, 62 frontend tests, a local evaluation harness (`backend/eval/`) | 416 xUnit tests |
+| Languages | English | 13 languages, 773 keys, flat JSON |
+| Platforms | macOS, Windows; Linux installer disabled (WebKitGTK audio and keys), browser mode instead | macOS, Windows, Linux AppImage |
+| Licence | GPL-3.0 | GPL-3.0 |
+
+Things that already fit together:
+
+- **The queue exists.** `backend/services/processing_queue.py` processes one song at a time through
+  `downloading → separating → lyrics → generating`, saves its state in the session after every step, resumes after
+  a restart, and skips every step whose output is already there. A failed song is marked `failed` with a message
+  and the queue goes on. What is missing: a way to retry, per-song settings, and checkpoints inside `generating`.
+- **A finished chart is already a library song.** The song autosave writes a game-ready folder into the Songs
+  folder, marked `#TAGS:Draft`, with a `.ultrastar-creator` file holding the session id. Ultrastar DJ reads `#TAGS`
+  and shows drafts (since `da8a41b`).
+- **A library chart can already be opened for editing.** `POST /api/song-library/open` copies its media into a
+  session, or resumes the session it came from.
+- **The UI only talks HTTP to the backend** ([ADR 0001](../creator/docs/decisions/0001-keep-python-sidecar.md)), so another UI
+  can use the same backend without changing it.
+- **The same pitch detector twice.** The editor's sing-along uses `pitchy`; DJ's `YinDetector` is a port of
+  `pitchy`. One native detector can serve the game and the editor.
+- **DJ's phone pages are single HTML files** with no build step, its settings are JSON documents, its language
+  files are flat JSON. All three can be reused as they are.
+
+What stands in the way:
+
+- **Ultrastar DJ left Tauri once**, and its rule is "No WebView. Ever." The two problems were YouTube inside an
+  iframe: no choice of audio device, and one stream per window. Its own conclusion: "Both are properties of
+  *browser-hosted media*, not of Tauri or Rust" (`docs/00-vision.md`). So the rule that carries over is narrower,
+  see [§3](#3-principles).
+- **The Creator Tool's weak spot is audio in the web view** ([future-stack.md](../creator/docs/plans/future-stack.md)): silent or stalled
+  players and double key presses on Linux, MIDI tones timed by the drawing loop. The same narrower rule answers it.
+- **Generation is one function.** `generate_ultrastar_files` runs tempo, pitch, alignment, notes and writing in one
+  call and keeps the results in memory until the end. Retrying from the middle needs checkpoints
+  ([§6](#6-processing-queue-by-default-retry-from-a-step)).
+- **The pipeline settings are environment variables** read by the services (`ULTRASTAR_ALIGNMENT_ENGINE`,
+  `ULTRASTAR_PITCH_ENGINE`, `ULTRASTAR_NOTE_ENGINE`, `ULTRASTAR_MELISMA`, `ULTRASTAR_HOLD_NOTES`,
+  `ULTRASTAR_TRIM_CONSONANTS`), so they apply to the whole process, not to one song.
+
+## 3. Principles
+
+1. **The engine is not rewritten.** The Python backend keeps its models, versions, defaults, fallback order and
+   calculations. Unification work adds to it (stages, retry, per-song settings) and proves with tests that the
+   default path gives the same charts ([§4](#4-engine-preservation-protocol)).
+2. **No media in the web view.** No `<audio>`, `<video>`, WebAudio, `getUserMedia`, `MediaRecorder` or iframe for
+   anything the user hears, sings into or is scored on, and no `setTimeout` or animation frame as a time source.
+   The Rust core plays, records and keeps time; the web view draws. This replaces DJ's "no WebView" rule and
+   answers the Creator Tool's audio problems.
+3. **Rust owns the truth, the interface shows it.** Playback state, the clock, scoring, the library, devices and
+   settings live in the core. No window holds state another window needs (DJ's rule today). Scoring never depends
+   on a frame being drawn.
+4. **One scheduler.** The Python queue stays the only place that decides which song is processed next. The core
+   starts, watches and pauses the engine; it does not queue jobs itself.
+5. **Port behaviour, not code.** For DJ, the docs `00`–`06` and the 416 tests are the specification. Where docs
+   and code disagree (scoring formula, gate on RMS, analysis every 33 ms), the code and its tests win. Tests are
+   ported first, then the code that makes them pass.
+6. **Every phase ends usable, and both old apps keep working until the new one replaces them.** They share the
+   same song folders and the same `#TAGS`, so work can move between them at any time.
+7. **Few dependencies in the interface.** Solid 2.0 has been stable since November 2026 and parts of its
+   ecosystem have not followed yet. The app needs no router and no component library; the song table's virtual
+   scrolling is small enough to own.
+
+## 4. Engine preservation protocol
+
+Requirement Q5 is checked, not promised. This comes first and is useful whatever happens to the rest.
+
+### 4.1 Freeze
+
+- Tag the commit the baseline is taken from (`engine-baseline-1`).
+- Write the full list of installed packages of the working environment per platform (`pip freeze`) to
+  `backend/requirements-lock/<platform>.txt`. Today only part of it is pinned in `requirements*.txt`; the torch,
+  onnxruntime and WhisperX versions live in the release workflow.
+- Record the model files in use: name, revision, size, SHA-256 (the mirror and `game_notes.py` already check
+  these).
+- Write down the **default profile** in one place (`docs/architecture/pipeline.md`): Demucs `htdemucs`, lyrics from
+  LRCLIB, pyphen hyphenation, forced alignment `ctc` → `legacy` → `energy`, pitch `fcpe` → `pyin`, notes `game`,
+  melisma on, hold notes on, consonant trim on, chart BPM target 600. This is what "the default configuration"
+  means everywhere below.
+
+### 4.2 Golden songs
+
+The six evaluation songs ([testing](../creator/docs/development/testing.md)) plus songs that cover what they lack: a German
+song (the known gap), a duet, rap, a second-script song (Japanese or Chinese), a two-language song, one with long
+melismas, one with difficult separation. About twelve. Audio stays local (`backend/eval/` is already ignored by
+git for songs, cache and reports).
+
+### 4.3 Two kinds of comparison
+
+The models are not all repeatable (GAME differs from run to run, see the [backlog](../creator/docs/plans/backlog.md)), so one
+end-to-end comparison is not enough.
+
+| Check | How | Expected |
+|---|---|---|
+| **Replay** (the code around the models) | A baseline run records what every model returned (stems, alignment emissions, pitch track, GAME notes, LRCLIB text). A replay run feeds those recordings back in place of the models | The `.txt`, the timings and the summary are **byte-identical**. Any refactoring of `main.py` or `services/` must pass this |
+| **Live** (models included) | Run the full pipeline three times on the baseline commit to measure how much each number moves by itself; then compare a candidate against that spread | Syllables and note count identical; onset, offset, pitch, BPM and GAP within the measured spread; the same alignment engine chosen |
+
+Both are added to the existing harness (`python -m eval.run_eval`) as `--record`, `--replay` and `--compare`.
+The replay check needs no models, so it can also run in CI on recordings of songs we may publish (our own test
+recordings), and locally on the golden songs.
+
+### 4.4 Rules for engine changes during the unification
+
+- New behaviour goes in new functions in `backend/services/` with unit tests (the repository rule), and new
+  endpoints next to the old ones. Existing endpoints keep their requests and responses: the Svelte app must keep
+  working against the same backend until it is retired.
+- A setting becomes a function parameter whose default reads the environment variable as today. Calling without
+  it behaves exactly as before.
+- No model, version or default changes inside a unification change. Such a change is its own piece of work with
+  its own evaluation.
+- The backend keeps its layout (it arrives in the new repository as a git subtree of this one), so improvements
+  from the upstream Creator Tool can still be merged.
+
+## 5. Target architecture
+
+### 5.1 Processes
+
+```
+┌──────────────────────────── one desktop app (Tauri 2) ────────────────────────────┐
+│                                                                                   │
+│  Web views (SolidJS 2 + TypeScript)                                               │
+│  ┌ Main window ────────────────────────────┐  ┌ Display 1 ┐  ┌ Display 2 ┐        │
+│  │ Library · DJ · Creator · Editor ·       │  │ game view │  │ game view │        │
+│  │ Settings · game layer (single screen)   │  │           │  │           │        │
+│  └──────────────────┬──────────────────────┘  └─────┬─────┘  └─────┬─────┘        │
+│   transparent where video shows                     │              │              │
+│  ┌──────────────────┴─────────── native video layer under each window ──────────┐ │
+│  └──────────────────────────────────────────────────────────────────────────────┘ │
+│                     │ commands, events, channels (typed)                          │
+│  Rust core ─────────┴──────────────────────────────────────────────────────────── │
+│   library (SQLite, scan, watch)   playback state, queue, game session, scoring    │
+│   media (libmpv: game, visual, preview)        clock                              │
+│   audio (mics, YIN, monitor mix, editor mixer, recorder)                          │
+│   songbook server (phones)   USDB   settings   engine supervisor                  │
+└───────────┬───────────────────────────────────────────────┬───────────────────────┘
+            │ starts, watches, pauses                       │ HTTP (as today)
+            ▼                                               │
+   Python engine (the existing backend, unchanged role) ◄───┘ from the web view
+   queue · sessions · separation · lyrics · alignment · pitch · notes · chart files
+            │
+   sidecars: yt-dlp, ffmpeg, cloudflared
+```
+
+- **The web view talks to the engine directly over HTTP**, as the Svelte app does (the engine's CORS list already
+  allows the Tauri origin). Nothing is proxied through Rust: 99 endpoints keep working as they are.
+- **The core talks to the engine only to run it**: start on first use of Creator mode (or at start when the queue
+  has unfinished songs), check `/api/health` and the version, lower its priority and pause the queue while a song
+  is sung, stop it on exit.
+- **One engine process per data folder.** The engine keeps its sessions in memory, so two processes on the same
+  folder would overwrite each other. The new app attaches to an engine that is already running and healthy
+  instead of starting a second one. (The old Creator app kills whatever listens on port 8001 when it starts; it
+  and the new app are not run at the same time. Development uses one backend started by hand, as today.)
+
+### 5.2 Repository layout
+
+The app is built in a new repository, `~/Projekty/ultrastar_ultimate` ([decision D8](#11-decisions)). The two
+existing repositories are read as sources and stay as they are, so both old apps keep working whatever happens
+there.
+
+```
+ultrastar_ultimate/
+├── apps/desktop/                 Tauri app
+│   ├── src/                      SolidJS: library/ dj/ creator/ editor/ game/ settings/ ui/
+│   └── src-tauri/                commands, windows, video layer, orchestration (us-app)
+├── crates/
+│   ├── us-core/                  ← UltrastarDJ.Core: songs, parser, beats, scoring, queue, rules. No I/O
+│   ├── us-media/                 ← UltrastarDJ.Media: libmpv, channels, media plan, frames, clock, YouTube
+│   ├── us-audio/                 ← UltrastarDJ.Audio: devices, mics, YIN, monitor mix, calibration
+│   │                               + new: editor mixer, synth, metronome, recorder
+│   ├── us-store/                 ← Infrastructure: SQLite, settings documents, scanner, watcher, backup
+│   ├── us-usdb/                  ← Infrastructure/Usdb
+│   ├── us-songbook/              ← Infrastructure/Songbook: HTTP server + the two phone pages as they are
+│   └── us-engine/                starts and supervises the Python engine
+├── packages/
+│   ├── chart/                    ← frontend/src/lib of the Creator Tool: ultrastar, duet, regrid, checks, tags
+│   └── engine-client/            ← frontend/src/services/api.js, in TypeScript
+├── creator/                      ← the whole Creator Tool repository as a git subtree (upstream stays
+│                                   mergeable). `creator/backend/` is the engine; its Svelte frontend
+│                                   is the bridge until Phase 4 and is deleted then
+├── languages/                    the 13 JSON files, shared by the app and the phone pages
+└── docs/
+```
+
+The dependency rule of DJ's architecture stays: `us-core` depends on nothing, the other crates depend on
+`us-core` only, and only the app crate wires them together.
+
+### 5.3 The Rust core
+
+| Area | Ported from | Notes |
+|---|---|---|
+| Song model, parser, beat maths, validator, search, facets | `Core/Songs`, `Core/Timing` | With its tests. Chart fixtures are shared with the TypeScript and Python parsers ([R10](#10-risks)) |
+| Scoring, pitch matching, lane geometry, duet voices, phrase rating, podium | `Core/Game`, `Core/Players` | Pure functions; identical pitch samples must give identical scores (existing determinism test) |
+| Playback rules and state machine, singing queue, guest requests, latency model | `Core/Playback`, `Core/Queue`, `Core/Songbook`, `Core/Timing` | |
+| libmpv player, game / visual / preview roles, media plan (the six media cases), clock, clock follower | `Media` | Same options and the same lessons (shutdown order, polling `af-metadata`, EDL for YouTube streams). Software render API with the 1280×720 cap, as today |
+| YouTube lookups: one per song, kept until they expire, "not a bot" pause, retry on 403 | `Media/YouTube*` | |
+| Devices, mic engine and pipeline, YIN, monitor mixer, sync clicks, latency test | `Audio` | PortAudio through a thin binding is the default, because DJ's device knowledge was earned on it (WASAPI exclusive for mics, sinks by name on Linux, fixed 512-frame output block). `cpal` only if spike S3 shows it covers the same |
+| **Editor audio** (new) | — | Decodes the session's audio into memory and mixes it itself: mix / vocals / instrumental with gains, note tones, metronome, loop, speed with pitch kept, scrub. Everything in one output stream, so tones and audio are sample-accurate |
+| **Recorder** (new) | — | Mic to WAV for the editor's re-recording; the file goes to the engine's existing `/api/edit-vocal` |
+| SQLite library, scanner, settings documents, backup, sidecar locator | `Infrastructure` | Same schema (now version 5) and the same JSON documents, so DJ's settings import by copying. New: a file watcher on the song folders |
+| Songbook server | `Infrastructure/Songbook`, `App/Services/SongbookService` | `axum`; same routes, same pages, same texts endpoint |
+| USDB client | `Infrastructure/Usdb` | |
+| Engine supervisor (new) | Creator's `main.rs` | Start, health, version check, log file, priority, pause, stop |
+| Orchestration: playback, displays, outputs, players, DJ mic, background music, updates | `App/Services` | The non-visual half of the 17,500 `App` lines |
+
+### 5.4 The interface
+
+- **SolidJS 2 + TypeScript + Vite**, no meta-framework. One bundle with two entries: the main window and a
+  display window.
+- **Modes in the main window**: DJ and Creator share the library; the editor opens over it. A mode is a piece of
+  state, not a route.
+- **Typed bridge.** Commands and events are generated from the Rust types (for example `tauri-specta`; check the
+  current version at implementation time), so a changed command fails the TypeScript build.
+- **Fast data is not reactive state.** The clock, meters and pitch samples arrive over a channel as compact
+  messages and are drawn straight to a canvas. (DJ's rule: anything at 20 Hz or more bypasses bindings.)
+- **The clock in the web view**: the core sends position, speed and its own timestamp about 20 times a second;
+  the view measures the offset between the core's time and `performance.now()` once and extrapolates between
+  messages. Display time is the clock minus the output latency, as in DJ's `LatencyModel`.
+- **Design tokens** from DJ's `Tokens.axaml` become CSS variables; dark and light themes as today.
+- **Texts**: the 13 language files are used as they are (flat JSON, English fallback, `⟦key⟧` for a missing key).
+  The Creator and editor texts are added to all 13, as DJ's rule demands.
+- **Drawing the game**: one `game` module draws note lanes, sung fill, lyrics, progress and the score screen on a
+  canvas. It is used by the display windows, the single-screen layer in the main window, and the editor's test
+  singing.
+- **Video**: frames from libmpv are drawn by a native layer under the web view, which is transparent there. The
+  web view tells the core where the video goes (the whole window on a display, a rectangle for the preview
+  player). One decode feeds every window, as DJ's `FrameBus` does.
+
+> **Change against the sketch approved in the thread:** there, the whole karaoke screen was drawn natively
+> (wgpu). Here only the **video** is native and the lanes, lyrics and scores are drawn by the web view. Reasons:
+> lyrics in every script need font fallback and shaping, which the web view has and a native renderer would have
+> to rebuild; the single-screen mode shows the game inside the main window, where controls and game share one
+> surface; and the editor's piano roll already proves that a canvas keeps up ("drawing, modals and the editor
+> worked everywhere", [future-stack.md](../creator/docs/plans/future-stack.md)). Spikes S1 and S5 measure it. If the web view cannot
+> hold 60 frames a second over video on one system, that system gets the native renderer.
+
+### 5.5 One library
+
+- **The library is DJ's**: the SQLite `songs` table filled from the local song folders and USDB, with its search,
+  filters, marks and details. It gains one column, `creator_session`, read from the folder's `.ultrastar-creator`
+  file during the scan.
+- **A file watcher** on the song folders updates a row when a chart is written, so a song the queue finishes
+  appears (or changes) without a rescan. DJ has no watcher today; it rescans by hand.
+- **Chart state** comes from the chart: `Draft` in `#TAGS`, or done. No second place to keep it.
+- **Job state** comes from the engine's queue, live: queued, the current step with its percentage, needs
+  attention, failed. It is not copied into SQLite. Songs that are queued but have no folder yet are shown as
+  pending rows in Creator mode.
+- **The Creator's Songs folder** becomes "the folder new songs go to": one of the library's local sources,
+  chosen in the Add songs dialog and written to the engine through its existing `POST /api/song-settings`.
+- **Opening a song for editing** uses the existing `POST /api/song-library/open`. USDB songs without local files
+  are not editable.
+- **Data folders.** The engine keeps its own (`com.ultrastar.creator`), shared with the old Creator app. The new
+  app gets its own folder while the Avalonia app is still in use, and imports DJ's settings documents once; it
+  takes over DJ's folder only in Phase 7.
+
+## 6. Processing: queue by default, retry from a step
+
+### 6.1 The default path does not change
+
+Add songs → each becomes a session with `processing_queue.state = waiting` → the worker runs the steps with the
+default profile → the chart is saved as a draft into the song folder → the next song. This is today's code path;
+Phase 1 only cuts `generating` into steps that leave their results behind.
+
+### 6.2 Steps and checkpoints
+
+| Step | Output kept | Settings that can be overridden for one song (all exist today) |
+|---|---|---|
+| `download` | `original_audio` | another YouTube link or a local file |
+| `separate` | `vocal_audio`, `instrumental_audio` | engine: `demucs` (default) or `roformer` |
+| `lyrics` | `lyrics`, `lyrics_sources`, `parsed_lyrics` | source: LRCLIB (default), Whisper on the vocals (`fast` / `balanced` / `large-v3`), YouTube subtitles, pasted text; language and second language; hyphenation edited by hand |
+| `tempo` | **new:** BPM and beat phase | — (BPM and GAP are corrected in the editor) |
+| `pitch` | **new:** the pitch track (a file; it is large) | engine: `fcpe` (default) or `pyin` |
+| `align` | **new:** raw syllable timings and the engine used; emissions are cached already | engine: `ctc` (default), `legacy`, `energy` |
+| `notes` | **new:** timings after melisma, GAME notes, final pitches, consonant trim | note engine `game` (default) or `fcpe`; melisma, hold notes, consonant trim on or off |
+| `write` | `result`: `.txt`, MIDI, summary | — |
+
+Each step records in the session what it ran with: `{step, state, settings, input fingerprint, output, started,
+finished, error}`. A step is reused when its settings and the outputs before it are unchanged. Otherwise it and
+everything after it run again.
+
+### 6.3 What changing something reruns
+
+| Changed | Runs again | Reused |
+|---|---|---|
+| Audio (other link or file) | everything | — |
+| Separation engine | `separate` and everything after | download |
+| Lyrics text, language, hyphenation | `align`, `notes`, `write` | stems, tempo, pitch |
+| Alignment engine | `align`, `notes`, `write` | stems, lyrics, tempo, pitch |
+| Pitch engine | `pitch`, `notes`, `write` | stems, lyrics, tempo, alignment |
+| Note settings | `notes`, `write` | everything before |
+| Artist, title, cover, tags, video | `write` only, or just the song folder | everything |
+
+### 6.4 Additions to the engine API
+
+All new, next to the existing endpoints:
+
+- `POST /api/processing-queue/{id}/retry` with `{from_step, settings}`: checks the step graph, clears what must
+  run again, puts the song back in the queue.
+- `POST /api/processing-queue/retry` for several songs with the same settings (retry fifteen failed alignments
+  overnight).
+- `POST /api/processing-queue/pause` and `/resume`: the worker stops between steps (a running separation is not
+  cut off) and continues later.
+- `DELETE /api/processing-queue/{id}`: take a waiting or failed song out of the queue.
+- `POST /api/processing-queue/library` with a chart path: queue a library song for regeneration, with a backup
+  of its chart first. A chart that is not a draft is only replaced after an explicit confirmation.
+- `GET /api/processing-queue` gains the step list per song (state, settings, duration, error). The existing
+  fields stay.
+- `python main.py --port <n> --data-dir <path>`: optional, defaults as today.
+
+### 6.5 Needs attention
+
+A song lands here when a step fails, with the step, the message and the actions that fit:
+
+| Reason today | Offered |
+|---|---|
+| Artist or title missing | enter them → continue |
+| No lyrics on LRCLIB | paste lyrics, or use Whisper on the vocals, or YouTube subtitles → continue from `lyrics` |
+| Download failed | another link or a local file → continue from `download` |
+| Lyrics do not fit the audio (alignment error) | edit lyrics, another alignment engine, or another separation engine |
+| Any other error | the message, the log lines of that step, retry the step as it was |
+
+Phase 5 adds reasons for charts that were written but look wrong (low alignment scores, the chart checks the
+editor already has). Those songs stay playable drafts with a note saying what to look at.
+
+## 7. Phases
+
+Sizes are relative: **S** a few days of agent work with the owner checking, **M** one to two weeks, **L** several
+weeks, **XL** months. The two XL items are the editor and the DJ port.
+
+| Phase | Result the owner can use | Size | Where |
+|---|---|---|---|
+| 0 | Proof: the engine baseline, and the hard parts of the new stack measured on three systems. **Go / no-go** | M | `creator/backend/`, `spikes/` |
+| 1 | Retry from a step, in today's Creator Tool (run from its copy in the new repository) | M | `creator/` |
+| 2 | New app: the library with search, filters and a preview player, the engine started by the app | L | new app |
+| 3 | Creator mode: add songs, queue, needs attention, fix and retry. Replaces the Creator's home screen | M | new app |
+| 4 | The editor, opened from the library. Replaces the Svelte app | XL | new app |
+| 5 | Singing: players, mics, displays, game, scores, queue. Test singing from the editor | XL | new app |
+| 6 | Everything else DJ does: USDB, songbook, DJ mic, calibration, modes, updates, 13 languages | L | new app |
+| 7 | One installer, migration, the old apps retired | M | new app |
+
+Phases 0 and 1 are independent of the stack decision. Phase 1 can run while the spikes of Phase 0 are built.
+
+### Phase 0: Baseline and spikes
+
+**0A. Engine baseline** (in `creator/backend/` of the new repository), as in [§4](#4-engine-preservation-protocol):
+
+- [ ] Tag the baseline commit; write the package lists and model checksums.
+- [ ] Describe the default profile in `docs/architecture/pipeline.md`.
+- [ ] Collect the golden songs (`backend/eval/songs.yaml`, local).
+- [ ] `--record`, `--replay`, `--compare` in `eval/run_eval.py`, with unit tests for the comparison itself.
+- [ ] Three live runs to measure the spread per song; keep the report.
+
+**0B. Spikes.** Small throwaway programs in `spikes/`, each answering one question with a number. Linux first:
+it is the owner's system and the one where both apps had web view trouble.
+
+| Spike | Question | Passes when |
+|---|---|---|
+| **S1 Video layer** | Can libmpv's frames be shown under a transparent web view, in three windows from one decode? | A YouTube video and a local video play in the main window (a rectangle) and two display windows at once; one download in the logs; web content on top stays sharp and clickable; resizing and fullscreen work. On Windows 10/11, macOS 14+, Fedora and Ubuntu (Wayland and X11) |
+| **S2 Audio routing** | Two libmpv players on two devices at once, YouTube included, channel pairs on a multichannel interface | DJ's acceptance list for its media spike (`docs/02-media-engine.md`, last section), items 1–7 |
+| **S3 Mics** | Capture per device and channel, YIN, samples to the web view | A SingStar dongle's two mics stay separate on all systems (WASAPI exclusive on Windows); tone to recognised note within DJ's ≈ 60 ms; a recorded sample sequence gives the same score every run |
+| **S4 Editor audio** | Own mixer: stems, tones, metronome, loop, speed, scrub; playhead in the web view | A tone scheduled on a beat lands on the same sample as the audio at that beat; speed 0.5–1.0 keeps the pitch; the drawn playhead stays within one frame of the audio for ten minutes |
+| **S5 Web view** | Does Solid 2 on each system's web view carry the interface? | 30,000 rows scroll smoothly; a canvas with two note lanes over video holds 60 frames a second at 1080p on a 2020-class laptop (DJ's target); Space arrives once; text entry with an input method works |
+| **S6 Engine** | Start the unchanged backend from Rust, attach to a running one, lower its priority | Queue a song from the spike and get its chart; a second start attaches instead of starting again |
+
+Per-system candidates for S1, in the order to try: a native surface in the same window under the web view
+(Windows, macOS); a `GtkGLArea` or a Wayland subsurface under the WebKit widget (Linux); as a fallback on one
+system, frames delivered into the page and drawn with WebGL at the 720p cap. Existing plugins do not solve
+this (`tauri-plugin-libmpv` reports Linux embedding as not working), so the layer is ours.
+
+**Gate.** The spike results are written into this plan, and the decision into a decision record
+(`docs/decisions/0005-…`).
+
+| Outcome | Then |
+|---|---|
+| All pass | Go as planned |
+| S5 fails on frame rate somewhere, S1 passes | Go; that system's displays use a native renderer for the game view |
+| Linux web view fails on keys or drawing | Go on macOS and Windows; for Linux evaluate Tauri's Chromium (CEF) runtime, whose state has to be checked then |
+| S1 fails on a system with no fallback, or S2/S3 cannot match DJ | **No-go for DJ on Tauri.** Plan B: the Avalonia app stays the host and gets a Creator mode against the same engine (the first proposal in the thread). Phases 0A, 1 and the engine parts of 3 carry over unchanged |
+
+### Phase 1: Retry from a step (in today's app)
+
+Delivers Q3 early and proves the engine API before a new interface depends on it.
+
+- [ ] Split `generate_ultrastar_files` into step functions in `backend/services/` (`tempo`, `pitch`, `align`,
+      `notes`, `write`), called in the same order with the same arguments. **Replay check byte-identical** before
+      anything else changes.
+- [ ] Persist each step's output and its record ([§6.2](#62-steps-and-checkpoints)); large outputs as files under
+      `sessions/<id>/`.
+- [ ] Settings as parameters with the environment variable as default
+      ([§4.4](#44-rules-for-engine-changes-during-the-unification)); the queue can use RoFormer.
+- [ ] The step graph and its invalidation rules as a pure, tested function.
+- [ ] The endpoints of [§6.4](#64-additions-to-the-engine-api). The worker honours pause between steps.
+- [ ] A backup before a queued regeneration replaces a chart.
+- [ ] A small **Retry** dialog in the Svelte queue (step, settings, what is reused): enough to use and test the
+      feature; it is replaced in Phase 3.
+- [ ] Remove the unused `workers/task_runner.py`, or note why it stays.
+- [ ] Update `docs/architecture/pipeline.md`, `docs/features/overview.md`; tests for every new function.
+
+**Done when:** the replay check passes; the live check is within the spread; a song that failed on lyrics can be
+continued with pasted lyrics without separating again; a finished song can be re-aligned with `legacy` and its
+stems and pitch are reused (visible in the step list and in the time it takes).
+
+### Phase 2: The shell and the library
+
+- [ ] Workspace: Tauri app, crates, packages, CI (build and tests on three systems), formatting and lint rules.
+- [ ] `us-engine` starts the engine (`creator/backend/`) in development from the virtual environment and in a
+      release from the installed engine folder.
+- [ ] `us-core`: song model, parser, beat maths, search, facets, validator, **with their tests ported first**.
+- [ ] `us-store`: SQLite schema, scanner, watcher, settings documents; import of DJ's settings.
+- [ ] Typed bridge; the clock and meter channels.
+- [ ] Interface: main window, design tokens, themes, language lookup with the 13 files, the song table with
+      virtual scrolling, search, filters with counts, column layout, details popup, marks.
+- [ ] `us-media`: the libmpv wrapper and the **preview player** on its own output device, local files and
+      YouTube (one lookup per song), with the video layer from S1. This is the first production use of the media
+      engine and deliberately small.
+- [ ] Local sources only; USDB comes in Phase 6.
+
+**Done when:** the owner's library opens, searches and filters like in DJ, songs can be previewed on a chosen
+device, a chart changed on disk shows up without a rescan.
+
+### Phase 3: Creator mode
+
+- [ ] Mode switch DJ / Creator. In Creator mode a double-click opens the song for editing, the right panel is the
+      processing queue, extra filters: Drafts, In queue, Needs attention.
+- [ ] `packages/engine-client` from `api.js`.
+- [ ] **Add songs**: drop files or a folder, paste YouTube links, search YouTube (the engine's search; results
+      previewed with the native preview player, which replaces the `<video>` relay of
+      [ADR 0004](../creator/docs/decisions/0004-youtube-preview-through-the-backend.md) in this app), pick library songs to
+      regenerate. Language (remembered), destination folder, advanced settings closed by default. One button:
+      **Queue n songs**.
+- [ ] **Processing panel**: the current song with its step and percentage, what waits, pause and continue,
+      remove.
+- [ ] **Needs attention** with **Fix and retry**: the step list with durations, the reason, the settings that fit
+      that step, what is reused, **Edit lyrics**, **Queue retry**. Several songs at once.
+- [ ] First-use setup: the engine and its models (the existing `/api/setup/*` flow), with the models' licences.
+- [ ] The engine pauses and drops in priority while a song is sung (takes effect in Phase 5; the switch exists
+      now).
+- [ ] **Bridge to the old editor** until Phase 4: "Edit" opens the Svelte editor for that session (the engine's
+      browser mode, plus a `?session=` parameter in the Svelte app).
+
+**Done when:** twenty songs dropped in the evening are drafts in the library the next morning, the ones that
+failed say why, and each can be fixed and requeued without leaving the app. The Creator's home screen is no
+longer needed.
+
+### Phase 4: The editor
+
+The largest single piece: a 13,700-line component with no component tests becomes a tested model with a thin
+view. The feature list is [features/overview.md](../creator/docs/features/overview.md), the keys are
+[features/shortcuts.md](../creator/docs/features/shortcuts.md), the manual checks are the
+[release checklist](../creator/docs/development/release-checklist.md); together they are the parity list.
+
+| Step | Content |
+|---|---|
+| **4a Model** | `packages/chart`: move `ultrastar`, `duet`, `regrid`, `chartChecks`, `songTags`, `editorTools`, `pitchUtils` with their tests, convert to TypeScript. New: the edit model as pure commands (move, resize, split, merge, delete, pitch, type, line break, singer) with snapshot undo and redo as today, all unit-tested |
+| **4b View and playback** | Canvas piano roll (notes, lyrics, grid, waveform, playhead, custom scrollbar), zoom and scroll, the editor mixer from S4 for play, seek, loop and speed; waveform peaks computed in the core |
+| **4c Editing** | Selection, drag and resize with pitch preview, context menus, the keyboard map, copy and paste, find, warnings with "next problem", flags, session notes, toolbar layout, the raw text editor |
+| **4d Timing tools** | Grid alignment, set GAP, BPM tapper, downbeat offset, metronome, START and END, regrid on BPM or GAP change ([recalculation rules](../creator/docs/architecture/recalculation.md) unchanged) |
+| **4e Voice tools** | Note tones, vocal mute, scrub, sing-along with the pitch trail and difficulty, vocal trace and pitch line (native YIN over the decoded vocals), mic choice and gain. All through the core |
+| **4f Engine tools** | Segment regenerate, vibrato suggestion, cleanup sections, re-record and splice (native recorder), backups and auto-backup, USDB chart offer, song files, artwork, video, tags, draft / done, duet dialog, corrections |
+| **4g Review flow** | Previous and next song within the library's current filter, "mark done and next", reprocessing options from the editor, save state per song |
+
+**Done when:** every item of the parity list is ticked on all three systems, the golden songs open and save
+without a difference in the `.txt` (round trip), and the owner has edited ten real songs in it. Then the Svelte
+frontend and the Creator's Tauri shell are removed from `creator/`, and its docs are updated or archived.
+
+### Phase 5: Singing
+
+Port in the order of DJ's own first sprints, tests first each time.
+
+- [ ] `us-audio`: devices per system, mic engine and pipeline, YIN, rings, monitor mixer, sync clicks, latency
+      test. Realtime rule as in DJ: nothing in an audio callback allocates, locks or logs.
+- [ ] `us-core`: scorer, pitch matching, lane geometry, duet voices, playback rules, latency model.
+- [ ] `us-media`: game audio and visual roles, the media plan for the six cases, the clock and follower,
+      stems with their own gains, readiness rules.
+- [ ] Orchestration: playback state machine, game session at 60 Hz, outputs, players, displays (windows the DJ
+      drags to the projector, remembered per screen), single-screen mode.
+- [ ] Interface: Audio Output, Audio Input (players, mic test, calibration), Game Displays, the Game Player card,
+      the singing queue; the game view (lanes, fill, lyrics, countdown, progress, effects, score screen with the
+      podium).
+- [ ] **Test singing from the editor**: play the song being edited through the real game view and scorer.
+- [ ] The quality reasons for Needs attention ([§6.5](#65-needs-attention)).
+
+**Done when:** a full evening can be sung in the new app with two displays, four players, local and YouTube
+songs, with DJ's sync test and calibration giving the same values as the Avalonia app on the same hardware.
+
+### Phase 6: Everything else DJ does
+
+USDB (login, catalog sync, texts on demand and offline), the songbook with requests, PIN, public link and QR
+code, the DJ phone page, DJ mic, background music, playback modes, practice speed, duet singer choice, output
+and screen hot-plug behaviour, song marks and backup, yt-dlp update, logs and diagnostics, keyboard shortcuts,
+all texts in 13 languages, the update dialog with "What's new".
+
+The parity list is DJ's feature inventory (`docs/00-vision.md`) plus its roadmap up to the commit the port is
+measured against (see [O3](#11-decisions)).
+
+### Phase 7: Consolidation
+
+- [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
+      only sing keep a small download. The engine keeps its current release build (PyInstaller, per
+      architecture).
+- [ ] The app checks the engine's version and offers its update.
+- [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
+      that points to the new app).
+- [ ] The new app takes over DJ's data folder; the Creator's sessions are already where the engine expects them.
+- [ ] Write the docs for the one app from the docs of both sources; one website.
+- [ ] The two old repositories get a last release that points to the new app.
+
+## 8. What is kept, moved, rewritten
+
+| Kept as it is | Moved with small changes | Rewritten |
+|---|---|---|
+| `backend/` (services, models, eval, tests) | `frontend/src/lib/*` → `packages/chart` (TypeScript) | Svelte components → Solid |
+| The chart format rules ([grid and GAP](../creator/docs/architecture/ultrastar-grid-gap.md), [recalculation](../creator/docs/architecture/recalculation.md)) | `api.js` → `packages/engine-client` | The editor component → model + canvas view |
+| DJ's phone pages (`songbook.html`, `songbook-dj.html`) | DJ's 13 language files + new keys | C# `Core`, `Media`, `Audio`, `Infrastructure`, `App/Services` → Rust |
+| DJ's SQLite schema and settings documents | DJ's design tokens → CSS variables | XAML views and view models → Solid |
+| The song folder layout and `#TAGS` | DJ's tests → Rust tests | Editor audio (WebAudio → native mixer) |
+| yt-dlp, ffmpeg, cloudflared sidecars | The release workflows | Sing-along and recording (`getUserMedia` → native) |
+
+## 9. How we work
+
+- A phase is cut into small steps, each ending with tests green and something the owner can check live. The owner
+  checks live before a step counts as done (DJ's rule today).
+- The behaviour docs are updated in the same change as the code.
+- Engine changes run the replay check; changes to alignment, pitch or notes also the live check.
+- The two source repositories are not changed. The copy of the Creator Tool in `creator/` is: Phase 1 (the engine
+  and a small dialog in the Svelte queue) and the `?session=` parameter of Phase 3.
+- Fixes that upstream makes to either app while this runs are merged: the Creator Tool through the subtree, DJ
+  behaviour through the parity list.
+
+## 10. Risks
+
+| # | Risk | Answer |
+|---|---|---|
+| R1 | Native video under a web view does not work the same on three systems; Linux is the least certain | Spike S1 before anything is built, per-system candidates, a fallback, and a no-go path |
+| R2 | WebKitGTK: the Creator's Linux installer is disabled because of audio and keys, and Linux is the owner's system | Audio leaves the web view (principle 2). Keys and drawing are measured in S5 on Fedora and Ubuntu first. Fallback: the Chromium runtime |
+| R3 | The DJ port is large and full of fixes found the hard way (device names per system, WASAPI exclusive, mpv shutdown order, clock drift in the monitor mix) | The docs record these fixes; port doc by doc and test by test; keep the Avalonia app released until Phase 6 is done |
+| R4 | The editor rewrite loses behaviour nobody wrote down | Parity list from three documents; the edit model gets tests the current editor never had; the owner edits real songs before the old one goes |
+| R5 | Unification changes to `main.py` collide with upstream work on the pipeline | Additive changes, new code in new service modules, the replay check; offer Phase 1 upstream since it is useful there too |
+| R6 | Solid 2.0 is weeks old; libraries lag | Principle 7; exact versions pinned |
+| R7 | Rust is new to both projects (DJ chose C# partly for garbage collection and agent support) | The pure crates are a line-by-line port with tests; the unsafe parts (libmpv, PortAudio) sit behind two small wrappers, as in DJ; no audio callback shares memory without a ring buffer |
+| R8 | Jitter between the core and the web view makes lyrics or the playhead stutter | The view extrapolates from timestamped clock messages; measured in S4 and S5 |
+| R9 | AI processing during a party makes playback stutter | The queue pauses and the engine's priority drops while a song runs |
+| R10 | Three chart parsers (Rust, TypeScript, Python) drift apart | One folder of chart fixtures with the expected result, read by all three test suites |
+| R11 | Licences: the aligner (CC-BY-NC-4.0) and GAME (CC BY-NC-SA 4.0) are non-commercial, and DJ is used in bars | The engine is a separate download with its licences shown before it is installed; singing never needs it. Whether more is needed is [O4](#11-decisions) |
+| R12 | The plan takes long and both apps move meanwhile | Phases 1 and 3 deliver the owner's main requests early; each later phase replaces one thing completely |
+
+## 11. Decisions
+
+### Made
+
+| # | Decision |
+|---|---|
+| D1 | One app: Tauri 2 + SolidJS 2 + Rust core + the Python engine. Confirmed or changed at the Phase 0 gate |
+| D2 | The Python engine stays for good; no port of the pipeline to Rust or C# ([ADR 0001](../creator/docs/decisions/0001-keep-python-sidecar.md) continues) |
+| D3 | "No media in the web view" replaces "no WebView" |
+| D4 | The Python queue is the only scheduler; the default path is automatic; retries are per step |
+| D5 | The library is DJ's SQLite library; chart state is `#TAGS`; job state comes live from the engine |
+| D6 | The Creator workflow is built first (Phases 1–4), singing second (5–6) |
+| D7 | No algorithm, model or default changes as part of this plan |
+| D8 | The code lives in a new repository, `~/Projekty/ultrastar_ultimate` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
+
+### Open (none blocks Phase 0 or Phase 1)
+
+| # | Question | Proposal |
+|---|---|---|
+| O1 | How the new repository relates to the upstream projects (both sources are forks of `retotito`'s) | Talk to upstream once the gate has passed, with the spike results in hand |
+| O2 | Game view drawn by the web view over native video (this plan) or fully native (the sketch in the thread) | This plan's version, decided by S1 and S5 |
+| O3 | Which DJ commit the port is measured against; work in progress there (background music, songbook rework) | Fix it at the start of Phase 5; list later upstream changes and port them at the end of Phase 6 |
+| O4 | Is showing the model licences enough when the creating part ships next to an app used commercially? | Ask upstream, who chose the models; keep the engine optional either way |
+| O5 | The name | Stays "Ultrastar DJ" until someone wants another |
+
+## 12. First steps
+
+1. Create the new repository and bring the Creator Tool in as a subtree.
+2. Phase 0A there: tag, package lists, default profile, golden songs, record / replay / compare.
+3. Spike S1 on Fedora (the least certain piece), then S5 and S4 there, then the other systems.
+4. Phase 1, as soon as the replay check exists.
+5. The gate: results into this plan, the decision record, then O1 and the workspace.

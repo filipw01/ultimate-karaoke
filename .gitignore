@@ -1,0 +1,18 @@
+target/
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+# never commit audio, video, sessions or evaluation songs
+*.mp3
+*.ogg
+*.wav
+*.flac
+*.m4a
+*.mp4
+*.webm
+*.mkv
+local/

@@ -1,0 +1,75 @@
+# Agent Guide
+
+Rules for everyone (people and AI agents) working in this repository. Read [docs/plan.md](docs/plan.md) first: it
+says what is built, in which order, and why.
+
+## Sources (read-only)
+
+| What | Where | Use |
+|---|---|---|
+| Ultrastar Creator Tool | `/var/home/filip/Projekty/UltrastarCreatorTool` | Already merged in as `creator/` with its history. Work in `creator/`, never in the original |
+| Ultrastar DJ (C#, Avalonia) | `/var/home/filip/Projekty/Ultrastar-DJ` | The specification for the Rust port: its `docs/00`–`06` and its tests. Where docs and code disagree, the code and its tests win |
+| The owner's songs | `/var/home/filip/Muzyka/karaoke songs` | Test input. Read only |
+
+Never change, move or delete anything in these three places. The DJ checkout has uncommitted work of someone else.
+
+## Several agents work here at the same time
+
+One checkout, no branches, so:
+
+- **Stay in the folders your task names.** Need a change elsewhere? Say so in your report instead of making it.
+- **Commit only your own paths**, in small steps: `git add <your paths>` then
+  `git commit -m "<message>" -- <your paths>`. Never `git add -A`, `git commit -a`, `git stash`, `git reset`,
+  `git checkout <path>`, `git clean` or a rebase: they touch other agents' work. If `index.lock` exists, wait a
+  moment and try again.
+- Conventional commit messages (`feat(core): …`, `test(engine): …`, `docs(plan): …`).
+- **No remotes, no pushes.** This repository is local until the owner says otherwise.
+- Never commit audio, video, session data, models or evaluation songs. Local-only files go in a `local/` folder
+  (ignored by git).
+- Each spike is its own project with its own `target/` or `node_modules/` (a Rust spike's `Cargo.toml` has an
+  empty `[workspace]` table), so builds do not wait for each other. `crates/` is one Cargo workspace.
+
+## This machine
+
+Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
+
+- Present: Rust 1.100, Node 26 + npm, system Python 3.15, gcc, ffmpeg, yt-dlp, `distrobox`, `podman`; development
+  files for `webkit2gtk-4.1` and `gtk+-3.0`.
+- Present at runtime only, **no headers and no pkg-config**: `/usr/lib64/libmpv.so.2`, `/usr/lib64/libportaudio.so.2`.
+  Load them at runtime (`libloading`) with hand-written declarations of the functions used, as Ultrastar DJ does
+  with P/Invoke. No `clang`, so no `bindgen`. No ALSA or PipeWire development files, so crates that link them at
+  build time (for example `cpal`) do not build here.
+- Do not install system packages (`rpm-ostree`, `dnf`). If something cannot be done without one, report it.
+- Python 3.12 is not installed. The Creator Tool's old virtual environment
+  (`/var/home/filip/Projekty/UltrastarCreatorTool/.venv`, with torch, WhisperX, Demucs and onnxruntime) points to an
+  interpreter that no longer exists (`/tmp/uct-python/…`). Do not repair it in place.
+- The owner uses this computer while you work. A program that opens a window or plays sound must close by itself
+  after a short time, stay quiet (low volume, a few seconds), never go fullscreen and never take the microphone for
+  longer than a test needs.
+
+## Code rules
+
+- **No media in the web view**: no `<audio>`, `<video>`, WebAudio, `getUserMedia`, `MediaRecorder` or iframe for
+  anything the user hears, sings into or is scored on, and no `setTimeout` or animation frame as a time source. The
+  Rust core plays, records and keeps time; the web view draws.
+- **The engine (`creator/backend/`) is not rewritten.** Changes are additions: new functions in
+  `creator/backend/services/` with unit tests, new endpoints next to the old ones, new parameters whose default
+  behaves as before. No model, version or default changes. `creator/AGENTS.md` applies inside `creator/`.
+- **Port behaviour with its tests.** For code ported from Ultrastar DJ, port the tests first, then the code that
+  makes them pass. Units in names (`gap_ms`, `video_gap_sec`). Nothing in an audio callback allocates, locks or
+  logs.
+- Dependency rule for `crates/`: `us-core` depends on no other crate of ours and does no I/O; the other crates
+  depend on `us-core` only; only the app wires them together.
+- Few dependencies in the interface; exact versions pinned. Solid 2.0 is new: check a library supports it before
+  adding it.
+- Tests for new behaviour, and they pass before you report. Say plainly what you could not test (other operating
+  systems, hardware you do not have, anything that needs eyes or ears).
+
+## Reporting
+
+- A spike ends with `spikes/<name>/RESULT.md`: the question, what was built, how to run it, the numbers measured,
+  pass or fail for each criterion of the plan, what the owner has to check by eye or ear (exact steps), and what
+  is untested (Windows, macOS, hardware).
+- Other work ends with a short report: what exists now, how it was verified, what is open, what you need from
+  another workstream.
+- Do not edit `docs/plan.md`; the overseeing thread keeps it. Propose changes in your report.
