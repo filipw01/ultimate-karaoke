@@ -4651,170 +4651,47 @@ def generate_ultrastar_files(session_id: str):
         return report
 
     try:
-        # Step 3a: BPM Detection
-        report_step("tempo")
-        log_step("GENERATE", "Step 1/4: BPM detection")
-        from services.bpm_detection import detect_bpm, get_audio_duration, refine_bpm, detect_beat_phase
-        
+        from services import generation_steps as steps
         original_path = session.get("original_audio")
-        bpm = detect_bpm(vocal_path, original_audio_path=original_path)
-        audio_duration = get_audio_duration(vocal_path)
-        
-        # Detect beat phase (where musical beats actually fall in the audio)
-        beat_phase_sec = detect_beat_phase(original_path or vocal_path, bpm)
-        
-        # Step 3b: Pitch Detection
+
+        report_step("tempo")
+        tempo = steps.tempo(vocal_path, original_path)
+
         report_step("pitch")
-        log_step("GENERATE", "Step 2/4: Pitch detection")
         check_cancelled()
-        from services.pitch_detection import detect_pitches
-        
-        pitch_data = detect_pitches(vocal_path)
-        
-        # Step 3c: Alignment
+        pitch_data = steps.pitch(vocal_path)
+
         report_step("align")
-        log_step("GENERATE", "Step 3/4: Syllable alignment")
         check_cancelled()
-        whisper_words = session.get("whisper_words", [])
-        whisper_chars = session.get("whisper_chars", [])
-        whisper_method = session.get("whisper_method", "whisper")
-        
-        # Forced alignment of the user's lyrics, falling back to WhisperX matching, then energy.
-        # See docs/architecture/pipeline.md and services/syllable_alignment.py.
-        from services.syllable_alignment import align_syllables
-        syllable_timings, align_engine = align_syllables(
-            vocal_path, lyrics, language,
-            pitch_data=pitch_data,
-            whisper_words=whisper_words,
-            whisper_chars=whisper_chars,
+        aligned = steps.align(
+            vocal_path, lyrics, language, pitch_data, tempo["bpm"],
+            whisper_words=session.get("whisper_words", []),
+            whisper_chars=session.get("whisper_chars", []),
+            whisper_method=session.get("whisper_method", "whisper"),
             cache_dir=os.path.join(SESSIONS_DIR, session_id, "cache"),
             on_progress=report_percent("align"),
         )
-        log_step("GENERATE", f"Alignment ({align_engine}, whisper={whisper_method}): {len(syllable_timings)} syllables")
+        bpm, gap_ms = aligned["bpm"], aligned["gap_ms"]
 
-        # Onset snapping refines WhisperX boundaries; forced alignment snaps to the voice itself.
-        if align_engine == "legacy" and syllable_timings:
-            try:
-                from services.onset_snapping import snap_to_onsets
-                syllable_timings = snap_to_onsets(vocal_path, syllable_timings)
-                log_step("GENERATE", "Onset snapping applied")
-            except Exception as e:
-                log_step("GENERATE", f"Onset snapping skipped: {e}")
-        
-        # GAP = time of first vocal note, so beat 0 = first sung syllable.
-        gap_ms = 0
-        if syllable_timings:
-            first_start_ms = syllable_timings[0]["start"] * 1000
-            gap_ms = max(0, int(round(first_start_ms)))
-            log_step("GENERATE", f"GAP: {gap_ms}ms (first syllable at {first_start_ms:.0f}ms → beat 0)")
-        
-        # Refine BPM using syllable timestamps (can recover exact BPM)
-        bpm = refine_bpm(syllable_timings, gap_ms, bpm)
-        # A fine grid (~600: doubled for slow songs) so notes can start and end where they are sung.
-        from services.bpm_detection import chart_bpm
-        bpm = chart_bpm(bpm)
-        log_step("GENERATE", f"Chart BPM: {bpm}")
-        
-        # Add line_index to timings if not present
-        from services.alignment_whisper import parse_lyrics as parse_lyrics_fast
-        parsed = parse_lyrics_fast(lyrics)
-        syllable_idx = 0
-        for line_idx, line in enumerate(parsed):
-            for _ in line:
-                if syllable_idx < len(syllable_timings):
-                    syllable_timings[syllable_idx]["line_index"] = line_idx
-                syllable_idx += 1
-
-        # Melisma, GAME's notes, the final pitches and consonant trimming: the same steps as for a range
-        # (segment_generate). See services/note_pipeline.py and docs/architecture/pipeline.md.
-        from services.note_pipeline import build_notes
         report_step("notes")
-        syllable_timings, notes_info = build_notes(vocal_path, syllable_timings, pitch_data, language, MODELS_DIR,
-                                                   align_engine, check_cancelled, on_progress=report_percent("notes"))
-        found = notes_info["game_found"]
-        
-        # Step 3d: Generate files
+        noted = steps.notes(vocal_path, aligned["timings"], pitch_data, language, MODELS_DIR, aligned["engine"],
+                            check_cancelled=check_cancelled, on_progress=report_percent("notes"))
+        syllable_timings = noted["timings"]
+
         report_step("write")
-        log_step("GENERATE", "Step 4/4: Generating output files")
         check_cancelled()
-        from services.ultrastar import generate_ultrastar, generate_processing_summary
-        from services.midi_export import generate_midi
-        
-        # Generate Ultrastar .txt
-        _orig_path = session.get('original_audio') or ''
-        _audio_ext = os.path.splitext(_orig_path)[1] or '.mp3'
-        txt_content = generate_ultrastar(
-            syllable_timings=syllable_timings,
-            pitch_data=pitch_data,
-            bpm=bpm,
-            gap_ms=gap_ms,
-            artist=artist,
-            title=title,
-            language=language,
-            mp3_filename=f"{artist} - {title}{_audio_ext}",
-            language2=session.get("language2"),
+        audio_duration = tempo["audio_duration"]
+        written = steps.write(
+            syllable_timings, pitch_data, bpm=bpm, gap_ms=gap_ms, audio_duration=audio_duration,
+            game_found=noted["game_found"], artist=artist, title=title, language=language,
+            language2=session.get("language2"), original_path=original_path,
+            previous_chart=(session.get("result") or {}).get("ultrastar_content"),
+            downloads_dir=DOWNLOADS_DIR, name=session_id,
         )
-        # A generated chart is a draft until the user marks it done; the song keeps its tags (docs/features/song-tags.md)
-        txt_content = carry_tags(txt_content, (session.get("result") or {}).get("ultrastar_content"), draft=True)
-        
-        # Determine pitch/alignment methods (from actual results)
-        pitch_method = pitch_data.get("method", "PYIN")  # the engine that actually ran (FCPE, or PYIN as fallback)
-        if found:
-            pitch_method += f" + GAME notes ({found}/{len(syllable_timings)} syllables)"
-        
-        # Check what method was actually used by looking at syllable_timings
-        if syllable_timings:
-            methods_used = set(t.get("method", "unknown") for t in syllable_timings)
-            if "ctc" in methods_used:
-                low = sum(1 for t in syllable_timings if t.get("low_confidence"))
-                align_method = f"Forced alignment (Tune Studio aligner, {len(syllable_timings)} syllables, {low} to check)"
-            elif "whisperx" in methods_used:
-                wx_count = sum(1 for t in syllable_timings if t.get("method") == "whisperx")
-                char_count = sum(1 for t in syllable_timings if t.get("split_method") == "char")
-                align_method = f"WhisperX ({wx_count}/{len(syllable_timings)} syllables, {char_count} char-split)"
-            elif "whisper" in methods_used:
-                whisper_count = sum(1 for t in syllable_timings if t.get("method") == "whisper")
-                align_method = f"Whisper ({whisper_count}/{len(syllable_timings)} syllables)"
-            elif "fallback_energy" in methods_used:
-                align_method = "Energy-based fallback"
-            elif "fallback_even" in methods_used:
-                align_method = "Even distribution fallback"
-            else:
-                align_method = f"Mixed ({', '.join(methods_used)})"
-        else:
-            align_method = "Energy-based fallback"
-        
-        # Generate summary
-        summary_content = generate_processing_summary(
-            syllable_timings=syllable_timings,
-            bpm=bpm,
-            gap_ms=gap_ms,
-            audio_duration=audio_duration,
-            pitch_method=pitch_method,
-            alignment_method=align_method,
-        )
-        
-        # Save files
-        # A queued song can finish while another session is being edited or generated.
-        artifact_id = f"{session_id}_{uuid.uuid4().hex[:8]}"
-        txt_filename = f"song_{artifact_id}.txt"
-        midi_filename = f"pitches_{artifact_id}.mid"
-        summary_filename = f"summary_{artifact_id}.txt"
-        
-        txt_path = os.path.join(DOWNLOADS_DIR, txt_filename)
-        midi_path = os.path.join(DOWNLOADS_DIR, midi_filename)
-        summary_path = os.path.join(DOWNLOADS_DIR, summary_filename)
-        
-        with open(txt_path, "w", encoding="utf-8", newline="\r\n") as f:
-            f.write(txt_content)
-        
-        generate_midi(syllable_timings, pitch_data, bpm, midi_path)
-        
-        with open(summary_path, "w", encoding="utf-8") as f:
-            f.write(summary_content)
-        
+        txt_content, pitch_method, align_method = (written[k] for k in ("ultrastar_content", "pitch_method", "alignment_method"))
+
         elapsed = time.time() - generation_start
-        log_step("GENERATE", f"Done in {elapsed:.1f}s: {txt_filename}")
+        log_step("GENERATE", f"Done in {elapsed:.1f}s: {written['txt_file']}")
         
         # Store result in session
         session["status"] = "generated"
@@ -4831,12 +4708,12 @@ def generate_ultrastar_files(session_id: str):
         _preserved_cleaned_vocal_path = _old_result.get("cleaned_vocal_path")
         session.pop("duet", None)   # a new chart is a solo chart
         session["result"] = {
-            "txt_file": txt_filename,
-            "midi_file": midi_filename,
-            "summary_file": summary_filename,
+            "txt_file": written["txt_file"],
+            "midi_file": written["midi_file"],
+            "summary_file": written["summary_file"],
             "bpm": bpm,
             "gap_ms": gap_ms,
-            "beat_phase_sec": beat_phase_sec,
+            "beat_phase_sec": tempo["beat_phase_sec"],
             "syllable_count": len(syllable_timings),
             "audio_duration": audio_duration,
             "pitch_method": pitch_method,
@@ -4849,7 +4726,7 @@ def generate_ultrastar_files(session_id: str):
             "cleaned_vocal_path": _preserved_cleaned_vocal_path,
         }
         # Track only latest generation artifacts.
-        session["generated_files"] = [txt_filename, midi_filename, summary_filename]
+        session["generated_files"] = [written["txt_file"], written["midi_file"], written["summary_file"]]
         save_session(session_id)
         _update_txt_asset_headers(session)
         save_session(session_id)

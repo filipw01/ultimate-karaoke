@@ -241,7 +241,7 @@ def run_songs(songs: list, name: str, recording: bool, models_dir: str) -> int:
                 return 1
         for song in songs:
             folder = os.path.join(run_folder(name), slug(song["name"]))
-            if not recording and not os.path.isdir(folder):
+            if not recording and not os.path.isfile(os.path.join(folder, "models", "calls.json")):
                 failed.append(song["name"])
                 log(f"{song['name']}: not in the recording")
                 continue
