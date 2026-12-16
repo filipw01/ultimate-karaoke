@@ -2,7 +2,7 @@
   "name": "@uk/packages",
   "private": true,
   "type": "module",
-  "workspaces": ["chart", "engine-client"],
+  "workspaces": ["chart", "engine-client", "editor-model"],
   "scripts": {
     "build": "npm run build --workspaces",
     "test": "npm run test --workspaces"
