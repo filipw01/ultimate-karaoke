@@ -47,7 +47,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Game/PlayerScorerTests.cs` | `game/player_scorer_tests.rs` | 16 | 6 | 16 |  |
 | `Game/PodiumTests.cs` | `game/podium_tests.rs` | 6 |  | 6 |  |
 | `Game/TimingAndPitchTests.cs` | `game/timing_and_pitch_tests.rs` | 22 | 9 | 22 |  |
-| `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 |  |
+| `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 | 1 |
 | `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
 | `Playback/OutputPresenceTests.cs` | `playback/output_presence_tests.rs` | 5 |  | 5 |  |
 | `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 9 | 49 | 9 | 1 |
@@ -74,16 +74,20 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 6 | 19 | 6 | 2 |
 | `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
 | `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
-| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 16 | 13 | 16 |  |
+| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 16 | 13 | 16 | 1 |
 | `Songs/UsdbTextFilesTests.cs` | `songs/usdb_text_files_tests.rs` | 8 | 6 | 8 |  |
 | `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **42 files** | | **296** | **226** | **296** | **8** |
+| **42 files** | | **296** | **226** | **296** | **10** |
 
 Further tests without a C# original: `chart_fixtures_tests.rs` (the 37 charts of `fixtures/charts/`, with their `dj`
-entries), `settings_json_tests.rs` (settings documents as DJ writes them) and three unit tests in `localization/text.rs`.
+entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and
+`localization/text.rs`.
+
+There was no .NET to run the C# tests next to these. Instead, all files were compared a second time, method by method,
+by two review agents that had not written the port; what they found is fixed or listed below.
 
 ## Different on purpose
 
@@ -94,6 +98,9 @@ entries), `settings_json_tests.rs` (settings documents as DJ writes them) and th
 | Search, letters after `į` in the accent table | One entry of `SongSearch.AccentedLetters` ("i̇") is two characters, so every later letter maps to its neighbour: `ž`→`o`, `ť`→`u`, `ň`→`o`, `ő`→`r`, `ư`→`a`; `ỹ` is past the end and throws | Each letter maps to its own base letter, and `İ`→`i` | A bug in DJ: "Zizek" does not find "Žižek" there |
 | `LyricLine.start_beat` of the second voice's first line | The beat of the first voice's last line break | 0, as the property's comment says and the chart fixtures expect | Nothing in DJ reads it |
 | `Note::end_beat` with absurd numbers | Wraps | Saturates | No panic on a broken file |
+| A note with a negative length | `PlayerScorer.MaxScoreUntil` throws | Counts as 0 beats there | The same |
+| Folder of a song with a doubled slash (`/a//b`) | Collapsed in the paths of its media files | Kept | The same file |
+| USDB file name cut inside an emoji | Half the character stays | Cut before it | A valid name; files are found by their id |
 | `SongMarks::all` | In the order of marking | By song id | The same order in every file written |
 
 ### Same results, other form
@@ -111,10 +118,13 @@ entries), `settings_json_tests.rs` (settings documents as DJ writes them) and th
 - **Search cache**: the static cache of the last search (`SongQuery.MatchesSearch`) is gone, because `apply` and
   `SongFacets::of` prepare the search once. A song's prepared text is kept in the song and follows title and artist.
 - **`PlaybackState::after`** is the state machine as one function. In C# it is spread over the app's `PlaybackService`;
-  its tests follow `docs/03` and that service.
-- **`Text`**: DJ runs with invariant globalisation, so there is no `Text.Culture`. Placeholders know `{n}`, `N` and `F`
-  formats, the only ones DJ's texts use.
+  its tests follow `docs/03` and that service. Its comments say what stays with the caller: unload first when a load
+  replaces a song, rewind before leaving `Score`, refuse Play while busy, ignore a late end-of-file.
+- **`Text`**: DJ runs with invariant globalisation, so there is no `Text.Culture`. Numbers know `{n}`, `N`, `F` and
+  patterns like `0.#`. DJ's language files also format dates and durations (`{0:d MMM, HH:mm}`, `{0:m\:ss}`), only in
+  texts of the app, not of the core: pass those values as finished text.
 - **JSON** as DJ's `JsonSettingsStore`: camelCase, enums by name, nulls left out, missing fields get their defaults.
+  DJ also writes `isEmpty` into each song mark; it is ignored when read and not written.
   Enum names must be spelled exactly (C# ignores case), times are written with 3, 6 or 9 decimals.
 
 ## Kept although odd
