@@ -110,7 +110,7 @@ fn transitions_are_those_of_the_diagram() {
     const STATES: [PlaybackState; 7] = [Idle, Loaded, Preview, Countdown, Playing, Paused, Score];
     const ARROWS: &[(PlaybackEvent, PlaybackState, &[PlaybackState])] = &[
         (SongLoaded, Loaded, &[Idle, Loaded, Preview, Score]),
-        (SongUnloaded, Idle, &STATES),
+        (SongUnloaded, Idle, &[Idle, Loaded, Preview, Score]),
         (Home, Loaded, &[Preview, Score]),
         (GetReady, Preview, &[Loaded, Score]),
         (Play, Countdown, &[Loaded, Preview, Score]),

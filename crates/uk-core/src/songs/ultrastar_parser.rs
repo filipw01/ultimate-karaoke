@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use super::{LyricLine, Note, NoteTrack, NoteType, Song, youtube_id};
-use crate::casing::starts_with_ignore_case;
+use crate::casing::{case_key, starts_with_ignore_case};
 
 /// Raw header tags of a `.txt`, before path resolution.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -50,7 +50,7 @@ pub fn parse_header(text: &str) -> SongHeader {
         let Some((key, value)) = tag.split_once(':') else { continue };
         let value = value.trim();
         let text = || Some(value.to_owned());
-        match key.trim().to_uppercase().as_str() {
+        match case_key(key.trim()).as_str() {
             "TITLE" => h.title = text(),
             "ARTIST" => h.artist = text(),
             "BPM" => h.bpm = number(value),
@@ -121,7 +121,7 @@ pub fn parse_notes(text: &str) -> Vec<NoteTrack> {
             Some('G') => NoteType::RapGolden,
             Some('-') => {
                 body.end_line();
-                if let Some(beat) = line[1..].trim().split(' ').next().and_then(|b| b.trim().parse().ok()) {
+                if let Some(beat) = line[1..].trim().split(' ').next().and_then(number_field) {
                     body.line_start_beat = beat;
                 }
                 continue;
@@ -189,7 +189,12 @@ fn next_number(rest: &mut &str) -> Option<i32> {
     let field = rest.trim_start_matches(SEPARATORS);
     let end = field.find(SEPARATORS).unwrap_or(field.len());
     *rest = &field[end..];
-    field[..end].trim().parse().ok()
+    number_field(&field[..end])
+}
+
+/// A whole number, with the white space .NET allows around it: a no-break space makes it invalid, unlike in `trim`.
+fn number_field(field: &str) -> Option<i32> {
+    field.trim_matches([' ', '\t', '\n', '\u{0b}', '\u{0c}', '\r']).parse().ok()
 }
 
 /// A second voice: a line that is just "P2" (or "P 2"). Cheap — the scan reads the file anyway.

@@ -101,6 +101,7 @@ fn show(arg: &TextArg, format: &str) -> String {
     match format.chars().next() {
         Some('N' | 'n') => group_thousands(&fixed(number, decimals())),
         Some('F' | 'f') => fixed(number, decimals()),
+        Some('0') => pattern(number, format),
         _ => number.to_string(),
     }
 }
@@ -110,6 +111,20 @@ fn fixed(number: f64, decimals: usize) -> String {
     let scale = 10f64.powi(decimals as i32);
     let rounded = (number * scale).round() / scale;
     format!("{:.decimals$}", if rounded.is_finite() { rounded } else { number })
+}
+
+/// "0", "0.0" or "0.#": a `0` is a decimal always shown, a `#` one shown unless it is zero.
+fn pattern(number: f64, format: &str) -> String {
+    let decimals = format.split_once('.').map_or("", |(_, decimals)| decimals);
+    let mut shown = fixed(number, decimals.len());
+    for _ in decimals.chars().rev().take_while(|c| *c == '#') {
+        if !shown.ends_with('0') {
+            break;
+        }
+        shown.pop();
+    }
+
+    shown.trim_end_matches('.').to_owned()
 }
 
 fn group_thousands(number: &str) -> String {
@@ -148,6 +163,7 @@ mod tests {
             assert_eq!(fill(template, &[value.into()]), expected);
         }
         assert_eq!(fill("{0:F0} {0:F1} {0:N1}", &[2.5.into()]), "3 2.5 2.5");
+        assert_eq!(fill("{0:0.#} {1:0.#} {1:0.0} {0:0}", &[2.53.into(), 2.0.into()]), "2.5 2 2.0 3");
     }
 
     #[test]

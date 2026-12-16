@@ -12,13 +12,23 @@ pub(crate) fn upper(c: char) -> char {
         return c.to_ascii_uppercase();
     }
 
-    // .NET's invariant casing leaves the dotless ı alone.
-    if c == 'ı' { c } else { single(c.to_uppercase(), c) }
+    match c {
+        // .NET's invariant casing leaves the dotless ı and the long ſ alone.
+        'ı' | 'ſ' => c,
+        // Greek letters with a small iota below have a one-character form (ᾳ → ᾼ), which Rust spells out.
+        '\u{1f80}'..='\u{1f87}' | '\u{1f90}'..='\u{1f97}' | '\u{1fa0}'..='\u{1fa7}' => shifted(c, 8),
+        '\u{1fb3}' | '\u{1fc3}' | '\u{1ff3}' => shifted(c, 9),
+        _ => single(c.to_uppercase(), c),
+    }
 }
 
 /// Lower case of one character. "İ" stays as it is: its lower case is two characters.
 pub(crate) fn lower(c: char) -> char {
     if c.is_ascii() { c.to_ascii_lowercase() } else { single(c.to_lowercase(), c) }
+}
+
+fn shifted(c: char, by: u32) -> char {
+    char::from_u32(u32::from(c) + by).unwrap_or(c)
 }
 
 fn single(mut mapped: impl Iterator<Item = char>, original: char) -> char {
@@ -84,4 +94,19 @@ pub(crate) fn parse_digits(text: &str) -> Option<i32> {
     }
 
     text.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_is_ignored_as_in_dotnet() {
+        for (a, b, equal) in
+            [("Éa", "éA", true), ("ž", "Ž", true), ("ᾳᾀᾧ", "ᾼᾈᾯ", true), ("ß", "SS", false), ("ı", "I", false), ("ſ", "s", false)]
+        {
+            assert_eq!(equal, eq_ignore_case(a, b), "{a} / {b}");
+            assert_eq!(equal, case_key(a) == case_key(b), "{a} / {b}");
+        }
+    }
 }

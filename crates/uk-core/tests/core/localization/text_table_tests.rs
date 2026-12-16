@@ -52,3 +52,10 @@ fn placeholders_different_not_ok() {
         assert!(!placeholders_match(english, translated), "{english} / {translated}");
     }
 }
+
+/// Not in C#'s tests: a placeholder that lost its closing brace.
+#[test]
+fn damaged_placeholders_do_not_match() {
+    assert!(!placeholders_match("{0} of {1}", "{0 of {1}"));
+    assert_eq!("[{abc ~~]", pseudo("{abc"));
+}

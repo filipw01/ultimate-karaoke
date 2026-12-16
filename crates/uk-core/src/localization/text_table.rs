@@ -43,7 +43,12 @@ pub fn pseudo(english: &str) -> String {
         text.push_str(&rest[start..end]);
         rest = &rest[end..];
     }
-    accent(rest, &mut text);
+    // An open brace without its end: a damaged placeholder, left as it is.
+    if rest.starts_with('{') {
+        text.push_str(rest);
+    } else {
+        accent(rest, &mut text);
+    }
 
     // German runs about a third longer than English; a little more so nothing slips through.
     let padding = ((letters as f64 * 0.4).ceil() as usize).max(2);
@@ -56,14 +61,21 @@ pub fn placeholders_match(english: &str, translated: &str) -> bool {
 }
 
 fn placeholders(text: &str) -> BTreeSet<&str> {
-    text.match_indices('{')
-        .filter(|(at, _)| text[*at..].contains('}'))
-        .map(|(at, _)| {
-            let inside = &text[at + 1..];
-            &inside[..inside.find(|c: char| !c.is_ascii_digit()).unwrap_or(inside.len())]
-        })
-        .filter(|index| !index.is_empty())
-        .collect()
+    let mut indexes = BTreeSet::new();
+    let mut rest = text;
+    while let Some((_, inside)) = rest.split_once('{') {
+        let digits = &inside[..inside.find(|c: char| !c.is_ascii_digit()).unwrap_or(inside.len())];
+        // "{0 of {1}" is one damaged placeholder, not two.
+        rest = match inside.split_once('}') {
+            Some((_, after)) if !digits.is_empty() => {
+                indexes.insert(digits);
+                after
+            }
+            _ => inside,
+        };
+    }
+
+    indexes
 }
 
 /// Start and end of the next "{…}".

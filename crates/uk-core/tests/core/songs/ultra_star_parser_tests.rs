@@ -177,3 +177,11 @@ fn is_draft_only_for_the_whole_draft_entry() {
         assert!(!Song { tags: tags.map(str::to_owned), ..Song::default() }.is_draft(), "{tags:?}");
     }
 }
+
+/// Not in C#'s tests: what its number and tag reading refuses.
+#[test]
+fn only_plain_spaces_around_numbers_and_plain_letters_in_tags() {
+    assert!(parse_notes(": 0 5 3\u{a0} la\nE\n").is_empty());
+    assert_eq!(None, parse_header("#tıtle:x\n").title);
+    assert_eq!(Some("x"), parse_header("#Title :x\n").title.as_deref());
+}

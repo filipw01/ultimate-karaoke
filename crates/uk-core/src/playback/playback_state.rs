@@ -23,7 +23,8 @@ pub enum PlaybackState {
 pub enum PlaybackEvent {
     /// A song is loaded and its media ready.
     SongLoaded,
-    /// The song is gone: loading failed or was cancelled.
+    /// The song is gone: another one starts loading (the displays must not keep the old score or title screen, and Play
+    /// must not be possible until `SongLoaded`), or loading failed or was cancelled.
     SongUnloaded,
     Home,
     GetReady,
@@ -34,18 +35,23 @@ pub enum PlaybackEvent {
     CountdownCancelled,
     Pause,
     Resume,
-    /// The DJ's Stop, the end of the song, or a beamer that closed while the song ran.
+    /// The DJ's Stop, the end of the song, or a beamer that closed while the song ran. The player's own end-of-file
+    /// counts only while playing or paused: one that arrives late, in the countdown of a replay, is not a Stop.
     Stop,
 }
 
 impl PlaybackState {
-    /// The state after `event`, or `None` when the event is not allowed now and changes nothing. From `Score`, `Home`,
-    /// `GetReady` and `Play` also rewind the song.
+    /// The state after `event`, or `None` when the event is not allowed now and changes nothing.
+    ///
+    /// Left to the caller, because it takes time or needs more than the state: from `Score`, `Home`, `GetReady` and
+    /// `Play` first rewind the song (the event follows when that worked, so a failure stays in `Score`), and while such
+    /// a rewind or a load runs, Play is refused. `any_display_open` is also true in single-screen mode, whose display
+    /// opens with the song.
     pub fn after(self, event: PlaybackEvent, any_display_open: bool) -> Option<Self> {
         use PlaybackEvent::*;
         let (allowed, next) = match event {
             SongLoaded => (!self.can_stop(), Self::Loaded),
-            SongUnloaded => (true, Self::Idle),
+            SongUnloaded => (!self.can_stop(), Self::Idle),
             Home => (self.can_home(), Self::Loaded),
             GetReady => (self.can_get_ready(any_display_open), Self::Preview),
             Play => (self.can_play(any_display_open), Self::Countdown),

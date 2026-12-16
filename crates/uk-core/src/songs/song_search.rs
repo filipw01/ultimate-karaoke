@@ -72,7 +72,7 @@ pub fn fold(text: &str) -> String {
     let mut folded = String::with_capacity(text.len());
     for c in text.chars() {
         // Accents that come as a separate mark (decomposed text) are dropped.
-        if is_non_spacing_mark(c) {
+        if c <= '\u{ffff}' && is_non_spacing_mark(c) {
             continue;
         }
 
@@ -92,7 +92,7 @@ pub fn fold(text: &str) -> String {
             '\'' | '’' | '`' | '´' => {}
             _ => folded.push(match plain_letter(lower) {
                 Some(plain) => plain,
-                // .NET sees characters beyond U+FFFF (emoji, 𝄞) as two halves, neither of them a letter.
+                // As .NET, which sees characters beyond U+FFFF (emoji, 𝄞) as halves, neither of them a letter.
                 None if lower <= '\u{ffff}' && is_letter_or_digit(lower) => lower,
                 None => ' ',
             }),
