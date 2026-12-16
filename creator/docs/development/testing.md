@@ -80,7 +80,7 @@ $P -m eval.run_eval --record new1 && $P -m eval.run_eval --compare new1 --baseli
 - **Baseline runs are made with the old code**: from a `git worktree` or an export of the commit before the change.
 - A replay that reports "another input" means the code asked a model something else than before. That is a change of
   behaviour even if the chart comes out the same.
-- A recording holds the stems, about 100 MB per song, in `eval/recordings/` (ignored by git, like the reports).
+- A recording holds the stems, about 50 MB per song, in `eval/recordings/` (ignored by git, like the reports).
 - A deliberate change of the results fails the replay by design: record a new baseline with it.
 
 **Frozen environment.** `requirements-lock/<platform>.txt` is the `pip freeze` of the environment the baseline was made
