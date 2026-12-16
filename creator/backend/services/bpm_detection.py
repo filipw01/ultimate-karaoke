@@ -34,6 +34,8 @@ def _octave_fix(bpm: float) -> float:
     (~300 BPM).  Doubling / halving maps them back to the likely
     musical tempo.
     """
+    if not (np.isfinite(bpm) and bpm > 0):   # the loops below would never end
+        raise ValueError(f"Not a tempo: {bpm}")
     while bpm < 80:
         bpm *= 2
     while bpm > 180:
@@ -142,6 +144,11 @@ def detect_bpm(audio_path: str, original_audio_path: str = None) -> float:
     for method, bpm in all_candidates:
         log_step("BPM", f"  {method}: {bpm:.1f}")
     
+    # A beat tracker that hears no beat says 0, which no doubling brings into the range
+    all_candidates = [(method, bpm) for method, bpm in all_candidates if np.isfinite(bpm) and bpm > 0]
+    if not all_candidates:
+        raise ValueError("No tempo was found in this audio. Is it silent, or a single tone?")
+
     # ── Octave-normalize all candidates to 80–180 BPM ──
     normalized = []
     for method, bpm in all_candidates:
