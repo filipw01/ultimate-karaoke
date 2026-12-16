@@ -121,6 +121,17 @@ def test_a_replay_gives_the_recorded_chart_byte_for_byte(engine, fake_models, so
     assert exact_differences(recorded, again)
 
 
+def test_a_retry_from_any_step_gives_the_recorded_chart_too(engine, fake_models, song, tmp_path):
+    entry, audio = song
+    recorded, replayed, tape = (str(tmp_path / name) for name in ("recorded", "replayed", "recorded/models"))
+    recording.run_song(engine, entry, audio, recorded, tape, recording=True)
+    steps = ("tempo", "pitch", "align", "notes", "write")
+    assert recording.run_song(engine, entry, audio, replayed, tape, recording=False, retries=steps) == []
+    for step in steps:
+        assert exact_differences(recorded, f"{replayed}/{step}") == []
+    assert engine.sessions == {}
+
+
 def test_a_replay_notices_changed_code(engine, fake_models, song, tmp_path, monkeypatch):
     from services import consonant_trim
     entry, audio = song

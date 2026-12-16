@@ -227,8 +227,9 @@ def run_folder(name: str) -> str:
     return os.path.join(RECORDINGS, name)
 
 
-def run_songs(songs: list, name: str, recording: bool, models_dir: str) -> int:
-    """Record the songs as run `name`, or replay them and compare with what was recorded."""
+def run_songs(songs: list, name: str, recording: bool, models_dir: str, retries: tuple = ()) -> int:
+    """Record the songs as run `name`, or replay them and compare with what was recorded. A replay also retries each
+    finished song from the steps `retries`: what is reused must lead to the same chart."""
     from eval.compare import exact_differences
     from eval.recording import engine_for_runs, run_song
     main_module, data = engine_for_runs(models_dir)
@@ -247,13 +248,16 @@ def run_songs(songs: list, name: str, recording: bool, models_dir: str) -> int:
                 continue
             out = folder if recording else os.path.join(data, "replay", slug(song["name"]))
             started = time.time()
-            problems = run_song(main_module, song, chart_and_audio(song)[1], out, os.path.join(folder, "models"), recording)
+            problems = run_song(main_module, song, chart_and_audio(song)[1], out, os.path.join(folder, "models"), recording,
+                                retries)
             if recording:
                 with open(os.path.join(out, "result.json"), encoding="utf-8") as f:
                     result = json.load(f)
                 log(f"{song['name']}: {result['state']} {result['error'] or ''} in {time.time() - started:.0f}s")
                 continue
             problems += exact_differences(folder, out)
+            for step in retries:
+                problems += [f"from {step}: {problem}" for problem in exact_differences(folder, os.path.join(out, step))]
             log(f"{song['name']}: " + (f"{len(problems)} DIFFERENCES" if problems else "identical")
                 + f" ({time.time() - started:.0f}s)")
             for problem in problems[:20]:
@@ -306,6 +310,8 @@ def main() -> int:
     mode.add_argument("--replay", metavar="RUN", help="run the code on RUN's recorded model answers; must be identical")
     mode.add_argument("--spread", metavar="RUN", nargs="+", help="how much these live runs differ")
     mode.add_argument("--compare", metavar="RUN", help="is this live run within the spread of --baseline?")
+    guard.add_argument("--retry-from", metavar="STEP", nargs="+", default=[],
+                       help="with --replay: also retry each song from these steps (tempo pitch align notes write)")
     guard.add_argument("--baseline", metavar="RUN", nargs="+", default=[], help="the live runs --compare measures against")
     guard.add_argument("--models-dir", default=os.path.join(os.path.dirname(HERE), "models"),
                        help="where GAME is installed (default: the development data folder)")
@@ -321,7 +327,8 @@ def main() -> int:
     if args.songs:
         songs = [s for s in songs if s["name"] in args.songs]
     if args.record or args.replay:
-        return run_songs(songs, args.record or args.replay, bool(args.record), args.models_dir)
+        return run_songs(songs, args.record or args.replay, bool(args.record), args.models_dir,
+                         () if args.record else tuple(args.retry_from))
     if args.spread or args.compare:
         return compare_runs(songs, args.spread or args.baseline, args.compare)
 

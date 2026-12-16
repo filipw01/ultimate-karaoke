@@ -19,7 +19,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Iterable, List, Optional
 
 import numpy as np
 
@@ -97,7 +97,12 @@ class Tape:
             return []
         unused = [f"{model}: {self.position.get(model, 0)} of {len(calls)} recorded calls made"
                   for model, calls in self.calls.items() if self.position.get(model, 0) < len(calls)]
-        return self.problems + [u for u in unused if not self.problems]
+        return list(self.problems or unused)
+
+    def rewind(self) -> None:
+        """Give the same answers once more."""
+        self.position.clear()
+        self.problems.clear()
 
     def path(self, name: str) -> str:
         return str(self.folder / name)
@@ -259,15 +264,34 @@ def save_outputs(main, session: dict, folder: str, seconds: float) -> None:
         json.dump({"seconds": round(seconds, 1), "generate_seconds": result.get("elapsed_seconds")}, f)
 
 
-def run_song(main, song: dict, audio_path: str, out_dir: str, tape_dir: str, recording: bool) -> List[str]:
+async def retry_song(main, sid: str, step: str) -> dict:
+    """What "Retry from this step" does with a finished song after the app was restarted."""
+    main.save_session(sid)
+    main.sessions.clear()
+    main.load_sessions()
+    session = main.sessions[sid]
+    main.processing_queue.retry(session, step)
+    await main.processing_queue.worker
+    return session
+
+
+def run_song(main, song: dict, audio_path: str, out_dir: str, tape_dir: str, recording: bool,
+             retries: Iterable[str] = ()) -> List[str]:
     """One song, its outputs in `out_dir`, the models recorded to or played from `tape_dir`. Returns what a replay
-    asked the models differently."""
+    asked the models differently. After a replay the song is retried from each of the steps `retries`, with the outputs
+    in `out_dir`/<step>."""
     started = time.time()
     tape = Tape(tape_dir, recording)
     with taped_models(tape):
         session = asyncio.run(queue_song(main, song, audio_path))
-    save_outputs(main, session, out_dir, time.time() - started)
-    problems = tape.finish()
+        save_outputs(main, session, out_dir, time.time() - started)
+        problems = tape.finish()
+        for step in retries:
+            tape.rewind()
+            started = time.time()
+            session = asyncio.run(retry_song(main, session["id"], step))
+            save_outputs(main, session, os.path.join(out_dir, step), time.time() - started)
+            problems += [f"from {step}: {problem}" for problem in tape.problems]
     sid = session["id"]
     main.sessions.pop(sid)
     for name in session.get("generated_files", []):
