@@ -9,6 +9,8 @@ mod devices;
 mod frames;
 #[path = "../../s1-video-layer/src/mpv.rs"]
 mod mpv;
+#[path = "../../s1-video-layer/src/ytstream.rs"]
+mod ytstream;
 
 use bench::{Ear, Sink};
 use clock::{Follow, Follower, GameClock};
@@ -77,7 +79,7 @@ fn main() {
             let default = format!("pulse/{}", bench::default_sink());
             println!("offered:");
             for n in devices::offered(all.iter().map(|a| a.0)) {
-                println!("  {n}   {}{}", all.iter().find(|a| a.0 == n).unwrap().1, if n == default { " (default)" } else { "" });
+                println!("  {n}   {}{} (sink {:?})", all.iter().find(|a| a.0 == n).unwrap().1, if n == default { " (default)" } else { "" }, devices::sink(n));
             }
         }
         Some("accept") => accept(args.iter().position(|a| a == "--drift").map_or(180.0, |i| args[i + 1].parse().unwrap())),
@@ -98,7 +100,8 @@ fn youtube() {
     }
     println!("loaded in {} ms, cache {:.1} s", t.elapsed().as_millis(), p.cache_sec());
     p.play();
-    for to in [0.0, 300.0, 60.0, 500.0] {
+    // Only the first minute is served (see RESULT.md), so it stays inside it.
+    for to in [0.0, 40.0, 15.0] {
         let (n, t) = (p.restarts(), Instant::now());
         if to > 0.0 {
             p.seek(to);
@@ -110,7 +113,7 @@ fn youtube() {
         sleep(4.0);
         println!("at {to}: ready after {ms} ms, moved {:.2} s in 4 s, {} frames, cache {:.1} s", exact(&p) - a, bus.published.load(Relaxed) - f, p.cache_sec());
     }
-    println!("mpv warnings: {}", p.log_lines().len());
+    println!("mpv warnings: {}, pieces {}, refused and asked again {}", p.log_lines().len(), ytstream::REQUESTS.load(Relaxed), ytstream::REFUSED.load(Relaxed));
 }
 
 /// The only test that can be heard: a soft tone for four seconds on the real default output, while a second player
@@ -118,7 +121,7 @@ fn youtube() {
 fn real() {
     let (a, b) = (Sink::real(&bench::default_sink()), Sink::virtual_("uk_s2_b", 2));
     let p = player("preview", &a.mpv(), "30", None, &[("start", "20")]);
-    let g = player("game", &b.mpv(), "100", None, &[("start", "60")]);
+    let g = player("game", &b.mpv(), "100", None, &[("start", "8")]);
     p.load(&Source::file(&format!("{MEDIA}/test_tone.mp3")), false).unwrap();
     g.load(&Source::youtube(YT, MEDIA, false, true, 720).unwrap(), true).unwrap();
     let (ea, eb) = (Ear::on(&a), Ear::on(&b));
@@ -143,7 +146,7 @@ fn accept(drift_secs: f64) {
 
     // 1 (audio half) + 2: YouTube on B, a local mp3 on A, at once.
     let bus = FrameBus::new();
-    let game = player("game", &b.mpv(), "100", Some(bus.clone()), &[("start", "60")]);
+    let game = player("game", &b.mpv(), "100", Some(bus.clone()), &[("start", "8")]);
     let preview = player("preview", &a.mpv(), "100", None, &[]);
     let t = Instant::now();
     game.load(&Source::youtube(YT, MEDIA, true, true, 720).unwrap(), true).unwrap();
@@ -176,10 +179,13 @@ fn accept(drift_secs: f64) {
     // 6: the meters against what the devices played.
     let rms = |v: &[[f64; 2]], c: usize| (v.iter().map(|l| l[c] * l[c]).sum::<f64>() / v.len() as f64).sqrt();
     let spread = |v: &[[f64; 2]]| v.iter().map(|l| l[0]).fold((f64::MAX, 0.0f64), |m, x| (m.0.min(x), m.1.max(x)));
+    let mut distinct: Vec<u64> = lp.iter().map(|l| l[0].to_bits()).collect();
+    distinct.dedup();
+    let distinct = distinct.len();
     let near = |x: f64, y: f64| (20.0 * (x / y).log10()).abs() < 1.5;
     out.add("6 meters follow the music on both", near(rms(&lp, 0), ra[0]) && near(rms(&lp, 1), ra[1]) && near(rms(&lg, 0), rb[0]) && spread(&lp).1 > spread(&lp).0 * 2.0,
         json!({ "preview_meter_rms": [r(rms(&lp, 0)), r(rms(&lp, 1))], "A_rms": rs(ra), "game_meter_rms": [r(rms(&lg, 0)), r(rms(&lg, 1))], "B_rms": rs(rb),
-            "preview_left_min_max": [r(spread(&lp).0), r(spread(&lp).1)], "distinct_values": { let mut d: Vec<u64> = lp.iter().map(|l| l[0].to_bits()).collect(); d.dedup(); d.len() } }));
+            "preview_left_min_max": [r(spread(&lp).0), r(spread(&lp).1)], "distinct_values": distinct }));
 
     // 5: the game moves to A in the middle of the song.
     clear();
@@ -251,7 +257,7 @@ fn accept(drift_secs: f64) {
     let (mut seeks, mut nudges) = (0, 0);
     let mut reported = 0.0;
     // Runs the follower for a while; calls back with (seconds, drift as the follower sees it, drift asked from mpv).
-    let mut follow = |secs: f64, seen: &mut dyn FnMut(f64, f64, f64)| {
+    let mut follow = |audio: &Player, visual: &Player, secs: f64, seen: &mut dyn FnMut(f64, f64, f64)| {
         let t = Instant::now();
         let mut last_step = 0.0;
         while t.elapsed().as_secs_f64() < secs {
@@ -281,7 +287,7 @@ fn accept(drift_secs: f64) {
 
     audio.play();
     let mut d = vec![];
-    follow(8.0, &mut |t, _, e| d.push((t, e)));
+    follow(&audio, &visual, 8.0, &mut |t, _, e| d.push((t, e)));
     out.add("4 both start together", within(&d).is_some_and(|t| t < 3.0), json!({ "within_50ms_after_s": within(&d), "last_drift_ms": (d.last().unwrap().1 * 1000.0).round() }));
     audio.pause();
     visual.pause();
@@ -292,24 +298,39 @@ fn accept(drift_secs: f64) {
     out.add("4 pause", still && (pv - pa).abs() < 0.06, json!({ "audio": r(pa), "visual": r(pv), "apart_ms": ((pv - pa) * 1000.0).round(), "both_stand_still": still }));
     audio.play();
     d.clear();
-    follow(5.0, &mut |t, _, e| d.push((t, e)));
+    follow(&audio, &visual, 5.0, &mut |t, _, e| d.push((t, e)));
     out.add("4 resume", within(&d).is_some_and(|t| t < 2.0), json!({ "within_50ms_after_s": within(&d), "last_drift_ms": (d.last().unwrap().1 * 1000.0).round() }));
     for to in [45.0, 12.0] {
         let n = audio.restarts();
         audio.seek(to);
         settled(&audio, n);
         d.clear();
-        follow(8.0, &mut |t, _, e| d.push((t, e)));
+        follow(&audio, &visual, 8.0, &mut |t, _, e| d.push((t, e)));
         out.add(&format!("4 seek to {to} s"), within(&d).is_some_and(|t| t < 4.0), json!({ "within_50ms_after_s": within(&d), "last_drift_ms": (d.last().unwrap().1 * 1000.0).round() }));
     }
-    let (s0, n0) = follow(0.1, &mut |_, _, _| {});
-    let (mut e, mut s, f0, t) = (vec![], vec![], vbus.published.load(Relaxed), Instant::now());
-    let (s1, n1) = follow(drift_secs, &mut |_, a, b| { s.push(a.abs() * 1000.0); e.push(b.abs() * 1000.0) });
-    let over = e.iter().filter(|x| **x > 50.0).count();
-    let (last, pe) = (*e.last().unwrap(), pct(e.clone()));
-    out.add(&format!("3 mp3 + YouTube video for {drift_secs:.0} s"), last < 50.0 && over * 100 < e.len(),
-        json!({ "drift_ms": pe, "drift_ms_at_the_end": last.round(), "samples_over_50ms": over, "drift_ms_as_the_follower_sees_it": pct(s), "seeks": s1 - s0, "speed_changes": n1 - n0,
-            "video_frames_per_s": ((vbus.published.load(Relaxed) - f0) as f64 / t.elapsed().as_secs_f64() * 10.0).round() / 10.0, "vo_drops": visual.get_i64("frame-drop-count") }));
+    let mut measure = |item: String, audio: &Player, visual: &Player, bus: &FrameBus, secs: f64, out: &mut Results| {
+        let (mut e, mut s, f0, t) = (vec![], vec![], bus.published.load(Relaxed), Instant::now());
+        let (s0, n0) = follow(audio, visual, 0.0, &mut |_, _, _| {});
+        let (s1, n1) = follow(audio, visual, secs, &mut |_, a, b| { s.push(a.abs() * 1000.0); e.push(b.abs() * 1000.0) });
+        let over = e.iter().filter(|x| **x > 50.0).count();
+        let last = *e.last().unwrap();
+        out.add(&item, last < 50.0 && over * 100 < e.len(),
+            json!({ "drift_ms": pct(e.clone()), "drift_ms_at_the_end": last.round(), "samples_over_50ms": over, "drift_ms_as_the_follower_sees_it": pct(s), "seeks": s1 - s0, "speed_changes": n1 - n0,
+                "video_frames_per_s": ((bus.published.load(Relaxed) - f0) as f64 / t.elapsed().as_secs_f64() * 10.0).round() / 10.0, "vo_drops": visual.get_i64("frame-drop-count") }));
+    };
+    measure("3 mp3 + YouTube video for 30 s (only its first minute is served)".into(), &audio, &visual, &vbus, 30.0, &mut out);
+    drop(visual);
+    // The whole length with a local video: what follows is the same code.
+    let vbus = FrameBus::new();
+    let visual = player("game-visual", "auto", "0", Some(vbus.clone()), &[("aid", "no")]);
+    visual.load(&Source::file(&format!("{MEDIA}/test_720p30.mp4")), false).unwrap();
+    let n = audio.restarts();
+    audio.seek(20.0);
+    settled(&audio, n);
+    visual.seek(20.0);
+    visual.play();
+    sleep(1.0);
+    measure(format!("3 mp3 + local video for {drift_secs:.0} s"), &audio, &visual, &vbus, drift_secs, &mut out);
     drop(visual);
 
     // Not in DJ's list, but its lesson: the output disappears in the middle of a song.

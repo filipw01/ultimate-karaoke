@@ -12,6 +12,8 @@ struct Inner {
     discarded: u64,
     /// (frame number, published, shown), ns of CLOCK_MONOTONIC
     shown: Vec<(u64, u64, u64)>,
+    /// When GTK painted the web view.
+    painted: Vec<u64>,
 }
 
 impl WindowStats {
@@ -24,6 +26,9 @@ impl WindowStats {
     pub fn shown(&self, seq: u64, published: u64, at: u64) {
         self.0.lock().unwrap().shown.push((seq, published, at));
     }
+    pub fn painted(&self, at: u64) {
+        self.0.lock().unwrap().painted.push(at);
+    }
     pub fn reset(&self) {
         *self.0.lock().unwrap() = Inner::default();
     }
@@ -34,12 +39,16 @@ impl WindowStats {
         seqs.dedup();
         let gaps = seqs.windows(2).map(|w| w[1] - w[0] - 1).sum::<u64>();
         let ms = |v: Vec<f64>| pct(v);
+        let paints: Vec<f64> = g.painted.windows(2).map(|w| (w[1] - w[0]) as f64 / 1e6).collect();
         json!({
             "published": published,
             "sent": g.sent,
             "shown": seqs.len(),
             "discarded": g.discarded,
             "skipped_between_shown": gaps,
+            "page_painted_fps": (paints.len() as f64 * 1000.0 / paints.iter().sum::<f64>().max(1.0) * 10.0).round() / 10.0,
+            "page_painted_over_25ms": paints.iter().filter(|p| **p > 25.0).count(),
+            "page_painted_ms": ms(paints),
             "latency_ms": ms(g.shown.iter().map(|s| s.2.saturating_sub(s.1) as f64 / 1e6).collect()),
             "interval_ms": ms(g.shown.windows(2).map(|w| w[1].2.saturating_sub(w[0].2) as f64 / 1e6).collect()),
         })

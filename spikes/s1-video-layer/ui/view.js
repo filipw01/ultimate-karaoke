@@ -22,9 +22,20 @@ fx.onclick = (e) => { videoClicks.push([Math.round(e.clientX), Math.round(e.clie
 // ── animated canvas over the video: two lanes of notes and a lyric line ─────
 const deltas = []; let last = 0, measuring = false, drawMs = [];
 const g = fx.getContext('2d');
+// `--canvas game`: S5's game view (1920×1080) instead of the simple one, on the display windows.
+const game = q.get('canvas') === 'game' && label !== 'main' ? new GameView(g, 'direct') : null;
+let t0game = 0;
+if (game) { fx.width = 1920; fx.height = 1080; game.warmUp(); btn.hidden = tag.hidden = true; }
 function draw(t) {
   if (measuring && last) deltas.push(t - last);
   last = t;
+  if (game) {
+    const t0 = performance.now();
+    game.draw((t - (t0game ||= t)) / 1000);
+    if (measuring) drawMs.push(performance.now() - t0);
+    requestAnimationFrame(draw);
+    return;
+  }
   const t0 = performance.now(), k = devicePixelRatio, w = fx.clientWidth, h = fx.clientHeight;
   if (fx.width !== Math.round(w * k) || fx.height !== Math.round(h * k)) { fx.width = Math.round(w * k); fx.height = Math.round(h * k); }
   g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);

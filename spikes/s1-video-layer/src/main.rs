@@ -5,6 +5,7 @@ mod layer_subsurface;
 mod layer_widget;
 mod mpv;
 mod stats;
+mod ytstream;
 
 use frames::{Frame, FrameBus};
 use gtk::prelude::*;
@@ -66,6 +67,11 @@ fn rect(window: tauri::WebviewWindow, app: tauri::State<'_, Arc<App>>, label: St
                     "cairo" => Layer::Widget(layer_widget::cairo(&view, app.bus.clone(), st)),
                     _ => Layer::None,
                 };
+                let st = app.stats[&label].clone();
+                view.connect_draw(move |_, _| {
+                    st.painted(frames::now_ns());
+                    gtk::glib::Propagation::Proceed
+                });
                 app.attached.lock().unwrap().push(label.clone());
                 (layer, view.clone())
             });
@@ -109,7 +115,10 @@ fn main() {
     let args = Arc::new(Args(std::env::args().skip(1).collect()));
     let kind = args.get("layer").unwrap_or("subsurface").to_string();
     let n = args.num("windows", 3.0) as usize;
-    let labels: Vec<String> = ["main", "display1", "display2"].iter().take(n).map(|s| s.to_string()).collect();
+    let labels: Vec<String> = match args.get("labels") {
+        Some(l) => l.split(',').map(str::to_string).collect(),
+        None => ["main", "display1", "display2"].iter().take(n).map(|s| s.to_string()).collect(),
+    };
     let bus = FrameBus::new();
     let waiting: Arc<Mutex<Vec<(u64, tauri::UriSchemeResponder)>>> = Default::default();
     if kind == "page" {
@@ -143,10 +152,10 @@ fn main() {
         .setup(move |tapp| {
             let _ = SESSION.set(gtk::gdk::Display::default().unwrap().type_().name().to_string());
             for (i, l) in labels.iter().enumerate() {
-                let url = WebviewUrl::App(format!("view.html?label={l}&layer={kind}").into());
-                let (w, h) = if i == 0 { (args.num("width", 1180.0), args.num("height", 760.0)) } else { (args.num("display-width", 800.0), args.num("display-height", 450.0)) };
+                let url = WebviewUrl::App(format!("view.html?label={l}&layer={kind}&canvas={}", args.get("canvas").unwrap_or("simple")).into());
+                let (w, h) = if l == "main" { (args.num("width", 1180.0), args.num("height", 760.0)) } else { (args.num("display-width", 800.0), args.num("display-height", 450.0)) };
                 let win = WebviewWindowBuilder::new(tapp, l, url).title(format!("S1 {l}")).transparent(true).inner_size(w, h).focused(false).build()?;
-                if i > 0 && args.has("fullscreen-displays") {
+                if l != "main" && args.has("fullscreen-displays") {
                     // Wayland has no window positions: a window gets onto a display by going fullscreen there.
                     let g = win.gtk_window()?;
                     g.fullscreen_on_monitor(&gtk::gdk::Screen::default().unwrap(), i as i32);
@@ -218,8 +227,9 @@ fn run(handle: &tauri::AppHandle, app: &Arc<App>, args: &Args, labels: &[String]
     let drops = |p: &Option<mpv::Player>| p.as_ref().map(|p| (p.get_i64("decoder-frame-drop-count"), p.get_i64("frame-drop-count")));
     let drops0 = drops(&player);
     let secs = args.num("seconds", 10.0);
-    let main = handle.get_webview_window("main").unwrap();
-    let (mut gpu, mut levels, mut last_pos, mut pos_back) = (vec![], vec![], 0.0f64, 0);
+    let main = handle.get_webview_window(&labels[0]).unwrap();
+    let (mut levels, mut last_pos, mut pos_back) = (vec![], 0.0f64, 0);
+    let mut gpu: HashMap<String, (f64, f64)> = HashMap::new();
     let mut steps: Vec<(f64, &str)> = vec![];
     if args.has("resize") {
         steps = vec![(0.2, "resize"), (0.5, "maximize"), (0.6, "unmaximize"), (0.87, "hide"), (0.9, "show")];
@@ -258,8 +268,13 @@ fn run(handle: &tauri::AppHandle, app: &Arc<App>, args: &Args, labels: &[String]
             last_pos = pos;
             levels.push(json!({ "t": (t0.elapsed().as_secs_f64() * 10.0).round() / 10.0, "game": p.levels(), "preview": preview.as_ref().map(|p| p.levels()) }));
         }
-        if let Some(g) = std::fs::read_dir("/sys/class/drm").ok().and_then(|d| d.flatten().filter_map(|e| std::fs::read_to_string(e.path().join("device/gpu_busy_percent")).ok()?.trim().parse::<f64>().ok()).reduce(f64::max)) {
-            gpu.push(g);
+        for e in std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten() {
+            let dev = e.path().join("device");
+            if let (Ok(v), Ok(d)) = (std::fs::read_to_string(dev.join("gpu_busy_percent")), dev.canonicalize()) {
+                let g = gpu.entry(d.file_name().unwrap().to_string_lossy().into_owned()).or_insert((0.0, 0.0));
+                g.0 += v.trim().parse::<f64>().unwrap_or(0.0);
+                g.1 += 1.0;
+            }
         }
         let _ = handle.emit("s1-stats", format!("{:.0} s · {} frames published", t0.elapsed().as_secs_f64(), app.bus.published.load(Relaxed) - pub0));
         std::thread::sleep(Duration::from_millis(250));
@@ -281,7 +296,8 @@ fn run(handle: &tauri::AppHandle, app: &Arc<App>, args: &Args, labels: &[String]
             "decoder_drops": d1.unwrap().0 - drops0.unwrap().0, "vo_drops": d1.unwrap().1 - drops0.unwrap().1, "pool_starved": app.bus.pool.starved.load(Relaxed), "time_pos_went_back": pos_back })),
         "cpu_percent_of_one_core": cpu.iter().cloned().collect::<HashMap<_, _>>(),
         "cpu_total_without_compositor": (cpu.iter().filter(|c| !c.0.starts_with("kwin")).map(|c| c.1).sum::<f64>() * 10.0).round() / 10.0,
-        "gpu_busy_percent_mean": (gpu.iter().sum::<f64>() / gpu.len().max(1) as f64).round(),
+        "gpu_busy_percent_mean": gpu.iter().map(|(k, g)| (k.clone(), (g.0 / g.1).round())).collect::<HashMap<_, _>>(),
+        "youtube": { "streams_opened": ytstream::OPENED.load(Relaxed), "pieces": ytstream::REQUESTS.load(Relaxed), "refused": ytstream::REFUSED.load(Relaxed) },
         "native": windows, "page": *app.reports.lock().unwrap(),
         "levels": levels.iter().step_by(4).take(12).collect::<Vec<_>>(),
     });

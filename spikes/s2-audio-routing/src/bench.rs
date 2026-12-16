@@ -88,15 +88,6 @@ impl Ear {
         }
         (a * a + b * b - k * a * b).max(0.0).sqrt() * 2.0 / n.max(1) as f64
     }
-    /// The longest stretch of silence in milliseconds since `clear`.
-    pub fn longest_silence_ms(&self) -> f64 {
-        let d = self.data.lock().unwrap();
-        let (mut run, mut max) = (0usize, 0);
-        for f in d.chunks_exact(self.channels) {
-            if f.iter().all(|s| s.abs() < 1e-5) { run += 1; max = max.max(run) } else { run = 0 }
-        }
-        max as f64 * 1000.0 / RATE as f64
-    }
 }
 impl Drop for Ear {
     fn drop(&mut self) {

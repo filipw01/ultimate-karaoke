@@ -87,6 +87,7 @@ api! {
     mpv_render_context_update: fn(Handle) -> u64;
     mpv_render_context_render: fn(Handle, *mut RenderParam) -> c_int;
     mpv_render_context_free: fn(Handle);
+    mpv_stream_cb_add_ro: fn(Handle, *const c_char, *mut c_void, unsafe extern "C" fn(*mut c_void, *mut c_char, *mut crate::ytstream::Info) -> c_int) -> c_int;
 }
 
 fn api() -> &'static Api {
@@ -210,6 +211,7 @@ impl Player {
         if e < 0 {
             return Err(format!("mpv_initialize: {}", err(e)));
         }
+        unsafe { (a.mpv_stream_cb_add_ro)(h, c"ukyt".as_ptr(), null_mut(), crate::ytstream::open) };
         unsafe { (a.mpv_request_log_messages)(h, c(o.log_level).as_ptr()) };
         for (n, f) in [
             ("time-pos", FMT_DOUBLE), ("duration", FMT_DOUBLE), ("pause", FMT_FLAG), ("paused-for-cache", FMT_FLAG),
@@ -281,16 +283,12 @@ impl Player {
         self.s.time_pos.set(0.0);
         *self.s.error.lock().unwrap() = None;
         self.set("pause", "yes");
-        if let Some(ua) = src.headers.iter().find(|h| h.0.eq_ignore_ascii_case("user-agent")) {
-            self.set("user-agent", &ua.1);
+        // mpv does not know our own protocol (`ukyt://`) as a network source, so the cache has to be asked for.
+        self.set("cache", if network { "yes" } else { "auto" });
+        self.command(&["change-list", "audio-files", "clr", ""]);
+        if let Some(a) = &src.audio {
+            self.command(&["change-list", "audio-files", "append", a]);
         }
-        self.set("http-header-fields", "");
-        for (k, v) in src.headers.iter().filter(|h| !h.0.eq_ignore_ascii_case("user-agent")) {
-            self.command(&["change-list", "http-header-fields", "append", &format!("{k}: {v}")]);
-        }
-        // YouTube refuses open-ended requests on these addresses (403; measured 2026-12-16, see S2's RESULT.md) and
-        // pieces near the whole file's size. FFmpeg asks in pieces since `request_size` exists (here: FFmpeg 9.0).
-        self.set("stream-lavf-o", if network { std::env::var("UK_LAVF_O").as_deref().unwrap_or("request_size=1048576") } else { "" });
         self.command(&["loadfile", &src.url, "replace"]);
         let t0 = Instant::now();
         loop {
@@ -510,12 +508,14 @@ fn target_size(w: i64, h: i64) -> (usize, usize) {
 #[derive(Clone, Debug, Default)]
 pub struct Source {
     pub url: String,
-    pub headers: Vec<(String, String)>,
+    /// A second stream with the sound. Not joined in an EDL as DJ does: libmpv does not call a stream callback from
+    /// inside an EDL ("No protocol handler found").
+    pub audio: Option<String>,
 }
 
 impl Source {
     pub fn file(p: &str) -> Self {
-        Self { url: p.into(), headers: vec![] }
+        Self { url: p.into(), audio: None }
     }
 
     /// One lookup per video, kept in a file until its addresses expire (DJ's `YouTubeResolver`), so both spikes and
@@ -560,17 +560,11 @@ impl Source {
         for f in [v, a].into_iter().flatten() {
             eprintln!("yt stream: itag {} {}x{} {} / {} {} kbit/s", s(f, "format_id"), f["width"], f["height"], s(f, "vcodec"), s(f, "acodec"), rate(f) / 1000);
         }
-        let url = |f: &serde_json::Value| f["url"].as_str().unwrap().to_string();
-        let esc = |u: String| format!("%{}%{u}", u.len());
-        let headers = v.or(a).unwrap()["http_headers"].as_object().map(|h| h.iter()
-            .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
-        Ok(Self {
-            url: match (v, a) {
-                (Some(v), Some(a)) => format!("edl://!no_clip;!no_chapters;{};!new_stream;!no_clip;!no_chapters;{}", esc(url(v)), esc(url(a))),
-                (f, g) => url(f.or(g).unwrap()),
-            },
-            headers,
-        })
+        let open = |f: &serde_json::Value| crate::ytstream::register(
+            f["url"].as_str().unwrap().to_string(),
+            f["http_headers"].as_object().map(|h| h.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default(),
+        );
+        Ok(Self { url: open(v.or(a).unwrap()), audio: v.and(a).map(|a| open(a)) })
     }
 }
 
