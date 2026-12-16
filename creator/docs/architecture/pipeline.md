@@ -131,7 +131,8 @@ Each language's passages are then aligned with that language's wav2vec2 model.
 
 WhisperX then aligns **its own transcript** with a wav2vec2 model (English: `WAV2VEC2_ASR_BASE_960H`) to get word
 and character timestamps, stored in the session. Fallback: vanilla Whisper with `word_timestamps=True` (word level
-only, about 200 ms accuracy).
+only, about 200 ms accuracy). The alignment also needs NLTK's `punkt_tab` sentence data, which WhisperX
+fetches from GitHub on first use (into `~/nltk_data`); without it, it fails and the fallback runs.
 
 The transcript is shown to the user as a starting point; "Find lyrics online" fetches the published lyrics from
 LRCLIB (`services/lyrics_search.py`) into the right field. The user picks which field is used, and corrects words,
