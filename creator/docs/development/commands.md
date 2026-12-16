@@ -1,6 +1,6 @@
 # Server Commands
 
-> **Status:** Current · **Last updated:** 2026-07-17
+> **Status:** Current · **Last updated:** 2026-12-16
 
 ## Prerequisites
 
@@ -27,6 +27,14 @@ Or in one line from the project root:
 ```
 
 The API will be available at **http://localhost:8001**. Health check: `http://localhost:8001/api/health`
+
+A second engine next to the installed app, with its own port and data folder (sessions, uploads, models):
+
+```bash
+.venv/bin/python backend/main.py --port 8011 --data-dir /path/to/data
+```
+
+`--browser` also serves the built UI (`frontend/dist`) on that port.
 
 ---
 

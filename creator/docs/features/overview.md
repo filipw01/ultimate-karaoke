@@ -1,11 +1,13 @@
 # Features
 
-> **Status:** Current · **Last updated:** 2026-12-10
+> **Status:** Current · **Last updated:** 2026-12-16
 
 What the app can do, in full. The short version is in the [README](../../README.md).
 
 ## AI Pipeline
 - **Processing queue** — on Home, choose **Process a queue of songs**. Select the lyrics language to add local audio files with artist and title tags or names like `Artist - Title.mp3`. To queue a YouTube song, search or paste its link, then confirm the artist, title and language. The queue downloads the audio in the background. The app processes one song at a time and saves each chart for review; with a Songs folder set, each finished chart is saved there at once, game-ready and marked as a draft. A failed song stays available for manual editing while the queue continues.
+- **Retry from a step** — **Retry…** on a finished or failed song runs it again from the step you choose, with other settings if you like: paste the lyrics LRCLIB doesn't have, take them from Whisper or the video's subtitles, separate with RoFormer, align with WhisperX. What doesn't depend on the change is kept, so new lyrics need no new separation. The old chart goes to **Backups**; one marked done is only replaced after you confirm it
+- **Pause and tidy up** — **Pause** stops the queue after the current step, also between the steps of one song, and **Continue** goes on from there; ✕ takes a song off the list
 - **Vocal separation** — Demucs v4, or optionally Mel-Band RoFormer, which is slower but much cleaner where voices overlap
 - **Forced alignment** — aligns your lyrics directly to the vocals, in every script, with a model tuned for singing
 - **Notes** — a note model (GAME) and neural pitch detection (FCPE) find each syllable's pitch; octave errors are checked against repeated lines

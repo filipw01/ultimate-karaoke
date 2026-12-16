@@ -1,6 +1,6 @@
 # AI Pipeline
 
-> **Status:** Current · **Last updated:** 2026-10-23
+> **Status:** Current · **Last updated:** 2026-12-16
 
 How audio and lyrics become an UltraStar `.txt`, as implemented today. The planned change of the alignment stage is
 described in [plans/forced-alignment.md](../plans/forced-alignment.md).
@@ -16,6 +16,92 @@ song.mp3 ──► Demucs ──► vocals.wav ──┬─► WhisperX ASR ─�
                                                                                │
                                                      GAP, BPM refinement, notes ─► .txt  .mid  summary
 ```
+
+## Default profile
+
+What "the default configuration" means: a song added to the processing queue, with no environment variable and no
+setting of its own. Changing any of it is a decision with an evaluation of its own, never a side effect
+(see "Record, replay, compare" in [testing.md](../development/testing.md)).
+
+| Step | Default | Falls back to | Switch for the whole process |
+|---|---|---|---|
+| Separation | Demucs 4.0.1 `htdemucs`, two stems | – | – |
+| Lyrics | LRCLIB, by artist, title and length | the song waits for the user | – |
+| Hyphenation | pyphen with the sung-syllable rules | a generic vowel rule | – |
+| Tempo | librosa (essentia only when installed; it isn't in the pinned environment) | – | – |
+| Pitch track | FCPE | PYIN | `ULTRASTAR_PITCH_ENGINE` |
+| Alignment | `ctc`: forced alignment with the Tune Studio aligner | `legacy` (WhisperX matching), then `energy` | `ULTRASTAR_ALIGNMENT_ENGINE` |
+| Held notes | on | – | `ULTRASTAR_HOLD_NOTES` |
+| Melisma (`~` notes) | on | – | `ULTRASTAR_MELISMA` |
+| Note pitches | GAME 1.0.3 | FCPE's median | `ULTRASTAR_NOTE_ENGINE` |
+| Consonant trimming | on | – | `ULTRASTAR_TRIM_CONSONANTS` |
+| Chart BPM | doubled or halved towards 600 | – | – |
+
+In the queue nobody has transcribed the song, so `legacy` has no word times to work with when it is only a fallback;
+a song that *asks* for `legacy` (below) is transcribed first. The exact package versions are in
+`backend/requirements-lock/`, the model files with revision, size and SHA-256 in `backend/requirements-lock/models.json`.
+
+## Steps, and retry from a step
+
+The queue takes a song through eight steps (`services/pipeline_steps.py`); tempo to write are the functions of
+`services/generation_steps.py`, which `main.py` `_generate` calls in this order:
+
+```
+download → separate → lyrics → tempo → pitch → align → notes → write
+```
+
+| Step | Works on | Its settings | What it leaves |
+|---|---|---|---|
+| `download` | – | `url` | the mix |
+| `separate` | the mix | `engine`: `demucs`, `roformer` | the stems |
+| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`; `text`, `hyphenated`; `model` (Whisper); `language`, `language2` | the hyphenated lyrics |
+| `tempo` | mix and stems | – | in the record |
+| `pitch` | stems | `engine`: `fcpe`, `pyin` | `pitch.npz` |
+| `align` | stems, lyrics, tempo | `engine`: `ctc`, `legacy`, `energy` | `align.json` |
+| `notes` | stems, pitch, alignment | `engine`: `game`, `fcpe`; `melisma`, `hold_notes`, `trim_consonants` | `notes.json` |
+| `write` | all of them | – | chart, MIDI, summary |
+
+**Records.** `session["steps"]` has one record per step: state, settings, duration, error, the last log lines of a
+failure, a hash of its output and a fingerprint of its settings and inputs (`services/step_records.py`). Large outputs are
+files in `sessions/<id>/steps/`; they go when the project is deleted. A step whose fingerprint is unchanged is reused,
+so a restart, a pause or a retry goes on where the song stopped. **Generate** in the app (`POST /api/generate/{id}`)
+reuses nothing: every step runs with the defaults, as before.
+
+**What runs again** (`to_rerun`): the step asked for, every step whose settings change, and what works on their output.
+Two rules follow from the table rather than from the order: another pitch engine leaves the alignment alone (it doesn't
+use the pitch track), and a new separation keeps the lyrics unless they came from Whisper. Lyrics the user typed or
+corrected are only replaced when the retry is about the lyrics.
+
+**The song's chart is safe.** The old one stays until the new one is written, and is kept in **Backups** then. A chart
+marked done (no `Draft` tag) is only regenerated with `replace_done`. The new one is a draft again. A retry that fails
+leaves the old chart in place and the song under "Needs attention".
+
+### The queue's API
+
+Changing requests need the app's own origin. Steps and settings that don't exist give 400, a song being processed or a
+chart marked done 409.
+
+| Request | Does |
+|---|---|
+| `GET /api/processing-queue` | `{items, paused}`; each item has `steps`: `step`, `state` (`waiting`, `running`, `done`, `failed`), `settings`, `seconds`, `reused`, `error`, `log` |
+| `POST /api/processing-queue/{id}/retry` | Queues the song again. Returns `{rerun, reused, settings}` |
+| `POST /api/processing-queue/retry` | The same for `ids`. Returns `{queued, refused}`; one refused song doesn't stop the others |
+| `POST /api/processing-queue/pause`, `/resume` | Stops after the running step; goes on. A restart of the app ends a pause |
+| `DELETE /api/processing-queue/{id}` | Takes a song that isn't being processed out of the queue; the project stays |
+| `POST /api/processing-queue/library` | Generates a library song's chart again: `folder`, `chart` as for `/api/song-library/open`. Starts at `lyrics`, so stems in the song's folder are used and missing ones separated |
+
+The body of a retry, everything optional:
+
+```json
+{"from_step": "align", "settings": {"align": {"engine": "legacy"}}, "replace_done": false, "dry_run": false}
+```
+
+- Without `from_step` it starts at the step that failed: "retry as it was".
+- `settings` stay with the song. `null` as a value goes back to the default.
+- `dry_run` only answers what would run again.
+- `artist` and `title` fill in what a song without tags is missing.
+- Pasted lyrics: `{"settings": {"lyrics": {"source": "text", "text": "…"}}}`, `"hyphenated": true` when the text
+  already has its syllables split.
 
 ## Stages
 
@@ -184,7 +270,7 @@ timing there is unchanged, and the pitch is decided before trimming because shor
 worse. `ULTRASTAR_TRIM_CONSONANTS=0` turns it off.
 
 ### 8. Output
-`main.py` `generate_ultrastar_files` → `services/ultrastar.py`:
+`services/generation_steps.py` `write` → `services/ultrastar.py`:
 
 - **GAP** = start of the first syllable (beat 0 = first sung syllable).
 - Notes are quantised to the beat grid. UltraStar BPM is 4× the musical BPM. See

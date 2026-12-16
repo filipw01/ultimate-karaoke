@@ -14,6 +14,13 @@ All notable changes to Ultrastar Creator Tool. Newest first.
   draft, instead of when the song is first opened
 - The USDB `.txt` leaves the draft status out; using USDB's chart in place of the generated one ends it
 
+### 🔁 Retry in the processing queue
+- **Retry…** runs a finished or failed song again from a step you choose, with other settings: paste the lyrics, take
+  them from Whisper or the video's subtitles, separate with RoFormer, align with WhisperX. What doesn't depend on the
+  change is kept, so a song that failed on its lyrics continues without separating the vocals again
+- The chart a song had before is kept in **Backups**; one marked done is only replaced after you confirm it
+- **Pause** stops the queue after the current step, ✕ takes a song off the list, and a failed step shows its log
+
 ### ▶ YouTube previews
 - YouTube search results can be played before choosing one: click the poster to watch and hear the video below the
   result, in Step 1, the processing queue, the import panel and **Song files**. One plays at a time; **Open on

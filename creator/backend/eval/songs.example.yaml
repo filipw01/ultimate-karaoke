@@ -7,4 +7,6 @@ songs:
     folder: ~/Music/UltraStar Deluxe/U2 - Beautiful Day [VIDEO]
     language: en
     # optional: txt: "U2 - Beautiful Day.txt"   (default: the only .txt in the folder)
+    # optional: language2: de                    (a song in two languages)
+    # optional: artist: / title:                 (--record: when the file's tags are missing or wrong)
     # optional: vocals: /path/to/vocals.wav      (default: separated with Demucs and cached)

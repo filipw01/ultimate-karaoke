@@ -1,6 +1,6 @@
 # Architecture Overview
 
-> **Status:** Current · **Last updated:** 2026-12-10
+> **Status:** Current · **Last updated:** 2026-12-16
 
 ## Components
 
@@ -34,6 +34,10 @@ See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the backend sta
 
 | Module | Responsibility |
 |---|---|
+| `services/processing_queue.py` | The queue's worker: one song at a time, retry from a step, pause |
+| `services/pipeline_steps.py` | The steps, their settings, and what runs again when one changes |
+| `services/step_records.py` | What each step ran with and left behind, for reuse and for the queue's list |
+| `services/generation_steps.py` | Tempo, pitch, alignment, notes and writing as functions |
 | `services/vocal_separation.py` | Demucs v4 (`htdemucs`, two stems): vocals + instrumental |
 | `services/hyphenation.py` | Syllable splitting of lyrics with pyphen |
 | `services/bpm_detection.py` | BPM (essentia if available, else librosa), beat phase, BPM refinement from syllable times |
