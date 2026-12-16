@@ -1,0 +1,15 @@
+[package]
+name = "s2-audio-routing"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+serde_json = "1"
+libc = "0.2"
+libloading = "0.8"
+
+[profile.release]
+debug = 1

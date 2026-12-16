@@ -288,6 +288,9 @@ impl Player {
         for (k, v) in src.headers.iter().filter(|h| !h.0.eq_ignore_ascii_case("user-agent")) {
             self.command(&["change-list", "http-header-fields", "append", &format!("{k}: {v}")]);
         }
+        // YouTube refuses open-ended requests on these addresses (403; measured 2026-12-16, see S2's RESULT.md) and
+        // pieces near the whole file's size. FFmpeg asks in pieces since `request_size` exists (here: FFmpeg 9.0).
+        self.set("stream-lavf-o", if network { std::env::var("UK_LAVF_O").as_deref().unwrap_or("request_size=1048576") } else { "" });
         self.command(&["loadfile", &src.url, "replace"]);
         let t0 = Instant::now();
         loop {
