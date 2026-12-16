@@ -133,3 +133,8 @@ test("a comma in USDB's singer names", () => {
   assert.deepEqual(names, { p1: 'Ann, Jr', p2: 'Tom, Dick, Harry' });
   assert.equal(singerNames({ P1: '100%2C' }).p1, '100%2C');   // only #VIDEO is written like that
 });
+
+test('dashes without a beat are no line break', () => {
+  const breaks = parseUltrastar('- 6\n---\n-\n- x\n-8\n- 10 12\n- -4\n- 0').map(b => [b.type, b.startBeat]);
+  assert.deepEqual(breaks, [['break', 6], ['break', 8], ['break', 10], ['break', -4], ['break', 0]]);
+});

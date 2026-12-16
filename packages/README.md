@@ -23,7 +23,8 @@ app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vit
 `test/original.test.ts` compares both on random charts; all else is the same.
 
 - **Reading** (`parseUltrastar`), as Ultrastar DJ reads: `F:` is freestyle (was rap). `G:`, no space after the type, a tab
-  before the text and a note without text are read (were lost). Reading stops at `E`.
+  before the text and a note without text are read (were lost). Reading stops at `E`. A `-` without a beat (`---`)
+  is ignored (was a line break at beat 0).
 - **Singer names** in USDB's `#VIDEO` form: `%2C` is a comma.
 - **`mergePlaceholderNotes`** leaves the notes it is given as they were.
 - **`trimPlaceholdersAgainstNotes`, `splitPlaceholderNotesByPitchRuns`** take and return the next free id: the parts after the

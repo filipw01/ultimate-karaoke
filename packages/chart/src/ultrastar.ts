@@ -49,12 +49,13 @@ export function parseUltrastar(content: string): ChartElement[] {
         ...(singer !== null ? { singer } : {}),
       });
     } else if (trimmed.startsWith('-')) {
-      const parts = trimmed.substring(1).trim().split(/\s+/);
+      const [start, end] = trimmed.substring(1).trim().split(/\s+/).map(beat => parseInt(beat));
+      if (!Number.isInteger(start)) continue; // without a beat ("---") it is no line break
       parsed.push({
         id: id++,
         type: 'break',
-        startBeat: parseInt(parts[0] ?? '') || 0,
-        endBeat: parseInt(parts[1] ?? '') || null,
+        startBeat: start!,
+        endBeat: end || null,
         ...(singer !== null ? { singer } : {}),
       });
     }

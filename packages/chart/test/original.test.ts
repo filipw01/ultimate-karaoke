@@ -30,6 +30,7 @@ function readableForOriginal(chart: string): string {
   const lines = chart.split(/\r\n|\r|\n/);
   const end = lines.findIndex(line => line.trim() === 'E');
   return (end < 0 ? lines : lines.slice(0, end))
+    .filter(line => !/^\s*-+\s*$/.test(line))
     .map(line => line.replace(/^(\s*)(:|[*FRG]:?)\s*(-?\d+\s+\d+\s+-?\d+)(?:[ \t](.*))?$/,
       (_, indent: string, type: string, numbers: string, text = '') => `${indent}${type[0]} ${numbers} ${text}`))
     .join('\n');

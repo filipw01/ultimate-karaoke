@@ -64,7 +64,7 @@ entries and compares. **When a difference is fixed in a parser, delete its entry
 | `type-with-colon` | `F: 4 4 0 free` | freestyle | **rap** (the Creator Tool's legacy rap; stays so, the owner's decision) | freestyle |
 | `type-with-colon` | `G: 12 4 0 shout` | golden rap | note lost | golden rap |
 | `no-space-after-type` | `:0 4 0 la` | read | note lost | read |
-| `line-break-dashes` | `---` | a line break at beat 0 | ignored | a line break at the beat of the one before |
+| `line-break-dashes` | `---` | ignored | ignored | a line break at the beat of the one before |
 | `duet-p3` | A `P3` track | sung by both | sung by both | not known: its notes stay with the singer before it |
 | `duet-name-conflict` | `#P1` and `#DUETSINGERP1` differ | `#P1` | `#P1` | the last one in the file |
 | `duet-usdb-comma` | `#VIDEO:…,p1=Anna%2C Jr` | `Anna, Jr` | `Anna%2C Jr` | `Anna%2C Jr` |

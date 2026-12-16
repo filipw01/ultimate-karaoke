@@ -25,20 +25,6 @@
     }
   ],
   "differs": {
-    "typescript": {
-      "tracks": [
-        {
-          "singer": null,
-          "elements": [
-            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
-            { "type": "break", "startBeat": 6 },
-            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "two " },
-            { "type": "break", "startBeat": 0 },
-            { "type": "normal", "startBeat": 18, "duration": 4, "pitch": 0, "syllable": "three" }
-          ]
-        }
-      ]
-    },
     "dj": {
       "tracks": [
         {
