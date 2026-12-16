@@ -86,7 +86,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
 | **42 files** | | **296** | **226** | **296** | **10** |
 
-Further tests without a C# original: `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 37 charts of `fixtures/charts/`, with their `dj`
+Further tests without a C# original: `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
 entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and
 `localization/text.rs`.
 
@@ -110,11 +110,11 @@ by two review agents that had not written the port; what they found is fixed or 
 ### Same results, other form
 
 - **No clock, ids or files.** `now` and new ids are arguments. `FileExistence`, `SettingsStore`, `SongRepository`,
-  `LoadFailureStore`, `UsdbClient` and `UsdbCatalog` are traits; storing returns `Result`.
+  `LoadFailureStore`, `UsdbClient` and `UsdbCatalog` are traits; storing returns `Result`, and an
+  error while a page of the USDB list is stored ends the fetch.
 - **The parser takes text**, which `chart_text::decode` makes of a file's bytes. C#'s `File.ReadAllText` knows UTF-8 and
   byte order marks only; `decode` follows the engine's `decode_chart` and also reads Windows-1252, UTF-16 without a mark
-  and CR line ends. Three charts of `fixtures/charts/` are therefore read right here although their `differs.dj` says
-  otherwise (`FIXED_HERE` in `chart_fixtures_tests.rs`).
+  and CR line ends.
 - **No events.** `Playlist` has a `revision()` instead of `Changed`.
 - **`Option` and `Result` for -1, null and exceptions**: the playlist's active index, unknown players in `GameSession`,
   a song without notes (`NoNotes`).

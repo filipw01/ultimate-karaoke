@@ -10,9 +10,6 @@ use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 use uk_core::songs::value_list::{self, TAG_SEPARATORS};
 use uk_core::songs::{NoteTrack, Song};
 
-/// Files Ultrastar DJ cannot read, or reads with wrong letters, because of their encoding or line ends.
-const FIXED_HERE: [&str; 3] = ["encoding-cp1252", "encoding-utf16le-no-bom", "line-endings-cr."];
-
 #[test]
 fn every_chart_is_read_as_expected() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/charts");
@@ -55,11 +52,6 @@ fn problems(chart: &Path) -> Vec<String> {
 /// The shared expectation with the entries of `differs.dj` put in: "read.bpm" is a path, null takes the field out.
 fn expected(path: &Path) -> Value {
     let mut want: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    let name = path.file_name().unwrap().to_string_lossy();
-    if FIXED_HERE.iter().any(|fixed| name.starts_with(fixed)) {
-        return want;
-    }
-
     let Some(differs) = want["differs"]["dj"].as_object().cloned() else { return want };
     for (dotted, value) in differs {
         let (parent, field) = match dotted.rsplit_once('.') {

@@ -96,11 +96,11 @@ pub trait UsdbClient: Send + Sync {
     /// Forgets the session; the next request needs [`login`](Self::login) again.
     fn logout(&self);
 
-    /// Every song, oldest id first, one page (≤ 100 rows) at a time so callers can persist as they go. Slow (~270
-    /// pages).
+    /// Every song, oldest id first, one page (≤ 100 rows) at a time so callers can persist as they go; an error of
+    /// `on_page` ends it. Slow (~270 pages).
     fn fetch_all_pages(
         &self,
-        on_page: impl FnMut(Vec<UsdbCatalogEntry>) + Send,
+        on_page: impl FnMut(Vec<UsdbCatalogEntry>) -> Result<(), UsdbError> + Send,
     ) -> impl Future<Output = Result<(), UsdbError>> + Send;
 
     /// Songs changed after the watermark, newest first; stops at the first already-known row.
