@@ -40,6 +40,7 @@ mod songbook {
     mod songbook_catalog_tests;
 }
 mod songs {
+    mod chart_text_tests;
     mod duet_detection_tests;
     mod load_failure_tests;
     mod real_corpus_tests;
@@ -77,19 +78,4 @@ fn assert_close(expected: f64, actual: f64, digits: i32) {
 
 fn set(values: &[&str]) -> std::collections::HashSet<String> {
     values.iter().map(|v| (*v).to_owned()).collect()
-}
-
-/// A file's text as C#'s `File.ReadAllText` gives it: UTF-8 unless a byte order mark says otherwise, the mark removed,
-/// bytes that are not valid replaced.
-fn read_all_text(path: &std::path::Path) -> String {
-    let bytes = std::fs::read(path).unwrap();
-    let utf_16 = |bytes: &[u8], unit: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = bytes.as_chunks().0.iter().copied().map(unit).collect();
-        String::from_utf16_lossy(&units)
-    };
-    match &bytes[..] {
-        [0xff, 0xfe, text @ ..] => utf_16(text, u16::from_le_bytes),
-        [0xfe, 0xff, text @ ..] => utf_16(text, u16::from_be_bytes),
-        [0xef, 0xbb, 0xbf, text @ ..] | text => String::from_utf8_lossy(text).into_owned(),
-    }
 }

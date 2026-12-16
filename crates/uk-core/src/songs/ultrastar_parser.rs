@@ -1,5 +1,5 @@
 //! UltraStar `.txt` parser. Header and notes are separate passes: library scans need the header only, notes are parsed
-//! when a song is loaded. Takes decoded text without a byte order mark; the caller reads and decodes the file.
+//! when a song is loaded. Takes a file's text as [`chart_text::decode`](super::chart_text::decode) gives it.
 
 use std::path::Path;
 

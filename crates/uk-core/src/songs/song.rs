@@ -164,6 +164,11 @@ pub struct Song {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_ms: Option<f64>,
 
+    /// The Creator session that made this song's folder (its `.ultrastar-creator` file): the song can be opened for
+    /// editing with everything the engine kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub creator_session: Option<String>,
+
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<Vec<NoteTrack>>,
 

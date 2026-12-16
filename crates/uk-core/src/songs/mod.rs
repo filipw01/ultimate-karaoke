@@ -1,5 +1,6 @@
 //! The song model and everything that reads, checks, finds and marks songs.
 
+pub mod chart_text;
 mod load_failure;
 mod repository;
 mod song;

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::read_all_text;
+use uk_core::songs::chart_text;
 use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 
 /// Parses every real .txt under $ULTRASTAR_SONGS (skipped when unset) — a corpus smoke test.
@@ -13,7 +13,7 @@ fn every_txt_in_corpus_parses_with_notes() {
     let mut problems = Vec::new();
     for txt in &files {
         let name = txt.to_string_lossy();
-        let text = read_all_text(txt);
+        let text = chart_text::decode(&std::fs::read(txt).unwrap());
         let Some(song) = parse_song(&name, "corpus", &text) else {
             problems.push(format!("{name}: no title/artist"));
             continue;
