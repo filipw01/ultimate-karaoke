@@ -206,6 +206,8 @@
   "drive.not_connected_detail": "Ses {0} chansons sont grisées jusqu'à ce que le disque soit connecté.",
   "drive.removed": "Disque retiré : {0}",
   "drive.removed_detail": "Ses {0} chansons sont grisées jusqu'à son retour.",
+  "drive.watch_failed": "Les changements ne sont pas suivis : {0}",
+  "drive.watch_failed_detail": "Les chansons ajoutées ou modifiées dans ce dossier apparaissent après « Rescanner » dans Sources de chansons.",
   "duet.display_section": "ÉCRAN {0}",
   "duet.only_one_player": "Un seul joueur est configuré — {0} chante les deux voix. Pour chanter en duo, attribuez un second joueur dans Écrans de jeu.",
   "duet.sings_both": "{0} chante les deux voix.",

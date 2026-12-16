@@ -206,6 +206,8 @@
   "drive.not_connected_detail": "其 {0} 首歌曲显示为灰色，直到驱动器连接。",
   "drive.removed": "驱动器已移除：{0}",
   "drive.removed_detail": "其 {0} 首歌曲显示为灰色，直到它重新连接。",
+  "drive.watch_failed": "无法跟踪更改：{0}",
+  "drive.watch_failed_detail": "在歌曲来源中使用“重新扫描”后，才会显示此文件夹中新增和更改的歌曲。",
   "duet.display_section": "显示屏 {0}",
   "duet.only_one_player": "只设置了一位玩家 — {0} 演唱两个声部。若要对唱，请在游戏显示屏中分配第二位玩家。",
   "duet.sings_both": "{0} 演唱两个声部。",

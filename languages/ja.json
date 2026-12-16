@@ -206,6 +206,8 @@
   "drive.not_connected_detail": "ドライブが接続されるまで、{0} 曲はグレー表示です。",
   "drive.removed": "ドライブが取り外されました：{0}",
   "drive.removed_detail": "戻るまで {0} 曲はグレー表示です。",
+  "drive.watch_failed": "変更を追跡できません：{0}",
+  "drive.watch_failed_detail": "このフォルダーの新しい曲や変更した曲は、曲のソースで「再スキャン」すると表示されます。",
   "duet.display_section": "ディスプレイ {0}",
   "duet.only_one_player": "プレイヤーが 1 人だけです — {0} が両方のパートを歌います。デュエットにするには、ゲームディスプレイで 2 人目を割り当ててください。",
   "duet.sings_both": "{0} が両方のパートを歌います。",

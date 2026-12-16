@@ -206,6 +206,8 @@
   "drive.not_connected_detail": "Seine {0} Songs sind ausgegraut, bis das Laufwerk verbunden ist.",
   "drive.removed": "Laufwerk entfernt: {0}",
   "drive.removed_detail": "Seine {0} Songs sind ausgegraut, bis es wieder da ist.",
+  "drive.watch_failed": "Änderungen werden nicht verfolgt: {0}",
+  "drive.watch_failed_detail": "Neue und geänderte Songs in diesem Ordner erscheinen, wenn du in den Song-Quellen «Neu scannen» wählst.",
   "duet.display_section": "DISPLAY {0}",
   "duet.only_one_player": "Nur ein Spieler ist eingerichtet — {0} singt beide Stimmen. Für ein Duett unter Spiel-Displays einen zweiten Spieler zuweisen.",
   "duet.sings_both": "{0} singt beide Stimmen.",

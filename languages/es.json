@@ -206,6 +206,8 @@
   "drive.not_connected_detail": "Sus {0} canciones aparecen en gris hasta que se conecte la unidad.",
   "drive.removed": "Unidad retirada: {0}",
   "drive.removed_detail": "Sus {0} canciones aparecen en gris hasta que vuelva.",
+  "drive.watch_failed": "No se siguen los cambios: {0}",
+  "drive.watch_failed_detail": "Las canciones nuevas y modificadas de esta carpeta aparecen después de «Volver a escanear» en Fuentes de canciones.",
   "duet.display_section": "PANTALLA {0}",
   "duet.only_one_player": "Solo hay un jugador configurado — {0} canta las dos voces. Para cantarla en dúo, asigna un segundo jugador en Pantallas de juego.",
   "duet.sings_both": "{0} canta las dos voces.",

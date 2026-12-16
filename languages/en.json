@@ -213,6 +213,8 @@
   "drive.not_connected_detail": "Its {0} songs are greyed out until the drive is connected.",
   "drive.removed": "Drive removed: {0}",
   "drive.removed_detail": "Its {0} songs are greyed out until it is back.",
+  "drive.watch_failed": "Changes are not followed: {0}",
+  "drive.watch_failed_detail": "New and changed songs in this folder show up after a Rescan in Song Sources.",
   "duet.display_section": "DISPLAY {0}",
   "duet.only_one_player": "Only one player is set up — {0} sings both voices. To sing it as a duet, assign a second player in Game Displays.",
   "duet.sings_both": "{0} sings both voices.",
