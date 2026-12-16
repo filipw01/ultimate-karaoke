@@ -53,16 +53,16 @@ test('a short note inside a long one does not shorten it', () => {
   assert.deepEqual(placed(mergePlaceholderNotes([note(0, 10), note(2, 2)])), [[0, 10, 60]]);
 });
 
-test('merging changes the first note of a group itself', () => {
-  const first = note(0, 4);
-  const [merged] = mergePlaceholderNotes([first, note(4, 4)]);
-  assert.equal(merged, first);
-  assert.equal(first.duration, 8);
+test('merging leaves the given notes as they were; the joined note has the first one\'s other fields', () => {
+  const given = [note(0, 4, 60, 1), note(4, 4, 62, 2), note(8, 4, 61, 3)];
+  const before = structuredClone(given);
+  assert.deepEqual(mergePlaceholderNotes(given), [note(0, 12, 61, 1)]);
+  assert.deepEqual(given, before);
 });
 
 test('placeholders keep only what no fixed note covers', () => {
   const trim = (placeholder: ReturnType<typeof note>, ...fixed: ReturnType<typeof note>[]) => {
-    const { trimmed, dropped, split } = trimPlaceholdersAgainstNotes([placeholder], fixed);
+    const { trimmed, dropped, split } = trimPlaceholdersAgainstNotes([placeholder], fixed, 100);
     return { notes: trimmed.map(n => [n.startBeat, n.duration]), dropped, split };
   };
   assert.deepEqual(trim(note(0, 8)), { notes: [[0, 8]], dropped: 0, split: 0 });
@@ -76,10 +76,17 @@ test('placeholders keep only what no fixed note covers', () => {
 
 test('trimming keeps the other fields and the given notes, and rounds outwards to whole beats', () => {
   const placeholder = { ...note(0.5, 3.2), id: 7 };
-  const { trimmed } = trimPlaceholdersAgainstNotes([placeholder], []);
+  const { trimmed } = trimPlaceholdersAgainstNotes([placeholder], [], 100);
   assert.deepEqual(trimmed, [{ ...placeholder, startBeat: 0, duration: 4 }]);
   assert.equal(placeholder.startBeat, 0.5);
-  assert.deepEqual(trimPlaceholdersAgainstNotes([], [note(0, 4)]), { trimmed: [], dropped: 0, split: 0 });
+  assert.deepEqual(trimPlaceholdersAgainstNotes([], [note(0, 4)], 100), { trimmed: [], dropped: 0, split: 0, nextId: 100 });
+});
+
+test('every part of a trimmed placeholder has its own id', () => {
+  const { trimmed, nextId } = trimPlaceholdersAgainstNotes(
+    [note(0, 12, 60, 1), note(20, 4, 60, 2), note(30, 8, 60, 3)], [note(2, 2), note(8, 2), note(33, 1)], 100);
+  assert.deepEqual(trimmed.map(n => [n.startBeat, n.id]), [[0, 1], [4, 100], [10, 101], [20, 2], [30, 3], [34, 102]]);
+  assert.equal(nextId, 103);
 });
 
 test('a clear pitch change makes two groups', () => {
@@ -108,24 +115,32 @@ test('runs at nearly the same pitch after a pause are one group', () => {
 
 test('a placeholder with two pitches is split, its other fields kept', () => {
   const pool = [...frames(0, [60, 60, 60, 60]), ...frames(4, [65, 65, 65, 65, 65])];
-  const { notes, split } = splitPlaceholderNotesByPitchRuns([note(0, 9)], pool, 0, 8, 0.4);
+  const { notes, split } = splitPlaceholderNotesByPitchRuns([note(0, 9)], pool, 0, 8, 0.4, 100);
   assert.equal(split, 1);
   assert.deepEqual(placed(notes), [[0, 3, 60], [4, 4, 65]]);
-  assert.ok(notes.every(n => n.id === 1 && n.syllable === '... '));
+  assert.ok(notes.every(n => n.syllable === '... '));
 });
 
 test('a placeholder at one pitch, or without frames, stays the same note', () => {
   const steady = note(0, 8);
   const silent = note(20, 8);
-  const { notes, split } = splitPlaceholderNotesByPitchRuns([silent, steady], frames(0, [60, 60, 61, 60, 60]), 0, 30, 1);
+  const { notes, split } = splitPlaceholderNotesByPitchRuns([silent, steady], frames(0, [60, 60, 61, 60, 60]), 0, 30, 1, 100);
   assert.equal(split, 0);
   assert.equal(notes[0], steady);   // in song order
   assert.equal(notes[1], silent);
-  assert.deepEqual(splitPlaceholderNotesByPitchRuns([], [], 0, 8, 1), { notes: [], split: 0 });
+  assert.deepEqual(splitPlaceholderNotesByPitchRuns([], [], 0, 8, 1, 100), { notes: [], split: 0, nextId: 100 });
 });
 
-test('as in the original: the last part of a split note gets the frame gap twice and can end after the note', () => {
+test('every part of a split placeholder has its own id', () => {
+  const pool = [...frames(0, [60, 60, 60, 60, 65, 65, 65, 65, 70, 70, 70, 70]), ...frames(20, [60, 60, 60, 60, 65, 65, 65, 65])];
+  const { notes, nextId } = splitPlaceholderNotesByPitchRuns([note(0, 12, 60, 1), note(20, 8, 60, 2)], pool, 0, 28, 1, 100);
+  assert.deepEqual(notes.map(n => [n.startBeat, n.id]), [[0, 1], [4, 100], [8, 101], [20, 2], [24, 102]]);
+  assert.equal(nextId, 103);
+});
+
+test('the last part of a split placeholder ends where the placeholder ended', () => {
   const pool = [...frames(0, [60, 60, 60, 60]), ...frames(4, [65, 65, 65, 65])];
-  const { notes } = splitPlaceholderNotesByPitchRuns([note(0, 8)], pool, 0, 8, 1);
-  assert.deepEqual(placed(notes), [[0, 4, 60], [4, 5, 65]]);   // ends at 9, the placeholder ended at 8
+  const split = (duration: number) => placed(splitPlaceholderNotesByPitchRuns([note(0, duration)], pool, 0, 20, 1, 100).notes);
+  assert.deepEqual(split(8), [[0, 4, 60], [4, 4, 65]]);
+  assert.deepEqual(split(7.6), [[0, 4, 60], [4, 3, 65]]);
 });

@@ -96,3 +96,40 @@ test('a note text is cleaned, its word-ending space and letters stay', () => {
   assert.equal(cleanSyllable('three-'), 'three-');
   assert.equal(cleanSyllable('don’t~ '), 'don’t~ ');
 });
+
+const read = (chart: string) => parseUltrastar(chart).filter(isNote)
+  .map(n => [n.startBeat, n.duration, n.pitch, n.syllable, n.isGolden, n.isRap, n.isFreestyle]);
+
+test('a colon after the type letter changes nothing: F: is freestyle', () => {
+  const plain = 'F 0 4 1 free\nR 4 4 1 rap\nG 8 4 1 goldrap';
+  assert.deepEqual(read(plain.replace(/^(\w)/gm, '$1:')), read(plain));
+  assert.equal(notesToUltrastar(parseUltrastar('F: 0 4 1 free\nR: 4 4 1 rap\nG:8 4 1 goldrap')), plain);
+});
+
+test('no space after the type', () => {
+  assert.deepEqual(read(':0 4 1 a\n*4 4 -1 b\nF-8 4 1 c').map(n => n.slice(0, 4)), [[0, 4, 1, 'a'], [4, 4, -1, 'b'], [-8, 4, 1, 'c']]);
+});
+
+test('one space or tab separates the text, further ones belong to it', () => {
+  assert.deepEqual(read(':\t0\t4\t1\tla \n: 4  4  1  la\n: 8 4 1 \tla').map(n => n[3]), ['la ', ' la', '\tla']);
+});
+
+test('a note without text is kept, also through writing', () => {
+  const notes = parseUltrastar(': 0 4 1\n: 4 4 1 ');
+  assert.deepEqual(notes.filter(isNote).map(n => n.syllable), ['', '']);
+  assert.deepEqual(parseUltrastar(notesToUltrastar(notes)), notes);
+});
+
+test('a line that only looks like a note is not one', () => {
+  assert.deepEqual(parseUltrastar('From 0 4 1 x\n: 0 4 x\n: 0 4 1x\n: a 4 1 x\nF\n:: 0 4 1 x'), []);
+});
+
+test('reading stops at E, not at other lines with an E', () => {
+  assert.deepEqual(read(': 0 4 1 a\nEnd of verse\n: 4 4 1 b\n E \n: 8 4 1 c').map(n => n[3]), ['a', 'b']);
+});
+
+test("a comma in USDB's singer names", () => {
+  const names = singerNames(chartHeaders('#VIDEO:v=x,p1=Ann%2C Jr,p2=Tom%2c Dick%2C Harry'));
+  assert.deepEqual(names, { p1: 'Ann, Jr', p2: 'Tom, Dick, Harry' });
+  assert.equal(singerNames({ P1: '100%2C' }).p1, '100%2C');   // only #VIDEO is written like that
+});

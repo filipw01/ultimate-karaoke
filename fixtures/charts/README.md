@@ -9,7 +9,7 @@ test suites ([plan, risk R10](../../docs/plan.md#10-risks)):
 |---|---|---|
 | `typescript` | `packages/chart` (`parseUltrastar`, `chartHeaders`, `singerNames`, `songStatus`) | `packages/chart/test/fixtures.test.ts` |
 | `python` | `creator/backend/services/`: `reference_comparison.py` (`parse_ultrastar_file`), `song_library.py`, `ultrastar.py`, `duet.py`, `song_tags.py` | `python3 -B fixtures/charts/check_python.py` |
-| `dj` | Ultrastar DJ's `UltraStarParser.cs`, being ported to `crates/uk-core` | none yet: for the port to add |
+| `dj` | Ultrastar DJ's `UltraStarParser.cs`, ported to `crates/uk-core` | `crates/uk-core/tests/core/chart_fixtures_tests.rs` |
 
 All lyrics, titles and names are invented. The charts test reading only; they are not playable songs.
 
@@ -61,15 +61,13 @@ entries and compares. **When a difference is fixed in a parser, delete its entry
 
 | Chart | What | `typescript` | `python` | `dj` |
 |---|---|---|---|---|
-| `type-with-colon` | `F: 4 4 0 free` | rap (the Creator Tool's legacy rap) | rap | **freestyle** (found in a real chart) |
-| `type-with-colon` | `G: 12 4 0 shout` | note lost | note lost | golden rap |
-| `no-space-after-type` | `:0 4 0 la` | note lost | note lost | read |
-| `tabs` | A tab before the syllable | note lost | read | read |
-| `empty-syllable` | `: 4 4 0` (ends after the pitch) | note lost | read | read |
-| `after-end` | Lines after `E` | **read as notes** | ignored | ignored |
+| `type-with-colon` | `F: 4 4 0 free` | freestyle | **rap** (the Creator Tool's legacy rap; stays so, the owner's decision) | freestyle |
+| `type-with-colon` | `G: 12 4 0 shout` | golden rap | note lost | golden rap |
+| `no-space-after-type` | `:0 4 0 la` | read | note lost | read |
 | `line-break-dashes` | `---` | a line break at beat 0 | ignored | a line break at the beat of the one before |
 | `duet-p3` | A `P3` track | sung by both | sung by both | not known: its notes stay with the singer before it |
 | `duet-name-conflict` | `#P1` and `#DUETSINGERP1` differ | `#P1` | `#P1` | the last one in the file |
+| `duet-usdb-comma` | `#VIDEO:…,p1=Anna%2C Jr` | `Anna, Jr` | `Anna%2C Jr` | `Anna%2C Jr` |
 | `mp3-and-audio` | `#AUDIO` and `#MP3` differ | not read | `#AUDIO` | the last one in the file |
 | `blank-line-in-headers` | Headers after a blank line | read | read | ignored, so BPM becomes 120 and GAP 0 |
 | `video-youtube-link` | `#VIDEO:https://…` (also a bare id) | not read | taken as a **file name**, no link | the YouTube id |
@@ -91,12 +89,11 @@ Differences that every chart shows, so they have no `differs` entry:
   here. `merged` doesn't apply to Ultrastar DJ.
 - **GAP** with a fraction is read by all, but the engine's import keeps whole milliseconds (1250.5 becomes 1250).
 
-Seen in the code, without a chart here: Python stops at any line that starts with `E`, the others only at `E` itself
-(or not at all); Ultrastar DJ and Python accept a negative note length, TypeScript doesn't; a header with a space in its
+Seen in the code, without a chart here: Python stops at any line that starts with `E`, the others only at `E`
+itself; Ultrastar DJ and Python accept a negative note length, TypeScript doesn't; a header with a space in its
 name (`#TITLE :x`) is read by Ultrastar DJ and the Python song library, not by the other two readers.
 
 ## How the expectations were checked
 
 They were written by hand from the format's rules, then compared with the parsers. `typescript` and `python` run against
-them. `dj` was compared with a temporary line-by-line transcription of `UltraStarParser.cs` (there is no .NET on this
-machine); the Rust port's test is the real check.
+them, and `dj` against the Rust port of `UltraStarParser.cs` (there is no .NET on this machine).

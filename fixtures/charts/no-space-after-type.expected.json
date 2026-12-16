@@ -24,16 +24,6 @@
     }
   ],
   "differs": {
-    "typescript": {
-      "tracks": [
-        {
-          "singer": null,
-          "elements": [
-            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "d" }
-          ]
-        }
-      ]
-    },
     "python": {
       "tracks": [
         {

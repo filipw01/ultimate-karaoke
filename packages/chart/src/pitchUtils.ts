@@ -46,8 +46,12 @@ export function groupPitchFrames<F extends PitchFrame>(
   return groups;
 }
 
-/** Notes closer than `maxGapBeat` and `maxPitchJump` joined into one, at their average pitch. Changes the notes it
- * joins into (the first of each group). */
+/** A placeholder of the editor: functions that cut one give the parts after the first new ids, counted from `nextId`. */
+interface WithId {
+  id: number;
+}
+
+/** Notes closer than `maxGapBeat` and `maxPitchJump` joined into one (a copy of the first), at their average pitch. */
 export function mergePlaceholderNotes<N extends PitchedNote>(
   inputNotes: readonly N[], maxGapBeat = 0.35, maxPitchJump = 3,
 ): N[] {
@@ -56,8 +60,11 @@ export function mergePlaceholderNotes<N extends PitchedNote>(
     const prev = merged.at(-1);
     const prevEnd = prev ? prev.startBeat + prev.duration : 0;
     if (prev && cur.startBeat - prevEnd <= maxGapBeat && Math.abs(cur.pitch - prev.pitch) <= maxPitchJump) {
-      prev.duration = Math.max(prevEnd, cur.startBeat + cur.duration) - prev.startBeat;
-      prev.pitch = Math.round((prev.pitch + cur.pitch) / 2);
+      merged[merged.length - 1] = {
+        ...prev,
+        duration: Math.max(prevEnd, cur.startBeat + cur.duration) - prev.startBeat,
+        pitch: Math.round((prev.pitch + cur.pitch) / 2),
+      };
     } else {
       merged.push(cur);
     }
@@ -66,10 +73,10 @@ export function mergePlaceholderNotes<N extends PitchedNote>(
 }
 
 /** The parts of the placeholders that no fixed note covers, in whole beats. `dropped`: placeholders with nothing left,
- * `split`: placeholders cut in two or more (the parts keep the placeholder's id). */
-export function trimPlaceholdersAgainstNotes<N extends PlacedNote>(
-  placeholders: readonly N[], fixedNotes: readonly PlacedNote[],
-): { trimmed: N[]; dropped: number; split: number } {
+ * `split`: placeholders cut in two or more. `nextId`: the next free id, before and after. */
+export function trimPlaceholdersAgainstNotes<N extends PlacedNote & WithId>(
+  placeholders: readonly N[], fixedNotes: readonly PlacedNote[], nextId: number,
+): { trimmed: N[]; dropped: number; split: number; nextId: number } {
   const blockers = fixedNotes
     .map(note => ({ startBeat: note.startBeat, endBeat: note.startBeat + note.duration }))
     .sort((a, b) => a.startBeat - b.startBeat);
@@ -97,12 +104,17 @@ export function trimPlaceholdersAgainstNotes<N extends PlacedNote>(
 
     if (kept.length === 0) dropped += 1;
     if (kept.length > 1) split += 1;
-    for (const segment of kept) {
-      trimmed.push({ ...note, startBeat: segment.startBeat, duration: segment.endBeat - segment.startBeat });
+    for (const [i, segment] of kept.entries()) {
+      trimmed.push({
+        ...note,
+        id: i === 0 ? note.id : nextId++,
+        startBeat: segment.startBeat,
+        duration: segment.endBeat - segment.startBeat,
+      });
     }
   }
 
-  return { trimmed, dropped, split };
+  return { trimmed, dropped, split, nextId };
 }
 
 /** The pitch runs of the frames: all of them (`runStats`), those long enough to count (`stableRuns`), and the groups a
@@ -152,10 +164,12 @@ export function buildPitchSplitGroups(
   return { runStats, stableRuns, splitGroups };
 }
 
-/** Placeholders whose pitch changes clearly, split into one note per pitch. `split`: how many were split. */
-export function splitPlaceholderNotesByPitchRuns<N extends PitchedNote & { syllable: string }>(
+/** Placeholders whose pitch changes clearly, split into one note per pitch, none ending after its placeholder. `split`: how
+ * many were split. `nextId`: the next free id, before and after. */
+export function splitPlaceholderNotesByPitchRuns<N extends PitchedNote & WithId & { syllable: string }>(
   placeholders: readonly N[], framePool: readonly PitchFrame[], startBeat: number, endBeat: number, vtBeatGap: number,
-): { notes: N[]; split: number } {
+  nextId: number,
+): { notes: N[]; split: number; nextId: number } {
   const notes: N[] = [];
   let split = 0;
 
@@ -175,10 +189,11 @@ export function splitPlaceholderNotesByPitchRuns<N extends PitchedNote & { sylla
       const nextGroup = splitGroups[i + 1];
       const rawEnd = group.startBeat
         + Math.max(1, (group.endBeat - group.startBeat) + Math.max(0, Math.round(vtBeatGap)));
-      // Prevent overlap between split placeholder segments.
-      const clippedEnd = nextGroup ? Math.min(rawEnd, nextGroup.startBeat) : rawEnd;
+      // Neither into the next part nor past the placeholder
+      const clippedEnd = Math.min(rawEnd, nextGroup?.startBeat ?? Math.floor(note.startBeat + note.duration));
       notes.push({
         ...note,
+        id: i === 0 ? note.id : nextId++,
         startBeat: group.startBeat,
         duration: Math.max(1, clippedEnd - group.startBeat),
         pitch: group.pitch,
@@ -187,5 +202,5 @@ export function splitPlaceholderNotesByPitchRuns<N extends PitchedNote & { sylla
     }
   }
 
-  return { notes, split };
+  return { notes, split, nextId };
 }

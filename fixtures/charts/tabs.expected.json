@@ -21,17 +21,5 @@
         { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "by" }
       ]
     }
-  ],
-  "differs": {
-    "typescript": {
-      "tracks": [
-        {
-          "singer": null,
-          "elements": [
-            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Tab" }
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }

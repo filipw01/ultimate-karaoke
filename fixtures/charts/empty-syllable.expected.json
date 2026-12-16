@@ -22,18 +22,5 @@
         { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "" }
       ]
     }
-  ],
-  "differs": {
-    "typescript": {
-      "tracks": [
-        {
-          "singer": null,
-          "elements": [
-            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Mm" },
-            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "" }
-          ]
-        }
-      ]
-    }
-  }
+  ]
 }

@@ -79,7 +79,8 @@ export interface RequantizeOptions {
   isDuet?: boolean;
   /** Pitch per timing, for notes without one. */
   pitchMap?: readonly number[];
-  /** Rounds a beat to the editor's grid. */
+  /** Rounds the beat of a line break to the editor's grid, when the notes are rebuilt from the rawTimings. Notes are only
+   * rounded to whole beats. */
   snap?: (beat: number) => number;
 }
 
@@ -89,6 +90,11 @@ export interface RequantizeOptions {
  *
  * The rawTimings are first brought up to date with the notes as they are on `from`: they used to be updated only after
  * a mouse drag, so notes moved with the keyboard, pasted or changed by a tool jumped back to where they were before.
+ *
+ * With one timing per note, the notes are rebuilt with new ids: they go to the nearest whole beat, line breaks to the
+ * editor's grid (`snap`). A note that would then start inside the one before starts one beat after its end. With more or
+ * fewer notes than timings, and in a duet, every element keeps its id and only its beats change, without `snap`.
+ * (creator/docs/architecture/recalculation.md says that notes are snapped too; that is true only for `regridNotes`.)
  */
 export function requantize<T extends RawTiming>(
   notes: readonly ChartElement[], rawTimings: readonly T[] | null | undefined, from: Grid, to: Grid,

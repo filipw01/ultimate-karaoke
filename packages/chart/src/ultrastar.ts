@@ -1,8 +1,13 @@
 import { isBreak } from './types.ts';
 import type { ChartElement, ChartHeaders, ElementBody, Singer, SingerNames, SungBy } from './types.ts';
 
+/** Type, start, length, pitch, text. The type is `:` normal, `*` golden, `F` freestyle, `R` rap or `G` golden rap; some
+ * programs write a colon after the letter or no space. ONE space or tab separates the text: more of them belong to it (a
+ * leading space is a word boundary). A note without text may end after the pitch. */
+const NOTE_LINE = /^(:|[*FRG]:?)\s*(-?\d+)\s+(\d+)\s+(-?\d+)(?:[ \t](.*))?$/;
+
 /**
- * Parse an Ultrastar .txt content string into the editor's list of notes and line breaks.
+ * Parse an Ultrastar .txt content string into the editor's list of notes and line breaks, up to the line `E`.
  *
  * In a duet (P1/P2 tracks) notes and breaks also have `singer`: 1, 2 or 'both' (in both tracks, read as one
  * element; an old chart's P3 too), sorted by beat. Twin of creator/backend/services/duet.py.
@@ -20,36 +25,29 @@ export function parseUltrastar(content: string): ChartElement[] {
       singer = marker;
       continue;
     }
-    const prefix = notePrefix(trimmed);
-    if (prefix !== null) {
-      // G is golden rap: a rap note with the golden bonus (isRap and isGolden)
-      const isGolden = prefix === '*' || prefix === 'G';
-      // R is the standard rap prefix; F: is accepted as legacy
-      const isRap = prefix === 'G' || prefix === 'R' || prefix === 'R:' || prefix === 'F:';
-      const isFreestyle = prefix === 'F';
-      // Parse 3 numeric fields, then preserve the rest as syllable text
-      // (including any leading space, which signals a word boundary in Ultrastar)
-      const match = trimmed.substring(prefix.length).match(/^\s+(-?\d+)\s+(\d+)\s+(-?\d+) (.*)$/);
+    if (trimmed.trimEnd() === 'E') break;
 
-      if (match) {
-        const startBeat = parseInt(match[1]!);
-        const duration = parseInt(match[2]!);
-        const pitch = parseInt(match[3]!);
+    const note = trimmed.match(NOTE_LINE);
+    if (note) {
+      const [, prefix, start, length, height, syllable = ''] = note;
+      const type = prefix![0];
+      const startBeat = parseInt(start!);
+      const duration = parseInt(length!);
+      const pitch = parseInt(height!);
 
-        parsed.push({
-          id: id++,
-          startBeat,
-          duration,
-          pitch,
-          syllable: match[4]!,
-          isRap,
-          isGolden,
-          isFreestyle,
-          confidence: 1.0,
-          original: { startBeat, duration, pitch },
-          ...(singer !== null ? { singer } : {}),
-        });
-      }
+      parsed.push({
+        id: id++,
+        startBeat,
+        duration,
+        pitch,
+        syllable,
+        isRap: type === 'R' || type === 'G',
+        isGolden: type === '*' || type === 'G',
+        isFreestyle: type === 'F',
+        confidence: 1.0,
+        original: { startBeat, duration, pitch },
+        ...(singer !== null ? { singer } : {}),
+      });
     } else if (trimmed.startsWith('-')) {
       const parts = trimmed.substring(1).trim().split(/\s+/);
       parsed.push({
@@ -63,18 +61,6 @@ export function parseUltrastar(content: string): ChartElement[] {
   }
 
   return singer !== null ? mergeShared(parsed) : parsed;
-}
-
-/** The type at the start of a note line, or null for another line. */
-function notePrefix(line: string): '*' | ':' | 'R' | 'R:' | 'G' | 'F' | 'F:' | null {
-  if (line.startsWith('*')) return '*';
-  if (line.startsWith(':')) return ':';
-  if (line.startsWith('R ')) return 'R';
-  if (line.startsWith('R:')) return 'R:';
-  if (line.startsWith('G ')) return 'G';
-  if (line.startsWith('F:')) return 'F:';
-  if (line.startsWith('F ') || line === 'F') return 'F';
-  return null;
 }
 
 // ──── Duets (creator/docs/plans/duets.md) ────
@@ -111,12 +97,12 @@ export function isDuet(content: string): boolean {
 }
 
 /** The singers' names from the headers ({KEY: value}, upper-case keys): #P1/#P2, else #DUETSINGERP1/P2, else
- * USDB's p1=/p2= in #VIDEO, else "Singer 1"/"Singer 2". */
+ * USDB's p1=/p2= in #VIDEO (a comma in a name is %2C there), else "Singer 1"/"Singer 2". */
 export function singerNames(headers: ChartHeaders): SingerNames {
   const video: Record<string, string | undefined> = Object.fromEntries((headers['VIDEO'] || '').split(',')
     .filter(p => p.includes('=')).map(p => [p.slice(0, p.indexOf('=')), p.slice(p.indexOf('=') + 1)]));
   const name = (n: Singer) =>
-    (headers[`P${n}`] || headers[`DUETSINGERP${n}`] || video[`p${n}`] || '').trim() || `Singer ${n}`;
+    (headers[`P${n}`] || headers[`DUETSINGERP${n}`] || video[`p${n}`]?.replace(/%2C/gi, ',') || '').trim() || `Singer ${n}`;
   return { p1: name(1), p2: name(2) };
 }
 

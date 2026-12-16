@@ -25,18 +25,6 @@
     }
   ],
   "differs": {
-    "typescript": {
-      "tracks": [
-        {
-          "singer": null,
-          "elements": [
-            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Old " },
-            { "type": "rap", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "free " },
-            { "type": "rap", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "rap " }
-          ]
-        }
-      ]
-    },
     "python": {
       "tracks": [
         {
