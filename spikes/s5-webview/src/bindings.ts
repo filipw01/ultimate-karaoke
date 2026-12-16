@@ -16,7 +16,10 @@ export const commands = {
 	drawStats: (options?: InvokeOptions) => __TAURI_INVOKE<DrawStats>("draw_stats", undefined, options),
 	/** The key events GTK delivered since the last call. */
 	nativeKeys: (options?: InvokeOptions) => __TAURI_INVOKE<NativeKey[]>("native_keys", undefined, options),
-	/** Processor time used so far by this process and its web processes, in milliseconds, by process name. */
+	/**
+	 * Processor time and graphics time used so far by this process and its web processes, in milliseconds. Keys are
+	 * `<process> cpu` and `<process> gpu <device>`.
+	 */
 	cpuTimes: (options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: number }>("cpu_times", undefined, options),
 	snapshot: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("snapshot", { name }, options),
 	ping: (options?: InvokeOptions) => __TAURI_INVOKE<number>("ping", undefined, options),

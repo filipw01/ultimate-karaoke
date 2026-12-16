@@ -43,6 +43,17 @@ export function KeysPage(props: { config: RunConfig }) {
         else c.down++;
       });
     };
+    // Circumstances under which a press could arrive twice
+    const twist = (e: KeyboardEvent) => {
+      if (e.code !== "Space") return;
+      const { variant } = props.config;
+      if (variant.includes("prevent")) e.preventDefault();
+      if (variant.includes("focus")) (document.activeElement === canvas ? document.getElementById("button") : canvas)?.focus();
+    };
+    const busy = props.config.variant.includes("busy")
+      ? setInterval(() => { const t = performance.now(); while (performance.now() - t < 350); }, 400)
+      : 0;
+    window.addEventListener("keydown", twist);
     const types = [...KEY_EVENTS, ...TEXT_EVENTS, ...FOCUS_EVENTS];
     for (const type of types) window.addEventListener(type, note, true);
     window.addEventListener("keydown", space, true);
@@ -65,6 +76,8 @@ export function KeysPage(props: { config: RunConfig }) {
     }
     return () => {
       clearInterval(timer);
+      clearInterval(busy);
+      window.removeEventListener("keydown", twist);
       for (const type of types) window.removeEventListener(type, note, true);
       window.removeEventListener("keydown", space, true);
       window.removeEventListener("keyup", space, true);

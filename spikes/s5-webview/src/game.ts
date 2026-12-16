@@ -40,6 +40,17 @@ export class GameView {
 
   constructor(private ctx: CanvasRenderingContext2D, private mode: Mode) {}
 
+  /** Draws every line once, unseen, and returns what each first use cost in ms: that is when fonts are loaded. */
+  warmUp(): number[] {
+    return this.lines.map((line) => {
+      const t0 = performance.now();
+      this.text(line, 60, 500, "#fff");
+      this.ctx.getImageData(0, 0, 1, 1);
+      this.ctx.clearRect(0, 0, W, H);
+      return performance.now() - t0;
+    });
+  }
+
   /** Where each syllable ends, in pixels from the start of the line. Shaped with everything before it. */
   private syllableEdges(line: Line): number[] {
     let edges = this.edges.get(line.text);

@@ -29,6 +29,7 @@ export function CanvasPage(props: { config: RunConfig }) {
     await sleep(500);
     let messages = 0;
     const result: Record<string, unknown> = { mode, environment: await environment() };
+    if (!variant.includes("cold")) result.firstUseOfEachScriptMs = view.warmUp();
     if (variant.endsWith("-clock")) {
       const clock = new Channel<ClockMessage>(() => void messages++);
       void commands.streamChannel(clock, 60, seconds, 0);
