@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "S5 web view",
+  "version": "0.1.0",
+  "identifier": "local.ultimate-karaoke.s5",
+  "build": { "frontendDist": "../dist", "beforeBuildCommand": "" },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": {
+      "csp": null,
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp"
+      }
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}

@@ -1,0 +1,20 @@
+:root { font: 14px/1.4 "Noto Sans", system-ui, sans-serif; color: #e8ecf1; }
+html, body, #root { margin: 0; height: 100%; background: transparent; }
+* { box-sizing: border-box; }
+.page { height: 100%; background: #14181f; display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+.bar { display: flex; gap: 12px; align-items: center; }
+input, button { font: inherit; color: inherit; background: #232a35; border: 1px solid #3a4454; border-radius: 6px; padding: 6px 10px; }
+button:focus, input:focus, canvas:focus { outline: 2px solid #5fb0ff; }
+.head, .row { display: grid; grid-template-columns: 40px 3fr 2fr 2fr 80px 70px 90px 110px; gap: 8px; align-items: center; }
+.head { padding: 6px 8px; border-bottom: 1px solid #3a4454; }
+.head span { cursor: pointer; }
+.scroll { flex: 1; overflow-y: auto; position: relative; contain: strict; }
+.spacer { position: relative; width: 100%; }
+.row { position: absolute; left: 0; right: 0; height: 32px; padding: 0 8px; contain: strict; border-bottom: 1px solid #1e242e; }
+.row.selected { background: #1f4a75; }
+.row > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tag { justify-self: start; background: #2c3a4d; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+.tag.draft { background: #6b4a12; }
+.stage { width: 1920px; height: 1080px; display: block; }
+.log { flex: 1; overflow: auto; font: 13px/1.5 "Noto Sans Mono", monospace; white-space: pre; }
+.counts { display: grid; grid-template-columns: repeat(6, auto); gap: 4px 24px; justify-content: start; }
