@@ -1,0 +1,37 @@
+{
+  "about": "Tabs between the numbers, and one before the syllable of the second note.",
+  "headers": {
+    "TITLE": "Tab By Tab",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Tab By Tab",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Tab" },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "by" }
+      ]
+    }
+  ],
+  "differs": {
+    "typescript": {
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Tab" }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+#TITLE:Borrowed Picture
+#ARTIST:The Test Cats
+#VIDEO:v=aBcDeFgHiJ0,co=cover-12ab.jpg,bg=back-34cd.jpg
+#BPM:300
+#GAP:0
+: 0 4 0 Look
+E

@@ -1,0 +1,9 @@
+#TITLE:Colon Cats
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+: 0 4 0 Old 
+F: 4 4 0 free 
+R: 8 4 0 rap 
+G: 12 4 0 shout
+E

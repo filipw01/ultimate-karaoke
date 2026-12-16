@@ -1,0 +1,35 @@
+{
+  "about": "#AUDIO (newer charts) instead of #MP3, with the stems and pictures.",
+  "headers": {
+    "TITLE": "Loud And Clear",
+    "ARTIST": "The Test Cats",
+    "AUDIO": "Loud And Clear.ogg",
+    "VOCALS": "Loud And Clear [VOC].ogg",
+    "INSTRUMENTAL": "Loud And Clear [INSTR].ogg",
+    "COVER": "Loud And Clear [CO].jpg",
+    "BACKGROUND": "Loud And Clear [BG].jpg",
+    "BPM": "280",
+    "GAP": "800"
+  },
+  "read": {
+    "title": "Loud And Clear",
+    "artist": "The Test Cats",
+    "audioFile": "Loud And Clear.ogg",
+    "vocalsFile": "Loud And Clear [VOC].ogg",
+    "instrumentalFile": "Loud And Clear [INSTR].ogg",
+    "coverFile": "Loud And Clear [CO].jpg",
+    "backgroundFile": "Loud And Clear [BG].jpg",
+    "bpm": 280,
+    "gapMs": 800
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 8, "pitch": 5, "syllable": "Hum" },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 5, "syllable": "ming" }
+      ]
+    }
+  ]
+}

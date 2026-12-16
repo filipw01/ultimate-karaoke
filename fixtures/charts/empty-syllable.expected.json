@@ -1,0 +1,39 @@
+{
+  "about": "Notes without text: the second ends after the pitch, the third has the space but nothing after it.",
+  "headers": {
+    "TITLE": "Lost For Words",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Lost For Words",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Mm" },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "" },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "" }
+      ]
+    }
+  ],
+  "differs": {
+    "typescript": {
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Mm" },
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "" }
+          ]
+        }
+      ]
+    }
+  }
+}

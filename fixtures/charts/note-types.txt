@@ -1,0 +1,20 @@
+#TITLE:All Five Kinds
+#ARTIST:The Test Cats
+#LANGUAGE:English
+#GENRE:Nonsense
+#YEAR:2026
+#EDITION:Fixtures
+#CREATOR:Nobody
+#COMMENT:Invented for tests: no real song
+#MP3:All Five Kinds.mp3
+#BPM:300
+#GAP:1500
+: 0 4 60 Plain 
+* 4 4 62 gol
+* 8 4 64 den 
+- 14
+R 16 2 60 rap 
+G 18 4 60 shout
+- 24
+F 26 8 60 free
+E

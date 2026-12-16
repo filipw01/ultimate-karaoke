@@ -1,0 +1,26 @@
+{
+  "about": "UTF-16, little endian, with a byte-order mark.",
+  "headers": {
+    "TITLE": "Café Straße",
+    "ARTIST": "Łódź Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Café Straße",
+    "artist": "Łódź Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Über " },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "l’é" },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "té" }
+      ]
+    }
+  ]
+}

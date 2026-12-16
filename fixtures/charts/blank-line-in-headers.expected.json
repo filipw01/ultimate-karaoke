@@ -1,0 +1,30 @@
+{
+  "about": "A blank line between two headers.",
+  "headers": {
+    "TITLE": "Torn Page",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "700"
+  },
+  "read": {
+    "title": "Torn Page",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 700
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Torn" }
+      ]
+    }
+  ],
+  "differs": {
+    "dj": {
+      "read.bpm": null,
+      "read.gapMs": null
+    }
+  }
+}

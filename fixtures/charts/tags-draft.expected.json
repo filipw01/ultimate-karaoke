@@ -1,0 +1,28 @@
+{
+  "about": "#TAGS with the reserved entry Draft: the song is a draft, and Draft is not one of its tags.",
+  "headers": {
+    "TITLE": "Nearly Done",
+    "ARTIST": "The Test Cats",
+    "TAGS": "Draft, Christmas, Love Songs",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Nearly Done",
+    "artist": "The Test Cats",
+    "tags": ["Christmas", "Love Songs"],
+    "draft": true,
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Near" },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "ly" }
+      ]
+    }
+  ]
+}

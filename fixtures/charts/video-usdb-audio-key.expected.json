@@ -1,0 +1,31 @@
+{
+  "about": "USDB's key-value form with the video as a=.",
+  "headers": {
+    "TITLE": "Borrowed Sound",
+    "ARTIST": "The Test Cats",
+    "VIDEO": "a=aBcDeFgHiJ0,co=cover-12ab.jpg",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Borrowed Sound",
+    "artist": "The Test Cats",
+    "youtubeId": "aBcDeFgHiJ0",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hear" }
+      ]
+    }
+  ],
+  "differs": {
+    "python": {
+      "read.youtubeId": null
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "about": "An old duet without names, with a third track P3 that both sing. Its notes belong to both tracks.",
+  "headers": {
+    "TITLE": "All Together",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "All Together",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": 1,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hi " },
+        { "type": "break", "startBeat": 14 },
+        { "type": "golden", "startBeat": 16, "duration": 4, "pitch": 3, "syllable": "hey" }
+      ]
+    },
+    {
+      "singer": 2,
+      "elements": [
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho " },
+        { "type": "break", "startBeat": 14 },
+        { "type": "golden", "startBeat": 16, "duration": 4, "pitch": 3, "syllable": "hey" }
+      ]
+    }
+  ],
+  "merged": [
+    { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hi ", "singer": 1 },
+    { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho ", "singer": 2 },
+    { "type": "break", "startBeat": 14, "singer": "both" },
+    { "type": "golden", "startBeat": 16, "duration": 4, "pitch": 3, "syllable": "hey", "singer": "both" }
+  ],
+  "differs": {
+    "dj": {
+      "tracks": [
+        {
+          "singer": 1,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hi " }
+          ]
+        },
+        {
+          "singer": 2,
+          "elements": [
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho " },
+            { "type": "break", "startBeat": 14 },
+            { "type": "golden", "startBeat": 16, "duration": 4, "pitch": 3, "syllable": "hey" }
+          ]
+        }
+      ]
+    }
+  }
+}

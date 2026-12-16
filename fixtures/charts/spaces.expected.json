@@ -1,0 +1,31 @@
+{
+  "about": "Where words end: a space after a syllable or before the next one. Runs of spaces between the numbers and an indented line are fine.",
+  "headers": {
+    "TITLE": "Mind The Gaps",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Mind The Gaps",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Spa" },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "ces " },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "mat" },
+        { "type": "normal", "startBeat": 12, "duration": 4, "pitch": 0, "syllable": "ter" },
+        { "type": "normal", "startBeat": 16, "duration": 4, "pitch": 0, "syllable": " here" },
+        { "type": "normal", "startBeat": 20, "duration": 4, "pitch": 0, "syllable": "~ " },
+        { "type": "normal", "startBeat": 24, "duration": 4, "pitch": 0, "syllable": "oh-" },
+        { "type": "normal", "startBeat": 28, "duration": 4, "pitch": 0, "syllable": "oh" }
+      ]
+    }
+  ]
+}

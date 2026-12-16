@@ -1,0 +1,13 @@
+#TITLE:Mind The Gaps
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+: 0 4 0 Spa
+: 4 4 0 ces 
+:  8   4  0 mat
+: 12 4 0 ter
+: 16 4 0  here
+  : 20 4 0 ~ 
+: 24 4 0 oh-
+: 28 4 0 oh
+E

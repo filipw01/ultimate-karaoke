@@ -1,0 +1,45 @@
+{
+  "about": "The five kinds of notes, line breaks and the usual headers. Pitches are MIDI numbers (60 = C4), as the engine writes them.",
+  "headers": {
+    "TITLE": "All Five Kinds",
+    "ARTIST": "The Test Cats",
+    "LANGUAGE": "English",
+    "GENRE": "Nonsense",
+    "YEAR": "2026",
+    "EDITION": "Fixtures",
+    "CREATOR": "Nobody",
+    "COMMENT": "Invented for tests: no real song",
+    "MP3": "All Five Kinds.mp3",
+    "BPM": "300",
+    "GAP": "1500"
+  },
+  "read": {
+    "title": "All Five Kinds",
+    "artist": "The Test Cats",
+    "language": "English",
+    "genre": "Nonsense",
+    "year": 2026,
+    "edition": "Fixtures",
+    "creator": "Nobody",
+    "comment": "Invented for tests: no real song",
+    "audioFile": "All Five Kinds.mp3",
+    "bpm": 300,
+    "gapMs": 1500
+  },
+  "midiShift": 0,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 60, "syllable": "Plain " },
+        { "type": "golden", "startBeat": 4, "duration": 4, "pitch": 62, "syllable": "gol" },
+        { "type": "golden", "startBeat": 8, "duration": 4, "pitch": 64, "syllable": "den " },
+        { "type": "break", "startBeat": 14 },
+        { "type": "rap", "startBeat": 16, "duration": 2, "pitch": 60, "syllable": "rap " },
+        { "type": "rapGolden", "startBeat": 18, "duration": 4, "pitch": 60, "syllable": "shout" },
+        { "type": "break", "startBeat": 24 },
+        { "type": "freestyle", "startBeat": 26, "duration": 8, "pitch": 60, "syllable": "free" }
+      ]
+    }
+  ]
+}

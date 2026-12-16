@@ -1,0 +1,37 @@
+{
+  "about": "Text after the final E is not part of the song.",
+  "headers": {
+    "TITLE": "The End",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "The End",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Done" }
+      ]
+    }
+  ],
+  "differs": {
+    "typescript": {
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Done" },
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "not " }
+          ]
+        }
+      ]
+    }
+  }
+}

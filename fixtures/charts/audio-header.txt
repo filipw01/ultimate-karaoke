@@ -1,0 +1,12 @@
+#TITLE:Loud And Clear
+#ARTIST:The Test Cats
+#AUDIO:Loud And Clear.ogg
+#VOCALS:Loud And Clear [VOC].ogg
+#INSTRUMENTAL:Loud And Clear [INSTR].ogg
+#COVER:Loud And Clear [CO].jpg
+#BACKGROUND:Loud And Clear [BG].jpg
+#BPM:280
+#GAP:800
+: 0 8 5 Hum
+: 8 4 5 ming
+E

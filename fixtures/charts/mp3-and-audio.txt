@@ -1,0 +1,8 @@
+#TITLE:Twice The File
+#ARTIST:The Test Cats
+#AUDIO:new.ogg
+#MP3:old.mp3
+#BPM:300
+#GAP:0
+: 0 4 0 Twice
+E

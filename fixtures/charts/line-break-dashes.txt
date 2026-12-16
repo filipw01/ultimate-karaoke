@@ -1,0 +1,10 @@
+#TITLE:Dashes
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+: 0 4 0 One 
+- 6
+: 8 4 0 two 
+---
+: 18 4 0 three
+E

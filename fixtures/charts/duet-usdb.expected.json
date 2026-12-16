@@ -1,0 +1,52 @@
+{
+  "about": "The same duet as USDB has it: the singers only in the key-value form of #VIDEO.",
+  "headers": {
+    "TITLE": "Two Of Us Cats [DUET]",
+    "ARTIST": "The Test Cats",
+    "MP3": "Two Of Us Cats.mp3",
+    "BPM": "300",
+    "GAP": "1000",
+    "VIDEO": "v=aBcDeFgHiJ0,co=cats.jpg,p1=Anna,p2=Ben"
+  },
+  "read": {
+    "title": "Two Of Us Cats [DUET]",
+    "artist": "The Test Cats",
+    "audioFile": "Two Of Us Cats.mp3",
+    "bpm": 300,
+    "gapMs": 1000,
+    "youtubeId": "aBcDeFgHiJ0",
+    "singers": { "p1": "Anna", "p2": "Ben" }
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": 1,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Who " },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 2, "syllable": "goes" },
+        { "type": "break", "startBeat": 10 },
+        { "type": "normal", "startBeat": 12, "duration": 4, "pitch": 4, "syllable": "we " },
+        { "type": "normal", "startBeat": 16, "duration": 8, "pitch": 5, "syllable": "do" }
+      ]
+    },
+    {
+      "singer": 2,
+      "elements": [
+        { "type": "normal", "startBeat": 6, "duration": 4, "pitch": 7, "syllable": "me" },
+        { "type": "break", "startBeat": 11 },
+        { "type": "normal", "startBeat": 12, "duration": 4, "pitch": 4, "syllable": "we " },
+        { "type": "normal", "startBeat": 16, "duration": 8, "pitch": 9, "syllable": "do" }
+      ]
+    }
+  ],
+  "merged": [
+    { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Who ", "singer": 1 },
+    { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 2, "syllable": "goes", "singer": 1 },
+    { "type": "normal", "startBeat": 6, "duration": 4, "pitch": 7, "syllable": "me", "singer": 2 },
+    { "type": "break", "startBeat": 10, "singer": 1 },
+    { "type": "break", "startBeat": 11, "singer": 2 },
+    { "type": "normal", "startBeat": 12, "duration": 4, "pitch": 4, "syllable": "we ", "singer": "both" },
+    { "type": "normal", "startBeat": 16, "duration": 8, "pitch": 5, "syllable": "do", "singer": 1 },
+    { "type": "normal", "startBeat": 16, "duration": 8, "pitch": 9, "syllable": "do", "singer": 2 }
+  ]
+}

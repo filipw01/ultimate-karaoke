@@ -1,0 +1,8 @@
+#TITLE:Lost For Words
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+: 0 4 0 Mm
+: 4 4 0
+: 8 4 0 
+E

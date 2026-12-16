@@ -1,0 +1,28 @@
+{
+  "about": "#RELATIVE:yes, an old way to count beats from the line before. No parser supports it: the numbers are read as they are.",
+  "headers": {
+    "TITLE": "Count Again",
+    "ARTIST": "The Test Cats",
+    "RELATIVE": "yes",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Count Again",
+    "artist": "The Test Cats",
+    "relative": true,
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
+        { "type": "break", "startBeat": 6, "endBeat": 8 },
+        { "type": "normal", "startBeat": 10, "duration": 4, "pitch": 0, "syllable": "two" }
+      ]
+    }
+  ]
+}

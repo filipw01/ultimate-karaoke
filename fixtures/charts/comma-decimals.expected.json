@@ -1,0 +1,35 @@
+{
+  "about": "Numbers with a decimal comma: #BPM, #GAP, #VIDEOGAP, #START. The headers keep the text as written.",
+  "headers": {
+    "TITLE": "Three And A Half",
+    "ARTIST": "The Test Cats",
+    "MP3": "Three And A Half.mp3",
+    "VIDEO": "Three And A Half.mp4",
+    "VIDEOGAP": "-1,25",
+    "BPM": "300,5",
+    "GAP": "1250,5",
+    "START": "2,5",
+    "END": "90000"
+  },
+  "read": {
+    "title": "Three And A Half",
+    "artist": "The Test Cats",
+    "audioFile": "Three And A Half.mp3",
+    "videoFile": "Three And A Half.mp4",
+    "videoGapSec": -1.25,
+    "bpm": 300.5,
+    "gapMs": 1250.5,
+    "startSec": 2.5,
+    "endMs": 90000
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Half " },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 2, "syllable": "past" }
+      ]
+    }
+  ]
+}

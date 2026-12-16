@@ -1,0 +1,30 @@
+{
+  "about": "Line breaks with one number, with two (end of the line, start of the next) and without a space.",
+  "headers": {
+    "TITLE": "Count The Lines",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Count The Lines",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
+        { "type": "break", "startBeat": 6 },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "two " },
+        { "type": "break", "startBeat": 14, "endBeat": 16 },
+        { "type": "normal", "startBeat": 18, "duration": 4, "pitch": 0, "syllable": "three " },
+        { "type": "break", "startBeat": 24 },
+        { "type": "normal", "startBeat": 26, "duration": 4, "pitch": 0, "syllable": "four" }
+      ]
+    }
+  ]
+}

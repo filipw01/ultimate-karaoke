@@ -1,0 +1,44 @@
+{
+  "about": "Both name headers, with different names.",
+  "headers": {
+    "TITLE": "Renamed",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0",
+    "P1": "Anna",
+    "P2": "Ben",
+    "DUETSINGERP1": "Old One",
+    "DUETSINGERP2": "Old Two"
+  },
+  "read": {
+    "title": "Renamed",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0,
+    "singers": { "p1": "Anna", "p2": "Ben" }
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": 1,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hi " }
+      ]
+    },
+    {
+      "singer": 2,
+      "elements": [
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho " }
+      ]
+    }
+  ],
+  "merged": [
+    { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Hi ", "singer": 1 },
+    { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho ", "singer": 2 }
+  ],
+  "differs": {
+    "dj": {
+      "read.singers": { "p1": "Old One", "p2": "Old Two" }
+    }
+  }
+}

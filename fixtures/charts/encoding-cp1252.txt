@@ -1,0 +1,8 @@
+#TITLE:Café Straße
+#ARTIST:Señor Cats
+#BPM:300
+#GAP:0
+: 0 4 0 Über 
+: 4 4 0 l’é
+: 8 4 0 té
+E

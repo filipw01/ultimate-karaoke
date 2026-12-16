@@ -1,0 +1,32 @@
+{
+  "about": "#TAGS with empty and repeated entries, odd spaces, and a draft in lower case.",
+  "headers": {
+    "TITLE": "Untidy Cats",
+    "ARTIST": "The Test Cats",
+    "TAGS": "party ,, Love   Songs,draft, Party ,Drafty",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Untidy Cats",
+    "artist": "The Test Cats",
+    "tags": ["party", "Love Songs", "Drafty"],
+    "draft": true,
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Mess" }
+      ]
+    }
+  ],
+  "differs": {
+    "dj": {
+      "read.tags": ["party", "Love   Songs", "Party", "Drafty"]
+    }
+  }
+}

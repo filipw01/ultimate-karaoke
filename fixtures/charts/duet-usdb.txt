@@ -1,0 +1,18 @@
+#TITLE:Two Of Us Cats [DUET]
+#ARTIST:The Test Cats
+#MP3:Two Of Us Cats.mp3
+#BPM:300
+#GAP:1000
+#VIDEO:v=aBcDeFgHiJ0,co=cats.jpg,p1=Anna,p2=Ben
+P1
+: 0 4 0 Who 
+: 4 4 2 goes
+- 10
+: 12 4 4 we 
+: 16 8 5 do
+P2
+: 6 4 7 me
+- 11
+: 12 4 4 we 
+: 16 8 9 do
+E

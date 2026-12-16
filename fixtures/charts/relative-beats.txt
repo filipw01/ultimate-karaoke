@@ -1,0 +1,9 @@
+#TITLE:Count Again
+#ARTIST:The Test Cats
+#RELATIVE:yes
+#BPM:300
+#GAP:0
+: 0 4 0 One 
+- 6 8
+: 10 4 0 two
+E

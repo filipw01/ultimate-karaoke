@@ -1,0 +1,26 @@
+{
+  "about": "Blank lines between the notes are skipped.",
+  "headers": {
+    "TITLE": "Room To Breathe",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Room To Breathe",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "In " },
+        { "type": "break", "startBeat": 6 },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "out" }
+      ]
+    }
+  ]
+}

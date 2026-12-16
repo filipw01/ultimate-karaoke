@@ -1,0 +1,7 @@
+#TITLE:Far Away Picture
+#ARTIST:The Test Cats
+#VIDEO:https://www.youtube.com/watch?v=aBcDeFgHiJ0
+#BPM:300
+#GAP:0
+: 0 4 0 Look
+E

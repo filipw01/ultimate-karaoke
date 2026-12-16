@@ -1,0 +1,32 @@
+{
+  "about": "#VIDEO is a YouTube link.",
+  "headers": {
+    "TITLE": "Far Away Picture",
+    "ARTIST": "The Test Cats",
+    "VIDEO": "https://www.youtube.com/watch?v=aBcDeFgHiJ0",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Far Away Picture",
+    "artist": "The Test Cats",
+    "youtubeId": "aBcDeFgHiJ0",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Look" }
+      ]
+    }
+  ],
+  "differs": {
+    "python": {
+      "read.videoFile": "https://www.youtube.com/watch?v=aBcDeFgHiJ0",
+      "read.youtubeId": null
+    }
+  }
+}

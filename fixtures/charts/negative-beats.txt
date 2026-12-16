@@ -1,0 +1,13 @@
+#TITLE:Before The Start
+#ARTIST:The Test Cats
+#MP3:Before The Start.mp3
+#BPM:240
+#GAP:20000
+: -48 6 -3 Ear
+: -40 6 0 ly 
+- -30
+: -24 8 2 bird
+- -4
+: 0 4 4 on 
+: 4 4 5 time
+E

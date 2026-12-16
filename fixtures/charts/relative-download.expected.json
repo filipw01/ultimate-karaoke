@@ -1,0 +1,47 @@
+{
+  "about": "The form the app exports and USDB has: pitches relative to C4 = 0, CRLF, known headers in USDB's order, no blank lines.",
+  "headers": {
+    "ARTIST": "The Test Cats",
+    "TITLE": "Ready To Go",
+    "MP3": "Ready To Go.mp3",
+    "VOCALS": "Ready To Go [VOC].mp3",
+    "CREATOR": "Nobody",
+    "COVER": "Ready To Go [CO].jpg",
+    "YEAR": "2026",
+    "LANGUAGE": "English, German",
+    "BPM": "612.35",
+    "GAP": "8120",
+    "VIDEO": "Ready To Go.mp4",
+    "VIDEOGAP": "1.5",
+    "TAGS": "Christmas"
+  },
+  "read": {
+    "title": "Ready To Go",
+    "artist": "The Test Cats",
+    "audioFile": "Ready To Go.mp3",
+    "vocalsFile": "Ready To Go [VOC].mp3",
+    "creator": "Nobody",
+    "coverFile": "Ready To Go [CO].jpg",
+    "year": 2026,
+    "language": "English, German",
+    "bpm": 612.35,
+    "gapMs": 8120,
+    "videoFile": "Ready To Go.mp4",
+    "videoGapSec": 1.5,
+    "tags": ["Christmas"]
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 12, "pitch": 0, "syllable": "Don’t " },
+        { "type": "normal", "startBeat": 14, "duration": 10, "pitch": -2, "syllable": "wel" },
+        { "type": "normal", "startBeat": 26, "duration": 8, "pitch": 3, "syllable": "come " },
+        { "type": "break", "startBeat": 40 },
+        { "type": "golden", "startBeat": 44, "duration": 20, "pitch": 7, "syllable": "me" },
+        { "type": "normal", "startBeat": 64, "duration": 6, "pitch": 5, "syllable": "~" }
+      ]
+    }
+  ]
+}

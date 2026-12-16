@@ -1,0 +1,42 @@
+{
+  "about": "Windows-1252, as older Windows programs write it: not valid UTF-8.",
+  "headers": {
+    "TITLE": "Café Straße",
+    "ARTIST": "Señor Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Café Straße",
+    "artist": "Señor Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Über " },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "l’é" },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "té" }
+      ]
+    }
+  ],
+  "differs": {
+    "dj": {
+      "read.title": "Caf� Stra�e",
+      "read.artist": "Se�or Cats",
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "�ber " },
+            { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "l��" },
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "t�" }
+          ]
+        }
+      ]
+    }
+  }
+}

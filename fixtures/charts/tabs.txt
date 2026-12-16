@@ -1,0 +1,7 @@
+#TITLE:Tab By Tab
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+:	0	4	0 Tab
+:	4	4	0	by
+E

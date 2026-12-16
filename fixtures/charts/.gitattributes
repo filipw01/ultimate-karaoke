@@ -1,0 +1,2 @@
+# The bytes of these charts are the test: line endings and encodings must not be converted.
+*.txt -text

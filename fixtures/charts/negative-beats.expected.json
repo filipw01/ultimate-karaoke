@@ -1,0 +1,32 @@
+{
+  "about": "Notes before GAP have negative beats; so can a line break. Pitches are relative (0 = C4) and some are below it.",
+  "headers": {
+    "TITLE": "Before The Start",
+    "ARTIST": "The Test Cats",
+    "MP3": "Before The Start.mp3",
+    "BPM": "240",
+    "GAP": "20000"
+  },
+  "read": {
+    "title": "Before The Start",
+    "artist": "The Test Cats",
+    "audioFile": "Before The Start.mp3",
+    "bpm": 240,
+    "gapMs": 20000
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": -48, "duration": 6, "pitch": -3, "syllable": "Ear" },
+        { "type": "normal", "startBeat": -40, "duration": 6, "pitch": 0, "syllable": "ly " },
+        { "type": "break", "startBeat": -30 },
+        { "type": "normal", "startBeat": -24, "duration": 8, "pitch": 2, "syllable": "bird" },
+        { "type": "break", "startBeat": -4 },
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 4, "syllable": "on " },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 5, "syllable": "time" }
+      ]
+    }
+  ]
+}

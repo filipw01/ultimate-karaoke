@@ -1,0 +1,20 @@
+#ARTIST:The Test Cats
+#TITLE:Ready To Go
+#MP3:Ready To Go.mp3
+#VOCALS:Ready To Go [VOC].mp3
+#CREATOR:Nobody
+#COVER:Ready To Go [CO].jpg
+#YEAR:2026
+#LANGUAGE:English, German
+#BPM:612.35
+#GAP:8120
+#VIDEO:Ready To Go.mp4
+#VIDEOGAP:1.5
+#TAGS:Christmas
+: 0 12 0 Don’t 
+: 14 10 -2 wel
+: 26 8 3 come 
+- 40
+* 44 20 7 me
+: 64 6 5 ~
+E

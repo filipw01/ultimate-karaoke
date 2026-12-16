@@ -1,0 +1,8 @@
+#TITLE:Squeezed
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+:0 4 0 Squ
+*4 4 0 eeze
+: 8 4 0 d
+E

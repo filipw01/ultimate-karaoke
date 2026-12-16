@@ -1,0 +1,7 @@
+#TITLE:Borrowed Sound
+#ARTIST:The Test Cats
+#VIDEO:a=aBcDeFgHiJ0,co=cover-12ab.jpg
+#BPM:300
+#GAP:0
+: 0 4 0 Hear
+E

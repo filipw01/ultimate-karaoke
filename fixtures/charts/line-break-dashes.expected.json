@@ -1,0 +1,57 @@
+{
+  "about": "A line of dashes is a separator in the file, not a line break at a beat.",
+  "headers": {
+    "TITLE": "Dashes",
+    "ARTIST": "The Test Cats",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Dashes",
+    "artist": "The Test Cats",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
+        { "type": "break", "startBeat": 6 },
+        { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "two " },
+        { "type": "normal", "startBeat": 18, "duration": 4, "pitch": 0, "syllable": "three" }
+      ]
+    }
+  ],
+  "differs": {
+    "typescript": {
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
+            { "type": "break", "startBeat": 6 },
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "two " },
+            { "type": "break", "startBeat": 0 },
+            { "type": "normal", "startBeat": 18, "duration": 4, "pitch": 0, "syllable": "three" }
+          ]
+        }
+      ]
+    },
+    "dj": {
+      "tracks": [
+        {
+          "singer": null,
+          "elements": [
+            { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "One " },
+            { "type": "break", "startBeat": 6 },
+            { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "two " },
+            { "type": "break", "startBeat": 6 },
+            { "type": "normal", "startBeat": 18, "duration": 4, "pitch": 0, "syllable": "three" }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+#TITLE:Renamed
+#ARTIST:The Test Cats
+#BPM:300
+#GAP:0
+#P1:Anna
+#P2:Ben
+#DUETSINGERP1:Old One
+#DUETSINGERP2:Old Two
+P1
+: 0 4 0 Hi 
+P2
+: 8 4 0 ho 
+E

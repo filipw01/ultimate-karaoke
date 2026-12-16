@@ -1,0 +1,32 @@
+{
+  "about": "#VIDEO is a file; #YOUTUBE gives the link next to it.",
+  "headers": {
+    "TITLE": "Moving Picture",
+    "ARTIST": "The Test Cats",
+    "MP3": "Moving Picture.mp3",
+    "VIDEO": "Moving Picture.mp4",
+    "VIDEOGAP": "2.5",
+    "YOUTUBE": "aBcDeFgHiJ0",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Moving Picture",
+    "artist": "The Test Cats",
+    "audioFile": "Moving Picture.mp3",
+    "videoFile": "Moving Picture.mp4",
+    "videoGapSec": 2.5,
+    "youtubeId": "aBcDeFgHiJ0",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Look" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "about": "The same chart with CR only (classic Mac OS).",
+  "headers": {
+    "TITLE": "Line Ends",
+    "ARTIST": "The Test Cats",
+    "MP3": "Line Ends.mp3",
+    "BPM": "300",
+    "GAP": "500"
+  },
+  "read": {
+    "title": "Line Ends",
+    "artist": "The Test Cats",
+    "audioFile": "Line Ends.mp3",
+    "bpm": 300,
+    "gapMs": 500
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Car" },
+        { "type": "normal", "startBeat": 4, "duration": 4, "pitch": 0, "syllable": "riage " },
+        { "type": "break", "startBeat": 10 },
+        { "type": "normal", "startBeat": 12, "duration": 4, "pitch": 0, "syllable": "re" },
+        { "type": "normal", "startBeat": 16, "duration": 4, "pitch": 0, "syllable": "turn" }
+      ]
+    }
+  ],
+  "differs": {
+    "dj": {
+      "readable": false
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "about": "Both #AUDIO and #MP3, with different files.",
+  "headers": {
+    "TITLE": "Twice The File",
+    "ARTIST": "The Test Cats",
+    "AUDIO": "new.ogg",
+    "MP3": "old.mp3",
+    "BPM": "300",
+    "GAP": "0"
+  },
+  "read": {
+    "title": "Twice The File",
+    "artist": "The Test Cats",
+    "audioFile": "new.ogg",
+    "bpm": 300,
+    "gapMs": 0
+  },
+  "midiShift": 60,
+  "tracks": [
+    {
+      "singer": null,
+      "elements": [
+        { "type": "normal", "startBeat": 0, "duration": 4, "pitch": 0, "syllable": "Twice" }
+      ]
+    }
+  ],
+  "differs": {
+    "dj": {
+      "read.audioFile": "old.mp3"
+    }
+  }
+}
