@@ -14,6 +14,7 @@ npm test        # Node's test runner
 | `@uk/engine-client` | The engine's HTTP API: typed requests and answers, event streams, polling |
 | `@uk/editor-model` | The chart editor without its view: the state, every command as a pure function, undo, the key map, opening, saving and the text view. No DOM, no audio, no network |
 | `@uk/editor-view` | The editor's canvas (piano roll) without a framework: where things are, what is under the pointer, what a drag does, drawing a frame. No clock, no audio |
+| `@uk/game-view` | The singers' screen: start view, "get ready", countdown, lanes and lyrics, scores. The Rust core computes, this draws. No clock, no audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
 app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vite's template. Node needs version 26.
@@ -115,3 +116,86 @@ jump `showPlayhead`. No keys but Escape while `stage.gesture` is there. What ans
 `changeEditor`. Save when no gesture is going on.
 
 The bar below the canvas is HTML: `barHandle`, `scrollToBar`, `barMarks` and `barPlace` give the places on it.
+
+## `@uk/game-view`
+
+```ts
+const painter = createPainter(canvas.getContext('2d'), theme);
+const screen = createScreen();
+channel.onmessage = message => { receive(screen, message); changed = true; };
+const onFrame = () => {
+  const now = coreClock();                       // performance.now(), moved to the core's clock
+  if (changed || isMoving(screen, now)) drawScreen(painter, screen, around, now);
+  changed = false;
+  requestAnimationFrame(onFrame);
+};
+```
+
+Look at it: `npm run demo -w game-view`, then open `packages/game-view/local/demo.html` in a browser as a file. Two fixtures
+play through all screens with made-up singers. `demo/fake-core.ts` sends what the core has to send.
+
+### What the core sends
+
+JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, notes, states and modes are the types of
+`crates/uk-core` (`test/core.test.ts` compares them with the Rust source).
+
+| Message | When | What |
+|---|---|---|
+| `settings` | at first, and when one changes | `noteBarStyle`, `hideGridLines`, `reduceEffects` |
+| `display` | at first; players, microphones or songbook change | `number`, `players` with a microphone, `songbook` (`qr` as rows of booleans with the white edge, `pin`) or `null`, `windowHint` |
+| `song` | a song is loaded, and again before every round | `title`, `artist`, `bpm`, `gapMs`, `timeline`, `voices`, `lanes` (who sings here, which voice, `micDelayMs`) |
+| `mode` | it changes | `mode` |
+| `stage` | state, countdown or video changes | `state`, `countdown` (3, 2, 1), `hasVideo` |
+| **`tick`** | 20 to 60 times a second while playing; once on pause and continue | `atCoreSec`, `displaySec`, `clockSec`, `speed`, `running`, `scores`, `levels`, `beats` |
+| `phrase` | a lane's phrase ended with a rating from 6 up, or full | `lane`, `atSec`, `rating`, `full` |
+| `score` | before `stage` says `Score` | `atCoreSec`, `rows` (with `possibleScore` and `place`), `stoppedAtSec`, `speed` |
+| `syncTest` | it starts, its latency changes, it ends | `running`, `firstClickCoreSec`, `latencyMs` |
+
+A tick for two players has about 200 bytes:
+
+```json
+{"type":"tick","atCoreSec":812.402,"displaySec":63.118,"clockSec":63.198,"speed":1,"running":true,
+ "scores":[4120,3890],"levels":[0.62,0.4],"beats":[0,395,1,7,1,394,0,4.2]}
+```
+
+- `beats` has four numbers per beat judged since the last tick: lane, beat, 1 or 0, row pitch. From `PitchTick`: leave out
+  `beat` -1. Between two ticks of the view no beat may get lost, however often the core scores.
+- **A display that opens late** gets everything once: `settings`, `display`, `song`, `mode`, `stage`, then a `tick` with all
+  beats so far. The first tick after `song` is drawn settled, without flares.
+- Between ticks the view goes on by itself from `atCoreSec`, for half a second at most. It also works out each singer's
+  beat (`displaySec` minus `micDelayMs`, as `sung_beat_at`), so the fill glides.
+- **Order for a round**: `song`, `stage` with `Playing`, `tick`. A jump inside a song: `song` again, then a `tick` with
+  what still counts.
+- The core counts the 3-2-1. In Ultrastar DJ the display did and told the core when it was over.
+- A single singer of a duet sings the merged track. Send it as one more entry of `voices`, only to the display with that singer.
+- In the speed round the core changes `speed` in the ticks; the view has nothing to do for it.
+
+### What the app gives (`Surroundings`)
+
+- The canvas in CSS pixels, and `scale`, the device pixels for each. The canvas itself has `width × scale` pixels.
+- `t(key)`: the raw text of a language file. Keys: `display.*` (not `window_title`) and `rating.*`.
+- The pictures, loaded: the app's logo, the song's cover, the cover from `blurPicture`, the song's background.
+- **The fonts first**: wait for `document.fonts.load` of the theme's font in weights 600 and 700 before the first `song`.
+  Then call `warmUp` on "get ready", after a change of size too, and draw again.
+- `showPlayhead`: a line at the song's beat. Off in Ultrastar DJ since its commit 43a96a2.
+
+While a video plays the canvas is transparent but for what is drawn. `hasVideo` turns true with the first frame of the
+video, so the picture stays until then.
+
+### Different from Ultrastar DJ
+
+- A line of lyrics is drawn in one piece and swept by width, so Hindi, Arabic and others keep their joined letters. Scripts
+  read from the right are swept from the right. A line too long for the screen gets smaller.
+- The word for a phrase also shows in an empty lane: after the last phrase, and before a pause of more than three seconds.
+  DJ's lane empties 0.1 seconds after the phrase, and the word with it.
+- The stars of a full phrase fly from other places (C#'s random numbers are not repeated). The cup is drawn here, not taken
+  from an icon font.
+- Windows below 1200 × 720 get smaller start, "get ready" and score screens, where DJ cuts them off.
+- The glows are pictures made once for each colour and size, in 15 steps for a flare.
+
+### Speed
+
+1920 × 1080 in WebKitGTK 2.54 (an invisible KWin session, as in spike S5), on a RX 9070 and on an integrated Radeon 610M, the
+same on both: 60.0 frames a second with two and with four players and all effects, no frame over 25 ms in a minute. Our code
+takes 0.5 ms a frame on average and 2 ms at most with four players. The frames were counted in the page, over a moving
+background, not over a video.

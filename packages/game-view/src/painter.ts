@@ -260,7 +260,7 @@ export function drawGlow(painter: Painter, glow: Glow, x: number, y: number, wid
 export function makeImages(painter: Painter): void {
   for (const glow of painter.glows) if (glow.alpha > 0 && glow.blur > 0) glow.image ??= makeGlow(painter, glow);
   const { stars, players } = painter;
-  for (const star of [...Object.values(stars), ...Object.values(players).map(p => p.star)]) star.image ??= makeStar(painter, star);
+  for (const star of [...Object.values(stars), ...Object.values(players).flatMap(p => [p.star, p.showerStar])]) star.image ??= makeStar(painter, star);
 }
 
 // ──── Stars ────
