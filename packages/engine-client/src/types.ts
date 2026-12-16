@@ -36,6 +36,7 @@ export interface SetupStatus extends Record<SetupStep, boolean> {
   ready: boolean;
 }
 
+/** "error" is about one step; the others go on. "complete" is the last event. */
 export type SetupEvent =
   | { type: 'progress' | 'done' | 'error'; step: SetupStep | ''; message: string; percent?: number }
   | { type: 'complete' };
@@ -298,12 +299,69 @@ export interface RemainingAudio extends Ok {
 
 export type QueueState = 'waiting' | 'downloading' | 'separating' | 'lyrics' | 'generating' | 'ready' | 'failed';
 
-export type GenerationStep = 'tempo' | 'pitch' | 'align' | 'notes' | 'write';
+/** The steps of a song, in the order they run. What each one works on: creator/backend/services/pipeline_steps.py. */
+export type ProcessingStep = 'download' | 'separate' | 'lyrics' | 'tempo' | 'pitch' | 'align' | 'notes' | 'write';
 
 export interface GenerationProgress {
-  step: GenerationStep;
+  /** One of the five from "tempo" on; in the queue also "separate". */
+  step: ProcessingStep;
   /** Null while the step can't count. */
   percent: number | null;
+}
+
+/** What a song can choose for each step. */
+export interface StepSettings {
+  download: { url: string };
+  separate: { engine: SeparationEngine };
+  lyrics: {
+    /** "text": the ones in `text`. */
+    source: 'lrclib' | 'whisper' | 'youtube' | 'text';
+    /** For "whisper". */
+    model: 'fast' | 'balanced' | 'large-v3';
+    text: string;
+    /** `text` is already split into syllables. */
+    hyphenated: boolean;
+    language: string;
+    language2: string;
+  };
+  tempo: {};
+  pitch: { engine: 'fcpe' | 'pyin' };
+  /** "legacy": with Whisper's word times. */
+  align: { engine: 'ctc' | 'legacy' | 'energy' };
+  notes: { engine: 'game' | 'fcpe'; melisma: boolean; hold_notes: boolean; trim_consonants: boolean };
+  write: {};
+}
+
+/** A song's own settings; a step or setting that isn't there has its default. */
+export type SongStepSettings = { [S in ProcessingStep]?: Partial<StepSettings[S]> };
+
+/** Changes of them; null goes back to the default. */
+export type StepSettingsChanges = {
+  [S in ProcessingStep]?: { [K in keyof StepSettings[S]]?: StepSettings[S][K] | null };
+};
+
+/** One step of a queued song: what it ran with, or will run with while it waits. */
+export type QueueStep = {
+  [S in ProcessingStep]: {
+    step: S;
+    /** "waiting": not run yet, or to run again. */
+    state: 'waiting' | 'running' | 'done' | 'failed';
+    /** Without the `text` of lyrics. */
+    settings: Partial<StepSettings[S]>;
+    /** The last run took its output from before. */
+    reused: boolean;
+    /** How long it took. */
+    seconds: number | null;
+    error: string | null;
+    /** The last log lines of a failed step. */
+    log?: string[];
+  };
+}[ProcessingStep];
+
+export interface Queue {
+  items: QueueItem[];
+  /** The worker stops after the step that is running. A restart of the engine ends the pause. */
+  paused: boolean;
 }
 
 export interface QueueItem extends TagsAndDraft {
@@ -311,14 +369,41 @@ export interface QueueItem extends TagsAndDraft {
   filename: string;
   /** Unix seconds. */
   added: number;
+  /** When it was queued again. */
+  queued?: number;
   state: QueueState;
   error?: string;
+  /** All eight, in order. */
+  steps: QueueStep[];
+  /** The steps a retry still has to run. */
+  rerun?: ProcessingStep[];
   artist: string | null;
   title: string | null;
   alignment: string | null;
   progress: GenerationProgress | null;
   /** The chart in the songs folder. */
   song_path: string | null;
+}
+
+export interface RetryRequest {
+  /** Where to start; without it at the step that failed. What depends on it or on a changed setting runs again too. */
+  from_step?: ProcessingStep;
+  settings?: StepSettingsChanges;
+  /** Yes, a chart that is marked done (no draft) may be replaced; else the status is 409. */
+  replace_done?: boolean;
+}
+
+export interface RetryPlan {
+  rerun: ProcessingStep[];
+  reused: ProcessingStep[];
+  /** The song's own settings with the changes. */
+  settings: SongStepSettings;
+}
+
+export interface RetriedSongs {
+  queued: ({ id: string } & RetryPlan)[];
+  /** The songs that can't be retried, and why. */
+  refused: { id: string; status: number; detail: string }[];
 }
 
 // ─── Vocals ────────────────────────────────────
@@ -331,7 +416,8 @@ export interface ExtractedVocals extends Ok {
 }
 
 export interface ExtractionEvent {
-  phase: 'loading' | 'separating' | 'heartbeat' | 'done' | 'error' | 'cancelled';
+  /** "downloading": the RoFormer model, the first time. "done", "error" and "cancelled" are the last ones. */
+  phase: 'loading' | 'downloading' | 'separating' | 'heartbeat' | 'done' | 'error' | 'cancelled';
   message: string;
   elapsed?: number;
   percent?: number;

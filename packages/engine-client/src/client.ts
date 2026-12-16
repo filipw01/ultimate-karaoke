@@ -1,4 +1,4 @@
-import { abortError, createRequest, form } from './http.ts';
+import { abortError, createRequest, EngineError, form, wait } from './http.ts';
 import type { EngineOptions } from './http.ts';
 import { openStream } from './streams.ts';
 import type { StopStream } from './streams.ts';
@@ -8,6 +8,9 @@ export interface ClientOptions extends EngineOptions {
   /** How often `pollGenerate` asks. Default 1000. */
   pollIntervalMs?: number;
 }
+
+/** `pollGenerate` gives up after this many questions without an answer. */
+const MAX_LOST_POLLS = 5;
 
 /** What the engine knows of a finished generation, as `pollGenerate` gives it. */
 export type GenerationDone = T.FinishedGeneration & { type: 'done' };
@@ -37,8 +40,8 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
   function youTubeStream<Done extends { phase: 'done' }>(path: string, onEvent: (event: T.YouTubeEvent<Done>) => void) {
     return openStream<T.YouTubeEvent<Done>>(`${baseUrl}${path}`, {
       onEvent,
-      lost: lostConnection,
       isLast: (event) => event.phase === 'done' || event.phase === 'error',
+      lost: lostConnection,
     });
   }
 
@@ -57,9 +60,13 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
 
     checkSetupStatus: () => request<T.SetupStatus>('GET', '/setup/status', { silent: true }),
 
-    /** Installs what is missing. Call the returned function on "complete", or the end of the stream gives an error event. */
+    /** Downloads what is missing, one step after another. */
     streamSetupDownload: (onEvent: (event: T.SetupEvent) => void): StopStream =>
-      openStream(`${baseUrl}/setup/download`, { onEvent, lost: { type: 'error', step: '', message: 'Connection lost' } }),
+      openStream(`${baseUrl}/setup/download`, {
+        onEvent,
+        isLast: ({ type }) => type === 'complete',
+        lost: { type: 'error', step: '', message: 'Connection lost' },
+      }),
 
     // ─── Sessions ──────────────────────────────────
     listSessions: () => request<T.Ok & { sessions: T.SessionRow[] }>('GET', '/sessions'),
@@ -141,8 +148,32 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
       request<T.RemainingAudio>('DELETE', `/delete-audio/${sessionId}/${type}`),
 
     // ─── Processing queue ──────────────────────────
-    // OPEN: the endpoints of docs/plan.md §6.4 go here once the engine has them. They are listed in the README.
-    getProcessingQueue: () => request<{ items: T.QueueItem[] }>('GET', '/processing-queue', { silent: true }),
+    getProcessingQueue: () => request<T.Queue>('GET', '/processing-queue', { silent: true }),
+
+    /** Stops the queue after the step that is running now, or lets it go on. */
+    pauseQueue: (paused: boolean) =>
+      request<{ paused: boolean }>('POST', `/processing-queue/${paused ? 'pause' : 'resume'}`),
+
+    /** Takes a song out of the queue; the song stays. Status 409 while it is being processed. */
+    removeQueuedSong: (sessionId: string) => request<T.Ok>('DELETE', `/processing-queue/${sessionId}`),
+
+    /** What a retry would run again and what it would keep. Changes nothing. */
+    planQueueRetry: (sessionId: string, retry: T.RetryRequest) =>
+      request<T.RetryPlan>('POST', `/processing-queue/${sessionId}/retry`, { body: { ...retry, dry_run: true }, silent: true }),
+
+    /** Queues a song again. The chart it has is kept as a backup. `artist` and `title` for a song that had none. Status 409
+     * if it is in work or its chart is marked done, 400 if it can't be done like this. */
+    retryQueuedSong: (sessionId: string, retry: T.RetryRequest & { artist?: string; title?: string }) =>
+      request<T.RetryPlan>('POST', `/processing-queue/${sessionId}/retry`, { body: retry }),
+
+    /** Queues several songs again in the same way. One that can't be retried doesn't stop the others. */
+    retryQueuedSongs: (sessionIds: readonly string[], retry: T.RetryRequest) =>
+      request<T.RetriedSongs>('POST', '/processing-queue/retry', { body: { ...retry, ids: sessionIds } }),
+
+    /** Generates the chart of a song in the songs folder again, with a backup of the one it has. Starts at the lyrics unless
+     * told otherwise and uses the folder's separated vocals. Status 409 if the chart is marked done. */
+    queueLibraryChart: (folder: string, chart: string, retry: T.RetryRequest = {}) =>
+      request<{ session_id: string } & T.RetryPlan>('POST', '/processing-queue/library', { body: { ...retry, folder, chart } }),
 
     /** Uploads a song and queues it. */
     queueSong: (file: File, language: string) =>
@@ -157,13 +188,15 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     extractVocals: (sessionId: string, signal: AbortSignal | null = null) =>
       request<T.ExtractedVocals>('POST', `/extract-vocals/${sessionId}`, { signal }),
 
-    /** "roformer" is better where voices overlap, slow, and downloads its model once. Call the returned function on
-     * "done", "error" and "cancelled", or the end of the stream gives an error event. */
+    /** "roformer" is better where voices overlap, slow, and downloads its model once. */
     streamExtractVocals: (
       sessionId: string, onEvent: (event: T.ExtractionEvent) => void, engine: T.SeparationEngine = 'demucs',
     ): StopStream =>
-      openStream(`${baseUrl}/extract-vocals-stream/${sessionId}?engine=${encodeURIComponent(engine)}`,
-        { onEvent, lost: lostConnection }),
+      openStream<T.ExtractionEvent>(`${baseUrl}/extract-vocals-stream/${sessionId}?engine=${encodeURIComponent(engine)}`, {
+        onEvent,
+        isLast: ({ phase }) => phase === 'done' || phase === 'error' || phase === 'cancelled',
+        lost: lostConnection,
+      }),
 
     /** Asks for the end of the separation; doesn't fail. */
     cancelExtractVocals: (sessionId: string) => cancel(`/cancel-extract/${sessionId}`),
@@ -227,42 +260,41 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     transcribeAudio: (
       sessionId: string, language = 'en', signal: AbortSignal | null = null, useCleaned = false, modelPreset = 'balanced',
     ) => new Promise<T.TranscriptionDone>((resolve, reject) => {
+      if (signal?.aborted) throw abortError();
       let url = `${baseUrl}/transcribe-stream/${sessionId}?language=${encodeURIComponent(language)}`;
       if (useCleaned) url += '&use_cleaned=true';
       url += `&model_preset=${encodeURIComponent(modelPreset)}`;
       log?.log(`[API] SSE ${url}`);
       const source = new EventSource(url);
 
-      signal?.addEventListener('abort', () => {
+      const fail = (error: unknown) => {
+        end();
+        reject(error);
+      };
+      const abort = () => fail(abortError());
+      const end = () => {
         source.close();
-        reject(abortError());
-      });
+        signal?.removeEventListener('abort', abort);
+      };
+      signal?.addEventListener('abort', abort);
 
       // Not `openStream`: an unreadable message ends this one
       source.onmessage = (message: MessageEvent<string>) => {
         try {
           const event = JSON.parse(message.data) as T.TranscriptionEvent;
-          log?.log('[API] transcribe SSE:', event);
           if (event.phase === 'done') {
-            source.close();
+            end();
             resolve(event);
           } else if (event.phase === 'error') {
-            source.close();
-            reject(new Error(event.message || 'Transcription failed'));
+            fail(new Error(event.message || 'Transcription failed'));
           } else if (event.phase === 'cancelled') {
-            source.close();
-            reject(abortError());
+            abort();
           }
         } catch (error) {
-          source.close();
-          reject(error);
+          fail(error);
         }
       };
-
-      source.onerror = () => {
-        source.close();
-        reject(new Error('Connection to server lost during transcription'));
-      };
+      source.onerror = () => fail(new Error('Connection to server lost during transcription'));
     }),
 
     /** Asks for the end of the transcription; doesn't fail. */
@@ -305,45 +337,47 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     /** A chart without notes. */
     generateEmptyUltrastar: (sessionId: string) => request<T.EmptyChart>('POST', `/generate/empty/${sessionId}`),
 
-    /** Follows a generation that was started. Call the returned function on "done" and "error", or the end of the stream
-     * gives another error event. */
+    /** Follows a generation that was started. */
     streamGenerate: (sessionId: string, onEvent: (event: T.GenerationEvent) => void): StopStream =>
-      openStream(`${baseUrl}/generate-stream/${sessionId}`,
-        { onEvent, lost: { type: 'error', message: 'Connection lost' } }),
+      openStream(`${baseUrl}/generate-stream/${sessionId}`, {
+        onEvent,
+        isLast: ({ type }) => type === 'done' || type === 'error',
+        lost: { type: 'error', message: 'Connection lost' },
+      }),
 
     startGenerate,
 
     /** Generates the chart and asks for the result until there is one. Rejects with an AbortError when `signal` aborts or
-     * the generation was cancelled; aborting doesn't stop the engine: call `cancelGeneration` too.
-     * A failed request isn't the end: it keeps asking, also when the engine or the session is gone. */
+     * the generation was cancelled; aborting doesn't stop the engine: call `cancelGeneration` too. Rejects with the error of
+     * the request when the session is gone, or when the engine didn't answer a few times in a row. */
     pollGenerate: async (
       sessionId: string,
       onStatus?: ((status: T.SessionStatus, progress: T.GenerationProgress | null) => void) | null,
       signal?: AbortSignal | null,
       useCleaned = false,
-    ) => {
+    ): Promise<GenerationDone> => {
+      if (signal?.aborted) throw abortError();
       await startGenerate(sessionId, useCleaned);
-      return new Promise<GenerationDone>((resolve, reject) => {
-        const interval = setInterval(async () => {
-          if (signal?.aborted) {
-            clearInterval(interval);
-            reject(abortError());
-            return;
-          }
-          try {
-            const data = await request<T.GenerationResult>('GET', `/generate/result/${sessionId}`, { silent: true });
-            onStatus?.(
-              'current_status' in data ? data.current_status : data.status,
-              data.status === 'pending' ? data.progress : null,
-            );
-            if (data.status === 'pending') return;
-            clearInterval(interval);
-            if (data.status === 'ok') resolve({ ...data, type: 'done' });
-            else if (data.status === 'error') reject(new Error(data.message || 'Generation failed'));
-            else reject(abortError());
-          } catch { /* asks again */ }
-        }, pollIntervalMs);
-      });
+      for (let lost = 0; ;) {
+        await wait(pollIntervalMs, signal);
+        if (signal?.aborted) throw abortError();
+        let data: T.GenerationResult;
+        try {
+          data = await request<T.GenerationResult>('GET', `/generate/result/${sessionId}`, { silent: true });
+        } catch (error) {
+          const refused = error instanceof EngineError && error.status < 500;
+          if (refused || ++lost === MAX_LOST_POLLS) throw error;
+          continue;
+        }
+        lost = 0;
+        onStatus?.(
+          'current_status' in data ? data.current_status : data.status,
+          data.status === 'pending' ? data.progress : null,
+        );
+        if (data.status === 'ok') return { ...data, type: 'done' };
+        if (data.status === 'error') throw new Error(data.message || 'Generation failed');
+        if (data.status === 'cancelled') throw abortError();
+      }
     },
 
     getGenerationResult: (sessionId: string) => request<T.GenerationResult>('GET', `/generate/result/${sessionId}`),

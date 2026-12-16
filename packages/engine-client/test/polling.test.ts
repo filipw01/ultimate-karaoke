@@ -46,8 +46,51 @@ test('rejects when the generation failed or was cancelled', async () => {
 });
 
 test('keeps asking after a failed request', async () => {
-  const { engine } = await generation(500, 404, { status: 'ok', session_id: 'ab12' });
+  const { engine } = await generation(500, 500, 500, 500, PENDING, 500, 500, { status: 'ok', session_id: 'ab12' });
   assert.equal((await engine.pollGenerate('ab12')).type, 'done');
+});
+
+test('gives up when the session is gone', async () => {
+  const { engine, received } = await generation(PENDING, 404);
+  await assert.rejects(engine.pollGenerate('ab12'), { name: 'EngineError', status: 404 });
+  assert.equal(received.length, 3);
+});
+
+test('gives up when the engine is gone', async () => {
+  const { engine, close } = await generation(PENDING);
+  await assert.rejects(engine.pollGenerate('ab12', () => void close()), TypeError);
+});
+
+test('asks one question at a time', async () => {
+  let open = 0;
+  let most = 0;
+  let asked = 0;
+  const { baseUrl } = await fakeEngine({
+    'POST /api/generate/start/ab12': { status: 'started' },
+    'GET /api/generate/result/ab12': async (_, response) => {
+      most = Math.max(most, ++open);
+      await pause(30);
+      open--;
+      json(response, 200, ++asked < 3 ? PENDING : { status: 'ok' });
+    },
+  });
+  await createEngineClient({ baseUrl, log: null, pollIntervalMs: 1 }).pollGenerate('ab12');
+  assert.equal(most, 1);
+});
+
+test('a generation that was aborted before it began is not started', async () => {
+  const { engine, received } = await generation(PENDING);
+  await assert.rejects(engine.pollGenerate('ab12', null, AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(received.length, 0);
+});
+
+test('an abort ends the wait at once', async () => {
+  const { baseUrl } = await fakeEngine({ 'POST /api/generate/start/ab12': { status: 'started' } });
+  const started = performance.now();
+  await assert.rejects(
+    createEngineClient({ baseUrl, log: null, pollIntervalMs: 60_000 }).pollGenerate('ab12', null, AbortSignal.timeout(50)),
+    { name: 'AbortError' });
+  assert.ok(performance.now() - started < 2000);
 });
 
 test('stops asking when aborted', async () => {

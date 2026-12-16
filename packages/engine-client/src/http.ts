@@ -32,7 +32,7 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface RequestOptions {
   /** FormData is sent as a form, anything else as JSON. */
   body?: object | null;
-  /** Doesn't log the request or its failure (for what is asked often). */
+  /** Doesn't log the request (for what is asked often). */
   silent?: boolean;
   signal?: AbortSignal | null;
 }
@@ -62,7 +62,7 @@ export function createRequest(baseUrl: string, log: EngineLog | null): Request {
     }
 
     const data = await response.json() as T;
-    log?.log(`[API] ✅ ${method} ${url} →`, data);
+    if (!silent) log?.log(`[API] ✅ ${method} ${url}`);
     return data;
   };
 }
@@ -70,11 +70,24 @@ export function createRequest(baseUrl: string, log: EngineLog | null): Request {
 /** The engine's `detail` (its own errors also have a `message`), else the status text. */
 async function errorDetail(response: Response): Promise<string> {
   try {
-    const data = await response.json() as { detail?: unknown; message?: unknown };
-    return String(data.detail || data.message || response.statusText);
+    const { detail, message } = await response.json() as { detail?: string | InvalidField[]; message?: string };
+    return (Array.isArray(detail) ? detail.map(invalidField).join('; ') : detail) || message || response.statusText;
   } catch {
     return response.statusText;
   }
+}
+
+/** What FastAPI says about a request that doesn't fit an endpoint (status 422), one per field. */
+interface InvalidField {
+  /** Where: ["body", "artist"]. */
+  loc: (string | number)[];
+  msg: string;
+}
+
+/** "artist: Field required" */
+function invalidField({ loc, msg }: InvalidField): string {
+  const [where, ...field] = loc;
+  return `${field.join('.') || where}: ${msg}`;
 }
 
 /** A form of the given fields; those that are undefined are left out. */
@@ -87,4 +100,17 @@ export function form(fields: Record<string, string | File | undefined>): FormDat
 /** An error like the one an aborted `fetch` throws. */
 export function abortError(): DOMException {
   return new DOMException('Aborted', 'AbortError');
+}
+
+/** Waits; an abort ends the wait at once. */
+export function wait(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done);
+  });
 }

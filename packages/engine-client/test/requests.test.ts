@@ -22,7 +22,7 @@ test('a request without a body, its answer and the log', async () => {
   assert.equal(health.version, 'dev');
   assert.equal(received[0]!.headers['content-type'], undefined);
   assert.equal(received[0]!.body, '');
-  assert.deepEqual(lines, ['[API] GET /health', '[API] ✅ GET /health →']);
+  assert.deepEqual(lines, ['[API] GET /health', '[API] ✅ GET /health']);   // not what it says
 });
 
 test('an object goes as JSON', async () => {
@@ -86,13 +86,24 @@ test("an error has the engine's explanation", async () => {
   assert.equal(lines[1], '[API] ❌ POST /new-session → 400: Long');
 });
 
-test('a silent request logs only its answer', async () => {
+test("an error about a request's fields is readable", async () => {
+  const missing = (...loc: (string | number)[]) => ({ type: 'missing', loc, msg: 'Field required', input: null });
+  const { baseUrl } = await fakeEngine({
+    'POST /api/lyrics/ab12': (_, response) => json(response, 422, {
+      detail: [missing('body', 'artist'), missing('body', 'lines', 0, 'text'), { loc: ['body'], msg: 'Invalid JSON' }],
+    }),
+  });
+  await assert.rejects(createEngineClient({ baseUrl, log: null }).submitLyrics('ab12', '', '', '', ''),
+    { status: 422, detail: 'artist: Field required; lines.0.text: Field required; body: Invalid JSON' });
+});
+
+test('a silent request logs nothing', async () => {
   const { baseUrl } = await fakeEngine({ 'GET /api/processing-queue': { items: [] } });
   const { lines, log } = collectLog();
   const engine = createEngineClient({ baseUrl, log });
   await engine.getProcessingQueue();
   await assert.rejects(engine.getSongSettings(), { status: 404 });
-  assert.deepEqual(lines, ['[API] ✅ GET /processing-queue →']);
+  assert.deepEqual(lines, []);
 });
 
 test('a request can be aborted', async () => {
