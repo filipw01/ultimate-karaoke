@@ -1,0 +1,125 @@
+# Porting `UltrastarDJ.Core` to `uk-core`
+
+> **Status:** Current · **Last updated:** 2026-12-16
+
+Source: `src/UltrastarDJ.Core` of Ultrastar DJ as it is on disk, including the uncommitted
+`PlaybackRules.CanPlayBackgroundMusic` and its test. The C# code and its tests are the specification.
+
+Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test reads every `.txt` below
+`$ULTRASTAR_SONGS` and is skipped without it.
+
+## Files
+
+| C# | Rust (`src/`) |
+|---|---|
+| `Abstractions/ISettingsStore.cs` | `settings.rs` |
+| `Abstractions/ISongRepository.cs`, `ILoadFailureStore.cs` | `songs/repository.rs` |
+| `Abstractions/IUsdbClient.cs`, `Songs/UsdbCatalogEntry.cs` | `songs/usdb.rs` |
+| `Displays/DisplayConfig.cs`, `DisplayId.cs` | `displays/display_config.rs` |
+| `Displays/SingleScreen.cs`, `WindowPlacement.cs` | `displays/single_screen.rs`, `window_placement.rs` |
+| `Game/*.cs` (10 files) | `game/*.rs`, same names; `score_rules.rs` holds the points out of `PlayerScorer.cs` |
+| `Localization/Text.cs`, `TextTable.cs` | `localization/text.rs`, `text_table.rs` |
+| `Playback/*.cs` (6 files) | `playback/*.rs`, same names (`IGameClock` is `game_clock.rs`) |
+| `Players/*.cs` (5 files) | `players/*.rs`, same names |
+| `Queue/Playlist.cs`, `SavedParty.cs` | `queue/playlist.rs`, `saved_party.rs` |
+| `Sidecars/YtDlpVersion.cs` | `yt_dlp_version.rs` |
+| `Songbook/*.cs` (3 files) | `songbook/*.rs`, same names |
+| `Songs/UltraStarParser.cs` | `songs/ultrastar_parser.rs` |
+| `Songs/YouTubeId.cs` | `songs/youtube_id.rs` |
+| The other `Songs/*.cs` | `songs/*.rs`, same names |
+| `Timing/LatencyModel.cs`, `OutputKind.cs` | `timing/latency_model.rs` |
+| `Timing/BeatMath.cs`, `SongTimeline.cs` | `timing/beat_math.rs`, `song_timeline.rs` |
+| `Updates/ReleaseNotes.cs` | `updates.rs` |
+| – | `casing.rs`: .NET's `OrdinalIgnoreCase`, `ToUpperInvariant` and character classes |
+
+## Tests
+
+One test here per C# test, same name in snake case. A theory is one test that goes through its rows.
+
+| C# | Rust (`tests/core/`) | C# tests | Rows | Ported | Added |
+|---|---|--:|--:|--:|--:|
+| `Displays/DisplayConfigTests.cs` | `displays/display_config_tests.rs` | 1 |  | 1 |  |
+| `Displays/SingleScreenTests.cs` | `displays/single_screen_tests.rs` | 3 | 4 | 3 |  |
+| `Displays/WindowPlacementTests.cs` | `displays/window_placement_tests.rs` | 11 |  | 11 |  |
+| `Game/DuetVoicesTests.cs` | `game/duet_voices_tests.rs` | 12 |  | 12 | 1 |
+| `Game/GameSessionTests.cs` | `game/game_session_tests.rs` | 7 |  | 7 | 2 |
+| `Game/PhraseRatingTests.cs` | `game/phrase_rating_tests.rs` | 2 | 14 | 2 |  |
+| `Game/PlayerScorerTests.cs` | `game/player_scorer_tests.rs` | 16 | 6 | 16 |  |
+| `Game/PodiumTests.cs` | `game/podium_tests.rs` | 6 |  | 6 |  |
+| `Game/TimingAndPitchTests.cs` | `game/timing_and_pitch_tests.rs` | 22 | 9 | 22 |  |
+| `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 |  |
+| `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
+| `Playback/OutputPresenceTests.cs` | `playback/output_presence_tests.rs` | 5 |  | 5 |  |
+| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 9 | 49 | 9 | 1 |
+| `Playback/StageViewTests.cs` | `playback/stage_view_tests.rs` | 3 | 16 | 3 |  |
+| `Players/CalibrationTests.cs` | `players/calibration_tests.rs` | 5 |  | 5 |  |
+| `Players/InputGainScaleTests.cs` | `players/input_gain_scale_tests.rs` | 4 | 14 | 4 |  |
+| `Players/MicActivityTests.cs` | `players/mic_activity_tests.rs` | 2 | 5 | 2 |  |
+| `Players/MicPresenceTests.cs` | `players/mic_presence_tests.rs` | 8 | 5 | 8 |  |
+| `Players/MonitorMuteTests.cs` | `players/monitor_mute_tests.rs` | 3 | 2 | 3 |  |
+| `Queue/PlaylistTests.cs` | `queue/playlist_tests.rs` | 4 |  | 4 | 1 |
+| `Queue/SavedPartyTests.cs` | `queue/saved_party_tests.rs` | 4 |  | 4 |  |
+| `Sidecars/YtDlpVersionTests.cs` | `yt_dlp_version_tests.rs` | 2 | 7 | 2 |  |
+| `Songbook/GuestRequestsTests.cs` | `songbook/guest_requests_tests.rs` | 9 |  | 9 |  |
+| `Songbook/SongbookAddressTests.cs` | `songbook/songbook_address_tests.rs` | 4 |  | 4 |  |
+| `Songbook/SongbookCatalogTests.cs` | `songbook/songbook_catalog_tests.rs` | 5 |  | 5 |  |
+| `Songs/DuetDetectionTests.cs` | `songs/duet_detection_tests.rs` | 5 | 7 | 5 |  |
+| `Songs/LoadFailureTests.cs` | `songs/load_failure_tests.rs` | 4 |  | 4 |  |
+| `Songs/RealCorpusTests.cs` | `songs/real_corpus_tests.rs` | 1 |  | 1 |  |
+| `Songs/SongDetailsTests.cs` | `songs/song_details_tests.rs` | 11 | 4 | 11 | 1 |
+| `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 10 |  | 10 |  |
+| `Songs/SongMarksTests.cs` | `songs/song_marks_tests.rs` | 11 |  | 11 |  |
+| `Songs/SongPictureTests.cs` | `songs/song_picture_tests.rs` | 6 |  | 6 |  |
+| `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 18 | 7 | 18 |  |
+| `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 6 | 19 | 6 | 2 |
+| `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
+| `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
+| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 16 | 13 | 16 |  |
+| `Songs/UsdbTextFilesTests.cs` | `songs/usdb_text_files_tests.rs` | 8 | 6 | 8 |  |
+| `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
+| `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
+| `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
+| `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
+| **42 files** | | **296** | **226** | **296** | **8** |
+
+Further tests without a C# original: `chart_fixtures_tests.rs` (the 37 charts of `fixtures/charts/`, with their `dj`
+entries), `settings_json_tests.rs` (settings documents as DJ writes them) and three unit tests in `localization/text.rs`.
+
+## Different on purpose
+
+### Results that differ
+
+| What | C# | Here | Why |
+|---|---|---|---|
+| Search, letters after `į` in the accent table | One entry of `SongSearch.AccentedLetters` ("i̇") is two characters, so every later letter maps to its neighbour: `ž`→`o`, `ť`→`u`, `ň`→`o`, `ő`→`r`, `ư`→`a`; `ỹ` is past the end and throws | Each letter maps to its own base letter, and `İ`→`i` | A bug in DJ: "Zizek" does not find "Žižek" there |
+| `LyricLine.start_beat` of the second voice's first line | The beat of the first voice's last line break | 0, as the property's comment says and the chart fixtures expect | Nothing in DJ reads it |
+| `Note::end_beat` with absurd numbers | Wraps | Saturates | No panic on a broken file |
+| `SongMarks::all` | In the order of marking | By song id | The same order in every file written |
+
+### Same results, other form
+
+- **No clock, ids or files.** `now` and new ids are arguments. `FileExistence`, `SettingsStore`, `SongRepository`,
+  `LoadFailureStore`, `UsdbClient` and `UsdbCatalog` are traits; storing returns `Result`.
+- **The parser takes text.** C#'s `File.ReadAllText` also decoded the file: UTF-8 unless a byte order mark says UTF-16,
+  the mark removed, invalid bytes replaced. Whoever reads the file has to do that (`read_all_text` in `tests/core/main.rs`
+  does), or better, what the fixtures list as a difference for `dj`: Windows-1252, UTF-16 without a mark, CR line ends.
+- **No events.** `Playlist` has a `revision()` instead of `Changed`.
+- **`Option` and `Result` for -1, null and exceptions**: the playlist's active index, unknown players in `GameSession`,
+  a song without notes (`NoNotes`).
+- **Guest requests**: `GuestRequestStatus` carries the queue position; refusals are the enum `Refusal`, which prints as
+  C#'s codes (`queued|2`, `limit|3`).
+- **Search cache**: the static cache of the last search (`SongQuery.MatchesSearch`) is gone, because `apply` and
+  `SongFacets::of` prepare the search once. A song's prepared text is kept in the song and follows title and artist.
+- **`PlaybackState::after`** is the state machine as one function. In C# it is spread over the app's `PlaybackService`;
+  its tests follow `docs/03` and that service.
+- **`Text`**: DJ runs with invariant globalisation, so there is no `Text.Culture`. Placeholders know `{n}`, `N` and `F`
+  formats, the only ones DJ's texts use.
+- **JSON** as DJ's `JsonSettingsStore`: camelCase, enums by name, nulls left out, missing fields get their defaults.
+  Enum names must be spelled exactly (C# ignores case), times are written with 3, 6 or 9 decimals.
+
+## Kept although odd
+
+- `song_validator` wants a space after the note type; the parser also reads a tab there. A chart with only tabs is
+  therefore "without notes" for the validator.
+- A `P3` track's notes stay with the singer before it; the last of `#MP3`/`#AUDIO` and `#P1`/`#DUETSINGERP1` wins; headers
+  after a blank line are not read. `fixtures/charts/README.md` has the full list.
