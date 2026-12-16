@@ -18,7 +18,7 @@ use crate::folder_watcher::{Burst, BurstTiming, FolderNews, FolderWatcher};
 use crate::{ChartChanges, JsonSettingsStore, SqliteSongRepository};
 
 /// What the app does when something in the library changed. Called on the library's own thread or on the thread of the
-/// call that caused it, never while the library is locked: it may call the library, but must not drop it.
+/// call that caused it, never while the library is locked: it may call the library.
 pub type OnLibraryEvent = Box<dyn Fn(LibraryEvent) + Send + Sync>;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -291,7 +291,8 @@ impl Drop for Library {
     fn drop(&mut self) {
         self.shared.stopping.store(true, Ordering::Relaxed);
         let _ = self.shared.to_worker.send(Message::Stop);
-        if let Some(worker) = self.worker.take() {
+        // On its own thread (dropped by the callback) it ends right after this.
+        if let Some(worker) = self.worker.take().filter(|worker| worker.thread().id() != thread::current().id()) {
             let _ = worker.join();
         }
 
@@ -360,17 +361,13 @@ impl Shared {
     // --- Scans and single changes ---
 
     fn rescan(&self, source_id: &str, on_progress: impl FnMut(ScanProgress), cancelled: &AtomicBool) -> Result<(), StoreError> {
-        let _scanning = lock(&self.scanning);
-        let Some(folder) = self.folder_of(source_id) else { return Ok(()) };
-        let songs = scan_folder(source_id, &folder, on_progress, cancelled)?;
         {
+            let _scanning = lock(&self.scanning);
+            let Some(folder) = self.folder_of(source_id) else { return Ok(()) };
+            let songs = scan_folder(source_id, &folder, on_progress, cancelled)?;
             let _writing = lock(&self.writing);
-            // Removed while its folder was scanned.
-            if self.folder_of(source_id).is_none() {
-                return Ok(());
-            }
-
-            if self.holds_exactly(source_id, &songs) {
+            // Removed while its folder was scanned, or nothing new.
+            if self.folder_of(source_id).is_none() || self.holds_exactly(source_id, &songs) {
                 return Ok(());
             }
 

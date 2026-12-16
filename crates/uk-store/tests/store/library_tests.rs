@@ -3,14 +3,15 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 use uk_core::songs::{Song, SongRepository, SongSource, UsdbCatalog, UsdbCatalogEntry};
 use uk_store::documents::{Document, SourcesDocument};
 use uk_store::{
-    BurstTiming, ChartChanges, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteSongRepository, SqliteUsdbCatalog,
+    BurstTiming, ChartChanges, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, OnLibraryEvent, SqliteSongRepository,
+    SqliteUsdbCatalog,
 };
 
 use crate::{chart, open, temp_dir, titles, write};
@@ -64,19 +65,23 @@ impl World {
     }
 
     fn start(&self) -> Running {
-        let timing = LibraryTiming {
-            check_every: Duration::from_millis(100),
-            burst: BurstTiming { quiet: Duration::from_millis(60), at_most: Duration::from_millis(500) },
-        };
-        let database = open(&self.dir.path().join("library.db"));
         let events = Events::default();
         let on_event = {
             let events = events.clone();
             Box::new(move |event| events.lock().unwrap().push(event))
         };
+        Running { library: self.open(on_event), events }
+    }
+
+    fn open(&self, on_event: OnLibraryEvent) -> Library {
+        let timing = LibraryTiming {
+            check_every: Duration::from_millis(100),
+            burst: BurstTiming { quiet: Duration::from_millis(60), at_most: Duration::from_millis(500) },
+        };
+        let database = open(&self.dir.path().join("library.db"));
         let repository = SqliteSongRepository::new(database.clone());
         let usdb = Arc::new(SqliteUsdbCatalog::new(database));
-        Running { library: Library::open(self.settings(), repository, usdb, timing, on_event).unwrap(), events }
+        Library::open(self.settings(), repository, usdb, timing, on_event).unwrap()
     }
 
     /// Started, scanned and watching, with the events until then forgotten.
@@ -441,6 +446,57 @@ fn usdb_songs_come_after_the_local_ones_and_can_be_switched_off() {
     running.library.set_usdb_enabled(false).unwrap();
     assert_eq!((0, 2), (running.library.usdb_count(), running.library.songs().len()));
     assert!(SourcesDocument::load(&world.settings()).usdb_hidden);
+}
+
+#[test]
+fn callback_may_call_and_even_drop_the_library() {
+    let world = World::new();
+    let shared: Arc<Mutex<Option<Library>>> = Arc::default();
+    let (done, finished) = mpsc::channel();
+    let in_callback = shared.clone();
+    let library = world.open(Box::new(move |event| {
+        // Single changes come on the library's own thread.
+        if let LibraryEvent::ChartsChanged(_) = event {
+            let library = in_callback.lock().unwrap().take().unwrap();
+            scan(&library).unwrap();
+            library.set_enabled(SOURCE, false).unwrap();
+            drop(library);
+            done.send(()).unwrap();
+        }
+    }));
+    while library.songs().len() < 2 || !library.is_watched(SOURCE) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    *shared.lock().unwrap() = Some(library);
+
+    world.write("Cher/Cher.txt", chart("Cher", "Believe"));
+
+    finished.recv_timeout(Duration::from_secs(20)).expect("the callback hangs");
+}
+
+#[test]
+fn callback_of_a_rescan_may_rescan() {
+    let world = World::new();
+    let running = world.start_with_two_songs();
+    drop(running);
+    let shared: Arc<Mutex<Option<Arc<Library>>>> = Arc::default();
+    let in_callback = shared.clone();
+    let library = Arc::new(world.open(Box::new(move |event| {
+        let library = in_callback.lock().unwrap().clone();
+        if let (LibraryEvent::Changed, Some(library)) = (event, library) {
+            scan(&library).unwrap();
+        }
+    })));
+    *shared.lock().unwrap() = Some(library.clone());
+    let (done, finished) = mpsc::channel();
+
+    // On another thread, so that a hang is a failure.
+    fs::write(world.path("Blur/Blur.txt"), chart("Blur", "Parklife")).unwrap();
+    let rescanning = library.clone();
+    std::thread::spawn(move || done.send(scan(&rescanning).is_ok()));
+
+    assert_eq!(Ok(true), finished.recv_timeout(Duration::from_secs(5)));
+    *shared.lock().unwrap() = None;
 }
 
 #[test]
