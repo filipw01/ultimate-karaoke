@@ -38,7 +38,8 @@ setting of its own. Changing any of it is a decision with an evaluation of its o
 | Chart BPM | doubled or halved towards 600 | – | – |
 
 In the queue nobody has transcribed the song, so `legacy` has no word times to work with when it is only a fallback;
-a song that *asks* for `legacy` (below) is transcribed first. The exact package versions are in
+a song that *asks* for `legacy` (below) is transcribed first. An alignment a song asks for has no fallback: when it
+doesn't work, the step fails and the chart stays as it was. The exact package versions are in
 `backend/requirements-lock/`, the model files with revision, size and SHA-256 in `backend/requirements-lock/models.json`.
 
 ## Steps, and retry from a step

@@ -27,6 +27,7 @@ class Studio:
         from services import generation_steps
         self.main, self.folder, self.calls, self.published = main, folder, [], []
         self.fail = {}        # step → error
+        self.engine_used = None   # of the alignment, when it isn't the one asked for
         self.during = {}      # step → what happens while it runs
         self.lrclib = "Hello hello"
         self.charts = 0
@@ -48,7 +49,8 @@ class Studio:
         for step, output in {
             "tempo": lambda *a: {"bpm": 120.0, "beat_phase_sec": 0.0, "audio_duration": 30.0},
             "pitch": lambda *a: {"times": np.arange(3.0), "frequencies": np.full(3, 220.0), "method": "FCPE"},
-            "align": lambda *a, **k: {"timings": timings, "bpm": 600.0, "gap_ms": 1000, "engine": k["engine"],
+            "align": lambda *a, **k: {"timings": timings, "bpm": 600.0, "gap_ms": 1000,
+                                      "engine": self.engine_used or k["engine"],
                                       "words": len(a[1].split())},
             "notes": lambda vocal, aligned, *a, **k: {"timings": aligned, "game_found": True},
             "write": self.write,
@@ -181,6 +183,24 @@ def test_a_finished_song_is_aligned_again_with_another_engine(studio):
         # None goes back to the default.
         await studio.main.retry_queued_song("song", request({"from_step": "align", "settings": {"align": {"engine": None}}}))
         assert await studio.finish() == ["align ctc", "notes", "write"]
+    asyncio.run(run())
+
+
+def test_an_alignment_asked_for_is_not_replaced_by_a_worse_one(studio):
+    async def run():
+        studio.engine_used = "energy"
+        studio.add()
+        assert await studio.finish() == FIRST_RUN               # by default the fallbacks count: a chart is better than none
+        assert studio.row()["state"] == "ready"
+        chart = studio.sessions["song"]["result"]["txt_file"]
+        studio.queue.retry(studio.sessions["song"], "align", {"align": {"engine": "legacy"}})
+        assert await studio.finish() == ["align legacy"]
+        row = studio.row()
+        assert row["state"] == "failed" and "left as it is" in row["error"]
+        assert studio.sessions["song"]["result"]["txt_file"] == chart
+        studio.engine_used = None
+        studio.queue.retry(studio.sessions["song"])
+        assert await studio.finish() == ["align legacy", "notes", "write"]
     asyncio.run(run())
 
 

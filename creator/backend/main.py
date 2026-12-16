@@ -4733,19 +4733,29 @@ def _generate(session_id: str, queued: bool = False):
 
         before_step("align")
         engine = settings["align"]["engine"]
-        asked_for_whisper = ((own_settings or {}).get("align") or {}).get("engine") == "legacy"
+        asked_for = ((own_settings or {}).get("align") or {}).get("engine")
+
+        def align():
+            result = steps.align(
+                vocal_path, lyrics, language, pitch_data, tempo["bpm"],
+                whisper_words=session.get("whisper_words", []),
+                whisper_chars=session.get("whisper_chars", []),
+                whisper_method=session.get("whisper_method", "whisper"),
+                cache_dir=os.path.join(SESSIONS_DIR, session_id, "cache"),
+                on_progress=report_percent("align"),
+                engine=engine,
+                get_whisper=whisper_for_alignment if asked_for == "legacy" else None,
+            )
+            # The fallbacks are for songs nobody has chosen an engine for. Here they would put a worse chart in place of
+            # the one the user wants to improve.
+            if asked_for and result["engine"] != asked_for:
+                raise ServiceError("Alignment failed", "The alignment chosen for this song didn't work, so its chart was "
+                                   "left as it is. The log of this step says why. Retry, or choose another one.")
+            return result
+
         aligned = records.run("align", settings["align"], {
             "vocals": vocals, "lyrics": digest(lyrics), "language": language, "tempo": records.output_hash("tempo"),
-        }, lambda: steps.align(
-            vocal_path, lyrics, language, pitch_data, tempo["bpm"],
-            whisper_words=session.get("whisper_words", []),
-            whisper_chars=session.get("whisper_chars", []),
-            whisper_method=session.get("whisper_method", "whisper"),
-            cache_dir=os.path.join(SESSIONS_DIR, session_id, "cache"),
-            on_progress=report_percent("align"),
-            engine=engine,
-            get_whisper=whisper_for_alignment if asked_for_whisper else None,
-        ), reuse=queued)
+        }, align, reuse=queued)
         bpm, gap_ms = aligned["bpm"], aligned["gap_ms"]
 
         before_step("notes")
