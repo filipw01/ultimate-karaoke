@@ -25,6 +25,9 @@ export interface Health {
   status: 'ok';
   /** The app version the engine was started with, "dev" when started by hand. */
   version: string;
+  /** Which engine this is: the app's own or one started by hand. */
+  pid: number;
+  data_dir: string;
   models: { pitch: string; alignment: string; demucs: boolean };
 }
 
