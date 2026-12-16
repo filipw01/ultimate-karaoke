@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Piano roll: demo of packages/editor-view</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #121212; color: #e3e3e3; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px; }
+  button, select { font: inherit; color: inherit; background: #282828; border: 1px solid #444; border-radius: 4px; padding: 4px 10px; }
+  button[aria-pressed=true] { background: #1d3a52; border-color: #90c8ff; }
+  #roll { flex: 1; min-height: 300px; position: relative; }
+  #roll canvas { position: absolute; inset: 0; touch-action: none; }
+  #bar { height: 30px; position: relative; background: #1a1a1a; touch-action: none; }
+  #bar i { position: absolute; }
+  footer { padding: 6px 12px; min-height: 3em; color: #c8c8c8; white-space: pre-line; }
+</style>
+<header>
+  <select id="chart" aria-label="Chart"></select>
+  <button id="play">Play (Space)</button>
+  <span id="switches"></span>
+  <label>Zoom <input id="zoom" type="range"></label>
+  <label>Waveform <input id="waveform" type="range"></label>
+</header>
+<div id="roll"><canvas></canvas></div>
+<div id="bar"></div>
+<footer><div id="told"></div><div>No sound: the playhead, the waveform and the voice are made up. Drag notes and their edges, Ctrl+click, Ctrl+drag for a box, Shift+drag on
+the ruler for a loop, Ctrl+wheel to zoom, right-click for what a menu would be for. Keys as in the editor: N, S, J, Delete, Ctrl+Z, Ctrl+B, L …</div></footer>
+<script type="importmap">/* modules */</script>
+<script type="module">import 'demo/demo.ts';</script>
+</html>
