@@ -1,14 +1,37 @@
-"""One background worker for song projects added from the launcher."""
+"""One background worker for song projects added from the launcher.
+
+A song goes through the steps of services/pipeline_steps.py. Without anything special about it, it is separated with
+Demucs, gets its lyrics from LRCLIB and its chart with the default settings; a step whose output is there is skipped, so a
+restart goes on where it stopped. A retry names steps that run again ("rerun" in the song's queue entry) and may give the
+song settings of its own ("step_settings" in the session). The old output stays until the new one is there.
+"""
 
 import asyncio
 import time
 
 from services.hyphenation import hyphenate_lyrics
 from services.lyrics_sources import merge
+from services.pipeline_steps import (STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
+                                     to_rerun)
 from services.song_tags import song_tags
+from services.step_records import StepRecords, digest, file_stamp, has_output, is_open, lyrics_are_the_users, summary
+from services.youtube import video_id, watch_url
 
 
 ACTIVE = {'waiting', 'downloading', 'separating', 'lyrics', 'generating'}
+PROCESSING = ACTIVE - {'waiting'}
+
+
+class QueuePaused(Exception):
+    """The worker stops here, between two steps; what is finished is kept."""
+
+
+class SongBusy(RuntimeError):
+    """The song is being processed right now, or waits for it."""
+
+
+class ChartIsDone(RuntimeError):
+    """The chart is marked done (no draft): replacing it needs an explicit yes."""
 
 
 def queue_active(session):
@@ -16,7 +39,8 @@ def queue_active(session):
 
 
 class ProcessingQueue:
-    def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None, publish=None):
+    def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None, publish=None, *,
+                 separate_with=None, lyrics_from=None):
         self.sessions = sessions
         self.save = save
         self.separate = separate
@@ -27,7 +51,10 @@ class ProcessingQueue:
         # Called with each song whose chart is ready: the songs-folder autosave, which writes it game-ready (as a draft)
         # when a songs folder is set, instead of waiting until the song is opened.
         self.publish = publish
+        self.separate_with = separate_with   # (session id, engine): separation with another engine than Demucs
+        self.lyrics_from = lyrics_from       # (session, source, settings) → text: lyrics not from LRCLIB
         self.worker = None
+        self.paused = False
 
     def enqueue(self, session, filename, language):
         session['language'] = language
@@ -37,9 +64,98 @@ class ProcessingQueue:
 
     def start(self):
         """Called on enqueue and after persisted sessions have been restored at startup."""
-        if self.worker is None or self.worker.done():
+        if not self.paused and (self.worker is None or self.worker.done()):
             self.worker = asyncio.create_task(self._drain())
 
+    # ── pause ──
+    def pause(self):
+        """Stop after the step that is running now. Until `resume` or a restart of the app."""
+        self.paused = True
+
+    def resume(self):
+        self.paused = False
+        self.start()
+
+    def check_pause(self):
+        """Called between steps, from the worker or from the thread that generates."""
+        if self.paused:
+            raise QueuePaused()
+
+    # ── retry ──
+    def plan_retry(self, session, from_step=None, settings=None):
+        """What a retry would do: {"rerun": [...], "reused": [...], "settings": {...}}; nothing is changed. Without
+        `from_step` it starts at the step that failed. Raises InvalidRetry."""
+        left = (session.get('processing_queue') or {}).get('rerun') or []   # an earlier retry didn't get to these
+        if from_step is None:
+            from_step = next((step for step in STEPS if is_open(session, step)), None)
+            if from_step is None:
+                raise InvalidRetry('Choose the step to start from.')
+        changes = check_settings(settings or {})
+        own = session.get('step_settings')
+        again = {*to_rerun(from_step, own, changes), *left}
+        # Lyrics the user typed or corrected are only replaced when that is what was asked for.
+        if check_step(from_step) != 'lyrics' and 'lyrics' not in changes and lyrics_are_the_users(session):
+            again.discard('lyrics')
+        again |= {step for step in STEPS if not has_output(session, step)}
+        if 'download' in again:
+            if not self._video(session, changes):
+                raise InvalidRetry("This song wasn't downloaded. Give a YouTube link, or upload another file for it first.")
+        elif 'separate' in again and not session.get('original_audio'):
+            raise InvalidRetry('This song has only vocals. Upload the full mix to separate it again.')
+        return {'rerun': [step for step in STEPS if step in again],
+                'reused': [step for step in STEPS if step not in again],
+                'settings': merge_settings(own, changes)}
+
+    @staticmethod
+    def _video(session, changes):
+        """The YouTube video a download would fetch: the link of the request, else the song's own."""
+        link = (changes.get('download') or {}).get('url')
+        if link is None:
+            return session.get('youtube_download_id') or video_id(session.get('youtube_url') or '')
+        if not video_id(link):
+            raise InvalidRetry('Enter a YouTube video link.')
+        return video_id(link)
+
+    def retry(self, session, from_step=None, settings=None, *, replace_done=False, filename=None):
+        """Put a song back in the queue to run `from_step` and what depends on it again. Returns the plan."""
+        if queue_active(session) or session.get('status') == 'generating':
+            raise SongBusy('This song is in the processing queue')
+        plan = self.plan_retry(session, from_step, settings)
+        result = session.get('result') or {}
+        if result and not song_tags(result.get('ultrastar_content') or '')['draft'] and not replace_done:
+            raise ChartIsDone('This chart is marked done. Confirm that it may be replaced; the chart it has now is kept '
+                              'as a backup.')
+        lyrics = (settings or {}).get('lyrics') or {}
+        if lyrics.get('language'):
+            session['language'] = lyrics['language']
+        if 'language2' in lyrics:
+            session['language2'] = lyrics['language2'] if lyrics['language2'] != session.get('language') else None
+        if 'download' in plan['rerun']:
+            session['youtube_download_id'] = self._video(session, settings or {})
+            session['youtube_url'] = watch_url(session['youtube_download_id'])
+        session['step_settings'] = plan['settings']
+        now = time.time()
+        old = session.get('processing_queue') or {}
+        session['processing_queue'] = {
+            'filename': old.get('filename') or filename or session.get('filename') or session['id'],
+            'added': old.get('added', now), 'queued': now, 'state': 'waiting', 'rerun': plan['rerun'],
+            # While this is still the song's chart, a failed retry is shown as failed.
+            **({'replaces': result.get('txt_file')} if result else {}),
+            **({'lyrics_before': digest(session.get('lyrics') or '')} if 'lyrics' in plan['rerun'] else {})}
+        self.save(session['id'])
+        self.start()
+        return plan
+
+    def remove(self, session):
+        """Take a song out of the queue unless it is being processed; the song and its chart stay."""
+        if 'processing_queue' not in session:
+            raise KeyError(session['id'])
+        if session['processing_queue']['state'] in PROCESSING:
+            raise SongBusy('This song is being processed. Pause the queue to stop after the current step.')
+        del session['processing_queue']
+        self.save(session['id'])
+
+    # ── worker ──
     def _set_state(self, session, state, error=None):
         item = session['processing_queue']
         item['state'] = state
@@ -48,17 +164,20 @@ class ProcessingQueue:
         self.save(session['id'])
 
     async def _drain(self):
-        while True:
+        while not self.paused:
             # Stage transitions and new submissions all happen on the server's event loop.
             active = (s for s in self.sessions.values() if queue_active(s))
-            session = min(active, key=lambda s: s['processing_queue']['added'], default=None)
+            session = min(active, key=lambda s: s['processing_queue'].get('queued', s['processing_queue']['added']),
+                          default=None)
             if session is None:
                 return
             try:
-                # A restart resumes from the last saved stage. A finished chart is never regenerated.
-                if not session.get('result'):
+                # A restart resumes from the last saved stage. A finished chart is never regenerated unless asked for.
+                if not session.get('result') or session['processing_queue'].get('rerun'):
                     await self._process(session)
                 self._set_state(session, 'ready')
+            except QueuePaused:
+                self._set_state(session, 'waiting')
             except Exception as exc:
                 message = getattr(exc, 'detail', '') or str(exc) or type(exc).__name__
                 self._set_state(session, 'failed', str(message))
@@ -68,31 +187,65 @@ class ProcessingQueue:
 
     async def _process(self, session):
         sid = session['id']
-        if session.get('youtube_download_id') and not session.get('original_audio'):
+        rerun = session['processing_queue'].get('rerun') or []
+        settings = {step: effective_settings(step, session.get('step_settings')) for step in ('download', 'separate', 'lyrics')}
+        records = StepRecords(session, None, lambda: self.save(sid), rerun)
+
+        if (session.get('youtube_download_id') and not session.get('original_audio')) or 'download' in rerun:
+            self.check_pause()
             self._set_state(session, 'downloading')
-            await self.download(session)
+            with records.step('download', settings['download'], {'video': session.get('youtube_download_id')}):
+                await self.download(session)
             self.save(sid)
-        if not session.get('vocal_audio'):
+        if not session.get('vocal_audio') or 'separate' in rerun:
+            self.check_pause()
             self._set_state(session, 'separating')
-            await self.separate(sid)
-        if not session.get('lyrics'):
+            engine = settings['separate']['engine']
+            with records.step('separate', settings['separate'], {'mix': file_stamp(session.get('original_audio'))}):
+                await (self.separate(sid) if engine == 'demucs' else self.separate_with(sid, engine))
+                for key in ('whisper_words', 'whisper_chars', 'whisper_method'):   # heard in the old vocals
+                    session.pop(key, None)
+        if not session.get('lyrics') or 'lyrics' in rerun:
+            self.check_pause()
             self._set_state(session, 'lyrics')
-            artist, title = session.get('artist'), session.get('title')
-            if not artist or not title:
-                raise ValueError('Artist and title are needed to find lyrics. Open this song to enter them.')
+            with records.step('lyrics', settings['lyrics'], {}) as record:
+                await self._find_lyrics(session, settings['lyrics'])
+                record['output_hash'] = digest(session.get('lyrics') or '')
+        self.check_pause()
+        self._set_state(session, 'generating')
+        await asyncio.to_thread(self.generate, sid)
+
+    async def _find_lyrics(self, session, settings):
+        sid, source = session['id'], settings['source']
+        artist, title = session.get('artist'), session.get('title')
+        if not artist or not title:
+            raise ValueError('Artist and title are needed to find lyrics. Open this song to enter them.')
+        if source == 'lrclib':
             match = await self.find_lyrics(sid, artist, title)
             if not match['found'] or not (match.get('text') or '').strip():
                 raise ValueError('No matching lyrics on LRCLIB. Open this song to choose or enter lyrics.')
             text = match['text']
-            session['lyrics_sources'] = merge(session.get('lyrics_sources') or {}, {
-                'sides': {'left': {'lrclib': {'text': text, 'info': {'message': f'{artist} – {title} on LRCLIB'}}}},
-                'tabs': {'left': 'lrclib'},
-            })
-            language = session['language']
-            split = await asyncio.to_thread(hyphenate_lyrics, text, language, session.get('language2'))
-            await self.submit(sid, split['hyphenated'], artist, title, language)
-        self._set_state(session, 'generating')
-        await asyncio.to_thread(self.generate, sid)
+            self._show_lyrics(session, 'lrclib', text, f'{artist} – {title} on LRCLIB')
+        elif source == 'text':
+            text = settings['text']
+        else:
+            text = await self.lyrics_from(session, source, settings)
+            if not (text or '').strip():
+                raise ValueError('Whisper heard no words in the vocals. Enter the lyrics yourself.' if source == 'whisper'
+                                 else 'This video has no subtitles. Enter the lyrics yourself.')
+            name, where = ('vocals', 'Whisper on the vocals') if source == 'whisper' else ('youtube', "the video's subtitles")
+            self._show_lyrics(session, name, text, f'{len(text.splitlines())} lines from {where}')
+        language = session.get('language') or 'en'
+        if not settings.get('hyphenated'):
+            text = (await asyncio.to_thread(hyphenate_lyrics, text, language, session.get('language2')))['hyphenated']
+        await self.submit(sid, text, artist, title, language)
+
+    def _show_lyrics(self, session, source, text, message):
+        """Keep the text as one of Step 2's lyric sources, for when the song is opened."""
+        session['lyrics_sources'] = merge(session.get('lyrics_sources') or {}, {
+            'sides': {'left': {source: {'text': text, 'info': {'message': message}}}},
+            'tabs': {'left': source},
+        })
 
     def items(self):
         items = []
@@ -103,9 +256,12 @@ class ProcessingQueue:
                 row = {**item, 'id': session['id'], 'artist': session.get('artist'), 'title': session.get('title'),
                        'alignment': (result or {}).get('alignment_method'), 'progress': session.get('generation_progress'),
                        **song_tags((result or {}).get('ultrastar_content') or ''),   # tags, draft
-                       'song_path': (session.get('song_output') or {}).get('path')}   # the autosaved chart
+                       'song_path': (session.get('song_output') or {}).get('path'),   # the autosaved chart
+                       'steps': summary(session)}
+                kept_chart = 'replaces' in row and row.pop('replaces') == (result or {}).get('txt_file')
+                row.pop('lyrics_before', None)
                 # The worker may have failed before the user completed the chart manually.
-                if row['state'] == 'failed' and result is not None:
+                if row['state'] == 'failed' and result is not None and not kept_chart:
                     row['state'] = 'ready'
                     row.pop('error', None)
                 items.append(row)

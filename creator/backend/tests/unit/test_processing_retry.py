@@ -1,0 +1,390 @@
+"""Retry, pause and regeneration in the queue, with the real generation and only the models stubbed."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi import HTTPException
+from starlette.requests import Request
+
+from services.processing_queue import ProcessingQueue
+from services.song_tags import carry_tags, without_draft
+
+
+def request(body=None, origin=b"tauri://localhost"):
+    async def receive():
+        return {"type": "http.request", "body": json.dumps(body or {}).encode(), "more_body": False}
+    return Request({"type": "http", "method": "POST", "path": "/", "query_string": b"",
+                    "headers": [(b"origin", origin), (b"content-type", b"application/json")]}, receive)
+
+
+class Studio:
+    """The app with a data folder of its own. `calls` lists the expensive work in the order it ran."""
+
+    def __init__(self, main, folder, monkeypatch):
+        from services import generation_steps
+        self.main, self.folder, self.calls, self.published = main, folder, [], []
+        self.fail = {}        # step → error
+        self.during = {}      # step → what happens while it runs
+        self.lrclib = "Hello hello"
+        self.charts = 0
+        self.sessions = {}
+        for key in ("UPLOAD_DIR", "SESSIONS_DIR", "DOWNLOADS_DIR"):
+            (folder / key).mkdir()
+            monkeypatch.setattr(main, key, str(folder / key))
+        monkeypatch.setattr(main, "sessions", self.sessions)
+
+        def work(step, output):
+            def run(*args, **kwargs):
+                self.calls.append(step if step != "align" else f"align {kwargs['engine']}")
+                self.during.get(step, lambda: None)()
+                if step in self.fail:
+                    raise RuntimeError(self.fail[step])
+                return output(*args, **kwargs)
+            return run
+        timings = [{"syllable": "Hel", "start": 1.0, "end": 1.4, "midi_note": 60, "line_index": 0}]
+        for step, output in {
+            "tempo": lambda *a: {"bpm": 120.0, "beat_phase_sec": 0.0, "audio_duration": 30.0},
+            "pitch": lambda *a: {"times": np.arange(3.0), "frequencies": np.full(3, 220.0), "method": "FCPE"},
+            "align": lambda *a, **k: {"timings": timings, "bpm": 600.0, "gap_ms": 1000, "engine": k["engine"],
+                                      "words": len(a[1].split())},
+            "notes": lambda vocal, aligned, *a, **k: {"timings": aligned, "game_found": True},
+            "write": self.write,
+        }.items():
+            monkeypatch.setattr(generation_steps, step, work(step, output))
+        self.start()
+        monkeypatch.setattr(main, "processing_queue", self.queue)
+        self.monkeypatch = monkeypatch
+
+    def write(self, timings, pitch, *, downloads_dir, name, artist, title, previous_chart, **rest):
+        self.charts += 1
+        number = self.charts
+        files = {f"{kind}_file": f"{name}_{number}.{kind}" for kind in ("txt", "midi", "summary")}
+        chart = f"#TITLE:{title}\n#ARTIST:{artist}\n#BPM:600\n: {number} 4 12 Hel\nE\n"
+        chart = carry_tags(chart, previous_chart, draft=True)
+        for file in files.values():
+            Path(downloads_dir, file).write_text(chart)
+        return {**files, "ultrastar_content": chart, "pitch_method": "FCPE", "alignment_method": "stub"}
+
+    def start(self):
+        """A queue as at the start of the app."""
+        main = self.main
+
+        async def separate(sid, engine="demucs"):
+            self.calls.append(f"separate {engine}")
+            self.during.get("separate", lambda: None)()
+            stems = self.folder / f"{sid}_vocals.wav"
+            stems.write_bytes(b"v" * len(self.calls))
+            self.sessions[sid]["vocal_audio"] = str(stems)
+
+        async def find(sid, artist, title):
+            self.calls.append("lrclib")
+            return {"found": bool(self.lrclib), "text": self.lrclib}
+
+        async def lyrics_from(session, source, settings):
+            self.calls.append(source)
+            return "heard words"
+
+        async def download(session):
+            self.calls.append("download")
+            session["original_audio"] = str(self.folder / "mix.wav")
+
+        self.queue = ProcessingQueue(self.sessions, main.save_session, separate, find, main.submit_lyrics,
+                                     main._generate_queued, download, self.published.append,
+                                     separate_with=separate, lyrics_from=lyrics_from)
+        return self.queue
+
+    def restart(self):
+        self.sessions.clear()
+        self.main.load_sessions()
+        self.monkeypatch.setattr(self.main, "processing_queue", self.start())
+
+    def add(self, sid="song", **fields):
+        mix = self.folder / f"{sid}.wav"
+        mix.write_bytes(b"mix")
+        self.sessions[sid] = {"id": sid, "original_audio": str(mix), "vocal_audio": None, "lyrics": None,
+                              "artist": "Singer", "title": "Song", "status": "uploaded", "created_at": 1, **fields}
+        self.queue.enqueue(self.sessions[sid], mix.name, "en")
+        return self.sessions[sid]
+
+    async def finish(self):
+        """What ran until the queue stopped."""
+        self.queue.start()
+        if self.queue.worker:
+            await self.queue.worker
+        ran, self.calls[:] = list(self.calls), []
+        return ran
+
+    def row(self, sid="song"):
+        row = next(row for row in self.queue.items() if row["id"] == sid)
+        return {**row, "steps": {step["step"]: step for step in row["steps"]}}
+
+
+@pytest.fixture
+def studio(tmp_path, monkeypatch):
+    import main
+    return Studio(main, tmp_path, monkeypatch)
+
+
+FIRST_RUN = ["separate demucs", "lrclib", "tempo", "pitch", "align ctc", "notes", "write"]
+
+
+def test_a_song_without_lyrics_goes_on_with_pasted_ones_without_separating_again(studio):
+    async def run():
+        studio.lrclib = ""
+        studio.add()
+        assert await studio.finish() == ["separate demucs", "lrclib"]
+        row = studio.row()
+        assert row["state"] == "failed" and row["steps"]["lyrics"]["state"] == "failed"
+        assert row["steps"]["separate"]["state"] == "done"
+
+        studio.restart()   # what is done is still done
+        plan = await studio.main.retry_queued_song("song", request(
+            {"settings": {"lyrics": {"source": "text", "text": "Hello again"}}}))
+        assert plan["rerun"] == ["lyrics", "tempo", "pitch", "align", "notes", "write"]
+        assert plan["reused"] == ["download", "separate"]
+        assert await studio.finish() == ["tempo", "pitch", "align ctc", "notes", "write"]
+        row = studio.row()
+        assert row["state"] == "ready" and {step["state"] for step in row["steps"].values()} == {"done"}
+        assert studio.sessions["song"]["lyrics"].lower() == "hel-lo a-gain"
+        assert "text" not in row["steps"]["lyrics"]["settings"]
+    asyncio.run(run())
+
+
+def test_a_finished_song_is_aligned_again_with_another_engine(studio):
+    async def run():
+        studio.add()
+        assert await studio.finish() == FIRST_RUN
+        first = studio.sessions["song"]["result"]["ultrastar_content"]
+        studio.restart()
+
+        ask = {"from_step": "align", "settings": {"align": {"engine": "legacy"}}}
+        before = json.dumps(studio.sessions, default=str)
+        plan = await studio.main.retry_queued_song("song", request({**ask, "dry_run": True}))
+        assert plan["rerun"] == ["align", "notes", "write"]
+        assert json.dumps(studio.sessions, default=str) == before and studio.queue.worker is None
+
+        await studio.main.retry_queued_song("song", request(ask))
+        assert await studio.finish() == ["align legacy", "notes", "write"]
+        row = studio.row()
+        assert row["state"] == "ready" and row["draft"]
+        assert row["steps"]["align"]["settings"] == {"engine": "legacy"}
+        assert row["steps"]["pitch"]["reused"] and row["steps"]["tempo"]["reused"]
+        backups = studio.main._list_backups(studio.main.SESSIONS_DIR, "song")
+        assert len(backups) == 1
+        assert studio.main._restore_backup(studio.main.SESSIONS_DIR, "song", backups[0]["ts"]) == first
+        # The song keeps its setting: from the notes on, the alignment it has now stays.
+        await studio.main.retry_queued_song("song", request({"from_step": "notes"}))
+        assert await studio.finish() == ["notes", "write"]
+        # None goes back to the default.
+        await studio.main.retry_queued_song("song", request({"from_step": "align", "settings": {"align": {"engine": None}}}))
+        assert await studio.finish() == ["align ctc", "notes", "write"]
+    asyncio.run(run())
+
+
+def test_a_retry_that_fails_keeps_the_old_chart_and_says_so(studio):
+    async def run():
+        studio.add()
+        await studio.finish()
+        chart = studio.sessions["song"]["result"]["txt_file"]
+        studio.fail["notes"] = "no notes"
+        studio.queue.retry(studio.sessions["song"], "align")
+        assert await studio.finish() == ["align ctc", "notes"]
+        row = studio.row()
+        assert (row["state"], row["error"]) == ("failed", "no notes")
+        assert studio.sessions["song"]["result"]["txt_file"] == chart and Path(studio.main.DOWNLOADS_DIR, chart).exists()
+        assert "replaces" not in row and "lyrics_before" not in row
+        studio.fail.clear()
+        studio.restart()
+        assert studio.row()["state"] == "failed"
+        # "Retry as it was": without a step, from the one that failed. The alignment is there.
+        assert studio.queue.plan_retry(studio.sessions["song"])["rerun"] == ["notes", "write"]
+        studio.queue.retry(studio.sessions["song"])
+        assert await studio.finish() == ["notes", "write"]
+        assert studio.row()["state"] == "ready"
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("step, ran, left", [
+    ("separate", ["separate demucs"], ["lrclib", "tempo", "pitch", "align ctc", "notes", "write"]),
+    ("pitch", FIRST_RUN[:4], ["align ctc", "notes", "write"]),
+])
+def test_a_pause_stops_after_the_running_step_and_nothing_is_done_twice(studio, step, ran, left):
+    async def run():
+        studio.during[step] = studio.queue.pause
+        studio.add()
+        assert await studio.finish() == ran
+        assert studio.row()["state"] == "waiting"
+        assert (await studio.main.get_processing_queue())["paused"]
+        assert await studio.finish() == []                       # a new song doesn't start it either
+        studio.during.clear()
+        assert await studio.main.resume_paused_queue(request()) == {"paused": False}
+        assert await studio.finish() == left
+        assert studio.row()["state"] == "ready"
+    asyncio.run(run())
+
+
+def test_a_restart_in_the_middle_of_a_retry_goes_on_with_what_is_left(studio):
+    async def run():
+        studio.add()
+        await studio.finish()
+        studio.during["pitch"] = studio.queue.pause              # as if the app was closed after this step
+        studio.queue.retry(studio.sessions["song"], "pitch", {"pitch": {"engine": "pyin"}})
+        assert await studio.finish() == ["pitch"]
+        studio.restart()
+        assert await studio.finish() == ["notes", "write"]
+        assert studio.row()["steps"]["pitch"]["settings"] == {"engine": "pyin"}
+    asyncio.run(run())
+
+
+def test_a_chart_marked_done_needs_a_yes(studio):
+    async def run():
+        session = studio.add()
+        await studio.finish()
+        session["result"]["ultrastar_content"] = without_draft(session["result"]["ultrastar_content"])
+        with pytest.raises(HTTPException) as error:
+            await studio.main.retry_queued_song("song", request({"from_step": "align"}))
+        assert error.value.status_code == 409 and "done" in error.value.detail
+        assert studio.row()["state"] == "ready"
+        await studio.main.retry_queued_song("song", request({"from_step": "align", "replace_done": True}))
+        assert await studio.finish() == ["align ctc", "notes", "write"]
+    asyncio.run(run())
+
+
+def test_lyrics_the_user_corrected_survive_a_new_separation_but_not_a_new_search(studio):
+    async def run():
+        session = studio.add()
+        await studio.finish()
+        await studio.main.submit_lyrics("song", "My own words", "Singer", "Song", "en")
+        own = session["lyrics"]
+        studio.queue.retry(session, "separate", {"separate": {"engine": "roformer"}})
+        assert await studio.finish() == ["separate roformer", "tempo", "pitch", "align ctc", "notes", "write"]
+        assert session["lyrics"] == own
+        studio.queue.retry(session, "lyrics", {"lyrics": {"source": "whisper"}})
+        assert (await studio.finish())[:1] == ["whisper"]
+        assert session["lyrics"].lower() == "heard words"
+    asyncio.run(run())
+
+
+def test_a_song_without_a_name_gets_one_with_the_retry(studio):
+    async def run():
+        studio.add(artist=None, title=None)
+        assert await studio.finish() == ["separate demucs"]
+        assert "Artist and title" in studio.row()["error"]
+        await studio.main.retry_queued_song("song", request({"artist": "Singer ", "title": "Song"}))
+        assert await studio.finish() == FIRST_RUN[1:]
+        assert (studio.sessions["song"]["artist"], studio.sessions["song"]["song_confirmed"]) == ("Singer", True)
+    asyncio.run(run())
+
+
+def test_several_songs_are_retried_and_a_refused_one_does_not_stop_the_others(studio):
+    async def run():
+        for sid in ("a", "b"):
+            studio.add(sid)
+        await studio.finish()
+        studio.queue.pause()
+        answer = await studio.main.retry_queued_songs(request(
+            {"ids": ["a", "gone", "b", "a"], "from_step": "notes", "settings": {"notes": {"melisma": False}}}))
+        assert [song["id"] for song in answer["queued"]] == ["a", "b"]
+        assert [(song["id"], song["status"]) for song in answer["refused"]] == [("gone", 404)]
+        answer = await studio.main.retry_queued_songs(request({"ids": ["a"], "from_step": "notes"}))
+        assert answer["refused"][0]["status"] == 409
+        studio.queue.resume()
+        assert await studio.finish() == ["notes", "write"] * 2
+    asyncio.run(run())
+
+
+def test_requests_that_make_no_sense(studio):
+    async def run():
+        studio.add()
+        await studio.finish()
+        for body, words in (({"from_step": "mix"}, "Unknown step"), ({}, "Choose the step"),
+                            ({"from_step": "align", "settings": {"align": {"engine": "best"}}}, "align.engine"),
+                            ({"from_step": "lyrics", "settings": {"lyrics": {"source": "text", "text": " "}}}, "Enter the lyrics"),
+                            ({"from_step": "download"}, "YouTube link"),
+                            ({"from_step": "download", "settings": {"download": {"url": "https://example.com"}}}, "YouTube video link")):
+            with pytest.raises(HTTPException) as error:
+                await studio.main.retry_queued_song("song", request(body))
+            assert error.value.status_code == 400 and words in error.value.detail
+        for call in (studio.main.retry_queued_song, studio.main.remove_queued_song):
+            with pytest.raises(HTTPException) as error:
+                await call("song", request({}, origin=b"https://other.invalid"))
+            assert error.value.status_code == 403
+        assert studio.row()["state"] == "ready"
+    asyncio.run(run())
+
+
+def test_another_video_is_downloaded_and_everything_after_it_runs_again(studio):
+    async def run():
+        session = studio.add()
+        await studio.finish()
+        studio.queue.retry(session, "download", {"download": {"url": "https://youtu.be/abcdefghijk"}})
+        assert await studio.finish() == ["download", *FIRST_RUN]
+        assert session["youtube_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
+    asyncio.run(run())
+
+
+def test_a_song_is_taken_out_of_the_queue_and_its_files_go_with_the_project(studio):
+    async def run():
+        studio.lrclib = ""
+        studio.add("failed")
+        await studio.finish()
+        studio.queue.pause()
+        studio.add("waiting")
+        for sid in ("failed", "waiting"):
+            assert await studio.main.remove_queued_song(sid, request()) == {"status": "ok"}
+            assert sid in studio.sessions
+        assert studio.queue.items() == []
+        with pytest.raises(HTTPException) as error:
+            await studio.main.remove_queued_song("waiting", request())
+        assert error.value.status_code == 404
+
+        studio.lrclib = "Hello"
+        studio.queue.resume()
+        busy = []
+        def remove():
+            with pytest.raises(Exception, match="being processed"):
+                studio.queue.remove(studio.sessions["song"])
+            busy.append(True)
+        studio.during["align"] = remove
+        studio.add()
+        await studio.finish()
+        assert busy
+        steps = Path(studio.main._steps_dir("song"))
+        assert sorted(p.name for p in steps.iterdir()) == ["align.json", "notes.json", "pitch.npz"]
+        await studio.main.delete_session_endpoint("song")
+        assert not steps.parent.exists()
+    asyncio.run(run())
+
+
+def test_a_library_chart_is_generated_again(studio, tmp_path, monkeypatch):
+    main = studio.main
+    from services import song_library
+    folder = tmp_path / "Singer - Song"
+    folder.mkdir()
+    chart = folder / "song.txt"
+    monkeypatch.setattr(song_library, "library_chart_path", lambda *parts: chart)
+    opened = []
+
+    async def open_chart(*parts):
+        opened.append(parts)
+        studio.sessions["lib"] = {"id": "lib", "original_audio": str(tmp_path / "m.wav"), "vocal_audio": str(tmp_path / "v.wav"),
+                                  "lyrics": "", "artist": "Singer", "title": "Song", "language": "en", "imported": True,
+                                  "result": {"txt_file": "old.txt", "ultrastar_content": chart.read_text()}}
+        return "lib", {}
+    monkeypatch.setattr(main, "_open_library_chart", open_chart)
+    body = {"folder": str(tmp_path), "chart": "Singer - Song/song.txt"}
+
+    async def run():
+        chart.write_text("#TITLE:Song\n#ARTIST:Singer\n#BPM:300\n: 0 4 12 Old\nE\n")
+        with pytest.raises(HTTPException) as error:
+            await main.queue_library_chart(request(body))
+        assert error.value.status_code == 409 and not opened
+        answer = await main.queue_library_chart(request({**body, "replace_done": True}))
+        assert answer["session_id"] == "lib" and "separate" in answer["reused"]
+        assert await studio.finish() == FIRST_RUN[1:]
+        assert studio.row("lib")["state"] == "ready" and studio.row("lib")["filename"] == "song.txt"
+        assert len(main._list_backups(main.SESSIONS_DIR, "lib")) == 1
+    asyncio.run(run())

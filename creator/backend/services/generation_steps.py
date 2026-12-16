@@ -27,35 +27,38 @@ def tempo(vocal_path: str, original_path: Optional[str]) -> dict:
             "beat_phase_sec": detect_beat_phase(original_path or vocal_path, bpm)}
 
 
-def pitch(vocal_path: str) -> dict:
+def pitch(vocal_path: str, engine: Optional[str] = None) -> dict:
     """The pitch track of the vocals (services/pitch_detection.py)."""
     log_step("GENERATE", "Step 2/4: Pitch detection")
     from services.pitch_detection import detect_pitches
-    return detect_pitches(vocal_path)
+    return detect_pitches(vocal_path, engine)
 
 
 def align(vocal_path: str, lyrics: str, language: str, pitch_data: dict, bpm: float, *,
           whisper_words: list, whisper_chars: list, whisper_method: str = "whisper",
-          cache_dir: Optional[str] = None, on_progress: Optional[Progress] = None) -> dict:
+          cache_dir: Optional[str] = None, on_progress: Optional[Progress] = None,
+          engine: Optional[str] = None, get_whisper: Optional[Callable[[], tuple]] = None) -> dict:
     """{"timings", "engine", "gap_ms", "bpm"}: when each syllable is sung, and the GAP and chart BPM that follow.
 
     Forced alignment of the user's lyrics, falling back to WhisperX matching, then energy. See
-    services/syllable_alignment.py.
+    services/syllable_alignment.py, also for `engine` and `get_whisper`. The "engine" returned is the one that worked.
     """
     log_step("GENERATE", "Step 3/4: Syllable alignment")
     from services.syllable_alignment import align_syllables
-    timings, engine = align_syllables(
+    timings, used = align_syllables(
         vocal_path, lyrics, language,
         pitch_data=pitch_data,
         whisper_words=whisper_words,
         whisper_chars=whisper_chars,
+        get_whisper=get_whisper,
+        engine=engine,
         cache_dir=cache_dir,
         on_progress=on_progress,
     )
-    log_step("GENERATE", f"Alignment ({engine}, whisper={whisper_method}): {len(timings)} syllables")
+    log_step("GENERATE", f"Alignment ({used}, whisper={whisper_method}): {len(timings)} syllables")
 
     # Onset snapping refines WhisperX boundaries; forced alignment snaps to the voice itself.
-    if engine == "legacy" and timings:
+    if used == "legacy" and timings:
         try:
             from services.onset_snapping import snap_to_onsets
             timings = snap_to_onsets(vocal_path, timings)
@@ -76,7 +79,7 @@ def align(vocal_path: str, lyrics: str, language: str, pitch_data: dict, bpm: fl
     bpm = chart_bpm(refine_bpm(timings, gap_ms, bpm))
     log_step("GENERATE", f"Chart BPM: {bpm}")
     assign_lines(timings, lyrics)
-    return {"timings": timings, "engine": engine, "gap_ms": gap_ms, "bpm": bpm}
+    return {"timings": timings, "engine": used, "gap_ms": gap_ms, "bpm": bpm}
 
 
 def assign_lines(timings: List[dict], lyrics: str) -> None:
@@ -88,12 +91,17 @@ def assign_lines(timings: List[dict], lyrics: str) -> None:
 
 
 def notes(vocal_path: str, timings: List[dict], pitch_data: dict, language: str, models_dir: str, align_engine: str, *,
-          check_cancelled: Optional[Callable[[], None]] = None, on_progress: Optional[Progress] = None) -> dict:
+          check_cancelled: Optional[Callable[[], None]] = None, on_progress: Optional[Progress] = None,
+          settings: Optional[dict] = None) -> dict:
     """{"timings", "game_found"}: the syllables as notes with their final pitches. Melisma, GAME's notes and consonant
-    trimming are the same steps as for a range of the song (segment_generate), see services/note_pipeline.py."""
+    trimming are the same steps as for a range of the song (segment_generate), see services/note_pipeline.py. `settings`:
+    the step's in services/pipeline_steps.py."""
+    settings = settings or {}
     from services.note_pipeline import build_notes
     timings, info = build_notes(vocal_path, timings, pitch_data, language, models_dir, align_engine, check_cancelled,
-                                on_progress=on_progress)
+                                on_progress=on_progress, hold_notes=settings.get("hold_notes"),
+                                split_melisma=settings.get("melisma"), note_engine=settings.get("engine"),
+                                trim_consonants=settings.get("trim_consonants"))
     return {"timings": timings, "game_found": info["game_found"]}
 
 

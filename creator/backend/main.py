@@ -82,7 +82,8 @@ from utils.error_handler import (
     ServiceError,
 )
 from services.http_range import RangeNotSatisfiable, parse_range
-from services.processing_queue import ProcessingQueue, queue_active
+from services.pipeline_steps import InvalidRetry
+from services.processing_queue import ChartIsDone, ProcessingQueue, QueuePaused, SongBusy, queue_active
 from services.song_tags import carry_tags, song_tags, update_tags
 from services.hf_cache import fix_windows_cache
 from services.ultrastar import video_assets_from_headers, video_gap_header
@@ -896,8 +897,8 @@ async def delete_session_endpoint(session_id: str):
     from services.backup_service import delete_all_backups as _delete_all_backups
     _delete_all_backups(SESSIONS_DIR, session_id)
 
-    # Remove pitch line cache files
-    _delete_pitch_lines(session_id)
+    # Remove the session's own folder: kept step outputs, pitch lines, alignment cache, temporary files
+    shutil.rmtree(os.path.join(SESSIONS_DIR, session_id), ignore_errors=True)
 
     # Remove generated files tracked in result
     result = session.get("result", {})
@@ -1207,7 +1208,11 @@ async def get_storage_info():
         from services.backup_service import get_backup_files_for_storage as _backup_files
         backup_files, backups_size = _backup_files(SESSIONS_DIR, sid)
 
-        total_size = upload_size + sum(f["size"] for f in files) + backups_size
+        # Kept step outputs, pitch lines, alignment cache
+        own_folder = os.walk(os.path.join(SESSIONS_DIR, sid))
+        kept_size = sum(_file_size(os.path.join(root, name)) for root, _, names in own_folder for name in names)
+
+        total_size = upload_size + sum(f["size"] for f in files) + backups_size + kept_size
 
         session_rows.append({
             "id": sid,
@@ -2195,22 +2200,21 @@ async def _load_library_media(session: dict, path, media=None):
     session["library_assets_imported"] = True
 
 
-@app.post("/api/song-library/open")
-async def open_library_chart(request: Request):
+async def _open_library_chart(folder: str, chart: str) -> tuple[str, Optional[dict]]:
+    """The session of a library song's chart: the one that is already there, or a new one with its media copied in
+    (then with what the import returned)."""
     from contextlib import ExitStack
     from services.song_library import chart_media, library_chart_path
 
-    _require_this_app(request)
-    body = await request.json()
     try:
-        path = library_chart_path(str(body.get("folder") or ""), str(body.get("chart") or ""))
+        path = library_chart_path(folder, chart)
         async with _library_import_lock:
             for session in sessions.values():
                 if (session.get("song_output") or {}).get("path") == str(path):
-                    return await resume_specific_session(session["id"])
+                    return session["id"], None
                 if session.get("library_chart") == str(path):
                     await _load_library_media(session, path)
-                    return await resume_specific_session(session["id"])
+                    return session["id"], None
             media = chart_media(path)
             mix, vocals = media.get("original_audio"), media.get("vocal_audio")
             with ExitStack() as stack:
@@ -2235,9 +2239,17 @@ async def open_library_chart(request: Request):
             except Exception:
                 await delete_session_endpoint(session_id)
                 raise
-            return result
+            return session_id, result
     except (ValueError, OSError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/song-library/open")
+async def open_library_chart(request: Request):
+    _require_this_app(request)
+    body = await request.json()
+    session_id, imported = await _open_library_chart(str(body.get("folder") or ""), str(body.get("chart") or ""))
+    return imported or await resume_specific_session(session_id)
 
 
 @app.post("/api/export-folder/{session_id}")
@@ -4618,7 +4630,44 @@ def generate_lyrics_only(session_id: str):
 
 @app.post("/api/generate/{session_id}")
 def generate_ultrastar_files(session_id: str):
-    """Run the full processing pipeline: BPM → Pitch → Alignment → Ultrastar."""
+    """Run the full processing pipeline: BPM → Pitch → Alignment → Ultrastar. Every step runs, with the default
+    settings; what a retry in the queue reuses is decided in `_generate_queued`."""
+    return _generate(session_id)
+
+
+def _steps_dir(session_id: str) -> str:
+    return os.path.join(SESSIONS_DIR, session_id, "steps")
+
+
+def _generate_queued(session_id: str):
+    """The queue's generation: the song's own settings, finished steps reused, a pause possible between steps, and a
+    backup of the chart before it is replaced."""
+    return _generate(session_id, queued=True)
+
+
+def _store_generated(session: dict, written: dict, values: dict) -> None:
+    """Make a chart just written (generation_steps.write) the session's result, in place of the one it has."""
+    session["status"] = "generated"
+    session.pop("generation_progress", None)
+    # Preserve cleanup state across regeneration (segments stored in ms — no BPM/GAP conversion needed)
+    old_result = session.get("result") or {}
+    # Aggressive cleanup: remove superseded generation artifacts immediately.
+    for key in ("txt_file", "midi_file", "summary_file", "corrected_txt_file"):
+        _safe_unlink_download_name(old_result.get(key))
+    for name in session.get("generated_files", []):
+        _safe_unlink_download_name(name)
+    session.pop("duet", None)   # a new chart is a solo chart
+    session["result"] = {
+        **written,
+        **values,
+        "cleanup_segments": old_result.get("cleanup_segments", []),
+        "cleaned_vocal_path": old_result.get("cleaned_vocal_path"),
+    }
+    # Track only latest generation artifacts.
+    session["generated_files"] = [written["txt_file"], written["midi_file"], written["summary_file"]]
+
+
+def _generate(session_id: str, queued: bool = False):
     session = sessions.get(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -4632,102 +4681,107 @@ def generate_ultrastar_files(session_id: str):
     title = session.get("title", "Unknown Song")
     language = session.get("language", "en")
     
+    status_before = session.get("status")
     session["status"] = "generating"
     session["cancelled"] = False
     generation_start = time.time()
+
+    from services.pipeline_steps import effective_settings
+    from services.step_records import StepRecords, digest, file_stamp
+    own_settings = session.get("step_settings") if queued else None
+    settings = {step: effective_settings(step, own_settings) for step in ("tempo", "pitch", "align", "notes", "write")}
+    records = StepRecords(session, _steps_dir(session_id), lambda: save_session(session_id),
+                          rerun=(session.get("processing_queue") or {}).get("rerun"))
 
     def check_cancelled():
         if session.get("cancelled"):
             session["status"] = "cancelled"
             raise ServiceError("Generation cancelled", "Cancelled by user")
 
-    def report_step(step: str):
+    def before_step(step: str):
         """The step the window shows (Step3Generate: tempo, pitch, align, notes, write), None percent while it can't count."""
         session["generation_progress"] = {"step": step, "percent": None}
+        if queued:
+            processing_queue.check_pause()
+        check_cancelled()
 
     def report_percent(step: str):
         def report(done: int, total: int):   # under 100: more work follows the counted part
             session["generation_progress"] = {"step": step, "percent": min(99, done * 100 // max(1, total))}
         return report
 
+    def whisper_for_alignment():
+        """WhisperX's word times for a song that asks for `legacy`: the queue takes its lyrics from LRCLIB, so nobody
+        has transcribed it yet."""
+        transcribe_audio(session_id, language, "balanced")
+        return session.get("whisper_words", []), session.get("whisper_chars", [])
+
     try:
         from services import generation_steps as steps
         original_path = session.get("original_audio")
+        vocals, mix = file_stamp(vocal_path), file_stamp(original_path)
 
-        report_step("tempo")
-        tempo = steps.tempo(vocal_path, original_path)
+        before_step("tempo")
+        tempo = records.run("tempo", settings["tempo"], {"vocals": vocals, "mix": mix},
+                            lambda: steps.tempo(vocal_path, original_path), reuse=queued)
 
-        report_step("pitch")
-        check_cancelled()
-        pitch_data = steps.pitch(vocal_path)
+        before_step("pitch")
+        pitch_data = records.run("pitch", settings["pitch"], {"vocals": vocals},
+                                 lambda: steps.pitch(vocal_path, settings["pitch"]["engine"]), reuse=queued)
 
-        report_step("align")
-        check_cancelled()
-        aligned = steps.align(
+        before_step("align")
+        engine = settings["align"]["engine"]
+        asked_for_whisper = ((own_settings or {}).get("align") or {}).get("engine") == "legacy"
+        aligned = records.run("align", settings["align"], {
+            "vocals": vocals, "lyrics": digest(lyrics), "language": language, "tempo": records.output_hash("tempo"),
+        }, lambda: steps.align(
             vocal_path, lyrics, language, pitch_data, tempo["bpm"],
             whisper_words=session.get("whisper_words", []),
             whisper_chars=session.get("whisper_chars", []),
             whisper_method=session.get("whisper_method", "whisper"),
             cache_dir=os.path.join(SESSIONS_DIR, session_id, "cache"),
             on_progress=report_percent("align"),
-        )
+            engine=engine,
+            get_whisper=whisper_for_alignment if asked_for_whisper else None,
+        ), reuse=queued)
         bpm, gap_ms = aligned["bpm"], aligned["gap_ms"]
 
-        report_step("notes")
-        noted = steps.notes(vocal_path, aligned["timings"], pitch_data, language, MODELS_DIR, aligned["engine"],
-                            check_cancelled=check_cancelled, on_progress=report_percent("notes"))
+        before_step("notes")
+        noted = records.run("notes", settings["notes"], {
+            "vocals": vocals, "language": language, "pitch": records.output_hash("pitch"),
+            "align": records.output_hash("align"),
+        }, lambda: steps.notes(
+            vocal_path, aligned["timings"], pitch_data, language, MODELS_DIR, aligned["engine"],
+            check_cancelled=check_cancelled, on_progress=report_percent("notes"), settings=settings["notes"],
+        ), reuse=queued)
         syllable_timings = noted["timings"]
 
-        report_step("write")
-        check_cancelled()
+        before_step("write")
         audio_duration = tempo["audio_duration"]
-        written = steps.write(
-            syllable_timings, pitch_data, bpm=bpm, gap_ms=gap_ms, audio_duration=audio_duration,
-            game_found=noted["game_found"], artist=artist, title=title, language=language,
-            language2=session.get("language2"), original_path=original_path,
-            previous_chart=(session.get("result") or {}).get("ultrastar_content"),
-            downloads_dir=DOWNLOADS_DIR, name=session_id,
-        )
+        old_chart = (session.get("result") or {}).get("ultrastar_content")
+        if queued and old_chart:   # nobody sees this one being replaced
+            entry = _create_backup(SESSIONS_DIR, session_id, old_chart)
+            log_step("BACKUP", f"Session {session_id}: the chart before regeneration is kept as {entry['filename']}")
+        with records.step("write", settings["write"], {}):
+            written = steps.write(
+                syllable_timings, pitch_data, bpm=bpm, gap_ms=gap_ms, audio_duration=audio_duration,
+                game_found=noted["game_found"], artist=artist, title=title, language=language,
+                language2=session.get("language2"), original_path=original_path,
+                previous_chart=old_chart, downloads_dir=DOWNLOADS_DIR, name=session_id,
+            )
+            elapsed = time.time() - generation_start
+            log_step("GENERATE", f"Done in {elapsed:.1f}s: {written['txt_file']}")
+            _store_generated(session, written, {
+                "bpm": bpm,
+                "gap_ms": gap_ms,
+                "beat_phase_sec": tempo["beat_phase_sec"],
+                "syllable_count": len(syllable_timings),
+                "audio_duration": audio_duration,
+                "elapsed_seconds": elapsed,
+                "syllable_timings": syllable_timings,
+                "pitch_data": pitch_data,
+            })
         txt_content, pitch_method, align_method = (written[k] for k in ("ultrastar_content", "pitch_method", "alignment_method"))
-
-        elapsed = time.time() - generation_start
-        log_step("GENERATE", f"Done in {elapsed:.1f}s: {written['txt_file']}")
-        
-        # Store result in session
-        session["status"] = "generated"
-        session.pop("generation_progress", None)
-        # Preserve cleanup state across regeneration (segments stored in ms — no BPM/GAP conversion needed)
-        _old_result = session.get("result") or {}
-        # Aggressive cleanup: remove superseded generation artifacts immediately.
-        for _k in ("txt_file", "midi_file", "summary_file", "corrected_txt_file"):
-            _safe_unlink_download_name(_old_result.get(_k))
-        for _fn in session.get("generated_files", []):
-            _safe_unlink_download_name(_fn)
-
-        _preserved_cleanup_segments = _old_result.get("cleanup_segments", [])
-        _preserved_cleaned_vocal_path = _old_result.get("cleaned_vocal_path")
-        session.pop("duet", None)   # a new chart is a solo chart
-        session["result"] = {
-            "txt_file": written["txt_file"],
-            "midi_file": written["midi_file"],
-            "summary_file": written["summary_file"],
-            "bpm": bpm,
-            "gap_ms": gap_ms,
-            "beat_phase_sec": tempo["beat_phase_sec"],
-            "syllable_count": len(syllable_timings),
-            "audio_duration": audio_duration,
-            "pitch_method": pitch_method,
-            "alignment_method": align_method,
-            "elapsed_seconds": elapsed,
-            "syllable_timings": syllable_timings,
-            "ultrastar_content": txt_content,
-            "pitch_data": pitch_data,
-            "cleanup_segments": _preserved_cleanup_segments,
-            "cleaned_vocal_path": _preserved_cleaned_vocal_path,
-        }
-        # Track only latest generation artifacts.
-        session["generated_files"] = [written["txt_file"], written["midi_file"], written["summary_file"]]
-        save_session(session_id)
         _update_txt_asset_headers(session)
         save_session(session_id)
         
@@ -4765,6 +4819,10 @@ def generate_ultrastar_files(session_id: str):
             "ultrastar_preview": txt_content[:2000],
             "ms_comparison": ms_comparison,
         }
+    except QueuePaused:   # between two steps: what is finished is kept, the queue takes the song up again later
+        session["status"] = status_before
+        session.pop("generation_progress", None)
+        raise
     except Exception as e:
         session["status"] = "generation_failed"
         session.pop("generation_progress", None)
@@ -4789,10 +4847,40 @@ async def _download_queued_song(session):
     session["original_audio"], session["filename"] = await asyncio.to_thread(download)
 
 
+async def _separate_queued(session_id: str, engine: str):
+    """Separation with the engine a song asks for (RoFormer; its model is downloaded on first use)."""
+    session = sessions[session_id]
+    if engine != "roformer":
+        raise ServiceError("Unknown separation engine", engine)
+    try:
+        async for phase, message, percent in _roformer_extraction(
+                session, session_id, lambda phase, message="", **more: (phase, message, more.get("percent"))):
+            if phase in ("error", "cancelled"):
+                raise ServiceError("Vocal extraction failed", message)
+            session["generation_progress"] = {"step": "separate", "percent": percent}
+    finally:
+        session.pop("generation_progress", None)
+
+
+async def _lyrics_for_queue(session: dict, source: str, settings: dict) -> str:
+    """Lyrics from Whisper on the vocals or from the video's subtitles, as Step 2 gets them."""
+    if source == "youtube":
+        return (await youtube_subtitles(session["id"]))["text"]
+    stream = await transcribe_stream(session["id"], session.get("language") or "en", False, settings.get("model") or "balanced")
+    async for chunk in stream.body_iterator:
+        event = json.loads(chunk.removeprefix("data: "))
+        if event["phase"] in ("error", "cancelled"):
+            raise ServiceError("Transcription failed", event["message"])
+        if event["phase"] == "done":
+            return event["text"]
+    raise ServiceError("Transcription failed", "It ended without a result.")
+
+
 # A finished chart goes to the songs folder as a draft (when one is set), without opening the song first
 processing_queue = ProcessingQueue(sessions, save_session, extract_vocals, lyrics_search,
-                                   submit_lyrics, generate_ultrastar_files, _download_queued_song,
-                                   song_autosave.schedule)
+                                   submit_lyrics, _generate_queued, _download_queued_song,
+                                   song_autosave.schedule, separate_with=_separate_queued,
+                                   lyrics_from=_lyrics_for_queue)
 
 
 @app.on_event("startup")
@@ -4802,7 +4890,114 @@ async def resume_processing_queue():
 
 @app.get("/api/processing-queue")
 async def get_processing_queue():
-    return {"items": processing_queue.items()}
+    """The songs in the queue with their steps (services/step_records.py `summary`), and whether it is paused."""
+    return {"items": processing_queue.items(), "paused": processing_queue.paused}
+
+
+async def _retry_request(request: Request) -> dict:
+    _require_this_app(request)
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Send the step to start from and the settings.")
+    return body
+
+
+def _retry(session_id: str, body: dict, filename: Optional[str] = None) -> dict:
+    """One song's retry, with the request's errors as HTTP errors."""
+    session = sessions.get(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    names = {key: str(body[key]).strip() for key in ("artist", "title") if body.get(key)}
+    try:
+        if body.get("dry_run"):
+            return processing_queue.plan_retry(session, body.get("from_step"), body.get("settings"))
+        plan = processing_queue.retry(session, body.get("from_step"), body.get("settings"),
+                                      replace_done=body.get("replace_done") is True, filename=filename)
+    except InvalidRetry as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except (SongBusy, ChartIsDone) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    if names:   # the worker hasn't started the song yet: this runs on its event loop
+        session.update(names, song_confirmed=True)
+        save_session(session_id)
+    return plan
+
+
+@app.post("/api/processing-queue/pause")
+async def pause_processing_queue(request: Request):
+    """Stop after the step that is running now (a separation isn't cut off). A restart of the app ends the pause."""
+    _require_app_origin(request.headers.get("origin"))
+    processing_queue.pause()
+    return {"paused": True}
+
+
+@app.post("/api/processing-queue/resume")
+async def resume_paused_queue(request: Request):
+    _require_app_origin(request.headers.get("origin"))
+    processing_queue.resume()
+    return {"paused": False}
+
+
+@app.post("/api/processing-queue/retry", status_code=202)
+async def retry_queued_songs(request: Request):
+    """Retry several songs the same way: {"ids": [...], "from_step", "settings", "replace_done"}. A song that can't be
+    retried doesn't stop the others."""
+    body = await _retry_request(request)
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not ids:
+        raise HTTPException(status_code=400, detail="Choose the songs to retry.")
+    queued, refused = [], []
+    for session_id in dict.fromkeys(map(str, ids)):
+        try:
+            queued.append({"id": session_id, **_retry(session_id, {**body, "artist": None, "title": None})})
+        except HTTPException as e:
+            refused.append({"id": session_id, "status": e.status_code, "detail": e.detail})
+    return {"queued": queued, "refused": refused}
+
+
+@app.post("/api/processing-queue/library", status_code=202)
+async def queue_library_chart(request: Request):
+    """Generate the chart of a library song again: {"folder", "chart"} as for /api/song-library/open, and optionally
+    "from_step", "settings", "replace_done". By default the stems in the song's folder are used, and the lyrics come from
+    LRCLIB. The chart it has now is kept as a backup."""
+    body = await _retry_request(request)
+    from services.song_library import decode_chart, library_chart_path
+    folder, chart = str(body.get("folder") or ""), str(body.get("chart") or "")
+    try:
+        path = library_chart_path(folder, chart)
+        draft = song_tags(decode_chart(path.read_bytes()))["draft"]
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not draft and body.get("replace_done") is not True:   # before anything is copied
+        raise HTTPException(status_code=409, detail="This chart is marked done. Confirm that it may be replaced; the "
+                                                    "chart it has now is kept as a backup.")
+    session_id, _ = await _open_library_chart(folder, chart)
+    plan = _retry(session_id, {**body, "from_step": body.get("from_step") or "lyrics", "artist": None, "title": None},
+                  filename=path.name)
+    return {"session_id": session_id, **plan}
+
+
+@app.post("/api/processing-queue/{session_id}/retry", status_code=202)
+async def retry_queued_song(session_id: str, request: Request):
+    """Put a song back in the queue: {"from_step": "align", "settings": {"align": {"engine": "legacy"}}}. Optionally
+    "artist" and "title" (for songs that had none), "replace_done": true for a chart that is marked done, and "dry_run":
+    true to only ask what would run again. Without "from_step" it starts at the step that failed. Steps and settings:
+    services/pipeline_steps.py. Returns {"rerun", "reused", "settings"}."""
+    return _retry(session_id, await _retry_request(request))
+
+
+@app.delete("/api/processing-queue/{session_id}")
+async def remove_queued_song(session_id: str, request: Request):
+    """Take a song that isn't being processed out of the queue. The song itself stays among the projects."""
+    _require_app_origin(request.headers.get("origin"))
+    session = sessions.get(session_id)
+    if not session or "processing_queue" not in session:
+        raise HTTPException(status_code=404, detail="This song is not in the queue")
+    try:
+        processing_queue.remove(session)
+    except SongBusy as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return {"status": "ok"}
 
 
 @app.post("/api/processing-queue/youtube", status_code=202)

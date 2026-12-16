@@ -23,6 +23,8 @@ from typing import Callable, List, Optional
 
 import numpy as np
 
+from services.step_records import plain
+
 # What differs between two identical runs: random file names and the clock.
 VOLATILE_RESULT_KEYS = {"txt_file", "midi_file", "summary_file", "elapsed_seconds"}
 OUTPUTS = {"txt_file": "chart.txt", "midi_file": "pitches.mid", "summary_file": "summary.txt"}
@@ -48,22 +50,6 @@ def array_hash(*arrays) -> str:
         digest.update(f"{array.dtype}{array.shape}".encode())
         digest.update(array.tobytes())
     return digest.hexdigest()
-
-
-def plain(value):
-    """`value` as JSON stores it: numpy scalars and arrays as numbers and lists, tuples as lists. Refuses the rest,
-    because a value written as its `str()` would hide a difference."""
-    if isinstance(value, dict):
-        return {str(k): plain(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [plain(v) for v in value]
-    if isinstance(value, np.ndarray):
-        return plain(value.tolist())
-    if isinstance(value, np.generic):
-        return value.item()
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    raise TypeError(f"Not a plain value: {type(value).__name__}")
 
 
 # ── the models' answers on disk ─────────────────────────────
