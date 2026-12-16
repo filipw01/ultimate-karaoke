@@ -1,0 +1,190 @@
+//! The Details popup and the pictures: what is read from a song's folder when the DJ asks for it.
+
+use std::path::Path;
+
+use serde::Serialize;
+use specta::Type;
+use tauri::http;
+use uk_core::songs::{FileExistence, Song, SongPicture, SongSummary, problems};
+use uk_store::{DiskFiles, read_chart, with_notes};
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Type)]
+pub enum FileKind {
+    Audio,
+    Vocals,
+    Instrumental,
+    Video,
+    Cover,
+    Background,
+}
+
+/// A file the chart names.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct SongFile {
+    pub kind: FileKind,
+    pub name: String,
+    pub exists: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Notes {
+    pub singing_ends_sec: f64,
+    pub is_duet: bool,
+    pub phrases: u32,
+    pub notes: u32,
+    /// 0 to 1.
+    pub golden_share: f64,
+    pub rap_notes: u32,
+    pub freestyle_notes: u32,
+    pub lowest: Option<String>,
+    pub highest: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SongDetails {
+    pub song_id: String,
+    pub voice1: Option<String>,
+    pub voice2: Option<String>,
+    pub comment: Option<String>,
+    pub usdb_id: Option<i32>,
+    pub usdb_views: Option<i32>,
+    pub youtube_id: Option<String>,
+    pub has_picture: bool,
+    pub notes: Option<Notes>,
+    pub files: Vec<SongFile>,
+    pub problems: Vec<String>,
+    /// The chart as it is on disk. None: not on this computer, or not readable.
+    pub text: Option<String>,
+    pub text_error: Option<String>,
+}
+
+pub fn of(song: &Song) -> SongDetails {
+    let (read, text_error) = match with_notes(song) {
+        Ok(song) => (song, None),
+        Err(e) => (song.clone(), Some(e.to_string())),
+    };
+    let tracks = read.notes.as_deref();
+    let files = [
+        (FileKind::Audio, &read.audio_path),
+        (FileKind::Vocals, &read.vocals_path),
+        (FileKind::Instrumental, &read.instrumental_path),
+        (FileKind::Video, &read.video_path),
+        (FileKind::Cover, &read.cover_path),
+        (FileKind::Background, &read.background_path),
+    ];
+    SongDetails {
+        song_id: read.id.clone(),
+        voice1: read.voice1.clone(),
+        voice2: read.voice2.clone(),
+        comment: read.comment.clone(),
+        usdb_id: read.usdb_id,
+        usdb_views: read.usdb_views,
+        youtube_id: read.youtube_id.clone(),
+        has_picture: picture(&read).is_some(),
+        notes: tracks.map(|tracks| {
+            let summary = SongSummary::of(&read, tracks);
+            Notes {
+                singing_ends_sec: summary.singing_ends_sec,
+                is_duet: summary.is_duet(),
+                phrases: summary.phrases as u32,
+                notes: summary.notes as u32,
+                golden_share: summary.golden_share,
+                rap_notes: summary.rap_notes as u32,
+                freestyle_notes: summary.freestyle_notes as u32,
+                lowest: summary.lowest_note,
+                highest: summary.highest_note,
+            }
+        }),
+        files: files.into_iter().filter_map(|(kind, path)| file(kind, path.as_deref()?)).collect(),
+        problems: problems(&read, tracks, &DiskFiles),
+        text: read.txt_path.as_deref().and_then(|path| read_chart(Path::new(path)).ok()),
+        text_error,
+    }
+}
+
+fn file(kind: FileKind, path: &str) -> Option<SongFile> {
+    let name = Path::new(path).file_name()?.to_string_lossy().into_owned();
+    Some(SongFile { kind, name, exists: path.contains("://") || DiskFiles.exists(path) })
+}
+
+/// The first picture of the song that is on this computer. Thumbnails from YouTube come with the media part.
+fn picture(song: &Song) -> Option<String> {
+    SongPicture::candidates(song).into_iter().find_map(|picture| match picture {
+        SongPicture::File(path) if DiskFiles.exists(&path) => Some(path),
+        _ => None,
+    })
+}
+
+/// Answers `picture://localhost/<song id>`: the page asks by song and never sees a path.
+pub fn serve_picture(song: Option<Song>) -> http::Response<Vec<u8>> {
+    let bytes = song.as_ref().and_then(picture).and_then(|path| std::fs::read(path).ok());
+    let answer = http::Response::builder();
+    let answer = match bytes {
+        Some(bytes) => answer.header("Content-Type", image_type(&bytes)).header("Cache-Control", "no-cache").body(bytes),
+        None => answer.status(404).body(Vec::new()),
+    };
+    answer.expect("a fixed answer is valid")
+}
+
+/// By its first bytes: covers with a wrong ending are common.
+fn image_type(bytes: &[u8]) -> &'static str {
+    match bytes {
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [0xff, 0xd8, ..] => "image/jpeg",
+        [b'G', b'I', b'F', ..] => "image/gif",
+        [b'B', b'M', ..] => "image/bmp",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "image/webp",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn song(folder: &Path) -> Song {
+        let chart = folder.join("song.txt");
+        let text = "#TITLE:Song\n#ARTIST:Artist\n#LANGUAGE:English\n#MP3:song.mp3\n#COVER:cover.jpg\n#BPM:300\n#GAP:1000\n\
+                    : 0 4 0 One\n* 4 4 12 two\n- 10\n: 12 4 2 three\nE\n";
+        std::fs::write(&chart, text).unwrap();
+        uk_store::parse_chart("a", &chart).unwrap().unwrap()
+    }
+
+    #[test]
+    fn reads_notes_files_and_problems() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("song.mp3"), "x").unwrap();
+        let details = of(&song(folder.path()));
+        let notes = details.notes.unwrap();
+        assert_eq!(
+            (notes.phrases, notes.notes, notes.lowest.as_deref(), notes.highest.as_deref()),
+            (2, 3, Some("C4"), Some("C5"))
+        );
+        assert_eq!(details.files.iter().map(|f| f.exists).collect::<Vec<_>>(), [true, false]);
+        assert_eq!(details.problems, ["Cover not found: cover.jpg"]);
+        assert!(!details.has_picture);
+        assert!(details.text.unwrap().contains("* 4 4 12 two"));
+    }
+
+    #[test]
+    fn a_chart_that_is_gone_is_told() {
+        let folder = tempfile::tempdir().unwrap();
+        let song = song(folder.path());
+        std::fs::remove_file(folder.path().join("song.txt")).unwrap();
+        let details = of(&song);
+        assert!(details.text.is_none() && details.text_error.is_some() && details.notes.is_none());
+    }
+
+    #[test]
+    fn pictures_are_served_by_song() {
+        let folder = tempfile::tempdir().unwrap();
+        let song = song(folder.path());
+        assert_eq!(serve_picture(Some(song.clone())).status(), 404);
+        std::fs::write(folder.path().join("cover.jpg"), [0x89, b'P', b'N', b'G', 1]).unwrap();
+        let answer = serve_picture(Some(song));
+        assert_eq!((answer.status().as_u16(), answer.headers()["Content-Type"].to_str().unwrap()), (200, "image/png"));
+        assert_eq!(serve_picture(None).status(), 404);
+    }
+}

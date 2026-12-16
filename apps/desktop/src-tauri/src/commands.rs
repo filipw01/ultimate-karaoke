@@ -1,0 +1,265 @@
+//! What the page can ask for. Everything that reads disks or waits runs away from the window's thread.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+use tauri_specta::Event;
+use uk_core::songs::StoreError;
+use uk_store::ScanProgress;
+
+use crate::desktop::{Desktop, Mark, ScanGuard, Settings, send};
+use crate::details::{self, SongDetails};
+use crate::engine::EngineStatus;
+use crate::library_view::{LibraryQuery, QueryResult, SongRows};
+use crate::texts::{self, Language, Texts};
+
+/// Between two progress messages of a scan.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+type Answer<T> = Result<T, String>;
+
+/// Runs `work` away from the window's thread.
+async fn away<T: Send + 'static>(app: AppHandle, work: impl FnOnce(&AppHandle, &Desktop) -> T + Send + 'static) -> Answer<T> {
+    let work = move || work(&app, &app.state::<Desktop>());
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())
+}
+
+fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
+    result.map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct AppInfo {
+    pub version: String,
+    pub languages: Vec<Language>,
+    /// False until the DJ chose one: the page then uses the system's.
+    pub language_chosen: bool,
+    pub settings: Settings,
+    /// The self-check runs (`--check`).
+    pub check: bool,
+}
+
+#[tauri::command]
+pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").into(),
+        languages: texts::languages(),
+        language_chosen: desktop.document().language.is_some(),
+        settings: desktop.settings(),
+        check: check.is_on(),
+    }
+}
+
+/// The texts of the chosen language, or of the system's. From here on messages from below speak it as well.
+#[tauri::command]
+pub fn app_texts(desktop: State<Desktop>, system_language: String) -> Texts {
+    let texts = texts::table(texts::pick(desktop.document().language.as_deref(), &system_language));
+    texts::speak(&texts);
+    texts
+}
+
+#[tauri::command]
+pub fn choose_language(desktop: State<Desktop>, code: String) -> Answer<Texts> {
+    let texts = texts::table(texts::pick(Some(&code), ""));
+    told(desktop.change_document(|document| document.language = Some(texts.language.clone())))?;
+    texts::speak(&texts);
+    Ok(texts)
+}
+
+#[tauri::command]
+pub fn save_settings(desktop: State<Desktop>, settings: Settings) -> Answer<()> {
+    told(desktop.save_settings(&settings))
+}
+
+// --- Library ---
+
+#[tauri::command]
+pub async fn songs(app: AppHandle) -> Answer<SongRows> {
+    away(app, |_, desktop| desktop.rows()).await
+}
+
+#[tauri::command]
+pub async fn query_songs(app: AppHandle, query: LibraryQuery) -> Answer<QueryResult> {
+    away(app, |_, desktop| desktop.query(query)).await
+}
+
+#[tauri::command]
+pub fn marks(desktop: State<Desktop>) -> Vec<Mark> {
+    desktop.marks()
+}
+
+#[tauri::command]
+pub async fn set_mark(app: AppHandle, mark: Mark) -> Answer<()> {
+    away(app, move |_, desktop| told(desktop.set_mark(&mark))).await?
+}
+
+#[tauri::command]
+pub async fn song_details(app: AppHandle, song_id: String) -> Answer<Option<SongDetails>> {
+    away(app, move |_, desktop| desktop.song(&song_id).map(|song| details::of(&song))).await
+}
+
+/// Selects the song's chart in the file manager.
+#[tauri::command]
+pub async fn show_song_in_folder(app: AppHandle, song_id: String) -> Answer<()> {
+    away(app, move |app, desktop| {
+        let path = desktop.song(&song_id).and_then(|song| song.txt_path).ok_or("this song has no file")?;
+        app.opener().reveal_item_in_dir(path).map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+/// Opens the song's YouTube page in the browser.
+#[tauri::command]
+pub async fn open_song_on_youtube(app: AppHandle, song_id: String) -> Answer<()> {
+    away(app, move |app, desktop| {
+        let id = desktop.song(&song_id).and_then(|song| song.youtube_id).ok_or("this song has no video on YouTube")?;
+        app.opener().open_url(format!("https://www.youtube.com/watch?v={id}"), None::<&str>).map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+// --- Song sources ---
+
+#[derive(Debug, Clone, Serialize, Type)]
+pub struct Source {
+    pub id: String,
+    pub label: String,
+    /// None: not a folder (USDB).
+    pub path: Option<String>,
+    pub enabled: bool,
+    /// Its folder is there.
+    pub available: bool,
+    /// Songs in the library, also while it is off.
+    pub songs: u32,
+}
+
+#[tauri::command]
+pub async fn sources(app: AppHandle) -> Answer<Vec<Source>> {
+    away(app, |_, desktop| {
+        let library = &desktop.library;
+        let source = |source: uk_core::songs::SongSource| Source {
+            available: library.is_available(&source.id),
+            songs: library.count_for(&source.id).unwrap_or_default() as u32,
+            id: source.id,
+            label: source.label,
+            path: source.path,
+            enabled: source.enabled,
+        };
+        library.sources().into_iter().map(source).collect()
+    })
+    .await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct Scanning {
+    pub songs: u32,
+    pub files: u32,
+    pub done: bool,
+}
+
+/// Asks for a folder and reads its songs. False: the DJ chose none.
+#[tauri::command]
+pub async fn add_source(app: AppHandle, title: String) -> Answer<bool> {
+    away(app, move |app, desktop| {
+        let window = app.get_webview_window("main").ok_or("no window")?;
+        let Some(folder) = app.dialog().file().set_title(title).set_parent(&window).blocking_pick_folder() else {
+            return Ok(false);
+        };
+        let folder = folder.into_path().map_err(|e| e.to_string())?;
+        add_folder(app, desktop, &folder).map(|()| true)
+    })
+    .await?
+}
+
+pub fn add_folder(app: &AppHandle, desktop: &Desktop, folder: &Path) -> Answer<()> {
+    scan(app, desktop, |on_progress| desktop.library.add_local_folder(folder, on_progress, &desktop.stop_scan))
+}
+
+#[tauri::command]
+pub async fn rescan_source(app: AppHandle, source_id: String) -> Answer<()> {
+    away(app, move |app, desktop| {
+        scan(app, desktop, |on_progress| desktop.library.rescan(&source_id, on_progress, &desktop.stop_scan))
+    })
+    .await?
+}
+
+fn scan(
+    app: &AppHandle,
+    desktop: &Desktop,
+    work: impl FnOnce(&mut dyn FnMut(ScanProgress)) -> Result<(), StoreError>,
+) -> Answer<()> {
+    let Some(_scanning) = ScanGuard::begin(desktop) else { return Err("a scan is running already".into()) };
+    let (mut last, mut told_at) = (Scanning { songs: 0, files: 0, done: false }, Instant::now());
+    send(app, last.clone());
+    let result = work(&mut |progress: ScanProgress| {
+        last = Scanning { songs: progress.parsed as u32, files: progress.found as u32, done: false };
+        if told_at.elapsed() >= PROGRESS_EVERY {
+            told_at = Instant::now();
+            send(app, last.clone());
+        }
+    });
+    send(app, Scanning { done: true, ..last });
+    told(result)
+}
+
+#[tauri::command]
+pub async fn set_source_enabled(app: AppHandle, source_id: String, enabled: bool) -> Answer<()> {
+    away(app, move |_, desktop| told(desktop.library.set_enabled(&source_id, enabled))).await?
+}
+
+/// Takes the folder out of the library. The songs on disk stay.
+#[tauri::command]
+pub async fn remove_source(app: AppHandle, source_id: String) -> Answer<()> {
+    away(app, move |_, desktop| told(desktop.library.remove_source(&source_id))).await?
+}
+
+#[tauri::command]
+pub async fn open_source_folder(app: AppHandle, source_id: String) -> Answer<()> {
+    away(app, move |app, desktop| {
+        let path = desktop.library.sources().into_iter().find(|source| source.id == source_id).and_then(|source| source.path);
+        open(app, path.ok_or("this source is not a folder")?.into())
+    })
+    .await?
+}
+
+fn open(app: &AppHandle, path: PathBuf) -> Answer<()> {
+    app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+// --- Engine ---
+
+#[tauri::command]
+pub fn engine_status(desktop: State<Desktop>) -> EngineStatus {
+    desktop.engine.status()
+}
+
+/// Returns when the engine answers or has failed; [`crate::engine::EngineChanged`] tells the rest.
+#[tauri::command]
+pub async fn start_engine(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| desktop.engine.start(app)).await
+}
+
+#[tauri::command]
+pub async fn stop_engine(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| desktop.engine.stop(app)).await
+}
+
+#[tauri::command]
+pub async fn open_engine_log(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| open(app, desktop.engine.log_path().filter(|path| path.exists()).ok_or("there is no log yet")?))
+        .await?
+}
+
+pub fn stop_everything(app: &AppHandle) {
+    if let Some(desktop) = app.try_state::<Desktop>() {
+        desktop.closing.store(true, Ordering::Relaxed);
+        desktop.stop_scan.store(true, Ordering::Relaxed);
+        desktop.engine.stop_with_app();
+    }
+}
