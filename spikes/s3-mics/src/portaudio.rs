@@ -277,9 +277,15 @@ impl Backend {
 
     /// `channel_offset` selects the pair the callback should write on a multichannel interface.
     pub fn open_output(&self, id: &str, channel_offset: usize, callback: OutputFn) -> Result<Line, OpenError<String>> {
+        self.open_output_buffered(id, channel_offset, 0.0, callback)
+    }
+
+    /// With at least `latency_sec` of buffer. On PipeWire the default (DJ's) starves for good while another program
+    /// holds the graph at a long cycle; see RESULT.md.
+    pub fn open_output_buffered(&self, id: &str, channel_offset: usize, latency_sec: f64, callback: OutputFn) -> Result<Line, OpenError<String>> {
         self.open(id, move |b, dev| {
             let channels = (channel_offset + 2).clamp(2, dev.max_output_channels.max(2));
-            b.create(dev, dev.low_output_latency_sec, channels, false, Callback::Output(callback), OUTPUT_BLOCK_FRAMES)
+            b.create(dev, dev.low_output_latency_sec.max(latency_sec), channels, false, Callback::Output(callback), OUTPUT_BLOCK_FRAMES)
         })
     }
 

@@ -18,7 +18,7 @@ const USAGE: &str = "s3-mics devices
 s3-mics delay                                  tone start -> note, generated audio
 s3-mics capture <seconds> <device>...          both channels of each device; float WAVs into local/audio
 s3-mics engine <seconds> <device>...           players on left and right of each device, pitches and levels
-s3-mics air <output> <mic> <left|right> [gain] [amplitude] [trials]
+s3-mics air <output> <mic> <left|right> [gain] [amplitude] [trials] [output buffer ms]
 s3-mics replay [file.wav] [runs]               identical pitches on every run?
 A device is an id, or a part of one; a PipeWire sink is named as pipewire:NODE=<sink>.";
 
@@ -216,6 +216,7 @@ fn air(output: &str, mic: &str, side: &str, rest: &[&str]) -> Res {
         input_gain: num(0, 1.0)?,
         amplitude: num(1, 0.1)? as f32,
         trials: num(2, 5.0)? as usize,
+        output_latency_sec: num(3, 0.0)? / 1000.0,
     };
     let r = latency::through_the_air(&b, &opts)?;
     println!("{} -> {} ({side})", o.id, m.id);

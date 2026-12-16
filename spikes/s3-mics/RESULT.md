@@ -20,8 +20,8 @@ Measured on 2026-12-16, Bazzite (Fedora 45), PipeWire 1.6.12, system PortAudio 1
 
 ## What was built
 
-A port of DJ's `Dsp/`, `Mics/`, `PortAudio/`, `MonitorMixer` and `LatencyTest` with their tests, about 1,300 lines. 35
-tests pass. They were committed before the code. DJ's Windows-only device test is not ported, and the two monitor tests
+A port of DJ's `Dsp/`, `Mics/`, `PortAudio/`, `MonitorMixer` and `LatencyTest` with their tests, about 1,600
+lines and a 250-line command line. 35 tests pass. They were committed before the code. DJ's Windows-only device test is not ported, and the two monitor tests
 about opening the output lazily are not either (the app decides that).
 
 ```
@@ -34,6 +34,7 @@ cargo run --release -- engine 5 "#121053668" "#013027464"
 cargo run --release -- air pipewire:NODE=$(pactl get-default-sink) "#121053668" left 1 0.1 5
 ```
 
+The last two numbers of `air` are the trials and, optionally, the output buffer in ms (`… left 1 0.1 5 100`).
 `capture` writes WAVs to `local/audio/`. `cargo test` needs no devices.
 
 ## Numbers
@@ -81,6 +82,21 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
 6. Rust allows sharing between the callback and the analysis only through atomics or a ring. That splits DJ's
    `MicPipeline` in two (`MicInput` for the callback, `MicPipeline` for the analysis); nothing else had to change.
 
+7. **A small output buffer can starve on PipeWire.** The whole graph runs at the longest cycle any program holds. A
+   browser, libmpv or the running Ultrastar DJ can hold it at 2048 frames (43 ms), also while silent. PortAudio's
+   default output buffer here is 12 ms. Measured with the cycle at 2048 frames, 3 s each:
+
+   | Output buffer | Result |
+   |---|---|
+   | 12 ms (default) | Dead: 2 callbacks, then nothing |
+   | 35 ms | Half the callbacks, 34 underflows |
+   | 46, 70, 100, 150 ms | Fine, no underflows |
+
+   `PIPEWIRE_QUANTUM=512/48000`, set by the app before it opens a stream, forces a short cycle while that stream
+   plays. Loopback delay with another program's 2048 frames: 363 ms with a 100 ms buffer, 99 ms with the short cycle.
+   The mic monitor and sync clicks need it. DJ's monitor probably has this fault too; it was not tested with DJ's
+   own PortAudio library.
+
 ## Why not `cpal` (0.18.2)
 
 - It does not build here: `alsa-sys` needs `alsa.pc` and the ALSA headers (`alsa-lib-devel`).
@@ -98,4 +114,5 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
    "heard 0", raise the gain (the `1`) or the loudness (the `0.1`).
 
 **Not tested:** Windows (the exclusive-mode code follows DJ's but was never compiled there), macOS, unplugging while a
-stream runs, a driver that hangs on a real device (only simulated), long runs.
+stream runs, a driver that hangs on a real device (only simulated), long runs. **Not built:** sending pitch samples to the web
+view; S4 measures that path with playback positions.

@@ -96,6 +96,8 @@ pub struct AirOptions<'a> {
     /// Peak of the tone, 0–1 (DJ plays 0.8; here it stays quiet).
     pub amplitude: f32,
     pub trials: usize,
+    /// Output buffer asked for; 0 = the device's low default.
+    pub output_latency_sec: f64,
 }
 
 pub struct AirResult {
@@ -124,7 +126,7 @@ pub fn through_the_air(backend: &Backend, o: &AirOptions) -> Result<AirResult, S
     let (p2, d2, amp) = (pos.clone(), dac.clone(), o.amplitude);
     let input = backend.open_input(&info.id, 2, engine::fan_out(vec![pipe.input().clone()])).map_err(|e| e.to_string())?;
     let output = backend
-        .open_output(o.output, 0, Box::new(move |out, _, channels, time| {
+        .open_output_buffered(o.output, 0, o.output_latency_sec, Box::new(move |out, _, channels, time| {
             let mut pos = p2.load(Relaxed);
             if pos >= len {
                 return;
