@@ -1,7 +1,7 @@
 /** The beat grid: BPM, GAP, the downbeat and the metronome, START and END. Rules: creator/docs/architecture/recalculation.md. */
 import { beatOfMs, isBreak, isNote, msOfBeat, regridNotes, requantize } from '@uk/chart';
 import type { ChartElement, Grid } from '@uk/chart';
-import { change, changeSaved, clamp, commit, gridOf, isDuetSong, msAt, refuse } from './state.ts';
+import { change, clamp, commit, gridOf, isDuetSong, msAt, refuse } from './state.ts';
 import type { Chart, EditorState, Flag, Loop, Metronome, PickMode } from './state.ts';
 
 // ──── The visible grid ────
@@ -172,6 +172,11 @@ export function alignGrid(state: EditorState, beats: number): EditorState {
   }, { flags });
 }
 
+/** Ctrl+B: the downbeat markers to drag, or no longer. Also without a downbeat set: then GAP is one. */
+export function toggleAlign(state: EditorState): EditorState {
+  return change(state, { aligning: !state.aligning, pickMode: null });
+}
+
 // ──── START and END ────
 
 /** The first note's moment in seconds; Infinity without notes. */
@@ -182,21 +187,21 @@ export function firstNoteSec(state: EditorState): number {
 
 /** Notes before START score nothing in the game. Moving notes or GAP can bring this about later. */
 export const startPastFirstNote = (state: EditorState): boolean =>
-  state.startSec !== null && state.startSec > firstNoteSec(state);
+  state.chart.startSec !== null && state.chart.startSec > firstNoteSec(state);
 
 /** #START, null to remove it. Refused after the first note. */
 export function setStart(state: EditorState, startSec: number | null): EditorState {
-  if (startSec === state.startSec) return state;
+  if (startSec === state.chart.startSec) return state;
   if (startSec !== null && startSec < 0) return refuse(state, { code: 'beforeSong' });
   if (startSec !== null && startSec > firstNoteSec(state)) return refuse(state, { code: 'startAfterFirstNote' });
-  return changeSaved(state, { startSec });
+  return commit(state, { startSec });
 }
 
 /** #END, null to remove it. */
 export function setEnd(state: EditorState, endMs: number | null): EditorState {
-  if (endMs === state.endMs) return state;
+  if (endMs === state.chart.endMs) return state;
   if (endMs !== null && endMs < 0) return refuse(state, { code: 'beforeSong' });
-  return changeSaved(state, { endMs });
+  return commit(state, { endMs });
 }
 
 // ──── Picking one of them on the canvas ────
@@ -205,7 +210,7 @@ export function setEnd(state: EditorState, endMs: number | null): EditorState {
 export function togglePick(state: EditorState, mode: PickMode): EditorState {
   if (state.pickMode === mode) return change(state, { pickMode: null });
   const { selection } = state;
-  return change(state, { pickMode: mode, selection: selection.kind === 'notes' ? selection : { kind: 'none' } });
+  return change(state, { pickMode: mode, aligning: false, selection: selection.kind === 'notes' ? selection : { kind: 'none' } });
 }
 
 /** The click: GAP and the downbeat go to the nearest grid line (`step` apart), START and END exactly there. Refused, the

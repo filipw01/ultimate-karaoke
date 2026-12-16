@@ -3,8 +3,8 @@ import { describe, test } from 'node:test';
 import { isBreak, msOfBeat } from '@uk/chart';
 import {
   addFlag, alignGrid, applyTappedBpm, beatsPerQuarter, bpmConcern, downbeatBeat, firstNoteSec, gridStep, metronomeIntervals,
-  moveNotes, multipliedBpm, pick, pickDownbeat, resetDownbeat, setBpm, setEnd, setGap, setLoop, setMetronome, setStart,
-  snapTo, startPastFirstNote, tap, tappedBpm, togglePick, undo,
+  moveNotes, multipliedBpm, pick, pickDownbeat, redo, resetDownbeat, setBpm, setEnd, setGap, setLoop, setMetronome,
+  setStart, snapTo, startPastFirstNote, tap, tappedBpm, toggleAlign, togglePick, undo,
 } from '../src/index.ts';
 import type { EditorState } from '../src/index.ts';
 import { notice, open, select, selected, show, steps, timings } from './helpers.ts';
@@ -156,13 +156,23 @@ describe('grid alignment', () => {
     assert.equal(alignGrid(early, -0.4).chart.gapMs, 40);
     assert.equal(alignGrid(plain, 0), plain);
   });
+
+  test('its markers are shown until the same command again; a pick ends it, and it ends a pick', () => {
+    const aligning = toggleAlign(togglePick(plain, 'gap'));
+    assert.deepEqual([aligning.aligning, aligning.pickMode], [true, null]);
+    assert.equal(alignGrid(aligning, 0.4).aligning, true);
+    assert.equal(toggleAlign(aligning).aligning, false);
+    assert.equal(togglePick(aligning, 'gap').aligning, false);
+  });
 });
 
 describe('START and END', () => {
-  test('are saved, but not undone', () => {
+  test('set, removed, undone', () => {
+    const at = ({ chart }: EditorState) => [chart.startSec, chart.endMs];
     const state = setEnd(setStart(plain, 0.9), 5000);
-    assert.deepEqual([state.startSec, state.endMs, steps(state), state.revision], [0.9, 5000, 0, 2]);
-    assert.deepEqual([setStart(state, null).startSec, setEnd(state, null).endMs], [null, null]);
+    assert.deepEqual([...at(state), steps(state), state.revision], [0.9, 5000, 2, 2]);
+    assert.deepEqual([at(setStart(state, null)), at(setEnd(state, null))], [[null, 5000], [0.9, null]]);
+    assert.deepEqual([at(undo(state)), at(undo(undo(state))), at(redo(undo(state)))], [[0.9, null], [null, null], [0.9, 5000]]);
     assert.equal(setStart(state, 0.9), state);
     assert.equal(setEnd(state, 5000), state);
   });
@@ -174,7 +184,7 @@ describe('START and END', () => {
     const state = setStart(plain, 1);
     assert.equal(startPastFirstNote(state), false);
     assert.equal(startPastFirstNote(moveNotes(select(state, 0), { beats: -1 })), true);
-    assert.equal(setStart(open([]), 99).startSec, 99);
+    assert.equal(setStart(open([]), 99).chart.startSec, 99);
   });
 });
 
@@ -184,8 +194,8 @@ describe('picking on the canvas', () => {
     assert.equal(clicked('gap', 4.4).chart.gapMs, 1200);
     assert.equal(clicked('gap', 5, 4).chart.gapMs, 1200);
     assert.equal(clicked('downbeat', 4.4).chart.metronome.anchorBeat, 4);
-    assert.equal(clicked('start', -0.5).startSec, 0.975);
-    assert.equal(clicked('end', 20.5).endMs, 2025);
+    assert.equal(clicked('start', -0.5).chart.startSec, 0.975);
+    assert.equal(clicked('end', 20.5).chart.endMs, 2025);
     assert.equal(clicked('end', 20.5).pickMode, null);
   });
 

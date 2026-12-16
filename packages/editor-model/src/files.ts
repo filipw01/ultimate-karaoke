@@ -66,7 +66,8 @@ function readHeaders(text: string): Headers {
 }
 
 /** START, END and the downbeat as headers, those that are set. */
-function markerHeaders({ chart, startSec, endMs }: EditorState): HeaderEntry[] {
+function markerHeaders({ chart }: EditorState): HeaderEntry[] {
+  const { startSec, endMs } = chart;
   const { anchorBeat, numerator, denominator, speed } = chart.metronome;
   const headers: [string, string | number | null][] = [
     ['START', startSec === null ? null : Number(startSec.toFixed(3))],
@@ -112,12 +113,13 @@ export function openChart(file: EditorFile, local: LocalNotes = {}): EditorState
   nextId += cleanup.length;
   const state: EditorState = {
     chart: {
-      notes, ...grid, downbeatOffsetMs: headers.downbeatOffsetMs, metronome: headers.metronome, headers: headers.others,
+      notes, ...grid, downbeatOffsetMs: headers.downbeatOffsetMs, metronome: headers.metronome,
+      startSec: headers.startSec, endMs: headers.endMs, headers: headers.others,
       rawTimings: file.syllable_timings ?? [], cleanup,
     },
-    song: headers.song, startSec: headers.startSec, endMs: headers.endMs, songDurationSec: file.audio_duration || 0,
+    song: headers.song, songDurationSec: file.audio_duration || 0,
     flags: [], sessionNotes: local.sessionNotes ?? '', loop: null,
-    activeSinger: 1, selection: NOTHING, clipboard: null, pickMode: null, lastProblem: null,
+    activeSinger: 1, selection: NOTHING, clipboard: null, pickMode: null, aligning: false, lastProblem: null,
     history: { undo: [], redo: [] }, typing: null, revision: 0, saved: { revision: 0, flags: [], sessionNotes: '' },
     nextId, notice: null,
   };
@@ -230,7 +232,7 @@ export function chartText(state: EditorState): string {
 }
 
 /**
- * The edited text as the chart: one undo step (#START, #END, title, artist, language and tags aren't undone). Without
+ * The edited text as the chart: one undo step (title, artist, language and tags aren't undone). Without
  * notes, title or artist it is refused and nothing changes. A missing #BPM, #GAP or #LANGUAGE stays as it was. Where
  * `song` changed, the engine must save it first (`updateMetadata`, `setSongTags`).
  */
@@ -243,9 +245,10 @@ export function applyChartText(state: EditorState, text: string): EditorState {
   const from = gridOf(state.chart);
   const to = { bpm: headers.bpm ?? from.bpm, gapMs: headers.gapMs ?? from.gapMs };
   return commit(state, {
-    notes, ...to, downbeatOffsetMs: headers.downbeatOffsetMs, metronome: headers.metronome, headers: headers.others,
+    notes, ...to, downbeatOffsetMs: headers.downbeatOffsetMs, metronome: headers.metronome,
+    startSec: headers.startSec, endMs: headers.endMs, headers: headers.others,
   }, {
-    nextId: maxId(notes) + 1, startSec: headers.startSec, endMs: headers.endMs, ...regridMarkers(state, from, to),
+    nextId: maxId(notes) + 1, ...regridMarkers(state, from, to),
     song: { ...headers.song, language: headers.song.language || state.song.language },
   });
 }

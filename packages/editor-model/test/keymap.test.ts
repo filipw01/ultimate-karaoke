@@ -150,9 +150,11 @@ describe('running them', () => {
     assert.deepEqual(selected(press(solo, 'Y')), [0]);
   });
 
-  test('loop and picking', () => {
+  test('loop, picking, grid alignment', () => {
     assert.deepEqual(press(solo, 'L').loop, { startBeat: 1, endBeat: 9 });
-    assert.deepEqual(['Mod+G', 'Mod+E', 'Mod+B'].map(keys => press(solo, keys).pickMode), ['gap', 'end', 'downbeat']);
+    assert.deepEqual(['Mod+G', 'Mod+E'].map(keys => press(solo, keys).pickMode), ['gap', 'end']);
+    const aligning = press(solo, 'Mod+B');
+    assert.deepEqual([aligning.aligning, press(aligning, 'Mod+B').aligning, escape(aligning).aligning], [true, false, false]);
   });
 
   test('Escape ends one thing after the other', () => {

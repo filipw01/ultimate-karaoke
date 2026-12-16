@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   MAX_UNDO, addCleanup, addFlag, deleteNotes, insertNote, moveNotes, pickDownbeat, redo, renameSingers, selectCleanup, setBpm,
-  setGap, setStart, undo, unsaved,
+  setGap, undo, unsaved,
 } from '../src/index.ts';
 import type { EditorState } from '../src/index.ts';
 import { open, select, selected, show, steps } from './helpers.ts';
@@ -51,9 +51,9 @@ test('only what still exists stays selected', () => {
   assert.equal(selected(undo(selectCleanup(cleaned, cleaned.chart.cleanup[0]!.id))), 'none');
 });
 
-test('flags and START aren\'t undone', () => {
-  const state = undo(setStart(addFlag(moveNotes(select(song, 1), { beats: 1 }), 9), 0.5));
-  assert.deepEqual([state.flags.length, state.startSec, show(state)], [1, 0.5, show(song)]);
+test('flags aren\'t undone', () => {
+  const state = undo(addFlag(moveNotes(select(song, 1), { beats: 1 }), 9));
+  assert.deepEqual([state.flags.length, show(state)], [1, show(song)]);
 });
 
 test('an undone change has to be saved as well', () => {

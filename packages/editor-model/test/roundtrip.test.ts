@@ -31,10 +31,10 @@ function load(text: string): EditorState {
 
 /** Everything but the ids, and the ends of line breaks, which no chart needs. */
 function content(state: EditorState): unknown {
-  const { chart, song, startSec, endMs } = state;
+  const { chart, song } = state;
   return {
     notes: chart.notes.map(({ id: _, ...n }) => (isBreak(n) ? { type: n.type, startBeat: n.startBeat, singer: n.singer } : n)),
-    grid: gridOf(chart), headers: chart.headers, downbeat: chart.downbeatOffsetMs, metronome: chart.metronome, song, startSec, endMs,
+    grid: gridOf(chart), headers: chart.headers, downbeat: chart.downbeatOffsetMs, metronome: chart.metronome, song, startSec: chart.startSec, endMs: chart.endMs,
   };
 }
 

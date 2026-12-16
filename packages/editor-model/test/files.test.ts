@@ -32,7 +32,7 @@ describe('opening', () => {
       audio_duration: 12.5,
     });
     assert.deepEqual(state.song, { title: 'Song', artist: 'Band', language: 'English, Italian', tags: ['Party'], draft: true });
-    assert.deepEqual([state.startSec, state.endMs, state.songDurationSec], [1.5, 5000, 12.5]);
+    assert.deepEqual([state.chart.startSec, state.chart.endMs, state.songDurationSec], [1.5, 5000, 12.5]);
     assert.deepEqual(state.chart.headers, [
       { key: 'YEAR', value: '1999' }, { key: 'VIDEO', value: 'v=a:b,co=c' }, { key: '#VIDEO', value: 'x' },
     ]);
@@ -42,7 +42,7 @@ describe('opening', () => {
   test('START and END of 0 or without sense count as not set', () => {
     for (const value of ['0', '-1', 'x', '']) {
       const state = open([], { headers: [`#START:${value}`, `#END:${value}`] });
-      assert.deepEqual([state.startSec, state.endMs], [null, null]);
+      assert.deepEqual([state.chart.startSec, state.chart.endMs], [null, null]);
     }
   });
 
@@ -146,7 +146,7 @@ describe('as text', () => {
 
   test('changed notes are one undo step, with new ids', () => {
     const state = edit(': 0 4', ': 1 3', select(song, 1));
-    assert.deepEqual([show(state)[0], steps(state), selected(state)], [': 1 3 60 Hel', 1, 'none']);
+    assert.deepEqual([show(state)[0], steps(state) - steps(song), selected(state)], [': 1 3 60 Hel', 1, 'none']);
     assert.ok(state.chart.notes.every(n => n.id >= song.nextId));
     assert.deepEqual(undo(state).chart, song.chart);
   });
@@ -162,7 +162,7 @@ describe('as text', () => {
 
   test('a removed #START, #END or #TAGS is gone; a removed #LANGUAGE stays', () => {
     const state = edit(/#(START|END|TAGS|LANGUAGE):.*\n/g, '');
-    assert.deepEqual([state.startSec, state.endMs, state.song.tags, state.song.language], [null, null, [], 'English']);
+    assert.deepEqual([state.chart.startSec, state.chart.endMs, state.song.tags, state.song.language], [null, null, [], 'English']);
   });
 
   test('title, artist, language, tags', () => {

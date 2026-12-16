@@ -36,6 +36,10 @@ export interface Chart {
   /** #DOWNBEATOFFSET: the song's first downbeat. null: not set. */
   readonly downbeatOffsetMs: number | null;
   readonly metronome: Metronome;
+  /** #START: where the game starts playing. */
+  readonly startSec: number | null;
+  /** #END: where it stops. */
+  readonly endMs: number | null;
   /** The headers the editor has no field for, in the file's order. */
   readonly headers: readonly HeaderEntry[];
   /** The engine's timing per note; a BPM or GAP change is worked out from it. */
@@ -107,10 +111,6 @@ export type Notice =
 export interface EditorState {
   readonly chart: Chart;
   readonly song: Song;
-  /** #START: where the game starts playing. Not undone, as #END. */
-  readonly startSec: number | null;
-  /** #END: where it stops. */
-  readonly endMs: number | null;
   /** 0 while it isn't known. */
   readonly songDurationSec: number;
 
@@ -123,6 +123,8 @@ export interface EditorState {
   readonly selection: Selection;
   readonly clipboard: Clipboard | null;
   readonly pickMode: PickMode | null;
+  /** Grid alignment: the downbeat markers are shown and can be dragged (`alignGrid`). */
+  readonly aligning: boolean;
   /** The problem `nextProblem` showed last. */
   readonly lastProblem: ChartProblem | null;
 

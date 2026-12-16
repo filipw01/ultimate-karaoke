@@ -97,12 +97,12 @@ export function loopMs(state: EditorState): { startMs: number; endMs: number } |
 /** The `,` and `.` keys: the beat of the previous (-1) or next (1) place from the playhead; the outermost one beyond them.
  * Places are the song's start, GAP, the loop's start, START and END, with `all` also line breaks, flags and cleanup ranges. */
 export function nextPlace(state: EditorState, direction: 1 | -1, playheadBeat: number, all = false): number {
-  const { notes, cleanup } = state.chart;
+  const { notes, cleanup, startSec, endMs } = state.chart;
   const places = [
     beatAt(state, 0), 0,
     ...(state.loop ? [state.loop.startBeat] : []),
-    ...(state.startSec !== null ? [beatAt(state, state.startSec * 1000)] : []),
-    ...(state.endMs !== null ? [beatAt(state, state.endMs)] : []),
+    ...(startSec !== null ? [beatAt(state, startSec * 1000)] : []),
+    ...(endMs !== null ? [beatAt(state, endMs)] : []),
     ...(all ? [
       ...notes.filter(n => !isNote(n)).map(n => n.startBeat),
       ...state.flags.map(f => f.beat),

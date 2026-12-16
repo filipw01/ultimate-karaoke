@@ -71,7 +71,7 @@ which does more than they say.
 |---|---|---|---|---|
 | Cut, copy; the notes follow the mouse until a click places them | 4628–4690, 4798 | model, view | `cut` `copy` `cancelPaste` | `clipboard: copy and paste`, `clipboard: cut and paste` |
 | Paste: click, menu, Ctrl+V (mouse, flag, playhead) | 4692–4758, 7026 | model | `paste` `pasteBeat` | `clipboard: copy and paste`, `clipboard: Ctrl+V pastes under the mouse, else at the selected flag, else at the playhead` |
-| Undo, redo: 50 snapshots of notes, BPM, GAP, downbeat, headers, cleanup ranges | 1862–1948 | model | `undo` `redo` | `history: undo and redo bring back notes, BPM, GAP, downbeat, headers and cleanup ranges`, `history: at most 50 steps` |
+| Undo, redo: 50 snapshots of notes, BPM, GAP, downbeat, START, END, headers, cleanup ranges | 1862–1948 | model | `undo` `redo` | `history: undo and redo bring back notes, BPM, GAP, downbeat, headers and cleanup ranges`, `history: at most 50 steps` |
 
 ## Duet
 
@@ -94,7 +94,7 @@ which does more than they say.
 | Tapper: play/pause, jump to GAP, metronome muted meanwhile | 10598–10660, 1196 | view, audio | | |
 | GAP: button or Ctrl+G, then a click on a grid line | 2124–2143, 2223–2239, 3512, 10344 | model, view | `togglePick` `pick` `setGap` | `timing: GAP`, `timing: picking on the canvas` |
 | Grid lines; snapping depends on the zoom | 2223–2245, 425 | model, view | `gridStep` `snapTo` `beatsPerQuarter` | `timing: the grid on the screen` |
-| Grid alignment: drag a downbeat diamond | 290–311, 3598, 4037, 4406–4465 | model, view | `alignGrid` `downbeatBeat` | `timing: grid alignment` |
+| Grid alignment: Ctrl+B shows the downbeat diamonds, drag one | 290–311, 3598, 4037, 4406–4465 | model, view | `toggleAlign` `alignGrid` `downbeatBeat` | `timing: grid alignment` |
 | Downbeat: pick it on the canvas | 1196–1340, 11172 | model, view | `pickDownbeat` `togglePick` | `timing: a picked beat starts the measures` |
 | Time signature, speed ×2 ÷2, reset | 1196–1340, 11172–11236 | model | `setMetronome` `metronomeIntervals` `resetDownbeat` | `timing: downbeat and metronome` |
 | `#DOWNBEATOFFSET`, `#METRONOME…` kept in the file | 2007–2020, 9640–9710 | model | `saveRequest` `openChart` | `files: headers: START, END and the downbeat only if they are set`, `files: the downbeat: anchor (0 too), time signature, speed` |
@@ -209,7 +209,7 @@ The component is wrong here; each has a test for the new behaviour.
 - A click without a drag, and a command that changes nothing, are no undo steps and nothing to save.
 - A BPM change can be undone. The component emptied the history, although the snapshots hold BPM and GAP. Flags and the loop
   go back with it.
-- Picking or dragging the downbeat, time signature, speed and reset are undo steps.
+- START, END, picking or dragging the downbeat, time signature, speed and reset are undo steps.
 - A refused cleanup range leaves no undo step.
 - The text view is checked before anything changes; its BPM and GAP are undone with the notes.
 
@@ -236,6 +236,8 @@ The component is wrong here; each has a test for the new behaviour.
 - `#DOWNBEATOFFSET` is only written when it is set (every saved chart got one). Reset removes it; picking changes it.
 - A downbeat at beat 0 is read. A BPM change doesn't make one. Between two beats it is saved with two decimals.
 - The loop stays at its moment when BPM or GAP change.
+- Ctrl+B shows the downbeat diamonds, also without the metronome and without a downbeat set. The docs have the shortcut, the
+  component doesn't.
 - `#GAP:0` and a removed `#END` in the text view count.
 - Headers with other characters in their name (`##VIDEO:`) are kept.
 
@@ -244,12 +246,13 @@ The component is wrong here; each has a test for the new behaviour.
   come back: only its range does.
 - An arrow on a recorded range does nothing (it scrolled).
 
-## As today, to be decided
+## As today
 
-- START and END aren't undone.
+- ←/→ with nothing selected scroll while paused and seek while playing. `shortcuts.md` and the help say they always seek:
+  the docs are wrong, not the component.
+
+To be decided:
+
 - Merging over a line break leaves it inside the note; the ⚠ then shows it.
 - Splitting and merging again leaves the `~` in the text (`love~ `).
-- ←/→ with nothing selected scroll while paused; `shortcuts.md` and the help say they seek. While playing they do.
-- Ctrl+B is in the docs, but no code handles it. The key map has it as "pick the downbeat"; showing the diamonds to drag may
-  be closer to the docs.
 - The loop is dragged with Ctrl on the ruler; `overview.md` says Shift.

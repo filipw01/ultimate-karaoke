@@ -13,14 +13,14 @@ import { clearLoop, deleteFlag, nudgeFlag, toggleLoop } from './markers.ts';
 import { clearSelection, extendSelection, selectAll, selectAtPlayhead, selectNext, setActiveSinger } from './select.ts';
 import { change, endOf, isDuetSong, primaryNote, selectedBreak, selectedNotes } from './state.ts';
 import type { EditorState, PickMode } from './state.ts';
-import { togglePick } from './timing.ts';
+import { toggleAlign, togglePick } from './timing.ts';
 
 type Direction = 1 | -1;
 
 /** Commands that only change the state: `runKey` runs them. */
 export type ModelCommand =
   | { do: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll' | 'selectAtPlayhead' | 'switchSinger' }
-  | { do: 'toggleLoop' | 'clearLoop' | 'escape' | 'delete' | 'split' | 'newNote' }
+  | { do: 'toggleLoop' | 'clearLoop' | 'toggleAlign' | 'escape' | 'delete' | 'split' | 'newNote' }
   | { do: 'pickMode'; mode: PickMode }
   | { do: 'move'; beats: number }
   | { do: 'shiftPitch'; semitones: number }
@@ -157,8 +157,7 @@ export const KEY_MAP: readonly KeyBinding[] = [
   // Picking on the canvas
   { keys: ['Mod+G'], command: { do: 'pickMode', mode: 'gap' }, group: 'tools' },
   { keys: ['Mod+E'], command: { do: 'pickMode', mode: 'end' }, group: 'tools' },
-  // Grid alignment: in the list of shortcuts, but today's editor has no such key
-  { keys: ['Mod+B'], command: { do: 'pickMode', mode: 'downbeat' }, group: 'tools' },
+  { keys: ['Mod+B'], command: { do: 'toggleAlign' }, group: 'tools' },
 
   // Windows
   inWindow('tapper', ['Enter'], { do: 'tap' }),
@@ -251,6 +250,7 @@ export function runKey(state: EditorState, command: KeyCommand, context: KeyCont
     case 'escape': return escape(state);
     case 'delete': return deleteSelected(state);
     case 'pickMode': return togglePick(state, command.mode);
+    case 'toggleAlign': return toggleAlign(state);
     case 'move': return moveNotes(state, { beats: command.beats });
     case 'shiftPitch': return moveNotes(state, { pitch: command.semitones });
     case 'resize': return resizeNote(state, command.edge, command.direction);
@@ -283,6 +283,7 @@ export function deleteSelected(state: EditorState): EditorState {
 /** Escape: the first of these that is there ends. The view closes an open menu before. */
 export function escape(state: EditorState): EditorState {
   if (state.pickMode) return change(state, { pickMode: null });
+  if (state.aligning) return toggleAlign(state);
   if (state.clipboard) return cancelPaste(state);
   return state.selection.kind === 'none' ? clearLoop(state) : clearSelection(state);
 }

@@ -1,4 +1,4 @@
-/** Undo and redo: whole charts, at most 50. Flags, session notes, the loop, START and END aren't part of it. */
+/** Undo and redo: whole charts, at most 50. Flags, session notes and the loop aren't part of it. */
 import { change, gridOf, onlyExisting } from './state.ts';
 import type { Chart, EditorState } from './state.ts';
 import { regridMarkers } from './timing.ts';
