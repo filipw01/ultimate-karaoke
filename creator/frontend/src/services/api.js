@@ -170,6 +170,23 @@ export function getProcessingQueue() {
   return request('GET', '/processing-queue', null, false, true);
 }
 
+/** What a retry would run again and what it would keep: {rerun, reused}. Changes nothing. */
+export function planQueueRetry(id, body) {
+  return request('POST', `/processing-queue/${id}/retry`, { ...body, dry_run: true }, false, true);
+}
+
+export function retryQueuedSong(id, body) {
+  return request('POST', `/processing-queue/${id}/retry`, body);
+}
+
+export function removeQueuedSong(id) {
+  return request('DELETE', `/processing-queue/${id}`);
+}
+
+export function pauseQueue(paused) {
+  return request('POST', `/processing-queue/${paused ? 'pause' : 'resume'}`);
+}
+
 export function queueYouTubeSong(url, artist, title, language, language2) {
   const form = new FormData();
   for (const [key, value] of Object.entries({ url, artist, title, language, language2 })) {
