@@ -388,3 +388,51 @@ def test_a_library_chart_is_generated_again(studio, tmp_path, monkeypatch):
         assert studio.row("lib")["state"] == "ready" and studio.row("lib")["filename"] == "song.txt"
         assert len(main._list_backups(main.SESSIONS_DIR, "lib")) == 1
     asyncio.run(run())
+
+
+def test_separating_with_roformer_reports_progress_and_fails_like_a_step(studio):
+    main, seen = studio.main, []
+    session = studio.sessions["song"] = {"id": "song"}
+    outcome = ["done"]
+
+    async def extraction(_session, _sid, send):
+        yield send("downloading", "Downloading…", percent=40)
+        seen.append(dict(session["generation_progress"]))
+        yield send("heartbeat", "", elapsed=3, percent=70)
+        seen.append(dict(session["generation_progress"]))
+        yield send(outcome[0], "No space left")
+    studio.monkeypatch.setattr(main, "_roformer_extraction", extraction)
+
+    asyncio.run(main._separate_queued("song", "roformer"))
+    assert seen == [{"step": "separate", "percent": 40}, {"step": "separate", "percent": 70}]
+    assert "generation_progress" not in session
+    outcome[0] = "error"
+    with pytest.raises(main.ServiceError) as error:
+        asyncio.run(main._separate_queued("song", "roformer"))
+    assert error.value.detail == "No space left" and "generation_progress" not in session
+
+
+def test_lyrics_from_whisper_and_from_subtitles_come_from_step_2(studio):
+    from starlette.responses import StreamingResponse
+    main, asked = studio.main, []
+    events = [{"phase": "loading", "message": ""}, {"phase": "done", "text": "heard\nwords"}]
+
+    async def transcribe(sid, language, use_cleaned, model):
+        asked.append((sid, language, use_cleaned, model))
+        async def stream():
+            for event in events:
+                yield f"data: {json.dumps(event)}\n\n"
+        return StreamingResponse(stream())
+
+    async def subtitles(sid):
+        return {"text": "from the video"}
+    studio.monkeypatch.setattr(main, "transcribe_stream", transcribe)
+    studio.monkeypatch.setattr(main, "youtube_subtitles", subtitles)
+    session = {"id": "song", "language": "pl"}
+    assert asyncio.run(main._lyrics_for_queue(session, "whisper", {"model": "fast"})) == "heard\nwords"
+    assert asked == [("song", "pl", False, "fast")]
+    assert asyncio.run(main._lyrics_for_queue(session, "youtube", {})) == "from the video"
+    events[1] = {"phase": "error", "message": "out of memory"}
+    with pytest.raises(main.ServiceError) as error:
+        asyncio.run(main._lyrics_for_queue(session, "whisper", {}))
+    assert error.value.detail == "out of memory"
