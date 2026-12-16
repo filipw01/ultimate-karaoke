@@ -1,0 +1,254 @@
+//! Not from C#: each settings document as Ultrastar DJ writes it is read, and written the same way.
+
+use std::fmt::Debug;
+
+use serde_json::{Value, json};
+use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacement};
+use uk_core::game::Difficulty;
+use uk_core::players::{DjMicConfig, PlayerConfig};
+use uk_core::queue::SavedParty;
+use uk_core::settings::SettingsStore;
+use uk_core::songs::{SongMark, SongSource, UsdbTextsMode};
+use uk_store::JsonSettingsStore;
+use uk_store::documents::{
+    AppDocument, ChannelOutput, DisplaysDocument, Document, LibraryColumn, MarksDocument, NoteBarStyle, OutputsDocument,
+    PlayersDocument, SongbookDocument, SourcesDocument, UsdbDocument, UsdbTextsDocument, new_pin,
+};
+
+use crate::{temp_dir, write};
+
+#[track_caller]
+fn assert_document<T: Document + PartialEq + Debug>(name: &str, json: Value, document: T) {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    write(dir.path().join(format!("{name}.json")), json.to_string());
+    assert_eq!(document, T::load(&store));
+
+    document.save(&store).unwrap();
+    assert_eq!(json, store.load(name, Value::Null));
+}
+
+#[test]
+fn app() {
+    assert_document(
+        "app",
+        json!({
+            "lightTheme": true, "difficulty": "Hard", "lyricsOffsetMs": -20.5, "nowPlayingHidden": true, "hideTooltips": true,
+            "noteBarStyle": "Black", "hideGridLines": true, "reduceEffects": true, "nowPlayingX": 10.5, "nowPlayingY": 20.0,
+            "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "disableBackgroundMusic": true,
+            "showBrokenSongs": true, "hideBlacklistedSongs": true,
+            "djWindow": { "x": 1, "y": 2, "width": 3.0, "height": 4.0, "mode": "Normal", "screenX": 0, "screenY": 0 },
+            "language": "pl",
+        }),
+        AppDocument {
+            light_theme: true,
+            difficulty: Difficulty::Hard,
+            lyrics_offset_ms: -20.5,
+            now_playing_hidden: true,
+            hide_tooltips: true,
+            note_bar_style: NoteBarStyle::Black,
+            hide_grid_lines: true,
+            reduce_effects: true,
+            now_playing_x: Some(10.5),
+            now_playing_y: Some(20.0),
+            visible_columns: Some(vec![LibraryColumn::Artist, LibraryColumn::Bpm]),
+            show_tags_column: true,
+            disable_background_music: true,
+            show_broken_songs: true,
+            hide_blacklisted_songs: true,
+            dj_window: Some(WindowPlacement { x: 1, y: 2, width: 3.0, height: 4.0, ..WindowPlacement::default() }),
+            language: Some("pl".into()),
+        },
+    );
+}
+
+#[test]
+fn app_of_an_older_version_is_not_a_first_start() {
+    let old: AppDocument = serde_json::from_value(json!({ "lightTheme": true, "difficulty": "Medium" })).unwrap();
+
+    assert_eq!(AppDocument { light_theme: true, difficulty: Difficulty::Medium, ..AppDocument::default() }, old);
+    assert_eq!((NoteBarStyle::White, false), (old.note_bar_style, old.show_broken_songs));
+}
+
+#[test]
+fn app_at_a_first_start() {
+    let app = AppDocument::first_start();
+
+    assert_eq!((true, Difficulty::Easy, NoteBarStyle::Black), (app.light_theme, app.difficulty, app.note_bar_style));
+    assert_eq!((true, true, None), (app.show_broken_songs, app.now_playing_hidden, app.language));
+}
+
+#[test]
+fn outputs() {
+    assert_document(
+        "outputs",
+        json!({
+            "game": { "mpvDeviceId": "pipewire/tv", "deviceChannels": 8, "channelOffset": 2, "gain": 0.5, "name": "LG TV" },
+            "preview": { "mpvDeviceId": "auto", "deviceChannels": 2, "channelOffset": 0, "gain": 0.8 },
+            "latencyMs": { "pipewire/tv|2": 120.5 },
+        }),
+        OutputsDocument {
+            game: ChannelOutput {
+                mpv_device_id: "pipewire/tv".into(),
+                device_channels: 8,
+                channel_offset: 2,
+                gain: 0.5,
+                name: Some("LG TV".into()),
+            },
+            preview: ChannelOutput::default(),
+            latency_ms: [("pipewire/tv|2".to_owned(), 120.5)].into(),
+        },
+    );
+}
+
+#[test]
+fn old_lyrics_offset_becomes_the_latency_once() {
+    let mut app = AppDocument { lyrics_offset_ms: -150.0, ..AppDocument::default() };
+    let mut outputs = OutputsDocument::default();
+    let key = outputs.game.key();
+
+    assert!(outputs.adopt_lyrics_offset(&mut app, &key));
+    assert_eq!(Some(&150.0), outputs.latency_ms.get("auto|0"));
+    assert_eq!(0.0, app.lyrics_offset_ms);
+    assert!(!outputs.adopt_lyrics_offset(&mut app, &key));
+
+    // Latencies measured since then win.
+    app.lyrics_offset_ms = 70.0;
+    assert!(!outputs.adopt_lyrics_offset(&mut app, &key));
+    assert_eq!(Some(&150.0), outputs.latency_ms.get("auto|0"));
+}
+
+#[test]
+fn displays() {
+    assert_document(
+        "displays",
+        json!({
+            "beamer1": { "id": "Beamer1", "playerIds": [1, 2] }, "beamer2": { "id": "Beamer2", "playerIds": [3] },
+            "singleScreen": "Off",
+        }),
+        DisplaysDocument {
+            beamer1: DisplayConfig::new(DisplayId::Beamer1, vec![1, 2]),
+            beamer2: DisplayConfig::new(DisplayId::Beamer2, vec![3]),
+            single_screen: SingleScreenMode::Off,
+        },
+    );
+}
+
+#[test]
+fn sources() {
+    assert_document(
+        "sources",
+        json!({
+            "sources": [{ "id": "abc", "type": "LocalFolder", "label": "Songs", "path": "/music/Songs", "enabled": false }],
+            "usdbHidden": true,
+        }),
+        SourcesDocument {
+            sources: vec![SongSource { enabled: false, ..SongSource::local_folder("abc", "/music/Songs") }],
+            usdb_hidden: true,
+        },
+    );
+}
+
+#[test]
+fn songbook() {
+    assert_document(
+        "songbook",
+        json!({
+            "port": 5000, "pinEnabled": true, "pin": "0042", "autoStart": true, "requestsClosed": true, "publicLink": true,
+        }),
+        SongbookDocument {
+            port: 5000,
+            pin_enabled: true,
+            pin: "0042".into(),
+            auto_start: true,
+            requests_closed: true,
+            public_link: true,
+        },
+    );
+
+    let first = SongbookDocument::first_start();
+    assert_eq!((4747, false, true), (first.port, first.pin_enabled, first.public_link));
+    // From before the public link: those guests used the Wi-Fi.
+    assert!(!serde_json::from_value::<SongbookDocument>(json!({ "port": 4747 })).unwrap().public_link);
+}
+
+#[test]
+fn pin_is_four_digits() {
+    for _ in 0..100 {
+        let pin = new_pin();
+        assert!(pin.len() == 4 && pin.bytes().all(|digit| digit.is_ascii_digit()), "{pin}");
+    }
+}
+
+#[test]
+fn usdb() {
+    let document = UsdbDocument { username: Some("dj".into()), password: Some("secret".into()), full_sync_done: true };
+    assert!(!format!("{document:?}").contains("secret"));
+    assert_document("usdb", json!({ "username": "dj", "password": "secret", "fullSyncDone": true }), document);
+    assert_document("usdb", json!({ "fullSyncDone": false }), UsdbDocument::default());
+}
+
+#[test]
+fn usdb_texts() {
+    assert_document(
+        "usdb-texts",
+        json!({ "mode": "Favourites", "folder": "/texts", "paused": true }),
+        UsdbTextsDocument { mode: UsdbTextsMode::Favourites, folder: Some("/texts".into()), paused: true },
+    );
+}
+
+#[test]
+fn marks() {
+    assert_document(
+        "marks",
+        json!({
+            "marks": [{
+                "songId": "s::a", "artist": "A", "title": "T", "favourite": true, "broken": false, "note": "low",
+                "blacklisted": false,
+            }],
+        }),
+        MarksDocument {
+            marks: vec![SongMark {
+                song_id: "s::a".into(),
+                artist: "A".into(),
+                title: "T".into(),
+                favourite: true,
+                note: Some("low".into()),
+                ..SongMark::default()
+            }],
+        },
+    );
+}
+
+#[test]
+fn party_and_dj_mic() {
+    assert_document("party", json!({ "queue": [], "requests": [] }), SavedParty::default());
+    assert_document("dj-mic", json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8 }), DjMicConfig::default());
+}
+
+#[test]
+fn players_are_always_four() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    assert_eq!(vec![1, 2, 3, 4], PlayersDocument::load(&store).players.iter().map(|p| p.id).collect::<Vec<_>>());
+
+    PlayersDocument { players: vec![PlayerConfig::new(1)] }.save(&store).unwrap();
+    assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
+}
+
+#[test]
+fn old_calibration_is_moved_to_its_output_and_saved() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    let mut document = PlayersDocument::first_start();
+    document.players[1].calibrated_total_ms = Some(210.0);
+    document.players[1].calibration_output_key = Some("tv|0".into());
+    document.save(&store).unwrap();
+
+    let migrated = PlayersDocument::load(&store);
+
+    assert_eq!(Some(210.0), migrated.players[1].calibration_for("tv|0"));
+    let stored = store.load("players", Value::Null);
+    assert_eq!(json!({ "tv|0": 210.0 }), stored["players"][1]["calibrations"]);
+    assert_eq!(None, stored["players"][1].get("calibratedTotalMs"));
+}
