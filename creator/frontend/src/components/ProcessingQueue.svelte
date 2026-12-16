@@ -118,7 +118,7 @@
   {#each uploadErrors as error}<p class="error" role="alert">{error}</p>{/each}
   {#if connectionError}<p class="error" role="alert">{connectionError}</p>{/if}
   {#if working || paused}
-    <div class="controls">
+    <div class="controls pause">
       <button on:click={() => change(() => pauseQueue(!paused))}>{paused ? 'Continue' : 'Pause'}</button>
       {#if paused}<span role="status">{items.some(item => !['ready', 'failed', 'waiting'].includes(item.state))
         ? 'Pausing after the current step' : 'Paused'}</span>{/if}
@@ -176,6 +176,7 @@
   ol { list-style: none; padding: 0; margin-bottom: 0; max-height: min(28rem, 55vh); overflow-y: auto; }
   li { border-top: 1px solid #30363d; padding: .65rem 0; display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
   li div { min-width: 0; overflow-wrap: anywhere; }
+  .pause { margin-top: .75rem; }
   li .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; flex-shrink: 0; }
   details { font-size: .8rem; color: #a7b3c2; }
   pre { max-height: 12rem; overflow: auto; white-space: pre-wrap; }
