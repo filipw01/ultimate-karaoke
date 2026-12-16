@@ -1,0 +1,11 @@
+[package]
+name = "editor-audio"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Spike S4: the editor's mixer: stems, note tones, metronome, loop, speed, scrub, one output stream"
+
+[dependencies]
+rtrb = "=0.4.1"
+s3-mics = { path = "../../s3-mics" }
+symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "vorbis", "ogg", "wav", "pcm"] }
