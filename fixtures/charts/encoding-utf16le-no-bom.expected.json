@@ -22,10 +22,5 @@
         { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "té" }
       ]
     }
-  ],
-  "differs": {
-    "dj": {
-      "readable": false
-    }
-  }
+  ]
 }

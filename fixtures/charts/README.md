@@ -73,9 +73,6 @@ entries and compares. **When a difference is fixed in a parser, delete its entry
 | `video-youtube-link` | `#VIDEO:https://…` (also a bare id) | not read | taken as a **file name**, no link | the YouTube id |
 | `video-usdb-audio-key` | `#VIDEO:a=<id>` | not read | ignored (only `v=`) | the YouTube id |
 | `tags-untidy` | Repeated tags, double spaces | once, single spaces | once, single spaces | as written (the filters list each once) |
-| `encoding-cp1252` | Windows-1252 | gets decoded text | read | every special letter becomes `�` |
-| `encoding-utf16le-no-bom` | UTF-16 without a mark | gets decoded text | read | no song |
-| `line-endings-cr` | CR only | read | read (`main.py` converts it first) | no song |
 
 Differences that every chart shows, so they have no `differs` entry:
 
@@ -84,8 +81,10 @@ Differences that every chart shows, so they have no `differs` entry:
 - **Ultrastar DJ** keeps only the first number of a line break: ignore `endBeat`. It also drops a break that leaves an
   empty line. It keeps `#TAGS` as text (`Song.Tags`, `Song.IsDraft`): compare its entries without `Draft`.
 - **A duet without names**: TypeScript and Python say "Singer 1" and "Singer 2", Ultrastar DJ says nothing.
+- **Bytes to text**: `uk-core` decodes a file itself (`chart_text`: UTF-8, UTF-16 with and without a mark, Windows-1252, CR
+  line ends), which Ultrastar DJ didn't. `packages/chart` gets decoded text; Python reads CR only after `main.py` converts it.
 - **What is read at all**: `packages/chart` gives `headers`, `singers`, `tags`, `draft`, `tracks` and `merged`, from
-  text (it doesn't decode files, and reads no numbers from headers). Python reads no `startSec`, `endMs` or `relative`
+  text (it reads no numbers from headers). Python reads no `startSec`, `endMs` or `relative`
   here. `merged` doesn't apply to Ultrastar DJ.
 - **GAP** with a fraction is read by all, but the engine's import keeps whole milliseconds (1250.5 becomes 1250).
 

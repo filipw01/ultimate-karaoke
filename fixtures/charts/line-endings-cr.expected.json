@@ -26,10 +26,5 @@
         { "type": "normal", "startBeat": 16, "duration": 4, "pitch": 0, "syllable": "turn" }
       ]
     }
-  ],
-  "differs": {
-    "dj": {
-      "readable": false
-    }
-  }
+  ]
 }
