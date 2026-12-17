@@ -71,7 +71,7 @@
   "audio_output.stop_clicks": "Stop the clicks",
   "audio_output.stop_test": "Stop test",
   "audio_output.test_sync": "Test sync",
-  "audio_output.test_sync_tip": "Plays a click every second on the game speakers and flashes the displays when each click should be heard. Move LATENCY until flash and click happen together.",
+  "audio_output.test_sync_tip": "Plays a click every second on the game speakers and flashes the screen when each click should be heard. Move LATENCY until flash and click happen together.",
   "backup.not_a_backup": "This zip is not an Ultimate Karaoke backup.",
   "backup.restored": "Backup restored",
   "backup.restored_detail": "Settings and song marks are back. On a new computer: rescan the song folders and log in to USDB.",
