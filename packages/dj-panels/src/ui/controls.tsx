@@ -18,9 +18,12 @@ export function IconButton(props: { icon: IconName; name: string; class?: string
   );
 }
 
-export function Switch(props: { on: boolean; name: string; change: (on: boolean) => void }) {
+export function Switch(props: { on: boolean; name: string; disabled?: boolean; change: (on: boolean) => void }) {
   return (
-    <button type="button" role="switch" class="toggle" aria-checked={props.on ? 'true' : 'false'} aria-label={props.name} onClick={() => props.change(!props.on)} />
+    <button
+      type="button" role="switch" class="toggle" aria-checked={props.on ? 'true' : 'false'} aria-label={props.name} disabled={!!props.disabled}
+      onClick={() => props.change(!props.on)}
+    />
   );
 }
 

@@ -147,12 +147,13 @@ The classes are the app's (`controls.css`), the own ones begin with `ukd-`. Colo
 have yet are at the top of `style.css`, each with the name under which the app can give it: `--meter-low`, `--meter-warn`,
 `--meter-clip`, `--single-screen`, `--stage-progress`, `--stage-text`, `--stage-pill`, `--stage-track`.
 
-Texts: `languages/*.json` has only DJ's keys and, but for "this computer" below, DJ's translations. Where the app has a key, the text is the same (a test
+Texts: English and Polish. `languages/*.json` has only DJ's keys and, but for "this computer" below, DJ's translations. Where the app has a key, the text is the same (a test
 compares them).
 
 ## Different from Ultrastar DJ
 
-- The Songbook panel says "this computer", not "this Mac".
+- The Songbook panel says "this computer", not "this Mac". The public link is a switch, off until the DJ turns it on, in place of DJ's choice
+  between Wi-Fi and public link; as there, it can't be changed while the songbook runs.
 - A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.
 - Why the songbook did not start is in its panel, not in a window over everything; a port is taken when it is finished, not with

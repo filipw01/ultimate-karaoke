@@ -4,7 +4,7 @@ import { isOpenToAll, linkText, portOf } from '../songbook.ts';
 import type { SongbookHost, SongbookView } from '../songbook-host.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.ts';
-import { Dropdown, IconButton, StartStop, Switch } from './controls.tsx';
+import { IconButton, StartStop, Switch } from './controls.tsx';
 import { QrCode } from './qr-code.tsx';
 
 export interface SongbookProps {
@@ -52,15 +52,13 @@ function Panel(props: SongbookProps) {
       <p class="muted small">{t('songbook.guests_scan_qr_code')}</p>
 
       <section class="card">
-        <span>{t('songbook.guests_connect_via')}</span>
         {/* Another way would cut off the phones that are there */}
-        <Dropdown
-          name={t('songbook.guests_connect_via')} value={status().isPublic ? 'public' : 'wifi'} disabled={busy() || status().isRunning}
-          options={[{ value: 'wifi', label: t('songbook.connect.Wi-Fi') }, { value: 'public', label: t('songbook.connect.Public link') }]}
-          change={way => void slowly(() => props.host.setPublic(way === 'public'))}
-        />
-        <Show when={status().isRunning}><p class="muted small">{t('songbook.stop_to_change_connect')}</p></Show>
-        <p class="muted small">{t(status().isPublic ? 'songbook.public_https_link_cloudflare' : 'songbook.only_phones_same_wi')}</p>
+        <Setting
+          name={t('songbook.connect.Public link')} about={t(status().isPublic ? 'songbook.public_https_link_cloudflare' : 'songbook.only_phones_same_wi')}
+          on={status().isPublic} disabled={busy() || status().isRunning} change={on => void slowly(() => props.host.setPublic(on))}
+        >
+          <Show when={status().isRunning}><p class="muted small">{t('songbook.stop_to_change_connect')}</p></Show>
+        </Setting>
       </section>
 
       <Show when={status().isRunning}><Address view={props.view} host={props.host} /></Show>
@@ -92,7 +90,7 @@ function Panel(props: SongbookProps) {
   );
 }
 
-function Setting(props: { name: string; about?: string; on: boolean; change: (on: boolean) => void; children?: JSX.Element }) {
+function Setting(props: { name: string; about?: string; on: boolean; disabled?: boolean; change: (on: boolean) => void; children?: JSX.Element }) {
   return (
     <div class="setting">
       <div>
@@ -100,7 +98,7 @@ function Setting(props: { name: string; about?: string; on: boolean; change: (on
         <Show when={props.about}><p class="muted small">{props.about}</p></Show>
         {props.children}
       </div>
-      <Switch on={props.on} name={props.name} change={on => props.change(on)} />
+      <Switch on={props.on} name={props.name} disabled={!!props.disabled} change={on => props.change(on)} />
     </div>
   );
 }

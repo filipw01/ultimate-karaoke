@@ -22,7 +22,7 @@ export class FakeSongbook implements SongbookHost {
   /** The next start fails with this. */
   cannotStart: string | null = null;
   #view: SongbookView = {
-    status: { isRunning: false, port: 8090, pinEnabled: true, pin: '4821', autoStart: false, requestsOpen: true, isPublic: false, link: { state: 'off' }, error: null },
+    status: { isRunning: false, port: 8090, pinEnabled: false, pin: '4821', autoStart: true, requestsOpen: true, isPublic: false, link: { state: 'off' }, error: null },
     urls: ['http://192.168.1.23:8090', 'http://10.8.0.2:8090'], qr: null, isCodeFullScreen: false,
   };
   readonly #listeners = new Set<(view: SongbookView) => void>();
