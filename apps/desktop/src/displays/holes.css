@@ -11,6 +11,11 @@
   isolation: isolate;
 }
 
+/* All that stands on it has a colour of its own */
+.ground:has(.ukd-video) {
+  background: none;
+}
+
 .ukd-player:has(.ukd-video) {
   --around-video: var(--surface-container);
 
@@ -27,7 +32,7 @@ html[data-sees-no-video] .ukd-video {
   background: #000;
 }
 
-/* The game fills this window: nothing else of it is there. */
+/* The game fills this window: nothing else of it is there. Parts of it say themselves that they are visible. */
 .game-layer {
   position: fixed;
   inset: 0;
@@ -44,8 +49,9 @@ html[data-sees-no-video] .ukd-video {
   cursor: none;
 }
 
-.app:has(> .game-layer) > :not(.game-layer, .toasts, .ukd-full-code) {
-  visibility: hidden;
+.app:has(> .game-layer) > :not(.game-layer, .toasts, .ukd-full-code),
+.app:has(> .game-layer) > :not(.game-layer, .toasts, .ukd-full-code) * {
+  visibility: hidden !important;
 }
 
 /* A microphone that broke off has to be told there, too */

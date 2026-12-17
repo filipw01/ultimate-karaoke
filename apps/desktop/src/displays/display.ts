@@ -53,7 +53,7 @@ function look({ displays, isCodeFullScreen }: DisplaysView) {
 
 async function main() {
   await readTexts();
-  const game = showGame(canvas, (key) => texts?.texts[key] ?? `⟦${key}⟧`);
+  const game = showGame(canvas, (key) => texts?.texts[key] ?? `⟦${key}⟧`, id === "Beamer2" ? 2 : 1);
 
   const tellHole = () =>
     commands.setVideoHole("Game", { x: 0, y: 0, width: innerWidth, height: innerHeight })

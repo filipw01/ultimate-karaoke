@@ -8,6 +8,7 @@ import { expect, frame, press, round, sleep, summary, until } from "../check-too
 import { rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
 import { card, loadPreview } from "../sound/player";
+import { songbook } from "../sound/songbook";
 import { askDisplays } from "./check";
 import { displays } from "./state";
 
@@ -38,6 +39,27 @@ async function measured(seconds: number) {
   };
 }
 
+/** In circles over the library, as a hand would: the video has to stay in its place in the card. */
+function dragCard() {
+  const head = document.querySelector<HTMLElement>(".ukd-player-head")!;
+  // No real pointer is down
+  head.setPointerCapture = () => {};
+  const box = head.getBoundingClientRect();
+  const [x, y] = [box.left + 40, box.top + 10];
+  const tell = (type: string, clientX: number, clientY: number) =>
+    head.dispatchEvent(new PointerEvent(type, { clientX, clientY, bubbles: true, button: type === "pointerdown" ? 0 : -1 }));
+  tell("pointerdown", x, y);
+  let next = requestAnimationFrame(function move(now) {
+    tell("pointermove", x - 200 + 200 * Math.cos(now / 500), y + 120 + 120 * Math.sin(now / 500));
+    next = requestAnimationFrame(move);
+  });
+  return () => {
+    cancelAnimationFrame(next);
+    tell("pointermove", x, y);
+    tell("lostpointercapture", x, y);
+  };
+}
+
 const state = () => card()?.state;
 
 export async function songSteps(report: Record<string, unknown>) {
@@ -47,12 +69,11 @@ export async function songSteps(report: Record<string, unknown>) {
   const output = audio()!.output.game.key;
   // Anything else could be heard
   if (!output.includes("uk_check")) throw new Error(`the game plays on ${output}`);
-  const mic = audio()!.input.players[0]!.micOptions.find(({ label, mic }) => `${label} ${mic.deviceId}`.includes("uk_check_mic"));
-  if (!mic) throw new Error(`no uk_check_mic in ${JSON.stringify(audio()!.input.players[0]!.micOptions)}`);
-  await commands.setMic(1, mic.mic);
+  // The panel's list has only real microphones; the tool gives the audio layer this one under its own name
+  await commands.setMic(1, { deviceId: "uk_check_mic", side: "Mono" });
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
-  await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic);
+  await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
 
   // --- The preview, in this window ---
   await loadPreview(song.id);
@@ -71,28 +92,59 @@ export async function songSteps(report: Record<string, unknown>) {
   report.load = await commands.loadSong({ Library: song.id }, true);
   report.loadMs = round(performance.now() - start);
   await until("it is loaded", () => state() === "Loaded");
+  // A display counts when its page is there, a moment after its window
+  await until("the stage sees a display", () => !!card()?.canGetReady);
+
+  await commands.startSyncTest();
+  await sleep(1500);
+  await shot("2-sync-test");
+  await commands.stopSyncTest();
+
+  // Never with its public link: the tool has switched that off
+  if (songbook()?.status.isPublic) throw new Error("the songbook would be on the internet");
+  await commands.switchSongbook("Running", true);
+  await until("the songbook runs", () => !!songbook()?.url);
+  report.songbook = songbook()?.status;
+  await sleep(300);
+  await commands.showSongbookCode(true);
+  await until("the code fills the displays", () => !!displays()?.isCodeFullScreen);
+  await shot("2-songbook-code");
+
   await commands.transport("GetReady");
   await until("get ready", () => state() === "Preview");
   await sleep(700);
   await shot("2-get-ready");
   await commands.transport("Play");
   await until("the countdown", () => state() === "Countdown");
+  await until("the code made room for the song", () => !displays()?.isCodeFullScreen, 1000);
+  await commands.switchSongbook("Running", false);
   await shot("3-countdown");
   await until("it plays", () => state() === "Playing");
   await until("the card shows the video", () => !!document.querySelector(".ukd-player .ukd-video"), 5000);
   await sleep(2500);
   await shot("4-playing");
   report.playing = await measured(5);
+  const stopDragging = dragCard();
+  report.dragging = await measured(3);
+  await shot("4-dragged");
+  stopDragging();
   await commands.transport("Pause");
   await until("it pauses", () => state() === "Paused");
   await shot("5-paused");
   await commands.transport("Resume");
   await until("it goes on", () => state() === "Playing");
+  const { timeline } = card()!.position!;
+  // One from YouTube: minutes, and nobody sings
+  const isLong = timeline.endSec - timeline.startSec > 60;
+  if (isLong) {
+    await sleep(3000);
+    await commands.transport("Stop");
+  }
   await until("the scores", () => state() === "Score", 30_000);
   await sleep(4500);
   await shot("6-scores");
   report.scores = await askDisplays(1);
-  expect("somebody sang", report.scores instanceof Array && !JSON.stringify(report.scores).includes(": 0 of"));
+  if (!isLong) expect("somebody sang", report.scores instanceof Array && !JSON.stringify(report.scores).includes(": 0 of"));
 
   // --- Over this window ---
   await commands.setSingleScreenMode("On");
@@ -101,8 +153,14 @@ export async function songSteps(report: Record<string, unknown>) {
   await until("the game fills this window", () => !!document.querySelector(".game-layer canvas"));
   await until("it plays again", () => state() === "Playing", 15_000);
   await sleep(2500);
+  const behind = [...document.querySelectorAll(".ground *, .ukd-player, .ukd-player *")];
+  expect("nothing of the DJ's page is seen behind the game", behind.length > 0 && behind.every((it) => getComputedStyle(it).visibility === "hidden"));
   await shot("7-single-screen");
   report.singleScreen = await measured(4);
+  document.querySelector(".game-layer")!.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 300, bubbles: true }));
+  await until("the bar comes with the pointer", () => !!document.querySelector(".game-bar"), 1000);
+  await shot("7-single-screen-bar");
+  await until("and goes without it", () => !document.querySelector(".game-bar"), 5000);
   press(" ");
   await until("Space pauses", () => state() === "Paused");
   press(" ");

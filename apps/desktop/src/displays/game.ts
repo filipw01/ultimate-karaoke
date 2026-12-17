@@ -31,9 +31,11 @@ const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null,
 /** Of the frames drawn last. */
 const REMEMBERED = 1200;
 
-export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game {
+export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number = 1): Game {
   const painter = createPainter(canvas.getContext("2d")!);
   const screen = createScreen();
+  // Until the core tells more, which it never does in an app without sound
+  receive(screen, { ...screen.display, type: "display", number });
   const frames: Game["frames"] = [];
   let pictures = NONE;
   let newest: PicturesMessage | undefined;
