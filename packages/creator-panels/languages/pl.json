@@ -57,7 +57,7 @@
   "create.lyrics_closest": "Brak dokładnego trafienia. Najbliższe są te:",
   "create.lyrics_none": "Nic nie znaleziono. Spróbuj krótszego tytułu albo sprawdź pisownię wykonawcy.",
   "create.lyrics_other": "Piosenka ma teraz tekst utworu „{0}”. Szukany był „{1}”.",
-  "create.lyrics_lines": "Linijki: {0}",
+  "create.lyrics_lines": "Wersy: {0}",
   "create.lyrics_synced": "z czasami",
   "create.lyrics_now": "W użyciu",
   "create.lyrics_same_length": "Długość jak twoja piosenka",
