@@ -123,7 +123,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Dsp/SampleRing.cs`, `YinDetector.cs` | `dsp/` | ✔ |
 | `Mics/MicEngine.cs`, `MicPipeline.cs` | `mics/` | ✔ The noise gate judges blocks of a fixed size, on purpose |
 | `Monitor/LatencyTest.cs`, `MonitorMixer.cs`, `SyncClicks.cs` | `monitor/` | ✔ |
-| `PortAudio/DeviceWatchdog.cs`, `PortAudioBackend.cs` | `port_audio/` | ✔ Windows and macOS written over, never run |
+| `PortAudio/DeviceWatchdog.cs`, `PortAudioBackend.cs` | `port_audio/` | ✔ Windows and macOS written over; they compile, never run |
 
 ## `Media` → `crates/uk-media`
 

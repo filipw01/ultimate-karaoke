@@ -22,3 +22,23 @@ its client by name; `uk-engine` only speaks plain HTTP to the engine on this com
 
 For the same reason a client may unpack gzip although its own crate did not ask for it: say `.no_gzip()` when you
 need the bytes as they were sent.
+
+## Windows and macOS
+
+`check-platforms.sh` runs `cargo check --all-targets` for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` on
+Linux. It says whether the Rust code compiles there. **Nothing is linked or run.** On 2026-12-17:
+
+| Crate | Without a C compiler for the target | With a fake one |
+|---|---|---|
+| `uk-core`, `uk-engine`, `uk-audio` | Passes | Passes |
+| `uk-video-layer` | The library passes; it has no layer for these systems yet | The same |
+| `uk-http`, `uk-media` | Stops at `ring` (C and assembly) | Passes |
+| `uk-store` | Stops at the bundled SQLite (C) | Passes |
+| `uk-usdb`, `uk-songbook`, `uk-app`'s `songbook` | Stops at both | Passes |
+
+The fake compiler writes empty object files, so the C code itself is unchecked, and so is the linking. Only a build on
+the system itself shows those. The libraries loaded at run time (libmpv, PortAudio) are not part of a build at all:
+whether they are found shows only when the app runs.
+
+Code behind `#[cfg(windows)]` or `#[cfg(target_os = "macos")]` is compiled by nobody here otherwise. Run the script
+after touching such code.
