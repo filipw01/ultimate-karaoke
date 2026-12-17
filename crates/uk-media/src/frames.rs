@@ -1,5 +1,5 @@
-//! One decode, many windows. mpv draws into a slot of a pool, every window reads the same slot, and the slot is free
-//! again when the last `Arc<Frame>` is gone: nothing is copied on the way to a window.
+//! mpv draws into a slot of a pool, the layer reads the same slot, and the slot is free again when the last `Arc<Frame>`
+//! is gone: nothing is copied on the way to the screen.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -11,8 +11,9 @@ use crate::lock;
 pub const MAX_WIDTH: usize = 1280;
 pub const MAX_HEIGHT: usize = 720;
 const SLOT_BYTES: usize = MAX_WIDTH * MAX_HEIGHT * 4;
-/// Three windows hold up to two frames each while the compositor reads them; one is being drawn, one is the newest.
-const SLOTS: usize = 8;
+/// The compositor reads up to two, one is being drawn and one is the newest. While a window is hidden or resized two more
+/// are let go late; with five slots single frames were lost then.
+const SLOTS: usize = 6;
 
 /// The size to draw a video at: never larger than 1280×720 or than the video, even, in its proportions.
 pub fn target_size(video: Option<(usize, usize)>) -> (usize, usize) {
@@ -92,7 +93,7 @@ pub enum FrameEvent {
 
 type Subscriber = Arc<dyn Fn(&FrameEvent) + Send + Sync>;
 
-/// Brings the frames of one source (the player that shows the song's video) to any number of surfaces. The source
+/// Brings the frames of one source (the player that shows the song's video) to the places that show it. The source
 /// changes with every song; subscribers stay.
 #[derive(Clone)]
 pub struct FrameBus(Arc<Bus>);
@@ -154,7 +155,7 @@ impl FrameBus {
         lock(&self.0.state).source.is_some()
     }
 
-    /// The newest frame, for a window that joins while the song is paused.
+    /// The newest frame, for a place that joins while the song is paused.
     pub fn latest(&self) -> Option<Arc<Frame>> {
         lock(&self.0.state).latest.clone()
     }

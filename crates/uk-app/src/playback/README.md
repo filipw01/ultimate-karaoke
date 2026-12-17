@@ -30,7 +30,7 @@ let music = Music::start(&media, &playback, settings.background_music, is_measur
 | Faders | `playback.set_track_gains(v, i)` | |
 | Player card | `playback.view()` with `stage.view()` | After `PlaybackEvent::Changed` |
 | The song broke off | `PlaybackEvent::Stopped` | The scores are on the screens already |
-| Preview | `playback.preview()`: `load`, `load_video` (no song yet, for the editor), `toggle`, `seek`, `close`, `view` | Pause it when the game fills the DJ's window |
+| Preview | `playback.preview()`: `load`, `load_video` (no song yet, for the editor), `toggle`, `seek`, `close`, `view` | Pause it when the game fills the window |
 | Calibrating | keep `music.hold()` until it is over | Silent at once |
 | Library, marks or drives changed | `music.library_changed()` | |
 
@@ -45,7 +45,7 @@ let picture = layer.picture();                                 // one for each h
 let pass = playback.show_on(picture.sink());                   // or playback.preview().show_on(…)
 ```
 
-One pass per hole, for all songs. Drop it before the layer. A window that opens in mid-song gets the last picture at once.
+One pass per hole, for all songs. Drop it before the layer. A hole that comes in mid-song gets the last picture at once.
 The stage's message says `hasVideo` from the first picture on; until then, and for songs without a video, the page draws
 `view().backdrop` (its background, else its cover).
 
@@ -58,7 +58,7 @@ The stage's message says `hasVideo` from the first picture on; until then, and f
 | `LoadFailureService.cs`, the words | `problem.rs` |
 | the player of `PreviewViewModel.cs` | `preview.rs` |
 | `BackgroundMusicService.cs` (`ff2053f`) | `music.rs` |
-| which frames go to which window | `screens.rs` |
+| which frames go to which hole | `screens.rs` |
 
 DJ has no tests for these, so all in `tests/playback` are new. Different on purpose:
 

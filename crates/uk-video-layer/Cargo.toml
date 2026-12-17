@@ -1,6 +1,6 @@
 [package]
 name = "uk-video-layer"
-description = "The video below a transparent web view: one picture in any number of windows."
+description = "The video below a transparent web view: one or more pictures in holes of the page."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

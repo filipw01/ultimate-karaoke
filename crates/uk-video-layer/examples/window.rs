@@ -1,13 +1,13 @@
-//! The layer under plain GTK windows with a WebKit view, without Tauri and without a player: a test picture that moves.
+//! The layer under a plain GTK window with a WebKit view, without Tauri and without a player: a test picture that moves.
 //! It makes no sound and closes by itself.
 //!
-//!     cargo run --release -p uk-video-layer --example windows -- [--layer subsurface|cairo|gl] [--windows 3]
-//!         [--seconds 6] [--fps 30] [--fullscreen] [--steps] [--two]
+//!     cargo run --release -p uk-video-layer --example window -- [--layer subsurface|cairo|gl] [--seconds 6] [--fps 30]
+//!         [--fullscreen] [--steps] [--two]
 //!
 //! What to see: a red, a green and a blue stripe with a white bar that wanders, sharp text of the page over it, and a
-//! button that counts clicks. `--steps` resizes the first window, takes the video away and brings it back, hides and
-//! shows the window. The last lines say what became of the pictures. With `--fullscreen` each window goes to a monitor
-//! of its own. `--two`: a second, square hole in the upper right corner with the same picture, over the first.
+//! button that counts clicks. `--steps` resizes the window, takes the video away and brings it back, hides and shows the
+//! window. The last lines say what became of the pictures. `--two`: a second, square hole in the upper right corner with
+//! the same picture, over the first.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -35,7 +35,7 @@ mod linux {
     const WIDTH: usize = 1280;
     const HEIGHT: usize = 720;
     const SLOT: usize = WIDTH * HEIGHT * 4;
-    const SLOTS: usize = 8;
+    const SLOTS: usize = 6;
 
     /// What `uk-media` does for the app: slots in one shared file, free again when nobody holds the frame.
     struct Pool {
@@ -141,10 +141,10 @@ mod linux {
         pictures: RefCell<Vec<VideoPicture>>,
     }
 
-    fn open(app: &gtk::Application, index: usize, fullscreen: bool, two: bool, setting: Option<LayerKind>) -> Rc<Shown> {
+    fn open(app: &gtk::Application, fullscreen: bool, two: bool, setting: Option<LayerKind>) -> Rc<Shown> {
         let window = gtk::ApplicationWindow::new(app);
-        window.set_title(&format!("uk-video-layer {index}"));
-        window.set_default_size(if index == 0 { 1100 } else { 800 }, if index == 0 { 700 } else { 450 });
+        window.set_title("uk-video-layer");
+        window.set_default_size(1100, 700);
         // As Tauri makes a transparent window.
         window.set_visual(gtk::prelude::WidgetExt::screen(&window).and_then(|screen| screen.rgba_visual()).as_ref());
         window.set_app_paintable(true);
@@ -167,7 +167,7 @@ mod linux {
                 shown.pictures.replace((0..if two { 2 } else { 1 }).map(|_| layer.picture()).collect());
                 shown.layer.replace(Some(layer));
             }
-            Err(error) => println!("window {index}: {error}"),
+            Err(error) => println!("{error}"),
         }
         let told = shown.clone();
         view.connect_title_notify(move |view| {
@@ -181,14 +181,10 @@ mod linux {
                 told.set_rect(hole);
             }
         });
-        let class = [if index == 0 && !fullscreen { "main" } else { "" }, if two { "two" } else { "" }].join(" ");
+        let class = [if fullscreen { "" } else { "main" }, if two { "two" } else { "" }].join(" ");
         view.load_html(&PAGE.replace("CLASS", &class), None);
-        if fullscreen && let Some(screen) = gtk::gdk::Screen::default() {
-            // X11 takes the monitor the window is on.
-            if let Some(monitor) = shown.window.display().monitor(index as i32) {
-                shown.window.move_(monitor.geometry().x(), monitor.geometry().y());
-            }
-            shown.window.fullscreen_on_monitor(&screen, index as i32);
+        if fullscreen {
+            shown.window.fullscreen();
         }
         shown.window.show_all();
         shown
@@ -217,17 +213,13 @@ mod linux {
         let value = |name: &str| args.iter().position(|arg| arg == name).and_then(|at| args.get(at + 1)).cloned();
         let number = |name: &str, other: f64| value(name).and_then(|v| v.parse().ok()).unwrap_or(other);
         let setting = value("--layer").and_then(|name| name.parse().ok());
-        let (count, seconds, fps) =
-            (number("--windows", 1.0) as usize, number("--seconds", 6.0).min(60.0), number("--fps", 30.0));
+        let (seconds, fps) = (number("--seconds", 6.0).min(60.0), number("--fps", 30.0));
         let (fullscreen, steps, two) = (has("--fullscreen"), has("--steps"), has("--two"));
 
         let app = gtk::Application::new(None, gtk::gio::ApplicationFlags::NON_UNIQUE);
         app.connect_activate(move |app| {
-            let windows: Vec<_> = (0..count).map(|index| open(app, index, fullscreen, two, setting)).collect();
-            let sinks: Vec<VideoSink> = windows
-                .iter()
-                .flat_map(|window| window.pictures.borrow().iter().map(VideoPicture::sink).collect::<Vec<_>>())
-                .collect();
+            let shown = open(app, fullscreen, two, setting);
+            let sinks: Vec<VideoSink> = shown.pictures.borrow().iter().map(VideoPicture::sink).collect();
             let pool = Arc::new(Pool::new());
             let running = Arc::new(AtomicBool::new(true));
             let without_slot = Arc::new(Mutex::new(0));
@@ -255,10 +247,10 @@ mod linux {
             };
             if steps {
                 let step = |at: f64, name: &'static str, f: fn(&Shown)| {
-                    let window = windows[0].clone();
+                    let shown = shown.clone();
                     later(at, move || {
                         println!("step {name}");
-                        f(&window);
+                        f(&shown);
                     });
                 };
                 step(2.0, "smaller", |w| w.window.resize(700, 480));
@@ -272,15 +264,13 @@ mod linux {
             let app = app.clone();
             later(seconds, move || {
                 running.store(false, Ordering::Relaxed);
-                for (index, window) in windows.iter().enumerate() {
-                    let clicks = window.clicks.borrow();
-                    match window.layer.take() {
-                        Some(layer) => {
-                            let stats: Vec<_> = window.pictures.take().iter().map(VideoPicture::stats).collect();
-                            println!("window {index}: {} {stats:?}, {clicks} clicks", layer.kind());
-                        }
-                        None => println!("window {index}: no layer any more, {clicks} clicks"),
+                let clicks = shown.clicks.borrow().clone();
+                match shown.layer.take() {
+                    Some(layer) => {
+                        let stats: Vec<_> = shown.pictures.take().iter().map(VideoPicture::stats).collect();
+                        println!("{} {stats:?}, {clicks} clicks", layer.kind());
                     }
+                    None => println!("no layer any more, {clicks} clicks"),
                 }
                 let sinks = player.join().expect("the player thread");
                 if let Some(frame) = pool.draw(0) {

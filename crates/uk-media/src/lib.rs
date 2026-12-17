@@ -4,7 +4,7 @@
 //!   its song. This is what the app uses.
 //! - [`resolve`]: what plays for a song, the six media cases. Pure.
 //! - [`MediaGameClock`] and [`ClockFollower`]: the time of the song, and what keeps the picture with it.
-//! - [`FrameBus`]: one decoded picture for any number of windows.
+//! - [`FrameBus`]: the decoded picture for the places that show it.
 //! - [`youtube`]: one lookup per song, and the streams read in pieces.
 //! - [`mpv`]: the player behind the [`MediaPlayer`] trait, over libmpv loaded at run time.
 //!

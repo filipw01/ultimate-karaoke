@@ -93,7 +93,7 @@ fn the_newest_frame_stays_for_a_window_that_joins_later() {
 
 /// DJ's `FrameBufferTests` are about one buffer that is made anew; here the slots are fixed and handed back.
 #[test]
-fn a_slot_is_free_again_when_the_last_window_lets_go() {
+fn a_slot_is_free_again_when_the_last_place_lets_go() {
     let bus = FrameBus::new();
     let source = bus.new_source();
     bus.set_source(Some(&source));
@@ -110,10 +110,10 @@ fn a_slot_is_free_again_when_the_last_window_lets_go() {
         source.publish(frame);
         shown += 1;
     }
-    assert!(shown >= 8, "only {shown} slots");
+    assert!(shown >= 6, "only {shown} slots");
 
     kept.lock().unwrap().clear();
-    let free = source.acquire(MAX_WIDTH, MAX_HEIGHT).expect("the windows let go");
+    let free = source.acquire(MAX_WIDTH, MAX_HEIGHT).expect("they let go");
     assert_eq!(free.bytes().len(), free.stride * MAX_HEIGHT);
 }
 

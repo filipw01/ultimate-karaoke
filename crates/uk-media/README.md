@@ -1,6 +1,6 @@
 # uk-media
 
-Plays a song: its sound on one output, its picture in any number of windows, and the time the game is scored by. libmpv
+Plays a song: its sound on one output, its picture for a layer of the window, and the time the game is scored by. libmpv
 does the work and is loaded at run time, so building needs no headers. What came from Ultrastar DJ and what is
 different: [PORTING.md](PORTING.md).
 
@@ -69,7 +69,7 @@ impl uk_video_layer::Frame for Picture {
 }
 ```
 
-and for every window, on the main thread:
+and for every place that shows the picture, on the main thread:
 
 ```rust
 let layer = VideoLayer::attach(&window, &web_view, setting)?;

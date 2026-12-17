@@ -1,5 +1,5 @@
 //! A widget below the web view in a `GtkOverlay`, for X11 and as the fallback. GTK repaints it together with the web
-//! view for every frame. `gl` uploads each frame once per window, `cairo` scales it on the processor.
+//! view for every frame. `gl` uploads each frame, `cairo` scales it on the processor.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

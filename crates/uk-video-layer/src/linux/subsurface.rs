@@ -146,8 +146,8 @@ struct Release {
     offset: usize,
 }
 
-/// The frames' file as the compositor knows it. One buffer per window and slot: with a shared one nobody could say which
-/// window has let go.
+/// The frames' file as the compositor knows it. One buffer per picture and slot: with a shared one nobody could say which
+/// picture has let go.
 struct Pool {
     file: (u64, u64),
     pool: wl_shm_pool::WlShmPool,

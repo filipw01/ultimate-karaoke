@@ -1,12 +1,13 @@
 # uk-video-layer
 
-The song's video below a window's transparent web view. The page leaves a hole and says where it is; the picture shows
+The song's video below the window's transparent web view. The app has one window, with a picture for the game (the whole
+window while a song is sung, the box of the Game Player card otherwise) and one for the preview or the editor. The page leaves a hole and says where it is; the picture shows
 through. The web view keeps mouse and keyboard, and nothing of it is repainted for a new frame. Why it is built this way:
 [spike S1](../../spikes/s1-video-layer/RESULT.md).
 
 ## How the app calls it
 
-On the main thread, once for every window that shows video:
+On the main thread, once:
 
 ```rust
 // The window is made with `transparent: true`.
@@ -55,11 +56,20 @@ A setting that cannot work here is replaced, and the log says so. `layer.kind()`
 `attach` takes (the window's `HWND`, the `WKWebView`). What belongs behind it, with the sources and risks:
 [WINDOWS-MACOS.md](../../spikes/s1-video-layer/WINDOWS-MACOS.md).
 
+With the one window (the plan's D18) there is less to do and to find out than S1 expected:
+
+- Gone: one picture in several windows (an assumption on both systems), windows placed on a certain screen, fullscreen on
+  two screens at once (macOS Spaces), a screen that is unplugged under a singers' window, and all the app's own code for
+  these, which never ran there.
+- Left: the layer itself, about 300 lines for each system, with two pictures in one window; whether the web view's
+  transparency holds in the installed versions, over hours and after sleep; the power use on macOS.
+
 ### What to build and run first
 
-In this order; each step decides whether the next is worth doing. Use a machine like the DJ's (a laptop from about 2020)
-with two more screens. On 2026-12-17 all our crates and the app passed `cargo check` for `x86_64-pc-windows-msvc` and
-`aarch64-apple-darwin` on Linux, with stand-ins for the C compilers: the types fit, nothing was linked or run.
+In this order; each step decides whether the next is worth doing. Use a machine like the DJ's (a laptop from about 2020).
+On 2026-12-17, before the display windows went, all our crates and the app passed `cargo check` for
+`x86_64-pc-windows-msvc` and `aarch64-apple-darwin` on Linux, with stand-ins for the C compilers: the types fit, nothing was
+linked or run.
 
 **1. The app as it is.**
 
@@ -73,9 +83,9 @@ cd apps/desktop && npm install && npm run build
 cargo run --release --manifest-path src-tauri/Cargo.toml -- --data-dir <new folder> --songs <folder> --library-dir <folder of libmpv>
 ```
 
-Play a local song with a video and both displays open. Expected: sound, lyrics and notes on every screen, black where the
-video belongs, and in the log `no video layer: not written for windows yet` (or `macos`). Each display fills the screen it
-was given, also after a restart. If this fails, repair it first: it says nothing about the video.
+Play a local song with a video. Expected: the game fills the window with sound, lyrics and notes, black where the video
+belongs, the scores, and 14 s later the DJ's page again; in the log `no video layer: not written for windows yet` (or
+`macos`). If this fails, repair it first: it says nothing about the video.
 
 **2. One colour under the web view.** A day's work at most. A Tauri window with `transparent: true` and a page that is
 see-through in one rectangle and has a button over it:
@@ -88,10 +98,10 @@ see-through in one rectangle and has a button over it:
 Look at it with your eyes or a screenshot, not at counters. **The magenta shows in the rectangle only and the button takes
 clicks: step 3.** It does not show: step 4.
 
-**3. Moving pictures in three windows.** Write `src/windows/` or `src/macos/` behind this crate's interface, about 300
-lines as in `src/linux/subsurface.rs`, and the windows for the new system in `examples/windows.rs`, which is for GTK now.
-Run the test picture at 60 a second, 1280×720, in three windows of 1920×1080, two of them fullscreen on their own
-screens, for ten minutes. Then step 1's song.
+**3. Moving pictures.** Write `src/windows/` or `src/macos/` behind this crate's interface, about 300 lines as in
+`src/linux/subsurface.rs`, and the window for the new system in `examples/window.rs`, which is for GTK now. Run the test
+picture at 60 a second, 1280×720, in a window that fills a screen of 1920×1080, with `--two`, for ten minutes. Then step 1's
+song, and the preview while the card shows the song's last picture.
 
 **4. Only if 2 or 3 fails: the next native way, then pictures in the page.** Windows: a child window below the web view.
 macOS: a `CAMetalLayer`. Then the `page` layer of [the spike](../../spikes/s1-video-layer/ui/view.js) (`pageVideo`, with
@@ -103,12 +113,12 @@ spike's program is for Linux.
 | | Go: the native layer | Fallback: pictures in the page | No-go for that system |
 |---|---|---|---|
 | Comes from | Step 3, or the other native way in step 4 | Step 4 | Step 4 |
-| Pictures on the screen, every window | 99 of 100 at 60 a second | 95 of 100 at 30 a second | fewer |
+| Pictures on the screen | 99 of 100 at 60 a second | 95 of 100 at 30 a second | fewer |
 | Game canvas over it | 60 frames a second, under 1 % of them later than 25 ms | at least 50 a second, and the lyrics' fill looks even | below that, or it stutters visibly |
 | Clicks | all reach the page | the same | – |
 | Resizing, fullscreen | black may show beside the picture for a moment, the desktop for at most two frames | the same | – |
-| Sleep and wake, a screen unplugged and back, three hours open | the picture comes back by itself | the same | it stays black or white until a restart |
-| Then | finish the layer, ship | ship with it, with 720p30 as the most; note the processor load (twice the native one on Linux) | no displays with video there. The plan's gate (S1 without a fallback) then asks for plan B on that system |
+| Sleep and wake, the window on another screen and back, three hours open | the picture comes back by itself | the same | it stays black or white until a restart |
+| Then | finish the layer, ship | ship with it, with 720p30 as the most; note the processor load (twice the native one on Linux) | no video there. The plan's gate (S1 without a fallback) then asks for plan B on that system |
 
 The 60 frames and the 720p are the plan's; the other limits are a proposal from what Linux reached. Two findings are no
 reason to stop: a picture that trails the edge while a window is resized (it does on Linux too), and higher power use on
@@ -120,12 +130,13 @@ runtime of its own before it ships; the layer itself is still a go.
 
 ## Checking it
 
-`examples/windows.rs` shows a moving test picture under plain GTK windows with a WebKit view, without sound, and closes
-by itself: `cargo run --release -p uk-video-layer --example windows -- --steps --seconds 10`. `cargo test` covers only
+`examples/window.rs` shows a moving test picture under a plain GTK window with a WebKit view, without sound, and closes
+by itself: `cargo run --release -p uk-video-layer --example window -- --steps --seconds 10`. `cargo test` covers only
 the setting's names; the rest needs a window system.
 
-Measured on 2026-12-17 in invisible sessions, 60 frames a second, three full-screen windows of 1920×1080. "Shown" is the
-worst window; the 4 to 11 missing frames are mostly from the start, before the page has said where its hole is.
+Measured on 2026-12-17 in invisible sessions, 60 frames a second, when the app still had windows of its own for the
+singers: three full-screen windows of 1920×1080 at once, more than the one window asks for. "Shown" is the worst window;
+the 4 to 11 missing frames are mostly from the start, before the page has said where its hole is.
 
 | Session | `subsurface` | `gl` | `cairo` |
 |---|--:|--:|--:|
@@ -134,7 +145,7 @@ worst window; the 4 to 11 missing frames are mostly from the start, before the p
 | GNOME (Ubuntu 26.04), Wayland | 954 of 960 | 956 of 960 | 535 of 541 |
 | GNOME, X11 | – | not measured cleanly | 835 of 840 |
 
-Two pictures in each of the three windows (`--two`), 60 frames a second, `subsurface`: 472 of 480 shown in the worst one.
+Two pictures in each of these windows (`--two`), `subsurface`: 472 of 480 shown in the worst one.
 
 A click on a button over the video arrived in every window where clicks were tried (all but GNOME with `gl` and with
 `cairo` under Wayland). Scale 1.5, resizing, hiding and showing the window, taking the video away and dropping the layer

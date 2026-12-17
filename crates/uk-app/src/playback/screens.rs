@@ -3,7 +3,7 @@ use std::sync::Arc;
 use uk_media::{Frame, FrameBus, FrameEvent, MediaChannel, Subscription};
 use uk_video_layer::VideoSink;
 
-/// A window's place for a song's picture. Called on the player's thread: take it and return.
+/// A place in the window for a song's picture. Called on the player's thread: take it and return.
 pub trait Screen: Send + Sync + 'static {
     fn show(&self, frame: &Arc<Frame>);
     /// Another song, or none.
@@ -20,14 +20,14 @@ impl Screen for VideoSink {
     }
 }
 
-/// Keeps a window supplied. Dropping it ends that; do it before the window's layer goes.
+/// Keeps a place supplied. Dropping it ends that; do it before the window's layer goes.
 #[must_use = "the screen gets no pictures once this is dropped"]
 pub struct ScreenPass(#[allow(dead_code)] Subscription);
 
 impl ScreenPass {
     pub(super) fn new(channel: &MediaChannel, screen: impl Screen) -> Self {
         let frames: &FrameBus = channel.frames();
-        // One that opens in mid-song, perhaps while it is paused, has the picture at once.
+        // One that comes in mid-song, perhaps while it is paused, has the picture at once.
         if let Some(frame) = frames.latest() {
             screen.show(&frame);
         }
