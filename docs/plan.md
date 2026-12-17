@@ -183,7 +183,7 @@ recordings), and locally on the golden songs.
    Python engine (the existing backend, unchanged role) ◄───┘ from the web view
    queue · sessions · separation · lyrics · alignment · pitch · notes · chart files
             │
-   sidecars: yt-dlp, ffmpeg, cloudflared
+   sidecars: yt-dlp, ffmpeg
 ```
 
 - **The web view talks to the engine directly over HTTP**, as the Svelte app does (the engine's CORS list already
@@ -613,7 +613,7 @@ songs, with DJ's sync test and calibration giving the same values as the Avaloni
 
 ### Phase 6: Everything else DJ does
 
-USDB (login, catalog sync, texts on demand and offline), the songbook with requests, PIN, public link and QR
+USDB (login, catalog sync, texts on demand and offline), the songbook with requests, PIN and QR (no public link, D12)
 code, the DJ phone page, DJ mic, background music, playback modes, practice speed, duet singer choice, output
 and screen hot-plug behaviour, song marks and backup, yt-dlp update, logs and diagnostics, keyboard shortcuts,
 all texts in both languages, the update dialog with "What's new".
@@ -666,7 +666,7 @@ measured against (see [O3](#11-decisions)).
 | DJ's phone pages (`songbook.html`, `songbook-dj.html`) | DJ's English and Polish files + new keys | C# `Core`, `Media`, `Audio`, `Infrastructure`, `App/Services` → Rust |
 | DJ's SQLite schema and settings documents | DJ's design tokens → CSS variables | XAML views and view models → Solid |
 | The song folder layout and `#TAGS` | DJ's tests → Rust tests | Editor audio (WebAudio → native mixer) |
-| yt-dlp, ffmpeg, cloudflared sidecars | The release workflows | Sing-along and recording (`getUserMedia` → native) |
+| yt-dlp, ffmpeg sidecars (no cloudflared, D12) | The release workflows | Sing-along and recording (`getUserMedia` → native) |
 
 ## 9. How we work
 
@@ -714,9 +714,9 @@ measured against (see [O3](#11-decisions)).
 
 | D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
 | D11 | The port follows Ultrastar DJ's newest local state, the branch at `ff2053f` (owner, 2026-12-17: "the latest local changes on this machine"; checked: it is the newest commit in any local branch or worktree, and its worktree is clean). Ported feature by feature in the [order of the port status](port-status.md#what-da8a41bff2053f-would-bring) |
-| D12 | **The songbook** on a new install: starts with the app, local network only (the public link is off until the DJ switches it on), PIN off (owner, 2026-12-17). Different from DJ, whose default is not started, public link on |
+| D12 | **The songbook** on a new install: starts with the app, local network only, PIN off (owner, 2026-12-17). **No public link at all** (owner, same day): DJ's Cloudflare link is not carried over, so no `cloudflared` is shipped or started, and an imported DJ setting for it is dropped. Different from DJ, whose default is not started, public link on |
 | D13 | **No app-wide difficulty.** Each player has their own, with a default on the player (owner, 2026-12-17), as DJ at `ff2053f` |
-| D14 | **Two languages: English and Polish** (owner, 2026-12-17). DJ's other eleven and its translation editor are not carried over; every text exists in both |
+| D14 | **Two languages: English and Polish** (owner, 2026-12-17, confirmed). DJ's other eleven and its translation editor are not carried over; every text exists in both. Polish terms chosen by the owner: a line of lyrics is "wers", the chart "plik nut", a display "ekran", a part "Głos 1", "Ślad wokalu", "Pewność", "Detektor nie był pewny", "Śpiewający" |
 | D15 | The engine on macOS is built for Apple Silicon only (owner, 2026-12-17) |
 | D16 | The DJ search fault with accented letters is fixed here only; the Ultrastar DJ repository is not changed (owner, 2026-12-17) |
 | D17 | Whisper's long lyric lines stay as the engine makes them; the passage length remains an optional per-song setting (owner, 2026-12-17) |
