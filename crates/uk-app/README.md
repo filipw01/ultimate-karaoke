@@ -18,7 +18,8 @@ through everything but the devices, and says the same score every time.
    unsafe { uk_audio::port_audio::use_short_pipewire_cycle() };
    ```
 
-   It sets an environment variable. Without it the singers hear themselves later; after a thread has started it is unsound.
+   It sets environment variables. Without it the singers hear themselves later, and a microphone PipeWire holds can be up to
+   90 ms late; after a thread has started it is unsound.
 
 2. When the windows can be made:
 
@@ -69,17 +70,17 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 
 | Command | Calls | |
 |---|---|---|
-| `audio_view()` | `desk.view()` | |
+| `audio_view()` | `desk.view()` | `PlayerView.mic_note` and `MicOption.note` say why a microphone is not simply there: shared through PipeWire (it works, 20 ms later, which is accounted for), in use by a program, cannot be opened |
 | `set_mic(player, mic \| null)` | `desk.set_mic` | Slow during a test. Refused if another player has it |
 | `set_difficulty(player, "Easy" \| "Medium" \| "Hard")` | `desk.set_difficulty` | Refused while a song runs |
-| `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–1)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file |
+| `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–31.6)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file. MIX is a factor, 1 is 100 %; above that the sum of the microphones has a limiter. `Meter.quiet` says when someone is scored but not heard, and which knob helps |
 | `test_mics(players)` | `desk.test_mics` | Slow. Exactly these are open; an empty list closes them |
 | `stop_tests()` | `desk.stop_tests` | When the panel closes |
 | `refresh_devices()` | `desk.refresh_devices` | Plugging in is noticed by itself |
 | `calibrate(player)`, `stop_calibration()` | `desk.calibrate`, `stop_calibration` | `calibrate` is slow: ten seconds. The view has its progress |
 | `choose_output(channel, key)`, `set_volume(channel, 0–1)`, `set_latency(ms)` | `desk.choose_output`, `set_volume`, `set_latency_ms` | |
 | `start_sync_test()`, `stop_sync_test()` | the same | Also when that panel closes |
-| `set_dj_mic(mic \| null)`, `…_gain(db)`, `…_gate(db)`, `…_volume(0–1)`, `toggle_dj_mic(by_test)` | `desk.set_dj_mic…`, `toggle_dj_mic` | The last one is slow |
+| `set_dj_mic(mic \| null)`, `…_gain(db)`, `…_gate(db)`, `…_volume(0–31.6)`, `toggle_dj_mic(by_test)` | `desk.set_dj_mic…`, `toggle_dj_mic` | The last one is slow |
 
 ## The stage
 
@@ -152,4 +153,10 @@ New keys for `languages/*.json` (the English ones are in the code until then):
 |---|---|
 | `recorder.busy` | Not while a passage is being recorded |
 | `recorder.no_microphone` | Choose a microphone first |
+| `mic.shared` | Shared with other programs through {0} |
+| `mic.in_use` | In use by {0} |
+| `mic.in_use_unknown` | In use by another program |
+| `mic.refused` | Cannot be opened |
+| `mic.taken` | Microphone taken |
+| `mic.taken_detail` | {0}: {1}. Close that program; the mic connects by itself. |
 | `recorder.gaps` | The recording has gaps: the computer was too busy. Sing it once more. |

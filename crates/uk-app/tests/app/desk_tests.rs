@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tempfile::TempDir;
-use uk_app::desk::{AudioDesk, DeskEvent, Mic, Side};
+use uk_app::desk::{AudioDesk, DeskEvent, Mic, QuietMicHint, Side};
 use uk_app::ports::{Channel, Microphones};
 use uk_app::{Notice, NoticeKind};
+use uk_audio::InputAccess;
 use uk_audio::monitor::LatencyTest;
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, MicBinding, MicChannelSide, PlayerConfig};
@@ -121,12 +122,15 @@ fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
     setup.desk.set_gate_db(1, -44.6).unwrap();
     setup.desk.set_mix_gain(1, 0.456).unwrap();
     setup.desk.set_mix_muted(1, true).unwrap();
+    setup.desk.set_mix_gain(2, 10.0).unwrap();
     setup.desk.set_active(3, true).unwrap();
     let saved = setup.saved();
     assert_eq!((2.1135, 0.46, true), (saved[0].input_gain, saved[0].mix_gain, saved[0].mix_muted));
     assert!((saved[0].threshold - 10f64.powf(-45.0 / 20.0)).abs() < 1e-12);
+    assert_eq!((1.0, 10.0), (saved[1].mix_gain, saved[1].mix_boost), "DJ before c2d43ac plays 100 %");
     assert!(saved[2].active);
     let view = setup.desk.view();
+    assert_eq!((0.46, 10.0), (view.input.players[0].mix_gain, view.input.players[1].mix_gain));
     assert!((view.input.players[0].input_gain_db - 6.5).abs() < 0.001);
     assert!((view.input.players[0].gate_db + 45.0).abs() < 0.001);
     assert!(setup.desk.set_active(9, true).is_err());
@@ -147,6 +151,36 @@ fn a_difficulty_of_their_own_or_that_of_all() {
     setup.desk.set_stage(false, true);
     setup.desk.set_difficulty(2, Difficulty::Easy).unwrap();
     assert_eq!(Difficulty::Easy, shown()[1]);
+}
+
+#[test]
+fn a_shared_microphone_is_said_to_be_one_and_is_later() {
+    let setup = setup();
+    let before = setup.desk.view().input.players;
+    assert_eq!((None, None), (before[0].mic_note.clone(), before[0].mic_options[0].note.clone()));
+    setup.room.is_had("SingStar", InputAccess::Shared { with: "PipeWire".into() });
+    let note = Some("Shared with other programs through PipeWire".to_owned());
+    let now = setup.desk.view().input.players;
+    assert_eq!((note.clone(), note), (now[1].mic_note.clone(), now[1].mic_options[0].note.clone()));
+    assert_eq!(None, now[2].mic_note, "they have none");
+    assert_eq!(before[0].mic_delay_ms + 20.0, now[0].mic_delay_ms);
+    assert_eq!(now[0].mic_delay_ms, setup.desk.mic_delay_ms(1), "the score knows it");
+}
+
+#[test]
+fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
+    let setup = setup();
+    setup.room.is_had("SingStar", InputAccess::InUse { by: Some("zoom".into()) });
+    setup.desk.start(&[1, 2]);
+    let notices = setup.notices();
+    assert_eq!(["Microphone taken"], notices.iter().map(|n| n.title.as_str()).collect::<Vec<_>>()[..]);
+    let detail =
+        "Player 1 (SingStar, left), Player 2 (SingStar, right): In use by zoom. Close that program; the mic connects by itself.";
+    assert_eq!(detail, notices[0].detail);
+    assert_eq!(Some("In use by zoom".to_owned()), setup.desk.view().input.players[0].mic_note);
+
+    setup.room.is_had("SingStar", InputAccess::Direct);
+    until("it is open", || setup.room.open().contains(&"SingStar".to_owned()));
 }
 
 #[test]
@@ -360,6 +394,20 @@ fn calibrating_measures_the_way_through_the_room() {
     assert_eq!(total, round_trip);
 }
 
+/// What is saved is the way from the device itself, so that it is right whichever way the microphone comes the next time.
+#[test]
+fn calibrating_a_shared_microphone_leaves_out_what_sharing_costs() {
+    let setup = setup();
+    setup.room.is_had("SingStar", InputAccess::Shared { with: "PipeWire".into() });
+    setup.room.microphones_hear_the_speakers_after(150.0);
+    setup.desk.set_latency_ms(100.0).unwrap();
+    setup.desk.calibrate_with(1, LatencyTest { trials: 1, ..Default::default() }).unwrap();
+    let total = setup.saved()[0].calibrations["pipewire/Built-in|0"];
+    let measured = setup.desk.view().input.calibration.unwrap().trials_ms[0];
+    assert_eq!(measured.round(), total + 20.0);
+    assert_eq!(total + 20.0, setup.desk.mic_delay_ms(1) + 100.0);
+}
+
 #[test]
 fn a_deaf_calibration_says_why_and_can_be_stopped() {
     let setup = setup();
@@ -407,6 +455,31 @@ fn the_sync_test_needs_a_display_and_no_song() {
     assert!(setup.desk.view().output.sync_test_blocked.is_some());
 }
 
+/// The same singer with GAIN far down: scored, and about 3 % of the voice on the speaker.
+#[test]
+fn a_microphone_that_is_scored_and_not_heard_is_told() {
+    let setup = setup();
+    setup.room.sing("SingStar", tone);
+    setup.desk.set_input_gain_db(1, -30.0).unwrap();
+    setup.desk.set_gate_db(1, -60.0).unwrap();
+    let hint = |setup: &Setup| {
+        setup.desk.pump();
+        let mut meters =
+            setup.take().into_iter().filter_map(|e| if let DeskEvent::Meters(m) = e { m.first().copied() } else { None });
+        meters.next_back().map(|m| m.quiet)
+    };
+    setup.desk.start(&[1]);
+    until("the hint", || hint(&setup) == Some(QuietMicHint::RaiseMix));
+    assert!(setup.room.loudness(50) < 0.01);
+    setup.desk.set_mix_muted(1, true).unwrap();
+    until("muted is meant to be silent", || hint(&setup) == Some(QuietMicHint::None));
+    setup.desk.set_mix_muted(1, false).unwrap();
+    until("the hint again", || hint(&setup) == Some(QuietMicHint::RaiseMix));
+    setup.desk.set_mix_gain(1, 10.0).unwrap();
+    until("loud enough", || hint(&setup) == Some(QuietMicHint::None));
+    until("the voice on the speaker", || setup.room.loudness(50) > 0.05);
+}
+
 #[test]
 fn the_djs_microphone_is_heard_until_a_song_begins() {
     let setup = setup();
@@ -418,6 +491,9 @@ fn the_djs_microphone_is_heard_until_a_song_begins() {
     setup.desk.toggle_dj_mic(false);
     assert!(setup.desk.view().dj_mic.on);
     until("the DJ", || setup.room.loudness(50) > 0.03);
+    setup.desk.set_dj_mic_volume(2.0).unwrap();
+    assert_eq!(2.0, setup.desk.view().dj_mic.volume);
+    until("the DJ, louder than the microphone", || setup.room.loudness(50) > 0.3);
     setup.desk.stop_tests();
     assert!(setup.desk.view().dj_mic.on, "it was not switched on in the panel");
     setup.desk.set_stage(true, true);

@@ -6,7 +6,7 @@
 mod dj_mic;
 mod view;
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, Weak};
@@ -15,13 +15,13 @@ use std::time::Duration;
 
 use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicSlot, PitchSample, offered_inputs};
 use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
-use uk_audio::{AudioBackend, AudioError, AudioLine, OutputOptions};
+use uk_audio::{AudioBackend, AudioError, AudioLine, InputAccess, OutputOptions};
 use uk_core::game::Difficulty;
 use uk_core::localization::text;
 use uk_core::players::mic_presence::{self, DeviceChange};
-use uk_core::players::{MicBinding, PlayerConfig, input_gain_scale, mic_activity};
+use uk_core::players::{MicBinding, PlayerConfig, QuietMicWatch, input_gain_scale, mic_activity};
 use uk_core::screens::{MicReading, SyncTest};
-use uk_core::timing::latency_model::{self, SYNC_PERIOD_SEC};
+use uk_core::timing::latency_model::{self, MicDelay, SYNC_PERIOD_SEC};
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{AppDocument, Document, OutputsDocument, PlayersDocument};
 
@@ -31,7 +31,8 @@ use crate::{Answer, Listener, Notice, lock};
 
 use dj_mic::DjMic;
 pub use view::{
-    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, DjMicView, Meter, Mic, MicOption, PlayerView, Side,
+    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, DjMicView, Meter, Mic, MicOption, PlayerView,
+    QuietMicHint, Side,
 };
 
 /// How often the meters move while a microphone is open.
@@ -115,6 +116,8 @@ struct State {
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
     monitor: MonitorMixer,
+    /// Of the open microphones: who is scored and not heard.
+    quiet: HashMap<i32, QuietMicWatch>,
     /// What is wrong with the test, for the panel.
     status: String,
     calibration: Option<CalibrationView>,
@@ -168,6 +171,7 @@ impl AudioDesk {
             in_song: false,
             tested: BTreeSet::new(),
             monitor: MonitorMixer::new(backend.clone()),
+            quiet: HashMap::new(),
             status: String::new(),
             calibration: None,
             sync: None,
@@ -311,7 +315,7 @@ impl AudioDesk {
 
     /// 0 to 1: how loud they hear themselves.
     pub fn set_mix_gain(&self, player_id: i32, gain: f64) -> Answer<()> {
-        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.mix_gain = volume_of(gain)))
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| *p = p.clone().with_mix(mix_of(gain))))
     }
 
     /// Only during songs; the score does not change.
@@ -390,9 +394,11 @@ impl AudioDesk {
         inner.change(|state| {
             let answer = match result {
                 Ok(result) => {
-                    let total_ms = result.median_ms.round();
+                    // As if it came from the device itself: next time it may.
+                    let later_ms = inner.backend.input_access(&mic.device_id).later_ms();
+                    let total_ms = (result.median_ms - later_ms).round();
                     state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
-                        let delay = state.player(player_id).map(|p| state.outputs.mic_delay(p).ms).unwrap_or_default();
+                        let delay = state.player(player_id).map(|p| state.mic_delay(&*inner.backend, p).ms).unwrap_or_default();
                         state.calibration = Some(CalibrationView::done(&player, &result, delay));
                     })
                 }
@@ -499,10 +505,14 @@ impl AudioDesk {
     /// microphone, or an estimate.
     pub fn round_trip_ms(&self, mic: &MicBinding) -> f64 {
         let state = self.inner.state();
-        let delay = state.players.iter().find(|p| p.mic.as_ref() == Some(mic)).map(|p| state.outputs.mic_delay(p));
+        let delay =
+            state.players.iter().find(|p| p.mic.as_ref() == Some(mic)).map(|p| state.mic_delay(&*self.inner.backend, p).ms);
         let latency_ms = state.outputs.game_latency_ms();
-        let delay = delay.unwrap_or_else(|| latency_model::mic_delay(None, latency_ms, state.outputs.game_kind()));
-        delay.ms + latency_ms
+        let delay = delay.unwrap_or_else(|| {
+            let later_ms = self.inner.backend.input_access(&mic.device_id).later_ms();
+            latency_model::mic_delay(None, latency_ms, state.outputs.game_kind()).ms + later_ms
+        });
+        delay + latency_ms
     }
 }
 
@@ -513,7 +523,7 @@ impl Microphones for AudioDesk {
 
     fn mic_delay_ms(&self, player_id: i32) -> f64 {
         let state = self.inner.state();
-        state.player(player_id).map(|p| state.outputs.mic_delay(p).ms).unwrap_or_default()
+        state.player(player_id).map(|p| state.mic_delay(&*self.inner.backend, p).ms).unwrap_or_default()
     }
 
     fn output_latency_ms(&self) -> f64 {
@@ -661,6 +671,13 @@ impl State {
         Ok(())
     }
 
+    /// How late a player's microphone is on the game's output, the way it comes to us now.
+    fn mic_delay(&self, backend: &dyn AudioBackend, player: &PlayerConfig) -> MicDelay {
+        let delay = self.outputs.mic_delay(player);
+        let later_ms = player.mic.as_ref().map_or(0.0, |mic| backend.input_access(&mic.device_id).later_ms());
+        MicDelay { ms: delay.ms + later_ms, ..delay }
+    }
+
     // ── Open microphones ────────────────────────────────────────────────
 
     fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
@@ -679,9 +696,11 @@ impl State {
             let _ = sender.send(Inbox::MicChanged { engine, change });
         });
         let silent = mics.not_responding().to_vec();
+        let in_use = mics.waiting();
         self.mics = Some(mics).filter(MicEngine::is_running);
         self.apply_mix(inner);
         self.warn_not_responding(&silent);
+        self.warn_in_use(inner, &in_use);
         let _ = inner.inbox.send(Inbox::Wake);
     }
 
@@ -689,6 +708,7 @@ impl State {
         self.in_song = false;
         self.monitor.stop();
         self.mics = None;
+        self.quiet.clear();
         *lock(&inner.heard) = Heard::default();
         // An engine that is closed has nothing to say.
         self.engine += 1;
@@ -703,7 +723,7 @@ impl State {
             };
             input.set_input_gain(player.input_gain);
             input.set_threshold(player.threshold);
-            self.monitor.set_gain(player.id, player.mix_gain);
+            self.monitor.set_gain(player.id, player.mix());
             self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
         }
         lock(&inner.heard).thresholds = self.players.iter().map(|p| (p.id, p.threshold)).collect();
@@ -760,11 +780,31 @@ impl State {
         self.tell(Notice::warning(text::get("mic.not_responding", "Mic doesn't answer"), detail));
     }
 
+    /// Another program has it. It is opened as soon as that one lets go.
+    fn warn_in_use(&mut self, inner: &Inner, device_ids: &[String]) {
+        for id in device_ids {
+            let access = inner.backend.input_access(id);
+            let (InputAccess::InUse { .. }, Some(note)) = (&access, access.note()) else { continue };
+            let detail = text::format(
+                "mic.taken_detail",
+                "{0}: {1}. Close that program; the mic connects by itself.",
+                &[self.who_is_on(&[id]).into(), note.into()],
+            );
+            self.tell(Notice::warning(text::get("mic.taken", "Microphone taken"), detail));
+        }
+    }
+
     // ── Plugged in and out ──────────────────────────────────────────────
 
     /// A player keeps a microphone that is away: wireless receivers drop out for seconds. The engine and the watch both
     /// report it; it is told once.
     fn inputs_changed(&mut self, change: &DeviceChange) {
+        if change.is_empty() {
+            // How a microphone can be had changed, and with it how late it is.
+            self.say(DeskEvent::PlayersChanged);
+            self.say(DeskEvent::Changed);
+            return;
+        }
         let removed: Vec<&str> = change.removed.iter().map(String::as_str).filter(|id| self.present.remove(*id)).collect();
         let added: Vec<&str> = change.added.iter().map(String::as_str).filter(|id| self.present.insert((*id).into())).collect();
         if removed.is_empty() && added.is_empty() {
@@ -962,6 +1002,11 @@ fn gain_of(db: f64) -> f64 {
 
 fn threshold_of(db: f64) -> f64 {
     10f64.powf(db.round().clamp(*GATE_DB.start(), *GATE_DB.end()) / 20.0)
+}
+
+/// Whole percent up to 100 %; above, the knob has half decibels.
+fn mix_of(gain: f64) -> f64 {
+    if gain <= 1.0 { volume_of(gain) } else { gain }
 }
 
 fn volume_of(gain: f64) -> f64 {

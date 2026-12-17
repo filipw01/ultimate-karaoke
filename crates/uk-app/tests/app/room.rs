@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use uk_app::ports::{Channel, Speaker, Speakers};
 use uk_audio::clock::now_us;
 use uk_audio::{
-    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputCallback, LineStats, OutputCallback, OutputOptions,
+    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputAccess, InputCallback, LineStats, OutputCallback,
+    OutputOptions,
 };
 use uk_core::timing::OutputKind;
 use uk_store::documents::ChannelOutput;
@@ -50,6 +51,7 @@ struct State {
     /// Other names of devices.
     aliases: HashMap<String, String>,
     silent: HashSet<String>,
+    access: HashMap<String, InputAccess>,
     lines: Vec<Line>,
     sings: HashMap<String, Sings>,
     /// The last second of what the speakers played: when each sample is heard, and the sample.
@@ -95,6 +97,10 @@ impl Room {
 
     pub fn does_not_answer(&self, id: &str) {
         self.0.lock().unwrap().silent.insert(id.into());
+    }
+
+    pub fn is_had(&self, id: &str, access: InputAccess) {
+        self.0.lock().unwrap().access.insert(id.into(), access);
     }
 
     pub fn sing(&self, id: &str, sings: impl Fn(f64) -> f32 + Send + 'static) {
@@ -185,6 +191,9 @@ impl Room {
         if state.silent.contains(id) {
             return Err(AudioError::NotResponding(id.into()));
         }
+        if matches!(state.access.get(id), Some(InputAccess::InUse { .. })) {
+            return Err(AudioError::Failed(id.into()));
+        }
         let (active, open) = (Arc::new(AtomicBool::new(true)), Arc::new(()));
         state.lines.push(Line { id: id.into(), active: active.clone(), open: Arc::downgrade(&open), callback });
         Ok(Box::new(OpenLine { channels, active, _open: open }))
@@ -213,6 +222,10 @@ impl AudioBackend for Room {
 
     fn last_seen(&self, device_id: &str) -> Option<AudioDevice> {
         self.find(device_id).or_else(|| self.0.lock().unwrap().unplugged.iter().find(|d| d.id == device_id).cloned())
+    }
+
+    fn input_access(&self, device_id: &str) -> InputAccess {
+        self.0.lock().unwrap().access.get(device_id).cloned().unwrap_or_default()
     }
 
     fn sink_output_id(&self, _: &str) -> Option<String> {

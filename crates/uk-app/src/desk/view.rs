@@ -6,7 +6,7 @@ use uk_audio::mics::offered_inputs;
 use uk_audio::monitor::LatencyResult;
 use uk_core::game::Difficulty;
 use uk_core::localization::text;
-use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig, input_gain_scale};
+use uk_core::players::{self, MicBinding, MicChannelSide, PlayerConfig, input_gain_scale};
 
 use super::{GATE_DB, State};
 use crate::outputs::OutputOption;
@@ -48,10 +48,13 @@ pub struct PlayerView {
     #[cfg_attr(feature = "specta", specta(type = PlayerDifficulty))]
     pub difficulty: Difficulty,
     pub mic: Option<Mic>,
+    /// Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say.
+    pub mic_note: Option<String>,
     /// This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not.
     pub mic_options: Vec<MicOption>,
     pub input_gain_db: f64,
     pub gate_db: f64,
+    /// MIX as a factor: 1 is 100 %, up to about 31.6 (`uk_core::players::mix_scale`).
     pub mix_gain: f64,
     pub mix_muted: bool,
     /// On the game's output.
@@ -96,6 +99,8 @@ pub struct MicOption {
     pub label: String,
     /// The player who has it: it cannot be chosen.
     pub used_by: Option<String>,
+    /// As the player's `mic_note`.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +148,7 @@ pub struct DjMicView {
     pub mic_options: Vec<MicOption>,
     pub input_gain_db: f64,
     pub gate_db: f64,
+    /// As a player's `mix_gain`.
     pub volume: f64,
     pub on: bool,
     /// Opening it, which can take seconds.
@@ -165,6 +171,29 @@ pub struct Meter {
     /// `None`: no note.
     pub midi_note: Option<f64>,
     pub frequency_hz: Option<f64>,
+    /// Scored, but almost silent in the room: which knob helps. Never for the DJ's.
+    pub quiet: QuietMicHint,
+}
+
+/// `uk-core`'s for the page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum QuietMicHint {
+    #[default]
+    None,
+    RaiseMix,
+    /// MIX alone cannot make up for it.
+    RaiseGain,
+}
+
+impl From<players::QuietMicHint> for QuietMicHint {
+    fn from(hint: players::QuietMicHint) -> Self {
+        match hint {
+            players::QuietMicHint::None => Self::None,
+            players::QuietMicHint::RaiseMix => Self::RaiseMix,
+            players::QuietMicHint::RaiseGain => Self::RaiseGain,
+        }
+    }
 }
 
 impl State {
@@ -179,7 +208,7 @@ impl State {
         AudioView {
             revision: self.revision,
             input: AudioInputView {
-                players: self.players.iter().map(|p| self.player_view(p, &options)).collect(),
+                players: self.players.iter().map(|p| self.player_view(p, backend, &options)).collect(),
                 status: self.status.clone(),
                 calibration: self.calibration.clone(),
                 in_song: self.in_song,
@@ -197,13 +226,13 @@ impl State {
         }
     }
 
-    fn player_view(&self, player: &PlayerConfig, options: &[MicOption]) -> PlayerView {
+    fn player_view(&self, player: &PlayerConfig, backend: &dyn AudioBackend, options: &[MicOption]) -> PlayerView {
         let user_of = |mic: &MicBinding| {
             let uses = |p: &&PlayerConfig| p.id != player.id && p.mic.as_ref().is_some_and(|m| m.conflicts_with(mic));
             self.players.iter().find(uses).map(PlayerConfig::name)
         };
         let own = |o: &MicOption| MicOption { used_by: user_of(&o.mic.clone().into()), ..o.clone() };
-        let delay = self.outputs.mic_delay(player);
+        let delay = self.mic_delay(backend, player);
         PlayerView {
             id: player.id,
             name: player.name(),
@@ -211,11 +240,12 @@ impl State {
             active: player.active,
             difficulty: player.difficulty_or(self.difficulty),
             mic: player.mic.clone().map(Mic::from),
+            mic_note: player.mic.as_ref().and_then(|mic| backend.input_access(&mic.device_id).note()),
             mic_options: with_chosen(options.iter().map(own).collect(), player.mic.as_ref()),
             input_gain_db: input_gain_scale::to_db(player.input_gain),
             gate_db: gate_db(player.threshold),
             // Older settings went up to 2.
-            mix_gain: player.mix_gain.min(1.0),
+            mix_gain: player.mix(),
             mix_muted: player.mix_muted,
             mic_delay_ms: delay.ms,
             calibrated: delay.calibrated,
@@ -227,7 +257,12 @@ impl State {
 /// Every microphone, a device with two channels three times.
 pub(super) fn mic_options(backend: &dyn AudioBackend) -> Vec<MicOption> {
     let devices = backend.devices();
-    let option = |id: &str, side, label| MicOption { mic: Mic { device_id: id.to_owned(), side }, label, used_by: None };
+    let option = |id: &str, side, label| MicOption {
+        mic: Mic { device_id: id.to_owned(), side },
+        label,
+        used_by: None,
+        note: backend.input_access(id).note(),
+    };
     let of_device = |d: &uk_audio::AudioDevice| {
         let id = d.id.as_str();
         if d.max_input_channels < 2 {
@@ -251,7 +286,7 @@ pub(super) fn with_chosen(mut options: Vec<MicOption>, chosen: Option<&MicBindin
         let side = format!("{:?}", mic.side);
         let args = [mic.device_id.as_str().into(), side.into()];
         let label = text::format("audio_input.not_connected", "{0} — {1} (not connected)", &args);
-        options.push(MicOption { mic, label, used_by: None });
+        options.push(MicOption { mic, label, used_by: None, note: None });
     }
     options
 }

@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use uk_audio::mics::{MicEngine, MicEvent, MicSlot, PitchSample};
+use uk_audio::clock::now_us;
+use uk_audio::mics::{MicEngine, MicEvent, MicInput, MicSlot, PitchSample};
 use uk_audio::monitor::MonitorMixer;
 use uk_audio::{AudioBackend, AudioDevice};
 use uk_core::localization::text;
@@ -13,8 +14,8 @@ use uk_store::JsonSettingsStore;
 
 use super::view::{MicOption, gate_db, with_chosen};
 use super::{
-    AudioDesk, DeskEvent, DjMicView, Inbox, Inner, Meter, Mic, State, adopt_id, disconnected, gain_of, not_responding_detail,
-    output_missing, threshold_of, volume_of,
+    AudioDesk, DeskEvent, DjMicView, Inbox, Inner, Meter, Mic, State, adopt_id, disconnected, gain_of, mix_of,
+    not_responding_detail, output_missing, threshold_of,
 };
 use crate::ports::Channel;
 use crate::{Answer, Notice};
@@ -58,7 +59,7 @@ impl AudioDesk {
     }
 
     pub fn set_dj_mic_volume(&self, volume: f64) -> Answer<()> {
-        self.update_dj_mic(|config| config.volume = volume_of(volume))
+        self.update_dj_mic(|config| *config = config.clone().with_mix(mix_of(volume)))
     }
 
     fn update_dj_mic(&self, change: impl FnOnce(&mut DjMicConfig)) -> Answer<()> {
@@ -156,7 +157,15 @@ impl State {
     }
 
     /// The open microphones, the DJ's included.
-    pub(super) fn meters(&self, heard: &[PitchSample]) -> Vec<Meter> {
+    pub(super) fn meters(&mut self, heard: &[PitchSample]) -> Vec<Meter> {
+        let now_sec = now_us() / 1e6;
+        let (players, quiet, in_song) = (&self.players, &mut self.quiet, self.in_song);
+        let mut quiet_of = |input: &MicInput| {
+            let player = players.iter().find(|p| p.id == input.player_id())?;
+            let watch = quiet.entry(player.id).or_default();
+            let muted = player.muted_in_monitor(in_song);
+            Some(watch.update(now_sec, input.level_rms(), input.is_gated(), player.mix(), muted))
+        };
         let singers = self.mics.iter().flat_map(|mics| mics.inputs());
         let meters = singers.chain(self.dj_mic.streams.iter().flat_map(|s| s.mics.inputs())).map(|input| {
             let note = heard.iter().find(|s| s.player_id == input.player_id() && s.midi_note >= 0.0);
@@ -166,6 +175,7 @@ impl State {
                 gated: input.is_gated(),
                 midi_note: note.map(|s| s.midi_note),
                 frequency_hz: note.map(|s| s.frequency_hz),
+                quiet: quiet_of(input).unwrap_or_default().into(),
             }
         });
         meters.collect()
@@ -204,7 +214,7 @@ impl DjMic {
             input.set_input_gain(self.config.input_gain);
             input.set_threshold(self.config.threshold);
         }
-        streams.mixer.set_gain(SLOT, self.config.volume);
+        streams.mixer.set_gain(SLOT, self.config.mix());
         streams.mixer.open_if_audible();
     }
 
@@ -231,7 +241,7 @@ impl DjMic {
             mic_options: with_chosen(options, self.config.mic.as_ref()),
             input_gain_db: input_gain_scale::to_db(self.config.input_gain),
             gate_db: gate_db(self.config.threshold),
-            volume: self.config.volume,
+            volume: self.config.mix(),
             on: self.is_on(),
             connecting: self.connecting,
             can_turn_on: allowed && self.config.mic.is_some(),

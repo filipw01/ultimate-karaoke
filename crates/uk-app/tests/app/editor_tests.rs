@@ -28,8 +28,12 @@ impl EditorDevices for Desk {
         Some((self.output.lock().unwrap().clone()?, 0))
     }
     fn microphones(&self) -> Vec<MicOption> {
-        let option =
-            |side, label: &str| MicOption { mic: Mic { device_id: "USB".into(), side }, label: label.into(), used_by: None };
+        let option = |side, label: &str| MicOption {
+            mic: Mic { device_id: "USB".into(), side },
+            label: label.into(),
+            used_by: None,
+            note: None,
+        };
         vec![option(Side::Left, "USB — Left"), option(Side::Right, "USB — Right")]
     }
     fn default_microphone(&self) -> Option<String> {
