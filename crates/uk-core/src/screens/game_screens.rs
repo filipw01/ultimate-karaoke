@@ -7,6 +7,7 @@ use crate::displays::DisplayId;
 use crate::game::{Difficulty, GameSession, NoNotes, PlaybackMode, duet_voices};
 use crate::playback::{PlaybackEvent, PlaybackState};
 use crate::songs::Song;
+use crate::timing::SongTimeline;
 use crate::timing::latency_model;
 
 const COUNTDOWN_FROM: i32 = 3;
@@ -137,6 +138,11 @@ impl GameScreens {
     /// The round being sung, or the last one until the next begins.
     pub fn session(&self) -> Option<&GameSession> {
         self.round.as_ref().map(|r| &r.session)
+    }
+
+    /// The length of the same round and where it begins, for elapsed and remaining time.
+    pub fn timeline(&self) -> Option<SongTimeline> {
+        self.round.as_ref().map(|r| r.timeline)
     }
 
     /// In single-screen mode Display 1 opens with the song.

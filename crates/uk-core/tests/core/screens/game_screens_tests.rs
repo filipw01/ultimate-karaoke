@@ -566,6 +566,20 @@ fn an_early_stop_says_when_and_what_was_possible_until_then() {
 }
 
 #[test]
+fn the_rounds_timeline_stays_until_the_song_is_unloaded() {
+    assert_eq!(None, Party::loaded(solo(), vec![singer(1, 0)]).screens.timeline());
+
+    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+    let told = party.screens.timeline();
+    assert_eq!(8.0, told.unwrap().end_sec);
+
+    party.screens.stop(party.reading());
+    assert_eq!(told, party.screens.timeline());
+    party.screens.unload();
+    assert_eq!(None, party.screens.timeline());
+}
+
+#[test]
 fn a_display_opened_on_the_score_screen_shows_the_start_view() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.sing_until(1.0);
