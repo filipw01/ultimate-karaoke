@@ -4,9 +4,14 @@
 # Without -p: all crates and the app; -p ultimate-karaoke is the app alone.
 #
 #   rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
-#   flock local/locks/heavy.lock crates/check-platforms.sh
+#   crates/check-platforms.sh
+#
+# Each check goes through tools/heavy.sh by itself: do NOT start the script under it, and start it outside a command
+# sandbox. Exit code 75: there was no room, so nothing is said about the code; try later.
 set -u
 cd "$(dirname "$0")" || exit 1
+. ./heavy-step.sh
+refuse_to_be_wrapped
 fake="$PWD/target/fake-compiler"
 mkdir -p "$fake/sdk"
 
@@ -47,7 +52,12 @@ check_app() {
   mkdir -p ../apps/desktop/dist # Tauri packs a page in; an empty folder is enough.
   check --manifest-path "$app" "$@"
 }
-check() { nice -n 10 cargo check -j 6 --all-targets --keep-going --target "$target" "$@" || failed=1; }
+check() {
+  heavy 6G cargo check -j 6 --all-targets --keep-going --target "$target" "$@"
+  local code=$?
+  did_not_run $code && exit $code
+  [ $code = 0 ] || failed=1
+}
 for target in x86_64-pc-windows-msvc aarch64-apple-darwin; do
   echo "== $target"
   name="${target//-/_}"
