@@ -252,3 +252,14 @@ fn old_calibration_is_moved_to_its_output_and_saved() {
     assert_eq!(json!({ "tv|0": 210.0 }), stored["players"][1]["calibrations"]);
     assert_eq!(None, stored["players"][1].get("calibratedTotalMs"));
 }
+
+/// Not from C#.
+#[test]
+fn the_singers_screens_get_their_settings() {
+    let app = AppDocument { note_bar_style: NoteBarStyle::White, hide_grid_lines: true, ..AppDocument::default() };
+
+    let screens = app.screen_settings();
+
+    assert_eq!(uk_core::screens::NoteBarStyle::White, screens.note_bar_style);
+    assert_eq!((true, false), (screens.hide_grid_lines, screens.reduce_effects));
+}

@@ -9,6 +9,7 @@ use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacem
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, PlayerConfig};
 use uk_core::queue::SavedParty;
+use uk_core::screens::{self, ScreenSettings};
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, StoreError, UsdbTextsMode};
 
@@ -94,6 +95,20 @@ impl Document for AppDocument {
             show_broken_songs: true,
             now_playing_hidden: true,
             ..Self::default()
+        }
+    }
+}
+
+impl AppDocument {
+    /// What the singers' screens need of it.
+    pub fn screen_settings(&self) -> ScreenSettings {
+        ScreenSettings {
+            note_bar_style: match self.note_bar_style {
+                NoteBarStyle::White => screens::NoteBarStyle::White,
+                NoteBarStyle::Black => screens::NoteBarStyle::Black,
+            },
+            hide_grid_lines: self.hide_grid_lines,
+            reduce_effects: self.reduce_effects,
         }
     }
 }
