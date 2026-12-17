@@ -3,6 +3,7 @@ import { type EngineClient, EngineError } from "@uk/engine-client";
 import { Show, createEffect, createMemo } from "solid-js";
 import { info, say, setMode } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
+import { videoPreview } from "../displays/video-preview";
 import { result } from "../library/state";
 import { noSound } from "../sound/audio";
 import { language, t } from "../texts";
@@ -63,6 +64,7 @@ const host = {
     else openAdd([{ kind: "song", song }]);
   },
   knownTags: async () => result()?.filters.tags.map((tag) => tag.value) ?? [],
+  videoPreview,
   settings: {
     read: (key: string) => commands.editorSetting(key),
     write: async (key: string, value: string) => void (await commands.saveEditorSetting(key, value)),
