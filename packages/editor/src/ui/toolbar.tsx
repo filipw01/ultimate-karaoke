@@ -14,6 +14,7 @@ import { useEditor } from './context.ts';
 import { Slider, Tool } from './controls.tsx';
 import { Icon } from './icon.tsx';
 import type { IconName } from './icon.tsx';
+import { Timing } from './timing.tsx';
 
 /** Two rows: the song with what is done to it as a whole, and the sound with the tools. */
 export function Toolbar() {
@@ -120,10 +121,12 @@ function ToolRow() {
         </div>
       </Show>
       <Sound />
+      <Timing />
       <div class="uke-group">
         <Tones />
         <Show when={shown('metronome')}>
           <Tool name={t('editor.metronome')} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
+          <Tool name={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
         </Show>
       </div>
       <div class="uke-group">

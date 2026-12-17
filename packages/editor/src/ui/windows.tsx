@@ -8,6 +8,7 @@ import { say } from '../texts.ts';
 import { NOT_BUILT, TOOL_GROUPS } from '../tools.ts';
 import { useEditor } from './context.ts';
 import { Dialog } from './controls.tsx';
+import { LowBpmWindow, TapWindow } from './timing.tsx';
 
 export function Windows(props: { leaveAnyway: () => void }) {
   const { state } = useEditor();
@@ -19,6 +20,8 @@ export function Windows(props: { leaveAnyway: () => void }) {
       <Match when={state().window === 'fixSpaces'}><FixSpacesWindow /></Match>
       <Match when={state().window === 'help'}><HelpWindow /></Match>
       <Match when={state().window === 'layout'}><LayoutWindow /></Match>
+      <Match when={state().window === 'tap'}><TapWindow /></Match>
+      <Match when={state().window === 'lowBpm'}><LowBpmWindow /></Match>
       <Match when={state().window === 'notSaved'}><NotSavedWindow leave={() => props.leaveAnyway()} /></Match>
     </Switch>
   );

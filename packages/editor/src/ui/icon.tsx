@@ -1,5 +1,7 @@
+import align from '@material-symbols/svg-400/outlined/align_horizontal_center.svg?raw';
 import back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
+import downbeat from '@material-symbols/svg-400/outlined/more_time.svg?raw';
 import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
 import error from '@material-symbols/svg-400/outlined/error.svg?raw';
 import follow from '@material-symbols/svg-400/outlined/keyboard_tab_rtl.svg?raw';
@@ -20,6 +22,7 @@ import search from '@material-symbols/svg-400/outlined/search.svg?raw';
 import spaces from '@material-symbols/svg-400/outlined/space_bar.svg?raw';
 import start from '@material-symbols/svg-400/outlined/skip_previous.svg?raw';
 import sync from '@material-symbols/svg-400/outlined/sync.svg?raw';
+import tap from '@material-symbols/svg-400/outlined/touch_app.svg?raw';
 import text from '@material-symbols/svg-400/outlined/edit_note.svg?raw';
 import tones from '@material-symbols/svg-400/outlined/piano.svg?raw';
 import tune from '@material-symbols/svg-400/outlined/tune.svg?raw';
@@ -33,8 +36,8 @@ import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  back, close, down, error, follow, gap, goTo, keyboard, loop, metronome, mic, muted, notes, pause, pitch, play, redo, saved, search,
-  spaces, start, sync, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
+  align, back, close, down, downbeat, error, follow, gap, goTo, keyboard, loop, metronome, mic, muted, notes, pause, pitch, play, redo, saved, search,
+  spaces, start, sync, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
 };
 
 export type IconName = keyof typeof ICONS;

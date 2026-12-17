@@ -96,19 +96,19 @@ which does more than they say.
 
 | Feature | Lines | Kind | Command | Tests | Editor |
 |---|---|---|---|---|---|
-| BPM field: everything stays at its moment | 1823–1837, 2246–2316, 10326 | model | `setBpm` | `timing: BPM` | open: 4d |
-| A warning under 200, refused under 100 | 2246–2287 | model, app | `bpmConcern` | `timing: below 100 refused, below 200 to confirm` | open: 4d |
-| Tapper: click or Enter, live BPM, ×1–×8, reset | 1343–1400, 10598–10660 | model, app | `tap` `tappedBpm` `multipliedBpm` `applyTappedBpm` | `timing: the tapper` | open: 4d |
-| Tapper: play/pause, jump to GAP, metronome muted meanwhile | 10598–10660, 1196 | app, audio | | | open: 4d |
-| GAP: button or Ctrl+G, then a click on a grid line | 2124–2143, 2223–2239, 2789–2813, 3623–3641, 4068–4081, 10344 | model, view | `togglePick` `pick` `setGap` `pointerDown` `settle` `drawFrame` | `timing: GAP`, `timing: picking on the canvas`, `view/gestures: GAP snaps to the grid; the view keeps its moment`, `view/draw: what a click would pick` | ✔ `editor/keys: Ctrl/Cmd+G`; open: 4d, the field in the toolbar |
+| BPM field: everything stays at its moment | 1823–1837, 2246–2316, 10326 | model | `setBpm` | `timing: BPM` | ✔ `editor/timing: a new one: the notes stay where they sound, and Ctrl+Z brings the old one back` |
+| A warning under 200, refused under 100 | 2246–2287 | model, app | `bpmConcern` | `timing: below 100 refused, below 200 to confirm` | ✔ `editor/timing: a very low one is asked about, too low is refused, nonsense is nothing` |
+| Tapper: click or Enter, live BPM, ×1–×8, reset | 1343–1400, 10598–10660 | model, app | `tap` `tappedBpm` `multipliedBpm` `applyTappedBpm` | `timing: the tapper` | ✔ `editor/timing: Enter taps, Space plays, everything else is the window's`, `editor/timing: a multiple of what was tapped becomes the BPM; a low one is asked about and comes back` |
+| Tapper: play/pause, jump to GAP, metronome muted meanwhile | 10598–10660, 1196 | app, audio | | | ✔ `editor/timing: the metronome is silent meanwhile` |
+| GAP: button or Ctrl+G, then a click on a grid line | 2124–2143, 2223–2239, 2789–2813, 3623–3641, 4068–4081, 10344 | model, view | `togglePick` `pick` `setGap` `pointerDown` `settle` `drawFrame` | `timing: GAP`, `timing: picking on the canvas`, `view/gestures: GAP snaps to the grid; the view keeps its moment`, `view/draw: what a click would pick` | ✔ `editor/keys: Ctrl/Cmd+G`, `editor/timing: GAP, START and END` |
 | Grid lines; snapping depends on the zoom | 2223–2245, 425, 2627–2682 | model, view | `gridStep` `snapTo` `beatsPerQuarter` `stepOf` `drawFrame` | `timing: the grid on the screen`, `view/viewport: what the pointer snaps to depends on the zoom`, `view/draw: the grid` | ✔ |
 | Grid alignment: Ctrl+B shows the downbeat diamonds, drag one | 290–311, 2815–2846, 3590–3603, 4036–4066, 4405–4448 | model, view | `toggleAlign` `alignGrid` `downbeatBeat` `pointerDown` `drawFrame` | `timing: grid alignment`, `view/hit: the downbeat markers, while they are shown: with grid alignment, or the metronome and a downbeat`, `view/gestures: a downbeat marker is dragged freely; let go, the grid and GAP move`, `view/draw: the downbeat markers, while they can be dragged, where they are dragged to` | ✔ `editor/keys: Ctrl/Cmd+B` |
-| Downbeat: pick it on the canvas | 1196–1340, 2848–2890, 3605–3621, 11172 | model, view | `pickDownbeat` `togglePick` `pointerDown` `drawFrame` | `timing: a picked beat starts the measures`, `view/draw: what a click would pick` | open: 4d |
-| Time signature, speed ×2 ÷2, reset | 1196–1340, 11172–11236 | model | `setMetronome` `metronomeIntervals` `resetDownbeat` | `timing: downbeat and metronome` | open: 4d |
+| Downbeat: pick it on the canvas | 1196–1340, 2848–2890, 3605–3621, 11172 | model, view | `pickDownbeat` `togglePick` `pointerDown` `drawFrame` | `timing: a picked beat starts the measures`, `view/draw: what a click would pick` | ✔ `editor/timing: the downbeat; closing its panel cancels the choice and leaves the others` |
+| Time signature, speed ×2 ÷2, reset | 1196–1340, 11172–11236 | model | `setMetronome` `metronomeIntervals` `resetDownbeat` | `timing: downbeat and metronome` | ✔ demo |
 | `#DOWNBEATOFFSET`, `#METRONOME…` kept in the file | 2007–2020, 9640–9710 | model | `saveRequest` `openChart` | `files: headers: START, END and the downbeat only if they are set`, `files: the downbeat: anchor (0 too), time signature, speed` | ✔ |
 | Metronome clicks, accent on the downbeat: 0 | 8149–8199, 10503 | audio | `metronomeIntervals` | | ✔ `editor/parts: the sound's plan: tones where the notes are, clicks on the grid` |
-| START: pick, remove, warning after the first note | 2144–2175, 2723–2765, 3643–3656, 4083–4090, 10354–10375 | model, view | `setStart` `firstNoteSec` `startPastFirstNote` `pick` `pointerDown` `drawFrame` | `timing: START and END`, `view/gestures: refused: the mode goes on`, `view/draw: GAP, START, END, flags`, `view/draw: START after the first note is red` | open: 4d |
-| END: pick (Ctrl+E), remove | 2176–2200, 2701–2721, 2767–2787, 3658–3665, 4092–4099, 10377–10399 | model, view | `setEnd` `pick` `pointerDown` `drawFrame` | `timing: START and END`, `view/draw: what a click would pick` | open: 4d, the field in the toolbar (Ctrl+E works) |
+| START: pick, remove, warning after the first note | 2144–2175, 2723–2765, 3643–3656, 4083–4090, 10354–10375 | model, view | `setStart` `firstNoteSec` `startPastFirstNote` `pick` `pointerDown` `drawFrame` | `timing: START and END`, `view/gestures: refused: the mode goes on`, `view/draw: GAP, START, END, flags`, `view/draw: START after the first note is red` | ✔ `editor/timing: GAP, START and END` |
+| END: pick (Ctrl+E), remove | 2176–2200, 2701–2721, 2767–2787, 3658–3665, 4092–4099, 10377–10399 | model, view | `setEnd` `pick` `pointerDown` `drawFrame` | `timing: START and END`, `view/draw: what a click would pick` | ✔ `editor/timing: GAP, START and END` |
 | BPM calibration with beat markers | 1403–1550, 2317–2357, 10663 | — | not built: the button is commented out, nobody can reach it | | — |
 
 ## Markers, loop, finding places
@@ -214,6 +214,8 @@ Its editor lines are above: opens with notes, sound in step with the notes, righ
 Besides the rows above:
 
 - Undo, redo, the shortcuts and the tools' layout have buttons in the editor itself; the app has no bar above it for them.
+- BPM: the window for a low one leads back to the tapper. GAP, START, END and the downbeat can't be chosen while the song plays, as before, but it
+  says so. The downbeat's panel doesn't need the metronome and locks nothing else.
 - What is said about a command is short and goes away by itself; in an open window it shows there.
 - If the core refuses something or the sound can't be loaded, the rest of the editor works.
 - A song that was only looked at isn't saved. Leaving waits for the save; if that fails, it asks.
@@ -232,12 +234,12 @@ Besides the rows above:
 | Duets | ✔, making one and the singers' names: open: 4f |
 | Golden, rap, golden rap and freestyle notes | ✔ |
 | Warnings | ✔ |
-| Set START and END | open: 4d (END with Ctrl+E works) |
+| Set START and END | ✔ |
 | Find | ✔ |
 | Toolbar layout | ✔ Differs: a window instead of a menu, with the app's switches |
-| Grid alignment | ✔ with Ctrl+B; its button: open: 4d |
-| GAP adjustment | ✔ with Ctrl+G; its button: open: 4d |
-| BPM tapper | open: 4d |
+| Grid alignment | ✔ |
+| GAP adjustment | ✔ |
+| BPM tapper | ✔ |
 | Text editor | ✔ There is no live preview, in the old one neither |
 | Session notes | ✔ Differs: saved while typing, not on closing |
 | Flag markers | ✔ |
@@ -245,8 +247,8 @@ Besides the rows above:
 | Select all | ✔ |
 | Undo/Redo | ✔ with buttons, which the old one hasn't |
 | Waveform display | ✔ |
-| Downbeat alignment | open: 4d |
-| Metronome | ✔, its tool: open: 4d |
+| Downbeat alignment | ✔ |
+| Metronome | ✔ |
 | Extra headers | ✔ |
 | Draft or done, and tags | open: 4g and 4f (in the text view it works) |
 | Context menus | ✔ |

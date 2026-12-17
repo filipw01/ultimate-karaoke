@@ -5,6 +5,7 @@ import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
 import { ContextMenu } from './menu.tsx';
+import { DownbeatPanel } from './timing.tsx';
 import type { TextKey } from '../texts.ts';
 
 /** The piano roll, what lies over it, and the bar with the whole song. */
@@ -33,6 +34,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
           )}
         </Show>
         <Mode />
+        <Show when={state().downbeatPanel}><DownbeatPanel /></Show>
         <Show when={state().find}><Find /></Show>
         <Show when={state().menu}><ContextMenu /></Show>
       </div>

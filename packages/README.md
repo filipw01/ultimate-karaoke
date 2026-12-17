@@ -140,6 +140,8 @@ What the app gives:
   changes the speed, mixes, scrubs, plays one pitch, gives the waveforms. Notes as tones and the metronome's clicks come as a
   plan, all at once, so the core plays them to the sample. Its messages say where the song is, with two times; the page
   has no clock of its own.
+  With the Rust core it is ready-made, in [src/core-audio.ts](editor/src/core-audio.ts):
+  `coreAudio({ invoke, channel: listener => Object.assign(new Channel(), { onmessage: listener }) })`, one for the whole app.
 - **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, `pickFile`, and `settings`: small texts kept
   by key (the tools' layout; for each song its flags, notes and view). Later also the song before and after this one.
 - **`t`**: the app's, after it has merged `editor/languages/<code>.json` into its own files. Placeholders are `{0}`, `{1}`.

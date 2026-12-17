@@ -7,11 +7,11 @@
 import { parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
-  applyChartText, beatAt, clearSelection, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
-  nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
-  setSessionNotes, setSong, setSongDuration, setText, setWordEnd, unsaved,
+  applyChartText, beatAt, bpmConcern, change, clearSelection, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
+  multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
+  setBpm, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
 } from '@uk/editor-model';
-import type { EditorState, KeyCommand, KeyPlace, KeyPress, WhoseNotes } from '@uk/editor-model';
+import type { EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, WhoseNotes } from '@uk/editor-model';
 import {
   arrange, arrangedFor, beatToX, cancelGesture, centerOn, changeEditor, createStage, createViewport, doubleClick, follow, insideSong,
   keyContext, middleBeat, openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
@@ -47,7 +47,7 @@ export interface SessionOptions {
 }
 
 /** A window over the editor: it has the keyboard. */
-export type WindowName = 'text' | 'notes' | 'selectAll' | 'fixSpaces' | 'help' | 'layout' | 'notSaved';
+export type WindowName = 'text' | 'notes' | 'selectAll' | 'fixSpaces' | 'help' | 'layout' | 'notSaved' | 'tap' | 'lowBpm';
 
 export interface OpenMenu {
   readonly target: MenuTarget;
@@ -80,6 +80,12 @@ export interface SessionState extends Sound {
   readonly find: Find | null;
   /** What was chosen last for "select all" in a duet. */
   readonly whose: WhoseNotes;
+  /** When the beat was tapped, in ms. */
+  readonly taps: readonly number[];
+  /** A very low BPM the user should confirm, and the window to go back to. */
+  readonly lowBpm: { readonly bpm: number; readonly from: WindowName | null } | null;
+  /** The downbeat's panel is open. */
+  readonly downbeatPanel: boolean;
   readonly saving: 'saved' | 'unsaved' | 'saving' | 'failed';
   readonly toast: { readonly id: number; readonly message: Message } | null;
 }
@@ -98,6 +104,8 @@ const SAVE_AFTER_MS = 800;
 const TRY_AGAIN_MS = 10_000;
 /** WebKitGTK can deliver one press of Space twice. */
 const ONE_PRESS_MS = 150;
+/** Nobody taps faster. */
+const ONE_TAP_MS = 80;
 /** Loudness of the tones and the clicks beside the song's. */
 const LOUDNESS = { tones: 0.25, clicks: 0.3 } as const;
 const LONGEST_PITCH_MS = 2000;
@@ -178,7 +186,7 @@ export class Session {
     this.state = {
       editor, playing: false, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
-      window: null, menu: null, find: null, whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
+      window: null, taps: [], lowBpm: null, downbeatPanel: false, menu: null, find: null, whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
     };
     this.#endMessages = audio.onMessage(message => {
       const jumped = message.jump !== this.#clock.message?.jump;
@@ -423,7 +431,9 @@ export class Session {
 
   #sendPlan(): void {
     if (this.state.sound !== 'ready') return;
-    const { tones, onlyActiveTones: onlyActive, metronome } = this.state;
+    const { tones, onlyActiveTones: onlyActive } = this.state;
+    // Not against the beat that is tapped
+    const metronome = this.state.metronome && this.state.window !== 'tap';
     const { editor } = this.stage;
     const wanted = [editor.chart, editor.activeSinger, editor.songDurationSec, tones, onlyActive, metronome];
     if (wanted.every((value, i) => value === this.#sentPlan[i])) return;
@@ -532,6 +542,7 @@ export class Session {
     if (press.isComposing || press.keyCode === 229) return false;
     const keys = keyName(press);
     const { window, menu, find, playing } = this.state;
+    if (window === 'tap') return this.#tapKey(keys, press, focus);
     if (window) return window === 'selectAll' && !(focus === 'button' && keys === 'Enter') && this.#keyAt('selectAll', keys);
     if (focus === 'find' || focus === 'menuText') return this.#keyAt(focus === 'find' ? 'find' : 'noteMenuText', keys);
     if (focus === 'text' || (focus === 'button' && (keys === 'Space' || keys === 'Enter'))) return false;
@@ -545,13 +556,15 @@ export class Session {
     const command = lookUpKey(this.stage.editor, keys, { playing });
     if (!command) return false;
     if (press.repeat && !REPEATS.has(command.do)) return true;
-    if (keys === 'Space') {
-      const again = press.timeStamp - this.#lastSpace < ONE_PRESS_MS;
-      this.#lastSpace = press.timeStamp;
-      if (again) return true;
-    }
+    if (keys === 'Space' && this.#isSamePress(press)) return true;
     if (!this.stage.gesture) this.run(command);
     return true;
+  }
+
+  #isSamePress({ timeStamp }: KeyDown): boolean {
+    const since = timeStamp - this.#lastSpace;
+    this.#lastSpace = timeStamp;
+    return since < ONE_PRESS_MS;
   }
 
   #keyAt(place: KeyPlace, keys: string): boolean {
@@ -697,11 +710,78 @@ export class Session {
     this.change(clearSelection);
   }
 
+  // ──── Timing ────
+
+  /** The next click on the canvas sets it. */
+  pick(mode: PickMode): void {
+    this.#whilePaused(() => this.change(editor => togglePick(editor, mode)));
+  }
+
+  toggleAlign(): void {
+    this.#whilePaused(() => this.run({ do: 'toggleAlign' }));
+  }
+
+  /** The canvas has to stand still for it. */
+  #whilePaused(run: () => void): void {
+    if (this.state.playing) this.tell('editor.pause_first');
+    else run();
+  }
+
+  /** Below 200 the user is asked first, unless they are `sure`. Too low is refused. */
+  setBpm(bpm: number, { sure = false } = {}): void {
+    const { editor } = this.stage;
+    if (!Number.isFinite(bpm) || bpm === editor.chart.bpm) return this.openWindow(null);
+    if (bpmConcern(bpm) === 'low' && !sure) {
+      this.#set({ lowBpm: { bpm, from: this.state.window } });
+      return this.openWindow('lowBpm');
+    }
+    this.change(before => setBpm(before, bpm));
+    if (this.stage.editor.chart.bpm !== bpm) return;
+    this.openWindow(null);
+    this.tell('editor.bpm_changed', bpm);
+  }
+
+  openTapper(): void {
+    this.#set({ taps: [] });
+    this.openWindow('tap');
+  }
+
+  /** `atMs`: when the key or the button was pressed, by the page's clock. */
+  tap(atMs: number): void {
+    const { taps } = this.state;
+    if (atMs - (taps.at(-1) ?? -Infinity) >= ONE_TAP_MS) this.#set({ taps: tap(taps, atMs) });
+  }
+
+  clearTaps(): void {
+    this.#set({ taps: [] });
+  }
+
+  /** What was tapped is the song's tempo; UltraStar's BPM is a multiple of it. */
+  useTapped(multiplier: number): void {
+    const tapped = tappedBpm(this.state.taps);
+    if (tapped !== null) this.setBpm(multipliedBpm(tapped, multiplier));
+  }
+
+  #tapKey(keys: string, press: KeyDown, focus: Focus): boolean {
+    if (focus === 'button' || (keys !== 'Enter' && keys !== 'Space')) return false;
+    if (press.repeat) return true;
+    if (keys === 'Enter') this.tap(press.timeStamp);
+    else if (!this.#isSamePress(press)) this.togglePlayback();
+    return true;
+  }
+
+  toggleDownbeatPanel(): void {
+    const downbeatPanel = !this.state.downbeatPanel;
+    this.#set({ downbeatPanel });
+    if (!downbeatPanel) this.change(editor => (editor.pickMode === 'downbeat' ? change(editor, { pickMode: null }) : editor));
+  }
+
   // ──── Windows, the toolbar's layout ────
 
   openWindow(window: WindowName | null): void {
     this.closeMenu();
     this.#set({ window });
+    this.#sendPlan();
   }
 
   setWhose(whose: WhoseNotes): void {

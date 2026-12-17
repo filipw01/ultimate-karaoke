@@ -32,7 +32,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 ];
 
 /** Not in the toolbar yet: the menu of the layout leaves them out. */
-export const NOT_BUILT: ReadonlySet<EditorToolId> = new Set(['tap', 'start', 'end', 'backup']);
+export const NOT_BUILT: ReadonlySet<EditorToolId> = new Set(['backup']);
 /** In the toolbar, but they do nothing until the app's microphone and pitch detection are there. */
 export const WAITS_FOR_AUDIO: ReadonlySet<EditorToolId> = new Set(['mic', 'vocal', 'pitch']);
 

@@ -8,8 +8,7 @@
  * - Calls take effect in the order they are made, also when the page doesn't wait for one before the next.
  * - A call is refused by a rejected promise; its message is shown to the user.
  * - Nothing but `open` and `close` is called before `open` has resolved, or after it was refused.
- * - The app's side in TypeScript turns the core's units into these: µs of its clock into ms of the page's, seconds of the song
- *   into ms, `speed` 0 into `playing: false`. Long rows of numbers (peaks, pitches) come as bytes, not as JSON.
+ * - `core-audio.ts` is the page's side of it: the names of the core's commands, their order, the two clocks, rows of numbers as bytes.
  */
 import type { Peaks, PitchTrack } from '@uk/editor-view';
 
@@ -97,10 +96,10 @@ export interface EditorAudio {
    * pitch takes its place without a click. null: silence. */
   tone(pitch: number | null, lengthMs?: number): Promise<void>;
 
-  /** The waveform of a source. */
+  /** The waveform of a source. One that isn't in memory is loaded first, which may take a second. */
   peaks(source: Source): Promise<Peaks>;
   /** The engine wrote this source anew (the edited vocals), or it is gone. Position, loop, speed, mix and plan stay; a short gap is
-   * fine. */
+   * fine. Wait for it before this source is chosen or its waveform asked for. */
   reload(source: Source, address: string | null): Promise<void>;
 }
 
@@ -138,6 +137,7 @@ export interface EditorVoices {
 }
 
 export interface Microphone {
+  /** Each side of a two-channel dongle has its own. */
   readonly id: string;
   readonly name: string;
   readonly isDefault: boolean;
