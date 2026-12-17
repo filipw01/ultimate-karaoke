@@ -1,6 +1,8 @@
-import { onSettled } from "solid-js";
-import { attempt, tip } from "../app-state";
+import { Show, onSettled } from "solid-js";
+import { attempt, mode, tip } from "../app-state";
 import { type SongRow, commands } from "../bindings";
+import { canRegenerate } from "../creator/add";
+import { edit, jobOfSong, openAdd, remove, setFixing } from "../creator/state";
 import { t } from "../texts";
 import { listKeys } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
@@ -45,19 +47,37 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
     </button>
   );
   const song = () => props.song.id;
+  const job = () => jobOfSong(song());
+  const session = () => job()?.item.id;
   return (
     <div class="menu" role="menu" tabindex="-1" ref={(el) => (menu = el)} onKeyDown={(event) => listKeys(event, close)}>
-      {item("play", () => t("library.preview"), t("keys.enter"))}
-      {item("queue", () => t("library.add_queue"), "Q")}
-      {item("playCircle", () => t("library.load_into_game"), "L")}
-      <hr />
-      {item("favourite", () => t(mark().favourite ? "library.remove_favourite" : "library.favourite_menu"), "H", () =>
-        void changeMark(song(), { favourite: !mark().favourite }))}
-      {item("report", () => t(mark().broken ? "library.not_broken" : "library.mark_broken"), "", () =>
-        void changeMark(song(), { broken: !mark().broken }))}
-      <hr />
-      {item("folder", () => t("app.show_in_folder"), "", () => void attempt(commands.showSongInFolder(song())))}
-      {item("info", () => t("library.details"), "I", () => void openDetails(song()))}
+      <Show
+        when={mode() === "creator"}
+        fallback={
+          <>
+            {item("play", () => t("library.preview"), t("keys.enter"))}
+            {item("queue", () => t("library.add_queue"), "Q")}
+            {item("playCircle", () => t("library.load_into_game"), "L")}
+          </>
+        }
+      >
+        {item("edit", () => t("creator.edit"), t("keys.enter"), props.song.chart ? () => void edit(props.song) : undefined)}
+        <Show when={job()?.state === "attention"}>{item("build", () => t("fix.title"), "", () => setFixing([session()!]))}</Show>
+        <Show when={canRegenerate(props.song) && job()?.state !== "queued" && job()?.state !== "running"}>
+          {item("refresh", () => t("creator.again"), "", () => openAdd([{ kind: "song", song: props.song }]))}
+        </Show>
+        <Show when={job() && job()?.state !== "running"}>{item("remove", () => t("creator.remove"), "", () => void remove([session()!]))}</Show>
+      </Show>
+      <Show when={props.song.sourceId}>
+        <hr />
+        {item("favourite", () => t(mark().favourite ? "library.remove_favourite" : "library.favourite_menu"), "H", () =>
+          void changeMark(song(), { favourite: !mark().favourite }))}
+        {item("report", () => t(mark().broken ? "library.not_broken" : "library.mark_broken"), "", () =>
+          void changeMark(song(), { broken: !mark().broken }))}
+        <hr />
+        {item("folder", () => t("app.show_in_folder"), "", () => void attempt(commands.showSongInFolder(song())))}
+        {item("info", () => t("library.details"), "I", () => void openDetails(song()))}
+      </Show>
     </div>
   );
 }

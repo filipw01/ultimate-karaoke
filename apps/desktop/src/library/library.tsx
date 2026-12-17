@@ -6,7 +6,7 @@ import { Dropdown } from "../ui/controls";
 import { Icon } from "../ui/icon";
 import type { LibraryQuery, RatingFilter } from "../bindings";
 import { NO_FILTERS, hasFilters, listOptions, ratingOptions, sourceIdsOf, sourceOptions, tagOptions } from "./filters";
-import { changeQuery, query, result, scanning, select, songAt, sources } from "./state";
+import { changeQuery, pendingRows, query, result, rowCount, scanning, select, songAt, sources } from "./state";
 import { SongTable } from "./table";
 
 export const SEARCH_ID = "search";
@@ -125,7 +125,7 @@ export function Library() {
     <div class="library">
       <div style={{ position: "relative", display: "grid", "min-height": 0 }}>
         <SongTable />
-        <Show when={result()?.order.length === 0}>
+        <Show when={result() && rowCount() === 0}>
           <div class="empty">
             <Switch fallback={<p>{t("app.no_match")}</p>}>
               <Match when={scanning()}>{(scan) => <p>{t("sources.scanning", scan().songs, scan().files)}</p>}</Match>
@@ -142,7 +142,7 @@ export function Library() {
       </div>
       <div class="status-bar">
         <span class="muted">
-          {number(result()?.order.length ?? 0)} / {number(result()?.total ?? 0)}
+          {number(rowCount())} / {number((result()?.total ?? 0) + pendingRows().length)}
           {t("library.songs")}
         </span>
         <Show when={scanning()}>{(scan) => <span class="muted">{t("sources.scanning", scan().songs, scan().files)}</span>}</Show>

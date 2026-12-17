@@ -6,7 +6,7 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/** The texts of the chosen language, or of the system's. From here on messages from below speak it as well. */
 	appTexts: (systemLanguage: string, options?: InvokeOptions) => __TAURI_INVOKE<Texts>("app_texts", { systemLanguage }, options),
 	chooseLanguage: (code: string, options?: InvokeOptions) => __TAURI_INVOKE<Texts>("choose_language", { code }, options),
@@ -33,10 +33,25 @@ export const commands = {
 	startEngine: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_engine", undefined, options),
 	stopEngine: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_engine", undefined, options),
 	openEngineLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_engine_log", undefined, options),
+	creatorDocument: (options?: InvokeOptions) => __TAURI_INVOKE<CreatorDocument_Serialize>("creator_document", undefined, options),
+	saveCreatorDocument: (document: CreatorDocument_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_creator_document", { document }, options),
+	/** The songs among what was dropped on the window: files as they are, folders with everything in them. */
+	findAudio: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("find_audio", { paths }, options),
+	/** Asks for audio files, or for a folder of them. Nothing: none was chosen. */
+	chooseAudio: (title: string, folder: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("choose_audio", { title, folder }, options),
+	/**
+	 * Sends a file to the engine as a new song and gives its session. With a language the song is queued at once; without
+	 * one it waits for `retry` with settings of its own.
+	 */
+	uploadSong: (path: string, language: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("upload_song", { path, language }, options),
+	/** Gives a song whose download failed its audio from a file. */
+	uploadMix: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_mix", { session, path }, options),
 	checkReport: (name: string, json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_report", { name, json }, options),
 	/** A picture of the page as it is now. Answers when the file is written. */
 	checkPicture: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_picture", { name }, options),
 	checkFinish: (failed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("check_finish", { failed }, options),
+	/** As if somebody began or ended a song: nothing in the app says so yet. */
+	checkSinging: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_singing", { on }, options),
 };
 
 /** Events */
@@ -84,14 +99,32 @@ export const tauriEvents = {
 };
 
 /* Types */
-export type AppInfo = {
+export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
+
+export type AppInfo_Deserialize = {
 	version: string,
 	languages: Language[],
 	/**  False until the DJ chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
-	/**  The self-check runs (`--check`). */
-	check: boolean,
+	/**  The self-check runs (`--check`): the part it goes through. */
+	check?: string | null,
+};
+
+export type AppInfo_Serialize = {
+	version: string,
+	languages: Language[],
+	/**  False until the DJ chose one: the page then uses the system's. */
+	language_chosen: boolean,
+	settings: Settings,
+	/**  The self-check runs (`--check`): the part it goes through. */
+	check: string | null,
+};
+
+export type AudioFile = {
+	path: string,
+	/**  The file's name, for the list. */
+	name: string,
 };
 
 /**  A filter entry and how many songs it would show with everything else that is set. */
@@ -102,6 +135,32 @@ export type Choice<T> = {
 
 /**  A column of the song table, and what the songs can be sorted by. */
 export type Column = "Title" | "Artist" | "Year" | "Language" | "Genre" | "Tags" | "Edition" | "Creator" | "Bpm" | "Rating" | "Source" | "Media";
+
+/**  Kept for the next time, in `creator.json`. */
+export type CreatorDocument = CreatorDocument_Serialize | CreatorDocument_Deserialize;
+
+/**  Kept for the next time, in `creator.json`. */
+export type CreatorDocument_Deserialize = {
+	/**  The language new songs are sung in, as chosen last ("en"). */
+	language?: string | null,
+	/**  Songs were waiting when the app was last seen: the engine starts with the app and goes on. */
+	unfinished?: boolean,
+};
+
+/**  Kept for the next time, in `creator.json`. */
+export type CreatorDocument_Serialize = {
+	/**  The language new songs are sung in, as chosen last ("en"). */
+	language: string | null,
+	/**  Songs were waiting when the app was last seen: the engine starts with the app and goes on. */
+	unfinished: boolean,
+};
+
+/**  Creator mode's own filter. */
+export type CreatorFilter = 
+/**  Charts that still have to be checked. */
+"Drafts" | 
+/**  These songs: the engine's queue knows which. */
+{ Songs: string[] };
 
 export type EngineChanged = EngineChanged_Serialize | EngineChanged_Deserialize;
 
@@ -129,6 +188,8 @@ export type EngineStatus_Deserialize = {
 	/**  Its priority can be switched while a song plays; otherwise it is low all the time. */
 	canSwitchPriority: boolean,
 	memoryMb?: number | null,
+	/**  Somebody sings: the queue waits and the engine runs at low priority. */
+	makesRoom: boolean,
 	error?: string | null,
 };
 
@@ -144,6 +205,8 @@ export type EngineStatus_Serialize = {
 	/**  Its priority can be switched while a song plays; otherwise it is low all the time. */
 	canSwitchPriority: boolean,
 	memoryMb: number | null,
+	/**  Somebody sings: the queue waits and the engine runs at low priority. */
+	makesRoom: boolean,
 	error: string | null,
 };
 
@@ -180,6 +243,7 @@ export type LibraryQuery_Deserialize = {
 	genre?: string | null,
 	tag?: string | null,
 	sourceIds?: string[] | null,
+	creator?: CreatorFilter | null,
 	sortBy: Column,
 	descending: boolean,
 };
@@ -191,6 +255,7 @@ export type LibraryQuery_Serialize = {
 	genre: string | null,
 	tag: string | null,
 	sourceIds: string[] | null,
+	creator: CreatorFilter | null,
 	sortBy: Column,
 	descending: boolean,
 };
@@ -247,6 +312,8 @@ export type QueryResult = {
 	order: number[],
 	/**  Songs there would be without search and filters. */
 	total: number,
+	/**  How many of them are drafts. */
+	drafts: number,
 	filters: FilterChoices,
 };
 
@@ -332,6 +399,10 @@ export type SongRow_Deserialize = {
 	hasAudio: boolean,
 	hasVideo: boolean,
 	hasYoutube: boolean,
+	/**  The chart's file; none for USDB songs. */
+	chart?: string | null,
+	/**  The engine's session that made the song's folder. */
+	creatorSession?: string | null,
 };
 
 export type SongRow_Serialize = {
@@ -353,6 +424,10 @@ export type SongRow_Serialize = {
 	hasAudio: boolean,
 	hasVideo: boolean,
 	hasYoutube: boolean,
+	/**  The chart's file; none for USDB songs. */
+	chart: string | null,
+	/**  The engine's session that made the song's folder. */
+	creatorSession: string | null,
 };
 
 /**  All songs. `revision` changes with them: an order belongs to the rows of the same revision. */

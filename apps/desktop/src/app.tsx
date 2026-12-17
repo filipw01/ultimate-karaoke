@@ -1,10 +1,12 @@
 import { For, Show, onSettled } from "solid-js";
 import { type PanelName, mode, notYet, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
-import { Creator } from "./creator/creator";
+import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
+import { ProcessingPanel } from "./creator/panel";
+import { edit, editing, setEditing, setSetupOpen, setupOpen } from "./creator/state";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
-import { changeMark, detailsId, markOf, menu, openDetails, result, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
+import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
 import { moved } from "./library/window";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
@@ -54,9 +56,7 @@ export function App() {
       </nav>
 
       <header class="top-bar">
-        <Show when={mode() === "dj"} fallback={<span class="title">{t("mode.creator")}</span>}>
-          <LibraryBar />
-        </Show>
+        <LibraryBar />
       </header>
       <div class="mode-bar">
         <div class="segments">
@@ -70,31 +70,38 @@ export function App() {
       </div>
 
       <main class="main">
-        {/* Both stay: the library keeps its place while the Creator is open */}
-        <div style={{ display: mode() === "dj" ? "contents" : "none" }}>
+        <Show when={mode() === "creator" && !coversTable()}>
+          <CreatorBar />
+        </Show>
+        {/* The table stays, and keeps its place, while something else is open */}
+        <div class="under-bar" style={{ display: coversTable() ? "none" : "" }}>
           <Library />
         </div>
-        <Show when={mode() === "creator"}>
-          <Creator />
+        <Show when={coversTable()}>
+          <CreatorPage />
         </Show>
       </main>
 
       <aside class="right-panel">
-        <span class="label">{t("preview.preview_player")}</span>
-        <div class="preview-picture">{t("app.not_yet")}</div>
-        <div class="row-of-buttons">
-          <button type="button" class="button" disabled>
-            <Icon name="queue" class="md" />
-            {t("preview.queue")}
-          </button>
-          <button type="button" class="button go" disabled>
-            <Icon name="playCircle" class="md" />
-            {t("preview.load")}
-          </button>
-        </div>
-        <span class="label">{t("queue.queue_title", 0)}</span>
-        <p class="muted">{t("app.not_yet")}</p>
+        <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
+          <span class="label">{t("preview.preview_player")}</span>
+          <div class="preview-picture">{t("app.not_yet")}</div>
+          <div class="row-of-buttons">
+            <button type="button" class="button" disabled>
+              <Icon name="queue" class="md" />
+              {t("preview.queue")}
+            </button>
+            <button type="button" class="button go" disabled>
+              <Icon name="playCircle" class="md" />
+              {t("preview.load")}
+            </button>
+          </div>
+          <span class="label">{t("queue.queue_title", 0)}</span>
+          <p class="muted">{t("app.not_yet")}</p>
+        </Show>
       </aside>
+
+      <Creator />
 
       <Show when={panel() === "Layout"}>
         <LayoutPanel />
@@ -128,7 +135,7 @@ function onKey(event: KeyboardEvent) {
   // A dialog has its own keys, Escape is one of them
   if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
   const action = actionOf(event, focusNow());
-  if (!action || (mode() === "creator" && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
   event.preventDefault();
   run(action);
 }
@@ -145,11 +152,13 @@ function run(action: Action) {
     case "move":
       // The focus of a clicked button would take the next Enter
       (document.activeElement as HTMLElement | null)?.blur();
-      return void select(songAt(moved(selectedRow(), action.by, result()?.order.length ?? 0))?.id);
+      return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
       const item = SIDEBAR[action.number - 1];
       return item?.panel ? void togglePanel(item.panel) : notYet();
     }
+    case "preview":
+      return mode() === "creator" ? void edit(songAt(selectedRow())) : notYet();
     case "details":
       return void (song && openDetails(song));
     case "favourite":
@@ -164,6 +173,10 @@ function run(action: Action) {
 }
 
 function closeAll() {
+  if (!menu() && !panel() && coversTable()) {
+    if (setupOpen()) setSetupOpen(false);
+    else if (editing()) setEditing(undefined);
+  }
   setMenu(undefined);
   setPanel(undefined);
 }

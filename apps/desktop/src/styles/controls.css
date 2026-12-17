@@ -88,8 +88,9 @@ textarea:disabled {
   outline-offset: 2px;
 }
 
-/* Only holds the keyboard until an entry has it */
-.menu:focus-visible {
+/* They only hold the keyboard until something in them has it */
+.menu:focus-visible,
+.title:focus-visible {
   outline: none;
 }
 
@@ -252,11 +253,9 @@ textarea:disabled {
 }
 
 .list {
-  position: absolute;
+  /* Where: ui/controls.tsx */
+  position: fixed;
   z-index: 20;
-  top: calc(100% + 4px);
-  min-width: 100%;
-  max-height: min(480px, 70vh);
   overflow-y: auto;
   padding: 4px;
 }

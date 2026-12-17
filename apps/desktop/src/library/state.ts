@@ -9,27 +9,71 @@ import { NO_FILTERS } from "./filters";
 
 const [rows, setRows] = createSignal<readonly SongRow[]>([]);
 const [result, setResult] = createSignal<QueryResult | undefined>(undefined);
-const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, sortBy: "Artist", descending: false });
+const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, creator: null, sortBy: "Artist", descending: false });
 const [marks, setMarks] = createSignal<ReadonlyMap<string, Mark>>(new Map());
 const [sources, setSources] = createSignal<readonly Source[]>([]);
-const [selectedId, select] = createSignal<string | undefined>(undefined);
+const [selectedId, setSelectedId] = createSignal<string | undefined>(undefined);
+/** More chosen songs than that one: the Creator works on several at once. */
+const [alsoSelected, setAlsoSelected] = createSignal<ReadonlySet<string>>(new Set());
+/** Songs the engine works on that are not in the library yet, above its rows. Only the Creator has them. */
+const [pendingRows, setPendingRows] = createSignal<readonly SongRow[]>([]);
 const [detailsId, openDetails] = createSignal<string | undefined>(undefined);
 const [menu, setMenu] = createSignal<{ song: SongRow; x: number; y: number } | undefined>(undefined);
 const [scanning, setScanning] = createSignal<{ songs: number; files: number } | undefined>(undefined);
-export { detailsId, marks, menu, openDetails, query, result, rows, scanning, select, selectedId, setMenu, sources };
+export { detailsId, marks, menu, openDetails, pendingRows, query, result, rows, scanning, selectedId, setMenu, setPendingRows, sources };
 
 let revision = -1;
 
-export const songAt = (row: number): SongRow | undefined => rows()[result()?.order[row] ?? -1];
+export const rowCount = () => pendingRows().length + (result()?.order.length ?? 0);
+export const songAt = (row: number): SongRow | undefined =>
+  pendingRows()[row] ?? rows()[result()?.order[row - pendingRows().length] ?? -1];
 export const songById = (id: string | undefined) => rows().find((song) => song.id === id);
 
 /** The row the chosen song is on now, -1 if the filters leave it out. */
 export function selectedRow(): number {
   const id = selectedId();
   if (id === undefined) return -1;
-  const songs = rows();
-  return result()?.order.findIndex((index) => songs[index]?.id === id) ?? -1;
+  return rowOf(id);
 }
+
+function rowOf(id: string): number {
+  const waiting = pendingRows();
+  const first = waiting.findIndex((song) => song.id === id);
+  if (first >= 0) return first;
+  const songs = rows();
+  const row = result()?.order.findIndex((index) => songs[index]?.id === id) ?? -1;
+  return row < 0 ? -1 : waiting.length + row;
+}
+
+export function select(id: string | undefined) {
+  setSelectedId(id);
+  setAlsoSelected(new Set<string>());
+}
+
+export const isSelected = (id: string) => id === selectedId() || alsoSelected().has(id);
+
+/** Ctrl: this song too, or no longer. Shift: all from the chosen one to this. */
+export function selectMore(id: string, range: boolean) {
+  const last = selectedId();
+  if (last === undefined) return select(id);
+  if (range) {
+    const [from, to] = [rowOf(last), rowOf(id)].sort((a, b) => a - b) as [number, number];
+    if (from < 0) return select(id);
+    const ids = Array.from({ length: to - from + 1 }, (_, i) => songAt(from + i)!.id);
+    return void setAlsoSelected(new Set(ids.filter((other) => other !== last)));
+  }
+  const all = new Set(alsoSelected());
+  if (id === last) {
+    const [next, ...others] = all;
+    setSelectedId(next);
+    return void setAlsoSelected(new Set(others));
+  }
+  if (!all.delete(id)) all.add(id);
+  setAlsoSelected(all);
+}
+
+/** Chosen songs the filters leave out do not count: nothing is done to what is not seen. */
+export const chosenIds = (): string[] => [selectedId(), ...alsoSelected()].filter((id) => id !== undefined && rowOf(id) >= 0) as string[];
 
 const ask = latestOnly(
   async () => {

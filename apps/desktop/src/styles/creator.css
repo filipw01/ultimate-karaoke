@@ -1,0 +1,347 @@
+.creator-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.creator-bar .button,
+.small-button {
+  padding: 4px 12px;
+}
+
+.small-button {
+  font-size: var(--text-sm);
+}
+
+.creator-bar .segments button {
+  white-space: nowrap;
+}
+
+.space {
+  flex: 1;
+}
+
+.good {
+  color: var(--go);
+}
+
+.status-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-cell .progress {
+  flex: 1;
+  min-width: 40px;
+}
+
+.progress {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--surface-container-high);
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.3s;
+}
+
+/* The step cannot count: no length is shown as if it were known */
+.progress.unknown > span {
+  opacity: 0.4;
+}
+
+.right-panel .card {
+  padding: var(--space-3);
+}
+
+/* Always in view: here it is said that the engine is gone, and started again */
+.right-panel .engine-card {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  grid-template-columns: minmax(0, 1fr);
+  box-shadow: 0 var(--space-3) 0 var(--surface-container-low);
+}
+
+.right-panel > * {
+  flex: none;
+}
+
+.engine-card .state {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.engine-card .dot,
+.small-button {
+  flex: none;
+}
+
+.engine-card pre,
+.fix pre {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  font: var(--text-xs) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.jobs,
+.entries,
+.hits,
+.many {
+  display: grid;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  min-width: 0;
+}
+
+.entry > .ellipsis:first-of-type,
+.two-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.two-lines {
+  display: grid;
+}
+
+.entry input.text {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.add-songs,
+.fix {
+  width: 780px;
+}
+
+.add-songs .body,
+.fix .body {
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+  overflow-y: auto;
+}
+
+.add-songs > .foot,
+.fix > .foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.drop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--outline);
+  border-radius: var(--radius-lg);
+  color: var(--on-surface-variant);
+}
+
+.drop span {
+  flex: 1;
+}
+
+input.wide {
+  flex: 1;
+  min-width: 0;
+}
+
+.entries,
+.many {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.many .entry .small {
+  max-width: 50%;
+}
+
+.hits button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.hits button .ellipsis {
+  flex: 1;
+}
+
+.hits button:hover {
+  background: var(--hover);
+}
+
+.hits.videos {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.hits img {
+  width: 80px;
+  height: 45px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-high);
+}
+
+details > summary {
+  padding: 4px 0;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+details > .setting {
+  margin-top: var(--space-2);
+}
+
+.lyrics-text {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lyrics-text textarea {
+  line-height: 1.5;
+  user-select: text;
+}
+
+.what {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.what p {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-container);
+  font-size: var(--text-sm);
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.steps .small {
+  white-space: nowrap;
+}
+
+.steps .waiting {
+  color: var(--on-surface-variant);
+}
+
+.steps .failed {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.steps .done .icon {
+  color: var(--go);
+}
+
+.names input {
+  flex: 1;
+  min-width: 0;
+}
+
+.names .ellipsis {
+  flex: 0 1 180px;
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  min-height: 60px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chips .chip,
+.wide-chip {
+  max-width: none;
+}
+
+.reused .chip {
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+
+.setup .card {
+  width: min(760px, 100%);
+}
+
+.setup .foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parts li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.parts li > div {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.parts li > div > strong {
+  display: inline;
+}

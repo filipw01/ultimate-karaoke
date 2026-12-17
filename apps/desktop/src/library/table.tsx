@@ -1,15 +1,18 @@
 import { For, Repeat, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { notYet, settings, tip } from "../app-state";
-import type { Column, SongRow } from "../bindings";
+import { mode, notYet, settings, tip } from "../app-state";
+import type { SongRow } from "../bindings";
+import { edit } from "../creator/state";
+import { StatusCell } from "../creator/status";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
-import { COLUMNS, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
-import { changeQuery, isAvailable, marks, query, result, select, selectedId, selectedRow, setMenu, songAt, sourceLabel } from "./state";
+import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
+import { changeQuery, isAvailable, isSelected, marks, query, rowCount, select, selectMore, selectedId, selectedRow, setMenu, songAt, sourceLabel } from "./state";
 import { ROW_HEIGHT, firstRow, rowOfSlot, scrollToShow, slotCount } from "./window";
 
 const HEAD_HEIGHT = 36;
 
-export const COLUMN_LABELS: Record<Column, TextKey> = {
+export const COLUMN_LABELS: Record<ShownColumn, TextKey> = {
+  Status: "column.status",
   Title: "column.title",
   Artist: "column.artist",
   Year: "column.year",
@@ -28,8 +31,8 @@ export const COLUMN_LABELS: Record<Column, TextKey> = {
 export function SongTable() {
   const [top, setTop] = createSignal(0);
   const [height, setHeight] = createSignal(900);
-  const columns = createMemo(() => shownColumns(settings().columns));
-  const count = createMemo(() => result()?.order.length ?? 0);
+  const columns = createMemo(() => shownColumns(settings().columns, mode() === "creator"));
+  const count = createMemo(rowCount);
   const first = createMemo(() => firstRow(top()));
   const slots = createMemo(() => slotCount(height()));
   let scroller!: HTMLDivElement;
@@ -43,7 +46,9 @@ export function SongTable() {
   });
 
   // Another search or order begins at its top; the same one, asked again after a change, stays where it is
-  createEffect(query, () => void scroller.scrollTo({ top: 0 }), { defer: true });
+  // (the songs the engine works on come and go by themselves: that is no other search)
+  const asked = createMemo(() => JSON.stringify({ ...query(), creator: typeof query().creator }));
+  createEffect(asked, () => void scroller.scrollTo({ top: 0 }), { defer: true });
   // The chosen song stays in view when the keyboard moves the choice
   createEffect(selectedId, () => {
     const row = selectedRow();
@@ -65,7 +70,7 @@ export function SongTable() {
           <For each={columns()}>
             {(column) => (
               <Show when={COLUMNS[column].sorts} fallback={<span class="label ellipsis">{t(COLUMN_LABELS[column])}</span>}>
-                <button type="button" class="label ellipsis" onClick={() => void changeQuery(sortedBy(query(), column))}>
+                <button type="button" class="label ellipsis" onClick={() => column !== "Status" && void changeQuery(sortedBy(query(), column))}>
                   {t(COLUMN_LABELS[column])}
                   {query().sortBy === column ? (query().descending ? " ▼" : " ▲") : ""}
                 </button>
@@ -81,11 +86,11 @@ export function SongTable() {
               return (
                 <div
                   role="row"
-                  class={["song-row", { alt: row() % 2 === 1, selected: !!song() && song()?.id === selectedId(), unavailable: !!song() && !isAvailable(song()!) }]}
+                  class={["song-row", { alt: row() % 2 === 1, selected: !!song() && isSelected(song()!.id), unavailable: !!song() && !isAvailable(song()!) }]}
                   style={{ ...grid(), transform: `translateY(${row() * ROW_HEIGHT}px)`, display: song() ? "" : "none" }}
                   title={tip(song() && !isAvailable(song()!) ? t("library.source_unreachable") : undefined)}
-                  onPointerDown={() => select(song()?.id)}
-                  onDblClick={notYet}
+                  onPointerDown={(event) => choose(song(), event)}
+                  onDblClick={() => (mode() === "creator" ? void edit(song()) : notYet())}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     openMenu(song(), event.clientX, event.clientY);
@@ -111,21 +116,33 @@ export function SongTable() {
   );
 }
 
+function choose(song: SongRow | undefined, event: PointerEvent) {
+  const more = mode() === "creator" && song && event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey);
+  if (more) return selectMore(song.id, event.shiftKey);
+  // The menu of several chosen songs is for all of them
+  if (event.button !== 0 && song && isSelected(song.id)) return;
+  select(song?.id);
+}
+
 const openMenu = (song: SongRow | undefined, x: number, y: number) => song && setMenu({ song, x, y });
 
 /** One cell: its column never changes, its song does. */
-function Cell(props: { column: Column; song: SongRow | undefined }) {
+function Cell(props: { column: ShownColumn; song: SongRow | undefined }) {
   switch (props.column) {
     case "Title":
       return <TitleCell song={props.song} />;
+    case "Status":
+      return <StatusCell song={props.song} />;
     case "Rating":
       return <span class="cell">{"★".repeat(props.song?.stars ?? 0)}</span>;
     case "Bpm":
-      return <span class="cell">{props.song ? Math.round(props.song.bpm) : ""}</span>;
+      return <span class="cell">{props.song?.bpm ? Math.round(props.song.bpm) : ""}</span>;
     case "Source":
       return (
         <span class="cell">
-          <span class={["chip ellipsis", { usdb: props.song?.sourceId === "usdb" }]}>{props.song ? sourceLabel(props.song) : ""}</span>
+          <Show when={props.song?.sourceId}>
+            <span class={["chip ellipsis", { usdb: props.song?.sourceId === "usdb" }]}>{props.song ? sourceLabel(props.song) : ""}</span>
+          </Show>
         </span>
       );
     case "Media":

@@ -1,5 +1,8 @@
 import type { Column } from "../bindings";
 
+/** Where a song is in the engine's hands: only in Creator mode, not chosen or sorted by. */
+export type ShownColumn = Column | "Status";
+
 type ColumnLook = {
   /** A track of the grid. */
   width: string;
@@ -10,8 +13,9 @@ type ColumnLook = {
 };
 
 /** In the table's order. The sizes are Ultrastar DJ's. */
-export const COLUMNS: Record<Column, ColumnLook> = {
+export const COLUMNS: Record<ShownColumn, ColumnLook> = {
   Title: { width: "minmax(180px, 3fr)", min: 180, sorts: true },
+  Status: { width: "224px", min: 224, sorts: false },
   Artist: { width: "minmax(140px, 2fr)", min: 140, sorts: true },
   Year: { width: "60px", min: 60, sorts: true },
   Language: { width: "170px", min: 170, sorts: true },
@@ -25,21 +29,22 @@ export const COLUMNS: Record<Column, ColumnLook> = {
   Media: { width: "60px", min: 60, sorts: false },
 };
 
-const ORDER = Object.keys(COLUMNS) as Column[];
-export type OptionalColumn = Exclude<Column, "Title">;
-export const OPTIONAL_COLUMNS = ORDER.filter((c): c is OptionalColumn => c !== "Title");
+const ORDER = Object.keys(COLUMNS) as ShownColumn[];
+export type OptionalColumn = Exclude<ShownColumn, "Title" | "Status">;
+export const OPTIONAL_COLUMNS = ORDER.filter((c): c is OptionalColumn => c !== "Title" && c !== "Status");
 
 export const ACTIONS_WIDTH = 36;
 /** Left and right of a row. */
 export const ROW_PADDING = 32;
 
 /** The columns to show: the title always, the chosen ones in the table's order. */
-export const shownColumns = (chosen: readonly Column[]) => ORDER.filter((c) => c === "Title" || chosen.includes(c));
+export const shownColumns = (chosen: readonly Column[], withStatus = false) =>
+  ORDER.filter((c) => c === "Title" || (c === "Status" ? withStatus : chosen.includes(c)));
 
-export const gridTemplate = (columns: readonly Column[]) =>
+export const gridTemplate = (columns: readonly ShownColumn[]) =>
   [...columns.map((c) => COLUMNS[c].width), `${ACTIONS_WIDTH}px`].join(" ");
 
-export const leastWidth = (columns: readonly Column[]) =>
+export const leastWidth = (columns: readonly ShownColumn[]) =>
   columns.reduce((sum, c) => sum + COLUMNS[c].min, ACTIONS_WIDTH + ROW_PADDING);
 
 export const toggled = (chosen: readonly Column[], column: Column) =>

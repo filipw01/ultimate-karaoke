@@ -60,6 +60,8 @@
 }
 
 .main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   background: var(--surface);
@@ -112,7 +114,13 @@
   overflow-y: auto;
 }
 
+.under-bar {
+  flex: 1;
+  min-height: 0;
+}
+
 .creator {
+  flex: 1;
   display: grid;
   justify-items: center;
   align-content: start;

@@ -1,0 +1,176 @@
+/** The engine's queue as the Creator shows it. Pure functions: no signals, no requests. */
+
+import type { ProcessingStep, QueueItem, StepSettingsChanges } from "@uk/engine-client";
+import type { SongRow } from "../bindings";
+
+export const STEPS: readonly ProcessingStep[] = ["download", "separate", "lyrics", "tempo", "pitch", "align", "notes", "write"];
+
+export type JobState = "queued" | "running" | "attention" | "done";
+
+/** Why a song needs attention (plan, 6.5). It decides what is offered first. */
+export type Reason = "names" | "no_lyrics" | "no_words" | "no_subtitles" | "download" | "alignment" | "not_saved" | "other";
+
+export type Job = {
+  item: QueueItem;
+  state: JobState;
+  /** The step it is at, or failed at. */
+  step: ProcessingStep | undefined;
+  percent: number | undefined;
+  name: string;
+  /** Its row in the library, once its folder is there. */
+  song: SongRow | undefined;
+  reason: Reason | undefined;
+  error: string | undefined;
+};
+
+const ERRORS: [RegExp, Reason][] = [
+  [/^artist and title are needed/i, "names"],
+  [/^no matching lyrics/i, "no_lyrics"],
+  [/heard no words/i, "no_words"],
+  [/no subtitles/i, "no_subtitles"],
+];
+const OF_STEP: Partial<Record<ProcessingStep, Reason>> = { download: "download", align: "alignment", write: "not_saved" };
+
+export function reasonOf(step: ProcessingStep | undefined, error: string): Reason {
+  return ERRORS.find(([text]) => text.test(error))?.[1] ?? (step && OF_STEP[step]) ?? "other";
+}
+
+/** The steps whose settings can help, the most likely first. */
+export const HELPS: Record<Reason, readonly ProcessingStep[]> = {
+  names: [],
+  no_lyrics: ["lyrics"],
+  no_words: ["lyrics", "separate"],
+  no_subtitles: ["lyrics"],
+  download: ["download"],
+  alignment: ["lyrics", "align", "separate"],
+  not_saved: [],
+  other: [],
+};
+
+/** For the step itself, where the reason says nothing. */
+export const helpsFor = (job: Job): readonly ProcessingStep[] => {
+  const helps = HELPS[job.reason ?? "other"];
+  return helps.length || job.reason !== "other" || !job.step ? helps : [job.step];
+};
+
+export function nameOf(item: Pick<QueueItem, "artist" | "title" | "filename">): string {
+  if (item.artist && item.title) return `${item.artist} – ${item.title}`;
+  return item.title || item.filename.replace(/\.[^.]{2,4}$/, "");
+}
+
+/** `live`: the engine runs; without it nothing is worked on, whatever it said last. */
+export function jobOf(item: QueueItem, live: boolean, song?: SongRow): Job {
+  const about = { item, name: nameOf(item), song };
+  const failed = item.steps.find((step) => step.state === "failed");
+  if (item.state === "failed") {
+    const error = item.error ?? failed?.error ?? "";
+    return { ...about, state: "attention", step: failed?.step, percent: undefined, reason: reasonOf(failed?.step, error), error };
+  }
+  if (item.state === "ready") {
+    const error = item.autosave_error;
+    if (error) return { ...about, state: "attention", step: "write", percent: undefined, reason: "not_saved", error };
+    return { ...about, state: "done", step: undefined, percent: undefined, reason: undefined, error: undefined };
+  }
+  const running = item.state !== "waiting" && live;
+  const step = item.progress?.step ?? item.steps.find((s) => s.state === "running")?.step ?? OF_STATE[item.state];
+  return {
+    ...about,
+    state: running ? "running" : "queued",
+    step: running ? step : undefined,
+    percent: running ? (item.progress?.percent ?? undefined) : undefined,
+    reason: undefined,
+    error: undefined,
+  };
+}
+
+const OF_STATE: Partial<Record<QueueItem["state"], ProcessingStep>> = { downloading: "download", separating: "separate", lyrics: "lyrics" };
+
+// --- Queue and library ---
+
+export type SongIndex = { byChart: ReadonlyMap<string, SongRow>; bySession: ReadonlyMap<string, SongRow> };
+
+const slashes = (path: string) => path.replaceAll("\\", "/");
+
+export function indexSongs(songs: readonly SongRow[]): SongIndex {
+  const [byChart, bySession] = [new Map<string, SongRow>(), new Map<string, SongRow>()];
+  for (const song of songs) {
+    if (song.creatorSession) bySession.set(song.creatorSession, song);
+    if (song.chart) byChart.set(slashes(song.chart), song);
+  }
+  return { byChart, bySession };
+}
+
+export function songOf(item: QueueItem, index: SongIndex): SongRow | undefined {
+  for (const chart of [item.song_path, item.library_chart]) {
+    const song = chart && index.byChart.get(slashes(chart));
+    if (song) return song;
+  }
+  return index.bySession.get(item.id);
+}
+
+/** In the order they are worked on. */
+export function sortJobs(jobs: readonly Job[]): Job[] {
+  const at = (job: Job) => job.item.queued ?? job.item.added;
+  return jobs.toSorted((a, b) => Number(b.state === "running") - Number(a.state === "running") || at(a) - at(b));
+}
+
+export type Shown = "all" | "drafts" | "queue" | "attention";
+
+export const isShown = (job: Job, shown: Shown): boolean =>
+  shown === "all" ? true : shown === "attention" ? job.state === "attention" : shown === "queue" ? job.state === "queued" || job.state === "running" : false;
+
+/** A song of the queue that has no folder yet, as a row of the table. */
+export function pendingRow(job: Job): SongRow {
+  const { item } = job;
+  return {
+    id: pendingId(item.id),
+    sourceId: "",
+    artist: item.artist ?? "",
+    title: item.title || job.name,
+    year: null, language: null, genre: null, edition: null, creator: null, tags: null,
+    bpm: 0, stars: 0, isDuet: false, isDraft: false, hasAudio: false, hasVideo: false, hasYoutube: false,
+    chart: null, creatorSession: item.id,
+  };
+}
+
+export const pendingId = (session: string) => `queue:${session}`;
+
+/** The library's search knows nothing of these rows: the same words, simply. */
+export function matches(job: Job, search: string): boolean {
+  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const name = plain(job.name);
+  return plain(search).split(/\s+/).every((word) => name.includes(word));
+}
+
+// --- Settings of the steps ---
+
+export type Value = string | boolean;
+export type StepValues = Partial<Record<ProcessingStep, Record<string, unknown>>>;
+
+export function withSetting(changes: StepSettingsChanges, step: ProcessingStep, name: string, value: Value | undefined): StepSettingsChanges {
+  const own: Record<string, unknown> = { ...(changes as StepValues)[step] };
+  if (value === undefined) delete own[name];
+  else own[name] = value;
+  const { [step]: _, ...others } = changes as StepValues;
+  return (Object.keys(own).length ? { ...others, [step]: own } : others) as StepSettingsChanges;
+}
+
+export const isEmpty = (changes: StepSettingsChanges) => Object.values(changes).every((step) => !step || Object.keys(step).length === 0);
+
+/** Lyrics "from this text" without a text. */
+export const lacksText = (changes: StepSettingsChanges) => changes.lyrics?.source === "text" && !changes.lyrics.text?.trim();
+
+/** How often each step runs again in these plans: for several songs at once. */
+export function countSteps(plans: readonly (readonly ProcessingStep[])[]): [ProcessingStep, number][] {
+  return STEPS.map((step): [ProcessingStep, number] => [step, plans.filter((plan) => plan.includes(step)).length]).filter(([, n]) => n > 0);
+}
+
+// --- What is pasted ---
+
+/** The YouTube videos in a text, each once. A link may stand among other words; a bare id is not a link. */
+export function linksIn(text: string): string[] {
+  const found = text.matchAll(/(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?\S*?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/gi);
+  return [...new Set([...found].map(([, id]) => `https://www.youtube.com/watch?v=${id}`))];
+}
+
+export const seconds = (value: number) => (value < 10 ? `${value.toFixed(1)} s` : value < 60 ? `${Math.round(value)} s` : `${Math.floor(value / 60)}:${String(Math.round(value % 60)).padStart(2, "0")} min`);

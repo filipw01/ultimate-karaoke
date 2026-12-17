@@ -53,9 +53,25 @@ export function Dropdown(props: {
   let box!: HTMLDivElement;
   const chosen = () => props.options.find((option) => option.value === props.value) ?? props.options[0];
 
+  /** Below the box, or above it where there is more room: not cut off by what the box is in. */
+  const place = () => {
+    const list = box.querySelector<HTMLElement>(".list");
+    if (!list) return;
+    const { left, width, top, bottom } = box.getBoundingClientRect();
+    const below = innerHeight - bottom - 12;
+    const up = below < Math.min(list.scrollHeight, 260) && top > below;
+    Object.assign(list.style, {
+      minWidth: `${width}px`,
+      maxHeight: `${Math.min(480, up ? top - 12 : below)}px`,
+      top: up ? "auto" : `${bottom + 4}px`,
+      bottom: up ? `${innerHeight - top + 4}px` : "auto",
+      left: `${Math.min(left, innerWidth - list.offsetWidth - 8)}px`,
+    });
+  };
   const show = () => {
     setOpen(true);
     flush();
+    place();
     const current = box.querySelector<HTMLElement>('[aria-selected="true"]') ?? box.querySelector<HTMLElement>(".list button");
     current?.focus();
     current?.scrollIntoView({ block: "nearest" });
@@ -68,8 +84,16 @@ export function Dropdown(props: {
     const outside = (event: PointerEvent) => {
       if (!box.contains(event.target as Node)) setOpen(false);
     };
+    // What is behind the open list moves: the list would stay where it was
+    const scrolled = (event: Event) => {
+      if (!box.contains(event.target as Node)) setOpen(false);
+    };
     window.addEventListener("pointerdown", outside);
-    return () => window.removeEventListener("pointerdown", outside);
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("scroll", scrolled, true);
+    };
   });
 
   return (

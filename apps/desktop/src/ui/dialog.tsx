@@ -7,8 +7,11 @@ import { Icon } from "./icon";
 /** A window in the window. The browser keeps the focus inside and gives it back; Escape and a click beside it close. */
 export function Dialog(props: { class: string; title: string; close: () => void; children: JSX.Element }) {
   let dialog!: HTMLDialogElement;
+  let title!: HTMLSpanElement;
   onSettled(() => {
     dialog.showModal();
+    // Else the close button would have the focus, with its ring
+    title.focus();
     return () => dialog.close();
   });
   return (
@@ -23,7 +26,7 @@ export function Dialog(props: { class: string; title: string; close: () => void;
       onPointerDown={(event) => event.target === event.currentTarget && props.close()}
     >
       <div class="head">
-        <span class="title ellipsis">{props.title}</span>
+        <span class="title ellipsis" tabindex={-1} ref={(el) => (title = el)}>{props.title}</span>
         <button type="button" class="icon-button" title={tip(t("details.close_esc"))} onClick={() => props.close()}>
           <Icon name="close" />
         </button>

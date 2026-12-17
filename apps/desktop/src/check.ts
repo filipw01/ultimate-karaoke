@@ -1,42 +1,19 @@
 /**
  * `--check <folder>`: drives the interface as a person would, measures, takes pictures and closes the app. Every step
- * that does not come out as expected is written down; the app then ends with code 1.
+ * that does not come out as expected is written down; the app then ends with code 1. `--check-part creator`: the Creator
+ * with invented work (check-creator.ts).
  */
 
 import { flush } from "solid-js";
 import { changeSettings, chooseLanguage, panel, setMode, settings } from "./app-state";
 import { type Column, commands } from "./bindings";
-import { engine } from "./creator/creator";
+import { engine } from "./creator/engine";
 import { COLUMNS } from "./library/columns";
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeQuery, detailsId, marks, query, result, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
 import { language } from "./texts";
-
-const problems: string[] = [];
-const expect = (what: string, ok: boolean) => void (ok || problems.push(what));
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const frame = () => new Promise<number>((r) => requestAnimationFrame(r));
-const painted = () => frame().then(() => new Promise<void>((r) => setTimeout(r)));
-
-async function until(what: string, ok: () => boolean, ms = 10_000) {
-  const end = performance.now() + ms;
-  while (!ok() && performance.now() < end) await sleep(20);
-  expect(what, ok());
-}
-
-const round = (x: number) => Math.round(x * 100) / 100;
-function summary(values: number[]) {
-  const s = values.toSorted((a, b) => a - b);
-  const at = (q: number) => round(s[Math.min(s.length - 1, Math.floor(s.length * q))] ?? 0);
-  return { n: s.length, mean: round(s.reduce((a, b) => a + b, 0) / (s.length || 1)), p50: at(0.5), p99: at(0.99), max: at(1) };
-}
-
-const press = (key: string, code = "") =>
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true }));
-const button = (text: string, where = "button") =>
-  [...document.querySelectorAll<HTMLElement>(where)].find((b) => b.textContent.includes(text) || b.title.includes(text) || b.ariaLabel === text);
+import { click, expect, frame, painted, picture, press, problems, round, sleep, summary, until } from "./check-tools";
 
 /** Scrolls by `step` px a frame, to the end and back, and looks at what is on screen after every step. */
 async function scroll(scroller: HTMLElement, step: number, seconds: number) {
@@ -75,10 +52,13 @@ async function type(text: string) {
   return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
 }
 
-export async function runCheck() {
+export async function runCheck(part: string) {
   const report: Record<string, unknown> = {};
+  window.addEventListener("error", (event) => problems.push(`error in the page: ${event.message}`));
+  window.addEventListener("unhandledrejection", (event) => problems.push(`error in the page: ${event.reason}`));
   try {
-    await steps(report);
+    if (part === "library") await steps(report);
+    else await (await import("./check-creator")).creatorSteps(report, part);
   } catch (error) {
     problems.push(`stopped: ${error}`);
   }
@@ -88,12 +68,6 @@ export async function runCheck() {
 }
 
 async function steps(report: Record<string, unknown>) {
-  const picture = async (name: string) => {
-    await painted();
-    await sleep(150);
-    await commands.checkPicture(name);
-  };
-
   await until("songs are there", () => rows().length > 0 && !scanning(), 90_000);
   await sleep(1000);
   await changeSettings({ lightTheme: false });
@@ -219,22 +193,23 @@ async function steps(report: Record<string, unknown>) {
   setMode("creator");
   flush();
   await picture("9-creator");
-  if (engine()?.state === "Stopped") {
-    const start = performance.now();
-    button("Start", ".creator button")!.click();
-    await until("the engine says that it starts", () => engine()?.state === "Starting" || engine()?.state === "Ready");
-    await until("the engine runs", () => engine()?.state === "Ready" || engine()?.state === "Failed", 90_000);
-    report.engineStartMs = round(performance.now() - start);
-    report.engine = engine();
-    expect(`the engine is ready: ${engine()?.error ?? ""}`, engine()?.state === "Ready");
+  // Entering the Creator starts it
+  const start = performance.now();
+  await until("the engine runs", () => engine()?.state === "Ready" || engine()?.state === "Failed", 90_000);
+  report.engineStartMs = round(performance.now() - start);
+  report.engine = engine();
+  if (engine()?.state === "Ready") {
     await sleep(2500);
+    press("Escape");
+    flush();
     await picture("9-engine-ready");
+    click(".engine-card .state");
     const stop = performance.now();
-    button("Stop", ".creator button")!.click();
+    click('[data-do="stop-engine"]');
     await until("the engine stops", () => engine()?.state === "Stopped");
     report.engineStopMs = round(performance.now() - stop);
   } else {
-    report.engine = engine();
+    expect(`the engine is ready: ${engine()?.error ?? ""}`, !!engine()?.error?.includes("/nowhere"));
   }
   setMode("dj");
   flush();

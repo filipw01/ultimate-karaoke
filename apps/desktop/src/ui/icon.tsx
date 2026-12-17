@@ -12,6 +12,12 @@ import folder from "@material-symbols/svg-400/outlined/folder_open.svg?raw";
 import group from "@material-symbols/svg-400/outlined/group.svg?raw";
 import info from "@material-symbols/svg-400/outlined/info.svg?raw";
 import keyboard from "@material-symbols/svg-400/outlined/keyboard.svg?raw";
+import add from "@material-symbols/svg-400/outlined/add.svg?raw";
+import build from "@material-symbols/svg-400/outlined/build.svg?raw";
+import check from "@material-symbols/svg-400/outlined/check.svg?raw";
+import pause from "@material-symbols/svg-400/outlined/pause.svg?raw";
+import edit from "@material-symbols/svg-400/outlined/edit.svg?raw";
+import back from "@material-symbols/svg-400/outlined/arrow_back.svg?raw";
 import songs from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import mic from "@material-symbols/svg-400/outlined/mic_external_on.svg?raw";
 import more from "@material-symbols/svg-400/outlined/more_vert.svg?raw";
@@ -23,6 +29,7 @@ import playCircle from "@material-symbols/svg-400/outlined/play_circle.svg?raw";
 import queue from "@material-symbols/svg-400/outlined/queue_music.svg?raw";
 import refresh from "@material-symbols/svg-400/outlined/refresh.svg?raw";
 import report from "@material-symbols/svg-400/outlined/report.svg?raw";
+import schedule from "@material-symbols/svg-400/outlined/schedule.svg?raw";
 import search from "@material-symbols/svg-400/outlined/search.svg?raw";
 import settings from "@material-symbols/svg-400/outlined/settings.svg?raw";
 import youtube from "@material-symbols/svg-400/outlined/smart_display.svg?raw";
@@ -34,8 +41,8 @@ import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  addFolder, arrowDown, block, checkCircle, close, copy, editNote, favourite, filterOff, folder, group, info, keyboard, mic, more, movie,
-  note, phone, play, playCircle, queue, refresh, remove, report, search, settings, songs, speaker, stop, table, tv, warning, youtube,
+  add, addFolder, arrowDown, back, block, build, check, checkCircle, close, copy, edit, editNote, favourite, filterOff, folder, group, info, keyboard, mic, more, movie,
+  note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, songs, speaker, stop, table, tv, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;

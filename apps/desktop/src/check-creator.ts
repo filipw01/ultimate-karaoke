@@ -1,0 +1,316 @@
+/**
+ * The Creator's self-check, with tools/fake-engine in the engine's place and the songs of tools/creator-songs.py: twenty
+ * songs are dropped on the window, watched, fail at every step, and are retried from the dialog. `real`: one song with
+ * the real engine, from the file to the draft in the library.
+ */
+
+import { emit } from "@tauri-apps/api/event";
+import { flush } from "solid-js";
+import { chooseLanguage, setMode, toasts } from "./app-state";
+import { commands } from "./bindings";
+import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
+import { client, engine } from "./creator/engine";
+import { STEPS } from "./creator/jobs";
+import { adding, editing, jobs, jobsOf, queue } from "./creator/state";
+import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
+import { language } from "./texts";
+
+const beside = (folder: string) => `${sources()[0]!.path}/../${folder}`;
+const drop = (path: string) => emit("tauri://drag-drop", { paths: [path], position: { x: 600, y: 400 } });
+/** Two songs may have one name: the one that needs something first. */
+const jobNamed = (part: string) =>
+  jobs().filter((job) => job.name.includes(part)).toSorted((a, b) => Number(b.state === "attention") - Number(a.state === "attention"))[0];
+const rowNamed = (part: string) => all(".song-row").find((row) => row.style.display !== "none" && row.textContent.includes(part));
+const atWork = () => jobsOf("queued").length + jobsOf("running").length;
+
+async function choose(setting: string, label: string) {
+  click(`dialog [data-setting="${setting}"] .dropdown > button`);
+  const option = all('dialog .list [role="option"]').find((o) => o.textContent.includes(label));
+  click(option, `${setting}: ${label}`);
+  await sleep(30);
+}
+
+/** The steps the dialog says run again, when the engine has answered for what is set now. */
+async function promised(): Promise<string[]> {
+  await sleep(500);
+  return all("dialog .rerun [data-step]").map((chip) => chip.dataset.step!);
+}
+
+export async function creatorSteps(report: Record<string, unknown>, part: string) {
+  await until("songs are there", () => sources().length > 0 && !scanning(), 60_000);
+  await chooseLanguage("en");
+  setMode("creator");
+  flush();
+  const start = performance.now();
+  await until("entering the Creator starts the engine", () => engine()?.state === "Ready", 90_000);
+  report.engineStartMs = round(performance.now() - start);
+  if (part === "real") return await oneRealSong(report);
+
+  await firstUse();
+  await addTwenty(report);
+  await watch(report);
+  await fixAll(report);
+  await editorPlaceholder();
+  await engineDies(report);
+
+  // --- The rest of the languages, on the fullest screens ---
+  click('[data-do="add"]');
+  for (const code of ["pl", "de", "ja", "th"]) {
+    await chooseLanguage(code);
+    flush();
+    expect(`${code} has every text`, language() === code && !document.body.textContent.includes("⟦"));
+    await picture(`9-add-${code}`);
+  }
+  one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await chooseLanguage("en");
+  click(all(".right-panel .small-button").find((b) => b.textContent === "Clear"), "Clear");
+  await until("the finished songs leave the queue", () => queue().items.length === 0);
+  expect("and stay in the library", rows().filter((song) => song.creatorSession).length >= 22);
+  click(".engine-card .state");
+  click('[data-do="stop-engine"]');
+  await until("the engine stops", () => engine()?.state === "Stopped");
+}
+
+/** The models that are missing, with their licences, before anything is loaded. */
+async function firstUse() {
+  await until("the first use shows what is missing", () => !!one(".setup"));
+  await sleep(300);
+  const part = (name: string) => one(`[data-part="${name}"]`)?.textContent ?? "";
+  expect("licences are shown before the download", part("aligner").includes("CC BY-NC 4.0") && part("notes").includes("CC BY-NC-SA 4.0"));
+  expect("non-commercial use is said", all(".setup .chip").length === 2);
+  await picture("1-setup");
+  click('[data-do="download"]');
+  await until("the download shows its progress", () => !!one(".setup .progress"));
+  await picture("1-setup-downloading");
+  await until("everything is there", () => all(".setup .good").length === 7, 20_000);
+  click('[data-do="later"]');
+  expect("then the table is there", !one(".setup") && !!one(".creator-bar"));
+  await picture("2-empty");
+}
+
+async function addTwenty(report: Record<string, unknown>) {
+  const before = result()!.order.length;
+  await drop(beside("new-songs"));
+  await until("songs dropped on the window are in the dialog", () => all("dialog .entry").length === 20);
+  await picture("3-dropped");
+  const search = one<HTMLInputElement>("dialog input.wide");
+  fill(search, "https://youtu.be/fakeVideo01 and https://www.youtube.com/watch?v=failVideo01&t=3", "links");
+  await until("two pasted links are two songs", () => all("dialog .entry").length === 22 && all("dialog .entry input").length === 4, 20_000);
+  fill(search, "finished again", "search");
+  await sleep(50);
+  click(".hits button", "a library song");
+  expect("a library song can be made again", all("dialog .entry").length === 23);
+  expect("a finished chart is not replaced without a yes", one<HTMLButtonElement>('[data-do="queue"]')!.disabled);
+  fill(search, "invented", "search");
+  press("Enter");
+  click(all("dialog .setting .button").find((b) => b.textContent.includes("YouTube")), "Search YouTube");
+  await until("YouTube is searched", () => all(".hits.videos button").length > 0, 10_000);
+  await picture("3-youtube");
+  click(all('dialog [role="switch"]').at(0), "replace finished charts");
+  await choose("add.language", "English");
+  one("dialog details > summary")!.click();
+  await sleep(100);
+  await picture("3-advanced");
+  click('[data-do="queue"]');
+  expect("the dialog closes at once", !one("dialog"));
+  const asked = performance.now();
+  await until("23 songs are queued", () => jobs().length === 23 && !adding(), 30_000);
+  report.queuedMs = round(performance.now() - asked);
+  expect("songs without a folder have rows", pendingRows().length > 10 && result()!.order.length >= before);
+}
+
+async function watch(report: Record<string, unknown>) {
+  await until("a song is worked on", () => jobsOf("running").length === 1);
+  await picture("4-working");
+  click('[data-do="pause"]');
+  await until("the queue is paused", () => queue().paused && jobsOf("running").length === 0, 10_000);
+  const left = atWork();
+  await sleep(1200);
+  expect("nothing goes on while it is paused", atWork() === left);
+  await picture("4-paused");
+  click('[data-do="pause"]');
+  await until("it goes on", () => !queue().paused && jobsOf("running").length === 1);
+
+  await commands.checkSinging(true);
+  await until("singing pauses the queue", () => engine()?.makesRoom === true && queue().paused && jobsOf("running").length === 0, 10_000);
+  await picture("4-singing");
+  await commands.checkSinging(false);
+  await until("after the song it goes on", () => engine()?.makesRoom === false && !queue().paused && jobsOf("running").length === 1);
+
+  const waiting = jobNamed("Invented 12")!;
+  click(all('[data-jobs="queued"] .entry').find((e) => e.textContent.includes(waiting.name))?.querySelector<HTMLElement>("button:last-child") ?? undefined, "take out of the queue");
+  await until("a waiting song can be taken out", () => !jobs().some((job) => job.item.id === waiting.item.id));
+  report.removed = waiting.name;
+
+  click('[data-shown="queue"]');
+  await sleep(300);
+  expect(`“In queue” shows only such songs: ${rowCount()} / ${atWork()}`, Math.abs(rowCount() - atWork()) <= 1);
+  click('[data-shown="all"]');
+  const seen = new Set<string>();
+  const end = performance.now() + 70_000;
+  while (atWork() && performance.now() < end) {
+    for (const job of jobsOf("running")) if (job.step) seen.add(job.step);
+    await sleep(40);
+  }
+  expect("everything is done or failed", atWork() === 0);
+  report.stepsSeen = STEPS.filter((step) => seen.has(step));
+  const attention = jobsOf("attention").filter((job) => job.reason !== undefined);
+  report.attention = attention.map((job) => `${job.name}: ${job.step}, ${job.reason}, ${job.error}`);
+  for (const step of STEPS.slice(1)) expect(`it failed at ${step}`, jobNamed(`fails at ${step}`)?.step === step);
+  expect("the download failed", attention.some((job) => job.step === "download" && job.reason === "download"));
+  expect("the song without names says so", jobNamed("nameless")?.reason === "names");
+  expect(`9 songs need attention: ${attention.length}`, attention.length === 9);
+  click('[data-shown="attention"]');
+  await sleep(400);
+  expect(`the table shows those 9: ${rowCount()}`, rowCount() === 9 && all(".song-row").filter((row) => row.style.display !== "none").length === 9);
+  await picture("5-attention");
+}
+
+type Fix = { name: string; from: string; set?: () => Promise<void> };
+
+async function fixAll(report: Record<string, unknown>) {
+  const plans: Record<string, string[]> = {};
+  const fixes: Fix[] = [
+    { name: "fails at separate", from: "separate", set: () => choose("separate.engine", "RoFormer") },
+    {
+      name: "fails at lyrics", from: "lyrics",
+      set: async () => {
+        await choose("lyrics.source", "My own text");
+        expect("without a text it cannot be queued", one<HTMLButtonElement>('[data-do="retry"]')!.disabled);
+        fill(one("dialog textarea"), "Wonderful invented melody\nEverybody sings together", "lyrics");
+        click(all("dialog .lyrics-text .button").at(0), "Split into syllables");
+        await until("the engine splits the lyrics", () => (one<HTMLTextAreaElement>("dialog textarea")?.value ?? "").includes("-"));
+        await picture("6-lyrics");
+      },
+    },
+    { name: "fails at align", from: "align", set: () => choose("align.engine", "Loudness") },
+    { name: "fails at notes", from: "notes", set: () => choose("notes.engine", "FCPE") },
+    { name: "fails at write", from: "write" },
+    {
+      name: "nameless", from: "lyrics",
+      set: async () => {
+        fill(one('dialog [data-name="artist"]'), "Named", "artist");
+        fill(one('dialog [data-name="title"]'), "Later", "title");
+      },
+    },
+    {
+      name: jobs().find((job) => job.reason === "download")?.name ?? "", from: "download",
+      set: async () => fill(one('dialog [data-name="link"]'), "https://youtu.be/fakeVideo02", "another link"),
+    },
+  ];
+  for (const { name, from, set } of fixes) {
+    const job = jobNamed(name);
+    if (!job) {
+      problems.push(`not there: ${name}`);
+      continue;
+    }
+    rowNamed(job.name.split(" – ").at(-1)!)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    flush();
+    await until(`a double-click opens the fix of ${name}`, () => !!one("dialog.fix"), 2000);
+    expect(`${name}: eight steps, the failed one marked`, all("dialog .steps li").length === 8 && one("dialog .steps .failed")?.dataset.step === job.step);
+    await set?.();
+    const plan = await promised();
+    plans[name] = plan;
+    expect(`${name}: runs again from ${from}: ${plan}`, plan[0] === from && plan.at(-1) === "write");
+    await picture(`6-fix-${from}${name === "nameless" ? "-names" : ""}`);
+    click('[data-do="retry"]', `queue ${name} again`);
+    await until(`${name} is queued again`, () => !one("dialog.fix"), 5000);
+    const again = jobs().find((j) => j.item.id === job.item.id)!;
+    expect(`${name}: the engine does what was promised: ${again.item.rerun}`, !again.item.rerun || again.item.rerun.every((step) => plan.includes(step)));
+  }
+  // The last two together
+  const [tempo, pitch] = [rowNamed("fails at tempo"), rowNamed("fails at pitch")];
+  tempo?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+  flush();
+  pitch?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: true }));
+  flush();
+  expect("two songs are chosen", all(".song-row.selected").length === 2);
+  click('[data-do="fix"]');
+  plans["tempo and pitch"] = await promised();
+  expect("the plan is for both", one("dialog .rerun")!.textContent.includes("2"));
+  await picture("7-fix-two");
+  click('[data-do="retry"]');
+  await until("both are queued again", () => !one("dialog.fix"), 5000);
+  report.plans = plans;
+
+  click('[data-shown="all"]');
+  await until("every song gets ready", () => jobs().length > 0 && jobs().every((job) => job.state === "done"), 60_000);
+  report.notReady = jobs().filter((job) => job.state !== "done").map((job) => `${job.name}: ${job.error}`);
+  expect("the finished song was made again, as a draft", rows().find((song) => song.title === "Finished Again")?.isDraft === true);
+  await until("every song is in the library by itself", () => jobs().every((job) => job.song) && pendingRows().length === 0, 15_000);
+  report.notInLibrary = jobs().filter((job) => !job.song).map((job) => [job.name, job.item.song_path]);
+  click('[data-shown="drafts"]');
+  await until("the new songs are drafts", () => result()!.order.length === result()!.drafts && result()!.drafts >= 22, 5000);
+  report.drafts = result()!.drafts;
+  await picture("8-drafts");
+  click('[data-shown="all"]');
+}
+
+async function editorPlaceholder() {
+  rowNamed("Song that works")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await until("a draft opens in the engine", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 10_000);
+  await picture("8-editor");
+  click('[data-do="back"]');
+  expect("and closes again", editing() === undefined);
+  rowNamed("Library 1")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await until("a song of another maker opens too", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 10_000);
+  press("Escape");
+  flush();
+  expect("Escape goes back to the table", !one(".editor"));
+}
+
+async function engineDies(report: Record<string, unknown>) {
+  await drop(beside("last-song"));
+  await until("the last song is in the dialog", () => all("dialog .entry").length === 1);
+  click('[data-do="queue"]');
+  await until("it is worked on", () => jobNamed("engine dies")?.state === "running", 10_000);
+  await until("the engine dies in the middle", () => engine()?.state === "Failed", 20_000);
+  expect("its song waits, it is not shown as running", jobNamed("engine dies")?.state === "queued");
+  expect("nobody is asked any more", client() === undefined);
+  await picture("8-engine-died");
+  report.engineDied = engine()?.error?.length;
+  const again = one('[data-do="start-engine"]')?.getBoundingClientRect();
+  expect("the button that starts it again is in view", !!again && again.right <= innerWidth && again.bottom <= innerHeight && again.width > 0);
+  click('[data-do="start-engine"]');
+  await until("the engine starts again", () => engine()?.state === "Ready", 30_000);
+  await until("and finishes the song", () => jobNamed("engine dies")?.state === "done", 30_000);
+  await until("which is in the library", () => !!jobNamed("engine dies")?.song, 10_000);
+  report.messages = toasts().map((toast) => `${toast.title} ${toast.detail}`);
+}
+
+/** Minutes of work: the models are the real ones. */
+async function oneRealSong(report: Record<string, unknown>) {
+  await sleep(2000);
+  await picture("r1-start");
+  if (one(".setup")) {
+    report.setup = one(".setup")!.textContent;
+    press("Escape");
+    flush();
+  }
+  await drop(beside("new-songs"));
+  await until("the song is in the dialog", () => all("dialog .entry").length === 1);
+  await choose("add.language", "Polish");
+  await picture("r2-dialog");
+  click('[data-do="queue"]');
+  const start = performance.now();
+  await until("it is queued", () => jobs().length === 1, 60_000);
+  const times: Record<string, number> = {};
+  let pictured = "";
+  while (jobs()[0]?.state !== "done" && jobs()[0]?.state !== "attention" && engine()?.state !== "Failed") {
+    const step = jobs()[0]?.step;
+    if (step) times[step] ??= round((performance.now() - start) / 1000);
+    if (step && step !== pictured) await picture(`r3-${(pictured = step)}`);
+    await sleep(500);
+  }
+  report.firstSeenSec = times;
+  report.seconds = round((performance.now() - start) / 1000);
+  report.item = jobs()[0]?.item;
+  expect(`the song is ready: ${jobs()[0]?.error ?? engine()?.error ?? ""}`, jobs()[0]?.state === "done");
+  await until("the draft is in the library by itself", () => jobs()[0]?.song?.isDraft === true, 120_000);
+  report.song = jobs()[0]?.song;
+  await picture("r4-ready");
+  if (!jobs()[0]?.song) return;
+  rowNamed(jobs()[0]!.song!.title)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await until("the draft opens", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 30_000);
+  await picture("r5-open");
+}

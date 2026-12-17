@@ -1,0 +1,223 @@
+/** The Creator's state: the engine's queue, asked again and again while the engine runs, merged with the library. */
+
+import type { ProcessingStep, Queue, RetryRequest } from "@uk/engine-client";
+import { createEffect, createMemo, createRoot, createSignal, flush } from "solid-js";
+import { attempt, mode, say } from "../app-state";
+import { type CreatorDocument, type SongRow, commands } from "../bindings";
+import { latestOnly } from "../latest";
+import { changeQuery, chosenIds, query, rows, setPendingRows, sources } from "../library/state";
+import { t } from "../texts";
+import { ask, client } from "./engine";
+import { type Job, type Shown, indexSongs, isShown, jobOf, matches, pendingId, pendingRow, songOf, sortJobs } from "./jobs";
+
+const [queue, setQueue] = createSignal<Queue>({ items: [], paused: false });
+const [shown, setShown] = createSignal<Shown>("all");
+const [remembered, setRemembered] = createSignal<CreatorDocument>({ language: null, unfinished: false });
+/** Files on their way to the engine. */
+const [adding, setAdding] = createSignal<{ done: number; of: number } | undefined>(undefined);
+export { adding, queue, remembered, setShown, shown };
+
+// --- What is open ---
+
+export type Added = { kind: "file"; path: string; name: string } | { kind: "link"; url: string } | { kind: "song"; song: SongRow };
+/** The dialog for new songs, with these in it already. */
+const [addOpen, openAdd] = createSignal<readonly Added[] | undefined>(undefined);
+/** "Fix and retry" for these sessions. */
+const [fixing, setFixing] = createSignal<readonly string[] | undefined>(undefined);
+/** The song that is open for editing. */
+const [editing, setEditing] = createSignal<{ song: SongRow; note: string } | undefined>(undefined);
+const [setupOpen, setSetupOpen] = createSignal(false);
+export { addOpen, editing, fixing, openAdd, setEditing, setFixing, setSetupOpen, setupOpen };
+
+// --- Jobs ---
+
+export const { jobs, jobOfSong, counts } = createRoot(() => {
+  const inUse = createMemo(() => queue().items.length > 0);
+  const index = createMemo(() => indexSongs(inUse() ? rows() : []));
+  const jobs = createMemo(() =>
+    sortJobs(queue().items.map((item) => jobOf(item, client() !== undefined, songOf(item, index())))));
+  const byRow = createMemo(() => new Map(jobs().map((job) => [job.song?.id ?? pendingId(job.item.id), job])));
+  const counts = createMemo(() => ({
+    queue: jobs().filter((job) => isShown(job, "queue")).length,
+    attention: jobs().filter((job) => isShown(job, "attention")).length,
+  }));
+
+  // The table: songs without a folder as rows of their own, the others through the library's filter. In DJ mode neither.
+  const pending = createMemo(() => {
+    const { search, rating, language, genre, tag, sourceIds } = query();
+    if (mode() !== "creator" || shown() === "drafts" || rating || language || genre || tag || sourceIds) return [];
+    return jobs().filter((job) => !job.song && job.state !== "done" && isShown(job, shown()) && matches(job, search));
+  });
+  createEffect(() => pending().map(pendingRow), (rows) => void setPendingRows(rows));
+  const filter = createMemo(() => {
+    if (mode() !== "creator" || shown() === "all") return "null";
+    if (shown() === "drafts") return '"Drafts"';
+    return JSON.stringify({ Songs: jobs().filter((job) => job.song && isShown(job, shown())).map((job) => job.song!.id) });
+  });
+  // After the effects, not in them: there the new query would not be readable yet, and the old one would be asked again
+  createEffect(filter, (creator) => queueMicrotask(() => void changeQuery({ creator: JSON.parse(creator) })), { defer: true });
+
+  return { jobs, jobOfSong: (id: string | undefined) => (id === undefined ? undefined : byRow().get(id)), counts };
+});
+
+export const jobsOf = (state: Job["state"]) => jobs().filter((job) => job.state === state);
+
+// --- Asking ---
+
+const BUSY_MS = 700;
+const IDLE_MS = 3000;
+
+/** The newest answer wins; one that does not come is no news: the engine's state tells that it is gone. */
+export const lookAtQueue = latestOnly(
+  async () => {
+    const engine = client();
+    if (!engine) return;
+    const next = await engine.getProcessingQueue();
+    if (JSON.stringify(next) !== JSON.stringify(queue())) setQueue(next);
+    flush();
+    const unfinished = next.items.some((item) => item.state !== "ready" && item.state !== "failed");
+    if (unfinished !== remembered().unfinished) await remember({ unfinished });
+  },
+  () => {},
+);
+
+async function remember(change: Partial<CreatorDocument>) {
+  setRemembered((now) => ({ ...now, ...change }));
+  flush();
+  await attempt(commands.saveCreatorDocument(remembered()));
+}
+
+export const rememberLanguage = (language: string) => (language === remembered().language ? undefined : remember({ language }));
+
+export async function startCreator() {
+  setRemembered(await commands.creatorDocument());
+  const look = async () => {
+    await lookAtQueue();
+    setTimeout(look, queue().items.some((item) => item.state !== "ready" && item.state !== "failed") ? BUSY_MS : IDLE_MS);
+  };
+  void look();
+}
+
+// --- What can be done with the queue ---
+
+export async function pause(paused: boolean) {
+  await ask((engine) => engine.pauseQueue(paused));
+  await lookAtQueue();
+}
+
+/** Takes songs out of the queue. What they became stays where it is. */
+export async function remove(sessions: readonly string[]) {
+  await ask(async (engine) => {
+    for (const id of sessions) await engine.removeQueuedSong(id);
+  });
+  await lookAtQueue();
+}
+
+export type Names = { artist: string; title: string };
+
+/** Queues songs again; those with names of their own one by one. True: all of them were taken. */
+export async function retry(sessions: readonly string[], request: RetryRequest, names: ReadonlyMap<string, Names> = new Map()): Promise<boolean> {
+  const refused: string[] = [];
+  const answer = await ask(async (engine) => {
+    for (const id of sessions) {
+      const own = names.get(id);
+      if (own) await engine.retryQueuedSong(id, { ...request, ...own });
+    }
+    const others = sessions.filter((id) => !names.has(id));
+    if (others.length) refused.push(...(await engine.retryQueuedSongs(others, request)).refused.map((song) => song.detail));
+    return true;
+  });
+  await lookAtQueue();
+  if (refused.length) say("Warning", t("fix.refused", refused.length), [...new Set(refused)].join("\n"));
+  return answer === true && refused.length === 0;
+}
+
+/** The sources a song can be saved in. */
+export const folders = () => sources().filter((source) => source.path !== null && source.enabled);
+
+/** Tells the engine where new songs go. */
+async function saveFolder(folder: string): Promise<boolean> {
+  return (await ask(async (engine) => {
+    const now = await engine.getSongSettings();
+    if (now.folder !== folder) await engine.saveSongSettings({ ...now, folder });
+    return true;
+  })) === true;
+}
+
+export type Order =
+  | { kind: "file"; path: string }
+  | { kind: "link"; url: string; artist: string; title: string }
+  | { kind: "song"; song: SongRow };
+
+export type Wishes = { language: string; folder: string; settings: NonNullable<RetryRequest["settings"]>; replaceDone: boolean };
+
+/** Queues new songs one after another; a song that cannot be queued is told and does not stop the others. */
+export async function queueSongs(orders: readonly Order[], { language, folder, settings, replaceDone }: Wishes) {
+  setAdding({ done: 0, of: orders.length });
+  const plain = Object.keys(settings).length === 0;
+  const settingsWithLanguage = { ...settings, lyrics: { ...settings.lyrics, language } };
+  const first = (step: ProcessingStep): RetryRequest => ({ from_step: step, settings: settingsWithLanguage });
+  try {
+    const songs = orders.filter((order) => order.kind === "song");
+    const others = orders.filter((order) => order.kind !== "song");
+    if (others.length && !(await saveFolder(folder))) return;
+    for (const [i, order] of [...others, ...songs].entries()) {
+      setAdding({ done: i, of: orders.length });
+      if (order.kind === "file") {
+        const session = await attempt(commands.uploadSong(order.path, plain ? language : null));
+        if (session && !plain) await ask((engine) => engine.retryQueuedSong(session, first("separate")));
+      } else if (order.kind === "link") {
+        const { url, artist, title } = order;
+        await ask(async (engine) => {
+          if (plain) return void (await engine.queueYouTubeSong(url, artist, title, language));
+          const { session_id } = await engine.newSession();
+          const { from_step, settings } = first("download");
+          await engine.retryQueuedSong(session_id, { from_step: from_step!, settings: { ...settings, download: { url } }, artist, title });
+        });
+      } else {
+        await regenerate(order.song, settings, replaceDone);
+      }
+      void lookAtQueue();
+    }
+  } finally {
+    setAdding(undefined);
+    await lookAtQueue();
+  }
+}
+
+/** A library song again, in its own folder. */
+async function regenerate(song: SongRow, settings: Wishes["settings"], replaceDone: boolean) {
+  const place = placeOf(song);
+  if (place) await ask((engine) => engine.queueLibraryChart(place.folder, place.chart, { settings, replace_done: replaceDone }));
+}
+
+/** Where the engine finds a library song. */
+function placeOf(song: SongRow): { folder: string; chart: string } | undefined {
+  const folder = sources().find((source) => source.id === song.sourceId)?.path;
+  const chart = folder && song.chart ? inside(folder, song.chart) : undefined;
+  return folder && chart ? { folder, chart } : undefined;
+}
+
+/** The chart's path as the engine wants it: in the folder, with forward slashes. */
+export function inside(folder: string, chart: string): string | undefined {
+  const start = folder.replace(/[\\/]+$/, "");
+  return chart.startsWith(start) ? chart.slice(start.length + 1).replaceAll("\\", "/") : undefined;
+}
+
+// --- The chosen songs ---
+
+export const chosenJobs = () => chosenIds().map(jobOfSong).filter((job) => job !== undefined);
+
+/** Opens a song for editing. One that failed opens what can be done about it. */
+export async function edit(song: SongRow | undefined) {
+  if (!song) return;
+  const job = jobOfSong(song.id);
+  if (job && job.state !== "done") return void (job.state === "attention" ? setFixing([job.item.id]) : say("Info", t("creator.in_work", job.name)));
+  const place = placeOf(song);
+  if (!place) return void say("Info", t("creator.no_chart"));
+  setEditing({ song, note: t("creator.opening") });
+  const opened = await ask((engine) => engine.openLibraryChart(place.folder, place.chart));
+  flush();
+  if (editing()?.song.id !== song.id) return;
+  setEditing(opened ? { song, note: t("creator.opened", opened.line_count, opened.syllable_count) } : undefined);
+}
