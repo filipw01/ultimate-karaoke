@@ -10,6 +10,7 @@ import asyncio
 import ctypes
 import gc
 import sys
+import threading
 import time
 from typing import Callable, List, Optional
 
@@ -41,6 +42,26 @@ class Models(dict):
         if model is None:
             model = self[name] = load()
         return model
+
+
+def apart(load: Callable):
+    """`load()` in a thread of its own. A library may keep an error from its first import (pyannote does, for a missing
+    FFmpeg), and with it every function that was running then and all they held: called directly, the caller's model too,
+    which then could never be given back."""
+    done = {}
+
+    def run():
+        try:
+            done["model"] = load()
+        except BaseException as error:
+            done["error"] = error
+
+    thread = threading.Thread(target=run, name="load-model")
+    thread.start()
+    thread.join()
+    if "error" in done:
+        raise done["error"]
+    return done.pop("model")   # taken out: what is kept of `run` would hold it again
 
 
 def loaded() -> List[str]:

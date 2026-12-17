@@ -106,3 +106,35 @@ def test_the_idle_watch_leaves_a_working_queue_alone(loaded, monkeypatch):
         task.cancel()
         assert model_memory.loaded() == [] and not working
     asyncio.run(run())
+
+
+def test_an_error_a_library_keeps_from_loading_does_not_hold_the_model():
+    """WhisperX's packages keep an error from their first import, and with it every frame that was running."""
+    import gc
+    import weakref
+    kept = []
+
+    class Model:
+        pass
+
+    def load():
+        try:
+            raise ImportError("an optional part is missing")
+        except ImportError as error:
+            kept.append(error)
+        return Model()
+
+    def song():
+        model = model_memory.apart(load)
+        return weakref.ref(model)
+
+    model = song()
+    gc.collect()
+    assert kept and model() is None
+
+
+def test_an_error_of_loading_apart_reaches_the_caller():
+    def load():
+        raise OSError("no such model")
+    with pytest.raises(OSError, match="no such model"):
+        model_memory.apart(load)

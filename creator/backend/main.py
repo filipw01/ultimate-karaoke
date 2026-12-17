@@ -12,6 +12,8 @@ import os
 # Disable HuggingFace XET protocol so large blobs are downloaded via plain HTTP,
 # enabling progressive filesystem-based progress tracking.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+# pyannote (WhisperX's voice detection) reports every use to its maker otherwise: the song's length, its version, a run id.
+os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "0")
 import sys
 from pathlib import Path
 
@@ -322,7 +324,7 @@ def _transcribe_preview_clip(audio_path: str, language: str = "en") -> tuple[lis
         _model_name = "medium"
         if _model_name not in _whisperx_model_cache:
             log_step("SEGMENT_PREVIEW", f"Loading WhisperX {_model_name} model (first call — cached for reuse)")
-            _whisperx_model_cache[_model_name] = whisperx.load_model(_model_name, "cpu", compute_type="int8")
+            _whisperx_model_cache[_model_name] = model_memory.apart(lambda: whisperx.load_model(_model_name, "cpu", compute_type="int8"))
         model = _whisperx_model_cache[_model_name]
         audio = whisperx.load_audio(audio_path)
         result = model.transcribe(audio, batch_size=4, language=whisper_lang)
@@ -3185,7 +3187,7 @@ def _transcribe_clip_for_alignment(audio_path: str, language: str = "en") -> tup
         device = "cpu"
         compute_type = "int8"
         if "medium" not in _whisperx_model_cache:
-            _whisperx_model_cache["medium"] = whisperx.load_model("medium", device, compute_type=compute_type)
+            _whisperx_model_cache["medium"] = model_memory.apart(lambda: whisperx.load_model("medium", device, compute_type=compute_type))
         model = _whisperx_model_cache["medium"]
         audio = whisperx.load_audio(audio_path)
         result = model.transcribe(audio, batch_size=4, language=whisper_lang)
@@ -3763,7 +3765,7 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                 log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (device={device})...")
                 if model_name not in _whisperx_model_cache:
                     log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (caching for reuse)")
-                    _whisperx_model_cache[model_name] = whisperx.load_model(model_name, device, compute_type=compute_type)
+                    _whisperx_model_cache[model_name] = model_memory.apart(lambda: whisperx.load_model(model_name, device, compute_type=compute_type))
                 model = _whisperx_model_cache[model_name]
                 log_step("WHISPERX", "Loading audio...")
                 audio = whisperx.load_audio(audio_path)
@@ -3925,7 +3927,7 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         compute_type = "int8"  # Efficient for CPU
         log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (device={device})...")
         if model_name not in _whisperx_model_cache:
-            _whisperx_model_cache[model_name] = whisperx.load_model(model_name, device, compute_type=compute_type)
+            _whisperx_model_cache[model_name] = model_memory.apart(lambda: whisperx.load_model(model_name, device, compute_type=compute_type))
         model = _whisperx_model_cache[model_name]
         
         # Load audio at WhisperX's expected sample rate
