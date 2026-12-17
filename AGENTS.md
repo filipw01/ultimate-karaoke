@@ -49,15 +49,20 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
 - Python 3.12 is not installed. The Creator Tool's old virtual environment
   (`/var/home/filip/Projekty/UltrastarCreatorTool/.venv`, with torch, WhisperX, Demucs and onnxruntime) points to an
   interpreter that no longer exists (`/tmp/uct-python/…`). Do not repair it in place.
-- **Memory is the limit: one heavy job at a time, for all agents together.** On 2026-12-16 the machine ran out
-  of memory twice (the kernel killed a model run and bb restarted, which interrupted every agent). A heavy job is
-  anything that may use more than about 2 GB or all cores: a `cargo` build or test run, an `npm install` or a
-  bundler build, a model run (separation, alignment, Whisper, GAME, a live evaluation), a long measurement. Run
-  each one through the shared lock, at low priority, and limit `cargo` to six jobs:
-  `flock local/locks/heavy.lock nice -n 10 <command>` (for cargo add `-j 6`; create `local/locks/` if it is
-  missing). The lock makes you wait while another agent's heavy job runs, so start such commands in the
-  background and do something light meanwhile. Never run two model runs or two builds side by side yourself, and
-  do not leave a dev server, a watcher or an engine running when you are not using it.
+- **Memory is the limit: every heavy job goes through `tools/heavy.sh`.** The machine has run out of memory three
+  times: twice on 2026-12-16 (the kernel killed a model run and bb restarted), and on 2026-12-17 it froze so that
+  the owner had to switch it off, which interrupted every agent and cost uncommitted work. A heavy job is
+  anything that may use more than about 2 GB or all cores, or runs longer than ten minutes: a `cargo` build or
+  test run, an `npm install` or a bundler build, browser tests, a model run, `check-head.sh`, a soak run.
+  - `tools/heavy.sh <command>` takes the shared lock (one heavy job at a time, for all agents together), waits
+    until the machine has room, and runs the command at low priority inside a memory limit (6 GB unless
+    `HEAVY_MEM` says otherwise; a model run: `HEAVY_MEM=11G`). A job that grows past its limit is ended alone.
+    For `cargo` add `-j 6`. It needs systemd, so run it outside the command sandbox.
+  - Never start such a job without it, also not "just this once" and not while waiting for the lock. If it
+    answers "no room" (exit code 75), do light work and try later; do not work around it.
+  - A long job that is light (under 2 GB and one core) may skip the lock with `HEAVY_NO_LOCK=1`, never the limit.
+  - Start heavy jobs in the background and do something light meanwhile. Do not leave a dev server, a watcher,
+    a browser or an engine running when you are not using it. Commit before a heavy job starts.
 - The owner uses this computer while you work. A program that opens a window or plays sound must close by itself
   after a short time, stay quiet (low volume, a few seconds), never go fullscreen and never take the microphone for
   longer than a test needs.
