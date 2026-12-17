@@ -42,7 +42,8 @@ old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), with who
 | Everything else there: devices, WASAPI exclusive, the watchdog, displays on their screens, screens kept awake, the sidecars | `PortAudioBackend.cs`, `DeviceWatchdog.cs`, `DisplayService.cs`, `ScreenAwakeService.cs` | **Windows, macOS, with hardware** | Written, passes `cargo check`, never linked or run |
 | The default output by name on macOS | `SystemDefaultOutput.cs` | **macOS** (to run) | For "System default (Speakers)". Until then PortAudio's is used, as in DJ |
 | Installers for Windows and macOS | DJ's releases | **Windows, macOS** | Phase 7, signing |
-| The evening with real things: receivers that drop out, two dongles of one model, calibration and delay, two projectors, the sound of the monitor and of `pipewire` on a sound card | – | **Linux, with hardware**, and the owner's eyes and ears | Nothing to build first |
+| The evening with real things: receivers that drop out, two dongles of one model, calibration and delay, the sound of the monitor and of `pipewire` on a sound card | – | **Linux, with hardware**, and the owner's eyes and ears | Nothing to build first |
+| The sync test: do flash and click come together? Audio Output → **Test sync**: the game view comes up over the window and flashes once a second, with a click on the game speakers. Move LATENCY in the bar until both happen at the same moment; Esc or the button ends it. Do it once for each kind of game speaker (built-in, HDMI, Bluetooth) | DJ's test on its display windows; with a single screen DJ clicks and shows nothing | **Linux**, the owner's eyes and ears | Nothing to build first. The tests prove that the view comes, that the fader takes the keys and that Esc ends it, not that light and sound meet |
 | Real phones (Safari, Chrome) on the Wi-Fi | `songbook.html`, `songbook-dj.html` | **Linux, with phones** | Tested with made-up phones only |
 
 ## Which state of Ultrastar DJ is the reference
