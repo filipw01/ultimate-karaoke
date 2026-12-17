@@ -2,7 +2,7 @@
 
 **Answer: yes, on this machine (Fedora, PipeWire 1.6, mpv 0.41) and on virtual outputs.** All seven items of DJ's list
 pass, with the sound measured at the outputs. Two limits: no second real output and no multichannel interface exist here,
-and YouTube serves only about the first minute of the test video (details in [S1's result](../s1-video-layer/RESULT.md)).
+and YouTube served only the first minute of the test video then. A later lookup played a whole song ([S1's result](../s1-video-layer/RESULT.md)).
 
 | DJ's item (`docs/02-media-engine.md`) | Verdict | Measured |
 |---|---|---|
@@ -74,6 +74,6 @@ Needs a connected output; a second one (headphones, USB) makes it the real test.
 ## Not tested
 
 - **Two real outputs, a USB or Bluetooth device, a real multichannel interface.** During the final runs no real output was connected at all, so `real` was not run.
-- `#VIDEOGAP` and the three-minute drift with YouTube, because of the one-minute limit.
+- `#VIDEOGAP` and the three-minute drift with YouTube, because of the one-minute limit of that lookup. Not repeated since.
 - Windows (WASAPI) and macOS (CoreAudio): device names, channel pairs and switching differ there. DJ passes their device lists through unfiltered, and so does the port.
 - A system without PipeWire.

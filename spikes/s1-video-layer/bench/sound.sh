@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # DJ's acceptance items 1 and 2 as one run: a YouTube video in three windows with its sound on output B, while the
-# preview plays an mp3 on output A. Both outputs are virtual (nothing is heard) and are recorded at their monitors.
+# preview plays an mp3 on output A. env: YT=<id> S=<seconds> MPV=<option=value,…>. Both outputs are virtual (nothing is heard) and are recorded at their monitors.
 cd "$(dirname "$(readlink -f "$0")")/.."; media=$PWD/../../local/media; mkdir -p out; n=${1:-sound}
 before=$(pactl get-default-sink); ids=()
 trap 'kill $ra $rb 2>/dev/null; for i in "${ids[@]}"; do pactl unload-module "$i"; done; echo "default output before $before, after $(pactl get-default-sink)"' EXIT
 for s in a b; do ids+=("$(pactl load-module module-null-sink sink_name=uk_s1_$s rate=48000 channels=2)"); done
 parec --device=uk_s1_a.monitor --format=float32le --rate=48000 --channels=2 --raw > "out/$n-a.raw" & ra=$!
 parec --device=uk_s1_b.monitor --format=float32le --rate=48000 --channels=2 --raw > "out/$n-b.raw" & rb=$!
-PIPEWIRE_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native LIMIT=60 bench/nested.sh 3 target/release/s1-video-layer \
-  --layer subsurface --windows 3 --fullscreen-displays --media yt:aqz-KE-bpKQ --seconds 20 --volume 100 --audio-device ${AO:-pipewire}/uk_s1_b \
+PIPEWIRE_RUNTIME_DIR=$XDG_RUNTIME_DIR PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native LIMIT=$((${S:-20} + 40)) bench/nested.sh 3 target/release/s1-video-layer \
+  --layer subsurface --windows 3 --fullscreen-displays --media yt:${YT:-aqz-KE-bpKQ} --seconds ${S:-20} ${MPV:+--mpv $MPV} --volume 100 --audio-device ${AO:-pipewire}/uk_s1_b \
   --preview "$media/test_tone.mp3" --preview-device ${AO:-pipewire}/uk_s1_a --mpv-log --report "out/$n.json" > "out/$n.log" 2>&1
 kill $ra $rb
 python3 - "out/$n" <<'P'

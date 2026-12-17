@@ -1,20 +1,21 @@
 # S1: can libmpv's video lie under a transparent web view, in three windows from one decode?
 
-**Answer: yes on this machine (Fedora, KDE, Wayland, WebKitGTK 2.54).** One decoder feeds a rectangle in the main window
+**Answer: yes on Linux: on this machine (Fedora, KDE, Wayland, WebKitGTK 2.54) and under Ubuntu 26.04's GNOME Shell in a container.** One decoder feeds a rectangle in the main window
 and two fullscreen displays. The web page above stays sharp and clickable, and its canvas holds 60 frames a second, also
-on the integrated GPU. The plan's criterion as a whole is **not** met yet: nothing was run on Windows, macOS or Ubuntu.
+on the integrated GPU. The plan's criterion as a whole is **not** met yet: nothing was run on Windows or macOS.
 
 | Criterion (plan) | Verdict | Measured |
 |---|---|---|
 | A local video in the main window and two displays at once | **Pass** | Every frame shown in all three windows on the real 4K screen (483 of 483 at 1080p60, 8 s) |
-| A YouTube video the same way | **Pass, first minute only** | 720p60 with sound: 1207 of 1207 frames in each window, 20 s. YouTube refused everything after 60–76 s, see below |
+| A YouTube video the same way | **Pass, a whole song** | 213 s at 25 frames/s with sound, played to its end: 5276 of 5276 frames in each window. Earlier, 20 s at 720p60: 1207 of 1207 |
 | One download in the logs | **Pass** | One lookup, one video and one sound stream opened for three windows |
 | Web content on top stays sharp and clickable | **Pass** | Clicks sent through the compositor reach the button and the see-through area in all windows; page missing in none of about 115 captures per layer |
 | Resizing | **Pass with a cosmetic flaw** | The video trails the window edge by a few pixels, rarely up to 22, over a dark backdrop |
 | Fullscreen | **Pass** | Maximised and fullscreen captures correct; the displays ran fullscreen in the nested session |
 | Fedora, Wayland | **Pass** | |
 | Fedora, X11 (Xwayland only) | **Works, with a widget instead** | No subsurfaces there. `cairo` showed every frame at 58–59.5 canvas frames/s; `gl` lost about a tenth and the canvas fell to 38–39 |
-| Ubuntu, Windows 10/11, macOS 14+ | **Not tested** | Proposal with sources: [WINDOWS-MACOS.md](WINDOWS-MACOS.md) |
+| Ubuntu 26.04, GNOME, Wayland | **Pass, headless** | See "GNOME" below. Not on a real Ubuntu machine |
+| Windows 10/11, macOS 14+ | **Not tested** | Proposal with sources: [WINDOWS-MACOS.md](WINDOWS-MACOS.md) |
 | S5's open half: game canvas over playing 1080p video, weak GPU | **Pass** | 60.0 frames/s for a minute, 0 of about 3,600 over 25 ms |
 
 ## Recommendation per system
@@ -32,7 +33,8 @@ Frames in the page (`page`) are the last resort everywhere: they work, but cost 
 
 1. **On Linux send mpv's sound to `pipewire`, not to `pulse`.** DJ's device list prefers `pulse`. With it, mpv hands out
    frames unevenly and a third of a 60 frames/s video is never shown (table below). At 30 frames/s the damage is small.
-2. **YouTube must be read in bounded pieces**, see below. FFmpeg's and mpv's own way of asking gets a 403.
+2. **Read YouTube in bounded pieces ourselves**, see below. Some addresses refuse mpv's own way of asking, and only our own
+   reader can go on with a new address in the middle of a song.
 
 ## What was built
 
@@ -136,17 +138,52 @@ its `pulse` output reports that clock in coarse steps. A real sound card may beh
 - In a run with a long resize the main window skipped 72–99 of about 724 frames; the two displays lost 0–1.
 - Hiding and showing the window brings the video back.
 
+## GNOME (Ubuntu 26.04, in a container)
+
+GNOME Shell 50.1, headless, three virtual 1080p monitors, WebKitGTK 2.52.6, mpv 0.41, GTK 3.24.52, the real GPU. The program
+built on Fedora runs there unchanged. `gnome/all.sh` repeats everything (image: `podman build -t uk-gnome gnome`).
+
+| Run | Frames shown per window | Canvas | Delay, median |
+|---|---|---|---|
+| `subsurface`, 720p30 | 543 of 543 | 60 fps | 11–15 ms |
+| `subsurface`, 1080p60 with the game canvas | 1193 of 1206 | 60 fps | 12 ms |
+| `subsurface`, scale 1.5, one window | 362 of 362 | 60 fps | 13 ms |
+| `gl`, 720p30 | 362 of 362 | 60 fps | 1–11 ms |
+| `cairo`, 720p30 | 362 of 362 | **44–57 fps**, more than one core | 15–21 ms |
+| X11 (Xwayland) `cairo` | none lost | 62 fps | 2 ms |
+| X11 (Xwayland) `gl` | 1 lost | 58 fps | 9 ms |
+
+- **Clicks** on the button and on the see-through area arrive in all three windows.
+- Captures are correct: windowed, maximised, fullscreen, hidden and shown again, and in GNOME's overview.
+- **Resizing:** the main window skipped 108 of 723 frames, the displays none. While it shrinks, the dark backdrop sticks out
+  at the right and bottom: the backdrop has to change together with the window (a synchronised subsurface). Not done here;
+  it goes into the crate.
+- Not seen: a real screen, a real Ubuntu installation, NVIDIA.
+
 ## YouTube: what it lets through
 
-One lookup of Big Buck Bunny (`aqz-KE-bpKQ`, 635 s) with the system's yt-dlp 2026.10.21, without a JavaScript runtime:
+Four lookups in total. The last three used yt-dlp 2026.12.06 (the Creator's copy), minutes apart.
 
-- A request without an end ("from byte 0") gets **403**. FFmpeg and mpv ask that way, so playback did not start at all.
-- Bounded pieces work, but only for the **first 60–76 seconds**, at all seven qualities tried. After that 403.
-- So DJ, which hands the address straight to mpv, would probably fail with addresses like these. Not tried.
+| Lookup | Served |
+|---|---|
+| Film `aqz-KE-bpKQ`, yt-dlp 2026.10.21, no JavaScript runtime | Only bounded pieces, only the first 60–76 s. Everything else 403, also an hour later |
+| Song `dQw4w9WgXcQ`, 2026.12.06, Node | Everything: with and without an end, all the way to the end |
+| The film again, 2026.12.06, Node | Everything, the end too |
+| The film again, 2026.12.06, no runtime | Everything, the end too; yt-dlp warns that this way is deprecated |
 
-I did not make a second lookup, as the task allowed one. The next step is to repeat it with the newer yt-dlp copies that DJ
-(2026.11.23) and the Creator (2026.12.06) keep, with a JavaScript runtime, and play one video to its end. **Until that
-works, "YouTube plays" is proven for one minute, not for a song.**
+- **The song plays to its end**: three windows, sound as the second track on B, preview on A. 30 pieces, none refused.
+- The one-minute limit belonged to that first lookup. Whether the older yt-dlp or YouTube's mood caused it is unknown;
+  a missing runtime did not. So it can come back, and the app has to cope with it.
+- With today's addresses mpv's own download would work too. Pieces are still right: they work with both kinds of address.
+- mpv reads a whole song ahead, so an address that expires (after about 6 hours) matters only after a long pause or a seek.
+  An address with a changed expiry time gets 403. A really expired one was not tried.
+
+**What DJ's "retry on 403" has to become.** DJ starts the song again after a failed load. The reader does it itself:
+
+- At the start: 403 or a server error means forget the kept lookup, look up again, at most twice, half a second apart.
+- In mid-song: the same, then go on **at the same byte** with the new address, if it is the same quality and size.
+- Network errors are no refusal: ask again with the same address, with growing pauses.
+- If it fails for good, picture and sound both end with an error. Never a picture that goes on in silence.
 
 ## To check by eye (about five minutes)
 
@@ -163,17 +200,18 @@ From `spikes/s1-video-layer`, after the build. Each command closes by itself and
 
 ## Not tested
 
-- **Windows, macOS, Ubuntu, GNOME, a real X11 session.** GNOME matters most of the Linux ones: it is Ubuntu's desktop and has its own compositor. The layer uses `wp_viewporter`, `wp_presentation` and subsurfaces; I did not check them there.
+- **Windows, macOS, a real Ubuntu machine, a real X11 session.**
 - Real second and third screens, screens with different refresh rates, unplugging a screen.
 - Intel and NVIDIA graphics, a real 2020 laptop.
-- Runs longer than a minute; suspend and wake.
+- Runs longer than four minutes; suspend and wake.
+- A YouTube address that expires or is refused in mid-song, for real.
 - Fractional scaling only on the real screen (1.7), by numbers and not by eye.
 - Nobody has looked at it: everything above is from counters and captures.
 
 ## Proposals for the plan
 
 - S1 on Linux/Wayland: go, with the subsurface. Keep `gl` as the fallback and `--layer` as a setting.
-- Run GNOME on Ubuntu next, then Windows, then macOS; first tests are at the end of [WINDOWS-MACOS.md](WINDOWS-MACOS.md).
-- Add a task before the media core: YouTube from start to end with a current yt-dlp, read in pieces.
+- Windows next, then macOS; first tests are at the end of [WINDOWS-MACOS.md](WINDOWS-MACOS.md).
+- Keep yt-dlp current: the app should update its own copy, and use a JavaScript runtime where one exists.
 - Prefer `pipewire/` over `pulse/` in the ported device list, after one check on a real sound card.
 - Windows on Wayland cannot be placed at a position. Choose a display with `fullscreen_on_monitor`.

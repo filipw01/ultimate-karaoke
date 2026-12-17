@@ -1,0 +1,6 @@
+# Ubuntu's own GNOME Shell, WebKitGTK and libmpv, to try the video layer under GNOME without a machine that runs it.
+FROM docker.io/library/ubuntu:26.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends gnome-shell mutter dbus dbus-daemon dbus-x11 gsettings-desktop-schemas adwaita-icon-theme \
+  libwebkit2gtk-4.1-0 libgtk-3-0t64 libmpv2 mesa-vulkan-drivers libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 xwayland \
+  python3-gi gir1.2-glib-2.0 python3-dbus python3-dbusmock python3-pil fonts-dejavu fonts-noto-core procps ffmpeg wayland-utils && apt-get clean
