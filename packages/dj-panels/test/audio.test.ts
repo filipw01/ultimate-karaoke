@@ -9,7 +9,7 @@ import { FakeDesk } from '../demo/fakes.ts';
 const now = () => Promise.resolve();
 
 /** Agreed with the core, which has not got it yet. Empty this when it has. */
-const AHEAD = ['micBlocked'];
+const AHEAD: readonly string[] = [];
 
 describe('the types are those of crates/uk-app', () => {
   const rust = readFileSync(new URL('../../../crates/uk-app/src/desk/view.rs', import.meta.url), 'utf8');
