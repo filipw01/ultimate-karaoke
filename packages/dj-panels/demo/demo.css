@@ -5,3 +5,4 @@ body { overflow: auto; }
 .demo .frame { width: var(--popover-width); border: 1px solid var(--outline-variant); border-radius: var(--radius-md); background: var(--surface-container-low); }
 .demo .frame > .body { display: grid; gap: 8px; padding: 0 12px 12px; }
 .demo .told { min-height: 20px; }
+.demo .right { width: var(--right-panel-width); border: 1px solid var(--outline-variant); background: var(--surface-container-low); }

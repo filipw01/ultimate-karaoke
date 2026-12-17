@@ -12,6 +12,7 @@ import { IconButton, Popup, Switch } from './controls.tsx';
 import { Fader } from './fader.tsx';
 import type { Hear } from './fader.tsx';
 import { Icon } from './icon.tsx';
+import { Progress, Spinner, VideoBox } from './picture.tsx';
 
 export interface GamePlayerProps {
   readonly page: Page;
@@ -167,10 +168,15 @@ function Picture(props: GamePlayerProps) {
   const { t, tip } = usePage();
   const run = useRun();
   const number = () => props.view.countdown || props.view.speedDrop;
+  const skipTo = (fraction: number) => {
+    const { position, speed } = props.view;
+    const target = position && skipTarget(position, speed, props.host.nowSec(), fraction);
+    if (target !== null) run(() => props.host.skipTo(target));
+  };
   return (
     <div class="ukd-picture">
       <Show when={props.view.picture && !props.view.showsVideo && props.view.picture}>{picture => <img src={picture()} alt="" draggable="false" />}</Show>
-      <Show when={props.view.showsVideo}><VideoBox window={props.window} /></Show>
+      <Show when={props.view.showsVideo}><VideoBox tell={box => props.window.videoBox?.(box)} /></Show>
       <Show when={!props.view.song && !props.view.loading && !props.view.busy}><Icon name="game" class="ukd-large" /></Show>
       <Show when={number() > 0}><span class="ukd-number">{number()}</span></Show>
       <Show when={props.view.state === 'Paused'}><span class="ukd-paused">{t('game_player.paused')}</span></Show>
@@ -183,87 +189,15 @@ function Picture(props: GamePlayerProps) {
         </button>
       </Show>
       <Show when={['Playing', 'Paused'].includes(props.view.state) && props.view.position}>
-        <Progress view={props.view} host={props.host} />
+        <Progress
+          times={() => props.view.position && timesAt(props.view.position, props.view.speed, props.host.nowSec())} tip={t('game_player.skip_drag')} onlyForward={true}
+          canSeek={props.view.canSkip} seek={skipTo}
+        />
       </Show>
-      <Show when={props.view.loading || props.view.busy}><span class="ukd-spinner" role="status" aria-label={t('game_player.song_loading')} /></Show>
+      <Show when={props.view.loading || props.view.busy}><Spinner name={t('game_player.song_loading')} /></Show>
       <Show when={props.view.loading}>
         <IconButton icon="close" class="ukd-cancel" name={t('player.cancel_loading')} onClick={() => run(() => props.host.cancelLoad())} />
       </Show>
-    </div>
-  );
-}
-
-function VideoBox(props: { window: GamePlayerWindow }) {
-  let box!: HTMLDivElement;
-  onSettled(() => {
-    props.window.videoBox?.(box);
-    return () => props.window.videoBox?.(null);
-  });
-  return <div class="ukd-video" ref={el => (box = el)} />;
-}
-
-/** How often elapsed and remaining are drawn. The time itself is the core's clock. */
-const DRAW_EVERY_MS = 100;
-
-/**
- * Elapsed, remaining and the line at the bottom, drawn past the reactive state. The line is dragged or pressed to skip ahead, never back: what
- * was sung must not come round again. The jump comes when it is let go.
- */
-function Progress(props: { view: GamePlayerView; host: GamePlayerHost }) {
-  const { t, tip } = usePage();
-  const run = useRun();
-  let elapsed!: HTMLSpanElement;
-  let remaining!: HTMLSpanElement;
-  let strip!: HTMLDivElement;
-  let dragged: number | null = null;
-
-  const draw = () => untrack(() => {
-    const { position, speed } = props.view;
-    if (!position) return;
-    const times = timesAt(position, speed, props.host.nowSec());
-    if (elapsed.textContent !== times.elapsed) elapsed.textContent = times.elapsed;
-    if (remaining.textContent !== times.remaining) remaining.textContent = times.remaining;
-    strip.style.setProperty('--at', String(Math.max(times.fraction, dragged ?? 0)));
-  });
-  createEffect(() => props.view.position, () => draw());
-  onSettled(() => {
-    const timer = setInterval(draw, DRAW_EVERY_MS);
-    return () => clearInterval(timer);
-  });
-
-  const at = (event: PointerEvent): number => {
-    const { left, width } = strip.getBoundingClientRect();
-    return width > 0 ? Math.min(1, Math.max(0, (event.clientX - left) / width)) : 0;
-  };
-  const follow = (to: number | null) => {
-    dragged = to;
-    strip.classList.toggle('dragged', to !== null);
-    draw();
-  };
-  return (
-    <div class="ukd-progress">
-      <div class="ukd-times">
-        <span ref={el => (elapsed = el)} />
-        <span ref={el => (remaining = el)} />
-      </div>
-      <div
-        class="ukd-strip" title={tip(t('game_player.skip_drag'))} ref={el => (strip = el)}
-        onPointerDown={event => {
-          if (event.button !== 0 || !props.view.canSkip) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          follow(at(event));
-        }}
-        onPointerMove={event => dragged !== null && follow(at(event))}
-        onPointerUp={event => {
-          const { position, speed } = props.view;
-          if (dragged === null || !position) return;
-          const target = skipTarget(position, speed, props.host.nowSec(), at(event));
-          if (target !== null) run(() => props.host.skipTo(target));
-        }}
-        onLostPointerCapture={() => follow(null)}
-      >
-        <div><div /></div>
-      </div>
     </div>
   );
 }

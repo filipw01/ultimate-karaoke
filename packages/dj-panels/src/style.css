@@ -2,7 +2,8 @@
    values of Ultrastar DJ's Tokens.axaml. */
 
 .ukd-panel,
-.ukd-player {
+.ukd-player,
+.ukd-preview {
   --ukd-meter-low: var(--meter-low, #4ecb71);
   --ukd-meter-warn: var(--meter-warn, #f7c84f);
   --ukd-meter-clip: var(--meter-clip, #f75f5f);
@@ -25,6 +26,8 @@
 }
 
 .ukd-panel h3,
+.ukd-preview h3,
+.ukd-preview p,
 .ukd-player h3,
 .ukd-player p {
   margin: 0;
@@ -223,6 +226,109 @@ p.ukd-single-color {
 .ukd-screens {
   display: block;
   width: 100%;
+}
+
+/* ──── Preview player ──── */
+
+/* As high as the library's search row beside it: one line across the window's top */
+.ukd-preview > h3 {
+  display: flex;
+  align-items: center;
+  height: var(--top-bar-height);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.ukd-preview-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.ukd-preview .ukd-transport {
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.ukd-preview .ukd-transport .button {
+  gap: 6px;
+}
+
+.ukd-preview .ukd-transport .button:not(.ukd-round) {
+  padding: 8px 16px;
+}
+
+.ukd-preview-faders {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 48px;
+  align-items: center;
+}
+
+.ukd-preview-faders > .icon {
+  justify-self: center;
+}
+
+.icon-button.ukd-dj-mic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.icon-button.ukd-dj-mic.live {
+  color: var(--error);
+}
+
+.ukd-spinner.small {
+  position: static;
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  border-color: var(--outline-variant);
+  border-top-color: var(--primary);
+}
+
+/* ──── Songbook ──── */
+
+.ukd-panel p {
+  margin: 0;
+}
+
+.ukd-about {
+  display: block;
+}
+
+.ukd-address {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ukd-address.small {
+  font-size: var(--text-sm);
+}
+
+/* White also around a code that does not fill it */
+.ukd-qr {
+  justify-self: start;
+  border-radius: var(--radius-md);
+  image-rendering: pixelated;
+}
+
+.ukd-pin {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  user-select: text;
+}
+
+input.ukd-port {
+  flex: none;
+  width: 90px;
+  text-align: right;
 }
 
 /* ──── Game Player ──── */

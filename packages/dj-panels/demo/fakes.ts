@@ -144,6 +144,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
 
   setMixMuted = (id: number, muted: boolean) => this.#do(`setMixMuted ${id} ${muted}`, () => this.#player1(id, { mixMuted: muted }));
   setVolume = async (gain: number) => this.#tell({ output: { game: { ...this.#view.output.game, gain } } });
+  setPreviewVolume = async (gain: number) => this.#tell({ output: { preview: { ...this.#view.output.preview, gain } } });
 
   testMics = (ids: readonly number[]) => this.#do(`testMics ${ids.join()}`, () => {
     this.#tested = this.cannotOpen ? [] : ids;

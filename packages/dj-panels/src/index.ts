@@ -1,6 +1,8 @@
 export * from './audio-host.ts';
 export * from './displays-host.ts';
 export * from './player-host.ts';
+export * from './preview-host.ts';
+export * from './songbook-host.ts';
 export type { MediaState } from './output.ts';
 export { TITLES } from './texts.ts';
 export type { Page, TextArg, TextKey, Translate } from './texts.ts';
@@ -12,3 +14,7 @@ export { GameDisplays } from './ui/game-displays.tsx';
 export type { GameDisplaysProps } from './ui/game-displays.tsx';
 export { GamePlayer } from './ui/game-player.tsx';
 export type { GamePlayerProps } from './ui/game-player.tsx';
+export { PreviewPlayer } from './ui/preview-player.tsx';
+export type { PreviewPlayerProps } from './ui/preview-player.tsx';
+export { Songbook } from './ui/songbook.tsx';
+export type { SongbookProps } from './ui/songbook.tsx';

@@ -7,8 +7,10 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, GameDisplays, GamePlayer, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, GameDisplays, GamePlayer, PreviewPlayer, Songbook, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
+import { FakePreview } from './fake-preview.ts';
+import { FakeSongbook } from './fake-songbook.ts';
 import { DUET, FakeStage, SONG } from './fake-stage.ts';
 import { FakeDesk, FakeDisplays } from './fakes.ts';
 
@@ -31,17 +33,24 @@ const screens = new FakeDisplays();
 const [displays, setDisplays] = createSignal(screens.view);
 screens.onView(view => setDisplays(() => view));
 setInterval(() => {
-  const calls = [desk, screens, stage].flatMap(one => one.calls.splice(0));
+  const calls = [desk, screens, stage, songbook, preview].flatMap(one => one.calls.splice(0));
   if (calls.length) setSaid(calls.join(' · '));
 }, 100);
 const stage = new FakeStage(() => performance.now(), desk);
 stage.picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><linearGradient id="a" x2="1" y2="1"><stop stop-color="#7a3b2e"/><stop offset="1" stop-color="#1d6b5c"/></linearGradient><rect width="16" height="9" fill="url(#a)"/></svg>')}`;
 const [player, setPlayer] = createSignal(stage.view);
 stage.onView(view => setPlayer(() => view));
+const songbook = new FakeSongbook();
+const [guests, setGuests] = createSignal(songbook.view);
+songbook.onView(view => setGuests(() => view));
+const preview = new FakePreview(() => performance.now(), desk);
+const [heard, setHeard] = createSignal(preview.view);
+preview.onView(view => setHeard(() => view));
 const [asked, setAsked] = createSignal('');
 setInterval(() => {
   const now = performance.now();
   desk.hear(now);
+  preview.hear(desk.view.djMic.on ? { playerId: 0, level: 0.15 + 0.1 * Math.sin(now / 90), gated: false, midiNote: null, frequencyHz: null } : null);
   stage.tick();
   stage.hear(desk.heard(now, stage.view.singers.map(singer => singer.playerId)));
 }, 50);
@@ -50,6 +59,7 @@ const PANELS: readonly { id: string; title: TextKey; show: () => JSX.Element }[]
   { id: 'output', title: TITLES.audioOutput, show: () => <AudioOutput page={page} view={audio().output} host={desk} playing={{ Game: 'Idle', Preview: 'Playing' }} /> },
   { id: 'input', title: TITLES.audioInput, show: () => <AudioInput page={page} view={audio()} host={desk} /> },
   { id: 'displays', title: TITLES.gameDisplays, show: () => <GameDisplays page={page} view={displays()} players={audio().input.players} host={screens} /> },
+  { id: 'songbook', title: TITLES.songbook, show: () => <Songbook page={page} view={guests()} host={songbook} /> },
 ];
 
 function Frame(props: { title: string; children: JSX.Element }) {
@@ -82,6 +92,18 @@ function Player() {
   );
 }
 
+/** In a column as wide as the app's, above its queue. */
+function Preview() {
+  return (
+    <div class="right">
+      <PreviewPlayer
+        page={page} view={heard()} volume={audio().output.preview.gain} djMic={audio().djMic} host={preview}
+        window={{ videoBox: box => setAsked(box ? 'draw the video in its box' : 'the box is gone'), keys: { play: 'Space', queue: 'Shift+Q', load: 'Shift+L', volume: 'Shift+↑ / Shift+↓' } }}
+      />
+    </div>
+  );
+}
+
 function Demo() {
   const act = (name: string, run: () => void) => <button type="button" class="button" onClick={run}>{name}</button>;
   return (
@@ -110,14 +132,25 @@ function Demo() {
         {act('Speed falls back', () => stage.dropSpeed())}
         {act('The next one is refused', () => { stage.refuses = 'The player does not answer'; })}
       </div>
+      <div class="choices">
+        {act('Preview a song', () => { preview.load(SONG, stage.picture); setTimeout(() => preview.loaded(), 1200); })}
+        {act('A preview that hangs', () => preview.load(DUET, null))}
+        {act('With a video', () => preview.put({ showsVideo: !preview.view.showsVideo }))}
+        {act('The stage is busy or free', () => preview.put({ canLoad: !preview.view.canLoad }))}
+        {act('A microphone for the DJ', () => void desk.setDjMic({ deviceId: 'USB Mic (2)', side: 'Mono' }))}
+        {act('The songbook cannot start', () => { songbook.cannotStart = 'Cannot listen on port 8090: the address is in use'; })}
+        {act('The link is lost', () => songbook.setLink({ state: 'reconnecting' }))}
+        {act('The link fails', () => songbook.setLink({ state: 'failed', reason: page.t('songbook.could_not_start') }))}
+      </div>
       <p class="told muted small">{said()}{asked() && ` · The card asks: ${asked()}`}</p>
       <div class="panels">
         <For each={PANELS.filter(panel => (query.get('panel') ?? panel.id) === panel.id)}>{panel => <Frame title={page.t(panel.title)}>{panel.show()}</Frame>}</For>
       </div>
       <Show when={(query.get('panel') ?? 'player') === 'player'}><Player /></Show>
+      <Show when={(query.get('panel') ?? 'preview') === 'preview'}><Preview /></Show>
     </div>
   );
 }
 
-Object.assign(globalThis, { demo: { desk, screens, stage, setLanguage } });
+Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, setLanguage } });
 render(() => <Demo />, document.getElementById('app')!);

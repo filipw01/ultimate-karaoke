@@ -1,5 +1,6 @@
 import broken from '@material-symbols/svg-400/outlined/report.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
+import dice from '@material-symbols/svg-400/outlined/casino.svg?raw';
 import djMic from '@material-symbols/svg-400/outlined/campaign.svg?raw';
 import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
 import drag from '@material-symbols/svg-400/outlined/drag_indicator.svg?raw';
@@ -19,6 +20,7 @@ import pause from '@material-symbols/svg-400/outlined/pause.svg?raw';
 import play from '@material-symbols/svg-400/outlined/play_arrow.svg?raw';
 import player from '@material-symbols/svg-400/outlined/play_circle.svg?raw';
 import preview from '@material-symbols/svg-400/outlined/headphones.svg?raw';
+import queue from '@material-symbols/svg-400/outlined/queue_music.svg?raw';
 import refresh from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import right from '@material-symbols/svg-400/outlined/chevron_right.svg?raw';
 import screen from '@material-symbols/svg-400/outlined/tv.svg?raw';
@@ -33,8 +35,8 @@ import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  broken, close, djMic, down, drag, duet, exitFullscreen, favourite, forward, fullscreen, game, home, info, lyrics, mic, micOff, openWindow,
-  pause, play, player, preview, refresh, right, screen, skipNext, speed, stop, sync, timer, voices, volume, warning,
+  broken, close, dice, djMic, down, drag, duet, exitFullscreen, favourite, forward, fullscreen, game, home, info, lyrics, mic, micOff, openWindow,
+  pause, play, player, preview, queue, refresh, right, screen, skipNext, speed, stop, sync, timer, voices, volume, warning,
 };
 
 export type IconName = keyof typeof ICONS;
