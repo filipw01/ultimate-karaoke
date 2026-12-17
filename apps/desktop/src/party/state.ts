@@ -2,7 +2,7 @@
 
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { attempt, say } from "../app-state";
-import { type Failure, type LoadFrom, type PartyChanged, type UsdbState, commands, events } from "../bindings";
+import { type Failure, type LoadFrom, type MusicView, type PartyChanged, type UsdbState, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
 import { language, t } from "../texts";
 
@@ -14,12 +14,14 @@ const [party, setParty] = createSignal<PartyChanged>({
 });
 /** Songs that could not be loaded, until they can again. */
 const [failures, setFailures] = createSignal<ReadonlyMap<string, Failure>>(new Map());
+/** The music between the songs; undefined without sound. */
+const [music, setMusic] = createSignal<MusicView | undefined>(undefined);
 const [usdb, setUsdb] = createSignal<UsdbState | undefined>(undefined);
 /** "Who sings": of this entry of the queue, or of the song on stage (null). `after`: the DJ has seen it and closed it. */
 const [whoOf, openWho] = createSignal<{ entryId: number | null; after?: () => Promise<void> } | undefined>(undefined);
 /** A blacklisted song waits for the DJ's yes. */
 const [toConfirm, setToConfirm] = createSignal<{ title: string; from: LoadFrom } | undefined>(undefined);
-export { failures, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
+export { failures, music, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
 
 export const activePlayers = () => party().players.filter((player) => player.active).map((player) => player.id);
 export const playerName = (id: number) => t("player.name", id);
@@ -46,10 +48,14 @@ async function lookAtAll() {
 
 export async function startParty() {
   await events.partyChanged.listen(({ payload }) => show(payload));
+  await events.musicChanged.listen(({ payload }) => void setMusic(payload));
   await events.usdbChanged.listen(() => void lookAtUsdb());
   await events.failuresChanged.listen(() => void lookAtFailures());
   createRoot(() => createEffect(language, () => void lookAtAll(), { defer: true }));
   await lookAtAll();
+  // What was told meanwhile is newer
+  const heard = await attempt(commands.music());
+  setMusic((now) => now ?? heard ?? undefined);
 }
 
 /** `players`: for these alone; without them for whoever new songs are for. */

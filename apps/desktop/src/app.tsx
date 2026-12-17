@@ -1,10 +1,11 @@
 import { For, Show, createEffect, onSettled } from "solid-js";
-import { type PanelName, attempt, mode, panel, say, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
+import { type PanelName, aboutOpen, attempt, mode, panel, say, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./displays/game-layer";
+import { displays } from "./displays/state";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
@@ -19,6 +20,9 @@ import { AudioOutputPanel } from "./panels/audio-output";
 import { DisplaysPanel } from "./panels/displays";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
+import { FaultOnWindow } from "./fault";
+import { About } from "./panels/about";
+import { FirstLanguage } from "./panels/first-language";
 import { Shortcuts } from "./panels/shortcuts";
 import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow, SongbookPanel } from "./panels/songbook";
@@ -73,7 +77,7 @@ export function App() {
                 type="button"
                 aria-label={t(item.label)}
                 aria-expanded={panel() === item.panel ? "true" : "false"}
-                class={{ live: isLive(item.panel) }}
+                class={{ live: isLive(item.panel), single: item.panel === "Displays" && !!displays()?.isSingleScreen }}
                 title={tip(`${t(isLive(item.panel) ? LIVE_TIPS[item.panel]! : item.label)}${item.key ? ` (${item.key})` : ""}`)}
                 disabled={isLocked(item.panel)}
                 onClick={() => togglePanel(item.panel)}
@@ -155,8 +159,13 @@ export function App() {
       <Show when={shortcutsOpen()}>
         <Shortcuts />
       </Show>
+      <Show when={aboutOpen()}>
+        <About />
+      </Show>
       <ScoresOnWindow />
       <FailureOnWindow />
+      <FaultOnWindow />
+      <FirstLanguage />
       <CodeOnWindow />
       <Toasts />
       <GameLayer />

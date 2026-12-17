@@ -24,7 +24,7 @@ export function UsdbCard() {
           <div class="setting">
             <strong>USDB</strong>
             <Show when={state().hasLogin}>
-              <Toggle label="USDB" on={state().enabled} change={(on) => void attempt(commands.setUsdbEnabled(on))} />
+              <Toggle label="USDB" on={state().enabled} tip={tip(t("sources.off_usdb_songs_are"))} change={(on) => void attempt(commands.setUsdbEnabled(on))} />
             </Show>
           </div>
           <Show when={state().hasLogin} fallback={<p class="small muted">{t("sources.usdb_animux_de_27")}</p>}>

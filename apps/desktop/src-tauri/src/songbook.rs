@@ -26,7 +26,7 @@ use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::displays;
 use crate::history::tell_sessions;
 use crate::party::{LoadFrom, Voices, Who};
-use crate::sound::sound;
+use crate::sound::{set_music, sound};
 use crate::stage::LoadAnswer;
 
 pub struct GuestHost {
@@ -158,9 +158,7 @@ impl PartyHost for GuestHost {
         if action == BackgroundAction::Skip {
             return sound.music.skip();
         }
-        let on = action == BackgroundAction::Enable;
-        sound.music.set_enabled(on);
-        if let Err(e) = self.desktop().change_document(|document| document.disable_background_music = !on) {
+        if let Err(e) = set_music(self.desktop(), &sound, action == BackgroundAction::Enable) {
             log::warn!("The background music's switch could not be saved: {e}");
         }
     }

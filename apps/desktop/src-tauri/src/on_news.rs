@@ -17,7 +17,7 @@ use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::displays;
 use crate::history::{sung, tell_sessions};
 use crate::player::{PreviewChanged, preview_card, tell_card};
-use crate::sound::{Sound, sound};
+use crate::sound::{MusicChanged, Sound, sound};
 use crate::youtube::tell_failure;
 
 /// A video that has no picture after this long has none.
@@ -31,6 +31,7 @@ enum News {
     Stage,
     Song,
     Preview,
+    Music,
     Displays,
     Sung(Box<Sung>),
     Stopped(Box<(String, Problem)>),
@@ -48,7 +49,7 @@ pub fn start(app: &AppHandle) {
 
 /// The sound and the displays are there: what they said until now may have met nobody.
 pub fn look_at_all(app: &AppHandle) {
-    for news in [News::Players, News::Displays, News::Stage, News::Audio, News::Preview] {
+    for news in [News::Players, News::Displays, News::Stage, News::Audio, News::Preview, News::Music] {
         tell(app, news);
     }
 }
@@ -92,8 +93,10 @@ pub fn playback(app: &AppHandle, event: PlaybackEvent) {
     }
 }
 
-/// The phones ask for it themselves.
-pub fn music(_: &AppHandle) {}
+/// Another song, none, or switched on or off. The phones ask for it themselves.
+pub fn music(app: &AppHandle) {
+    tell(app, News::Music);
+}
 
 /// Who is on which open display ([`displays::placed`]), or whether there are any.
 pub fn displays(app: &AppHandle) {
@@ -172,6 +175,7 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
         }
         News::Song => tell_card(app, desktop),
         News::Sung(song) => sung(app, desktop, sound, *song),
+        News::Music => send(app, MusicChanged(sound.music.view())),
         News::Preview => send(app, PreviewChanged(preview_card(app, sound))),
         News::Stopped(stopped) => {
             let (title, problem) = *stopped;

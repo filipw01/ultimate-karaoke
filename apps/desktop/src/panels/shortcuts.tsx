@@ -56,6 +56,26 @@ const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
       [() => "?", "shortcuts.overview"],
     ],
   },
+  {
+    title: "shortcuts.group_single",
+    keys: [
+      [() => t("keys.space"), "shortcuts.single_pause"],
+      [() => "Esc", "shortcuts.single_esc"],
+      [() => "↑  ↓", "shortcuts.single_volume"],
+      [() => "→", "game_player.skip_forward"],
+      [() => shift("→"), "game_player.skip_to_lyrics"],
+    ],
+  },
+  {
+    title: "shortcuts.group_display",
+    keys: [
+      [() => "F", "shortcuts.display_fullscreen"],
+      [() => "Esc", "shortcuts.display_leave"],
+      [() => `${ctrl("P")}  ${ctrl("E")}`, "shortcuts.display_game"],
+      [() => ctrl("→"), "game_player.skip_forward"],
+      [() => ctrl(shift("→")), "game_player.skip_to_lyrics"],
+    ],
+  },
 ];
 
 export function Shortcuts() {

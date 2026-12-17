@@ -3,16 +3,19 @@
  * data folder: the first run fills the queue, the second one finds everything as it was left.
  */
 
+import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
 import { changeSettings, chooseLanguage, panel, setMode, settings } from "./app-state";
-import { commands } from "./bindings";
+import { commands, events } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
 import { sessions } from "./party/sessions";
 import { card, heard } from "./sound/player";
-import { activePlayers, failures, isSinging, party, usdb } from "./party/state";
+import { DISPLAY_FRAMES, stuttered } from "./sound/stutter";
+import { activePlayers, failures, isSinging, music, party, usdb } from "./party/state";
+import { askForLanguage } from "./panels/first-language";
 import { language } from "./texts";
 
 const FAKE_USDB = "http://127.0.0.1:8033";
@@ -77,6 +80,7 @@ export async function eveningSteps(report: Record<string, unknown>) {
   await onStage();
   await usdbSongs(report);
   await settingsOfTheDj();
+  await whenSomethingIsWrong();
   await languages();
   await changeQuery(NO_FILTERS);
   report.queue = queue().map(({ song, singers, guest }) => `${song.artist} – ${song.title}: ${singers.map((s) => s.playerId)} ${guest?.name ?? ""}`);
@@ -235,9 +239,6 @@ async function onStage() {
   await until("it counts down", () => stage().state === "Countdown" && isSinging());
   await until("it plays", () => stage().state === "Playing", 15_000);
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);
-  press("7");
-  flush();
-  expect("the difficulty is locked", all<HTMLButtonElement>("[data-difficulty]").every((b) => b.disabled));
   await picture("7-playing");
   press("Escape");
   const locked = all<HTMLButtonElement>(".sidebar button").filter((button) => button.disabled).map((button) => button.ariaLabel);
@@ -447,17 +448,86 @@ async function offline(report: Record<string, unknown>) {
 async function settingsOfTheDj() {
   press("7");
   flush();
-  click('[data-difficulty="Hard"]');
   click(all(".popover .toggle").find((toggle) => toggle.ariaLabel === "Reduce effects"), "Reduce effects");
-  await until("the settings are chosen", () => settings().difficulty === "Hard" && settings().reduceEffects);
+  await until("the settings are chosen", () => settings().reduceEffects);
   one(".popover .body")!.scrollTop = 9999;
   await picture("13-settings");
+  click('[data-do="about"]');
+  await until("About says what is new", () => all(".about li").length > 2);
+  await picture("13-about");
+  close();
+  await until("About is closed", () => !one("dialog"));
   press("Escape");
+  await musicBetweenSongs();
+}
+
+/** The hint after a song that stuttered, once; and a fault in the core. */
+async function whenSomethingIsWrong() {
+  const hint = () => all(".toast").find((toast) => toast.textContent.includes("The displays stuttered"));
+  await changeSettings({ reduceEffects: false });
+  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 12 });
+  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
+  await until("a display that stuttered is told", () => stuttered() && !!hint());
+  await picture("13-stutter");
+  click([...hint()!.querySelectorAll("button")].find((button) => button.textContent === "Ignore"), "Ignore");
+  await until("the hint goes", () => !hint());
+  press("5");
+  flush();
+  await until("Game Displays offers to reduce the effects", () => !!one(".popover")?.textContent.includes("The displays stuttered"));
+  await picture("13-stutter-panel");
+  press("Escape");
+  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
+  await sleep(300);
+  expect("it is said only once", !hint());
+  await changeSettings({ reduceEffects: true });
+
+  await events.notCalibrated.emit({ title: "Mics not calibrated", detail: "" });
+  const calibrate = () => all<HTMLButtonElement>(".toast button").find((button) => button.textContent === "Calibrate");
+  await until("the notice offers to calibrate", () => !!calibrate());
+  click(calibrate(), "Calibrate");
+  await until("that opens Audio Input", () => panel() === "AudioInput" && !calibrate());
+  press("Escape");
+
+  await events.fault.emit({ what: "a fault for the check" });
+  await until("a fault is told", () => !!one("dialog.failure")?.textContent.includes("Something went wrong"));
+  await picture("13-fault");
+  close();
+  await until("its window closes", () => !one("dialog.failure"));
+  await events.fault.emit({ what: "a fault for the check" });
+  await sleep(300);
+  expect("the same fault is told once", !one("dialog.failure"));
+}
+
+/** The outputs are at 0 in this check. */
+async function musicBetweenSongs() {
+  const turn = () => click(".music .toggle", "Background music");
+  expect("a check starts without music", music()?.isEnabled === false);
+  turn();
+  await until("the music is on", () => !!music()?.isEnabled);
+  if (!stage().song) {
+    await until("a song is heard and named", () => !!music()?.song && one(".music p")!.textContent.includes(music()!.song!.title), 20_000);
+    await picture("13-music");
+  }
+  turn();
+  await until("the music is off, its title gone", () => music()?.isEnabled === false && !music()!.song && !one(".music p"));
 }
 
 /** No missing text and no cut one: pictures of the panels with the longest words. */
 async function languages() {
-  for (const code of ["pl", "de", "ja", "hi", "th"]) {
+  askForLanguage();
+  await until("the first start asks for the language", () => all(".first-language [role=radio]").length === 2);
+  click('.first-language [lang="pl"]', "Polski");
+  await until("one click switches", () => language() === "pl" && !!one(".first-language .title")?.textContent.includes("Wybierz język"));
+  await picture("14-first-language");
+  click('.first-language [lang="en"]', "English");
+  await until("and back", () => language() === "en");
+  click('[data-do="keep-language"]', "OK");
+  await until("the question is gone", () => !one(".first-language"));
+  press("?");
+  flush();
+  await picture("14-shortcuts");
+  close();
+  for (const code of ["pl"]) {
     await chooseLanguage(code);
     press("2");
     flush();

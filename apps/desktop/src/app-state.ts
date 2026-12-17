@@ -10,12 +10,13 @@ export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "D
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
   lightTheme: false, tooltips: true, columns: [], showBroken: true, showBlacklisted: true,
-  difficulty: "Easy", noteBarStyle: "White", gridLines: true, reduceEffects: false,
+  noteBarStyle: "White", gridLines: true, reduceEffects: false,
 });
 const [mode, setMode] = createSignal<Mode>("dj");
 const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);
 const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
-export { info, mode, panel, setMode, setPanel, setShortcutsOpen, settings, shortcutsOpen };
+const [aboutOpen, setAboutOpen] = createSignal(false);
+export { aboutOpen, info, mode, panel, setAboutOpen, setMode, setPanel, setShortcutsOpen, settings, shortcutsOpen };
 
 export const togglePanel = (name: PanelName) => setPanel((now) => (now === name ? undefined : name));
 
@@ -49,7 +50,8 @@ export async function chooseLanguage(code: string) {
 
 // --- Messages ---
 
-export type Toast = { id: number; kind: NoticeKind | "Info"; title: string; detail: string };
+export type ToastButton = { label: string; act: () => void };
+export type Toast = { id: number; kind: NoticeKind | "Info"; title: string; detail: string; buttons: readonly ToastButton[] };
 
 const [toasts, setToasts] = createSignal<readonly Toast[]>([]);
 export { toasts };
@@ -57,11 +59,12 @@ let lastToast = 0;
 
 export const dismiss = (id: number) => setToasts((all) => all.filter((toast) => toast.id !== id));
 
-export function say(kind: Toast["kind"], title: string, detail = "") {
+/** With buttons it needs more time. */
+export function say(kind: Toast["kind"], title: string, detail = "", more: { ms?: number; buttons?: readonly ToastButton[] } = {}) {
   const id = ++lastToast;
   // The same message again replaces the first: a key pressed five times is one message
-  setToasts((all) => [...all.filter((toast) => toast.title !== title || toast.detail !== detail), { id, kind, title, detail }]);
-  setTimeout(() => dismiss(id), kind === "Warning" ? 8000 : 5000);
+  setToasts((all) => [...all.filter((toast) => toast.title !== title || toast.detail !== detail), { id, kind, title, detail, buttons: more.buttons ?? [] }]);
+  setTimeout(() => dismiss(id), more.ms ?? (kind === "Warning" ? 8000 : 5000));
 }
 
 /** What the panels of packages/dj-panels need of the app. */

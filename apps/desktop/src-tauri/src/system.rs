@@ -1,6 +1,6 @@
 //! Backup and restore of the settings, what Ultrastar DJ has, and where the app keeps things.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
@@ -8,11 +8,12 @@ use specta::Type;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use uk_app::diagnostics::newest_log;
 use uk_core::localization::text;
 use uk_store::settings_backup;
 
 use crate::commands::{Answer, away, open};
-use crate::desktop::Desktop;
+use crate::desktop::{Desktop, TAKEN_OVER};
 use crate::history;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -72,6 +73,11 @@ fn stage_settings_of(dj: &Path, settings: &Path, cache: &Path) -> Answer<()> {
     let copy = cache.join("ultrastar-dj.zip");
     back_up_to(&dj.join("settings"), &copy)?;
     let staged = settings_backup::stage(&copy, settings).map_err(|e| e.to_string());
+    if staged.is_ok()
+        && let Err(e) = std::fs::write(cache.join(TAKEN_OVER), "")
+    {
+        log::warn!("{}: {e}", cache.display());
+    }
     if let Err(e) = std::fs::remove_file(&copy) {
         log::warn!("{} stays behind: {e}", copy.display());
     }
@@ -86,7 +92,7 @@ pub async fn open_data_folder(app: AppHandle) -> Answer<()> {
 /// With today's log chosen, if there is one.
 #[tauri::command]
 pub async fn open_log_folder(app: AppHandle) -> Answer<()> {
-    away(app, |app, desktop| match todays_log(&desktop.paths.logs) {
+    away(app, |app, desktop| match newest_log(&desktop.paths.logs) {
         Some(log) => app.opener().reveal_item_in_dir(log).map_err(|e| e.to_string()),
         None => open(app, desktop.paths.logs.clone()),
     })
@@ -96,16 +102,10 @@ pub async fn open_log_folder(app: AppHandle) -> Answer<()> {
 #[tauri::command]
 pub async fn open_todays_log(app: AppHandle) -> Answer<()> {
     away(app, |app, desktop| {
-        let log = todays_log(&desktop.paths.logs).ok_or_else(|| text::get("settings.no_log", "No log yet."))?;
+        let log = newest_log(&desktop.paths.logs).ok_or_else(|| text::get("settings.no_log", "No log yet."))?;
         open(app, log)
     })
     .await?
-}
-
-/// Their names begin with the day: the last one is the newest.
-fn todays_log(folder: &Path) -> Option<PathBuf> {
-    let files = std::fs::read_dir(folder).ok()?.filter_map(|entry| Some(entry.ok()?.path()));
-    files.filter(|file| file.extension().is_some_and(|ending| ending == "log")).max()
 }
 
 /// Somebody closed the window while the page has work to save: it saves, then calls `quit`.
@@ -154,7 +154,8 @@ mod tests {
         assert!(language().contains("de"), "the running app keeps its own");
         assert_eq!(settings_backup::apply_pending(&settings).unwrap(), 1);
         assert!(language().contains("pl") && !settings.join("usdb.json").exists());
-        assert!(std::fs::read_dir(&cache).unwrap().next().is_none());
+        let left: Vec<_> = std::fs::read_dir(&cache).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        assert_eq!(left, [TAKEN_OVER], "the copy is gone; the next start knows that this is no backup");
         assert_eq!(std::fs::read_dir(&theirs).unwrap().count(), 2, "nothing changed there");
     }
 }

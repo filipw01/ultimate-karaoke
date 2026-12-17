@@ -7,6 +7,16 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
+	/** What this version brought, from CHANGELOG.md. In English, as the notes of a release are. */
+	whatsNew: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", undefined, options),
+	/** The page listens for [`AreYouThere`] from now on. */
+	watchPage: (options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_page", undefined, options),
+	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),
+	/** An error nobody in the page expected. */
+	logPageFault: (what: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_page_fault", { what }, options),
+	/** How many macOS wrote about this app. Other systems keep none in a place like this. */
+	countCrashReports: (options?: InvokeOptions) => __TAURI_INVOKE<number>("count_crash_reports", undefined, options),
+	showNewestCrashReport: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_newest_crash_report", undefined, options),
 	/** The texts of the chosen language, or of the system's. From here on messages from below speak it as well. */
 	appTexts: (systemLanguage: string, options?: InvokeOptions) => __TAURI_INVOKE<Texts>("app_texts", { systemLanguage }, options),
 	chooseLanguage: (code: string, options?: InvokeOptions) => __TAURI_INVOKE<Texts>("choose_language", { code }, options),
@@ -172,6 +182,9 @@ export const commands = {
 	editorRecord: (passage: SongRange, leadInMs: number, speed: number, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("editor_record", { passage, leadInMs, speed }, options),
 	editorStopRecording: (keep: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_stop_recording", { keep }, options),
 	editorPlayTake: (play: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_play_take", { play }, options),
+	/** None: the app runs without sound. */
+	music: (options?: InvokeOptions) => __TAURI_INVOKE<MusicView_Serialize | null>("music", undefined, options),
+	switchMusic: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_music", { on }, options),
 	songbook: (options?: InvokeOptions) => __TAURI_INVOKE<SongbookChanged_Serialize | null>("songbook", undefined, options),
 	switchSongbook: (_switch: SongbookSwitch, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_songbook", { switch: _switch, on }, options),
 	newSongbookPin: (options?: InvokeOptions) => __TAURI_INVOKE<void>("new_songbook_pin", undefined, options),
@@ -209,6 +222,12 @@ export const commands = {
 	 */
 	setVideoHole: (source: VideoOf, hole: Hole | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_video_hole", { source, hole }, options),
 	videoStats: (options?: InvokeOptions) => __TAURI_INVOKE<VideoStats[]>("video_stats", undefined, options),
+	/**
+	 * A YouTube video that is no song yet, into the DJ's headphones and the preview's hole. Waits until it plays. Why it does
+	 * not is only in the answer: the editor shows it.
+	 */
+	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("preview_video", { videoId }, options),
+	songDrift: (options?: InvokeOptions) => __TAURI_INVOKE<SongDrift>("song_drift", undefined, options),
 	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
 	/** None: the app runs without sound, so nobody sings. */
 	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
@@ -235,11 +254,15 @@ export const commands = {
 
 /** Events */
 export const events = {
+	areYouThere: makeEvent<AreYouThere, AreYouThere>("are-you-there"),
 	audioChanged: makeEvent<AudioChanged_Serialize, AudioChanged_Deserialize>("audio-changed"),
 	displaysChanged: makeEvent<DisplaysChanged_Serialize, DisplaysChanged_Deserialize>("displays-changed"),
 	engineChanged: makeEvent<EngineChanged_Serialize, EngineChanged_Deserialize>("engine-changed"),
 	failuresChanged: makeEvent<FailuresChanged, FailuresChanged>("failures-changed"),
+	fault: makeEvent<Fault, Fault>("fault"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
+	musicChanged: makeEvent<MusicChanged_Serialize, MusicChanged_Deserialize>("music-changed"),
+	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
 	notice: makeEvent<Notice, Notice>("notice"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
 	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
@@ -316,6 +339,8 @@ export type AppInfo_Deserialize = {
 	/**  False until the DJ chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
+	/**  A backup took the place of the settings at this start. */
+	restored: boolean,
 	/**  Ultrastar DJ has settings here that can be taken over. */
 	has_ultrastar_dj: boolean,
 	/**  What the computer has, if it says so. */
@@ -330,6 +355,8 @@ export type AppInfo_Serialize = {
 	/**  False until the DJ chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
+	/**  A backup took the place of the settings at this start. */
+	restored: boolean,
 	/**  Ultrastar DJ has settings here that can be taken over. */
 	has_ultrastar_dj: boolean,
 	/**  What the computer has, if it says so. */
@@ -337,6 +364,9 @@ export type AppInfo_Serialize = {
 	/**  The self-check runs (`--check`): the part it goes through. */
 	check: string | null,
 };
+
+/**  Answered with [`page_answers`]. */
+export type AreYouThere = null;
 
 /**  The microphones, the outputs or what is set there are other ones. */
 export type AudioChanged = AudioChanged_Serialize | AudioChanged_Deserialize;
@@ -692,6 +722,11 @@ export type Failure = {
 /**  The songs marked as not loadable are other ones. */
 export type FailuresChanged = null;
 
+/**  A part of the app failed that should not be able to; the rest goes on. */
+export type Fault = {
+	what: string,
+};
+
 export type FileKind = "Chart" | "Audio" | "Vocals" | "Instrumental" | "Video" | "Cover" | "Background";
 
 export type FilterChoices = {
@@ -943,6 +978,41 @@ export type Mix = {
 	song: number,
 	tones: number,
 	clicks: number,
+};
+
+/**  The music between the songs. Another song, none, or switched on or off. */
+export type MusicChanged = MusicChanged_Serialize | MusicChanged_Deserialize;
+
+/**  The music between the songs. Another song, none, or switched on or off. */
+export type MusicChanged_Deserialize = MusicView_Deserialize;
+
+/**  The music between the songs. Another song, none, or switched on or off. */
+export type MusicChanged_Serialize = MusicView_Serialize;
+
+export type MusicSong = {
+	id: string,
+	title: string,
+	artist: string,
+};
+
+export type MusicView = MusicView_Serialize | MusicView_Deserialize;
+
+export type MusicView_Deserialize = {
+	isEnabled: boolean,
+	/**  The one that is heard now. */
+	song?: MusicSong | null,
+};
+
+export type MusicView_Serialize = {
+	isEnabled: boolean,
+	/**  The one that is heard now. */
+	song: MusicSong | null,
+};
+
+/**  A warning with a button that opens Audio Input. */
+export type NotCalibrated = {
+	title: string,
+	detail: string,
 };
 
 export type NoteBarStyle = "White" | "Black";
@@ -1457,7 +1527,6 @@ export type Settings = {
 	columns: Column[],
 	showBroken: boolean,
 	showBlacklisted: boolean,
-	difficulty: Difficulty,
 	noteBarStyle: NoteBarStyle,
 	/**  Faint lines behind the notes on the displays. */
 	gridLines: boolean,
@@ -1556,6 +1625,12 @@ export type SongDetails_Serialize = {
 	text: string | null,
 	/**  Why, as a sentence. */
 	textError: string | null,
+};
+
+/**  How far the song on stage is from its sound, for a check. Positive: ahead. */
+export type SongDrift = {
+	clockMs: number,
+	pictureMs: number,
 };
 
 /**  A song did not load or broke off. The page shows it until the DJ closes it. */

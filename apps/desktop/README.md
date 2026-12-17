@@ -1,7 +1,7 @@
 # The desktop app
 
 One window for the DJ and the Creator: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
-the page draws. What is built: the main window in 13 languages and two themes, the library, the DJ's bookkeeping
+the page draws. What is built: the main window in English and Polish and two themes, the library, the DJ's bookkeeping
 (singing queue, players, guest requests, who sings, USDB, settings) and the Creator (adding songs, the processing queue,
 Fix and retry, downloads, the editor), the game with its player card, microphones, outputs and displays, the preview, the
 songbook for the guests' phones, singing sessions with their scores, and yt-dlp for YouTube songs.
@@ -104,6 +104,7 @@ after three minutes (exit code 3).
 | `src-tauri/src/songbook.rs`, `history.rs`, `youtube.rs` | The guests' phones; sessions, scores and ratings; yt-dlp |
 | `src-tauri/src/displays/` | The singers' windows and single-screen mode |
 | `src-tauri/src/usdb.rs`, `usdb_commands.rs` | USDB over `uk-usdb`: login, sync, song texts on demand |
+| `src-tauri/src/diagnostics.rs`, `src/fault.tsx` | The log's other half: faults of the core and the page ("Something went wrong"), a page that no longer answers, crash reports |
 | `src-tauri/src/mirrors.rs` | Types of the crates as the page gets them |
 | `src-tauri/src/commands.rs` | What the page can ask for |
 | `src/bindings.ts` | Generated; a test fails when it is out of date |
@@ -115,7 +116,7 @@ after three minutes (exit code 3).
 | `src/check*.ts` | The self-checks |
 | `src/shortcuts.ts` | All keys. The web view's window handles them, never GTK |
 | `src/styles/tokens.css` | All colours and sizes |
-| `../../languages/` | All texts. A new one goes into all 13 files, sorted; its key is checked by the compiler |
+| `../../languages/` | All texts. A new one goes into both files, sorted; its key is checked by the compiler |
 
 Read [`SOLID2-NOTES.md`](../../spikes/s5-webview/SOLID2-NOTES.md) before writing interface code: Solid 2 is not Solid 1.
 

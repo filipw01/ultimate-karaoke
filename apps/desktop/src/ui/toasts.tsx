@@ -15,6 +15,15 @@ export function Toasts() {
               <Show when={toast().detail}>
                 <p class="muted">{toast().detail}</p>
               </Show>
+              <Show when={toast().buttons.length}>
+                <div class="row-of-buttons wrap">
+                  <For each={toast().buttons} keyed={(button) => button.label}>
+                    {(button) => (
+                      <button type="button" class="button" onClick={() => (dismiss(toast().id), button().act())}>{button().label}</button>
+                    )}
+                  </For>
+                </div>
+              </Show>
             </div>
             <button type="button" class="icon-button" aria-label={t("window.dismiss")} onClick={() => dismiss(toast().id)}>
               <Icon name="close" class="md" />

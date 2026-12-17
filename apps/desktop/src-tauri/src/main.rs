@@ -9,13 +9,13 @@ mod commands;
 mod creator;
 mod desktop;
 mod details;
+mod diagnostics;
 mod displays;
 mod editor_sound;
 mod engine;
 mod history;
 mod library_view;
 mod loading;
-mod log_file;
 mod mirrors;
 mod on_news;
 mod party;
@@ -30,7 +30,7 @@ mod usdb;
 mod usdb_commands;
 mod youtube;
 
-use std::{path::PathBuf, thread, time::Duration};
+use std::{path::PathBuf, sync::mpsc, thread, time::Duration};
 
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_specta::{Builder, collect_commands, collect_events};
@@ -40,11 +40,18 @@ use crate::{check::Check, desktop::Desktop, engine::EngineControl, usdb::Site};
 
 /// A check that hangs must not stay on somebody's screen. `--check-seconds <n>`: more, for a run with the real models.
 const CHECK_SECONDS: u64 = 170;
+const CHECK_CLEANS_UP_WITHIN: Duration = Duration::from_secs(15);
 
 fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::app_info,
+            commands::whats_new,
+            diagnostics::watch_page,
+            diagnostics::page_answers,
+            diagnostics::log_page_fault,
+            diagnostics::count_crash_reports,
+            diagnostics::show_newest_crash_report,
             commands::app_texts,
             commands::choose_language,
             commands::save_settings,
@@ -160,6 +167,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             editor_sound::editor_record,
             editor_sound::editor_stop_recording,
             editor_sound::editor_play_take,
+            sound::music,
+            sound::switch_music,
             songbook::songbook,
             songbook::switch_songbook,
             songbook::new_songbook_pin,
@@ -178,6 +187,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             displays::stop_watching_game,
             displays::set_video_hole,
             displays::video_stats,
+            displays::preview_video,
+            displays::song_drift,
             history::song_numbers,
             history::sessions,
             history::start_session,
@@ -195,6 +206,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         .events(collect_events![
             desktop::LibraryChanged,
             desktop::Notice,
+            desktop::NotCalibrated,
             commands::Scanning,
             engine::EngineChanged,
             party::PartyChanged,
@@ -204,10 +216,13 @@ fn specta_builder() -> Builder<tauri::Wry> {
             audio::AudioChanged,
             player::PlayerCardChanged,
             player::PreviewChanged,
+            sound::MusicChanged,
             songbook::SongbookChanged,
             youtube::YtDlpChanged,
             youtube::SongFailed,
             system::QuitAsked,
+            diagnostics::Fault,
+            diagnostics::AreYouThere,
             history::SongNumbers,
             history::SessionsChanged,
         ])
@@ -238,12 +253,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let data = option("--data-dir");
     let check = Check { folder: option("--check"), part: option("--check-part").map(|part| part.display().to_string()) };
+    // For a check that hangs: it must not leave its engine running
+    let (tell_app, told_app) = mpsc::channel::<AppHandle>();
     if let Some(folder) = &check.folder {
         std::fs::create_dir_all(folder)?;
         let seconds = option("--check-seconds").and_then(|s| s.to_str()?.parse().ok()).unwrap_or(CHECK_SECONDS);
         thread::spawn(move || {
             thread::sleep(Duration::from_secs(seconds));
             eprintln!("[check] {seconds} s are over, closing. A screen that is off draws nothing: is it on?");
+            let (tell_end, told_end) = mpsc::channel();
+            thread::spawn(move || {
+                told_app.try_iter().for_each(|app| commands::stop_everything(&app));
+                let _ = tell_end.send(());
+            });
+            let _ = told_end.recv_timeout(CHECK_CLEANS_UP_WITHIN);
             std::process::exit(3);
         });
     }
@@ -259,8 +282,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None if check.is_on() => Site::Nowhere,
         None => Site::Usdb,
     };
-    log_file::start(&paths.logs);
-    log::info!("Ultimate Karaoke {}, data in {}", env!("CARGO_PKG_VERSION"), paths.data.display());
+    let faults = diagnostics::start(&paths.logs);
+    let system = sysinfo::System::long_os_version().unwrap_or_else(|_| std::env::consts::OS.into());
+    log::info!("Ultimate Karaoke {} on {system}, data in {}", env!("CARGO_PKG_VERSION"), paths.data.display());
 
     let mut builder = tauri::Builder::default();
     // Two apps on one data folder would overwrite each other's settings. A folder of its own is for tests.
@@ -292,6 +316,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             specta.mount_events(app)?;
             let quiet = check.is_on();
             app.manage(check);
+            diagnostics::watch(app.handle(), faults);
+            let _ = tell_app.send(app.handle().clone());
             open(app.handle(), paths, site, ultrastar_dj, quiet)?;
             Ok(())
         })

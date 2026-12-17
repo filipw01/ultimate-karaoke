@@ -30,6 +30,15 @@
   height: 36px;
 }
 
+/* On for the guests or the singers, also while its panel is closed */
+.sidebar button.live {
+  color: var(--go);
+}
+
+.sidebar button.single {
+  color: light-dark(#e8710a, #ffa24c);
+}
+
 .sidebar button:last-child {
   margin-top: auto;
 }

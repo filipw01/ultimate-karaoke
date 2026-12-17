@@ -75,7 +75,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
 
   // --- The rest of the languages, on the fullest screens ---
   click('[data-do="add"]');
-  for (const code of ["pl", "de", "ja", "th"]) {
+  for (const code of ["pl"]) {
     await chooseLanguage(code);
     flush();
     expect(`${code} has every text`, language() === code && !document.body.textContent.includes("⟦"));

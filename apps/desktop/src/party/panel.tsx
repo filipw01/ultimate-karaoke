@@ -3,15 +3,17 @@ import { attempt, tip } from "../app-state";
 import { type Guest, type PartySong, type QueueEntry, type Singer, commands } from "../bindings";
 import { select } from "../library/state";
 import { t } from "../texts";
+import { Toggle } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
 import { placeAt } from "./singers";
-import { activePlayers, load, loadNext, openWho, party } from "./state";
+import { activePlayers, load, loadNext, music, openWho, party } from "./state";
 import { PlayerChoice, PlayerMark } from "./who";
 
 /** Beside the library in DJ mode: the players, what guests ask for, and what comes next. */
 export function PartyPanel() {
   return (
     <>
+      <Music />
       <Players />
       <Requests />
       <Queue />
@@ -57,6 +59,25 @@ function SingersButton(props: { singers: readonly Singer[]; disabled?: boolean; 
         {(singer) => <PlayerMark id={singer().playerId} voice={isDuet() ? singer().voice : undefined} />}
       </For>
     </button>
+  );
+}
+
+// --- The music between the songs ---
+
+function Music() {
+  const track = () => [music()?.song?.title, music()?.song?.artist].filter(Boolean).join(" — ");
+  return (
+    <Show when={music()}>
+      {(music) => (
+        <section class="music">
+          <div class="setting">
+            <span class="label">{t("dj.background_music")}</span>
+            <Toggle label={t("dj.background_music")} on={music().isEnabled} change={(on) => void attempt(commands.switchMusic(on))} />
+          </div>
+          <Show when={track()}><p class="small muted ellipsis" title={tip(track())}>{track()}</p></Show>
+        </section>
+      )}
+    </Show>
   );
 }
 

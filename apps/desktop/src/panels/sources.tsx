@@ -22,6 +22,7 @@ export function SourcesPanel() {
               <Toggle
                 label={source().label}
                 on={source().enabled}
+                tip={tip(t("sources.off_folder_s_songs"))}
                 change={(enabled) => void attempt(commands.setSourceEnabled(source().id, enabled))}
               />
             </div>

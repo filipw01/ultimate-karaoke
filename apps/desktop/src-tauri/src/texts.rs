@@ -1,4 +1,4 @@
-//! The 13 language files (`languages/`), built into the app together with those of the editor and of the DJ's panels
+//! English and Polish (`languages/`), built into the app together with those of the editor and of the DJ's panels
 //! (`packages/*/languages`). The page gets the whole table of its language; the crates below (song checks, drive messages)
 //! look texts up here.
 
@@ -23,22 +23,8 @@ macro_rules! language {
     };
 }
 
-/// Code, the language's own name, and its files: the app's, the editor's, the panels'. English first, then as in Ultrastar DJ.
-const LANGUAGES: [(&str, &str, [&str; 3]); 13] = [
-    language!("en", "English"),
-    language!("de", "Deutsch"),
-    language!("fr", "Français"),
-    language!("it", "Italiano"),
-    language!("es", "Español"),
-    language!("pt", "Português"),
-    language!("pl", "Polski"),
-    language!("zh", "中文"),
-    language!("ja", "日本語"),
-    language!("ko", "한국어"),
-    language!("th", "ไทย"),
-    language!("ru", "Русский"),
-    language!("hi", "हिन्दी"),
-];
+/// Code, the language's own name, and its files: the app's, the editor's, the panels'. English first.
+const LANGUAGES: [(&str, &str, [&str; 3]); 2] = [language!("en", "English"), language!("pl", "Polski")];
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct Language {
@@ -57,11 +43,12 @@ pub struct Texts {
     pub texts: HashMap<String, String>,
 }
 
-/// The language to use: the chosen one, else the system's ("pt-BR" is "pt"), else English.
+/// The language to use: the chosen one, or English where the app no longer has it; before a choice the system's ("pl-PL" is
+/// "pl"), else English.
 pub fn pick(chosen: Option<&str>, system: &str) -> &'static str {
     let known = |code: &str| LANGUAGES.iter().map(|(c, ..)| *c).find(|c| *c == code);
-    let of_system = system.split(['-', '_', '.']).next().unwrap_or_default().to_lowercase();
-    chosen.and_then(known).or_else(|| known(&of_system)).unwrap_or("en")
+    let of_system = || system.split(['-', '_', '.']).next().unwrap_or_default().to_lowercase();
+    chosen.map_or_else(|| known(&of_system()), known).unwrap_or("en")
 }
 
 pub fn table(language: &str) -> Texts {
@@ -90,25 +77,24 @@ fn read(language: &str) -> HashMap<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use uk_core::localization::placeholders_match;
 
     use super::*;
 
     #[test]
     fn the_chosen_language_then_the_systems_then_english() {
-        assert_eq!(pick(Some("pl"), "de-AT"), "pl");
-        assert_eq!(pick(None, "de-AT"), "de");
-        assert_eq!(pick(None, "pt_BR.UTF-8"), "pt");
-        assert_eq!(pick(Some("xx"), "nl"), "en");
+        assert_eq!(pick(Some("en"), "pl-PL"), "en");
+        assert_eq!(pick(None, "pl-PL"), "pl");
+        assert_eq!(pick(None, "pl_PL.UTF-8"), "pl");
+        assert_eq!(pick(None, "nl"), "en");
+        assert_eq!(pick(Some("de"), "pl-PL"), "en", "chosen when the app had more languages");
     }
 
     #[test]
     fn a_missing_translation_shows_in_english() {
-        let german = table("de").texts;
-        assert_eq!(german["theme.Dark"], "Dunkel");
-        assert!(table("en").texts.keys().all(|key| german.contains_key(key)));
+        let polish = table("pl").texts;
+        assert_eq!(polish["theme.Dark"], "Ciemny");
+        assert!(table("en").texts.keys().all(|key| polish.contains_key(key)));
     }
 
     /// What Ultrastar DJ's own test asks of its files.
@@ -123,27 +109,6 @@ mod tests {
         }
     }
 
-    const OURS: [&str; 18] = [
-        "add.",
-        "app.",
-        "column.status",
-        "creator.",
-        "editor.",
-        "engine.",
-        "fix.",
-        "import.",
-        "mic.in_use",
-        "mic.refused",
-        "mic.shared",
-        "mic.taken",
-        "mode.",
-        "party.",
-        "recorder.",
-        "set.",
-        "setup.",
-        "step.",
-    ];
-
     #[test]
     fn one_key_never_means_two_texts() {
         let [app, editor, panels] = LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
@@ -152,14 +117,10 @@ mod tests {
         assert!(panels.iter().all(|(key, text)| app.get(key).is_none_or(|of_the_app| of_the_app == text)));
     }
 
-    /// Texts this app added: in every language, so that none is forgotten.
     #[test]
-    fn our_own_texts_are_translated_everywhere() {
-        for (code, ..) in LANGUAGES {
-            let texts: BTreeMap<_, _> = read(code).into_iter().collect();
-            for key in read("en").keys().filter(|k| OURS.iter().any(|p| k.starts_with(p))) {
-                assert!(texts.get(key).is_some_and(|t| !t.trim().is_empty()), "{code}: {key}");
-            }
-        }
+    fn every_text_is_there_in_polish() {
+        let polish = read("pl");
+        let missing: Vec<_> = read("en").into_keys().filter(|key| polish.get(key).is_none_or(|t| t.trim().is_empty())).collect();
+        assert!(missing.is_empty(), "{missing:?}");
     }
 }

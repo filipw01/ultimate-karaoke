@@ -1,18 +1,13 @@
-import { For, Show, createSignal } from "solid-js";
+import { Show, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { attempt, changeSettings, chooseLanguage, info, say, settings } from "../app-state";
-import { type Difficulty, type NoteBarStyle, commands } from "../bindings";
+import { attempt, changeSettings, chooseLanguage, info, say, setAboutOpen, settings, tip } from "../app-state";
+import { type NoteBarStyle, commands } from "../bindings";
 import { quit } from "../creator/editor";
 import { setImportOpen } from "../creator/old-projects";
-import { isSinging } from "../party/state";
-import { type TextKey, language, t } from "../texts";
+import { language, t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { Panel } from "./panel";
 import { YouTube } from "./youtube";
-
-const DIFFICULTIES: Record<Difficulty, TextKey> = {
-  Easy: "settings.difficulty_easy_hint", Medium: "settings.difficulty_medium_hint", Hard: "settings.difficulty_hard_hint",
-};
 
 /** A name, what it is about, and what is set. */
 function Setting(props: { name: string; about?: string; children: JSX.Element }) {
@@ -59,33 +54,18 @@ export function SettingsPanel() {
       <YouTube />
       <Backup />
       <Logs />
-      <p class="muted small">Ultimate Karaoke {info()?.version}</p>
+      <button type="button" class="about-button muted small" data-do="about" title={tip(t("about.title"))} onClick={() => setAboutOpen(true)}>
+        Ultimate Karaoke {info()?.version}
+      </button>
     </Panel>
   );
 }
 
-/** How it is scored, and how the displays look once there are some. */
+/** How the displays look once there are some. */
 function Game() {
   const styles = () => (["White", "Black"] as const).map((value) => ({ value, label: t(`note_bar.${value}`) }));
   return (
     <section class="card">
-      <span>{t("settings.difficulty")}</span>
-      <div class="segments" role="radiogroup" aria-label={t("settings.difficulty")}>
-        <For each={Object.keys(DIFFICULTIES) as Difficulty[]}>
-          {(difficulty) => (
-            <button
-              type="button"
-              data-difficulty={difficulty}
-              aria-pressed={settings().difficulty === difficulty ? "true" : "false"}
-              disabled={isSinging()}
-              onClick={() => void changeSettings({ difficulty })}
-            >
-              {t(`difficulty.${difficulty}`)}
-            </button>
-          )}
-        </For>
-      </div>
-      <p class="muted small">{t(isSinging() ? "settings.difficulty_locked" : DIFFICULTIES[settings().difficulty])}</p>
       <Setting name={t("settings.note_bar_style")} about={t("settings.background_note_bars_displays")}>
         <Dropdown width="120px" options={styles()} value={settings().noteBarStyle} change={(style) => void changeSettings({ noteBarStyle: style as NoteBarStyle })} />
       </Setting>
@@ -134,6 +114,8 @@ function Backup() {
 }
 
 function Logs() {
+  const [crashes, setCrashes] = createSignal(0);
+  onSettled(() => void attempt(commands.countCrashReports()).then((count) => setCrashes(count ?? 0)));
   return (
     <section class="card">
       <span>{t("settings.logs_data")}</span>
@@ -144,7 +126,15 @@ function Logs() {
         <button type="button" class="button" title={t("settings.settings_song_library_cache")} onClick={() => void attempt(commands.openDataFolder())}>
           {t("settings.app_data")}
         </button>
+        <Show when={crashes()}>
+          {(count) => (
+            <button type="button" class="button" title={t("settings.macos_wrote_these_when")} onClick={() => void attempt(commands.showNewestCrashReport())}>
+              {count() === 1 ? t("settings.crash_report_one") : t("settings.crash_reports", count())}
+            </button>
+          )}
+        </Show>
       </div>
+      <p class="muted small">{t("app.log_contents")}</p>
     </section>
   );
 }

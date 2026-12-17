@@ -4,9 +4,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+use specta::Type;
 use tauri::{AppHandle, Manager};
+use tauri_specta::Event;
 use uk_app::editor_audio::fetch_from_engine;
-use uk_app::playback::{Media, Music, Playback};
+use uk_app::playback::{Media, Music, MusicView, Playback};
 use uk_app::{Parts, Show};
 use uk_audio::port_audio::PortAudioBackend;
 use uk_core::songs::Song;
@@ -14,7 +17,7 @@ use uk_core::songs::source_availability::not_connected;
 use uk_media::mpv::MpvPlayerFactory;
 use uk_media::youtube::YouTubeResolver;
 
-use crate::commands::Answer;
+use crate::commands::{Answer, away, told};
 use crate::desktop::{Desktop, lock};
 use crate::youtube::YouTube;
 use crate::{displays, on_news};
@@ -120,6 +123,27 @@ fn songs_for_music(app: &AppHandle) -> Vec<Song> {
     let songs = desktop.library.songs();
     let may_play = |song: &&Song| !marked.contains(&song.id) && desktop.library.is_available(&song.source_id);
     songs.iter().filter(may_play).cloned().collect()
+}
+
+/// The music between the songs. Another song, none, or switched on or off.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct MusicChanged(pub MusicView);
+
+/// None: the app runs without sound.
+#[tauri::command]
+pub async fn music(app: AppHandle) -> Answer<Option<MusicView>> {
+    away(app, |app, _| sound(app).ok().map(|sound| sound.music.view())).await
+}
+
+#[tauri::command]
+pub async fn switch_music(app: AppHandle, on: bool) -> Answer<()> {
+    away(app, move |app, desktop| set_music(desktop, &sound(app)?, on)).await?
+}
+
+/// Also after a restart.
+pub fn set_music(desktop: &Desktop, sound: &Sound, on: bool) -> Answer<()> {
+    sound.music.set_enabled(on);
+    told(desktop.change_document(|document| document.disable_background_music = !on))
 }
 
 /// The clock all times of the messages are on. The page asks some twenty times and takes the quickest answer.

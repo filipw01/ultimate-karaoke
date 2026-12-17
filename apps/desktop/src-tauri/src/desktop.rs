@@ -23,7 +23,7 @@ use crate::engine::EngineControl;
 use crate::history::Books;
 use crate::library_view::{Column, LibraryQuery, LibraryView, MarkRules, Numbers, QueryResult, SongRows};
 use crate::loading::Failures;
-use crate::mirrors::{Difficulty, NoteBarStyle};
+use crate::mirrors::NoteBarStyle;
 use crate::party::Party;
 use crate::songbook;
 use crate::sound::sound;
@@ -44,6 +44,8 @@ pub struct Desktop {
     pub paths: AppPaths,
     /// Its data folder, where there is one.
     pub ultrastar_dj: Option<PathBuf>,
+    /// A backup took the place of the settings at this start.
+    pub restored: bool,
     pub engine: EngineControl,
     /// One scan the DJ asked for at a time; true stops it.
     pub scanning: AtomicBool,
@@ -76,6 +78,13 @@ pub struct Notice {
     pub detail: String,
 }
 
+/// A warning with a button that opens Audio Input.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct NotCalibrated {
+    pub title: String,
+    pub detail: String,
+}
+
 /// The settings the interface knows so far. The document has more; they stay as they are.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -85,7 +94,6 @@ pub struct Settings {
     pub columns: Vec<Column>,
     pub show_broken: bool,
     pub show_blacklisted: bool,
-    pub difficulty: Difficulty,
     pub note_bar_style: NoteBarStyle,
     /// Faint lines behind the notes on the displays.
     pub grid_lines: bool,
@@ -100,7 +108,6 @@ impl Settings {
             columns: document.columns().into_iter().map(Column::of).collect(),
             show_broken: document.show_broken_songs,
             show_blacklisted: !document.hide_blacklisted_songs,
-            difficulty: document.difficulty.into(),
             note_bar_style: document.note_bar_style.into(),
             grid_lines: !document.hide_grid_lines,
             reduce_effects: document.reduce_effects,
@@ -113,7 +120,6 @@ impl Settings {
         document.set_columns(&self.columns.iter().filter_map(|c| c.optional()).collect::<Vec<_>>());
         document.show_broken_songs = self.show_broken;
         document.hide_blacklisted_songs = !self.show_blacklisted;
-        document.difficulty = self.difficulty.into();
         document.note_bar_style = self.note_bar_style.into();
         document.hide_grid_lines = !self.grid_lines;
         document.reduce_effects = self.reduce_effects;
@@ -151,7 +157,9 @@ impl Desktop {
         site: Site,
         ultrastar_dj: Option<PathBuf>,
     ) -> Result<Self, StoreError> {
-        let is_first_start = prepare_settings(&paths.settings, ultrastar_dj.as_deref());
+        let Start { is_first, has_restored } = prepare_settings(&paths.settings, ultrastar_dj.as_deref());
+        // Taking over Ultrastar DJ's settings goes the same way
+        let is_backup = std::fs::remove_file(paths.cache.join(TAKEN_OVER)).is_err();
         let store = JsonSettingsStore::new(&paths.settings);
         let database = Arc::new(Database::open(&paths.library_database())?);
         let catalog: Arc<dyn UsdbCatalog> = Arc::new(SqliteUsdbCatalog::new(database.clone()));
@@ -170,13 +178,14 @@ impl Desktop {
         usdb.set_favourites(marks.favourite_ids().iter().map(String::as_str));
         Ok(Self {
             usdb,
-            books: Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first_start))?,
+            books: Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first))?,
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
             party: Mutex::new(open_party(&store, &library.songs())),
             told_singers: Mutex::default(),
             told_singing: Mutex::new(false),
             paths,
             ultrastar_dj,
+            restored: has_restored && is_backup,
             document: Mutex::new(AppDocument::load(&store)),
             marks: Mutex::new(marks),
             view: Mutex::default(),
@@ -291,22 +300,31 @@ impl Desktop {
     }
 }
 
+/// In the cache folder: what waits for the next start are Ultrastar DJ's settings, no backup.
+pub const TAKEN_OVER: &str = "taken-over";
+
+struct Start {
+    is_first: bool,
+    has_restored: bool,
+}
+
 /// Before anything reads the settings: a backup the DJ chose to restore comes first, and the first start of all takes over
-/// what Ultrastar DJ has. Neither may keep the app from starting. True: it is the first start.
-fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) -> bool {
-    match settings_backup::apply_pending(folder) {
+/// what Ultrastar DJ has. Neither may keep the app from starting.
+fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) -> Start {
+    let restored = settings_backup::apply_pending(folder);
+    match &restored {
         Ok(0) => {}
         Ok(count) => log::info!("{count} settings documents restored from a backup"),
         Err(e) => log::warn!("The backup could not be restored: {e}"),
     }
-    let is_first_start = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_none());
-    if let Some(dj) = ultrastar_dj.filter(|_| is_first_start) {
+    let is_first = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_none());
+    if let Some(dj) = ultrastar_dj.filter(|_| is_first) {
         match import_ultrastar_dj(dj, folder) {
             Ok(import) => log::info!("From Ultrastar DJ: {:?}, unreadable: {:?}", import.imported, import.unreadable),
             Err(e) => log::warn!("Ultrastar DJ's settings could not be taken over: {e}"),
         }
     }
-    is_first_start
+    Start { is_first, has_restored: restored.is_ok_and(|count| count > 0) }
 }
 
 /// Waits for whoever has it; a panic elsewhere must not end the party.
@@ -376,12 +394,15 @@ fn library_changed(app: &AppHandle) {
     }
 }
 
-pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail, .. }: uk_app::Notice) {
+pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail, action }: uk_app::Notice) {
     let kind = match kind {
         uk_app::NoticeKind::Info => NoticeKind::Info,
         uk_app::NoticeKind::Warning => NoticeKind::Warning,
     };
-    send(app, Notice { kind, title, detail });
+    match action {
+        Some(uk_app::NoticeAction::Calibrate) => send(app, NotCalibrated { title, detail }),
+        None => send(app, Notice { kind, title, detail }),
+    }
 }
 
 pub fn send(app: &AppHandle, event: impl Event + Clone + Serialize) {

@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { changeSettings, settings } from "../app-state";
+import { changeSettings, settings, tip } from "../app-state";
 import { OPTIONAL_COLUMNS, toggled } from "../library/columns";
 import { showMarked } from "../library/state";
 import { t } from "../texts";
@@ -47,6 +47,7 @@ export function LayoutPanel() {
           <Toggle
             label={t("layout.show_blacklisted_songs")}
             on={settings().showBlacklisted}
+            tip={tip(t("layout.show_blacklisted_tip"))}
             change={(showBlacklisted) => void showMarked({ showBlacklisted }, changeSettings)}
           />
         </div>

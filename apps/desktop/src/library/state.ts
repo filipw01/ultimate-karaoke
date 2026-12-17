@@ -125,7 +125,6 @@ export async function startLibrary() {
   // A song that moved takes its numbers along
   await events.libraryChanged.listen(() => void attempt(Promise.all([loadMarks(), loadSources(), loadNumbers(), ask()])));
   await events.songNumbers.listen(({ payload }) => numbersChanged(payload as SongNumbers));
-  await events.notice.listen(({ payload }) => say(payload.kind, payload.title, payload.detail));
   await events.scanning.listen(({ payload }) => setScanning(payload.done ? undefined : payload));
   await attempt(Promise.all([loadMarks(), loadSources(), loadNumbers(), ask()]));
 }

@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_specta::Event;
 use uk_core::songs::{StoreError, UsdbCatalogEntry};
+use uk_core::updates::release_note_lines;
 use uk_store::ScanProgress;
 
 use crate::desktop::{Desktop, Mark, ScanGuard, Settings, send};
@@ -45,6 +46,8 @@ pub struct AppInfo {
     /// False until the DJ chose one: the page then uses the system's.
     pub language_chosen: bool,
     pub settings: Settings,
+    /// A backup took the place of the settings at this start.
+    pub restored: bool,
     /// Ultrastar DJ has settings here that can be taken over.
     pub has_ultrastar_dj: bool,
     /// What the computer has, if it says so.
@@ -60,10 +63,24 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
         languages: texts::languages(),
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
+        restored: desktop.restored,
         has_ultrastar_dj: desktop.ultrastar_dj.is_some(),
         memory_gb: memory_gb(),
         check: check.is_on().then(|| check.part.clone().unwrap_or_else(|| "library".into())),
     }
+}
+
+/// What this version brought, from CHANGELOG.md. In English, as the notes of a release are.
+#[tauri::command]
+pub fn whats_new() -> Vec<String> {
+    notes_of(include_str!("../../CHANGELOG.md"), env!("CARGO_PKG_VERSION"))
+}
+
+/// The part under `## <version>`, up to the next version.
+fn notes_of(changelog: &str, version: &str) -> Vec<String> {
+    let mut versions = changelog.split("\n## ").skip(1);
+    let notes = versions.find_map(|part| part.split_once('\n').filter(|(title, _)| title.split(' ').next() == Some(version)));
+    notes.map(|(_, notes)| release_note_lines(notes)).unwrap_or_default()
 }
 
 /// `--memory-gb <n>`: as if it was another computer, for a check.
@@ -99,7 +116,6 @@ pub fn save_settings(app: AppHandle, desktop: State<Desktop>, settings: Settings
     told(desktop.save_settings(&settings))?;
     if let Ok(sound) = sound(&app) {
         let document = desktop.document();
-        sound.show.set_difficulty(document.difficulty);
         sound.show.stage.set_settings(document.screen_settings());
     }
     Ok(())
@@ -312,5 +328,19 @@ pub fn stop_everything(app: &AppHandle) {
         desktop.closing.store(true, Ordering::Relaxed);
         desktop.stop_scan.store(true, Ordering::Relaxed);
         desktop.engine.stop_with_app();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn about_has_the_notes_of_this_version_only() {
+        let changelog = "# What's new\n\nFor people.\n\n## 0.2.0 (soon)\n\n- **New**\n\n## 0.1.0\n\n- First\n- Second\n";
+        assert_eq!(notes_of(changelog, "0.2.0"), ["New"]);
+        assert_eq!(notes_of(changelog, "0.1.0"), ["First", "Second"]);
+        assert!(notes_of(changelog, "0.1").is_empty());
+        assert!(!whats_new().is_empty(), "CHANGELOG.md has a part for this version");
     }
 }

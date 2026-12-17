@@ -79,6 +79,7 @@
   color: var(--on-surface-variant);
 }
 
+.music,
 .players,
 .requests {
   display: grid;

@@ -4,7 +4,7 @@ import type { Option } from "../library/filters";
 import { number } from "../texts";
 import { Icon } from "./icon";
 
-export function Toggle(props: { on: boolean; label: string; change: (on: boolean) => void }) {
+export function Toggle(props: { on: boolean; label: string; tip?: string | undefined; change: (on: boolean) => void }) {
   return (
     <button
       type="button"
@@ -12,6 +12,7 @@ export function Toggle(props: { on: boolean; label: string; change: (on: boolean
       class="toggle"
       aria-checked={props.on ? "true" : "false"}
       aria-label={props.label}
+      title={props.tip}
       onClick={() => props.change(!props.on)}
     />
   );
