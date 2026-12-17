@@ -124,7 +124,7 @@ what it has to answer. Then, once per app:
 `run` gets only commands that the moment allows (`songbook/dj.rs` has checked them), already in range.
 
 `previews_folder` is for the phones' clips (up to 200 MB, the longest unused go first); it belongs to the cache. `youtube()` is the resolver of
-the stage: a video that was looked up for a song costs a phone nothing. Phones ask YouTube only a few times an hour, and
+the stage: a video that was looked up for a song costs a phone nothing. Phones cause at most about 40 lookups an hour, and
 never while a song is loading for the stage.
 
 ## History and ratings
