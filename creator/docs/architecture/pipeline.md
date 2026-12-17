@@ -124,6 +124,34 @@ The body of a retry, everything optional:
 - Pasted lyrics: `{"settings": {"lyrics": {"source": "text", "text": "…"}}}`, `"hyphenated": true` when the text
   already has its syllables split.
 
+### Memory of the loaded models
+
+A model is loaded on first use and stays loaded, so the next song starts faster. `services/model_memory.py` keeps the
+list and gives the memory back on request.
+
+| Request | Does |
+|---|---|
+| `GET /api/memory` | `{resident_mb, loaded, working}`: what the engine holds (Linux only, else `null`), the kinds of models loaded, whether the queue is processing a song |
+| `POST /api/memory/release` | Drops all loaded models; the next step that needs one loads it again. Returns `{waiting, released: [{model, mb}], resident_mb: {before, after}}`. While the queue works it only answers `waiting: true` and does it when the queue stops (with a pause: after the running step) |
+
+`--unload-idle-minutes n` does the same by itself after n minutes without use. Off by default.
+
+Measured 2026-12-17 on Linux, 16 cores, with one song of three minutes (MB resident, Demucs not included: it is a
+process of its own, about 1.5 GB, and gone after its step):
+
+| | MB |
+|---|---|
+| Engine just started | 78 |
+| Idle after one song | 4300–4600 |
+| Idle after one song with Whisper's lyrics, nothing released before | about 10300 |
+| After a release | 450; 990 once Whisper was used |
+| After a restart (0.6 s in all) | 78 |
+
+What the next song pays for it: after a release its tempo step takes as long as before and the models are loaded in
+their steps (the aligner about 2 s); after a restart the libraries are loaded again too, about 3 s more in all. So an
+idle engine is better restarted, and a release is for one that has to stay: a restart ends a pause and cuts open
+requests. Only Linux returns freed memory to the system on request (`malloc_trim`); Windows and macOS weren't measured.
+
 ## Stages
 
 ### 1. Vocal separation

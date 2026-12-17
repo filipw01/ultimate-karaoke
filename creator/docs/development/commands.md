@@ -36,6 +36,9 @@ A second engine next to the installed app, with its own port and data folder (se
 
 `/api/health` says which engine answers: its `pid` and `data_dir`. Two engines must not share a data folder.
 
+`--unload-idle-minutes 10` gives the memory of the loaded models back after ten minutes without use (off by default, see
+[Memory of the loaded models](../architecture/pipeline.md#memory-of-the-loaded-models)).
+
 `--browser` also serves the built UI (`frontend/dist`) on that port.
 
 ---

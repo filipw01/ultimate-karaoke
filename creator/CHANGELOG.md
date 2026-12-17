@@ -29,6 +29,7 @@ All notable changes to Ultrastar Creator Tool. Newest first.
   YouTube** opens it in the browser, also when it can't be played in the app
 
 ### 🐞 Fixes
+- WhisperX's voice detection no longer reports each use to its maker (pyannote): it sent the length of the song
 - Opening a library song or saving the settings no longer rewrites the file of a song nobody edited, and a library song's own audio, artwork
   and video are never replaced: before, they were encoded again from the project's copies
 - A library song is saved in the folder it was opened from, also when that isn't inside the Songs folder; a finished
