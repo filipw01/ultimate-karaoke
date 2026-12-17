@@ -50,3 +50,10 @@ def user_data_dir() -> Path:
             return Path(os.environ.get('APPDATA', str(Path.home()))) / APP_ID
         return Path.home() / "Library" / "Application Support" / APP_ID
     return Path(__file__).resolve().parents[1]
+
+
+def debug_dir() -> Path:
+    """Where the traces for debugging go: beside the code as before, or with `--data-dir` into its downloads."""
+    folder = (DATA_DIR or Path(__file__).resolve().parents[1]) / "downloads"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder

@@ -631,7 +631,9 @@ def _dump_alignment_debug(word_groups: list, matches: list, whisper_words: list,
     # Write alongside backend.log so there is one place to look for all debug files.
     # Installed app (frozen): %LOCALAPPDATA%\com.ultrastar.creator\logs\
     # Dev mode (unfrozen):    backend/downloads/
-    if getattr(sys, 'frozen', False):
+    # With --data-dir:        its downloads/
+    from utils import app_paths
+    if getattr(sys, 'frozen', False) and app_paths.DATA_DIR is None:
         _localappdata = os.environ.get("LOCALAPPDATA", "")
         if _localappdata:
             debug_dir = os.path.join(_localappdata, "com.ultrastar.creator", "logs")
@@ -639,7 +641,7 @@ def _dump_alignment_debug(word_groups: list, matches: list, whisper_words: list,
             import tempfile
             debug_dir = os.path.join(tempfile.gettempdir(), "ultrastar_creator_debug")
     else:
-        debug_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "downloads")
+        debug_dir = app_paths.debug_dir()
     os.makedirs(debug_dir, exist_ok=True)
     debug_path = os.path.join(debug_dir, f"alignment_whisper_debug_{phase}.txt")
     

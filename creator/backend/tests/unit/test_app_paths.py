@@ -42,3 +42,26 @@ def test_server_options_choose_port_and_data_folder(monkeypatch, tmp_path):
 def test_only_the_server_reads_its_options():
     assert app_paths._is_server_start("/app/backend/main.py")
     assert not app_paths._is_server_start("/venv/bin/pytest")
+
+
+def test_debug_files_go_to_the_data_folder_when_one_is_given(monkeypatch, tmp_path):
+    from services import alignment, alignment_whisper
+    beside_the_code = app_paths.Path(app_paths.__file__).resolve().parents[1] / "downloads"
+    assert app_paths.debug_dir() == beside_the_code   # as before
+    before = sorted(beside_the_code.iterdir()) if beside_the_code.is_dir() else None
+    monkeypatch.setattr(app_paths, "DATA_DIR", tmp_path / "data")
+    for frozen in (False, True):
+        monkeypatch.setattr(sys, "frozen", frozen, raising=False)
+        alignment._write_alignment_debug([{"syllable": "la", "start": 0, "end": 1, "confidence": 1}], "energy")
+        alignment_whisper._dump_alignment_debug([], [], [], "end")
+        folder = tmp_path / "data" / "downloads"
+        assert {path.name for path in folder.iterdir()} == {"alignment_debug.txt", "alignment_whisper_debug_end.txt"}
+        for path in folder.iterdir():
+            path.unlink()
+    assert (sorted(beside_the_code.iterdir()) if beside_the_code.is_dir() else None) == before
+
+
+def test_main_writes_nothing_beside_the_code():
+    import re
+    source = (app_paths.Path(app_paths.__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+    assert not re.findall(r"__file__\), *['\"]downloads", source)

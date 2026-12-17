@@ -43,8 +43,9 @@ def align_lyrics_to_audio(
 
 def _write_alignment_debug(results: list, method: str):
     """Write alignment results to a debug file for tracing."""
-    debug_path = os.path.join(os.path.dirname(__file__), '..', 'downloads', 'alignment_debug.txt')
+    from utils.app_paths import debug_dir
     try:
+        debug_path = debug_dir() / 'alignment_debug.txt'
         with open(debug_path, 'w') as f:
             f.write(f"ALIGNMENT DEBUG TRACE (method={method})\n")
             f.write(f"{'='*70}\n")

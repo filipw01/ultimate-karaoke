@@ -75,7 +75,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import BROWSER_MODE, PORT, user_data_dir
+from utils.app_paths import BROWSER_MODE, PORT, debug_dir as app_debug_dir, user_data_dir
 from utils.error_handler import (
     global_exception_handler,
     service_exception_handler,
@@ -4002,8 +4002,8 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         save_session(session_id)
         
         # Debug output
-        debug_dir = os.path.join(os.path.dirname(__file__), 'downloads')
         try:
+            debug_dir = app_debug_dir()
             debug_path = os.path.join(debug_dir, 'whisper_words.txt')
             with open(debug_path, 'w') as f:
                 f.write(f"WHISPERX WORD TIMESTAMPS ({len(all_words)} words, {len(all_chars)} chars)\n{'='*60}\n\n")
@@ -4085,8 +4085,8 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         save_session(session_id)
         
         # Debug output
-        debug_dir = os.path.join(os.path.dirname(__file__), 'downloads')
         try:
+            debug_dir = app_debug_dir()
             debug_path = os.path.join(debug_dir, 'whisper_words.txt')
             with open(debug_path, 'w') as f:
                 f.write(f"WHISPER (fallback) WORD TIMESTAMPS ({len(all_words)} words)\n{'='*60}\n\n")
