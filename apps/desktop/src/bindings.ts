@@ -1251,7 +1251,7 @@ export type PlayerCard_Serialize = {
 	duet: Duet_Serialize | null,
 };
 
-/**  `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its settings. */
+/**  `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its commands. */
 export type PlayerDifficulty = "Easy" | "Medium" | "Hard";
 
 /**  The panels call these while a knob is dragged; `change` names the knob. */
