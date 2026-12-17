@@ -22,9 +22,9 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 | DJ's project | C# lines | State |
 |---|--:|---|
 | `Core` | 3,700 | ✔ all 58 files, all 296 tests |
-| `Infrastructure` | 1,700 | ✔ but `YtDlpUpdater` |
+| `Infrastructure` | 1,700 | ✔ all files |
 | `Audio` | 1,700 | ✔ all files, all 39 tests |
-| `Media` | 3,000 | ◐ written and in test (media), not committed. One file is missing: the system's default output |
+| `Media` | 3,000 | ✔ all files and tests. Open: the system's default output on Windows and macOS |
 | `App/Services` | 6,000 | ◐ The library, USDB, marks and loading work; playback, displays, outputs and microphones are in work or open |
 | `App/ViewModels`, `Views`, `Controls` | 9,200 + XAML | ◐ The library and three panels exist as Solid pages; the DJ's card, queue, preview, players, outputs, displays and songbook panels do not |
 
@@ -37,9 +37,7 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 | The single-screen mode | `DjWindow` (the game over the window), `DisplayService` | The display windows |
 | Background music | `BackgroundMusicService.cs` | `uk-media`'s third channel. New in DJ, not committed there |
 | Updates of the app, "What's new" | `UpdateService.cs`, `AboutWindow` | Phase 7. The notes' parser is ported |
-| yt-dlp: version, hint, update | `YtDlpService.cs`, `YtDlpUpdater.cs` | `uk-http`. Not optional: YouTube breaks an old yt-dlp within weeks (spike S1) |
-| Thumbnails from YouTube | `ThumbnailService.cs` | `uk-http` |
-| The system's default output by name | `SystemDefaultOutput.cs` | For "System default (Speakers)" and for the mixer to choose the same device as mpv |
+| The system's default output by name, on Windows and macOS | `SystemDefaultOutput.cs` | For "System default (Speakers)" and for the mixer to choose the same device as mpv. Linux has it |
 | The DJ's screens: Game Player card, queue and requests, preview player, players, outputs, displays, songbook, USDB account | The view models below | Their Rust halves; the app has the commands for queue, requests and USDB |
 
 ## Which state of Ultrastar DJ is the reference (open question O3)
@@ -163,7 +161,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ |
 | `Usdb/SqliteUsdbCatalog.cs` | `uk-store/usdb_catalog.rs` | ✔ |
 | `Usdb/UsdbClient.cs`, `UsdbHtml.cs` | `uk-usdb/client.rs`, `html.rs` | ✔ |
-| `YtDlpUpdater.cs` | – | ○ |
+| `YtDlpUpdater.cs` | `uk-youtube/updater.rs` | ✔ One real update on each system is still to be tried |
 
 ## `Audio` → `crates/uk-audio`
 
@@ -177,27 +175,26 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 
 ## `Media` → `crates/uk-media`
 
-Everything here is the media thread's, in test and not committed yet, so `◐` although the port is written. 91 tests; DJ's
-52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
+The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
 
 | C# | Here | State |
 |---|---|---|
-| `IMediaPlayer.cs`, `MediaTypes.cs` | `player.rs`, `types.rs` | ◐ |
-| `MediaChannel.cs` | `channel.rs` | ◐ |
-| `MediaPlan.cs` | `plan.rs` | ◐ |
-| `MediaGameClock.cs`, `ClockFollower.cs` | `clock.rs`, `follower.rs` | ◐ |
-| `FrameBuffer.cs`, `FrameBus.cs` | `frames.rs` | ◐ One pool that windows read without a copy |
-| `MpvPlayer.cs`, `MpvPlayerFactory.cs` | `mpv/player.rs`, `mpv/stream.rs`, `mpv/mod.rs` | ◐ |
-| `Native/CLocale.cs`, `LibMpv.cs`, `NativeLibraryLoader.cs` | `mpv/api.rs` | ◐ |
-| `OutputKinds.cs` | `outputs.rs` | ◐ PipeWire before PulseAudio, on purpose (spike S1) |
-| `PlaybackError.cs` | `playback_error.rs` | ◐ |
+| `IMediaPlayer.cs`, `MediaTypes.cs` | `player.rs`, `types.rs` | ✔ |
+| `MediaChannel.cs` | `channel.rs` | ✔ |
+| `MediaPlan.cs` | `plan.rs` | ✔ |
+| `MediaGameClock.cs`, `ClockFollower.cs` | `clock.rs`, `follower.rs` | ✔ |
+| `FrameBuffer.cs`, `FrameBus.cs` | `frames.rs` | ✔ One pool that windows read without a copy |
+| `MpvPlayer.cs`, `MpvPlayerFactory.cs` | `mpv/player.rs`, `mpv/stream.rs`, `mpv/mod.rs` | ✔ |
+| `Native/CLocale.cs`, `LibMpv.cs`, `NativeLibraryLoader.cs` | `mpv/api.rs` | ✔ |
+| `OutputKinds.cs` | `outputs.rs` | ✔ PipeWire before PulseAudio, on purpose (spike S1) |
+| `PlaybackError.cs` | `playback_error.rs` | ✔ |
 | `StreamRetry.cs` | `youtube/reader.rs` | ≠ YouTube is read in pieces; a refused address is looked up again in the middle of a song |
-| `YouTubeStreams.cs` | `youtube/streams.rs`, `youtube/resolver.rs` | ◐ |
-| `SystemDefaultOutput.cs` | – | ○ |
+| `YouTubeStreams.cs` | `youtube/streams.rs`, `youtube/resolver.rs` | ✔ |
+| `SystemDefaultOutput.cs` | `outputs.rs` | ◐ Linux; on Windows and macOS it is not read yet |
 
 ## `App/Services`
 
-"App" is `apps/desktop/src-tauri/src`; `uk-app` is being started by the audio thread and is not in the repository yet.
+"App" is `apps/desktop/src-tauri/src`, `uk-app` is `crates/uk-app/src`.
 
 | C# | Here | State |
 |---|---|---|
@@ -215,15 +212,15 @@ Everything here is the media thread's, in test and not committed yet, so `◐` a
 | `OutputsService.cs` | `uk-app` | ◐ audio: outputs' settings and latency; that a pulled device is replaced and comes back is `uk-core`'s rule (`output_presence`) |
 | `PlaybackService.cs` | `uk-core/screens/` (countdown, rounds, scoring, speed round), app `party.rs`, `stage.rs` (states, loading) | ◐ The middle is missing: media, microphones and screens driven together |
 | `PlayersService.cs` | App `party.rs` (who sings), `uk-app` (microphones and settings) | ◐ app, audio |
-| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ◐ core: written and tested, waits for `uk-app`; then app wires it in |
+| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ◐ core: written and tested; app wires it in |
 | `SongImages.cs` | App `details.rs` (`picture://`) | ✔ app. Pictures on this computer; see thumbnails |
 | `SongMarksService.cs` | App `desktop.rs` | ✔ app |
 | `SongResolver.cs` | App `loading.rs` | ✔ app |
 | `SyncTestService.cs` | `uk-audio/monitor`, the flash in `@uk/game-view` | ◐ audio: calibration in `uk-app`; `GameScreens` sends `syncTest` |
-| `ThumbnailService.cs` | – | ○ |
+| `ThumbnailService.cs` | `uk-youtube/thumbnails.rs` | ◐ core: written and tested; the app shows none of them yet |
 | `UpdateService.cs` | – | ○ Phase 7: Tauri's updater |
 | `UsdbService.cs`, `UsdbTextDownloader.cs`, `UsdbTextStore.cs` | `uk-usdb/service.rs`, `text_downloader.rs`, `text_store.rs`; app `usdb.rs` | ✔ core, app. No page yet |
-| `YtDlpService.cs` | – | ○ |
+| `YtDlpService.cs` | `uk-youtube/yt_dlp.rs`, `errors.rs` | ◐ core: written and tested; app: wiring and the settings page |
 
 ## The screens: `App/ViewModels`, `Views`, `Controls`
 
