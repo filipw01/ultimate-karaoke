@@ -5,8 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use uk_core::game::Difficulty;
 use uk_core::settings::SettingsStore;
-use uk_store::documents::{Document, SourcesDocument, UsdbDocument};
+use uk_store::documents::{Document, PlayersDocument, SongbookDocument, SourcesDocument, UsdbDocument};
 use uk_store::{DjImport, JsonSettingsStore, import_ultrastar_dj};
 
 use crate::{temp_dir, write};
@@ -45,6 +46,7 @@ fn documents_are_copied_and_ultrastar_djs_stay_as_they_are() {
         imported: vec!["sources", "usdb"],
         kept: vec!["players"],
         unreadable: vec!["marks"],
+        changed: vec!["usdb.fullSyncDone".into()],
         unknown: vec!["sources.sources[0].later".into()],
     };
     assert_eq!(expected, import);
@@ -58,6 +60,45 @@ fn documents_are_copied_and_ultrastar_djs_stay_as_they_are() {
     let mut files: Vec<_> = fs::read_dir(&settings).unwrap().map(|entry| entry.unwrap().file_name()).collect();
     files.sort();
     assert_eq!(vec!["players.json", "sources.json", "usdb.json"], files);
+}
+
+#[test]
+fn its_songbook_keeps_port_and_pin_but_starts_with_the_app_and_stays_on_the_wifi() {
+    let dir = temp_dir();
+    let (data, settings) = (dir.path().join("UltrastarDJ"), dir.path().join("settings"));
+    write(
+        data.join("settings/songbook.json"),
+        r#"{"port":5000,"pinEnabled":true,"pin":"0042","autoStart":false,"requestsClosed":false,"publicLink":true}"#,
+    );
+
+    let import = import_ultrastar_dj(&data, &settings).unwrap();
+
+    let songbook = SongbookDocument::load(&JsonSettingsStore::new(&settings));
+    assert_eq!((5000, true, "0042"), (songbook.port, songbook.pin_enabled, songbook.pin.as_str()));
+    assert_eq!((true, false), (songbook.auto_start, songbook.public_link));
+    assert_eq!(["songbook.autoStart", "songbook.publicLink"], import.changed[..]);
+}
+
+#[test]
+fn its_difficulty_of_all_goes_to_the_players_without_one() {
+    let levels = |players: Option<&str>| {
+        let dir = temp_dir();
+        let (data, settings) = (dir.path().join("UltrastarDJ"), dir.path().join("settings"));
+        write(data.join("settings/app.json"), r#"{"lightTheme":true,"difficulty":"Hard"}"#);
+        if let Some(players) = players {
+            write(data.join("settings/players.json"), players);
+        }
+        let import = import_ultrastar_dj(&data, &settings).unwrap();
+        assert_eq!((vec!["app.difficulty".to_owned()], Vec::<String>::new()), (import.changed, import.unknown));
+        let players = PlayersDocument::load(&JsonSettingsStore::new(&settings)).players;
+        players.iter().map(|player| player.difficulty).collect::<Vec<_>>()
+    };
+    let players = r#"{"players":[{"id":1,"color":"blue"},{"id":2,"color":"red","difficulty":"Medium"},
+        {"id":3,"color":"green"},{"id":4,"color":"yellow"}]}"#;
+
+    let (hard, medium) = (Some(Difficulty::Hard), Some(Difficulty::Medium));
+    assert_eq!(vec![hard, medium, hard, hard], levels(Some(players)));
+    assert_eq!(vec![hard; 4], levels(None), "Ultrastar DJ never saved its players");
 }
 
 #[test]

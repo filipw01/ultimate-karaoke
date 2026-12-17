@@ -8,7 +8,7 @@ use uk_core::songs::StoreError;
 
 use crate::documents::{
     AppDocument, DisplaysDocument, Document, MarksDocument, OutputsDocument, PlayersDocument, SongbookDocument, SourcesDocument,
-    UsdbDocument, UsdbTextsDocument,
+    UsdbDocument, UsdbTextsDocument, old_difficulty,
 };
 use crate::settings_store::{read_document, write_private};
 
@@ -20,6 +20,8 @@ pub struct DjImport {
     pub kept: Vec<&'static str>,
     /// Damaged there; the app begins with its defaults.
     pub unreadable: Vec<&'static str>,
+    /// Settings that begin differently here, for example "songbook.autoStart".
+    pub changed: Vec<String>,
     /// Settings the app does not have, for example "players.players[3].singerName": they come from a newer Ultrastar DJ.
     pub unknown: Vec<String>,
 }
@@ -37,18 +39,47 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     copy::<OutputsDocument>(&from, settings_folder, &mut import)?;
     copy::<DisplaysDocument>(&from, settings_folder, &mut import)?;
     copy::<SourcesDocument>(&from, settings_folder, &mut import)?;
-    copy::<SongbookDocument>(&from, settings_folder, &mut import)?;
+    // As on a new install: it starts with the app, and the public link is the DJ's choice.
+    copy_changed(&from, settings_folder, &mut import, |songbook: SongbookDocument| SongbookDocument {
+        auto_start: true,
+        public_link: false,
+        ..songbook
+    })?;
     copy::<SavedParty>(&from, settings_folder, &mut import)?;
     copy::<MarksDocument>(&from, settings_folder, &mut import)?;
     copy::<UsdbTextsDocument>(&from, settings_folder, &mut import)?;
     copy::<DjMicConfig>(&from, settings_folder, &mut import)?;
     // The catalog is not here yet, so the first sync must fetch all of it.
     copy_changed(&from, settings_folder, &mut import, |usdb: UsdbDocument| UsdbDocument { full_sync_done: false, ..usdb })?;
+    give_difficulty(&from, settings_folder, &mut import)?;
+    if !import.changed.is_empty() {
+        log::info!("Ultrastar DJ's settings that begin differently here: {}", import.changed.join(", "));
+    }
     if !import.unknown.is_empty() {
         log::warn!("Ultrastar DJ's settings that are unknown here and stay behind: {}", import.unknown.join(", "));
     }
 
     Ok(import)
+}
+
+/// The difficulty for everybody, from before each player had their own, becomes that of the players who have none.
+fn give_difficulty(from: &Path, to: &Path, import: &mut DjImport) -> Result<(), StoreError> {
+    import.unknown.retain(|name| name != "app.difficulty");
+    if !import.imported.contains(&AppDocument::NAME) || import.kept.contains(&PlayersDocument::NAME) {
+        return Ok(());
+    }
+
+    let app = read_document::<Value>(&from.join("app.json"))?.unwrap_or_default();
+    let Some(of_all) = old_difficulty(&app) else { return Ok(()) };
+    let file = to.join("players.json");
+    let copied = read_document::<PlayersDocument>(&file)?.filter(|document| !document.players.is_empty());
+    let mut players = copied.unwrap_or_else(PlayersDocument::first_start);
+    if players.give_difficulty(of_all) {
+        write_private(&file, &serde_json::to_vec_pretty(&players)?)?;
+        import.changed.push("app.difficulty".into());
+    }
+
+    Ok(())
 }
 
 fn copy<T: Document>(from: &Path, to: &Path, import: &mut DjImport) -> Result<(), StoreError> {
@@ -79,10 +110,13 @@ fn copy_changed<T: Document>(
     match read() {
         Ok(None) => {}
         Ok(Some((there, document))) => {
+            let as_there = serde_json::to_value(&document)?;
             let here = serde_json::to_value(change(document))?;
             fs::create_dir_all(to)?;
             write_private(&target, &serde_json::to_vec_pretty(&here)?)?;
             import.imported.push(T::NAME);
+            let names = here.as_object().into_iter().flatten().filter(|(name, value)| as_there.get(name) != Some(*value));
+            import.changed.extend(names.map(|(name, _)| format!("{}.{name}", T::NAME)));
             find_unknown(&there, &here, T::NAME, &mut import.unknown);
         }
         Err(e) => {

@@ -10,6 +10,14 @@ fn player_without_own_difficulty_sings_on_the_app_wide_one() {
     assert_eq!(Difficulty::Medium, player.difficulty_or(Difficulty::Medium));
 }
 
+/// Not from C#.
+#[test]
+fn without_one_of_their_own_a_player_sings_on_easy() {
+    assert_eq!(Difficulty::Easy, PlayerConfig::new(1).difficulty());
+    let hard = PlayerConfig { difficulty: Some(Difficulty::Hard), ..PlayerConfig::new(2) };
+    assert_eq!(Difficulty::Hard, hard.difficulty());
+}
+
 #[test]
 fn own_difficulty_wins_over_the_app_wide_one() {
     let player = PlayerConfig { difficulty: Some(Difficulty::Hard), ..PlayerConfig::new(2) };

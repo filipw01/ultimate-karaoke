@@ -184,7 +184,8 @@ fn songbook() {
     );
 
     let first = SongbookDocument::first_start();
-    assert_eq!((4747, false, true), (first.port, first.pin_enabled, first.public_link));
+    assert_eq!((4747, false), (first.port, first.pin_enabled));
+    assert_eq!((true, false), (first.auto_start, first.public_link), "with the app, on the Wi-Fi only");
     // From before the public link: those guests used the Wi-Fi.
     assert!(!serde_json::from_value::<SongbookDocument>(json!({ "port": 4747 })).unwrap().public_link);
 }
@@ -255,6 +256,34 @@ fn players_are_always_four() {
 
     PlayersDocument { players: vec![PlayerConfig::new(1)] }.save(&store).unwrap();
     assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
+}
+
+/// From when there was one for everybody: nobody's changes silently.
+#[test]
+fn the_old_difficulty_of_all_goes_to_the_players_without_one() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    let mut document = PlayersDocument::first_start();
+    document.players[1].difficulty = Some(Difficulty::Hard);
+    document.save(&store).unwrap();
+    write(dir.path().join("app.json"), r#"{"difficulty":"Medium"}"#);
+    let levels = |document: &PlayersDocument| document.players.iter().map(PlayerConfig::difficulty).collect::<Vec<_>>();
+    let expected = [Difficulty::Medium, Difficulty::Hard, Difficulty::Medium, Difficulty::Medium];
+
+    assert_eq!(expected, levels(&PlayersDocument::load(&store))[..]);
+
+    write(dir.path().join("app.json"), r#"{"difficulty":"Hard"}"#);
+    assert_eq!(expected, levels(&PlayersDocument::load(&store))[..], "once, and it is saved");
+}
+
+#[test]
+fn an_old_difficulty_of_all_that_is_the_default_or_unknown_changes_nothing() {
+    for app in [r#"{"difficulty":"Easy"}"#, r#"{"difficulty":"Insane"}"#, "{}"] {
+        let dir = temp_dir();
+        write(dir.path().join("app.json"), app);
+        assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&JsonSettingsStore::new(dir.path())), "{app}");
+        assert!(!dir.path().join("players.json").exists());
+    }
 }
 
 #[test]

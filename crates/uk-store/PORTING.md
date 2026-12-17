@@ -76,6 +76,13 @@ and the guests' ratings. The second reads a copy of DJ's `library.db` (with its 
 leaves the original alone. It can be repeated: what is here already, by the time it began, is not taken twice, and of open
 sessions only one stays open. The songs themselves are scanned again.
 
+Some settings begin differently here; `DjImport::changed` names them, and the log does:
+
+- The songbook keeps its port and PIN, starts with the app and has no public link until the DJ switches it on (D12).
+- The difficulty for everybody becomes that of the players who have none (D13). `PlayersDocument::load` does the same with
+  settings of this app from before.
+- The whole USDB catalog is synced again.
+
 ## How the library follows the folders
 
 One thread per `Library` and one watcher (`notify`) per source that is on and there.

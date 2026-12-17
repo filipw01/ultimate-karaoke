@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacement};
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, PlayerConfig};
@@ -60,7 +61,7 @@ pub struct AppDocument {
     pub hide_blacklisted_songs: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dj_window: Option<WindowPlacement>,
-    /// The interface language's code ("de"); `None` until it was chosen on the first start.
+    /// The interface language's code ("pl"); `None` until it was chosen on the first start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
 }
@@ -210,24 +211,42 @@ impl Document for PlayersDocument {
         Self { players: (1..=PlayerConfig::MAX_PLAYERS).map(PlayerConfig::new).collect() }
     }
 
-    /// Always four players. An old single calibration is moved to its output and the document saved in the new shape.
+    /// Always four players. An old single calibration is moved to its output, the old difficulty of all to the players
+    /// without one, and the document saved in the new shape.
     fn load(settings: &impl SettingsStore) -> Self {
-        let stored = settings.load(Self::NAME, Self::first_start());
-        if stored.players.len() != PlayerConfig::MAX_PLAYERS as usize {
-            return Self::first_start();
+        let mut document = settings.load(Self::NAME, Self::first_start());
+        if document.players.len() != PlayerConfig::MAX_PLAYERS as usize {
+            document = Self::first_start();
         }
 
-        if stored.players.iter().all(|player| player.calibrated_total_ms.is_none()) {
-            return stored;
+        let has_old_calibration = document.players.iter().any(|player| player.calibrated_total_ms.is_some());
+        if has_old_calibration {
+            document.players = document.players.into_iter().map(PlayerConfig::migrated).collect();
+        }
+        let app = settings.load(AppDocument::NAME, Value::Null);
+        let was_given = old_difficulty(&app).is_some_and(|of_all| document.give_difficulty(of_all));
+        if (has_old_calibration || was_given)
+            && let Err(e) = document.save(settings)
+        {
+            log::warn!("The players could not be saved in their new shape: {e}");
         }
 
-        let migrated = Self { players: stored.players.into_iter().map(PlayerConfig::migrated).collect() };
-        if let Err(e) = migrated.save(settings) {
-            log::warn!("The moved calibrations could not be saved: {e}");
-        }
-
-        migrated
+        document
     }
+}
+
+impl PlayersDocument {
+    /// For the players without one of their own. `false`: there are none.
+    pub(crate) fn give_difficulty(&mut self, difficulty: Difficulty) -> bool {
+        let without = self.players.iter_mut().filter(|player| player.difficulty.is_none());
+        without.map(|player| player.difficulty = Some(difficulty)).count() > 0
+    }
+}
+
+/// The one for everybody, which [`AppDocument`] had before each player got their own. `None` too when it is the default.
+pub(crate) fn old_difficulty(app: &Value) -> Option<Difficulty> {
+    let of_all = Difficulty::deserialize(app.get("difficulty")?).ok()?;
+    (of_all != Difficulty::default()).then_some(of_all)
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -367,9 +386,9 @@ impl Default for SongbookDocument {
 impl Document for SongbookDocument {
     const NAME: &str = "songbook";
 
-    /// With the public link: guests' phones need no access to the party's Wi-Fi.
+    /// Guests on the Wi-Fi find it at once. Nothing is on the internet until the DJ wants that.
     fn first_start() -> Self {
-        Self { public_link: true, ..Self::default() }
+        Self { auto_start: true, ..Self::default() }
     }
 }
 
