@@ -68,7 +68,8 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
   makes them pass. Units in names (`gap_ms`, `video_gap_sec`). Nothing in an audio callback allocates, locks or
   logs.
 - Dependency rule for `crates/`: `uk-core` depends on no other crate of ours and does no I/O; the other crates
-  depend on `uk-core` only; only the app wires them together. The app is two parts: `crates/uk-app` (orchestration
+  depend on `uk-core` only (`uk-usdb` and `uk-songbook` also on `uk-store`, for their settings documents, as in
+  DJ's `Infrastructure`); only the app wires them together. The app is two parts: `crates/uk-app` (orchestration
   without Tauri, so it can be tested without a window; it may depend on every `uk-*` crate) and
   `apps/desktop/src-tauri` (windows, commands and events around it).
 - Few dependencies in the interface; exact versions pinned. Solid 2.0 is new: check a library supports it before

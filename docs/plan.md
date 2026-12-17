@@ -236,7 +236,8 @@ ultimate_karaoke/
 ```
 
 The dependency rule of DJ's architecture stays: `uk-core` depends on nothing, the other crates depend on
-`uk-core` only, and only the app wires them together. The app is `uk-app` (orchestration, testable without a
+`uk-core` only (`uk-usdb` and `uk-songbook` also on `uk-store`, where their settings documents are kept, as in
+DJ's `Infrastructure`), and only the app wires them together. The app is `uk-app` (orchestration, testable without a
 window) and `apps/desktop/src-tauri` (windows, commands and events around it).
 
 ### 5.3 The Rust core
