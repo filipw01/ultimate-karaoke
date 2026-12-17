@@ -1,9 +1,14 @@
 # Porting `UltrastarDJ.Core` to `uk-core`
 
-> **Status:** Current · **Last updated:** 2026-12-16
+> **Status:** Current · **Last updated:** 2026-12-17
 
 Source: `src/UltrastarDJ.Core` of Ultrastar DJ as it is on disk, including the uncommitted
 `PlaybackRules.CanPlayBackgroundMusic` and its test. The C# code and its tests are the specification.
+
+**What a round is comes from DJ's branch at `ff2053f`** (a provisional decision, see
+[the port's status](../../docs/port-status.md)): hiding lyrics, the speed round, skipping ahead and the difficulty per
+player. The rest of that branch is not here: ratings, the history, singers' names, MIX above 100 %, keeping the screens
+awake. Of `PlaybackRules.cs` at `ff2053f` only `KeepScreensAwake` and its three tests are missing.
 
 The storage side is in [`uk-store`](../uk-store/PORTING.md).
 
@@ -19,7 +24,7 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Abstractions/IUsdbClient.cs`, `Songs/UsdbCatalogEntry.cs` | `songs/usdb.rs` |
 | `Displays/DisplayConfig.cs`, `DisplayId.cs` | `displays/display_config.rs` |
 | `Displays/SingleScreen.cs`, `WindowPlacement.cs` | `displays/single_screen.rs`, `window_placement.rs` |
-| `Game/*.cs` (10 files) | `game/*.rs`, same names; `score_rules.rs` holds the points out of `PlayerScorer.cs` |
+| `Game/*.cs` (11 files) | `game/*.rs`, same names; `score_rules.rs` holds the points out of `PlayerScorer.cs` |
 | `Localization/Text.cs`, `TextTable.cs` | `localization/text.rs`, `text_table.rs` |
 | `Playback/*.cs` (6 files) | `playback/*.rs`, same names (`IGameClock` is `game_clock.rs`) |
 | `Players/*.cs` (5 files) | `players/*.rs`, same names |
@@ -30,9 +35,9 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Songs/YouTubeId.cs` | `songs/youtube_id.rs` |
 | The other `Songs/*.cs` | `songs/*.rs`, same names |
 | `Timing/LatencyModel.cs`, `OutputKind.cs` | `timing/latency_model.rs` |
-| `Timing/BeatMath.cs`, `SongTimeline.cs` | `timing/beat_math.rs`, `song_timeline.rs` |
+| `Timing/BeatMath.cs`, `SongTimeline.cs`, `SpeedRound.cs` | `timing/beat_math.rs`, `song_timeline.rs`, `speed_round.rs` |
 | `Updates/ReleaseNotes.cs` | `updates.rs` |
-| App: the game half of `Services/PlaybackService.cs` (countdown, tick loop, speed round, timeline), `ViewModels/BeamerViewModel.cs`, `Game/GameScene.cs`'s `Apply` | `screens/game_screens.rs`, `round.rs` |
+| App: the game half of `Services/PlaybackService.cs` (countdown, tick loop, speed round, skipping, timeline), `ViewModels/BeamerViewModel.cs`, `Game/GameScene.cs`'s `Apply` | `screens/game_screens.rs`, `round.rs` |
 | App: `Controls/QrCode.cs` (the matrix) | `screens/qr_code.rs` |
 | – | `screens/messages.rs`: the contract with `packages/game-view` |
 | – | `songs/chart_text.rs`: the text of a chart file, as the engine reads it |
@@ -49,21 +54,23 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Displays/SingleScreenTests.cs` | `displays/single_screen_tests.rs` | 3 | 4 | 3 |  |
 | `Displays/WindowPlacementTests.cs` | `displays/window_placement_tests.rs` | 11 |  | 11 |  |
 | `Game/DuetVoicesTests.cs` | `game/duet_voices_tests.rs` | 12 |  | 12 | 1 |
-| `Game/GameSessionTests.cs` | `game/game_session_tests.rs` | 7 |  | 7 | 2 |
+| `Game/GameSessionTests.cs` | `game/game_session_tests.rs` | 14 | 6 | 14 | 3 |
+| `Game/LyricsMaskTests.cs` | `game/lyrics_mask_tests.rs` | 16 | 32 | 16 | 1 |
 | `Game/PhraseRatingTests.cs` | `game/phrase_rating_tests.rs` | 2 | 14 | 2 |  |
-| `Game/PlayerScorerTests.cs` | `game/player_scorer_tests.rs` | 16 | 6 | 16 |  |
+| `Game/PlayerScorerTests.cs` | `game/player_scorer_tests.rs` | 26 | 10 | 26 |  |
 | `Game/PodiumTests.cs` | `game/podium_tests.rs` | 6 |  | 6 |  |
 | `Game/TimingAndPitchTests.cs` | `game/timing_and_pitch_tests.rs` | 22 | 9 | 22 |  |
 | `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 | 1 |
 | `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
 | `Playback/OutputPresenceTests.cs` | `playback/output_presence_tests.rs` | 5 |  | 5 |  |
-| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 9 | 49 | 9 | 1 |
+| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 13 | 68 | 13 | 1 |
 | `Playback/StageViewTests.cs` | `playback/stage_view_tests.rs` | 3 | 16 | 3 |  |
 | `Players/CalibrationTests.cs` | `players/calibration_tests.rs` | 5 |  | 5 |  |
 | `Players/InputGainScaleTests.cs` | `players/input_gain_scale_tests.rs` | 4 | 14 | 4 |  |
 | `Players/MicActivityTests.cs` | `players/mic_activity_tests.rs` | 2 | 5 | 2 |  |
 | `Players/MicPresenceTests.cs` | `players/mic_presence_tests.rs` | 8 | 5 | 8 |  |
 | `Players/MonitorMuteTests.cs` | `players/monitor_mute_tests.rs` | 3 | 2 | 3 |  |
+| `Players/PlayerDifficultyTests.cs` | `players/player_difficulty_tests.rs` | 4 |  | 4 |  |
 | `Queue/PlaylistTests.cs` | `queue/playlist_tests.rs` | 4 |  | 4 | 1 |
 | `Queue/SavedPartyTests.cs` | `queue/saved_party_tests.rs` | 4 |  | 4 |  |
 | `Sidecars/YtDlpVersionTests.cs` | `yt_dlp_version_tests.rs` | 2 | 7 | 2 |  |
@@ -86,8 +93,9 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
+| `Timing/SpeedRoundTests.cs` | `timing/speed_round_tests.rs` | 16 | 13 | 16 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **42 files** | | **296** | **226** | **296** | **13** |
+| **45 files** | | **353** | **300** | **353** | **15** |
 
 Further tests without a C# original: `screens/` (DJ has no tests for its app layer), `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
 entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and
@@ -122,7 +130,9 @@ by two review agents that had not written the port; what they found is fixed or 
   answers are those of `SongQuery::apply`.
 - **`GameScreens`** is what DJ's `PlaybackService` and the two `BeamerViewModel`s did together, as one object without clock
   or thread. The core counts the 3-2-1, not each display. Every judged beat is kept until the next tick for the view, so
-  none is lost. New is `jump` (DJ cannot seek in a song). What an app does with it is in the next section.
+  none is lost. What an app does with it is in the next section.
+- **Skipping ahead** needs no care for threads: DJ's scorer is read by the game tick while the UI thread jumps, here both go
+  through the same lock, so `skip` corrects score and maximum at once. `GameScreens::skip` is told before the player seeks.
 - **No events.** `Playlist` has a `revision()` instead of `Changed`.
 - **`Option` and `Result` for -1, null and exceptions**: the playlist's active index, unknown players in `GameSession`,
   a song without notes (`NoNotes`).
@@ -149,11 +159,12 @@ One `GameScreens` behind a lock. After every call send what `take_messages` give
 | A display window's view is ready (also after a reload) | `open_display` with `ScreenPlayer::on_display` |
 | It closes | `stop` if a song runs (as DJ), then `close_display` |
 | Players, microphones, names, assignments | `set_players` for each display, `set_singers` with `duet_voices::singers` and `latency_model::mic_delay` |
-| Song loading starts / is ready | `unload`, then `load`, and set the player to speed 1 |
+| Song loading starts / is ready | `unload`, then `load`, and set the player to `speed()` |
 | Home, Get ready, Play from `Score` | Rewind the media first, then `home`, `get_ready`, `play` |
 | Every 16 ms during countdown and song | `advance` with the clock and, per player, the pitch and `mic_activity::level` |
-| → `StartSong` | `set_singers` again (delays are fresh), start microphones and media, then `start` |
-| → `SetSpeed(x)`, or `Some(x)` from `set_speed` / `set_mode` | Set the player's speed |
+| → `StartSong` | `set_singers` again (delays are fresh), start microphones and media at `speed()`, then `start` |
+| → `SetSpeed(x)`, or `Some(x)` from `set_speed` / `set_speed_round` | Set the player's speed |
+| "+10 s", "Skip to lyrics", the progress line dragged forward | `skip(reading, clock + SKIP_STEP_SEC)`, `skip(reading, lyrics_skip_target(reading)?)`, `skip(reading, sec)`; seek the player to what it answers |
 | → `StopSong`, the player's end of file, or Stop | `stop`, then stop media and microphones |
 | First video frame, video gone | `set_has_video` |
 | The songbook starts, stops, gets another address or PIN | `set_songbook` with `SongbookCode::new(guest_url, pin)` |
@@ -161,7 +172,7 @@ One `GameScreens` behind a lock. After every call send what `take_messages` give
 
 ## Kept although odd
 
-- After a speed round the score screen says the speed of its last moment ("Sung at 1.98×").
+- After a speed round the score screen says the speed of its last moment ("Sung at 1.49×").
 - A pass judges only the beat of that moment. If the app does not get to run for longer than a beat, the beats between are
   not judged.
 

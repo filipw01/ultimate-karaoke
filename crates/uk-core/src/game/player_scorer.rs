@@ -38,12 +38,15 @@ pub struct PlayerScorer {
     player_id: i32,
     track: NoteTrack,
     tolerance_semitones: f64,
+    full_max_score: i32,
     max_score: i32,
     score: i32,
     /// Beats with a sung sample, and whether it was right.
     correct_at_beat: HashMap<i32, bool>,
     note_at_beat: HashMap<i32, SungNote>,
     joker: bool,
+    /// Stretches of sung beats the DJ jumped over, each up to its second beat (exclusive).
+    skipped: Vec<(f64, f64)>,
 }
 
 /// What judging a beat needs to know of its note.
@@ -63,14 +66,17 @@ impl PlayerScorer {
                 (n.start_beat..n.end_beat()).map(move |beat| (beat, note))
             })
             .collect();
+        let full_max_score = max_score(&track);
         Self {
             player_id,
             tolerance_semitones: difficulty.tolerance_semitones(),
-            max_score: max_score(&track),
+            full_max_score,
+            max_score: full_max_score,
             score: 0,
             correct_at_beat: HashMap::new(),
             note_at_beat,
             joker: false,
+            skipped: Vec::new(),
             track,
         }
     }
@@ -87,23 +93,35 @@ impl PlayerScorer {
         self.score
     }
 
+    /// The most this player can score in the song: all of it, less what the DJ jumped over ([`skip`](Self::skip)).
     pub fn max_score(&self) -> i32 {
         self.max_score
     }
 
+    /// The mic carried a voice during at least one sung beat, right or wrong.
+    pub fn has_sung(&self) -> bool {
+        !self.correct_at_beat.is_empty()
+    }
+
+    /// The DJ jumped over at least one scorable beat of this player's notes.
+    pub fn has_skipped_notes(&self) -> bool {
+        self.max_score < self.full_max_score
+    }
+
     /// The most this player could have scored up to `beat` (exclusive): every scorable beat before it, plus the bonus of
     /// every line that ended by then. At or past the last note: [`max_score`](Self::max_score). The score screen shows
-    /// the score as a share of this, so stopping early does not look like a bad performance.
+    /// the score as a share of this, so stopping early does not look like a bad performance. Beats the DJ jumped over were
+    /// never in reach: they and the bonus of a phrase they cut are left out.
     pub fn max_score_until(&self, beat: f64) -> i32 {
         let whole_beat = beat.floor() as i32;
         let mut max = 0;
         for line in &self.track.lines {
-            for n in &line.notes {
-                let beats = whole_beat.saturating_sub(n.start_beat).min(n.length_beats).max(0);
-                max += points_per_beat(n.note_type) * beats;
+            for n in line.notes.iter().filter(|n| n.is_scorable()) {
+                let in_reach = (n.start_beat..n.end_beat().min(whole_beat)).filter(|&b| !self.is_skipped(b)).count();
+                max += points_per_beat(n.note_type) * in_reach as i32;
             }
 
-            if line.notes.iter().any(|n| n.is_scorable()) && f64::from(line.end_beat()) <= beat {
+            if line.notes.iter().any(Note::is_scorable) && !self.is_cut(line) && f64::from(line.end_beat()) <= beat {
                 max += LINE_BONUS_POINTS;
             }
         }
@@ -111,9 +129,33 @@ impl PlayerScorer {
         max
     }
 
+    /// The DJ jumped ahead: this player's sung beats from `from_beat` (as far as their mic had been scored) up to `to_beat`
+    /// (where singing along can start again) are out of reach. A beat wholly inside counts neither in the score nor in the
+    /// maximum, a phrase with such a beat gets no bonus ([`is_cut`](Self::is_cut)), and what the mic delivers for the
+    /// stretch — still the singing from before the jump — is not scored. No forgiven miss carries over.
+    pub fn skip(&mut self, from_beat: f64, to_beat: f64) {
+        if to_beat > from_beat {
+            self.skipped.push((from_beat, to_beat));
+            self.joker = false;
+            self.max_score = self.max_score_until(f64::INFINITY);
+            self.score = self.compute_score();
+        }
+    }
+
+    /// The DJ jumped over a scorable beat of this phrase: it gets no bonus and no rating.
+    pub fn is_cut(&self, line: &LyricLine) -> bool {
+        !self.skipped.is_empty() && scorable_beats(line).any(|beat| self.is_skipped(beat))
+    }
+
+    /// A whole beat inside a stretch: out of reach. A beat the jump started or landed in was partly sung — it counts.
+    fn is_skipped(&self, beat: i32) -> bool {
+        let beat = f64::from(beat);
+        self.skipped.iter().any(|&(from, to)| from <= beat && beat + 1.0 <= to)
+    }
+
     /// Whether every scorable beat of `line` has been sung correctly so far.
     pub fn is_line_perfect(&self, line: &LyricLine) -> bool {
-        let mut beats = line.notes.iter().filter(|n| n.is_scorable()).flat_map(|n| n.start_beat..n.end_beat()).peekable();
+        let mut beats = scorable_beats(line).peekable();
         beats.peek().is_some() && beats.all(|beat| self.is_correct(beat))
     }
 
@@ -149,7 +191,9 @@ impl PlayerScorer {
         let beat = eval_beat.floor() as i32;
         let silent = sung_midi < 0.0;
 
-        let Some(&note) = self.note_at_beat.get(&beat) else {
+        // Inside a jumped-over stretch the mic still delivers the singing from before the jump: a gap, not a note.
+        let is_stale = self.skipped.iter().any(|&(from, to)| (from..to).contains(&eval_beat));
+        let Some(&note) = self.note_at_beat.get(&beat).filter(|_| !is_stale) else {
             // Between notes: nothing to score, the joker survives (vibrato dips are within notes anyway).
             return PitchTick {
                 player_id: self.player_id,
@@ -207,26 +251,23 @@ impl PlayerScorer {
     }
 
     fn compute_score(&self) -> i32 {
-        let sung: i32 = self
-            .track
-            .all_notes()
-            .filter(|n| n.is_scorable())
-            .map(|n| points_per_beat(n.note_type) * self.correct_beats(n))
-            .sum();
-        let perfect_lines = self.track.lines.iter().filter(|l| self.is_line_perfect(l)).count();
+        // A beat scored just before the jump was known does not stay in the score.
+        let in_reach = |n: &Note| (n.start_beat..n.end_beat()).filter(|&b| self.is_correct(b) && !self.is_skipped(b)).count();
+        let sung: i32 = self.track.all_notes().map(|n| points_per_beat(n.note_type) * in_reach(n) as i32).sum();
+        let perfect_lines = self.track.lines.iter().filter(|l| self.is_line_perfect(l) && !self.is_cut(l)).count();
         sung + LINE_BONUS_POINTS * perfect_lines as i32
     }
 
-    /// The song was moved back: what was sung from `beat` on does not count any more.
-    pub fn forget_from(&mut self, beat: i32) {
-        self.correct_at_beat.retain(|&b, _| b < beat);
-        self.joker = false;
-        self.score = self.compute_score();
-    }
-
+    /// Starts over: nothing sung, nothing skipped.
     pub fn reset(&mut self) {
         self.correct_at_beat.clear();
         self.joker = false;
         self.score = 0;
+        self.skipped.clear();
+        self.max_score = self.full_max_score;
     }
+}
+
+fn scorable_beats(line: &LyricLine) -> impl Iterator<Item = i32> {
+    line.notes.iter().filter(|n| n.is_scorable()).flat_map(|n| n.start_beat..n.end_beat())
 }

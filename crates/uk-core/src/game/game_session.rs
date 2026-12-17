@@ -3,7 +3,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Difficulty, PitchTick, PlaybackMode, PlayerScorer, duet_voices};
+use super::{Difficulty, LyricsHiding, PitchTick, PlayerScorer, duet_voices};
 use crate::songs::{NoteTrack, Song};
 use crate::timing::beat_math;
 
@@ -18,6 +18,8 @@ pub struct GamePlayer {
     pub track_index: i32,
     /// Round-trip mic latency; the sample is matched against the beat this many ms earlier.
     pub mic_delay_ms: f64,
+    /// This singer's own pitch tolerance, fixed for the song.
+    pub difficulty: Difficulty,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,31 +47,48 @@ impl std::error::Error for NoNotes {}
 #[derive(Debug, Clone)]
 pub struct GameSession {
     song: Song,
-    difficulty: Difficulty,
     players: Vec<(GamePlayer, PlayerScorer)>,
     last_beat: i32,
-    /// Live display mode. DJs can change it while the song is playing.
-    pub mode: PlaybackMode,
+    skipped_sec: f64,
+    skipped_notes: bool,
+    /// How much of the lyrics the displays hide. The DJ can change it while the song plays.
+    pub lyrics_hiding: LyricsHiding,
     /// Playback speed (1 = normal, 0.5 = half, to practise). The mic delay is real time: slowed down it covers less of
     /// the song.
     pub speed: f64,
 }
 
 impl GameSession {
-    pub fn new(song: Song, players: &[GamePlayer], difficulty: Difficulty) -> Result<Self, NoNotes> {
+    /// "Skip to the lyrics" lands this long before the next phrase: the lane and the lyrics' lead-in bar show a phrase 3 s
+    /// before it is sung, so the singers see it at once.
+    pub const LYRICS_LEAD_SEC: f64 = 3.0;
+
+    /// "Skip to the lyrics" is offered only when it saves this much — a long intro or break, not a breath.
+    pub const MIN_LYRICS_SKIP_SEC: f64 = 5.0;
+
+    pub fn new(song: Song, players: &[GamePlayer]) -> Result<Self, NoNotes> {
         let tracks = song.notes.as_deref().filter(|t| !t.is_empty()).ok_or(NoNotes)?;
         let last_beat = tracks.iter().map(|t| t.lines.last().map_or(0, |l| l.end_beat())).max().unwrap_or(0);
-        let players =
-            players.iter().map(|&p| (p, PlayerScorer::new(p.player_id, sung_track(tracks, p.track_index), difficulty))).collect();
-        Ok(Self { song, difficulty, players, last_beat, mode: PlaybackMode::Normal, speed: 1.0 })
+        let scorer = |p: &GamePlayer| PlayerScorer::new(p.player_id, sung_track(tracks, p.track_index), p.difficulty);
+        let players = players.iter().map(|p| (*p, scorer(p))).collect();
+        Ok(Self {
+            song,
+            players,
+            last_beat,
+            skipped_sec: 0.0,
+            skipped_notes: false,
+            lyrics_hiding: LyricsHiding::None,
+            speed: 1.0,
+        })
     }
 
     pub fn song(&self) -> &Song {
         &self.song
     }
 
-    pub fn difficulty(&self) -> Difficulty {
-        self.difficulty
+    /// The difficulty this player sings the song on (the score screen names it).
+    pub fn difficulty_of(&self, player_id: i32) -> Option<Difficulty> {
+        self.player(player_id).map(|(player, _)| player.difficulty)
     }
 
     pub fn player_ids(&self) -> impl Iterator<Item = i32> {
@@ -101,12 +120,71 @@ impl GameSession {
             .collect()
     }
 
-    /// The song was moved to `position_sec`: forgets what each player sang from there on.
-    pub fn forget_from(&mut self, position_sec: f64) {
-        let beat = self.beat_at(position_sec);
-        for (player, scorer) in &mut self.players {
-            scorer.forget_from((beat - mic_delay_beats(player, self.song.bpm, self.speed)).floor() as i32);
+    /// The DJ jumped ahead. What lies between is out of reach for each player: neither scored nor counted in their
+    /// maximum.
+    ///
+    /// - `from_position_sec`: the display time when it happened (each player's mic had been scored up to their
+    ///   [`sung_beat_at`](Self::sung_beat_at) it).
+    /// - `to_position_sec`: where the music went on — the first moment the singers hear again.
+    pub fn skip(&mut self, from_position_sec: f64, to_position_sec: f64) {
+        let (from_beat, to_beat) = (self.beat_at(from_position_sec), self.beat_at(to_position_sec));
+        if to_position_sec > from_position_sec {
+            self.skipped_sec += to_position_sec - from_position_sec;
+            let mut notes = self.song.notes.iter().flatten().flat_map(NoteTrack::all_notes);
+            self.skipped_notes |= notes.any(|n| f64::from(n.start_beat) < to_beat && f64::from(n.end_beat()) > from_beat);
         }
+
+        for (player, scorer) in &mut self.players {
+            scorer.skip(from_beat - mic_delay_beats(player, self.song.bpm, self.speed), to_beat);
+        }
+    }
+
+    /// Seconds of the song the DJ jumped over: not sung, so not to be counted as sung.
+    pub fn skipped_sec(&self) -> f64 {
+        self.skipped_sec
+    }
+
+    /// A jump went over notes of the song (any voice, sung or not): then it was not
+    /// [`sung_through`](crate::playback::sung_through). Jumping over an intro or a break does not count.
+    pub fn skipped_notes(&self) -> bool {
+        self.skipped_notes
+    }
+
+    /// The DJ jumped over notes of at least one player (the score screen says those do not count).
+    pub fn has_skipped_notes(&self) -> bool {
+        self.players.iter().any(|(_, scorer)| scorer.has_skipped_notes())
+    }
+
+    /// Where "Skip to the lyrics" goes from display time `position_sec`: [`LYRICS_LEAD_SEC`](Self::LYRICS_LEAD_SEC) before
+    /// the next phrase of a voice being sung (every voice when nobody sings). `None` while a phrase is being sung — until
+    /// each singer's mic has delivered its last note, so a skip never cuts it —, after the last phrase, or when the jump
+    /// would save less than [`MIN_LYRICS_SKIP_SEC`](Self::MIN_LYRICS_SKIP_SEC).
+    pub fn lyrics_skip_target(&self, position_sec: f64) -> Option<f64> {
+        let beat = self.beat_at(position_sec);
+        // Each sung voice with how far its singer's mic has been scored.
+        let mut voices: Vec<(&NoteTrack, f64)> = self
+            .players
+            .iter()
+            .map(|(p, scorer)| (scorer.track(), beat - mic_delay_beats(p, self.song.bpm, self.speed)))
+            .collect();
+        if voices.is_empty() {
+            voices = self.song.notes.iter().flatten().map(|track| (track, beat)).collect();
+        }
+
+        let next_beats: Vec<f64> = voices
+            .iter()
+            .filter_map(|(track, sung_beat)| {
+                track.lines.iter().find(|l| !l.notes.is_empty() && f64::from(l.end_beat()) > *sung_beat)
+            })
+            .map(|line| f64::from(line.first_note_beat()))
+            .collect();
+        if next_beats.iter().any(|&next| next <= beat) {
+            return None;
+        }
+
+        let next = next_beats.into_iter().reduce(f64::min)?;
+        let target = beat_math::seconds_at(next, self.song.bpm, self.song.gap_ms) - Self::LYRICS_LEAD_SEC;
+        (target - position_sec >= Self::MIN_LYRICS_SKIP_SEC).then_some(target)
     }
 
     /// The beat a player's mic is singing at `position_sec`: the song beat minus that player's mic delay (USDX's

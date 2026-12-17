@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use uk_core::game::PlaybackMode;
+use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::screens::*;
@@ -49,8 +49,11 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                 lanes: vec![Lane { player: anna(), voice: 0, mic_delay_ms: 140.0 }],
             }),
         ),
-        ("ModeMessage", GameMessage::Mode(ModeMessage { mode: PlaybackMode::FirstWord })),
-        ("StageMessage", GameMessage::Stage(StageMessage { state: PlaybackState::Countdown, countdown: 3, has_video: false })),
+        ("LyricsMessage", GameMessage::Lyrics(LyricsMessage { hiding: LyricsHiding::LastWord })),
+        (
+            "StageMessage",
+            GameMessage::Stage(StageMessage { state: PlaybackState::Countdown, countdown: 3, speed_drop: 0, has_video: false }),
+        ),
         (
             "TickMessage",
             GameMessage::Tick(TickMessage {
@@ -72,8 +75,15 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
             "ScoreMessage",
             GameMessage::Score(ScoreMessage {
                 at_core_sec: 900.0,
-                rows: vec![ScoreRow { player: anna(), score: 5000, possible_score: 6000, place: 1 }],
+                rows: vec![ScoreRow {
+                    player: anna(),
+                    difficulty: Difficulty::Easy,
+                    score: 5000,
+                    possible_score: 6000,
+                    place: 1,
+                }],
                 stopped_at_sec: None,
+                skipped_notes: false,
                 speed: 1.0,
             }),
         ),

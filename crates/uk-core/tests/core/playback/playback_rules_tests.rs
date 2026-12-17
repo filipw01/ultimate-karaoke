@@ -1,5 +1,5 @@
-use uk_core::playback::PlayButton;
 use uk_core::playback::PlaybackState::{self, *};
+use uk_core::playback::{PlayButton, skip_target, sung_through};
 
 #[track_caller]
 fn assert_rule(rule: impl Fn(PlaybackState) -> bool, rows: &[(PlaybackState, bool)]) {
@@ -130,4 +130,55 @@ fn transitions_are_those_of_the_diagram() {
     assert_eq!(None, Loaded.after(Play, false));
     assert_eq!(None, Loaded.after(GetReady, false));
     assert_eq!(Some(Score), Playing.after(Stop, false)); // the last beamer closed
+}
+
+#[test]
+fn can_skip() {
+    assert_rule(
+        PlaybackState::can_skip,
+        &[
+            (Playing, true),
+            (Paused, true),
+            (Countdown, false), // nothing plays yet
+            (Loaded, false),
+            (Preview, false),
+            (Score, false),
+            (Idle, false),
+        ],
+    );
+}
+
+#[test]
+fn skip_target_forward_only() {
+    assert_eq!(Some(40.0), skip_target(30.0, 40.0, 200.0)); // +10 s
+    assert_eq!(Some(200.0), skip_target(195.0, 205.0, 200.0)); // past the end: to the end, the song finishes
+    assert_eq!(None, skip_target(30.0, 30.5, 200.0)); // a slip on the progress line
+    assert_eq!(None, skip_target(30.0, 20.0, 200.0)); // never backwards: notes already scored would be sung again
+    assert_eq!(None, skip_target(200.0, 210.0, 200.0)); // already at the end
+    assert_eq!(None, skip_target(30.0, f64::NAN, 200.0)); // not in C#
+}
+
+#[test]
+fn sung_through_to_the_end_of_the_media_or_the_last_note() {
+    const LAST_NOTE_END_SEC: f64 = 180.0;
+    for (before, reached_end, position_sec, expected) in [
+        (Playing, true, 100.0, true),  // reached #END or the end of the media
+        (Playing, true, 50.0, true),   // a media shorter than its notes still ended by itself
+        (Playing, false, 181.5, true), // the DJ stopped during the outro, after the last note
+        (Paused, false, 180.0, true),
+        (Playing, false, 90.0, false), // broken off in the middle
+        (Paused, false, 120.0, false),
+        (Countdown, false, 0.0, false), // stopped before it started
+    ] {
+        assert_eq!(
+            expected,
+            sung_through(before, reached_end, position_sec, LAST_NOTE_END_SEC, false),
+            "{before:?} {position_sec}"
+        );
+    }
+}
+
+#[test]
+fn sung_through_not_when_the_dj_jumped_over_notes() {
+    assert!(!sung_through(Playing, true, 200.0, 180.0, true));
 }

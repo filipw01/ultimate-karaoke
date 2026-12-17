@@ -1,7 +1,6 @@
 use serde_json::{Value, json};
-use uk_core::game::PlaybackMode;
 use uk_core::playback::PlaybackState;
-use uk_songbook::DjCommand;
+use uk_songbook::{DjCommand, DjTime};
 
 use crate::app::{App, USDB, ids};
 
@@ -167,7 +166,7 @@ async fn knobs_that_do_nothing_now_say_so() {
     let speed = json!({ "action": "speed", "value": 1.5 });
     assert!(app.dj(vocals.clone()).await.is_err() && app.dj(instrumental.clone()).await.is_err(), "no separate tracks");
     app.dj(speed.clone()).await.unwrap();
-    app.host.party(|party| (party.controls.has_track_mix, party.controls.mode) = (true, PlaybackMode::SpeedRound));
+    app.host.party(|party| (party.controls.has_track_mix, party.controls.is_speed_round) = (true, true));
     app.dj(vocals).await.unwrap();
     app.dj(instrumental).await.unwrap();
     assert_eq!(Err("Speed Round controls the speed.".to_owned()), app.dj(speed).await);
@@ -176,6 +175,37 @@ async fn knobs_that_do_nothing_now_say_so() {
     app.dj(json!({ "action": "mic-mute", "playerId": 2, "muted": true })).await.unwrap();
     assert!(app.dj(json!({ "action": "mic-gain", "playerId": 3, "value": 0.5 })).await.is_err());
     assert!(app.dj(json!({ "action": "mic-mute", "playerId": 3, "muted": true })).await.is_err());
+}
+
+#[tokio::test]
+async fn skipping_ahead_needs_a_song_and_to_the_lyrics_something_to_skip() {
+    let app = App::started().await;
+    let skips =
+        [json!({ "action": "skip-forward" }), json!({ "action": "seek", "value": 60 }), json!({ "action": "skip-lyrics" })];
+    for skip in &skips {
+        assert_eq!(Err("Nothing to skip right now".to_owned()), app.dj(skip.clone()).await);
+    }
+
+    let time = DjTime { position_sec: 5.0, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: false };
+    app.host.party(|party| party.controls.time = Some(time));
+    app.dj(skips[0].clone()).await.unwrap();
+    app.dj(skips[1].clone()).await.unwrap();
+    assert!(app.dj(skips[2].clone()).await.is_err());
+    app.host.party(|party| party.controls.time = Some(DjTime { can_skip_to_lyrics: true, ..time }));
+    app.dj(skips[2].clone()).await.unwrap();
+    assert_eq!([DjCommand::SkipForward, DjCommand::SkipTo(60.0), DjCommand::SkipToLyrics], app.host.ran()[..]);
+}
+
+#[tokio::test]
+async fn a_singers_difficulty_is_fixed_while_they_sing() {
+    let app = App::started().await;
+    let set = |id: i32| json!({ "action": "difficulty", "playerId": id, "difficulty": "Hard" });
+    app.dj(set(2)).await.unwrap();
+    assert!(app.dj(set(3)).await.is_err(), "there is no player 3");
+
+    app.host.party(|party| party.playback = PlaybackState::Countdown);
+    let refused = app.dj(set(2)).await.unwrap_err();
+    assert!(refused.starts_with("Locked while a song runs"), "{refused}");
 }
 
 #[tokio::test]

@@ -1,6 +1,5 @@
 //! The DJ's phone: what it shows of the queue and the requests, and which taps count.
 
-use uk_core::game::PlaybackMode;
 use uk_core::localization::text;
 use uk_core::songs::Song;
 use uk_songbook::{DjCommand, DjRefused, DjSong, DjState};
@@ -103,12 +102,15 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: DjCommand) -> Result<
             players_changed(now.is_duet && !singing && ids.all(|id| player(id).is_some_and(|player| player.selected)))?;
         }
         DjCommand::SetSpeed(_) => {
-            let is_free = now.mode != PlaybackMode::SpeedRound;
-            allow(is_free, "dj.speed_round_controls_speed", "Speed Round controls the speed.")?;
+            allow(!now.is_speed_round, "dj.speed_round_controls_speed", "Speed Round controls the speed.")?;
         }
-        DjCommand::SetMode(_) | DjCommand::SetGameGain(_) => {}
+        DjCommand::SetLyricsHiding(_) | DjCommand::SetSpeedRound(_) | DjCommand::SetGameGain(_) => {}
         DjCommand::SetVocalsGain(_) => allow(now.has_track_mix, "dj.vocals", "Vocals")?,
         DjCommand::SetInstrumentalGain(_) => allow(now.has_track_mix, "dj.instrumental", "Instrumental")?,
+        DjCommand::SetDifficulty { player_id, .. } => {
+            allow(!singing, "difficulty.locked", "Locked while a song runs — applies from the next song")?;
+            allow(player(player_id).is_some(), "difficulty.tip", "How exactly the pitch must match")?;
+        }
         DjCommand::SetMicGain { player_id, .. } => {
             allow(player(player_id).is_some(), "game_player.mix_knob", "Mix knob")?;
         }
@@ -119,6 +121,8 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: DjCommand) -> Result<
         DjCommand::Pause => allow(now.can_pause, "game_player.pause", "Pause")?,
         DjCommand::Resume => allow(now.can_resume, "game_player.resume", "Resume")?,
         DjCommand::Stop => allow(now.can_stop, "game_player.stop_show_scores", "Stop — show the scores")?,
+        DjCommand::SkipForward | DjCommand::SkipTo(_) => skip(now.time.is_some())?,
+        DjCommand::SkipToLyrics => skip(now.time.is_some_and(|time| time.can_skip_to_lyrics))?,
         DjCommand::CancelLoad => allow(now.can_cancel_load, "player.cancel_loading", "Stop loading")?,
         DjCommand::Home => allow(now.can_home, "game_player.status_ready", "Ready")?,
         DjCommand::Preview => allow(now.can_preview, "game_player.show_get_ready_screen", "Show the get-ready screen")?,
@@ -128,6 +132,10 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: DjCommand) -> Result<
 
 fn allow(is_allowed: bool, key: &str, english: &str) -> Result<(), DjRefused> {
     if is_allowed { Ok(()) } else { Err(refused(key, english)) }
+}
+
+fn skip(is_allowed: bool) -> Result<(), DjRefused> {
+    allow(is_allowed, "game_player.skip_not_now", "Nothing to skip right now")
 }
 
 fn refused(key: &str, english: &str) -> DjRefused {

@@ -9,6 +9,7 @@ mod displays {
 mod game {
     mod duet_voices_tests;
     mod game_session_tests;
+    mod lyrics_mask_tests;
     mod phrase_rating_tests;
     mod player_scorer_tests;
     mod podium_tests;
@@ -29,6 +30,7 @@ mod players {
     mod mic_activity_tests;
     mod mic_presence_tests;
     mod monitor_mute_tests;
+    mod player_difficulty_tests;
 }
 mod queue {
     mod playlist_tests;
@@ -65,6 +67,7 @@ mod songs {
 mod timing {
     mod latency_model_tests;
     mod song_timeline_tests;
+    mod speed_round_tests;
 }
 mod updates {
     mod release_notes_tests;

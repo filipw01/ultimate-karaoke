@@ -49,7 +49,7 @@ field names of the page. Errors are texts for the user in their language.
   `Party` has its own copy and saves it (`stage.rs::change_party`): both would overwrite each other. Take the players from
   `desk.players()` on `Event::PlayersChanged`, and let `set_player_active` call `desk.set_active`.
 - **The playback state belongs to `show.stage`.** `Party` keeps the queue, who sings, and loading; its `transport` and
-  `set_mode` become the calls below, and `is_singing` is `stage.view().state.can_stop()`.
+  `set_mode` become the calls below (`set_lyrics_hiding`, `set_speed_round`), and `is_singing` is `stage.view().state.can_stop()`.
 
 ## Events
 
@@ -91,7 +91,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
 | Single-screen mode, look, songbook, difficulty | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook`, `set_difficulty` |
 | Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
-| The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `seek(sec)`, `set_mode`, `set_speed`. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
+| The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |
 | First video frame, video gone | `stage.set_has_video` |
 

@@ -9,13 +9,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use uk_core::displays::DisplayId;
-use uk_core::game::{Difficulty, PlaybackMode, Singer};
+use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::players::PlayerConfig;
 use uk_core::screens::{
-    ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, ScreenPlayer, ScreenSettings, SongbookCode,
-    SyncTest,
+    ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, SKIP_STEP_SEC, ScreenPlayer, ScreenSettings,
+    SongbookCode, SyncTest,
 };
 use uk_core::songs::Song;
 use uk_core::timing::SongTimeline;
@@ -39,8 +39,14 @@ pub struct StageView {
     /// Higher is newer.
     pub revision: u32,
     pub state: PlaybackState,
-    pub mode: PlaybackMode,
+    pub lyrics_hiding: LyricsHiding,
+    /// It sets the speed itself.
+    pub speed_round: bool,
+    /// 3, 2, 1 before the speed round's speed drops back, else 0: the displays show it big.
+    pub speed_drop: i32,
     pub speed: f64,
+    /// A long intro or break lies ahead: [`skip_to_lyrics`](Stage::skip_to_lyrics) has somewhere to go.
+    pub can_skip_to_lyrics: bool,
     pub any_display_open: bool,
     /// The song is being rewound: Play has to wait.
     pub busy: bool,
@@ -157,7 +163,7 @@ impl Stage {
             running: reading.running,
             timeline,
         });
-        StageView { position, ..state.view() }
+        StageView { position, ..state.view(reading) }
     }
 
     // ── Displays ────────────────────────────────────────────────────────
@@ -277,7 +283,7 @@ impl Stage {
                 }
                 Ok(true) => {}
             }
-            player.set_speed(1.0);
+            player.set_speed(state.screens.speed());
             state.player = Some(player);
             state.refresh_players(&*inner.mics);
             Ok(())
@@ -293,7 +299,7 @@ impl Stage {
         });
     }
 
-    /// How strict the next song is judged.
+    /// How strict the next song is judged for players who have no difficulty of their own.
     pub fn set_difficulty(&self, difficulty: Difficulty) {
         self.inner.change(|_, state| state.difficulty = difficulty);
     }
@@ -385,22 +391,44 @@ impl Stage {
         });
     }
 
-    /// To another place, in game time. What was sung from there on does not count any more.
-    pub fn seek(&self, sec: f64) {
-        self.inner.change(|inner, state| {
-            if let Some(player) = state.player.clone().filter(|_| state.is_singing()) {
-                player.seek(sec);
-                // The player needs a moment until its clock says so.
-                let reading = ClockReading { clock_sec: sec, ..inner.reading(state) };
-                state.screens.jump(reading);
-                state.say(StageEvent::Changed);
-            }
-        });
+    /// Ahead to this game time, playing or paused: never back, at most to the end. What is jumped over counts for nobody.
+    /// False: not now, or less than a second ahead.
+    pub fn skip_to(&self, sec: f64) -> bool {
+        self.skip(|_, _| Some(sec))
     }
 
-    pub fn set_mode(&self, mode: PlaybackMode) {
+    /// "+10 s".
+    pub fn skip_forward(&self) -> bool {
+        self.skip(|_, reading| Some(reading.clock_sec + SKIP_STEP_SEC))
+    }
+
+    /// To just before the next lyrics. False when there is no long intro or break.
+    pub fn skip_to_lyrics(&self) -> bool {
+        self.skip(GameScreens::lyrics_skip_target)
+    }
+
+    fn skip(&self, to_sec: impl FnOnce(&GameScreens, ClockReading) -> Option<f64>) -> bool {
+        self.inner.change(|inner, state| {
+            let reading = inner.reading(state);
+            let target_sec = to_sec(&state.screens, reading).and_then(|sec| state.screens.skip(reading, sec));
+            let (Some(target_sec), Some(player)) = (target_sec, &state.player) else {
+                return false;
+            };
+            player.seek(target_sec);
+            state.say(StageEvent::Changed);
+            true
+        })
+    }
+
+    /// A party rule: kept from song to song.
+    pub fn set_lyrics_hiding(&self, hiding: LyricsHiding) {
+        self.inner.change(|_, state| state.screens.set_lyrics_hiding(hiding));
+    }
+
+    /// The same, with any hiding. While it is on, [`set_speed`](Self::set_speed) does nothing.
+    pub fn set_speed_round(&self, on: bool) {
         self.inner.change(|_, state| {
-            let speed = state.screens.set_mode(mode);
+            let speed = state.screens.set_speed_round(on);
             state.follow_speed(speed);
         });
     }
@@ -456,7 +484,7 @@ impl Inner {
     /// Sends what is to be sent.
     fn finish(&self, mut state: MutexGuard<'_, State>) {
         state.send_messages();
-        let view = StageView { revision: 0, ..state.view() };
+        let view = StageView { revision: 0, ..state.view(self.reading(&state)) };
         if state.told.replace(view) != Some(view) {
             state.say(StageEvent::Changed);
         }
@@ -495,7 +523,7 @@ impl Inner {
         player.set_speed(state.screens.speed());
         player.play();
         let reading = self.reading(state);
-        if !state.screens.start(reading, state.difficulty, player.length_sec()) {
+        if !state.screens.start(reading, player.length_sec()) {
             player.pause();
             self.mics.stop();
         }
@@ -539,12 +567,15 @@ impl State {
         self.say(StageEvent::Notice(notice));
     }
 
-    fn view(&self) -> StageView {
+    fn view(&self, reading: ClockReading) -> StageView {
         StageView {
             revision: self.revision,
             state: self.screens.state(),
-            mode: self.screens.mode(),
+            lyrics_hiding: self.screens.lyrics_hiding(),
+            speed_round: self.screens.is_speed_round(),
+            speed_drop: self.screens.speed_drop(),
             speed: self.screens.speed(),
+            can_skip_to_lyrics: self.screens.lyrics_skip_target(reading).is_some(),
             any_display_open: self.screens.any_display_open(),
             busy: self.busy,
             position: None,
@@ -581,8 +612,12 @@ impl State {
         let players = mics.players();
         let with_mic = |singer: &Singer| {
             let player = players.iter().find(|p| p.id == singer.player_id && p.mic.is_some())?;
-            let mic_delay_ms = mics.mic_delay_ms(player.id);
-            Some(RoundSinger { player: ScreenPlayer::new(player), voice: singer.voice, mic_delay_ms })
+            Some(RoundSinger {
+                player: ScreenPlayer::new(player),
+                voice: singer.voice,
+                mic_delay_ms: mics.mic_delay_ms(player.id),
+                difficulty: player.difficulty_or(self.difficulty),
+            })
         };
         self.singers.iter().filter_map(with_mic).collect()
     }

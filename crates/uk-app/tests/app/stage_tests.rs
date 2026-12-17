@@ -5,7 +5,7 @@ use uk_app::ports::{Microphones, SongPlayer};
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
 use uk_app::stage::{Stage, StageEvent};
 use uk_core::displays::DisplayId::{self, Beamer1, Beamer2};
-use uk_core::game::{Difficulty, PlaybackMode, Singer};
+use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::screens::{GameMessage, MicReading, ScreenSettings};
@@ -224,20 +224,49 @@ fn an_end_that_comes_late_stops_nothing() {
 }
 
 #[test]
-fn pause_seek_and_speed_reach_the_player() {
+fn pause_skips_and_speed_reach_the_player() {
     let setup = setup();
     setup.sing();
     setup.stage.pause();
     setup.pass(5.0);
     assert_eq!(PlaybackState::Paused, setup.state());
-    setup.stage.seek(2.5);
+    assert!(setup.stage.skip_to(2.5) && !setup.stage.skip_to(2.0), "never back");
     setup.stage.set_speed(0.75);
     setup.stage.resume();
     assert_eq!(["pause", "seek 2.5", "speed 0.75", "play"], setup.log()[..]);
-    setup.stage.set_mode(PlaybackMode::SpeedRound);
-    assert_eq!(["speed 1"], setup.log()[..]);
+    setup.stage.set_speed_round(true);
+    setup.stage.set_speed(2.0);
     setup.pass(1.0);
-    assert!(setup.log().iter().any(|said| said.starts_with("speed 1.")));
+    let speeds = setup.log();
+    assert!(speeds.len() > 5 && speeds.iter().all(|said| said.starts_with("speed ") && said != "speed 2"), "{speeds:?}");
+    setup.stage.set_speed_round(false);
+    assert!(setup.stage.skip_forward());
+    assert_eq!("speed 1", setup.log()[0]);
+    assert!(!setup.stage.view().speed_round && !setup.stage.skip_to_lyrics());
+}
+
+#[test]
+fn the_party_rules_stay_for_the_next_song() {
+    let setup = setup();
+    setup.stage.set_lyrics_hiding(LyricsHiding::LastWord);
+    setup.stage.set_speed_round(true);
+    setup.log();
+    setup.stage.unload();
+    setup.stage.load(song(), setup.band.clone()).unwrap();
+    assert_eq!(["speed 0.75"], setup.log()[..]);
+    let view = setup.stage.view();
+    assert_eq!((LyricsHiding::LastWord, true, 0.75), (view.lyrics_hiding, view.speed_round, view.speed));
+}
+
+#[test]
+fn a_players_own_difficulty_wins_over_that_of_all() {
+    let setup = setup();
+    setup.band.players.lock().unwrap()[1].difficulty = Some(Difficulty::Hard);
+    setup.sing();
+    setup.stage.stop();
+    let sent = setup.sent();
+    let score = sent.iter().find_map(|(_, m)| if let GameMessage::Score(s) = m { Some(s) } else { None }).unwrap();
+    assert_eq!(vec![Difficulty::Easy, Difficulty::Hard], score.rows.iter().map(|r| r.difficulty).collect::<Vec<_>>());
 }
 
 #[test]

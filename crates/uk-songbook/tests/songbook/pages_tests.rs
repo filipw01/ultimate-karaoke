@@ -109,7 +109,8 @@ async fn the_djs_phone_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(songs, &state["requests"][0]));
     // Values the page compares with.
     assert!(pages::DJ.contains(&format!("{}:", state["playback"].as_str().unwrap())), "{}", state["playback"]);
-    assert!(pages::DJ.contains(&format!("{}:'", state["mode"].as_str().unwrap())), "{}", state["mode"]);
+    assert!(pages::DJ.contains(&format!("'{}'", state["players"][0]["difficulty"].as_str().unwrap())));
+    assert!(state["lyricsHiding"].as_u64().unwrap() <= 5 && pages::DJ.contains(r#"min="0" max="5" step="1""#));
 }
 
 #[tokio::test]
@@ -149,9 +150,10 @@ async fn every_command_of_the_dj_page_is_understood() {
                 "playerId" => json!(1),
                 "playerIds" | "voice1PlayerIds" => json!([1]),
                 "voice2PlayerIds" => json!([2]),
+                "value" if action == "lyrics-hiding" => json!(3),
                 "value" => json!(0.5),
-                "mode" => json!("normal"),
-                "muted" | "open" | "confirmBlacklisted" => json!(true),
+                "difficulty" => json!("Easy"),
+                "muted" | "open" | "enabled" | "confirmBlacklisted" => json!(true),
                 other => panic!("{action} sends {other}, which is new"),
             };
             body.insert(field[1].to_owned(), value);
@@ -160,17 +162,21 @@ async fn every_command_of_the_dj_page_is_understood() {
     }
 
     let names: BTreeSet<&str> = commands.iter().map(|(action, _)| action.as_str()).collect();
-    assert_eq!(28, names.len(), "{names:?}");
+    assert_eq!(33, names.len(), "{names:?}");
     // All but the switch for requests, which the songbook keeps itself.
     assert_eq!(commands.len() - 1, party.app.commands().len());
 }
 
 #[tokio::test]
-async fn every_playback_mode_of_the_dj_page_is_known() {
+async fn every_difficulty_of_the_dj_page_is_known() {
     let party = Party::started().await;
-    for mode in all(r#"<option value="([a-z-]+)""#, pages::DJ) {
-        let status = party.sent("/api/dj/action", json!({ "action": "mode", "mode": mode })).await;
-        assert_eq!(StatusCode::OK, status, "{mode}");
+    let list = all(r"\[([^\]]*)\]\.map\(function \(d\)", pages::DJ).pop_first().unwrap();
+    let names = all(r"'(\w+)'", &list);
+    assert_eq!(3, names.len());
+    for difficulty in names {
+        let status =
+            party.sent("/api/dj/action", json!({ "action": "difficulty", "playerId": 1, "difficulty": difficulty })).await;
+        assert_eq!(StatusCode::OK, status, "{difficulty}");
     }
 }
 
@@ -188,6 +194,10 @@ async fn every_text_of_the_pages_is_there() {
     keys.extend(all(r"\bt\('([\w.]+)'", pages::SCRIPT));
     // Put together from a code.
     keys.remove("game_player.");
+    keys.remove("difficulty.");
+    keys.extend(["Easy", "Medium", "Hard"].map(|name| format!("difficulty.{name}")));
+    keys.remove("dj.hide_lyrics_");
+    keys.extend((0..=5).map(|step| format!("dj.hide_lyrics_{step}")));
     let statuses = part(pages::DJ, "var key = ({", "})[state.playback]");
     keys.extend(all(r":'(\w+)'", statuses).into_iter().map(|key| format!("game_player.{key}")));
     let status = ["waiting", "queue", "upnext", "onstage_now", "sung", "declined", "requested", "onstage"];

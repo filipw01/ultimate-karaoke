@@ -5,7 +5,7 @@ use std::path::Path;
 
 use regex::Regex;
 use serde_json::{Value, json};
-use uk_core::game::{DuetChoice, PlaybackMode};
+use uk_core::game::{Difficulty, DuetChoice, LyricsHiding};
 use uk_songbook::{DjAction, DjCommand, DjRefused};
 
 use crate::party::languages;
@@ -18,7 +18,16 @@ fn parse(sent: Value) -> Result<DjCommand, DjRefused> {
 fn values_are_taken_in_their_range() {
     assert_eq!(Ok(DjCommand::SetSpeed(0.5)), parse(json!({ "action": "speed", "value": 0.5 })));
     assert_eq!(Ok(DjCommand::SetGameGain(1.0)), parse(json!({ "action": "gain", "value": 1 })));
-    assert_eq!(Ok(DjCommand::SetMode(PlaybackMode::FirstWord)), parse(json!({ "action": "mode", "mode": "first-word" })));
+    assert_eq!(
+        Ok(DjCommand::SetLyricsHiding(LyricsHiding::AllButFirstWord)),
+        parse(json!({ "action": "lyrics-hiding", "value": 4 }))
+    );
+    assert_eq!(Ok(DjCommand::SetSpeedRound(false)), parse(json!({ "action": "speed-round", "enabled": false })));
+    assert_eq!(
+        Ok(DjCommand::SetDifficulty { player_id: 2, difficulty: Difficulty::Hard }),
+        parse(json!({ "action": "difficulty", "playerId": 2, "difficulty": "Hard" }))
+    );
+    assert_eq!(Ok(DjCommand::SkipTo(61.5)), parse(json!({ "action": "seek", "value": 61.5 })));
     assert_eq!(Ok(DjCommand::SetPlayers(vec![])), parse(json!({ "action": "players", "playerIds": [] })));
     assert_eq!(Ok(DjCommand::LoadNext { confirm_blacklisted: false }), parse(json!({ "action": " Load-Next " })));
 
@@ -30,7 +39,13 @@ fn values_are_taken_in_their_range() {
         json!({ "action": "speed", "value": 2.1 }),
         json!({ "action": "gain", "value": -0.1 }),
         json!({ "action": "vocals-gain" }),
-        json!({ "action": "mode", "mode": "Normal" }),
+        json!({ "action": "lyrics-hiding", "value": 6 }),
+        json!({ "action": "lyrics-hiding", "value": 1.5 }),
+        json!({ "action": "lyrics-hiding", "value": -1 }),
+        json!({ "action": "speed-round" }),
+        json!({ "action": "difficulty", "playerId": 1, "difficulty": "Brutal" }),
+        json!({ "action": "difficulty", "difficulty": "Easy" }),
+        json!({ "action": "seek" }),
         json!({ "action": "mic-gain", "value": 0.5 }),
         json!({ "action": "mic-mute", "playerId": 1 }),
         json!({ "action": "players", "playerIds": [1, 2, 3, 4, 5] }),

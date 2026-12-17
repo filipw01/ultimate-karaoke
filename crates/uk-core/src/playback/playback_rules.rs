@@ -44,6 +44,11 @@ impl PlaybackState {
         matches!(self, Self::Countdown | Self::Playing | Self::Paused)
     }
 
+    /// Skipping ahead: while the song plays or is paused — during the countdown nothing plays yet.
+    pub fn can_skip(self) -> bool {
+        matches!(self, Self::Playing | Self::Paused)
+    }
+
     /// The DJ mic is heard only while no song runs (from the countdown on, the singers' mics have the speaker).
     pub fn dj_mic_allowed(self) -> bool {
         !self.can_stop()
@@ -65,4 +70,37 @@ impl PlaybackState {
             PlayButton::Play => self.can_play(any_display_open),
         }
     }
+}
+
+/// A jump shorter than this is a slip on the progress line, not a skip.
+pub const MIN_SKIP_SEC: f64 = 1.0;
+
+/// Where a skip from `position_sec` towards `requested_sec` lands (game time): forward only — going back would let the
+/// singers score notes again — and at most to `end_sec`, where the song finishes as if played through. `None` when that is
+/// not at least [`MIN_SKIP_SEC`] ahead.
+pub fn skip_target(position_sec: f64, requested_sec: f64, end_sec: f64) -> Option<f64> {
+    if requested_sec.is_nan() {
+        return None;
+    }
+
+    let target = requested_sec.min(end_sec);
+    (target - position_sec >= MIN_SKIP_SEC).then_some(target)
+}
+
+/// A song that stops was sung through, not broken off: it reached its end — the end of its audio (the song's end, or the
+/// media's) or the end of its last note, whichever comes first. Never when stopped before it started (countdown), and never
+/// when the DJ jumped over notes to get there (skipping an intro or a break is fine).
+///
+/// - `before`: the state the song was stopped in.
+/// - `reached_end`: it stopped by itself at the song's or the media's end.
+/// - `position_sec`, `last_note_end_sec`: game time at the stop, and where the last note ends.
+/// - `skipped_notes`: [`GameSession::skipped_notes`](crate::game::GameSession::skipped_notes).
+pub fn sung_through(
+    before: PlaybackState,
+    reached_end: bool,
+    position_sec: f64,
+    last_note_end_sec: f64,
+    skipped_notes: bool,
+) -> bool {
+    before.can_skip() && (reached_end || position_sec >= last_note_end_sec) && !skipped_notes
 }

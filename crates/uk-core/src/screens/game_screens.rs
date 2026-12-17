@@ -1,14 +1,13 @@
 use super::round::Round;
 use super::{
-    DisplayMessage, GameMessage, Lane, MicReading, ModeMessage, PhraseMessage, RoundSinger, ScoreMessage, ScreenPlayer,
+    DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, PhraseMessage, RoundSinger, ScoreMessage, ScreenPlayer,
     ScreenSettings, SongMessage, SongbookCode, StageMessage, SyncTestMessage, TickMessage,
 };
 use crate::displays::DisplayId;
-use crate::game::{Difficulty, GameSession, NoNotes, PlaybackMode, duet_voices};
-use crate::playback::{PlaybackEvent, PlaybackState};
+use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
+use crate::playback::{PlaybackEvent, PlaybackState, skip_target};
 use crate::songs::Song;
-use crate::timing::SongTimeline;
-use crate::timing::latency_model;
+use crate::timing::{SongTimeline, latency_model, speed_round};
 
 const COUNTDOWN_FROM: i32 = 3;
 
@@ -16,8 +15,9 @@ const COUNTDOWN_FROM: i32 = 3;
 const MIN_TICK_SEC: f64 = 0.015;
 
 const SPEED_ROUND_UPDATE_SEC: f64 = 0.1;
-const SPEED_ROUND_MAX: f64 = 2.0;
-const SPEED_ROUND_CYCLES: f64 = 3.0;
+
+/// How far "+10 s" [`skip`](GameScreens::skip)s, in song time.
+pub const SKIP_STEP_SEC: f64 = 10.0;
 
 /// The player's clock, read once: everything in a pass uses the same times.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -66,7 +66,10 @@ pub struct GameScreens {
     songbook: Option<SongbookCode>,
     sync_test: Option<SyncTest>,
     has_video: bool,
-    mode: PlaybackMode,
+    lyrics_hiding: LyricsHiding,
+    speed_round: bool,
+    /// 3, 2, 1 before the speed round's speed drops, else 0.
+    speed_drop: i32,
     speed: Speed,
     song: Option<Loaded>,
     singers: Vec<RoundSinger>,
@@ -127,8 +130,18 @@ impl GameScreens {
         self.state
     }
 
-    pub fn mode(&self) -> PlaybackMode {
-        self.mode
+    pub fn lyrics_hiding(&self) -> LyricsHiding {
+        self.lyrics_hiding
+    }
+
+    pub fn is_speed_round(&self) -> bool {
+        self.speed_round
+    }
+
+    /// 3, 2, 1 in the last real seconds before the speed round's speed drops back, for the DJ's window; 0 when nothing is
+    /// counted down, also while paused.
+    pub fn speed_drop(&self) -> i32 {
+        self.speed_drop
     }
 
     pub fn speed(&self) -> f64 {
@@ -170,7 +183,7 @@ impl GameScreens {
         let Some(screen) = self.screens.iter().find(|s| s.id == id) else { return };
         let mut messages = vec![GameMessage::Settings(self.settings), self.display_message(screen)];
         messages.extend(self.song_message(screen));
-        messages.push(GameMessage::Mode(ModeMessage { mode: self.mode }));
+        messages.push(self.lyrics_message());
         messages.push(self.stage_message(screen));
         messages.extend(self.in_song().and_then(|_| self.tick_message(screen, Beats::All)));
         messages.extend(self.sync_test.map(sync_test_message));
@@ -230,8 +243,8 @@ impl GameScreens {
 
     // ── The song ────────────────────────────────────────────────────────
 
-    /// A song is loaded and its media ready. Its speed is 1 again. `media_length_sec`: as for
-    /// [`SongTimeline::new`](crate::timing::SongTimeline::new).
+    /// A song is loaded and its media ready. [`speed`](Self::speed) is 1 again, or the speed round's slow start.
+    /// `media_length_sec`: as for [`SongTimeline::new`](crate::timing::SongTimeline::new).
     pub fn load(&mut self, song: Song, media_length_sec: Option<f64>) -> Result<bool, NoNotes> {
         if song.notes.as_ref().is_none_or(Vec::is_empty) {
             return Err(NoNotes);
@@ -242,7 +255,7 @@ impl GameScreens {
         }
 
         self.round = None;
-        self.speed = Speed::default();
+        self.speed = self.first_speed();
         self.song = Some(Loaded { song, media_length_sec });
         self.send_song();
         self.send_stage();
@@ -275,10 +288,15 @@ impl GameScreens {
         self.go(PlaybackEvent::GetReady) && self.send_stage()
     }
 
-    /// Starts the 3-2-1. When it is over, [`advance`](Self::advance) asks for the song.
+    /// Starts the 3-2-1. When it is over, [`advance`](Self::advance) asks for the song. In the speed round
+    /// [`speed`](Self::speed) is its slow start again.
     pub fn play(&mut self, at_core_sec: f64) -> bool {
         self.go(PlaybackEvent::Play) && {
             self.round = None;
+            if self.speed_round {
+                self.speed = self.first_speed();
+            }
+
             self.countdown = Some(Countdown { since_core_sec: at_core_sec, left: COUNTDOWN_FROM, over: false });
             self.send_stage()
         }
@@ -289,18 +307,18 @@ impl GameScreens {
         self.go(PlaybackEvent::CountdownCancelled) && self.send_stage()
     }
 
-    /// The media plays: the round begins. `media_length_sec`: if it is known only now.
-    pub fn start(&mut self, reading: ClockReading, difficulty: Difficulty, media_length_sec: Option<f64>) -> bool {
+    /// The media plays, at [`speed`](Self::speed): the round begins. `media_length_sec`: if it is known only now.
+    pub fn start(&mut self, reading: ClockReading, media_length_sec: Option<f64>) -> bool {
         if self.state != PlaybackState::Countdown {
             return false;
         }
 
         let Some(loaded) = &mut self.song else { return false };
         loaded.media_length_sec = media_length_sec.or(loaded.media_length_sec);
-        let Ok(mut round) = Round::new(&loaded.song, self.singers.clone(), difficulty, loaded.media_length_sec) else {
+        let Ok(mut round) = Round::new(&loaded.song, self.singers.clone(), loaded.media_length_sec) else {
             return false;
         };
-        (round.session.speed, round.session.mode) = (self.speed.0, self.mode);
+        (round.session.speed, round.session.lyrics_hiding) = (self.speed.0, self.lyrics_hiding);
         self.go(PlaybackEvent::CountdownDone);
         self.round = Some(round);
         self.reading = reading;
@@ -320,51 +338,86 @@ impl GameScreens {
         self.go(PlaybackEvent::Resume) && self.send_still(reading)
     }
 
-    /// The song was moved to another place: what was sung from there on does not count any more.
-    pub fn jump(&mut self, reading: ClockReading) -> bool {
-        let position_sec = self.position_sec(reading);
-        if !matches!(self.state, PlaybackState::Playing | PlaybackState::Paused) {
-            return false;
-        }
-
-        let Some(round) = &mut self.round else { return false };
-        round.jump(position_sec);
-        self.reading = reading;
+    /// Jumps ahead to game time `to_sec`, playing or paused: forward only, at most to the song's end ([`skip_target`]).
+    /// The answer is where to seek the player to, `None` if that is not possible now. Call it before the player seeks; a
+    /// pass in between that still has the old time does no harm. The notes jumped over count neither as missed nor in the
+    /// maximum ([`GameSession::skip`]).
+    #[must_use]
+    pub fn skip(&mut self, reading: ClockReading, to_sec: f64) -> Option<f64> {
+        let from_sec = self.position_sec(reading);
+        let target_sec = self.forward_target(reading, to_sec)?;
+        self.round.as_mut()?.session.skip(from_sec, target_sec);
+        self.reading = ClockReading { clock_sec: target_sec, ..reading };
+        self.speed_round_core_sec = None;
         self.send_song();
         self.send_tick(Beats::All);
-        true
+        Some(target_sec)
+    }
+
+    /// Where "Skip to lyrics" goes now, for [`skip`](Self::skip); `None` when nobody is in a long intro or break.
+    pub fn lyrics_skip_target(&self, reading: ClockReading) -> Option<f64> {
+        let target_sec = self.in_song()?.session.lyrics_skip_target(self.position_sec(reading))?;
+        self.forward_target(reading, target_sec)
+    }
+
+    fn forward_target(&self, reading: ClockReading, to_sec: f64) -> Option<f64> {
+        skip_target(reading.clock_sec, to_sec, self.in_song()?.timeline.end_sec)
     }
 
     /// The DJ's Stop, or the end of the song: the scores.
     pub fn stop(&mut self, reading: ClockReading) -> bool {
         let position_sec = self.position_sec(reading);
         self.go(PlaybackEvent::Stop) && {
-            let nobody =
-                ScoreMessage { at_core_sec: reading.at_core_sec, rows: Vec::new(), stopped_at_sec: None, speed: self.speed.0 };
+            let nobody = ScoreMessage {
+                at_core_sec: reading.at_core_sec,
+                rows: Vec::new(),
+                stopped_at_sec: None,
+                skipped_notes: false,
+                speed: self.speed.0,
+            };
             let score = self.round.as_ref().map_or(nobody, |r| r.score(reading.at_core_sec, position_sec, reading.clock_sec));
             self.send(|_, _| Some(GameMessage::Score(score.clone())));
             self.send_stage()
         }
     }
 
-    /// The new speed, if it changed: entering and leaving the speed round sets it to 1.
-    pub fn set_mode(&mut self, mode: PlaybackMode) -> Option<f64> {
-        let before = std::mem::replace(&mut self.mode, mode);
-        if before == mode {
-            return None;
+    /// A party rule: kept from song to song.
+    pub fn set_lyrics_hiding(&mut self, hiding: LyricsHiding) {
+        if std::mem::replace(&mut self.lyrics_hiding, hiding) == hiding {
+            return;
         }
 
         if let Some(round) = &mut self.round {
-            round.session.mode = mode;
+            round.session.lyrics_hiding = hiding;
+        }
+
+        self.send(|me, _| Some(me.lyrics_message()));
+    }
+
+    /// The [`speed_round`], a party rule: kept from song to song, with any [`LyricsHiding`]. Nobody else sets the speed
+    /// meanwhile. The new speed, if it changed: on, the round's at this point of the song (its slow start before the
+    /// song); off, 1.
+    pub fn set_speed_round(&mut self, on: bool) -> Option<f64> {
+        if std::mem::replace(&mut self.speed_round, on) == on {
+            return None;
         }
 
         self.speed_round_core_sec = None;
-        self.send(|me, _| Some(GameMessage::Mode(ModeMessage { mode: me.mode })));
-        if [before, mode].contains(&PlaybackMode::SpeedRound) { self.set_speed(1.0) } else { None }
+        if !on {
+            self.set_speed_drop(0);
+        }
+
+        let in_song = self.in_song().filter(|_| on).map(|round| round.timeline);
+        let speed = in_song.map(|timeline| speed_round::speed_at(timeline, self.position_sec(self.reading)));
+        self.change_speed(speed.unwrap_or(self.first_speed().0))
     }
 
-    /// 0.5 to 2; the new speed, if it changed.
+    /// 0.5 to 2; the new speed, if it changed. Not in the speed round.
     pub fn set_speed(&mut self, speed: f64) -> Option<f64> {
+        if self.speed_round { None } else { self.change_speed(speed) }
+    }
+
+    fn change_speed(&mut self, speed: f64) -> Option<f64> {
         let speed = speed.clamp(0.5, 2.0);
         if (speed - self.speed.0).abs() < 0.001 {
             return None;
@@ -438,12 +491,23 @@ impl GameScreens {
         }
 
         let update = self.speed_round_core_sec.is_none_or(|last| reading.at_core_sec - last >= SPEED_ROUND_UPDATE_SEC);
-        if self.mode != PlaybackMode::SpeedRound || timeline.length_sec() <= 0.0 || !update {
+        if !self.speed_round || timeline.length_sec() <= 0.0 || !update {
             return None;
         }
 
         self.speed_round_core_sec = Some(reading.at_core_sec);
-        self.set_speed(speed_round_at(timeline.fraction(position_sec))).map(NextStep::SetSpeed)
+        self.set_speed_drop(speed_round::warning_at(timeline, position_sec));
+        self.change_speed(speed_round::speed_at(timeline, position_sec)).map(NextStep::SetSpeed)
+    }
+
+    fn first_speed(&self) -> Speed {
+        if self.speed_round { Speed(speed_round::START_SPEED) } else { Speed::default() }
+    }
+
+    fn set_speed_drop(&mut self, number: i32) {
+        if std::mem::replace(&mut self.speed_drop, number) != number {
+            self.send_stage();
+        }
     }
 
     // ── Messages ────────────────────────────────────────────────────────
@@ -459,11 +523,16 @@ impl GameScreens {
             self.countdown = None;
         }
 
+        // After a pause the next pass counts again.
+        if next != PlaybackState::Playing {
+            (self.speed_drop, self.speed_round_core_sec) = (0, None);
+        }
+
         true
     }
 
     fn in_song(&self) -> Option<&Round> {
-        self.round.as_ref().filter(|_| matches!(self.state, PlaybackState::Playing | PlaybackState::Paused))
+        self.round.as_ref().filter(|_| self.state.can_skip())
     }
 
     fn singers_now(&self) -> &[RoundSinger] {
@@ -531,10 +600,15 @@ impl GameScreens {
         })
     }
 
+    fn lyrics_message(&self) -> GameMessage {
+        GameMessage::Lyrics(LyricsMessage { hiding: self.lyrics_hiding })
+    }
+
     fn stage_message(&self, screen: &Screen) -> GameMessage {
         GameMessage::Stage(StageMessage {
             state: if screen.sits_out { PlaybackState::Loaded } else { self.state },
             countdown: self.countdown.map_or(0, |c| c.left),
+            speed_drop: self.speed_drop,
             has_video: self.has_video,
         })
     }
@@ -591,10 +665,4 @@ fn lanes_of(players: &[ScreenPlayer], singers: &[RoundSinger]) -> Vec<usize> {
 fn sync_test_message(test: SyncTest) -> GameMessage {
     let SyncTest { first_click_core_sec, latency_ms } = test;
     GameMessage::SyncTest(SyncTestMessage { running: true, first_click_core_sec, latency_ms })
-}
-
-/// Three ramps across the song: each rises from 1× to 2×, then returns to 1×.
-fn speed_round_at(song_fraction: f64) -> f64 {
-    let phase = (song_fraction.clamp(0.0, 1.0) * SPEED_ROUND_CYCLES) % 1.0;
-    1.0 + (SPEED_ROUND_MAX - 1.0) * phase
 }

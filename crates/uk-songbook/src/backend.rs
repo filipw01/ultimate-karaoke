@@ -3,7 +3,7 @@ use std::fmt;
 use std::future::Future;
 
 use serde::Serialize;
-use uk_core::game::PlaybackMode;
+use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
@@ -160,6 +160,21 @@ pub struct DjPlayer {
     pub muted: bool,
     /// In a duet: 0 (also for both voices) or 1. −2: none.
     pub voice: Option<i32>,
+    /// What counts for them: their own, or the app-wide one.
+    pub difficulty: Difficulty,
+}
+
+/// Where the running song is, for the DJ phone's elapsed and remaining and its forward-only slider (game time). The phone
+/// moves the time on between its polls.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DjTime {
+    pub position_sec: f64,
+    pub start_sec: f64,
+    pub end_sec: f64,
+    pub playing: bool,
+    /// A long intro or break lies ahead.
+    pub can_skip_to_lyrics: bool,
 }
 
 /// What the DJ's phone asks for every two seconds. The songbook adds the library's version and whether requests are taken.
@@ -171,7 +186,13 @@ pub struct DjState {
     pub title: Option<String>,
     pub artist: Option<String>,
     pub is_duet: bool,
-    pub mode: PlaybackMode,
+    /// In JSON its step, 0–5.
+    #[serde(serialize_with = "as_step")]
+    pub lyrics_hiding: LyricsHiding,
+    /// Goes with any step of `lyrics_hiding`.
+    pub is_speed_round: bool,
+    /// `None` unless a song plays or is paused: then it can be skipped ahead.
+    pub time: Option<DjTime>,
     /// The song has vocals and instrumental apart.
     pub has_track_mix: bool,
     pub vocals_gain: f64,
@@ -193,6 +214,10 @@ pub struct DjState {
     pub players: Vec<DjPlayer>,
     pub background_track: Option<String>,
     pub background_enabled: bool,
+}
+
+fn as_step<S: serde::Serializer>(hiding: &LyricsHiding, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u8(hiding.step())
 }
 
 fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> Result<S::Ok, S::Error> {

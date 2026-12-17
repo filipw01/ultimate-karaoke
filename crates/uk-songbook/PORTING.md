@@ -10,11 +10,15 @@ here too.
 Ported from the DJ checkout as it was on 2026-12-16: commit `da8a41b` **and the changes not committed there** (background
 music for guests, listening on the phone, `phone.js`).
 
+**The DJ's page also has what a round is at `ff2053f`** (hiding lyrics, speed round, difficulty per player, skipping ahead;
+a provisional decision, see [the port's status](../../docs/port-status.md)). Of that page at `ff2053f`, the search by field,
+the history's card and the rest are not here.
+
 ## Files
 
 | C# | Rust (`src/`) |
 |---|---|
-| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js` | `pages/`, byte for byte the same |
+| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js` | `pages/`, the same; in `songbook-dj.html` the round's controls are those of `ff2053f` |
 | `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog) |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
 | `Songbook/CloudflareTunnel.cs` | `tunnel.rs` |
@@ -46,7 +50,7 @@ The PIN comes as `?pin=` or in `X-Pin`; the first counts.
 ## Tests
 
 `CloudflareTunnelTests.cs` (1) and `PhoneAudioSourceTests.cs` (2) are ported. The rest is new, over real HTTP on a port the
-system picks. `pages_tests` reads every address, field, text, command and mode out of the pages' JavaScript and checks the
+system picks. `pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the
 server has it. `cloudflared` and `ffmpeg` are shell scripts (`tests/songbook/programs/`), so those tests run on Linux and
 macOS only. **No test opens a real link.**
 

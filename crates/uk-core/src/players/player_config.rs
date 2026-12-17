@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::game::Difficulty;
 use crate::localization::text;
 
 /// Which channel of an input device a player sings into.
@@ -58,6 +59,11 @@ pub struct PlayerConfig {
     /// Mic removed from the speaker mix during a song (Game Player mute; scoring unaffected).
     #[serde(default)]
     pub mix_muted: bool,
+    /// How exactly this singer's pitch must match. `None` in settings written before difficulty was per player: such a
+    /// player sings on the app-wide value ([`difficulty_or`](Self::difficulty_or)), so nothing changes for them until the
+    /// DJ picks one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difficulty: Option<Difficulty>,
     /// Calibrate's results per game output: ms from the tone leaving the app until the pitch analysis recognised it.
     /// Speakers differ by hundreds of ms (cable vs Bluetooth), so each keeps its own; on an output without one the mic
     /// delay is an estimate ([`latency_model::mic_delay`](crate::timing::latency_model::mic_delay)).
@@ -101,6 +107,7 @@ impl PlayerConfig {
             threshold: Self::DEFAULT_THRESHOLD,
             mix_gain: Self::DEFAULT_GAIN,
             mix_muted: false,
+            difficulty: None,
             calibrations: BTreeMap::new(),
             calibrated_total_ms: None,
             calibration_output_key: None,
@@ -110,6 +117,11 @@ impl PlayerConfig {
     /// "Player 1" … in the interface's language — fixed per slot, not stored.
     pub fn name(&self) -> String {
         text::format("player.name", "Player {0}", &[self.id.into()])
+    }
+
+    /// This player's difficulty, or `app_wide` while they have none of their own.
+    pub fn difficulty_or(&self, app_wide: Difficulty) -> Difficulty {
+        self.difficulty.unwrap_or(app_wide)
     }
 
     /// The Game Player's mute is for the song only: in the Audio Input mic test the mic is always heard.

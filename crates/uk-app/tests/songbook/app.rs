@@ -7,6 +7,7 @@ use tempfile::TempDir;
 use uk_app::songbook::{
     Background, Marks, OnlineSound, PartyHost, PartyView, QueueRow, SongLibrary, SongbookNews, SongbookService,
 };
+use uk_core::game::Difficulty;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::{Song, SongRepository, SongSource, UsdbCatalog, UsdbCatalogEntry};
@@ -44,7 +45,15 @@ pub struct Party {
 
 impl Party {
     fn new() -> Self {
-        let player = |id, selected| DjPlayer { id, name: String::new(), selected, mix_gain: 1.0, muted: false, voice: None };
+        let player = |id, selected| DjPlayer {
+            id,
+            name: String::new(),
+            selected,
+            mix_gain: 1.0,
+            muted: false,
+            voice: None,
+            difficulty: Difficulty::Easy,
+        };
         let controls =
             DjState { can_load: true, speed: 1.0, players: vec![player(1, true), player(2, false)], ..DjState::default() };
         Self {

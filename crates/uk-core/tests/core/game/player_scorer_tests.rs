@@ -200,3 +200,120 @@ fn reset_clears_score_and_joker() {
     assert_eq!(0, s.score());
     assert!(!s.evaluate(65.0, 1.5).correct);
 }
+
+// ── Skipping ahead: the DJ jumped over a stretch of the song ──
+
+/// Line 1 sung perfectly, then a jump from beat 8.5 to 14 over all of line 2: full marks, not 2200 of 3400.
+#[test]
+fn skip_a_whole_phrase_is_left_out_of_the_maximum() {
+    let mut s = scorer();
+    sing(&mut s, 0, 4, 60.0);
+    sing(&mut s, 4, 8, 62.0);
+    s.skip(8.5, 14.0);
+
+    assert_eq!(2200, s.max_score());
+    assert_eq!(s.max_score(), s.score());
+}
+
+/// Jump from beat 2.5 to 9: beat 2 was being sung (counts), beats 3–7 are gone, so line 1 has no bonus.
+#[test]
+fn skip_cut_phrase_keeps_its_sung_notes_but_loses_its_bonus() {
+    let mut s = scorer();
+    sing(&mut s, 0, 3, 60.0);
+    s.skip(2.5, 9.0);
+    sing(&mut s, 10, 12, 50.0);
+
+    assert_eq!(300 + 200 + 1000, s.max_score());
+    assert_eq!(s.max_score(), s.score());
+    assert!(s.is_cut(&track().lines[0]));
+    assert!(!s.is_cut(&track().lines[1]));
+}
+
+/// Right after the jump the mic still delivers what was sung before it: inside the stretch it counts for nothing (no
+/// score, no fill) — also in the beat the jump lands in, until the target.
+#[test]
+fn skip_the_mics_last_notes_from_before_the_jump_are_not_scored() {
+    let mut s = hard_scorer();
+    s.skip(1.0, 4.5);
+
+    let stale = s.evaluate(62.0, 4.2);
+    let heard = s.evaluate(62.0, 4.7);
+
+    assert_eq!(-1, stale.beat);
+    assert_eq!(4, heard.beat);
+    assert_eq!(200, s.score());
+}
+
+/// A beat may be scored just before the jump is known: it must not stay in the score.
+#[test]
+fn skip_a_beat_recorded_inside_the_stretch_does_not_count() {
+    let mut s = hard_scorer();
+    s.evaluate(62.0, 5.5);
+    s.skip(2.5, 9.0);
+    s.evaluate(-1.0, 9.5);
+
+    assert_eq!(0, s.score());
+}
+
+/// A correct beat before the jump does not forgive a miss after it.
+#[test]
+fn skip_clears_the_joker() {
+    let mut s = hard_scorer();
+    s.evaluate(60.0, 0.5);
+    s.skip(1.0, 2.0);
+
+    assert!(!s.evaluate(65.0, 2.5).correct);
+}
+
+#[test]
+fn skip_over_a_gap_changes_nothing() {
+    let mut s = scorer();
+    s.skip(8.2, 9.9);
+    s.skip(-20.0, -1.0);
+
+    assert_eq!(3400, s.max_score());
+    assert!(!s.has_skipped_notes());
+    assert!(!s.is_cut(&track().lines[0]));
+}
+
+/// Freestyle beats carry no points: jumping over them changes neither the maximum nor the bonus.
+#[test]
+fn skip_only_freestyle_cuts_nothing() {
+    let mut s = scorer();
+    s.skip(12.0, 14.0);
+
+    assert_eq!(3400, s.max_score());
+    assert!(!s.is_cut(&track().lines[1]));
+    assert!(!s.has_skipped_notes());
+}
+
+#[test]
+fn skip_several_jumps_add_up() {
+    let mut s = scorer();
+    s.skip(1.0, 3.0); // beats 1, 2
+    s.skip(10.0, 12.0); // the rap note
+
+    assert!(s.has_skipped_notes());
+    assert_eq!(400 - 200 + 800, s.max_score()); // line 1 without beats 1–2 and its bonus; line 2 has nothing left
+}
+
+#[test]
+fn skip_max_score_until_counts_only_what_was_in_reach() {
+    let mut s = scorer();
+    s.skip(2.5, 9.0);
+
+    assert_eq!(200, s.max_score_until(2.0)); // beats 0, 1
+    assert_eq!(300, s.max_score_until(9.5)); // beats 0–2; line 1 was cut, so no bonus
+    assert_eq!(300 + 100, s.max_score_until(11.0)); // one rap beat
+    assert_eq!(300 + 200 + 1000, s.max_score_until(100.0)); // the end: the maximum of what was in reach
+}
+
+#[test]
+fn reset_forgets_the_jumps() {
+    let mut s = scorer();
+    s.skip(2.5, 9.0);
+    s.reset();
+
+    assert_eq!(3400, s.max_score());
+    assert!(!s.is_cut(&track().lines[0]));
+}

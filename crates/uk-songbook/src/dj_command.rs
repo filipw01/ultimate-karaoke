@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use uk_core::game::{DuetChoice, PlaybackMode};
+use uk_core::game::{Difficulty, DuetChoice, LyricsHiding};
 use uk_core::localization::text;
 
 use crate::DjRefused;
@@ -16,10 +16,11 @@ pub struct DjAction {
     pub open: Option<bool>,
     pub muted: Option<bool>,
     pub confirm_blacklisted: Option<bool>,
-    pub mode: Option<String>,
+    pub enabled: Option<bool>,
     pub value: Option<f64>,
     pub voice1_player_ids: Option<Vec<i32>>,
     pub voice2_player_ids: Option<Vec<i32>>,
+    pub difficulty: Option<String>,
 }
 
 impl DjAction {
@@ -74,7 +75,8 @@ pub enum DjCommand {
     SetDuetVoices(DuetChoice),
     /// 0.5–2.
     SetSpeed(f64),
-    SetMode(PlaybackMode),
+    SetLyricsHiding(LyricsHiding),
+    SetSpeedRound(bool),
     /// This and the other gains: 0–1.
     SetGameGain(f64),
     SetVocalsGain(f64),
@@ -87,10 +89,19 @@ pub enum DjCommand {
         player_id: i32,
         muted: bool,
     },
+    SetDifficulty {
+        player_id: i32,
+        difficulty: Difficulty,
+    },
     Play,
     Pause,
     Resume,
     Stop,
+    /// Ten seconds.
+    SkipForward,
+    SkipToLyrics,
+    /// To this game time, forward only.
+    SkipTo(f64),
     CancelLoad,
     Home,
     Preview,
@@ -126,8 +137,13 @@ impl TryFrom<DjAction> for DjCommand {
                     "Speed — slower to practise a song (the pitch stays the same). Back to 1× with every new song.",
                 )
             })?),
-            "mode" => Self::SetMode(
-                sent.mode.as_deref().and_then(playback_mode).ok_or_else(|| refused("dj.playback_mode", "Playback mode"))?,
+            "lyrics-hiding" => {
+                let step = sent.value.filter(|step| step.fract() == 0.0 && (0.0..=5.0).contains(step));
+                let hiding = step.and_then(|step| LyricsHiding::from_step(step as u8));
+                Self::SetLyricsHiding(hiding.ok_or_else(|| refused("dj.hide_lyrics", "Hide lyrics"))?)
+            }
+            "speed-round" => Self::SetSpeedRound(
+                sent.enabled.ok_or_else(|| refused("dj.speed_round", "Speed round (three 0.75×–1.5× ramps)"))?,
             ),
             "gain" => Self::SetGameGain(gain("game_player.song_knob", "Song knob")?),
             "vocals-gain" => Self::SetVocalsGain(gain("dj.vocals", "Vocals")?),
@@ -143,10 +159,30 @@ impl TryFrom<DjAction> for DjCommand {
                 let refused = || refused("game_player.mute_speakers", "Mute in the speakers");
                 Self::SetMicMuted { player_id: sent.player_id.ok_or_else(refused)?, muted: sent.muted.ok_or_else(refused)? }
             }
+            "difficulty" => {
+                let difficulty = match sent.difficulty.as_deref() {
+                    Some("Easy") => Some(Difficulty::Easy),
+                    Some("Medium") => Some(Difficulty::Medium),
+                    Some("Hard") => Some(Difficulty::Hard),
+                    _ => None,
+                };
+                let refused = || refused("difficulty.tip", "How exactly the pitch must match");
+                Self::SetDifficulty {
+                    player_id: sent.player_id.ok_or_else(refused)?,
+                    difficulty: difficulty.ok_or_else(refused)?,
+                }
+            }
             "play" => Self::Play,
             "pause" => Self::Pause,
             "resume" => Self::Resume,
             "stop" => Self::Stop,
+            "skip-forward" => Self::SkipForward,
+            "skip-lyrics" => Self::SkipToLyrics,
+            "seek" => Self::SkipTo(
+                sent.value
+                    .filter(|sec| sec.is_finite())
+                    .ok_or_else(|| refused("game_player.skip_not_now", "Nothing to skip right now"))?,
+            ),
             "cancel-load" => Self::CancelLoad,
             "home" => Self::Home,
             "preview" => Self::Preview,
@@ -172,17 +208,6 @@ fn duet_choice(voice1: Option<Vec<i32>>, voice2: Option<Vec<i32>>) -> Result<Due
     }
 
     Ok(DuetChoice { voice1_player_ids: voice1, voice2_player_ids: voice2 })
-}
-
-fn playback_mode(code: &str) -> Option<PlaybackMode> {
-    Some(match code {
-        "normal" => PlaybackMode::Normal,
-        "no-lyrics" => PlaybackMode::NoLyrics,
-        "first-word" => PlaybackMode::FirstWord,
-        "word-blackout" => PlaybackMode::WordBlackout,
-        "speed-round" => PlaybackMode::SpeedRound,
-        _ => return None,
-    })
 }
 
 fn refused(key: &str, english: &str) -> DjRefused {

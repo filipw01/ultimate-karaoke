@@ -9,6 +9,6 @@ mod stage_view;
 
 pub use game_clock::GameClock;
 pub use meter_scale::{MeterScale, mpv_amplitude};
-pub use playback_rules::PlayButton;
+pub use playback_rules::{MIN_SKIP_SEC, PlayButton, skip_target, sung_through};
 pub use playback_state::{PlaybackEvent, PlaybackState};
 pub use stage_view::StageLayer;

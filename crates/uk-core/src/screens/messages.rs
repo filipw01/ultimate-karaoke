@@ -7,7 +7,7 @@ use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize, Serializer};
 
 use super::qr_modules;
-use crate::game::PlaybackMode;
+use crate::game::{Difficulty, LyricsHiding};
 use crate::playback::PlaybackState;
 use crate::players::PlayerConfig;
 use crate::songs::NoteTrack;
@@ -20,7 +20,7 @@ pub enum GameMessage {
     Settings(ScreenSettings),
     Display(DisplayMessage),
     Song(SongMessage),
-    Mode(ModeMessage),
+    Lyrics(LyricsMessage),
     Stage(StageMessage),
     Tick(TickMessage),
     Phrase(PhraseMessage),
@@ -121,8 +121,9 @@ pub struct Lane {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ModeMessage {
-    pub mode: PlaybackMode,
+pub struct LyricsMessage {
+    /// Which words are hidden: [`lyrics_mask`](crate::game::lyrics_mask).
+    pub hiding: LyricsHiding,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -131,6 +132,9 @@ pub struct StageMessage {
     pub state: PlaybackState,
     /// 3, 2, 1 during the countdown, else 0.
     pub countdown: i32,
+    /// 3, 2, 1 in the speed round before the speed drops back to
+    /// [`START_SPEED`](crate::timing::speed_round::START_SPEED), else 0.
+    pub speed_drop: i32,
     /// A frame of the video is on the screen. Until then the picture is drawn.
     pub has_video: bool,
 }
@@ -199,6 +203,8 @@ pub struct ScoreMessage {
     pub rows: Vec<ScoreRow>,
     /// How long it was sung, if it was stopped early.
     pub stopped_at_sec: Option<f64>,
+    /// The DJ jumped over notes of somebody: they do not count.
+    pub skipped_notes: bool,
     pub speed: f64,
 }
 
@@ -207,8 +213,10 @@ pub struct ScoreMessage {
 pub struct ScoreRow {
     #[serde(flatten)]
     pub player: ScreenPlayer,
+    /// What they sang on: players may differ.
+    pub difficulty: Difficulty,
     pub score: i32,
-    /// The most this player could have had until the end or the stop.
+    /// The most this player could have had until the end or the stop, without what was skipped.
     pub possible_score: i32,
     /// [`podium::places`](crate::game::podium::places).
     pub place: usize,

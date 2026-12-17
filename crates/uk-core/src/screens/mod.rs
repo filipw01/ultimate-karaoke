@@ -6,9 +6,9 @@ mod messages;
 mod qr_code;
 mod round;
 
-pub use game_screens::{ClockReading, GameScreens, NextStep, SyncTest};
+pub use game_screens::{ClockReading, GameScreens, NextStep, SKIP_STEP_SEC, SyncTest};
 pub use messages::{
-    DisplayMessage, GameMessage, Lane, ModeMessage, NoteBarStyle, PhraseMessage, ScoreMessage, ScoreRow, ScreenPlayer,
+    DisplayMessage, GameMessage, Lane, LyricsMessage, NoteBarStyle, PhraseMessage, ScoreMessage, ScoreRow, ScreenPlayer,
     ScreenSettings, SongMessage, SongbookCode, StageMessage, SungBeat, SyncTestMessage, TickMessage,
 };
 pub use qr_code::qr_modules;

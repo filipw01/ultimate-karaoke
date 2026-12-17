@@ -43,6 +43,13 @@
   .player-voice { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--muted); }
   .player-voice select { flex:1; min-width:0; background:var(--card); color:var(--text); border:1px solid #39394a; border-radius:8px; padding:7px; }
   .mix { display:grid; grid-template-columns:95px 1fr 44px; align-items:center; gap:9px; margin-top:10px; font-size:13px; }
+  .mix-note { margin:4px 0 0 104px; color:var(--muted); font-size:13px; min-height:18px; }
+  .switch { display:flex; align-items:center; gap:8px; margin:10px 0 0 104px; font-size:13px; }
+  .switch input { accent-color:var(--accent); width:18px; height:18px; margin:0; flex:none; }
+  .progress { display:grid; grid-template-columns:44px 1fr 44px; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:var(--muted); }
+  .progress[hidden] { display:none; }
+  .progress input { width:100%; accent-color:var(--accent); }
+  .progress output:last-child { text-align:right; }
   .trackMix[hidden] { display:none; }
   .mix input { width:100%; accent-color:var(--accent); }
   .mix select { width:100%; min-width:0; background:var(--card); color:var(--text); border:1px solid #39394a; border-radius:8px; padding:7px; }
@@ -87,6 +94,10 @@
     <div class="now" id="nowTitle" data-t="game_player.no_song">No song loaded</div>
     <div class="artist" id="nowArtist"></div>
     <div class="sub" id="playbackStatus"></div>
+    <!-- Elapsed / remaining; dragged forward it skips ahead (never back: sung notes would count twice). -->
+    <div class="progress" id="progress" hidden>
+      <output id="elapsed"></output><input id="seek" type="range" min="0" max="1" step="0.001"><output id="remaining"></output>
+    </div>
     <div class="transport">
       <button id="play" class="primary" onclick="sendAction('play')" data-t="game_player.play">Play</button>
       <button id="pause" onclick="sendAction('pause')" data-t="game_player.pause">Pause</button>
@@ -94,14 +105,14 @@
       <button id="preview" onclick="sendAction('preview')" data-t="game_player.show_get_ready_screen">Get ready</button>
       <button id="home" onclick="sendAction('home')" data-t="game_player.displays_start_view_song">Home</button>
       <button id="stop" onclick="sendAction('stop')" data-t="game_player.stop_show_scores">Stop</button>
+      <button id="skipForward" onclick="sendAction('skip-forward')" hidden>+10 s</button>
+      <button id="skipLyrics" onclick="sendAction('skip-lyrics')" data-t="game_player.skip_to_lyrics" hidden>Skip to lyrics</button>
       <button id="cancelLoad" onclick="sendAction('cancel-load')" data-t="player.cancel_loading" hidden>Cancel loading</button>
     </div>
     <label class="mix"><span data-t="dj.speed">Speed</span><input id="speed" type="range" min="0.5" max="2" step="0.05" onchange="sendAction('speed',{value:Number(this.value)})"><output id="speedValue"></output></label>
-    <label class="mix"><span data-t="dj.playback_mode">Playback mode</span><select id="playbackMode" onchange="sendAction('mode',{mode:this.value})">
-      <option value="normal" data-t="dj.mode_normal">Normal</option><option value="no-lyrics" data-t="dj.mode_no_lyrics">No lyrics</option>
-      <option value="first-word" data-t="dj.mode_first_word">First word</option><option value="word-blackout" data-t="dj.mode_word_blackout">Third and last word blackout</option>
-      <option value="speed-round" data-t="dj.mode_speed_round">Speed round (three 1×–2× ramps)</option>
-    </select></label>
+    <label class="switch"><input id="speedRound" type="checkbox" onchange="sendAction('speed-round',{enabled:this.checked})"><span data-t="dj.speed_round">Speed round (three 0.75×–1.5× ramps)</span></label>
+    <label class="mix"><span data-t="dj.hide_lyrics">Hide lyrics</span><input id="lyricsHiding" type="range" min="0" max="5" step="1" oninput="sendLyricsHiding(this.value)"><output id="lyricsHidingValue"></output></label>
+    <div class="mix-note" id="lyricsHidingText"></div>
     <label class="mix"><span data-t="dj.game_volume">Game volume</span><input id="gain" type="range" min="0" max="1" step="0.01" onchange="sendAction('gain',{value:Number(this.value)})"><output id="gainValue"></output></label>
     <div id="trackMix" class="trackMix" hidden>
       <label class="mix"><span data-t="dj.vocals">Vocals</span><input id="vocalsGain" type="range" min="0" max="1" step="0.01" oninput="updateMixOutput(this)" onchange="sendAction('vocals-gain',{value:Number(this.value)})"><output></output></label>
@@ -152,11 +163,19 @@
 <script>
   var pin = sessionStorage.getItem('sb_pin') || '';
   var T = {}, state = null, catalog = null, libraryVersion = 0, toastTimer = null, polling = false, playersSnapshot = '';
+  // The lyrics slider sends each step as it moves, one request at a time (the last step wins); the state does not move it
+  // meanwhile.
+  var lyricsHeld = false, lyricsSending = false, lyricsWanted = null;
+  // When the state arrived (the song's time moves on from there between polls) and whether the slider is being dragged.
+  var stateAt = 0, seeking = false;
   function t(key) { return T[key] || (key.indexOf('guest.') === 0 ? T[key.slice(6)] : null) || key; }
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function setText() {
     document.querySelectorAll('[data-t]').forEach(function (el) { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
     document.querySelectorAll('[data-tp]').forEach(function (el) { if (T[el.dataset.tp]) el.placeholder = T[el.dataset.tp]; });
+    document.getElementById('skipForward').title = t('game_player.skip_forward');
+    document.getElementById('skipLyrics').title = t('game_player.skip_to_lyrics_tip');
+    document.getElementById('seek').setAttribute('aria-label', t('game_player.skip_drag'));
   }
   async function loadTexts() {
     try { var r = await fetch('/api/texts?lang=' + encodeURIComponent((navigator.languages || [navigator.language]).join(','))); if (r.ok) { var d = await r.json(); T = d.texts || {}; document.documentElement.lang = d.lang || 'en'; } }
@@ -189,7 +208,7 @@
       var r = await request('/api/dj/state');
       if (r.status === 401) { sessionStorage.removeItem('sb_pin'); document.getElementById('pinOverlay').classList.add('visible'); document.getElementById('pinError').textContent = t('guest.pin_wrong'); return; }
       if (!r.ok) return;
-      state = await r.json(); renderState();
+      state = await r.json(); stateAt = Date.now(); renderState();
       if (state.libraryVersion !== libraryVersion) await loadLibrary(state.libraryVersion);
     } catch (e) { toast(t('guest.paused'), false); }
     finally { polling = false; }
@@ -224,12 +243,11 @@
     document.getElementById('cancelLoad').hidden = !state.canCancelLoad;
     var speed = document.getElementById('speed'), gain = document.getElementById('gain');
     if (document.activeElement !== speed) speed.value = state.speed;
-    speed.disabled = state.mode === 'SpeedRound';
+    speed.disabled = state.isSpeedRound;
+    document.getElementById('speedRound').checked = state.isSpeedRound;
     if (document.activeElement !== gain) gain.value = state.gameGain;
     document.getElementById('speedValue').textContent = Number(state.speed).toFixed(2) + '×';
-    var mode = document.getElementById('playbackMode');
-    var modeKey = ({Normal:'normal',NoLyrics:'no-lyrics',FirstWord:'first-word',WordBlackout:'word-blackout',SpeedRound:'speed-round'})[state.mode] || 'normal';
-    if (document.activeElement !== mode) mode.value = modeKey;
+    if (!lyricsHeld && !lyricsSending) { document.getElementById('lyricsHiding').value = state.lyricsHiding; showLyricsHiding(state.lyricsHiding); }
     document.getElementById('gainValue').textContent = Math.round(state.gameGain * 100) + '%';
     document.getElementById('trackMix').hidden = !state.hasTrackMix;
     var vocals = document.getElementById('vocalsGain'), instrumental = document.getElementById('instrumentalGain');
@@ -240,6 +258,10 @@
     if (state.canPause) { document.getElementById('pause').hidden = false; document.getElementById('pause').disabled = false; }
     if (state.canResume) { document.getElementById('resume').hidden = false; document.getElementById('resume').disabled = false; }
     document.getElementById('preview').hidden = !state.canPreview; document.getElementById('home').hidden = !state.canHome; document.getElementById('stop').hidden = !state.canStop;
+    var skipLyrics = document.getElementById('skipLyrics');
+    document.getElementById('skipForward').hidden = skipLyrics.hidden = !state.time;
+    skipLyrics.disabled = !state.time || !state.time.canSkipToLyrics;
+    renderTime();
     document.getElementById('requestToggle').textContent = state.requestsOpen ? t('songbook.allow_requests') + ' ✓' : t('songbook.allow_requests') + ' ✕';
     document.getElementById('requestToggle').classList.toggle('on', state.requestsOpen);
     var next = (state.queue || []).filter(function (s) { return s.isNext; })[0];
@@ -257,13 +279,45 @@
       el.innerHTML = (state.players || []).map(function (p) {
         var voice = state.isDuet ? '<label class="player-voice"><span>' + esc(t('game_player.assign_voices')) + '</span><select class="duet-voice" data-player="' + p.id + '" aria-label="' + esc(t('game_player.assign_voices')) + '" onchange="setDuetVoices()" ' + (!state.canManageSongSetup || !p.selected ? 'disabled' : '') + '>' +
           '<option value="-2">—</option><option value="0" ' + (p.voice === 0 ? 'selected' : '') + '>' + esc(t('duet.voice1')) + '</option><option value="1" ' + (p.voice === 1 ? 'selected' : '') + '>' + esc(t('duet.voice2')) + '</option></select></label>' : '';
+        var difficulty = '<label class="player-voice"><span>' + esc(t('difficulty.title')) + '</span><select aria-label="' + esc(t('difficulty.title')) + '" onchange="sendAction(\'difficulty\',{playerId:' + p.id + ',difficulty:this.value})" ' + (!state.canManageSongSetup ? 'disabled' : '') + '>' +
+          ['Easy', 'Medium', 'Hard'].map(function (d) { return '<option value="' + d + '" ' + (p.difficulty === d ? 'selected' : '') + '>' + esc(t('difficulty.' + d)) + '</option>'; }).join('') + '</select></label>';
         return '<div class="player-card"><div class="player-top"><label><input type="checkbox" value="' + p.id + '" ' + (p.selected ? 'checked' : '') + (!state.canManageSongSetup ? ' disabled' : '') + ' onchange="setPlayers()"><span>' + esc(p.name) + '</span></label>' +
           '<button class="tiny" aria-label="' + esc(p.muted ? t('dj.unmute_speakers') : t('game_player.mute_speakers')) + '" onclick="sendAction(\'mic-mute\',{playerId:' + p.id + ',muted:' + !p.muted + '})">' + (p.muted ? '🔇' : '🎙') + '</button></div>' +
-          '<label class="player-mix"><span>' + esc(t('game_player.mix_knob')) + '</span><input type="range" min="0" max="1" step="0.01" value="' + p.mixGain + '" oninput="updateMixOutput(this)" onchange="sendAction(\'mic-gain\',{playerId:' + p.id + ',value:Number(this.value)})"><output>' + Math.round(p.mixGain * 100) + '%</output></label>' + voice + '</div>';
+          '<label class="player-mix"><span>' + esc(t('game_player.mix_knob')) + '</span><input type="range" min="0" max="1" step="0.01" value="' + p.mixGain + '" oninput="updateMixOutput(this)" onchange="sendAction(\'mic-gain\',{playerId:' + p.id + ',value:Number(this.value)})"><output>' + Math.round(p.mixGain * 100) + '%</output></label>' + difficulty + voice + '</div>';
       }).join('');
       playersSnapshot = snapshot;
     }
     el.hidden = !state.players || state.players.length === 0;
+  }
+  // The song's place now: as polled, moved on by the time since while it plays.
+  function songPos() {
+    var tm = state && state.time;
+    if (!tm) return 0;
+    var pos = tm.positionSec + (tm.playing ? (Date.now() - stateAt) / 1000 * (state.speed || 1) : 0);
+    return Math.min(Math.max(pos, tm.startSec), tm.endSec);
+  }
+  function clockText(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function renderTime() {
+    var tm = state && state.time, box = document.getElementById('progress');
+    box.hidden = !tm || !(tm.endSec > tm.startSec);
+    if (box.hidden) { seeking = false; return; }
+    var seek = document.getElementById('seek'), length = tm.endSec - tm.startSec;
+    if (!seeking) seek.value = (songPos() - tm.startSec) / length;
+    var shown = tm.startSec + Number(seek.value) * length;
+    document.getElementById('elapsed').textContent = clockText(shown - tm.startSec);
+    document.getElementById('remaining').textContent = clockText(tm.endSec - shown);
+  }
+  function showLyricsHiding(step) {
+    document.getElementById('lyricsHidingValue').value = step + '/5';
+    document.getElementById('lyricsHidingText').textContent = t('dj.hide_lyrics_' + step);
+  }
+  async function sendLyricsHiding(step) {
+    showLyricsHiding(step);
+    lyricsWanted = Number(step);
+    if (lyricsSending) return;
+    lyricsSending = true;
+    try { while (lyricsWanted !== null) { var next = lyricsWanted; lyricsWanted = null; await sendAction('lyrics-hiding', {value:next}); } }
+    finally { lyricsSending = false; }
   }
   function updateMixOutput(input) { input.nextElementSibling.value = Math.round(input.value * 100) + '%'; }
   function setPlayers() {
@@ -321,6 +375,25 @@
     }).join('') : '<div class="empty">' + esc(t('guest.no_songs')) + '</div>';
   }
   document.getElementById('search').addEventListener('input', renderLibrary);
+  // Forward only: the thumb stops at the song's place; let go at least a second ahead and the song skips there.
+  document.getElementById('seek').addEventListener('input', function () {
+    var tm = state && state.time;
+    if (!tm) return;
+    seeking = true;
+    var now = (songPos() - tm.startSec) / (tm.endSec - tm.startSec);
+    if (Number(this.value) < now) this.value = now;
+    renderTime();
+  });
+  document.getElementById('seek').addEventListener('change', function () {
+    var tm = state && state.time;
+    seeking = false;
+    if (!tm) return;
+    var target = tm.startSec + Number(this.value) * (tm.endSec - tm.startSec);
+    if (target - songPos() >= 1) sendAction('seek', {value:target}); else renderTime();
+  });
+  setInterval(renderTime, 250);
+  document.getElementById('lyricsHiding').addEventListener('pointerdown', function () { lyricsHeld = true; });
+  ['pointerup', 'pointercancel'].forEach(function (type) { window.addEventListener(type, function () { lyricsHeld = false; }); });
   document.getElementById('players').addEventListener('focusout', function () { setTimeout(renderPlayers, 0); });
   document.getElementById('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitPin(); });
   async function start() {

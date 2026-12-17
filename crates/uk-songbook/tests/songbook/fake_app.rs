@@ -2,14 +2,14 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::{DateTime, Utc};
-use uk_core::game::PlaybackMode;
+use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, GuestRefusal, GuestSong, GuestState, LibraryVersion,
-    PhoneAudioSource, RequestDesk, SongbookBackend,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRefusal, GuestSong, GuestState,
+    LibraryVersion, PhoneAudioSource, RequestDesk, SongbookBackend,
 };
 
 /// An app with a library, a queue and requests, that plays nothing.
@@ -137,7 +137,8 @@ impl SongbookBackend for FakeApp {
         });
         DjState {
             playback: PlaybackState::Countdown,
-            mode: PlaybackMode::WordBlackout,
+            lyrics_hiding: LyricsHiding::EveryOtherWord,
+            time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
             speed: 1.0,
             game_gain: 0.8,
             queue: party.queue.items().iter().map(|s| row(&s.id, s)).collect(),
@@ -149,6 +150,7 @@ impl SongbookBackend for FakeApp {
                 mix_gain: 0.5,
                 muted: false,
                 voice: Some(-2),
+                difficulty: Difficulty::Easy,
             }],
             ..DjState::default()
         }

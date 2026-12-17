@@ -16,6 +16,8 @@ pub struct RoundSinger {
     pub voice: i32,
     /// [`latency_model::mic_delay`](crate::timing::latency_model::mic_delay).
     pub mic_delay_ms: f64,
+    /// [`PlayerConfig::difficulty_or`](crate::players::PlayerConfig::difficulty_or) the app-wide one.
+    pub difficulty: Difficulty,
 }
 
 /// What a player's microphone hears now.
@@ -59,17 +61,17 @@ struct Sung {
 }
 
 impl Round {
-    pub fn new(
-        song: &Song,
-        singers: Vec<RoundSinger>,
-        difficulty: Difficulty,
-        media_length_sec: Option<f64>,
-    ) -> Result<Self, NoNotes> {
+    pub fn new(song: &Song, singers: Vec<RoundSinger>, media_length_sec: Option<f64>) -> Result<Self, NoNotes> {
         let players: Vec<GamePlayer> = singers
             .iter()
-            .map(|s| GamePlayer { player_id: s.player.player_id, track_index: s.voice, mic_delay_ms: s.mic_delay_ms })
+            .map(|s| GamePlayer {
+                player_id: s.player.player_id,
+                track_index: s.voice,
+                mic_delay_ms: s.mic_delay_ms,
+                difficulty: s.difficulty,
+            })
             .collect();
-        let session = GameSession::new(song.clone(), &players, difficulty)?;
+        let session = GameSession::new(song.clone(), &players)?;
         let timeline = SongTimeline::new(song, session.last_beat(), TAIL_WITHOUT_KNOWN_END_SEC, media_length_sec);
         let sung = singers.iter().map(|_| Sung::default()).collect();
         Ok(Self { session, singers, timeline, over: false, sung })
@@ -94,18 +96,6 @@ impl Round {
         }
 
         rated
-    }
-
-    /// The song goes on from `position_sec`: what was sung from there on does not count any more.
-    pub fn jump(&mut self, position_sec: f64) {
-        self.session.forget_from(position_sec);
-        self.over = false;
-        for (singer, sung) in self.singers.iter().zip(&mut self.sung) {
-            let from_beat = self.session.sung_beat_at(position_sec, singer.player.player_id).map_or(0.0, f64::floor);
-            sung.beats.retain(|&beat, _| f64::from(beat) < from_beat);
-            sung.untold.clear();
-            (sung.next_to_rate, sung.started) = (0, false);
-        }
     }
 
     pub fn score_of(&self, singer: usize) -> i32 {
@@ -143,6 +133,7 @@ impl Round {
         let scores: Vec<i32> = singers.iter().map(|&(i, _)| self.score_of(i)).collect();
         let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((_, singer), place), &score)| ScoreRow {
             player: singer.player.clone(),
+            difficulty: singer.difficulty,
             score,
             possible_score: possible(singer.player.player_id),
             place,
@@ -151,6 +142,7 @@ impl Round {
             at_core_sec,
             rows: rows.collect(),
             stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),
+            skipped_notes: self.session.has_skipped_notes(),
             speed: self.session.speed,
         }
     }
@@ -172,7 +164,8 @@ impl Sung {
         let mut praised = None;
         while let Some(line) = scorer.track().lines.get(self.next_to_rate).filter(|l| f64::from(l.end_beat()) <= sung_beat) {
             self.next_to_rate += 1;
-            if !self.started {
+            // Phrases the DJ jumped over or into get none either.
+            if !self.started || scorer.is_cut(line) {
                 continue;
             }
 
