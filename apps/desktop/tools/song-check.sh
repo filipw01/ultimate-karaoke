@@ -28,7 +28,10 @@ fi
 more=$((${TO_END:+240} + ${MORE_SECONDS:-0}))
 modules=()
 trap 'for module in "${modules[@]}"; do pactl unload-module "$module"; done' EXIT
-modules+=("$(pactl load-module module-null-sink sink_name=uk_check rate=48000 channels=2)")
+# With the screens off there may be no real output left, and everything else that plays moves to the silent one: the microphone
+# would hear it. So there is one more for the others. Both come after every real output.
+modules+=("$(pactl load-module module-null-sink sink_name=uk_rest sink_properties=priority.session=2)")
+modules=("$(pactl load-module module-null-sink sink_name=uk_check rate=48000 channels=2 sink_properties=priority.session=1)" "${modules[@]}")
 modules=("$(pactl load-module module-remap-source master=uk_check.monitor source_name=uk_check_mic source_properties=device.description=uk_check_mic)" "${modules[@]}")
 # For the audio layer a microphone is one of ALSA's: the real ones and those with a name of their own
 printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "uk_check_mic"\n hint { show on description "uk_check_mic" }\n}\n' > "$W/alsa.conf"

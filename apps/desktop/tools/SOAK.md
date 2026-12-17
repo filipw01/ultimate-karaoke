@@ -89,6 +89,7 @@ The same 36 s of sound in five songs, 2026-12-17, quiet machine:
 - *In the app:* the stand-in singer, every song whole, all points every time. Single songs scatter by about 10 ms here, also WAV
   and MP3, which do not at the output; most likely because the microphone is judged only every 33 ms. (In the MP3's 69 the microphone's stream had fallen
   behind by 63 ms.) Good for 35 ms, not for 5.
+- Once more with da85d57: ten songs of the last two kinds, whole, paused, skipped and stopped, 69 to 72 ms, every tone heard.
 - **Words and picture:** the picture is handed over within 0.4 ms of its own place in the sound (24 to 60 pictures a second). So the words
   led picture and sound by 33 to 42 ms before, and are level with both now. They do not trail the picture.
 - A song with a picture beside its own sound file is as it was.
@@ -96,16 +97,17 @@ The same 36 s of sound in five songs, 2026-12-17, quiet machine:
 - A skip that lands before the middle of a beat can cost the note it cuts (1,100 points of the made song), as before; only the landing
   moved by those 35 ms, so the same check can now land on the other side.
 
-## When the screen changes its mode
+## When the screen goes off during a check
 
-Two songs lost every note from one moment on, with nothing in the app's log. Both times the kernel had just logged a change of the
-display's mode (`journalctl -k | grep "HDR SB"`: a screen that sleeps, wakes or is switched):
+A screen on HDMI or DisplayPort takes its sound device with it. If that was the only output, the check's silent one is the only
+one left: **everything else that plays on this computer moves into it, and the microphone hears it together with the stand-in singer.**
+Notes get lost from that moment on, tones come late (up to 540 ms), and nothing is in the app's log.
 
-| | Event | The song |
+| | What happened | The song |
 |---|---|---|
-| Three hours (bf1d09a, before D20) | 14:32:45, one second after the song was asked for | 0 of 13,000 points |
-| D20's check, 10 minutes (3a6a161) | 18:07:15, before the skip | 11,600 of 18,100; 7 notes not heard; the clock slipped 22 ms |
+| Second check of D20 (da85d57), 19:57 to 20:08 | Seen: another "Ultimate Karaoke" on this computer logged `Game output … is not connected: pipewire/uk_check from now on` and played its music there | Up to 11,900 of 28,400 points lost, in six of ten songs more than a note |
+| First check of D20 (4e9a7ba), 18:07:15 | The kernel logged a display change (`journalctl -k`, "HDR SB") in this song; the same cause is likely, not seen | 11,600 of 18,100; 7 notes not heard; the clock slipped 22 ms |
+| Three hours (bf1d09a, before D20), 14:32:45 | The same, one second after the song was asked for | 0 of 13,000 |
 
-No other song of these runs and none of the 20- and 60-minute runs had such an event in it. The next song was right again each time.
-**Open:** what stops, the output or the microphone, and whether a real microphone is hit. HDMI and DisplayPort carry sound, so a screen
-that changes also changes the sound devices; that is the likely way, not a proven one. Look for this before looking for a fault in the code.
+Since then `song-check.sh` (and with it the soak check) makes a second silent output, `uk_rest`, that ranks before its own: what else
+plays goes there. Both rank after every real output.
