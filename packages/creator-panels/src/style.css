@@ -276,6 +276,15 @@ dialog.ukc-preview {
 
 /* ──── Storage ──── */
 
+.ukc-dialog h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.ukc-dialog details {
+  margin-top: var(--space-1);
+}
+
 .ukc-stored,
 .ukc-files {
   display: grid;

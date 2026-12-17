@@ -31,6 +31,7 @@ import { Storage } from '@uk/creator-panels';
 - The colours and controls are the app's (`tokens.css`, `controls.css`, `layout.css`). The player of a preview is the editor's, so its
   style and its texts have to be there too.
 - **`page.t`**: the app's, after it has merged `creator-panels/languages/<code>.json` (keys `create.…`) and the editor's into its own.
+- `UsdbAccount` and `SongFormat` have no heading: their names are `create.usdb` and `create.format`, the window's `create.storage`.
 - A window is a `dialog` of its own: mount it to open it, take it away in `close`.
 
 ### `CreatorHost`
