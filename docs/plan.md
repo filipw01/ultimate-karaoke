@@ -720,7 +720,7 @@ measured against (see [O3](#11-decisions)).
 | D16 | The DJ search fault with accented letters is fixed here only; the Ultrastar DJ repository is not changed (owner, 2026-12-17) |
 | D17 | Whisper's long lyric lines stay as the engine makes them; the passage length remains an optional per-song setting (owner, 2026-12-17) |
 | D18 | **One window, one screen** (owner, 2026-12-17). The app never opens a window on a second screen: DJ's display windows, its Game Displays settings and the choice of single-screen mode are not carried over; the game shows in the one window while a song runs, as in DJ's single-screen mode. The display windows built in Phase 1 (S1 measured three windows from one decode) are removed; the video layer keeps the window, the preview rectangle and the editor's test singing |
-| D19 | **The phone's DJ page needs a PIN** (owner, 2026-12-17). The guests' page stays open without one (D12: PIN off by default), but `/dj` and `/api/dj/*` answer only when a PIN is set and given; without a PIN the page says so and nothing can be commanded. Different from DJ, where the DJ page is open to everybody on the network while the PIN is off |
+| D19 | **The phone's DJ page is open like the guests' page** (owner, 2026-12-17, replacing the same day's "needs a PIN"): anybody on the network may be the DJ; with the party PIN off it needs no PIN, with it on it asks for the same PIN, as in DJ. No separate DJ PIN for now. Kept from the withdrawn rule: the waiting time after wrong PINs |
 
 ### Open (none blocks Phase 0 or Phase 1)
 
