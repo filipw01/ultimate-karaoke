@@ -23,7 +23,7 @@ temporary database, prints times (`--nocapture`), and is skipped without it.
 | `Settings/SettingsBackup.cs` | `settings_backup.rs` |
 | `SidecarLocator.cs` | `sidecar_locator.rs` |
 | App: `Services/LibraryService.cs` | `library.rs` |
-| App: the `…Document` records in `Services/*.cs`, `NoteBarStyle`, `LibraryColumn` | `documents.rs` |
+| App: the `…Document` records in `Services/*.cs`, `LibraryColumn` | `documents.rs` |
 | – | `folder_watcher.rs`: what happens in the song folders, bursts folded |
 | – | `dj_import.rs`: Ultrastar DJ's settings into the new app |
 

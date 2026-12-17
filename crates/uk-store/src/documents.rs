@@ -9,7 +9,8 @@ use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacem
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, PlayerConfig};
 use uk_core::queue::SavedParty;
-use uk_core::screens::{self, ScreenSettings};
+pub use uk_core::screens::NoteBarStyle;
+use uk_core::screens::ScreenSettings;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, StoreError, UsdbTextsMode};
 
@@ -103,22 +104,11 @@ impl AppDocument {
     /// What the singers' screens need of it.
     pub fn screen_settings(&self) -> ScreenSettings {
         ScreenSettings {
-            note_bar_style: match self.note_bar_style {
-                NoteBarStyle::White => screens::NoteBarStyle::White,
-                NoteBarStyle::Black => screens::NoteBarStyle::Black,
-            },
+            note_bar_style: self.note_bar_style,
             hide_grid_lines: self.hide_grid_lines,
             reduce_effects: self.reduce_effects,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NoteBarStyle {
-    /// Light, see-through bars — good on dark videos.
-    White,
-    /// Dark, see-through bars — good on bright videos.
-    Black,
 }
 
 /// The library table's optional columns (Title is always shown).

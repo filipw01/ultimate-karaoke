@@ -260,6 +260,6 @@ fn the_singers_screens_get_their_settings() {
 
     let screens = app.screen_settings();
 
-    assert_eq!(uk_core::screens::NoteBarStyle::White, screens.note_bar_style);
+    assert_eq!(NoteBarStyle::White, screens.note_bar_style);
     assert_eq!((true, false), (screens.hide_grid_lines, screens.reduce_effects));
 }

@@ -51,7 +51,9 @@ impl ScreenPlayer {
 /// The look of the note bars.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NoteBarStyle {
+    /// Light, see-through bars — good on dark videos.
     White,
+    /// Dark, see-through bars — good on bright videos.
     #[default]
     Black,
 }
