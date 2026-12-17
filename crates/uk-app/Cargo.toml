@@ -16,10 +16,16 @@ specta = ["dep:specta"]
 name = "app"
 path = "tests/app/main.rs"
 
+[[test]]
+name = "songbook"
+path = "tests/songbook/main.rs"
+
 [dependencies]
 uk-audio = { path = "../uk-audio" }
 uk-core = { path = "../uk-core" }
+uk-songbook = { path = "../uk-songbook" }
 uk-store = { path = "../uk-store" }
+chrono = { version = "0.4.45", default-features = false, features = ["now"] }
 log = "0.4.35"
 serde = { version = "1.0.228", features = ["derive"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive"], optional = true }
@@ -28,4 +34,6 @@ tempfile = "3.27.0"
 ureq = { version = "3.6.0", default-features = false }
 
 [dev-dependencies]
+uk-http = { path = "../uk-http" }
 serde_json = "1.0.149"
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "time"] }

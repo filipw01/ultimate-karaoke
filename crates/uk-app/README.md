@@ -105,6 +105,22 @@ them into the display's Tauri channel and return. Times in them are on the clock
 
 `player` is a [`ports::SongPlayer`](src/ports.rs), `speakers` a `ports::Speakers`: both are for `uk-media` to fill.
 
+## The songbook
+
+[`PartyHost`](src/songbook/host.rs) is what the app implements over its library, its queue and the stage; every method says
+what it has to answer. Then, once per app:
+
+| When | Call |
+|---|---|
+| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, on_news)`, then `auto_start()` |
+| Songs came, went or changed; a source was connected or lost | `library_changed()` |
+| A mark was set or removed; a song failed to load or works again | `marks_changed()` |
+| `SongbookNews::Changed` | Read `songbook().status()` for the panel and give `code()` to `stage.set_songbook` |
+| `NewRequest(Notice)`, `LinkLost(Notice)` | Show it |
+| The app closes | `stop()`, and wait for it: otherwise the public link's program may outlive the app |
+
+`run` gets only commands that the moment allows (`songbook/dj.rs` has checked them), already in range.
+
 ## The editor
 
 The agreement is [`packages/editor/src/audio.ts`](../../packages/editor/src/audio.ts); `core-audio.ts` next to it calls these

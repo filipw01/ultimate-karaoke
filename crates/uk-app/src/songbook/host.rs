@@ -1,0 +1,136 @@
+use std::collections::HashSet;
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use uk_core::playback::PlaybackState;
+use uk_core::songbook::QueueView;
+use uk_core::songs::Song;
+use uk_songbook::{BackgroundAction, DjCommand, DjRefused, DjState, RequestDesk};
+use uk_store::Library;
+
+/// The songs and where they are from.
+pub trait SongLibrary: Send + Sync + 'static {
+    /// The same `Arc` until the songs change.
+    fn songs(&self) -> Arc<Vec<Song>>;
+
+    /// The source is switched on, and connected or online.
+    fn is_available(&self, source_id: &str) -> bool;
+
+    fn source_label(&self, source_id: &str) -> String;
+
+    /// `None` for USDB.
+    fn source_folder(&self, source_id: &str) -> Option<PathBuf>;
+}
+
+impl SongLibrary for Library {
+    fn songs(&self) -> Arc<Vec<Song>> {
+        self.songs()
+    }
+
+    fn is_available(&self, source_id: &str) -> bool {
+        self.is_available(source_id)
+    }
+
+    fn source_label(&self, source_id: &str) -> String {
+        self.source_label(source_id)
+    }
+
+    fn source_folder(&self, source_id: &str) -> Option<PathBuf> {
+        self.sources().into_iter().find(|source| source.id == source_id)?.path.map(PathBuf::from)
+    }
+}
+
+/// What the songbook needs from the rest of the app. Called from the server's tasks, several at once.
+pub trait PartyHost: Send + Sync + 'static {
+    fn library(&self) -> &impl SongLibrary;
+
+    fn marks(&self) -> Marks;
+
+    /// The queue, the requests and the stage at one moment.
+    fn look<T>(&self, look: impl FnOnce(&PartyView) -> T) -> T;
+
+    /// Changes the requests. Afterwards the app does what it does after every change of the party: observe, save, and
+    /// tell its windows.
+    fn change_requests<T>(&self, change: impl FnOnce(&mut RequestDesk, QueueView) -> T) -> T;
+
+    /// The knobs and buttons for the DJ's phone. `queue`, `requests` and the background music are filled in later.
+    fn controls(&self) -> DjState;
+
+    /// Runs what the DJ tapped. Checked before: the song is offered or its source connected, a blacklisted one is
+    /// confirmed, [`controls`](Self::controls) allows the button, the players are there. The app may still refuse.
+    ///
+    /// `song_id` is [`QueueRow::entry_id`] in the commands for the queue. Two commands never arrive: instead of
+    /// `LoadNext` comes `LoadQueued`, and `DismissRequest` goes through [`change_requests`](Self::change_requests).
+    /// Loading ends when the song is on stage or failed; only then a song leaves the queue or its request is accepted.
+    fn run(&self, command: DjCommand) -> impl Future<Output = Result<(), DjRefused>> + Send;
+
+    /// The room's background music.
+    fn background(&self) -> Background {
+        Background::default()
+    }
+
+    fn change_background(&self, _action: BackgroundAction) {}
+
+    /// The text of a USDB song, which names its video.
+    fn usdb_text(&self, _usdb_id: i32, _mtime: Option<i64>) -> impl Future<Output = Option<String>> + Send {
+        async { None }
+    }
+
+    /// The best sound of a YouTube video.
+    fn youtube_sound(&self, _video_id: &str) -> impl Future<Output = Option<OnlineSound>> + Send {
+        async { None }
+    }
+}
+
+/// Song ids with something against them. Guests do not get any of these songs.
+#[derive(Debug, Clone, Default)]
+pub struct Marks {
+    pub broken: HashSet<String>,
+    pub blacklisted: HashSet<String>,
+    /// Could not be loaded.
+    pub failed: HashSet<String>,
+}
+
+pub struct PartyView<'a> {
+    pub desk: &'a RequestDesk,
+    pub queue: Vec<QueueRow<'a>>,
+    /// The entry being sung, for a queue that keeps it.
+    pub active_index: Option<usize>,
+    /// The loaded song, wherever it came from.
+    pub on_stage: Option<&'a Song>,
+    pub playback: PlaybackState,
+}
+
+pub struct QueueRow<'a> {
+    /// Names the entry in the DJ's commands: the same song may be queued twice.
+    pub entry_id: String,
+    pub song: &'a Song,
+}
+
+impl PartyView<'_> {
+    /// As the request desk wants it.
+    pub(super) fn viewed<T>(&self, with: impl FnOnce(QueueView) -> T) -> T {
+        let queue: Vec<&str> = self.queue.iter().map(|row| row.song.id.as_str()).collect();
+        let loaded_song_id = self.on_stage.map(|song| song.id.as_str());
+        with(QueueView { queue: &queue, active_index: self.active_index, loaded_song_id })
+    }
+
+    /// The place of the entry that comes next.
+    pub(super) fn next_index(&self) -> usize {
+        self.active_index.map_or(0, |active| active + 1)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Background {
+    /// What it plays.
+    pub track: Option<String>,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnlineSound {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+}

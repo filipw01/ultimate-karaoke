@@ -6,6 +6,7 @@
 //! - [`stage`]: the song on stage from Play to the scores, over `uk-core`'s `GameScreens`.
 //! - [`editor_audio`]: the sound of the editor; its interface is `packages/editor/src/audio.ts`.
 //! - [`ports`]: what others put in: the player of the songs, the list of speakers.
+//! - [`songbook`]: the songbook for the phones: whether it runs, and what the guests and the DJ phone see and may do.
 //! - [`rehearsal`]: singing from files, with a clock of its own. For tests and examples.
 
 pub mod desk;
@@ -15,6 +16,7 @@ pub mod outputs;
 pub mod ports;
 pub mod rehearsal;
 mod show;
+pub mod songbook;
 pub mod stage;
 
 pub use notice::{Notice, NoticeKind};

@@ -13,10 +13,12 @@ are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md
 | The logic of `ViewModels/PlayersPanelViewModel.cs` and `DjMicViewModel.cs` | `desk.rs`, `desk/view.rs` |
 | `Services/PlaybackService.cs` from Play to the scores | `stage.rs`, over `uk-core`'s `GameScreens` |
 | `PlaybackService`: loading, pictures, error texts | Not here: `uk-media` and the app |
+| `Services/SongbookService.cs`: what guests and the DJ's phone see and may do | `songbook/`; the server, its settings, requests and texts are in [`uk-songbook`](../uk-songbook/PORTING.md) |
 | – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |
 
 DJ has no tests for its app project, so all tests here are new (`tests/app/`). They run against `room.rs`, a backend without
-devices that runs in real time and whose microphones hear its speakers.
+devices that runs in real time and whose microphones hear its speakers. The songbook's (`tests/songbook/`) ask its server over
+real HTTP, with a party made up for them.
 
 ## Different on purpose
 
