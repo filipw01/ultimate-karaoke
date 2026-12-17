@@ -35,11 +35,18 @@ pub struct FakeBackend {
     pub open_lines: Arc<AtomicU32>,
     /// Turned off: every stream looks stopped (unplugged).
     pub active: Arc<AtomicBool>,
+    /// What the system says is plugged in, if it says it.
+    pub live: Mutex<Option<Vec<String>>>,
 }
 
 impl FakeBackend {
     pub fn new(devices: Vec<AudioDevice>) -> Self {
         Self { devices: Mutex::new(devices), active: Arc::new(AtomicBool::new(true)), ..Self::default() }
+    }
+
+    /// From now on the system says what is plugged in: these.
+    pub fn plugged_in(&self, ids: &[&str]) {
+        *self.live.lock().unwrap() = Some(ids.iter().map(|id| (*id).to_owned()).collect());
     }
 
     fn line(&self, rate: f64, channels: usize) -> Box<dyn AudioLine> {
@@ -86,13 +93,20 @@ impl AudioBackend for FakeBackend {
         self.devices().into_iter().find(|d| d.id == device_id)
     }
 
+    fn live_inputs(&self) -> Option<Vec<AudioDevice>> {
+        let live = self.live.lock().unwrap().clone()?;
+        Some(self.devices().into_iter().filter(|d| live.contains(&d.id)).collect())
+    }
+
     fn sink_output_id(&self, _sink_name: &str) -> Option<String> {
         None
     }
 
     fn open_input(&self, device_id: &str, channels: usize, callback: InputCallback) -> Result<Box<dyn AudioLine>, AudioError> {
         let info = self.check(device_id)?;
-        self.inputs.lock().unwrap().push((device_id.into(), channels, callback));
+        let mut inputs = self.inputs.lock().unwrap();
+        inputs.retain(|(id, _, _)| id != device_id);
+        inputs.push((device_id.into(), channels, callback));
         Ok(self.line(info.default_sample_rate_hz, channels))
     }
 

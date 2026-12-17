@@ -14,7 +14,7 @@ use uk_store::documents::{Document, PlayersDocument};
 use crate::room::{Boxes, Room, mic, speaker, until};
 
 #[test]
-fn a_microphone_unplugged_in_the_song_ends_it_everywhere() {
+fn a_song_goes_on_without_a_microphone_that_drops_out() {
     let folder = tempfile::tempdir().unwrap();
     let store = JsonSettingsStore::new(folder.path());
     let mut players: Vec<PlayerConfig> = (1..=4).map(PlayerConfig::new).collect();
@@ -42,10 +42,16 @@ fn a_microphone_unplugged_in_the_song_ends_it_everywhere() {
     until("the desk knows", || show.desk.view().output.sync_test_blocked.is_some());
     until("the song plays", || show.stage.view().state == PlaybackState::Playing);
     room.unplug("SingStar");
-    until("it is over", || show.stage.view().state == PlaybackState::Loaded);
-    until("the displays should close", || events.lock().unwrap().contains(&Event::CloseDisplays));
-    until("the player has none", || show.desk.view().input.players[0].mic.is_none());
-    let notices = || events.lock().unwrap().iter().filter(|e| matches!(e, Event::Notice(_))).count();
-    until("the DJ knows", || notices() == 1);
-    until("everything is closed", || room.open().is_empty());
+    let notices = || {
+        let events = events.lock().unwrap();
+        events.iter().filter_map(|e| if let Event::Notice(n) = e { Some(n.title.clone()) } else { None }).collect::<Vec<_>>()
+    };
+    until("the DJ knows", || notices() == ["Microphone disconnected"]);
+    until("its stream is closed", || !room.open().contains(&"SingStar".to_owned()));
+    room.plug_in_again("SingStar");
+    until("it is open again", || room.open().contains(&"SingStar".to_owned()));
+    until("the DJ knows", || notices() == ["Microphone disconnected", "Microphone back"]);
+    let view = show.stage.view();
+    assert_eq!((PlaybackState::Playing, true), (view.state, view.any_display_open));
+    assert!(show.desk.view().input.players[0].mic.is_some());
 }

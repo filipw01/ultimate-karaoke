@@ -67,6 +67,13 @@ impl MicPipeline {
         PitchSample { player_id, midi_note: self.smoother.median(), frequency_hz, clarity, level_rms }
     }
 
+    /// Instead of [`analyze`](Self::analyze) while the device is gone: no note and no level.
+    pub fn silence(&mut self) -> PitchSample {
+        self.reset();
+        self.input.silence();
+        PitchSample { player_id: self.input.player_id(), midi_note: -1.0, frequency_hz: 0.0, clarity: 0.0, level_rms: 0.0 }
+    }
+
     /// Forgets the notes before: for a new song.
     pub fn reset(&mut self) {
         self.smoother.reset();

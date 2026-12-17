@@ -36,7 +36,6 @@ pub enum Event {
     PlayersChanged,
     /// Ask for [`Stage::view`] again.
     StageChanged,
-    CloseDisplays,
     Notice(Notice),
 }
 
@@ -89,10 +88,8 @@ fn deliver(news: Receiver<News>, desk: Weak<AudioDesk>, stage: Weak<Stage>, mut 
                     stage.players_changed();
                     on_event(Event::PlayersChanged);
                 }
-                News::Desk(DeskEvent::SingersLost(players)) => stage.singers_lost(&players),
                 News::Desk(DeskEvent::GameOutputLost(name)) => stage.output_lost(&name),
                 News::Desk(DeskEvent::SyncTest(test)) => stage.set_sync_test(test),
-                News::Stage(StageEvent::CloseDisplays) => on_event(Event::CloseDisplays),
                 News::Stage(StageEvent::Changed) => {
                     let view = stage.view();
                     desk.set_stage(view.state.can_stop(), view.any_display_open);

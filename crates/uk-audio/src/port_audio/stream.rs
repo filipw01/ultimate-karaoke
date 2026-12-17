@@ -42,6 +42,9 @@ struct Counters {
     output_underflows: AtomicU32,
     output_overflows: AtomicU32,
     largest_block: AtomicUsize,
+    frames: AtomicU64,
+    first_us: AtomicU64,
+    last_us: AtomicU64,
     longest_ns: AtomicU64,
     failed: AtomicBool,
 }
@@ -145,6 +148,8 @@ impl AudioLine for Stream {
             output_underflows: c.output_underflows.load(Relaxed),
             output_overflows: c.output_overflows.load(Relaxed),
             largest_block: c.largest_block.load(Relaxed),
+            ran_sec: (f64::from_bits(c.last_us.load(Relaxed)) - f64::from_bits(c.first_us.load(Relaxed))) / 1e6,
+            frames: c.frames.load(Relaxed),
             longest_ms: c.longest_ns.load(Relaxed) as f64 / 1e6,
             failed: c.failed.load(Relaxed),
         }
@@ -160,6 +165,9 @@ impl Drop for Stream {
         }
         if stats.input_underflows + stats.input_overflows + stats.output_underflows + stats.output_overflows > 0 {
             log::warn!("{}: drop-outs: {stats:?}", self.device_id);
+        }
+        if let Some(speed) = stats.speed(self.sample_rate_hz).filter(|speed| *speed < 0.9) {
+            log::warn!("{}: ran at {:.0} % speed, with gaps of silence: {stats:?}", self.device_id, speed * 100.0);
         }
         let (owner, handles) = (self.owner.clone(), Handles { ..self.handles });
         self.owner.watchdog.stop(&self.device_id, move || {
@@ -200,7 +208,14 @@ unsafe extern "C" fn on_callback(
     // SAFETY: only this callback uses the state while the stream is open, and it is never called twice at once.
     let state = unsafe { &mut *user.cast::<State>() };
     let (frames, channels, counters) = (frames as usize, state.channels, &state.counters);
-    counters.callbacks.fetch_add(1, Relaxed);
+    let now = now_us().to_bits();
+    if counters.callbacks.fetch_add(1, Relaxed) == 0 {
+        counters.first_us.store(now, Relaxed);
+    } else {
+        // Those of the first block were not yet asked for at that time.
+        counters.frames.fetch_add(frames as u64, Relaxed);
+    }
+    counters.last_us.store(now, Relaxed);
     counters.largest_block.fetch_max(frames, Relaxed);
     for (flag, counter) in [
         (ffi::INPUT_UNDERFLOW, &counters.input_underflows),

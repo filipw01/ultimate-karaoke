@@ -115,6 +115,12 @@ impl MicInput {
         &self.monitor
     }
 
+    /// The device is gone: the meter and the gate show silence, until it delivers again.
+    pub(super) fn silence(&self) {
+        self.level_rms.set(0.0);
+        self.gated.store(true, Relaxed);
+    }
+
     pub(super) fn total_written(&self) -> i64 {
         self.samples.total_written()
     }

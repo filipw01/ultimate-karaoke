@@ -45,6 +45,21 @@ fn reports_what_was_plugged_in_and_out_while_nothing_is_open() {
 }
 
 #[test]
+fn in_a_song_it_notices_what_the_system_says() {
+    let name = |n: &str| if cfg!(target_os = "linux") { format!("{n} (hw:1,0)") } else { n.to_owned() };
+    let mic = |n: &str| uk_audio::AudioDevice { name: name(n), ..device(n, 2, 0, 48000.0) };
+    let backend = Arc::new(FakeBackend::new(vec![mic("a"), mic("b")]));
+    backend.plugged_in(&["a", "b"]);
+    let _line = backend.open_input("a", 2, Box::new(|_, _, _, _| {})).unwrap();
+    let (send, changes) = channel();
+    let _watch = DeviceWatch::start(backend.clone(), POLL, move |change| drop(send.send(change)));
+    backend.plugged_in(&["a"]);
+    assert_eq!(["b"], changes.recv_timeout(WAIT).unwrap().removed[..]);
+    backend.plugged_in(&["a", "b"]);
+    assert_eq!(["b"], changes.recv_timeout(WAIT).unwrap().added[..]);
+}
+
+#[test]
 fn offers_real_inputs_only() {
     let linux = ["Wireless Mic #1: USB Audio (hw:0,0)", "sysdefault", "pipewire", "default"];
     let anywhere = ["BlackHole 2ch", "Loopback Audio", "Audio Recorder", "Screen Recorder", "Stereo Mix (Realtek)"];

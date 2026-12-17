@@ -50,8 +50,6 @@ pub enum DeskEvent {
     Notice(Notice),
     /// A player got or lost a microphone, or something of theirs changed that the singers' screens show or the scorer uses.
     PlayersChanged,
-    /// A singer's microphone was unplugged during the song: the song has to stop. They have none any more.
-    SingersLost(Vec<PlayerConfig>),
     /// The game's speaker was unplugged: a song has to stop.
     GameOutputLost(String),
     /// For the singers' screens.
@@ -60,10 +58,10 @@ pub enum DeskEvent {
 
 /// What drivers and other threads report.
 enum Inbox {
-    /// Of which engine: one that is closed by now has nothing to say.
-    MicLost {
+    /// Gone or back, and of which engine: one that is closed by now has nothing to say.
+    MicChanged {
         engine: u64,
-        device_id: String,
+        change: DeviceChange,
     },
     DjMicLost {
         engine: u64,
@@ -109,7 +107,7 @@ struct State {
     mics: Option<MicEngine>,
     /// Counts the engines opened.
     engine: u64,
-    /// The microphones are a song's. They are heard as the DJ mixes them, and losing one stops the song.
+    /// The microphones are a song's, and heard as the DJ mixes them.
     in_song: bool,
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
@@ -246,20 +244,11 @@ impl AudioDesk {
         state.view(&*self.inner.backend)
     }
 
-    /// Once, when the page is there to show it: players whose microphone is not plugged in lose it.
-    pub fn release_missing_mics(&self) {
+    /// Once, when the page is there to show it: says whose microphone is not plugged in. They keep it.
+    pub fn warn_missing_mics(&self) {
         self.inner.change(|state| {
-            let missing: Vec<PlayerConfig> = mic_presence::missing(&state.players, &state.present).into_iter().cloned().collect();
-            if missing.is_empty() {
-                return;
-            }
-            let title = if missing.len() == 1 {
-                text::get("mic.not_found", "Microphone not found")
-            } else {
-                text::format("mic.n_not_found", "{0} microphones not found", &[missing.len().into()])
-            };
-            state.tell(Notice::warning(title, unassigned(&missing)));
-            state.unassign(&self.inner, &missing);
+            let everyone: Vec<i32> = state.players.iter().map(|p| p.id).collect();
+            state.warn_missing(&everyone);
         });
     }
 
@@ -327,7 +316,7 @@ impl AudioDesk {
         self.inner.change(|state| {
             let now = inputs_of(&*self.inner.backend);
             let change = mic_presence::diff(&state.present, &now);
-            state.inputs_changed(&self.inner, &change);
+            state.inputs_changed(&change);
             state.say(DeskEvent::Changed);
         });
         Ok(())
@@ -517,6 +506,7 @@ impl Microphones for AudioDesk {
             state.in_song = true;
             if !player_ids.is_empty() {
                 state.open_mics(&self.inner, player_ids);
+                state.warn_missing(player_ids);
                 state.start_monitor(&self.inner);
             }
             state.say(DeskEvent::Changed);
@@ -578,10 +568,15 @@ impl Inner {
     fn take(&self, news: Inbox) {
         self.change(|state| match news {
             Inbox::Wake => {}
-            Inbox::InputsChanged(change) => state.inputs_changed(self, &change),
-            Inbox::MicLost { engine, device_id } if engine == state.engine => state.mic_lost(self, &device_id),
+            Inbox::InputsChanged(change) => state.inputs_changed(&change),
+            Inbox::MicChanged { engine, change } if engine == state.engine => {
+                if let Some(watch) = &state.watch {
+                    change.removed.iter().for_each(|id| watch.lost(id));
+                }
+                state.inputs_changed(&change);
+            }
             Inbox::DjMicLost { engine, device_id } => state.dj_mic_lost(engine, &device_id),
-            Inbox::MicLost { .. } => {}
+            Inbox::MicChanged { .. } => {}
         });
     }
 
@@ -643,23 +638,22 @@ impl State {
         Ok(())
     }
 
-    fn unassign(&mut self, inner: &Inner, players: &[PlayerConfig]) {
-        for player in players {
-            if let Err(e) = self.update(inner, player.id, |p| p.mic = None) {
-                log::warn!("{} could not be changed: {e}", player.name());
-            }
-        }
-    }
-
     // ── Open microphones ────────────────────────────────────────────────
 
     fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
         let slots: Vec<MicSlot> = self.players.iter().filter(|p| player_ids.contains(&p.id)).filter_map(slot_of).collect();
         self.engine += 1;
         let (engine, sender, heard) = (self.engine, inner.inbox.clone(), inner.heard.clone());
-        let mics = MicEngine::start(&*inner.backend, &slots, move |event| match event {
-            MicEvent::Analyzed(samples) => lock(&heard).samples = samples,
-            MicEvent::DeviceLost(device_id) => drop(sender.send(Inbox::MicLost { engine, device_id })),
+        let mics = MicEngine::start(inner.backend.clone(), &slots, move |event| {
+            let change = match event {
+                MicEvent::Analyzed(samples) => {
+                    lock(&heard).samples = samples;
+                    return;
+                }
+                MicEvent::DeviceLost(id) => DeviceChange { removed: vec![id], ..DeviceChange::default() },
+                MicEvent::DeviceBack(id) => DeviceChange { added: vec![id], ..DeviceChange::default() },
+            };
+            let _ = sender.send(Inbox::MicChanged { engine, change });
         });
         let silent = mics.not_responding().to_vec();
         self.mics = Some(mics).filter(MicEngine::is_running);
@@ -745,44 +739,45 @@ impl State {
 
     // ── Plugged in and out ──────────────────────────────────────────────
 
-    fn inputs_changed(&mut self, inner: &Inner, change: &DeviceChange) {
-        if change.is_empty() {
+    /// A player keeps a microphone that is away: wireless receivers drop out for seconds. The engine and the watch both
+    /// report it; it is told once.
+    fn inputs_changed(&mut self, change: &DeviceChange) {
+        let removed: Vec<&str> = change.removed.iter().map(String::as_str).filter(|id| self.present.remove(*id)).collect();
+        let added: Vec<&str> = change.added.iter().map(String::as_str).filter(|id| self.present.insert((*id).into())).collect();
+        if removed.is_empty() && added.is_empty() {
             return;
         }
-        self.present.retain(|id| !change.removed.contains(id));
-        self.present.extend(change.added.iter().cloned());
-        let removed: Vec<&str> = change.removed.iter().map(String::as_str).collect();
-        let gone: Vec<PlayerConfig> = mic_presence::on_devices(&self.players, &removed).into_iter().cloned().collect();
+        let gone = self.who_is_on(&removed);
         if !gone.is_empty() {
-            self.tell(Notice::warning(disconnected(), unassigned(&gone)));
-            self.unassign(inner, &gone);
+            self.tell(Notice::warning(disconnected(), waiting_detail(&gone)));
         }
-        for id in &change.added {
-            let detail =
-                text::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.as_str().into()]);
+        let back = self.who_is_on(&added);
+        if !back.is_empty() {
+            self.tell(Notice::info(text::get("mic.reconnected", "Microphone back"), back));
+        }
+        for id in added.into_iter().filter(|id| self.who_is_on(&[id]).is_empty()).collect::<Vec<_>>() {
+            let detail = text::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.into()]);
             self.tell(Notice::info(text::get("mic.connected", "Microphone connected"), detail));
         }
         self.say(DeskEvent::Changed);
     }
 
-    /// A stream ended by itself.
-    fn mic_lost(&mut self, inner: &Inner, device_id: &str) {
-        self.present.remove(device_id);
-        if let Some(watch) = &self.watch {
-            watch.lost(device_id);
-        }
-        let lost: Vec<PlayerConfig> = mic_presence::on_devices(&self.players, &[device_id]).into_iter().cloned().collect();
-        if self.in_song {
-            self.say(DeskEvent::SingersLost(lost.clone()));
-        } else {
-            let who = if lost.is_empty() { device_id.to_owned() } else { unassigned(&lost) };
-            self.tell(Notice::warning(disconnected(), who));
-        }
-        self.unassign(inner, &lost);
-        if !self.in_song && !self.tested.is_empty() {
-            self.apply_tests(inner);
-        }
-        self.say(DeskEvent::Changed);
+    /// "Player 1 (SingStar, left), Player 2 (SingStar, right)"
+    fn who_is_on(&self, device_ids: &[&str]) -> String {
+        let who: Vec<String> =
+            mic_presence::on_devices(&self.players, device_ids).into_iter().map(mic_presence::describe).collect();
+        who.join(", ")
+    }
+
+    fn warn_missing(&mut self, player_ids: &[i32]) {
+        let missing = mic_presence::missing(&self.players, &self.present);
+        let who: Vec<String> = missing.into_iter().filter(|p| player_ids.contains(&p.id)).map(mic_presence::describe).collect();
+        let title = match who.len() {
+            0 => return,
+            1 => text::get("mic.not_found", "Microphone not found"),
+            n => text::format("mic.n_not_found", "{0} microphones not found", &[n.into()]),
+        };
+        self.tell(Notice::warning(title, waiting_detail(&who.join(", "))));
     }
 
     // ── The outputs ─────────────────────────────────────────────────────
@@ -950,9 +945,8 @@ fn volume_of(gain: f64) -> f64 {
     (gain.clamp(0.0, 1.0) * 100.0).round() / 100.0
 }
 
-fn unassigned(players: &[PlayerConfig]) -> String {
-    let who: Vec<String> = players.iter().map(mic_presence::describe).collect();
-    who.join(", ") + &text::get("mic.unassigned_detail", " — unassigned. Plug it in and assign it under Audio Input.")
+fn waiting_detail(who: &str) -> String {
+    text::format("mic.waiting_detail", "{0} — stays assigned and connects again by itself when it is back.", &[who.into()])
 }
 
 fn disconnected() -> String {

@@ -267,20 +267,6 @@ fn closing_a_display_stops_the_song() {
 }
 
 #[test]
-fn a_lost_microphone_stops_rewinds_and_closes() {
-    let setup = setup();
-    let players = setup.band.players();
-    setup.stage.singers_lost(&players[..1]);
-    assert!(setup.notices().is_empty(), "no song, no matter");
-    setup.sing();
-    setup.stage.singers_lost(&players[..1]);
-    assert_eq!(PlaybackState::Loaded, setup.state());
-    assert_eq!(["pause", "mics off", "rewind"], setup.log()[..]);
-    assert!(setup.events.lock().unwrap().contains(&StageEvent::CloseDisplays));
-    assert_eq!(["Microphone disconnected — song stopped"], setup.notices()[..]);
-}
-
-#[test]
 fn a_lost_speaker_or_screen_stops_and_rewinds() {
     let setup = setup();
     setup.sing();

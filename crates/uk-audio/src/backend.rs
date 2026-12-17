@@ -61,10 +61,21 @@ pub struct LineStats {
     pub output_underflows: u32,
     pub output_overflows: u32,
     pub largest_block: usize,
+    /// From the first callback to the last, and the frames between them.
+    pub ran_sec: f64,
+    pub frames: u64,
     /// The longest time one callback took in our code.
     pub longest_ms: f64,
     /// Our code panicked: the stream plays silence since then.
     pub failed: bool,
+}
+
+impl LineStats {
+    /// 1 = as fast as it should. Less: the device played gaps of silence in between, which it does not count as
+    /// drop-outs. `None` in the first two seconds.
+    pub fn speed(&self, sample_rate_hz: f64) -> Option<f64> {
+        (self.ran_sec > 2.0).then(|| self.frames as f64 / self.ran_sec / sample_rate_hz)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -87,11 +98,23 @@ pub trait AudioBackend: Send + Sync {
     /// By id, or by an id or name that Ultrastar DJ stored.
     fn find(&self, device_id: &str) -> Option<AudioDevice>;
 
+    /// The inputs that are plugged in now, read without starting over, so also while streams are open. `None` where the
+    /// system cannot say (all but Linux).
+    fn live_inputs(&self) -> Option<Vec<AudioDevice>> {
+        None
+    }
+
+    /// Like [`find`](Self::find), and also for a device that was listed before and is unplugged now.
+    fn last_seen(&self, device_id: &str) -> Option<AudioDevice> {
+        self.find(device_id)
+    }
+
     /// The output id that plays on a sound server's sink (Linux: PipeWire or PulseAudio, by the sink's name). It is not
     /// in [`devices`](Self::devices), but [`find`](Self::find) and [`open_output`](Self::open_output) take it.
     fn sink_output_id(&self, sink_name: &str) -> Option<String>;
 
-    /// Up to `channels` inputs at the device's own rate.
+    /// Up to `channels` inputs at the device's own rate. One of [`live_inputs`](Self::live_inputs) opens also if the list
+    /// was not read again since it was plugged in.
     fn open_input(&self, device_id: &str, channels: usize, callback: InputCallback) -> Result<Box<dyn AudioLine>, AudioError>;
 
     fn open_output(

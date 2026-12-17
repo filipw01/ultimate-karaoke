@@ -1,6 +1,7 @@
 //! Port of `SoundServerSinkTests.cs`, and what happens to ALSA's card numbers.
 
-use uk_audio::port_audio::{is_sink_pcm, sink_pcm, stable_id};
+use uk_audio::LineStats;
+use uk_audio::port_audio::{OUTPUT_BLOCK_FRAMES, is_sink_pcm, sink_output_latency_sec, sink_pcm, stable_id};
 
 const HEADSET: &str = "alsa_output.usb-Logitech_Inc._Logi_USB_Headset_H340-00.analog-stereo";
 
@@ -53,4 +54,22 @@ fn a_card_number_is_not_part_of_an_id() {
     for (name, id) in rows {
         assert_eq!(id, stable_id(name));
     }
+}
+
+/// DJ asks for four blocks. Two are enough with short PipeWire cycles (`an_output_with_the_shortest_buffer_runs_at_full_speed`), and the
+/// singers hear themselves sooner.
+#[test]
+fn a_sink_is_never_given_less_than_two_blocks() {
+    for (low_sec, rate) in [(0.0, 48000.0), (0.0087, 44100.0), (0.0087, 48000.0), (0.0116, 44100.0)] {
+        assert_eq!(2.0 * OUTPUT_BLOCK_FRAMES as f64 / rate, sink_output_latency_sec(low_sec, rate));
+    }
+    assert_eq!(0.1, sink_output_latency_sec(0.1, 44100.0), "more stays as it is");
+}
+
+#[test]
+fn an_output_that_ran_slow_is_told_from_one_that_did_not() {
+    let speed = |frames, ran_sec| LineStats { frames, ran_sec, ..LineStats::default() }.speed(44100.0);
+    assert!(speed(37_888, 3.0).unwrap() < 0.9, "DJ's broken stream: 29 %");
+    assert!(speed(132_000, 3.0).unwrap() > 0.9, "full speed, one block short");
+    assert_eq!(None, speed(10_000, 1.5), "too short to judge");
 }

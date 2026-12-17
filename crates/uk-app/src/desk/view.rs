@@ -155,7 +155,9 @@ pub struct Meter {
 
 impl State {
     pub(super) fn view(&self, backend: &dyn AudioBackend) -> AudioView {
-        let options = mic_options(backend);
+        // The backend's list is an old one while a stream is open.
+        let mut options = mic_options(backend);
+        options.retain(|o| self.present.contains(&o.mic.device_id));
         let chosen = |channel| {
             let output = self.outputs.of(channel);
             ChosenOutput { key: output.key(), name: self.outputs.name_of(output), gain: output.gain }

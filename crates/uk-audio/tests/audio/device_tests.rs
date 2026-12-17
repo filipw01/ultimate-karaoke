@@ -111,19 +111,19 @@ fn every_offered_mic_delivers() {
         .collect();
     let passes = Arc::new(AtomicU64::new(0));
     let counted = passes.clone();
-    let engine = MicEngine::start(&*backend, &slots, move |event| match event {
+    let engine = MicEngine::start(backend.clone(), &slots, move |event| match event {
         MicEvent::Analyzed(_) => {
             counted.fetch_add(1, Relaxed);
         }
-        MicEvent::DeviceLost(device) => panic!("{device} stopped"),
+        MicEvent::DeviceLost(device) | MicEvent::DeviceBack(device) => panic!("{device} stopped"),
     });
     thread::sleep(Duration::from_secs(2));
     println!("not responding: {:?}", engine.not_responding());
-    for (device, line) in engine.lines() {
-        println!("{device}: {:?}, {:.1} ms", line.stats(), line.latency_sec() * 1e3);
-        assert!(line.stats().callbacks > 10 && !line.stats().failed, "{device}");
+    for (device, stats) in engine.stats() {
+        println!("{device}: {stats:?}");
+        assert!(stats.callbacks > 10 && !stats.failed, "{device}");
     }
-    let count = engine.lines().count();
+    let count = engine.stats().len();
     assert_eq!(0, realtime::allocations());
     assert!(count == 0 || (50..=62).contains(&passes.load(Relaxed)), "{passes:?} passes");
 }
@@ -166,7 +166,7 @@ fn the_monitor_runs_beside_a_program_with_a_long_cycle() {
     thread::sleep(Duration::from_millis(500));
 
     let slots = [MicSlot { player_id: 1, mic: MicBinding::new(&cable.mic, Mono), input_gain: 1.0, threshold: 0.0 }];
-    let engine = MicEngine::start(&*backend, &slots, |_| {});
+    let engine = MicEngine::start(backend.clone(), &slots, |_| {});
     let mut monitor = MonitorMixer::new(backend.clone());
     monitor.start(&cable.speaker, 0, engine.inputs());
     // Quiet enough not to feed back: the mic hears the monitor.
@@ -257,4 +257,35 @@ fn block_times_of_an_output_and_an_input_agree() {
     println!("recorded {:.1} ms after it was said to be heard", (recorded - played) / 1e3);
     assert!(played > 0.0 && recorded > 0.0);
     assert!((recorded - played).abs() < 60_000.0);
+}
+
+/// DJ measured an output at 29 % of its speed with a buffer of 8.7 ms, less than a block. Ours gets two blocks at least, and
+/// keeps up with short PipeWire cycles; without them it gets 50 ms. Every sink and a virtual one, at both usual rates. Run it
+/// also with `PIPEWIRE_QUANTUM=512/48000`, which is what `use_short_pipewire_cycle` sets.
+#[test]
+#[ignore = "needs PipeWire"]
+fn an_output_with_the_shortest_buffer_runs_at_full_speed() {
+    let backend = backend();
+    let cable = Cable::new(&backend);
+    let sinks = pactl(&["list", "short", "sinks"]).expect("PipeWire or PulseAudio");
+    let mut outputs: Vec<String> = sinks.lines().filter_map(|l| backend.sink_output_id(l.split('\t').nth(1)?)).collect();
+    outputs.retain(|id| *id != cable.speaker);
+    outputs.push(cable.speaker.clone());
+    let mut slow = vec![];
+    for (output, rate) in outputs.iter().flat_map(|o| [(o, 44100.0), (o, 48000.0)]) {
+        let options = OutputOptions { sample_rate_hz: Some(rate), ..OutputOptions::default() };
+        let line = backend.open_output(output, options, Box::new(|_, _, _, _| {})).unwrap();
+        thread::sleep(Duration::from_secs(3));
+        let (stats, rate) = (line.stats(), line.sample_rate_hz());
+        let speed = stats.speed(rate).expect("over two seconds");
+        println!(
+            "{output} @ {rate}: {:.1} ms, speed {speed:.3}, {} underflows",
+            line.latency_sec() * 1e3,
+            stats.output_underflows
+        );
+        if !(0.98..1.02).contains(&speed) || stats.output_underflows > 1 {
+            slow.push(format!("{output} @ {rate}: {stats:?}"));
+        }
+    }
+    assert!(slow.is_empty(), "{slow:#?}");
 }

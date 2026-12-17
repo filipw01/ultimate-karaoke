@@ -224,3 +224,30 @@ fn a_refused_output_is_not_tried_again() {
     mixer.start("not there", 0, &[mic.input().clone()]);
     assert!(!mixer.is_running());
 }
+
+/// Its ring would otherwise be played round and round while the song goes on.
+#[test]
+fn an_unplugged_mic_is_silent_and_is_heard_again_when_it_is_back() {
+    let backend = backend(48000.0);
+    let mic = pipeline(1, Left, 48000.0);
+    let mut mixer = started(&backend, 0, &mic);
+    mixer.open_if_audible();
+    let live = |feeding: bool, blocks: usize| -> Vec<f32> {
+        (0..blocks)
+            .flat_map(|_| {
+                if feeding {
+                    feed(&mic, 440.0, 0.5, 512);
+                }
+                backend.pull(512, 2)
+            })
+            .collect()
+    };
+    let is_silent = |samples: &[f32]| samples.iter().all(|s| *s == 0.0);
+    assert!(!is_silent(&live(true, 20)));
+    live(false, 8);
+    assert!(is_silent(&live(false, 50)));
+    live(true, 6);
+    let back = live(true, 20);
+    assert!(!is_silent(&back));
+    assert_eq!(0, dropouts(&back.iter().step_by(2).copied().collect::<Vec<_>>()));
+}

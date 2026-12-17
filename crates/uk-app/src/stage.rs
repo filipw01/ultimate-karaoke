@@ -12,7 +12,7 @@ use uk_core::displays::DisplayId;
 use uk_core::game::{Difficulty, PlaybackMode, Singer};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
-use uk_core::players::{PlayerConfig, mic_presence};
+use uk_core::players::PlayerConfig;
 use uk_core::screens::{
     ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, ScreenPlayer, ScreenSettings, SongbookCode,
     SyncTest,
@@ -31,8 +31,6 @@ pub enum StageEvent {
     /// Ask for the [`view`](Stage::view) again.
     Changed,
     Notice(Notice),
-    /// The setup has changed: the displays should be closed, all of them.
-    CloseDisplays,
 }
 
 /// What the DJ's window needs to know. What it may do now is `uk-core`'s `PlaybackState::can_…`.
@@ -416,29 +414,6 @@ impl Stage {
     }
 
     // ── What the desk reports ───────────────────────────────────────────
-
-    /// A singer's microphone was unplugged during the song. The setup has changed, so it stops and the displays close.
-    pub fn singers_lost(&self, players: &[PlayerConfig]) {
-        let stopped = self.inner.change(|inner, state| {
-            if !state.is_singing() {
-                return false;
-            }
-            inner.stop(state);
-            state.say(StageEvent::CloseDisplays);
-            let who: Vec<String> = players.iter().map(mic_presence::describe).collect();
-            let who = if who.is_empty() { text::get("playback.a_mic", "A microphone") } else { who.join(", ") };
-            let detail = text::format(
-                "playback.mic_lost_detail",
-                "{0}. The displays were closed; plug the mic in, assign it under Audio Input and start again.",
-                &[who.into()],
-            );
-            state.tell(Notice::warning(text::get("playback.mic_lost", "Microphone disconnected — song stopped"), detail));
-            true
-        });
-        if stopped {
-            self.home();
-        }
-    }
 
     /// The game's speaker was unplugged. On another one the song would be out of step with the lyrics.
     pub fn output_lost(&self, name: &str) {

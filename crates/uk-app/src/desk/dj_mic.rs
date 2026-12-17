@@ -246,11 +246,15 @@ impl Streams {
         (output, offset): &(String, usize),
         on_lost: impl Fn(String) + Send + 'static,
     ) -> Result<Self, Failed> {
-        let mics = MicEngine::start(&**backend, &[slot], move |event| {
+        let mics = MicEngine::start(backend.clone(), &[slot], move |event| {
             if let MicEvent::DeviceLost(device_id) = event {
                 on_lost(device_id);
             }
         });
+        // It is switched on by hand, so one that is not there is not waited for.
+        if !mics.waiting().is_empty() {
+            return Err(Failed::Mic);
+        }
         if !mics.is_running() {
             return Err(if mics.not_responding().is_empty() { Failed::Mic } else { Failed::NotResponding });
         }

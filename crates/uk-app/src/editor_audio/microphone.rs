@@ -80,13 +80,17 @@ impl Inner {
         let input: Arc<OnceLock<Arc<MicInput>>> = Arc::default();
         let (inner, its_input) = (Arc::downgrade(self), input.clone());
         let mut is_lost = false;
-        let engine = MicEngine::start(&*self.backend, &[slot], move |event| {
+        let engine = MicEngine::start(self.backend.clone(), &[slot], move |event| {
             // Not the state's lock: who holds it may be waiting for this thread to end.
             let Some(inner) = inner.upgrade() else { return };
             let message = match event {
                 MicEvent::DeviceLost(_) => {
                     is_lost = true;
                     MicrophoneMessage { lost: true, ..Default::default() }
+                }
+                MicEvent::DeviceBack(_) => {
+                    is_lost = false;
+                    return;
                 }
                 MicEvent::Analyzed(_) if is_lost => return,
                 MicEvent::Analyzed(samples) => {
@@ -105,7 +109,7 @@ impl Inner {
             };
             inner.tell(EditorMessage::Microphone(message));
         });
-        if !engine.is_running() {
+        if !engine.is_running() || !engine.waiting().is_empty() {
             let why = if engine.not_responding().is_empty() {
                 text::get("audio_input.cannot_open_mic", "Could not open the microphone (see log)")
             } else {

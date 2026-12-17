@@ -166,6 +166,10 @@ struct Source {
     largest_read: f64,
     /// What running dry has taught: more lead.
     learned: f64,
+    /// All the mic had written at the last look, how many looks ago that was, and what was learned until then.
+    written: i64,
+    looks_without: u32,
+    learned_before: f64,
     buffer: Vec<f32>,
     buffer_start: i64,
     buffer_length: usize,
@@ -179,6 +183,8 @@ impl Source {
     /// USB mics deliver 256–1024 at a time. More is a stall, not a block.
     const MAX_BURST: usize = 2048;
     const MAX_NUDGE: f64 = 0.003;
+    /// A mic that has written nothing for so many blocks of the output (over 40 ms) was unplugged.
+    const GONE_AFTER: u32 = 4;
 
     fn new(mic: &Mic, ratio: f64) -> Self {
         Self {
@@ -190,6 +196,9 @@ impl Source {
             lead: 0.0,
             largest_read: 0.0,
             learned: 0.0,
+            written: 0,
+            looks_without: 0,
+            learned_before: 0.0,
             buffer: vec![0.0; 8192],
             buffer_start: 0,
             buffer_length: 0,
@@ -205,18 +214,28 @@ impl Source {
         let written = self.ring().total_written();
         let read = output_frames as f64 * self.ratio;
         self.largest_read = self.largest_read.max(read);
+        if written == self.written {
+            self.looks_without += 1;
+        } else {
+            (self.written, self.looks_without, self.learned_before) = (written, 0, self.learned);
+        }
         let burst = self.ring().largest_write().min(Self::MAX_BURST) as f64;
         let target = burst + 1.5 * self.largest_read + Self::MARGIN + self.learned;
         if self.position < 0.0 {
-            // Started right after the mics, the ring is nearly empty: wait until the lead is there.
-            if written as f64 >= target {
+            // Started right after the mics, the ring is nearly empty: wait until the lead is there. The same for a mic
+            // that is gone, until it is back.
+            if written as f64 >= target && self.looks_without < Self::GONE_AFTER {
                 self.place(written, target);
             }
             return;
         }
 
         let lead = written as f64 - self.position;
-        if lead < read + 2.0 {
+        if lead < read + 2.0 && self.looks_without >= Self::GONE_AFTER {
+            // Not its driver's rhythm: nothing to learn, and what it heard last must not be repeated.
+            self.learned = self.learned_before;
+            self.position = -1.0;
+        } else if lead < read + 2.0 {
             self.controls.starved.fetch_add(1, Relaxed);
             self.learned = (self.learned + Self::LEARN_STEP).min(Self::MAX_LEARNED);
             self.place(written, target + Self::LEARN_STEP);

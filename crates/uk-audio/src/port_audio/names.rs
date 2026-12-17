@@ -1,5 +1,7 @@
 //! Names on Linux: a sound server's sinks, and ALSA's card numbers.
 
+use std::collections::HashSet;
+
 /// PortAudio talks to ALSA only, where PipeWire or PulseAudio is one device that plays on the default speaker. Their
 /// ALSA plugins take a sink as an argument; such a name is opened directly, so the mic monitor plays on the speaker the
 /// song plays on.
@@ -37,4 +39,26 @@ pub fn stable_id(name: &str) -> String {
         number.chars().all(|c| c.is_ascii_digit() || c == ',').then(|| format!("{before}{after}"))
     };
     without_number().unwrap_or_else(|| name.to_owned())
+}
+
+/// The ids of devices listed under these names: [`stable_id`], with " (2)" for a second one of the same name. `known`
+/// (id, name) are those listed before: a device still under the same name keeps its id, also when its twin is gone.
+pub fn number_twins(names: &[String], known: &[(&str, &str)]) -> Vec<String> {
+    let mut taken = HashSet::new();
+    let mut ids: Vec<Option<String>> = vec![];
+    for name in names {
+        let id = known.iter().find(|(id, n)| n == name && !taken.contains(*id)).map(|(id, _)| (*id).to_owned());
+        taken.extend(id.clone());
+        ids.push(id);
+    }
+    let of_new = |(id, name): (Option<String>, &String)| {
+        id.unwrap_or_else(|| {
+            let base = if cfg!(target_os = "linux") { stable_id(name) } else { name.clone() };
+            let numbered = (2..).map(|n| format!("{base} ({n})"));
+            let id = [base.clone()].into_iter().chain(numbered).find(|id| !taken.contains(id)).expect("numbers do not run out");
+            taken.insert(id.clone());
+            id
+        })
+    };
+    ids.into_iter().zip(names).map(of_new).collect()
 }

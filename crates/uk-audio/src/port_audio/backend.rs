@@ -1,12 +1,13 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::env;
 use std::ffi::{CString, c_int, c_ulong};
 use std::ptr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::capture_cards::{self, hw_name, locate};
 use super::ffi::{self, AlsaStreamInfo, PortAudio, StreamParameters, WasapiStreamInfo};
-use super::names::{plugin_of, sink_pcm, stable_id};
+use super::names::{number_twins, plugin_of, sink_pcm, stable_id};
 use super::stream::{Callback, Request, Stream};
 use super::watchdog::DeviceWatchdog;
 use crate::{AudioBackend, AudioDevice, AudioError, AudioLine, InputCallback, OutputCallback, OutputOptions};
@@ -21,7 +22,10 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(3);
 /// Exclusive mode hands the device's period straight to the callback; 10 ms keeps a slow PC from dropping blocks.
 const EXCLUSIVE_INPUT_LATENCY_SEC: f64 = 0.010;
 
+/// What an output through the sound server is given at least, in blocks.
+const LEAST_SINK_BLOCKS: f64 = 2.0;
 const PIPEWIRE_CYCLE: &str = "PIPEWIRE_QUANTUM";
+const SHORT_CYCLE: &str = "512/48000";
 /// Covers PipeWire's longest usual cycle, 2048 frames.
 const LONG_CYCLE_LATENCY_SEC: f64 = 0.05;
 
@@ -35,8 +39,15 @@ const LONG_CYCLE_LATENCY_SEC: f64 = 0.05;
 pub unsafe fn use_short_pipewire_cycle() {
     if cfg!(target_os = "linux") && env::var_os(PIPEWIRE_CYCLE).is_none() {
         // SAFETY: the caller's promise.
-        unsafe { env::set_var(PIPEWIRE_CYCLE, "512/48000") };
+        unsafe { env::set_var(PIPEWIRE_CYCLE, SHORT_CYCLE) };
     }
+}
+
+/// The buffer to ask for on an output through the sound server whose driver would like `low_sec`. PipeWire's plugin says
+/// 8.7 ms, which is less than one block. DJ measured 29 % speed with that, so the singers were not heard. Two blocks keep
+/// up with cycles of 512 and of 1024 frames; one does not with the longer ones (61 %).
+pub fn sink_output_latency_sec(low_sec: f64, rate_hz: f64) -> f64 {
+    low_sec.max(LEAST_SINK_BLOCKS * OUTPUT_BLOCK_FRAMES as f64 / rate_hz)
 }
 
 /// [`AudioBackend`] over PortAudio, initialised for as long as this or one of its streams exists.
@@ -54,6 +65,8 @@ pub(super) struct Shared {
     open_streams: Mutex<usize>,
     /// Locked for a moment only, so the list can be shown while a driver holds the other one up.
     devices: Mutex<Vec<Device>>,
+    /// Every input listed since the start, as it was listed last.
+    seen: Mutex<Vec<Device>>,
 }
 
 #[derive(Clone)]
@@ -63,11 +76,59 @@ struct Device {
     host_api: c_int,
     low_input_latency_sec: f64,
     low_output_latency_sec: f64,
+    /// [`capture_cards`] had it under the same name when it was listed, so it can say when it is gone.
+    is_watched: bool,
 }
 
 impl Shared {
     fn find(&self, device_id: &str) -> Option<Device> {
         find(&self.devices.lock().unwrap(), device_id)
+    }
+
+    fn last_seen(&self, device_id: &str) -> Option<Device> {
+        self.find(device_id).or_else(|| find(&self.seen.lock().unwrap(), device_id))
+    }
+
+    /// The devices of a list just read, with their ids; remembers the inputs.
+    fn remember(seen: &Mutex<Vec<Device>>, mut devices: Vec<Device>) -> Vec<Device> {
+        let mut seen = seen.lock().unwrap();
+        let names: Vec<String> = devices.iter().map(|d| d.info.name.clone()).collect();
+        let ids = number_twins(&names, &names_of(&seen));
+        let live = capture_cards::read().unwrap_or_default();
+        for (device, id) in devices.iter_mut().zip(ids) {
+            device.info.id = id;
+            device.is_watched = live.contains(&device.info.name);
+            if device.info.is_input() {
+                seen.retain(|s| s.info.id != device.info.id);
+                seen.push(device.clone());
+            }
+        }
+        devices
+    }
+
+    /// Where the microphones are now that can be watched, by id.
+    fn locate_inputs(&self) -> Option<HashMap<String, String>> {
+        let live = capture_cards::read()?;
+        let seen = self.seen.lock().unwrap();
+        let watched: Vec<Device> = seen.iter().filter(|d| d.is_watched).cloned().collect();
+        Some(locate(&names_of(&watched), &live).into_iter().map(|(id, name)| (id.to_owned(), name)).collect())
+    }
+
+    /// To open a microphone: as it is listed, or under the card number it has now.
+    fn find_input(&self, device_id: &str) -> Option<Device> {
+        let listed = self.find(device_id);
+        let Some(mut device) = self.last_seen(device_id).filter(|d| d.is_watched) else {
+            return listed;
+        };
+        let Some(mut live) = self.locate_inputs() else {
+            return listed;
+        };
+        let name = live.remove(&device.info.id)?;
+        if listed.is_none_or(|listed| listed.info.name != name) {
+            device.index = ffi::USE_HOST_API_SPECIFIC_DEVICE;
+            device.info.name = name;
+        }
+        Some(device)
     }
 
     pub fn stream_closed(&self) {
@@ -85,7 +146,8 @@ impl Drop for Shared {
 impl PortAudioBackend {
     pub fn new() -> Result<Self, AudioError> {
         let port_audio = PortAudio::get()?;
-        let devices = initialize(port_audio)?;
+        let seen = Mutex::default();
+        let devices = Shared::remember(&seen, initialize(port_audio)?);
         // SAFETY: a constant string.
         let version = ffi::text(unsafe { (port_audio.version_text)() });
         log::info!("{version}: {} devices", devices.len());
@@ -94,12 +156,14 @@ impl PortAudioBackend {
             watchdog: DeviceWatchdog::new(START_TIMEOUT, STOP_TIMEOUT),
             open_streams: Mutex::new(0),
             devices: Mutex::new(devices),
+            seen,
         })))
     }
 
     fn open(
         &self,
         device_id: &str,
+        find: fn(&Shared, &str) -> Option<Device>,
         callback: Callback,
         create: impl FnOnce(&Arc<Shared>, &Device, Callback) -> Result<Stream, AudioError> + Send + 'static,
     ) -> Result<Box<dyn AudioLine>, AudioError> {
@@ -107,7 +171,7 @@ impl PortAudioBackend {
         self.0.watchdog.open(device_id, move || {
             let stream = {
                 let mut open_streams = shared.open_streams.lock().unwrap();
-                let device = shared.find(&id).ok_or_else(|| AudioError::missing(&id))?;
+                let device = find(&shared, &id).ok_or_else(|| AudioError::missing(&id))?;
                 let stream = create(&shared, &device, callback)?;
                 *open_streams += 1;
                 stream
@@ -135,8 +199,23 @@ impl AudioBackend for PortAudioBackend {
             log::error!("PortAudio does not start again: {e}");
             vec![]
         });
+        let devices = Shared::remember(&self.0.seen, devices);
         *self.0.devices.lock().unwrap() = devices;
         true
+    }
+
+    fn live_inputs(&self) -> Option<Vec<AudioDevice>> {
+        let live = self.0.locate_inputs()?;
+        // What cannot be watched is there as long as it is listed.
+        let devices = self.0.devices.lock().unwrap();
+        let others = devices.iter().filter(|d| d.info.is_input() && !d.is_watched).map(|d| d.info.clone());
+        let seen = self.0.seen.lock().unwrap();
+        let watched = seen.iter().filter(|d| d.is_watched && live.contains_key(&d.info.id)).map(|d| d.info.clone());
+        Some(others.chain(watched).collect())
+    }
+
+    fn last_seen(&self, device_id: &str) -> Option<AudioDevice> {
+        self.0.last_seen(device_id).map(|d| d.info)
     }
 
     fn find(&self, device_id: &str) -> Option<AudioDevice> {
@@ -149,10 +228,10 @@ impl AudioBackend for PortAudioBackend {
     }
 
     fn open_input(&self, device_id: &str, channels: usize, callback: InputCallback) -> Result<Box<dyn AudioLine>, AudioError> {
-        self.open(device_id, Callback::Input(callback), move |shared, device, callback| {
+        self.open(device_id, Shared::find_input, Callback::Input(callback), move |shared, device, callback| {
             let channels = channels.clamp(1, device.info.max_input_channels.max(1));
             let mut wasapi = exclusive_mode();
-            let pcm = sink_stream_info(&device.info.id)?;
+            let pcm = device.alsa_name().map(AlsaName::new).transpose()?;
             let shared_mode = Request {
                 parameters: device.parameters(
                     channels,
@@ -192,13 +271,15 @@ impl AudioBackend for PortAudioBackend {
         options: OutputOptions,
         callback: OutputCallback,
     ) -> Result<Box<dyn AudioLine>, AudioError> {
-        self.open(device_id, Callback::Output(callback), move |shared, device, callback| {
+        self.open(device_id, Shared::find, Callback::Output(callback), move |shared, device, callback| {
             let channels = (options.channel_offset + 2).clamp(2, device.info.max_output_channels.max(2));
-            let least = options.min_latency_sec.max(device.least_latency_sec());
-            let pcm = sink_stream_info(&device.info.id)?;
+            let sample_rate_hz = options.sample_rate_hz.unwrap_or(device.info.default_sample_rate_hz);
+            let low = device.low_output_latency_sec.max(device.least_latency_sec());
+            let low = if device.is_through_sound_server() { sink_output_latency_sec(low, sample_rate_hz) } else { low };
+            let pcm = device.alsa_name().map(AlsaName::new).transpose()?;
             let request = Request {
-                parameters: device.parameters(channels, device.low_output_latency_sec.max(least), pcm.as_ref()),
-                sample_rate_hz: options.sample_rate_hz.unwrap_or(device.info.default_sample_rate_hz),
+                parameters: device.parameters(channels, low.max(options.min_latency_sec), pcm.as_ref()),
+                sample_rate_hz,
                 block_frames: OUTPUT_BLOCK_FRAMES,
             };
             let (stream, _) = Stream::open(shared.clone(), &device.info.id, callback, &[request])?;
@@ -214,14 +295,29 @@ impl AudioBackend for PortAudioBackend {
 }
 
 impl Device {
-    /// What it takes to survive PipeWire's long cycles, unless it was asked for short ones. A sound card opened
+    /// What it takes to survive PipeWire's long cycles, unless it was asked for our short ones. A sound card opened
     /// directly is not affected.
     fn least_latency_sec(&self) -> f64 {
-        let through_sound_server = cfg!(target_os = "linux") && !self.info.name.contains("(hw:");
-        if through_sound_server && env::var_os(PIPEWIRE_CYCLE).is_none() { LONG_CYCLE_LATENCY_SEC } else { 0.0 }
+        if self.is_through_sound_server() && env::var_os(PIPEWIRE_CYCLE).is_none_or(|cycle| cycle != SHORT_CYCLE) {
+            LONG_CYCLE_LATENCY_SEC
+        } else {
+            0.0
+        }
     }
 
-    fn parameters(&self, channels: usize, latency_sec: f64, pcm: Option<&SinkStreamInfo>) -> StreamParameters {
+    fn is_through_sound_server(&self) -> bool {
+        cfg!(target_os = "linux") && !self.info.name.contains("(hw:")
+    }
+
+    /// If it has to be opened by its ALSA name because it is not in PortAudio's list.
+    fn alsa_name(&self) -> Option<&str> {
+        if self.index == ffi::USE_HOST_API_SPECIFIC_DEVICE {
+            return hw_name(&self.info.name);
+        }
+        plugin_of(&self.info.id).map(|_| self.info.id.as_str())
+    }
+
+    fn parameters(&self, channels: usize, latency_sec: f64, pcm: Option<&AlsaName>) -> StreamParameters {
         StreamParameters {
             device: if pcm.is_some() { ffi::USE_HOST_API_SPECIFIC_DEVICE } else { self.index },
             channel_count: channels as c_int,
@@ -233,24 +329,26 @@ impl Device {
 }
 
 /// Tells PortAudio to open an ALSA name that is not in its list. Has to outlive `Pa_OpenStream`.
-struct SinkStreamInfo {
+struct AlsaName {
     info: Box<AlsaStreamInfo>,
     _device_string: CString,
 }
 
-/// `None` for a listed device.
-fn sink_stream_info(device_id: &str) -> Result<Option<SinkStreamInfo>, AudioError> {
-    if plugin_of(device_id).is_none() {
-        return Ok(None);
+impl AlsaName {
+    fn new(name: &str) -> Result<Self, AudioError> {
+        let name = CString::new(name).map_err(|_| AudioError::missing(name))?;
+        let info = AlsaStreamInfo {
+            size: size_of::<AlsaStreamInfo>() as c_ulong,
+            host_api_type: ffi::ALSA,
+            version: 1,
+            device_string: name.as_ptr(),
+        };
+        Ok(Self { info: Box::new(info), _device_string: name })
     }
-    let name = CString::new(device_id).map_err(|_| AudioError::missing(device_id))?;
-    let info = AlsaStreamInfo {
-        size: size_of::<AlsaStreamInfo>() as c_ulong,
-        host_api_type: ffi::ALSA,
-        version: 1,
-        device_string: name.as_ptr(),
-    };
-    Ok(Some(SinkStreamInfo { info: Box::new(info), _device_string: name }))
+}
+
+fn names_of(devices: &[Device]) -> Vec<(&str, &str)> {
+    devices.iter().map(|d| (d.info.id.as_str(), d.info.name.as_str())).collect()
 }
 
 fn exclusive_mode() -> WasapiStreamInfo {
@@ -305,7 +403,7 @@ fn initialize(pa: &PortAudio) -> Result<Vec<Device>, AudioError> {
 /// Windows lists every device once per host API (MME, DirectSound, WASAPI, WDM-KS): only WASAPI's are kept, which have
 /// full names, the ones libmpv and the sound settings show, and the lowest latency. Linux: only ALSA's, because a
 /// distribution's PortAudio may have PulseAudio too, which lists everything a second time and makes one device of two
-/// dongles of the same model.
+/// dongles of the same model. The ids are missing: [`Shared::remember`].
 fn list_devices(pa: &PortAudio) -> Vec<Device> {
     let only = if cfg!(windows) {
         host_api(pa, ffi::WASAPI)
@@ -326,7 +424,6 @@ fn list_devices(pa: &PortAudio) -> Vec<Device> {
         }
     };
 
-    let mut ids = HashSet::new();
     let mut devices = vec![];
     for index in 0..count {
         // SAFETY: as above.
@@ -335,13 +432,9 @@ fn list_devices(pa: &PortAudio) -> Vec<Device> {
             continue;
         }
         let name = ffi::text(device.name);
-        let base = if cfg!(target_os = "linux") { stable_id(&name) } else { name.clone() };
-        let numbered = (2..).map(|n| format!("{base} ({n})"));
-        let id = [base.clone()].into_iter().chain(numbered).find(|id| !ids.contains(id)).expect("numbers do not run out");
-        ids.insert(id.clone());
         devices.push(Device {
             info: AudioDevice {
-                id,
+                id: String::new(),
                 name,
                 max_input_channels: device.max_input_channels.max(0) as usize,
                 max_output_channels: device.max_output_channels.max(0) as usize,
@@ -353,6 +446,7 @@ fn list_devices(pa: &PortAudio) -> Vec<Device> {
             host_api: device.host_api,
             low_input_latency_sec: device.default_low_input_latency,
             low_output_latency_sec: device.default_low_output_latency,
+            is_watched: false,
         });
     }
     devices

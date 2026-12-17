@@ -38,7 +38,7 @@ through everything but the devices, and says the same score every time.
    `PortAudioBackend::new` fails where PortAudio is missing: tell the user and go on without sound. Everything in `Show`
    takes `&self` from any thread. Dropping it stops the song and closes the devices.
 
-3. Once the page can show notices: `show.desk.release_missing_mics()`.
+3. Once the page can show notices: `show.desk.warn_missing_mics()`. It says whose microphone is not plugged in; they keep it.
 
 The types below have `specta::Type` with the feature `specta` (`uk-app = { path = "…", features = ["specta"] }`), and the
 field names of the page. Errors are texts for the user in their language.
@@ -61,7 +61,6 @@ field names of the page. Errors are texts for the user in their language.
 | `Meters(Vec<Meter>)` | To the page, 20 a second while a microphone is open. Best through a channel, and only while a panel with meters is open |
 | `PlayersChanged` | Computes who sings again and calls `stage.set_singers`; emits the party |
 | `StageChanged` | Emits `stage.view()` (`StageView`: plain Rust with `uk-core`'s enums, for the party's message). On `Score`, marks the song as sung |
-| `CloseDisplays` | Closes all display windows |
 | `Notice(Notice)` | Shows it. `Info` or `Warning`, title, detail |
 
 ## Commands for the DJ's panels

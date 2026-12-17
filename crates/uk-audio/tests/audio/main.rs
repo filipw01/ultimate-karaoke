@@ -1,5 +1,6 @@
 //! Everything here runs without a device and makes no sound, except `device_tests`, which are ignored unless asked for.
 
+mod capture_cards_tests;
 mod device_tests;
 mod device_watch_tests;
 mod device_watchdog_tests;

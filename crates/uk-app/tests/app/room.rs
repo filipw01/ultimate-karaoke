@@ -46,6 +46,7 @@ type Sings = Box<dyn Fn(f64) -> f32 + Send>;
 #[derive(Default)]
 struct State {
     devices: Vec<AudioDevice>,
+    unplugged: Vec<AudioDevice>,
     /// Other names of devices.
     aliases: HashMap<String, String>,
     silent: HashSet<String>,
@@ -110,8 +111,17 @@ impl Room {
 
     pub fn unplug(&self, id: &str) {
         let mut state = self.0.lock().unwrap();
-        state.devices.retain(|d| d.id != id);
+        let (gone, there) = state.devices.drain(..).partition(|d| d.id == id);
+        state.devices = there;
+        state.unplugged.extend::<Vec<_>>(gone);
         state.lines.iter().filter(|l| l.id == id).for_each(|l| l.active.store(false, SeqCst));
+    }
+
+    pub fn plug_in_again(&self, id: &str) {
+        let mut state = self.0.lock().unwrap();
+        let at = state.unplugged.iter().position(|d| d.id == id).expect("it was unplugged");
+        let device = state.unplugged.remove(at);
+        state.devices.push(device);
     }
 
     /// Ids of the open streams.
@@ -194,6 +204,15 @@ impl AudioBackend for Room {
         let state = self.0.lock().unwrap();
         let id = state.aliases.get(device_id).map_or(device_id, String::as_str);
         state.devices.iter().find(|d| d.id == id).cloned()
+    }
+
+    /// As Linux does.
+    fn live_inputs(&self) -> Option<Vec<AudioDevice>> {
+        Some(self.devices().into_iter().filter(AudioDevice::is_input).collect())
+    }
+
+    fn last_seen(&self, device_id: &str) -> Option<AudioDevice> {
+        self.find(device_id).or_else(|| self.0.lock().unwrap().unplugged.iter().find(|d| d.id == device_id).cloned())
     }
 
     fn sink_output_id(&self, _: &str) -> Option<String> {

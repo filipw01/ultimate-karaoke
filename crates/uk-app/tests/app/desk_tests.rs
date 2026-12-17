@@ -178,40 +178,79 @@ fn a_song_has_its_singers_microphones() {
     assert!(readings.is_empty());
 }
 
-#[test]
-fn a_microphone_unplugged_while_testing_is_unassigned() {
-    let setup = setup();
-    setup.desk.test_mics(&[1, 2]);
-    setup.take();
-    setup.room.unplug("SingStar");
+/// Pumps until there are notices.
+fn next_notices(setup: &Setup) -> Vec<Notice> {
     let mut notices = vec![];
-    until("the notice", || {
+    until("a notice", || {
         setup.desk.pump();
         notices.extend(setup.notices());
         !notices.is_empty()
     });
-    assert_eq!("Microphone disconnected", notices[0].title);
-    assert!(notices[0].detail.contains("Player 1 (SingStar, left), Player 2 (SingStar, right)"), "{}", notices[0].detail);
-    assert!(setup.saved().iter().all(|p| p.mic.is_none()));
-    assert!(setup.room.open().is_empty());
+    notices
+}
+
+const WHO: &str = "Player 1 (SingStar, left), Player 2 (SingStar, right)";
+
+#[test]
+fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_back() {
+    let setup = setup();
+    setup.room.sing("SingStar", tone);
+    setup.desk.test_mics(&[1, 2]);
+    setup.take();
+    setup.room.unplug("SingStar");
+    let gone = next_notices(&setup);
+    assert_eq!((1, NoticeKind::Warning, "Microphone disconnected"), (gone.len(), gone[0].kind, gone[0].title.as_str()));
+    assert_eq!(format!("{WHO} — stays assigned and connects again by itself when it is back."), gone[0].detail);
+    assert!(setup.saved()[..2].iter().all(|p| p.mic.is_some()));
+    let player = &setup.desk.view().input.players[0];
+    assert!(player.open && player.mic.is_some());
+    assert_eq!(Some("SingStar — Left (not connected)"), player.mic_options.last().map(|o| o.label.as_str()));
+
+    setup.room.plug_in_again("SingStar");
+    let back = next_notices(&setup);
+    assert_eq!((1, NoticeKind::Info, "Microphone back"), (back.len(), back[0].kind, back[0].title.as_str()));
+    assert_eq!(WHO, back[0].detail);
+    until("it is heard", || {
+        setup.desk.pump();
+        setup.take().iter().any(|e| matches!(e, DeskEvent::Meters(m) if m.len() == 2 && m[0].level > 0.1))
+    });
+    assert!(setup.desk.view().input.players[0].mic_options.iter().all(|o| !o.label.contains("not connected")));
 }
 
 #[test]
-fn a_microphone_unplugged_in_a_song_is_the_stages_matter() {
+fn in_a_song_its_singers_are_silent_until_it_is_back() {
     let setup = setup();
-    setup.desk.start(&[1, 2]);
+    setup.desk.set_mic(3, Some(Mic { device_id: "Headset".into(), side: Side::Mono })).unwrap();
+    setup.room.sing("SingStar", tone);
+    setup.room.sing("Headset", tone);
+    setup.desk.start(&[1, 3]);
+    let notes = |setup: &Setup| {
+        let mut readings = vec![];
+        setup.desk.read(&mut readings);
+        readings.iter().map(|r| (r.player_id, r.midi_note)).collect::<Vec<_>>()
+    };
+    until("both are heard", || notes(&setup) == [(1, 57.0), (3, 57.0)]);
     setup.take();
     setup.room.unplug("SingStar");
-    let mut events = vec![];
-    until("it is noticed", || {
-        setup.desk.pump();
-        events.extend(setup.take());
-        events.contains(&DeskEvent::PlayersChanged)
-    });
-    let lost = events.iter().position(|e| matches!(e, DeskEvent::SingersLost(who) if who.len() == 2 && who[0].mic.is_some()));
-    let changed = events.iter().position(|e| *e == DeskEvent::PlayersChanged);
-    assert!(lost.is_some() && lost < changed, "first who it was, then that they have none: {events:?}");
-    assert!(!events.iter().any(|e| matches!(e, DeskEvent::Notice(_))), "the stage tells it");
+    assert_eq!("Microphone disconnected", next_notices(&setup)[0].title);
+    until("player 1 is silent and the other one is not", || notes(&setup) == [(1, -1.0), (3, 57.0)]);
+    assert_eq!(1, setup.room.open().iter().filter(|id| *id == "Headset").count());
+    setup.room.plug_in_again("SingStar");
+    until("both are heard again", || notes(&setup) == [(1, 57.0), (3, 57.0)]);
+}
+
+#[test]
+fn a_song_starts_without_a_microphone_that_is_away() {
+    let setup = setup();
+    setup.room.unplug("SingStar");
+    setup.desk.refresh_devices().unwrap();
+    setup.take();
+    setup.desk.start(&[1]);
+    let notices = setup.notices();
+    assert_eq!((1, "Microphone not found"), (notices.len(), notices[0].title.as_str()));
+    setup.room.plug_in_again("SingStar");
+    assert_eq!("Microphone back", next_notices(&setup)[0].title);
+    until("its stream is open", || setup.room.open().contains(&"SingStar".to_owned()));
 }
 
 #[test]
@@ -226,23 +265,23 @@ fn one_that_does_not_answer_stays_assigned() {
 }
 
 #[test]
-fn what_is_plugged_in_is_offered_and_what_is_gone_is_released() {
+fn what_is_plugged_in_is_offered_and_what_is_gone_is_told() {
     let setup = setup();
     setup.room.plug_in(mic("New one", 1));
     setup.room.unplug("SingStar");
     setup.desk.refresh_devices().unwrap();
     let titles: Vec<String> = setup.notices().into_iter().map(|n| n.title).collect();
     assert_eq!(["Microphone disconnected", "Microphone connected"], titles[..]);
-    assert!(setup.desk.view().input.players[0].mic.is_none());
+    assert!(setup.desk.view().input.players[0].mic.is_some());
 
     let absent = PlayerConfig { mic: Some(MicBinding::new("Lost", MicChannelSide::Mono)), ..PlayerConfig::new(1) };
     let setup = setup_with(vec![absent, PlayerConfig::new(2), PlayerConfig::new(3), PlayerConfig::new(4)], |_, _| {});
     let view = setup.desk.view();
     assert_eq!(Some("Lost — Mono (not connected)"), view.input.players[0].mic_options.last().map(|o| o.label.as_str()));
-    setup.desk.release_missing_mics();
-    assert_eq!((None, 1), (setup.saved()[0].mic.clone(), setup.notices().len()));
-    setup.desk.release_missing_mics();
-    assert!(setup.notices().is_empty());
+    setup.desk.warn_missing_mics();
+    let notices = setup.notices();
+    assert_eq!((1, "Microphone not found"), (notices.len(), notices[0].title.as_str()));
+    assert!(setup.saved()[0].mic.is_some());
 }
 
 #[test]

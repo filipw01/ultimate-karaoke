@@ -18,9 +18,10 @@ pub fn offered_inputs(devices: &[AudioDevice]) -> impl Iterator<Item = &AudioDev
     })
 }
 
-/// Notices microphones being plugged in and out, by reading the device list again every few seconds. That only works
-/// while no stream is open; an open stream that dies is reported by the [`MicEngine`](super::MicEngine), and the app
-/// passes that on with [`lost`](Self::lost). Dropping it ends it.
+/// Notices microphones being plugged in and out, by reading the device list again every few seconds. While a stream is
+/// open that only works on Linux, and for microphones that were there before ([`AudioBackend::live_inputs`]); an open stream
+/// that dies is reported by the [`MicEngine`](super::MicEngine), and the app passes that on with [`lost`](Self::lost).
+/// Dropping it ends it.
 pub struct DeviceWatch {
     present: Arc<Mutex<HashSet<String>>>,
     _worker: Worker,
@@ -36,13 +37,11 @@ impl DeviceWatch {
         interval: Duration,
         mut on_change: impl FnMut(DeviceChange) + Send + 'static,
     ) -> Self {
-        let present = Arc::new(Mutex::new(ids(&*backend)));
+        let present = Arc::new(Mutex::new(ids(&backend.devices())));
         let known = present.clone();
         let worker = Worker::start("device watch", interval, move || {
-            if !backend.refresh_devices() {
-                return;
-            }
-            let now = ids(&*backend);
+            let now = if backend.refresh_devices() { Some(backend.devices()) } else { backend.live_inputs() };
+            let Some(now) = now.map(|devices| ids(&devices)) else { return };
             let change = {
                 let mut known = lock(&known);
                 let change = diff(&known, &now);
@@ -68,8 +67,8 @@ impl DeviceWatch {
     }
 }
 
-fn ids(backend: &dyn AudioBackend) -> HashSet<String> {
-    offered_inputs(&backend.devices()).map(|d| d.id.clone()).collect()
+fn ids(devices: &[AudioDevice]) -> HashSet<String> {
+    offered_inputs(devices).map(|d| d.id.clone()).collect()
 }
 
 fn lock(ids: &Mutex<HashSet<String>>) -> MutexGuard<'_, HashSet<String>> {

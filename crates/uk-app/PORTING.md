@@ -27,7 +27,7 @@ real HTTP, with a party made up for them.
 | Who tells whom | Events on the UI thread, in which services call each other | The desk and the stage only report; `show.rs` passes on what concerns the other | No UI thread; neither can wait for the other's lock while it holds its own |
 | Linux speakers | `pulse/…` | `pipewire/…`; the same speaker's old settings, latencies and calibrations count | Another output of libmpv is used |
 | Microphone names | With ALSA's card number | Without; old names are renamed when loading | The number changes with every restart |
-| A microphone lost in a song | The song stops, then the player is unassigned | The same, but the two can overlap for a moment | The events pass through a queue |
+| A microphone that drops out and comes back (`0a3a20b`) | The service opens it again when its poll sees it | `uk-audio`'s engine does, once a second; the desk only tells it | It owns the streams |
 | The microphones of a song | Opened for whoever sings | Also refused to tests and calibration until the song is over | Two users of one stream |
 | Master volume of the DJ's microphone, meters | Polled by each view | One event with all open microphones, 20 a second | The page is another process |
 | Play while calibrating | Possible | The song takes the microphones; the calibration fails | – |
