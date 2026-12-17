@@ -19,26 +19,38 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 
 ## In short
 
+As of `4317257`. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
+owner has not checked it by eye and ear yet.
+
 | DJ's project | C# lines | State |
 |---|--:|---|
 | `Core` | 3,700 | ✔ all files and tests of `da8a41b`, and of `ff2053f` |
 | `Infrastructure` | 1,700 | ✔ all files |
-| `Audio` | 1,700 | ✔ all files, all 39 tests |
-| `Media` | 3,000 | ✔ all files and tests. Open: the system's default output on Windows and macOS |
-| `App/Services` | 6,000 | ◐ The library, USDB, marks and loading work; playback, displays, outputs and microphones are in work or open |
-| `App/ViewModels`, `Views`, `Controls` | 9,200 + XAML | ◐ The library and three panels exist as Solid pages; the DJ's card, queue, preview, players, outputs, displays and songbook panels do not |
+| `Audio` | 1,700 | ✔ all files, all tests. Windows and macOS: compiles, never run |
+| `Media` | 3,000 | ✔ all files and tests. Windows and macOS: compiles, never run; macOS does not name its default output |
+| `App/Services` | 6,000 | ✔ on Linux: playback from Load to the scores, displays, single-screen mode, screens kept awake, outputs, microphones, background music, songbook, history, ratings, USDB, yt-dlp. Open: the updates |
+| `App/ViewModels`, `Views`, `Controls` | 9,200 + XAML | ✔ on Linux: main window, library, details, all eight panels, Game Player, preview, queue and requests, the singers' screens, sessions with charts. Open: About with "What's new", the switch for background music |
 
-**Not started and held by nobody** — the list to hand out:
+**What is open** — the list to hand out. Nobody has any of it unless the last column says so.
 
-| What | From | Needs |
-|---|---|---|
-| Playback: one song from Load to Score, with media, microphones and screens together | `PlaybackService.cs` (900 lines) | `uk-media`, `GameScreens`, `uk-app`'s microphones. `GameScreens` has the rules, the app's `party.rs` the states; what is missing starts and stops the rest in the right order |
-| The display windows | `DisplayService.cs`, `IDisplayService.cs`, `BeamerWindow` | `uk-video-layer`, `@uk/game-view` |
-| The single-screen mode | `DjWindow` (the game over the window), `DisplayService` | The display windows |
-| Background music | `BackgroundMusicService.cs` | `uk-media`'s third channel. New in DJ, not committed there |
-| Updates of the app, "What's new" | `UpdateService.cs`, `AboutWindow` | Phase 7. The notes' parser is ported |
-| The system's default output by name, on Windows and macOS | `SystemDefaultOutput.cs` | For "System default (Speakers)" and for the mixer to choose the same device as mpv. Linux has it |
-| The DJ's screens: Game Player card, queue and requests, preview player, players, outputs, displays, songbook, USDB account | The view models below | Their Rust halves; the app has the commands for queue, requests and USDB |
+| What | From | Where it can be done | Needs |
+|---|---|---|---|
+| Switch for the background music above the queue, with the song that plays | `DjWindow.axaml`, `BackgroundMusicService.cs` | **Linux, now** | Small. The music and its saved switch work (`uk-app` `playback/music.rs`, `set_enabled`); today only the phones can switch it |
+| "Reduce effects" is suggested once when the displays stutter | `Game/FrameMonitor.cs` | **Linux, now** | Small. The displays have to count late frames, the app asks after the song |
+| The difficulty in Settings | DJ removed it with `fcb6fd1` | **Linux, now** | A decision: here it still counts for players who have none of their own |
+| A song's YouTube video, previewed in the editor | The Creator Tool, not DJ | **Linux, now** | The place in `packages/editor` `ui/files.tsx` and a third picture of the video layer, which is there |
+| About, with "What's new" | `AboutWindow`, `ReleaseNotes` | **Linux, now** | The parser is ported (`uk-core` `updates.rs`). Useful only with releases |
+| Long runs and logs for finding faults | `SoakTest.cs`, `MemoryLog.cs`, `UiHangLog.cs` | **Linux, now** | The app's `--check` is the place for a soak test |
+| The owner's tool for the 13 languages | `TranslationEditor.cs` | **Linux, now** | First ask whether it is still wanted |
+| Package for Linux: the app, PortAudio without assertions, libmpv, ffmpeg, cloudflared, yt-dlp, `qjs` | DJ's releases | **Linux, now** | Phase 7. `bundle` is off in `tauri.conf.json`; the engine's own package is built |
+| Updates of the app | `UpdateService.cs` | Linux, now, against a server of our own; for real **each system** | Phase 7: signing keys and a place for releases, which are the owner's to decide |
+| Video under the page | `VideoSurface`, `BeamerWindow` | **Windows, macOS** | `VideoLayer::attach` returns an error there, so songs play without a picture. [What to build and run first](../crates/uk-video-layer/README.md#what-to-build-and-run-first) |
+| Everything else there: devices, WASAPI exclusive, the watchdog, displays on their screens, screens kept awake, the sidecars | `PortAudioBackend.cs`, `DeviceWatchdog.cs`, `DisplayService.cs`, `ScreenAwakeService.cs` | **Windows, macOS, with hardware** | Written, passes `cargo check`, never linked or run |
+| The default output by name on macOS | `SystemDefaultOutput.cs` | **macOS** (to run) | For "System default (Speakers)". Until then PortAudio's is used, as in DJ |
+| Crash reports in Settings | `SettingsPanelViewModel` | **macOS** | DJ shows them only there |
+| Installers for Windows and macOS | DJ's releases | **Windows, macOS** | Phase 7, signing |
+| The evening with real things: receivers that drop out, two dongles of one model, calibration and delay, two projectors, the sound of the monitor and of `pipewire` on a sound card | – | **Linux, with hardware**, and the owner's eyes and ears | Nothing to build first |
+| Real phones (Safari, Chrome) on the Wi-Fi and through a real public link | `songbook.html`, `songbook-dj.html` | **Linux, with phones** | Tested with made-up phones and a stand-in for `cloudflared` only |
 
 ## Which state of Ultrastar DJ is the reference (open question O3)
 
@@ -52,10 +64,10 @@ YouTube link.
 | `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f` |
 | `Infrastructure/Songbook/SongbookServer.cs`, `ISongbookBackend.cs`, `PhoneAudioSource.cs` (new) and its tests | ✔ with the changes |
 | `App/Services/SongbookService.cs` | ✔ with the changes |
-| `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ in the settings document; no switch yet |
+| `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ in the settings document; the phones' switch works, the DJ's is missing |
 | The 13 language files (4 texts new, 3 gone) | ✔ with the changes; none of DJ's texts is missing |
-| `Media/MediaChannel.cs` (the third channel) | ◐ in `uk-media` |
-| `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ○ read, not ported |
+| `Media/MediaChannel.cs` (the third channel) | ✔ in `uk-media` |
+| `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ✔ `uk-app` `outputs.rs`, `playback/music.rs`, but the switch in the DJ's window |
 
 **Not ported, and much more than that:** DJ has finished work on another branch that is not on `main`:
 `bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`, at **`ff2053f`** (2026-12-16, all committed), 21 commits and
@@ -81,23 +93,23 @@ Oldest first. **Lines** are C#, XAML and pages added, and tests added; docs and 
 | `9ce3c05` **ported** Hiding lyrics, speed round as a switch | One level 0–5 replaces No lyrics, First word and Word blackout; the speed round can be combined with it. `PlaybackMode` goes; the DJ's phone sends `lyricsHiding` and `isSpeedRound` | `uk-core` `game/`, `screens/` (the message to the displays), `@uk/game-view` (lyrics), `uk-songbook` (phone, commands), `uk-app` `stage`, page: player card | `LyricsMaskTests` | core, editor (game-view), audio (`stage`), app | 302 + 142 |
 | `9ab3adf` **ported** Speed round 0.75×–1.5× | Other ramps, slow at first; 3-2-1 before each drop | `uk-core` `timing/` and `screens/game_screens.rs` (has the old 1×–2× ramps), `@uk/game-view`, player card | `SpeedRoundTests` | core, editor, app | 196 + 191 |
 | `e4ee706` **ported** Skip forward | +10 s, "Skip to lyrics", dragging the progress line, keys, phone. Skipped notes count neither as missed nor in the maximum | `uk-core` scorer, session, rules, `GameScreens::jump` (it has the old rule); `uk-media` (one seek for all streams), `uk-app` `stage`, `uk-songbook`, player card, shortcuts | `GameSession`, `PlayerScorer`, `PlaybackRules`, `MediaChannel`, `MediaGameClock` | core, media, audio, app | 494 + 363 |
-| `d277c45` **rule ported** Screens stay awake | While a display is open or a song runs. Windows, macOS and D-Bus calls | The rule in `uk-core`; the calls in the app or a small crate (new dependency on Linux: D-Bus) | `LinuxIdleInhibitor`, `ScreenWakeLock`, `PlaybackRules` | app | 533 + 148 |
+| `d277c45` **ported** Screens stay awake | While a display is open or a song runs. Windows, macOS and D-Bus calls | The rule in `uk-core`; the calls in the app or a small crate (new dependency on Linux: D-Bus) | `LinuxIdleInhibitor`, `ScreenWakeLock`, `PlaybackRules` | app | 533 + 148 |
 | `9e55a26` **ported** Requests without limit, search by field | No more "3 open requests"; search in title, artist or both, desktop and phones; one shared script for both pages | `uk-core` `songbook/guest_requests.rs`, `songs/song_search.rs`, `song_query.rs`; `uk-songbook` pages; library page | `GuestRequests`, `SongFacets`, `SongSearch` | core, app | 278 + 74 |
 | `1361cf4` **ported** Ratings from phones | Two rows of stars after a song was sung through; three library columns; in song details | `uk-core` (`RatingRounds`, `SongRatings`, sorting), `uk-store` (new table `song_ratings`), `uk-songbook` (route, pages), `uk-app` `songbook`, library page, details, layout | `RatingRounds`, `SongQuery`, `SongRatings`, `SongbookServerRating`, `SqliteSongRatingStore`, `PlaybackRules` | core, app | 812 + 518 |
 | `740a0ea` **ported** Singing sessions and history | Every scored song is recorded; names for players; a panel with sessions, summary and charts; a Plays column; a card on the DJ's phone | `uk-core` (new `history/`, `PlayerConfig` gets a name), `uk-store` (three new tables), `uk-songbook`, `uk-app` (`desk`: names; recording after the score), a new panel with charts, library page | Five files in `History/`, `SqliteSingingHistoryStore`, `SongbookServerRating` | core, audio (names), app | 2,135 + 453 |
 | `0583b71` **ported** Previews on phones | About 30 s from the chorus, made by ffmpeg and kept; lookups at YouTube are rationed | `uk-core` (`PreviewClip`, `PreviewClipCache`, `LookupAllowance`, `#PREVIEWSTART`), `uk-songbook` (clip maker, route, pages), `uk-media` (`YouTubeStreams`), `uk-app` `songbook` | `LookupAllowance`, `PreviewClip`, `PreviewClipCache`, `UltraStarParser`, `PreviewClipMaker`, `SongbookPreviewEndpoint`, `YouTubeStreams` | core, media | 1,254 + 696 |
 | `d42387a` **FIX, ported** Singers heard on Linux | The monitor's output gets at least four blocks of buffer (46 ms). [See below](#d42387a-and-our-own-fix) | `uk-audio` `port_audio/backend.rs`, `stream.rs` | `SoundServerSink` | audio | 36 + 19 |
-| `0573496` Full-screen QR code | A click on the code shows it on every display, with address and PIN | `@uk/game-view` (it draws the corner code), display windows, songbook panel; `uk-core` `SongbookCode` has what it shows | None | editor, app | 261 |
+| `0573496` **ported** Full-screen QR code | A click on the code shows it on every display, with address and PIN | `@uk/game-view` (it draws the corner code), display windows, songbook panel; `uk-core` `SongbookCode` has what it shows | None | editor, app | 261 |
 | `fcb6fd1` **ported** Difficulty per player | On the player's card and the DJ's phone; named on the score screen; the app-wide setting goes | `uk-core` (`PlayerConfig`, session, score message; `GameScreens::start` takes one difficulty today), `uk-store` documents, `uk-app` `desk` and `stage`, `uk-songbook`, `@uk/game-view`, settings page | `GameSession`, `Performance`, `PlayerDifficulty`, `SqliteSingingHistoryStore` | core, audio, editor, app | 151 + 106 |
 | `5e5767e` **ported** fix: one rule for "sung to the end" | The history uses the rule of the ratings | `uk-core` `history/`: with `740a0ea` | `Performance` | core | 9 + 16 |
 | `aa2fa15` **ported** fix: a skipped song counts what was sung | Jumping over notes means not sung to the end; the history leaves out what was skipped | `uk-core` session, rules, `history/`: with `e4ee706` and `740a0ea` | `Performance`, `PlaybackRules` | core | 23 + 42 |
 | `0a3a20b` **FIX, ported** Microphones stay assigned | A receiver that drops out no longer unassigns its players or stops the song; it is used again when it is back | `uk-core` `players/mic_presence.rs`; `uk-audio` `mics/` (engine, device watch, ALSA's cards); `uk-app` `desk.rs` (`inputs_changed`, `mic_lost`) and `stage.rs`, which do it the old way | `AlsaCaptureCards`, `MicEngine`, `MicPresence` | audio, core | 464 + 285 |
-| `2a4c8b7` **phones ported** Background music, whole songs on phones | As the uncommitted changes, plus the previews next to it, the allowance for lookups and a switch on every phone | `uk-media` (third channel), a music player nobody has yet, `uk-songbook`, `uk-app` `songbook` and `outputs`, a switch above the queue | `PlaybackRules`, `PhoneAudioSource` | core (phones), media and app (music) | 831 + 70 |
+| `2a4c8b7` **ported, but the DJ's switch** Background music, whole songs on phones | As the uncommitted changes, plus the previews next to it, the allowance for lookups and a switch on every phone | `uk-media` (third channel), a music player nobody has yet, `uk-songbook`, `uk-app` `songbook` and `outputs`, a switch above the queue | `PlaybackRules`, `PhoneAudioSource` | core (phones), media and app (music) | 831 + 70 |
 | `fa99370` fix: search box beside five filters | Closed filter boxes are at most 130 px wide | Only to check: our library page has a layout of its own | None | app | 21 |
 | `9acbace` **ported** Songs on phones as tracks | Length and a slider to any place; byte ranges; constant bit rate. Replaced the endless stream we had | `uk-core` (`PhoneMp3`), `uk-songbook` (`phone_track.rs`, `song_streams.rs`, `ranges.rs`, server, pages), `uk-app` `songbook` | `PhoneMp3`, `PhoneAudioSource`, `PhoneTrack`, `SongbookAudioEndpoint` | core | 597 + 362 |
-| `e55623a` **rule ported** fix: awake in single-screen mode | Until 30 minutes after the last activity | With `d277c45` | `PlaybackRules` | app | 66 + 16 |
-| `c2d43ac` MIX above 100 % | Up to +30 dB, a limiter on the sum, a word when a microphone is scored but too quiet to hear | `uk-core` (`MixScale`, `QuietMicWatch`, player and DJ microphone), `uk-audio` `monitor/`, `dsp/`, `uk-app` `desk`, `uk-songbook`, the cards | `MonitorMixer`, `SoftLimiter`, `MixScale`, `QuietMicWatch` | audio, core, app | 293 + 226 |
-| `f8a35a6` fix: MIX in whole dB | With `c2d43ac` | `uk-core` `MixScale`, the cards | None | audio | 3 |
+| `e55623a` **ported** fix: awake in single-screen mode | Until 30 minutes after the last activity | With `d277c45` | `PlaybackRules` | app | 66 + 16 |
+| `c2d43ac` **ported** MIX above 100 % | Up to +30 dB, a limiter on the sum, a word when a microphone is scored but too quiet to hear | `uk-core` (`MixScale`, `QuietMicWatch`, player and DJ microphone), `uk-audio` `monitor/`, `dsp/`, `uk-app` `desk`, `uk-songbook`, the cards | `MonitorMixer`, `SoftLimiter`, `MixScale`, `QuietMicWatch` | audio, core, app | 293 + 226 |
+| `f8a35a6` **ported** fix: MIX in whole dB | With `c2d43ac` | `uk-core` `MixScale`, the cards | None | audio | 3 |
 | `ff2053f` **ported** Scores over time on the score screen | The last ten songs of each singer; a player who never sang no longer counts as 0 % | `uk-core` (`ScoreTrend`, `history/`, score message), `uk-store` (a column), `@uk/game-view`, the sessions panel | `Performance`, `ScoreLines`, `ScoreTrend`, `SessionSummary`, `SqliteSingingHistoryStore` | core, editor, app | 270 + 133 |
 
 **Only two of the 21 are FIXes to what we have.** `aa2fa15` and `5e5767e` look like it, but skipping, ratings and the
@@ -106,15 +118,26 @@ history do not exist at `da8a41b`, so neither does their fault. Both FIXes are p
 The order, so that nothing is built twice:
 
 1. `d42387a`, `0a3a20b` (audio): faults we had. **Done.**
-2. What a round is: `9ce3c05`, `9ab3adf`, `e4ee706` with `aa2fa15`, `fcb6fd1`. **Done in the crates**; the player card, the
-   keys and the line to drag are still to be built.
-3. `c2d43ac` with `f8a35a6` (audio), before the pages for microphones. The rules are in `uk-core`.
-4. Ratings and history: `1361cf4`, `740a0ea` with `5e5767e`, `ff2053f`. **Done in the crates**, with the import from DJ: from
-   the owner's data came 1 session, 5 songs and 1 rating. The library's columns and the panels are the app's.
+2. What a round is: `9ce3c05`, `9ab3adf`, `e4ee706` with `aa2fa15`, `fcb6fd1`. **Done**, with the player card and
+   the keys.
+3. `c2d43ac` with `f8a35a6` (audio), before the pages for microphones. **Done.**
+4. Ratings and history: `1361cf4`, `740a0ea` with `5e5767e`, `ff2053f`. **Done**, with the library's columns, the panel and
+   the import from DJ (what came of the owner's data is [below](#the-owners-data)).
 5. The phones: `9e55a26`, `0583b71`, `2a4c8b7`, `9acbace`, in one go, because each rewrites the pages. **Done**: `de767a5`
    (rules), `47587e4` (server, pages, what phones hear). To take them back, revert the second first; the app follows.
-6. With the display windows: `d277c45` with `e55623a` (the rule is in `uk-core`, the calls to the system are the media
-   thread's), `0573496`.
+6. With the display windows: `d277c45` with `e55623a`, `0573496`. **Done**; on Windows and macOS not run.
+
+#### The owner's data
+
+The import was run on a copy of the owner's DJ folder, and what the history and the ratings then answer was compared with what
+DJ has (`DJ_DATA=… cargo test -p uk-app real_dj_data -- --nocapture`). Everything arrives:
+
+| In DJ | Here |
+|---|---|
+| 1 session with 4 songs, ended | The panel lists it with 4 songs, its summary has all 4 and the best score |
+| 1 song outside the session | In the library's plays |
+| Those 5 songs | 4 plays on 4 library songs, 3 in the charts. By DJ's rules: one was stopped before half way, in one nobody sang |
+| 1 rating | On its library song: 4 stars, and 5 for accuracy |
 
 #### `d42387a` and our own fix
 
@@ -196,7 +219,7 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 | `PlaybackError.cs` | `playback_error.rs` | ✔ |
 | `StreamRetry.cs` | `youtube/reader.rs` | ≠ YouTube is read in pieces; a refused address is looked up again in the middle of a song |
 | `YouTubeStreams.cs` | `youtube/streams.rs`, `youtube/resolver.rs` | ✔ |
-| `SystemDefaultOutput.cs` | `outputs.rs` | ◐ Linux; on Windows and macOS it is not read yet |
+| `SystemDefaultOutput.cs` | `outputs.rs`, `windows.rs` | ◐ Linux; Windows written, never run; macOS does not have it |
 
 ## `App/Services`
 
@@ -204,31 +227,32 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 
 | C# | Here | State |
 |---|---|---|
-| `AppSettingsService.cs` | `uk-store/documents.rs`, app `desktop.rs` | ◐ Theme, tooltips, difficulty, columns, note bars, grid lines, effects, marks shown or hidden. Open: background music, the Game Player's place |
-| `AudioInputService.cs` | `uk-audio/mics/device_watch.rs`; the rest in `uk-app` | ◐ audio: microphones for a song and for the test, the device poll, what is plugged in |
-| `BackgroundMusicService.cs` | – | ○ |
+| `AppSettingsService.cs` | `uk-store/documents.rs`, app `desktop.rs` | ✔ The difficulty for everybody is still there, which DJ has no more |
+| `AudioInputService.cs` | `uk-audio/mics/device_watch.rs`, `uk-app/desk.rs` | ✔ |
+| `BackgroundMusicService.cs` | `uk-app/playback/music.rs` | ✔ Open: the switch in the DJ's window |
 | `ConnectivityService.cs` | App `usdb.rs` | ✔ app. One address is asked; DJ also listens to the system's network events |
-| `DisplayService.cs`, `IDisplayService.cs` | – | ○ The rules for one screen and for window places are in `uk-core` |
-| `DjMicService.cs` | `uk-app` | ◐ audio: it has the mixer and the engine for it; whether the DJ mic is in their module is for them to say |
+| `DisplayService.cs`, `IDisplayService.cs` | App `displays/` (`windows.rs`, `rules.rs`), over `uk-core`'s rules | ✔ with single-screen mode. Windows and macOS: never run |
+| `DjMicService.cs` | `uk-app/desk/dj_mic.rs` | ✔ |
 | `FileReveal.cs` | App `commands.rs`, `system.rs` | ≠ Tauri's opener |
 | `LibraryService.cs` | `uk-store/library.rs` | ✔ |
 | `LoadFailureService.cs` | App `loading.rs` (`Failures`) | ✔ app |
-| `MediaService.cs` | – | ○ Three channels made at the start; comes with playback |
-| `NotificationService.cs` | App `desktop.rs` (`Notice`), page `ui/toasts.tsx` | ✔ app. Success and warning; the kind for a guest's request is missing |
-| `OutputsService.cs` | `uk-app` | ◐ audio: outputs' settings and latency; that a pulled device is replaced and comes back is `uk-core`'s rule (`output_presence`) |
-| `PlaybackService.cs` | `uk-core/screens/` (countdown, rounds, scoring, speed round), app `party.rs`, `stage.rs` (states, loading) | ◐ The middle is missing: media, microphones and screens driven together |
-| `PlayersService.cs` | App `party.rs` (who sings), `uk-app` (microphones and settings) | ◐ app, audio |
-| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ✔ core. The app has to wire it in: [how](../crates/uk-app/README.md#the-songbook) |
+| `MediaService.cs` | `uk-app/playback/media.rs`, app `sound.rs` | ✔ |
+| `NotificationService.cs` | App `desktop.rs` (`Notice`), page `ui/toasts.tsx` | ✔ A guest's request is a notice, too |
+| `OutputsService.cs` | `uk-app/outputs.rs`, `desk.rs` | ✔ |
+| `PlaybackService.cs` | `uk-app/stage.rs`, `playback/`, `uk-core/screens/`; app `stage.rs`, `loading.rs`, `player.rs` | ✔ A local and a YouTube song ran from Load to the scores with two displays |
+| `PlayersService.cs` | `uk-app/desk.rs`; app `party.rs` (who sings) | ✔ |
+| `ScreenAwakeService.cs` (from `ff2053f`) | `uk-core` `playback/`, app `displays/awake.rs` | ✔ Windows and macOS: never run |
+| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone), app `songbook.rs` | ✔ [How it is wired](../crates/uk-app/README.md#the-songbook) |
 | `PhonePreviewService.cs` | `uk-app/songbook/phone_sounds.rs` | ✔ core |
-| `SingingHistoryService.cs`, `SongRatingsService.cs` | `uk-app/history.rs`, `ratings.rs` | ✔ core. The app wires them in |
+| `SingingHistoryService.cs`, `SongRatingsService.cs` | `uk-app/history.rs`, `ratings.rs`, app `history.rs` | ✔ |
 | `SongImages.cs` | App `details.rs` (`picture://`) | ✔ app. Pictures on this computer; see thumbnails |
 | `SongMarksService.cs` | App `desktop.rs` | ✔ app |
 | `SongResolver.cs` | App `loading.rs` | ✔ app |
-| `SyncTestService.cs` | `uk-audio/monitor`, the flash in `@uk/game-view` | ◐ audio: calibration in `uk-app`; `GameScreens` sends `syncTest` |
-| `ThumbnailService.cs` | `uk-youtube/thumbnails.rs` | ◐ core: written and tested; the app shows none of them yet |
+| `SyncTestService.cs` | `uk-audio/monitor`, `uk-app/desk.rs`, the flash in `@uk/game-view` | ✔ |
+| `ThumbnailService.cs` | `uk-youtube/thumbnails.rs`, app `youtube.rs` | ✔ |
 | `UpdateService.cs` | – | ○ Phase 7: Tauri's updater |
-| `UsdbService.cs`, `UsdbTextDownloader.cs`, `UsdbTextStore.cs` | `uk-usdb/service.rs`, `text_downloader.rs`, `text_store.rs`; app `usdb.rs` | ✔ core, app. No page yet |
-| `YtDlpService.cs` | `uk-youtube/yt_dlp.rs`, `errors.rs` | ◐ core: written and tested; app: wiring and the settings page |
+| `UsdbService.cs`, `UsdbTextDownloader.cs`, `UsdbTextStore.cs` | `uk-usdb/service.rs`, `text_downloader.rs`, `text_store.rs`; app `usdb.rs`, page `panels/usdb.tsx` | ✔ |
+| `YtDlpService.cs` | `uk-youtube/yt_dlp.rs`, `errors.rs`; app `youtube.rs`, page `panels/youtube.tsx` | ✔ |
 
 ## The screens: `App/ViewModels`, `Views`, `Controls`
 
@@ -236,23 +260,23 @@ Here nothing is ported line by line: the pages are new (Solid), DJ says what the
 
 | Screen | C# | Here | State |
 |---|---|---|---|
-| Main window: panels, keys, modes, "keep open?" | `DjWindowViewModel`, `DjWindow`, `ShortcutList`, `Localization/Shortcuts`, `WindowMemory`, `SidebarPanelConverters` | Page `app.tsx`, `shortcuts.ts`, `panels/shortcuts.tsx`; app `placement.rs` | ◐ app: the window, the panels and the library's keys. Open: the keys for playing, the game over the window |
-| Library table, search, filters | `LibraryViewModel`, `LibraryView`, `FacetConverters`, `Library/LibraryColumn`, `LibraryTableLayout` | Page `library/`; app `library_view.rs` | ✔ app. Loading, queueing and preview from the table are open |
+| Main window: panels, keys, modes | `DjWindowViewModel`, `DjWindow`, `ShortcutList`, `Localization/Shortcuts`, `WindowMemory`, `SidebarPanelConverters` | Page `app.tsx`, `shortcuts.ts`, `panels/shortcuts.tsx`, `displays/game-layer.tsx`; app `placement.rs` | ◐ app. Open: the switch for the background music |
+| Library table, search, filters | `LibraryViewModel`, `LibraryView`, `FacetConverters`, `Library/LibraryColumn`, `LibraryTableLayout` | Page `library/`; app `library_view.rs` | ✔ app |
 | Song details | `SongDetailsViewModel`, `SongDetailsView` | Page `library/details.tsx`; app `details.rs` | ✔ app |
 | Layout panel | `LayoutPanelViewModel` | Page `panels/layout.tsx` | ✔ app |
-| Song Sources | `SourcesPanelViewModel` | Page `panels/sources.tsx`; app `usdb_commands.rs` | ◐ app: folders. The USDB account has its commands and no page |
-| Settings | `SettingsPanelViewModel` | Page `panels/settings.tsx`; app `system.rs` | ◐ app: the first settings. Backup, restore and folders have their commands and no page; YouTube (yt-dlp) and updates are open |
-| About | `AboutWindow` | – | ○ |
-| Game Player card | `NowPlayingViewModel`, `NowPlayingView`, `Controls/MeterFader`, `SeekStrip`, `Spinner`, `VideoSurface`, `LevelMeter` | App `party.rs`, `stage.rs` say what it shows | ○ the page |
-| Who sings a duet | `DuetSingersViewModel`, `Controls/ToggleRadioButton` | App `party.rs` (`set_who_sings`) | ○ the page |
-| Queue and requests | `QueueViewModel`, `QueueView` | App `party.rs` | ○ the page |
-| Preview player | `PreviewViewModel`, `PreviewView` | – | ○ |
-| DJ mic | `DjMicViewModel` | – | ○ |
-| Audio Input (players, mic test) | `PlayersPanelViewModel`, `PlayerConverters`, `Controls/Fader` | – | ○ |
-| Audio Output (devices, latency, test sync, calibration) | `AudioOutputPanelViewModel` | – | ○ |
-| Game Displays | `DisplaysPanelViewModel`, `Controls/ScreensPicture` | – | ○ |
-| Songbook panel | `SongbookPanelViewModel` | `uk-songbook` (`Songbook::status` has every field) | ○ the page |
-| The singers' screen | `BeamerViewModel`, `BeamerWindow`, `DisplayView`, `Controls/GameOverlayControl`, `StarShower`, `SyncFlash`, `QrCode`, `Game/GameScene`, `ScoreEffects`, `NoteBarStyle` | `uk-core/screens/`, `@uk/game-view` | ✔ core, editor. Nobody has seen it in the app: the windows are open |
+| Song Sources | `SourcesPanelViewModel` | Page `panels/sources.tsx`, `panels/usdb.tsx`; app `usdb_commands.rs` | ✔ app |
+| Settings | `SettingsPanelViewModel` | Page `panels/settings.tsx`, `panels/youtube.tsx`; app `system.rs` | ◐ app: all but the crash reports, which DJ has on macOS only |
+| About | `AboutWindow` | – | ○ The version is at the end of Settings |
+| Game Player card, the bar over the game | `NowPlayingViewModel`, `NowPlayingView`, `Controls/MeterFader`, `SeekStrip`, `Spinner`, `VideoSurface`, `LevelMeter` | `@uk/dj-panels` `GamePlayer`, `GameBar`; page `sound/player.tsx`; app `player.rs` | ✔ |
+| Who sings a duet | `DuetSingersViewModel`, `Controls/ToggleRadioButton` | Page `party/who.tsx`; app `party.rs` | ✔ app |
+| Queue and requests | `QueueViewModel`, `QueueView` | Page `party/panel.tsx`; app `party.rs` | ✔ app |
+| Preview player, DJ mic | `PreviewViewModel`, `PreviewView`, `DjMicViewModel` | `@uk/dj-panels` `PreviewPlayer`; page `sound/` | ✔ |
+| Audio Input (players, mic test) | `PlayersPanelViewModel`, `PlayerConverters`, `Controls/Fader` | `@uk/dj-panels` `AudioInput`; page `panels/audio-input.tsx` | ✔ |
+| Audio Output (devices, latency, test sync, calibration) | `AudioOutputPanelViewModel` | `@uk/dj-panels` `AudioOutput`; page `panels/audio-output.tsx` | ✔ |
+| Game Displays | `DisplaysPanelViewModel`, `Controls/ScreensPicture` | `@uk/dj-panels` `GameDisplays`; page `panels/displays.tsx` | ✔ |
+| Songbook panel, the code full screen | `SongbookPanelViewModel`, `QrFullScreenView` | `@uk/dj-panels` `Songbook`; page `panels/songbook.tsx` | ✔ |
+| Singing sessions, summary, charts | `SessionsPanelViewModel`, `SessionSummaryViewModel`, `ScoreChartsViewModel`, `Controls/ScoreChart`, `TrendLine` | `@uk/dj-panels` `Sessions`; page `panels/sessions.tsx` | ✔ |
+| The singers' screen | `BeamerViewModel`, `BeamerWindow`, `DisplayView`, `Controls/GameOverlayControl`, `StarShower`, `SyncFlash`, `QrCode`, `Game/GameScene`, `ScoreEffects`, `NoteBarStyle` | `uk-core/screens/`, `@uk/game-view`; page `displays/` | ✔ Nobody has looked at it yet but the checks |
 
 Not ported, because the web view or Solid does it: `ViewLocator`, `ViewModelBase`, `BoolConverters`,
 `PlaceholderPanelViewModel`, `Controls/FitWidestItem`, `GrabCursors`, `Icon`. `Localization/T`, `Translations` and
