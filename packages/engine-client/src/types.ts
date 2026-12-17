@@ -268,6 +268,24 @@ export interface SessionMetadata extends Ok {
 
 // ─── Song library, output and tags ─────────────
 
+/** A library chart as the file once was. The app keeps it when it writes the file. */
+export interface LibraryOriginal {
+  /** Names the version. */
+  copy: string;
+  /** Unix seconds. */
+  time: number;
+  bytes: number;
+  /** The file is this version now. */
+  current: boolean;
+}
+
+export interface LibraryOriginals {
+  /** Newest first; the last is the file as the app first found it. Empty: the app never wrote the file. */
+  originals: LibraryOriginal[];
+  /** The project of this chart, if it has one. */
+  session_id: string | null;
+}
+
 /** A chart in the songs folder; the header values as text. */
 export interface LibraryChart extends TagsAndDraft {
   /** The path inside the songs folder, with forward slashes. */

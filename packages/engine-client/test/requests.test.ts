@@ -158,6 +158,19 @@ test('queries are encoded', async () => {
   ]);
 });
 
+test('the kept versions of a library chart, and one put back', async () => {
+  const kept = { originals: [{ copy: '2.txt', time: 1797480000, bytes: 1234, current: true }], session_id: null };
+  const { baseUrl, received } = await fakeEngine({
+    'GET /api/song-library/originals': kept, 'POST /api/song-library/originals/restore': { status: 'ok', ...kept },
+  });
+  const engine = createEngineClient({ baseUrl, log: null });
+  assert.deepEqual(await engine.listLibraryOriginals('/music/songs & more', 'Queen/A+B #1.txt'), kept);
+  await engine.restoreLibraryOriginal('/music', 'Queen/A.txt', '2.txt');
+  const asked = new URL(received[0]!.path, baseUrl).searchParams;
+  assert.deepEqual([asked.get('folder'), asked.get('chart')], ['/music/songs & more', 'Queen/A+B #1.txt']);
+  assert.deepEqual(JSON.parse(received[1]!.body), { folder: '/music', chart: 'Queen/A.txt', copy: '2.txt' });
+});
+
 test('addresses: audio and previews from the media address, downloads from the API', async () => {
   const { baseUrl } = await fakeEngine({ 'POST /api/youtube/preview': { src: '/youtube/preview/xyz' } });
   const engine = createEngineClient({ baseUrl, mediaBaseUrl: '/media', log: null });

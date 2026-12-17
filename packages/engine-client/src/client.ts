@@ -115,6 +115,17 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     openLibraryChart: (folder: string, chart: string) =>
       request<T.ResumedSession | T.ImportedSession>('POST', '/song-library/open', { body: { folder, chart } }),
 
+    /** The kept versions of a library chart. Also for one without a project. */
+    listLibraryOriginals: (folder: string, chart: string) =>
+      request<T.LibraryOriginals>('GET', `/song-library/originals?${new URLSearchParams({ folder, chart })}`),
+
+    /**
+     * Puts a version back; the file as it is now is kept as another one first. With a `session_id` in the answer the project was read again:
+     * an open editor has to load its chart again, so ask before about unsaved edits. Refused while the song is in the queue or processed.
+     */
+    restoreLibraryOriginal: (folder: string, chart: string, copy: string) =>
+      request<T.Ok & T.LibraryOriginals>('POST', '/song-library/originals/restore', { body: { folder, chart, copy } }),
+
     /** Imports a chart with its audio. `sessionId`: a session whose full mix was just downloaded from YouTube. */
     importUltrastar: (txtFile: File, audioFile?: File | null, vocalFile?: File | null, sessionId = '') =>
       request<T.ImportedSession>('POST', '/import', {
