@@ -58,14 +58,37 @@ First run with it, 12 minutes at a load of about 1 (ff54109, 2026-12-17): nine s
 | From YouTube, 3 songs | 97 to 103 ms | 122 ms |
 | The others, 6 songs | 60 to 77 ms | 100 ms |
 
-**Why YouTube is about 35 ms later:** not the format and not the network. The same sound as WAV, MP3 and AAC came at 60 to 67 ms,
-twice each, and the same AAC file through the YouTube path at 101 and 102. A song whose video is also its sound (only YouTube, or
-only a local video) plays both in one mpv, and the clock reads mpv's `time-pos`. With a picture that is the time of the picture about
-to be shown, one or two pictures ahead of the sound: 33 ms at 30 or 60 pictures a second, 40 at 25 or 50, 42 at 24. Without a picture it is
-exact. Ultrastar DJ does the same.
+**YouTube was about 35 ms later because of our clock; since 4e9a7ba (plan, D20) it is not.** See the next section: with that
+build the first row belongs to the others' numbers.
 
 Once the stream fell behind by 10 ms, in a quiet song, without a lost point. The song check's one song, at low priority, had a
 median of 64 ms and a highest of 74 ms, but its stream fell behind twice, 95 ms in all; all points were there. Why is open.
 
-A song that loses points and has a median about 100 ms above these numbers had its sound late. One that loses points with normal
+A song that loses points and has a median about 100 ms above the others' numbers had its sound late. One that loses points with normal
 numbers did not, and the fault is elsewhere.
+
+## A song whose video is also its sound (D20)
+
+Only YouTube, or only a local video: one mpv plays picture and sound, and the clock read its `time-pos`. With a picture that is the
+time of the picture about to be shown, one or two pictures ahead of the sound: 33 ms at 30 or 60 pictures a second, 40 at 25 or 50, 42 at
+24. Without a picture it is exact. Ultrastar DJ has the same offset. Now the clock reads the position of the sound.
+
+The same 36 s of sound in five songs, 2026-12-17, quiet machine:
+
+| | Heard later than WAV and MP3, at the output: before | now | `song_hearing` in the app: before | now |
+|---|---|---|---|---|
+| WAV | 0.0 ms | −0.1 ms | 61, 61 ms | 63, 62, 61, 68 ms |
+| MP3 | 0.0 | 0.0 | 60, 61 | 61, 61, 69, 61 |
+| AAC | 4.8 | 4.0 | 67, 66 | 67, 66, 66, 66 |
+| YouTube (the same AAC) | **42.4** | **1.4** | 101, 102 | 74, 72, 56, 67 |
+| Only a local video (the same AAC in it) | **41.1** | **4.4** | not measured | 55, 56, 66, 56 |
+
+- *At the output:* where the song lies in a recording of the silent output, against where the clock put it; the median of eight
+  starts each. This is the exact one. Start by start WAV and MP3 differ by at
+  most 0.2 ms, AAC by up to 10 ms, before as now.
+- *In the app:* the stand-in singer, every song whole, all points every time. Single songs scatter by about 10 ms here, also WAV
+  and MP3, which do not at the output; most likely because the microphone is judged only every 33 ms. (In the MP3's 69 the microphone's stream had fallen
+  behind by 63 ms.) Good for 35 ms, not for 5.
+- **Words and picture:** the picture is handed over within 0.4 ms of its own place in the sound (24 to 60 pictures a second). So the words
+  led picture and sound by 33 to 42 ms before, and are level with both now. They do not trail the picture.
+- A song with a picture beside its own sound file is as it was.
