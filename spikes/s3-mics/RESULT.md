@@ -11,7 +11,7 @@ Measured on 2026-12-16, Bazzite (Fedora 45), PipeWire 1.6.12, system PortAudio 1
 
 | Criterion (plan, section 7) | Result |
 |---|---|
-| A SingStar dongle's two mics stay separate on all systems | **Linux: channels pass, voices open.** Both receivers opened at once; left and right are different signals (they differ in 91–93 % of frames, and in 100 % through PipeWire). The mics were off, so this compares noise. **Windows, macOS: not tested** |
+| A SingStar dongle's two mics stay separate on all systems | **Linux: channels pass, voices open.** Both receivers opened at once; left and right are different signals (they differ in 91–93 % of frames, and in 100 % through PipeWire, though see finding 2). The mics were off, so this compares noise. **Windows, macOS: not tested** |
 | Tone to recognised note within DJ's ≈ 60 ms | **Pass in-process:** DJ's own test gives 60.0 ms, the same as in DJ. Median over all positions of the tone: 48–51 ms. **Through the air: open** (no mic was on) |
 | A recorded sample sequence gives the same score every run | **Pass for the pitches:** 100 of 100 runs identical to the last bit. The scorer is not ported here |
 | Nothing in the callback allocates, locks or logs | **Pass:** 0 allocations, counted by a global allocator in the tests and in every live run. No locks or logging in that code (by reading, not by a tool) |
@@ -69,8 +69,10 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
 1. **List one host API on Linux.** Fedora's PortAudio also has a PulseAudio host API. It listed the devices twice and
    folded the two receivers into one device with 4 inputs. The spike lists ALSA only, as DJ's own library does.
 2. **A mic that another program uses disappears from the list**; it is not shown as busy (PortAudio probes by opening).
-   DJ would say "missing". Through PipeWire (`pipewire:NODE=<source>`) the same mic could be recorded at the same time,
-   in stereo, with its channels separate. Worth offering when the direct device is gone.
+   DJ would say "missing". **Corrected on 2026-12-17:** this said that the same mic could be recorded through PipeWire
+   at the same time. It cannot: while one program has the device itself, PipeWire cannot open it, and its session manager
+   moved the stream to the default source, so the *other* receiver was recorded. What works is a mic PipeWire itself
+   holds, in stereo, with its channels separate, 20 ms later (`crates/uk-audio/PORTING.md`, "A microphone in use").
 3. **Device names carry the card number** (`hw:4,0`), which can change after replugging. PipeWire's source names do
    not. DJ's ids have this weakness too; match the saved mic by the part before `(hw:`.
 4. **The gate depends on the block size.** It works per callback block, and ALSA delivers 1–96 frames here. The same

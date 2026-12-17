@@ -25,6 +25,7 @@ hardware, silent or nearly so, half a minute in all:
 | `Monitor/MonitorMixer.cs`, `SyncClicks.cs`, `LatencyTest.cs` | `monitor/` |
 | App: the poll and `IsHidden` of `Services/AudioInputService.cs` | `mics/device_watch.rs`; assigning and toasts stay with the app |
 | `tools/MicSmoke` | `tests/audio/device_tests.rs` |
+| – | `port_audio/sound_server.rs`: PipeWire's source for a microphone it holds |
 | – | `mics/recorder.rs`: a mic into a WAV file, between two moments |
 | – | `editor/`: mixer, time stretch, playback with positions, decoding, waveform peaks, pitch of a file |
 | – | `realtime.rs` (proof that callbacks do not allocate), `clock.rs`, `wav.rs` |
@@ -38,12 +39,12 @@ hardware, silent or nearly so, half a minute in all:
 | `MonitorMixerTests.cs` (10) | `monitor_mixer_tests.rs` | 10 | 1 |
 | `SoundServerSinkTests.cs` (5) | `sound_server_sink_tests.rs` | 5 | 3 |
 | `AlsaCaptureCardsTests.cs` (3) | `capture_cards_tests.rs` | 3 | 3 |
-| `MicEngineTests.cs` (4) | `mic_engine_tests.rs`; its `MarkLost` is ours from the watch's side | 3 | 6 |
+| `MicEngineTests.cs` (4) | `mic_engine_tests.rs`; its `MarkLost` is ours from the watch's side | 3 | 9 |
 | `SyncClicksTests.cs` (2) | `sync_clicks_tests.rs` | 2 | 0 |
-| `PortAudioBackendTests.cs` (2) | `device_tests.rs` (only when asked for) | 2 | 7 |
+| `PortAudioBackendTests.cs` (2) | `device_tests.rs` (only when asked for) | 2 | 9 |
 
 New, because there were none: `device_watch_tests`, `latency_test_tests`, `mic_gate_tests`,
-`realtime_tests`, `recorder_tests`, `score_determinism_tests` (a recording scores the same every time and whatever the
+`microphone_in_use_tests`, `realtime_tests`, `recorder_tests`, `score_determinism_tests` (a recording scores the same every time and whatever the
 driver's block size) and everything in `editor/`.
 
 ## Different on purpose
@@ -61,7 +62,8 @@ driver's block size) and everything in `editor/`.
 | Two devices of one name | – | The second is "… (2)", and each keeps its id while the other is away. Two missing at once are not guessed | The same id for both would open one twice |
 | Device ids on Linux | ALSA's name with "(hw:4,0)" | Without it; `find` takes DJ's ids too | The number depends on the order of plugging in: a saved mic was gone after a restart |
 | Devices on Linux | All of the PortAudio that came with DJ (ALSA only) | ALSA's only | Fedora's PortAudio also lists PulseAudio's: everything twice, and two dongles of one model as one |
-| A name of the sound server's | Output only | Input too, for a source | A mic another program holds; tests without air |
+| A name of the sound server's | Output only | Input too, for a source | Tests without air |
+| A microphone another program holds | Missing from the list | Listed with the reason; heard through PipeWire if that has it | See below |
 | PipeWire | Whatever cycle runs | `use_short_pipewire_cycle`; without it 50 ms of buffer | See below |
 | Output not audible | Stays closed: its callback's garbage collector made the song click | Stays closed | No collector, but still a stream nobody needs |
 | A panic in a callback | Silence from then on, logged | The same | – |
@@ -98,12 +100,50 @@ drop-outs, and calibration did not hear its tone. So:
 `the_monitor_runs_beside_a_program_with_a_long_cycle` and, with `PIPEWIRE_QUANTUM=512/48000`,
 `an_output_with_the_shortest_buffer_runs_at_full_speed` in `device_tests.rs` check it.
 
-## A microphone PipeWire holds
+## A microphone in use
 
-PortAudio lists what it can open, so a microphone another program has open is not in the list, and its player's shows as not
-connected. PipeWire is such a program: where it never suspends its sources (`session.suspend-timeout-seconds` 0, as on the
-owner's computer), it keeps its default source open once anything has used it. `pactl list sources` and
-`/proc/asound/card*/pcm0c/sub0/status` (`owner_pid`) show it. The list has it again after PipeWire let go of it.
+ALSA gives a hardware device to one program at a time, and PortAudio lists only what it can open: a receiver a browser, Zoom
+or PipeWire holds was missing from the list, and its player's showed as not connected. Now `AudioBackend::input_access` says
+for every microphone the kernel has how it can be had:
+
+| `InputAccess` | When | What happens |
+|---|---|---|
+| `Direct` | The device is free, or ours | Opened directly |
+| `Shared` | PipeWire has it, whoever listens there | Opened as PipeWire's source, under the same id |
+| `InUse` | A program has the device itself | Listed, with that program's name where `/proc` shows it; opened as soon as it lets go |
+| `Refused` | It is free, and cannot be opened all the same | Listed |
+
+**Why PipeWire holds one.** Bazzite switches the suspending of idle sources off
+(`/usr/share/wireplumber/wireplumber.conf.d/51-disable-suspension.conf`, `session.suspend-timeout-seconds = 0`): a source
+that was used once stays open until it is unplugged or WirePlumber restarts. On the owner's computer it was one of our own
+device tests that had used it. The other way round, a device we hold directly cannot be opened by PipeWire; if it tries
+then, it gives the source up until the receiver is plugged in again.
+
+**What it costs**, measured with `examples/mic_ways.rs` (microphones switched off, so their noise):
+
+| | Direct | PipeWire, our cycle (512) | PipeWire, the cycle of another program (2048) |
+|---|--:|--:|--:|
+| Age of the newest sample, median | 0.6 ms | 20 ms | 62 ms |
+| – highest | 3 ms | 27 ms | 90 ms |
+| Drop-outs | 0 | 0, also beside a program that asks for 2048 | 0 |
+| Left and right differ in | 93 % of frames | 92–100 % | – |
+
+So it is the automatic second way, 20 ms later, and whoever computes the microphone's delay adds
+`InputAccess::later_ms()`. Two receivers at once run in any mixture. This needs `use_short_pipewire_cycle()` at the start:
+without it the third column is what a browser can do to a singer.
+
+**A source that goes away.** WirePlumber moves a stream whose source is gone to the default one: another singer's
+microphone would be recorded under this id. `use_short_pipewire_cycle` therefore also sets `PIPEWIRE_ALSA` with
+`node.dont-fallback` and `node.linger`: the stream stays where it was put and is silent. Without `linger` it is destroyed,
+and then a PortAudio built with assertions, as Fedora's is, **ends the whole program**
+(`pa_linux_alsa.c: OnExit: Assertion 'data' failed`); the one DJ ships reports an error. PortAudio calls a silent stream
+"active", so `MicEngine` opens a microphone again whose callback has not come for two looks.
+
+**Limits.** The source's name comes from `pactl list sources`; where `pactl` is missing, the microphone is `InUse`.
+A program in another user's session or a container's shows no name.
+
+PortAudio opens every device to make its list, for a moment also those another program wants. On Linux the watch therefore
+asks the kernel, and reads the list again only if something changed.
 
 ## Times
 
@@ -128,4 +168,5 @@ the game listens with, on the same grids as today.
   macOS; its tests use a driver that is made up.
 - A real receiver dropping out and coming back, and two dongles of one model without a serial number in their name. That the
   kernel's names are those of PortAudio's list is checked (`the_kernels_names_are_those_of_the_list`).
+- Through PipeWire: a voice, a receiver unplugged while it runs, and PulseAudio instead of PipeWire.
 - How it sounds: the monitor, the time stretch, the tones.
