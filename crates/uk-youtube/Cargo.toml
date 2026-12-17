@@ -1,0 +1,23 @@
+[package]
+name = "uk-youtube"
+description = "What keeps YouTube songs playing in Ultimate Karaoke: a current yt-dlp. And YouTube's pictures of the videos."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+uk-core = { path = "../uk-core" }
+uk-http = { path = "../uk-http" }
+chrono = { version = "0.4.45", default-features = false, features = ["now"] }
+log = "0.4.35"
+serde = { version = "1.0.228", features = ["derive"] }
+tokio = { version = "1.54.2", features = ["fs", "io-util", "process", "rt", "time"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+tempfile = "3.27.0"
+tokio = { version = "1.54.2", features = ["macros", "net", "rt-multi-thread"] }
