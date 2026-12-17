@@ -584,6 +584,31 @@ async def setup_status():
     return _check_model_status()
 
 
+@app.get("/api/setup/downloads")
+async def setup_downloads(language: Optional[str] = None, language2: Optional[str] = None, separate: Optional[str] = None,
+                          lyrics: Optional[str] = None, model: Optional[str] = None, align: Optional[str] = None,
+                          youtube: bool = False):
+    """Everything the engine may download to keep, with size, licence and whether it is here: {"downloads": [{id, name,
+    used_for, source, bytes, licence, non_commercial, in_setup, installed}]}. Downloads nothing.
+
+    With `language` only what a song with these choices uses: `separate` and `align` are the engines, `lyrics` the source
+    and `model` the Whisper model, as in a retry; what isn't given has its default. `youtube`: the song comes from a link."""
+    from services import downloads
+    from services.pipeline_steps import InvalidRetry, check_settings, effective_settings
+    if not language:
+        return {"downloads": await asyncio.to_thread(downloads.everything, MODELS_DIR, TOOLS_DIR)}
+    chosen = {"separate": {"engine": separate}, "lyrics": {"source": lyrics, "model": model}, "align": {"engine": align}}
+    chosen = {step: {name: value for name, value in own.items() if value} for step, own in chosen.items()}
+    if lyrics != "text":   # pasted lyrics need no download, and their text isn't asked for here
+        try:
+            check_settings(chosen)
+        except InvalidRetry as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    settings = {step: effective_settings(step, chosen) for step in chosen}
+    languages = [code for code in (language, language2) if code]
+    return {"downloads": await asyncio.to_thread(downloads.needed, MODELS_DIR, TOOLS_DIR, languages, settings, youtube)}
+
+
 @app.get("/api/setup/download")
 async def setup_download():
     """SSE stream: download any missing AI models and report progress."""

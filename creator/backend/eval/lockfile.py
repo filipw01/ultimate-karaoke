@@ -49,6 +49,19 @@ def describe(name: str, used_for: str, revision: str, path: str = None, expected
     return entry
 
 
+# What nltk/nltk_data's gh-pages branch served on 2026-12-16 (WhisperX fetches it unpinned)
+PUNKT_TAB = (4_319_076, "e57f64187974277726a3417ca6f181ec5403676c717672eef6a748a7b20e0106")
+
+
+def _nltk_zip():
+    try:
+        import nltk
+        return next((path for path in (os.path.join(folder, "tokenizers", "punkt_tab.zip") for folder in nltk.data.path)
+                     if os.path.isfile(path)), None)
+    except ImportError:
+        return None
+
+
 def model_files(models_dir: str) -> list:
     from huggingface_hub import scan_cache_dir
     from services import forced_alignment as fa, game_notes as game, pitch_detection as pitch, roformer_separation as rs
@@ -67,6 +80,7 @@ def model_files(models_dir: str) -> list:
     for name, used_for in (("955717e8-8726e21a.th", "separation (demucs htdemucs)"),
                            ("wav2vec2_fairseq_base_ls960_asr_ls960.pth", "WhisperX word times, English (legacy alignment)")):
         out.append(describe(name, used_for, name, os.path.join(torch_dir, name)))
+    out.append(describe("punkt_tab.zip", "WhisperX word times (NLTK sentence data)", "gh-pages", _nltk_zip(), PUNKT_TAB))
     try:
         repos = scan_cache_dir().repos
     except Exception:   # no Hugging Face cache on this computer

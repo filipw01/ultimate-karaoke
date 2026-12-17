@@ -1,6 +1,6 @@
 # AI models
 
-> **Status:** Current · **Last updated:** 2026-11-06
+> **Status:** Current · **Last updated:** 2026-12-17
 
 The models the app uses, and their licences.
 
@@ -15,5 +15,29 @@ The models the app uses, and their licences.
 | Demucs v4 | Vocal separation | Optional (can upload vocals directly) |
 | [GAME](https://github.com/openvpi/GAME) by openvpi | Finds the sung notes | Downloaded in setup, non-commercial licence |
 | Mel-Band RoFormer vocals model by Kimberley Jensen ([ONNX export by audiojs](https://huggingface.co/audiojs/mel-roformer)) | Better vocal separation | Optional, downloaded on first use |
+
+## What is downloaded, and when
+
+`services/downloads.py` lists everything the engine fetches to keep: purpose, source, size, licence.
+`GET /api/setup/downloads` returns the list with what is already here; with a song's language and choices
+(`?language=pl&lyrics=whisper`) only what that song uses, so an app can show it before it happens.
+
+| When | What | Size | Licence |
+|---|---|---|---|
+| Setup | Demucs, Whisper medium, English word model, aligner, FCPE, GAME | 84 MB, 1.5 GB, 378 MB, 1.3 GB, 48 MB, 362 MB | MIT, MIT, MIT, CC-BY-NC-4.0, MIT, CC-BY-NC-SA-4.0 |
+| First lyrics from Whisper, or alignment with WhisperX | NLTK `punkt_tab` (sentence data) | 4 MB | not stated |
+| The same, in another language than English | That language's word model. fr, de, es, it | 378 MB | CC-BY-NC-4.0 (**non-commercial**) |
+| | Vietnamese | 385 MB | CC-BY-NC-4.0 (**non-commercial**) |
+| | Norwegian (no, nn) | 3.9 GB each | Apache-2.0 |
+| | 32 other languages, among them Polish, Korean, Japanese | 1.3 GB each | mostly Apache-2.0; Danish has its own, Croatian, Galician, Hebrew and Hindi state none |
+| Whisper model "fast" / "large-v3" chosen | faster-whisper small / large-v3 | 484 MB / 3.1 GB | MIT |
+| Better separation chosen | Mel-Band RoFormer | 464 MB | MIT |
+| First YouTube search, link or subtitles | yt-dlp, QuickJS-ng (latest versions) | 42 MB, 3 MB (Linux) | GPL-3.0-or-later (the built program), MIT |
+
+When WhisperX fails, the original Whisper steps in and downloads its own copy of the chosen model, as large as the one
+above. Whisper, the word models, `punkt_tab` and the YouTube tools come in whatever version is current; the others are
+pinned and checked (`requirements-lock/models.json` has the checksums of what was used). Loading Whisper asks Hugging Face
+for the current version each time when there is a network, and works without one. pyannote, part of WhisperX, would report
+every use to its maker; the engine switches that off (`PYANNOTE_METRICS_ENABLED=0`).
 
 > **Torch dependency:** WhisperX, openai-whisper, and Demucs all require PyTorch. If `torch` doesn't support your platform (e.g. older Intel Macs), the app still works — you just skip AI-powered transcription and vocal separation. Upload vocals directly and provide lyrics manually instead.
