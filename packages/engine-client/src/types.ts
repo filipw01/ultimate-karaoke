@@ -311,6 +311,7 @@ export interface SongSettings {
 
 /** The song's game-ready folder. */
 export interface SongOutput {
+  /** The chart in it, not the folder. Null: the song was never saved there. */
   path: string | null;
   saving: boolean;
   error: string | null;

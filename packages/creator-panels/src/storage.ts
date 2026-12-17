@@ -1,5 +1,6 @@
 /** What deleting takes away, found out before the user is asked. */
 import type { StorageInfo } from '@uk/engine-client';
+import { folderOf } from './format.ts';
 import type { Ask } from './host.ts';
 
 export type StoredProject = StorageInfo['sessions'][number];
@@ -18,7 +19,8 @@ export type Stays =
 
 export async function staysOf(ask: Ask, project: StoredProject): Promise<Stays> {
   const output = await ask(engine => engine.getSongOutput(project.id));
-  if (output.path) return { kind: 'saved', folder: output.path, isOld: output.saving || output.error !== null };
+  // `path` is the chart in the song's folder
+  if (output.path) return { kind: 'saved', folder: folderOf(output.path), isOld: output.saving || output.error !== null };
   if ((await ask(engine => engine.getAssetsMeta(project.id))).library_song) return { kind: 'library' };
   return { kind: project.status === 'generated' ? 'onlyHere' : 'noChart' };
 }

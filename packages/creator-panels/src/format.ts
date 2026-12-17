@@ -14,5 +14,8 @@ export function size(bytes: number, language: string): string {
 /** The day and the time of a moment in Unix seconds. */
 export const moment = (atSec: number, language: string): string => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(atSec * 1000);
 
-/** The last part of a path, of Windows too. */
+/** The folder a file is in. Windows' paths too. */
+export const folderOf = (path: string): string => path.replace(/[\\/][^\\/]*$/, '');
+
+/** The last part of a path. */
 export const fileName = (path: string): string => path.split(/[\\/]/).pop() || path;

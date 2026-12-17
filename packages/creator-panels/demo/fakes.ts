@@ -123,7 +123,8 @@ export class FakeEngine implements CreatorEngine {
   };
 
   #output(id: string): Answer<'getSongOutput'> {
-    return { path: this.#of(id).folder ?? null, saving: false, error: null, video_status: null, include_video: true, video_url: '', video_gap: 0 };
+    const { folder } = this.#of(id);
+    return { path: folder ? `${folder}/${folder.split('/').pop()}.txt` : null, saving: false, error: null, video_status: null, include_video: true, video_url: '', video_gap: 0 };
   }
 
   readonly getAssetsMeta = async (id: string): Promise<Answer<'getAssetsMeta'>> => {
