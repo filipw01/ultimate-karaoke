@@ -6,6 +6,8 @@ import { beatOfMs, insideNoteOf, isBreak, isDuetChart, isNote, msOfBeat, newBrea
 import type {
   ChartBreak, ChartElement, ChartNote, ChartProblem, Grid, HeaderEntry, NoteBody, RawTiming, Singer, SungBy,
 } from '@uk/chart';
+import type { Doubt } from '@uk/engine-client/doubt';
+import type { DoubtPlace } from './doubts.ts';
 
 /** A range of the vocals that is muted, or sung again by the user (`recorded`). */
 export interface CleanupRange {
@@ -105,8 +107,8 @@ export type Notice =
   | { code: 'generated'; count: number }
   /** The text has no notes, or no #TITLE or #ARTIST. */
   | { code: 'noNotes' | 'songUnnamed' }
-  /** The chart's problem now shown: `index` of `total`, counted from 1. `singer`: it is this other singer's note. */
-  | { code: 'problem'; problem: ChartProblem; index: number; total: number; singer?: Singer };
+  /** The chart's problem, or the engine's doubt, now shown: `index` of `total`, counted from 1. `singer`: it is this other singer's note. */
+  | { code: 'problem'; problem: ChartProblem | DoubtPlace; index: number; total: number; singer?: Singer };
 
 export interface EditorState {
   readonly chart: Chart;
@@ -126,7 +128,9 @@ export interface EditorState {
   /** Grid alignment: the downbeat markers are shown and can be dragged (`alignGrid`). */
   readonly aligning: boolean;
   /** The problem `nextProblem` showed last. */
-  readonly lastProblem: ChartProblem | null;
+  readonly lastProblem: ChartProblem | DoubtPlace | null;
+  /** The engine's doubts about the draft that the user hasn't dismissed (`openDoubts`). */
+  readonly doubts: readonly Doubt[];
 
   readonly history: { readonly undo: readonly Chart[]; readonly redo: readonly Chart[] };
   /** The note whose text is being typed: one undo step until something else happens. */

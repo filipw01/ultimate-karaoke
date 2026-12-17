@@ -1,5 +1,5 @@
 import { Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { PROBLEMS } from '../notices.ts';
+import { PROBLEMS, doubtText } from '../notices.ts';
 import { runCanvas } from './canvas.ts';
 import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
@@ -9,6 +9,7 @@ import { RegeneratePanel, VibratoPanel } from './generate.tsx';
 import { UsdbOffer } from './song.tsx';
 import { DownbeatPanel } from './timing.tsx';
 import { RecordPanel, VoiceBadge } from './voices.tsx';
+import { say } from '../texts.ts';
 import type { TextKey } from '../texts.ts';
 
 /** The piano roll, what lies over it, and the bar with the whole song. */
@@ -33,7 +34,10 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         <Show when={tip()}>
           {shown => (
             <div class="uke-tip" style={{ left: `${shown().x + 12}px`, top: `${shown().y - 40}px` }}>
-              {[...shown().problems.map(kind => t(PROBLEMS[kind])), ...(shown().joined ? [t('editor.tip_joined')] : [])].join(' · ')}
+              {[
+                ...shown().problems.map(kind => t(PROBLEMS[kind])), ...shown().doubts.map(doubt => say(t, doubtText(doubt))),
+                ...(shown().joined ? [t('editor.tip_joined')] : []),
+              ].join(' · ')}
             </div>
           )}
         </Show>

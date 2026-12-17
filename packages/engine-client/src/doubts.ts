@@ -1,17 +1,6 @@
 /** What in a new draft is worth a look: one rule for the editor's ⚠ and for the library's "needs a look". */
+import type { Doubt } from './doubt.ts';
 import type { LyricsMatch, Quality, QueueItem } from './types.ts';
-
-export type Doubt =
-  /** The aligner was unsure about this line. */
-  | { readonly kind: 'unsure'; readonly line: number; readonly startMs: number }
-  /** Nobody sings so long a line: line breaks are missing. */
-  | { readonly kind: 'long'; readonly line: number; readonly startMs: number; readonly syllables: number }
-  /** Singing without notes: words are missing, or it is a backing voice. */
-  | { readonly kind: 'unsung'; readonly startMs: number; readonly endMs: number }
-  /** The song may be twice or half as fast as the draft says. `bpm`: the chart's. */
-  | { readonly kind: 'tempo'; readonly bpm: number }
-  /** LRCLIB had these lyrics under another name. */
-  | { readonly kind: 'lyrics'; readonly artist: string; readonly title: string };
 
 export type DoubtKind = Doubt['kind'];
 

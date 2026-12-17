@@ -61,6 +61,8 @@ export interface Theme {
   readonly otherSinger: number;
   readonly selection: Color;
   readonly problem: Color;
+  /** Where the engine wasn't sure. */
+  readonly doubt: Color;
   readonly found: Color;
   readonly foundCurrent: Color;
   /** The dot of a syllable without a space. */
@@ -116,7 +118,7 @@ export const DEFAULT_THEME: Theme = {
   singers: SINGER_COLORS,
   fill: { normal: 0.27, selected: 0.53, cut: 0.13, hollow: 0.07, hollowSelected: 0.2 },
   cutBorder: 0.4, otherSinger: 0.4,
-  selection: '#ffe082', problem: '#ff1744', found: '#ffcc00', foundCurrent: '#ff9500', joined: '#ef5350',
+  selection: '#ffe082', problem: '#ff1744', doubt: '#ffab40', found: '#ffcc00', foundCurrent: '#ff9500', joined: '#ef5350',
   lineBreak: '#ef5350', lineBreakSelected: '#ff3b30',
   gap: '#ffd700', start: '#2dd4bf', startWrong: '#ff5252', end: '#ff6b35',
   downbeat: { line: '#7dd3fc', marker: '#6d5ff0', border: '#9b8ef8', active: '#a78bfa', activeBorder: '#c4b5fd' },

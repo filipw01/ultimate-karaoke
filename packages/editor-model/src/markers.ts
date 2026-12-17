@@ -1,6 +1,9 @@
 /** Flags, the loop, session notes, and going from place to place. */
 import { chartProblems, isNote } from '@uk/chart';
 import type { ChartNote, ChartProblem } from '@uk/chart';
+import type { Doubt } from '@uk/engine-client/doubt';
+import { doubtKey, openDoubts } from './doubts.ts';
+import type { DoubtPlace } from './doubts.ts';
 import {
   NOTHING, beatAt, change, clamp, isEditable, msAt, selectIds, songBeats,
 } from './state.ts';
@@ -115,13 +118,17 @@ export function nextPlace(state: EditorState, direction: 1 | -1, playheadBeat: n
     : places.findLast(beat => beat < playheadBeat - near) ?? places[0]!;
 }
 
-/** The ⚠ button: the next probable mistake is selected (if the user can edit the note) and told in `notice`. */
+/** What the ⚠ button goes through, in song order: what is probably wrong in the chart, and what the engine wasn't sure about. */
+export const problemsOf = (state: EditorState): (ChartProblem | DoubtPlace)[] =>
+  [...chartProblems(state.chart.notes).list, ...openDoubts(state)].sort((a, b) => a.beat - b.beat);
+
+/** The ⚠ button: the next one is selected (if the user can edit the note) and told in `notice`. */
 export function nextProblem(state: EditorState): EditorState {
-  const { list } = chartProblems(state.chart.notes);
+  const list = problemsOf(state);
   const last = state.lastProblem;
   if (!list.length) return last ? change(state, { lastProblem: null }) : state;
   // After the last one shown, or where it was if it is solved by now
-  const key = (p: ChartProblem) => `${p.kind}:${p.ids.join()}`;
+  const key = (p: ChartProblem | DoubtPlace) => ('doubt' in p ? doubtKey(p.doubt) : `${p.kind}:${p.ids.join()}`);
   const shown = last ? list.findIndex(p => key(p) === key(last)) : -1;
   const next = shown !== -1 ? shown + 1 : last ? list.findIndex(p => p.beat >= last.beat) : 0;
   const index = next === -1 || next === list.length ? 0 : next;
@@ -133,9 +140,15 @@ export function nextProblem(state: EditorState): EditorState {
     selection: note ? selectIds([note.id]) : NOTHING,
     notice: {
       code: 'problem', problem, index: index + 1, total: list.length,
-      ...(note ? {} : { singer: state.activeSinger === 1 ? 2 : 1 }),
+      ...(note || !notes.length ? {} : { singer: state.activeSinger === 1 ? 2 : 1 }),
     },
   });
+}
+
+/** It is fine as it is: not marked any more. Without `doubt` all of them. */
+export function dismissDoubts(state: EditorState, doubt?: Doubt): EditorState {
+  const doubts = doubt ? state.doubts.filter(d => doubtKey(d) !== doubtKey(doubt)) : [];
+  return doubts.length === state.doubts.length ? state : change(state, { doubts });
 }
 
 /** The notes whose text contains `query`, in song order: those the user can edit. */

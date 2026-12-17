@@ -4,7 +4,7 @@
  */
 import { BOTH, chartProblems, isBreak, isDuetChart, laneStretches } from '@uk/chart';
 import type { Singer } from '@uk/chart';
-import { beatAt, clamp, isEditable, scrollRange } from '@uk/editor-model';
+import { beatAt, clamp, isEditable, openDoubts, scrollRange } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
 import { centerOn, middleBeat } from './viewport.ts';
 import type { Beats, Viewport } from './viewport.ts';
@@ -35,6 +35,8 @@ export interface BarMarks {
   readonly loop: BarStretch | null;
   readonly flags: readonly number[];
   readonly problems: readonly number[];
+  /** What the engine wasn't sure about, but for what is about the whole song. */
+  readonly doubts: readonly BarStretch[];
   readonly gap: number;
   readonly start: number | null;
   readonly end: number | null;
@@ -57,6 +59,7 @@ export function barMarks(editor: EditorState): BarMarks {
     loop: loop && { from: at(loop.startBeat), to: at(loop.endBeat) },
     flags: flags.map(f => at(f.beat)),
     problems: chartProblems(chart.notes).list.map(p => at(p.beat)),
+    doubts: openDoubts(editor).flatMap(({ beat, endBeat }) => (endBeat === null ? [] : { from: at(beat), to: at(endBeat) })),
     gap: at(0),
     start: chart.startSec === null ? null : atMs(chart.startSec * 1000),
     end: chart.endMs === null ? null : atMs(chart.endMs),

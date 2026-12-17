@@ -1,12 +1,24 @@
 /** What the model has to say about the command just run, as a text. */
 import { other } from '@uk/chart';
 import type { ProblemKind, Singer, SingerNames } from '@uk/chart';
+import type { Doubt } from '@uk/engine-client';
 import type { Notice } from '@uk/editor-model';
 import type { Message, TextKey } from './texts.ts';
 
 export const PROBLEMS: Readonly<Record<ProblemKind, TextKey>> = {
   overlap: 'editor.problem_overlap', breakInside: 'editor.problem_break', empty: 'editor.problem_empty',
 };
+
+/** What the engine wasn't sure about in the draft. */
+export function doubtText(doubt: Doubt): Message {
+  switch (doubt.kind) {
+    case 'unsure': return { key: 'editor.doubt_unsure' };
+    case 'long': return { key: 'editor.doubt_long', args: [doubt.syllables] };
+    case 'unsung': return { key: 'editor.doubt_unsung', args: [Math.round((doubt.endMs - doubt.startMs) / 1000)] };
+    case 'tempo': return { key: 'editor.doubt_tempo' };
+    case 'lyrics': return { key: 'editor.doubt_lyrics', args: [`${doubt.artist} – ${doubt.title}`] };
+  }
+}
 
 /** A singer's name. Without one in the chart it is "Singer 1" in the interface's language. */
 export function nameOf(names: SingerNames, singer: Singer): string | Message {
@@ -36,7 +48,7 @@ export function noticeText(notice: Notice, names: SingerNames): Message {
     case 'noNotes': return { key: 'editor.refused_no_notes' };
     case 'songUnnamed': return { key: 'editor.refused_unnamed' };
     case 'problem': {
-      const what: Message = { key: PROBLEMS[notice.problem.kind] };
+      const what: Message = 'doubt' in notice.problem ? doubtText(notice.problem.doubt) : { key: PROBLEMS[notice.problem.kind] };
       const shown: Message = notice.singer ? { key: 'editor.problem_of', args: [what, nameOf(names, notice.singer)] } : what;
       return { key: 'editor.problem_n', args: [notice.index, notice.total, shown] };
     }

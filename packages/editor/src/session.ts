@@ -7,9 +7,9 @@
 import { parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
-  applyChartText, beatAt, bpmConcern, change, clearSelection, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
+  applyChartText, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
   multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
-  setBpm, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
+  setBpm, setDoubts, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
 } from '@uk/editor-model';
 import type { EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
 import {
@@ -20,12 +20,15 @@ import {
 import type {
   Arranged, MenuTarget, Peaks, Playback, Point, Press, Reaction, Scene, Stage, Theme, Viewport, WheelTurn,
 } from '@uk/editor-view';
-import type { EditorData, TagsAndDraft } from '@uk/engine-client';
+import { doubtsOfSong } from '@uk/engine-client';
+import type { EditorData, LyricsMatch, TagsAndDraft } from '@uk/engine-client';
 import type { Addresses, EditorSound, Source } from './audio.ts';
 import { STOPPED, ask, exactMs, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
 import type { Clock } from './clock.ts';
 import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
+import { Downloads } from './downloads.ts';
+import { askingFirst } from './engine.ts';
 import type { EditorEngine } from './engine.ts';
 import { RegenerateTool, VibratoTool } from './generate.ts';
 import type { Regenerate, Vibrato } from './generate.ts';
@@ -104,6 +107,8 @@ export interface SessionState extends Sound, SongParts, VoicesState {
   readonly record: RecordState | null;
   readonly saving: 'saved' | 'unsaved' | 'saving' | 'failed';
   readonly toast: { readonly id: number; readonly message: Message } | null;
+  /** Whose lyrics LRCLIB had for the song; null: they aren't from there. */
+  readonly lyrics: LyricsMatch | null;
 }
 
 /** Where the keyboard is. `find`, `menuText`: in their fields. */
@@ -132,15 +137,26 @@ const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
   'seek', 'goToPlace', 'undo', 'redo', 'nextMatch',
 ]);
 
+const readKeys = (json: string | null): Set<string> => {
+  try {
+    const keys: unknown = JSON.parse(json || '[]');
+    return new Set(Array.isArray(keys) ? keys.filter(key => typeof key === 'string') : []);
+  } catch {
+    return new Set();
+  }
+};
+
 /** Loads the song. Fails if the engine can't give it; sound that can't be loaded is told and leaves the rest working. */
 export async function openSession(options: SessionOptions): Promise<Session> {
-  const { id, engine, host: { settings } } = options;
+  const downloads = new Downloads(options.engine);
+  const engine = askingFirst(options.engine, downloads);
+  const { id, host: { settings } } = options;
   const read = (key: string) => settings.read(key).catch(() => null);
   const [data, flags, sessionNotes, view, hidden, backups, voices] = await Promise.all([
     engine.getEditorData(id), read(settingKeys.flags(id)), read(settingKeys.notes(id)), read(settingKeys.view(id)), read(settingKeys.hiddenTools),
     read(settingKeys.backups), read(settingKeys.voices),
   ]);
-  return new Session(options, data, openChart(data, { flags, sessionNotes }), {
+  return new Session({ ...options, engine, downloads }, data, openChart(data, { flags, sessionNotes }), {
     view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups), voices: readVoices(voices),
   });
 }
@@ -157,6 +173,8 @@ export class Session {
   readonly voices: VoicesTool;
   readonly record: RecordTool;
   readonly song: SongTool;
+  /** Asks before the engine downloads something for one of the tools. */
+  readonly downloads: Downloads;
 
   readonly #id: string;
   readonly #engine: EditorEngine;
@@ -183,15 +201,18 @@ export class Session {
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<boolean> | null = null;
   #closed = false;
+  #doubtsRun = 0;
+  #settledDoubts = new Set<string>();
 
   constructor(
-    { id, engine, audio, host, now = () => performance.now() }: SessionOptions, data: EditorData, editor: EditorState,
+    { id, engine, downloads, audio, host, now = () => performance.now() }: SessionOptions & { readonly downloads: Downloads }, data: EditorData, editor: EditorState,
     { view, hidden, backupRule, voices }: {
       view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings;
     },
   ) {
     this.#id = id;
     this.#engine = engine;
+    this.downloads = downloads;
     this.#audio = audio;
     this.#settings = host.settings;
     this.#now = now;
@@ -209,7 +230,7 @@ export class Session {
       editor, playing: false, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
       window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, record: null, menu: null, find: null,
-      whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
+      whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null, lyrics: null,
       backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false, ...FIRST_VOICES, ...voices,
     };
     this.#endMessages = audio.onMessage(message => {
@@ -231,6 +252,7 @@ export class Session {
     this.record = new RecordTool(desk, audio, this.microphone, this.regenerate);
     this.#soundLoaded = this.#loadSound();
     void this.song.lookUpUsdb();
+    void this.#lookUpDoubts();
   }
 
   // ──── Telling ────
@@ -795,6 +817,29 @@ export class Session {
     this.#setView(showBeat(view, problem.beat, scrollRange(editor)));
   }
 
+  /** How sure the engine was of the draft, and whose lyrics it has. The song opens without waiting for it, and a song that isn't in the
+   * engine's queue has nothing to say. */
+  async #lookUpDoubts(): Promise<void> {
+    const run = ++this.#doubtsRun;
+    const [item, settled] = await Promise.all([
+      this.#engine.getProcessingQueue().then(({ items }) => items.find(({ id }) => id === this.#id)).catch(() => null), this.#settings.read(settingKeys.doubts(this.#id)).catch(() => null),
+    ]);
+    if (!item || this.#closed || run !== this.#doubtsRun) return;
+    this.#settledDoubts = readKeys(settled);
+    this.#set({ lyrics: item.lyrics_match ?? null });
+    this.#late(editor => setDoubts(editor, doubtsOfSong(item).filter(doubt => !this.#settledDoubts.has(doubtKey(doubt)))));
+  }
+
+  /** The one shown last is fine, or all of them: they aren't marked any more, also when the song is opened again. */
+  dismissDoubt({ all = false } = {}): void {
+    const { doubts, lastProblem } = this.stage.editor;
+    const gone = all ? doubts : lastProblem && 'doubt' in lastProblem ? [lastProblem.doubt] : [];
+    if (!gone.length) return;
+    this.change(editor => dismissDoubts(editor, all ? undefined : gone[0]));
+    for (const doubt of gone) this.#settledDoubts.add(doubtKey(doubt));
+    this.#settings.write(settingKeys.doubts(this.#id), JSON.stringify([...this.#settledDoubts])).catch(() => {});
+  }
+
   /** The selected notes come to the middle of the view. */
   showSelected(): void {
     const { editor, view } = this.stage;
@@ -1008,6 +1053,7 @@ export class Session {
       this.vibrato.close();
       this.record.close();
       this.#vocals = new EditedVocals(this.#id, this.#engine, data, editor.chart.cleanup);
+      void this.#lookUpDoubts();
       if (sound) await this.#reloadSound('vocals', 'edited', 'original');
       return true;
     } catch (error) {
@@ -1119,6 +1165,7 @@ export class Session {
     this.#closed = true;
     clearTimeout(this.#saveTimer);
     this.song.close();
+    this.downloads.decline();
     this.record.close();
     this.microphone.close();
     this.#endMessages();

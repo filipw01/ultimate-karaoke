@@ -83,7 +83,7 @@ export const HELP: readonly HelpGroup[] = [
 ];
 
 export type Look =
-  | 'normal' | 'golden' | 'rap' | 'goldenRap' | 'freestyle' | 'problem' | 'selected' | 'break' | 'flag' | 'joined' | 'cleanup';
+  | 'normal' | 'golden' | 'rap' | 'goldenRap' | 'freestyle' | 'problem' | 'doubt' | 'selected' | 'break' | 'flag' | 'joined' | 'cleanup';
 
 /** What the colours mean. */
 export const LEGEND: readonly { readonly look: Look; readonly text: TextKey }[] = [
@@ -93,6 +93,7 @@ export const LEGEND: readonly { readonly look: Look; readonly text: TextKey }[] 
   { look: 'goldenRap', text: 'editor.type_golden_rap' },
   { look: 'freestyle', text: 'editor.type_freestyle' },
   { look: 'problem', text: 'editor.legend_problem' },
+  { look: 'doubt', text: 'editor.legend_doubt' },
   { look: 'selected', text: 'editor.legend_selected' },
   { look: 'break', text: 'editor.legend_break' },
   { look: 'flag', text: 'editor.legend_flag' },
@@ -109,6 +110,7 @@ export function lookOf(look: Look, theme: Theme): { readonly inside: string; rea
       return { inside: `color-mix(in srgb, ${notes[look].fill ?? singers[1]} 35%, transparent)`, around };
     }
     case 'problem': return { inside: 'transparent', around: theme.problem };
+    case 'doubt': return { inside: theme.doubt, around: theme.doubt };
     case 'selected': return { inside: 'transparent', around: theme.selection };
     case 'break': return { inside: theme.lineBreak, around: theme.lineBreak };
     case 'flag': return { inside: theme.flag, around: theme.flag };

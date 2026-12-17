@@ -9,9 +9,7 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
-    "@uk/chart": "0.1.0"
-  },
-  "devDependencies": {
+    "@uk/chart": "0.1.0",
     "@uk/engine-client": "0.1.0"
   }
 }

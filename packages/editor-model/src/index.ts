@@ -6,6 +6,7 @@ export * from './duet.ts';
 export * from './timing.ts';
 export * from './history.ts';
 export * from './markers.ts';
+export * from './doubts.ts';
 export * from './cleanup.ts';
 export * from './files.ts';
 export * from './keymap.ts';

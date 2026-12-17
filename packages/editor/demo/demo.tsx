@@ -8,7 +8,7 @@ import '../src/style.css';
 import './demo.css';
 import { Editor } from '../src/index.ts';
 import type { EditorHost, Translate } from '../src/index.ts';
-import { FakeAudio, FakeEngine, madeUpPeaks, madeUpPitches, madeUpVoice, memorySettings, songOf } from './fakes.ts';
+import { FakeAudio, FakeEngine, WHISPER, WORD_MODEL, draftWith, madeUpPeaks, madeUpPitches, madeUpVoice, memorySettings, songOf } from './fakes.ts';
 
 const charts = import.meta.glob<string>('../../../fixtures/charts/*.txt', { query: '?raw', import: 'default', eager: true });
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
@@ -30,6 +30,24 @@ const SECONDS = 180;
 const names = Object.keys(charts).map(path => path.split('/').at(-1)!.replace('.txt', '')).sort();
 const engine = new FakeEngine(Object.fromEntries(names.map(name =>
   [name, songOf(longer(charts[`../../../fixtures/charts/${name}.txt`]!.replace('#BPM', '#TAGS:Draft\n#BPM'), 60, 40), SECONDS)])));
+
+// Every song: lyrics under another name, half the tempo, and lines that aren't sure, too long or not sung about
+engine.queued = draftWith({
+  low_confidence: { syllables: 5, share: 0.1, lines: [{ line: 4, start_ms: 3500, syllables: 4, low: 3, confidence: 0.08 }] },
+  lines: { count: 60, median: 4, longest: 4, long: [{ line: 7, start_ms: 5500, syllables: 3 }] },
+  voice: { sung_sec: 90, without_note_sec: 8, notes_without_voice: 0, longest_gap: { start_ms: 123_000, end_ms: 130_500 } },
+  tempo: { song_bpm: 75, chart_bpm: 300, chart_factor: 1, refined: false, heard: [150, 75], halved: 1, doubled: 0 },
+}, {
+  asked: { artist: 'Band', title: 'Song' }, found: { artist: 'Band (tribute)', title: 'Song', album: '', duration: 200, id: 1 }, same_artist: false, same_title: true,
+});
+
+/** Takes the models away, so "Recognize the words" has to ask. */
+const forget = () => (engine.missing = [WORD_MODEL, WHISPER]);
+let percent = 0;
+setInterval(() => {
+  percent = percent >= 100 ? 0 : percent + 4;
+  engine.stepDownload(percent);
+}, 120);
 
 engine.onlyWritingFails = true;
 engine.usdb = [
@@ -92,6 +110,7 @@ function Demo() {
           Dark or light
         </button>
         <button type="button" onClick={() => (engine.failure = engine.failure ? null : 'The disk is full')}>Let saving fail, or work again</button>
+        <button type="button" onClick={forget}>Listening needs a download</button>
         <code class="muted">Asked of the sound: {asked()}</code>
       </div>
       <Show when={open()} fallback={<div class="closed"><button type="button" class="button" onClick={() => setOpen(true)}>Open the editor</button></div>}>
@@ -101,5 +120,5 @@ function Demo() {
   );
 }
 
-Object.assign(globalThis, { engine, audioOf, settings });
+Object.assign(globalThis, { engine, forget, audioOf, settings });
 render(() => <Demo />, document.querySelector('#app')!);

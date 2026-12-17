@@ -40,6 +40,7 @@ export function drawFrame(ctx: Context, scene: Scene): void {
   drawPick(ctx, scene);
   drawDownbeat(ctx, scene);
   drawRuler(ctx, scene);
+  drawDoubts(ctx, scene);
   drawNotes(ctx, scene);
 
   if (scene.pitchLine) drawPitchLine(ctx, scene, scene.pitchLine, theme.pitchLine);
@@ -155,6 +156,24 @@ function drawDownbeat(ctx: Context, scene: Scene): void {
   for (let i = Math.ceil((xToBeat(view, -size) - first) / measure); i <= last; i++) {
     drawDiamond(ctx, beatToX(view, first + i * measure), view.sizes.markers / 2, size,
       active ? downbeat.active : downbeat.marker, active ? downbeat.activeBorder : downbeat.border);
+  }
+}
+
+const DOUBT_PX = 4;
+
+/** A strip over the line the engine wasn't sure about, or over the singing without notes, and a light veil below it. */
+function drawDoubts(ctx: Context, { view, arranged, theme }: Scene): void {
+  const top = notesTop(view);
+  ctx.fillStyle = theme.doubt;
+  for (const { beat, endBeat } of arranged.doubts) {
+    if (endBeat === null) continue;
+    const from = Math.max(0, beatToX(view, beat));
+    const width = Math.min(view.width, Math.max(beatToX(view, beat) + DOUBT_PX, beatToX(view, endBeat))) - from;
+    if (width <= 0) continue;
+    ctx.globalAlpha = 0.06;
+    ctx.fillRect(from, top, width, rulerTop(view) - top);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(from, top, width, DOUBT_PX);
   }
 }
 

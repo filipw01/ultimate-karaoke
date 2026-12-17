@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addFlag, scrollRange, setEnd, setLoop, setStart } from '@uk/editor-model';
+import { addFlag, scrollRange, setDoubts, setEnd, setLoop, setSong, setStart } from '@uk/editor-model';
 import { barBeat, barHandle, barMarks, barPlace, middleBeat, scrollToBar, zoomTo } from '../src/index.ts';
 import { open, stageOf } from './helpers.ts';
 
@@ -28,9 +28,15 @@ test('what is marked on it', () => {
     lanes: [{ singer: null, stretches: [{ from: 0.1, to: 0.125 }, { from: 0.5, to: 0.575 }] }],
     breaks: [{ at: 0.2, singer: null }],
     cleanup: [{ from: 0.2, to: 0.25, recorded: false }],
-    loop: { from: 0.25, to: 0.3 }, flags: [0.4], problems: [0.525],
+    loop: { from: 0.25, to: 0.3 }, flags: [0.4], problems: [0.525], doubts: [],
     gap: 0.055, start: 0.05, end: 0.75,
   });
+});
+
+test('where the engine wasn\'t sure, but not what is about the whole song', () => {
+  const draft = setSong(song, { draft: true });
+  const { doubts } = barMarks(setDoubts(draft, [{ kind: 'unsung', startMs: 11_900, endMs: 13_900 }, { kind: 'lyrics', artist: 'a', title: 'b' }]));
+  assert.deepEqual(doubts, [{ from: 0.6, to: 0.7 }]);
 });
 
 test('a duet has a lane for each singer, and only the active one\'s line breaks', () => {

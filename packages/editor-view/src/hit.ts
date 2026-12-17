@@ -4,7 +4,7 @@ import type { ChartBreak, ChartNote, ChartProblem, PitchFrame, ProblemKind } fro
 import {
   beatAt, endOf, isEditable, metronomeIntervals, msAt, noteFromTrace, pick, touchingPair,
 } from '@uk/editor-model';
-import type { CleanupRange, EditorState, Flag } from '@uk/editor-model';
+import type { CleanupRange, DoubtPlace, EditorState, Flag } from '@uk/editor-model';
 import { markersShown, playheadBeat, shownDownbeat } from './stage.ts';
 import type { Playback, Stage } from './stage.ts';
 import type { PitchTrack } from './tracks.ts';
@@ -152,21 +152,25 @@ export interface NoteTip {
   readonly note: ChartNote;
   /** What is probably wrong with it (`PROBLEM_TEXT` in packages/chart). */
   readonly problems: readonly ProblemKind[];
+  /** What the engine wasn't sure about in its line. */
+  readonly doubts: readonly DoubtPlace['doubt'][];
   /** The pointer is on the red dot: no space after the syllable, so the word goes on in the next note. */
   readonly joined: boolean;
 }
 
-/** What to explain about the note under the pointer, the one on top. `problems`: the list of `chartProblems`. */
-export function tipAt(stage: Stage, problems: readonly ChartProblem[]): NoteTip | null {
+/** What to explain about the note under the pointer, the one on top. `problems`: the list of `problemsOf`. */
+export function tipAt(stage: Stage, problems: readonly (ChartProblem | DoubtPlace)[]): NoteTip | null {
   const { editor, view, gesture, pointer } = stage;
   if (gesture || !pointer) return null;
   const under = editor.chart.notes.filter(isNote).filter(n => covers(view, n, pointer, 2));
   const note = under.findLast(n => isEditable(editor, n)) ?? under.at(-1);
   if (!note) return null;
-  const kinds = [...new Set(problems.filter(p => p.ids.includes(note.id)).map(p => p.kind))];
+  const own = problems.filter(p => p.ids.includes(note.id));
+  const kinds = [...new Set(own.flatMap(p => ('doubt' in p ? [] : p.kind)))];
+  const doubts = own.flatMap(p => ('doubt' in p ? p.doubt : []));
   const dot = { x: beatToX(view, endOf(note)) - 4, y: pitchToY(view, note.pitch) - noteHeight(view) / 2 + 4 };
   const joined = !note.syllable.endsWith(' ') && Math.hypot(pointer.x - dot.x, pointer.y - dot.y) <= 6;
-  return kinds.length || joined ? { note, problems: kinds, joined } : null;
+  return own.length || joined ? { note, problems: kinds, doubts, joined } : null;
 }
 
 // ──── The menu ────

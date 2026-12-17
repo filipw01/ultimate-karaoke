@@ -136,6 +136,12 @@ describe('the tooltip', () => {
     assert.deepEqual(tipAt({ ...stage, pointer: { x: 136, y: yOf(60) - 2 } }, [])?.joined, true);
     assert.equal(tipAt({ ...stage, pointer: { x: 120, y: yOf(60) } }, []), null);
   });
+
+  test('what the engine wasn\'t sure about, apart from what is wrong', () => {
+    const doubt = { kind: 'unsure', line: 1, startMs: 0 } as const;
+    const found = tipAt({ ...on(wrong), pointer: { x: 20, y: yOf(60) } }, [{ kind: 'unsure', beat: 0, endBeat: 12, ids: [0, 1], doubt }]);
+    assert.deepEqual([found?.problems, found?.doubts], [[], [doubt]]);
+  });
 });
 
 describe('the vocal trace', () => {

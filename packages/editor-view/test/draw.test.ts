@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  addFlag, cut, insertNote, moveNotes, pickDownbeat, setActiveSinger, setEnd, setLoop, setStart, toggleAlign, togglePick,
+  addFlag, cut, insertNote, moveNotes, pickDownbeat, setActiveSinger, setDoubts, setEnd, setLoop, setSong, setStart, toggleAlign, togglePick,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
 import { DEFAULT_THEME as theme, arrange, arrangedFor, drawFrame, pointerDown, pointerMove } from '../src/index.ts';
@@ -65,6 +65,16 @@ describe('notes', () => {
     assert.ok(canvas.texts().includes('⚠ a'));
     const found = drawn(song, { found: { ids: new Set([0, 1]), current: 1 } });
     assert.deepEqual([found.in(theme.found).length, found.in(theme.foundCurrent).length], [1, 1]);
+  });
+
+  test('a strip over a line the engine wasn\'t sure about, as far as it is on the screen', () => {
+    const unsure = { kind: 'unsure', line: 1, startMs: 1000 + 10 * 50 } as const;
+    const draft = setDoubts(setSong(song, { draft: true }), [unsure, { kind: 'tempo', bpm: 300 }]);
+    const strips = (canvas: FakeContext) => canvas.in(theme.doubt).filter(p => p.call === 'fillRect' && p.alpha === 1).map(p => [p.args[0], p.args[2]]);
+    assert.deepEqual(strips(drawn(draft)), [[100, 80]]);
+    assert.deepEqual(strips(drawn(draft, {}, { scrollX: 140 })), [[0, 40]]);
+    assert.deepEqual(strips(drawn(setSong(draft, { draft: false }))), []);
+    assert.equal(arrangedFor(arrange(song), draft), false);
   });
 
   test('line breaks; a selected one tells its beat', () => {

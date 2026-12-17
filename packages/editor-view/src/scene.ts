@@ -1,8 +1,8 @@
 /** Everything one frame is drawn from. */
 import { BOTH, chartProblems, isDuetChart, isNote, sungBy } from '@uk/chart';
 import type { ChartElement, ChartNote } from '@uk/chart';
-import { isEditable, noteTypeOf, startPastFirstNote } from '@uk/editor-model';
-import type { EditorState, NoteType } from '@uk/editor-model';
+import { isEditable, noteTypeOf, openDoubts, startPastFirstNote } from '@uk/editor-model';
+import type { DoubtPlace, EditorState, NoteType } from '@uk/editor-model';
 import type { Playback, Stage } from './stage.ts';
 import type { Theme } from './theme.ts';
 import type { Peaks, PitchTrack } from './tracks.ts';
@@ -46,6 +46,9 @@ export interface Arranged {
   /** What the active singer sings, in song order. */
   readonly sung: readonly ChartNote[];
   readonly startWrong: boolean;
+  /** What the engine wasn't sure about. */
+  readonly doubts: readonly DoubtPlace[];
+  readonly from: Pick<EditorState, 'doubts' | 'song'>;
 }
 
 export interface ArrangedItem {
@@ -75,11 +78,12 @@ export function arrange(editor: EditorState): Arranged {
     items: duet ? [...items.filter(i => i.other), ...items.filter(i => !i.other)] : items,
     sung: chart.notes.filter(isNote).filter(n => isEditable(editor, n)),
     startWrong: startPastFirstNote(editor),
+    doubts: openDoubts(editor), from: { doubts: editor.doubts, song: editor.song },
   };
 }
 
 /** Whether an `Arranged` still fits the state. */
-export const arrangedFor = (arranged: Arranged, { chart, activeSinger }: EditorState): boolean =>
-  arranged.chart === chart && arranged.activeSinger === activeSinger;
+export const arrangedFor = (arranged: Arranged, { chart, activeSinger, doubts, song }: EditorState): boolean =>
+  arranged.chart === chart && arranged.activeSinger === activeSinger && arranged.from.doubts === doubts && arranged.from.song === song;
 
 export const isLinked = (element: ChartElement): boolean => element.singer === BOTH;

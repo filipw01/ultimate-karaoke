@@ -10,6 +10,7 @@ import type { Focus, Session } from '../session.ts';
 import type { Translate } from '../texts.ts';
 import { Context } from './context.ts';
 import type { EditorContext } from './context.ts';
+import { DownloadDialog } from './downloads.tsx';
 import { Roll } from './roll.tsx';
 import { Toast } from './toast.tsx';
 import { Toolbar } from './toolbar.tsx';
@@ -150,6 +151,7 @@ function Open(props: EditorProps & { open: Session }) {
       </div>
       <Roll canvas={element => (canvas = element)} onFrame={() => frames.forEach(run => run())} />
       <Windows leaveAnyway={() => void session.close({ anyway: true }).then(gone)} />
+      <DownloadDialog downloads={session.downloads} t={context.t} language={props.language} />
       <Show when={!state().window}><Toast /></Show>
     </Context>
   );

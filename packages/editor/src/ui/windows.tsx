@@ -1,7 +1,8 @@
 /** The windows over the editor. */
 import { chartText, fixSpaces, namesOf, noteCounts } from '@uk/editor-model';
 import type { WhoseNotes } from '@uk/editor-model';
-import { For, Match, Switch, createSignal, onSettled } from 'solid-js';
+import type { LyricsMatch } from '@uk/engine-client';
+import { For, Match, Show, Switch, createSignal, onSettled } from 'solid-js';
 import { HELP, LEGEND, keyLabel, lookOf } from '../help.ts';
 import { nameOf } from '../notices.ts';
 import { say } from '../texts.ts';
@@ -34,8 +35,12 @@ export function Windows(props: { leaveAnyway: () => void }) {
   );
 }
 
+/** Asked for and found, if LRCLIB has the lyrics under another name. */
+const otherLyrics = (match: LyricsMatch | null): [string, string] | null =>
+  (match && !(match.same_artist && match.same_title) ? [`${match.asked.artist} – ${match.asked.title}`, `${match.found.artist} – ${match.found.title}`] : null);
+
 function TextWindow() {
-  const { session, t } = useEditor();
+  const { session, state, t } = useEditor();
   const before = chartText(session.stage.editor);
   const [text, setText] = createSignal(before);
   const [busy, setBusy] = createSignal(false);
@@ -49,6 +54,7 @@ function TextWindow() {
   return (
     <Dialog title={t('editor.text')} class="uke-wide" keep={text() !== before} close={() => session.openWindow(null)}>
       <p class="small muted">{t('editor.text_hint')}</p>
+      <Show when={otherLyrics(state().lyrics)}>{names => <p class="small uke-doubt">{t('editor.lyrics_match', ...names())}</p>}</Show>
       <textarea
         ref={el => (field = el)} class="text uke-code" data-first spellcheck={false} aria-label={t('editor.text')} value={text()}
         onInput={event => setText(event.currentTarget.value)}

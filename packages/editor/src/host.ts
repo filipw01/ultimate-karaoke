@@ -36,4 +36,6 @@ export const settingKeys = {
   flags: (session: string) => `editor.song.${session}.flags`,
   notes: (session: string) => `editor.song.${session}.notes`,
   view: (session: string) => `editor.song.${session}.view`,
+  /** Which of the engine's doubts about the draft are settled. */
+  doubts: (session: string) => `editor.song.${session}.doubts`,
 } as const;

@@ -2,8 +2,9 @@
 import { isNote, notesToUltrastar, tagsHeader } from '@uk/chart';
 import { openChart } from '@uk/editor-model';
 import type { Peaks, PitchTrack } from '@uk/editor-view';
+import { EngineError } from '@uk/engine-client';
 import type {
-  Backup, CleanupSegment, EditorData, EditorNote, HeaderEntry, SegmentGenerateRequest, SegmentPreviewRequest, SongAssets, SongOutput, SongOutputOptions,
+  Backup, CleanupSegment, DownloadEvent, EditorData, EditorNote, EngineDownload, HeaderEntry, Quality, Queue, QueueItem, SegmentGenerateRequest, SegmentPreviewRequest, SongAssets, SongOutput, SongOutputOptions, StopStream,
   TagsAndDraft, UsdbChart, VibratoRequest, VocalEdit,
 } from '@uk/engine-client';
 import type { Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
@@ -11,6 +12,27 @@ import type { EditorEngine } from '../src/engine.ts';
 import type { SettingsStore } from '../src/host.ts';
 
 // ──── The engine ────
+
+/** Notes of a draft the engine is sure of, with something else in it. */
+export const qualityOf = (changes: Partial<Quality> = {}): Quality => ({
+  syllables: 200, notes: 210, game_notes: 190, methods: { ctc: 1 }, low_confidence: { syllables: 0, share: 0, lines: [] },
+  lines: { count: 30, median: 7, longest: 12, long: [] },
+  voice: { sung_sec: 90, without_note_sec: 0, notes_without_voice: 0, longest_gap: null },
+  tempo: { song_bpm: 75, chart_bpm: 300, chart_factor: 1, refined: false, heard: [75, 75], halved: 0, doubled: 0 }, ...changes,
+});
+
+/** A song's row in the queue with these. */
+export const draftWith = (changes: Partial<Quality>, lyrics_match: QueueItem['lyrics_match'] = null): Partial<QueueItem> => ({
+  steps: [{ step: 'write', state: 'done', settings: {}, reused: false, seconds: 1, error: null, quality: qualityOf(changes) }], lyrics_match,
+});
+
+export const WORD_MODEL: EngineDownload = {
+  id: 'words-pl', name: 'Word model (Polish)', used_for: 'when each word is sung', source: 'huggingface.co', bytes: 1_262_097_815, licence: 'Apache-2.0',
+  non_commercial: false, in_setup: false, installed: false,
+};
+export const WHISPER: EngineDownload = {
+  ...WORD_MODEL, id: 'whisper-medium', name: 'Whisper (medium)', bytes: 1_527_906_378, licence: 'CC-BY-NC-4.0', non_commercial: true,
+};
 
 export interface FakeSong {
   title: string;
@@ -76,10 +98,50 @@ export class FakeEngine implements EditorEngine {
     this.calls.push(call);
     await this.wait();
     if (this.failure && !(reads && this.onlyWritingFails)) throw Object.assign(new Error(this.failure), { detail: this.failure });
+    if (/^words/.test(call) && this.missing.length) {
+      throw new EngineError(409, `To go on, this has to be downloaded first: ${this.missing.map(d => d.name).join(', ')}.`, this.missing);
+    }
     const song = this.songs[id];
     if (!song) throw new Error(`no song ${id}`);
     return song;
   }
+
+  /** Every song's row in the engine's queue; null: they aren't there. */
+  queued: Partial<QueueItem> | null = null;
+
+  readonly getProcessingQueue = async (): Promise<Queue> => ({
+    items: this.queued ? Object.keys(this.songs).map(id => ({ id, steps: [], lyrics_match: null, ...this.queued }) as unknown as QueueItem) : [],
+    paused: false,
+  });
+
+  /** What has to be downloaded before the engine can listen. */
+  missing: EngineDownload[] = [];
+  /** The next download breaks off with this. */
+  downloadFailure: string | null = null;
+  /** A download goes on with each call of this, in percent. */
+  stepDownload: (percent: number) => void = () => {};
+
+  readonly streamDownload = (id: string, onEvent: (event: DownloadEvent) => void): StopStream => {
+    this.calls.push(`download ${id}`);
+    let on = true;
+    this.stepDownload = percent => {
+      const part = this.missing.find(d => d.id === id);
+      if (!on || !part) return;
+      if (this.downloadFailure) {
+        const message = this.downloadFailure;
+        [on, this.downloadFailure] = [false, null];
+        return onEvent({ phase: 'error', message });
+      }
+      if (percent < 100) return onEvent({ phase: 'download', percent, done: part.bytes * percent / 100, total: part.bytes });
+      on = false;
+      this.missing = this.missing.filter(d => d !== part);
+      onEvent({ phase: 'done', download: { ...part, installed: true } });
+    };
+    return () => {
+      on = false;
+      this.calls.push(`download ${id} stopped`);
+    };
+  };
 
   readonly getEditorData = async (id: string): Promise<EditorData> => {
     const song = await this.#answer('load', id, { reads: true });

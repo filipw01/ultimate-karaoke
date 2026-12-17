@@ -1,6 +1,5 @@
 /** The two canvases: the piano roll and the bar with the whole song. Draws only when something changed or moves. */
-import { chartProblems } from '@uk/chart';
-import type { ChartProblem } from '@uk/chart';
+import { problemsOf } from '@uk/editor-model';
 import { scrollRange } from '@uk/editor-model';
 import { barHandle, barMarks, barPlace, cursorOf, drawFrame, playheadBeat, pressOf, tipAt } from '@uk/editor-view';
 import type { BarMarks, NoteTip, Press, Theme } from '@uk/editor-view';
@@ -72,7 +71,7 @@ export function runCanvas({ session, canvas, bar, theme, onFrame, onTip }: Canva
 
   function drawBar(): void {
     const { editor, view } = session.stage;
-    const of = [editor.chart, editor.loop, editor.flags, editor.activeSinger, editor.songDurationSec];
+    const of = [editor.chart, editor.loop, editor.flags, editor.activeSinger, editor.doubts, editor.song.draft, editor.songDurationSec];
     if (!marks || of.some((value, i) => value !== marksOf[i])) marks = barMarks(editor);
     marksOf = of;
     paintBar(barContext, marks, {
@@ -83,16 +82,17 @@ export function runCanvas({ session, canvas, bar, theme, onFrame, onTip }: Canva
   // ──── The pointer ────
 
   const press = (event: MouseEvent): Press => pressOf(event, canvas.getBoundingClientRect());
-  let problems: readonly ChartProblem[] = [];
-  let problemsOf: unknown = null;
+  let problems: ReturnType<typeof problemsOf> = [];
+  let problemsFrom: readonly unknown[] = [];
   let tipKey = '';
 
   function showTip(point: Press | null): void {
-    const { notes } = session.stage.editor.chart;
-    if (notes !== problemsOf) problems = chartProblems(notes).list;
-    problemsOf = notes;
+    const { editor } = session.stage;
+    const from = [editor.chart, editor.doubts, editor.song.draft];
+    if (from.some((value, i) => value !== problemsFrom[i])) problems = problemsOf(editor);
+    problemsFrom = from;
     const tip = point && tipAt(session.stage, problems);
-    const key = tip ? `${tip.note.id} ${tip.problems.join()} ${tip.joined}` : '';
+    const key = tip ? `${tip.note.id} ${tip.problems.join()} ${tip.doubts.map(d => d.kind).join()} ${tip.joined}` : '';
     if (key === tipKey) return;
     tipKey = key;
     onTip(tip && point ? { ...tip, x: point.x, y: point.y } : null);
@@ -196,6 +196,7 @@ function paintBar(
   for (const { from, to } of marks.cleanup) fill(theme.cleanup.mutedEdge, from, to, 0, 3);
   for (const { at, singer } of marks.breaks) fill(singer ? theme.singers[singer] : theme.lineBreak, at, at, height - 5, 5);
   for (const at of marks.flags) line(theme.flag, at);
+  for (const { from, to } of marks.doubts) fill(theme.doubt, from, to, height - 3, 3);
   for (const at of marks.problems) line(theme.problem, at);
   for (const at of [marks.gap, marks.start, marks.end]) if (at !== null) line(theme.gap, at);
   line(theme.playhead.playing, playhead, 2);

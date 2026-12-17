@@ -1,6 +1,6 @@
 import { chartProblems, isDuetChart } from '@uk/chart';
 import type { EditorToolId, Singer } from '@uk/chart';
-import { namesOf, setActiveSinger } from '@uk/editor-model';
+import { namesOf, openDoubts, setActiveSinger } from '@uk/editor-model';
 import { WAVEFORM, ZOOM_SLIDER, formatTime } from '@uk/editor-view';
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { SOURCES, SPEEDS } from '../audio.ts';
@@ -120,12 +120,29 @@ function Status() {
 
 function Problems() {
   const { session, state, t } = useEditor();
-  const notes = createMemo(() => state().editor.chart.notes);
-  const problems = createMemo(() => chartProblems(notes()).list);
-  const kinds = () => [...new Set(problems().map(p => p.kind))].map(kind => t(PROBLEMS[kind])).join(' · ');
+  const editor = createMemo(() => state().editor, {
+    equals: (a, b) => a.chart === b.chart && a.doubts === b.doubts && a.song.draft === b.song.draft,
+  });
+  const problems = createMemo(() => chartProblems(editor().chart.notes).list);
+  const doubts = createMemo(() => openDoubts(editor()));
+  const what = () => [
+    ...[...new Set(problems().map(p => p.kind))].map(kind => t(PROBLEMS[kind])), ...(doubts().length ? [t('editor.doubts_n', doubts().length)] : []),
+  ].join(' · ');
+  const isAtDoubt = () => {
+    const last = state().editor.lastProblem;
+    return !!last && 'doubt' in last && state().editor.doubts.includes(last.doubt);
+  };
   return (
-    <Show when={problems().length}>
-      <Tool name={`${t('editor.next_problem')}: ${kinds()}`} icon="warning" class="uke-problems" label={problems().length} onClick={() => session.nextProblem()} />
+    <Show when={problems().length + doubts().length}>
+      {count => (
+        <span class={['uke-chip', 'small', 'uke-look', { wrong: problems().length > 0 }]}>
+          <Tool name={`${t('editor.next_problem')}: ${what()}`} icon="warning" label={count()} onClick={() => session.nextProblem()} />
+          <Show when={doubts().length}>
+            <Tool name={t('editor.doubt_fine')} icon="done" disabled={!isAtDoubt()} onClick={() => isAtDoubt() && session.dismissDoubt()} />
+            <Tool name={t('editor.doubts_fine')} icon="doneNext" onClick={() => session.dismissDoubt({ all: true })} />
+          </Show>
+        </span>
+      )}
     </Show>
   );
 }
