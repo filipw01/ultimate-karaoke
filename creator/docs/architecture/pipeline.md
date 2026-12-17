@@ -55,7 +55,7 @@ download → separate → lyrics → tempo → pitch → align → notes → wri
 |---|---|---|---|
 | `download` | – | `url` | the mix |
 | `separate` | the mix | `engine`: `demucs`, `roformer` | the stems |
-| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`; `text`, `hyphenated`; `model` (Whisper); `language`, `language2` | the hyphenated lyrics |
+| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`, `chart`; `text`, `hyphenated`; `model`, `passage_seconds` (Whisper); `language`, `language2` | the hyphenated lyrics |
 | `tempo` | mix and stems | – | in the record |
 | `pitch` | stems | `engine`: `fcpe`, `pyin` | `pitch.npz` |
 | `align` | stems, lyrics, tempo | `engine`: `ctc`, `legacy`, `energy` | `align.json` |
@@ -75,6 +75,23 @@ corrected are only replaced when the retry is about the lyrics.
 A file uploaded after a step failed is that step's output: a mix (`POST /api/upload-mix/{id}`) for the download, vocals
 for the separation. The step only runs again when the retry names it. With `keep_names=true` another mix doesn't rename
 the song.
+
+**Whisper's lines.** Each passage Whisper hears becomes a line of the lyrics. WhisperX joins up to 30 s of singing into a
+passage, which gives lines of many words; a song in two languages uses 8 s. `passage_seconds` (2 to 30) sets it for a
+song; 8 gives about a line or two. Shorter passages take longer and Whisper hears other words in them, not only other
+lines. Naming a `source` in a retry starts over, so send `model` and `passage_seconds` along with it.
+
+**Lyrics from the chart.** `"source": "chart"` takes the words and syllables of the chart the song has now, without
+LRCLIB and without hyphenation (`services/chart_lyrics.py`): for a library song whose words were corrected in the chart.
+
+- A line break of the chart is a line break of the lyrics. Every note with text is one syllable, spaces are where the
+  chart has them.
+- Held notes (`~`, or a lone `-`) are left out, and the notes step finds them again. Punctuation or a last consonant
+  written on one goes to the syllable before it.
+- Two words on one note stay on one note: "w no|cy" becomes `w‿no-cy`. The tie works in pasted lyrics too. A hyphen
+  inside a note becomes a space ("W-glo|wie" → "W glo|wie").
+- Lines of rap notes stay rap. Golden and freestyle notes become plain ones, and a duet becomes a solo chart with the
+  lines of both singers, as with any regeneration.
 
 **The song's chart is safe.** The old one stays until the new one is written, and is kept in **Backups** then. A chart
 marked done (no `Draft` tag) is only regenerated with `replace_done`. The new one is a draft again. A retry that fails

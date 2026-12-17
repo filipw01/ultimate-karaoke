@@ -18,6 +18,8 @@ All notable changes to Ultrastar Creator Tool. Newest first.
 - **Retry…** runs a finished or failed song again from a step you choose, with other settings: paste the lyrics, take
   them from Whisper or the video's subtitles, separate with RoFormer, align with WhisperX. What doesn't depend on the
   change is kept, so a song that failed on its lyrics continues without separating the vocals again
+- Lyrics from Whisper can come in shorter lines (up to 8 or 12 seconds instead of 30), and a song that has a chart can
+  be generated again with the words and syllables of that chart, such as a library song you corrected
 - The chart a song had before is kept in **Backups**; one marked done is only replaced after you confirm it
 - **Pause** stops the queue after the current step, ✕ takes a song off the list, and a failed step shows its log
 

@@ -9,6 +9,7 @@ import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 
+from services.pipeline_steps import InvalidRetry
 from services.processing_queue import ProcessingQueue
 from services.song_tags import carry_tags, without_draft
 
@@ -438,8 +439,8 @@ def test_lyrics_from_whisper_and_from_subtitles_come_from_step_2(studio):
     main, asked = studio.main, []
     events = [{"phase": "loading", "message": ""}, {"phase": "done", "text": "heard\nwords"}]
 
-    async def transcribe(sid, language, use_cleaned, model):
-        asked.append((sid, language, use_cleaned, model))
+    async def transcribe(sid, language, use_cleaned, model, passage_seconds):
+        asked.append((sid, language, use_cleaned, model, passage_seconds))
         async def stream():
             for event in events:
                 yield f"data: {json.dumps(event)}\n\n"
@@ -451,7 +452,8 @@ def test_lyrics_from_whisper_and_from_subtitles_come_from_step_2(studio):
     studio.monkeypatch.setattr(main, "youtube_subtitles", subtitles)
     session = {"id": "song", "language": "pl"}
     assert asyncio.run(main._lyrics_for_queue(session, "whisper", {"model": "fast"})) == "heard\nwords"
-    assert asked == [("song", "pl", False, "fast")]
+    asyncio.run(main._lyrics_for_queue(session, "whisper", {"passage_seconds": 8}))
+    assert asked == [("song", "pl", False, "fast", None), ("song", "pl", False, "balanced", 8)]
     assert asyncio.run(main._lyrics_for_queue(session, "youtube", {})) == "from the video"
     events[1] = {"phase": "error", "message": "out of memory"}
     with pytest.raises(main.ServiceError) as error:
@@ -546,3 +548,65 @@ def test_another_mix_renames_the_song_unless_its_names_are_kept(uploads):
     assert send(False) == ["", "found", False]   # as before
     session["title"] = ""   # nothing to keep: the file's names, to be confirmed
     assert send(True) == ["", "found", False]
+
+
+@pytest.mark.parametrize("language2, passage, asked", [
+    (None, None, [{"language": "pl"}]),                      # WhisperX's own passages, as before
+    (None, 8, [{"language": "pl", "chunk_size": 8}]),
+    ("en", None, [{"language": "pl", "chunk_size": 8}, {"language": "en", "chunk_size": 8}]),
+    ("en", 12, [{"language": "pl", "chunk_size": 12}, {"language": "en", "chunk_size": 12}]),
+])
+def test_whisper_is_asked_for_the_songs_passage_length(studio, monkeypatch, language2, passage, asked):
+    import sys
+    import types
+    main, calls = studio.main, []
+
+    class Model:
+        def transcribe(self, audio, batch_size, **options):
+            calls.append(options)
+            return {"segments": [{"text": " a line", "start": 0.0, "end": 1.0}], "language": options["language"]}
+    fake = types.SimpleNamespace(load_audio=lambda path: [0.0], load_model=lambda *a, **k: Model(),
+                                 load_align_model=lambda **k: (None, None), align=lambda *a, **k: {})
+    monkeypatch.setitem(sys.modules, "whisperx", fake)
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace())
+    monkeypatch.setattr(main, "_whisperx_model_cache", {})
+    wait = asyncio.sleep
+    monkeypatch.setattr(asyncio, "sleep", lambda seconds: wait(0.01))   # between the heartbeats
+    vocals = studio.folder / "v.wav"
+    vocals.write_bytes(b"v")
+    session = studio.sessions["song"] = {"id": "song", "vocal_audio": str(vocals), "language": "pl", "language2": language2}
+    settings = {"source": "whisper", **({"passage_seconds": passage} if passage else {})}
+    assert asyncio.run(main._lyrics_for_queue(session, "whisper", settings)) == "a line"
+    assert calls == asked
+
+
+def test_a_passage_length_whisper_cannot_take_is_refused(studio):
+    studio.sessions["song"] = {"id": "song"}
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(studio.main.transcribe_stream("song", passage_seconds=60))
+    assert error.value.status_code == 400
+
+
+def test_the_lyrics_of_the_songs_own_chart(studio):
+    async def run():
+        session = studio.add()
+        with pytest.raises(InvalidRetry, match="no chart"):
+            studio.queue.plan_retry(session, "lyrics", {"lyrics": {"source": "chart"}})
+        await studio.finish()
+        session["result"]["ultrastar_content"] = "#BPM:300\n: 0 1 0 Cor\n: 1 1 0 rec\n: 2 1 0 ted \n- 4\n: 5 1 0 w no\n: 6 1 0 cy \nE\n"
+        studio.queue.retry(session, "lyrics", {"lyrics": {"source": "chart"}}, replace_done=True)
+        assert await studio.finish() == ["align ctc", "notes", "write"]   # neither LRCLIB nor the hyphenation
+        assert session["lyrics"] == "Cor-rec-ted\nw‿no-cy"
+        assert studio.row()["state"] == "ready" and studio.row()["steps"]["lyrics"]["settings"] == {"source": "chart"}
+    asyncio.run(run())
+
+
+def test_a_chart_without_words_is_not_taken_for_lyrics(studio):
+    async def run():
+        session = studio.add()
+        await studio.finish()
+        session["result"]["ultrastar_content"] = "#BPM:300\n: 0 1 0 ~\nE\n"
+        studio.queue.retry(session, "lyrics", {"lyrics": {"source": "chart"}}, replace_done=True)
+        await studio.finish()
+        assert "no words" in studio.row()["error"]
+    asyncio.run(run())

@@ -9,6 +9,7 @@ song settings of its own ("step_settings" in the session). The old output stays 
 import asyncio
 import time
 
+from services.chart_lyrics import chart_lyrics
 from services.hyphenation import hyphenate_lyrics
 from services.lyrics_sources import merge
 from services.pipeline_steps import (STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
@@ -97,6 +98,9 @@ class ProcessingQueue:
         if check_step(from_step) != 'lyrics' and 'lyrics' not in changes and lyrics_are_the_users(session):
             again.discard('lyrics')
         again |= {step for step in STEPS if not has_output(session, step)}
+        if ('lyrics' in again and effective_settings('lyrics', merge_settings(own, changes))['source'] == 'chart'
+                and not (session.get('result') or {}).get('ultrastar_content')):
+            raise InvalidRetry('This song has no chart to take the lyrics from.')
         if 'download' in again:
             if not self._video(session, changes):
                 raise InvalidRetry("This song wasn't downloaded. Give a YouTube link, or upload another file for it first.")
@@ -228,6 +232,10 @@ class ProcessingQueue:
             self._show_lyrics(session, 'lrclib', text, f'{artist} – {title} on LRCLIB')
         elif source == 'text':
             text = settings['text']
+        elif source == 'chart':
+            text = chart_lyrics(session['result']['ultrastar_content'])
+            if not text:
+                raise ValueError('The chart has no words. Enter the lyrics yourself.')
         else:
             text = await self.lyrics_from(session, source, settings)
             if not (text or '').strip():
@@ -236,7 +244,7 @@ class ProcessingQueue:
             name, where = ('vocals', 'Whisper on the vocals') if source == 'whisper' else ('youtube', "the video's subtitles")
             self._show_lyrics(session, name, text, f'{len(text.splitlines())} lines from {where}')
         language = session.get('language') or 'en'
-        if not settings.get('hyphenated'):
+        if not settings.get('hyphenated') and source != 'chart':
             text = (await asyncio.to_thread(hyphenate_lyrics, text, language, session.get('language2')))['hyphenated']
         await self.submit(sid, text, artist, title, language)
 

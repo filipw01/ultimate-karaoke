@@ -82,7 +82,7 @@ from utils.error_handler import (
     ServiceError,
 )
 from services.http_range import RangeNotSatisfiable, parse_range
-from services.pipeline_steps import InvalidRetry
+from services.pipeline_steps import PASSAGE_SECONDS, InvalidRetry
 from services.processing_queue import ChartIsDone, ProcessingQueue, QueuePaused, SongBusy, queue_active
 from services.step_records import settle
 from services.song_tags import carry_tags, song_tags, update_tags
@@ -3687,8 +3687,14 @@ async def live_words_window(
 
 
 @app.get("/api/transcribe-stream/{session_id}")
-async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: bool = False, model_preset: str = "balanced"):
-    """SSE stream for transcription — keeps connection alive during long Whisper runs."""
+async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: bool = False, model_preset: str = "balanced",
+                            passage_seconds: Optional[int] = None):
+    """SSE stream for transcription — keeps connection alive during long Whisper runs.
+
+    Each passage Whisper hears becomes a line. `passage_seconds` is their longest length (2–30); without it WhisperX's
+    own (30) counts, and 8 for a song in two languages."""
+    if passage_seconds is not None and passage_seconds not in PASSAGE_SECONDS:
+        raise HTTPException(status_code=400, detail="The passage length is 2 to 30 seconds.")
     # Normalize full language names to ISO codes (e.g. "English" -> "en")
     _LANG_MAP = {
         "english": "en", "german": "de", "french": "fr", "spanish": "es",
@@ -3764,14 +3770,16 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                     # Two languages: each passage in its own, else Whisper translates the second one
                     from services.bilingual_transcription import transcribe_two_languages
                     log_step("WHISPERX", f"Running transcription in {language} and {language2}...")
-                    transcribe_result = transcribe_two_languages(model, audio, language, language2, batch_size=4)
+                    transcribe_result = transcribe_two_languages(model, audio, language, language2, batch_size=4,
+                                                                 **({"passage_sec": passage_seconds} if passage_seconds else {}))
                     sung = {}
                     for seg in transcribe_result["segments"]:
                         sung[seg["language"]] = sung.get(seg["language"], 0) + 1
                     log_step("WHISPERX", "Passages per language: " + ", ".join(f"{k} {v}" for k, v in sung.items()))
                 else:
                     log_step("WHISPERX", "Running transcription...")
-                    transcribe_result = model.transcribe(audio, batch_size=4, language=language if language else None)
+                    transcribe_result = model.transcribe(audio, batch_size=4, language=language if language else None,
+                                                         **({"chunk_size": passage_seconds} if passage_seconds else {}))
                 segments = transcribe_result.get("segments", [])
                 lines = [s["text"].strip() for s in segments if s.get("text", "").strip()]
                 all_words = []
@@ -4896,7 +4904,8 @@ async def _lyrics_for_queue(session: dict, source: str, settings: dict) -> str:
     """Lyrics from Whisper on the vocals or from the video's subtitles, as Step 2 gets them."""
     if source == "youtube":
         return (await youtube_subtitles(session["id"]))["text"]
-    stream = await transcribe_stream(session["id"], session.get("language") or "en", False, settings.get("model") or "balanced")
+    stream = await transcribe_stream(session["id"], session.get("language") or "en", False,
+                                     settings.get("model") or "balanced", settings.get("passage_seconds"))
     async for chunk in stream.body_iterator:
         event = json.loads(chunk.removeprefix("data: "))
         if event["phase"] in ("error", "cancelled"):

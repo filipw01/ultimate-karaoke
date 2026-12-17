@@ -28,6 +28,9 @@ def _sung(word: str) -> bool:
     return any(ch.isalnum() or ch == "&" for ch in word)   # "rock & roll": the "&" is sung
 
 
+TIE = "‿"   # in lyrics: two words on one note, as charts have it ("w‿no-cy"); the note gets a space
+
+
 def _attach_unsung(words: List[str]) -> List[str]:
     """Join words without letters or digits to their neighbour: the previous word, or the next at the start."""
     out: List[str] = []
@@ -59,6 +62,7 @@ def parse_lyrics(lyrics_text: str) -> List[List[dict]]:
     - Hyphens split syllables: "beau-ti-ful" -> ["beau", "ti", "ful"]
     - [RAP] / [/RAP] markers preserved
     - Empty lines ignored
+    - "‿" keeps two words on one note: "w‿no-cy" -> ["w no", "cy"]
     - A "word" without letters, digits or "&" ("—", "…", "!") is not sung: it joins the previous word
       ("roses …"), or the next one at the start of a line, instead of becoming a note
     """
@@ -85,7 +89,7 @@ def parse_lyrics(lyrics_text: str) -> List[List[dict]]:
                 if not part:
                     continue
                 syllables.append({
-                    "text": part,
+                    "text": part.replace(TIE, " "),
                     "is_rap": is_rap,
                     "is_word_start": j == 0,
                     "word": word,

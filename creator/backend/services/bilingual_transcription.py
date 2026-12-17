@@ -34,9 +34,10 @@ def pick_passages(first: List[dict], second: List[dict], language: str, language
     return sorted(picked, key=lambda s: s["start"])
 
 
-def transcribe_two_languages(pipeline, audio, language: str, language2: str, batch_size: int = 4) -> dict:
+def transcribe_two_languages(pipeline, audio, language: str, language2: str, batch_size: int = 4,
+                             passage_sec: int = PASSAGE_SEC) -> dict:
     """Like WhisperX's `pipeline.transcribe`, for a song in two languages: {"segments" (each with its
     "language"), "language" (the first)}."""
-    runs = [pipeline.transcribe(audio, batch_size=batch_size, language=code, chunk_size=PASSAGE_SEC)["segments"]
+    runs = [pipeline.transcribe(audio, batch_size=batch_size, language=code, chunk_size=passage_sec)["segments"]
             for code in (language, language2)]
     return {"segments": pick_passages(runs[0], runs[1], language, language2), "language": language}

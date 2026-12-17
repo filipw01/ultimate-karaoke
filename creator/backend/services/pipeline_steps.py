@@ -25,16 +25,18 @@ NEEDS = {
     "write": ("tempo", "pitch", "align", "notes"),
 }
 
-LYRICS_SOURCES = ("lrclib", "whisper", "youtube", "text")
+LYRICS_SOURCES = ("lrclib", "whisper", "youtube", "text", "chart")
 WHISPER_MODELS = ("fast", "balanced", "large-v3")
 
-# step → setting → the values it takes: a tuple of choices, or a type. A setting that isn't given has its default:
+PASSAGE_SECONDS = range(2, 31)   # Whisper hears at most 30 s at once
+
+# step → setting → the values it takes: a tuple of choices, a range of whole numbers, or a type. A setting that isn't given has its default:
 # the environment variable where there is one, as before (see `default_settings`).
 SETTINGS = {
     "download": {"url": str},
     "separate": {"engine": ("demucs", "roformer")},
     "lyrics": {"source": LYRICS_SOURCES, "model": WHISPER_MODELS, "text": str, "hyphenated": bool,
-               "language": str, "language2": str},
+               "passage_seconds": PASSAGE_SECONDS, "language": str, "language2": str},
     "tempo": {},
     "pitch": {"engine": ("fcpe", "pyin")},
     "align": {"engine": ("ctc", "legacy", "energy")},
@@ -94,6 +96,9 @@ def check_settings(changes) -> Dict[str, dict]:
             if isinstance(allowed, tuple):
                 if value not in allowed:
                     raise InvalidRetry(f"{step}.{name} is one of: {', '.join(allowed)}.")
+            elif isinstance(allowed, range):
+                if type(value) is not int or value not in allowed:
+                    raise InvalidRetry(f"{step}.{name} is a whole number from {allowed[0]} to {allowed[-1]}.")
             elif type(value) is not allowed:
                 raise InvalidRetry(f"{step}.{name} must be {'true or false' if allowed is bool else 'text'}.")
     if (changes.get("lyrics") or {}).get("source") == "text" and not (changes["lyrics"].get("text") or "").strip():

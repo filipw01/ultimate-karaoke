@@ -85,10 +85,20 @@ def test_another_lyrics_source_drops_the_old_sources_text_but_keeps_the_language
     "legacy", {"alignment": {}}, {"align": "legacy"}, {"align": {"engine": "magic"}}, {"align": {"model": "x"}},
     {"notes": {"melisma": "off"}}, {"notes": {"melisma": 1}}, {"lyrics": {"source": "text"}},
     {"lyrics": {"source": "text", "text": "  "}}, {"tempo": {"bpm": 120}},
+    {"lyrics": {"passage_seconds": 1}}, {"lyrics": {"passage_seconds": 31}}, {"lyrics": {"passage_seconds": 8.5}},
+    {"lyrics": {"passage_seconds": "8"}}, {"lyrics": {"passage_seconds": True}},
 ])
 def test_unknown_settings_are_refused(changes):
     with pytest.raises(InvalidRetry):
         check_settings(changes)
+
+
+def test_whisper_passages_are_a_number_of_seconds_and_stay_with_the_model():
+    own = merge_settings({}, check_settings({"lyrics": {"source": "whisper", "passage_seconds": 8}}))
+    assert merge_settings(own, {"lyrics": {"model": "fast"}}) == \
+        {"lyrics": {"source": "whisper", "passage_seconds": 8, "model": "fast"}}
+    assert merge_settings(own, {"lyrics": {"passage_seconds": None}}) == {"lyrics": {"source": "whisper"}}
+    assert "passage_seconds" not in effective_settings("lyrics", {})
 
 
 def test_an_unknown_step_is_refused():

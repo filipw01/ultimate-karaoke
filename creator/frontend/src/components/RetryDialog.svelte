@@ -92,7 +92,7 @@
       {#if !choice.when || Object.entries(choice.when).every(([key, value]) => values[key] === value)}
         <label>{choice.label}
           <select bind:value={values[choice.name]}>
-            {#each choice.options as [value, label]}<option {value}>{label}</option>{/each}
+            {#each choice.options.filter(([value]) => value !== 'chart' || hasChart) as [value, label]}<option {value}>{label}</option>{/each}
           </select>
         </label>
       {/if}

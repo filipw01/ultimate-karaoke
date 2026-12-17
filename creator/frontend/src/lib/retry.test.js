@@ -40,6 +40,15 @@ test('only what was changed becomes a setting of the song', () => {
   assert.deepEqual(retryRequest(whispered, 'lyrics', { source: 'whisper', model: 'large-v3' }).settings,
     { lyrics: { source: 'whisper', model: 'large-v3' } });
   assert.deepEqual(retryRequest(whispered, 'lyrics', { source: 'lrclib', model: 'large-v3' }).settings, { lyrics: { source: 'lrclib' } });
+  const short = item(null, { lyrics: { source: 'whisper', model: 'fast', passage_seconds: 8 } });
+  assert.deepEqual(retryRequest(short, 'lyrics', initialValues(short, 'lyrics')).settings, {});
+  assert.deepEqual(retryRequest(whispered, 'lyrics', { source: 'whisper', model: 'fast', passage_seconds: 8 }).settings,
+    { lyrics: { source: 'whisper', model: 'fast', passage_seconds: 8 } });
+  assert.deepEqual(retryRequest(short, 'lyrics', { source: 'whisper', model: 'fast', passage_seconds: null }).settings,
+    { lyrics: { source: 'whisper', model: 'fast' } });
+  assert.deepEqual(retryRequest(short, 'lyrics', { source: 'whisper', model: 'balanced', passage_seconds: 8 }).settings,
+    { lyrics: { source: 'whisper', model: 'balanced', passage_seconds: 8 } });
+  assert.deepEqual(retryRequest(short, 'lyrics', { source: 'chart', model: 'fast', passage_seconds: 8 }).settings, { lyrics: { source: 'chart' } });
   assert.deepEqual(retryRequest(song, 'tempo', {}), { from_step: 'tempo', settings: {} });
 });
 

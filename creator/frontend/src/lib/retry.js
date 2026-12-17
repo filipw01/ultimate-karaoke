@@ -12,8 +12,9 @@ export const STEP_NAMES = {
 export const CHOICES = {
   separate: [{ name: 'engine', label: 'Separate with', options: [['demucs', 'Demucs'], ['roformer', 'RoFormer (slower, 464 MB download the first time)']] }],
   lyrics: [
-    { name: 'source', label: 'Lyrics from', options: [['lrclib', 'LRCLIB'], ['text', 'Text I paste'], ['whisper', 'Whisper, from the vocals'], ['youtube', "The YouTube video's subtitles"]] },
+    { name: 'source', label: 'Lyrics from', options: [['lrclib', 'LRCLIB'], ['text', 'Text I paste'], ['whisper', 'Whisper, from the vocals'], ['youtube', "The YouTube video's subtitles"], ['chart', "The song's chart"]] },
     { name: 'model', label: 'Whisper model', when: { source: 'whisper' }, options: [['balanced', 'Balanced'], ['fast', 'Fast'], ['large-v3', 'Large (slow)']] },
+    { name: 'passage_seconds', label: 'Lines from Whisper', when: { source: 'whisper' }, options: [[null, 'Long (up to 30 seconds)'], [12, 'Medium (up to 12 seconds)'], [8, 'Short (up to 8 seconds)']] },
   ],
   pitch: [{ name: 'engine', label: 'Find pitches with', options: [['fcpe', 'FCPE'], ['pyin', 'PYIN']] }],
   align: [{ name: 'engine', label: 'Align with', options: [['ctc', 'Forced alignment'], ['legacy', 'WhisperX'], ['energy', 'Loudness only']] }],
@@ -49,7 +50,11 @@ export function retryRequest(item, step, values, { text = '', url = '', artist =
     }
   }
   if (step === 'lyrics' && values.source === 'text') Object.assign(settings, { source: 'text', text });
-  if (step === 'lyrics' && settings.model) settings.source = values.source;   // a model belongs to its source
+  if (step === 'lyrics' && values.source === 'whisper' && Object.keys(settings).length) {   // a source starts over: all of its choices
+    settings.source = 'whisper';
+    for (const name of ['model', 'passage_seconds']) if (values[name] && values[name] !== 'balanced') settings[name] = values[name];
+    if (settings.passage_seconds === null) delete settings.passage_seconds;
+  }
   if (step === 'download' && url.trim()) settings.url = url.trim();
   return {
     from_step: step,

@@ -30,4 +30,6 @@ def test_both_languages_are_transcribed_in_short_passages():
 
     result = transcribe_two_languages(Pipeline(), [0.0], "en", "it")
     assert calls == [("en", PASSAGE_SEC), ("it", PASSAGE_SEC)]
+    transcribe_two_languages(Pipeline(), [0.0], "en", "it", passage_sec=12)
+    assert calls[2:] == [("en", 12), ("it", 12)]
     assert result == {"language": "en", "segments": [{**seg(0.0, "it text", -0.2), "language": "it"}]}
