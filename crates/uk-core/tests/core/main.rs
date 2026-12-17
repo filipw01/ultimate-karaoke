@@ -29,8 +29,10 @@ mod players {
     mod input_gain_scale_tests;
     mod mic_activity_tests;
     mod mic_presence_tests;
+    mod mix_scale_tests;
     mod monitor_mute_tests;
     mod player_difficulty_tests;
+    mod quiet_mic_watch_tests;
 }
 mod queue {
     mod playlist_tests;

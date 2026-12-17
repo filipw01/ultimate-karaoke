@@ -24,7 +24,7 @@ fn player() {
     assert_document(
         json!({
             "id": 2, "active": true, "color": "red", "mic": { "deviceId": "USB Mic", "channel": "Right" },
-            "inputGain": 1.5, "threshold": 0.01, "mixGain": 0.5, "mixMuted": true, "calibrations": { "jbl": 312.5 },
+            "inputGain": 1.5, "threshold": 0.01, "mixGain": 0.5, "mixBoost": 1.0, "mixMuted": true, "calibrations": { "jbl": 312.5 },
         }),
         PlayerConfig {
             active: true,
@@ -47,7 +47,7 @@ fn player_of_an_older_version_gets_the_defaults() {
 
 #[test]
 fn dj_mic() {
-    assert_document(json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8 }), DjMicConfig::default());
+    assert_document(json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8, "volumeBoost": 1.0 }), DjMicConfig::default());
 }
 
 #[test]

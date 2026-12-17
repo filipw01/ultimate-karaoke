@@ -223,7 +223,11 @@ fn marks() {
 #[test]
 fn party_and_dj_mic() {
     assert_document("party", json!({ "queue": [], "requests": [] }), SavedParty::default());
-    assert_document("dj-mic", json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8 }), DjMicConfig::default());
+    assert_document(
+        "dj-mic",
+        json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8, "volumeBoost": 1.0 }),
+        DjMicConfig::default(),
+    );
 }
 
 #[test]

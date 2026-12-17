@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::mix_scale;
 use crate::game::Difficulty;
 use crate::localization::text;
 
@@ -43,6 +44,10 @@ pub struct PlayerConfig {
     pub id: i32,
     #[serde(default)]
     pub active: bool,
+    /// Who sings on this slot, as the DJ named them; `None`: unnamed. Kept with every score in the
+    /// history, where a person is found by this name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub singer_name: Option<String>,
     /// Colour key (blue/red/green/yellow).
     pub color: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,9 +58,12 @@ pub struct PlayerConfig {
     /// Noise gate on block RMS (linear, post-gain); edited in dB.
     #[serde(default = "default_threshold")]
     pub threshold: f64,
-    /// Level of this mic in the speaker mix, 0–1 (older settings may hold up to 2; read as 1).
+    /// Saved part of [`mix`](Self::mix) up to 100 %: 0–1 (older settings may hold up to 2; read as 1).
     #[serde(default = "default_gain")]
     pub mix_gain: f64,
+    /// Saved part of [`mix`](Self::mix) above 100 %: a factor from 1.
+    #[serde(default = "default_boost")]
+    pub mix_boost: f64,
     /// Mic removed from the speaker mix during a song (Game Player mute; scoring unaffected).
     #[serde(default)]
     pub mix_muted: bool,
@@ -81,6 +89,10 @@ pub(super) fn default_gain() -> f64 {
     PlayerConfig::DEFAULT_GAIN
 }
 
+pub(super) fn default_boost() -> f64 {
+    1.0
+}
+
 pub(super) fn default_threshold() -> f64 {
     PlayerConfig::DEFAULT_THRESHOLD
 }
@@ -94,6 +106,9 @@ impl PlayerConfig {
     /// ≈ −50 dBFS.
     pub const DEFAULT_THRESHOLD: f64 = 0.003;
 
+    /// Longest singer name kept: it shows beside the score on the displays.
+    pub const MAX_NAME_LENGTH: usize = 24;
+
     pub const COLORS: [&str; 4] = ["blue", "red", "green", "yellow"];
 
     /// The slot as it is before anyone set it up. `id` is 1–4.
@@ -101,11 +116,13 @@ impl PlayerConfig {
         Self {
             id,
             active: id <= 2,
+            singer_name: None,
             color: Self::COLORS[(id - 1).rem_euclid(Self::COLORS.len() as i32) as usize].to_owned(),
             mic: None,
             input_gain: Self::DEFAULT_GAIN,
             threshold: Self::DEFAULT_THRESHOLD,
             mix_gain: Self::DEFAULT_GAIN,
+            mix_boost: 1.0,
             mix_muted: false,
             difficulty: None,
             calibrations: BTreeMap::new(),
@@ -114,9 +131,25 @@ impl PlayerConfig {
         }
     }
 
-    /// "Player 1" … in the interface's language — fixed per slot, not stored.
+    /// The singer's name, else "Player 1" … in the interface's language (not stored).
     pub fn name(&self) -> String {
-        text::format("player.name", "Player {0}", &[self.id.into()])
+        self.singer_name.clone().unwrap_or_else(|| text::format("player.name", "Player {0}", &[self.id.into()]))
+    }
+
+    /// A typed singer name as kept: trimmed, spaces inside collapsed, at most [`MAX_NAME_LENGTH`](Self::MAX_NAME_LENGTH)
+    /// characters. Blank: `None`.
+    pub fn clean_name(name: &str) -> Option<String> {
+        clean_name(name, Self::MAX_NAME_LENGTH)
+    }
+
+    /// Level of this mic on the speaker, 0 to [`mix_scale::max_gain`]; scoring does not see it.
+    pub fn mix(&self) -> f64 {
+        mix_scale::join(self.mix_gain, self.mix_boost)
+    }
+
+    pub fn with_mix(self, gain: f64) -> Self {
+        let (mix_gain, mix_boost) = mix_scale::split(gain);
+        Self { mix_gain, mix_boost, ..self }
     }
 
     /// This player's difficulty, or `app_wide` while they have none of their own.
@@ -146,4 +179,12 @@ impl PlayerConfig {
 
         self
     }
+}
+
+/// A typed name in single spaces, cut to `max_length` characters; `None` if nothing is left.
+pub(crate) fn clean_name(name: &str, max_length: usize) -> Option<String> {
+    let clean = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let kept: String = clean.chars().take(max_length).collect();
+    let kept = kept.trim_end();
+    (!kept.is_empty()).then(|| kept.to_owned())
 }
