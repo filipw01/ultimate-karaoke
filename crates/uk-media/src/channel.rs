@@ -342,6 +342,16 @@ impl MediaChannel {
         self.lock_song().secondary.is_some()
     }
 
+    /// How far the song's clock is ahead of the sound, in seconds. 0 while nothing plays.
+    pub fn clock_drift_sec(&self) -> f64 {
+        let (clock, plan) = (self.clock(), self.plan());
+        let (Some(audio), Some(clock), Some(plan)) = (self.audio(), clock, plan) else { return 0.0 };
+        if audio.state() != MediaState::Playing {
+            return 0.0;
+        }
+        clock.position_sec() - (audio.report().now_sec(audio.speed()) - plan.audio_origin_sec())
+    }
+
     /// How far the picture is from the sound, in seconds.
     pub fn visual_drift_sec(&self) -> f64 {
         let song = self.lock_song();

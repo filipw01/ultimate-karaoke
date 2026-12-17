@@ -30,7 +30,7 @@ let music = Music::start(&media, &playback, settings.background_music, is_measur
 | Faders | `playback.set_track_gains(v, i)` | |
 | Player card | `playback.view()` with `stage.view()` | After `PlaybackEvent::Changed` |
 | The song broke off | `PlaybackEvent::Stopped` | The scores are on the screens already |
-| Preview | `playback.preview()`: `load`, `toggle`, `seek`, `close`, `view` | Pause it when the game fills the DJ's window |
+| Preview | `playback.preview()`: `load`, `load_video` (no song yet, for the editor), `toggle`, `seek`, `close`, `view` | Pause it when the game fills the DJ's window |
 | Calibrating | keep `music.hold()` until it is over | Silent at once |
 | Library, marks or drives changed | `music.library_changed()` | |
 

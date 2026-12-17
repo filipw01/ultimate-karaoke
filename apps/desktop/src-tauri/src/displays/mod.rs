@@ -22,6 +22,7 @@ use specta::Type;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_specta::Event;
+use uk_app::playback::LoadError;
 use uk_app::ports::Microphones;
 use uk_core::displays::{DisplayId as CoreDisplayId, SingleScreenMode as CoreSingleScreenMode};
 use uk_core::localization::text;
@@ -32,9 +33,10 @@ use uk_store::DiskFiles;
 use uk_store::documents::{DisplaysDocument, Document};
 use uk_video_layer::Rect;
 
-use crate::commands::Answer;
+use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, Notice, NoticeKind, lock};
 use crate::sound::sound;
+use crate::stage::LoadAnswer;
 use awake::Awake;
 use rules::{BOTH, Do, Rules};
 use windows::DJ;
@@ -671,6 +673,22 @@ pub async fn set_video_hole(window: WebviewWindow, source: VideoOf, hole: Option
     wait.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())
 }
 
+/// A YouTube video that is no song yet, into the DJ's headphones and the preview's hole. Waits until it plays. Why it does
+/// not is only in the answer: the editor shows it.
+#[tauri::command]
+pub async fn preview_video(app: AppHandle, video_id: String) -> Answer<LoadAnswer> {
+    away(app, move |app, _| {
+        let sound = sound(app)?;
+        let stage_is_loading = sound.playback.view().is_loading;
+        Ok(match sound.playback.preview().load_video(&video_id, &sound.youtube, stage_is_loading) {
+            Ok(()) => LoadAnswer::Loaded,
+            Err(LoadError::Cancelled) => LoadAnswer::Cancelled,
+            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons.join("\n")),
+        })
+    })
+    .await?
+}
+
 /// What became of the pictures of one window, for a check.
 #[derive(Debug, Serialize, Type)]
 pub struct VideoStats {
@@ -694,4 +712,21 @@ pub async fn video_stats(app: AppHandle) -> Answer<Vec<VideoStats>> {
         discarded: stats.discarded as u32,
     });
     Ok(stats.collect())
+}
+
+/// How far the song on stage is from its sound, for a check. Positive: ahead.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SongDrift {
+    pub clock_ms: f64,
+    pub picture_ms: f64,
+}
+
+#[tauri::command]
+pub async fn song_drift(app: AppHandle) -> Answer<SongDrift> {
+    away(app, |app, _| {
+        let game = &sound(app)?.media.game;
+        Ok(SongDrift { clock_ms: game.clock_drift_sec() * 1000.0, picture_ms: game.visual_drift_sec() * 1000.0 })
+    })
+    .await?
 }

@@ -1,17 +1,29 @@
+use std::sync::Mutex;
+
+use chrono::{TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
+use uk_core::localization::text;
+use uk_core::songbook::LookupAllowance;
 use uk_core::songs::Song;
+use uk_media::youtube::YouTubeResolver;
 use uk_media::{MediaError, MediaPlan, MediaState, SongMedia, resolve};
 
 use super::loader::{Loader, Place};
 use super::{LoadError, Media, Problem, Screen, ScreenPass};
-use crate::core_now_sec;
+use crate::{core_now_sec, lock};
 
 /// The picture is small in the DJ's window.
 const MAX_HEIGHT: u32 = 360;
 
+// Videos that are no songs yet: at most 20 new lookups an hour, beside the phones' 40 and the DJ's own songs. YouTube bore
+// about 110 an hour in a test of three hours.
+const LOOKUPS_AT_ONCE: u32 = 10;
+const LOOKUP_EVERY: TimeDelta = TimeDelta::minutes(3);
+
 /// The song in the DJ's headphones.
 pub struct Preview {
     loader: Loader,
+    allowance: Mutex<LookupAllowance>,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
@@ -31,12 +43,34 @@ pub struct PreviewView {
 
 impl Preview {
     pub(super) fn new(media: &Media, changed: impl Fn() + Send + Sync + 'static) -> Self {
-        Self { loader: Loader::new(media.preview.clone()), changed: Box::new(changed) }
+        let allowance = Mutex::new(LookupAllowance::new(LOOKUPS_AT_ONCE, LOOKUP_EVERY));
+        Self { loader: Loader::new(media.preview.clone()), allowance, changed: Box::new(changed) }
     }
 
     /// Loads a song and plays it. `song`: the row of the library, shown while it loads. Waits for `resolve` and the player.
     pub fn load(&self, song: &Song, resolve: impl FnOnce() -> Result<Song, Problem>) -> Result<(), LoadError> {
         self.loader.load(self, Some(song.clone()), resolve)
+    }
+
+    /// Plays a YouTube video that is no song yet: the editor shows it before it is chosen. A new lookup is refused when there
+    /// were too many, or when it would be in the way of the stage.
+    pub fn load_video(&self, video_id: &str, youtube: &YouTubeResolver, stage_is_loading: bool) -> Result<(), LoadError> {
+        let video = Song { id: format!("youtube::{video_id}"), youtube_id: Some(video_id.into()), ..Song::default() };
+        self.loader.load(self, Some(video.clone()), || {
+            // During its pause YouTube isn't asked anyway, and the resolver says why.
+            if youtube.has_answer(video_id) || youtube.is_paused() {
+                return Ok(video);
+            }
+            if stage_is_loading {
+                let english = "A song is being loaded for the stage. Try again in a moment.";
+                return Err(Problem::passing(text::get("preview.video_stage_loads", english)));
+            }
+            if !lock(&self.allowance).try_take(Utc::now()) {
+                let english = "Too many new videos in a short time: YouTube would stop answering. Try again in a few minutes.";
+                return Err(Problem::passing(text::get("preview.video_not_now", english)));
+            }
+            Ok(video)
+        })
     }
 
     /// The song stops loading; the player is empty then.
