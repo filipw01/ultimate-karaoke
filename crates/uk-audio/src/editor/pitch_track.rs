@@ -11,7 +11,8 @@ use crate::mics::{ANALYSIS_WINDOW, MIN_CLARITY, is_silent};
 
 /// Samples from one point of the pitch line to the next (12 ms at 44.1 kHz).
 pub const PITCH_LINE_HOP: usize = 512;
-const TRACE_STEP_SEC: f64 = 0.025;
+/// From one point of the vocal trace to the next.
+pub const TRACE_STEP_SEC: f64 = 0.025;
 const TRACE_MEDIAN_OF: usize = 5;
 /// Leaves the rest of the computer to the engine and the interface.
 const MAX_THREADS: usize = 4;

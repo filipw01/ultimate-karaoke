@@ -2,7 +2,7 @@ use std::f64::consts::TAU;
 use std::path::Path;
 use std::process::Command;
 
-use uk_audio::editor::{StereoAudio, decode, decode_at};
+use uk_audio::editor::{StereoAudio, decode, decode_at, length_sec};
 use uk_audio::wav::WavWriter;
 
 const RATE: u32 = 44100;
@@ -102,4 +102,25 @@ fn what_is_no_audio_is_an_error() {
     assert!(decode(&path).is_err());
     std::fs::write(&path, "#TITLE:not a sound").unwrap();
     assert!(decode(&path).unwrap_err().contains("a.mp3"));
+}
+
+#[test]
+fn the_length_is_that_of_the_decoded_sound() {
+    let folder = tempfile::tempdir().unwrap();
+    let wav = folder.path().join("a.wav");
+    write_wav(&wav, &source());
+    assert_eq!(Ok(2.0), length_sec(&wav));
+    for name in ["a.mp3", "a.m4a", "a.flac", "a.ogg"] {
+        let path = folder.path().join(name);
+        let Ok(made) = Command::new("ffmpeg").args(["-v", "error", "-i"]).arg(&wav).arg(&path).status() else { return };
+        if !made.success() {
+            continue;
+        }
+        let decoded = decode(&path).unwrap();
+        let decoded_sec = decoded.frames() as f64 / f64::from(decoded.rate);
+        let sec = length_sec(&path).unwrap();
+        assert!((sec - decoded_sec).abs() < 0.06, "{name}: {sec} and {decoded_sec}");
+    }
+    std::fs::write(&wav, "no sound").unwrap();
+    assert!(length_sec(&wav).is_err());
 }

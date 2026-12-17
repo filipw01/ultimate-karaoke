@@ -16,10 +16,10 @@ mod song;
 mod stretch;
 mod timeline;
 
-pub use decode::{StereoAudio, decode, decode_at};
+pub use decode::{StereoAudio, decode, decode_at, length_sec};
 pub use mixer::{Command, LoneTone, MAX_STEMS, Mixer, Remote};
 pub use peaks::{PEAKS_PER_SEC, peaks};
-pub use pitch_track::{PITCH_LINE_HOP, PitchFrame, TraceFrame, pitch_line, vocal_trace};
+pub use pitch_track::{PITCH_LINE_HOP, PitchFrame, TRACE_STEP_SEC, TraceFrame, pitch_line, vocal_trace};
 pub use plan::{Click, Metronome, Plan, Tone};
 pub use playback::{EditorPlayback, PlaybackPosition};
 pub use resample::resample;

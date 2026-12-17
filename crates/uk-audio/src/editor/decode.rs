@@ -4,7 +4,7 @@ use std::path::Path;
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::errors::Error;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
 
@@ -37,7 +37,22 @@ pub fn decode_at(path: &Path, rate: u32) -> Result<StereoAudio, String> {
     Ok(StereoAudio { rate, channels: audio.channels.map(|c| resample(&c, audio.rate, rate)) })
 }
 
-fn read(path: &Path) -> Result<StereoAudio, Error> {
+/// How long a file is, from its header where that says it, which takes no time.
+pub fn length_sec(path: &Path) -> Result<f64, String> {
+    let from_header = || {
+        let (start_sec, format) = open(path)?;
+        let track = format.default_track(TrackType::Audio).ok_or(Error::Unsupported("no audio track"))?;
+        let rate = track.codec_params.as_ref().and_then(|p| p.audio()).and_then(|p| p.sample_rate);
+        Ok(track.num_frames.zip(rate).map(|(frames, rate)| (frames as f64 / f64::from(rate) - start_sec).max(0.0)))
+    };
+    match from_header().map_err(|e: Error| format!("{}: {e}", path.display()))? {
+        Some(sec) => Ok(sec),
+        None => decode(path).map(|audio| audio.frames() as f64 / f64::from(audio.rate)),
+    }
+}
+
+/// Where the sound starts in the file, and the file.
+fn open(path: &Path) -> Result<(f64, Box<dyn FormatReader>), Error> {
     let mut file = File::open(path)?;
     let start_sec = mp4_start::start_sec(&mut file)?;
     let source = MediaSourceStream::new(Box::new(file), MediaSourceStreamOptions::default());
@@ -45,8 +60,12 @@ fn read(path: &Path) -> Result<StereoAudio, Error> {
     if let Some(extension) = path.extension().and_then(|x| x.to_str()) {
         hint.with_extension(extension);
     }
-    let mut format =
-        symphonia::default::get_probe().probe(&hint, source, FormatOptions::default(), MetadataOptions::default())?;
+    let probe = symphonia::default::get_probe();
+    Ok((start_sec, probe.probe(&hint, source, FormatOptions::default(), MetadataOptions::default())?))
+}
+
+fn read(path: &Path) -> Result<StereoAudio, Error> {
+    let (start_sec, mut format) = open(path)?;
     let track = format.default_track(TrackType::Audio).ok_or(Error::Unsupported("no audio track"))?;
     let track_id = track.id;
     let parameters = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or(Error::Unsupported("no audio track"))?;
