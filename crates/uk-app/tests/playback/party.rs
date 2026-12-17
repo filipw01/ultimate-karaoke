@@ -51,6 +51,8 @@ pub struct State {
     pub source: String,
     pub options: LoadOptions,
     pub volume: f64,
+    /// Of the vocals and the instrumental, when both are files.
+    pub mix: (f64, f64),
     pub device: String,
     pub routing: (u32, u32),
     pub position: f64,
@@ -146,6 +148,12 @@ impl MediaPlayer for FakePlayer {
         self.set(|s| s.volume = volume);
     }
     fn set_muted(&self, _: bool) {}
+    fn has_second_audio(&self) -> bool {
+        self.get().options.second_audio.is_some()
+    }
+    fn set_mix(&self, first: f64, second: f64) {
+        self.set(|s| s.mix = (first, second));
+    }
     fn speed(&self) -> f64 {
         1.0
     }
@@ -199,6 +207,7 @@ impl PlayerFactory for Factory {
             source: String::new(),
             options: LoadOptions::default(),
             volume: 0.0,
+            mix: (0.0, 0.0),
             device: "auto".into(),
             routing: (2, 0),
             position: 0.0,

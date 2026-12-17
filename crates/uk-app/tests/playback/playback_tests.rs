@@ -239,10 +239,9 @@ fn both_tracks_play_and_the_faders_stay_from_song_to_song() {
     party.load(&stems("one"));
     let view = party.playback.view();
     assert_eq!((view.has_separate_tracks, view.vocals_gain, view.instrumental_gain), (true, 1.0, 1.0));
-    let volumes = || ["game-audio", "game-second-audio"].map(|name| party.factory.player(name).get().volume);
-    assert_eq!(volumes(), [1.0, 1.0], "the song as it was recorded");
-    let sources: Vec<String> = party.factory.players().iter().map(|p| p.get().source).collect();
-    assert_eq!(sources, ["one voc.mp3", "one ins.mp3"]);
+    let player = party.factory.player("game-audio").get();
+    assert_eq!(player.mix, (1.0, 1.0), "the song as it was recorded");
+    assert_eq!((player.source.as_str(), player.options.second_audio), ("one voc.mp3", Some("/songs/one ins.mp3".into())));
 
     party.playback.set_track_gains(0.25, 0.75);
     party.load(&song("plain"));
@@ -252,7 +251,7 @@ fn both_tracks_play_and_the_faders_stay_from_song_to_song() {
 
     let view = party.playback.view();
     assert_eq!((view.vocals_gain, view.instrumental_gain), (0.25, 0.75));
-    assert_eq!(volumes(), [0.25f64.cbrt(), 0.75f64.cbrt()]);
+    assert_eq!(party.factory.player("game-audio").get().mix, (0.25, 0.75));
 }
 
 #[test]

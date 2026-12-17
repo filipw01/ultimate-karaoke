@@ -51,6 +51,12 @@ pub trait MediaPlayer: Send + Sync {
     fn set_volume(&self, volume: f64);
     fn set_muted(&self, muted: bool);
 
+    /// Whether a [`LoadOptions::second_audio`] plays too.
+    fn has_second_audio(&self) -> bool;
+    /// How loud the first and the second sound file are in their mix: factors of the amplitude, 0–1. Heard after some
+    /// tenths of a second.
+    fn set_mix(&self, first: f64, second: f64);
+
     /// 1 is normal; the pitch stays.
     fn speed(&self) -> f64;
     /// Does not wait: mpv rebuilds its tempo filter for a new speed.

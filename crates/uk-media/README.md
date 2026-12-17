@@ -89,6 +89,13 @@ songs. When the page moves its hole: `picture.set_rect(…)`.
 `cargo test -p uk-media`: no sound, no network. `mpv_player_tests` use the system's libmpv and `ffmpeg`, and say so and
 pass without them.
 
+Whether vocals and instrumental stay together is also recorded, on a silent output that the tests make and take away
+(PipeWire or PulseAudio with `pactl` and `parec`, a minute):
+
+```
+cargo test -p uk-media --test media -- recorded_ --ignored --test-threads=1
+```
+
 Ultrastar DJ's seven acceptance items on virtual outputs (Linux, nothing is heard, 5 minutes, ends by itself):
 
 ```

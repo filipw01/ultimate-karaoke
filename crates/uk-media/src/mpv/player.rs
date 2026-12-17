@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
+use std::path::Path;
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -30,6 +31,13 @@ const LOG_LINES: usize = 25;
 const LONGEST_REPORT_GAP: Duration = Duration::from_millis(150);
 /// RMS per channel; `reset=1` gives values per frame. Its metadata does not notify reliably, so it is polled.
 const METER: &str = "@meter:lavfi=[astats=metadata=1:reset=1:measure_overall=none:measure_perchannel=RMS_level]";
+/// Two sound files as one of four channels. Only here are they in step to the sample: two players begin some 10 to 60 ms
+/// apart. The second one may be shorter; the end of the first one is the end.
+const JOIN: &str = "[aid1]aformat=channel_layouts=stereo[a];[aid2]aformat=channel_layouts=stereo,apad[b];\
+                    [a][b]join=inputs=2:channel_layout=4.0:map=0.0-FL|0.1-FR|1.0-FC|1.1-BC[ao]";
+/// A new volume in the mix is reached in this many steps of [`MIX_STEP_SAMPLES`], about 23 ms: at once, it clicks.
+const MIX_STEPS: u32 = 16;
+const MIX_STEP_SAMPLES: u32 = 64;
 
 /// [`MediaPlayer`] over one libmpv instance. Threads: the callers', mpv's events, and for video the drawing.
 pub struct MpvPlayer {
@@ -54,6 +62,34 @@ struct Settings {
     volume: f64,
     device: String,
     wants_sound: bool,
+    /// How many channels the output has, and which is the first of ours.
+    routing: (u32, u32),
+    has_second: bool,
+    mix: (f64, f64),
+    /// What [`MpvPlayer::write_filters`] wrote. A jump puts mpv's filter back to it.
+    written_mix: (f64, f64),
+}
+
+impl Settings {
+    fn filters(&self) -> String {
+        let mut filters = vec![];
+        if self.has_second {
+            let (first, second) = self.mix;
+            filters.push(format!(
+                "@mix:lavfi=[asetnsamples={MIX_STEP_SAMPLES}:p=0,asplit[a][b];\
+                 [a]pan=stereo|c0=c0|c1=c1,volume@first={first:.4}:eval=frame[c];\
+                 [b]pan=stereo|c0=c2|c1=c3,volume@second={second:.4}:eval=frame[d];\
+                 [c][d]amix=inputs=2:normalize=0]"
+            ));
+        }
+        // Before the route, so that it sees the stereo signal.
+        filters.push(METER.into());
+        let (total, left) = self.routing;
+        if total > 2 {
+            filters.push(format!("@route:lavfi=[pan={total}c|c{left}=c0|c{}=c1]", left + 1));
+        }
+        filters.join(",")
+    }
 }
 
 /// What mpv's threads and the callers share.
@@ -227,7 +263,15 @@ impl MpvPlayer {
             shared,
             youtube,
             has_picture: picture.is_some(),
-            settings: Mutex::new(Settings { volume: 1.0, device: "auto".into(), wants_sound: false }),
+            settings: Mutex::new(Settings {
+                volume: 1.0,
+                device: "auto".into(),
+                wants_sound: false,
+                routing: (2, 0),
+                has_second: false,
+                mix: (1.0, 1.0),
+                written_mix: (1.0, 1.0),
+            }),
             loading: Mutex::default(),
             picture: null_mut(),
             event_thread: None,
@@ -301,8 +345,23 @@ impl MpvPlayer {
         Ok(())
     }
 
-    /// Asks mpv for the file and waits for its verdict.
     fn open(&self, source: &MediaSource, options: &LoadOptions, cancel: &Cancel) -> Result<(), MediaError> {
+        let result = self.open_with(options.second_audio.as_deref(), source, options, cancel);
+        let (Some(second), Err(MediaError::Failed(why))) = (&options.second_audio, &result) else { return result };
+        // mpv opens both or nothing, and does not say which of them it was.
+        log::warn!("{}: not with {}, now without it: {why}", self.mpv.name, MediaSource::file(second));
+        lock(&self.shared.status).log.clear();
+        self.open_with(None, source, options, cancel)
+    }
+
+    /// Asks mpv for the file and waits for its verdict.
+    fn open_with(
+        &self,
+        second: Option<&Path>,
+        source: &MediaSource,
+        options: &LoadOptions,
+        cancel: &Cancel,
+    ) -> Result<(), MediaError> {
         let yes_no = |wanted| if wanted { "auto" } else { "no" };
         let seconds = |at: Option<f64>| at.map_or("none".into(), |at| format!("{at:.3}"));
         let picture = options.video && self.has_picture;
@@ -314,6 +373,15 @@ impl MpvPlayer {
         self.set_speed(1.0);
         self.set_volume(self.volume());
         self.mpv.command(&["change-list", "audio-files", "clr", ""])?;
+        if let Some(second) = second {
+            self.mpv.command(&["change-list", "audio-files", "append", &second.to_string_lossy()])?;
+        }
+        self.mpv.set("lavfi-complex", if second.is_some() { JOIN } else { "" });
+        {
+            let mut settings = lock(&self.settings);
+            settings.has_second = second.is_some();
+            self.write_filters(&mut settings);
+        }
 
         let address = match source {
             MediaSource::LocalFile(path) => path.to_string_lossy().into_owned(),
@@ -354,6 +422,19 @@ impl MpvPlayer {
             }
             let woken = self.shared.changed.wait_timeout(status, Duration::from_millis(50));
             status = woken.unwrap_or_else(PoisonError::into_inner).0;
+        }
+    }
+
+    fn write_filters(&self, settings: &mut Settings) {
+        self.mpv.set("af", &settings.filters());
+        settings.written_mix = settings.mix;
+    }
+
+    /// Before mpv makes its filters anew.
+    fn keep_mix(&self) {
+        let mut settings = lock(&self.settings);
+        if settings.has_second && settings.written_mix != settings.mix {
+            self.write_filters(&mut settings);
         }
     }
 
@@ -453,6 +534,7 @@ impl MediaPlayer for MpvPlayer {
         }
         self.shared.update(|s| s.seeking = true);
         self.shared.set_position(position_sec.max(0.0));
+        self.keep_mix();
         if self.mpv.command(&["seek", &format!("{position_sec:.3}"), "absolute"]).is_err() {
             self.shared.update(|s| s.seeking = false);
         }
@@ -489,6 +571,34 @@ impl MediaPlayer for MpvPlayer {
         self.mpv.set("mute", if muted { "yes" } else { "no" });
     }
 
+    fn has_second_audio(&self) -> bool {
+        lock(&self.settings).has_second
+    }
+
+    fn set_mix(&self, first: f64, second: f64) {
+        let mix = (first.clamp(0.0, 1.0), second.clamp(0.0, 1.0));
+        // A jump that is still on its way would undo a command.
+        let takes_commands = {
+            let status = lock(&self.shared.status);
+            status.file_loaded && !status.seeking
+        };
+        let mut settings = lock(&self.settings);
+        let was = std::mem::replace(&mut settings.mix, mix);
+        if !settings.has_second || was == mix {
+            return;
+        }
+        if !takes_commands {
+            return self.write_filters(&mut settings);
+        }
+        for (name, from, to) in [("volume@first", was.0, mix.0), ("volume@second", was.1, mix.1)] {
+            if from != to {
+                // `ld(1)` counts the steps; it begins at 0 with every command.
+                let volume = format!("{from:.4}+({:.4})*min(1,st(1,ld(1)+1)/{MIX_STEPS})", to - from);
+                let _ = self.mpv.command(&["af-command", "mix", "volume", &volume, name]);
+            }
+        }
+    }
+
     fn speed(&self) -> f64 {
         self.shared.speed.get()
     }
@@ -515,6 +625,7 @@ impl MediaPlayer for MpvPlayer {
         if !changed || !lock(&self.shared.status).file_loaded {
             return;
         }
+        self.keep_mix();
         let _ = self.mpv.command(&["ao-reload"]);
         // The old device vanished under mpv: there is no output to reload, and mpv makes none until the audio track is
         // chosen again. Without this the song went on in silence.
@@ -527,15 +638,11 @@ impl MediaPlayer for MpvPlayer {
     }
 
     fn set_channel_routing(&self, total: u32, offset: u32) {
-        if total <= 2 {
-            self.mpv.set("audio-channels", "auto-safe");
-            self.mpv.set("af", METER);
-            return;
-        }
-        let left = offset.min(total - 2);
-        self.mpv.set("audio-channels", &total.to_string());
-        // The meter comes first, so it still sees the stereo signal.
-        self.mpv.set("af", &format!("{METER},@route:lavfi=[pan={total}c|c{left}=c0|c{}=c1]", left + 1));
+        let total = total.max(2);
+        self.mpv.set("audio-channels", &if total == 2 { "auto-safe".into() } else { total.to_string() });
+        let mut settings = lock(&self.settings);
+        settings.routing = (total, offset.min(total - 2));
+        self.write_filters(&mut settings);
     }
 
     fn level_rms(&self) -> f64 {

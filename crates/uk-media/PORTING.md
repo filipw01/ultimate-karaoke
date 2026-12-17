@@ -37,7 +37,7 @@ those of [`uk-core`](../uk-core/PORTING.md). How to use and check it: [README.md
 | `StreamRetryTests.cs` (1) | `src/youtube/reader_tests.rs`: refusals are told by the HTTP status | 1 | 10 |
 | `YouTubeStreamsTests.cs` (15) | `youtube_streams_tests.rs`; not `MpvUrl_TwoStreams_IsAnEdlWithByteLengths`, there is no EDL any more | 14 | 3 |
 
-New: `follow_rule_tests.rs`, `sound_position_tests.rs`, `mpv_player_tests.rs` (the real libmpv with a `null` output). `FrameBufferTests` checked that
+New: `two_tracks_tests.rs` (three of its tests record what is played, see README), `follow_rule_tests.rs`, `sound_position_tests.rs`, `mpv_player_tests.rs` (the real libmpv with a `null` output). `FrameBufferTests` checked that
 a frame stays readable while the buffer is made anew; here the same is checked of slots.
 
 ## Different on purpose
@@ -55,7 +55,8 @@ a frame stays readable while the buffer is made anew; here the same is checked o
 | A new load | Waits for the one before | Ends it | A DJ who picks another song does not wait 60 s |
 | The song fails to load | The picture's load goes on | Ended too | Same |
 | mp3 without picture, background and cover | Background `Cover` | `None` | There is no cover to show |
-| `Seek` with separated stems | Moves the first file; the follower brings the second after it | Moves both at once | They are not apart meanwhile |
+| Vocals and instrumental as separate files | Two players; the follower keeps the second within 50 ms of the first | One player for both (`LoadOptions::second_audio`): mpv joins the files, and a filter of ours holds a volume for each and mixes them | Two players begin 11 to 64 ms apart and stay so, and each file holds some of the other's sound: with both faders up it was heard twice. Now they are in step to the sample. A fader is heard after some 0.2 s (mpv's sound buffer) instead of at once, but without a click |
+| The level of such a song | The vocals', before the faders | The mix's, after the faders | It is what is heard, before the volume |
 | Frames | A buffer made anew for each size | 8 fixed slots of 1280×720 in one shared file | The Wayland compositor reads them where they are |
 | Channel | `async` | `load` and `unload` block | No async runtime in this crate |
 

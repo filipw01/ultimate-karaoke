@@ -84,12 +84,6 @@ pub enum StaticBackground {
     Cover,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AudioTrack {
-    Vocals,
-    Instrumental,
-}
-
 /// One player's job inside a plan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MediaRole {
@@ -100,10 +94,9 @@ pub struct MediaRole {
 /// What each player of a channel plays for a song.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MediaPlan {
-    /// The authority for time. May also carry the picture (cases 4 and 6).
+    /// The authority for time. May also carry the picture (cases 4 and 6). When the vocals and the instrumental are separate
+    /// files, the instrumental is its `second_audio`.
     pub audio: MediaRole,
-    /// Second audio file in step with the first, when the vocals and the instrumental are separate files.
-    pub secondary_audio: Option<MediaRole>,
     pub vocals_gain: f64,
     pub instrumental_gain: f64,
     /// Separate silent player for the picture (cases 2 and 3).
@@ -135,13 +128,11 @@ pub fn resolve(song: &SongMedia, max_height: u32) -> Result<MediaPlan, MediaErro
     let youtube = song.youtube_id.clone().map(MediaSource::YouTube);
 
     if let Some(audio_path) = &song.audio_path {
-        let options = LoadOptions { video: false, start_sec: start, end_sec: song.end_sec, ..Default::default() };
-        let secondary_audio =
-            song.instrumental_path.as_ref().map(|path| MediaRole { source: MediaSource::file(path), options: options.clone() });
-        let mix = secondary_audio.is_some();
+        let second_audio = song.instrumental_path.clone();
+        let mix = second_audio.is_some();
+        let options = LoadOptions { video: false, start_sec: start, end_sec: song.end_sec, second_audio, ..Default::default() };
         let mut plan = MediaPlan {
             audio: MediaRole { source: MediaSource::file(audio_path), options },
-            secondary_audio,
             vocals_gain: if mix { song.vocals_gain.clamp(0.0, 1.0) } else { 1.0 },
             instrumental_gain: if mix { song.instrumental_gain.clamp(0.0, 1.0) } else { 1.0 },
             visual: None,
@@ -184,7 +175,6 @@ pub fn resolve(song: &SongMedia, max_height: u32) -> Result<MediaPlan, MediaErro
                 ..Default::default()
             },
         },
-        secondary_audio: None,
         vocals_gain: 1.0,
         instrumental_gain: 1.0,
         visual: None,

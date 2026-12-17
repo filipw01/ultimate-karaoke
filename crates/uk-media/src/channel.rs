@@ -9,7 +9,7 @@ use crate::clock::MediaGameClock;
 use crate::follower::ClockFollower;
 use crate::frames::FrameBus;
 use crate::lock;
-use crate::plan::{AudioTrack, MediaPlan, MediaRole};
+use crate::plan::MediaPlan;
 use crate::player::{MediaPlayer, PlayerEvent, PlayerEvents, PlayerFactory};
 use crate::types::{Cancel, MediaError, MediaState, OutputDevice};
 
@@ -60,8 +60,8 @@ pub struct MediaChannel {
 struct Song {
     plan: Option<MediaPlan>,
     clock: Option<Clock>,
+    /// Also the instrumental's, when it is a file of its own.
     audio: Option<Arc<dyn MediaPlayer>>,
-    secondary: Option<Follower>,
     visual: Option<Follower>,
 }
 
@@ -78,20 +78,6 @@ struct Settings {
     gain: f64,
     vocals_gain: f64,
     instrumental_gain: f64,
-}
-
-impl Settings {
-    fn track_gain(&self, track: AudioTrack) -> f64 {
-        match track {
-            AudioTrack::Vocals => self.vocals_gain,
-            AudioTrack::Instrumental => self.instrumental_gain,
-        }
-    }
-
-    /// mpv's volume is cubic. The two faders of a mix are to scale the amplitude, so the curve is undone for them.
-    fn volume(&self, track: Option<AudioTrack>) -> f64 {
-        self.gain * track.map_or(1.0, |track| self.track_gain(track).cbrt())
-    }
 }
 
 impl MediaChannel {
@@ -164,23 +150,22 @@ impl MediaChannel {
         let number = self.song_number.load(Ordering::SeqCst);
         let events = lock(&self.events).clone();
         let passed_on: PlayerEvents = Arc::new(move |event| drop(events.send((number, event))));
-        // Nobody waits for the others' events: their failures come back from `load` or end up in the log.
-        let unheard = |what: &'static str, kind: ChannelKind| -> PlayerEvents {
-            Arc::new(move |event| {
-                if let PlayerEvent::Error(error) = event {
-                    log::warn!("{kind}: {what} failed, the song goes on without it: {error}");
-                }
-            })
-        };
+        // Nobody waits for the picture's events: its failures come back from `load` or end up in the log.
+        let kind = self.kind;
+        let unheard: PlayerEvents = Arc::new(move |event| {
+            if let PlayerEvent::Error(error) = event {
+                log::warn!("{kind}: picture failed, the song goes on without it: {error}");
+            }
+        });
 
         let source = self.frames.new_source();
         let picture = |wanted: bool| wanted.then(|| source.clone());
         let audio = self.factory.create(&format!("{}-audio", self.kind), picture(plan.audio_role_has_video()), passed_on)?;
-        let extra = |name: &'static str, video: bool| {
-            self.factory.create(&format!("{}-{name}", self.kind), picture(video), unheard(name, self.kind))
-        };
-        let secondary = plan.secondary_audio.as_ref().map(|_| extra("second-audio", false)).transpose()?;
-        let visual = plan.visual.as_ref().map(|_| extra("picture", true)).transpose()?;
+        let visual = plan
+            .visual
+            .as_ref()
+            .map(|_| self.factory.create(&format!("{}-picture", self.kind), picture(true), unheard))
+            .transpose()?;
         if let Some(player) = &visual {
             player.set_muted(true);
         }
@@ -195,40 +180,30 @@ impl MediaChannel {
                 plan: Some(plan.clone()),
                 clock: Some(clock.clone()),
                 audio: Some(audio.clone()),
-                secondary: secondary.as_ref().map(|p| Follower { follow: None, player: p.clone() }),
                 visual: visual.as_ref().map(|p| Follower { follow: None, player: p.clone() }),
             };
             apply_output(&settings, &song);
             apply_volumes(&settings, &song);
         }
 
-        // All at once. When the song itself fails, the others need not go on.
-        let others = cancel.child();
-        let load_other = |player: &Option<Arc<dyn MediaPlayer>>, role: &Option<MediaRole>| {
-            player.as_ref().zip(role.as_ref()).map(|(player, role)| player.load(&role.source, &role.options, &others))
-        };
-        let (sound, second, shown) = std::thread::scope(|scope| {
-            let second = scope.spawn(|| load_other(&secondary, &plan.secondary_audio));
-            let shown = scope.spawn(|| load_other(&visual, &plan.visual));
+        // Both at once. When the song itself fails, the picture need not go on.
+        let picture_too = cancel.child();
+        let (sound, shown) = std::thread::scope(|scope| {
+            let shown = scope.spawn(|| {
+                let (player, role) = visual.as_ref().zip(plan.visual.as_ref())?;
+                Some(player.load(&role.source, &role.options, &picture_too))
+            });
             let sound = audio.load(&plan.audio.source, &plan.audio.options, cancel);
             if sound.is_err() {
-                others.cancel();
+                picture_too.cancel();
             }
-            let joined = "a player's load does not panic";
-            (sound, second.join().expect(joined), shown.join().expect(joined))
+            (sound, shown.join().expect("a player's load does not panic"))
         });
 
-        // The song's own player stays after a failure, so that the state says so; what failed beside it goes. It ends
-        // after the locks are free: that takes mpv a moment.
-        let gone = {
-            let settings = lock(&self.settings);
-            let mut song = self.lock_song();
-            let failed = |other: &Option<Result<(), MediaError>>| sound.is_err() || matches!(other, Some(Err(_)));
-            let second = if failed(&second) { song.secondary.take() } else { None };
-            let visual = if failed(&shown) { song.visual.take() } else { None };
-            apply_volumes(&settings, &song);
-            (second, visual)
-        };
+        // The song's own player stays after a failure, so that the state says so; a picture that failed goes. It
+        // ends after the lock is free: that takes mpv a moment.
+        let failed = sound.is_err() || matches!(shown, Some(Err(_)));
+        let gone = if failed { self.lock_song().visual.take() } else { None };
         drop(gone);
         sound?;
         cancel.check()?;
@@ -237,13 +212,9 @@ impl MediaChannel {
         if plan.audio_role_has_video() || song.visual.is_some() {
             self.frames.set_source(Some(&source));
         }
-        let follow = |follower: &mut Option<Follower>, offset_sec: f64| {
-            if let Some(f) = follower {
-                f.follow = Some(ClockFollower::start(f.player.clone(), clock.clone(), offset_sec));
-            }
-        };
-        follow(&mut song.secondary, 0.0);
-        follow(&mut song.visual, plan.video_gap_sec);
+        if let Some(picture) = &mut song.visual {
+            picture.follow = Some(ClockFollower::start(picture.player.clone(), clock, plan.video_gap_sec));
+        }
         Ok(())
     }
 
@@ -286,11 +257,7 @@ impl MediaChannel {
     pub fn seek(&self, game_time_sec: f64) {
         let song = self.lock_song();
         let Some(plan) = &song.plan else { return };
-        let to = [
-            (song.audio.as_ref(), plan.audio_origin_sec()),
-            (song.secondary.as_ref().map(|f| &f.player), 0.0),
-            (song.visual.as_ref().map(|f| &f.player), plan.video_gap_sec),
-        ];
+        let to = [(song.audio.as_ref(), plan.audio_origin_sec()), (song.visual.as_ref().map(|f| &f.player), plan.video_gap_sec)];
         for (player, offset_sec) in to {
             if let Some(player) = player {
                 player.seek(game_time_sec + offset_sec);
@@ -339,7 +306,7 @@ impl MediaChannel {
 
     /// Vocals and instrumental are separate files, and both are playing.
     pub fn has_separate_tracks(&self) -> bool {
-        self.lock_song().secondary.is_some()
+        self.audio().is_some_and(|audio| audio.has_second_audio())
     }
 
     /// How far the song's clock is ahead of the sound, in seconds. 0 while nothing plays.
@@ -429,19 +396,16 @@ impl Drop for MediaChannel {
 
 /// Locks are taken in this order everywhere: settings, then song.
 fn apply_output(settings: &Settings, song: &Song) {
-    for player in song.audio.iter().chain(song.secondary.as_ref().map(|f| &f.player)) {
-        player.set_audio_device(&settings.device);
-        player.set_channel_routing(settings.device_channels, settings.channel_offset);
+    if let Some(audio) = &song.audio {
+        audio.set_audio_device(&settings.device);
+        audio.set_channel_routing(settings.device_channels, settings.channel_offset);
     }
 }
 
 fn apply_volumes(settings: &Settings, song: &Song) {
-    // `audio_path` is the vocals when there is an instrumental.
-    let mixed = song.secondary.is_some().then_some(AudioTrack::Vocals);
     if let Some(audio) = &song.audio {
-        audio.set_volume(settings.volume(mixed));
-    }
-    if let Some(second) = &song.secondary {
-        second.player.set_volume(settings.volume(Some(AudioTrack::Instrumental)));
+        audio.set_volume(settings.gain);
+        // `audio_path` is the vocals when there is an instrumental.
+        audio.set_mix(settings.vocals_gain, settings.instrumental_gain);
     }
 }

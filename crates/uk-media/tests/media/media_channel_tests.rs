@@ -20,6 +20,8 @@ struct FakePlayer {
 struct State {
     state: MediaState,
     volume: f64,
+    has_second: bool,
+    mix: (f64, f64),
     muted: bool,
     speed: f64,
     device: String,
@@ -49,7 +51,11 @@ impl MediaPlayer for FakePlayer {
 
     fn load(&self, source: &MediaSource, options: &LoadOptions, cancel: &Cancel) -> Result<(), MediaError> {
         self.enter(MediaState::Loading);
-        self.set(|s| s.position = options.start_sec);
+        let second = options.second_audio.as_ref().map(|path| MediaSource::file(path).to_string());
+        self.set(|s| {
+            s.position = options.start_sec;
+            s.has_second = second.is_some_and(|name| !name.contains("broken"));
+        });
         let name = source.to_string();
         if name.contains("broken") {
             self.enter(MediaState::Error);
@@ -93,6 +99,12 @@ impl MediaPlayer for FakePlayer {
     fn set_muted(&self, muted: bool) {
         self.set(|s| s.muted = muted);
     }
+    fn has_second_audio(&self) -> bool {
+        self.get().has_second
+    }
+    fn set_mix(&self, first: f64, second: f64) {
+        self.set(|s| s.mix = (first, second));
+    }
     fn speed(&self) -> f64 {
         self.get().speed
     }
@@ -134,6 +146,8 @@ impl PlayerFactory for FakeFactory {
         let state = State {
             state: MediaState::Idle,
             volume: 0.0,
+            has_second: false,
+            mix: (0.0, 0.0),
             muted: false,
             speed: 1.0,
             device: "auto".into(),
@@ -197,12 +211,9 @@ fn routing_and_volume_reach_the_next_song() {
     channel.set_gain(0.4);
     channel.load(plan(with_stems()), &Cancel::default()).unwrap();
 
-    for name in ["game-audio", "game-second-audio"] {
-        let player = factory.player(name).get();
-        assert_eq!((player.device.as_str(), player.routing), ("pipewire/motu", (6, 4)), "{name}");
-    }
-    assert!((factory.player("game-audio").volume() - 0.4 * 0.5f64.cbrt()).abs() < 1e-9);
-    assert!((factory.player("game-second-audio").volume() - 0.4).abs() < 1e-9);
+    let player = factory.player("game-audio").get();
+    assert_eq!((player.device.as_str(), player.routing), ("pipewire/motu", (6, 4)));
+    assert_eq!((player.volume, player.mix), (0.4, (0.5, 1.0)));
 }
 
 #[test]
@@ -212,9 +223,9 @@ fn stems_play_as_the_song_was_recorded_unless_told_otherwise() {
     let song = SongMedia { instrumental_path: Some("/songs/instrumental.ogg".into()), ..mp3("/songs/vocals.ogg") };
     channel.load(plan(song), &Cancel::default()).unwrap();
 
-    for name in ["game-audio", "game-second-audio"] {
-        assert_eq!(factory.player(name).volume(), 1.0, "{name}");
-    }
+    assert_eq!(factory.players().len(), 1, "one player for both: two are never in step");
+    let player = factory.player("game-audio").get();
+    assert_eq!((player.volume, player.mix), (1.0, (1.0, 1.0)));
 }
 
 #[test]

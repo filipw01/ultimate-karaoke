@@ -29,7 +29,7 @@ pub use channel::{ChannelKind, MediaChannel};
 pub use clock::{ClockInput, MediaGameClock};
 pub use follower::{ClockFollower, Correction, FollowRule, Moment};
 pub use frames::{Frame, FrameBus, FrameEvent, FrameSource, MAX_HEIGHT, MAX_WIDTH, Subscription, target_size};
-pub use plan::{AudioTrack, MediaPlan, MediaRole, SongMedia, StaticBackground, VideoGapMode, resolve};
+pub use plan::{MediaPlan, MediaRole, SongMedia, StaticBackground, VideoGapMode, resolve};
 pub use playback_error::PlaybackError;
 pub use player::{MediaPlayer, PlayerEvent, PlayerEvents, PlayerFactory, Report, TOO_SLOW};
 pub use sound_position::SoundPosition;

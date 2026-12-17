@@ -134,6 +134,7 @@ fn an_instrumental_is_mixed_with_the_vocals() {
         ..Default::default()
     });
 
-    assert_eq!(plan.secondary_audio.as_ref().unwrap().options, plan.audio.options);
+    assert_eq!(plan.audio.source, MediaSource::file("/songs/a/vocals.ogg"));
+    assert_eq!(plan.audio.options.second_audio, Some("/songs/a/instrumental.ogg".into()));
     assert_eq!((plan.vocals_gain, plan.instrumental_gain), (0.3, 1.0));
 }

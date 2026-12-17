@@ -39,11 +39,13 @@ pub struct LoadOptions {
     pub end_sec: Option<f64>,
     /// The tallest YouTube picture to ask for. 720 is enough for projectors.
     pub max_height: u32,
+    /// A second sound file that is mixed with the first, in step to the sample. When it fails the first plays alone.
+    pub second_audio: Option<PathBuf>,
 }
 
 impl Default for LoadOptions {
     fn default() -> Self {
-        Self { audio: true, video: true, start_sec: 0.0, end_sec: None, max_height: 720 }
+        Self { audio: true, video: true, start_sec: 0.0, end_sec: None, max_height: 720, second_audio: None }
     }
 }
 
