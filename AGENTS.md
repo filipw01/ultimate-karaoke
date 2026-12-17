@@ -63,6 +63,11 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
   - A long job that is light (under 2 GB and one core) may skip the lock with `HEAVY_NO_LOCK=1`, never the limit.
   - Start heavy jobs in the background and do something light meanwhile. Do not leave a dev server, a watcher,
     a browser or an engine running when you are not using it. Commit before a heavy job starts.
+- **Sound in a check goes through `tools/own-sound.sh <command>`**, a sound server of its own. Never make a sink or a
+  source on the owner's sound server, never change its default output, its volume or where a program plays. On
+  2026-12-17 the checks' silent outputs moved the owner's running app 18 times in a quarter of an hour and were saved
+  as its choice, and a recorder that followed the default wrote silence. A test that truly needs the owner's real
+  speaker or microphone says so in its name, is run by no script, and only with the owner's word.
 - The owner uses this computer while you work. A program that opens a window or plays sound must close by itself
   after a short time, stay quiet (low volume, a few seconds), never go fullscreen and never take the microphone for
   longer than a test needs.
