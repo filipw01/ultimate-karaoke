@@ -201,6 +201,20 @@ def is_open(session: dict, step: str) -> bool:
     return asked or not has_output(session, step)
 
 
+def settle(session: dict, *steps: str) -> None:
+    """The user uploaded what these steps would have made: an earlier retry of them that failed no longer waits to run
+    again. Asking for such a step by name still runs it."""
+    rerun = (session.get("processing_queue") or {}).get("rerun") or []
+    for step in steps:
+        record = (session.get("steps") or {}).get(step) or {}
+        if record.get("state") == "running":
+            continue
+        if step in rerun:
+            rerun.remove(step)
+        if record.get("state") == "failed":
+            del session["steps"][step]
+
+
 def lyrics_are_the_users(session: dict) -> bool:
     """Whether the lyrics were typed or edited by the user, not left by the queue's lyrics step."""
     if not session.get("lyrics"):

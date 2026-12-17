@@ -457,3 +457,92 @@ def test_lyrics_from_whisper_and_from_subtitles_come_from_step_2(studio):
     with pytest.raises(main.ServiceError) as error:
         asyncio.run(main._lyrics_for_queue(session, "whisper", {}))
     assert error.value.detail == "out of memory"
+
+
+def upload(name="found.wav"):
+    import io
+    from fastapi import UploadFile
+    return UploadFile(file=io.BytesIO(b"the user's file"), filename=name)
+
+
+@pytest.fixture
+def uploads(studio, monkeypatch):
+    """Uploads into the studio's songs, without ffmpeg."""
+    main = studio.main
+    from services import song_details
+    monkeypatch.setattr(main, "_require_audio", lambda path: None)
+    monkeypatch.setattr(main, "_normalize_audio_to_wav", lambda path, name: (path, name))
+    monkeypatch.setattr(song_details, "song_details", lambda path, name, ffprobe: {
+        "filename": None, "tags_name": None, "artist": "", "title": Path(name).stem})
+    return studio
+
+
+@pytest.mark.parametrize("failed_again", [False, True])
+def test_a_file_uploaded_after_a_failed_download_is_used_instead_of_the_link(uploads, failed_again):
+    studio = uploads
+    Path(studio.main.UPLOAD_DIR, "song").mkdir()
+
+    async def dead(_session):
+        studio.calls.append("download")
+        raise RuntimeError("This video is gone")
+
+    async def run():
+        studio.queue.download = dead
+        session = studio.add(original_audio=None, youtube_download_id="abcdefghijk")
+        assert await studio.finish() == ["download"]
+        if failed_again:   # a retry of the link, which is what keeps asking for it
+            studio.queue.retry(session)
+            assert await studio.finish() == ["download"]
+        assert studio.row()["steps"]["download"]["state"] == "failed"
+        await studio.main.upload_mix_audio("song", upload(), keep_names=True)
+        studio.restart()
+        studio.queue.download = dead
+        row = studio.row()
+        assert row["steps"]["download"]["state"] == "done" and not row["steps"]["download"]["error"]
+        assert "download" in studio.queue.plan_retry(studio.sessions["song"])["reused"]
+        studio.queue.retry(studio.sessions["song"])
+        assert await studio.finish() == FIRST_RUN
+        assert studio.row()["state"] == "ready" and studio.sessions["song"]["original_audio"].endswith("found.wav")
+        # Asked for by name, the link is tried again.
+        studio.queue.retry(studio.sessions["song"], "download")
+        assert await studio.finish() == ["download"]
+    asyncio.run(run())
+
+
+def test_vocals_uploaded_after_a_failed_separation_are_used(uploads):
+    studio = uploads
+    Path(studio.main.UPLOAD_DIR, "song").mkdir()
+
+    def fail():
+        raise RuntimeError("out of memory")
+
+    async def run():
+        session = studio.add()
+        assert await studio.finish() == FIRST_RUN
+        studio.during["separate"] = fail
+        studio.queue.retry(session, "separate")
+        assert await studio.finish() == ["separate demucs"]
+        await studio.main.upload_corrected_vocals("song", upload("vocals.wav"))
+        assert studio.row()["steps"]["separate"]["state"] == "done"
+        studio.queue.retry(session)
+        assert "separate demucs" not in await studio.finish()
+        assert studio.row()["state"] == "ready" and session["vocal_audio"].endswith("vocals.wav")
+    asyncio.run(run())
+
+
+def test_another_mix_renames_the_song_unless_its_names_are_kept(uploads):
+    studio = uploads
+    session = studio.sessions["song"] = {"id": "song", "artist": "Singer", "title": "Song", "song_confirmed": True}
+    Path(studio.main.UPLOAD_DIR, "song").mkdir()
+
+    def send(keep_names):
+        answer = asyncio.run(studio.main.upload_mix_audio("song", upload(), keep_names=keep_names))
+        return [answer[key] for key in ("artist", "title", "song_confirmed")]
+    import inspect
+    assert inspect.signature(studio.main.upload_mix_audio).parameters["keep_names"].default.default is False
+    assert send(True) == ["Singer", "Song", True]
+    session["artist"] = ""
+    assert send(True) == ["", "Song", True]
+    assert send(False) == ["", "found", False]   # as before
+    session["title"] = ""   # nothing to keep: the file's names, to be confirmed
+    assert send(True) == ["", "found", False]

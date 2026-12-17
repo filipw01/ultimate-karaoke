@@ -72,6 +72,9 @@ reuses nothing: every step runs with the defaults, as before.
 Two rules follow from the table rather than from the order: another pitch engine leaves the alignment alone (it doesn't
 use the pitch track), and a new separation keeps the lyrics unless they came from Whisper. Lyrics the user typed or
 corrected are only replaced when the retry is about the lyrics.
+A file uploaded after a step failed is that step's output: a mix (`POST /api/upload-mix/{id}`) for the download, vocals
+for the separation. The step only runs again when the retry names it. With `keep_names=true` another mix doesn't rename
+the song.
 
 **The song's chart is safe.** The old one stays until the new one is written, and is kept in **Backups** then. A chart
 marked done (no `Draft` tag) is only regenerated with `replace_done`. The new one is a draft again. A retry that fails

@@ -84,6 +84,7 @@ from utils.error_handler import (
 from services.http_range import RangeNotSatisfiable, parse_range
 from services.pipeline_steps import InvalidRetry
 from services.processing_queue import ChartIsDone, ProcessingQueue, QueuePaused, SongBusy, queue_active
+from services.step_records import settle
 from services.song_tags import carry_tags, song_tags, update_tags
 from services.hf_cache import fix_windows_cache
 from services.ultrastar import video_assets_from_headers, video_gap_header
@@ -2864,6 +2865,7 @@ async def upload_corrected_vocals(session_id: str, vocals: UploadFile = File(...
     session["status"] = "vocals_extracted"
     if not session.get("vocals_header"):
         session["vocals_header"] = os.path.basename(vocal_path)
+    settle(session, "download", "separate")
     _update_txt_asset_headers(session)
     log_step("UPLOAD", f"Session {session_id}: uploaded corrected vocals ({len(content)} bytes)")
     save_session(session_id)
@@ -2872,8 +2874,9 @@ async def upload_corrected_vocals(session_id: str, vocals: UploadFile = File(...
 
 
 @app.post("/api/upload-mix/{session_id}")
-async def upload_mix_audio(session_id: str, audio: UploadFile = File(...)):
-    """Upload or replace the full mix audio for an existing session."""
+async def upload_mix_audio(session_id: str, audio: UploadFile = File(...), keep_names: bool = Form(False)):
+    """Upload or replace the full mix audio for an existing session. The song is named after the new file, to be confirmed;
+    with `keep_names` it keeps its artist and title."""
     session = sessions.get(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -2888,11 +2891,12 @@ async def upload_mix_audio(session_id: str, audio: UploadFile = File(...)):
         f.write(content)
 
     _require_audio(file_path)
-    details = _apply_song_details(session, file_path, orig_filename)  # before WAV conversion drops the tags
+    details = _apply_song_details(session, file_path, orig_filename, new_song=not keep_names)  # before WAV conversion drops the tags
     file_path, orig_filename = _normalize_audio_to_wav(file_path, orig_filename)
 
     session["original_audio"] = file_path
     session["filename"] = orig_filename
+    settle(session, "download")
     _update_txt_asset_headers(session)
     log_step("UPLOAD", f"Session {session_id}: replaced mix audio with {orig_filename} ({len(content)} bytes)")
     save_session(session_id)
