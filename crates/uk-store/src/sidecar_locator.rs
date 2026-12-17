@@ -45,7 +45,7 @@ impl SidecarLocator {
 
     /// The JavaScript runtime for yt-dlp (QuickJS, `quickjs` to yt-dlp), only where the app brings it: with a runtime
     /// yt-dlp reaches YouTube another way, so one that happens to be on this computer would make it behave differently
-    /// from the others. `None` is fine, yt-dlp works without. Open: nobody has tried a lookup with QuickJS yet.
+    /// from the others. `None` is fine, yt-dlp works without.
     pub fn js_runtime(&self) -> Option<PathBuf> {
         self.find_own("qjs")
     }

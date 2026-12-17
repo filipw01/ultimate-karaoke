@@ -48,5 +48,6 @@ newer one. The check at start then offers the update.
 
 - The zip files GitHub publishes were not tried, because tests must not ask GitHub. The names and the layout are DJ's. One
   real update on each system has to be done by hand.
-- Which JavaScript runtime the app ships. `SidecarLocator::js_runtime` looks for QuickJS (`qjs`), but nobody has tried a
-  lookup with it.
+- Whether the app ships a JavaScript runtime for yt-dlp. `SidecarLocator::js_runtime` looks for QuickJS (`qjs`). The media
+  thread tried one real lookup on Linux: yt-dlp 2026.12.06 works with quickjs-ng 0.18.0, which has ready builds for all
+  three systems. They are called `qjs-linux-x86_64` and the like and have to be renamed to `qjs`.
