@@ -113,6 +113,8 @@ act("session-start", name="From the phone")
 expect("it is open", (dj()["session"] or {}).get("name") == "From the phone", dj()["session"])
 act("singer-name", playerId=1, name=" Ola ")
 
+mix = dj()
+expect("both faders start at 1", (mix["vocalsGain"], mix["instrumentalGain"]) == (1, 1), mix)
 act("load", songId=short)
 until("it can be played", lambda: dj()["canPlay"])
 act("play")

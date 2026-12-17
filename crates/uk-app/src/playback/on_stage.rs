@@ -82,7 +82,8 @@ impl Playback {
         let inner = Arc::new(Inner {
             stage,
             loader: Arc::new(Loader::new(media.game.clone())),
-            faders: Mutex::new((1.0, 0.0)),
+            // The song as it was recorded. In DJ the instrumental starts at 0.
+            faders: Mutex::new((1.0, 1.0)),
             missing_drive: Box::new(missing_drive),
             tell,
         });

@@ -117,7 +117,7 @@ impl MediaChannel {
             channel_offset: 0,
             gain: 1.0,
             vocals_gain: 1.0,
-            instrumental_gain: 0.0,
+            instrumental_gain: 1.0,
         };
         Self {
             kind,

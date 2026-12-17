@@ -62,6 +62,7 @@ The stage's message says `hasVideo` from the first picture on; until then, and f
 
 DJ has no tests for these, so all in `tests/playback` are new. Different on purpose:
 
+- A song with separate tracks starts with both faders at 1, as it was recorded. In DJ the instrumental starts at 0.
 - A song that is sung again starts at its `#START`; DJ goes to 0.
 - A song that is loading cannot come back after another one was chosen, not even when the old one is just being rewound.
 - The music looks ten times a second whether it may play, instead of listening to five services.

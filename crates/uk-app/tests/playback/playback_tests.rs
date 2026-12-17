@@ -234,9 +234,13 @@ fn both_tracks_play_and_the_faders_stay_from_song_to_song() {
         instrumental_path: Some(format!("/songs/{name} ins.mp3")),
         ..song(name)
     };
+    let view = party.playback.view();
+    assert_eq!((view.vocals_gain, view.instrumental_gain), (1.0, 1.0), "before any song, as a phone shows it");
     party.load(&stems("one"));
     let view = party.playback.view();
-    assert_eq!((view.has_separate_tracks, view.vocals_gain, view.instrumental_gain), (true, 1.0, 0.0));
+    assert_eq!((view.has_separate_tracks, view.vocals_gain, view.instrumental_gain), (true, 1.0, 1.0));
+    let volumes = || ["game-audio", "game-second-audio"].map(|name| party.factory.player(name).get().volume);
+    assert_eq!(volumes(), [1.0, 1.0], "the song as it was recorded");
     let sources: Vec<String> = party.factory.players().iter().map(|p| p.get().source).collect();
     assert_eq!(sources, ["one voc.mp3", "one ins.mp3"]);
 
@@ -248,6 +252,7 @@ fn both_tracks_play_and_the_faders_stay_from_song_to_song() {
 
     let view = party.playback.view();
     assert_eq!((view.vocals_gain, view.instrumental_gain), (0.25, 0.75));
+    assert_eq!(volumes(), [0.25f64.cbrt(), 0.75f64.cbrt()]);
 }
 
 #[test]

@@ -206,6 +206,18 @@ fn routing_and_volume_reach_the_next_song() {
 }
 
 #[test]
+fn stems_play_as_the_song_was_recorded_unless_told_otherwise() {
+    let (factory, channel, _) = game();
+    assert_eq!(channel.track_gains(), (1.0, 1.0));
+    let song = SongMedia { instrumental_path: Some("/songs/instrumental.ogg".into()), ..mp3("/songs/vocals.ogg") };
+    channel.load(plan(song), &Cancel::default()).unwrap();
+
+    for name in ["game-audio", "game-second-audio"] {
+        assert_eq!(factory.player(name).volume(), 1.0, "{name}");
+    }
+}
+
+#[test]
 fn a_missing_picture_does_not_stop_the_song() {
     let (_, channel, heard) = game();
     channel.load(plan(with_video("/songs/broken.mp4")), &Cancel::default()).unwrap();
