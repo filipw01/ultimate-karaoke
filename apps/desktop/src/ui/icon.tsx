@@ -36,14 +36,23 @@ import settings from "@material-symbols/svg-400/outlined/settings.svg?raw";
 import youtube from "@material-symbols/svg-400/outlined/smart_display.svg?raw";
 import speaker from "@material-symbols/svg-400/outlined/speaker.svg?raw";
 import stop from "@material-symbols/svg-400/outlined/stop.svg?raw";
+import home from "@material-symbols/svg-400/outlined/home.svg?raw";
+import minus from "@material-symbols/svg-400/outlined/remove.svg?raw";
+import up from "@material-symbols/svg-400/outlined/arrow_upward.svg?raw";
+import down from "@material-symbols/svg-400/outlined/arrow_downward.svg?raw";
+import skipNext from "@material-symbols/svg-400/outlined/skip_next.svg?raw";
+import clearAll from "@material-symbols/svg-400/outlined/clear_all.svg?raw";
+import swap from "@material-symbols/svg-400/outlined/swap_horiz.svg?raw";
+import logout from "@material-symbols/svg-400/outlined/logout.svg?raw";
+import sync from "@material-symbols/svg-400/outlined/sync.svg?raw";
 import table from "@material-symbols/svg-400/outlined/table_chart.svg?raw";
 import tv from "@material-symbols/svg-400/outlined/tv.svg?raw";
 import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  add, addFolder, arrowDown, back, block, build, check, checkCircle, close, copy, edit, editNote, favourite, filterOff, folder, group, info, keyboard, mic, more, movie,
-  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, songs, speaker, stop, table, tv, warning, youtube,
+  add, addFolder, arrowDown, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, logout, mic, minus, more, movie,
+  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, tv, up, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;

@@ -25,8 +25,8 @@ test("no placeholder of the language files is unknown", () => {
   for (const file of readdirSync(folder)) {
     for (const [, form] of readFileSync(new URL(file, folder), "utf8").matchAll(/\{\d+:([^}]+)\}/g)) forms.add(form!);
   }
-  // Dates and clock times belong to parts that are not built yet
-  const later = ["d MMM, HH:mm", String.raw`m\\:ss`, "HH:mm"];
+  // The clock of the songbook's parts, which are not built yet
+  const later = [String.raw`m\\:ss`];
   const unknown = [...forms].filter((form) => !later.includes(form) && fill(`{0:${form}}`, [1234.56]) === "1234.56");
   assert.deepEqual(unknown, []);
 });

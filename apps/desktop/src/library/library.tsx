@@ -1,6 +1,7 @@
 import { Match, Show, Switch, createSignal } from "solid-js";
 import { setShortcutsOpen, tip } from "../app-state";
 import { addFolder } from "../panels/sources";
+import { TextsProgress } from "../panels/usdb";
 import { number, t } from "../texts";
 import { Dropdown } from "../ui/controls";
 import { Icon } from "../ui/icon";
@@ -146,6 +147,7 @@ export function Library() {
           {t("library.songs")}
         </span>
         <Show when={scanning()}>{(scan) => <span class="muted">{t("sources.scanning", scan().songs, scan().files)}</span>}</Show>
+        <TextsProgress />
         <button type="button" class="button plain" onClick={() => setShortcutsOpen(true)}>
           <Icon name="keyboard" class="md" />
           {t("shortcuts.button")}

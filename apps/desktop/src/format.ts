@@ -1,4 +1,4 @@
-/** Placeholders of the language files, as .NET writes them: `{0}`, `{0:N0}` (28,804), `{1:F1}`, `{0:0.#}`. */
+/** Placeholders of the language files, as .NET writes them: `{0}`, `{0:N0}` (28,804), `{1:F1}`, `{0:0.#}`, `{0:d MMM, HH:mm}`. */
 
 export type TextArg = string | number;
 
@@ -19,6 +19,12 @@ function formatNumber(value: number, format: string, locale: string): string {
   const digits = Number(format.slice(1) || 2);
   if (/^n\d*$/i.test(format)) return fixed(digits, digits, true);
   if (/^f\d*$/i.test(format)) return fixed(digits, digits, false);
+  // The only dates: when a song could not be loaded, in ms since 1970
+  if (format.endsWith("HH:mm")) {
+    const at = new Date(value);
+    const clock = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+    return format === "HH:mm" ? clock : `${at.getDate()} ${at.toLocaleString(locale, { month: "short" })}, ${clock}`;
+  }
   const pattern = /^0(?:\.(0*)(#*))?$/.exec(format);
   if (pattern) {
     const always = pattern[1]?.length ?? 0;

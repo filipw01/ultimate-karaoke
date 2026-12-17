@@ -2,6 +2,8 @@
 
 import { flush } from "solid-js";
 import { commands } from "./bindings";
+import { SEARCH_ID } from "./library/library";
+import { changeQuery, result } from "./library/state";
 
 export const problems: string[] = [];
 export const expect = (what: string, ok: boolean) => void (ok || problems.push(what));
@@ -52,4 +54,41 @@ export async function picture(name: string) {
   await painted();
   await sleep(150);
   await commands.checkPicture(name);
+}
+
+/** Scrolls by `step` px a frame, to the end and back, and looks at what is on screen after every step. */
+export async function scroll(scroller: HTMLElement, step: number, seconds: number) {
+  const gaps: number[] = [];
+  const costs: number[] = [];
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  const start = await frame();
+  let [last, distance, blank] = [start, 0, 0];
+  while (last - start < seconds * 1000) {
+    const now = await frame();
+    gaps.push(now - last);
+    last = now;
+    const before = performance.now();
+    distance = (distance + step) % (2 * max || 1);
+    scroller.scrollTop = distance < max ? distance : 2 * max - distance;
+    scroller.dispatchEvent(new Event("scroll"));
+    flush();
+    costs.push(performance.now() - before);
+    const box = scroller.getBoundingClientRect();
+    for (const y of [box.top + 60, box.bottom - 30]) {
+      if (!document.elementFromPoint(box.left + 200, y)?.closest(".song-row")) blank++;
+    }
+  }
+  return { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps), over25ms: gaps.filter((g) => g > 25).length, scriptMs: summary(costs), blank };
+}
+
+/** From the key press to the next frame that shows the answer. */
+export async function type(text: string) {
+  const field = document.getElementById(SEARCH_ID) as HTMLInputElement;
+  const start = performance.now();
+  field.value = text;
+  field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  await changeQuery({});
+  const answered = performance.now() - start;
+  await painted();
+  return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
 }

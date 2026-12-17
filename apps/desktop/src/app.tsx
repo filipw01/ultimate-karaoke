@@ -9,6 +9,9 @@ import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
 import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
 import { moved } from "./library/window";
+import { PartyPanel } from "./party/panel";
+import { enqueue, load } from "./party/state";
+import { ConfirmLoad, WhoSings } from "./party/who";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
 import { Shortcuts } from "./panels/shortcuts";
@@ -85,24 +88,14 @@ export function App() {
 
       <aside class="right-panel">
         <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
-          <span class="label">{t("preview.preview_player")}</span>
-          <div class="preview-picture">{t("app.not_yet")}</div>
-          <div class="row-of-buttons">
-            <button type="button" class="button" disabled>
-              <Icon name="queue" class="md" />
-              {t("preview.queue")}
-            </button>
-            <button type="button" class="button go" disabled>
-              <Icon name="playCircle" class="md" />
-              {t("preview.load")}
-            </button>
-          </div>
-          <span class="label">{t("queue.queue_title", 0)}</span>
-          <p class="muted">{t("app.not_yet")}</p>
+          <p class="small muted">{t("preview.preview_player")}: {t("app.not_yet")}</p>
+          <PartyPanel />
         </Show>
       </aside>
 
       <Creator />
+      <WhoSings />
+      <ConfirmLoad />
 
       <Show when={panel() === "Layout"}>
         <LayoutPanel />
@@ -162,6 +155,10 @@ function run(action: Action) {
     }
     case "preview":
       return mode() === "creator" ? void edit(songAt(selectedRow())) : notYet();
+    case "queue":
+      return mode() === "dj" ? void (song && enqueue(song)) : undefined;
+    case "load":
+      return mode() === "dj" ? void (song && load({ Library: song })) : undefined;
     case "details":
       return void (song && openDetails(song));
     case "favourite":

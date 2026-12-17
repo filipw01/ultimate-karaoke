@@ -3,6 +3,7 @@ import { mode, notYet, settings, tip } from "../app-state";
 import type { SongRow } from "../bindings";
 import { edit } from "../creator/state";
 import { StatusCell } from "../creator/status";
+import { failures } from "../party/state";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
@@ -88,7 +89,7 @@ export function SongTable() {
                   role="row"
                   class={["song-row", { alt: row() % 2 === 1, selected: !!song() && isSelected(song()!.id), unavailable: !!song() && !isAvailable(song()!) }]}
                   style={{ ...grid(), transform: `translateY(${row() * ROW_HEIGHT}px)`, display: song() ? "" : "none" }}
-                  title={tip(song() && !isAvailable(song()!) ? t("library.source_unreachable") : undefined)}
+                  title={tip(song() && !isAvailable(song()!) ? t(song()!.sourceId === "usdb" ? "library.usdb_offline" : "library.source_unreachable") : undefined)}
                   onPointerDown={(event) => choose(song(), event)}
                   onDblClick={() => (mode() === "creator" ? void edit(song()) : notYet())}
                   onContextMenu={(event) => {
@@ -179,8 +180,12 @@ function Cell(props: { column: ShownColumn; song: SongRow | undefined }) {
 function TitleCell(props: { song: SongRow | undefined }) {
   const mark = createMemo(() => (props.song ? marks().get(props.song.id) : undefined));
   const brokenTip = () => (mark()?.note ? t("library.marked_broken_note", mark()!.note) : t("library.marked_broken"));
+  const failure = createMemo(() => (props.song ? failures().get(props.song.id) : undefined));
   return (
     <span class="cell main-cell">
+      <Show when={failure()}>
+        {(failure) => <Icon name="warning" class="md bad" tip={tip(t("library.load_failed_tip", failure().atMs, failure().reason))} />}
+      </Show>
       <Show when={mark()?.blacklisted}>
         <Icon name="block" class="md bad" tip={tip(t("library.blacklisted_tip"))} />
       </Show>

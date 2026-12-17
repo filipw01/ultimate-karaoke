@@ -1,7 +1,7 @@
 /**
  * `--check <folder>`: drives the interface as a person would, measures, takes pictures and closes the app. Every step
  * that does not come out as expected is written down; the app then ends with code 1. `--check-part creator`: the Creator
- * with invented work (check-creator.ts).
+ * with invented work (check-creator.ts); `--check-part evening`: the DJ's side (check-evening.ts).
  */
 
 import { flush } from "solid-js";
@@ -13,44 +13,7 @@ import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeQuery, detailsId, marks, query, result, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
 import { language } from "./texts";
-import { click, expect, frame, painted, picture, press, problems, round, sleep, summary, until } from "./check-tools";
-
-/** Scrolls by `step` px a frame, to the end and back, and looks at what is on screen after every step. */
-async function scroll(scroller: HTMLElement, step: number, seconds: number) {
-  const gaps: number[] = [];
-  const costs: number[] = [];
-  const max = scroller.scrollHeight - scroller.clientHeight;
-  const start = await frame();
-  let [last, distance, blank] = [start, 0, 0];
-  while (last - start < seconds * 1000) {
-    const now = await frame();
-    gaps.push(now - last);
-    last = now;
-    const before = performance.now();
-    distance = (distance + step) % (2 * max || 1);
-    scroller.scrollTop = distance < max ? distance : 2 * max - distance;
-    scroller.dispatchEvent(new Event("scroll"));
-    flush();
-    costs.push(performance.now() - before);
-    const box = scroller.getBoundingClientRect();
-    for (const y of [box.top + 60, box.bottom - 30]) {
-      if (!document.elementFromPoint(box.left + 200, y)?.closest(".song-row")) blank++;
-    }
-  }
-  return { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps), over25ms: gaps.filter((g) => g > 25).length, scriptMs: summary(costs), blank };
-}
-
-/** From the key press to the next frame that shows the answer. */
-async function type(text: string) {
-  const field = document.getElementById(SEARCH_ID) as HTMLInputElement;
-  const start = performance.now();
-  field.value = text;
-  field.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  await changeQuery({});
-  const answered = performance.now() - start;
-  await painted();
-  return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
-}
+import { click, expect, painted, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 
 export async function runCheck(part: string) {
   const report: Record<string, unknown> = {};
@@ -58,6 +21,7 @@ export async function runCheck(part: string) {
   window.addEventListener("unhandledrejection", (event) => problems.push(`error in the page: ${event.reason}`));
   try {
     if (part === "library") await steps(report);
+    else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else await (await import("./check-creator")).creatorSteps(report, part);
   } catch (error) {
     problems.push(`stopped: ${error}`);

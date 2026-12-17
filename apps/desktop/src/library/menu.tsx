@@ -1,9 +1,11 @@
-import { Show, onSettled } from "solid-js";
+import { For, Show, onSettled } from "solid-js";
 import { attempt, mode, tip } from "../app-state";
 import { type SongRow, commands } from "../bindings";
 import { canRegenerate } from "../creator/add";
 import { edit, jobOfSong, openAdd, remove, setFixing } from "../creator/state";
 import { t } from "../texts";
+import { activePlayers, enqueue, load, playerName } from "../party/state";
+import { PlayerMark } from "../party/who";
 import { listKeys } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
 import { changeMark, markOf, openDetails, setMenu } from "./state";
@@ -56,8 +58,28 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
         fallback={
           <>
             {item("play", () => t("library.preview"), t("keys.enter"))}
-            {item("queue", () => t("library.add_queue"), "Q")}
-            {item("playCircle", () => t("library.load_into_game"), "L")}
+            {item("queue", () => t("library.add_queue"), "Q", () => void enqueue(song()))}
+            <Show when={activePlayers().length > 1}>
+              <div class="for-one" role="group" aria-label={t("party.who_sings")}>
+                <For each={activePlayers()}>
+                  {(id) => (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-player={id}
+                      aria-label={`${t("library.add_queue")}: ${playerName(id)}`}
+                      onClick={() => {
+                        close();
+                        void enqueue(song(), [id]);
+                      }}
+                    >
+                      <PlayerMark id={id} />
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            {item("playCircle", () => t("library.load_into_game"), "L", () => void load({ Library: song() }))}
           </>
         }
       >
@@ -75,7 +97,12 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
         {item("report", () => t(mark().broken ? "library.not_broken" : "library.mark_broken"), "", () =>
           void changeMark(song(), { broken: !mark().broken }))}
         <hr />
-        {item("folder", () => t("app.show_in_folder"), "", () => void attempt(commands.showSongInFolder(song())))}
+        <Show
+          when={props.song.sourceId === "usdb"}
+          fallback={item("folder", () => t("app.show_in_folder"), "", () => void attempt(commands.showSongInFolder(song())))}
+        >
+          {item("youtube", () => t("details.open_usdb"), "", () => void attempt(commands.openSongOnUsdb(song())))}
+        </Show>
         {item("info", () => t("library.details"), "I", () => void openDetails(song()))}
       </Show>
     </div>

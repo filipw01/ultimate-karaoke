@@ -1,0 +1,331 @@
+/* The DJ's side: the song on stage, players, guest requests, the queue. */
+
+.player-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  color: #000;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* The voice of a duet */
+.player-mark sub {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.player-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 4px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+}
+
+.player-choice > .chip-button:first-child {
+  padding: 0 14px;
+}
+
+.chip-button:hover {
+  background: var(--hover);
+}
+
+.chip-button[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--primary);
+}
+
+.stage {
+  padding: var(--space-3);
+}
+
+.song-lines {
+  min-width: 0;
+}
+
+.song-lines .first {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.guest {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: var(--space-2);
+  color: var(--primary);
+  vertical-align: bottom;
+}
+
+.guest.before {
+  color: var(--on-surface-variant);
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transport .button {
+  padding: 6px 12px;
+}
+
+.transport .dropdown {
+  margin-left: auto;
+}
+
+.players,
+.requests {
+  display: grid;
+  gap: 6px;
+}
+
+.stepper,
+.acts {
+  display: flex;
+  align-items: center;
+}
+
+.stepper strong {
+  min-width: 20px;
+  text-align: center;
+}
+
+.singers {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 4px 6px;
+  border-radius: var(--radius-full);
+}
+
+.singers:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.singers .player-mark + .player-mark {
+  margin-left: -5px;
+}
+
+/* With voices the small numbers need their room */
+.singers:has(sub) .player-mark + .player-mark {
+  margin-left: 6px;
+}
+
+.queue {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 220px;
+  min-height: 0;
+}
+
+.party-entries {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-2));
+  overflow-y: auto;
+}
+
+.party-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-1);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.party-entries .party-entry {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+}
+
+.party-entry:nth-child(even) {
+  background: var(--table-row-alt);
+}
+
+.party-entry:hover {
+  background: var(--hover);
+}
+
+.party-entry.unavailable .song-lines {
+  opacity: var(--disabled);
+}
+
+.party-entry .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+/* What can be done with an entry lies over its singers while the pointer or the keyboard is there */
+.party-entries .acts {
+  position: absolute;
+  right: 4px;
+  padding-left: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-container-high);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.party-entries .party-entry:hover .acts,
+.party-entries .party-entry:focus-within .acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.party-entries .party-entry:hover .singers {
+  margin-right: 148px;
+}
+
+.grip {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  cursor: grab;
+  touch-action: none;
+}
+
+.party-entry.dragged {
+  opacity: 0.5;
+}
+
+.party-entry.above::before,
+.party-entry.below::before {
+  content: "";
+  position: absolute;
+  inset: -1px 4px auto;
+  height: 2px;
+  background: var(--primary);
+}
+
+.party-entry.below::before {
+  inset: auto 4px -1px;
+}
+
+.who {
+  width: 620px;
+}
+
+.who .body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+  overflow-y: auto;
+}
+
+.voices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.voice-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.voice-row .segments button {
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 5px 10px;
+}
+
+.segments button[aria-checked="true"] {
+  background: var(--selected);
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+.confirm {
+  width: 440px;
+}
+
+.who .foot,
+.confirm .foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.menu .for-one {
+  display: flex;
+  gap: 2px;
+  padding: 0 12px 4px 40px;
+}
+
+.menu .for-one button {
+  width: auto;
+  padding: 4px 6px;
+}
+
+/* USDB in the song sources */
+.login {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.song-texts {
+  display: grid;
+  gap: 6px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.song-texts .path {
+  direction: rtl;
+  text-align: left;
+}
+
+.song-texts .row-of-buttons,
+.usdb-card .setting .row-of-buttons {
+  gap: 0;
+}
+
+.radio {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 3px 0;
+  font-size: var(--text-sm);
+}
+
+.row-of-buttons.wrap {
+  flex-wrap: wrap;
+}
+
+.row-of-buttons.wrap .button {
+  flex: none;
+}
+
+.song-texts .progress {
+  flex: 1;
+}

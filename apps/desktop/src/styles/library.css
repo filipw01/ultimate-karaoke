@@ -190,7 +190,7 @@
   padding: 0 var(--space-4) var(--space-3);
 }
 
-.details .intro > div {
+.details .intro > div:not(.picture) {
   flex: 1;
   min-width: 0;
   display: grid;
@@ -220,7 +220,7 @@
 
 .details .body {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-3);
   padding: 0 var(--space-4) var(--space-4);
@@ -260,6 +260,11 @@
   max-height: 260px;
   overflow: auto;
   font: var(--text-xs) / 1.5 var(--font-mono);
+}
+
+.details li,
+.details .bad {
+  overflow-wrap: anywhere;
 }
 
 .details ul {

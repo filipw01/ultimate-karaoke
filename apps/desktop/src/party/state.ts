@@ -1,0 +1,71 @@
+/** The evening in the page: players, queue, requests and the song on stage, as the Rust side tells them. */
+
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
+import { attempt, say } from "../app-state";
+import { type Failure, type LoadFrom, type PartyChanged, type UsdbState, commands, events } from "../bindings";
+import { latestOnly } from "../latest";
+import { language, t } from "../texts";
+
+const [party, setParty] = createSignal<PartyChanged>({
+  revision: -1, players: [], newSongsFor: [], queue: [], requests: [],
+  stage: {
+    state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], mode: "Normal",
+    canLoad: false, playButton: "Play", canPlay: false, canStop: false, canHome: false,
+  },
+});
+/** Songs that could not be loaded, until they can again. */
+const [failures, setFailures] = createSignal<ReadonlyMap<string, Failure>>(new Map());
+const [usdb, setUsdb] = createSignal<UsdbState | undefined>(undefined);
+/** "Who sings": of this entry of the queue, or of the song on stage (null). */
+const [whoOf, openWho] = createSignal<{ entryId: number | null } | undefined>(undefined);
+/** A blacklisted song waits for the DJ's yes. */
+const [toConfirm, setToConfirm] = createSignal<{ title: string; from: LoadFrom } | undefined>(undefined);
+export { failures, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
+
+export const activePlayers = () => party().players.filter((player) => player.active).map((player) => player.id);
+export const playerName = (id: number) => t("player.name", id);
+/** The core names the colours; tokens.css has them. */
+export const playerColor = (id: number) => `var(--player-${party().players.find((player) => player.id === id)?.color ?? "blue"})`;
+export const isSinging = () => ["Countdown", "Playing", "Paused"].includes(party().stage.state);
+
+function show(next: PartyChanged) {
+  if (next.revision < party().revision) return;
+  setParty(next);
+  flush();
+}
+
+const lookAtUsdb = latestOnly(async () => void setUsdb(await commands.usdbState()), (error) => say("Warning", String(error)));
+const lookAtFailures = latestOnly(
+  async () => void setFailures(new Map((await commands.loadFailures()).map((failure) => [failure.songId, failure]))),
+  (error) => say("Warning", String(error)),
+);
+
+/** Some of it are sentences: asked again when the language changes. */
+async function lookAtAll() {
+  await attempt(Promise.all([commands.party().then(show), lookAtUsdb(), lookAtFailures()]));
+}
+
+export async function startParty() {
+  await events.partyChanged.listen(({ payload }) => show(payload));
+  await events.usdbChanged.listen(() => void lookAtUsdb());
+  await events.failuresChanged.listen(() => void lookAtFailures());
+  createRoot(() => createEffect(language, () => void lookAtAll(), { defer: true }));
+  await lookAtAll();
+}
+
+/** `players`: for these alone; without them for whoever new songs are for. */
+export const enqueue = (songId: string, players?: number[]) => attempt(commands.enqueue(songId, players ?? null));
+
+/** Puts a song on stage. */
+export async function load(from: LoadFrom, confirmed = false) {
+  if (!party().stage.canLoad) return say("Info", t("game_player.load_blocked"));
+  const answer = await attempt(commands.loadSong(from, confirmed));
+  if (answer === undefined || answer === "Loaded" || answer === "Cancelled") return;
+  if (answer.Failed !== undefined) return say("Warning", t("game_player.cannot_load"), answer.Failed);
+  setToConfirm({ title: answer.Blacklisted, from });
+}
+
+export const loadNext = () => {
+  const next = party().queue[0];
+  return next && load({ Queue: next.id });
+};

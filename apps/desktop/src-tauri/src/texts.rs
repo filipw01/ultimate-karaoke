@@ -115,7 +115,7 @@ mod tests {
         }
     }
 
-    const OURS: [&str; 12] = [
+    const OURS: [&str; 13] = [
         "add.",
         "app.",
         "column.status",
@@ -124,6 +124,7 @@ mod tests {
         "engine.",
         "fix.",
         "mode.",
+        "party.",
         "recorder.nothing",
         "set.",
         "setup.",

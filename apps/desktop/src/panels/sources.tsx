@@ -6,6 +6,7 @@ import { number, t } from "../texts";
 import { Toggle } from "../ui/controls";
 import { Icon } from "../ui/icon";
 import { Panel } from "./panel";
+import { UsdbCard } from "./usdb";
 
 export const addFolder = () => attempt(commands.addSource(t("sources.add_folder_title")));
 
@@ -13,7 +14,7 @@ export function SourcesPanel() {
   const busy = () => scanning() !== undefined;
   return (
     <Panel title={t("panel.Sources")}>
-      <For each={sources()} keyed={(source) => source.id}>
+      <For each={sources().filter((source) => source.path !== null)} keyed={(source) => source.id}>
         {(source) => (
           <section class="card source">
             <div class="setting">
@@ -70,6 +71,7 @@ export function SourcesPanel() {
         {t("sources.add_folder")}
       </button>
       <p class="muted small">{t("sources.folders_are_scanned_recursively")}</p>
+      <UsdbCard />
     </Panel>
   );
 }

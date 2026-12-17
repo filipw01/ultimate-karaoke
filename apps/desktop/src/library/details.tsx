@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 import { attempt, tip } from "../app-state";
 import { type FileKind, type SongDetails, type SongRow, commands } from "../bindings";
 import { minutes } from "../format";
+import { enqueue, failures, load, party } from "../party/state";
 import { type TextKey, number, t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
@@ -32,19 +33,24 @@ export function Details(props: { song: SongRow }) {
   );
 
   const mark = () => markOf(props.song.id);
+  /** The library knows less about a USDB song than its text does. */
+  const song = () => details()?.song ?? props.song;
+  const isUsdb = () => props.song.sourceId === "usdb";
+  const failure = () => failures().get(props.song.id);
+  /** What loading said already is not said twice. */
+  const problems = () => details()?.problems.filter((problem) => !failure()?.reason.includes(problem)) ?? [];
   const songFields = (): Field[] => {
-    const { song } = props;
     const more = details();
-    const voices = more?.voice1 && more.voice2 ? t("details.duet_names", more.voice1, more.voice2) : t(song.isDuet ? "details.duet" : "details.solo");
+    const voices = more?.voice1 && more.voice2 ? t("details.duet_names", more.voice1, more.voice2) : t(song().isDuet ? "details.duet" : "details.solo");
     return [
       ["details.field_voices", voices],
-      ["details.field_language", song.language],
-      ["details.field_genre", song.genre],
-      ["details.field_year", song.year],
-      ["details.field_edition", song.edition],
-      ["details.field_creator", song.creator],
-      ["details.field_tags", song.tags],
-      ["BPM", song.bpm],
+      ["details.field_language", song().language],
+      ["details.field_genre", song().genre],
+      ["details.field_year", song().year],
+      ["details.field_edition", song().edition],
+      ["details.field_creator", song().creator],
+      ["details.field_tags", song().tags],
+      ["BPM", song().bpm || undefined],
       ["details.field_comment", more?.comment],
       ["details.field_usdb_id", more?.usdbId],
       ["details.field_usdb_views", more?.usdbViews],
@@ -152,17 +158,18 @@ export function Details(props: { song: SongRow }) {
               </dl>
             </section>
           </Show>
-          <Show when={details()} fallback={<p class="muted">{details() === undefined ? t("details.loading") : ""}</p>}>
-            {(more) => (
-              <section class="card">
-                <span class="label">{t("details.problems")}</span>
-                <Show when={more().problems.length} fallback={<span class="small">{t("details.no_problems_found_song")}</span>}>
-                  <ul>
-                    <For each={more().problems}>{(problem) => <li>{problem}</li>}</For>
-                  </ul>
-                </Show>
-              </section>
-            )}
+          <Show when={details()} fallback={<p class="muted">{details() === undefined ? t(isUsdb() ? "details.loading_text" : "details.loading") : ""}</p>}>
+            <section class="card">
+              <span class="label">{t("details.problems")}</span>
+              <Show when={failure()}>
+                {(failure) => <p class="small bad">{t("details.load_failed", failure().atMs, failure().reason)}</p>}
+              </Show>
+              <Show when={problems().length} fallback={!failure() && <span class="small">{t("details.no_problems_found_song")}</span>}>
+                <ul>
+                  <For each={problems()}>{(problem) => <li>{problem}</li>}</For>
+                </ul>
+              </Show>
+            </section>
           </Show>
         </div>
         <Show when={details()?.textError}>{(error) => <p class="wide bad">{error()}</p>}</Show>
@@ -188,10 +195,19 @@ export function Details(props: { song: SongRow }) {
       </div>
 
       <div class="foot">
-        <button type="button" class="button" onClick={() => void attempt(commands.showSongInFolder(props.song.id))}>
-          <Icon name="folder" class="md" />
-          {t("app.show_in_folder")}
-        </button>
+        <Show
+          when={isUsdb()}
+          fallback={(
+            <button type="button" class="button" onClick={() => void attempt(commands.showSongInFolder(props.song.id))}>
+              <Icon name="folder" class="md" />
+              {t("app.show_in_folder")}
+            </button>
+          )}
+        >
+          <button type="button" class="button" title={tip(t("details.open_song_s_page"))} onClick={() => void attempt(commands.openSongOnUsdb(props.song.id))}>
+            {t("details.open_usdb")}
+          </button>
+        </Show>
         <Show when={details()?.youtubeId}>
           <button
             type="button"
@@ -207,11 +223,20 @@ export function Details(props: { song: SongRow }) {
           <Icon name="play" class="md" />
           {t("details.preview")}
         </button>
-        <button type="button" class="button" disabled title={tip(t("app.not_yet"))}>
+        <button type="button" class="button" data-do="enqueue" onClick={() => void enqueue(props.song.id)}>
           <Icon name="queue" class="md" />
           {t("details.add_queue")}
         </button>
-        <button type="button" class="button go" disabled title={tip(t("app.not_yet"))}>
+        <button
+          type="button"
+          class="button go"
+          data-do="load"
+          disabled={!party().stage.canLoad}
+          onClick={() => {
+            openDetails(undefined);
+            void load({ Library: props.song.id });
+          }}
+        >
           <Icon name="playCircle" class="md" />
           {t("details.load_into_game")}
         </button>
