@@ -70,6 +70,8 @@ fn the_sync_test_is_seen_with_no_song_loaded() {
     };
     let show = Show::start(parts, |_| {});
     assert_eq!(None, show.desk.view().output.sync_test_blocked);
+    // The latency is kept for the real speaker, whose name the desk otherwise learns at any moment from now on.
+    show.desk.look_at_speakers();
     show.desk.set_latency_ms(120.0).unwrap();
     show.desk.start_sync_test().unwrap();
     show.stage.show();
