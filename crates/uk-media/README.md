@@ -73,15 +73,16 @@ and for every window, on the main thread:
 
 ```rust
 let layer = VideoLayer::attach(&window, &web_view, setting)?;
-let sink = layer.sink();
+let picture = layer.picture();
+let sink = picture.sink();
 let subscription = game.frames().subscribe(move |event| match event {
     FrameEvent::Frame(frame) => sink.show(Arc::new(Picture(frame.clone()))),
     FrameEvent::SourceChanged => sink.clear(),
 });
 ```
 
-Keep `layer` and `subscription` with the window; when it closes drop `subscription` first. The subscription outlives the
-songs. When the page moves its hole: `layer.set_rect(…)`.
+Keep `layer`, `picture` and `subscription` with the window; when it closes drop `subscription` first. The subscription outlives the
+songs. When the page moves its hole: `picture.set_rect(…)`.
 
 ## Checking it
 

@@ -1,10 +1,12 @@
-//! Wayland: two surfaces below the window's own one. The web view stays where it is; where it is transparent the
+//! Wayland: surfaces below the window's own one, a black one and one for each picture. The web view stays where it is; where it is transparent the
 //! compositor shows them. The frames go from mpv's thread straight to the compositor, which reads them where they are
 //! and scales them. GTK and WebKit repaint nothing.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::os::fd::{AsFd, OwnedFd};
+use std::rc::Rc;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -19,7 +21,7 @@ use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::wp::presentation_time::client::{wp_presentation, wp_presentation_feedback};
 use wayland_protocols::wp::viewporter::client::{wp_viewport, wp_viewporter};
 
-use super::{Counters, Latest, count, lock};
+use super::{Counters, Latest, Redraw, count, lock};
 use crate::{Frame, LayerError, LayerStats, Rect, SharedMemory, Target, VideoSink};
 
 unsafe extern "C" {
@@ -94,9 +96,6 @@ fn one_black_pixel() -> rustix::io::Result<OwnedFd> {
     Ok(file)
 }
 
-/// In the window's coordinates.
-type Place = (i32, i32, i32, i32);
-
 struct Surface {
     surface: wl_surface::WlSurface,
     subsurface: wl_subsurface::WlSubsurface,
@@ -118,14 +117,16 @@ impl Surface {
         Self { surface, subsurface, viewport, position: None }
     }
 
-    /// The position counts from the window's own next commit, so the caller queues a draw.
-    fn place(&mut self, (x, y, width, height): Place) {
+    /// In the window's coordinates. It counts from the surface's next commit; `true`: a new position, which counts from
+    /// the window's own next commit, so the caller has the window drawn.
+    fn place(&mut self, at: Rect) -> bool {
+        self.viewport.set_destination(at.width.max(1), at.height.max(1));
         // Only when it moved: frames sent before that commit would wait for it.
-        if self.position.replace((x, y)) != Some((x, y)) {
-            self.subsurface.set_position(x, y);
+        let moved = self.position.replace((at.x, at.y)) != Some((at.x, at.y));
+        if moved {
+            self.subsurface.set_position(at.x, at.y);
         }
-        self.viewport.set_destination(width.max(1), height.max(1));
-        self.surface.commit();
+        moved
     }
 
     fn destroy(&self) {
@@ -167,12 +168,54 @@ impl Pool {
     }
 }
 
-/// The surfaces of a window that is on the screen.
+/// The window's own surface, while it has one.
+fn surface_of(window: &gtk::ApplicationWindow, wayland: &Wayland) -> Result<wl_surface::WlSurface, LayerError> {
+    let no_surface = || LayerError("the window has no surface".into());
+    let gdk_window = window.window().ok_or_else(no_surface)?;
+    // SAFETY: a mapped window of a Wayland display has a surface, and it lives until `unmap`, where all of ours end.
+    let id = unsafe {
+        let surface = gdk_wayland_window_get_wl_surface(gdk_window.to_glib_none().0);
+        if surface.is_null() {
+            return Err(no_surface());
+        }
+        ObjectId::from_ptr(wl_surface::WlSurface::interface(), surface.cast())
+    };
+    let id = id.map_err(|_| no_surface())?;
+    wl_surface::WlSurface::from_id(&wayland.connection, id).map_err(|_| no_surface())
+}
+
+/// As large as the web view. It changes together with the window, so nothing of it sticks out of a window that gets
+/// smaller, and while a hole and its video are apart for a moment it shows instead of the desktop.
+struct Backdrop(&'static Wayland, Surface);
+
+impl Backdrop {
+    fn new(wayland: &'static Wayland, parent: &wl_surface::WlSurface, view: Rect) -> Self {
+        let mut backdrop = Surface::below(wayland, parent);
+        backdrop.subsurface.set_sync();
+        backdrop.surface.attach(Some(&wayland.black), 0, 0);
+        backdrop.surface.damage_buffer(0, 0, 1, 1);
+        backdrop.place(view);
+        backdrop.surface.commit();
+        Self(wayland, backdrop)
+    }
+
+    fn place(&mut self, view: Rect) {
+        self.1.place(view);
+        self.1.surface.commit();
+        self.0.flush();
+    }
+}
+
+impl Drop for Backdrop {
+    fn drop(&mut self) {
+        self.1.destroy();
+        self.0.flush();
+    }
+}
+
+/// A picture's surface in a window that is on the screen.
 struct Shown {
     wayland: &'static Wayland,
-    /// As large as the web view. It changes together with the window, so nothing of it sticks out of a window that gets
-    /// smaller, and while the hole and the video are apart for a moment it shows instead of the desktop.
-    backdrop: Surface,
     video: Surface,
     pool: Option<Pool>,
     held: Held,
@@ -180,35 +223,17 @@ struct Shown {
 }
 
 impl Shown {
-    fn new(window: &gtk::ApplicationWindow, counters: Arc<Counters>) -> Result<Self, LayerError> {
-        let wayland = wayland(&window.display())?;
-        let no_surface = || LayerError("the window has no surface".into());
-        let gdk_window = window.window().ok_or_else(no_surface)?;
-        // SAFETY: a mapped window of a Wayland display has a surface, and it lives until `unmap`, where this ends.
-        let parent = unsafe {
-            let surface = gdk_wayland_window_get_wl_surface(gdk_window.to_glib_none().0);
-            if surface.is_null() {
-                return Err(no_surface());
-            }
-            ObjectId::from_ptr(wl_surface::WlSurface::interface(), surface.cast())
-        };
-        let parent = parent.map_err(|_| no_surface())?;
-        let parent = wl_surface::WlSurface::from_id(&wayland.connection, parent).map_err(|_| no_surface())?;
-
-        let backdrop = Surface::below(wayland, &parent);
-        backdrop.subsurface.set_sync();
-        backdrop.surface.attach(Some(&wayland.black), 0, 0);
-        backdrop.surface.damage_buffer(0, 0, 1, 1);
-        backdrop.surface.commit();
-        let video = Surface::below(wayland, &parent);
+    fn new(wayland: &'static Wayland, parent: &wl_surface::WlSurface, counters: Arc<Counters>) -> Self {
+        let video = Surface::below(wayland, parent);
         video.subsurface.set_desync();
-        Ok(Self { wayland, backdrop, video, pool: None, held: Held::default(), counters })
+        Self { wayland, video, pool: None, held: Held::default(), counters }
     }
 
-    fn show(&mut self, frame: &Arc<dyn Frame>) {
+    /// `hole`: in the window's coordinates. `true`: the window has to be drawn.
+    fn show(&mut self, frame: &Arc<dyn Frame>, hole: Rect) -> bool {
         let memory = frame.shared_memory();
         // By what it is, not by its number: a closed file's number is given to another one.
-        let Ok(stat) = rustix::fs::fstat(memory.file) else { return };
+        let Ok(stat) = rustix::fs::fstat(memory.file) else { return false };
         #[allow(clippy::useless_conversion)] // other widths on other architectures
         let file = (u64::from(stat.st_dev), u64::from(stat.st_ino));
         if self.pool.as_ref().is_some_and(|pool| pool.file != file) {
@@ -228,6 +253,7 @@ impl Shown {
             }
         }
         lock(&self.held).insert(memory.offset, frame.clone());
+        let moved = self.video.place(hole.fit(size));
         let surface = &self.video.surface;
         surface.attach(Some(&pool.buffers[&memory.offset].1), 0, 0);
         surface.damage_buffer(0, 0, width, height);
@@ -236,6 +262,7 @@ impl Shown {
         }
         surface.commit();
         self.wayland.flush();
+        moved
     }
 
     /// Takes the picture away; the backdrop stays.
@@ -256,14 +283,12 @@ impl Shown {
 impl Drop for Shown {
     fn drop(&mut self) {
         self.video.destroy();
-        self.backdrop.destroy();
         self.forget_pool();
         self.wayland.flush();
     }
 }
 
 /// Locked in the order of the fields.
-#[derive(Default)]
 struct Shared {
     /// `None` while the window is hidden: GTK ends its surface then and makes a new one later. Locked while drawing, so
     /// that nothing ends in the middle of it.
@@ -271,81 +296,50 @@ struct Shared {
     places: Mutex<Places>,
     latest: Latest,
     counters: Arc<Counters>,
+    window: Arc<Redraw>,
 }
 
 #[derive(Default, Clone, Copy)]
 struct Places {
-    view: Place,
+    /// The web view in the window.
+    view: Rect,
+    /// In the web view.
     hole: Option<Rect>,
 }
 
 impl Places {
-    fn video(&self) -> Option<Place> {
-        let hole = self.hole.filter(|hole| hole.width > 0 && hole.height > 0)?;
-        Some((self.view.0 + hole.x, self.view.1 + hole.y, hole.width, hole.height))
+    fn hole_in_window(&self) -> Option<Rect> {
+        self.hole.map(|hole| Rect { x: self.view.x + hole.x, y: self.view.y + hole.y, ..hole })
     }
 }
 
 impl Shared {
-    fn show_latest(&self, shown: &mut Shown) {
-        match &*lock(&self.latest) {
-            Some(frame) => shown.show(frame),
-            None => shown.clear(),
-        }
-    }
-
-    fn map(&self, window: &gtk::ApplicationWindow) -> Result<(), LayerError> {
+    fn map(&self, mut new: Shown) {
         let mut shown = lock(&self.shown);
-        if shown.is_some() {
-            return Ok(());
-        }
-        let mut new = Shown::new(window, self.counters.clone())?;
-        let places = *lock(&self.places);
-        new.backdrop.place(places.view);
-        if let Some(place) = places.video() {
-            new.video.place(place);
-            self.show_latest(&mut new);
-        }
+        self.show_latest(&mut new);
         *shown = Some(new);
-        window.queue_draw();
-        Ok(())
     }
 
-    /// The web view got another place in the window.
-    fn view_moved(&self, view: Place) {
-        let mut shown = lock(&self.shown);
-        let mut places = lock(&self.places);
-        if places.view == view {
-            return;
-        }
-        let moved = (places.view.0, places.view.1) != (view.0, view.1);
-        places.view = view;
-        if let Some(shown) = &mut *shown {
-            shown.backdrop.place(view);
-            if let Some(place) = places.video().filter(|_| moved) {
-                shown.video.place(place);
-            }
-            shown.wayland.flush();
+    /// Where it belongs now, or nowhere.
+    fn show_latest(&self, shown: &mut Shown) {
+        let hole = lock(&self.places).hole_in_window();
+        match (&*lock(&self.latest), hole) {
+            (Some(frame), Some(hole)) => _ = shown.show(frame, hole),
+            _ => shown.clear(),
         }
     }
 
-    fn set_hole(&self, hole: Option<Rect>) {
+    fn change_places(&self, change: impl FnOnce(&mut Places)) {
         let mut shown = lock(&self.shown);
-        let mut places = lock(&self.places);
-        let was_seen = places.video().is_some();
-        places.hole = hole;
-        if let Some(shown) = &mut *shown {
-            let place = places.video();
-            match place {
-                Some(place) => {
-                    shown.video.place(place);
-                    if !was_seen {
-                        self.show_latest(shown);
-                    }
-                }
-                None => shown.clear(),
-            }
-            shown.wayland.flush();
+        let (before, now) = {
+            let mut places = lock(&self.places);
+            let before = places.hole_in_window();
+            change(&mut places);
+            (before, places.hole_in_window())
+        };
+        if let Some(shown) = shown.as_mut().filter(|_| before != now) {
+            self.show_latest(shown);
+            self.window.queue();
         }
     }
 }
@@ -354,9 +348,12 @@ impl Target for Shared {
     fn show(&self, frame: Arc<dyn Frame>) {
         count(&self.counters.received);
         let mut shown = lock(&self.shown);
-        let seen = lock(&self.places).video().is_some();
-        if let Some(shown) = shown.as_mut().filter(|_| seen) {
-            shown.show(&frame);
+        let hole = lock(&self.places).hole_in_window();
+        if let (Some(shown), Some(hole)) = (&mut *shown, hole)
+            && shown.show(&frame, hole)
+        {
+            // A picture of other proportions than the last one
+            self.window.queue();
         }
         *lock(&self.latest) = Some(frame);
     }
@@ -370,9 +367,52 @@ impl Target for Shared {
     }
 }
 
-pub struct SubsurfaceLayer {
-    shared: Arc<Shared>,
+/// On the main thread.
+struct Window {
     window: gtk::ApplicationWindow,
+    wayland: &'static Wayland,
+    view: Cell<Rect>,
+    backdrop: RefCell<Option<Backdrop>>,
+    pictures: RefCell<Vec<Arc<Shared>>>,
+}
+
+impl Window {
+    fn map(&self) -> Result<(), LayerError> {
+        if self.backdrop.borrow().is_some() {
+            return Ok(());
+        }
+        let parent = surface_of(&self.window, self.wayland)?;
+        *self.backdrop.borrow_mut() = Some(Backdrop::new(self.wayland, &parent, self.view.get()));
+        for picture in &*self.pictures.borrow() {
+            picture.map(Shown::new(self.wayland, &parent, picture.counters.clone()));
+        }
+        self.window.queue_draw();
+        Ok(())
+    }
+
+    fn unmap(&self) {
+        for picture in &*self.pictures.borrow() {
+            drop(lock(&picture.shown).take());
+        }
+        drop(self.backdrop.borrow_mut().take());
+    }
+
+    /// The web view got another place in the window.
+    fn view_moved(&self, view: Rect) {
+        if self.view.replace(view) == view {
+            return;
+        }
+        if let Some(backdrop) = &mut *self.backdrop.borrow_mut() {
+            backdrop.place(view);
+        }
+        for picture in &*self.pictures.borrow() {
+            picture.change_places(|places| places.view = view);
+        }
+    }
+}
+
+pub struct SubsurfaceLayer {
+    inner: Rc<Window>,
     web_view: gtk::Widget,
     on_window: Vec<glib::SignalHandlerId>,
     on_web_view: Option<glib::SignalHandlerId>,
@@ -380,43 +420,86 @@ pub struct SubsurfaceLayer {
 
 impl SubsurfaceLayer {
     pub fn attach(window: &gtk::ApplicationWindow, web_view: &gtk::Widget) -> Result<Self, LayerError> {
-        let shared = Arc::new(Shared::default());
-        // Asked now, so that the caller can choose another layer.
-        wayland(&window.display())?;
-
+        let inner = Rc::new(Window {
+            window: window.clone(),
+            // Asked now, so that the caller can choose another layer.
+            wayland: wayland(&window.display())?,
+            view: Cell::default(),
+            backdrop: RefCell::default(),
+            pictures: RefCell::default(),
+        });
         // The surface also holds GTK's title bar and shadow, so GTK says where the web view is in it.
-        let top = window.downgrade();
         let follow = {
-            let shared = shared.clone();
+            let inner = inner.clone();
             move |view: &gtk::Widget| {
-                let Some(top) = top.upgrade() else { return };
-                let (x, y) = view.translate_coordinates(&top, 0, 0).unwrap_or((0, 0));
-                shared.view_moved((x, y, view.allocated_width(), view.allocated_height()));
+                let (x, y) = view.translate_coordinates(&inner.window, 0, 0).unwrap_or((0, 0));
+                inner.view_moved(Rect { x, y, width: view.allocated_width(), height: view.allocated_height() });
             }
         };
         follow(web_view);
         if window.is_mapped() {
-            shared.map(window)?;
+            inner.map()?;
         }
         let on_web_view = Some(web_view.connect_size_allocate(move |view, _| follow(view)));
-        let (mapped, unmapped) = (shared.clone(), shared.clone());
+        let (mapped, unmapped) = (inner.clone(), inner.clone());
         let on_window = vec![
-            window.connect_map(move |window| {
-                if let Err(error) = mapped.map(window) {
+            window.connect_map(move |_| {
+                if let Err(error) = mapped.map() {
                     log::error!("{error}");
                 }
             }),
-            window.connect_unmap(move |_| drop(lock(&unmapped.shown).take())),
+            window.connect_unmap(move |_| unmapped.unmap()),
         ];
-        Ok(Self { shared, window: window.clone(), web_view: web_view.clone(), on_window, on_web_view })
+        Ok(Self { inner, web_view: web_view.clone(), on_window, on_web_view })
     }
 
+    pub fn picture(&self) -> SubsurfacePicture {
+        let inner = &self.inner;
+        let shared = Arc::new(Shared {
+            shown: Mutex::default(),
+            places: Mutex::new(Places { view: inner.view.get(), hole: None }),
+            latest: Latest::default(),
+            counters: Arc::default(),
+            window: Redraw::of(&inner.window),
+        });
+        if inner.backdrop.borrow().is_some()
+            && let Ok(parent) = surface_of(&inner.window, inner.wayland)
+        {
+            shared.map(Shown::new(inner.wayland, &parent, shared.counters.clone()));
+        }
+        inner.pictures.borrow_mut().push(shared.clone());
+        SubsurfacePicture { shared, window: inner.clone() }
+    }
+}
+
+impl Drop for SubsurfaceLayer {
+    fn drop(&mut self) {
+        for handler in self.on_window.drain(..) {
+            self.inner.window.disconnect(handler);
+        }
+        if let Some(handler) = self.on_web_view.take() {
+            self.web_view.disconnect(handler);
+        }
+        // A sink that is still somewhere has no surface to draw to from now on.
+        self.inner.unmap();
+        for picture in self.inner.pictures.take() {
+            lock(&picture.latest).take();
+        }
+    }
+}
+
+pub struct SubsurfacePicture {
+    shared: Arc<Shared>,
+    window: Rc<Window>,
+}
+
+impl SubsurfacePicture {
     pub fn sink(&self) -> VideoSink {
         VideoSink(self.shared.clone())
     }
 
     pub fn set_rect(&self, hole: Option<Rect>) {
-        self.shared.set_hole(hole);
+        self.shared.change_places(|places| places.hole = hole);
     }
 
     pub fn stats(&self) -> LayerStats {
@@ -424,15 +507,9 @@ impl SubsurfaceLayer {
     }
 }
 
-impl Drop for SubsurfaceLayer {
+impl Drop for SubsurfacePicture {
     fn drop(&mut self) {
-        for handler in self.on_window.drain(..) {
-            self.window.disconnect(handler);
-        }
-        if let Some(handler) = self.on_web_view.take() {
-            self.web_view.disconnect(handler);
-        }
-        // A sink that is still somewhere has no surface to draw to from now on.
+        self.window.pictures.borrow_mut().retain(|picture| !Arc::ptr_eq(picture, &self.shared));
         lock(&self.shared.shown).take();
         lock(&self.shared.latest).take();
     }

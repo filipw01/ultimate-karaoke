@@ -2,84 +2,105 @@
 //! view for every frame. `gl` uploads each frame once per window, `cairo` scales it on the processor.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use glow::HasContext;
 use gtk::{cairo, glib, prelude::*};
 
-use super::{Counters, Latest, count, lock};
+use super::{Counters, Latest, Redraw, count, lock};
 use crate::{Frame, LayerError, LayerStats, Rect, Target, VideoSink};
 
 struct Shared {
+    id: u64,
+    hole: Mutex<Option<Rect>>,
     latest: Latest,
-    widget: Mutex<Option<glib::SendWeakRef<gtk::Widget>>>,
-    /// One redraw waits for the main thread, however many frames came meanwhile.
-    queued: AtomicBool,
+    last_seq: AtomicU64,
     counters: Counters,
+    widget: Arc<Redraw>,
 }
 
-struct Redraw(Arc<Shared>);
-
-impl Redraw {
-    fn queue(&self) {
-        if self.0.queued.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let shared = self.0.clone();
-        glib::MainContext::default().invoke_with_priority(glib::Priority::HIGH, move || {
-            shared.queued.store(false, Ordering::Release);
-            let widget = lock(&shared.widget).as_ref().and_then(|widget| widget.upgrade());
-            if let Some(widget) = widget {
-                widget.queue_draw();
-            }
-        });
-    }
-}
-
-impl Target for Redraw {
+impl Target for Shared {
     fn show(&self, frame: Arc<dyn Frame>) {
-        count(&self.0.counters.received);
-        *lock(&self.0.latest) = Some(frame);
-        self.queue();
+        count(&self.counters.received);
+        *lock(&self.latest) = Some(frame);
+        self.widget.queue();
     }
 
     fn clear(&self) {
-        *lock(&self.0.latest) = None;
-        self.queue();
+        *lock(&self.latest) = None;
+        self.widget.queue();
     }
 }
 
+impl Shared {
+    /// The frame and its place, if there is something to see.
+    fn seen(&self) -> Option<(Arc<dyn Frame>, Rect)> {
+        let hole = (*lock(&self.hole))?;
+        let frame = lock(&self.latest).clone()?;
+        let at = hole.fit(frame.size());
+        Some((frame, at))
+    }
+
+    /// `true` for a frame that was not drawn before.
+    fn is_new(&self, frame: &dyn Frame) -> bool {
+        let new = self.last_seq.swap(frame.seq(), Ordering::Relaxed) != frame.seq();
+        if new {
+            count(&self.counters.shown);
+        }
+        new
+    }
+}
+
+/// The first lies lowest.
+type Pictures = Rc<RefCell<Vec<Arc<Shared>>>>;
+
 pub struct WidgetLayer {
-    shared: Arc<Shared>,
     widget: gtk::Widget,
-    hole: Rc<Cell<Option<Rect>>>,
+    redraw: Arc<Redraw>,
+    pictures: Pictures,
+    made: Cell<u64>,
 }
 
 impl WidgetLayer {
     pub fn attach(web_view: &gtk::Widget, gl: bool) -> Result<Self, LayerError> {
-        let shared = Arc::new(Shared {
-            latest: Latest::default(),
-            widget: Mutex::default(),
-            queued: AtomicBool::new(false),
-            counters: Counters::default(),
-        });
-        let hole = Rc::new(Cell::new(None));
-        let draw = Draw { shared: shared.clone(), hole: hole.clone(), last_seq: Cell::new(None) };
-        let widget = if gl { gl_area(draw).upcast() } else { drawing_area(draw).upcast() };
+        let pictures = Pictures::default();
+        let widget = if gl { gl_area(pictures.clone()).upcast() } else { drawing_area(pictures.clone()).upcast() };
         put_below(web_view, &widget)?;
-        *lock(&shared.widget) = Some(glib::SendWeakRef::from(widget.downgrade()));
-        Ok(Self { shared, widget, hole })
+        Ok(Self { redraw: Redraw::of(&widget), widget, pictures, made: Cell::new(0) })
     }
 
+    pub fn picture(&self) -> WidgetPicture {
+        self.made.set(self.made.get() + 1);
+        let shared = Arc::new(Shared {
+            id: self.made.get(),
+            hole: Mutex::default(),
+            latest: Latest::default(),
+            last_seq: AtomicU64::new(u64::MAX),
+            counters: Counters::default(),
+            widget: self.redraw.clone(),
+        });
+        self.pictures.borrow_mut().push(shared.clone());
+        WidgetPicture { shared, pictures: self.pictures.clone() }
+    }
+}
+
+pub struct WidgetPicture {
+    shared: Arc<Shared>,
+    pictures: Pictures,
+}
+
+impl WidgetPicture {
     pub fn sink(&self) -> VideoSink {
-        VideoSink(Arc::new(Redraw(self.shared.clone())))
+        VideoSink(self.shared.clone())
     }
 
     pub fn set_rect(&self, hole: Option<Rect>) {
-        self.hole.set(hole);
+        *lock(&self.shared.hole) = hole;
+        self.shared.widget.queue();
     }
 
     pub fn stats(&self) -> LayerStats {
@@ -87,10 +108,19 @@ impl WidgetLayer {
     }
 }
 
+impl Drop for WidgetPicture {
+    fn drop(&mut self) {
+        self.pictures.borrow_mut().retain(|picture| !Arc::ptr_eq(picture, &self.shared));
+        lock(&self.shared.latest).take();
+        self.shared.widget.queue();
+    }
+}
+
 impl Drop for WidgetLayer {
     fn drop(&mut self) {
-        lock(&self.shared.widget).take();
-        lock(&self.shared.latest).take();
+        for picture in self.pictures.take() {
+            lock(&picture.latest).take();
+        }
         // The web view stays in the overlay: moving it once more would only make it flicker.
         if let Some(parent) = self.widget.parent().and_then(|p| p.downcast::<gtk::Container>().ok()) {
             parent.remove(&self.widget);
@@ -114,35 +144,17 @@ fn put_below(web_view: &gtk::Widget, widget: &gtk::Widget) -> Result<(), LayerEr
     Ok(())
 }
 
-struct Draw {
-    shared: Arc<Shared>,
-    hole: Rc<Cell<Option<Rect>>>,
-    last_seq: Cell<Option<u64>>,
-}
-
-impl Draw {
-    /// The picture and its place, if there is something to see.
-    fn picture(&self) -> Option<(Arc<dyn Frame>, Rect)> {
-        let hole = self.hole.get().filter(|hole| hole.width > 0 && hole.height > 0)?;
-        Some((lock(&self.shared.latest).clone()?, hole))
-    }
-
-    /// `true` for a picture that was not drawn before.
-    fn is_new(&self, frame: &dyn Frame) -> bool {
-        let new = self.last_seq.replace(Some(frame.seq())) != Some(frame.seq());
-        if new {
-            count(&self.shared.counters.shown);
-        }
-        new
-    }
-}
-
 // ── cairo ───────────────────────────────────────────────────────────────────
 
-fn drawing_area(draw: Draw) -> gtk::DrawingArea {
+fn drawing_area(pictures: Pictures) -> gtk::DrawingArea {
     let area = gtk::DrawingArea::new();
     area.connect_draw(move |_, context| {
-        if let Err(error) = paint(&draw, context) {
+        let black = || {
+            context.set_source_rgb(0.0, 0.0, 0.0);
+            context.paint()
+        };
+        let painted = black().and_then(|()| pictures.borrow().iter().try_for_each(|picture| paint(picture, context)));
+        if let Err(error) = painted {
             log::warn!("a frame was not drawn: {error}");
         }
         glib::Propagation::Stop
@@ -150,10 +162,8 @@ fn drawing_area(draw: Draw) -> gtk::DrawingArea {
     area
 }
 
-fn paint(draw: &Draw, context: &cairo::Context) -> Result<(), cairo::Error> {
-    context.set_source_rgb(0.0, 0.0, 0.0);
-    context.paint()?;
-    let Some((frame, hole)) = draw.picture() else { return Ok(()) };
+fn paint(picture: &Shared, context: &cairo::Context) -> Result<(), cairo::Error> {
+    let Some((frame, at)) = picture.seen() else { return Ok(()) };
     let (width, height) = frame.size();
     // SAFETY: cairo only reads, and `surface` ends before `frame` does.
     let surface = unsafe {
@@ -166,8 +176,8 @@ fn paint(draw: &Draw, context: &cairo::Context) -> Result<(), cairo::Error> {
         )
     }?;
     context.save()?;
-    context.translate(hole.x.into(), hole.y.into());
-    context.scale(f64::from(hole.width) / width as f64, f64::from(hole.height) / height as f64);
+    context.translate(at.x.into(), at.y.into());
+    context.scale(f64::from(at.width) / width as f64, f64::from(at.height) / height as f64);
     context.set_source_surface(&surface, 0.0, 0.0)?;
     context.source().set_filter(cairo::Filter::Bilinear);
     // Without this the edge is mixed with what is around the picture: nothing.
@@ -177,7 +187,7 @@ fn paint(draw: &Draw, context: &cairo::Context) -> Result<(), cairo::Error> {
     context.restore()?;
     // The context keeps its source, and that the frame's memory.
     context.set_source_rgb(0.0, 0.0, 0.0);
-    draw.is_new(frame.as_ref());
+    picture.is_new(frame.as_ref());
     Ok(())
 }
 
@@ -187,11 +197,11 @@ struct Gl {
     gl: glow::Context,
     program: glow::Program,
     vertices: glow::VertexArray,
-    texture: glow::Texture,
-    size: (usize, usize),
+    /// By the picture's id.
+    textures: HashMap<u64, (glow::Texture, (usize, usize))>,
 }
 
-fn gl_area(draw: Draw) -> gtk::GLArea {
+fn gl_area(pictures: Pictures) -> gtk::GLArea {
     let area = gtk::GLArea::new();
     let state: Rc<RefCell<Option<Gl>>> = Rc::default();
     let made = state.clone();
@@ -213,7 +223,7 @@ fn gl_area(draw: Draw) -> gtk::GLArea {
         if let Some(gl) = &mut *state.borrow_mut() {
             let scale = area.scale_factor();
             // SAFETY: GTK has made the area's context the current one.
-            unsafe { gl.draw(&draw, scale, area.allocated_height() * scale) };
+            unsafe { gl.draw(&pictures.borrow(), scale, area.allocated_height() * scale) };
         }
         glib::Propagation::Stop
     });
@@ -249,55 +259,80 @@ impl Gl {
             if !gl.get_program_link_status(program) {
                 return Err(gl.get_program_info_log(program));
             }
-            let texture = gl.create_texture()?;
-            gl.bind_texture(glow::TEXTURE_2D, Some(texture));
-            for (name, value) in [
-                (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
-                (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
-                (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
-                (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
-            ] {
-                gl.tex_parameter_i32(glow::TEXTURE_2D, name, value as i32);
-            }
             log::info!("video by {}", gl.get_parameter_string(glow::RENDERER));
             let vertices = gl.create_vertex_array()?;
-            Ok(Self { gl, program, vertices, texture, size: (0, 0) })
+            Ok(Self { gl, program, vertices, textures: HashMap::new() })
         }
     }
 
     /// # Safety
     /// See [`Gl::new`].
-    unsafe fn draw(&mut self, draw: &Draw, scale: i32, area_height: i32) {
-        let gl = &self.gl;
-        // SAFETY: promised by the caller; the frame's bytes are `stride` × height.
+    unsafe fn draw(&mut self, pictures: &[Arc<Shared>], scale: i32, area_height: i32) {
+        let Self { gl, program, vertices, textures } = self;
+        // SAFETY: promised by the caller; a frame's bytes are `stride` × height.
         unsafe {
             gl.clear_color(0.0, 0.0, 0.0, 1.0);
             gl.clear(glow::COLOR_BUFFER_BIT);
-            let Some((frame, hole)) = draw.picture() else { return };
-            gl.bind_texture(glow::TEXTURE_2D, Some(self.texture));
-            if draw.is_new(frame.as_ref()) || self.size == (0, 0) {
-                let size = frame.size();
-                let (width, height) = (size.0 as i32, size.1 as i32);
-                let pixels = glow::PixelUnpackData::Slice(Some(frame.bytes()));
-                let (target, format, kind) = (glow::TEXTURE_2D, glow::BGRA, glow::UNSIGNED_BYTE);
-                gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, (frame.stride() / 4) as i32);
-                if self.size == size {
-                    gl.tex_sub_image_2d(target, 0, 0, 0, width, height, format, kind, pixels);
-                } else {
-                    gl.tex_image_2d(target, 0, glow::RGBA8 as i32, width, height, 0, format, kind, pixels);
-                    self.size = size;
+            textures.retain(|id, (texture, _)| {
+                let is_there = pictures.iter().any(|picture| picture.id == *id);
+                if !is_there {
+                    gl.delete_texture(*texture);
                 }
-                gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, 0);
-            }
-            let from_bottom = area_height - (hole.y + hole.height) * scale;
-            gl.viewport(hole.x * scale, from_bottom, hole.width * scale, hole.height * scale);
+                is_there
+            });
             gl.disable(glow::BLEND);
-            gl.use_program(Some(self.program));
-            gl.bind_vertex_array(Some(self.vertices));
-            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
-            gl.bind_vertex_array(None);
-            gl.use_program(None);
+            for picture in pictures {
+                let Some((frame, at)) = picture.seen() else { continue };
+                let (texture, known) = match textures.get_mut(&picture.id) {
+                    Some((texture, size)) => (*texture, size),
+                    None => {
+                        let Ok(texture) = new_texture(gl) else { continue };
+                        (texture, &mut textures.entry(picture.id).or_insert((texture, (0, 0))).1)
+                    }
+                };
+                gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+                if picture.is_new(frame.as_ref()) || *known == (0, 0) {
+                    let size = frame.size();
+                    let (width, height) = (size.0 as i32, size.1 as i32);
+                    let pixels = glow::PixelUnpackData::Slice(Some(frame.bytes()));
+                    let (target, format, kind) = (glow::TEXTURE_2D, glow::BGRA, glow::UNSIGNED_BYTE);
+                    gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, (frame.stride() / 4) as i32);
+                    if *known == size {
+                        gl.tex_sub_image_2d(target, 0, 0, 0, width, height, format, kind, pixels);
+                    } else {
+                        gl.tex_image_2d(target, 0, glow::RGBA8 as i32, width, height, 0, format, kind, pixels);
+                        *known = size;
+                    }
+                    gl.pixel_store_i32(glow::UNPACK_ROW_LENGTH, 0);
+                }
+                let from_bottom = area_height - (at.y + at.height) * scale;
+                gl.viewport(at.x * scale, from_bottom, at.width * scale, at.height * scale);
+                gl.use_program(Some(*program));
+                gl.bind_vertex_array(Some(*vertices));
+                gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+                gl.bind_vertex_array(None);
+                gl.use_program(None);
+            }
         }
+    }
+}
+
+/// # Safety
+/// See [`Gl::new`].
+unsafe fn new_texture(gl: &glow::Context) -> Result<glow::Texture, String> {
+    // SAFETY: promised by the caller.
+    unsafe {
+        let texture = gl.create_texture()?;
+        gl.bind_texture(glow::TEXTURE_2D, Some(texture));
+        for (name, value) in [
+            (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
+            (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+            (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+            (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+        ] {
+            gl.tex_parameter_i32(glow::TEXTURE_2D, name, value as i32);
+        }
+        Ok(texture)
     }
 }
 

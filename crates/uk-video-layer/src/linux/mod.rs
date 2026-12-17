@@ -1,19 +1,26 @@
 mod subsurface;
 mod widget;
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use gtk::prelude::*;
+use gtk::{glib, prelude::*};
 
 use crate::{LayerError, LayerKind, LayerStats, Rect, VideoSink};
 
-/// The video layer of one window. Made, moved and dropped on the main thread; the pictures come through
-/// [`VideoLayer::sink`].
+/// The video layer of one window. It and its pictures are made, moved and dropped on the main thread; the frames come
+/// through [`VideoPicture::sink`].
 pub struct VideoLayer {
     kind: LayerKind,
-    window: gtk::ApplicationWindow,
     layer: Layer,
+}
+
+/// One hole of the page and what is seen in it. One made later lies above.
+pub struct VideoPicture(Picture);
+
+enum Picture {
+    Subsurface(subsurface::SubsurfacePicture),
+    Widget(widget::WidgetPicture),
 }
 
 enum Layer {
@@ -54,40 +61,75 @@ impl VideoLayer {
             None => Layer::Widget(widget::WidgetLayer::attach(web_view, kind == LayerKind::Gl)?),
         };
         log::info!("video layer: {kind}");
-        Ok(Self { kind, window: window.clone(), layer })
+        Ok(Self { kind, layer })
     }
 
     pub fn kind(&self) -> LayerKind {
         self.kind
     }
 
+    pub fn picture(&self) -> VideoPicture {
+        VideoPicture(match &self.layer {
+            Layer::Subsurface(layer) => Picture::Subsurface(layer.picture()),
+            Layer::Widget(layer) => Picture::Widget(layer.picture()),
+        })
+    }
+}
+
+impl VideoPicture {
     pub fn sink(&self) -> VideoSink {
-        match &self.layer {
-            Layer::Subsurface(layer) => layer.sink(),
-            Layer::Widget(layer) => layer.sink(),
+        match &self.0 {
+            Picture::Subsurface(picture) => picture.sink(),
+            Picture::Widget(picture) => picture.sink(),
         }
     }
 
-    /// Where the page has its hole now; `None` takes the video away while the page shows something else. The picture
-    /// fills it, so the page gives the hole the video's proportions.
+    /// Where the page has its hole now; `None` takes the video away while the page shows something else. The picture is
+    /// as large as it can be in there with its own proportions; the rest of the hole is black.
     pub fn set_rect(&self, hole: Option<Rect>) {
-        match &self.layer {
-            Layer::Subsurface(layer) => layer.set_rect(hole),
-            Layer::Widget(layer) => layer.set_rect(hole),
+        let hole = hole.filter(|hole| !hole.is_empty());
+        match &self.0 {
+            Picture::Subsurface(picture) => picture.set_rect(hole),
+            Picture::Widget(picture) => picture.set_rect(hole),
         }
-        self.window.queue_draw();
     }
 
     pub fn stats(&self) -> LayerStats {
-        match &self.layer {
-            Layer::Subsurface(layer) => layer.stats(),
-            Layer::Widget(layer) => layer.stats(),
+        match &self.0 {
+            Picture::Subsurface(picture) => picture.stats(),
+            Picture::Widget(picture) => picture.stats(),
         }
     }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Has a widget drawn again, asked from any thread. One redraw waits for the main thread, however often it is asked.
+struct Redraw {
+    widget: glib::SendWeakRef<gtk::Widget>,
+    queued: AtomicBool,
+}
+
+impl Redraw {
+    fn of(widget: &impl IsA<gtk::Widget>) -> Arc<Self> {
+        let widget = glib::SendWeakRef::from(widget.upcast_ref::<gtk::Widget>().downgrade());
+        Arc::new(Self { widget, queued: AtomicBool::new(false) })
+    }
+
+    fn queue(self: &Arc<Self>) {
+        if self.queued.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let this = self.clone();
+        glib::MainContext::default().invoke_with_priority(glib::Priority::HIGH, move || {
+            this.queued.store(false, Ordering::Release);
+            if let Some(widget) = this.widget.upgrade() {
+                widget.queue_draw();
+            }
+        });
+    }
 }
 
 /// The newest picture, for a window that has to show it again.

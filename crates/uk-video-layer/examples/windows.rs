@@ -2,12 +2,12 @@
 //! It makes no sound and closes by itself.
 //!
 //!     cargo run --release -p uk-video-layer --example windows -- [--layer subsurface|cairo|gl] [--windows 3]
-//!         [--seconds 6] [--fps 30] [--fullscreen] [--steps]
+//!         [--seconds 6] [--fps 30] [--fullscreen] [--steps] [--two]
 //!
 //! What to see: a red, a green and a blue stripe with a white bar that wanders, sharp text of the page over it, and a
 //! button that counts clicks. `--steps` resizes the first window, takes the video away and brings it back, hides and
 //! shows the window. The last lines say what became of the pictures. With `--fullscreen` each window goes to a monitor
-//! of its own.
+//! of its own. `--two`: a second, square hole in the upper right corner with the same picture, over the first.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -29,7 +29,7 @@ mod linux {
     use std::time::{Duration, Instant};
 
     use gtk::{glib, prelude::*};
-    use uk_video_layer::{Frame, LayerKind, Rect, SharedMemory, VideoLayer, VideoSink};
+    use uk_video_layer::{Frame, LayerKind, Rect, SharedMemory, VideoLayer, VideoPicture, VideoSink};
     use webkit2gtk::{WebView, WebViewExt};
 
     const WIDTH: usize = 1280;
@@ -115,10 +115,12 @@ mod linux {
         html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font: 15px system-ui; color: #eef }
         #hole { position: absolute; inset: 0; margin: auto; aspect-ratio: 16/9; max-width: 100%; max-height: 100% }
         .main #hole { inset: 48px 24px 24px 220px; box-shadow: 0 0 0 4000px #14171f }
+        #second { position: absolute; top: 12px; right: 12px; width: 200px; height: 200px; display: none }
+        .two #second { display: block; outline: 2px solid #fff }
         p { position: absolute; left: 12px; top: 2px; background: #000a; border-radius: 8px; padding: 4px 10px }
         button { position: absolute; right: 16px; bottom: 16px; font: 600 16px system-ui; color: #fff; background: #3b6cff;
                  border: 0; border-radius: 10px; padding: 12px 20px }
-        </style><body class="CLASS"><div id="hole"></div><p>Zażółć gęślą jaźń. 0123456789</p><button>0</button><script>
+        </style><body class="CLASS"><div id="hole"></div><div id="second"></div><p>Zażółć gęślą jaźń. 0123456789</p><button>0</button><script>
         let clicks = 0
         const hole = document.querySelector("#hole"), button = document.querySelector("button")
         const tell = () => {
@@ -136,9 +138,10 @@ mod linux {
         hole: RefCell<Option<Rect>>,
         clicks: RefCell<String>,
         layer: RefCell<Option<VideoLayer>>,
+        pictures: RefCell<Vec<VideoPicture>>,
     }
 
-    fn open(app: &gtk::Application, index: usize, fullscreen: bool, setting: Option<LayerKind>) -> Rc<Shown> {
+    fn open(app: &gtk::Application, index: usize, fullscreen: bool, two: bool, setting: Option<LayerKind>) -> Rc<Shown> {
         let window = gtk::ApplicationWindow::new(app);
         window.set_title(&format!("uk-video-layer {index}"));
         window.set_default_size(if index == 0 { 1100 } else { 800 }, if index == 0 { 700 } else { 450 });
@@ -151,10 +154,19 @@ mod linux {
         content.pack_start(&view, true, true, 0);
         window.add(&content);
 
-        let shown = Rc::new(Shown { window, hole: RefCell::default(), clicks: RefCell::default(), layer: RefCell::default() });
+        let shown = Rc::new(Shown {
+            window,
+            hole: RefCell::default(),
+            clicks: RefCell::default(),
+            layer: RefCell::default(),
+            pictures: RefCell::default(),
+        });
         let layer = VideoLayer::attach(&shown.window, view.upcast_ref(), setting);
         match layer {
-            Ok(layer) => drop(shown.layer.replace(Some(layer))),
+            Ok(layer) => {
+                shown.pictures.replace((0..if two { 2 } else { 1 }).map(|_| layer.picture()).collect());
+                shown.layer.replace(Some(layer));
+            }
             Err(error) => println!("window {index}: {error}"),
         }
         let told = shown.clone();
@@ -169,7 +181,8 @@ mod linux {
                 told.set_rect(hole);
             }
         });
-        view.load_html(&PAGE.replace("CLASS", if index == 0 && !fullscreen { "main" } else { "" }), None);
+        let class = [if index == 0 && !fullscreen { "main" } else { "" }, if two { "two" } else { "" }].join(" ");
+        view.load_html(&PAGE.replace("CLASS", &class), None);
         if fullscreen && let Some(screen) = gtk::gdk::Screen::default() {
             // X11 takes the monitor the window is on.
             if let Some(monitor) = shown.window.display().monitor(index as i32) {
@@ -183,8 +196,13 @@ mod linux {
 
     impl Shown {
         fn set_rect(&self, hole: Option<Rect>) {
-            if let Some(layer) = &*self.layer.borrow() {
-                layer.set_rect(hole);
+            let pictures = self.pictures.borrow();
+            if let Some(first) = pictures.first() {
+                first.set_rect(hole);
+            }
+            if let Some(second) = pictures.get(1) {
+                let x = self.window.child().map_or(0, |view| view.allocated_width()) - 212;
+                second.set_rect(hole.map(|_| Rect { x, y: 12, width: 200, height: 200 }));
             }
         }
     }
@@ -201,13 +219,15 @@ mod linux {
         let setting = value("--layer").and_then(|name| name.parse().ok());
         let (count, seconds, fps) =
             (number("--windows", 1.0) as usize, number("--seconds", 6.0).min(60.0), number("--fps", 30.0));
-        let (fullscreen, steps) = (has("--fullscreen"), has("--steps"));
+        let (fullscreen, steps, two) = (has("--fullscreen"), has("--steps"), has("--two"));
 
         let app = gtk::Application::new(None, gtk::gio::ApplicationFlags::NON_UNIQUE);
         app.connect_activate(move |app| {
-            let windows: Vec<_> = (0..count).map(|index| open(app, index, fullscreen, setting)).collect();
-            let sinks: Vec<VideoSink> =
-                windows.iter().filter_map(|window| window.layer.borrow().as_ref().map(VideoLayer::sink)).collect();
+            let windows: Vec<_> = (0..count).map(|index| open(app, index, fullscreen, two, setting)).collect();
+            let sinks: Vec<VideoSink> = windows
+                .iter()
+                .flat_map(|window| window.pictures.borrow().iter().map(VideoPicture::sink).collect::<Vec<_>>())
+                .collect();
             let pool = Arc::new(Pool::new());
             let running = Arc::new(AtomicBool::new(true));
             let without_slot = Arc::new(Mutex::new(0));
@@ -255,7 +275,10 @@ mod linux {
                 for (index, window) in windows.iter().enumerate() {
                     let clicks = window.clicks.borrow();
                     match window.layer.take() {
-                        Some(layer) => println!("window {index}: {} {:?}, {clicks} clicks", layer.kind(), layer.stats()),
+                        Some(layer) => {
+                            let stats: Vec<_> = window.pictures.take().iter().map(VideoPicture::stats).collect();
+                            println!("window {index}: {} {stats:?}, {clicks} clicks", layer.kind());
+                        }
                         None => println!("window {index}: no layer any more, {clicks} clicks"),
                     }
                 }

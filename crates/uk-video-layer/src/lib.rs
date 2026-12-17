@@ -1,11 +1,12 @@
 //! The song's video below a window's transparent web view.
 //!
 //! The page leaves a hole (a transparent area) and says where it is; the layer shows the picture there. The web view
-//! keeps the mouse and the keyboard, and nothing of it is repainted for a new frame.
+//! keeps the mouse and the keyboard, and nothing of it is repainted for a new frame. A window can have several holes with
+//! a picture of its own in each.
 //!
 //! ```text
-//! main thread    VideoLayer::attach(window, web view, setting)   set_rect(hole)   drop
-//! mpv's thread   layer.sink().show(frame)   clear()
+//! main thread    VideoLayer::attach(window, web view, setting)   layer.picture()   picture.set_rect(hole)   drop
+//! mpv's thread   picture.sink().show(frame)   clear()
 //! ```
 //!
 //! | System | Layer | Otherwise |
@@ -23,12 +24,12 @@ use std::sync::Arc;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::VideoLayer;
+pub use linux::{VideoLayer, VideoPicture};
 
 #[cfg(not(target_os = "linux"))]
 mod missing;
 #[cfg(not(target_os = "linux"))]
-pub use missing::VideoLayer;
+pub use missing::{VideoLayer, VideoPicture};
 
 /// One picture: 32 bits a pixel, blue first, the fourth byte unused, top row first. Nobody writes to it while an `Arc`
 /// of it exists.
@@ -61,6 +62,27 @@ pub struct Rect {
     pub y: i32,
     pub width: i32,
     pub height: i32,
+}
+
+impl Rect {
+    /// The largest place in here with the proportions of a picture of this size, in the middle.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    fn fit(self, (width, height): (usize, usize)) -> Self {
+        let (width, height) = (width.max(1) as f64, height.max(1) as f64);
+        let scale = (f64::from(self.width) / width).min(f64::from(self.height) / height);
+        // The odd pixel of rounding must not become a black line.
+        let side = |length: f64, room: i32| {
+            let length = (length * scale).round() as i32;
+            if room - length <= 1 { room } else { length.max(1) }
+        };
+        let (width, height) = (side(width, self.width), side(height, self.height));
+        Self { x: self.x + (self.width - width) / 2, y: self.y + (self.height - height) / 2, width, height }
+    }
+
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    fn is_empty(self) -> bool {
+        self.width <= 0 || self.height <= 0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,8 +125,8 @@ impl fmt::Display for LayerError {
 
 impl std::error::Error for LayerError {}
 
-/// Where the pictures go in, from any thread. Clones are the same layer; after the [`VideoLayer`] is gone they do
-/// nothing.
+/// Where the frames go in, from any thread. Clones are the same picture; after the [`VideoPicture`] or the
+/// [`VideoLayer`] is gone they do nothing.
 #[derive(Clone)]
 pub struct VideoSink(Arc<dyn Target>);
 
@@ -137,6 +159,17 @@ pub struct LayerStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_picture_keeps_its_proportions() {
+        let hole = Rect { x: 10, y: 20, width: 1920, height: 1080 };
+        assert_eq!(hole.fit((1280, 720)), hole);
+        assert_eq!(hole.fit((640, 480)), Rect { x: 250, y: 20, width: 1440, height: 1080 });
+        assert_eq!(hole.fit((1920, 800)), Rect { x: 10, y: 160, width: 1920, height: 800 });
+        // 854×480 is not quite 16:9
+        assert_eq!(hole.fit((854, 480)), hole);
+        assert_eq!(Rect { width: 3, height: 900, ..hole }.fit((1920, 1080)), Rect { x: 10, y: 469, width: 3, height: 2 });
+    }
 
     #[test]
     fn the_setting_reads_what_it_wrote() {

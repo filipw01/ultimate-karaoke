@@ -41,10 +41,11 @@ let music = Music::start(&media, &playback, settings.background_music, is_measur
 
 ```rust
 let layer = VideoLayer::attach(&window, &webview, None)?;      // on the main thread
-let pass = playback.show_on(layer.sink());                     // or playback.preview().show_on(…)
+let picture = layer.picture();                                 // one for each hole of the page
+let pass = playback.show_on(picture.sink());                   // or playback.preview().show_on(…)
 ```
 
-One pass per window, for all songs. Drop it before the layer. A window that opens in mid-song gets the last picture at once.
+One pass per hole, for all songs. Drop it before the layer. A window that opens in mid-song gets the last picture at once.
 The stage's message says `hasVideo` from the first picture on; until then, and for songs without a video, the page draws
 `view().backdrop` (its background, else its cover).
 
