@@ -216,7 +216,9 @@ ultimate_karaoke/
 │   ├── uk-store/                 ← Infrastructure: SQLite, settings documents, scanner, watcher, backup
 │   ├── uk-usdb/                  ← Infrastructure/Usdb
 │   ├── uk-songbook/              ← Infrastructure/Songbook: HTTP server + the two phone pages as they are
-│   └── uk-engine/                starts and supervises the Python engine
+│   ├── uk-engine/                starts and supervises the Python engine
+│   └── uk-app/                   orchestration without Tauri (← the non-visual half of DJ's App/Services):
+│                                   players and mics, the game session, playback, the editor's audio
 ├── packages/
 │   ├── chart/                    ← frontend/src/lib of the Creator Tool: ultrastar, duet, regrid, checks, tags
 │   ├── engine-client/            ← frontend/src/services/api.js, in TypeScript
@@ -234,7 +236,8 @@ ultimate_karaoke/
 ```
 
 The dependency rule of DJ's architecture stays: `uk-core` depends on nothing, the other crates depend on
-`uk-core` only, and only the app crate wires them together.
+`uk-core` only, and only the app wires them together. The app is `uk-app` (orchestration, testable without a
+window) and `apps/desktop/src-tauri` (windows, commands and events around it).
 
 ### 5.3 The Rust core
 
