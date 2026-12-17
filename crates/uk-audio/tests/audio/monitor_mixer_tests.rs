@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use uk_audio::dsp::SoftLimiter;
 use uk_audio::mics::MicPipeline;
 use uk_audio::monitor::MonitorMixer;
 use uk_core::players::MicChannelSide::Left;
@@ -38,6 +39,38 @@ fn resamples_mic_into_output_with_gain() {
     let rms = (out.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / out.len() as f64).sqrt();
     assert!((0.12..=0.22).contains(&rms), "{rms}"); // 0.5 amplitude × 0.5 gain: a sine's RMS is 0.177
     assert_eq!(out[0], out[1], "the stereo pair gets the same signal");
+}
+
+/// The left channel of 4096 frames with these mics, all at one MIX.
+fn play(mix: f64, amplitudes: &[f64]) -> Vec<f32> {
+    let backend = backend(48000.0);
+    let mics: Vec<MicPipeline> = (1..).zip(amplitudes).map(|(id, _)| pipeline(id, Left, 48000.0)).collect();
+    let inputs: Vec<_> = mics.iter().map(|m| m.input().clone()).collect();
+    mics.iter().zip(amplitudes).for_each(|(mic, amplitude)| feed(mic, 440.0, *amplitude, 48000));
+    let mut mixer = MonitorMixer::new(backend.clone());
+    mixer.start("out", 0, &inputs);
+    inputs.iter().for_each(|i| mixer.set_gain(i.player_id(), mix));
+    mixer.open_if_audible();
+    backend.pull(4096, 2).into_iter().step_by(2).collect()
+}
+
+#[test]
+fn a_mix_above_a_hundred_percent_makes_a_quiet_mic_louder() {
+    let top = play(10.0, &[0.03]).into_iter().fold(0.0, f32::max);
+    assert!((0.28..=0.31).contains(&top), "{top}"); // 0.03 × +20 dB
+}
+
+#[test]
+fn shouting_or_several_mics_stay_below_the_ceiling() {
+    for (mix, amplitudes) in [(31.6, &[0.5][..]), (1.0, &[0.9, 0.9])] {
+        let played = play(mix, amplitudes);
+        let top = played.iter().fold(0.0, |top: f32, v| top.max(v.abs()));
+        assert!((SoftLimiter::KNEE..=SoftLimiter::CEILING + 1e-6).contains(&top), "{top}");
+        // Turned down, not clipped: a sine is within 1 % of its top for 9 % of the time, a clipped one for most of it.
+        let settled = &played[500..];
+        let at_the_top = settled.iter().filter(|v| v.abs() > 0.99 * top).count() as f64 / settled.len() as f64;
+        assert!(at_the_top <= 0.15, "{at_the_top}");
+    }
 }
 
 /// Regression in DJ (song replay): the monitor opened 2 ms after the mics, before its lead existed.

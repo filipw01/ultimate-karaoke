@@ -1,12 +1,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
-use crate::dsp::SampleRing;
+use uk_core::players::mix_scale;
+
+use crate::dsp::{SampleRing, SoftLimiter};
 use crate::mics::MicInput;
 use crate::{AudioBackend, AudioDevice, AudioLine, OutputCallback, OutputOptions};
 
 /// The players' gated mics on one stereo pair of the game's output, so the singers hear themselves. Mics and output may
-/// run at different rates; a linear resampler bridges them.
+/// run at different rates; a linear resampler bridges them. A limiter on their sum keeps shouting, feedback and a mix turned
+/// far up from blasting or clipping.
 ///
 /// The output opens once a mic is audible ([`open_if_audible`](Self::open_if_audible)), because most evenings none is.
 pub struct MonitorMixer {
@@ -92,9 +95,9 @@ impl MonitorMixer {
         }
     }
 
-    /// 0–1: the mix only turns a mic down. Making it louder is the input gain's job.
+    /// The MIX factor, 0 to [`mix_scale::max_gain`].
     pub fn set_gain(&self, player_id: i32, gain: f64) {
-        self.each(player_id, |c| c.gain.store((gain as f32).clamp(0.0, 1.0).to_bits(), Relaxed));
+        self.each(player_id, |c| c.gain.store((gain.clamp(0.0, mix_scale::max_gain()) as f32).to_bits(), Relaxed));
     }
 
     pub fn set_muted(&self, player_id: i32, muted: bool) {
@@ -128,20 +131,21 @@ impl MonitorMixer {
 impl Target {
     fn callback(&self, output_rate: f64) -> OutputCallback {
         let mut sources: Vec<Source> = self.mics.iter().map(|m| Source::new(m, m.input.sample_rate_hz() / output_rate)).collect();
+        let mut limiter = SoftLimiter::new(output_rate);
         let pair = self.channel_offset..self.channel_offset + 2;
         Box::new(move |interleaved, frames, channels, _| {
             for source in &mut sources {
                 source.track(frames);
-                let gain = source.controls.gain();
-                if gain <= 0.0 {
+                source.heard = source.controls.gain();
+                if source.heard <= 0.0 {
                     source.skip(frames);
-                    continue;
                 }
-                for frame in interleaved.chunks_exact_mut(channels) {
-                    let sample = source.next() * gain;
-                    if let Some(pair) = frame.get_mut(pair.clone()) {
-                        pair.iter_mut().for_each(|s| *s += sample);
-                    }
+            }
+            for frame in interleaved.chunks_exact_mut(channels) {
+                let heard = sources.iter_mut().filter(|s| s.heard > 0.0);
+                let sample = limiter.process(heard.map(|s| s.next() * s.heard).sum());
+                if let Some(pair) = frame.get_mut(pair.clone()) {
+                    pair.iter_mut().for_each(|s| *s += sample);
                 }
             }
         })
@@ -155,6 +159,8 @@ impl Target {
 struct Source {
     input: Arc<MicInput>,
     controls: Arc<Controls>,
+    /// The gain of this output block. 0: not heard.
+    heard: f32,
     /// Input samples per output sample: nominal, and changed to hold the lead.
     ratio: f64,
     step: f64,
@@ -190,6 +196,7 @@ impl Source {
         Self {
             input: mic.input.clone(),
             controls: mic.controls.clone(),
+            heard: 0.0,
             ratio,
             step: ratio,
             position: -1.0,

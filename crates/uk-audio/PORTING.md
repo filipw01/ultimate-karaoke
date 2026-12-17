@@ -19,7 +19,7 @@ hardware, silent or nearly so, half a minute in all:
 | `PortAudio/PortAudioBackend.cs` | `port_audio/backend.rs` (devices, opening), `stream.rs` (callback), `names.rs` (sinks, ids), `ffi.rs` (declarations; PortAudioSharp there) |
 | `PortAudio/AlsaCaptureCards.cs` (DJ's 0a3a20b) | `port_audio/capture_cards.rs`: which microphones the kernel has, read while streams are open |
 | `PortAudio/DeviceWatchdog.cs` | `port_audio/watchdog.rs` |
-| `Dsp/SampleRing.cs`, `Dsp/YinDetector.cs` | `dsp/sample_ring.rs`, `dsp/yin_detector.rs` |
+| `Dsp/SampleRing.cs`, `Dsp/YinDetector.cs`, `Dsp/SoftLimiter.cs` | `dsp/sample_ring.rs`, `dsp/yin_detector.rs`, `dsp/soft_limiter.rs` |
 | `Mics/MicPipeline.cs` | `mics/mic_input.rs` (the callback's half), `mics/mic_pipeline.rs` (the analysis) |
 | `Mics/MicEngine.cs` | `mics/mic_engine.rs` |
 | `Monitor/MonitorMixer.cs`, `SyncClicks.cs`, `LatencyTest.cs` | `monitor/` |
@@ -36,7 +36,8 @@ hardware, silent or nearly so, half a minute in all:
 |---|---|--:|--:|
 | `DeviceWatchdogTests.cs` (7) | `device_watchdog_tests.rs` | 7 | 0 |
 | `DspTests.cs` (13) | `dsp_tests.rs` | 13 | 0 |
-| `MonitorMixerTests.cs` (10) | `monitor_mixer_tests.rs` | 10 | 1 |
+| `MonitorMixerTests.cs` (12, with DJ's c2d43ac) | `monitor_mixer_tests.rs` | 12 | 1 |
+| `SoftLimiterTests.cs` (3, the same) | `soft_limiter_tests.rs` | 3 | 0 |
 | `SoundServerSinkTests.cs` (5) | `sound_server_sink_tests.rs` | 5 | 3 |
 | `AlsaCaptureCardsTests.cs` (3) | `capture_cards_tests.rs` | 3 | 3 |
 | `MicEngineTests.cs` (4) | `mic_engine_tests.rs`; its `MarkLost` is ours from the watch's side | 3 | 9 |

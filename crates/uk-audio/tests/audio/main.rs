@@ -14,6 +14,7 @@ mod monitor_mixer_tests;
 mod realtime_tests;
 mod recorder_tests;
 mod score_determinism_tests;
+mod soft_limiter_tests;
 mod sound_server_sink_tests;
 mod support;
 mod sync_clicks_tests;
