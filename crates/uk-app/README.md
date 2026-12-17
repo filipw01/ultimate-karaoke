@@ -62,7 +62,7 @@ field names of the page. Errors are texts for the user in their language.
 | `Meters(Vec<Meter>)` | To the page, 20 a second while a microphone is open. Best through a channel, and only while a panel with meters is open |
 | `PlayersChanged` | Computes who sings again and calls `stage.set_singers`; emits the party |
 | `StageChanged` | Emits `stage.view()` (`StageView`: plain Rust with `uk-core`'s enums, for the party's message). On `Score`, marks the song as sung |
-| `Notice(Notice)` | Shows it. `Info` or `Warning`, title, detail |
+| `Notice(Notice)` | Shows it. `Info` or `Warning`, title, detail, and `action` when a button can do something about it (`Calibrate`: to the Audio Input panel) |
 
 ## Commands for the DJ's panels
 

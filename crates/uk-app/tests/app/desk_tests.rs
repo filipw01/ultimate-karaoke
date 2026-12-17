@@ -5,7 +5,7 @@ use std::time::Duration;
 use tempfile::TempDir;
 use uk_app::desk::{AudioDesk, DeskEvent, Mic, QuietMicHint, Side};
 use uk_app::ports::{Channel, Microphones};
-use uk_app::{Notice, NoticeKind};
+use uk_app::{Notice, NoticeAction, NoticeKind};
 use uk_audio::InputAccess;
 use uk_audio::monitor::LatencyTest;
 use uk_core::game::Difficulty;
@@ -265,6 +265,7 @@ fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_bac
     let gone = next_notices(&setup);
     assert_eq!((1, NoticeKind::Warning, "Microphone disconnected"), (gone.len(), gone[0].kind, gone[0].title.as_str()));
     assert_eq!(format!("{WHO} — stays assigned and connects again by itself when it is back."), gone[0].detail);
+    assert_eq!(None, gone[0].action, "nothing to do about it");
     assert!(setup.saved()[..2].iter().all(|p| p.mic.is_some()));
     let player = &setup.desk.view().input.players[0];
     assert!(player.open && player.mic.is_some());
@@ -364,6 +365,7 @@ fn another_speaker_asks_for_calibration() {
     let notices = setup.notices();
     assert_eq!((NoticeKind::Warning, "Mics not calibrated for JBL"), (notices[0].kind, notices[0].title.as_str()));
     assert!(notices[0].detail.starts_with("Player 1, Player 2 —"), "{}", notices[0].detail);
+    assert_eq!(Some(NoticeAction::Calibrate), notices[0].action);
     assert_eq!(["JBL", "SingStar"], setup.room.open()[..], "the test is heard there now");
     assert_eq!("pipewire/JBL", setup.boxes.plays(Channel::Game).unwrap().mpv_device_id);
     assert_eq!("pipewire/JBL", OutputsDocument::load(&setup.store()).game.mpv_device_id);

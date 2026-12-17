@@ -27,7 +27,7 @@ use uk_store::documents::{AppDocument, Document, OutputsDocument, PlayersDocumen
 
 use crate::outputs::{News, Outputs};
 use crate::ports::{Channel, Microphones, Speakers};
-use crate::{Answer, Listener, Notice, lock};
+use crate::{Answer, Listener, Notice, NoticeAction, lock};
 
 use dj_mic::DjMic;
 pub use view::{
@@ -899,7 +899,7 @@ impl State {
             "{0} — scoring uses an estimate until calibrated.",
             &[who.join(", ").into()],
         );
-        self.tell(Notice::warning(title, detail));
+        self.tell(Notice::warning(title, detail).with_action(NoticeAction::Calibrate));
     }
 
     // ── Test sync ───────────────────────────────────────────────────────

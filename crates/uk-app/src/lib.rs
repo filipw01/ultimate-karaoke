@@ -27,7 +27,7 @@ mod show;
 pub mod songbook;
 pub mod stage;
 
-pub use notice::{Notice, NoticeKind};
+pub use notice::{Notice, NoticeAction, NoticeKind};
 pub use show::{Event, Parts, Show};
 pub use stage::Sung;
 
