@@ -1,0 +1,125 @@
+/**
+ * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
+ * microphone: first on the displays, then over this window in single-screen mode. The tool has made the silent output and the
+ * microphone that hears it.
+ */
+import { commands } from "../bindings";
+import { expect, frame, press, round, sleep, summary, until } from "../check-tools";
+import { rows, scanning } from "../library/state";
+import { audio } from "../sound/audio";
+import { card, loadPreview } from "../sound/player";
+import { askDisplays } from "./check";
+import { displays } from "./state";
+
+/** The tool takes a picture of all screens. */
+async function shot(name: string) {
+  await commands.checkReport(`step-${name}`, "{}");
+  await sleep(900);
+}
+
+async function measured(seconds: number) {
+  const before = await commands.videoStats();
+  const gaps: number[] = [];
+  const start = await frame();
+  let last = start;
+  while (last - start < seconds * 1000) {
+    const now = await frame();
+    gaps.push(now - last);
+    last = now;
+  }
+  const after = await commands.videoStats();
+  return {
+    djWindow: { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps) },
+    displays: await askDisplays(seconds),
+    video: after.map(({ window, source, received, shown, discarded }) => {
+      const was = before.find((it) => it.window === window && it.source === source);
+      return `${window} ${source}: ${shown - (was?.shown ?? 0)} of ${received - (was?.received ?? 0)} pictures shown, ${discarded - (was?.discarded ?? 0)} discarded`;
+    }),
+  };
+}
+
+const state = () => card()?.state;
+
+export async function songSteps(report: Record<string, unknown>) {
+  await until("a song is there", () => rows().length > 0 && !scanning(), 30_000);
+  await until("the sound is there", () => audio() !== undefined && card() !== undefined, 20_000);
+  const song = rows()[0]!;
+  const output = audio()!.output.game.key;
+  // Anything else could be heard
+  if (!output.includes("uk_check")) throw new Error(`the game plays on ${output}`);
+  const mic = audio()!.input.players[0]!.micOptions.find(({ label, mic }) => `${label} ${mic.deviceId}`.includes("uk_check_mic"));
+  if (!mic) throw new Error(`no uk_check_mic in ${JSON.stringify(audio()!.input.players[0]!.micOptions)}`);
+  await commands.setMic(1, mic.mic);
+  // It hears the output: in the speakers it would hear itself
+  await commands.setMixMuted(1, true);
+  await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic);
+
+  // --- The preview, in this window ---
+  await loadPreview(song.id);
+  await until("the preview shows its video", () => !!document.querySelector(".right-panel .ukd-video"), 15_000);
+  await sleep(500);
+  report.preview = await measured(3);
+  await shot("1-preview");
+  await commands.closePreview();
+
+  // --- On the displays ---
+  await commands.openDisplay("Beamer1");
+  await commands.openDisplay("Beamer2");
+  await until("both displays are fullscreen", () => !!displays()?.displays.every((display) => display.isFullscreen));
+  await commands.assignPlayer(1, "Beamer1");
+  const start = performance.now();
+  report.load = await commands.loadSong({ Library: song.id }, true);
+  report.loadMs = round(performance.now() - start);
+  await until("it is loaded", () => state() === "Loaded");
+  await commands.transport("GetReady");
+  await until("get ready", () => state() === "Preview");
+  await sleep(700);
+  await shot("2-get-ready");
+  await commands.transport("Play");
+  await until("the countdown", () => state() === "Countdown");
+  await shot("3-countdown");
+  await until("it plays", () => state() === "Playing");
+  await until("the card shows the video", () => !!document.querySelector(".ukd-player .ukd-video"), 5000);
+  await sleep(2500);
+  await shot("4-playing");
+  report.playing = await measured(5);
+  await commands.transport("Pause");
+  await until("it pauses", () => state() === "Paused");
+  await shot("5-paused");
+  await commands.transport("Resume");
+  await until("it goes on", () => state() === "Playing");
+  await until("the scores", () => state() === "Score", 30_000);
+  await sleep(4500);
+  await shot("6-scores");
+  report.scores = await askDisplays(1);
+  expect("somebody sang", report.scores instanceof Array && !JSON.stringify(report.scores).includes(": 0 of"));
+
+  // --- Over this window ---
+  await commands.setSingleScreenMode("On");
+  await until("one screen for all", () => !!displays()?.isSingleScreen && displays()!.displays.every((display) => !display.isOpen));
+  await commands.transport("Play");
+  await until("the game fills this window", () => !!document.querySelector(".game-layer canvas"));
+  await until("it plays again", () => state() === "Playing", 15_000);
+  await sleep(2500);
+  await shot("7-single-screen");
+  report.singleScreen = await measured(4);
+  press(" ");
+  await until("Space pauses", () => state() === "Paused");
+  press(" ");
+  await until("Space goes on", () => state() === "Playing");
+  const gain = audio()!.output.game.gain;
+  press("ArrowDown");
+  await until("↓ turns it down", () => audio()!.output.game.gain < gain);
+  const at = card()!.position!.clockSec;
+  press("ArrowRight");
+  await until("→ skips", () => (card()!.position?.clockSec ?? 0) > at + 5 || state() === "Score");
+  if (state() === "Playing") press("Escape");
+  await until("Esc shows the scores", () => state() === "Score");
+  await sleep(4500);
+  await shot("8-single-screen-scores");
+  press("Escape");
+  await until("Esc goes back to the DJ", () => !document.querySelector(".game-layer"));
+  await sleep(300);
+  await shot("9-back");
+  expect("the video is gone from the window", (await commands.videoStats()).every(({ window }) => window === "main"));
+}

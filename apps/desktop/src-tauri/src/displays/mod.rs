@@ -1,5 +1,6 @@
 //! The singers' displays: their windows, who is on which, and the game over the DJ's window when there is only one screen.
 //!
+//! - [`awake`]: the screens do not go dark during a party.
 //! - [`rules`]: what happens when, without windows.
 //! - [`windows`]: the windows, and the video below their pages.
 //! - Here: one thread that asks the rules and moves the windows, and the messages to the pages.
@@ -7,6 +8,7 @@
 //! The rest of the app tells it what is new with [`stage_changed`], [`players_changed`] and [`song_changed`]; the stage's
 //! messages go through [`send`].
 
+mod awake;
 mod rules;
 mod windows;
 
@@ -14,16 +16,18 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_specta::Event;
 use uk_app::ports::Microphones;
 use uk_core::displays::{DisplayId as CoreDisplayId, SingleScreenMode as CoreSingleScreenMode};
-use uk_core::playback::PlaybackState;
+use uk_core::localization::text;
+use uk_core::playback::{PlaybackState, keep_screens_awake};
 use uk_core::screens::GameMessage;
-use uk_core::songs::{Song, SongPicture};
+use uk_core::songs::Song;
 use uk_store::DiskFiles;
 use uk_store::documents::{DisplaysDocument, Document};
 use uk_video_layer::Rect;
@@ -31,6 +35,7 @@ use uk_video_layer::Rect;
 use crate::commands::Answer;
 use crate::desktop::{Desktop, Notice, NoticeKind, lock};
 use crate::sound::sound;
+use awake::Awake;
 use rules::{BOTH, Do, Rules};
 use windows::DJ;
 pub use windows::VideoOf;
@@ -42,6 +47,9 @@ const LOOK_AT_MOST_EVERY: Duration = Duration::from_millis(100);
 /// Single-screen mode: the scores stay in front this long (they count up for about 4 s), unless a click or a key goes back
 /// earlier.
 const SCORES_IN_FRONT: Duration = Duration::from_secs(14);
+
+/// For the displays' pages, which read the texts again (`display.ts`).
+const LANGUAGE_CHANGED: &str = "language-changed";
 
 /// `uk-core`'s, for the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -105,6 +113,8 @@ pub struct DisplaysView {
     pub is_single_screen: bool,
     /// The game fills this window now.
     pub has_game_layer: bool,
+    /// The songbook's code fills every open display, or the DJ's window when there is none.
+    pub is_code_full_screen: bool,
     pub displays: Vec<DisplayView>,
 }
 
@@ -136,10 +146,7 @@ enum ToPage<'a> {
 #[serde(tag = "type", rename = "pictures", rename_all = "camelCase")]
 struct Pictures {
     song_id: Option<String>,
-    has_cover: bool,
     has_background: bool,
-    /// Of a song without a video of its own: the cover is YouTube's picture of it.
-    youtube_id: Option<String>,
 }
 
 /// The messages have no types for the page's side here: they are `@uk/game-view`'s.
@@ -164,7 +171,8 @@ enum Ask {
     PageReady(CoreDisplayId),
     PageGone(CoreDisplayId),
     Closed(CoreDisplayId),
-    Stage(PlaybackState),
+    Stage(PlaybackState, bool),
+    PartyActed,
     Players,
     BackToDj,
     Look,
@@ -196,13 +204,22 @@ pub fn start(app: &AppHandle, dj: &WebviewWindow) {
     let rules = Rules::new(document, screens);
     app.manage(Displays {
         asks: Mutex::new(ask),
-        view: Mutex::new(view(&rules, 0)),
+        view: Mutex::new(view(&rules, false, 0)),
         pages: Mutex::default(),
         pictures: Mutex::default(),
         placed: Mutex::default(),
     });
     windows::attach(app, dj, &[VideoOf::Preview, VideoOf::Game]);
-    let director = Director { app: app.clone(), rules, return_at: None, players: None, told: None };
+    let director = Director {
+        app: app.clone(),
+        rules,
+        return_at: None,
+        has_code: false,
+        awake: Awake::new(),
+        party_acted_at: Instant::now(),
+        players: None,
+        told: None,
+    };
     let body = move || director.run(asked);
     std::thread::Builder::new().name("displays".into()).spawn(body).expect("the system has a thread left");
 }
@@ -255,7 +272,15 @@ pub fn shows_video(app: &AppHandle, source: VideoOf) -> bool {
 /// `StageChanged`.
 pub fn stage_changed(app: &AppHandle) {
     if let (Some(displays), Ok(sound)) = (app.try_state::<Displays>(), sound(app)) {
-        displays.ask(Ask::Stage(sound.show.stage.view().state));
+        let stage = sound.show.stage.view();
+        displays.ask(Ask::Stage(stage.state, stage.code_full_screen));
+    }
+}
+
+/// The queue is another one, or a phone did something. With a single screen it stays awake for a while after that.
+pub fn party_acted(app: &AppHandle) {
+    if let Some(displays) = app.try_state::<Displays>() {
+        displays.ask(Ask::PartyActed);
     }
 }
 
@@ -264,6 +289,16 @@ pub fn players_changed(app: &AppHandle) {
     if let Some(displays) = app.try_state::<Displays>() {
         displays.ask(Ask::Players);
     }
+}
+
+/// The texts are in another language now.
+pub fn language_changed(app: &AppHandle) {
+    for id in BOTH {
+        if let Some(window) = windows::window(app, id) {
+            let _ = window.set_title(&windows::title(id));
+        }
+    }
+    let _ = app.emit(LANGUAGE_CHANGED, ());
 }
 
 /// `PlaybackEvent::Changed`: another song may be on stage, with other pictures.
@@ -283,27 +318,14 @@ pub fn song_changed(app: &AppHandle) {
 
 /// Answers `picture://localhost/stage/background`. The covers come by the song.
 pub fn serve_background(app: &AppHandle) -> tauri::http::Response<Vec<u8>> {
-    let path = sound(app).ok().and_then(|sound| sound.playback.song()).and_then(|song| song.background_path);
-    let bytes = path.and_then(|path| std::fs::read(path).ok());
-    let status = if bytes.is_some() { 200 } else { 404 };
-    let answer = tauri::http::Response::builder().status(status).header("Content-Type", "image/jpeg");
-    answer.body(bytes.unwrap_or_default()).expect("a fixed answer is valid")
+    crate::details::serve_file(sound(app).ok().and_then(|sound| sound.playback.song()).and_then(|song| song.background_path))
 }
 
 impl Pictures {
     fn of(song: &Song) -> Self {
         use uk_core::songs::FileExistence;
-        let is_there = |path: &Option<String>| path.as_ref().is_some_and(|path| DiskFiles.exists(path));
-        let youtube_id = SongPicture::candidates(song).into_iter().find_map(|picture| match picture {
-            SongPicture::YouTubeThumbnail(id) => Some(id),
-            SongPicture::File(_) => None,
-        });
-        Self {
-            song_id: Some(song.id.clone()),
-            has_cover: is_there(&song.cover_path),
-            has_background: is_there(&song.background_path),
-            youtube_id,
-        }
+        let has_background = song.background_path.as_ref().is_some_and(|path| DiskFiles.exists(path));
+        Self { song_id: Some(song.id.clone()), has_background }
     }
 }
 
@@ -326,6 +348,10 @@ struct Director {
     rules: Rules,
     /// When the scores have been in front for long enough.
     return_at: Option<Instant>,
+    /// The songbook's code fills the displays.
+    has_code: bool,
+    awake: Awake,
+    party_acted_at: Instant,
     /// What the stage was told last.
     players: Option<(bool, Placed)>,
     told: Option<DisplaysView>,
@@ -394,7 +420,17 @@ impl Director {
                 self.forget(id);
                 vec![]
             }
-            Ask::Stage(state) => self.rules.state_changed(state),
+            Ask::Stage(state, has_code) => {
+                self.has_code = has_code;
+                if state != self.rules.state() {
+                    self.party_acted_at = Instant::now();
+                }
+                self.rules.state_changed(state)
+            }
+            Ask::PartyActed => {
+                self.party_acted_at = Instant::now();
+                vec![]
+            }
             Ask::Players => {
                 if let Ok(sound) = sound(&self.app) {
                     let with_mic: Vec<i32> = sound.show.desk.players().iter().filter(|p| p.mic.is_some()).map(|p| p.id).collect();
@@ -478,8 +514,16 @@ impl Director {
         }
     }
 
+    fn keep_awake(&mut self) {
+        let has_screen = self.rules.has_game_layer() || BOTH.into_iter().any(|id| self.rules.is_open(id));
+        let since = TimeDelta::from_std(self.party_acted_at.elapsed()).unwrap_or(TimeDelta::MAX);
+        let on = keep_screens_awake(self.rules.state(), has_screen, self.rules.is_single(), since);
+        self.awake.set(on, || text::get("screen.awake_reason", "Karaoke in progress"));
+    }
+
     /// Saves, and says to the stage and to the page, what is new.
     fn tell(&mut self) {
+        self.keep_awake();
         let displays = self.app.state::<Displays>();
         let players = (self.rules.is_single(), self.rules.players());
         if self.players.as_ref() != Some(&players) {
@@ -503,8 +547,8 @@ impl Director {
             log::warn!("The displays could not be saved: {e}");
         }
         let revision = self.told.as_ref().map_or(0, |told| told.revision);
-        if self.told.as_ref() != Some(&view(&self.rules, revision)) {
-            let now = view(&self.rules, revision + 1);
+        if self.told.as_ref() != Some(&view(&self.rules, self.has_code, revision)) {
+            let now = view(&self.rules, self.has_code, revision + 1);
             *lock(&displays.view) = now.clone();
             crate::desktop::send(&self.app, DisplaysChanged(now.clone()));
             self.told = Some(now);
@@ -512,13 +556,14 @@ impl Director {
     }
 }
 
-fn view(rules: &Rules, revision: u32) -> DisplaysView {
+fn view(rules: &Rules, is_code_full_screen: bool, revision: u32) -> DisplaysView {
     DisplaysView {
         revision,
         screen_count: rules.screen_count() as u32,
         single_screen_mode: rules.document().single_screen.into(),
         is_single_screen: rules.is_single(),
         has_game_layer: rules.has_game_layer(),
+        is_code_full_screen,
         displays: BOTH
             .map(|id| DisplayView {
                 id: id.into(),
@@ -570,6 +615,14 @@ pub fn assign_player(displays: State<Displays>, player_id: i32, display: Option<
 #[tauri::command]
 pub fn back_to_dj(displays: State<Displays>) {
     displays.ask(Ask::BackToDj);
+}
+
+/// The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins, with the
+/// songbook, and with the last display.
+#[tauri::command]
+pub async fn show_songbook_code(app: AppHandle, on: bool) -> Answer<()> {
+    sound(&app)?.show.stage.set_code_full_screen(on);
+    Ok(())
 }
 
 /// A page that shows the game is ready, also after a reload: from now on it gets everything. In the DJ's window that is

@@ -1,19 +1,18 @@
 /** The game on a canvas, as the core tells it. For a display's page and for the DJ's window in single-screen mode. */
-import { Channel, convertFileSrc } from "@tauri-apps/api/core";
+import { Channel } from "@tauri-apps/api/core";
 import {
   type GameMessage, type Picture, type Surroundings, blurPicture, codeClickAt, createPainter, createScreen, drawScreen, isMoving,
   receive, warmUp,
 } from "@uk/game-view";
 import { commands } from "../bindings";
-import { compareClocks, nowCoreSec } from "./clock";
+import { pictureOf } from "../library/picture";
+import { compareClocks, coreNowSec } from "../sound/clock";
 
 /** With `@uk/game-view`'s messages come the pictures of the song: what there is, and where. */
 interface PicturesMessage {
   readonly type: "pictures";
   readonly songId: string | null;
-  readonly hasCover: boolean;
   readonly hasBackground: boolean;
-  readonly youtubeId: string | null;
 }
 
 export interface Game {
@@ -23,8 +22,9 @@ export interface Game {
   /** Draws again: the texts are others. */
   changed(): void;
   stop(): void;
-  /** For a check. */
+  /** For a check, as what follows. */
   readonly frames: { at: number; cost: number }[];
+  readonly screen: ReturnType<typeof createScreen>;
 }
 
 const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null, background: null };
@@ -49,10 +49,10 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     waits = 0;
     if (isStopped) return;
     const at = performance.now();
-    drawScreen(painter, screen, around(), nowCoreSec());
+    drawScreen(painter, screen, around(), coreNowSec());
     frames.push({ at, cost: performance.now() - at });
     if (frames.length > REMEMBERED) frames.shift();
-    if (isMoving(screen, nowCoreSec())) changed();
+    if (isMoving(screen, coreNowSec())) changed();
   }
   const changed = () => {
     waits ||= requestAnimationFrame(draw);
@@ -62,12 +62,10 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     newest = message;
     pictures = NONE;
     changed();
-    const { songId, youtubeId } = message;
-    const cover = message.hasCover && songId ? convertFileSrc(songId, "picture")
-      : youtubeId ? `https://i.ytimg.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg` : null;
+    const { songId } = message;
     // The address is the same for every song
-    const background = message.hasBackground ? `${convertFileSrc("stage/background", "picture")}?${encodeURIComponent(songId ?? "")}` : null;
-    const [first, second] = await Promise.all([cover, background].map(loaded));
+    const background = message.hasBackground ? `${pictureOf("stage/background")}?${encodeURIComponent(songId ?? "")}` : null;
+    const [first, second] = await Promise.all([songId && pictureOf(songId), background].map(loaded));
     if (newest !== message) return;
     pictures = { logo: null, cover: first ?? null, blurred: first ? blurPicture(painter, first) : null, background: second ?? null };
     changed();
@@ -97,6 +95,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
 
   return {
     frames,
+    screen,
     changed,
     clickAt: (x, y) => codeClickAt(screen, canvas.clientWidth, canvas.clientHeight, x, y),
     isCodeOpen: () => screen.display.codeFullScreen ?? false,

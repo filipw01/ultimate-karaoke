@@ -131,6 +131,10 @@ impl Rules {
         self.is_single
     }
 
+    pub fn state(&self) -> PlaybackState {
+        self.state
+    }
+
     pub fn has_game_layer(&self) -> bool {
         self.game_layer
     }

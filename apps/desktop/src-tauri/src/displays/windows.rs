@@ -32,6 +32,10 @@ pub fn label(id: DisplayId) -> &'static str {
     }
 }
 
+pub fn title(id: DisplayId) -> String {
+    text::format("display.window_title", "Ultimate Karaoke — Display {0}", &[id.number().into()])
+}
+
 pub fn window(app: &AppHandle, id: DisplayId) -> Option<WebviewWindow> {
     app.get_webview_window(label(id))
 }
@@ -52,7 +56,7 @@ fn look_now(app: &AppHandle) -> Option<Look> {
     let main = dj.primary_monitor().ok().flatten();
     let is_same = |a: &tauri::Monitor, b: &tauri::Monitor| a.position() == b.position() && a.name() == b.name();
     let screens = monitors.iter().map(|monitor| Screen {
-        area: area(monitor),
+        area: ScreenArea { name: name_of(monitor, &monitors), ..area(monitor) },
         size: (monitor.size().width, monitor.size().height),
         is_main: main.as_ref().is_some_and(|main| is_same(main, monitor)),
     });
@@ -84,17 +88,24 @@ fn area(monitor: &tauri::Monitor) -> ScreenArea {
         width: work.size.width as i32,
         height: work.size.height as i32,
         scaling: monitor.scale_factor(),
-        name: monitor.name().cloned(),
+        name: None,
     }
+}
+
+/// Only a name that tells it from the others: a home is looked for by the name first. Two projectors of one kind, and screens
+/// without a name, are told by where they are.
+fn name_of(monitor: &tauri::Monitor, all: &[tauri::Monitor]) -> Option<String> {
+    let name = monitor.name().filter(|name| !name.trim().is_empty())?;
+    let has_it_alone = all.iter().filter(|other| other.name() == Some(name)).count() == 1;
+    has_it_alone.then(|| name.clone())
 }
 
 // ── Opening and moving ──────────────────────────────────────────────────────
 
 /// Not on the main thread: on Windows a window made there would wait for itself.
 pub fn open(app: &AppHandle, id: DisplayId, place: Option<&WindowPlacement>) -> tauri::Result<()> {
-    let title = text::format("display.window_title", "Ultimate Karaoke — Display {0}", &[id.number().into()]);
     let window = WebviewWindowBuilder::new(app, label(id), WebviewUrl::App("display.html".into()))
-        .title(title)
+        .title(title(id))
         .inner_size(SIZE.0, SIZE.1)
         .transparent(true)
         .visible(false)
@@ -204,11 +215,10 @@ mod system {
         }
     }
 
-    /// The only way to a certain screen under Wayland. Tauri does not have it.
+    /// The only way to a certain screen under Wayland, and only for a window that is not fullscreen yet: KWin leaves one that is
+    /// where it is. Tauri does not have it.
     pub fn fullscreen_on(window: &WebviewWindow, screen: Option<usize>) -> tauri::Result<()> {
-        // Tauri's own note of it, for leaving it later
-        window.set_fullscreen(true)?;
-        let Some(screen) = screen else { return Ok(()) };
+        let Some(screen) = screen else { return window.set_fullscreen(true) };
         let window = window.clone();
         window.clone().run_on_main_thread(move || {
             if let (Ok(window), Some(all)) = (window.gtk_window(), gtk::gdk::Screen::default()) {

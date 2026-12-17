@@ -1,10 +1,20 @@
-/** Single-screen mode: the game fills the DJ's window for each song. */
-import { Show, onSettled } from "solid-js";
+/**
+ * Single-screen mode: the game fills the DJ's window for each song, from "Get ready" until back to the DJ. Its keys and its
+ * mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
+ */
+import { GameBar } from "@uk/dj-panels";
+import { Show, createMemo, createSignal, onSettled } from "solid-js";
+import { attempt, page } from "../app-state";
 import { commands } from "../bindings";
+import { audio } from "../sound/audio";
+import { card, playerHost, stageView, turnVolume } from "../sound/player";
+import { isCodeFullScreen } from "../sound/songbook";
 import { type TextKey, t } from "../texts";
 import { showGame } from "./game";
 import { openWindowForGame } from "./holes";
 import { displays } from "./state";
+
+const BAR_STAYS_MS = 3000;
 
 export function GameLayer() {
   return (
@@ -14,20 +24,87 @@ export function GameLayer() {
   );
 }
 
+const state = () => card()?.state;
+const isSong = () => state() === "Playing" || state() === "Paused";
+const backToDj = () => void attempt(commands.backToDj());
+
+/** Off it goes: a song to its scores, the scores to the DJ. Before the first note there are no scores. */
+function escape() {
+  if (state() === "Score") backToDj();
+  else if (state() === "Preview") void attempt(playerHost.home());
+  else if (card()?.canStop || state() === "Countdown") void attempt(playerHost.stop());
+}
+
 function Game() {
+  let layer!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
+  const [barIsWanted, setBarWanted] = createSignal(false);
+  const view = createMemo(() => card() && stageView(card()!));
+  let still = 0;
+
+  function moved() {
+    setBarWanted(true);
+    clearTimeout(still);
+    still = setTimeout(function rest() {
+      // Not while the DJ is about to press a button
+      if (layer.querySelector("button:hover, .ukd-fader:hover")) still = setTimeout(rest, BAR_STAYS_MS);
+      else setBarWanted(false);
+    }, BAR_STAYS_MS);
+  }
+
+  function onKey(event: KeyboardEvent) {
+    // The songbook's code over the window has had it already, or a dialog has its own
+    if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]")) return;
+    // Ctrl and the rest do what they do elsewhere
+    if (event.ctrlKey || event.metaKey) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if (event.type === "keyup") return;
+    if (event.key === "Escape" && !event.repeat) escape();
+    if (!isSong()) return;
+    if (event.key === " " && !event.repeat) void attempt(state() === "Playing" ? playerHost.pause() : playerHost.resume());
+    else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnVolume("Game", event.key === "ArrowUp"), moved();
+    else if (event.key === "ArrowRight" && !event.repeat) {
+      void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
+      moved();
+    }
+  }
+
+  function click(event: MouseEvent) {
+    if (game?.clickAt(event.clientX, event.clientY) === "open") void attempt(commands.showSongbookCode(true));
+    else if (state() === "Score") backToDj();
+  }
+
+  let game: ReturnType<typeof showGame> | undefined;
   onSettled(() => {
-    const game = showGame(canvas, (key) => t(key as TextKey));
+    game = showGame(canvas, (key) => t(key as TextKey));
     openWindowForGame(true);
+    // A button behind it would answer the keys
+    (document.activeElement as HTMLElement | null)?.blur();
+    for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, onKey, true);
     return () => {
-      game.stop();
+      game?.stop();
       openWindowForGame(false);
+      clearTimeout(still);
+      for (const type of ["keydown", "keyup"] as const) window.removeEventListener(type, onKey, true);
       void commands.stopWatchingGame();
     };
   });
   return (
-    <div class="game-layer">
-      <canvas ref={canvas} />
+    <div
+      class={["game-layer", { "hides-pointer": !barIsWanted() && state() !== "Score" }]}
+      ref={(element) => (layer = element)} onPointerMove={moved} onClick={click}
+    >
+      <canvas ref={(element) => (canvas = element)} />
+      <Show when={barIsWanted() || state() === "Score"}>
+        <Show when={view()}>
+          {(view) => (
+            <div class="game-bar" onClick={(event) => event.stopPropagation()}>
+              <GameBar page={page} view={view()} volume={audio()?.output.game.gain ?? 1} host={playerHost} backToDj={backToDj} />
+            </div>
+          )}
+        </Show>
+      </Show>
     </div>
   );
 }

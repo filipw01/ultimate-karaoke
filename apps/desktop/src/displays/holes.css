@@ -44,11 +44,24 @@ html[data-sees-no-video] .ukd-video {
   cursor: none;
 }
 
-.app:has(> .game-layer) > :not(.game-layer, .toasts) {
+.app:has(> .game-layer) > :not(.game-layer, .toasts, .ukd-full-code) {
   visibility: hidden;
 }
 
 /* A microphone that broke off has to be told there, too */
 .app:has(> .game-layer) > .toasts {
   z-index: 101;
+}
+
+/* At the top: never over the lyrics. Without a transform: the speed menu is fixed to the window */
+.game-bar {
+  position: absolute;
+  inset: 24px 0 auto;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.game-bar > * {
+  pointer-events: auto;
 }
