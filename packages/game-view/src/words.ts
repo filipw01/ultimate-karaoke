@@ -1,24 +1,41 @@
-/** The playback modes that hide words. */
-import type { LyricLine, PlaybackMode } from './core.ts';
+/** Which words of a line are hidden. As `uk-core`'s `lyrics_mask`. */
+import type { LyricLine, LyricsHiding } from './core.ts';
 
+/** For every character of a hidden word: the word keeps its length and the sweep its timing. */
 const HIDDEN = '█';
 
-/** The line's syllables, with the letters of hidden words as blocks. Spaces stay. */
-export function maskedSyllables(line: LyricLine, mode: PlaybackMode): string[] {
-  const syllables = line.notes.map(n => n.syllable);
-  if (mode !== 'FirstWord' && mode !== 'WordBlackout') return syllables;
+/** Steps 1 to 4 show the first word, which tells the singers the line, and hide the last one of a longer line. */
+export function isWordHidden(hiding: LyricsHiding, index: number, count: number): boolean {
+  const isLast = index === count - 1;
+  switch (hiding) {
+    case 'None': return false;
+    case 'All': return true;
+    case 'LastWord': return index > 0 && isLast;
+    case 'EveryThirdWord': return index > 0 && (isLast || (index + 1) % 3 === 0);
+    case 'EveryOtherWord': return index > 0 && (isLast || (index + 1) % 2 === 0);
+    case 'AllButFirstWord': return index > 0;
+  }
+}
 
-  let word = -1;
-  let inWord = false;
-  const letters = syllables.map(text => [...text].map(letter => {
-    const space = /\s/u.test(letter);
-    if (!space && !inWord) word++;
-    inWord = !space;
-    return { letter, space, word };
-  }));
-  const last = word;
-  const hides = (index: number) => (mode === 'FirstWord' ? index > 0 : index === 2 || index === last);
-  return letters.map(text => text.map(l => (!l.space && hides(l.word) ? HIDDEN : l.letter)).join(''));
+/**
+ * The line's syllables as they are shown. A word runs from one space to the next, also over several notes. What has no letter or digit ("~",
+ * "-") is no word: it goes with the one before it, at the start with the first. Without any word only the last step hides it.
+ */
+export function maskedSyllables(line: LyricLine, hiding: LyricsHiding): string[] {
+  const syllables = line.notes.map(n => n.syllable);
+  if (hiding === 'None') return syllables;
+
+  let count = 0;
+  const wordAt = (syllables.join('').match(/\S+|\s+/gu) ?? []).flatMap(run => {
+    if (/[\p{Alphabetic}\p{N}]/u.test(run)) count++;
+    return Array.from(run, () => Math.max(0, count - 1));
+  });
+  let at = 0;
+  return syllables.map(syllable => Array.from(syllable, letter => {
+    const word = wordAt[at++]!;
+    const isHidden = hiding === 'All' || (count > 0 && isWordHidden(hiding, word, count));
+    return isHidden && !/\s/u.test(letter) ? HIDDEN : letter;
+  }).join(''));
 }
 
 /** Arabic, Hebrew and their relatives, by the first letter that has a direction. */

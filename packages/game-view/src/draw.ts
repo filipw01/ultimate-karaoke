@@ -4,7 +4,7 @@ import { drawLane, makeRatings } from './draw-lane.ts';
 import type { Moment } from './draw-lane.ts';
 import { drawStrip } from './draw-lyrics.ts';
 import {
-  drawCountdown, drawCovering, drawGetReady, drawPaused, drawScores, drawSongbook, drawStart, drawSyncTest,
+  drawCountdown, drawCovering, drawGetReady, drawPaused, drawScores, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { gameLayout } from './layout.ts';
@@ -43,7 +43,7 @@ const STAGE_HEIGHT = 720;
 /** Draws the display at a moment of the core's clock. */
 export function drawScreen(painter: Painter, screen: GameScreen, around: Surroundings, nowCoreSec: number): void {
   const { ctx } = painter;
-  const { state, countdown, hasVideo } = screen.stage;
+  const { state, countdown, speedDrop, hasVideo } = screen.stage;
   const { width, height, scale, pictures, t } = around;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.textBaseline = 'alphabetic';
@@ -69,7 +69,7 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
     case 'Countdown': if (countdown > 0) drawCountdown(painter, countdown, area); break;
     case 'Paused': drawPaused(painter, area, t); break;
     case 'Score': drawScores(painter, screen, area, nowCoreSec, t); break;
-    case 'Playing': break;
+    case 'Playing': if (speedDrop > 0) drawSpeedDrop(painter, speedDrop, area, t); break;
   }
   drawSyncTest(painter, screen, area, nowCoreSec, t);
   if (state === 'Idle' || state === 'Loaded' || state === 'Preview') drawSongbook(painter, screen, area, t);
@@ -102,7 +102,7 @@ export function warmUp(painter: Painter, screen: GameScreen, around: Surrounding
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const color = painter.theme.text;
   for (const line of song.info.voices.flatMap(v => v.lines)) {
-    const text = maskedSyllables(line, 'Normal').join('');
+    const text = maskedSyllables(line, 'None').join('');
     drawText(painter, text, width / 2, height / 2, layout.lineSize, 700, color, 'center');
     drawText(painter, text, width / 2, height / 2, layout.nextSize, 600, color, 'center');
     if (song.lanes.length) drawText(painter, text, width / 2, height / 2, SYLLABLE_SIZE, 600, color, 'center');

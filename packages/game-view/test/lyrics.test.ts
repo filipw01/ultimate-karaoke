@@ -1,41 +1,78 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { measureLine, sweptTo, voicesAt, voicesOf } from '../src/lyrics.ts';
-import { isRightToLeft, maskedSyllables } from '../src/words.ts';
+import type { LyricsHiding } from '../src/core.ts';
+import { isRightToLeft, isWordHidden, maskedSyllables } from '../src/words.ts';
 import { line, note, phrasesAt, track } from './helpers.ts';
 
 const words = (...syllables: string[]) => line(...syllables.map((s, i) => note(i * 4, 4, 0, s)));
 
+// The tests of `uk-core`'s `lyrics_mask`.
 describe('hidden words', () => {
-  const song = words('Twin', 'kle ', 'lit', 'tle ', 'star ', 'how ', 'I');
-  test('all but the first', () =>
-    assert.deepEqual(maskedSyllables(song, 'FirstWord'), ['Twin', 'kle ', '███', '███ ', '████ ', '███ ', '█']));
-  test('the third and the last', () =>
-    assert.deepEqual(maskedSyllables(song, 'WordBlackout'), ['Twin', 'kle ', 'lit', 'tle ', '████ ', 'how ', '█']));
-  test('a space inside a syllable and before one separates words', () =>
-    assert.deepEqual(maskedSyllables(words('a b', ' c', 'd'), 'FirstWord'), ['a █', ' █', '█']));
-  test('other modes hide nothing', () => {
-    for (const mode of ['Normal', 'NoLyrics', 'SpeedRound'] as const) assert.equal(maskedSyllables(song, mode).join(''), 'Twinkle little star how I');
+  const shown = (hiding: LyricsHiding, ...syllables: string[]) => maskedSyllables(words(...syllables), hiding);
+  const check = (syllables: readonly string[], rows: Partial<Record<LyricsHiding, string>>) => {
+    for (const [hiding, expected] of Object.entries(rows)) assert.equal(shown(hiding as LyricsHiding, ...syllables).join(''), expected, hiding);
+  };
+
+  test('eight words: each step hides its own', () => check(['I ', 'just ', 'called ', 'to ', 'say ', 'I ', 'love ', 'you'], {
+    None: 'I just called to say I love you', LastWord: 'I just called to say I love ███', EveryThirdWord: 'I just ██████ to say █ love ███',
+    EveryOtherWord: 'I ████ called ██ say █ love ███', AllButFirstWord: 'I ████ ██████ ██ ███ █ ████ ███', All: '█ ████ ██████ ██ ███ █ ████ ███',
+  }));
+  test('one word shows until all is hidden', () =>
+    check(['Yeah'], { None: 'Yeah', LastWord: 'Yeah', EveryThirdWord: 'Yeah', EveryOtherWord: 'Yeah', AllButFirstWord: 'Yeah', All: '████' }));
+  test('two words: the last is hidden from step one', () => check(['Oh ', 'ba', 'by'], {
+    None: 'Oh baby', LastWord: 'Oh ████', EveryThirdWord: 'Oh ████', EveryOtherWord: 'Oh ████', AllButFirstWord: 'Oh ████', All: '██ ████',
+  }));
+  test('three words', () => check(['Let ', 'it ', 'be'], {
+    LastWord: 'Let it ██', EveryThirdWord: 'Let it ██', EveryOtherWord: 'Let ██ ██', AllButFirstWord: 'Let ██ ██', All: '███ ██ ██',
+  }));
+  test('four words', () => check(['We ', 'will ', 'rock ', 'you'], {
+    LastWord: 'We will rock ███', EveryThirdWord: 'We will ████ ███', EveryOtherWord: 'We ████ rock ███', AllButFirstWord: 'We ████ ████ ███',
+    All: '██ ████ ████ ███',
+  }));
+  test('a word over several syllables is hidden in all of them, the spaces stay', () =>
+    assert.deepEqual(shown('EveryOtherWord', 'Hel', 'lo ', 'dark', 'ness ', 'my ', 'old ', 'fri', 'end'), ['Hel', 'lo ', '████', '████ ', 'my ', '███ ', '███', '███']));
+  test('spaces before the words count the same', () => assert.deepEqual(shown('LastWord', 'Hel', 'lo', ' world'), ['Hel', 'lo', ' █████']));
+  test('of two words in a syllable only the hidden one', () =>
+    assert.deepEqual(shown('EveryOtherWord', 'and I ', 'love ', 'you'), ['and █ ', 'love ', '███']));
+  test('a held note after a space is not the last word', () => assert.deepEqual(shown('LastWord', 'I ', 'love ', 'you ', '~'), ['I ', 'love ', '███ ', '█']));
+  test('a dash between syllables goes with the word before it', () =>
+    assert.deepEqual(shown('EveryOtherWord', 'You ', 'clo ', '- ', 'se'), ['You ', '███ ', '█ ', '██']));
+  test('a dash before the first word goes with it', () => {
+    assert.deepEqual(shown('AllButFirstWord', '- ', 'Hey ', 'you'), ['- ', 'Hey ', '███']);
+    assert.deepEqual(shown('All', '- ', 'Hey ', 'you'), ['█ ', '███ ', '███']);
   });
-  test('a line without notes', () => assert.deepEqual(maskedSyllables(line(), 'WordBlackout'), []));
+  test('punctuation is part of its word', () => check(['Hello, ', 'world!'], { LastWord: 'Hello, ██████' }));
+  test('a line without words is only hidden at the last step', () => check(['~', ' ~'], { AllButFirstWord: '~ ~', All: '█ █' }));
+  test('no step hides fewer words than the one before; one to four hide the last and show the first', () => {
+    const steps: readonly LyricsHiding[] = ['None', 'LastWord', 'EveryThirdWord', 'EveryOtherWord', 'AllButFirstWord', 'All'];
+    for (let count = 1; count <= 40; count++) {
+      const hidden = steps.map(step => Array.from({ length: count }, (_, i) => isWordHidden(step, i, count)));
+      const counts = hidden.map(row => row.filter(Boolean).length);
+      assert.deepEqual(counts, counts.toSorted((a, b) => a - b), `${count} words`);
+      if (count > 1) for (const row of hidden.slice(1, 5)) assert.deepEqual([row[0], row.at(-1)], [false, true]);
+    }
+  });
+  test('letters of every script are words, and one letter is one block', () => check(['ね', 'こ ', '𠮷', '野 ', '12'], { EveryOtherWord: 'ねこ ██ ██' }));
+  test('a line without notes', () => assert.deepEqual(maskedSyllables(line(), 'All'), []));
 });
 
 describe('the sweep', () => {
   const song = track(words('Ka', 'ra', 'oke'), words('next ', 'one'));
-  const lyric = measureLine(song, song.lines[0]!, 'Normal', text => text.length * 10);
+  const lyric = measureLine(song, song.lines[0]!, 'None', text => text.length * 10);
   test('moves through the syllables', () => assert.deepEqual([-5, 0, 2, 4, 6, 12, 99].map(beat => sweptTo(lyric, beat)), [0, 0, 10, 20, 30, 70, 70]));
   test('waits between notes', () => {
     const gap = track(line(note(0, 2, 0, 'a'), note(10, 2, 0, 'b')));
-    assert.equal(sweptTo(measureLine(gap, gap.lines[0]!, 'Normal', text => text.length * 10), 6), 10);
+    assert.equal(sweptTo(measureLine(gap, gap.lines[0]!, 'None', text => text.length * 10), 6), 10);
   });
   test('knows the next line, also hidden', () => {
     assert.equal(lyric.next, 'next one');
-    assert.equal(measureLine(song, song.lines[0]!, 'FirstWord', () => 0).next, 'next ███');
-    assert.equal(measureLine(song, song.lines[1]!, 'Normal', () => 0).next, '');
+    assert.equal(measureLine(song, song.lines[0]!, 'AllButFirstWord', () => 0).next, 'next ███');
+    assert.equal(measureLine(song, song.lines[1]!, 'None', () => 0).next, '');
   });
   test('letters are measured together, as they are drawn', () => {
     const asked: string[] = [];
-    measureLine(song, song.lines[0]!, 'Normal', text => asked.push(text));
+    measureLine(song, song.lines[0]!, 'None', text => asked.push(text));
     assert.deepEqual(asked, ['Ka', 'Kara', 'Karaoke']);
   });
   test('knows scripts that are read from the right', () =>

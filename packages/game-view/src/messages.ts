@@ -4,7 +4,7 @@
  * Two times: **core time** (`…CoreSec`) is the core's own steady clock, which the app maps to `performance.now()`;
  * **song time** is in seconds of the song, 0 = its audio starts.
  */
-import type { NoteBarStyle, NoteTrack, PlaybackMode, PlaybackState, PlayerColor, SongTimeline } from './core.ts';
+import type { Difficulty, LyricsHiding, NoteBarStyle, NoteTrack, PlaybackState, PlayerColor, SongTimeline } from './core.ts';
 
 export interface ScreenPlayer {
   readonly playerId: number;
@@ -33,12 +33,14 @@ export interface DisplayMessage {
   readonly windowHint: boolean;
 }
 
-/** When the playback state, the countdown or the video changes. */
+/** When the playback state, a countdown or the video changes. */
 export interface StageMessage {
   readonly type: 'stage';
   readonly state: PlaybackState;
   /** 3, 2, 1 during the countdown. The core counts. */
   readonly countdown: number;
+  /** 3, 2, 1 before the speed of a speed round falls back, else 0. */
+  readonly speedDrop: number;
   /** A frame of the video is on the screen. Until then the picture is drawn. */
   readonly hasVideo: boolean;
 }
@@ -64,9 +66,9 @@ export interface SongMessage {
   readonly lanes: readonly LaneInfo[];
 }
 
-export interface ModeMessage {
-  readonly type: 'mode';
-  readonly mode: PlaybackMode;
+export interface LyricsMessage {
+  readonly type: 'lyrics';
+  readonly hiding: LyricsHiding;
 }
 
 /** 20 to 60 times a second while a song plays, and once when it pauses or continues. */
@@ -109,6 +111,8 @@ export interface ScoreRow extends ScreenPlayer {
   readonly possibleScore: number;
   /** `podium::places`: 1 to 3, or 0 for no trophy. */
   readonly place: number;
+  /** What this player sang on. */
+  readonly difficulty: Difficulty;
 }
 
 /** Before the state becomes `Score`. All players of the song, by number, on every display that was open. */
@@ -119,6 +123,8 @@ export interface ScoreMessage {
   readonly rows: readonly ScoreRow[];
   /** Elapsed time of an early stop; `null`: sung through. */
   readonly stoppedAtSec: number | null;
+  /** Parts were jumped over: they count for nobody. */
+  readonly skippedNotes: boolean;
   readonly speed: number;
 }
 
@@ -132,5 +138,5 @@ export interface SyncTestMessage {
 }
 
 export type GameMessage =
-  | SettingsMessage | DisplayMessage | StageMessage | SongMessage | ModeMessage | TickMessage | PhraseMessage | ScoreMessage
+  | SettingsMessage | DisplayMessage | StageMessage | SongMessage | LyricsMessage | TickMessage | PhraseMessage | ScoreMessage
   | SyncTestMessage;

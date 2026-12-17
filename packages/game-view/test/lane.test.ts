@@ -44,11 +44,11 @@ describe('the phrase to show', () => {
 });
 
 test('a phrase fills the width of its lane', () => {
-  const page = layOutPage(line(note(10, 2, 0, 'Ka'), note(12, 1, 0, 'ra'), note(16, 4, 0, ' oke ')), 16, 'Normal', text => text.length * 10);
+  const page = layOutPage(line(note(10, 2, 0, 'Ka'), note(12, 1, 0, 'ra'), note(16, 4, 0, ' oke ')), 16, 'None', text => text.length * 10);
   assert.deepEqual(page.boxes.map(b => [b.x, b.width]), [[0, 0.2], [0.2, 0.1], [0.6, 0.4]]);
   assert.deepEqual(page.boxes.map(b => [b.label, b.labelWidth]), [['Ka', 20], ['', 0], ['oke', 30]], 'no text on one beat');
   assert.equal(shareAt(page, 15), 0.5);
-  assert.deepEqual(layOutPage(page.line, 16, 'NoLyrics', () => 0).boxes.map(b => b.label), ['', '', '']);
+  assert.deepEqual(layOutPage(page.line, 16, 'All', () => 0).boxes.map(b => b.label), ['██', '', '███']);
 });
 
 test('the background of every state, as in stage_view_tests', () => {

@@ -1,5 +1,5 @@
 /** All a display knows. Messages change it, frames only read it (and move the meters on). */
-import type { PlaybackMode } from './core.ts';
+import type { LyricsHiding } from './core.ts';
 import { METER_BARS, moveMeter } from './effects.ts';
 import type { Voice } from './lyrics.ts';
 import { voicesOf } from './lyrics.ts';
@@ -22,7 +22,7 @@ export interface GameScreen {
   settings: Omit<SettingsMessage, 'type'>;
   display: Omit<DisplayMessage, 'type'>;
   stage: Omit<StageMessage, 'type'>;
-  mode: PlaybackMode;
+  hiding: LyricsHiding;
   song: SongOnScreen | null;
   tick: TickMessage | null;
   score: ScoreMessage | null;
@@ -34,8 +34,8 @@ export interface GameScreen {
 export const createScreen = (): GameScreen => ({
   settings: { noteBarStyle: 'Black', hideGridLines: false, reduceEffects: false },
   display: { number: 1, players: [], songbook: null, windowHint: false },
-  stage: { state: 'Idle', countdown: 0, hasVideo: false },
-  mode: 'Normal', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
+  stage: { state: 'Idle', countdown: 0, speedDrop: 0, hasVideo: false },
+  hiding: 'None', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
 });
 
 /** Takes in one message. */
@@ -44,7 +44,7 @@ export function receive(screen: GameScreen, message: GameMessage): void {
     case 'settings': screen.settings = message; break;
     case 'display': screen.display = message; break;
     case 'stage': screen.stage = message; break;
-    case 'mode': screen.mode = message.mode; break;
+    case 'lyrics': screen.hiding = message.hiding; break;
     case 'score': screen.score = message; break;
     case 'syncTest': screen.syncTest = message.running ? message : null; break;
     case 'song': startSong(screen, message); break;

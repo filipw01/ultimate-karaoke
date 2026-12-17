@@ -1,4 +1,5 @@
 /** The screens before and after a song: start view, "get ready", countdown, scores, sync test. Sizes as for a 1080p screen. */
+import { START_SPEED } from './core.ts';
 import type { PlayerColor } from './core.ts';
 import { starShower } from './effects.ts';
 import { LINE_HEIGHT, drawText as drawPlain, widthOf, withStars } from './painter.ts';
@@ -140,6 +141,10 @@ export function drawGetReady(painter: Painter, screen: GameScreen, area: Area, t
 export const drawCountdown = (painter: Painter, count: number, area: Area): void =>
   stack([textItem(painter, area, `${count}`, 240, 700)], 0, area);
 
+/** Over the game, before the speed of a speed round falls back. */
+export const drawSpeedDrop = (painter: Painter, count: number, area: Area, t: Translate): void =>
+  stack([textItem(painter, area, `${count}`, 240, 700), textItem(painter, area, fillIn(t('display.speed_drop'), speedText(START_SPEED)), 40, 700)], 0, area);
+
 export function drawPaused(painter: Painter, area: Area, t: Translate): void {
   painter.ctx.fillStyle = 'rgba(0, 0, 0, 0.533)';
   painter.ctx.fillRect(0, 0, area.width, area.height);
@@ -190,7 +195,8 @@ export function drawSongbook(painter: Painter, screen: GameScreen, area: Area, t
 
 const SCORE_WIDTH = 1100;
 const NAME_SIZE = 40;
-const ROW_HEIGHT = 48 * LINE_HEIGHT + 24;
+const DIFFICULTY_SIZE = 20;
+const ROW_HEIGHT = (NAME_SIZE + DIFFICULTY_SIZE) * LINE_HEIGHT + 24;
 
 export function drawScores(painter: Painter, screen: GameScreen, area: Area, nowCoreSec: number, t: Translate): void {
   const { ctx, theme } = painter;
@@ -207,6 +213,7 @@ export function drawScores(painter: Painter, screen: GameScreen, area: Area, now
   const note = [
     ...(score.stoppedAtSec === null ? [] : [fillIn(t('display.stopped_at'), clockText(score.stoppedAtSec))]),
     ...(isSlowedOrFast(score.speed) ? [fillIn(t('display.sung_at_speed'), speedText(score.speed))] : []),
+    ...(score.skippedNotes ? [t('display.skipped_not_counted')] : []),
   ].join('  ·  ');
   const width = Math.min(SCORE_WIDTH, area.width - 96);
   const left = (area.width - width) / 2;
@@ -224,11 +231,12 @@ export function drawScores(painter: Painter, screen: GameScreen, area: Area, now
         const { color } = painter.players[row.color];
         const counted = countedScore(row, sinceSec);
         const share = scoreShare(row, counted);
-        const text = (value: string, x: number, size: number, weight: Weight, tint: string, align: 'left' | 'right', room: number) =>
-          drawText(painter, area, value, x, middle - (size * LINE_HEIGHT) / 2, size, weight, 1, align, tint, room);
+        const text = (value: string, x: number, size: number, weight: Weight, tint: string, align: 'left' | 'right', room: number, below = 0, alpha = 1) =>
+          drawText(painter, area, value, x, middle + below - (size * LINE_HEIGHT) / 2, size, weight, alpha, align, tint, room);
         const trophy = trophyAlpha(score, row, sinceSec);
         if (trophy > 0) drawTrophy(ctx, left + 20, middle, theme.trophies[row.place - 1] ?? theme.text, trophy);
-        text(row.name, left + 56, NAME_SIZE, 600, color, 'left', 252);
+        text(row.name, left + 56, NAME_SIZE, 600, color, 'left', 252, (-DIFFICULTY_SIZE * LINE_HEIGHT) / 2);
+        text(t(`difficulty.${row.difficulty}`), left + 56, DIFFICULTY_SIZE, 600, theme.text, 'left', 252, (NAME_SIZE * LINE_HEIGHT) / 2, 0.7);
         drawShare(ctx, left + 340, middle - 18, width - 340 - 366, 36, share, color, withAlpha(theme.text, 0.2));
         text(percentText(share), left + width - 200, 44, 700, color, 'right', 142);
         text(`${counted}`, left + width, 48, 700, theme.text, 'right', 192);

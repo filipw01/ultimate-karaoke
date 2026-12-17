@@ -31,7 +31,14 @@ export interface SongTimeline {
 }
 
 export type PlaybackState = 'Idle' | 'Loaded' | 'Preview' | 'Countdown' | 'Playing' | 'Paused' | 'Score';
-export type PlaybackMode = 'Normal' | 'NoLyrics' | 'FirstWord' | 'WordBlackout' | 'SpeedRound';
+/** How much of the lyrics the singers see. Each step hides at least as many words as the one before. */
+export type LyricsHiding = 'None' | 'LastWord' | 'EveryThirdWord' | 'EveryOtherWord' | 'AllButFirstWord' | 'All';
+/** What a speed round falls back to. */
+export const START_SPEED = 0.75;
+
+export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export type StageLayer = 'None' | 'BlurredPicture' | 'Picture' | 'Backdrop' | 'Video';
 
 /** `PlayerConfig::COLORS`. */

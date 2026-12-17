@@ -1,6 +1,6 @@
 /** The singers' screen without an app. Only here does an animation frame move the time: there is no core. */
 import { blurPicture, createPainter, createScreen, drawScreen, isMoving, receive, warmUp } from '../src/index.ts';
-import type { GameMessage, Picture, PlaybackMode, Surroundings } from '../src/index.ts';
+import type { GameMessage, LyricsHiding, Picture, Surroundings } from '../src/index.ts';
 import { createFakeCore } from './fake-core.ts';
 
 declare global {
@@ -93,7 +93,8 @@ on('#ready', 'click', () => core.go('Preview'));
 on('#pause', 'click', core.pause);
 on('#stop', 'click', () => core.go('Score'));
 on('#idle', 'click', () => core.go('Idle'));
-on('#mode', 'change', () => core.setMode(value('#mode') as PlaybackMode));
+on('#hiding', 'change', () => core.setHiding(value('#hiding') as LyricsHiding));
+on('#drop', 'click', core.dropSpeed);
 on('#speed', 'change', () => core.setSpeed(Number(value('#speed'))));
 for (const box of ['#white', '#lines', '#reduce']) on(box, 'change', settings);
 on('#video-on', 'change', () => core.setVideo(checked('#video-on')));

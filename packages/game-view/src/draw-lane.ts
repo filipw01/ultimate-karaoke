@@ -56,7 +56,7 @@ function drawPhrase(
   const lane = song.lanes[index]!;
   const area = layout.lanes[index]!;
   const paint = painter.players[lane.info.color];
-  const page = pageFor(painter, index, line, layout.rows, screen.mode);
+  const page = pageFor(painter, index, line, layout.rows, screen.hiding);
   drawLabel(painter, area, layout.labelSize, paint, lane, song.meters[index]!);
   if (!screen.settings.hideGridLines) {
     ctx.fillStyle = STAVE;

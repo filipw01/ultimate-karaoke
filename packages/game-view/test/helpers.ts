@@ -19,8 +19,8 @@ export const songOf = (voices: NoteTrack[], lanes: LaneInfo[] = [laneOf(1)], res
 export const tickAt = (sec: number, rest: Partial<TickMessage> = {}): TickMessage =>
   ({ type: 'tick', atCoreSec: sec, displaySec: sec, clockSec: sec, speed: 1, running: true, scores: [], levels: [], beats: [], ...rest });
 
-export const stageOf = (state: PlaybackState, rest: { countdown?: number; hasVideo?: boolean } = {}): GameMessage =>
-  ({ type: 'stage', state, countdown: 0, hasVideo: true, ...rest });
+export const stageOf = (state: PlaybackState, rest: { countdown?: number; speedDrop?: number; hasVideo?: boolean } = {}): GameMessage =>
+  ({ type: 'stage', state, countdown: 0, speedDrop: 0, hasVideo: true, ...rest });
 
 /** A display after these messages. */
 export function screenAfter(...messages: GameMessage[]): GameScreen {

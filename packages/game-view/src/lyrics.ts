@@ -1,6 +1,6 @@
 /** The lyrics strip: which voices it shows, and how far the colour has swept over a line. */
 import { endBeat, endBeatOf, firstNoteBeat } from './core.ts';
-import type { LyricLine, NoteTrack, PlaybackMode } from './core.ts';
+import type { LyricLine, LyricsHiding, NoteTrack } from './core.ts';
 import { activeLine } from './lane.ts';
 import { isRightToLeft, maskedSyllables } from './words.ts';
 
@@ -32,7 +32,7 @@ export function voicesAt<Voiced extends { track: NoteTrack }>(voices: readonly V
 /** A line measured for the strip. Made once when the line appears. */
 export interface LyricText {
   readonly line: LyricLine;
-  readonly mode: PlaybackMode;
+  readonly hiding: LyricsHiding;
   readonly text: string;
   /** Where each syllable ends, in pixels from where the line starts to be read. One more than syllables. */
   readonly edges: readonly number[];
@@ -42,12 +42,12 @@ export interface LyricText {
 }
 
 /** Measured with everything before it, and drawn in one piece: many scripts join their letters. */
-export function measureLine(track: NoteTrack, line: LyricLine, mode: PlaybackMode, widthOf: (text: string) => number): LyricText {
-  const syllables = maskedSyllables(line, mode);
+export function measureLine(track: NoteTrack, line: LyricLine, hiding: LyricsHiding, widthOf: (text: string) => number): LyricText {
+  const syllables = maskedSyllables(line, hiding);
   let text = '';
   const edges = [0, ...syllables.map(s => widthOf(text += s))];
   const next = track.lines[track.lines.indexOf(line) + 1];
-  return { line, mode, text, edges, rightToLeft: isRightToLeft(text), next: next ? maskedSyllables(next, mode).join('') : '' };
+  return { line, hiding, text, edges, rightToLeft: isRightToLeft(text), next: next ? maskedSyllables(next, hiding).join('') : '' };
 }
 
 /** How far the colour has come, in pixels from where the line starts to be read. */

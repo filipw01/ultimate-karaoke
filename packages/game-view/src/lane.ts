@@ -1,6 +1,6 @@
 /** A lane shows one phrase at a time. Ported from `uk-core`'s `note_lane_geometry`; the shares (0 to 1) become pixels later. */
 import { endBeat, endBeatOf, firstNoteBeat, isScorable } from './core.ts';
-import type { LyricLine, Note, NoteTrack, PlaybackMode } from './core.ts';
+import type { LyricLine, LyricsHiding, Note, NoteTrack } from './core.ts';
 import { maskedSyllables } from './words.ts';
 
 export const rowCount = (players: number): number => (players <= 2 ? 16 : 12);
@@ -64,26 +64,26 @@ export interface NoteBox {
 export interface LanePage {
   readonly line: LyricLine;
   readonly rows: number;
-  readonly mode: PlaybackMode;
+  readonly hiding: LyricsHiding;
   readonly average: number;
   readonly startBeat: number;
   readonly beats: number;
   readonly boxes: readonly NoteBox[];
 }
 
-export function layOutPage(line: LyricLine, rows: number, mode: PlaybackMode, widthOf: (text: string) => number): LanePage {
+export function layOutPage(line: LyricLine, rows: number, hiding: LyricsHiding, widthOf: (text: string) => number): LanePage {
   const average = averageUsPitch(line);
   const startBeat = firstNoteBeat(line);
   const beats = Math.max(1, endBeat(line) - startBeat);
-  const syllables = maskedSyllables(line, mode);
+  const syllables = maskedSyllables(line, hiding);
   const boxes = line.notes.map((note, i): NoteBox => {
-    const label = mode !== 'NoLyrics' && note.lengthBeats >= 2 ? syllables[i]!.trim() : '';
+    const label = note.lengthBeats >= 2 ? syllables[i]!.trim() : '';
     return {
       note, label, labelWidth: label ? widthOf(label) : 0, row: pitchToRow(note.usPitch, average, rows),
       x: (note.startBeat - startBeat) / beats, width: (endBeatOf(note) - note.startBeat) / beats,
     };
   });
-  return { line, rows, mode, average, startBeat, beats, boxes };
+  return { line, rows, hiding, average, startBeat, beats, boxes };
 }
 
 /** Where a beat is in the page, as a share of the lane's width. */

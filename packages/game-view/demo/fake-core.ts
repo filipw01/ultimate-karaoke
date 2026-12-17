@@ -1,7 +1,7 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
 import { isNote, parseUltrastar } from '@uk/chart';
-import { endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
-import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, PlaybackMode, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
+import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
+import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
 
 const COLORS: readonly PlayerColor[] = ['blue', 'red', 'green', 'yellow'];
 const TICK_SEC = 1 / 20;
@@ -63,7 +63,9 @@ export interface FakeCore {
   load(song: string, players: number): void;
   go(state: PlaybackState): void;
   pause(): void;
-  setMode(mode: PlaybackMode): void;
+  setHiding(hiding: LyricsHiding): void;
+  /** What a speed round shows before its speed falls back. */
+  dropSpeed(): void;
   setSpeed(speed: number): void;
   setVideo(on: boolean): void;
   jumpTo(sec: number): void;
@@ -80,14 +82,17 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   let singers: Singer[] = [];
   let endSec = 0;
   let speed = 1;
+  let hasJumped = false;
   let songSec = 0;
   let now = 0;
   let sinceSec = 0;
   let tickDue = 0;
   let count = 0;
+  let dropAtSec = 0;
+  let speedDrop = 0;
 
   const beatAt = (sec: number) => (sec - gapMs / 1000) / beatSec;
-  const stage = () => send({ type: 'stage', state, countdown: count, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
+  const stage = () => send({ type: 'stage', state, countdown: count, speedDrop, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
   const scoreOf = ({ track, right }: Singer, notes = track.lines.flatMap(l => l.notes), all = pointsOf(notes)) =>
     Math.round((10_000 * notes.reduce((sum, n) => sum + points(n) * Array.from({ length: n.lengthBeats }, (_, i) => right.has(n.startBeat + i)).filter(Boolean).length, 0)) / all);
 
@@ -139,11 +144,11 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     const stopped = songSec < endSec - 0.1;
     const rows = singers.map((s): Omit<ScoreRow, 'place'> => {
       const all = s.track.lines.flatMap(l => l.notes);
-      return { ...s.lane, score: scoreOf(s), possibleScore: Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all)) };
+      return { ...s.lane, score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore: Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all)) };
     });
     const place = (points: number) => (points > 0 ? 1 + rows.filter(r => r.score > points).length : 0);
     send({
-      type: 'score', atCoreSec: now, speed, stoppedAtSec: stopped ? songSec : null,
+      type: 'score', atCoreSec: now, speed, skippedNotes: hasJumped, stoppedAtSec: stopped ? songSec : null,
       rows: rows.map(r => ({ ...r, place: place(r.score) > 3 ? 0 : place(r.score) })),
     });
   };
@@ -151,8 +156,10 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   const go = (next: PlaybackState) => {
     if (next === 'Playing' && state !== 'Paused') {
       songSec = 0;
+      hasJumped = false;
       song();
     }
+    speedDrop = dropAtSec = 0;
     if (next === 'Score') score();
     state = next;
     sinceSec = now;
@@ -177,6 +184,11 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
         }
       } else if (state === 'Playing') {
         songSec += passed * speed;
+        const left = Math.max(0, Math.ceil(dropAtSec - now));
+        if (left !== speedDrop) {
+          speedDrop = left;
+          stage();
+        }
         if (songSec >= endSec) go('Score');
         else if (now >= tickDue) {
           tick();
@@ -200,7 +212,10 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     },
     go,
     pause: () => (state === 'Playing' ? go('Paused') : state === 'Paused' ? go('Playing') : undefined),
-    setMode: mode => send({ type: 'mode', mode }),
+    setHiding: hiding => send({ type: 'lyrics', hiding }),
+    dropSpeed() {
+      if (state === 'Playing') dropAtSec = now + 3;
+    },
     setSpeed(next) {
       speed = next;
       if (state === 'Playing' || state === 'Paused') tick();
@@ -210,6 +225,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
       stage();
     },
     jumpTo(sec) {
+      hasJumped = true;
       songSec = sec;
       if (state === 'Playing' || state === 'Paused') tick();
     },

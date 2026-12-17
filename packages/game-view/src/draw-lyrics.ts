@@ -16,12 +16,12 @@ const BEHIND_LYRICS = 'rgba(0, 0, 0, 0.55)';
 const SIDE = 24;
 
 export function drawStrip(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number): void {
-  const { ctx, theme, shades } = painter;
+  const { ctx, shades } = painter;
   const { lyrics, progress } = layout;
   const song = screen.song!;
   ctx.fillStyle = BEHIND_LYRICS;
   ctx.fillRect(0, lyrics.y, layout.width, lyrics.height + progress.height);
-  const color = screen.mode === 'NoLyrics' ? theme.leadIn : drawVoices(painter, screen, layout, moment);
+  const color = drawVoices(painter, screen, layout, moment);
 
   ctx.fillStyle = shades.track;
   ctx.fillRect(progress.x, progress.y, progress.width, progress.height);
@@ -76,7 +76,7 @@ function drawLine(
   const { info } = screen.song!;
   const line = activeLine(voice.track, moment.beat);
   if (!line) return;
-  const lyric = lyricFor(painter, place, voice.track, line, screen.mode);
+  const lyric = lyricFor(painter, place, voice.track, line, screen.hiding);
   const room = layout.width - 2 * SIDE;
   // A line too long for the screen gets smaller, around the same middle.
   const size = Math.min(lineSize, (lineSize * room) / Math.max(1, lyric.edges.at(-1)! * perSize(lineSize)));

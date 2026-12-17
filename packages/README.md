@@ -1,6 +1,6 @@
 # Packages
 
-TypeScript for the app's interface, without a framework except `@uk/editor` (Solid 2). One npm workspace:
+TypeScript for the app's interface, without a framework except `@uk/editor` and `@uk/dj-panels` (Solid 2). One npm workspace:
 
 ```sh
 npm install
@@ -16,6 +16,7 @@ npm test        # Node's test runner
 | `@uk/editor-view` | The editor's canvas (piano roll) without a framework: where things are, what is under the pointer, what a drag does, drawing a frame. No clock, no audio |
 | `@uk/editor` | The whole editor as one Solid component: toolbar, piano roll, menus, windows, saving. The app gives it the engine, the sound and a few answers |
 | `@uk/game-view` | The singers' screen: start view, "get ready", countdown, lanes and lyrics, scores. The Rust core computes, this draws. No clock, no audio |
+| [`@uk/dj-panels`](dj-panels/README.md) | The DJ's panels for outputs, microphones, displays and the game player (Solid 2). They show the Rust core's view and call it. No audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
 app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vite's template. Node needs version 26.
@@ -189,7 +190,7 @@ play through all screens with made-up singers. `demo/fake-core.ts` sends what th
 
 ### What the core sends
 
-JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, notes, states and modes are the types of
+JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, notes and states are the types of
 `crates/uk-core` (`test/core.test.ts` compares them with the Rust source).
 
 | Message | When | What |
@@ -197,11 +198,11 @@ JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, not
 | `settings` | at first, and when one changes | `noteBarStyle`, `hideGridLines`, `reduceEffects` |
 | `display` | at first; players, microphones or songbook change | `number`, `players` with a microphone, `songbook` (`qr` as rows of booleans with the white edge, `pin`) or `null`, `windowHint` |
 | `song` | a song is loaded, and again before every round | `title`, `artist`, `bpm`, `gapMs`, `timeline`, `voices`, `lanes` (who sings here, which voice, `micDelayMs`) |
-| `mode` | it changes | `mode` |
-| `stage` | state, countdown or video changes | `state`, `countdown` (3, 2, 1), `hasVideo` |
+| `lyrics` | the DJ hides more or less of them | `hiding`: which words; the view does it as `lyrics_mask` |
+| `stage` | state, a countdown or video changes | `state`, `countdown` (3, 2, 1), `speedDrop` (3, 2, 1 before the speed of a speed round falls back), `hasVideo` |
 | **`tick`** | 20 to 60 times a second while playing; once on pause and continue | `atCoreSec`, `displaySec`, `clockSec`, `speed`, `running`, `scores`, `levels`, `beats` |
 | `phrase` | a lane's phrase ended with a rating from 6 up, or full | `lane`, `atSec`, `rating`, `full` |
-| `score` | before `stage` says `Score` | `atCoreSec`, `rows` (with `possibleScore` and `place`), `stoppedAtSec`, `speed` |
+| `score` | before `stage` says `Score` | `atCoreSec`, `rows` (with `possibleScore`, `place` and `difficulty`), `stoppedAtSec`, `skippedNotes`, `speed` |
 | `syncTest` | it starts, its latency changes, it ends | `running`, `firstClickCoreSec`, `latencyMs` |
 
 A tick for two players has about 200 bytes:
@@ -213,12 +214,12 @@ A tick for two players has about 200 bytes:
 
 - `beats` has four numbers per beat judged since the last tick: lane, beat, 1 or 0, row pitch. From `PitchTick`: leave out
   `beat` -1. Between two ticks of the view no beat may get lost, however often the core scores.
-- **A display that opens late** gets everything once: `settings`, `display`, `song`, `mode`, `stage`, then a `tick` with all
+- **A display that opens late** gets everything once: `settings`, `display`, `song`, `lyrics`, `stage`, then a `tick` with all
   beats so far. The first tick after `song` is drawn settled, without flares.
 - Between ticks the view goes on by itself from `atCoreSec`, for half a second at most. It also works out each singer's
   beat (`displaySec` minus `micDelayMs`, as `sung_beat_at`), so the fill glides.
 - **Order for a round**: `song`, `stage` with `Playing`, `tick`. A jump inside a song: `song` again, then a `tick` with
-  what still counts.
+  what still counts. It only goes forwards.
 - The core counts the 3-2-1. In Ultrastar DJ the display did and told the core when it was over.
 - A single singer of a duet sings the merged track. Send it as one more entry of `voices`, only to the display with that singer.
 - In the speed round the core changes `speed` in the ticks; the view has nothing to do for it.
@@ -226,7 +227,7 @@ A tick for two players has about 200 bytes:
 ### What the app gives (`Surroundings`)
 
 - The canvas in CSS pixels, and `scale`, the device pixels for each. The canvas itself has `width × scale` pixels.
-- `t(key)`: the raw text of a language file. Keys: `display.*` (not `window_title`) and `rating.*`.
+- `t(key)`: the raw text of a language file. Keys: `display.*` (not `window_title`), `rating.*` and `difficulty.*` (the three names).
 - The pictures, loaded: the app's logo, the song's cover, the cover from `blurPicture`, the song's background.
 - **The fonts first**: wait for `document.fonts.load` of the theme's font in weights 600 and 700 before the first `song`.
   Then call `warmUp` on "get ready", after a change of size too, and draw again.

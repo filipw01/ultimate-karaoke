@@ -198,11 +198,11 @@ describe('the strip', () => {
     const s = screenAfter(songOf(two, [laneOf(1)], { timeline: null }), stageOf('Playing'), tickAt(1));
     assert.ok(!frame(s, 1).texts().some(t => t.includes(':')));
   });
-  test('without lyrics, and with hidden words', () => {
-    const off = strip([laneOf(2)], 1, { type: 'mode', mode: 'NoLyrics' });
-    assert.ok(!off.texts().some(t => t.includes('one')));
-    assert.equal(off.in(DEFAULT_THEME.leadIn).filter(p => p.call === 'fillRect').length, 1, 'a blue progress bar');
-    assert.equal(strip([laneOf(2)], 1, { type: 'mode', mode: 'FirstWord' }).text('one ███').length, 2);
+  test('with hidden words, up to all of them', () => {
+    assert.equal(strip([laneOf(2)], 1, { type: 'lyrics', hiding: 'LastWord' }).text('one ███').length, 2);
+    const all = strip([laneOf(2)], 1, { type: 'lyrics', hiding: 'All' });
+    assert.equal(all.text('███ ███').length, 2, 'blocks, with the colour over them');
+    assert.ok(!all.texts().some(t => t.includes('one')));
   });
   test('a line that is too long gets smaller', () => {
     const long = 'x'.repeat(200);
@@ -254,17 +254,26 @@ describe('the other screens', () => {
     const [image] = draw(false).images();
     assert.deepEqual([image!.args, image!.alpha], [[picture.image, 0, -420, 1920, 1920], 0.55]);
   });
+  test('before the speed falls back: a countdown over the game', () => {
+    const dropping = frame(screenAfter(song, stageOf('Playing', { speedDrop: 2 }), tickAt(1)), 1);
+    assert.deepEqual(dropping.texts().slice(-2), ['2', '<display.speed_drop>']);
+    assert.ok(dropping.texts().includes('0:01'));
+    assert.ok(!frame(screenAfter(song, stageOf('Playing'), tickAt(1)), 1).texts().includes('<display.speed_drop>'));
+  });
   test('nothing but the video before the first tick', () => assert.deepEqual(frame(screenAfter(song, stageOf('Playing'))).texts(), []));
 
   const score: ScoreMessage = {
-    type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65,
-    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1 }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2 }],
+    type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65, skippedNotes: true,
+    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy' }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard' }],
   };
   test('the scores count up, then the trophies and the stars', () => {
     const s = screenAfter(song, score, stageOf('Score'));
     const at = (sec: number) => frame(s, sec);
     assert.ok(at(10).texts().filter(t => t === '0 %').length === 2);
-    assert.deepEqual(at(12).texts().slice(1), ['<display.stopped_at>  ·  <display.sung_at_speed>', 'Ann', '80 %', '8000', 'Bo', '10 %', '1000']);
+    assert.deepEqual(at(12).texts().slice(1), [
+      '<display.stopped_at>  ·  <display.sung_at_speed>  ·  <display.skipped_not_counted>',
+      'Ann', '<difficulty.Easy>', '80 %', '8000', 'Bo', '<difficulty.Hard>', '10 %', '1000',
+    ]);
     const trophies = (sec: number) => [0, 1].map(i => at(sec).in(DEFAULT_THEME.trophies[i]!).some(p => p.call === 'fill'));
     assert.deepEqual([11, 12.2, 13].map(trophies), [[false, false], [false, true], [true, true]]);
     assert.equal(at(12).images().length, 0);
@@ -273,7 +282,7 @@ describe('the other screens', () => {
     assert.equal(at(14).images().length, 0);
   });
   test('sung to the end at normal speed: no note', () => {
-    const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null }, stageOf('Score'));
+    const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null, skippedNotes: false }, stageOf('Score'));
     assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['Nine Lives', 'Ann']);
   });
   test('the sync test covers all and flashes with the click', () => {

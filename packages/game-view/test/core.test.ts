@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import type { LyricLine, Note, NoteBarStyle, NoteTrack, NoteType, PlaybackMode, PlaybackState, PlayerColor, SongTimeline, StageLayer } from '../src/index.ts';
+import { DIFFICULTIES, START_SPEED } from '../src/core.ts';
+import type { LyricLine, Note, NoteBarStyle, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, SongTimeline, StageLayer } from '../src/index.ts';
 import type { DisplayMessage, GameMessage, LaneInfo, ScoreRow, ScreenPlayer } from '../src/index.ts';
 import { frame, laneOf, line, note, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
@@ -23,8 +24,9 @@ const members = <T extends string>(all: Record<T, true>) => Object.keys(all).sor
 describe('as in crates/', () => {
   test('enums', () => {
     assert.deepEqual(members<NoteType>({ Normal: true, Golden: true, Freestyle: true, Rap: true, RapGolden: true }), variants('uk-core/src/songs/song.rs', 'NoteType'));
-    assert.deepEqual(members<PlaybackMode>({ Normal: true, NoLyrics: true, FirstWord: true, WordBlackout: true, SpeedRound: true }),
-      variants('uk-core/src/game/playback_mode.rs', 'PlaybackMode'));
+    assert.deepEqual(members<LyricsHiding>({ None: true, LastWord: true, EveryThirdWord: true, EveryOtherWord: true, AllButFirstWord: true, All: true }),
+      variants('uk-core/src/game/lyrics_hiding.rs', 'LyricsHiding'));
+    assert.deepEqual([...DIFFICULTIES].sort(), variants('uk-core/src/game/difficulty.rs', 'Difficulty'));
     assert.deepEqual(members<PlaybackState>({ Idle: true, Loaded: true, Preview: true, Countdown: true, Playing: true, Paused: true, Score: true }),
       variants('uk-core/src/playback/playback_state.rs', 'PlaybackState'));
     assert.deepEqual(members<StageLayer>({ None: true, BlurredPicture: true, Picture: true, Backdrop: true, Video: true }),
@@ -45,11 +47,11 @@ describe('as in crates/', () => {
       settings: { noteBarStyle: true, hideGridLines: true, reduceEffects: true },
       display: { number: true, players: true, songbook: true, windowHint: true },
       song: { title: true, artist: true, bpm: true, gapMs: true, timeline: true, voices: true, lanes: true },
-      mode: { mode: true },
-      stage: { state: true, countdown: true, hasVideo: true },
+      lyrics: { hiding: true },
+      stage: { state: true, countdown: true, speedDrop: true, hasVideo: true },
       tick: { atCoreSec: true, displaySec: true, clockSec: true, speed: true, running: true, scores: true, levels: true, beats: true },
       phrase: { lane: true, atSec: true, rating: true, full: true },
-      score: { atCoreSec: true, rows: true, stoppedAtSec: true, speed: true },
+      score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true },
       syncTest: { running: true, firstClickCoreSec: true, latencyMs: true },
     };
     const inRust = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, of(struct!)]);
@@ -57,9 +59,11 @@ describe('as in crates/', () => {
 
     assert.deepEqual(members<keyof ScreenPlayer>({ playerId: true, name: true, color: true }), of('ScreenPlayer'));
     assert.deepEqual(members<keyof LaneInfo>({ playerId: true, name: true, color: true, voice: true, micDelayMs: true }), of('Lane'));
-    assert.deepEqual(members<keyof ScoreRow>({ playerId: true, name: true, color: true, score: true, possibleScore: true, place: true }), of('ScoreRow'));
+    assert.deepEqual(members<keyof ScoreRow>({ playerId: true, name: true, color: true, score: true, possibleScore: true, place: true, difficulty: true }), of('ScoreRow'));
     assert.deepEqual(members<keyof NonNullable<DisplayMessage['songbook']>>({ qr: true, pin: true }), of('SongbookCode'));
   });
+  test('what a speed round falls back to', () =>
+    assert.equal(Number(/START_SPEED: f64 = ([\d.]+)/.exec(source('uk-core/src/timing/speed_round.rs'))![1]), START_SPEED));
   test('the players\' colours', () => {
     const [, colors] = /COLORS: \[&str; 4\] = \[([^\]]*)\]/.exec(source('uk-core/src/players/player_config.rs'))!;
     assert.deepEqual(members<PlayerColor>({ blue: true, red: true, green: true, yellow: true }), [...colors!.matchAll(/"(\w+)"/g)].map(m => m[1]!).sort());
@@ -72,8 +76,12 @@ test('every text is one of Ultrastar DJ\'s', () => {
   const t = (key: string) => (asked.add(key), key);
   const display: GameMessage = { type: 'display', number: 1, players: [], windowHint: true, songbook: { qr: [[true]], pin: '1' } };
   const song = songOf([track(line(note(0, 20)))], [laneOf(1)]);
-  const score: GameMessage = { type: 'score', atCoreSec: 0, rows: [], stoppedAtSec: 5, speed: 0.5 };
+  const score: GameMessage = { 
+    type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5,
+    rows: DIFFICULTIES.map((difficulty, i) => ({ playerId: i, name: '', color: 'blue', score: 0, possibleScore: 0, place: 0, difficulty })),
+  };
   for (const state of ['Idle', 'Preview', 'Paused', 'Score'] as const) frame(screenAfter(display, song, score, tickAt(1), stageOf(state)), 1, { t });
+  frame(screenAfter(song, stageOf('Playing', { speedDrop: 3 }), tickAt(1)), 1, { t });
   for (const rating of [6, 7, 8]) {
     frame(screenAfter(song, stageOf('Playing'), tickAt(1), { type: 'phrase', lane: 0, atSec: 0.9, rating, full: false }), 1, { t });
   }

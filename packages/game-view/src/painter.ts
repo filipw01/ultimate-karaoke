@@ -2,7 +2,7 @@
  * The canvas with what is costly to make and drawn again in every frame: measured lines, colours, and small pictures of
  * glows and stars. A canvas blurs a shadow anew for every shape, so each glow is blurred once and then only copied.
  */
-import type { LyricLine, NoteTrack, PlaybackMode, PlayerColor } from './core.ts';
+import type { LyricLine, LyricsHiding, NoteTrack, PlayerColor } from './core.ts';
 import { FLARES, flareAt } from './effects.ts';
 import type { PutStar } from './effects.ts';
 import { layOutPage } from './lane.ts';
@@ -172,10 +172,10 @@ export function wordImage(painter: Painter, word: string, size: number, glow: st
 
 export const SYLLABLE_SIZE = 16;
 
-export function pageFor(painter: Painter, lane: number, line: LyricLine, rows: number, mode: PlaybackMode): LanePage {
+export function pageFor(painter: Painter, lane: number, line: LyricLine, rows: number, hiding: LyricsHiding): LanePage {
   const last = painter.pages.get(lane);
-  if (last?.line === line && last.rows === rows && last.mode === mode) return last;
-  const page = layOutPage(line, rows, mode, text => widthOf(painter, text, SYLLABLE_SIZE, 600));
+  if (last?.line === line && last.rows === rows && last.hiding === hiding) return last;
+  const page = layOutPage(line, rows, hiding, text => widthOf(painter, text, SYLLABLE_SIZE, 600));
   painter.pages.set(lane, page);
   return page;
 }
@@ -184,10 +184,10 @@ export function pageFor(painter: Painter, lane: number, line: LyricLine, rows: n
 const MEASURED_SIZE = 100;
 export const perSize = (size: number): number => size / MEASURED_SIZE;
 
-export function lyricFor(painter: Painter, place: string, track: NoteTrack, line: LyricLine, mode: PlaybackMode): LyricText {
+export function lyricFor(painter: Painter, place: string, track: NoteTrack, line: LyricLine, hiding: LyricsHiding): LyricText {
   const last = painter.lyrics.get(place);
-  if (last?.line === line && last.mode === mode) return last;
-  const lyric = measureLine(track, line, mode, text => widthOf(painter, text, MEASURED_SIZE, 700));
+  if (last?.line === line && last.hiding === hiding) return last;
+  const lyric = measureLine(track, line, hiding, text => widthOf(painter, text, MEASURED_SIZE, 700));
   painter.lyrics.set(place, lyric);
   return lyric;
 }

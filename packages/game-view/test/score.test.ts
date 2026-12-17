@@ -5,8 +5,8 @@ import type { ScoreMessage } from '../src/index.ts';
 import { countedScore, percentText, revealOrder, scoreSettledSec, scoreShare, showerSinceSec, trophyAlpha, winnerOf } from '../src/score.ts';
 
 const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => ({
-  type: 'score', atCoreSec: 0, stoppedAtSec: null, speed: 1,
-  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, color: 'blue', score, possibleScore: 10_000, place })),
+  type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1,
+  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, color: 'blue', score, possibleScore: 10_000, place, difficulty: 'Easy' })),
 });
 
 describe('the score screen', () => {
