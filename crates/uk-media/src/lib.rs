@@ -20,6 +20,8 @@ mod plan;
 mod playback_error;
 mod player;
 mod types;
+#[cfg(windows)]
+mod windows;
 pub mod youtube;
 
 pub use channel::{ChannelKind, MediaChannel};

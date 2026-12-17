@@ -17,7 +17,7 @@ those of [`uk-core`](../uk-core/PORTING.md). How to use and check it: [README.md
 | `FrameBus.cs`, `FrameBuffer.cs` | `frames.rs` |
 | `MpvPlayer.cs`, `MpvPlayerFactory.cs` | `mpv/player.rs`, `mpv/mod.rs` |
 | `Native/LibMpv.cs`, `NativeLibraryLoader.cs`, `CLocale.cs` | `mpv/api.rs` |
-| `OutputKinds.cs`, `SystemDefaultOutput.cs`, the device list of `MpvPlayer.cs` | `outputs.rs` |
+| `OutputKinds.cs`, `SystemDefaultOutput.cs`, the device list of `MpvPlayer.cs` | `outputs.rs`, `windows.rs` |
 | `PlaybackError.cs` | `playback_error.rs` |
 | `YouTubeStreams.cs` | `youtube/streams.rs`, `youtube/resolver.rs` |
 | `StreamRetry.cs` | `youtube/reader.rs`, `mpv/stream.rs` (another way, see below) |
@@ -60,6 +60,7 @@ a frame stays readable while the buffer is made anew; here the same is checked o
 
 ## Gaps
 
-- **Nothing was run on Windows or macOS**; the Rust code passes `cargo check` for both. There the kind of a speaker (registry on Windows) and the system's default
-  output are not read yet; `classify` takes the registry's values, so only the reading is missing.
+- **Nothing was run on Windows or macOS**; the Rust code passes `cargo check` for both. On Windows that goes for
+  `windows.rs` above all, whose declarations are by hand: the system's default output (COM) and the kind of a speaker
+  (registry). macOS does not say its default output here; the caller uses PortAudio's, as in DJ.
 - If one of YouTube's streams fails for good, what is cached still plays; then the song ends with an error.

@@ -128,6 +128,11 @@ impl Cancel {
         self.0.cancelled.load(Ordering::SeqCst) || self.0.parent.as_ref().is_some_and(Self::is_cancelled)
     }
 
+    /// Whether the other is a clone of this one.
+    pub fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     pub(crate) fn check(&self) -> Result<(), MediaError> {
         if self.is_cancelled() { Err(MediaError::Cancelled) } else { Ok(()) }
     }

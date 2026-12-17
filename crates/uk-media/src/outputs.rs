@@ -1,7 +1,10 @@
 //! The audio outputs worth offering, out of the many names mpv has for each speaker.
 
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+#[cfg(target_os = "linux")]
+use std::{
+    process::{Command, Stdio},
+    time::{Duration, Instant},
+};
 
 use uk_core::playback::output_presence::SYSTEM_DEFAULT;
 use uk_core::timing::OutputKind;
@@ -104,19 +107,41 @@ pub(crate) fn from_mpv(json: &str) -> Vec<OutputDevice> {
         .map(|id| OutputDevice {
             id: id.into(),
             name: named.iter().find(|(known, _)| *known == id).map_or(id, |(_, name)| *name).into(),
-            kind: classify(id, None, None),
+            kind: kind_of(id),
         })
         .collect();
     devices.insert(0, OutputDevice::system_default());
     devices
 }
 
-/// The output the system plays its default on right now, among the offered ones. Linux only: the sound server is asked
-/// with `pactl` (it comes with both servers). Elsewhere `None`, and the caller uses PortAudio's default by name.
+#[cfg(windows)]
+fn kind_of(id: &str) -> OutputKind {
+    let (enumerator, form_factor) = crate::windows::endpoint_of(id);
+    classify(id, enumerator.as_deref(), form_factor)
+}
+
+#[cfg(not(windows))]
+fn kind_of(id: &str) -> OutputKind {
+    classify(id, None, None)
+}
+
+/// The output the system plays its default on right now, among the offered ones. Linux: the sound server is asked with
+/// `pactl` (it comes with both servers). Windows: the default for music and video. macOS: `None`, and the caller uses
+/// PortAudio's default by name.
 pub fn system_default_output(offered: &[OutputDevice]) -> Option<&OutputDevice> {
-    if !cfg!(target_os = "linux") {
-        return None;
+    #[cfg(windows)]
+    return crate::windows::default_output().and_then(|id| offered.iter().find(|d| d.id.eq_ignore_ascii_case(&id)));
+    #[cfg(target_os = "linux")]
+    return linux_default(offered);
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = offered;
+        None
     }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_default(offered: &[OutputDevice]) -> Option<&OutputDevice> {
     let mut pactl = Command::new("pactl")
         .arg("get-default-sink")
         .stdin(Stdio::null())
