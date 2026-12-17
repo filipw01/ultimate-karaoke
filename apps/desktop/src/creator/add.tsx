@@ -2,19 +2,18 @@ import type { EngineDownload, StepSettingsChanges, YouTubeVideo } from "@uk/engi
 import { For, Match, Show, Switch, createMemo, createSignal, flush, onSettled } from "solid-js";
 import { attempt, tip } from "../app-state";
 import { type AudioFile, type SongRow, commands, tauriEvents } from "../bindings";
-import { minutes } from "../format";
 import { rows, sourceLabel } from "../library/state";
-import { language, t } from "../texts";
+import { t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, ensureEngine, reasonFor } from "./engine";
 import { type StepValues, linksIn, withWhisper } from "./jobs";
-import { isSongLanguage } from "./languages";
 import { Downloads, sizeOf } from "./downloads";
 import { agree, withOffer } from "./fetching";
+import { Videos, setStartOpen } from "./panels";
 import { LanguageField, StepFields } from "./settings-fields";
-import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, remembered } from "./state";
+import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, startLanguage } from "./state";
 
 type Entry =
   | { id: number; kind: "file"; path: string; name: string }
@@ -134,6 +133,11 @@ export function AddSongs() {
             {t("add.choose_folder")}
           </button>
         </div>
+        <div>
+          <button type="button" class="button plain" data-do="own-files" title={tip(t("create.start_about"))} onClick={() => (close(), setStartOpen(true))}>
+            {t("add.own_files")}
+          </button>
+        </div>
 
         <div class="setting">
           <input
@@ -171,23 +175,7 @@ export function AddSongs() {
           {(videos) => (
             <>
               <span class="label">YouTube</span>
-              <Show when={videos().length} fallback={<p class="muted">{t("add.nothing_found")}</p>}>
-                <div class="hits videos">
-                  <For each={videos()} keyed={(video) => video.url}>
-                    {(video) => (
-                      <button type="button" onClick={() => add([{ kind: "link", url: linksIn(video().url)[0] ?? video().url }])}>
-                        <img src={video().thumbnail} alt="" loading="lazy" />
-                        <span class="two-lines">
-                          <span class="ellipsis">{video().title}</span>
-                          <span class="muted small ellipsis">{video().channel}</span>
-                        </span>
-                        <span class="muted small">{video().duration === null ? "" : minutes(video().duration!)}</span>
-                        <Icon name="add" class="md" />
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </Show>
+              <Videos videos={videos()} choose={(video) => add([{ kind: "link", url: linksIn(video.url)[0] ?? video.url }])} />
             </>
           )}
         </Show>
@@ -275,12 +263,6 @@ export function AddSongs() {
 const asFile = (entry: Entry) => (entry.kind === "file" ? entry : undefined);
 const asSong = (entry: Entry) => (entry.kind === "song" ? entry : undefined);
 const asLink = (entry: Entry) => (entry.kind === "link" ? entry : undefined);
-
-/** The one chosen last, else the interface's. */
-function startLanguage() {
-  const code = remembered().language ?? language().split("-")[0]!;
-  return isSongLanguage(code) ? code : "en";
-}
 
 /** Library songs that can be made again: those with a chart in a folder. */
 export const canRegenerate = (song: SongRow | undefined) =>

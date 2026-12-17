@@ -22,7 +22,7 @@ sys.path.insert(0, str(BACKEND))
 import main as engine
 import numpy as np
 from fastapi.responses import StreamingResponse
-from services import downloads, generation_steps, lyrics_search, vocal_separation
+from services import downloads, generation_steps, lyrics_search, usdb, vocal_separation
 from services.youtube import YouTubeError
 from utils.app_paths import PORT, user_data_dir
 
@@ -82,6 +82,20 @@ async def find_lyrics(session_id: str, artist: str, title: str) -> dict:
         return {"found": False}
     there = {"artist": artist, "track": f"{title} (Live)" if artist == "Invented 05" else title}
     return {"found": True, "text": LYRICS, "match": lyrics_search.match_of(artist, title, there)}
+
+
+def lrclib(params: dict) -> list:
+    """Two versions of every song: one of the length of the tones, one much longer."""
+    title, artist = params.get("track_name") or "Found", params.get("artist_name") or "Somebody"
+    return [{"id": 1, "trackName": title, "artistName": artist, "albumName": "Inventions", "duration": 2, "plainLyrics": LYRICS},
+            {"id": 2, "trackName": f"{title} (Long)", "artistName": artist, "albumName": "", "duration": 200,
+             "plainLyrics": f"{LYRICS}\nAnd one more line for the long one"}]
+
+
+def usdb_login(client) -> None:
+    """Nobody is asked: one password is right."""
+    if client.password != "invented":
+        raise usdb.UsdbLoginError("USDB didn't accept this username and password.")
 
 
 async def transcribe(session_id: str, *_, **__):
@@ -214,6 +228,8 @@ def how(id: str, *_):
     return fetch
 
 
+lyrics_search.fetch = lrclib
+usdb.UsdbClient.login = usdb_login
 downloads._entry, downloads._how, downloads.POLL_SEC = entry, how, 0.1
 vocal_separation.DEMUCS_AVAILABLE = True
 vocal_separation.separate_vocals = separate

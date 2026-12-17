@@ -150,13 +150,17 @@ export function DownloadOffer() {
 /** Somebody said no to a download. */
 export class Declined extends Error {}
 
+const reasonOf = (error: unknown) => (error instanceof EngineError ? error.detail : error instanceof Error ? error.message : String(error));
+
 /** Asks the engine; if it needs a download for the answer, somebody is asked for that, and then the engine again. */
 export async function withOffer<T>(engine: EngineClient, question: (engine: EngineClient) => T | Promise<T>): Promise<T> {
   try {
     return await question(engine);
   } catch (error) {
-    if (!(error instanceof EngineError) || !error.downloads.length) throw error;
-    if (!(await offer(error.downloads))) throw new Declined(error.detail);
+    // Also of a stream, which has no status
+    const { downloads } = error as { downloads?: readonly EngineDownload[] };
+    if (!downloads?.length) throw error;
+    if (!(await offer(downloads))) throw new Declined(reasonOf(error));
     return question(engine);
   }
 }

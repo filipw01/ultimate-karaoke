@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
-use uk_store::documents::Document;
+use uk_store::documents::{Document, UsdbDocument};
 
 use crate::commands::{Answer, away, told};
 use crate::desktop::Desktop;
@@ -154,6 +154,43 @@ pub async fn upload_mix(app: AppHandle, session: String, path: String) -> Answer
     .await?
 }
 
+/// Whether the engine has a USDB login, for the chart offer of the editor.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct EngineUsdbLogin {
+    pub username: String,
+    pub configured: bool,
+}
+
+/// Gives the engine the USDB login of Song Sources. From here, so that the password never comes into the page.
+#[tauri::command]
+pub async fn give_engine_usdb_login(app: AppHandle) -> Answer<EngineUsdbLogin> {
+    away(app, |_, desktop| {
+        let UsdbDocument { username, password, .. } = UsdbDocument::load(&desktop.store);
+        let port = desktop.engine.status().port.ok_or("the song engine is not running")?;
+        give_login(
+            &format!("http://127.0.0.1:{port}/api/usdb/account"),
+            &username.unwrap_or_default(),
+            &password.unwrap_or_default(),
+        )
+    })
+    .await?
+}
+
+fn give_login(url: &str, username: &str, password: &str) -> Answer<EngineUsdbLogin> {
+    // An empty name would sign the engine out
+    if username.is_empty() || password.is_empty() {
+        return Err("no USDB login is stored".into());
+    }
+    let answer = ureq::post(url)
+        .config()
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(5)))
+        .build()
+        .send_json(serde_json::json!({ "username": username, "password": password }))
+        .map_err(|e| e.to_string())?;
+    serde_json::from_value(answer_of(answer)?).map_err(|e| e.to_string())
+}
+
 fn upload(desktop: &Desktop, endpoint: &str, path: &Path, fields: &[(&str, &str)]) -> Answer<serde_json::Value> {
     let port = desktop.engine.status().port.ok_or("the song engine is not running")?;
     send_file(&format!("http://127.0.0.1:{port}/api/{endpoint}"), path, fields)
@@ -178,7 +215,7 @@ fn send_file(url: &str, path: &Path, fields: &[(&str, &str)]) -> Answer<serde_js
     let tail = format!("\r\n--{boundary}--\r\n");
     let length = head.len() as u64 + size + tail.len() as u64;
     let mut body = Cursor::new(head).chain(file.take(size)).chain(Cursor::new(tail));
-    let mut answer = ureq::post(url)
+    let answer = ureq::post(url)
         .config()
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(5)))
@@ -187,6 +224,10 @@ fn send_file(url: &str, path: &Path, fields: &[(&str, &str)]) -> Answer<serde_js
         .header("Content-Length", length.to_string())
         .send(ureq::SendBody::from_reader(&mut body))
         .map_err(|e| e.to_string())?;
+    answer_of(answer)
+}
+
+fn answer_of(mut answer: ureq::http::Response<ureq::Body>) -> Answer<serde_json::Value> {
     let status = answer.status();
     let json: serde_json::Value = answer.body_mut().read_json().unwrap_or_default();
     if status.is_success() {
@@ -271,6 +312,22 @@ mod tests {
         assert!(request.contains("name=\"queue_language\"\r\n\r\npl\r\n"), "{request}");
         assert!(request.contains("filename=\"Beyoncé %22Live%22.mp3\""), "{request}");
         assert!(request.contains("\0sound"), "{request}");
+    }
+
+    #[test]
+    fn the_login_goes_to_the_engine_and_not_to_the_page() {
+        let engine = Listener::start(vec![
+            (200, r#"{"username": "ann", "configured": true}"#),
+            (400, r#"{"error": "", "detail": "USDB didn't accept it."}"#),
+        ]);
+        let url = engine.url("usdb/account");
+        assert!(give_login(&url, "", "").is_err() && give_login(&url, "ann", "").is_err());
+        let answer = give_login(&url, "ann", "secret").unwrap();
+        assert_eq!((answer.username.as_str(), answer.configured), ("ann", true));
+        assert_eq!(give_login(&url, "ann", "old").err().unwrap(), "USDB didn't accept it.");
+        let requests = engine.requests();
+        assert_eq!(requests.len(), 2, "without a login nothing is asked");
+        assert!(requests[0].contains(r#""secret""#), "{}", requests[0]);
     }
 
     #[test]

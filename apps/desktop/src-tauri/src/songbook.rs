@@ -270,10 +270,6 @@ fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum PublicLink {
     Off,
-    Connecting,
-    Reconnecting,
-    Open { url: String },
-    Failed { reason: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -285,6 +281,7 @@ pub struct SongbookStatus {
     pub pin: String,
     pub auto_start: bool,
     pub requests_open: bool,
+    /// Never: guests come on the same network only (the plan's D12). The panel still asks.
     pub is_public: bool,
     pub link: PublicLink,
     pub error: Option<String>,
@@ -315,14 +312,8 @@ fn look(service: &Service) -> SongbookChanged {
             pin: status.pin,
             auto_start: status.auto_start,
             requests_open: status.requests_open,
-            is_public: status.is_public,
-            link: match status.link {
-                uk_songbook::PublicLink::Off => PublicLink::Off,
-                uk_songbook::PublicLink::Connecting => PublicLink::Connecting,
-                uk_songbook::PublicLink::Reconnecting => PublicLink::Reconnecting,
-                uk_songbook::PublicLink::Open { url } => PublicLink::Open { url },
-                uk_songbook::PublicLink::Failed { reason } => PublicLink::Failed { reason },
-            },
+            is_public: false,
+            link: PublicLink::Off,
             error: status.error,
         },
         urls: songbook.urls(),
@@ -349,19 +340,17 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
 }
 
 fn tell(app: &AppHandle, news: SongbookNews) {
-    match news {
-        SongbookNews::Changed => {
-            let Some(service) = app.try_state::<Service>() else { return };
-            if let Ok(sound) = sound(app) {
-                sound.show.stage.set_songbook(service.code());
-            }
-            send(app, look(&service));
-        }
-        SongbookNews::NewRequest(notice) | SongbookNews::LinkLost(notice) => send_notice(app, notice),
+    if let SongbookNews::NewRequest(notice) = news {
+        return send_notice(app, notice);
     }
+    let Some(service) = app.try_state::<Service>() else { return };
+    if let Ok(sound) = sound(app) {
+        sound.show.stage.set_songbook(service.code());
+    }
+    send(app, look(&service));
 }
 
-/// Before the app ends: otherwise the public link's program may outlive it.
+/// Before the app ends.
 pub fn stop(app: &AppHandle) {
     if let Some(service) = app.try_state::<Service>() {
         tauri::async_runtime::block_on(service.stop());
@@ -389,7 +378,6 @@ pub fn songbook(app: AppHandle) -> Option<SongbookChanged> {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, Type)]
 pub enum SongbookSwitch {
     Running,
-    Public,
     Pin,
     Requests,
     AutoStart,
@@ -402,7 +390,6 @@ pub async fn switch_songbook(app: AppHandle, switch: SongbookSwitch, on: bool) -
     match (switch, on) {
         (SongbookSwitch::Running, true) => songbook.start().await,
         (SongbookSwitch::Running, false) => songbook.stop().await,
-        (SongbookSwitch::Public, on) => songbook.set_public(on).await,
         (SongbookSwitch::Pin, on) => songbook.set_pin_enabled(on),
         (SongbookSwitch::Requests, on) => songbook.set_requests_open(on),
         (SongbookSwitch::AutoStart, on) => songbook.set_auto_start(on),

@@ -7,14 +7,14 @@ const ROOT = new URL("../../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(`${ROOT}${path}`, "utf8");
 const keys = (path: string) => Object.keys(JSON.parse(read(path)) as object);
 
-const TEXTS = new Set(["languages/en.json", "packages/editor/languages/en.json", "packages/dj-panels/languages/en.json"].flatMap(keys));
+const TEXTS = new Set(["languages/en.json", "packages/editor/languages/en.json", "packages/dj-panels/languages/en.json", "packages/creator-panels/languages/en.json"].flatMap(keys));
 const missing = (asked: readonly string[]) => [...new Set(asked)].filter((key) => !TEXTS.has(key) && !NO_TEXTS.includes(key));
 /** Where the editor keeps a choice. */
 const NO_TEXTS = ["editor.voices"];
 
 test("the texts of the packages are in the languages", () => {
   const groups = new Set([...TEXTS].map((key) => key.split(".")[0]));
-  const sources = globSync("packages/{game-view,dj-panels,editor}/src/**/*.{ts,tsx}", { cwd: ROOT });
+  const sources = globSync("packages/{game-view,dj-panels,editor,creator-panels}/src/**/*.{ts,tsx}", { cwd: ROOT });
   const asked = sources.flatMap((path) => [...read(path).matchAll(/["']([a-z_]+)\.([a-z0-9_]+)["']/g)].filter(([, group]) => groups.has(group!)).map(([text]) => text.slice(1, -1)));
   assert.ok(asked.length > 100);
   assert.deepEqual(missing(asked), []);

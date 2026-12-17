@@ -6,10 +6,11 @@ import { attempt, mode, say } from "../app-state";
 import { type CreatorDocument, type SongRow, commands } from "../bindings";
 import { latestOnly } from "../latest";
 import { changeQuery, chosenIds, query, rowCount, rowOf, rows, select, setPendingRows, songAt, sources } from "../library/state";
-import { t } from "../texts";
+import { language, t } from "../texts";
 import { ask, client } from "./engine";
 import { got, wanted } from "./fetching";
-import { type Job, type Shown, indexSongs, isShown, jobOf, matches, missingFor, pendingId, pendingRow, songOf, sortJobs, withWhisper } from "./jobs";
+import { isSongLanguage } from "./languages";
+import { type Job, type Shown, emptyRow, indexSongs, isShown, jobOf, matches, missingFor, pendingId, pendingRow, songOf, sortJobs, withWhisper } from "./jobs";
 
 const [queue, setQueue] = createSignal<Queue>({ items: [], paused: false });
 const [shown, setShown] = createSignal<Shown>("all");
@@ -122,6 +123,12 @@ async function remember(change: Partial<CreatorDocument>) {
   setRemembered((now) => ({ ...now, ...change }));
   flush();
   await attempt(commands.saveCreatorDocument(remembered()));
+}
+
+/** Of a new song: the one chosen last, else the interface's. */
+export function startLanguage() {
+  const code = remembered().language ?? language().split("-")[0]!;
+  return isSongLanguage(code) ? code : "en";
 }
 
 export const rememberLanguage = (language: string) => (language === remembered().language ? undefined : remember({ language }));
@@ -258,6 +265,11 @@ export async function edit(song: SongRow | undefined) {
   flush();
   if (editing()?.song.id !== song.id) return;
   setEditing(opened && { song, session: opened.session_id });
+}
+
+/** Opens a song the engine has and the library does not know yet: it gets its row once its folder is written. */
+export function openSession(session: string, { artist, title }: Names) {
+  setEditing({ song: emptyRow(session, artist, title), session });
 }
 
 export type Direction = "previous" | "next";

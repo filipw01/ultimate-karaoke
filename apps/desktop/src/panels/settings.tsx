@@ -4,6 +4,7 @@ import { attempt, changeSettings, chooseLanguage, info, say, setAboutOpen, setti
 import { type NoteBarStyle, commands } from "../bindings";
 import { quit } from "../creator/editor";
 import { setImportOpen } from "../creator/old-projects";
+import { CreatorSettings } from "../creator/panels";
 import { language, t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { Panel } from "./panel";
@@ -53,6 +54,7 @@ export function SettingsPanel() {
       <Game />
       <YouTube />
       <Backup />
+      <CreatorSettings />
       <Logs />
       <button type="button" class="about-button muted small" data-do="about" title={tip(t("about.title"))} onClick={() => setAboutOpen(true)}>
         Ultimate Karaoke {info()?.version}

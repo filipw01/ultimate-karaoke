@@ -208,20 +208,6 @@ input.wide {
   background: var(--hover);
 }
 
-.hits.videos {
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.hits img {
-  width: 80px;
-  height: 45px;
-  flex: none;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-high);
-}
-
 details > summary {
   padding: 4px 0;
   color: var(--primary);

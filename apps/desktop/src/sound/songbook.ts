@@ -26,14 +26,16 @@ export async function startSongbook() {
 
 const turn = (what: SongbookSwitch) => (on: boolean) => commands.switchSongbook(what, on);
 
-export const songbookHost = hostOf<SongbookHost>({
+const calls = {
   start: () => commands.switchSongbook("Running", true),
   stop: () => commands.switchSongbook("Running", false),
-  setPublic: turn("Public"),
+  // There is no public link; the panel still has a switch for it
+  setPublic: () => Promise.resolve(null),
   setPinEnabled: turn("Pin"),
   regeneratePin: commands.newSongbookPin,
   setRequestsOpen: turn("Requests"),
   setAutoStart: turn("AutoStart"),
   setCodeFullScreen: commands.showSongbookCode,
   setPort: commands.setSongbookPort,
-});
+};
+export const songbookHost = hostOf<SongbookHost>(calls);

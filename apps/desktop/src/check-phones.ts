@@ -21,8 +21,6 @@ export async function phoneSteps(report: Record<string, unknown>) {
   await commands.openDisplay("Beamer1");
   await commands.setSongbookPort(PORT);
   await commands.switchSongbook("Pin", false);
-  // Through the public link the DJ's page is closed
-  await commands.switchSongbook("Public", false);
   await commands.switchSongbook("Running", true);
 
   await until("the phone starts a session", () => sessions()?.open?.name === "From the phone", 30_000);

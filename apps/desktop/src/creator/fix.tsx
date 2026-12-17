@@ -10,6 +10,7 @@ import { ask, client, reasonFor } from "./engine";
 import { type Job, STEPS, type StepValues, countSteps, doubtsIn, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting, withWhisper } from "./jobs";
 import { Downloads, sizeOf } from "./downloads";
 import { agree } from "./fetching";
+import { Lyrics, writeByHand } from "./panels";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Names, jobs, retry, setFixing } from "./state";
 import { lookText, reasonText, shortReason } from "./status";
@@ -31,6 +32,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const [preview, setPreview] = createSignal<Preview | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
   const [toGet, setToGet] = createSignal<readonly EngineDownload[]>([]);
+  const [isPicking, setPicking] = createSignal(false);
   const close = () => setFixing(undefined);
 
   // A file dropped here is the audio that could not be downloaded
@@ -103,6 +105,16 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
     setChanges((now) => ({ ...now, lyrics: { ...now.lyrics, source: "text", text, hyphenated: text !== "" } }));
   };
 
+  /** Nobody finds the words, or they do not fit the voice. */
+  const canWriteByHand = () => only()?.state === "attention" && ["no_lyrics", "no_words", "no_subtitles", "alignment"].includes(only()!.reason ?? "");
+  const byHand = async () => {
+    setBusy(true);
+    const [language, language2] = languages()[0]!;
+    const written = await writeByHand(only()!.item.id, { ...named(only()!), language, language2 });
+    setBusy(false);
+    if (written) close();
+  };
+
   const queueAgain = async () => {
     setBusy(true);
     agree(toGet());
@@ -168,12 +180,34 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
               change={(code) => setChanges((now) => withSetting(now, "lyrics", "language", code))} />
           </Show>
         </Show>
-        <Show when={only() && changes().lyrics?.source !== "text" && reached(only()!, "lyrics")}>
-          <div>
-            <button type="button" class="button" data-do="lyrics" onClick={() => void editLyrics()}>
+        <Show when={only() && changes().lyrics?.source !== "text" && (reached(only()!, "lyrics") || helps().includes("lyrics"))}>
+          <div class="row-of-buttons">
+            <button type="button" class="button" data-do="lyrics" disabled={!reached(only()!, "lyrics")} onClick={() => void editLyrics()}>
               <Icon name="edit" class="md" />
               {t("fix.edit_lyrics")}
             </button>
+            <button type="button" class="button" data-do="lrclib" onClick={() => setPicking(true)}>
+              <Icon name="search" class="md" />
+              {t("create.lyrics")}
+            </button>
+          </div>
+        </Show>
+        <Show when={isPicking() && only()}>
+          {(job) => (
+            <Lyrics
+              session={job().item.id}
+              artist={named(job()).artist}
+              title={named(job()).title}
+              match={job().item.lyrics_match}
+              use={({ text }) => void setChanges((now) => ({ ...now, lyrics: { ...now.lyrics, source: "text", text, hyphenated: false } }))}
+              close={() => setPicking(false)}
+            />
+          )}
+        </Show>
+        <Show when={canWriteByHand()}>
+          <div class="setting">
+            <span class="muted small">{t("create.empty_about")}</span>
+            <button type="button" class="button" data-do="by-hand" disabled={busy()} onClick={() => void byHand()}>{t("create.empty")}</button>
           </div>
         </Show>
         <Downloads languages={languages()} settings={merged()} link={!!link().trim() && !file()} found={setToGet} />

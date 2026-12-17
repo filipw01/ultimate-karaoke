@@ -6,7 +6,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { chooseLanguage, setMode, toasts } from "./app-state";
+import { chooseLanguage, setMode, setPanel, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
@@ -71,6 +71,8 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await declined();
   await importsOld(report);
   await editorOpens();
+  await ownFiles();
+  await creatorSettings(report);
   await engineDies(report);
 
   // --- The rest of the languages, on the fullest screens ---
@@ -116,10 +118,10 @@ async function oneDownload(report: Record<string, unknown>) {
   }
   report.downloadMs = round(performance.now() - start);
   report.progress = [...seen];
-  await until("the search goes on by itself", () => all(".hits.videos button").length > 0, 60_000);
+  await until("the search goes on by itself", () => all(".ukc-videos li").length > 0, 60_000);
   report.searchMs = round(performance.now() - start);
   report.got = [...got()];
-  report.found = all(".hits.videos button").length;
+  report.found = all(".ukc-videos li").length;
   await picture("d3-found");
   one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
 }
@@ -185,7 +187,9 @@ async function addTwenty(report: Record<string, unknown>) {
   fill(search, "invented", "search");
   press("Enter");
   click(all("dialog .setting .button").find((b) => b.textContent.includes("YouTube")), "Search YouTube");
-  await until("YouTube is searched", () => all(".hits.videos button").length > 0, 10_000);
+  await until("YouTube is searched", () => all(".ukc-videos li").length > 0, 10_000);
+  const body = one("dialog.add-songs .body")!;
+  expect("nothing is wider than the window", body.scrollWidth <= body.clientWidth);
   await picture("3-youtube");
   click(all('dialog [role="switch"]').at(0), "replace finished charts");
   await choose("add.language", "English");
@@ -420,6 +424,125 @@ async function editorOpens() {
   await until("a song of another maker opens too", () => !!one(".uk-editor canvas"), 10_000);
   click(".uke-toolbar button");
   await until("the table is back", () => !one(".editor"), 10_000);
+}
+
+/** One second of silence, as a file somebody chooses. */
+function silence(name: string): File {
+  const rate = 8000;
+  const bytes = new DataView(new ArrayBuffer(44 + rate * 2));
+  const text = (at: number, words: string) => [...words].forEach((letter, i) => bytes.setUint8(at + i, letter.charCodeAt(0)));
+  text(0, "RIFF");
+  bytes.setUint32(4, 36 + rate * 2, true);
+  text(8, "WAVEfmt ");
+  bytes.setUint32(16, 16, true);
+  bytes.setUint16(20, 1, true);
+  bytes.setUint16(22, 1, true);
+  bytes.setUint32(24, rate, true);
+  bytes.setUint32(28, rate * 2, true);
+  bytes.setUint16(32, 2, true);
+  bytes.setUint16(34, 16, true);
+  text(36, "data");
+  bytes.setUint32(40, rate * 2, true);
+  return new File([bytes.buffer], name, { type: "audio/wav" });
+}
+
+/** Gives a file to the part of the window with this name. */
+function give(part: number, file: File) {
+  const field = all<HTMLInputElement>('.ukc-slot input[type="file"]')[part];
+  expect(`a file can be chosen: ${file.name}`, !!field);
+  if (!field) return;
+  const chosen = new DataTransfer();
+  chosen.items.add(file);
+  field.files = chosen.files;
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  flush();
+}
+
+async function startOwn() {
+  click('[data-do="add"]');
+  await until("the dialog for new songs opens", () => !!one("dialog.add-songs"));
+  click('[data-do="own-files"]');
+  await until("the window for own files takes its place", () => !!one("dialog.ukc-start") && !one("dialog.add-songs"));
+}
+
+async function closeEditor() {
+  click(".uke-toolbar button");
+  await until("the editor closes", () => editing() === undefined && !one(".editor"), 10_000);
+}
+
+/** A chart with its audio; own audio whose words nobody finds, first with another version of the lyrics, then by hand. */
+async function ownFiles() {
+  await startOwn();
+  await picture("8-own-files");
+  const chart = "#ARTIST:Own Files\n#TITLE:From A Chart\n#LANGUAGE:English\n#MP3:x.wav\n#BPM:240\n#GAP:100\n: 0 4 5 One \n: 6 4 7 two\nE\n";
+  give(0, new File([chart], "chart.txt", { type: "text/plain" }));
+  await until("the chart is read", () => !!one(".ukc-slot.filled")?.textContent.includes("Own Files – From A Chart"));
+  give(0, silence("mix.wav"));
+  await picture("8-own-chart");
+  click('[data-do="chart"]');
+  await until("the chart is open in the editor", () => !!one(".uk-editor canvas") && !one("dialog.ukc-start"), 20_000);
+  await picture("8-own-editor");
+  await closeEditor();
+  const inLibrary = (title: string) => rows().find((song) => song.artist === "Own Files" && song.title === title);
+  await until("the song from a chart is in the library", () => !!inLibrary("From A Chart"), 15_000);
+
+  await startOwn();
+  give(1, silence("mix.wav"));
+  const name = "A song that fails at lyrics";
+  fill(all("dialog.ukc-start .ukc-names input").at(0), "Own Files", "artist");
+  fill(all("dialog.ukc-start .ukc-names input").at(1), name, "title");
+  await picture("8-own-audio");
+  click('[data-do="make"]');
+  await until("it is queued", () => !one("dialog.ukc-start"), 15_000);
+  const job = () => jobs().find((other) => other.item.artist === "Own Files" && other.item.title === name);
+  await until("nobody finds its words", () => job()?.state === "attention" && job()?.reason === "no_lyrics", 20_000);
+
+  setFixing([job()!.item.id]);
+  await until("the fix offers LRCLIB", () => !!one('dialog.fix [data-do="lrclib"]'));
+  click('[data-do="lrclib"]');
+  await until("the versions are listed", () => all(".ukc-version").length === 2, 10_000);
+  click(all(".ukc-version input").at(1), "the second version");
+  await picture("8-lrclib");
+  click(".ukc-dialog.ukc-wide .button.go");
+  await until("its words are in the fix", () => !!one<HTMLTextAreaElement>("dialog.fix textarea")?.value.includes("the long one") && !one(".ukc-versions"), 5000);
+  await picture("8-fix-lrclib");
+  click('[data-do="by-hand"]');
+  await until("by hand: the editor opens with an empty chart", () => !!one(".uk-editor canvas") && !one("dialog.fix"), 15_000);
+  await picture("8-by-hand");
+  await closeEditor();
+  await until("and it is a song in the library", () => !!inLibrary(name), 15_000);
+  expect("it needs nobody any more", !job());
+}
+
+/** The engine's own settings. Nothing is deleted here. */
+async function creatorSettings(report: Record<string, unknown>) {
+  setPanel("Settings");
+  flush();
+  await until("the Creator has a part in the settings", () => !!one(".creator-settings summary"));
+  expect("closed, it asks nothing", !one(".creator-settings .button"));
+  one(".creator-settings summary")!.click();
+  await until("its settings are read", () => all(".creator-settings select").length > 0 && !!one('.creator-settings input[type="password"]'), 10_000);
+  const sign = async (password: string) => {
+    fill(one('.creator-settings input[autocomplete="username"]'), "somebody", "the USDB name");
+    fill(one('.creator-settings input[type="password"]'), password, "the USDB password");
+    click(".creator-settings form .button.go");
+  };
+  await sign("wrong");
+  await until("a wrong password is told", () => !!one(".creator-settings [role='alert']"), 5000);
+  await sign("invented");
+  await until("the right one signs in", () => !!one('.creator-settings [data-do="sign-out"]'), 5000);
+  one('.creator-settings [data-do="storage"]')?.scrollIntoView({ block: "end" });
+  await picture("8-creator-settings");
+  click('[data-do="sign-out"]');
+  await until("and out again", () => !!one('.creator-settings input[type="password"]'), 5000);
+  click('[data-do="storage"]');
+  await until("the projects are listed", () => all('[data-of="projects"] > li').length > 20, 15_000);
+  report.stored = all('[data-of="projects"] > li').length;
+  await picture("8-storage");
+  one("dialog.ukc-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await until("the storage closes", () => !one("dialog"));
+  setPanel(undefined);
+  flush();
 }
 
 async function engineDies(report: Record<string, unknown>) {

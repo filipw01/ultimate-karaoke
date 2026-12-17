@@ -1,4 +1,4 @@
-//! English and Polish (`languages/`), built into the app together with those of the editor and of the DJ's panels
+//! English and Polish (`languages/`), built into the app together with those of the editor, of the DJ's panels and of the Creator's
 //! (`packages/*/languages`). The page gets the whole table of its language; the crates below (song checks, drive messages)
 //! look texts up here.
 
@@ -18,13 +18,14 @@ macro_rules! language {
                 include_str!(concat!("../../../../languages/", $code, ".json")),
                 include_str!(concat!("../../../../packages/editor/languages/", $code, ".json")),
                 include_str!(concat!("../../../../packages/dj-panels/languages/", $code, ".json")),
+                include_str!(concat!("../../../../packages/creator-panels/languages/", $code, ".json")),
             ],
         )
     };
 }
 
-/// Code, the language's own name, and its files: the app's, the editor's, the panels'. English first.
-const LANGUAGES: [(&str, &str, [&str; 3]); 2] = [language!("en", "English"), language!("pl", "Polski")];
+/// Code, the language's own name, and its files: the app's, the editor's, the DJ's panels', the Creator's. English first.
+const LANGUAGES: [(&str, &str, [&str; 4]); 2] = [language!("en", "English"), language!("pl", "Polski")];
 
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct Language {
@@ -111,8 +112,10 @@ mod tests {
 
     #[test]
     fn one_key_never_means_two_texts() {
-        let [app, editor, panels] = LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
+        let [app, editor, panels, creator] =
+            LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
         assert!(!editor.keys().any(|key| app.contains_key(key) || panels.contains_key(key)));
+        assert!(!creator.keys().any(|key| app.contains_key(key) || panels.contains_key(key) || editor.contains_key(key)));
         // The panels of Ultrastar DJ use texts the app has as well
         assert!(panels.iter().all(|(key, text)| app.get(key).is_none_or(|of_the_app| of_the_app == text)));
     }

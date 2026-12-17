@@ -30,6 +30,10 @@ export const commands = {
 	showSongInFolder: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_song_in_folder", { songId }, options),
 	/** Opens the song's YouTube page in the browser. */
 	openSongOnYoutube: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_song_on_youtube", { songId }, options),
+	/** Opens a page in the browser; nothing but a page. */
+	openLink: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_link", { url }, options),
+	/** Shows a folder in the file manager. */
+	openFolder: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_folder", { path }, options),
 	sources: (options?: InvokeOptions) => __TAURI_INVOKE<SongSource_Serialize[]>("sources", undefined, options),
 	/** Asks for a folder and reads its songs. False: the DJ chose none. */
 	addSource: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("add_source", { title }, options),
@@ -117,6 +121,8 @@ export const commands = {
 	uploadSong: (path: string, language: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("upload_song", { path, language }, options),
 	/** Gives a song whose download failed its audio from a file. It keeps its names, if it has some. */
 	uploadMix: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_mix", { session, path }, options),
+	/** Gives the engine the USDB login of Song Sources. From here, so that the password never comes into the page. */
+	giveEngineUsdbLogin: (options?: InvokeOptions) => __TAURI_INVOKE<EngineUsdbLogin>("give_engine_usdb_login", undefined, options),
 	/** The clock all times of the messages are on. The page asks some twenty times and takes the quickest answer. */
 	coreNowMs: (options?: InvokeOptions) => __TAURI_INVOKE<number>("core_now_ms", undefined, options),
 	audioView: (options?: InvokeOptions) => __TAURI_INVOKE<AudioView_Serialize>("audio_view", undefined, options),
@@ -709,6 +715,12 @@ export type EngineStatus_Serialize = {
 	/**  Somebody sings: the queue waits and the engine runs at low priority. */
 	makesRoom: boolean,
 	error: string | null,
+};
+
+/**  Whether the engine has a USDB login, for the chart offer of the editor. */
+export type EngineUsdbLogin = {
+	username: string,
+	configured: boolean,
 };
 
 export type Failure = {
@@ -1386,7 +1398,7 @@ export type PreviewSong = {
 	artist: string,
 };
 
-export type PublicLink = { state: "off" } | { state: "connecting" } | { state: "reconnecting" } | { state: "open"; url: string } | { state: "failed"; reason: string };
+export type PublicLink = { state: "off" };
 
 export type QueryResult = {
 	revision: number,
@@ -1805,6 +1817,7 @@ export type SongbookStatus_Deserialize = {
 	pin: string,
 	autoStart: boolean,
 	requestsOpen: boolean,
+	/**  Never: guests come on the same network only (the plan's D12). The panel still asks. */
 	isPublic: boolean,
 	link: PublicLink,
 	error?: string | null,
@@ -1817,12 +1830,13 @@ export type SongbookStatus_Serialize = {
 	pin: string,
 	autoStart: boolean,
 	requestsOpen: boolean,
+	/**  Never: guests come on the same network only (the plan's D12). The panel still asks. */
 	isPublic: boolean,
 	link: PublicLink,
 	error: string | null,
 };
 
-export type SongbookSwitch = "Running" | "Public" | "Pin" | "Requests" | "AutoStart";
+export type SongbookSwitch = "Running" | "Pin" | "Requests" | "AutoStart";
 
 /**  What is heard: the song's vocals, the vocals with the cleanup, or the full mix. */
 export type Source = "vocals" | "edited" | "original";

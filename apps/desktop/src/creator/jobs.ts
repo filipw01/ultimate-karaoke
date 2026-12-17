@@ -132,16 +132,17 @@ export const isShown = (job: Job, shown: Shown): boolean =>
   shown === "all" ? true : shown === "look" ? job.state === "done" && doubtsIn(job.item).length > 0 : shown === "attention" ? job.state === "attention" : shown === "queue" ? job.state === "queued" || job.state === "running" : false;
 
 /** A song of the queue that has no folder yet, as a row of the table. */
-export function pendingRow(job: Job): SongRow {
-  const { item } = job;
+export const pendingRow = ({ item, name }: Job): SongRow => emptyRow(item.id, item.artist ?? "", item.title || name);
+
+export function emptyRow(session: string, artist: string, title: string): SongRow {
   return {
-    id: pendingId(item.id),
+    id: pendingId(session),
     sourceId: "",
-    artist: item.artist ?? "",
-    title: item.title || job.name,
+    artist,
+    title,
     year: null, language: null, genre: null, edition: null, creator: null, tags: null,
     bpm: 0, stars: 0, isDuet: false, isDraft: false, hasAudio: false, hasVideo: false, hasYoutube: false,
-    chart: null, creatorSession: item.id,
+    chart: null, creatorSession: session,
   };
 }
 

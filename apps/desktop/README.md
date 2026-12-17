@@ -113,6 +113,7 @@ after three minutes (exit code 3).
 | `src/sound/`, `src/displays/` | What is heard and shown, as the panels of `@uk/dj-panels` need it |
 | `src/creator/jobs.ts` | The engine's queue as the table shows it: pure and tested |
 | `src/creator/state.ts` | Asks the queue, merges it with the library, and everything that can be done with it |
+| `src/creator/panels.tsx` | What `@uk/creator-panels` (own files, YouTube results, LRCLIB, song format, USDB, storage) needs from the app, and where it is mounted |
 | `src/check*.ts` | The self-checks |
 | `src/shortcuts.ts` | All keys. The web view's window handles them, never GTK |
 | `src/styles/tokens.css` | All colours and sizes |

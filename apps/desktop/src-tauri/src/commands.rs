@@ -174,6 +174,30 @@ pub async fn open_song_on_youtube(app: AppHandle, song_id: String) -> Answer<()>
     .await?
 }
 
+/// Opens a page in the browser; nothing but a page.
+#[tauri::command]
+pub async fn open_link(app: AppHandle, url: String) -> Answer<()> {
+    away(app, move |app, _| {
+        if !url.starts_with("https://") {
+            return Err(format!("{url} is no web page"));
+        }
+        app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    })
+    .await?
+}
+
+/// Shows a folder in the file manager.
+#[tauri::command]
+pub async fn open_folder(app: AppHandle, path: String) -> Answer<()> {
+    away(app, move |app, _| {
+        if !Path::new(&path).is_dir() {
+            return Err(format!("{path} is no folder"));
+        }
+        app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+    })
+    .await?
+}
+
 // --- Song sources ---
 
 #[derive(Debug, Clone, Serialize, Type)]
