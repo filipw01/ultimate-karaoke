@@ -1,7 +1,7 @@
 /** The Game Player card and the preview player, with what the app knows about their songs. */
 import { type GamePlayerHost, type GamePlayerView, type PreviewHost, type PreviewView, GamePlayer, PreviewPlayer } from "@uk/dj-panels";
 import { Show, createEffect, createMemo, createSignal, flush } from "solid-js";
-import { attempt, hostOf, page, setPanel } from "../app-state";
+import { attempt, hostOf, page } from "../app-state";
 import { type PlayerCard_Serialize as PlayerCard, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
 import { gameVideoBox, previewVideoBox } from "../displays/holes";
 import { changeMark, markOf } from "../library/state";
@@ -136,7 +136,7 @@ export function PlayerOnWindow() {
           volume={audio()!.output.game.gain}
           host={playerHost}
           window={{
-            openDisplays: () => setPanel("Displays"),
+            openDisplays: () => {},
             assignVoices,
             close: () => togglePlayer(false),
             place: place(),

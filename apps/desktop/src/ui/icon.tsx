@@ -49,14 +49,13 @@ import leaderboard from "@material-symbols/svg-400/outlined/leaderboard.svg?raw"
 import logout from "@material-symbols/svg-400/outlined/logout.svg?raw";
 import sync from "@material-symbols/svg-400/outlined/sync.svg?raw";
 import table from "@material-symbols/svg-400/outlined/table_chart.svg?raw";
-import tv from "@material-symbols/svg-400/outlined/tv.svg?raw";
 import update from "@material-symbols/svg-400/outlined/system_update_alt.svg?raw";
 import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
   add, addFolder, arrowDown, artist, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, mic, minus, more, movie,
-  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, title, tv, up, update, warning, youtube,
+  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, title, up, update, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;

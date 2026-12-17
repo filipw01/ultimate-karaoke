@@ -1,7 +1,6 @@
 import { FullScreenCode, Songbook, TITLES } from "@uk/dj-panels";
 import { Show } from "solid-js";
 import { page } from "../app-state";
-import { displays } from "../displays/state";
 import { closeCode, isCodeFullScreen, songbook, songbookHost } from "../sound/songbook";
 import { t } from "../texts";
 import { Panel } from "./panel";
@@ -14,11 +13,10 @@ export function SongbookPanel() {
   );
 }
 
-/** Without a display the guests look at this window: the code over all of it. */
+/** For guests across the room: the code over all of the window. */
 export function CodeOnWindow() {
-  const isHere = () => isCodeFullScreen() && !displays()?.displays.some((display) => display.isOpen);
   return (
-    <Show when={isHere() && songbook()}>
+    <Show when={isCodeFullScreen() && songbook()}>
       {(view) => (
         <FullScreenCode page={page} qr={view().qr!} url={view().url ?? ""} pin={view().status.pinEnabled ? view().status.pin : null} close={closeCode} />
       )}

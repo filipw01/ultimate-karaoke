@@ -5,7 +5,7 @@ import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindin
 import { setTexts, t } from "./texts";
 
 export type Mode = "dj" | "creator";
-export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Displays" | "Songbook" | "Sessions" | "Settings";
+export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Songbook" | "Sessions" | "Settings";
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({

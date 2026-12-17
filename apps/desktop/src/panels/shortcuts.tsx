@@ -51,7 +51,7 @@ const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
     title: "shortcuts.group_panels",
     keys: [
       [() => "G", "shortcuts.game_player"],
-      [() => "1 – 7", "shortcuts.panels"],
+      [() => "1 – 4  6  7", "shortcuts.panels"],
       [() => "Esc", "shortcuts.close"],
       [() => "?", "shortcuts.overview"],
     ],
@@ -64,16 +64,6 @@ const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
       [() => "↑  ↓", "shortcuts.single_volume"],
       [() => "→", "game_player.skip_forward"],
       [() => shift("→"), "game_player.skip_to_lyrics"],
-    ],
-  },
-  {
-    title: "shortcuts.group_display",
-    keys: [
-      [() => "F", "shortcuts.display_fullscreen"],
-      [() => "Esc", "shortcuts.display_leave"],
-      [() => `${ctrl("P")}  ${ctrl("E")}`, "shortcuts.display_game"],
-      [() => ctrl("→"), "game_player.skip_forward"],
-      [() => ctrl(shift("→")), "game_player.skip_to_lyrics"],
     ],
   },
 ];

@@ -8,7 +8,7 @@ import { type SongbookChanged_Serialize as SongbookChanged, type SongbookSwitch,
 const [songbook, setSongbook] = createSignal<SongbookChanged | undefined>(undefined);
 export { songbook };
 
-/** The code fills the displays. The core closes it: at the countdown, with the songbook and with the last display. */
+/** The code fills the window. The core closes it: at the countdown and with the songbook. */
 export const isCodeFullScreen = () => !!displays()?.isCodeFullScreen && !!songbook()?.qr;
 export const closeCode = () => void attempt(commands.showSongbookCode(false));
 

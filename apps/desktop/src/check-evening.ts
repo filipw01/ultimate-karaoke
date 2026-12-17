@@ -13,7 +13,7 @@ import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
 import { sessions } from "./party/sessions";
 import { card, heard } from "./sound/player";
-import { DISPLAY_FRAMES, stuttered } from "./sound/stutter";
+import { DISPLAY_FRAMES } from "./sound/stutter";
 import { activePlayers, failures, isSinging, music, party, usdb } from "./party/state";
 import { askForLanguage } from "./panels/first-language";
 import { language } from "./texts";
@@ -208,16 +208,19 @@ async function guests() {
   await until("one request is left", () => party().requests.length === 1);
 }
 
+async function backToDj() {
+  press("Escape");
+  await until("back to the DJ", () => !one(".game-layer"));
+}
+
 async function onStage() {
-  // The check's only screen is also the DJ's: the game would fill this window
-  await commands.setSingleScreenMode("Off");
   expect("at first the card is closed", !one(".ukd-player"));
   const first = queue()[0]!;
   click('[data-do="load-next"]');
   await until("the next song is on stage", () => stage().song?.id === first.song.id && stage().state === "Loaded");
   expect("and has left the queue", queue().length === 20 && queue()[0]!.id !== first.id);
   await until("the card shows it", () => !!one(".ukd-player")?.textContent.includes(first.song.title));
-  expect("nobody has a display: nothing plays", !card()!.canPlay);
+  expect("it can be played", card()!.canPlay);
 
   click('.sidebar [aria-label="Singing sessions"]', "the sessions");
   fill(one<HTMLInputElement>(".popover input"), "Friday", "the session's name");
@@ -225,8 +228,6 @@ async function onStage() {
   await until("a session runs", () => sessions()?.open?.name === "Friday" && !!one(".status-bar")?.textContent.includes("Friday"));
   press("Escape");
 
-  await commands.openDisplay("Beamer1");
-  await until("a display is open", () => card()!.anyDisplayOpen && card()!.canPlay);
   click(inCard(".ukd-text-button", "Lyrics"), "the rules");
   fill(one<HTMLInputElement>('.ukd-rules input[type="range"]'), "2", "hide lyrics");
   await until("lyrics are hidden, and it says which", () => card()!.lyricsHiding === "EveryThirdWord" && !!one(".ukd-hidden-name")?.textContent.includes("every third word"));
@@ -235,27 +236,27 @@ async function onStage() {
   click('.ukd-rules [role="switch"]', "no speed round");
   await until("no speed round", () => !card()!.speedRound);
   press("Escape");
-  click(inCard("button", "countdown on the displays"), "Play");
+  click(inCard("button", "countdown"), "Play");
   await until("it counts down", () => stage().state === "Countdown" && isSinging());
+  await until("the game fills the window", () => !!one(".game-layer canvas"));
   await until("it plays", () => stage().state === "Playing", 15_000);
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);
   await picture("7-playing");
-  press("Escape");
   const locked = all<HTMLButtonElement>(".sidebar button").filter((button) => button.disabled).map((button) => button.ariaLabel);
-  expect("sound, microphones and displays are locked", locked.length === 3);
+  expect("sound and microphones are locked", locked.length === 2);
   press("4");
   flush();
   expect("also for the keys", panel() === undefined);
-  click(inCard("button", "Pause"), "Pause");
+  press(" ");
   await until("it pauses", () => stage().state === "Paused");
-  click(inCard("button", "Resume"), "Resume");
+  press(" ");
   await until("it goes on", () => stage().state === "Playing");
-  click(inCard("button", "Stop"), "Stop");
+  press("Escape");
   await until("the scores", () => stage().state === "Score");
   await until("the song is in the session", () => sessions()?.open?.songs === 1);
   expect("it was not sung half way", numbers().plays[first.song.id] === undefined);
-  click(inCard("button", "start view"), "the start view");
-  await until("the start view", () => stage().state === "Loaded" || stage().state === "Idle");
+  await backToDj();
+  await until("which is also the start view", () => stage().state === "Loaded" || stage().state === "Idle");
 
   // To its end: that one counts
   await find("Party song 35");
@@ -264,6 +265,7 @@ async function onStage() {
   press("p", "", true);
   await until("it ends by itself", () => stage().state === "Score", 20_000);
   await until("it was sung once", () => numbers().plays[stage().song!.id] === 1 && sessions()?.open?.songs === 2);
+  await backToDj();
   await changeQuery({ ...NO_FILTERS, sortBy: "Plays", descending: true });
   expect("the most sung is the first", songAt(0)?.title === "Party song 35");
   click('.sidebar [aria-label="Singing sessions"]', "the sessions");
@@ -281,8 +283,6 @@ async function onStage() {
   press("Escape");
   await changeQuery({ sortBy: "Artist", descending: false });
   await commands.transport("Home");
-  await commands.closeDisplay("Beamer1");
-  await until("the display is closed", () => !card()!.anyDisplayOpen);
 
   // A song that cannot be loaded keeps a mark that says why
   await find("No audio here");
@@ -320,9 +320,9 @@ async function onStage() {
   await panels();
 }
 
-/** One picture of each panel that has sound, displays or guests to set. */
+/** One picture of each panel that has sound or guests to set. */
 async function panels() {
-  for (const [key, name] of [["3", "output"], ["4", "input"], ["5", "displays"], ["6", "songbook"]] as const) {
+  for (const [key, name] of [["3", "output"], ["4", "input"], ["6", "songbook"]] as const) {
     press(key);
     flush();
     await until(`the panel ${name} is there`, () => (one(".popover")?.textContent.length ?? 0) > 40);
@@ -463,19 +463,14 @@ async function settingsOfTheDj() {
 
 /** The hint after a song that stuttered, once; and a fault in the core. */
 async function whenSomethingIsWrong() {
-  const hint = () => all(".toast").find((toast) => toast.textContent.includes("The displays stuttered"));
+  const hint = () => all(".toast").find((toast) => toast.textContent.includes("stuttered"));
   await changeSettings({ reduceEffects: false });
   await emit(DISPLAY_FRAMES, { frames: 6000, slow: 12 });
   await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
-  await until("a display that stuttered is told", () => stuttered() && !!hint());
+  await until("a game that stuttered is told", () => !!hint());
   await picture("13-stutter");
   click([...hint()!.querySelectorAll("button")].find((button) => button.textContent === "Ignore"), "Ignore");
   await until("the hint goes", () => !hint());
-  press("5");
-  flush();
-  await until("Game Displays offers to reduce the effects", () => !!one(".popover")?.textContent.includes("The displays stuttered"));
-  await picture("13-stutter-panel");
-  press("Escape");
   await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
   await sleep(300);
   expect("it is said only once", !hint());

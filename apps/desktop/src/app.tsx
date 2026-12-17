@@ -5,7 +5,6 @@ import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./displays/game-layer";
-import { displays } from "./displays/state";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
@@ -17,7 +16,6 @@ import { enqueue, isSinging, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { AudioInputPanel } from "./panels/audio-input";
 import { AudioOutputPanel } from "./panels/audio-output";
-import { DisplaysPanel } from "./panels/displays";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
 import { FaultOnWindow } from "./fault";
@@ -35,13 +33,12 @@ import { type TextKey, t } from "./texts";
 import { Icon, type IconName } from "./ui/icon";
 import { Toasts } from "./ui/toasts";
 
-/** Those with a key: the sessions came later, and the keys stayed what they were. */
+/** The keys are those of Ultrastar DJ; 5 was its displays, and the sessions have none. */
 const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName; key?: number }[] = [
   { icon: "table", label: "panel.Layout", panel: "Layout", key: 1 },
   { icon: "songs", label: "panel.Sources", panel: "Sources", key: 2 },
   { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput", key: 3 },
   { icon: "mic", label: "panel.AudioInput", panel: "AudioInput", key: 4 },
-  { icon: "tv", label: "panel.Displays", panel: "Displays", key: 5 },
   { icon: "phone", label: "panel.Songbook", panel: "Songbook", key: 6 },
   { icon: "leaderboard", label: "panel.Sessions", panel: "Sessions" },
   { icon: "settings", label: "panel.Settings", panel: "Settings", key: 7 },
@@ -49,8 +46,8 @@ const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName; key?: number 
 
 const LIVE_TIPS: Partial<Record<PanelName, TextKey>> = { Songbook: "window.songbook_active", Sessions: "window.session_running" };
 const isLive = (panel: PanelName) => (panel === "Songbook" && isSongbookOpen()) || (panel === "Sessions" && !!sessions()?.open);
-/** Sound, microphones and displays aren't changed under a song that is sung. */
-const isLocked = (panel: PanelName | undefined) => isSinging() && (panel === "AudioOutput" || panel === "AudioInput" || panel === "Displays");
+/** Sound and microphones aren't changed under a song that is sung. */
+const isLocked = (panel: PanelName | undefined) => isSinging() && (panel === "AudioOutput" || panel === "AudioInput");
 
 export function App() {
   createEffect(() => isLocked(panel()), (locked) => void (locked && setPanel(undefined)));
@@ -77,7 +74,7 @@ export function App() {
                 type="button"
                 aria-label={t(item.label)}
                 aria-expanded={panel() === item.panel ? "true" : "false"}
-                class={{ live: isLive(item.panel), single: item.panel === "Displays" && !!displays()?.isSingleScreen }}
+                class={{ live: isLive(item.panel) }}
                 title={tip(`${t(isLive(item.panel) ? LIVE_TIPS[item.panel]! : item.label)}${item.key ? ` (${item.key})` : ""}`)}
                 disabled={isLocked(item.panel)}
                 onClick={() => togglePanel(item.panel)}
@@ -139,9 +136,6 @@ export function App() {
       </Show>
       <Show when={panel() === "AudioInput"}>
         <AudioInputPanel />
-      </Show>
-      <Show when={panel() === "Displays"}>
-        <DisplaysPanel />
       </Show>
       <Show when={panel() === "Songbook"}>
         <SongbookPanel />

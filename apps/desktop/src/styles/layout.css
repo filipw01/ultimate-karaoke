@@ -35,10 +35,6 @@
   color: var(--go);
 }
 
-.sidebar button.single {
-  color: light-dark(#e8710a, #ffa24c);
-}
-
 .sidebar button:last-child {
   margin-top: auto;
 }

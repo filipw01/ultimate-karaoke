@@ -63,7 +63,7 @@ export function SettingsPanel() {
   );
 }
 
-/** How the displays look once there are some. */
+/** How the game looks. */
 function Game() {
   const styles = () => (["White", "Black"] as const).map((value) => ({ value, label: t(`note_bar.${value}`) }));
   return (
