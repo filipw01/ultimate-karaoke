@@ -685,7 +685,7 @@ measured against (see [O3](#11-decisions)).
 | D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
 | D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
-| D11 | What a round is follows Ultrastar DJ's branch at `ff2053f` (lyrics hiding as a level, speed round 0.75×–1.5× as its own switch, skipping, difficulty per player). **Provisional** (overseer, 2026-12-17) until the owner answers O3; kept in commits that can be reverted. The rest of that branch is not ported |
+| D11 | The port follows Ultrastar DJ's branch at `ff2053f`, not `main` at `da8a41b`. **Provisional** (overseer, 2026-12-17) until the owner answers O3. Reasons: it is the owner's newest work, and the owner's real DJ data already holds a singing session and a song rating made with it, which `da8a41b` cannot read. Ported feature by feature in the [order of the port status](port-status.md#what-da8a41bff2053f-would-bring), each in commits that can be reverted |
 
 ### Open (none blocks Phase 0 or Phase 1)
 
