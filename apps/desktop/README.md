@@ -79,7 +79,8 @@ models, and both belong before a release and after every change to how songs are
   the editor's own code. About 5 minutes for 666 songs. Run it without a network.
 
 `tools/phones-check.sh <program> <work folder>`: the songbook's phones against the app, silent and with invented songs. The
-DJ's phone gets nowhere without a PIN, then with it starts a session, loads and plays; a guest's rates the song. `tools/phone.py` is both phones.
+DJ's phone gets in without a PIN, then only with the right one, starts a session, loads and plays; a guest's rates the song.
+`tools/phone.py` is both phones.
 
 `--check-part download` fetches yt-dlp and QuickJS (45 MB) with the real engine after the question, and searches YouTube once.
 Not for a loop.

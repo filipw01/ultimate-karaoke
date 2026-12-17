@@ -67,22 +67,15 @@ until("the songbook is open", lambda: ask("/api/state")[0] == 200, 90)
 for page in ("/", "/dj", "/phone.js", "/songbook-search.js", "/api/texts?lang=pl"):
     expect(f"{page} is there", ask(page)[0] == 200)
 
-# Without a PIN the guests are in and nobody is the DJ (D19)
-DJ_ROUTES = ("/api/dj/verify-pin", f"/api/dj/state?client={GUEST}", "/api/dj/sessions", "/api/dj/sessions/1")
+DJ_ROUTES = ("/api/dj/verify-pin", f"/api/dj/state?client={GUEST}", "/api/dj/sessions")
 
 
 def dj_answers() -> set[int]:
-    return {ask(path)[0] for path in DJ_ROUTES} | {ask("/api/dj/action", {"action": "session-start", "name": "Nobody's"})[0]}
+    """Of every DJ route; the action changes nothing, as requests are open."""
+    return {ask(path)[0] for path in DJ_ROUTES} | {ask("/api/dj/action", {"action": "requests", "open": True})[0]}
 
 
-expect("without a PIN the DJ's routes refuse", dj_answers() == {403}, dj_answers())
-PIN = "1234"
-expect("also when the phone sends one", dj_answers() == {403}, dj_answers())
-PIN = ""
-expect("the DJ's page has a sentence for it", b'data-t="dj.pin_required"' in ask("/dj")[2])
-sentences = [ask(f"/api/texts?lang={language}")[2] for language in ("en", "pl")]
-sentences = [texts.get("texts", texts).get("dj.pin_required") for texts in sentences]
-expect("in both languages", all(sentences) and sentences[0] != sentences[1], sentences)
+expect("without a PIN anybody may be the DJ", dj_answers() == {200}, dj_answers())
 version = guest()["libraryVersion"]
 ids = {row[1]: row[0] for row in ask(f"/api/library?v={version}")[2]["songs"]}
 short, long = ids["Party song 35"], ids["Party song 01"]
@@ -106,7 +99,7 @@ right = until("the app has kept it", kept_pin)
 PIN = "0000" if right != "0000" else "1111"
 expect("a wrong one is not enough", dj_answers() == {401}, dj_answers())
 PIN = right
-expect("the right one is", ask("/api/dj/verify-pin")[0] == 200)
+expect("the right one is", dj_answers() == {200}, dj_answers())
 
 status, headers, clip = ask(f"/api/preview?{of_long}")
 expect("a preview of a song", status == 200 and headers["Content-Type"] == "audio/mpeg" and len(clip) > 1000, (status, clip[:200]))
