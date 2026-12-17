@@ -32,7 +32,7 @@ pub struct SongFacets {
 
 impl SongFacets {
     pub fn of(songs: &[Song], query: &SongQuery) -> Self {
-        let search = SongSearch::new(&query.search);
+        let search = SongSearch::new(&query.search).only_in(query.search_in);
         let mut f = Self::default();
         for s in songs {
             if query.is_hidden(s) || !search.matches(s) {

@@ -1,21 +1,35 @@
 use std::sync::OnceLock;
 
+use serde::{Deserialize, Serialize};
+
 use super::Song;
 use crate::casing::{is_letter_or_digit, is_non_spacing_mark, lower};
+
+/// Where the search looks for the typed words.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SearchScope {
+    /// Title or artist: each word in either.
+    #[default]
+    All,
+    Artist,
+    Title,
+}
 
 /// The library search, forgiving the way people type:
 ///
 /// 1. accents and special letters do not matter — "beyonce" finds "Beyoncé", "motorhead" "Motörhead", "strasse"
 ///    "Straße";
 /// 2. punctuation does not matter — "dont" finds "Don't", "acdc" "AC/DC"; "&" and "and" are the same;
-/// 3. every typed word only has to appear somewhere in title or artist, in any order — "queen bohemian";
+/// 3. every typed word only has to appear somewhere in title or artist, in any order — "queen bohemian"; or, with a
+///    [`SearchScope`], only in the artist or only in the title;
 /// 4. [`matches_similar`](Self::matches_similar) also forgives typos: one per word from 4 letters, two from 8
 ///    ("bohemain"). The library adds those matches only when the plain search finds few songs.
 ///
-/// The songbook page (songbook.html) runs the same rules on the guests' phones.
+/// The songbook's phone pages (songbook-search.js) run the same rules.
 #[derive(Debug, Clone)]
 pub struct SongSearch {
     tokens: Vec<Token>,
+    scope: SearchScope,
 }
 
 #[derive(Debug, Clone)]
@@ -27,23 +41,29 @@ struct Token {
 impl SongSearch {
     pub fn new(query: &str) -> Self {
         let tokens = words(&fold(query)).map(|w| Token { text: w.to_owned(), chars: w.chars().collect() }).collect();
-        Self { tokens }
+        Self { tokens, scope: SearchScope::All }
+    }
+
+    pub fn only_in(self, scope: SearchScope) -> Self {
+        Self { scope, ..self }
     }
 
     pub fn is_empty(&self) -> bool {
         self.tokens.is_empty()
     }
 
-    /// Every typed word appears in title or artist (accents, punctuation and order ignored).
+    /// Every typed word appears in the scope's fields (accents, punctuation and order ignored).
     pub fn matches(&self, song: &Song) -> bool {
-        self.is_empty() || song.search_key.with(song, |key| self.tokens.iter().all(|t| key.compact.contains(&t.text)))
+        self.is_empty()
+            || song.search_key.with(song, |key| self.tokens.iter().all(|t| key.compact_in(self.scope).contains(&t.text)))
     }
 
-    /// Like [`matches`](Self::matches), but each word may also be a word of the song with a typo or two.
+    /// Like [`matches`](Self::matches), but each word may also be a word of the fields with a typo or two.
     pub fn matches_similar(&self, song: &Song) -> bool {
         self.is_empty()
             || song.search_key.with(song, |key| {
-                self.tokens.iter().all(|t| key.compact.contains(&t.text) || key.words.iter().any(|w| is_close(&t.chars, w)))
+                let (text, words) = (key.compact_in(self.scope), key.words_in(self.scope));
+                self.tokens.iter().all(|t| text.contains(&t.text) || words.iter().any(|w| is_close(&t.chars, w)))
             })
     }
 }
@@ -147,19 +167,43 @@ fn words(folded: &str) -> impl Iterator<Item = &str> {
 struct SearchKey {
     title: String,
     artist: String,
-    /// Letters and digits only: "AC/DC" → "acdc", so "acdc" and "ac dc" both find it.
+    /// Letters and digits only: "AC/DC" → "acdc", so "acdc" and "ac dc" both find it. The title first, so that a scope is a
+    /// slice.
     compact: String,
+    title_bytes: usize,
+    /// The title's first.
     words: Vec<Vec<char>>,
+    title_words: usize,
 }
 
 impl SearchKey {
     fn of(song: &Song) -> Self {
-        let folded = fold(&format!("{} {}", song.title, song.artist));
+        let (title, artist) = (fold(&song.title), fold(&song.artist));
+        let compact = |text: &str| text.replace(' ', "");
+        let title_compact = compact(&title);
         Self {
             title: song.title.clone(),
             artist: song.artist.clone(),
-            compact: folded.chars().filter(|&c| c != ' ').collect(),
-            words: words(&folded).map(|w| w.chars().collect()).collect(),
+            title_bytes: title_compact.len(),
+            compact: title_compact + &compact(&artist),
+            words: words(&title).chain(words(&artist)).map(|w| w.chars().collect()).collect(),
+            title_words: words(&title).count(),
+        }
+    }
+
+    fn compact_in(&self, scope: SearchScope) -> &str {
+        match scope {
+            SearchScope::All => &self.compact,
+            SearchScope::Artist => &self.compact[self.title_bytes..],
+            SearchScope::Title => &self.compact[..self.title_bytes],
+        }
+    }
+
+    fn words_in(&self, scope: SearchScope) -> &[Vec<char>] {
+        match scope {
+            SearchScope::All => &self.words,
+            SearchScope::Artist => &self.words[self.title_words..],
+            SearchScope::Title => &self.words[..self.title_words],
         }
     }
 }

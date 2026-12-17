@@ -90,6 +90,10 @@ mod screens {
 }
 mod songbook {
     mod guest_requests_tests;
+    mod lookup_allowance_tests;
+    mod phone_mp3_tests;
+    mod preview_clip_cache_tests;
+    mod preview_clip_tests;
     mod rating_rounds_tests;
     mod songbook_address_tests;
     mod songbook_catalog_tests;

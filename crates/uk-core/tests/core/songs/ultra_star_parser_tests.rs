@@ -40,6 +40,15 @@ fn parse_header_handles_comma_decimals_and_units() {
 }
 
 #[test]
+fn parse_header_preview_start_and_medley_start() {
+    let h = parse_header("#TITLE:a\n#ARTIST:b\n#PREVIEWSTART:42,5\n#MEDLEYSTARTBEAT:1234\n");
+
+    assert_eq!(Some(42.5), h.preview_start_sec);
+    assert_eq!(Some(1234), h.medley_start_beat);
+    assert_eq!(None, parse_header("#TITLE:a\n#ARTIST:b\n#MEDLEYSTARTBEAT:soon\n").medley_start_beat);
+}
+
+#[test]
 fn parse_header_video_tag_with_youtube_becomes_youtube_id() {
     for tag in [
         "#VIDEO:https://www.youtube.com/watch?v=dQw4w9WgXcQ",

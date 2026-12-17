@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::value_list::{self, GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS};
-use super::{RatingSummaries, RatingSummary, Song, SongSearch};
+use super::{RatingSummaries, RatingSummary, SearchScope, Song, SongSearch};
 use crate::casing::cmp_ignore_case;
 use crate::history::PlayCounts;
 
@@ -54,6 +54,8 @@ pub struct SongQuery {
     /// everything. Fewer than [`SIMILAR_BELOW`](Self::SIMILAR_BELOW) songs found → songs with a typo's distance are
     /// added.
     pub search: String,
+    /// Where `search` looks: title or artist, only the artist, or only the title.
+    pub search_in: SearchScope,
     /// `None` = any language. One entry of the song's list ("French" finds "English, French").
     pub language: Option<String>,
     /// `None` = any genre. One entry of the song's list, like `language`.
@@ -145,7 +147,7 @@ impl SongQuery {
 
     /// For each song whether to list it.
     fn find(&self, songs: &[Song]) -> Vec<bool> {
-        let search = SongSearch::new(&self.search);
+        let search = SongSearch::new(&self.search).only_in(self.search_in);
         let filters = |s: &Song| {
             !self.is_hidden(s)
                 && self.matches_language(s)

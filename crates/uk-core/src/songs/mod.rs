@@ -32,7 +32,7 @@ pub use song_query::{SongIds, SongOrder, SongQuery, SongSort};
 pub use song_ratings::{
     MAX_STARS, MIN_STARS, RatingSummaries, RatingSummary, RatingsMove, SongRating, SongRatingStore, SongRatings,
 };
-pub use song_search::{SearchKeyCache, SongSearch, allowed_typos, distance, fold};
+pub use song_search::{SearchKeyCache, SearchScope, SongSearch, allowed_typos, distance, fold};
 pub use song_summary::{SongSummary, note_name};
 pub use song_validator::{FileExistence, SongValidation, SongValidationError, validate};
 pub use usdb::{UsdbCatalog, UsdbCatalogEntry, UsdbClient, UsdbError, UsdbSyncProgress, UsdbWatermark};

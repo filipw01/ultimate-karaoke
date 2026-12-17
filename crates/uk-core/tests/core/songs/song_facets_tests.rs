@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::set;
-use uk_core::songs::{Song, SongFacets, SongIds, SongQuery};
+use uk_core::songs::{SearchScope, Song, SongFacets, SongIds, SongQuery};
 
 fn song(title: &str, source: &str, language: &str, genre: &str, views: Option<i32>) -> Song {
     Song {
@@ -68,6 +68,17 @@ fn search_narrows_every_facet() {
     assert_eq!(2, f.language_total);
     assert_eq!(Some(1), f.languages.get("French"));
     assert_eq!(None, f.languages.get("English"));
+}
+
+#[test]
+fn search_counts_only_matches_in_its_field() {
+    // Every song is by "A"; of the titles only Two and Three have a "t".
+    for (search, search_in, expected) in
+        [("a", SearchScope::Artist, 4), ("a", SearchScope::Title, 0), ("t", SearchScope::Title, 2), ("t", SearchScope::Artist, 0)]
+    {
+        let query = SongQuery { search: search.into(), search_in, ..SongQuery::default() };
+        assert_eq!(expected, SongFacets::of(&songs(), &query).language_total, "{search} in {search_in:?}");
+    }
 }
 
 #[test]

@@ -23,6 +23,10 @@ pub struct SongHeader {
     pub video_gap_sec: Option<f64>,
     pub start_sec: Option<f64>,
     pub end_ms: Option<f64>,
+    /// `#PREVIEWSTART`: where a preview of the song starts, seconds into its audio (as UltraStar Deluxe reads it).
+    pub preview_start_sec: Option<f64>,
+    /// `#MEDLEYSTARTBEAT`: the beat where the part made for medleys starts, usually the chorus.
+    pub medley_start_beat: Option<i32>,
     pub year: Option<i32>,
     pub language: Option<String>,
     pub genre: Option<String>,
@@ -74,6 +78,8 @@ pub fn parse_header(text: &str) -> SongHeader {
             "VIDEOGAP" => h.video_gap_sec = number(value),
             "START" => h.start_sec = number(value),
             "END" => h.end_ms = number(value),
+            "PREVIEWSTART" => h.preview_start_sec = number(value),
+            "MEDLEYSTARTBEAT" => h.medley_start_beat = number_field(value),
             "YEAR" => h.year = value.parse().ok(),
             "LANGUAGE" => h.language = text(),
             "GENRE" => h.genre = text(),

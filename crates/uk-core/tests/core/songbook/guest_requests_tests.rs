@@ -63,11 +63,21 @@ fn song_already_queued_or_on_stage_is_refused() {
 }
 
 #[test]
-fn at_most_three_open_requests_per_guest() {
-    let mut g = asked_by_reto(&["1", "2", "3"]);
+fn a_guest_may_have_any_number_of_open_requests() {
+    let queue = ["q1", "q2", "q3", "q4", "q5"];
+    let mut g = asked_by_reto(&queue);
+    for id in queue {
+        g.accept(id);
+    }
 
-    assert_eq!(Some("limit|3"), ask(&mut g, "4", "Reto", "phoneA", EMPTY).as_deref());
-    assert_eq!(None, ask(&mut g, "4", "Anna", "phoneB", EMPTY)); // per guest, not per party
+    // Five of theirs already in the queue, ten more waiting for the DJ: none refused.
+    let in_the_queue = QueueView { queue: &queue, active_index: None, loaded_song_id: None };
+    for i in 1..=10 {
+        assert_eq!(None, ask(&mut g, &format!("w{i}"), "Reto", "phoneA", in_the_queue));
+    }
+
+    assert_eq!(15, g.of("phoneA").count());
+    assert_eq!(10, g.waiting().count());
 }
 
 #[test]

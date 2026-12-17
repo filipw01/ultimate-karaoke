@@ -1,4 +1,5 @@
-use uk_core::songs::{Song, SongQuery, SongSearch, allowed_typos, distance, fold};
+use uk_core::songs::SearchScope::{All, Artist, Title};
+use uk_core::songs::{SearchScope, Song, SongQuery, SongSearch, allowed_typos, distance, fold};
 
 fn song(title: &str, artist: &str) -> Song {
     Song {
@@ -44,6 +45,67 @@ fn matches_forgives_accents_punctuation_and_order() {
     ] {
         assert!(SongSearch::new(query).matches(song), "{query}");
     }
+}
+
+#[test]
+fn matches_only_in_the_chosen_field() {
+    for (query, scope, expected) in [
+        ("queen", Artist, true),
+        ("queen", Title, false),
+        ("rhapsody", Title, true),
+        ("rhapsody", Artist, false),
+        ("rhapsody bohemian", Title, true), // any order inside the field
+        ("queen bohemian", Title, false),   // every word in the chosen field
+        ("queen bohemian", Artist, false),
+        ("queen bohemian", All, true),
+    ] {
+        assert_eq!(expected, SongSearch::new(query).only_in(scope).matches(&bohemian()), "{query} in {scope:?}");
+    }
+}
+
+#[test]
+fn matches_forgives_accents_punctuation_and_order_in_the_chosen_field() {
+    let dont_stop = song("Don't Stop Me Now", "Queen");
+    let thunder = song("Thunderstruck", "AC/DC");
+    for (query, scope, song) in [
+        ("beyonce", Artist, &song("Halo", "Beyoncé")), // accents
+        ("motorhead", Artist, &song("Ace of Spades", "Motörhead")),
+        ("acdc", Artist, &thunder),                                               // punctuation
+        ("simon and garfunkel", Artist, &song("The Boxer", "Simon & Garfunkel")), // & = and
+        ("strasse", Title, &song("Straße der Sehnsucht", "Anna")),
+        ("dont stop", Title, &dont_stop),
+        ("now dont", Title, &dont_stop), // any order
+        ("thunderst", Title, &thunder),  // still typing
+    ] {
+        assert!(SongSearch::new(query).only_in(scope).matches(song), "{query} in {scope:?}");
+    }
+}
+
+#[test]
+fn matches_similar_forgives_typos_in_the_chosen_field_only() {
+    let ace = song("Ace of Spades", "Motörhead");
+    let similar = |query: &str, scope, song: &Song| SongSearch::new(query).only_in(scope).matches_similar(song);
+    assert!(similar("bohemain", Title, &bohemian()));
+    assert!(!similar("bohemain", Artist, &bohemian()));
+    assert!(similar("qeen", Artist, &bohemian()));
+    assert!(!similar("qeen", Title, &bohemian()));
+    assert!(similar("motrhead", Artist, &ace), "accent and a typo");
+    assert!(!similar("motrhead", Title, &ace));
+}
+
+#[test]
+fn query_search_in_lists_only_that_field_typo_matches_too() {
+    let library = [bohemian(), song("Killer Queen", "Queen"), song("Queen of the Night", "Whitney Houston")];
+    let titles = |search: &str, search_in: SearchScope| -> Vec<String> {
+        let query = SongQuery { search: search.into(), search_in, ..SongQuery::default() };
+        query.apply(&library, |_| String::new()).into_iter().map(|s| s.title.clone()).collect()
+    };
+    assert_eq!(["Bohemian Rhapsody", "Killer Queen", "Queen of the Night"], titles("queen", All)[..]);
+    assert_eq!(["Bohemian Rhapsody", "Killer Queen"], titles("queen", Artist)[..]);
+    assert_eq!(["Killer Queen", "Queen of the Night"], titles("queen", Title)[..]);
+    // A typo: nothing found plainly, so the songs that match with one are listed, still only in that field.
+    assert_eq!(["Bohemian Rhapsody", "Killer Queen"], titles("qeen", Artist)[..]);
+    assert_eq!(["Killer Queen", "Queen of the Night"], titles("qeen", Title)[..]);
 }
 
 #[test]

@@ -74,7 +74,6 @@ pub enum Refusal {
     /// The same guest already asked for it.
     Mine,
     RequestedBy(String),
-    Limit,
 }
 
 impl fmt::Display for Refusal {
@@ -84,7 +83,6 @@ impl fmt::Display for Refusal {
             Self::Queued { position } => write!(f, "queued|{position}"),
             Self::Mine => f.write_str("mine"),
             Self::RequestedBy(guest) => write!(f, "requested_by|{guest}"),
-            Self::Limit => write!(f, "limit|{}", GuestRequests::MAX_OPEN_PER_GUEST),
         }
     }
 }
@@ -122,17 +120,15 @@ impl GuestRequest {
     }
 }
 
-/// The songbook's requests for one party: no song requested twice or while already queued, at most
-/// [`MAX_OPEN_PER_GUEST`](Self::MAX_OPEN_PER_GUEST) open requests per guest, cancel while waiting, and the status of each
-/// request read from the DJ's queue and the song loaded in the Game Player.
+/// The songbook's requests for one party: no song requested twice or while already queued, no cap on how many
+/// open requests a guest has, cancel while waiting, and the status of each request read from the DJ's queue and the song
+/// loaded in the Game Player.
 #[derive(Debug, Clone, Default)]
 pub struct GuestRequests {
     all: Vec<GuestRequest>,
 }
 
 impl GuestRequests {
-    pub const MAX_OPEN_PER_GUEST: usize = 3;
-
     pub fn waiting(&self) -> impl Iterator<Item = &GuestRequest> {
         self.all.iter().filter(|r| r.is_waiting())
     }
@@ -157,12 +153,6 @@ impl GuestRequests {
             } else {
                 Refusal::RequestedBy(pending.guest.clone())
             });
-        }
-
-        use GuestRequestStatus::{OnStage, Queued, Waiting};
-        let is_open = |r: &GuestRequest| matches!(r.status(view), Waiting | Queued { .. } | OnStage);
-        if self.of(new.client_id).filter(|r| is_open(r)).count() >= Self::MAX_OPEN_PER_GUEST {
-            return Err(Refusal::Limit);
         }
 
         let added = self.all.len();
