@@ -472,13 +472,23 @@ impl SubsurfaceLayer {
     }
 }
 
+/// A widget that was destroyed has let go of its handlers already.
+fn disconnect(object: &impl IsA<glib::Object>, handler: glib::SignalHandlerId) {
+    let object = object.upcast_ref::<glib::Object>();
+    // SAFETY: the object is alive, this holds it; the number is only looked up.
+    let is_connected = unsafe { glib::gobject_ffi::g_signal_handler_is_connected(object.as_ptr(), handler.as_raw()) };
+    if is_connected != 0 {
+        object.disconnect(handler);
+    }
+}
+
 impl Drop for SubsurfaceLayer {
     fn drop(&mut self) {
         for handler in self.on_window.drain(..) {
-            self.inner.window.disconnect(handler);
+            disconnect(&self.inner.window, handler);
         }
         if let Some(handler) = self.on_web_view.take() {
-            self.web_view.disconnect(handler);
+            disconnect(&self.web_view, handler);
         }
         // A sink that is still somewhere has no surface to draw to from now on.
         self.inner.unmap();
