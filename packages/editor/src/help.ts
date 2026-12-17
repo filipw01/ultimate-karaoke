@@ -1,4 +1,5 @@
 /** The list of shortcuts in the help window. `test/keys.test.ts` checks that it has every key of the model's `KEY_MAP`. */
+import type { Theme } from '@uk/editor-view';
 import type { TextKey } from './texts.ts';
 
 export interface HelpRow {
@@ -33,6 +34,7 @@ export const HELP: readonly HelpGroup[] = [
   ] },
   { title: 'editor.help_places', rows: [
     mouse('editor.help_scroll', 'editor.mouse_wheel'),
+    row('editor.help_scroll_keys', ...sideways(), ...sideways('Shift+')),
     mouse('editor.help_zoom', 'editor.mouse_wheel', 'Mod+'),
     row('editor.help_place', 'Comma', 'Period'),
     row('editor.help_place_all', 'Shift+Comma', 'Shift+Period'),
@@ -80,20 +82,40 @@ export const HELP: readonly HelpGroup[] = [
   ] },
 ];
 
-/** What the colours mean. `look`: the class of the sample. */
-export const LEGEND: readonly { readonly look: string; readonly text: TextKey }[] = [
+export type Look =
+  | 'normal' | 'golden' | 'rap' | 'goldenRap' | 'freestyle' | 'problem' | 'selected' | 'break' | 'flag' | 'joined' | 'cleanup';
+
+/** What the colours mean. */
+export const LEGEND: readonly { readonly look: Look; readonly text: TextKey }[] = [
   { look: 'normal', text: 'editor.type_normal' },
   { look: 'golden', text: 'editor.type_golden' },
   { look: 'rap', text: 'editor.type_rap' },
-  { look: 'golden-rap', text: 'editor.type_golden_rap' },
+  { look: 'goldenRap', text: 'editor.type_golden_rap' },
   { look: 'freestyle', text: 'editor.type_freestyle' },
   { look: 'problem', text: 'editor.legend_problem' },
   { look: 'selected', text: 'editor.legend_selected' },
   { look: 'break', text: 'editor.legend_break' },
   { look: 'flag', text: 'editor.legend_flag' },
-  { look: 'joined', text: 'editor.legend_joined' },
+  { look: 'joined', text: 'editor.tip_joined' },
   { look: 'cleanup', text: 'editor.legend_cleanup' },
 ];
+
+/** The colours of a sample: inside and around. */
+export function lookOf(look: Look, theme: Theme): { readonly inside: string; readonly around: string } {
+  const { notes, singers } = theme;
+  switch (look) {
+    case 'normal': case 'golden': case 'rap': case 'goldenRap': case 'freestyle': {
+      const around = notes[look].border ?? singers[1];
+      return { inside: `color-mix(in srgb, ${notes[look].fill ?? singers[1]} 35%, transparent)`, around };
+    }
+    case 'problem': return { inside: 'transparent', around: theme.problem };
+    case 'selected': return { inside: 'transparent', around: theme.selection };
+    case 'break': return { inside: theme.lineBreak, around: theme.lineBreak };
+    case 'flag': return { inside: theme.flag, around: theme.flag };
+    case 'joined': return { inside: theme.joined, around: theme.joined };
+    case 'cleanup': return { inside: theme.cleanup.muted, around: theme.cleanup.mutedEdge };
+  }
+}
 
 // ──── Keys as words ────
 

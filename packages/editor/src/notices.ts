@@ -8,7 +8,11 @@ export const PROBLEMS: Readonly<Record<ProblemKind, TextKey>> = {
   overlap: 'editor.problem_overlap', breakInside: 'editor.problem_break', empty: 'editor.problem_empty',
 };
 
-export const nameOf = (names: SingerNames, singer: Singer): string => (singer === 1 ? names.p1 : names.p2);
+/** A singer's name. Without one in the chart it is "Singer 1" in the interface's language. */
+export function nameOf(names: SingerNames, singer: Singer): string | Message {
+  const name = singer === 1 ? names.p1 : names.p2;
+  return name === `Singer ${singer}` ? { key: 'editor.singer_n', args: [singer] } : name;
+}
 
 export function noticeText(notice: Notice, names: SingerNames): Message {
   switch (notice.code) {

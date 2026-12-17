@@ -7,7 +7,7 @@
 import { parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
-  applyChartText, beatAt, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
+  applyChartText, beatAt, clearSelection, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
   nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
   setSessionNotes, setSong, setSongDuration, setText, setWordEnd, unsaved,
 } from '@uk/editor-model';
@@ -687,6 +687,10 @@ export class Session {
     if (selection.kind !== 'notes') return;
     const first = editor.chart.notes.find(n => selection.ids.has(n.id));
     if (first) this.#setView(centerOn(view, first.startBeat, scrollRange(editor)));
+  }
+
+  deselect(): void {
+    this.change(clearSelection);
   }
 
   // ──── Windows, the toolbar's layout ────

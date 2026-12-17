@@ -1,0 +1,462 @@
+/* Uses the app's tokens and its looks of buttons, menus, windows and fields (apps/desktop/src/styles: tokens.css, controls.css). */
+
+.uk-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--background);
+}
+
+.uke-waiting {
+  display: grid;
+  gap: var(--space-4);
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+}
+
+/* ──── Toolbar ──── */
+
+.uke-toolbar {
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+}
+
+.uke-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 3px var(--space-2);
+}
+
+.uke-tools {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.uke-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.uke-group:empty {
+  display: none;
+}
+
+.uke-gap {
+  flex: 1;
+}
+
+.uke-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.uke-tool:hover {
+  background: var(--hover);
+}
+
+.uke-tool[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--on-surface);
+}
+
+.uke-tool[aria-disabled="true"] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.uke-play {
+  width: 44px;
+  background: var(--go);
+  color: var(--on-go-stop);
+}
+
+.uke-play:hover {
+  background: var(--go-hover);
+}
+
+.uke-problems {
+  color: var(--error);
+}
+
+.uke-has {
+  color: var(--primary);
+}
+
+.uke-time {
+  min-width: 76px;
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.uke-song {
+  max-width: 40%;
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+
+.uke-song .muted {
+  font-weight: 400;
+}
+
+.uke-saving {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.uke-saving:not(.muted) {
+  color: var(--error);
+}
+
+.uke-chip {
+  display: inline-flex;
+  align-items: center;
+  padding-left: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-high);
+  white-space: nowrap;
+}
+
+.uk-editor .segments {
+  border-radius: var(--radius-md);
+}
+
+.uk-editor .segments button {
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.uk-editor .segments button[aria-pressed="true"] {
+  color: var(--on-surface);
+}
+
+.uk-editor .segments .uke-missing {
+  opacity: var(--disabled);
+}
+
+.uke-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.uke-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--on-surface-variant);
+}
+
+.uke-slider input {
+  width: 96px;
+  accent-color: var(--primary);
+}
+
+/* ──── Piano roll ──── */
+
+.uke-roll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.uke-roll > canvas,
+.uke-bar > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.uke-roll > canvas:focus-visible {
+  outline: none;
+}
+
+.uke-bar {
+  position: relative;
+  flex: none;
+  height: 34px;
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+}
+
+.uke-tip,
+.uke-mode {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-overlay);
+}
+
+.uke-tip {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.uke-mode {
+  left: 50%;
+  bottom: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border-color: var(--primary);
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.uke-find {
+  position: absolute;
+  z-index: 6;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-overlay);
+}
+
+.uke-find input {
+  width: 220px;
+}
+
+.uke-count {
+  min-width: 56px;
+  text-align: center;
+}
+
+/* ──── Menu ──── */
+
+.uk-editor .uke-menu {
+  position: absolute;
+  min-width: 250px;
+}
+
+.uk-editor .uke-menu button:disabled {
+  opacity: var(--disabled);
+}
+
+.uke-menu-title,
+.uke-menu-hint {
+  padding: 6px 12px;
+}
+
+.uke-menu-hint {
+  max-width: 280px;
+}
+
+.uk-editor .uke-danger {
+  color: var(--error);
+}
+
+.uke-types {
+  margin: var(--space-1) var(--space-2);
+}
+
+.uk-editor .uke-types button {
+  justify-content: center;
+}
+
+.uke-syllable {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+
+.uke-field {
+  position: relative;
+}
+
+.uke-field input {
+  width: 100%;
+}
+
+/* Over the field, with the field's own text only where there is no space */
+.uke-field > div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 7px 13px;
+  color: transparent;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.uke-space {
+  display: inline-block;
+  width: 0.28em;
+  margin: 0;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.uke-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+}
+
+.uke-check input {
+  accent-color: var(--primary);
+}
+
+/* ──── Windows ──── */
+
+.uke-dialog {
+  width: 480px;
+}
+
+.uke-dialog.uke-narrow {
+  width: 380px;
+}
+
+.uke-dialog.uke-wide {
+  width: min(1040px, calc(100vw - 80px));
+}
+
+.uke-dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.uke-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.uk-editor .uke-code {
+  height: 60vh;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre;
+  tab-size: 4;
+}
+
+.uke-notes {
+  height: 200px;
+}
+
+.uke-example {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.uke-example .small {
+  min-width: 72px;
+}
+
+.uke-example code {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-high);
+  font-family: var(--font-mono);
+}
+
+.uke-help {
+  columns: 3 280px;
+  column-gap: var(--space-6);
+}
+
+.uke-help section {
+  break-inside: avoid;
+  padding-bottom: var(--space-4);
+}
+
+.uke-help .label {
+  padding-bottom: var(--space-1);
+}
+
+.uke-help-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 2px 0;
+  font-size: var(--text-sm);
+}
+
+.uke-help-row kbd {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
+}
+
+.uke-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 0;
+  font-size: var(--text-sm);
+}
+
+.uke-legend i {
+  flex: none;
+  width: 22px;
+  height: 12px;
+  border: 2px solid;
+  border-radius: 3px;
+}
+
+/* ──── What the last command says ──── */
+
+.uke-toast {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 76px;
+  max-width: min(560px, 90%);
+  translate: -50% 0;
+}
+
+/* In a window it has a line of its own, so it covers no button */
+.uke-dialog .uke-toast {
+  position: static;
+  flex: none;
+  max-width: none;
+  margin: 0 var(--space-4) var(--space-4);
+  border-color: var(--primary);
+  box-shadow: none;
+  translate: none;
+}

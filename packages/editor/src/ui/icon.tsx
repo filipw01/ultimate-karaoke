@@ -1,0 +1,52 @@
+import back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
+import close from '@material-symbols/svg-400/outlined/close.svg?raw';
+import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
+import error from '@material-symbols/svg-400/outlined/error.svg?raw';
+import follow from '@material-symbols/svg-400/outlined/keyboard_tab_rtl.svg?raw';
+import gap from '@material-symbols/svg-400/outlined/first_page.svg?raw';
+import goTo from '@material-symbols/svg-400/outlined/my_location.svg?raw';
+import keyboard from '@material-symbols/svg-400/outlined/keyboard.svg?raw';
+import loop from '@material-symbols/svg-400/outlined/repeat.svg?raw';
+import metronome from '@material-symbols/svg-400/outlined/timer.svg?raw';
+import mic from '@material-symbols/svg-400/outlined/mic.svg?raw';
+import muted from '@material-symbols/svg-400/outlined/volume_off.svg?raw';
+import notes from '@material-symbols/svg-400/outlined/sticky_note_2.svg?raw';
+import pause from '@material-symbols/svg-400/outlined/pause.svg?raw';
+import pitch from '@material-symbols/svg-400/outlined/show_chart.svg?raw';
+import play from '@material-symbols/svg-400/outlined/play_arrow.svg?raw';
+import redo from '@material-symbols/svg-400/outlined/redo.svg?raw';
+import saved from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
+import search from '@material-symbols/svg-400/outlined/search.svg?raw';
+import spaces from '@material-symbols/svg-400/outlined/space_bar.svg?raw';
+import start from '@material-symbols/svg-400/outlined/skip_previous.svg?raw';
+import sync from '@material-symbols/svg-400/outlined/sync.svg?raw';
+import text from '@material-symbols/svg-400/outlined/edit_note.svg?raw';
+import tones from '@material-symbols/svg-400/outlined/piano.svg?raw';
+import tune from '@material-symbols/svg-400/outlined/tune.svg?raw';
+import undo from '@material-symbols/svg-400/outlined/undo.svg?raw';
+import up from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw';
+import vocal from '@material-symbols/svg-400/outlined/graphic_eq.svg?raw';
+import volume from '@material-symbols/svg-400/outlined/volume_up.svg?raw';
+import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
+import waveform from '@material-symbols/svg-400/outlined/height.svg?raw';
+import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
+
+/** Google's Material Symbols, only the ones in use. */
+const ICONS = {
+  back, close, down, error, follow, gap, goTo, keyboard, loop, metronome, mic, muted, notes, pause, pitch, play, redo, saved, search,
+  spaces, start, sync, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
+};
+
+export type IconName = keyof typeof ICONS;
+
+const paths = Object.fromEntries(
+  Object.entries(ICONS).map(([name, svg]) => [name, / d="([^"]+)"/.exec(svg)?.[1] ?? '']),
+) as Record<IconName, string>;
+
+export function Icon(props: { name: IconName; class?: string }) {
+  return (
+    <svg class={['icon', props.class]} viewBox="0 -960 960 960" aria-hidden="true">
+      <path d={paths[props.name]} />
+    </svg>
+  );
+}

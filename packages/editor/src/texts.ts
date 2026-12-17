@@ -13,5 +13,5 @@ export interface Message {
   readonly args?: readonly (TextArg | Message)[];
 }
 
-export const say = (t: Translate, { key, args = [] }: Message): string =>
-  t(key, ...args.map(arg => (typeof arg === 'object' ? say(t, arg) : arg)));
+export const say = (t: Translate, text: string | Message): string =>
+  (typeof text === 'string' ? text : t(text.key, ...(text.args ?? []).map(arg => (typeof arg === 'object' ? say(t, arg) : arg))));

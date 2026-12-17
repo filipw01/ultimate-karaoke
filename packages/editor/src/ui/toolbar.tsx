@@ -1,0 +1,230 @@
+import { chartProblems, isDuetChart } from '@uk/chart';
+import type { EditorToolId, Singer } from '@uk/chart';
+import { namesOf, setActiveSinger } from '@uk/editor-model';
+import { WAVEFORM, ZOOM_SLIDER, formatTime } from '@uk/editor-view';
+import { For, Show, createMemo, onSettled } from 'solid-js';
+import { SPEEDS } from '../audio.ts';
+import type { Source } from '../audio.ts';
+import { PROBLEMS, nameOf } from '../notices.ts';
+import type { SessionState } from '../session.ts';
+import { say } from '../texts.ts';
+import type { TextKey } from '../texts.ts';
+import { isToolShown } from '../tools.ts';
+import { useEditor } from './context.ts';
+import { Slider, Tool } from './controls.tsx';
+import { Icon } from './icon.tsx';
+import type { IconName } from './icon.tsx';
+
+/** Two rows: the song with what is done to it as a whole, and the sound with the tools. */
+export function Toolbar() {
+  return (
+    <div class="uke-toolbar">
+      <SongRow />
+      <ToolRow />
+    </div>
+  );
+}
+
+const SAVING: Readonly<Record<SessionState['saving'], readonly [TextKey, IconName]>> = {
+  saved: ['editor.saved', 'saved'], unsaved: ['editor.unsaved', 'sync'], saving: ['editor.saving', 'sync'], failed: ['editor.not_saved', 'error'],
+};
+
+function SongRow() {
+  const { session, state, t, leave } = useEditor();
+  const song = createMemo(() => state().editor.song);
+  const history = createMemo(() => state().editor.history);
+  const selected = createMemo(() => {
+    const { selection } = state().editor;
+    return selection.kind === 'notes' ? selection.ids.size : 0;
+  });
+  return (
+    <div class="uke-row">
+      <Tool name={t('editor.back')} icon="back" onClick={leave} />
+      <span class="uke-song ellipsis">{song().title} <span class="muted">{song().artist}</span></span>
+      <span class={['uke-saving', 'small', { muted: state().saving !== 'failed' }]} role="status">
+        <Icon name={SAVING[state().saving][1]} class="sm" />{t(SAVING[state().saving][0])}
+      </span>
+      <Show when={isToolShown('duet', state().hidden, state())}><Singers /></Show>
+      <span class="uke-gap" />
+      <Show when={selected()}>
+        <span class="uke-chip small">
+          {t('editor.selected_n', selected())}
+          <Tool name={t('editor.show_selected')} icon="goTo" onClick={() => session.showSelected()} />
+          <Tool name={t('editor.deselect')} icon="close" onClick={() => session.deselect()} />
+        </span>
+      </Show>
+      <Problems />
+      <Slider name={t('editor.zoom')} icon="zoom" {...ZOOM_SLIDER} value={state().zoom} onInput={value => session.zoomTo(value)} />
+      <Slider
+        name={t('editor.waveform')} icon="waveform" min={WAVEFORM.min - WAVEFORM.step} max={WAVEFORM.max} step={WAVEFORM.step}
+        value={state().waveform || WAVEFORM.min - WAVEFORM.step} onInput={value => session.setWaveform(value < WAVEFORM.min ? 0 : value)}
+      />
+      <Tool name={t('editor.undo')} icon="undo" keys="Mod+Z" disabled={!history().undo.length} onClick={() => session.run({ do: 'undo' })} />
+      <Tool name={t('editor.redo')} icon="redo" keys="Mod+Shift+Z" disabled={!history().redo.length} onClick={() => session.run({ do: 'redo' })} />
+      <Tool name={t('editor.find')} icon="search" keys="Mod+F" onClick={() => session.openFind()} />
+      <Tool name={t('editor.help')} icon="keyboard" onClick={() => session.openWindow('help')} />
+      <Tool name={t('editor.layout')} icon="tune" onClick={() => session.openWindow('layout')} />
+    </div>
+  );
+}
+
+function Problems() {
+  const { session, state, t } = useEditor();
+  const notes = createMemo(() => state().editor.chart.notes);
+  const problems = createMemo(() => chartProblems(notes()).list);
+  const kinds = () => [...new Set(problems().map(p => p.kind))].map(kind => t(PROBLEMS[kind])).join(' · ');
+  return (
+    <Show when={problems().length}>
+      <Tool name={`${t('editor.next_problem')}: ${kinds()}`} icon="warning" class="uke-problems" label={problems().length} onClick={() => session.nextProblem()} />
+    </Show>
+  );
+}
+
+function ToolRow() {
+  const { session, state, t } = useEditor();
+  const shown = (id: EditorToolId) => isToolShown(id, state().hidden, state());
+  const soon = (id: EditorToolId, key: TextKey, icon: IconName) => (
+    <Show when={shown(id)}>
+      <Tool name={`${t(key)}: ${t('editor.later')}`} icon={icon} disabled onClick={() => session.tell('editor.later')} />
+    </Show>
+  );
+  return (
+    <div class="uke-row uke-tools">
+      <div class="uke-group">
+        <Show when={shown('jump0')}><Tool name={t('editor.jump_start')} icon="start" onClick={() => session.seek(0)} /></Show>
+        <Show when={shown('jumpGap')}>
+          <Tool name={t('editor.jump_gap')} icon="gap" onClick={() => session.seek(session.stage.editor.chart.gapMs)} />
+        </Show>
+        <Tool
+          name={t(state().playing ? 'editor.pause' : 'editor.play')} icon={state().playing ? 'pause' : 'play'} keys="Space" class="uke-play"
+          disabled={state().sound !== 'ready'} onClick={() => session.togglePlayback()}
+        />
+        <Time />
+        <Show when={shown('loop')}>
+          <Tool name={t('editor.loop')} icon="loop" keys="L" on={state().editor.loop !== null} onClick={() => session.run({ do: 'toggleLoop' })} />
+        </Show>
+        <Show when={shown('scrollMode')}>
+          <Tool
+            name={t('editor.follow')} icon="follow" label={t(state().follow === 'page' ? 'editor.follow_page' : 'editor.follow_steady')}
+            onClick={() => session.toggleFollow()}
+          />
+        </Show>
+      </div>
+      <Show when={shown('speed')}>
+        <div class="segments" role="group" aria-label={t('editor.speed')} title={t('editor.speed')}>
+          <For each={SPEEDS}>
+            {speed => (
+              <button type="button" aria-pressed={state().speed === speed ? 'true' : 'false'} onClick={() => session.setSpeed(speed)}>{speed}×</button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Sound />
+      <div class="uke-group">
+        <Tones />
+        <Show when={shown('metronome')}>
+          <Tool name={t('editor.metronome')} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
+        </Show>
+      </div>
+      <div class="uke-group">
+        {soon('mic', 'editor.mic', 'mic')}
+        {soon('vocal', 'editor.vocal_trace', 'vocal')}
+        {soon('pitch', 'editor.pitch_line', 'pitch')}
+      </div>
+      <div class="uke-group">
+        <Show when={shown('txt')}><Tool name={t('editor.text')} icon="text" onClick={() => session.openWindow('text')} /></Show>
+        <Show when={shown('fix')}><Tool name={t('editor.fix_spaces')} icon="spaces" onClick={() => session.openWindow('fixSpaces')} /></Show>
+        <Show when={shown('notes')}>
+          <Tool
+            name={t('editor.notes')} icon="notes" class={state().editor.sessionNotes.trim() ? 'uke-has' : ''}
+            onClick={() => session.openWindow('notes')}
+          />
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+/** The song's time at the playhead. It changes with every frame, so it isn't a signal. */
+function Time() {
+  const { session, onFrame } = useEditor();
+  let box!: HTMLSpanElement;
+  onSettled(() => {
+    const show = () => {
+      const text = formatTime(session.playback.playheadMs / 1000);
+      if (box.textContent !== text) box.textContent = text;
+    };
+    show();
+    return onFrame(show);
+  });
+  return <span class="uke-time" ref={el => (box = el)} />;
+}
+
+const SOURCES: readonly (readonly [Source, TextKey])[] = [
+  ['vocals', 'editor.source_vocals'], ['edited', 'editor.source_edited'], ['original', 'editor.source_original'],
+];
+
+function Sound() {
+  const { session, state, t } = useEditor();
+  return (
+    <div class="uke-group">
+      <div class="segments" role="group" aria-label={t('editor.source')} title={t('editor.source')}>
+        <For each={SOURCES}>
+          {([source, name]) => (
+            <button
+              type="button" class={{ 'uke-missing': !state().has.has(source) }} aria-pressed={state().source === source ? 'true' : 'false'}
+              onClick={() => session.setSource(source)}
+            >
+              {t(name)}
+            </button>
+          )}
+        </For>
+      </div>
+      <Tool name={t('editor.mute')} icon={state().muted ? 'muted' : 'volume'} on={state().muted} onClick={() => session.toggleMuted()} />
+      <Slider name={t('editor.volume')} min={0} max={1} step={0.05} value={state().volume} onInput={value => session.setVolume(value)} />
+    </div>
+  );
+}
+
+function Tones() {
+  const { session, state, t } = useEditor();
+  const duet = createMemo(() => isDuetChart(state().editor.chart.notes));
+  return (
+    <>
+      <Tool name={t('editor.tones')} icon="tones" keys="9" on={state().tones} onClick={() => session.toggle('tones')} />
+      <Show when={duet() && state().tones}>
+        <Tool
+          name={t('editor.tones_whose')} onClick={() => session.toggle('onlyActiveTones')}
+          label={state().onlyActiveTones ? say(t, nameOf(namesOf(state().editor), state().editor.activeSinger)) : t('editor.tones_both')}
+        />
+      </Show>
+    </>
+  );
+}
+
+const BOTH_SINGERS: readonly Singer[] = [1, 2];
+
+function Singers() {
+  const { session, state, t, theme } = useEditor();
+  const duet = createMemo(() => isDuetChart(state().editor.chart.notes));
+  const names = createMemo(() => namesOf(state().editor));
+  return (
+    <Show when={duet()}>
+      <div class="uke-group">
+        <span class="small muted">{t('editor.editing')}</span>
+        <div class="segments" role="group" aria-label={t('editor.editing')}>
+          <For each={BOTH_SINGERS}>
+            {singer => (
+              <button
+                type="button" title={say(t, { key: 'editor.edit_singer', args: [nameOf(names(), singer)] })} aria-pressed={state().editor.activeSinger === singer ? 'true' : 'false'}
+                onClick={() => session.change(editor => setActiveSinger(editor, singer))}
+              >
+                <span class="uke-dot" style={{ background: theme().singers[singer] }} />{say(t, nameOf(names(), singer))}
+              </button>
+            )}
+          </For>
+        </div>
+      </div>
+    </Show>
+  );
+}
