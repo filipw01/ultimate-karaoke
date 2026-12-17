@@ -313,3 +313,22 @@ def test_every_entry_of_the_list_can_be_downloaded(asking):
 
 def test_health_says_whether_it_asks(asking):
     assert asyncio.run(app.health_check())["asks_before_downloads"] is True
+
+
+def test_the_sentence_data_is_put_where_nltk_looks(tmp_path, monkeypatch):
+    """NLTK's own downloader refuses to work behind a proxy."""
+    import io
+    import zipfile
+    nltk = pytest.importorskip("nltk")
+    monkeypatch.setattr(nltk.data, "path", [str(tmp_path)])
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("punkt_tab/english/sent_starters.txt", "the")
+    answer = io.BytesIO(archive.getvalue())
+    answer.headers = {"Content-Length": str(len(archive.getvalue()))}
+    asked, seen = [], []
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda url, timeout: asked.append(url) or answer)
+    assert not downloads.sentence_data()["installed"]
+    downloads._fetch_sentence_data(lambda done, total: seen.append((done, total)))
+    assert asked == [downloads.sentence_data()["source"]] and seen[-1][0] == seen[-1][1]
+    assert downloads.sentence_data()["installed"]

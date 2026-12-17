@@ -354,7 +354,7 @@ def _how(id: str, models_dir: str, tools_dir: str) -> Callable:
         "fcpe": lambda on_progress: _watched(MODEL_REPO, pitch_detection.download_fcpe_model, on_progress),
         "game": lambda on_progress: game_notes.download(models_dir, on_progress),
         "roformer": lambda on_progress: roformer_separation.download(models_dir, on_progress),
-        "punkt_tab": lambda on_progress: _fetch_sentence_data(),
+        "punkt_tab": _fetch_sentence_data,
         "yt-dlp": lambda on_progress: Tools(tools_dir).ensure("yt-dlp", on_progress=on_progress),
         "quickjs": lambda on_progress: Tools(tools_dir).ensure("quickjs", on_progress=on_progress),
     }.get(id) or _unknown(id)
@@ -421,7 +421,12 @@ def _fetch_word_model(language: str) -> None:
     snapshot_download(WORD_MODELS[language][0], allow_patterns=["*.json", weights], ignore_patterns=["language_model/*"])
 
 
-def _fetch_sentence_data() -> None:
-    import nltk
-    if not nltk.download("punkt_tab", quiet=True):
-        raise RuntimeError("NLTK's sentence data couldn't be downloaded. Check your internet connection.")
+def _fetch_sentence_data(on_progress: Callable[[int, int], None]) -> None:
+    """Put where NLTK itself would. Not with its downloader, which refuses to work behind a proxy and has no progress."""
+    import zipfile
+    from nltk.downloader import Downloader
+    folder = os.path.join(Downloader().default_download_dir(), "tokenizers")
+    archive = os.path.join(folder, "punkt_tab.zip")
+    _fetch_file(sentence_data()["source"], archive, on_progress)
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(folder)
