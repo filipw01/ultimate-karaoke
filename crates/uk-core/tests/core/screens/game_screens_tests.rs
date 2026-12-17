@@ -142,9 +142,9 @@ fn counts_three_two_one_and_then_asks_for_the_song_once() {
     let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
 
     assert!(party.screens.play(100.0));
-    for core_sec in [100.5, 101.0, 101.5, 102.0, 102.9] {
+    for (core_sec, shown) in [(100.5, 3), (101.0, 2), (101.5, 2), (102.0, 1), (102.9, 1)] {
         party.core_sec = core_sec;
-        assert_eq!(None, party.pass());
+        assert_eq!((None, shown), (party.pass(), party.screens.countdown()));
     }
 
     party.core_sec = 103.0;
@@ -166,6 +166,7 @@ fn a_round_begins_with_song_stage_and_tick() {
 
     assert!(party.screens.start(party.reading(), Some(6.0)));
 
+    assert_eq!(0, party.screens.countdown());
     let told = party.told(Beamer1);
     assert_eq!(vec!["song", "stage", "tick"], kinds(&told));
     let stage = only!(told, Stage).remove(0);

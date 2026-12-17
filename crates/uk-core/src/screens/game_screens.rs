@@ -138,6 +138,11 @@ impl GameScreens {
         self.speed_round
     }
 
+    /// 3, 2, 1 before the song, for the DJ's window; 0 when nothing is counted down.
+    pub fn countdown(&self) -> i32 {
+        self.countdown.map_or(0, |c| c.left)
+    }
+
     /// 3, 2, 1 in the last real seconds before the speed round's speed drops back, for the DJ's window; 0 when nothing is
     /// counted down, also while paused.
     pub fn speed_drop(&self) -> i32 {
@@ -607,7 +612,7 @@ impl GameScreens {
     fn stage_message(&self, screen: &Screen) -> GameMessage {
         GameMessage::Stage(StageMessage {
             state: if screen.sits_out { PlaybackState::Loaded } else { self.state },
-            countdown: self.countdown.map_or(0, |c| c.left),
+            countdown: self.countdown(),
             speed_drop: self.speed_drop,
             has_video: self.has_video,
         })
