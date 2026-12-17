@@ -212,7 +212,7 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 | `OutputsService.cs` | `uk-app` | ◐ audio: outputs' settings and latency; that a pulled device is replaced and comes back is `uk-core`'s rule (`output_presence`) |
 | `PlaybackService.cs` | `uk-core/screens/` (countdown, rounds, scoring, speed round), app `party.rs`, `stage.rs` (states, loading) | ◐ The middle is missing: media, microphones and screens driven together |
 | `PlayersService.cs` | App `party.rs` (who sings), `uk-app` (microphones and settings) | ◐ app, audio |
-| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ◐ core: written and tested; app wires it in |
+| `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ✔ core. The app has to wire it in: [how](../crates/uk-app/README.md#the-songbook) |
 | `SongImages.cs` | App `details.rs` (`picture://`) | ✔ app. Pictures on this computer; see thumbnails |
 | `SongMarksService.cs` | App `desktop.rs` | ✔ app |
 | `SongResolver.cs` | App `loading.rs` | ✔ app |
