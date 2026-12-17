@@ -233,7 +233,7 @@ The media thread's. 124 tests; DJ's 52 are among them, but the one for `StreamRe
 | `LoadFailureService.cs` | App `loading.rs` (`Failures`) | ✔ app |
 | `MediaService.cs` | `uk-app/playback/media.rs`, app `sound.rs` | ✔ |
 | `NotificationService.cs` | App `desktop.rs` (`Notice`), page `ui/toasts.tsx` | ✔ A guest's request is a notice, too |
-| `OutputsService.cs` | `uk-app/outputs.rs`, `desk.rs` | ✔ |
+| `OutputsService.cs` | `uk-app/outputs.rs`, `desk.rs` | ✔ Different on purpose: when an output disappears, DJ overwrites the saved choice with the speaker the system plays on then. Here the choice stays saved, also across a restart, and the stand-in is held in memory only. Only the output in use counts: other speakers coming or going move no sound and stop no song. The sound server's placeholder (`auto_null`) is never offered and never stands in: with no real speaker the channel is silent. When the chosen output comes back after silence, it plays again; after a stand-in, the DJ chooses it again as in DJ. Going back by itself between songs is not built: it waits for the owner (2026-12-17). A LATENCY set before the first look at the speakers is kept for the speaker it was set on |
 | `PlaybackService.cs` | `uk-app/stage.rs`, `playback/`, `uk-core/screens/`; app `stage.rs`, `loading.rs`, `player.rs` | ✔ A local and a YouTube song ran from Load to the scores. Different on purpose: a song with both `#VOCALS` and `#INSTRUMENTAL` starts with both faders at 1, the song as it was recorded. DJ starts the instrumental at 0, so the first song of a run had no music. The mix still carries over from song to song and is not saved |
 | `PlayersService.cs` | `uk-app/desk.rs`; app `party.rs` (who sings) | ✔ |
 | `ScreenAwakeService.cs` (from `ff2053f`) | `uk-core` `playback/`, app `game/awake.rs` | ✔ Windows and macOS: never run |
@@ -267,7 +267,7 @@ Here nothing is ported line by line: the pages are new (Solid), DJ says what the
 | Queue and requests | `QueueViewModel`, `QueueView` | Page `party/panel.tsx`; app `party.rs` | ✔ app |
 | Preview player, DJ mic | `PreviewViewModel`, `PreviewView`, `DjMicViewModel` | `@uk/dj-panels` `PreviewPlayer`; page `sound/` | ✔ |
 | Audio Input (players, mic test) | `PlayersPanelViewModel`, `PlayerConverters`, `Controls/Fader` | `@uk/dj-panels` `AudioInput`; page `panels/audio-input.tsx` | ✔ |
-| Audio Output (devices, latency, test sync, calibration) | `AudioOutputPanelViewModel` | `@uk/dj-panels` `AudioOutput`; page `panels/audio-output.tsx` | ✔ |
+| Audio Output (devices, latency, test sync, calibration) | `AudioOutputPanelViewModel` | `@uk/dj-panels` `AudioOutput`; page `panels/audio-output.tsx` | ✔ While another output stands in for the chosen one, or none does, a line says so until it is over ("LG TV is not connected: Laptop plays until it is back"), and the list shows what plays. DJ only had the notice. The line is shown once the packages thread has built it on the data of 8131f9c |
 | Game Displays | `DisplaysPanelViewModel`, `Controls/ScreensPicture` | – | ≠ Not carried over (owner, 2026-12-17, D18) |
 | Songbook panel, the code full screen | `SongbookPanelViewModel`, `QrFullScreenView` | `@uk/dj-panels` `Songbook`; page `panels/songbook.tsx` | ✔ |
 | Singing sessions, summary, charts | `SessionsPanelViewModel`, `SessionSummaryViewModel`, `ScoreChartsViewModel`, `Controls/ScoreChart`, `TrendLine` | `@uk/dj-panels` `Sessions`; page `panels/sessions.tsx` | ✔ |
