@@ -1,10 +1,10 @@
 /** The windows for what belongs to the song and not to its chart: tags, backups, USDB, and the duet. `files.tsx` has its folder. */
 import { isDuetChart, tagSuggestions } from '@uk/chart';
 import type { Singer } from '@uk/chart';
-import { makeDuet, makeSolo, namesOf, noteCounts, renameSingers } from '@uk/editor-model';
+import { namesOf, noteCounts } from '@uk/editor-model';
 import type { Backup, UsdbChart } from '@uk/engine-client';
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import { nameOf, typedNames } from '../notices.ts';
+import { nameOf } from '../notices.ts';
 import { BACKUP_MINUTES } from '../song.ts';
 import { say } from '../texts.ts';
 import { useEditor } from './context.ts';
@@ -38,8 +38,7 @@ export function DuetWindow() {
     </label>
   );
   const apply = () => {
-    close();
-    session.change(editor => (duet ? renameSingers : makeDuet)(editor, typedNames(first(), second())));
+    session.song.nameSingers(first(), second());
   };
   return (
     <Dialog title={t('editor.duet')} close={close}>
@@ -63,10 +62,7 @@ export function DuetWindow() {
               <button type="button" class="button plain" onClick={() => setLeaving(false)}>{t('editor.cancel')}</button>
               <button
                 type="button" class="button stop"
-                onClick={() => {
-                  close();
-                  session.change(editor => makeSolo(editor, keep()));
-                }}
+                onClick={() => session.song.makeSolo(keep())}
               >
                 {t('editor.duet_solo')}
               </button>

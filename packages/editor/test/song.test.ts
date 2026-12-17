@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { addCleanup, deleteCleanup, joinCleanup, moveCleanup } from '@uk/editor-model';
-import { LINES, chart, open, pointAt, settle } from './helpers.ts';
+import { isDuetChart, isNote } from '@uk/chart';
+import type { Singer } from '@uk/chart';
+import { addCleanup, deleteCleanup, joinCleanup, moveCleanup, namesOf, noteCounts } from '@uk/editor-model';
+import { nameOf } from '../src/notices.ts';
+import { LINES, chart, open, pointAt, say, settle, t } from './helpers.ts';
 import type { Opened } from './helpers.ts';
 
 const edit = (o: Opened) => {
@@ -157,6 +160,49 @@ describe('tags', () => {
     assert.deepEqual(calls(o), ['tags Party,Christmas undefined', 'tags Christmas undefined']);
     await o.session.song.addTags('christmas');
     assert.equal(calls(o).length, 2, 'it has it');
+  });
+});
+
+describe('the duet\'s window', () => {
+  const DUET = chart('P1', ': 0 4 60 a_', ': 10 4 60 b_', '- 15', ': 20 4 60 c_', 'P2', ': 0 4 60 a_', ': 30 4 64 d_');
+  const names = (o: Opened) => [1, 2].map(singer => say(t, nameOf(namesOf(o.session.state.editor), singer as Singer)));
+  const isDuet = (o: Opened) => isDuetChart(o.session.state.editor.chart.notes);
+
+  test('makes a duet of a song, both with every note; an empty name is the singer\'s number', async () => {
+    const o = await open();
+    o.session.openWindow('duet');
+    o.session.song.nameSingers('  Ann ', ' ');
+    assert.deepEqual([o.session.state.window, isDuet(o), names(o)], [null, true, ['Ann', 'Singer 2']]);
+    assert.deepEqual(noteCounts(o.session.state.editor), { 1: 0, 2: 0, both: 5 });
+    await o.session.save();
+    assert.match(song(o).text, /#P1:Ann\n#P2:Singer 2\n/);
+    o.key('Mod+Z');
+    assert.equal(isDuet(o), false, 'one step back');
+  });
+
+  test('renames the singers and changes no note', async () => {
+    const o = await open(DUET);
+    const { notes } = o.session.state.editor.chart;
+    o.session.song.nameSingers('Ann', 'Bob');
+    assert.deepEqual([names(o), o.session.state.editor.chart.notes], [['Ann', 'Bob'], notes]);
+    assert.deepEqual(noteCounts(o.session.state.editor), { 1: 2, 2: 1, both: 1 });
+    o.key('Mod+Z');
+    assert.deepEqual(names(o), ['Singer 1', 'Singer 2']);
+  });
+
+  test('goes back to the singer who is kept, with what both sing', async () => {
+    for (const [keep, left] of [[1, ['a ', 'b ', 'c ']], [2, ['a ', 'd ']]] as const) {
+      const o = await open(DUET);
+      o.session.song.nameSingers('Ann', 'Bob');
+      o.session.openWindow('duet');
+      o.session.song.makeSolo(keep);
+      assert.deepEqual([o.session.state.window, isDuet(o)], [null, false]);
+      assert.deepEqual(o.session.state.editor.chart.notes.filter(isNote).map(n => n.syllable), left);
+      await o.session.save();
+      assert.doesNotMatch(song(o).text, /#P1|#P2|^P[12]$/m);
+      o.key('Mod+Z');
+      assert.deepEqual([isDuet(o), names(o)], [true, ['Ann', 'Bob']]);
+    }
   });
 });
 

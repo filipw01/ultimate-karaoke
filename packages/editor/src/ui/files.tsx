@@ -95,6 +95,7 @@ function Video(props: { files: SongFiles }) {
             </div>
           )}
         </Show>
+        {/* The preview of the video goes here, once the app's native video layer can show one over the page */}
         <label class="uke-labelled">
           <span class="small muted">{t('editor.video_gap')}</span>
           <input type="text" inputmode="decimal" class="text uke-number" value={gap()} onInput={event => setGap(event.currentTarget.value)} />

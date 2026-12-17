@@ -1,10 +1,13 @@
 /** What belongs to the song and not to its chart: tags, backups, USDB's chart, its folder, video and pictures. Nothing of it is undone
  * with Ctrl+Z. */
-import { addTags, removeTag } from '@uk/chart';
+import { addTags, isDuetChart, removeTag } from '@uk/chart';
+import type { Singer } from '@uk/chart';
+import { makeDuet, makeSolo, renameSingers } from '@uk/editor-model';
 import type { Backup, SongAssets, SongOutput, UsdbChart, YouTubeVideo } from '@uk/engine-client';
 import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
 import { settingKeys } from './host.ts';
+import { typedNames } from './notices.ts';
 
 export interface BackupRule {
   readonly auto: boolean;
@@ -79,6 +82,19 @@ export class SongTool {
     } finally {
       this.#desk.set({ busy: false });
     }
+  }
+
+  /** Two singers from now on, or new names for the two there are. An empty one is called by its number. */
+  nameSingers(first: string, second: string): void {
+    this.#desk.set({ window: null });
+    const names = typedNames(first, second);
+    this.#desk.change(editor => (isDuetChart(editor.chart.notes) ? renameSingers : makeDuet)(editor, names));
+  }
+
+  /** One singer again: the other's notes go. */
+  makeSolo(keep: Singer): void {
+    this.#desk.set({ window: null });
+    this.#desk.change(editor => makeSolo(editor, keep));
   }
 
   /** What a window shows is read when it opens. */
