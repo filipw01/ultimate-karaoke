@@ -3,7 +3,7 @@ import { cleanupById, loopRange, setRecorded } from '@uk/editor-model';
 import type { EditorVoices, SongRange } from './audio.ts';
 import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
-import { divideWords, lines } from './generate.ts';
+import { divideWords, lines, told } from './generate.ts';
 import type { RegenerateTool } from './generate.ts';
 import { languageCodes } from './languages.ts';
 import type { MicrophoneUse } from './microphone.ts';
@@ -153,7 +153,7 @@ export class RecordTool {
       const divided = words && await divideWords(this.#desk, words, language).catch(() => '');
       put({ words: divided || words, hyphenated: !!divided, ...(!words && { error: { key: 'editor.words_none' } }) });
     } catch (error) {
-      put({ error: { key: 'editor.failed', args: [errorText(error)] } });
+      put({ error: told(error) });
     }
     put({ doing: null });
   }

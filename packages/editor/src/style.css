@@ -97,7 +97,7 @@
 }
 
 /* What the engine wasn't sure about; red as soon as something in the chart is wrong */
-.uke-look,
+.uke-look > :first-child,
 .uke-doubt {
   color: var(--uke-doubt);
 }

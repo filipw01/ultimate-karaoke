@@ -19,6 +19,13 @@ export interface Offer {
 export const downloadsOf = (error: unknown): readonly EngineDownload[] =>
   (error && typeof error === 'object' && 'downloads' in error && Array.isArray(error.downloads) ? error.downloads as EngineDownload[] : []);
 
+/** The call that needed a download wasn't made, as the user wanted: nothing to tell them. */
+export class DownloadDeclined extends Error {
+  constructor(refusal: unknown) {
+    super(refusal instanceof Error ? refusal.message : 'Not downloaded', { cause: refusal });
+  }
+}
+
 export class Downloads {
   /** null: nothing is asked. */
   offer: Offer | null = null;
@@ -44,7 +51,7 @@ export class Downloads {
   }
 
   /** Makes the call; if something has to be downloaded for it, the user is asked, and it is made again once that is there. With a no it fails
-   * as it did. */
+   * with `DownloadDeclined`. */
   async withDownloads<T>(call: () => Promise<T>): Promise<T> {
     const got = new Set<string>();
     for (;;) {
@@ -55,7 +62,7 @@ export class Downloads {
         const missing = downloadsOf(error);
         if (!missing.length || missing.every(({ id }) => got.has(id))) throw error;
         const isOwn = !this.#answer;
-        if (!await this.ask(missing)) throw error;
+        if (!await this.ask(missing)) throw new DownloadDeclined(error);
         if (isOwn) for (const { id } of missing) got.add(id);
       }
     }

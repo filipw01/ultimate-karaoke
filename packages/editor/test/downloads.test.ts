@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { EngineError } from '@uk/engine-client';
 import { FakeEngine, WHISPER, WORD_MODEL } from '../demo/fakes.ts';
-import { Downloads, downloadsOf, sizeText } from '../src/downloads.ts';
+import { DownloadDeclined, Downloads, downloadsOf, sizeText } from '../src/downloads.ts';
 import { LINES, chart, open, settle } from './helpers.ts';
 
 /** An engine that hasn't these, a call that needs them, and who asks. */
@@ -37,9 +37,9 @@ describe('asking before a download', () => {
     assert.deepEqual([await answer, made(), engine.calls], ['the words', 2, ['download words-pl', 'download whisper-medium']]);
   });
 
-  test('no, also in the middle of it: the call fails as it did', async () => {
+  test('no, also in the middle of it: the call fails, and it is known why', async () => {
     const { engine, downloads, call, made } = asking(WHISPER);
-    const refused = assert.rejects(downloads.withDownloads(call), /download first/);
+    const refused = assert.rejects(downloads.withDownloads(call), DownloadDeclined);
     await settle();
     downloads.decline();
     await refused;
@@ -125,6 +125,16 @@ describe('in the editor', () => {
     await heard;
     assert.equal(engine.calls.filter(call => call.startsWith('words')).length, 2);
     assert.deepEqual([session.downloads.offer, session.state.regenerate?.words, session.state.regenerate?.error], [null, 'hel-lo world', null]);
+  });
+
+  test('no: the panel is as it was, without an error', async () => {
+    const { session } = await ready();
+    const heard = session.regenerate.recognize();
+    await settle();
+    session.downloads.decline();
+    await heard;
+    const { doing, error, words } = session.state.regenerate!;
+    assert.deepEqual([doing, error, words], [null, null, '']);
   });
 
   test('closing the song is a no', async () => {

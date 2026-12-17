@@ -814,7 +814,9 @@ export class Session {
     const problem = editor.lastProblem;
     if (!problem) return;
     this.seek(msAt(editor, problem.beat), { scroll: false });
-    this.#setView(showBeat(view, problem.beat, scrollRange(editor)));
+    const range = scrollRange(editor);
+    // Singing without notes has nothing to see but its length
+    this.#setView(problem.kind === 'unsung' ? centerOn(view, problem.beat, range) : showBeat(view, problem.beat, range));
   }
 
   /** How sure the engine was of the draft, and whose lyrics it has. The song opens without waiting for it, and a song that isn't in the

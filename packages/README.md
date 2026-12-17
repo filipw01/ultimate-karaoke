@@ -45,6 +45,9 @@ const { items } = await engine.getProcessingQueue();
 
 - The methods have the names and arguments of the Creator Tool's `services/api.js`.
 - A failed request throws an `EngineError` with `status` and `detail` (the engine's explanation, fit to show).
+- An engine started with `UCT_ASK_BEFORE_DOWNLOADS=1` refuses what needs something it doesn't have (409): the error's `downloads`
+  names it, with size and licence, and `streamDownload` fetches it. `@uk/editor` has the question for the user.
+- `doubtsOf(quality, match)` and `doubtsOfSong(item)` say what in a new draft is worth a look: one rule for the editor and the library.
 - An aborted call rejects with an `AbortError`. To stop the engine's work as well, call the `cancel…` method. Only for the
   YouTube downloads closing the stream is enough.
 - `types.ts` is written by hand from `creator/backend/main.py` and the services it calls. Change both together.
@@ -137,8 +140,8 @@ What the app gives:
 
 - **`session`**: the engine's id of the song. Another id opens the other song.
 - **`engine`** (`EditorEngine`, [src/engine.ts](editor/src/engine.ts)): the client of `packages/engine-client`, or an object with the calls
-  named in `EDITOR_CALLS`. Who wraps them (to log, to wait for the engine) goes through that list. `getAudioUrl`, `getCoverUrl` and
-  `getBgImageUrl` answer at once, the others with a promise.
+  named in `EDITOR_CALLS`. Who wraps them (to log, to wait for the engine) goes through that list. `getAudioUrl`, `getCoverUrl`,
+  `getBgImageUrl` and `streamDownload` answer at once, the others with a promise.
 - **`audio`** (`EditorSound`, explained in [src/audio.ts](editor/src/audio.ts)): loads the song's sources, plays, pauses, seeks, loops,
   changes the speed, mixes, scrubs, plays one pitch, gives the waveforms. Notes as tones and the metronome's clicks come as a
   plan, all at once, so the core plays them to the sample. Its messages say where the song is, with two times; the page
@@ -148,7 +151,7 @@ What the app gives:
   With the Rust core it is ready-made, in [src/core-audio.ts](editor/src/core-audio.ts):
   `coreAudio({ invoke, channel: listener => Object.assign(new Channel(), { onmessage: listener }) })`, one for the whole app.
 - **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, and `settings`: small texts kept
-  by key (the tools' layout, how often backups are made, the microphone; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
+  by key (the tools' layout, how often backups are made, the microphone; for each song its flags, notes, view and what needs no second look). If it has them also `openSong` with `neighbours` (the song before and
   after in the library's filter, "done, next song") and `processAgain`; with
   `knownTags` the library's tags are suggested.
 - **`t`**: the app's, after it has merged `editor/languages/<code>.json` into its own files. Placeholders are `{0}`, `{1}`.
@@ -157,6 +160,16 @@ What the app gives:
   song, `reload()`.
 - **What it doesn't do**: a song that is opened, looked at and closed isn't written by the engine, not even for a library song.
   Only USDB is asked for a chart, once per song; the engine keeps the answer in the session.
+- **What the engine wasn't sure about** comes from the song's row in `getProcessingQueue` (its quality notes and the lyrics' match). Those
+  lines are marked in amber, ⚠ goes through them together with what is wrong in the chart, and ✓ beside it says one is fine. A song
+  that is marked done, or that the engine knows nothing about, shows none.
+- **Downloads**: a tool that needs one asks for it by itself. For the app's own calls the same question is there without the editor:
+  ```tsx
+  const downloads = new Downloads(engine); // one for the app
+  <DownloadDialog downloads={downloads} t={t} language={language()} />
+  const words = await downloads.withDownloads(() => engine.previewSegment(id, passage)); // asks, downloads, calls again
+  ```
+  After a no it throws `DownloadDeclined`: the user knows, so say nothing. `downloads.ask(list)` asks for a list one has already.
 - **Styles**: `tokens.css` and `controls.css` of the app; the editor's own classes begin with `uke-`.
 - **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, as in the old editor, also when the app is light.
 - **Vite**: `resolve: { dedupe: ['solid-js', '@solidjs/web'] }`, or there are two Solids.

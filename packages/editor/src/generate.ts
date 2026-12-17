@@ -5,6 +5,7 @@ import type { EditorState } from '@uk/editor-model';
 import type { SongRange, Source } from './audio.ts';
 import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
+import { DownloadDeclined } from './downloads.ts';
 import { languageCodes } from './languages.ts';
 import type { Message } from './texts.ts';
 
@@ -58,8 +59,9 @@ const ready = async (desk: Desk, source: Source): Promise<void> => {
   if (source === 'edited' && !await desk.save()) throw new NotSaved();
 };
 
-const told = (error: unknown): Message =>
-  (error instanceof NotSaved ? { key: 'editor.not_saved' } : { key: 'editor.failed', args: [errorText(error)] });
+/** null: the user knows, they said no to a download. */
+export const told = (error: unknown): Message | null =>
+  (error instanceof DownloadDeclined ? null : error instanceof NotSaved ? { key: 'editor.not_saved' } : { key: 'editor.failed', args: [errorText(error)] });
 
 export const lines = (text: string): string => text.split('\n').map(line => line.trim()).filter(Boolean).join('\n');
 
