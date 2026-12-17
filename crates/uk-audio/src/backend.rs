@@ -1,0 +1,135 @@
+use std::fmt;
+
+use uk_core::localization::text;
+
+/// An audio device as the backend sees it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioDevice {
+    /// The device's name, which stays the same when it is plugged in again (PortAudio's indexes do not). A second one
+    /// of the same name gets " (2)". On Linux without ALSA's card number, which changes
+    /// ([`stable_id`](crate::port_audio::stable_id)).
+    pub id: String,
+    /// As the driver says it.
+    pub name: String,
+    pub max_input_channels: usize,
+    pub max_output_channels: usize,
+    pub default_sample_rate_hz: f64,
+    pub is_default_input: bool,
+    pub is_default_output: bool,
+}
+
+impl AudioDevice {
+    pub fn is_input(&self) -> bool {
+        self.max_input_channels > 0
+    }
+
+    pub fn is_output(&self) -> bool {
+        self.max_output_channels > 0
+    }
+}
+
+/// When a block's first frame is (input: was) at the converter, on the core's clock ([`clock::now_us`](crate::clock)).
+/// Output: usually a little in the future, because the block goes through the driver's buffer first.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct BlockTime {
+    pub at_us: f64,
+}
+
+/// `(interleaved, frames, channels, time)`, on the driver's realtime thread: must not allocate, lock, log or panic.
+pub type InputCallback = Box<dyn FnMut(&[f32], usize, usize, &BlockTime) + Send>;
+
+/// Adds to `interleaved`, which comes zeroed. The same rules.
+pub type OutputCallback = Box<dyn FnMut(&mut [f32], usize, usize, &BlockTime) + Send>;
+
+/// An open stream. Dropping it stops and closes it, after the stop timeout at the latest.
+pub trait AudioLine: Send + Sync {
+    /// False once the stream stopped on its own: the device was unplugged.
+    fn is_active(&self) -> bool;
+    fn sample_rate_hz(&self) -> f64;
+    fn channels(&self) -> usize;
+    /// The delay the driver reports for this stream.
+    fn latency_sec(&self) -> f64;
+    fn stats(&self) -> LineStats;
+}
+
+/// Counted in the callback since the stream opened. Each under- and overflow is a drop-out one can hear.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct LineStats {
+    pub callbacks: u64,
+    pub input_underflows: u32,
+    pub input_overflows: u32,
+    pub output_underflows: u32,
+    pub output_overflows: u32,
+    pub largest_block: usize,
+    /// The longest time one callback took in our code.
+    pub longest_ms: f64,
+    /// Our code panicked: the stream plays silence since then.
+    pub failed: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct OutputOptions {
+    /// First channel of a stereo pair on an interface with more outputs. The callback writes only that pair.
+    pub channel_offset: usize,
+    /// `None`: the device's own.
+    pub sample_rate_hz: Option<f64>,
+    /// The buffer is at least this long; 0 = the shortest the device takes.
+    pub min_latency_sec: f64,
+}
+
+/// Devices and streams. Everything else takes sound out of callbacks through lock-free buffers.
+pub trait AudioBackend: Send + Sync {
+    fn devices(&self) -> Vec<AudioDevice>;
+
+    /// Reads the list again. Only possible while no stream is open (PortAudio has to start over); false otherwise.
+    fn refresh_devices(&self) -> bool;
+
+    /// By id, or by an id or name that Ultrastar DJ stored.
+    fn find(&self, device_id: &str) -> Option<AudioDevice>;
+
+    /// The output id that plays on a sound server's sink (Linux: PipeWire or PulseAudio, by the sink's name). It is not
+    /// in [`devices`](Self::devices), but [`find`](Self::find) and [`open_output`](Self::open_output) take it.
+    fn sink_output_id(&self, sink_name: &str) -> Option<String>;
+
+    /// Up to `channels` inputs at the device's own rate.
+    fn open_input(&self, device_id: &str, channels: usize, callback: InputCallback) -> Result<Box<dyn AudioLine>, AudioError>;
+
+    fn open_output(
+        &self,
+        device_id: &str,
+        options: OutputOptions,
+        callback: OutputCallback,
+    ) -> Result<Box<dyn AudioLine>, AudioError>;
+}
+
+/// Printed in the interface's language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AudioError {
+    /// The driver did not answer in time (a switched-off wireless mic, a program that holds the device). The device is
+    /// left out until the call returns; everything else keeps working.
+    NotResponding(String),
+    Failed(String),
+    Cancelled,
+}
+
+impl AudioError {
+    pub(crate) fn missing(device_id: &str) -> Self {
+        Self::Failed(text::format("audio.device_missing", "Audio device not found: {0}", &[device_id.into()]))
+    }
+}
+
+impl fmt::Display for AudioError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotResponding(device) => f.write_str(&text::format(
+                "audio.device_not_responding",
+                "{0} does not respond. Is it switched on? An app that changes sound or microphones (e.g. a volume mixer) may be holding it.",
+                &[device.as_str().into()],
+            )),
+            Self::Failed(message) => f.write_str(message),
+            Self::Cancelled => f.write_str("cancelled"),
+        }
+    }
+}
+
+impl std::error::Error for AudioError {}

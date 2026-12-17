@@ -1,0 +1,260 @@
+//! With the sound hardware of the machine. Not run by default:
+//! `cargo test -p uk-audio -- --ignored --test-threads 1 device_tests --nocapture`.
+//! Everything is silent, or so quiet that nobody hears it, and no stream stays open longer than a few seconds.
+
+use std::f64::consts::TAU;
+use std::process::{Child, Command as Process, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use uk_audio::editor::{Command, EditorPlayback, Plan, Song, Stem, Tone};
+use uk_audio::mics::{MicEngine, MicEvent, MicSlot, offered_inputs};
+use uk_audio::monitor::{LatencyTest, MonitorMixer};
+use uk_audio::port_audio::PortAudioBackend;
+use uk_audio::{AudioBackend, AudioLine, OutputOptions, realtime};
+use uk_core::players::{MicBinding, MicChannelSide::Mono};
+
+/// A virtual speaker and a virtual mic that hears it, gone when dropped.
+struct Cable {
+    process: Child,
+    speaker: String,
+    mic: String,
+}
+
+impl Cable {
+    const SPEAKER: &str = "uk_audio_test_speaker";
+    const MIC: &str = "uk_audio_test_mic";
+
+    fn new(backend: &PortAudioBackend) -> Self {
+        let process = Process::new("pw-loopback")
+            .arg(format!("--capture-props=media.class=Audio/Sink node.name={}", Self::SPEAKER))
+            .arg(format!("--playback-props=media.class=Audio/Source node.name={}", Self::MIC))
+            .spawn()
+            .expect("PipeWire's pw-loopback");
+        thread::sleep(Duration::from_millis(500));
+        let id = |name| backend.sink_output_id(name).expect("PipeWire's ALSA plugin");
+        Self { process, speaker: id(Self::SPEAKER), mic: id(Self::MIC) }
+    }
+}
+
+impl Drop for Cable {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+fn pactl(arguments: &[&str]) -> Option<String> {
+    let output = Process::new("pactl").args(arguments).stderr(Stdio::null()).output().ok().filter(|o| o.status.success())?;
+    String::from_utf8(output.stdout).ok()
+}
+
+fn backend() -> Arc<PortAudioBackend> {
+    Arc::new(PortAudioBackend::new().expect("PortAudio"))
+}
+
+fn assert_clean(line: &dyn AudioLine, what: &str) {
+    let stats = line.stats();
+    println!("{what}: {stats:?}, {:.1} ms", line.latency_sec() * 1e3);
+    assert!(line.is_active() && stats.callbacks > 10, "{what} runs");
+    assert!(!stats.failed, "{what}");
+    assert_eq!(0, stats.output_underflows, "{what}");
+    assert_eq!(0, realtime::allocations(), "{what}");
+}
+
+/// DJ: `PortAudioBackendTests`, there for Windows' five host APIs; here for the two of a distribution's PortAudio.
+#[test]
+#[ignore = "needs sound hardware"]
+fn devices_are_listed_once_with_one_default_per_direction() {
+    let backend = backend();
+    let devices = backend.devices();
+    for d in &devices {
+        println!("{:60} in {:3} out {:3} {} Hz", d.id, d.max_input_channels, d.max_output_channels, d.default_sample_rate_hz);
+        assert_eq!(Some(d), backend.find(&d.id).as_ref());
+        assert_eq!(Some(&d.id), backend.find(&d.name).map(|f| f.id).as_ref(), "by its full name");
+    }
+    let ids: std::collections::HashSet<_> = devices.iter().map(|d| &d.id).collect();
+    assert_eq!(devices.len(), ids.len());
+    assert!(devices.iter().filter(|d| d.is_default_input).count() <= 1);
+    assert_eq!(1, devices.iter().filter(|d| d.is_default_output).count());
+    assert!(backend.refresh_devices());
+    assert_eq!(devices, backend.devices());
+}
+
+/// DJ: `Linux_EverySinkOpens`.
+#[test]
+#[ignore = "needs sound hardware"]
+fn every_sink_opens_and_runs() {
+    let backend = backend();
+    let sinks = pactl(&["list", "short", "sinks"]).expect("PipeWire or PulseAudio");
+    for sink in sinks.lines().filter_map(|l| l.split('\t').nth(1)) {
+        let id = backend.sink_output_id(sink).expect("a sound server's ALSA plugin");
+        let line = backend.open_output(&id, OutputOptions::default(), Box::new(|_, _, _, _| {})).unwrap();
+        assert!(!backend.refresh_devices(), "refused while a stream is open");
+        thread::sleep(Duration::from_millis(400));
+        assert_clean(&*line, sink);
+    }
+    assert!(backend.refresh_devices());
+}
+
+/// Opens the singing mics for two seconds. Nothing is kept.
+#[test]
+#[ignore = "needs microphones"]
+fn every_offered_mic_delivers() {
+    let backend = backend();
+    let devices = backend.devices();
+    let slots: Vec<MicSlot> = offered_inputs(&devices)
+        .zip(1..)
+        .map(|(d, player_id)| MicSlot { player_id, mic: MicBinding::new(&d.id, Mono), input_gain: 1.0, threshold: 0.0 })
+        .collect();
+    let passes = Arc::new(AtomicU64::new(0));
+    let counted = passes.clone();
+    let engine = MicEngine::start(&*backend, &slots, move |event| match event {
+        MicEvent::Analyzed(_) => {
+            counted.fetch_add(1, Relaxed);
+        }
+        MicEvent::DeviceLost(device) => panic!("{device} stopped"),
+    });
+    thread::sleep(Duration::from_secs(2));
+    println!("not responding: {:?}", engine.not_responding());
+    for (device, line) in engine.lines() {
+        println!("{device}: {:?}, {:.1} ms", line.stats(), line.latency_sec() * 1e3);
+        assert!(line.stats().callbacks > 10 && !line.stats().failed, "{device}");
+    }
+    let count = engine.lines().count();
+    assert_eq!(0, realtime::allocations());
+    assert!(count == 0 || (50..=62).contains(&passes.load(Relaxed)), "{passes:?} passes");
+}
+
+/// Through a speaker nobody hears: what DJ's calibration measures, without air.
+#[test]
+#[ignore = "needs PipeWire"]
+fn the_latency_test_hears_its_tone() {
+    let backend = backend();
+    let cable = Cable::new(&backend);
+    let test = LatencyTest { trials: 3, ..LatencyTest::default() };
+    let result =
+        test.run(&*backend, &cable.speaker, &MicBinding::new(&cable.mic, Mono), &AtomicBool::new(false), |_| {}).unwrap();
+    println!("{result:?}");
+    assert_eq!(3, result.trials_ms.len());
+    assert!((40.0..300.0).contains(&result.median_ms));
+}
+
+/// The singers hear themselves while another program holds PipeWire at its long cycle (a browser, libmpv). In the spike
+/// an output with the device's short buffer stood still then.
+#[test]
+#[ignore = "needs PipeWire"]
+fn the_monitor_runs_beside_a_program_with_a_long_cycle() {
+    let backend = backend();
+    let cable = Cable::new(&backend);
+    let mut other = Process::new("pw-play")
+        .args([
+            "--latency=2048/48000",
+            "--target",
+            Cable::SPEAKER,
+            "--format=s16",
+            "--rate=48000",
+            "--channels=2",
+            "--raw",
+            "/dev/zero",
+        ])
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("pw-play");
+    thread::sleep(Duration::from_millis(500));
+
+    let slots = [MicSlot { player_id: 1, mic: MicBinding::new(&cable.mic, Mono), input_gain: 1.0, threshold: 0.0 }];
+    let engine = MicEngine::start(&*backend, &slots, |_| {});
+    let mut monitor = MonitorMixer::new(backend.clone());
+    monitor.start(&cable.speaker, 0, engine.inputs());
+    // Quiet enough not to feed back: the mic hears the monitor.
+    monitor.set_gain(1, 0.1);
+    monitor.open_if_audible();
+    thread::sleep(Duration::from_secs(4));
+    let line = monitor.line().expect("an open output");
+    let (stats, rate) = (line.stats(), line.sample_rate_hz());
+    assert!(other.try_wait().unwrap().is_none(), "the other program plays");
+    let _ = other.kill();
+    let _ = other.wait();
+    println!("{stats:?}, {:.1} ms", line.latency_sec() * 1e3);
+    let expected = 4.0 * rate / 512.0;
+    assert!(stats.callbacks as f64 > 0.9 * expected, "{} of {expected} callbacks: it stood still", stats.callbacks);
+    assert!(stats.output_underflows <= 1, "{stats:?}");
+    assert_eq!(0, realtime::allocations());
+}
+
+/// The editor on the default output, at a loudness nobody hears, with everything it can do.
+#[test]
+#[ignore = "needs sound hardware"]
+fn the_editor_plays_without_a_drop_out() {
+    let backend = backend();
+    let output = backend.devices().into_iter().find(|d| d.is_default_output).expect("an output");
+    let rate = output.default_sample_rate_hz as u32;
+    let wave: Vec<f32> = (0..rate * 20).map(|i| (0.3 * (TAU * 220.0 * f64::from(i) / f64::from(rate)).sin()) as f32).collect();
+    let song = Arc::new(Song::new(rate, vec![Stem::new([wave.clone(), wave])]));
+    let mut playback = EditorPlayback::open(&*backend, &output.id, 0, song).unwrap();
+    let tones = (0..40).map(|n| i64::from(rate) * n / 2).map(|at| Tone { start: at, end: at + 4800, hz: 440.0 }).collect();
+    let second = i64::from(rate);
+    for command in [
+        Command::Master(0.0003),
+        Command::Plan(Arc::new(Plan::new(tones, vec![]))),
+        Command::Play,
+        Command::Speed(0.7),
+        Command::Seek(5 * second),
+        Command::Loop(Some((5 * second, 6 * second))),
+        Command::Scrub(Some(8 * second)),
+        Command::Scrub(None),
+        Command::Loop(None),
+    ] {
+        assert!(playback.send(command));
+        thread::sleep(Duration::from_millis(400));
+    }
+    let position = playback.position().unwrap();
+    println!("{position:?}");
+    assert_eq!(0.7, position.speed);
+    assert!((position.at_us - uk_audio::clock::now_us()).abs() < 500_000.0);
+    assert_clean(playback.line(), "the editor");
+}
+
+/// What comes back from the virtual speaker is heard when the output said it would be: the two clocks are one.
+#[test]
+#[ignore = "needs PipeWire"]
+fn block_times_of_an_output_and_an_input_agree() {
+    let backend = backend();
+    let cable = Cable::new(&backend);
+    let (played, recorded): (Arc<Mutex<f64>>, Arc<Mutex<f64>>) = Default::default();
+    let heard = recorded.clone();
+    let input = backend.open_input(
+        &cable.mic,
+        2,
+        Box::new(move |samples, _, channels, time| {
+            let first = samples.chunks(channels).position(|f| f[0].abs() > 0.1);
+            if let (Some(frame), Ok(mut at)) = (first, heard.try_lock())
+                && *at == 0.0
+            {
+                *at = time.at_us + frame as f64 / 48000.0 * 1e6;
+            }
+        }),
+    );
+    let _input = input.unwrap();
+    let (said, mut blocks) = (played.clone(), 0);
+    let output = backend.open_output(
+        &cable.speaker,
+        OutputOptions::default(),
+        Box::new(move |out, _, _, time| {
+            blocks += 1;
+            if blocks == 100 {
+                out.fill(0.5);
+                *said.lock().unwrap() = time.at_us;
+            }
+        }),
+    );
+    let _output = output.unwrap();
+    thread::sleep(Duration::from_secs(2));
+    let (played, recorded) = (*played.lock().unwrap(), *recorded.lock().unwrap());
+    println!("recorded {:.1} ms after it was said to be heard", (recorded - played) / 1e3);
+    assert!(played > 0.0 && recorded > 0.0);
+    assert!((recorded - played).abs() < 60_000.0);
+}
