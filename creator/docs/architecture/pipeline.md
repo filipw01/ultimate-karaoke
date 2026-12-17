@@ -144,7 +144,9 @@ process of its own, about 1.5 GB, and gone after its step):
 | Engine just started | 78 |
 | Idle after one song | 4300–4600 |
 | Idle after one song with Whisper's lyrics, nothing released before | about 10300 |
-| After a release | 450; 990 once Whisper was used |
+| Idle after one song separated with RoFormer | about 9400 |
+| Idle after one song with lyrics from Whisper `large-v3` | about 10200 |
+| After a release | 450; 990 once Whisper (`medium`) was used. After RoFormer and `large-v3` not measured |
 | After a restart (0.6 s in all) | 78 |
 
 What the next song pays for it: after a release its tempo step takes as long as before and the models are loaded in
@@ -165,6 +167,8 @@ song's length on the CPU (CoreML ran out of memory). Measured 2026-10-24 through
 reference songs pitch is the same (within a semitone 79.8 → 79.5 %), misplaced syllables 7.3 → 8.9 % (all of it
 Roxanne, 14 → 24 %); on the duet Amada Mia 118–123 → 141 notes on Tune Studio's pitch, octave off 27–32 → 11.
 So it is a choice for hard songs (overlapping voices), not the default.
+Run once more on 2026-12-17 through the queue (Linux, 16 cores, Roxanne, 3:07): 138 s with the download against 34 s with
+Demucs; 78 instead of 72 % of the matched syllables within 0.2 s of the chart.
 
 ### 2. Transcription (lyric suggestion)
 `main.py` `transcribe_stream`: WhisperX (faster-whisper, CPU, int8, batch size 4) with the model from the UI preset:
