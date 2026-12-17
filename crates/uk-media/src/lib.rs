@@ -19,6 +19,7 @@ pub mod outputs;
 mod plan;
 mod playback_error;
 mod player;
+mod sound_position;
 mod types;
 #[cfg(windows)]
 mod windows;
@@ -31,6 +32,7 @@ pub use frames::{Frame, FrameBus, FrameEvent, FrameSource, MAX_HEIGHT, MAX_WIDTH
 pub use plan::{AudioTrack, MediaPlan, MediaRole, SongMedia, StaticBackground, VideoGapMode, resolve};
 pub use playback_error::PlaybackError;
 pub use player::{MediaPlayer, PlayerEvent, PlayerEvents, PlayerFactory, Report, TOO_SLOW};
+pub use sound_position::SoundPosition;
 pub use types::{Cancel, LoadOptions, MediaError, MediaSource, MediaState, OutputDevice};
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

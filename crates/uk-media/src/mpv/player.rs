@@ -12,6 +12,7 @@ use crate::frames::{FrameSource, target_size};
 use crate::lock;
 use crate::outputs;
 use crate::player::{MediaPlayer, PlayerEvent, PlayerEvents, Report, TOO_SLOW};
+use crate::sound_position::SoundPosition;
 use crate::types::{Cancel, LoadOptions, MediaError, MediaSource, MediaState, OutputDevice};
 use crate::youtube::YouTubeResolver;
 use crate::youtube::reader::{SCHEME, SongStreams};
@@ -60,6 +61,8 @@ struct Shared {
     name: String,
     events: PlayerEvents,
     position: Mutex<Position>,
+    /// For a song with picture and sound in this player; `None`: mpv's own time is right.
+    by_the_sound: Mutex<Option<SoundPosition>>,
     speed: AtomicF64,
     level: AtomicF64,
     width: AtomicI64,
@@ -165,6 +168,15 @@ impl Mpv {
         }
     }
 
+    /// Where the sound is that is heard now; `None` while mpv does not know.
+    fn sound_sec(&self) -> Option<f64> {
+        let mut sec = 0.0f64;
+        // SAFETY: a live instance, a C string, and a place for the number that the format says.
+        let code =
+            unsafe { (api().mpv_get_property)(self.handle, c"audio-pts".as_ptr(), names::format::DOUBLE, (&raw mut sec).cast()) };
+        (code >= 0).then_some(sec)
+    }
+
     /// Without waiting; a refusal is logged from the reply.
     fn set_number_later(&self, name: &str, mut value: f64) {
         let value: *mut f64 = &mut value;
@@ -198,6 +210,7 @@ impl MpvPlayer {
             name: name.into(),
             events,
             position: Mutex::new(Position { sec: 0.0, at: Instant::now() }),
+            by_the_sound: Mutex::default(),
             speed: AtomicF64::new(1.0),
             level: AtomicF64::default(),
             width: AtomicI64::new(0),
@@ -365,6 +378,8 @@ impl MediaPlayer for MpvPlayer {
         std::mem::replace(&mut *lock(&self.loading), cancel.clone()).cancel();
         lock(&self.settings).wants_sound = options.audio;
         self.shared.set_position(0.0);
+        let has_both = options.audio && options.video && self.has_picture;
+        *lock(&self.shared.by_the_sound) = has_both.then(SoundPosition::default);
         let number = {
             let mut status = lock(&self.shared.status);
             let was = std::mem::take(&mut *status);
@@ -577,7 +592,7 @@ fn event_loop(mpv: Mpv, shared: Arc<Shared>) {
             return;
         }
         // SAFETY: the event is what its number says.
-        unsafe { shared.handle(event) };
+        unsafe { shared.handle(event, &mpv) };
     }
 }
 
@@ -596,7 +611,7 @@ fn rms(json: &str) -> Option<f64> {
 impl Shared {
     /// # Safety
     /// `event` comes from mpv and is still valid.
-    unsafe fn handle(&self, event: &Event) {
+    unsafe fn handle(&self, event: &Event, mpv: &Mpv) {
         match event.id {
             names::event::LOG_MESSAGE => {
                 // SAFETY: the data of this event.
@@ -629,14 +644,14 @@ impl Shared {
                 self.file_ended(end.reason, end.error);
             }
             // SAFETY: the data of this event.
-            names::event::PROPERTY_CHANGE => unsafe { self.property_changed(&*event.data.cast::<EventProperty>()) },
+            names::event::PROPERTY_CHANGE => unsafe { self.property_changed(&*event.data.cast::<EventProperty>(), mpv) },
             _ => {}
         }
     }
 
     /// # Safety
     /// `property` comes from mpv and is still valid.
-    unsafe fn property_changed(&self, property: &EventProperty) {
+    unsafe fn property_changed(&self, property: &EventProperty, mpv: &Mpv) {
         // SAFETY: the data has the format that comes with it.
         let (name, number, flag, whole) = unsafe {
             let is = |format| property.format == format && !property.data.is_null();
@@ -648,14 +663,58 @@ impl Shared {
             )
         };
         match (name, number, flag, whole) {
-            (b"time-pos", Some(at), ..) if !lock(&self.status).seeking => self.set_position(at),
+            (b"time-pos", Some(at), ..) => self.reported(at, mpv),
             (b"dwidth", .., Some(width)) => self.width.store(width, Ordering::Relaxed),
             (b"dheight", .., Some(height)) => self.height.store(height, Ordering::Relaxed),
             (b"duration", number, ..) => lock(&self.status).duration_sec = number,
             (b"demuxer-cache-duration", number, ..) => self.update(|s| s.cache_sec = number.unwrap_or(0.0)),
-            (b"pause", _, Some(paused), _) => self.update(|s| s.paused = paused),
+            (b"pause", _, Some(paused), _) => {
+                if paused {
+                    self.stands_still(mpv);
+                }
+                self.update(|s| s.paused = paused);
+            }
             (b"paused-for-cache", _, Some(waits), _) => self.update(|s| s.waits_for_cache = waits),
             _ => {}
+        }
+    }
+
+    /// mpv says its time.
+    fn reported(&self, time_pos_sec: f64, mpv: &Mpv) {
+        let (seeking, paused) = {
+            let status = lock(&self.status);
+            (status.seeking, status.paused)
+        };
+        if seeking {
+            return;
+        }
+        let sec = match &mut *lock(&self.by_the_sound) {
+            // After a jump in pause mpv still counts the sound it has thrown away, until it plays again.
+            Some(position) => position.at(time_pos_sec, if paused { None } else { mpv.sound_sec() }),
+            None => time_pos_sec,
+        };
+        self.still_at(sec);
+    }
+
+    /// The pause begins. The last report is up to one picture old, and the clock stands where it was.
+    fn stands_still(&self, mpv: &Mpv) {
+        let is_playing = {
+            let status = lock(&self.status);
+            !status.paused && !status.seeking
+        };
+        if is_playing
+            && lock(&self.by_the_sound).is_some()
+            && let Some(sec) = mpv.sound_sec()
+        {
+            self.still_at(sec);
+        }
+    }
+
+    /// Unless a jump was asked for while mpv answered: then this is the old place.
+    fn still_at(&self, sec: f64) {
+        let status = lock(&self.status);
+        if !status.seeking {
+            self.set_position(sec);
         }
     }
 

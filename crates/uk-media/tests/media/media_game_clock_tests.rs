@@ -178,3 +178,24 @@ fn a_report_seen_late_does_not_stop_the_clock() {
         assert_near(t, clock.position_sec(), 1e-6);
     }
 }
+
+/// The sound begins later than the picture. Until then the reports are one picture ahead of it, then they are the sound's:
+/// the clock stands still for that long, and never goes back.
+#[test]
+fn waits_for_a_sound_that_begins_behind_the_picture() {
+    let (hand, clock) = Rig::default().clock();
+    let (frame_sec, begins) = (0.040, 1.0);
+    let mut last = clock.position_sec();
+    for step in 1..500 {
+        let t = f64::from(step) * 0.004;
+        let frame = (t / frame_sec).floor() * frame_sec;
+        hand.set(|r| (r.now, r.reported, r.age) = (t, if t < begins { frame + frame_sec } else { frame }, t - frame));
+        let p = clock.position_sec();
+        assert!(p >= last, "went backwards at {t:.3}: {p} < {last}");
+        assert!(p - last < 0.045, "jumped at {t:.3}: from {last} to {p}");
+        last = p;
+        if t > begins + 2.0 * frame_sec {
+            assert_near(t, p, 0.011);
+        }
+    }
+}
