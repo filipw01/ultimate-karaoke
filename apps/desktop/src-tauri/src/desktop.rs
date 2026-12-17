@@ -1,6 +1,6 @@
 //! What the running app holds: library, marks, settings, engine.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
     atomic::{AtomicBool, Ordering},
@@ -11,19 +11,32 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use uk_core::localization::text;
-use uk_core::songs::{Song, SongMark, SongMarks, StoreError};
+use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
 use uk_store::documents::{AppDocument, Document, LibraryColumn, MarksDocument};
 use uk_store::{
-    AppPaths, Database, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteSongRepository, SqliteUsdbCatalog,
-    import_ultrastar_dj, settings_backup,
+    AppPaths, Database, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteLoadFailureStore, SqliteSongRepository,
+    SqliteUsdbCatalog, import_ultrastar_dj, settings_backup,
 };
 
 use crate::engine::EngineControl;
 use crate::library_view::{Column, LibraryQuery, LibraryView, MarkRules, QueryResult, SongRows};
+use crate::loading::Failures;
+use crate::mirrors::{Difficulty, NoteBarStyle};
+use crate::party::Party;
+use crate::stage::open_party;
+use crate::usdb::{Site, Usdb};
 
 pub struct Desktop {
     pub store: JsonSettingsStore,
     pub library: Library,
+    pub usdb: Arc<Usdb>,
+    pub failures: Failures,
+    pub party: Mutex<Party>,
+    /// What the engine was told last.
+    pub told_singing: Mutex<bool>,
+    pub paths: AppPaths,
+    /// Its data folder, where there is one.
+    pub ultrastar_dj: Option<PathBuf>,
     pub engine: EngineControl,
     /// One scan the DJ asked for at a time; true stops it.
     pub scanning: AtomicBool,
@@ -62,6 +75,11 @@ pub struct Settings {
     pub columns: Vec<Column>,
     pub show_broken: bool,
     pub show_blacklisted: bool,
+    pub difficulty: Difficulty,
+    pub note_bar_style: NoteBarStyle,
+    /// Faint lines behind the notes on the displays.
+    pub grid_lines: bool,
+    pub reduce_effects: bool,
 }
 
 impl Settings {
@@ -74,6 +92,10 @@ impl Settings {
             columns: stored.iter().copied().chain(tags).map(Column::of).collect(),
             show_broken: document.show_broken_songs,
             show_blacklisted: !document.hide_blacklisted_songs,
+            difficulty: document.difficulty.into(),
+            note_bar_style: document.note_bar_style.into(),
+            grid_lines: !document.hide_grid_lines,
+            reduce_effects: document.reduce_effects,
         }
     }
 
@@ -87,6 +109,10 @@ impl Settings {
         document.visible_columns = Some(others);
         document.show_broken_songs = self.show_broken;
         document.hide_blacklisted_songs = !self.show_blacklisted;
+        document.difficulty = self.difficulty.into();
+        document.note_bar_style = self.note_bar_style.into();
+        document.hide_grid_lines = !self.grid_lines;
+        document.reduce_effects = self.reduce_effects;
     }
 }
 
@@ -118,24 +144,35 @@ impl Desktop {
         app: &AppHandle,
         paths: AppPaths,
         engine: EngineControl,
-        ultrastar_dj: Option<&Path>,
+        site: Site,
+        ultrastar_dj: Option<PathBuf>,
     ) -> Result<Self, StoreError> {
-        prepare_settings(&paths.settings, ultrastar_dj);
+        prepare_settings(&paths.settings, ultrastar_dj.as_deref());
         let store = JsonSettingsStore::new(&paths.settings);
         let database = Arc::new(Database::open(&paths.library_database())?);
+        let catalog: Arc<dyn UsdbCatalog> = Arc::new(SqliteUsdbCatalog::new(database.clone()));
         let library = Library::open(
             store.clone(),
             SqliteSongRepository::new(database.clone()),
-            Arc::new(SqliteUsdbCatalog::new(database)),
+            catalog.clone(),
             LibraryTiming::default(),
             Box::new({
                 let app = app.clone();
                 move |event| on_library_event(&app, event)
             }),
         )?;
+        let usdb = Arc::new(Usdb::open(app, site, store.clone(), catalog, paths.cache.join("usdb"))?);
+        let marks = SongMarks::new(MarksDocument::load(&store).marks);
+        usdb.set_favourites(marks.favourite_ids().iter().map(String::as_str));
         Ok(Self {
+            usdb,
+            failures: Failures::open(SqliteLoadFailureStore::new(database)),
+            party: Mutex::new(open_party(&store, &library.songs())),
+            told_singing: Mutex::new(false),
+            paths,
+            ultrastar_dj,
             document: Mutex::new(AppDocument::load(&store)),
-            marks: Mutex::new(SongMarks::new(MarksDocument::load(&store).marks)),
+            marks: Mutex::new(marks),
             view: Mutex::default(),
             scanning: AtomicBool::new(false),
             stop_scan: AtomicBool::new(false),
@@ -218,8 +255,13 @@ impl Desktop {
             m.note = Some(mark.note.trim().to_owned()).filter(|note| !note.is_empty());
         });
         self.save_marks(&changed)?;
+        self.usdb.set_favourites(changed.favourite_ids().iter().map(String::as_str));
         *marks = changed;
         Ok(())
+    }
+
+    pub fn is_blacklisted(&self, song_id: &str) -> bool {
+        lock(&self.marks).blacklisted_ids().contains(song_id)
     }
 
     /// A song whose folder was moved keeps its mark.
@@ -265,11 +307,18 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         LibraryEvent::Changed | LibraryEvent::ChartsChanged(_) => {
             if let Some(desktop) = app.try_state::<Desktop>() {
                 desktop.reattach_marks();
+                desktop.refresh_party(app);
             }
             send(app, LibraryChanged);
             return;
         }
-        LibraryEvent::AvailabilityChanged => return send(app, LibraryChanged),
+        LibraryEvent::AvailabilityChanged => {
+            if let Some(desktop) = app.try_state::<Desktop>() {
+                desktop.refresh_party(app);
+            }
+            send(app, LibraryChanged);
+            return;
+        }
         LibraryEvent::WatchFailed { label } => Notice {
             kind: NoticeKind::Warning,
             title: text::format("drive.watch_failed", "Changes are not followed: {0}", &[label.into()]),

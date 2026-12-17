@@ -10,6 +10,7 @@ export type PanelName = "Layout" | "Sources" | "Settings";
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
   lightTheme: false, tooltips: true, columns: [], showBroken: true, showBlacklisted: true,
+  difficulty: "Easy", noteBarStyle: "White", gridLines: true, reduceEffects: false,
 });
 const [mode, setMode] = createSignal<Mode>("dj");
 const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);

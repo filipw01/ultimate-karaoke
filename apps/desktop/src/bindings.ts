@@ -28,6 +28,56 @@ export const commands = {
 	/** Takes the folder out of the library. The songs on disk stay. */
 	removeSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_source", { sourceId }, options),
 	openSourceFolder: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_source_folder", { sourceId }, options),
+	party: (options?: InvokeOptions) => __TAURI_INVOKE<PartyChanged_Serialize>("party", undefined, options),
+	setPlayerActive: (playerId: number, active: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_player_active", { playerId, active }, options),
+	/** Who sings the songs queued from now on. Empty: everyone who is set up. */
+	setNewSongsFor: (players: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_new_songs_for", { players }, options),
+	/** `players`: null: whoever new songs are for. */
+	enqueue: (songId: string, players: number[] | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("enqueue", { songId, players }, options),
+	removeFromQueue: (entryId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_from_queue", { entryId }, options),
+	/** `place` 0 is the next song. */
+	moveInQueue: (entryId: number, place: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_in_queue", { entryId, place }, options),
+	clearQueue: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_queue", undefined, options),
+	/** `entry_id` null: the song on stage. */
+	setWhoSings: (entryId: number | null, who: Who_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_who_sings", { entryId, who }, options),
+	acceptRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("accept_request", { requestId }, options),
+	dismissRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dismiss_request", { requestId }, options),
+	/** Puts a song on stage. Takes as long as USDB needs. */
+	loadSong: (from: LoadFrom, confirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("load_song", { from, confirmed }, options),
+	cancelLoading: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_loading", undefined, options),
+	/** Only changes the state for now: the player comes with the media part. */
+	transport: (action: Transport, options?: InvokeOptions) => __TAURI_INVOKE<null>("transport", { action }, options),
+	setPlaybackMode: (mode: PlaybackMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_playback_mode", { mode }, options),
+	loadFailures: (options?: InvokeOptions) => __TAURI_INVOKE<Failure[]>("load_failures", undefined, options),
+	usdbState: (options?: InvokeOptions) => __TAURI_INVOKE<UsdbState_Serialize>("usdb_state", undefined, options),
+	/** Logs in and fetches the song list; returns when that is over. The state tells how it goes. */
+	connectUsdb: (username: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("connect_usdb", { username, password }, options),
+	/** Forgets the login and takes the USDB songs out of the library. */
+	disconnectUsdb: (options?: InvokeOptions) => __TAURI_INVOKE<null>("disconnect_usdb", undefined, options),
+	/** `full`: the whole list again, not only what changed. */
+	syncUsdb: (full: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_usdb", { full }, options),
+	stopUsdbSync: (options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_usdb_sync", undefined, options),
+	setUsdbEnabled: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_usdb_enabled", { enabled }, options),
+	setTextsMode: (mode: TextsMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_texts_mode", { mode }, options),
+	pauseTexts: (paused: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pause_texts", { paused }, options),
+	openTextsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_texts_folder", undefined, options),
+	/** Asks for a folder and moves the song texts there. None: the DJ chose none. */
+	chooseTextsFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<TextsMoved | null>("choose_texts_folder", { title }, options),
+	/** Back to the app's own folder. */
+	resetTextsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<TextsMoved>("reset_texts_folder", undefined, options),
+	/** Opens the song's page on USDB in the browser. */
+	openSongOnUsdb: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_song_on_usdb", { songId }, options),
+	/** Asks for a file and writes the settings and marks into it. None: the DJ chose none. */
+	backUp: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<Backup | null>("back_up", { title }, options),
+	/** Asks for a backup; it takes the place of the settings at the next start. False: the DJ chose none. */
+	restore: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("restore", { title }, options),
+	/** Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its USDB login stays there. */
+	takeOverUltrastarDj: (options?: InvokeOptions) => __TAURI_INVOKE<null>("take_over_ultrastar_dj", undefined, options),
+	openDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_data_folder", undefined, options),
+	/** With today's log chosen, if there is one. */
+	openLogFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_log_folder", undefined, options),
+	openTodaysLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_todays_log", undefined, options),
+	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 	engineStatus: (options?: InvokeOptions) => __TAURI_INVOKE<EngineStatus_Serialize>("engine_status", undefined, options),
 	/** Returns when the engine answers or has failed; [`crate::engine::EngineChanged`] tells the rest. */
 	startEngine: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_engine", undefined, options),
@@ -52,14 +102,19 @@ export const commands = {
 	checkFinish: (failed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("check_finish", { failed }, options),
 	/** As if somebody began or ended a song: nothing in the app says so yet. */
 	checkSinging: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_singing", { on }, options),
+	/** As if a guest had asked on the songbook, which is not wired in yet. Only in a check. */
+	checkRequest: (songId: string, guest: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_request", { songId, guest }, options),
 };
 
 /** Events */
 export const events = {
 	engineChanged: makeEvent<EngineChanged_Serialize, EngineChanged_Deserialize>("engine-changed"),
+	failuresChanged: makeEvent<FailuresChanged, FailuresChanged>("failures-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	notice: makeEvent<Notice, Notice>("notice"),
+	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
 	scanning: makeEvent<Scanning, Scanning>("scanning"),
+	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
 };
 
 /** Built-in Tauri events */
@@ -107,6 +162,8 @@ export type AppInfo_Deserialize = {
 	/**  False until the DJ chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
+	/**  Ultrastar DJ has settings here that can be taken over. */
+	has_ultrastar_dj: boolean,
 	/**  The self-check runs (`--check`): the part it goes through. */
 	check?: string | null,
 };
@@ -117,6 +174,8 @@ export type AppInfo_Serialize = {
 	/**  False until the DJ chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
+	/**  Ultrastar DJ has settings here that can be taken over. */
+	has_ultrastar_dj: boolean,
 	/**  The self-check runs (`--check`): the part it goes through. */
 	check: string | null,
 };
@@ -125,6 +184,11 @@ export type AudioFile = {
 	path: string,
 	/**  The file's name, for the list. */
 	name: string,
+};
+
+export type Backup = {
+	documents: number,
+	file: string,
 };
 
 /**  A filter entry and how many songs it would show with everything else that is set. */
@@ -161,6 +225,8 @@ export type CreatorFilter =
 "Drafts" | 
 /**  These songs: the engine's queue knows which. */
 { Songs: string[] };
+
+export type Difficulty = "Easy" | "Medium" | "Hard";
 
 export type EngineChanged = EngineChanged_Serialize | EngineChanged_Deserialize;
 
@@ -210,7 +276,18 @@ export type EngineStatus_Serialize = {
 	error: string | null,
 };
 
-export type FileKind = "Audio" | "Vocals" | "Instrumental" | "Video" | "Cover" | "Background";
+export type Failure = {
+	songId: string,
+	/**  The sentence the DJ saw. */
+	reason: string,
+	/**  Since 1970. */
+	atMs: number,
+};
+
+/**  The songs marked as not loadable are other ones. */
+export type FailuresChanged = null;
+
+export type FileKind = "Chart" | "Audio" | "Vocals" | "Instrumental" | "Video" | "Cover" | "Background";
 
 export type FilterChoices = {
 	ratings: Choice<RatingFilter>[],
@@ -224,6 +301,26 @@ export type FilterChoices = {
 	/**  By source id, only sources with songs to show. */
 	sources: Choice<string>[],
 	sourceTotal: number,
+};
+
+export type Guest = {
+	name: string,
+	/**  From before a restart: no phone follows the song any more. */
+	fromBefore: boolean,
+};
+
+export type GuestRequest = GuestRequest_Serialize | GuestRequest_Deserialize;
+
+export type GuestRequest_Deserialize = {
+	id: string,
+	song: PartySong_Deserialize,
+	guest: Guest,
+};
+
+export type GuestRequest_Serialize = {
+	id: string,
+	song: PartySong_Serialize,
+	guest: Guest,
 };
 
 export type Language = {
@@ -260,6 +357,21 @@ export type LibraryQuery_Serialize = {
 	descending: boolean,
 };
 
+export type LoadAnswer = "Loaded" | 
+/**  Nothing happened: the DJ has to confirm this song's title first. */
+({ Blacklisted: string }) & { Failed?: never } | 
+/**  Why, for the DJ. */
+({ Failed: string }) & { Blacklisted?: never } | 
+/**  Another song was chosen meanwhile, or the DJ stopped it. */
+"Cancelled";
+
+/**  Where a song for the stage comes from. */
+export type LoadFrom = ({ Library: string }) & { Queue?: never; Request?: never } | 
+/**  Leaves the queue once it is loaded. */
+({ Queue: number }) & { Library?: never; Request?: never } | 
+/**  Is accepted once it is loaded. */
+({ Request: string }) & { Library?: never; Queue?: never };
+
 /**  What the DJ marked on one song. */
 export type Mark = {
 	songId: string,
@@ -268,6 +380,8 @@ export type Mark = {
 	blacklisted: boolean,
 	note: string,
 };
+
+export type NoteBarStyle = "White" | "Black";
 
 export type Notes = Notes_Serialize | Notes_Deserialize;
 
@@ -306,6 +420,68 @@ export type Notice = {
 
 export type NoticeKind = "Success" | "Warning";
 
+/**  Everything, after every change: it is small. */
+export type PartyChanged = PartyChanged_Serialize | PartyChanged_Deserialize;
+
+/**  Everything, after every change: it is small. */
+export type PartyChanged_Deserialize = {
+	/**  Goes up with every change: an older one that comes late is ignored. */
+	revision: number,
+	players: Player[],
+	/**  Who sings the songs that are queued from now on. Empty: everyone who is set up. */
+	newSongsFor: number[],
+	queue: QueueEntry_Deserialize[],
+	requests: GuestRequest_Deserialize[],
+	stage: StageView_Deserialize,
+};
+
+/**  Everything, after every change: it is small. */
+export type PartyChanged_Serialize = {
+	/**  Goes up with every change: an older one that comes late is ignored. */
+	revision: number,
+	players: Player[],
+	/**  Who sings the songs that are queued from now on. Empty: everyone who is set up. */
+	newSongsFor: number[],
+	queue: QueueEntry_Serialize[],
+	requests: GuestRequest_Serialize[],
+	stage: StageView_Serialize,
+};
+
+/**  A song in the queue, requested or on stage. */
+export type PartySong = PartySong_Serialize | PartySong_Deserialize;
+
+/**  A song in the queue, requested or on stage. */
+export type PartySong_Deserialize = {
+	id: string,
+	title: string,
+	artist: string,
+	isDuet: boolean,
+	/**  Why it cannot be loaded now. */
+	unavailable?: string | null,
+};
+
+/**  A song in the queue, requested or on stage. */
+export type PartySong_Serialize = {
+	id: string,
+	title: string,
+	artist: string,
+	isDuet: boolean,
+	/**  Why it cannot be loaded now. */
+	unavailable: string | null,
+};
+
+export type PlayButton = "Play" | "Pause" | "Resume";
+
+export type PlaybackMode = "Normal" | "NoLyrics" | "FirstWord" | "WordBlackout" | "SpeedRound";
+
+export type PlaybackState = "Idle" | "Loaded" | "Preview" | "Countdown" | "Playing" | "Paused" | "Score";
+
+export type Player = {
+	id: number,
+	color: string,
+	active: boolean,
+};
+
 export type QueryResult = {
 	revision: number,
 	/**  Indexes into [`SongRows::rows`], in the order to show. */
@@ -315,6 +491,28 @@ export type QueryResult = {
 	/**  How many of them are drafts. */
 	drafts: number,
 	filters: FilterChoices,
+};
+
+export type QueueEntry = QueueEntry_Serialize | QueueEntry_Deserialize;
+
+export type QueueEntry_Deserialize = {
+	id: number,
+	song: PartySong_Deserialize,
+	guest?: Guest | null,
+	/**  As chosen. */
+	who: Who_Deserialize,
+	/**  As it would be now. */
+	singers: Singer[],
+};
+
+export type QueueEntry_Serialize = {
+	id: number,
+	song: PartySong_Serialize,
+	guest: Guest | null,
+	/**  As chosen. */
+	who: Who_Serialize,
+	/**  As it would be now. */
+	singers: Singer[],
 };
 
 /**  What the rating filter offers. */
@@ -333,12 +531,28 @@ export type Settings = {
 	columns: Column[],
 	showBroken: boolean,
 	showBlacklisted: boolean,
+	difficulty: Difficulty,
+	noteBarStyle: NoteBarStyle,
+	/**  Faint lines behind the notes on the displays. */
+	gridLines: boolean,
+	reduceEffects: boolean,
+};
+
+export type Singer = {
+	playerId: number,
+	/**  0, 1, or −1 for both. */
+	voice: number,
 };
 
 export type SongDetails = SongDetails_Serialize | SongDetails_Deserialize;
 
 export type SongDetails_Deserialize = {
-	songId: string,
+	/**  What the chart says, which can be more than the library knows. */
+	song: SongRow_Deserialize,
+	gapMs: number,
+	videoGapSec?: number | null,
+	startSec?: number | null,
+	endMs?: number | null,
 	voice1?: string | null,
 	voice2?: string | null,
 	comment?: string | null,
@@ -349,13 +563,19 @@ export type SongDetails_Deserialize = {
 	notes?: Notes_Deserialize | null,
 	files: SongFile[],
 	problems: string[],
-	/**  The chart as it is on disk. None: not on this computer, or not readable. */
+	/**  The whole chart. None: it could not be read or fetched. */
 	text?: string | null,
+	/**  Why, as a sentence. */
 	textError?: string | null,
 };
 
 export type SongDetails_Serialize = {
-	songId: string,
+	/**  What the chart says, which can be more than the library knows. */
+	song: SongRow_Serialize,
+	gapMs: number,
+	videoGapSec: number | null,
+	startSec: number | null,
+	endMs: number | null,
 	voice1: string | null,
 	voice2: string | null,
 	comment: string | null,
@@ -366,8 +586,9 @@ export type SongDetails_Serialize = {
 	notes: Notes_Serialize | null,
 	files: SongFile[],
 	problems: string[],
-	/**  The chart as it is on disk. None: not on this computer, or not readable. */
+	/**  The whole chart. None: it could not be read or fetched. */
 	text: string | null,
+	/**  Why, as a sentence. */
 	textError: string | null,
 };
 
@@ -471,10 +692,132 @@ export type Source_Serialize = {
 	songs: number,
 };
 
+export type StageView = StageView_Serialize | StageView_Deserialize;
+
+export type StageView_Deserialize = {
+	state: PlaybackState,
+	song?: PartySong_Deserialize | null,
+	/**  The title of the song that is loading. */
+	loading?: string | null,
+	guest?: Guest | null,
+	who: Who_Deserialize,
+	singers: Singer[],
+	mode: PlaybackMode,
+	canLoad: boolean,
+	playButton: PlayButton,
+	canPlay: boolean,
+	canStop: boolean,
+	canHome: boolean,
+};
+
+export type StageView_Serialize = {
+	state: PlaybackState,
+	song: PartySong_Serialize | null,
+	/**  The title of the song that is loading. */
+	loading: string | null,
+	guest: Guest | null,
+	who: Who_Serialize,
+	singers: Singer[],
+	mode: PlaybackMode,
+	canLoad: boolean,
+	playButton: PlayButton,
+	canPlay: boolean,
+	canStop: boolean,
+	canHome: boolean,
+};
+
 /**  Every text in one language; a text without translation is there in English. */
 export type Texts = {
 	language: string,
 	texts: { [key in string]: string },
+};
+
+export type TextsMode = "Loaded" | "Favourites" | "All";
+
+export type TextsMoved = {
+	files: number,
+	folder: string,
+};
+
+/**  The song texts kept on this computer. */
+export type TextsState = {
+	mode: TextsMode,
+	paused: boolean,
+	folder: string,
+	isOwnFolder: boolean,
+	onDisk: number,
+	/**  How many the mode wants; 0: none beyond the loaded ones. */
+	target: number,
+	done: number,
+	percent: string,
+	active: boolean,
+	complete: boolean,
+	minutesLeft: number,
+};
+
+export type Transport = "Play" | "Pause" | "Resume" | "Stop" | "Home";
+
+/**  [`UsdbState`] is another one. */
+export type UsdbChanged = null;
+
+export type UsdbState = UsdbState_Serialize | UsdbState_Deserialize;
+
+export type UsdbState_Deserialize = {
+	/**  Its songs are in the library. */
+	enabled: boolean,
+	/**  Its songs can be loaded. */
+	online: boolean,
+	connected: boolean,
+	syncing: boolean,
+	/**  A login is stored. */
+	hasLogin: boolean,
+	username?: string | null,
+	/**  What the account is doing, as a sentence. */
+	status: string,
+	/**  In the catalog, also while it is switched off. */
+	songs: number,
+	texts: TextsState,
+};
+
+export type UsdbState_Serialize = {
+	/**  Its songs are in the library. */
+	enabled: boolean,
+	/**  Its songs can be loaded. */
+	online: boolean,
+	connected: boolean,
+	syncing: boolean,
+	/**  A login is stored. */
+	hasLogin: boolean,
+	username: string | null,
+	/**  What the account is doing, as a sentence. */
+	status: string,
+	/**  In the catalog, also while it is switched off. */
+	songs: number,
+	texts: TextsState,
+};
+
+export type Voices = {
+	voice1: number[],
+	voice2: number[],
+};
+
+/**  Who sings a song. */
+export type Who = Who_Serialize | Who_Deserialize;
+
+/**  Who sings a song. */
+export type Who_Deserialize = {
+	/**  Empty: everyone who is set up. */
+	players?: number[],
+	/**  The DJ's choice for a duet. None: the first two take a voice each. */
+	voices?: Voices | null,
+};
+
+/**  Who sings a song. */
+export type Who_Serialize = {
+	/**  Empty: everyone who is set up. */
+	players: number[],
+	/**  The DJ's choice for a duet. None: the first two take a voice each. */
+	voices?: Voices,
 };
 
 /* Tauri Specta runtime */

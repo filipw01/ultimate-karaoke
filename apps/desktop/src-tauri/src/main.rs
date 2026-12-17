@@ -10,21 +10,25 @@ mod desktop;
 mod details;
 mod engine;
 mod library_view;
+mod loading;
 mod log_file;
+mod mirrors;
+mod party;
 mod placement;
+mod requests;
+mod stage;
+mod system;
 mod texts;
+mod usdb;
+mod usdb_commands;
 
-use std::{
-    path::{Path, PathBuf},
-    thread,
-    time::Duration,
-};
+use std::{path::PathBuf, thread, time::Duration};
 
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_specta::{Builder, collect_commands, collect_events};
 use uk_store::{AppPaths, documents::Document};
 
-use crate::{check::Check, desktop::Desktop, engine::EngineControl};
+use crate::{check::Check, desktop::Desktop, engine::EngineControl, usdb::Site};
 
 /// A check that hangs must not stay on somebody's screen. `--check-seconds <n>`: more, for a run with the real models.
 const CHECK_SECONDS: u64 = 170;
@@ -49,6 +53,40 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::set_source_enabled,
             commands::remove_source,
             commands::open_source_folder,
+            stage::party,
+            stage::set_player_active,
+            stage::set_new_songs_for,
+            stage::enqueue,
+            stage::remove_from_queue,
+            stage::move_in_queue,
+            stage::clear_queue,
+            stage::set_who_sings,
+            stage::accept_request,
+            stage::dismiss_request,
+            stage::load_song,
+            stage::cancel_loading,
+            stage::transport,
+            stage::set_playback_mode,
+            stage::load_failures,
+            usdb_commands::usdb_state,
+            usdb_commands::connect_usdb,
+            usdb_commands::disconnect_usdb,
+            usdb_commands::sync_usdb,
+            usdb_commands::stop_usdb_sync,
+            usdb_commands::set_usdb_enabled,
+            usdb_commands::set_texts_mode,
+            usdb_commands::pause_texts,
+            usdb_commands::open_texts_folder,
+            usdb_commands::choose_texts_folder,
+            usdb_commands::reset_texts_folder,
+            usdb_commands::open_song_on_usdb,
+            system::back_up,
+            system::restore,
+            system::take_over_ultrastar_dj,
+            system::open_data_folder,
+            system::open_log_folder,
+            system::open_todays_log,
+            system::quit,
             commands::engine_status,
             commands::start_engine,
             commands::stop_engine,
@@ -63,8 +101,17 @@ fn specta_builder() -> Builder<tauri::Wry> {
             check::check_picture,
             check::check_finish,
             check::check_singing,
+            stage::check_request,
         ])
-        .events(collect_events![desktop::LibraryChanged, desktop::Notice, commands::Scanning, engine::EngineChanged])
+        .events(collect_events![
+            desktop::LibraryChanged,
+            desktop::Notice,
+            commands::Scanning,
+            engine::EngineChanged,
+            party::PartyChanged,
+            loading::FailuresChanged,
+            usdb::UsdbChanged,
+        ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
         .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())
 }
@@ -104,7 +151,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => AppPaths::of_user()?,
     };
     // Not into a folder for tests
-    let ultrastar_dj = data.is_none().then(AppPaths::ultrastar_dj).flatten();
+    let ultrastar_dj = option("--ultrastar-dj").or_else(|| data.is_none().then(AppPaths::ultrastar_dj).flatten());
+    let site = match option("--usdb-url") {
+        Some(url) => Site::At(url.display().to_string()),
+        // A check never asks the real site
+        None if check.is_on() => Site::Nowhere,
+        None => Site::Usdb,
+    };
     log_file::start(&paths.logs);
     log::info!("Ultimate Karaoke {}, data in {}", env!("CARGO_PKG_VERSION"), paths.data.display());
 
@@ -133,7 +186,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             specta.mount_events(app)?;
             let quiet = check.is_on();
             app.manage(check);
-            open(app.handle(), paths, ultrastar_dj.as_deref(), quiet)?;
+            open(app.handle(), paths, site, ultrastar_dj, quiet)?;
             Ok(())
         })
         .build(tauri::generate_context!())?
@@ -145,11 +198,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn open(app: &AppHandle, paths: AppPaths, ultrastar_dj: Option<&Path>, quiet: bool) -> Result<(), Box<dyn std::error::Error>> {
+fn open(
+    app: &AppHandle,
+    paths: AppPaths,
+    site: Site,
+    ultrastar_dj: Option<PathBuf>,
+    quiet: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let engine = EngineControl::new(&paths.data, option("--engine-python"), option("--engine-folder"));
-    let desktop = Desktop::open(app, paths, engine, ultrastar_dj).map_err(|e| e.to_string())?;
+    let desktop = Desktop::open(app, paths, engine, site, ultrastar_dj).map_err(|e| e.to_string())?;
     let placement = desktop.document().dj_window;
+    let usdb = desktop.usdb.clone();
     app.manage(desktop);
+    usdb.start(app);
 
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Ultimate Karaoke")

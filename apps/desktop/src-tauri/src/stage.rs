@@ -1,0 +1,223 @@
+//! The commands of the DJ's side: players, queue, requests and the song on stage. The rules are in [`crate::party`]; here
+//! they meet the library, USDB, the settings file and the page.
+
+// One line for each command, most of which answer nothing
+#![allow(clippy::unit_arg)]
+
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+use specta::Type;
+use tauri::{AppHandle, State};
+use uk_core::songbook::NewRequest;
+use uk_core::songs::Song;
+use uk_store::documents::{Document, PlayersDocument};
+
+use crate::check::Check;
+use crate::commands::{Answer, away};
+use crate::desktop::{Desktop, lock, send};
+use crate::loading::{Failure, FailuresChanged, resolve};
+use crate::mirrors::PlaybackMode;
+use crate::party::{LoadFrom, Party, PartyChanged, Transport, Who};
+
+impl Desktop {
+    /// Changes the party, saves what is kept over a restart, and tells the page and the engine.
+    pub fn change_party<T>(&self, app: &AppHandle, change: impl FnOnce(&mut Party) -> Answer<T>) -> Answer<T> {
+        let (answer, news) = {
+            let mut party = lock(&self.party);
+            let (players, kept) = (party.players().to_vec(), party.to_save());
+            let answer = change(&mut party)?;
+            let news = self.look_at(&mut party);
+            // After the look: it drops the names of guests whose song is gone
+            let now = party.to_save();
+            if now != kept {
+                now.save(&self.store).map_err(|e| e.to_string())?;
+            }
+            if party.players() != players {
+                PlayersDocument { players: party.players().to_vec() }.save(&self.store).map_err(|e| e.to_string())?;
+            }
+            (answer, news)
+        };
+        send(app, news);
+        self.leave_the_machine_to_the_singers(app);
+        Ok(answer)
+    }
+
+    fn look_at(&self, party: &mut Party) -> PartyChanged {
+        let ids: HashSet<String> = party.song_ids().into_iter().collect();
+        let all = if ids.is_empty() { Default::default() } else { self.library.songs() };
+        let songs: HashMap<_, _> = all
+            .iter()
+            .filter(|song| ids.contains(&song.id))
+            .map(|song| {
+                let there = self.library.is_available(&song.source_id);
+                (song.id.clone(), (song.clone(), (!there).then(|| self.library.unavailable_tip(song))))
+            })
+            .collect();
+        party.changed(&songs)
+    }
+
+    /// The engine works in the background while somebody sings.
+    fn leave_the_machine_to_the_singers(&self, app: &AppHandle) {
+        let mut told = lock(&self.told_singing);
+        let singing = lock(&self.party).is_singing();
+        if *told != singing {
+            *told = singing;
+            self.engine.set_singing(app, singing);
+        }
+    }
+
+    /// Songs came, went, or can be used again.
+    pub fn refresh_party(&self, app: &AppHandle) {
+        let news = {
+            let mut party = lock(&self.party);
+            self.look_at(&mut party)
+        };
+        send(app, news);
+    }
+}
+
+#[tauri::command]
+pub async fn party(app: AppHandle) -> Answer<PartyChanged> {
+    away(app, |_, desktop| desktop.look_at(&mut lock(&desktop.party))).await
+}
+
+#[tauri::command]
+pub async fn set_player_active(app: AppHandle, player_id: i32, active: bool) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| party.set_active(player_id, active))).await?
+}
+
+/// Who sings the songs queued from now on. Empty: everyone who is set up.
+#[tauri::command]
+pub async fn set_new_songs_for(app: AppHandle, players: Vec<i32>) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_new_songs_for(players)))).await?
+}
+
+/// `players`: null: whoever new songs are for.
+#[tauri::command]
+pub async fn enqueue(app: AppHandle, song_id: String, players: Option<Vec<i32>>) -> Answer<()> {
+    away(app, move |app, desktop| {
+        let song = desktop.song(&song_id).ok_or("this song is no longer in the library")?;
+        desktop.change_party(app, |party| Ok(party.enqueue(song, players)))
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn remove_from_queue(app: AppHandle, entry_id: u32) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.remove(entry_id)))).await?
+}
+
+/// `place` 0 is the next song.
+#[tauri::command]
+pub async fn move_in_queue(app: AppHandle, entry_id: u32, place: u32) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.move_to(entry_id, place as usize)))).await?
+}
+
+#[tauri::command]
+pub async fn clear_queue(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| desktop.change_party(app, |party| Ok(party.clear()))).await?
+}
+
+/// `entry_id` null: the song on stage.
+#[tauri::command]
+pub async fn set_who_sings(app: AppHandle, entry_id: Option<u32>, who: Who) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| party.set_who(entry_id, who))).await?
+}
+
+#[tauri::command]
+pub async fn accept_request(app: AppHandle, request_id: String) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| party.accept(&request_id, |id| desktop.song(id)))).await?
+}
+
+#[tauri::command]
+pub async fn dismiss_request(app: AppHandle, request_id: String) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.dismiss(&request_id)))).await?
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub enum LoadAnswer {
+    Loaded,
+    /// Nothing happened: the DJ has to confirm this song's title first.
+    Blacklisted(String),
+    /// Why, for the DJ.
+    Failed(String),
+    /// Another song was chosen meanwhile, or the DJ stopped it.
+    Cancelled,
+}
+
+/// Puts a song on stage. Takes as long as USDB needs.
+#[tauri::command]
+pub async fn load_song(app: AppHandle, from: LoadFrom, confirmed: bool) -> Answer<LoadAnswer> {
+    away(app, move |app, desktop| {
+        let (song, who) = lock(&desktop.party).wanted(&from, |id| desktop.song(id))?;
+        if !confirmed && desktop.is_blacklisted(&song.id) {
+            return Ok(LoadAnswer::Blacklisted(song.title));
+        }
+        let ticket = desktop.change_party(app, |party| party.begin_loading(&song))?;
+        let answer = match resolve(&song, &desktop.library, &desktop.usdb) {
+            Ok(full) => {
+                if desktop.failures.loaded(&song) {
+                    send(app, FailuresChanged);
+                }
+                let on_stage = desktop.change_party(app, |party| Ok(party.loaded(ticket, full, who, &from)))?;
+                if on_stage { LoadAnswer::Loaded } else { LoadAnswer::Cancelled }
+            }
+            Err(e) => {
+                log::warn!("{} could not be loaded: {}", song.id, e.message);
+                if e.is_of_the_song {
+                    desktop.failures.failed(&song, &e.message);
+                    send(app, FailuresChanged);
+                }
+                let was_wanted = desktop.change_party(app, |party| Ok(party.end_loading(ticket)))?;
+                if was_wanted { LoadAnswer::Failed(e.message) } else { LoadAnswer::Cancelled }
+            }
+        };
+        Ok(answer)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn cancel_loading(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| desktop.change_party(app, |party| Ok(party.cancel_loading()))).await?
+}
+
+/// Only changes the state for now: the player comes with the media part.
+#[tauri::command]
+pub async fn transport(app: AppHandle, action: Transport) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.transport(action)))).await?
+}
+
+#[tauri::command]
+pub async fn set_playback_mode(app: AppHandle, mode: PlaybackMode) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_mode(mode)))).await?
+}
+
+#[tauri::command]
+pub async fn load_failures(app: AppHandle) -> Answer<Vec<Failure>> {
+    away(app, |_, desktop| {
+        let songs: &[Song] = &desktop.library.songs();
+        desktop.failures.of(songs)
+    })
+    .await
+}
+
+/// As if a guest had asked on the songbook, which is not wired in yet. Only in a check.
+#[tauri::command]
+pub async fn check_request(app: AppHandle, check: State<'_, Check>, song_id: String, guest: String) -> Answer<()> {
+    if !check.is_on() {
+        return Ok(());
+    }
+    away(app, move |app, desktop| {
+        desktop.change_party(app, |party| party.request(NewRequest { song_id: &song_id, guest: &guest, client_id: &guest }))
+    })
+    .await?
+}
+
+/// As the last run left it.
+pub fn open_party(store: &uk_store::JsonSettingsStore, songs: &[Song]) -> Party {
+    let by_id: HashMap<&str, &Song> = songs.iter().map(|song| (song.id.as_str(), song)).collect();
+    let players = PlayersDocument::load(store).players;
+    Party::restore(Document::load(store), players, |id| by_id.get(id).copied().cloned())
+}

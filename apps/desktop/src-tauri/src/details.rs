@@ -5,11 +5,17 @@ use std::path::Path;
 use serde::Serialize;
 use specta::Type;
 use tauri::http;
+use uk_core::localization::text;
 use uk_core::songs::{FileExistence, Song, SongPicture, SongSummary, problems};
 use uk_store::{DiskFiles, read_chart, with_notes};
 
+use crate::library_view::SongRow;
+use crate::loading::with_usdb_text;
+use crate::usdb::Usdb;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Type)]
 pub enum FileKind {
+    Chart,
     Audio,
     Vocals,
     Instrumental,
@@ -44,7 +50,12 @@ pub struct Notes {
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SongDetails {
-    pub song_id: String,
+    /// What the chart says, which can be more than the library knows.
+    pub song: SongRow,
+    pub gap_ms: f64,
+    pub video_gap_sec: Option<f64>,
+    pub start_sec: Option<f64>,
+    pub end_ms: Option<f64>,
     pub voice1: Option<String>,
     pub voice2: Option<String>,
     pub comment: Option<String>,
@@ -55,18 +66,41 @@ pub struct SongDetails {
     pub notes: Option<Notes>,
     pub files: Vec<SongFile>,
     pub problems: Vec<String>,
-    /// The chart as it is on disk. None: not on this computer, or not readable.
+    /// The whole chart. None: it could not be read or fetched.
     pub text: Option<String>,
+    /// Why, as a sentence.
     pub text_error: Option<String>,
 }
 
-pub fn of(song: &Song) -> SongDetails {
-    let (read, text_error) = match with_notes(song) {
-        Ok(song) => (song, None),
-        Err(e) => (song.clone(), Some(e.to_string())),
-    };
+/// Waits for USDB if the song is from there and its text is not on this computer.
+pub fn of(song: &Song, usdb: &Usdb) -> SongDetails {
+    let Some(usdb_id) = song.usdb_id else { return of_local(song) };
+    match usdb.song_text(usdb_id, song.usdb_mtime) {
+        Ok(chart) => describe(&with_usdb_text(song, &chart), Some(chart), None),
+        Err(_) if usdb.is_offline() => {
+            let english = "Offline — the song text comes from USDB and could not be loaded.";
+            describe(song, None, Some(text::get("details.offline_text", english)))
+        }
+        Err(e) => describe(song, None, Some(failed(&e))),
+    }
+}
+
+fn failed(why: &str) -> String {
+    text::format("details.text_failed", "The song text could not be loaded: {0}", &[why.into()])
+}
+
+fn of_local(song: &Song) -> SongDetails {
+    let chart = song.txt_path.as_deref().and_then(|path| read_chart(Path::new(path)).ok());
+    match with_notes(song) {
+        Ok(song) => describe(&song, chart, None),
+        Err(e) => describe(song, chart, Some(failed(&e.to_string()))),
+    }
+}
+
+fn describe(read: &Song, text: Option<String>, text_error: Option<String>) -> SongDetails {
     let tracks = read.notes.as_deref();
     let files = [
+        (FileKind::Chart, &read.txt_path),
         (FileKind::Audio, &read.audio_path),
         (FileKind::Vocals, &read.vocals_path),
         (FileKind::Instrumental, &read.instrumental_path),
@@ -75,16 +109,20 @@ pub fn of(song: &Song) -> SongDetails {
         (FileKind::Background, &read.background_path),
     ];
     SongDetails {
-        song_id: read.id.clone(),
+        song: SongRow::from(read),
+        gap_ms: read.gap_ms,
+        video_gap_sec: read.video_gap_sec,
+        start_sec: read.start_sec,
+        end_ms: read.end_ms,
         voice1: read.voice1.clone(),
         voice2: read.voice2.clone(),
         comment: read.comment.clone(),
         usdb_id: read.usdb_id,
         usdb_views: read.usdb_views,
         youtube_id: read.youtube_id.clone(),
-        has_picture: picture(&read).is_some(),
+        has_picture: picture(read).is_some(),
         notes: tracks.map(|tracks| {
-            let summary = SongSummary::of(&read, tracks);
+            let summary = SongSummary::of(read, tracks);
             Notes {
                 singing_ends_sec: summary.singing_ends_sec,
                 is_duet: summary.is_duet(),
@@ -98,8 +136,9 @@ pub fn of(song: &Song) -> SongDetails {
             }
         }),
         files: files.into_iter().filter_map(|(kind, path)| file(kind, path.as_deref()?)).collect(),
-        problems: problems(&read, tracks, &DiskFiles),
-        text: read.txt_path.as_deref().and_then(|path| read_chart(Path::new(path)).ok()),
+        // Of a USDB song only its text can have problems
+        problems: if text.is_none() && read.usdb_id.is_some() { Vec::new() } else { problems(read, tracks, &DiskFiles) },
+        text,
         text_error,
     }
 }
@@ -156,13 +195,13 @@ mod tests {
     fn reads_notes_files_and_problems() {
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("song.mp3"), "x").unwrap();
-        let details = of(&song(folder.path()));
+        let details = of_local(&song(folder.path()));
         let notes = details.notes.unwrap();
         assert_eq!(
             (notes.phrases, notes.notes, notes.lowest.as_deref(), notes.highest.as_deref()),
             (2, 3, Some("C4"), Some("C5"))
         );
-        assert_eq!(details.files.iter().map(|f| f.exists).collect::<Vec<_>>(), [true, false]);
+        assert_eq!(details.files.iter().map(|f| f.exists).collect::<Vec<_>>(), [true, true, false]);
         assert_eq!(details.problems, ["Cover not found: cover.jpg"]);
         assert!(!details.has_picture);
         assert!(details.text.unwrap().contains("* 4 4 12 two"));
@@ -173,7 +212,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let song = song(folder.path());
         std::fs::remove_file(folder.path().join("song.txt")).unwrap();
-        let details = of(&song);
+        let details = of_local(&song);
         assert!(details.text.is_none() && details.text_error.is_some() && details.notes.is_none());
     }
 

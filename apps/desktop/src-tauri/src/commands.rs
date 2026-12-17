@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_specta::Event;
-use uk_core::songs::StoreError;
+use uk_core::songs::{StoreError, UsdbCatalogEntry};
 use uk_store::ScanProgress;
 
 use crate::desktop::{Desktop, Mark, ScanGuard, Settings, send};
@@ -41,6 +41,8 @@ pub struct AppInfo {
     /// False until the DJ chose one: the page then uses the system's.
     pub language_chosen: bool,
     pub settings: Settings,
+    /// Ultrastar DJ has settings here that can be taken over.
+    pub has_ultrastar_dj: bool,
     /// The self-check runs (`--check`): the part it goes through.
     pub check: Option<String>,
 }
@@ -52,6 +54,7 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
         languages: texts::languages(),
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
+        has_ultrastar_dj: desktop.ultrastar_dj.is_some(),
         check: check.is_on().then(|| check.part.clone().unwrap_or_else(|| "library".into())),
     }
 }
@@ -101,7 +104,7 @@ pub async fn set_mark(app: AppHandle, mark: Mark) -> Answer<()> {
 
 #[tauri::command]
 pub async fn song_details(app: AppHandle, song_id: String) -> Answer<Option<SongDetails>> {
-    away(app, move |_, desktop| desktop.song(&song_id).map(|song| details::of(&song))).await
+    away(app, move |_, desktop| desktop.song(&song_id).map(|song| details::of(&song, &desktop.usdb))).await
 }
 
 /// Selects the song's chart in the file manager.
@@ -151,7 +154,18 @@ pub async fn sources(app: AppHandle) -> Answer<Vec<Source>> {
             path: source.path,
             enabled: source.enabled,
         };
-        library.sources().into_iter().map(source).collect()
+        let folders = library.sources().into_iter().map(source);
+        // USDB is one more, once it has songs
+        let count = desktop.library.usdb_count();
+        let usdb = (count > 0).then(|| Source {
+            available: library.is_available(UsdbCatalogEntry::SOURCE_ID),
+            songs: count as u32,
+            id: UsdbCatalogEntry::SOURCE_ID.into(),
+            label: library.source_label(UsdbCatalogEntry::SOURCE_ID),
+            path: None,
+            enabled: true,
+        });
+        folders.chain(usdb).collect()
     })
     .await
 }
@@ -228,7 +242,7 @@ pub async fn open_source_folder(app: AppHandle, source_id: String) -> Answer<()>
     .await?
 }
 
-fn open(app: &AppHandle, path: PathBuf) -> Answer<()> {
+pub fn open(app: &AppHandle, path: PathBuf) -> Answer<()> {
     app.opener().open_path(path.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 

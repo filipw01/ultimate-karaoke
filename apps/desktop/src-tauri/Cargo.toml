@@ -23,10 +23,14 @@ tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-single-instance = "=2.5.5"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+# Asks whether the internet is there, with the TLS that uk-usdb sets up.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
+tokio = { version = "1.54.2", features = ["time"] }
 ureq = { version = "3.6.0", default-features = false, features = ["json"] }
 uk-core = { path = "../../../crates/uk-core" }
 uk-engine = { path = "../../../crates/uk-engine" }
 uk-store = { path = "../../../crates/uk-store" }
+uk-usdb = { path = "../../../crates/uk-usdb" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Pictures of the window for `--check`. Tauri has both already.
@@ -35,6 +39,7 @@ webkit2gtk = { version = "3", features = ["v2_40"] }
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { version = "1.54.2", features = ["macros", "rt"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

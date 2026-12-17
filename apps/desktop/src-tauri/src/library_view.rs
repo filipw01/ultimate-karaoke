@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uk_core::songs::value_list::{GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS, distinct};
-use uk_core::songs::{Song, SongFacets, SongIds, SongMarks, SongQuery, SongSort};
+use uk_core::songs::{Song, SongFacets, SongIds, SongMarks, SongOrder, SongQuery, SongSort};
 use uk_store::documents::LibraryColumn;
 
 /// A column of the song table, and what the songs can be sorted by.
@@ -223,6 +223,7 @@ pub struct LibraryView {
     revision: u32,
     songs: Arc<Vec<Song>>,
     values: Option<Values>,
+    order: SongOrder,
 }
 
 /// Every language, genre and tag of the songs that are not hidden: an entry stays in its list at zero songs.
@@ -237,7 +238,7 @@ impl LibraryView {
     /// Takes the library's songs; a new revision if they are other ones.
     pub fn update(&mut self, songs: Arc<Vec<Song>>) {
         if !Arc::ptr_eq(&songs, &self.songs) {
-            *self = Self { revision: self.revision + 1, songs, values: None };
+            *self = Self { revision: self.revision + 1, songs, ..Self::default() };
         }
     }
 
@@ -282,8 +283,9 @@ impl LibraryView {
             hidden: left_out,
         };
         // Found songs are references into `songs`: their position is their index.
-        let index = |song: &Song| self.songs.element_offset(song).expect("a song of the library") as u32;
-        let order = query.apply(&self.songs, source_label).into_iter().map(index).collect();
+        let songs = &self.songs;
+        let index = |song: &Song| songs.element_offset(song).expect("a song of the library") as u32;
+        let order = self.order.apply(&query, songs, source_label).into_iter().map(index).collect();
         let facets = SongFacets::of(&self.songs, &query);
         let shown = || self.songs.iter().filter(|s| hidden.is_empty() || !hidden.contains(&s.id));
         let filters = self.values.as_ref().map(|values| choices(&facets, values, rules)).unwrap_or_default();

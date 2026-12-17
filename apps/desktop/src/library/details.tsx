@@ -14,6 +14,7 @@ const FILE_LABELS: Record<FileKind, TextKey> = {
   Video: "details.field_video",
   Cover: "details.field_cover",
   Background: "details.field_background",
+  Chart: "details.txt_file",
 };
 
 type Field = [TextKey | "BPM" | "YouTube", string | number | null | undefined];
@@ -164,7 +165,7 @@ export function Details(props: { song: SongRow }) {
             )}
           </Show>
         </div>
-        <Show when={details()?.textError}>{(error) => <p class="wide bad">{t("details.text_failed", error())}</p>}</Show>
+        <Show when={details()?.textError}>{(error) => <p class="wide bad">{error()}</p>}</Show>
         <Show when={details()?.text}>
           {(text) => (
             <section class="card wide">
