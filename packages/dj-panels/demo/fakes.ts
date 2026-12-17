@@ -79,7 +79,13 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
 
   /** What the open microphones hear at this moment. */
   hear(ms: number): void {
-    const meters = this.#view.input.players.filter(player => player.open).map((player): Meter => {
+    const meters = this.heard(ms, this.#view.input.players.filter(player => player.open).map(player => player.id));
+    if (this.#view.djMic.on) meters.push({ playerId: 0, level: 0.15 + 0.1 * Math.sin(ms / 90), gated: false, midiNote: null, frequencyHz: null });
+    if (meters.length) for (const listener of this.#meters) listener(meters);
+  }
+
+  heard(ms: number, playerIds: readonly number[]): Meter[] {
+    return playerIds.map(id => this.#player(id)).map((player): Meter => {
       // Somebody sings for three seconds, then breathes
       const at = ms / 1000 + player.id * 0.9;
       const sings = at % 4 < 3;
@@ -88,8 +94,6 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
       const midiNote = sings && !gated ? 57 + player.id * 3 + Math.round(2 * Math.sin(at * 1.7)) : null;
       return { playerId: player.id, level, gated, midiNote, frequencyHz: midiNote === null ? null : 440 * 2 ** ((midiNote - 69) / 12) };
     });
-    if (this.#view.djMic.on) meters.push({ playerId: 0, level: 0.15 + 0.1 * Math.sin(ms / 90), gated: false, midiNote: null, frequencyHz: null });
-    if (meters.length) for (const listener of this.#meters) listener(meters);
   }
 
   // ──── What happens by itself ────
@@ -137,6 +141,9 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
   setGate = (id: number, db: number) => this.#do(`setGate ${id} ${db}`, () => this.#player1(id, { gateDb: db }));
   setMixGain = (id: number, gain: number) => this.#do(`setMixGain ${id} ${gain}`, () => this.#player1(id, { mixGain: gain }));
   setDifficulty = (id: number, difficulty: 'Easy' | 'Medium' | 'Hard') => this.#do(`setDifficulty ${id} ${difficulty}`, () => this.#player1(id, { difficulty }));
+
+  setMixMuted = (id: number, muted: boolean) => this.#do(`setMixMuted ${id} ${muted}`, () => this.#player1(id, { mixMuted: muted }));
+  setVolume = async (gain: number) => this.#tell({ output: { game: { ...this.#view.output.game, gain } } });
 
   testMics = (ids: readonly number[]) => this.#do(`testMics ${ids.join()}`, () => {
     this.#tested = this.cannotOpen ? [] : ids;

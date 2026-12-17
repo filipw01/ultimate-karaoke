@@ -11,6 +11,7 @@ export type Translate = (key: TextKey, ...args: TextArg[]) => string;
 export const TITLES = {
   audioOutput: 'window.audio_output',
   audioInput: 'window.audio_input_players_microphones',
+  gamePlayer: 'window.game_player_transport_song',
   gameDisplays: 'window.game_displays',
 } as const satisfies Readonly<Record<string, TextKey>>;
 

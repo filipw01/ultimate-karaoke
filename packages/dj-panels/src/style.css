@@ -1,12 +1,19 @@
 /* The DJ's panels. Colours, sizes and controls are the app's (tokens.css, controls.css); those it does not have yet are only here, with the
    values of Ultrastar DJ's Tokens.axaml. */
 
-.ukd-panel {
+.ukd-panel,
+.ukd-player {
   --ukd-meter-low: var(--meter-low, #4ecb71);
   --ukd-meter-warn: var(--meter-warn, #f7c84f);
   --ukd-meter-clip: var(--meter-clip, #f75f5f);
   --ukd-single-screen: var(--single-screen, light-dark(#e8710a, #ffa24c));
+  --ukd-progress: var(--stage-progress, #4f8ef7);
+  --ukd-on-picture: var(--stage-text, #fff);
+  --ukd-pill: var(--stage-pill, rgb(255 255 255 / 0.15));
+  --ukd-track: var(--stage-track, rgb(255 255 255 / 0.2));
+}
 
+.ukd-panel {
   display: grid;
   gap: var(--space-2);
   /* A long device name must not widen the panel */
@@ -17,7 +24,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.ukd-panel h3 {
+.ukd-panel h3,
+.ukd-player h3,
+.ukd-player p {
   margin: 0;
 }
 
@@ -214,6 +223,368 @@ p.ukd-single-color {
 .ukd-screens {
   display: block;
   width: 100%;
+}
+
+/* ──── Game Player ──── */
+
+.ukd-player {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  width: 420px;
+  padding: var(--space-3);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-overlay);
+}
+
+.ukd-player-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--outline-variant);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ukd-player-head.dragged {
+  cursor: grabbing;
+}
+
+.ukd-player-head .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.ukd-single-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  margin: -6px 0 0 -6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--ukd-single-screen);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ukd-single-label:hover {
+  background: var(--hover);
+}
+
+.icon.ukd-large {
+  width: 32px;
+  height: 32px;
+}
+
+.ukd-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 197px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #000;
+  color: var(--ukd-on-picture);
+}
+
+/* The video lies under the page: here it must be seen through */
+.ukd-picture:has(.ukd-video) {
+  background: none;
+}
+
+.ukd-picture > img,
+.ukd-video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ukd-number,
+.ukd-paused {
+  position: absolute;
+  font-size: 110px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.85);
+}
+
+.ukd-paused {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.53);
+  font-size: 40px;
+}
+
+.ukd-skip {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--ukd-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.85);
+}
+
+.ukd-skip:hover {
+  background: color-mix(in srgb, #fff 15%, var(--ukd-pill));
+}
+
+.ukd-spinner {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border: 4px solid var(--ukd-track);
+  border-top-color: var(--ukd-on-picture);
+  border-radius: 50%;
+  animation: ukd-turn 1s linear infinite;
+}
+
+@keyframes ukd-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.icon-button.ukd-cancel {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+
+.ukd-progress {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.ukd-times {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 8px -10px;
+}
+
+.ukd-times span {
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--ukd-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.85);
+}
+
+/* Thin at rest; under the pointer thicker, with a knob. All of its height takes the pointer. */
+.ukd-strip {
+  display: flex;
+  align-items: flex-end;
+  height: 16px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ukd-strip > div {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: var(--ukd-track);
+}
+
+.ukd-strip > div > div {
+  width: calc(var(--at, 0) * 100%);
+  height: 100%;
+  background: var(--ukd-progress);
+}
+
+.ukd-strip:hover > div,
+.ukd-strip.dragged > div {
+  height: 8px;
+}
+
+.ukd-strip:hover > div::after,
+.ukd-strip.dragged > div::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: clamp(0px, calc(var(--at, 0) * 100% - 7px), calc(100% - 14px));
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ukd-on-picture);
+}
+
+.ukd-strip.dragged {
+  cursor: grabbing;
+}
+
+.ukd-pending {
+  opacity: var(--disabled);
+}
+
+.ukd-marks {
+  display: flex;
+}
+
+.icon-button.favourite {
+  color: var(--favourite);
+}
+
+.icon-button.broken {
+  color: var(--error);
+}
+
+.ukd-duet {
+  margin-top: var(--space-2);
+}
+
+.ukd-duet .ukd-missing {
+  display: flex;
+}
+
+.ukd-guest {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: -4px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.ukd-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+
+.ukd-transport .icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+}
+
+.button.ukd-round {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  box-shadow: none;
+}
+
+.ukd-transport .icon-button.ukd-text-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 48px;
+  padding: 0 8px;
+  color: inherit;
+  font-weight: 600;
+}
+
+.ukd-on {
+  color: var(--primary);
+}
+
+.ukd-popup .menu {
+  width: max-content;
+  max-width: 300px;
+  overflow-y: auto;
+}
+
+.ukd-popup .menu [aria-checked="true"]:not(.toggle) {
+  background: var(--selected);
+}
+
+.ukd-note-in-menu {
+  padding: 4px 12px 6px;
+}
+
+.ukd-rules {
+  display: grid;
+  gap: var(--space-2);
+  width: 280px;
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.ukd-rules input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+/* Two lines in some languages: the slider must not move under the pointer */
+.ukd-hidden-name {
+  min-height: 2.7em;
+}
+
+.ukd-rules .setting {
+  padding-top: 8px;
+  border-top: 1px solid var(--outline-variant);
+}
+
+/* Screen, mute, name, fader, %: the same columns in every row, as wide as the longest name */
+.ukd-mix {
+  display: grid;
+  grid-template-columns: 28px 32px auto minmax(180px, 1fr) 48px;
+  align-items: center;
+  row-gap: 4px;
+}
+
+.ukd-mix-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.ukd-mix-row > .icon {
+  justify-self: center;
+}
+
+.ukd-mix-row > .muted:not(.ukd-value) {
+  padding: 0 4px;
+  font-size: var(--text-sm);
+}
+
+.ukd-display-number {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ukd-display-number b {
+  position: absolute;
+  top: 5px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.icon-button.ukd-mute {
+  color: var(--player);
+}
+
+.ukd-voice {
+  grid-column: 3 / -1;
+  padding: 0 4px 4px;
+  color: var(--player);
 }
 
 /* ──── Faders ──── */
