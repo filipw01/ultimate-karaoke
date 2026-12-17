@@ -22,8 +22,7 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Abstractions/ISettingsStore.cs` | `settings.rs` |
 | `Abstractions/ISongRepository.cs`, `ILoadFailureStore.cs` | `songs/repository.rs` |
 | `Abstractions/IUsdbClient.cs`, `Songs/UsdbCatalogEntry.cs` | `songs/usdb.rs` |
-| `Displays/DisplayConfig.cs`, `DisplayId.cs` | `displays/display_config.rs` |
-| `Displays/SingleScreen.cs`, `WindowPlacement.cs` | `displays/single_screen.rs`, `window_placement.rs` |
+| `Displays/WindowPlacement.cs` | `window_placement.rs` |
 | `Game/*.cs` (11 files) | `game/*.rs`, same names; `score_rules.rs` holds the points out of `PlayerScorer.cs` |
 | `History/*.cs` (9 files) | `history/*.rs`, same names; `ISingingHistoryStore` is `store.rs` |
 | `Localization/Text.cs`, `TextTable.cs` | `localization/text.rs`, `text_table.rs` |
@@ -52,9 +51,9 @@ One test here per C# test, same name in snake case. A theory is one test that go
 
 | C# | Rust (`tests/core/`) | C# tests | Rows | Ported | Added |
 |---|---|--:|--:|--:|--:|
-| `Displays/DisplayConfigTests.cs` | `displays/display_config_tests.rs` | 1 |  | 1 |  |
-| `Displays/SingleScreenTests.cs` | `displays/single_screen_tests.rs` | 3 | 4 | 3 |  |
-| `Displays/WindowPlacementTests.cs` | `displays/window_placement_tests.rs` | 11 |  | 11 |  |
+| `Displays/DisplayConfigTests.cs` | – | 1 |  |  |  |
+| `Displays/SingleScreenTests.cs` | – | 3 | 4 |  |  |
+| `Displays/WindowPlacementTests.cs` | `window_placement_tests.rs` | 11 |  | 11 |  |
 | `Game/DuetVoicesTests.cs` | `game/duet_voices_tests.rs` | 12 |  | 12 | 1 |
 | `Game/GameSessionTests.cs` | `game/game_session_tests.rs` | 14 | 6 | 14 | 3 |
 | `Game/LyricsMaskTests.cs` | `game/lyrics_mask_tests.rs` | 16 | 32 | 16 | 1 |
@@ -71,7 +70,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 | 1 |
 | `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
 | `Playback/OutputPresenceTests.cs` | `playback/output_presence_tests.rs` | 5 |  | 5 |  |
-| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 16 | 78 | 16 | 1 |
+| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 16 | 78 | 15 | 1 |
 | `Playback/StageViewTests.cs` | `playback/stage_view_tests.rs` | 3 | 16 | 3 |  |
 | `Players/CalibrationTests.cs` | `players/calibration_tests.rs` | 5 |  | 5 |  |
 | `Players/InputGainScaleTests.cs` | `players/input_gain_scale_tests.rs` | 4 | 14 | 4 |  |
@@ -111,11 +110,13 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Timing/SpeedRoundTests.cs` | `timing/speed_round_tests.rs` | 16 | 13 | 16 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **59 files** | | **475** | **376** | **466** | **16** |
+| **59 files** | | **475** | **376** | **461** | **16** |
 
 Not ported, because something else does it: of `MicPresenceTests` the eight about names with ALSA's card number and about
 microphones that drop out and come back (names have no number here, and `uk-audio`'s engine opens them again), of
-`PerformanceTests` the name of a session without one (the page writes its day).
+`PerformanceTests` the name of a session without one (the page writes its day). Not carried over at all: the two display
+windows, who is shown on which, and single-screen mode (`DisplayConfig`, `DisplayId`, `SingleScreen`, and the rule that Play
+needs an open display). The app has one window (owner, 2026-12-17, the plan's D18).
 
 Further tests without a C# original: `screens/` (DJ has no tests for its app layer), `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
 entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and
@@ -148,8 +149,8 @@ by two review agents that had not written the port; what they found is fixed or 
   and CR line ends.
 - **`SongOrder`** is new: it keeps the library's order between queries, so a key press filters and does not sort. Its
   answers are those of `SongQuery::apply`.
-- **`GameScreens`** is what DJ's `PlaybackService` and the two `BeamerViewModel`s did together, as one object without clock
-  or thread. The core counts the 3-2-1, not each display. Every judged beat is kept until the next tick for the view, so
+- **`GameScreens`** is what DJ's `PlaybackService` and `BeamerViewModel` did together, for the one game view, as one object without
+  clock or thread. The core counts the 3-2-1, not the view. Every judged beat is kept until the next tick for the view, so
   none is lost. What an app does with it is in the next section.
 - **Skipping ahead** needs no care for threads: DJ's scorer is read by the game tick while the UI thread jumps, here both go
   through the same lock, so `skip` corrects score and maximum at once. `GameScreens::skip` is told before the player seeks.
@@ -170,15 +171,14 @@ by two review agents that had not written the port; what they found is fixed or 
   DJ also writes `isEmpty` into each song mark; it is ignored when read and not written.
   Enum names must be spelled exactly (C# ignores case), times are written with 3, 6 or 9 decimals.
 
-## The singers' screens in the app
+## The game view in the app
 
 One `GameScreens` behind a lock. After every call send what `take_messages` gives, in its order.
 
 | When | Call |
 |---|---|
-| A display window's view is ready (also after a reload) | `open_display` with `ScreenPlayer::on_display` |
-| It closes | `stop` if a song runs (as DJ), then `close_display` |
-| Players, microphones, names, assignments | `set_players` for each display, `set_singers` with `duet_voices::singers` and `latency_model::mic_delay` |
+| The page's game view is ready (also after a reload) | `tell_everything`: during the scores they come again too |
+| Players, microphones, names | `set_players` with everyone who has a microphone, `set_singers` with `duet_voices::singers` and `latency_model::mic_delay` |
 | Song loading starts / is ready | `unload`, then `load`, and set the player to `speed()` |
 | Home, Get ready, Play from `Score` | Rewind the media first, then `home`, `get_ready`, `play` |
 | Every 16 ms during countdown and song | `advance` with the clock and, per player, the pitch and `mic_activity::level` |

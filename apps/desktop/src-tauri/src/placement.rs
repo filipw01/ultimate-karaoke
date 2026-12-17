@@ -1,7 +1,7 @@
 //! The window opens where it was closed. Under Wayland a program cannot know or choose its place, only its size.
 
 use tauri::{LogicalSize, PhysicalPosition, WebviewWindow};
-use uk_core::displays::{ScreenArea, WindowMode, WindowPlacement};
+use uk_core::window_placement::{ScreenArea, WindowMode, WindowPlacement};
 
 pub const SIZE: (f64, f64) = (1420.0, 860.0);
 pub const MIN_SIZE: (f64, f64) = (1100.0, 700.0);

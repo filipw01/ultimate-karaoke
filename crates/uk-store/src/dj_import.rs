@@ -7,8 +7,8 @@ use uk_core::queue::SavedParty;
 use uk_core::songs::StoreError;
 
 use crate::documents::{
-    AppDocument, DisplaysDocument, Document, MarksDocument, OutputsDocument, PlayersDocument, SongbookDocument, SourcesDocument,
-    UsdbDocument, UsdbTextsDocument, old_difficulty,
+    AppDocument, Document, MarksDocument, OutputsDocument, PlayersDocument, SongbookDocument, SourcesDocument, UsdbDocument,
+    UsdbTextsDocument, old_difficulty,
 };
 use crate::settings_store::{read_document, write_private};
 
@@ -22,7 +22,7 @@ pub struct DjImport {
     pub unreadable: Vec<&'static str>,
     /// Settings that begin differently here, for example "songbook.autoStart".
     pub changed: Vec<String>,
-    /// Settings the app does not have, for example "players.players[3].singerName": they come from a newer Ultrastar DJ.
+    /// Settings the app does not have, for example "songbook.publicLink", or "displays" for a whole document.
     pub unknown: Vec<String>,
 }
 
@@ -37,7 +37,6 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     copy::<AppDocument>(&from, settings_folder, &mut import)?;
     copy::<PlayersDocument>(&from, settings_folder, &mut import)?;
     copy::<OutputsDocument>(&from, settings_folder, &mut import)?;
-    copy::<DisplaysDocument>(&from, settings_folder, &mut import)?;
     copy::<SourcesDocument>(&from, settings_folder, &mut import)?;
     // As on a new install: it starts with the app.
     copy_changed(&from, settings_folder, &mut import, |songbook: SongbookDocument| SongbookDocument {
@@ -51,6 +50,10 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     // The catalog is not here yet, so the first sync must fetch all of it.
     copy_changed(&from, settings_folder, &mut import, |usdb: UsdbDocument| UsdbDocument { full_sync_done: false, ..usdb })?;
     give_difficulty(&from, settings_folder, &mut import)?;
+    // Its display windows: everything is in one window here.
+    if from.join("displays.json").exists() {
+        import.unknown.push("displays".into());
+    }
     if !import.changed.is_empty() {
         log::info!("Ultrastar DJ's settings that begin differently here: {}", import.changed.join(", "));
     }

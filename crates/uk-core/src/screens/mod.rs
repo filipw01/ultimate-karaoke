@@ -1,5 +1,5 @@
-//! The singers' screens: what every open display is told, and when. [`GameScreens`] runs a song from "get ready" to the
-//! scores; the view (`packages/game-view`) only draws what the [`GameMessage`]s say.
+//! What the game view is told, and when. [`GameScreens`] runs a song from "get ready" to the scores; the
+//! view (`packages/game-view`) only draws what the [`GameMessage`]s say.
 
 mod game_screens;
 mod messages;

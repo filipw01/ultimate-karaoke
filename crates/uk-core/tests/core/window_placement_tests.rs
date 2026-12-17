@@ -1,4 +1,4 @@
-use uk_core::displays::{ScreenArea, WindowMode, WindowPlacement};
+use uk_core::window_placement::{ScreenArea, WindowMode, WindowPlacement};
 
 fn screen(x: i32, width: i32, height: i32, scaling: f64, name: Option<&str>) -> ScreenArea {
     ScreenArea { x, y: 0, width, height, scaling, name: name.map(str::to_owned) }

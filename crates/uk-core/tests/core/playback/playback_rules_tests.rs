@@ -34,9 +34,9 @@ fn can_home() {
 }
 
 #[test]
-fn can_play_with_beamer() {
+fn can_play() {
     assert_rule(
-        |s| s.can_play(true),
+        PlaybackState::can_play,
         &[
             (Loaded, true),
             (Preview, true),
@@ -50,13 +50,8 @@ fn can_play_with_beamer() {
 }
 
 #[test]
-fn can_play_no_beamer_is_false() {
-    assert!(!Loaded.can_play(false));
-}
-
-#[test]
 fn can_get_ready() {
-    assert_rule(|s| s.can_get_ready(true), &[(Loaded, true), (Score, true), (Preview, false), (Playing, false)]);
+    assert_rule(PlaybackState::can_get_ready, &[(Loaded, true), (Score, true), (Preview, false), (Playing, false)]);
 }
 
 #[test]
@@ -98,7 +93,7 @@ fn play_button_for() {
 #[test]
 fn play_button_enabled() {
     assert_rule(
-        |s| s.play_button_enabled(true),
+        PlaybackState::play_button_enabled,
         &[(Countdown, false), (Idle, false), (Playing, true), (Paused, true), (Loaded, true)],
     );
 }
@@ -124,13 +119,9 @@ fn transitions_are_those_of_the_diagram() {
     for &(event, next, from) in ARROWS {
         for state in STATES {
             let expected = from.contains(&state).then_some(next);
-            assert_eq!(expected, state.after(event, true), "{state:?} + {event:?}");
+            assert_eq!(expected, state.after(event), "{state:?} + {event:?}");
         }
     }
-
-    assert_eq!(None, Loaded.after(Play, false));
-    assert_eq!(None, Loaded.after(GetReady, false));
-    assert_eq!(Some(Score), Playing.after(Stop, false)); // the last beamer closed
 }
 
 #[test]
@@ -185,25 +176,24 @@ fn sung_through_not_when_the_dj_jumped_over_notes() {
 }
 
 #[test]
-fn keep_screens_awake_song_running_even_without_a_screen_however_long() {
+fn keep_screens_awake_song_running_however_long() {
     for state in [Countdown, Playing, Paused] {
-        assert!(keep_screens_awake(state, false, false, TimeDelta::hours(5)), "{state:?}");
+        assert!(keep_screens_awake(state, false, TimeDelta::hours(5)), "{state:?}");
     }
 }
 
 #[test]
-fn keep_screens_awake_between_songs_while_the_singers_have_a_screen() {
+fn keep_screens_awake_between_songs_while_the_game_is_up() {
     for state in [Idle, Loaded, Preview, Score] {
-        assert!(keep_screens_awake(state, true, false, TimeDelta::hours(5)), "{state:?}");
-        assert!(!keep_screens_awake(state, false, false, TimeDelta::zero()), "{state:?}");
+        assert!(keep_screens_awake(state, true, TimeDelta::hours(5)), "{state:?}");
     }
 }
 
 #[test]
-fn keep_screens_awake_single_screen_between_songs_until_the_party_pauses() {
+fn keep_screens_awake_between_songs_until_the_party_pauses() {
     for state in [Idle, Loaded, Score] {
-        assert!(keep_screens_awake(state, false, true, TimeDelta::zero()), "{state:?}");
-        assert!(keep_screens_awake(state, false, true, PARTY_PAUSE - TimeDelta::seconds(1)), "{state:?}");
-        assert!(!keep_screens_awake(state, false, true, PARTY_PAUSE), "{state:?}");
+        assert!(keep_screens_awake(state, false, TimeDelta::zero()), "{state:?}");
+        assert!(keep_screens_awake(state, false, PARTY_PAUSE - TimeDelta::seconds(1)), "{state:?}");
+        assert!(!keep_screens_awake(state, false, PARTY_PAUSE), "{state:?}");
     }
 }

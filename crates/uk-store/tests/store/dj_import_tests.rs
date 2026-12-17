@@ -81,6 +81,19 @@ fn its_songbook_keeps_port_and_pin_but_starts_with_the_app_and_has_no_public_lin
     assert!(!fs::read_to_string(settings.join("songbook.json")).unwrap().contains("publicLink"));
 }
 
+/// Everything is in one window here (D18).
+#[test]
+fn its_displays_stay_behind() {
+    let dir = temp_dir();
+    let (data, settings) = (dir.path().join("UltrastarDJ"), dir.path().join("settings"));
+    write(data.join("settings/displays.json"), r#"{"beamer1":{"id":"Beamer1","playerIds":[1,2]},"singleScreen":"Off"}"#);
+
+    let import = import_ultrastar_dj(&data, &settings).unwrap();
+
+    assert_eq!(DjImport { unknown: vec!["displays".into()], ..DjImport::default() }, import);
+    assert!(!settings.join("displays.json").exists());
+}
+
 #[test]
 fn its_difficulty_of_all_goes_to_the_players_without_one() {
     let levels = |players: Option<&str>| {

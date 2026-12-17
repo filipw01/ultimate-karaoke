@@ -1,11 +1,6 @@
 //! The tests of `UltrastarDJ.Core.Tests`, one module per C# file and one test per C# test (names in snake case).
 //! A C# theory is one test here that goes through its rows.
 
-mod displays {
-    mod display_config_tests;
-    mod single_screen_tests;
-    mod window_placement_tests;
-}
 mod game {
     mod duet_voices_tests;
     mod game_session_tests;
@@ -129,6 +124,7 @@ mod yt_dlp_version_tests;
 /// Not from C#: the charts all three parsers of the app are tested with.
 mod chart_fixtures_tests;
 mod settings_json_tests;
+mod window_placement_tests;
 
 /// Equal to `digits` decimals, as xUnit's `Assert.Equal(expected, actual, precision)`.
 #[track_caller]

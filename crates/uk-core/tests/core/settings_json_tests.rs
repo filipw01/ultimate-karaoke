@@ -7,10 +7,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use uk_core::displays::{DisplayConfig, DisplayId, WindowMode, WindowPlacement};
 use uk_core::players::{DjMicConfig, MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songs::SongMark;
+use uk_core::window_placement::{WindowMode, WindowPlacement};
 
 /// `document` reads as `value`, and `value` is written as `document`.
 #[track_caller]
@@ -51,27 +51,21 @@ fn dj_mic() {
 }
 
 #[test]
-fn display() {
+fn window() {
     assert_document(
         json!({
-            "id": "Beamer2", "playerIds": [3, 4],
-            "placement": {
-                "x": 1920, "y": 0, "width": 1280.0, "height": 720.0, "mode": "FullScreen", "screen": "HDMI-1",
-                "screenX": 1920, "screenY": 0,
-            },
+            "x": 1920, "y": 0, "width": 1280.0, "height": 720.0, "mode": "Maximized", "screen": "HDMI-1",
+            "screenX": 1920, "screenY": 0,
         }),
-        DisplayConfig {
-            placement: Some(WindowPlacement {
-                x: 1920,
-                y: 0,
-                width: 1280.0,
-                height: 720.0,
-                mode: WindowMode::FullScreen,
-                screen: Some("HDMI-1".into()),
-                screen_x: 1920,
-                screen_y: 0,
-            }),
-            ..DisplayConfig::new(DisplayId::Beamer2, vec![3, 4])
+        WindowPlacement {
+            x: 1920,
+            y: 0,
+            width: 1280.0,
+            height: 720.0,
+            mode: WindowMode::Maximized,
+            screen: Some("HDMI-1".into()),
+            screen_x: 1920,
+            screen_y: 0,
         },
     );
 }

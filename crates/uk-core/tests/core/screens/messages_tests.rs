@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::history::ScoreTrend;
 use uk_core::playback::PlaybackState;
-use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::screens::*;
 use uk_core::songs::{LyricLine, Note, NoteTrack, NoteType};
 use uk_core::timing::SongTimeline;
@@ -32,15 +31,8 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
         (
             "DisplayMessage",
             GameMessage::Display(DisplayMessage {
-                number: 2,
                 players: vec![anna()],
-                songbook: Some(SongbookCode {
-                    qr: vec![vec![true, false]],
-                    url: "http://192.168.1.2:5055".into(),
-                    pin: Some("1234".into()),
-                }),
-                window_hint: true,
-                code_full_screen: false,
+                songbook: Some(SongbookCode { qr: vec![vec![true, false]], pin: Some("1234".into()) }),
             }),
         ),
         (
@@ -160,17 +152,4 @@ fn what_is_missing_is_null() {
 
     assert_eq!(Value::Null, json(7)["stoppedAtSec"]);
     assert_eq!(Value::Null, json(8)["firstClickCoreSec"]);
-}
-
-#[test]
-fn only_players_with_a_microphone_are_on_a_display() {
-    let mut players: Vec<PlayerConfig> = (1..=4).map(PlayerConfig::new).collect();
-    for id in [0, 2, 3] {
-        players[id].mic = Some(MicBinding::new("usb", MicChannelSide::Mono));
-    }
-
-    let shown = ScreenPlayer::on_display(&players, &[4, 2, 1]);
-
-    assert_eq!(vec![(1, "blue"), (4, "yellow")], shown.iter().map(|p| (p.player_id, p.color.as_str())).collect::<Vec<_>>());
-    assert_eq!("Player 1", shown[0].name);
 }

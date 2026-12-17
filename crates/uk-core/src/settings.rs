@@ -3,7 +3,7 @@ use serde::de::DeserializeOwned;
 
 use crate::songs::StoreError;
 
-/// Persists small, named settings documents (players, displays, outputs, app settings). Never fails on a missing or
+/// Persists small, named settings documents (players, outputs, app settings). Never fails on a missing or
 /// unreadable document.
 pub trait SettingsStore: Send + Sync {
     /// Loads the document `name`, or returns `defaults` when it is absent or unreadable.

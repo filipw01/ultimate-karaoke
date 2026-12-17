@@ -3,16 +3,16 @@
 use std::fmt::Debug;
 
 use serde_json::{Value, json};
-use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacement};
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, PlayerConfig};
 use uk_core::queue::SavedParty;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, UsdbTextsMode};
+use uk_core::window_placement::WindowPlacement;
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{
-    AppDocument, ChannelOutput, DisplaysDocument, Document, LibraryColumn, MarksDocument, NoteBarStyle, OutputsDocument,
-    PlayersDocument, SongbookDocument, SourcesDocument, UsdbDocument, UsdbTextsDocument, new_pin,
+    AppDocument, ChannelOutput, Document, LibraryColumn, MarksDocument, NoteBarStyle, OutputsDocument, PlayersDocument,
+    SongbookDocument, SourcesDocument, UsdbDocument, UsdbTextsDocument, new_pin,
 };
 
 use crate::{temp_dir, write};
@@ -132,22 +132,6 @@ fn old_lyrics_offset_becomes_the_latency_once() {
     app.lyrics_offset_ms = 70.0;
     assert!(!outputs.adopt_lyrics_offset(&mut app, &key));
     assert_eq!(Some(&150.0), outputs.latency_ms.get("auto|0"));
-}
-
-#[test]
-fn displays() {
-    assert_document(
-        "displays",
-        json!({
-            "beamer1": { "id": "Beamer1", "playerIds": [1, 2] }, "beamer2": { "id": "Beamer2", "playerIds": [3] },
-            "singleScreen": "Off",
-        }),
-        DisplaysDocument {
-            beamer1: DisplayConfig::new(DisplayId::Beamer1, vec![1, 2]),
-            beamer2: DisplayConfig::new(DisplayId::Beamer2, vec![3]),
-            single_screen: SingleScreenMode::Off,
-        },
-    );
 }
 
 #[test]

@@ -65,7 +65,7 @@ struct End {
 #[derive(Debug, Default)]
 struct Sung {
     beats: BTreeMap<i32, (bool, f64)>,
-    /// Beats in `beats` the displays do not know yet.
+    /// Beats in `beats` the game view does not know yet.
     untold: Vec<i32>,
     level: f64,
     next_to_rate: usize,

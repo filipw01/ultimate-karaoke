@@ -1,3 +1,5 @@
+//! Finding the window's screen again.
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,7 +5,6 @@ use super::{
     DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, PhraseMessage, RoundSinger, ScoreMessage, ScreenPlayer,
     ScreenSettings, SongMessage, SongbookCode, StageMessage, SyncTestMessage, TickMessage,
 };
-use crate::displays::DisplayId;
 use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
 use crate::history::{Performance, ScoreTrend};
 use crate::playback::{PlaybackEvent, PlaybackState, skip_target};
@@ -54,8 +53,8 @@ pub struct SyncTest {
     pub latency_ms: f64,
 }
 
-/// The game channel as the singers see it: the playback state, the 3-2-1, the round being sung, and the messages for
-/// every open display. No clock and no thread of its own: while a countdown or a song runs, the app calls
+/// The game channel as the singers see it: the playback state, the 3-2-1, the round being sung, and the messages for the
+/// game view. No clock and no thread of its own: while a countdown or a song runs, the app calls
 /// [`advance`](Self::advance) about 60 times a second, and after every call sends what
 /// [`take_messages`](Self::take_messages) gives.
 ///
@@ -63,8 +62,10 @@ pub struct SyncTest {
 #[derive(Debug, Default)]
 pub struct GameScreens {
     state: PlaybackState,
-    screens: Vec<Screen>,
-    single_screen: bool,
+    /// Everyone with a microphone, by number.
+    players: Vec<ScreenPlayer>,
+    /// Indices into the singers, top to bottom. Fixed while a song runs.
+    lanes: Vec<usize>,
     settings: ScreenSettings,
     songbook: Option<SongbookCode>,
     code_full_screen: bool,
@@ -81,21 +82,11 @@ pub struct GameScreens {
     round: Option<Round>,
     /// What the score screen shows.
     score: Option<ScoreMessage>,
-    /// The last one, for displays that open between two passes.
+    /// The last one, for a view that comes up between two passes.
     reading: ClockReading,
     last_tick_core_sec: Option<f64>,
     speed_round_core_sec: Option<f64>,
-    messages: Vec<(DisplayId, GameMessage)>,
-}
-
-#[derive(Debug)]
-struct Screen {
-    id: DisplayId,
-    players: Vec<ScreenPlayer>,
-    /// Indices into the singers, top to bottom. Fixed while a song runs.
-    lanes: Vec<usize>,
-    /// Opened on the score screen: it did not take part in that song, so it shows the start view.
-    sits_out: bool,
+    messages: Vec<GameMessage>,
 }
 
 #[derive(Debug)]
@@ -169,59 +160,35 @@ impl GameScreens {
         self.round.as_ref().map(|r| r.timeline)
     }
 
-    /// In single-screen mode Display 1 opens with the song.
-    pub fn any_display_open(&self) -> bool {
-        self.single_screen || !self.screens.is_empty()
-    }
-
     /// What to send, in this order.
     #[must_use]
-    pub fn take_messages(&mut self) -> Vec<(DisplayId, GameMessage)> {
+    pub fn take_messages(&mut self) -> Vec<GameMessage> {
         std::mem::take(&mut self.messages)
     }
 
-    // ── Displays ────────────────────────────────────────────────────────
+    // ── The game view ───────────────────────────────────────────────────
 
-    /// A display opened, or its view was loaded again: it gets everything once. `players`:
-    /// [`ScreenPlayer::on_display`].
-    pub fn open_display(&mut self, id: DisplayId, players: Vec<ScreenPlayer>) {
-        self.close_display(id);
-        let sits_out = self.state == PlaybackState::Score;
-        let lanes = lanes_of(&players, self.singers_now());
-        self.screens.push(Screen { id, players, lanes, sits_out });
-        self.screens.sort_by_key(|s| s.id);
-
-        let Some(screen) = self.screens.iter().find(|s| s.id == id) else { return };
-        let mut messages = vec![GameMessage::Settings(self.settings), self.display_message(screen)];
-        messages.extend(self.song_message(screen));
+    /// The view is ready, or was loaded again: it gets everything once, the scores too. What was still to be sent is in it.
+    pub fn tell_everything(&mut self) {
+        let mut messages = vec![GameMessage::Settings(self.settings), self.display_message()];
+        messages.extend(self.song_message());
         messages.push(self.lyrics_message());
-        messages.push(self.stage_message(screen));
-        messages.extend(self.in_song().and_then(|_| self.tick_message(screen, Beats::All)));
+        messages.extend(self.score.clone().map(GameMessage::Score));
+        messages.push(self.stage_message());
+        messages.extend(self.in_song().and_then(|_| self.tick_message(Beats::All)));
         messages.extend(self.sync_test.map(sync_test_message));
-        self.messages.extend(messages.into_iter().map(|m| (id, m)));
-    }
-
-    /// The caller decides what a display that closes during a song means (Ultrastar DJ stops the song).
-    pub fn close_display(&mut self, id: DisplayId) {
-        self.screens.retain(|s| s.id != id);
-        self.messages.retain(|(to, _)| *to != id);
-        // Not moved to the DJ's window: the DJ closed the screen it was meant for.
-        if self.screens.is_empty() {
-            self.code_full_screen = false;
+        self.messages = messages;
+        if let Some(round) = &mut self.round {
+            round.all_told();
         }
     }
 
-    /// The display's players, their names or microphones changed. A song that runs keeps its lanes.
-    pub fn set_players(&mut self, id: DisplayId, players: Vec<ScreenPlayer>) {
-        let Some(screen) = self.screens.iter_mut().find(|s| s.id == id && s.players != players) else { return };
-        screen.players = players;
-        self.send(|me, screen| (screen.id == id).then(|| me.display_message(screen)));
-        self.singers_changed(Some(id));
-    }
-
-    pub fn set_single_screen(&mut self, single_screen: bool) {
-        if std::mem::replace(&mut self.single_screen, single_screen) != single_screen {
-            self.send(|me, screen| Some(me.display_message(screen)));
+    /// Who has a microphone, or their names changed. A song that runs keeps its lanes.
+    pub fn set_players(&mut self, players: Vec<ScreenPlayer>) {
+        if self.players != players {
+            self.players = players;
+            self.messages.push(self.display_message());
+            self.singers_changed();
         }
     }
 
@@ -230,18 +197,14 @@ impl GameScreens {
         if self.songbook != songbook {
             self.code_full_screen &= songbook.is_some();
             self.songbook = songbook;
-            self.send(|me, screen| Some(me.display_message(screen)));
+            self.messages.push(self.display_message());
         }
     }
 
-    /// The songbook's code fills the displays, for guests who stand far away. Until it is switched off, the next countdown
-    /// begins (never over the lyrics), the songbook goes off or the last display closes. In single-screen mode, and without
-    /// a display, it is for the DJ's window to show.
+    /// The songbook's code fills the window, for guests who stand far away. Until it is switched off, the next countdown
+    /// begins (never over the lyrics) or the songbook goes off. The window shows it, not the game view.
     pub fn set_code_full_screen(&mut self, full_screen: bool) {
-        let full_screen = full_screen && self.songbook.is_some();
-        if std::mem::replace(&mut self.code_full_screen, full_screen) != full_screen {
-            self.send(|me, screen| Some(me.display_message(screen)));
-        }
+        self.code_full_screen = full_screen && self.songbook.is_some();
     }
 
     pub fn code_full_screen(&self) -> bool {
@@ -251,7 +214,7 @@ impl GameScreens {
     pub fn set_settings(&mut self, settings: ScreenSettings) {
         if self.settings != settings {
             self.settings = settings;
-            self.send(|me, _| Some(GameMessage::Settings(me.settings)));
+            self.messages.push(GameMessage::Settings(settings));
         }
     }
 
@@ -260,7 +223,7 @@ impl GameScreens {
         if self.sync_test != test {
             self.sync_test = test;
             let ended = SyncTestMessage { running: false, first_click_core_sec: None, latency_ms: 0.0 };
-            self.send(|_, _| Some(test.map_or(GameMessage::SyncTest(ended), sync_test_message)));
+            self.messages.push(test.map_or(GameMessage::SyncTest(ended), sync_test_message));
         }
     }
 
@@ -305,7 +268,7 @@ impl GameScreens {
     pub fn set_singers(&mut self, singers: Vec<RoundSinger>) {
         if self.singers != singers {
             self.singers = singers;
-            self.singers_changed(None);
+            self.singers_changed();
         }
     }
 
@@ -420,7 +383,7 @@ impl GameScreens {
                 counts_as_play: false,
             };
             let score = self.round.as_ref().map_or(nobody, |r| r.score(reading.at_core_sec, position_sec, reading.clock_sec));
-            self.send(|_, _| Some(GameMessage::Score(score.clone())));
+            self.messages.push(GameMessage::Score(score.clone()));
             self.score = Some(score);
             self.send_stage()
         }
@@ -446,7 +409,7 @@ impl GameScreens {
             row.trend = trends.iter().find(|(id, _)| *id == row.player.player_id).map(|(_, trend)| trend.clone());
         }
 
-        self.send(|me, screen| me.score.clone().filter(|_| !screen.sits_out).map(GameMessage::Score));
+        self.messages.push(GameMessage::Score(score.clone()));
     }
 
     /// A party rule: kept from song to song.
@@ -459,7 +422,7 @@ impl GameScreens {
             round.session.lyrics_hiding = hiding;
         }
 
-        self.send(|me, _| Some(me.lyrics_message()));
+        self.messages.push(self.lyrics_message());
     }
 
     /// The [`speed_round`], a party rule: kept from song to song, with any [`LyricsHiding`]. Nobody else sets the speed
@@ -547,11 +510,10 @@ impl GameScreens {
         }
 
         for phrase in rated {
-            self.send(|_, screen| {
-                let lane = screen.lanes.iter().position(|&singer| singer == phrase.singer)?;
+            if let Some(lane) = self.lanes.iter().position(|&singer| singer == phrase.singer) {
                 let (rating, full) = (phrase.rating, phrase.full);
-                Some(GameMessage::Phrase(PhraseMessage { lane, at_sec: position_sec, rating, full }))
-            });
+                self.messages.push(GameMessage::Phrase(PhraseMessage { lane, at_sec: position_sec, rating, full }));
+            }
         }
 
         if over {
@@ -581,10 +543,9 @@ impl GameScreens {
     // ── Messages ────────────────────────────────────────────────────────
 
     fn go(&mut self, event: PlaybackEvent) -> bool {
-        let Some(next) = self.state.after(event, self.any_display_open()) else { return false };
+        let Some(next) = self.state.after(event) else { return false };
         self.state = next;
         if next != PlaybackState::Score {
-            self.screens.iter_mut().for_each(|s| s.sits_out = false);
             self.score = None;
         }
 
@@ -593,7 +554,7 @@ impl GameScreens {
         }
 
         if matches!(next, PlaybackState::Countdown | PlaybackState::Playing) {
-            self.set_code_full_screen(false);
+            self.code_full_screen = false;
         }
 
         // After a pause the next pass counts again.
@@ -618,34 +579,24 @@ impl GameScreens {
     }
 
     fn refresh_lanes(&mut self) {
-        let mut screens = std::mem::take(&mut self.screens);
-        for screen in &mut screens {
-            screen.lanes = lanes_of(&screen.players, self.singers_now());
-        }
-
-        self.screens = screens;
+        self.lanes = lanes_of(&self.players, self.singers_now());
     }
 
-    /// Before a song the displays prepare its lanes, so they get the song again (`only`: just this display).
-    fn singers_changed(&mut self, only: Option<DisplayId>) {
+    /// Before a song the view prepares its lanes, so it gets the song again.
+    fn singers_changed(&mut self) {
         if self.in_song().is_none() {
             self.refresh_lanes();
-            self.send(|me, screen| if only.is_none_or(|id| id == screen.id) { me.song_message(screen) } else { None });
+            self.send_song();
         }
-    }
-
-    fn send(&mut self, message_for: impl Fn(&Self, &Screen) -> Option<GameMessage>) {
-        let messages: Vec<_> = self.screens.iter().filter_map(|s| Some((s.id, message_for(self, s)?))).collect();
-        self.messages.extend(messages);
     }
 
     fn send_song(&mut self) {
-        self.send(Self::song_message);
+        self.messages.extend(self.song_message());
     }
 
     /// Always true, for the methods that end with it.
     fn send_stage(&mut self) -> bool {
-        self.send(|me, screen| Some(me.stage_message(screen)));
+        self.messages.push(self.stage_message());
         true
     }
 
@@ -657,43 +608,37 @@ impl GameScreens {
     }
 
     fn send_tick(&mut self, beats: Beats) {
-        self.send(|me, screen| me.tick_message(screen, beats));
+        self.messages.extend(self.tick_message(beats));
         self.last_tick_core_sec = Some(self.reading.at_core_sec);
         if let Some(round) = &mut self.round {
             round.all_told();
         }
     }
 
-    fn display_message(&self, screen: &Screen) -> GameMessage {
-        GameMessage::Display(DisplayMessage {
-            number: screen.id.number(),
-            players: screen.players.clone(),
-            songbook: self.songbook.clone(),
-            window_hint: !self.single_screen,
-            code_full_screen: self.code_full_screen && !self.single_screen,
-        })
+    fn display_message(&self) -> GameMessage {
+        GameMessage::Display(DisplayMessage { players: self.players.clone(), songbook: self.songbook.clone() })
     }
 
     fn lyrics_message(&self) -> GameMessage {
         GameMessage::Lyrics(LyricsMessage { hiding: self.lyrics_hiding })
     }
 
-    fn stage_message(&self, screen: &Screen) -> GameMessage {
+    fn stage_message(&self) -> GameMessage {
         GameMessage::Stage(StageMessage {
-            state: if screen.sits_out { PlaybackState::Loaded } else { self.state },
+            state: self.state,
             countdown: self.countdown(),
             speed_drop: self.speed_drop,
             has_video: self.has_video,
         })
     }
 
-    fn song_message(&self, screen: &Screen) -> Option<GameMessage> {
+    fn song_message(&self) -> Option<GameMessage> {
         let song = &self.song.as_ref()?.song;
         let tracks = song.notes.as_ref()?;
         let singers = self.singers_now();
         let mut voices = tracks.clone();
-        let mut lanes = Vec::with_capacity(screen.lanes.len());
-        for singer in screen.lanes.iter().map(|&i| &singers[i]) {
+        let mut lanes = Vec::with_capacity(self.lanes.len());
+        for singer in self.lanes.iter().map(|&i| &singers[i]) {
             let both = singer.voice == duet_voices::BOTH_VOICES && tracks.len() > 1;
             if both && voices.len() == tracks.len() {
                 voices.push(duet_voices::merge(tracks));
@@ -715,7 +660,7 @@ impl GameScreens {
         }))
     }
 
-    fn tick_message(&self, screen: &Screen, beats: Beats) -> Option<GameMessage> {
+    fn tick_message(&self, beats: Beats) -> Option<GameMessage> {
         let round = self.round.as_ref()?;
         let beats_of = |(lane, &singer): (usize, &usize)| round.beats_of(singer, lane, beats == Beats::All);
         Some(GameMessage::Tick(TickMessage {
@@ -724,9 +669,9 @@ impl GameScreens {
             clock_sec: self.reading.clock_sec,
             speed: self.speed.0,
             running: self.state == PlaybackState::Playing && self.reading.running,
-            scores: screen.lanes.iter().map(|&singer| round.score_of(singer)).collect(),
-            levels: screen.lanes.iter().map(|&singer| round.level_of(singer)).collect(),
-            beats: screen.lanes.iter().enumerate().flat_map(beats_of).collect(),
+            scores: self.lanes.iter().map(|&singer| round.score_of(singer)).collect(),
+            levels: self.lanes.iter().map(|&singer| round.level_of(singer)).collect(),
+            beats: self.lanes.iter().enumerate().flat_map(beats_of).collect(),
         }))
     }
 }

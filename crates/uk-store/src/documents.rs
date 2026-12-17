@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use uk_core::displays::{DisplayConfig, DisplayId, SingleScreenMode, WindowPlacement};
 use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, PlayerConfig};
 use uk_core::queue::SavedParty;
@@ -14,6 +13,7 @@ pub use uk_core::screens::NoteBarStyle;
 use uk_core::screens::ScreenSettings;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, StoreError, UsdbTextsMode};
+use uk_core::window_placement::WindowPlacement;
 
 /// A settings document with its file name.
 pub trait Document: Serialize + DeserializeOwned {
@@ -307,32 +307,6 @@ impl Default for ChannelOutput {
     /// The system's speaker at 80 %: room to turn up without leaving the slider's range.
     fn default() -> Self {
         Self { mpv_device_id: Self::SYSTEM_DEFAULT.to_owned(), device_channels: 2, channel_offset: 0, gain: 0.8, name: None }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct DisplaysDocument {
-    pub beamer1: DisplayConfig,
-    pub beamer2: DisplayConfig,
-    pub single_screen: SingleScreenMode,
-}
-
-impl Default for DisplaysDocument {
-    fn default() -> Self {
-        Self {
-            beamer1: DisplayConfig::new(DisplayId::Beamer1, Vec::new()),
-            beamer2: DisplayConfig::new(DisplayId::Beamer2, Vec::new()),
-            single_screen: SingleScreenMode::Automatic,
-        }
-    }
-}
-
-impl Document for DisplaysDocument {
-    const NAME: &str = "displays";
-
-    fn first_start() -> Self {
-        Self::default()
     }
 }
 

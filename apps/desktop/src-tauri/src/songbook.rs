@@ -126,12 +126,12 @@ impl PartyHost for GuestHost {
             vocals_gain: playback.vocals_gain,
             instrumental_gain: playback.instrumental_gain,
             can_load: !state.can_stop(),
-            can_play: is_there && state.can_play(true),
+            can_play: is_there && state.can_play(),
             can_pause: state.can_pause(),
             can_resume: state.can_resume(),
             can_stop: state.can_stop(),
             can_home: state.can_home(),
-            can_preview: is_there && state.can_get_ready(true),
+            can_preview: is_there && state.can_get_ready(),
             can_cancel_load: playback.is_loading,
             can_manage_song_setup: !playback.is_loading && !state.can_stop(),
             speed: stage.speed,
@@ -306,7 +306,7 @@ fn look(service: &Service) -> SongbookChanged {
             error: status.error,
         },
         urls: songbook.urls(),
-        url: code.as_ref().map(|code| code.url.clone()),
+        url: code.as_ref().and_then(|_| songbook.guest_url()),
         qr: code.map(|code| code.qr),
     }
 }

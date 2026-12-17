@@ -9,7 +9,6 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use uk_core::displays::DisplayId::Beamer1;
 use uk_core::game::{LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
@@ -117,10 +116,8 @@ impl Stage {
         send: SendMessage,
         events: impl Fn(StageEvent) + Send + 'static,
     ) -> Self {
-        let mut screens = GameScreens::new(settings);
-        screens.set_single_screen(true);
         let state = State {
-            screens,
+            screens: GameScreens::new(settings),
             send,
             events: Box::new(events),
             player: None,
@@ -182,9 +179,8 @@ impl Stage {
     /// The page's game view is ready, or loaded again: it is told everything once. Everyone with a microphone is in it.
     pub fn show(&self) {
         self.inner.change(|inner, state| {
-            let has_code = state.screens.code_full_screen();
-            state.screens.open_display(Beamer1, on_screen(&*inner.mics));
-            state.screens.set_code_full_screen(has_code);
+            state.screens.set_players(on_screen(&*inner.mics));
+            state.screens.tell_everything();
         });
     }
 
@@ -569,7 +565,7 @@ impl State {
     }
 
     fn send_messages(&mut self) {
-        for (_, message) in self.screens.take_messages() {
+        for message in self.screens.take_messages() {
             (self.send)(&message);
         }
     }
@@ -595,7 +591,7 @@ impl State {
     }
 
     fn refresh_players(&mut self, mics: &dyn Microphones) {
-        self.screens.set_players(Beamer1, on_screen(mics));
+        self.screens.set_players(on_screen(mics));
         let singers = self.round_singers(mics);
         self.screens.set_singers(singers);
     }

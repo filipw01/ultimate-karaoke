@@ -4,7 +4,6 @@
 use chrono::DateTime;
 
 use crate::assert_close;
-use uk_core::displays::DisplayId::{self, Beamer1, Beamer2};
 use uk_core::game::{Difficulty, LyricsHiding, NoNotes, duet_voices::BOTH_VOICES};
 use uk_core::history::{Performance, ScoreTrend};
 use uk_core::playback::PlaybackState;
@@ -70,13 +69,13 @@ impl Party {
         }
     }
 
-    /// A song is loaded, with one display for all singers.
+    /// A song is loaded, and everyone with a microphone sings.
     fn loaded(song: Song, singers: Vec<RoundSinger>) -> Self {
         let mut party = Self::new();
-        party.screens.open_display(Beamer1, singers.iter().map(|s| s.player.clone()).collect());
+        party.screens.set_players(singers.iter().map(|s| s.player.clone()).collect());
         party.screens.set_singers(singers);
         assert_eq!(Ok(true), party.screens.load(song, None));
-        party.told(Beamer1);
+        party.told();
         party
     }
 
@@ -84,7 +83,7 @@ impl Party {
     fn playing(song: Song, singers: Vec<RoundSinger>) -> Self {
         let mut party = Self::loaded(song, singers);
         party.begin();
-        party.told(Beamer1);
+        party.told();
         party
     }
 
@@ -116,9 +115,9 @@ impl Party {
         }
     }
 
-    /// What `display` was sent since the last call. For the other display it is gone too.
-    fn told(&mut self, display: DisplayId) -> Vec<GameMessage> {
-        self.screens.take_messages().into_iter().filter(|(to, _)| *to == display).map(|(_, m)| m).collect()
+    /// What was sent since the last call.
+    fn told(&mut self) -> Vec<GameMessage> {
+        self.screens.take_messages()
     }
 }
 
@@ -154,7 +153,7 @@ fn counts_three_two_one_and_then_asks_for_the_song_once() {
     assert_eq!(Some(NextStep::StartSong), party.pass());
     assert_eq!(None, party.pass());
 
-    let stages = only!(party.told(Beamer1), Stage);
+    let stages = only!(party.told(), Stage);
     assert_eq!(vec![3, 2, 1], stages.iter().map(|s| s.countdown).collect::<Vec<_>>());
     assert!(stages.iter().all(|s| s.state == PlaybackState::Countdown));
 }
@@ -165,12 +164,12 @@ fn a_round_begins_with_song_stage_and_tick() {
     assert!(party.screens.play(party.core_sec));
     party.core_sec += 3.0;
     party.pass();
-    party.told(Beamer1);
+    party.told();
 
     assert!(party.screens.start(party.reading(), Some(6.0)));
 
     assert_eq!(0, party.screens.countdown());
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["song", "stage", "tick"], kinds(&told));
     let stage = only!(told, Stage).remove(0);
     assert_eq!((PlaybackState::Playing, 0), (stage.state, stage.countdown));
@@ -182,29 +181,16 @@ fn a_round_begins_with_song_stage_and_tick() {
 fn a_countdown_called_off_shows_no_scores() {
     let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
     party.screens.play(party.core_sec);
-    party.told(Beamer1);
+    party.told();
 
     assert!(party.screens.cancel_countdown());
     party.core_sec += 5.0;
 
     assert_eq!(None, party.pass());
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["stage"], kinds(&told));
     assert_eq!(PlaybackState::Loaded, only!(told, Stage)[0].state);
     assert!(!party.screens.start(party.reading(), None));
-}
-
-#[test]
-fn without_a_display_nothing_starts() {
-    let mut party = Party::new();
-    assert_eq!(Ok(true), party.screens.load(solo(), None));
-
-    assert!(!party.screens.get_ready());
-    assert!(!party.screens.play(0.0));
-
-    // In single-screen mode Display 1 opens with the song.
-    party.screens.set_single_screen(true);
-    assert!(party.screens.play(0.0));
 }
 
 #[test]
@@ -225,7 +211,7 @@ fn every_judged_beat_is_told() {
 
     party.sing_until(2.5);
 
-    let ticks = only!(party.told(Beamer1), Tick);
+    let ticks = only!(party.told(), Tick);
     assert_eq!((8..16).collect::<Vec<_>>(), beats(&ticks));
     assert!(ticks.iter().flat_map(|t| &t.beats).all(|b| b.correct && b.lane == 0 && b.row_pitch == 0.0));
     assert_eq!(8 * 100 + 1000, ticks.last().unwrap().scores[0]);
@@ -244,7 +230,7 @@ fn no_beat_is_lost_when_the_core_scores_more_often_than_the_view_is_told() {
         party.pass();
     }
 
-    let ticks = only!(party.told(Beamer1), Tick);
+    let ticks = only!(party.told(), Tick);
     assert!((110..=147).contains(&ticks.len()), "{} ticks in 2.2 s", ticks.len());
     assert_eq!((8..16).collect::<Vec<_>>(), beats(&ticks));
 }
@@ -258,8 +244,7 @@ fn a_beat_comes_again_only_when_the_last_word_on_it_changed() {
     party.sung[0] = C4;
     party.sing_until(8.9 * BEAT_SEC);
 
-    let told: Vec<(i32, bool)> =
-        only!(party.told(Beamer1), Tick).iter().flat_map(|t| &t.beats).map(|b| (b.beat, b.correct)).collect();
+    let told: Vec<(i32, bool)> = only!(party.told(), Tick).iter().flat_map(|t| &t.beats).map(|b| (b.beat, b.correct)).collect();
     assert_eq!(vec![(8, false), (8, true)], told);
 }
 
@@ -269,7 +254,7 @@ fn silence_is_left_out() {
 
     party.sing_until(3.0);
 
-    let ticks = only!(party.told(Beamer1), Tick);
+    let ticks = only!(party.told(), Tick);
     assert!(ticks.len() > 100 && beats(&ticks).is_empty());
 }
 
@@ -280,7 +265,7 @@ fn the_audience_hears_the_song_later_than_the_player_plays_it() {
 
     party.sing_until(1.0);
 
-    let tick = only!(party.told(Beamer1), Tick).pop().unwrap();
+    let tick = only!(party.told(), Tick).pop().unwrap();
     assert_close(tick.clock_sec - 0.2, tick.display_sec, 9);
     assert_eq!(party.core_sec, tick.at_core_sec);
 }
@@ -296,8 +281,7 @@ fn each_singer_is_judged_behind_their_own_microphone() {
     party.core_sec += 1.0;
     party.pass();
 
-    let told: Vec<(usize, i32)> =
-        only!(party.told(Beamer1), Tick).iter().flat_map(|t| &t.beats).map(|b| (b.lane, b.beat)).collect();
+    let told: Vec<(usize, i32)> = only!(party.told(), Tick).iter().flat_map(|t| &t.beats).map(|b| (b.lane, b.beat)).collect();
     assert_eq!(vec![(0, 9), (0, 11), (1, 9)], told);
 }
 
@@ -309,23 +293,23 @@ fn a_stream_that_fills_up_does_not_run() {
     let stuck = ClockReading { running: false, ..party.reading() };
     party.screens.advance(stuck, &[]);
 
-    assert!(!only!(party.told(Beamer1), Tick)[0].running);
+    assert!(!only!(party.told(), Tick)[0].running);
 }
 
 #[test]
 fn pause_and_resume_send_one_tick_each() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.sing_until(1.0);
-    party.told(Beamer1);
+    party.told();
 
     assert!(party.screens.pause(party.reading()));
     assert_eq!(None, party.pass());
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["stage", "tick"], kinds(&told));
     assert!(!only!(told, Tick)[0].running);
 
     assert!(party.screens.resume(party.reading()));
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["stage", "tick"], kinds(&told));
     assert!(only!(told, Tick)[0].running);
 }
@@ -338,10 +322,10 @@ fn a_full_phrase_is_praised_when_its_last_beat_is_over() {
     party.sung[0] = C4;
 
     party.sing_until(1.97);
-    assert!(only!(party.told(Beamer1), Phrase).is_empty());
+    assert!(only!(party.told(), Phrase).is_empty());
     party.sing_until(2.1);
 
-    let phrase = only!(party.told(Beamer1), Phrase).remove(0);
+    let phrase = only!(party.told(), Phrase).remove(0);
     assert_eq!((0, 8, true), (phrase.lane, phrase.rating, phrase.full));
     assert!((2.0..2.02).contains(&phrase.at_sec));
 }
@@ -352,9 +336,9 @@ fn a_phrase_is_rated_after_the_mic_delay() {
     party.sung[0] = C4;
 
     party.sing_until(2.49);
-    assert!(only!(party.told(Beamer1), Phrase).is_empty());
+    assert!(only!(party.told(), Phrase).is_empty());
     party.sing_until(2.55);
-    assert_eq!(1, only!(party.told(Beamer1), Phrase).len());
+    assert_eq!(1, only!(party.told(), Phrase).len());
 }
 
 #[test]
@@ -367,7 +351,7 @@ fn nobody_is_mocked() {
         party.sung[0] = SILENCE;
         party.sing_until(2.1);
 
-        let praised = only!(party.told(Beamer1), Phrase);
+        let praised = only!(party.told(), Phrase);
         assert_eq!(rating, praised.first().map(|p| p.rating), "{beats} beats");
         assert!(praised.iter().all(|p| !p.full));
     }
@@ -382,60 +366,42 @@ fn phrases_before_a_later_start_are_not_rated() {
 
     party.sing_until(4.5);
 
-    let phrases = only!(party.told(Beamer1), Phrase);
+    let phrases = only!(party.told(), Phrase);
     assert!(phrases.iter().all(|p| p.at_sec > 4.0), "only the second phrase may be: {phrases:?}");
 }
 
-// ── Displays ────────────────────────────────────────────────────────────
+// ── The game view ───────────────────────────────────────────────────────
 
 #[test]
-fn a_display_that_opens_late_gets_everything_once_with_all_beats() {
+fn a_view_that_comes_up_late_gets_everything_once_with_all_beats() {
     let mut party = Party::playing(solo(), vec![singer(1, 0), singer(2, 0)]);
     party.sung = [C4, C4 + 6.0, SILENCE, SILENCE];
     party.sing_until(2.5);
-    party.told(Beamer1);
+    party.told();
 
-    party.screens.open_display(Beamer2, vec![player(2)]);
+    party.screens.tell_everything();
 
-    let told = party.told(Beamer2);
+    let told = party.told();
     assert_eq!(vec!["settings", "display", "song", "lyrics", "stage", "tick"], kinds(&told));
-    assert_eq!(vec![2], only!(told, Song)[0].lanes.iter().map(|l| l.player.player_id).collect::<Vec<_>>());
-    assert_eq!((8..16).collect::<Vec<_>>(), beats(&only!(told, Tick)));
-    assert!(only!(told, Tick)[0].beats.iter().all(|b| b.lane == 0 && !b.correct));
+    assert_eq!(vec![1, 2], only!(told, Song)[0].lanes.iter().map(|l| l.player.player_id).collect::<Vec<_>>());
+    let of_lane = |lane| only!(told, Tick)[0].beats.iter().filter(|b| b.lane == lane).map(|b| (b.beat, b.correct)).collect();
+    let sung = |correct| (8..16).map(|beat| (beat, correct)).collect::<Vec<_>>();
+    assert_eq!((sung(true), sung(false)), (of_lane(0), of_lane(1)));
 
     party.sing_until(2.6);
-    assert!(beats(&only!(party.told(Beamer2), Tick)).is_empty());
+    assert!(beats(&only!(party.told(), Tick)).is_empty());
 }
 
 #[test]
-fn the_first_display_misses_nothing_when_another_opens() {
-    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
-    party.clock_sec = 8.5 * BEAT_SEC;
-    party.sung[0] = C4;
-    // Too soon for a tick: the beat waits.
-    party.core_sec += 0.001;
-    party.pass();
-    assert!(party.told(Beamer1).is_empty());
-
-    party.screens.open_display(Beamer2, vec![player(1)]);
-    assert_eq!(vec![8], beats(&only!(party.told(Beamer2), Tick)));
-    party.core_sec += 0.1;
-    party.pass();
-
-    assert_eq!(vec![8], beats(&only!(party.told(Beamer1), Tick)));
-}
-
-#[test]
-fn a_display_has_only_its_own_singers_and_lyrics_without_them() {
-    let mut party = Party::loaded(solo(), vec![singer(1, 0), singer(3, 0)]);
-    party.screens.open_display(Beamer2, vec![player(2)]);
-    party.told(Beamer1);
+fn without_singers_there_are_lyrics_only() {
+    let mut party = Party::loaded(solo(), Vec::new());
+    party.screens.set_players(vec![player(2)]);
     party.begin();
     party.sung = [C4; 4];
     party.sing_until(2.1);
 
-    let told = party.told(Beamer2);
-    let song = only!(told, Song).remove(0);
+    let told = party.told();
+    let song = only!(told, Song).pop().unwrap();
     assert_eq!((0, 1), (song.lanes.len(), song.voices.len()));
     assert!(only!(told, Tick).iter().all(|t| t.scores.is_empty() && t.beats.is_empty()));
     assert!(only!(told, Phrase).is_empty());
@@ -444,29 +410,29 @@ fn a_display_has_only_its_own_singers_and_lyrics_without_them() {
 #[test]
 fn a_running_song_keeps_its_lanes() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
-    party.screens.set_players(Beamer1, vec![player(1), player(2)]);
+    party.screens.set_players(vec![player(1), player(2)]);
     party.screens.set_singers(vec![singer(1, 0), singer(2, 0)]);
-    assert_eq!(vec!["display"], kinds(&party.told(Beamer1)));
+    assert_eq!(vec!["display"], kinds(&party.told()));
 
     party.sing_until(0.1);
-    assert_eq!(1, only!(party.told(Beamer1), Tick)[0].scores.len());
+    assert_eq!(1, only!(party.told(), Tick)[0].scores.len());
 
     party.screens.stop(party.reading());
     party.begin();
-    assert_eq!(2, only!(party.told(Beamer1), Song).pop().unwrap().lanes.len());
+    assert_eq!(2, only!(party.told(), Song).pop().unwrap().lanes.len());
 }
 
 #[test]
 fn who_sings_is_told_before_the_song() {
     let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
     party.screens.get_ready();
-    party.told(Beamer1);
+    party.told();
 
-    party.screens.set_players(Beamer1, vec![player(1), player(2)]);
+    party.screens.set_players(vec![player(1), player(2)]);
     party.screens.set_singers(vec![singer(1, 0), singer(2, 0)]);
     party.screens.set_singers(vec![singer(1, 0), singer(2, 0)]);
 
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["display", "song", "song"], kinds(&told));
     assert_eq!(2, only!(told, Song)[1].lanes.len());
 }
@@ -474,18 +440,12 @@ fn who_sings_is_told_before_the_song() {
 #[test]
 fn a_single_singer_of_a_duet_gets_both_voices_as_one_more_track() {
     let mut party = Party::loaded(duet(), vec![singer(1, BOTH_VOICES)]);
-    party.screens.open_display(Beamer2, Vec::new());
-    party.told(Beamer1);
     party.begin();
-    let messages = party.screens.take_messages();
-    let song = |display| {
-        only!(messages.iter().filter(|(to, _)| *to == display).map(|(_, m)| m.clone()).collect::<Vec<_>>(), Song).remove(0)
-    };
 
-    let first = song(Beamer1);
-    assert_eq!((3, 2), (first.voices.len(), first.lanes[0].voice));
-    assert_eq!(vec![8, 24], first.voices[2].lines.iter().map(LyricLine::first_note_beat).collect::<Vec<_>>());
-    assert_eq!(2, song(Beamer2).voices.len());
+    let song = only!(party.told(), Song).remove(0);
+
+    assert_eq!((3, 2), (song.voices.len(), song.lanes[0].voice));
+    assert_eq!(vec![8, 24], song.voices[2].lines.iter().map(LyricLine::first_note_beat).collect::<Vec<_>>());
 }
 
 #[test]
@@ -493,7 +453,7 @@ fn duet_singers_point_to_their_voice() {
     let mut party = Party::loaded(duet(), vec![singer(1, 1), singer(2, 0)]);
     party.begin();
 
-    let song = only!(party.told(Beamer1), Song).remove(0);
+    let song = only!(party.told(), Song).remove(0);
 
     assert_eq!(vec![(1, 1), (2, 0)], song.lanes.iter().map(|l| (l.player.player_id, l.voice)).collect::<Vec<_>>());
     assert_eq!(2, song.voices.len());
@@ -506,31 +466,18 @@ fn settings_video_and_songbook_are_told_when_they_change() {
         party.screens.set_settings(ScreenSettings { reduce_effects: true, ..ScreenSettings::default() });
         party.screens.set_has_video(true);
         party.screens.set_songbook(SongbookCode::new("http://192.168.1.2:5055/", Some("1234".into())));
-        party.screens.set_single_screen(true);
         party.screens.set_lyrics_hiding(LyricsHiding::LastWord);
         party.screens.set_sync_test(Some(SyncTest { first_click_core_sec: None, latency_ms: 80.0 }));
     }
 
-    let told = party.told(Beamer1);
-    assert_eq!(vec!["settings", "stage", "display", "display", "lyrics", "syncTest"], kinds(&told));
+    let told = party.told();
+    assert_eq!(vec!["settings", "stage", "display", "lyrics", "syncTest"], kinds(&told));
     assert!(only!(told, Stage)[0].has_video);
     let display = only!(told, Display).pop().unwrap();
-    assert_eq!((1, false, Some("1234")), (display.number, display.window_hint, display.songbook.unwrap().pin.as_deref()));
+    assert_eq!(Some("1234"), display.songbook.unwrap().pin.as_deref());
 
     party.screens.set_sync_test(None);
-    assert!(!only!(party.told(Beamer1), SyncTest)[0].running);
-}
-
-#[test]
-fn a_closed_display_is_told_nothing() {
-    let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
-    party.screens.get_ready();
-
-    party.screens.close_display(Beamer1);
-    party.screens.set_has_video(true);
-
-    assert!(party.screens.take_messages().is_empty());
-    assert!(!party.screens.any_display_open());
+    assert!(!only!(party.told(), SyncTest)[0].running);
 }
 
 // ── The end and the scores ──────────────────────────────────────────────
@@ -542,10 +489,10 @@ fn at_its_end_the_song_stops_once() {
 
     party.sing_until(8.2);
     assert_eq!(vec![NextStep::StopSong], party.steps);
-    party.told(Beamer1);
+    party.told();
     assert!(party.screens.stop(party.reading()));
 
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["score", "stage"], kinds(&told));
     let score = only!(told, Score).remove(0);
     assert_eq!((None, 1.0, party.core_sec), (score.stopped_at_sec, score.speed, score.at_core_sec));
@@ -559,11 +506,11 @@ fn an_early_stop_says_when_and_what_was_possible_until_then() {
     let mut party = Party::playing(solo(), vec![singer(2, 0), singer(1, 0)]);
     party.sung = [SILENCE, C4, SILENCE, SILENCE];
     party.sing_until(2.9);
-    party.told(Beamer1);
+    party.told();
 
     assert!(party.screens.stop(party.reading()));
 
-    let score = only!(party.told(Beamer1), Score).remove(0);
+    let score = only!(party.told(), Score).remove(0);
     assert_close(party.clock_sec, score.stopped_at_sec.unwrap(), 9);
     let rows: Vec<_> = score.rows.iter().map(|r| (r.player.player_id, r.score, r.possible_score, r.place)).collect();
     assert_eq!(vec![(1, 0, 1800, 0), (2, 1800, 1800, 1)], rows);
@@ -584,20 +531,23 @@ fn the_rounds_timeline_stays_until_the_song_is_unloaded() {
 }
 
 #[test]
-fn a_display_opened_on_the_score_screen_shows_the_start_view() {
+fn a_view_loaded_again_on_the_score_screen_gets_the_scores_again() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.sing_until(1.0);
+    party.told();
     party.screens.stop(party.reading());
+    let scores = only!(party.told(), Score);
 
-    party.screens.open_display(Beamer2, vec![player(1)]);
-    party.screens.set_has_video(true);
+    party.screens.tell_everything();
 
-    let told = party.told(Beamer2);
-    assert_eq!(vec!["settings", "display", "song", "lyrics", "stage", "stage"], kinds(&told));
-    assert!(only!(told, Stage).iter().all(|s| s.state == PlaybackState::Loaded));
+    let told = party.told();
+    assert_eq!(vec!["settings", "display", "song", "lyrics", "score", "stage"], kinds(&told));
+    assert_eq!(scores, only!(told, Score));
+    assert_eq!(PlaybackState::Score, only!(told, Stage)[0].state);
 
-    assert!(party.screens.get_ready());
-    assert_eq!(PlaybackState::Preview, only!(party.told(Beamer2), Stage)[0].state);
+    assert!(party.screens.home());
+    party.screens.tell_everything();
+    assert!(only!(party.told(), Score).is_empty());
 }
 
 #[test]
@@ -606,11 +556,11 @@ fn sung_again_everything_starts_from_zero() {
     party.sung[0] = C4;
     party.sing_until(3.0);
     party.screens.stop(party.reading());
-    party.told(Beamer1);
+    party.told();
 
     party.begin();
 
-    let tick = only!(party.told(Beamer1), Tick).remove(0);
+    let tick = only!(party.told(), Tick).remove(0);
     assert_eq!((vec![0], 0), (tick.scores, tick.beats.len()));
 }
 
@@ -619,11 +569,11 @@ fn stopped_in_the_countdown_there_is_nothing_to_show() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.screens.stop(party.reading());
     party.screens.play(party.core_sec);
-    party.told(Beamer1);
+    party.told();
 
     assert!(party.screens.stop(party.reading()));
 
-    assert!(only!(party.told(Beamer1), Score)[0].rows.is_empty());
+    assert!(only!(party.told(), Score)[0].rows.is_empty());
 }
 
 #[test]
@@ -633,10 +583,10 @@ fn unloading_empties_the_screens() {
 
     assert!(party.screens.unload());
 
-    let stage = only!(party.told(Beamer1), Stage).pop().unwrap();
+    let stage = only!(party.told(), Stage).pop().unwrap();
     assert_eq!((PlaybackState::Idle, false), (stage.state, stage.has_video));
-    party.screens.open_display(Beamer2, Vec::new());
-    assert_eq!(vec!["settings", "display", "lyrics", "stage"], kinds(&party.told(Beamer2)));
+    party.screens.tell_everything();
+    assert_eq!(vec!["settings", "display", "lyrics", "stage"], kinds(&party.told()));
 }
 
 // ── The songbook's code on the whole screen ─────────────────────────────
@@ -645,13 +595,11 @@ fn code() -> Option<SongbookCode> {
     SongbookCode::new("http://192.168.1.2:5055/", None)
 }
 
-/// The code fills display 1.
+/// The code fills the window.
 fn with_code(mut party: Party) -> Party {
     party.screens.set_songbook(code());
     party.screens.set_code_full_screen(true);
-    let display = only!(party.told(Beamer1), Display).pop().unwrap();
-    assert!(display.code_full_screen);
-    assert_eq!("http://192.168.1.2:5055/", display.songbook.unwrap().url);
+    assert!(party.screens.code_full_screen());
     party
 }
 
@@ -664,33 +612,17 @@ fn the_code_goes_from_the_whole_screen_before_the_singing_starts() {
     assert!(party.screens.play(party.core_sec));
 
     assert!(!party.screens.code_full_screen());
-    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
 }
 
 #[test]
-fn the_code_goes_with_the_songbook_and_with_the_last_display() {
+fn the_code_goes_with_the_songbook_but_not_with_the_view() {
     let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
+    party.screens.tell_everything();
+    assert!(party.screens.code_full_screen());
     party.screens.set_songbook(None);
-    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
+    assert!(!party.screens.code_full_screen());
     party.screens.set_code_full_screen(true);
     assert!(!party.screens.code_full_screen(), "there is none");
-
-    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
-    party.screens.open_display(Beamer2, Vec::new());
-    party.screens.close_display(Beamer1);
-    assert!(party.screens.code_full_screen());
-    party.screens.close_display(Beamer2);
-    assert!(!party.screens.code_full_screen());
-}
-
-#[test]
-fn with_one_screen_the_code_is_for_the_djs_window() {
-    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
-
-    party.screens.set_single_screen(true);
-
-    assert!(party.screens.code_full_screen());
-    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
 }
 
 // ── What is recorded, and the graphs ────────────────────────────────────
@@ -700,7 +632,7 @@ fn stopped_at(until_sec: f64, media_ended: bool) -> Party {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.sung[0] = C4;
     party.sing_until(until_sec);
-    party.told(Beamer1);
+    party.told();
     let reading = party.reading();
     assert!(if media_ended { party.screens.media_ended(reading) } else { party.screens.stop(reading) });
     party
@@ -715,7 +647,7 @@ fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
     let mut party = stopped_at(3.5, false);
 
     let sung = performance(&party).unwrap();
-    let score = only!(party.told(Beamer1), Score).remove(0);
+    let score = only!(party.told(), Score).remove(0);
 
     assert_eq!(("s", Some(7), false), (sung.song_id.as_str(), sung.session_id, sung.finished));
     assert_eq!((Some("Singer 1"), Some(Difficulty::Medium)), (sung.singers[0].name.as_deref(), sung.difficulty));
@@ -723,7 +655,7 @@ fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
     assert_eq!((row.score, row.possible_score), (sung.singers[0].score, sung.singers[0].possible_score));
     assert_close(party.clock_sec, sung.sung_sec, 9);
     assert!(!score.counts_as_play && !sung.counts_as_play(), "3.5 of 8 s");
-    assert!(only!(stopped_at(4.5, false).told(Beamer1), Score)[0].counts_as_play);
+    assert!(only!(stopped_at(4.5, false).told(), Score)[0].counts_as_play);
 
     assert!(party.screens.home());
     assert_eq!(None, performance(&party));
@@ -741,23 +673,20 @@ fn sung_through_is_a_stop_after_the_last_note_or_an_end_by_itself() {
 #[test]
 fn the_graphs_come_with_the_same_scores_once_more() {
     let mut party = stopped_at(4.5, false);
-    party.screens.open_display(Beamer2, vec![player(1)]);
-    let first = only!(party.told(Beamer1), Score).remove(0);
+    let first = only!(party.told(), Score).remove(0);
     assert_eq!(None, first.rows[0].trend);
     let trend = ScoreTrend { shares: vec![0.5, 1.0], ends_with_this_song: true };
 
     party.screens.set_trends(&[(2, trend.clone()), (1, trend.clone())]);
 
-    let messages = party.screens.take_messages();
-    assert_eq!(1, messages.len(), "the display that opened on the score screen shows none");
     let mut expected = first;
     expected.rows[0].trend = Some(trend.clone());
-    assert_eq!((Beamer1, GameMessage::Score(expected)), messages[0]);
+    assert_eq!(vec![GameMessage::Score(expected)], party.told());
 
     party.begin();
-    party.told(Beamer1);
+    party.told();
     party.screens.set_trends(&[(1, trend)]);
-    assert!(party.told(Beamer1).is_empty(), "too late");
+    assert!(party.told().is_empty(), "too late");
 }
 
 // ── Speed, the party rules and skipping ahead ─────────────────────────────────────────────────────
@@ -776,11 +705,11 @@ fn speed_stays_between_half_and_double() {
 fn a_new_speed_shows_while_paused_too() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.screens.pause(party.reading());
-    party.told(Beamer1);
+    party.told();
 
     party.screens.set_speed(0.75);
 
-    assert_eq!(0.75, only!(party.told(Beamer1), Tick)[0].speed);
+    assert_eq!(0.75, only!(party.told(), Tick)[0].speed);
 }
 
 #[test]
@@ -813,7 +742,7 @@ fn the_speed_round_rises_three_times_from_slow_to_fast() {
     assert!(speeds.iter().all(|s| (0.75..=1.5).contains(s)) && speeds.iter().any(|&s| s > 1.4));
     // At most ten changes a second of real time, and the ticks say the same speed.
     assert!((speeds.len() as f64) < (party.core_sec - 103.0) * 10.0 + 1.0);
-    let ticks = only!(party.told(Beamer1), Tick);
+    let ticks = only!(party.told(), Tick);
     assert!(speeds[..speeds.len() - 1].iter().all(|speed| ticks.iter().any(|t| t.speed == *speed)));
 
     assert_eq!(Some(1.0), party.screens.set_speed_round(false));
@@ -827,7 +756,7 @@ fn the_speed_round_counts_down_before_the_speed_drops_but_not_before_the_end() {
 
     party.sing_until(29.9);
 
-    let drops: Vec<i32> = only!(party.told(Beamer1), Stage).iter().map(|s| s.speed_drop).collect();
+    let drops: Vec<i32> = only!(party.told(), Stage).iter().map(|s| s.speed_drop).collect();
     assert_eq!(vec![3, 2, 1, 0, 3, 2, 1, 0], drops[drops.len() - 8..]);
     assert_eq!(0, party.screens.speed_drop());
 }
@@ -840,18 +769,18 @@ fn the_drops_countdown_hides_while_paused_and_goes_when_the_speed_round_is_switc
     party.clock_sec = 7.7;
     party.pass();
     assert_eq!(2, party.screens.speed_drop());
-    party.told(Beamer1);
+    party.told();
 
     party.screens.pause(party.reading());
-    assert_eq!(0, only!(party.told(Beamer1), Stage)[0].speed_drop);
+    assert_eq!(0, only!(party.told(), Stage)[0].speed_drop);
     party.screens.resume(party.reading());
     party.core_sec += 0.2;
     party.pass();
     assert_eq!(2, party.screens.speed_drop());
-    party.told(Beamer1);
+    party.told();
 
     party.screens.set_speed_round(false);
-    assert_eq!(0, only!(party.told(Beamer1), Stage)[0].speed_drop);
+    assert_eq!(0, only!(party.told(), Stage)[0].speed_drop);
 }
 
 #[test]
@@ -864,7 +793,7 @@ fn the_speed_round_keeps_the_speed_to_itself_and_starts_every_song_slow() {
     let last = party.screens.speed();
     assert!(last > 1.4);
     party.screens.stop(party.reading());
-    assert_eq!(last, only!(party.told(Beamer1), Score)[0].speed);
+    assert_eq!(last, only!(party.told(), Score)[0].speed);
 
     // Sung again, and the next song.
     party.screens.play(party.core_sec);
@@ -892,11 +821,11 @@ fn each_singer_is_judged_on_their_own_difficulty() {
     let mut party = Party::playing(solo(), vec![on(Difficulty::Easy, 1), on(Difficulty::Hard, 2)]);
     party.sung = [C4 + 2.0; 4];
     party.sing_until(2.1);
-    party.told(Beamer1);
+    party.told();
 
     party.screens.stop(party.reading());
 
-    let rows = only!(party.told(Beamer1), Score).remove(0).rows;
+    let rows = only!(party.told(), Score).remove(0).rows;
     assert_eq!(
         vec![(1800, Difficulty::Easy), (0, Difficulty::Hard)],
         rows.iter().map(|r| (r.score, r.difficulty)).collect::<Vec<_>>()
@@ -909,13 +838,13 @@ fn what_was_skipped_counts_for_nobody() {
     let mut party = Party::playing(solo(), vec![singer(1, 0)]);
     party.sung[0] = C4;
     party.sing_until(12.1 * BEAT_SEC);
-    party.told(Beamer1);
+    party.told();
 
     let target = party.screens.skip(party.reading(), 28.0 * BEAT_SEC).unwrap();
     assert_eq!(28.0 * BEAT_SEC, target);
     party.clock_sec = target;
 
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec!["song", "tick"], kinds(&told));
     let tick = only!(told, Tick).remove(0);
     assert_eq!((target, vec![500]), (tick.clock_sec, tick.scores));
@@ -923,12 +852,12 @@ fn what_was_skipped_counts_for_nobody() {
 
     // Neither of the two phrases is rated, the third is.
     party.sing_until(4.5);
-    assert!(only!(party.told(Beamer1), Phrase).is_empty());
+    assert!(only!(party.told(), Phrase).is_empty());
     party.sing_until(8.2);
-    let told = party.told(Beamer1);
+    let told = party.told();
     assert_eq!(vec![true], only!(told, Phrase).iter().map(|p| p.full).collect::<Vec<_>>());
     party.screens.stop(party.reading());
-    let score = only!(party.told(Beamer1), Score).remove(0);
+    let score = only!(party.told(), Score).remove(0);
     let reached = 500 + 400 + 1800;
     assert_eq!((true, None), (score.skipped_notes, score.stopped_at_sec));
     assert_eq!((reached, reached), (score.rows[0].score, score.rows[0].possible_score));
@@ -940,11 +869,11 @@ fn skipping_goes_only_forward_and_only_in_the_song() {
     assert_eq!(None, party.screens.skip(party.reading(), 3.0));
     party.begin();
     party.sing_until(3.0);
-    party.told(Beamer1);
+    party.told();
 
     assert_eq!(None, party.screens.skip(party.reading(), 1.0));
     assert_eq!(None, party.screens.skip(party.reading(), 3.5));
-    assert!(party.told(Beamer1).is_empty());
+    assert!(party.told().is_empty());
 
     // Also while paused; past the end it goes to the end, and there the song is over.
     party.screens.pause(party.reading());
@@ -967,6 +896,6 @@ fn skipping_to_the_lyrics_goes_three_seconds_before_them() {
 
     assert_eq!(None, party.screens.lyrics_skip_target(party.reading()));
     party.screens.stop(party.reading());
-    assert!(!only!(party.told(Beamer1), Score)[0].skipped_notes);
+    assert!(!only!(party.told(), Score)[0].skipped_notes);
     assert_eq!(None, party.screens.lyrics_skip_target(ClockReading::default()));
 }

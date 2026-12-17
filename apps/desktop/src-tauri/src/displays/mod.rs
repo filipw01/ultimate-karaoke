@@ -255,7 +255,7 @@ impl Director {
 
     fn keep_awake(&mut self) {
         let since = TimeDelta::from_std(self.party_acted_at.elapsed()).unwrap_or(TimeDelta::MAX);
-        let on = keep_screens_awake(self.rules.state(), self.rules.is_up(), true, since);
+        let on = keep_screens_awake(self.rules.state(), self.rules.is_up(), since);
         self.awake.set(on, || text::get("screen.awake_reason", "Karaoke in progress"));
     }
 

@@ -14,7 +14,7 @@ use crate::players::PlayerConfig;
 use crate::songs::NoteTrack;
 use crate::timing::SongTimeline;
 
-/// What a display is told. JSON with the message's name as `type`.
+/// What the game view is told. JSON with the message's name as `type`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum GameMessage {
@@ -41,11 +41,6 @@ pub struct ScreenPlayer {
 impl ScreenPlayer {
     pub fn new(player: &PlayerConfig) -> Self {
         Self { player_id: player.id, name: player.name(), color: player.color.clone() }
-    }
-
-    /// Everyone put on a display who has a microphone, by number.
-    pub fn on_display(players: &[PlayerConfig], player_ids: &[i32]) -> Vec<Self> {
-        players.iter().filter(|p| p.mic.is_some() && player_ids.contains(&p.id)).map(Self::new).collect()
     }
 }
 
@@ -74,30 +69,23 @@ pub struct ScreenSettings {
 pub struct SongbookCode {
     /// [`qr_modules`].
     pub qr: Vec<Vec<bool>>,
-    /// The same address, under the code when it fills the screen.
-    pub url: String,
     /// What guests must type, if anything.
     pub pin: Option<String>,
 }
 
 impl SongbookCode {
     pub fn new(guest_url: &str, pin: Option<String>) -> Option<Self> {
-        Some(Self { qr: qr_modules(guest_url)?, url: guest_url.to_owned(), pin })
+        Some(Self { qr: qr_modules(guest_url)?, pin })
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayMessage {
-    pub number: i32,
-    /// For the start view and "get ready".
+    /// Everyone with a microphone, for the start view and "get ready".
     pub players: Vec<ScreenPlayer>,
     /// `None`: the songbook is off.
     pub songbook: Option<SongbookCode>,
-    /// "Double-click or F: fullscreen" on the start view.
-    pub window_hint: bool,
-    /// The songbook's code fills the screen, over everything.
-    pub code_full_screen: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -110,7 +98,7 @@ pub struct SongMessage {
     pub timeline: Option<SongTimeline>,
     /// The song's voices. For a single singer of a duet there is one more: both merged.
     pub voices: Vec<NoteTrack>,
-    /// Who sings on this display, top to bottom. Empty: lyrics without notes.
+    /// Who sings, top to bottom. Empty: lyrics without notes.
     pub lanes: Vec<Lane>,
 }
 
