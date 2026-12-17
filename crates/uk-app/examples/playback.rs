@@ -1,6 +1,6 @@
 //! Plays songs from Load to the scores as the party does, without a window: the real player, a recorded voice instead of
 //! the microphone, and a display that counts pictures and writes down its messages. Then it stops in every state and looks
-//! what is left.
+//! what is left, and lets the music between the songs play.
 //!
 //! `cargo run -p uk-app --example playback -- <chart.txt> [--voice voice.wav] [--device <mpv's id>] [--rounds 3] [--late-ms 0]
 //! [--messages]`
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use uk_app::playback::{LoadError, Media, Playback, PlaybackEvent, Screen};
+use uk_app::playback::{LoadError, Media, Music, Playback, PlaybackEvent, Screen};
 use uk_app::ports::{Channel, Microphones, Speakers};
 use uk_app::rehearsal::{RecordedMics, Recording, VirtualClock, sing};
 use uk_app::stage::Stage;
@@ -36,7 +36,7 @@ use uk_core::songs::Song;
 use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 use uk_media::mpv::MpvPlayerFactory;
 use uk_media::youtube::{YouTubeResolver, YtDlp};
-use uk_media::{Frame, PlayerFactory};
+use uk_media::{Frame, MediaState, PlayerFactory};
 use uk_store::documents::ChannelOutput;
 use uk_store::read_chart;
 
@@ -122,6 +122,7 @@ fn rows(score: &ScoreMessage) -> Option<String> {
 
 /// Everything of one evening.
 struct Evening {
+    media: Arc<Media>,
     playback: Playback,
     stage: Arc<Stage>,
     display: TestDisplay,
@@ -157,7 +158,7 @@ impl Set {
         let problems: Arc<Mutex<Vec<PlaybackEvent>>> = Arc::default();
         let heard = problems.clone();
         let playback = Playback::start(
-            media,
+            media.clone(),
             stage.clone(),
             |_| None,
             move |event| {
@@ -166,7 +167,7 @@ impl Set {
                 }
             },
         );
-        Evening { playback, stage, display, problems }
+        Evening { media, playback, stage, display, problems }
     }
 }
 
@@ -333,10 +334,11 @@ fn main() -> Result<(), Failure> {
         let during = left();
         let began = Instant::now();
         drop(pass);
-        let Evening { playback, stage, .. } = evening;
+        let Evening { media, playback, stage, .. } = evening;
         drop(playback);
         let closed = began.elapsed();
-        drop(stage);
+        // Its three empty channels have a waiting thread each.
+        drop((stage, media));
         let after = left_after_a_moment(&before);
         check(
             &format!("nothing left after {state}"),
@@ -347,5 +349,35 @@ fn main() -> Result<(), Failure> {
             println!("     left: {after:?}");
         }
     }
+
+    // ── The music between the songs ─────────────────────────────────────
+    let evening = set.begin();
+    let songs = vec![set.song.clone()];
+    let music = Music::start(&evening.media, &evening.playback, true, || false, move || songs.clone(), || {});
+    let is_heard = || music.view().song.is_some();
+    let comes_to = |heard: bool| {
+        let began = Instant::now();
+        while is_heard() != heard && began.elapsed() < Duration::from_secs(5) {
+            sleep(Duration::from_millis(5));
+        }
+        (is_heard() == heard, format!(" after {} ms", began.elapsed().as_millis()))
+    };
+    let (came, after) = comes_to(true);
+    check("music while nobody sings", came, after);
+    sleep(Duration::from_secs(1));
+    let (position_sec, streams) = (evening.media.music.position_sec(), left().streams);
+    check("it is played", position_sec > 0.5 && streams == 1, format!(": {position_sec:.2} s, {streams} stream"));
+    evening.load(&set.song).map_err(|e| format!("{e:?}"))?;
+    evening.stage.play();
+    let (gone, after) = comes_to(false);
+    check("silence when the countdown begins", gone && evening.media.music.state() == MediaState::Idle, after);
+    evening.wait_for(PlaybackState::Playing);
+    evening.stage.stop();
+    let (came, after) = comes_to(true);
+    check("music with the scores", came, after);
+    drop(music);
+    drop(evening);
+    let after = left_after_a_moment(&before);
+    check("nothing left of the music", after == before, format!(": {after:?}"));
     if passed { Ok(()) } else { Err("not everything passed".into()) }
 }
