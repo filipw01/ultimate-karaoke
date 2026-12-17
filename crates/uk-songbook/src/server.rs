@@ -3,10 +3,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::Body;
-use axum::extract::{FromRequest, FromRequestParts, Query, Request, State};
+use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request, State};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -14,12 +13,16 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
-use tokio_util::io::ReaderStream;
 use tokio_util::sync::{CancellationToken, DropGuard};
+use uk_core::songs::SongRating;
 
 use crate::dj_command::not_understood;
+use crate::ranges::send_file;
 use crate::songbook::Shared;
-use crate::{BackgroundAction, DjAction, DjCommand, DjState, GuestRefusal, GuestState, SongbookBackend, pages};
+use crate::{
+    BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, Preview,
+    SongbookBackend, pages,
+};
 
 /// Phones get this long to finish what they ask for when the songbook stops.
 const TIME_TO_STOP: Duration = Duration::from_secs(5);
@@ -74,18 +77,24 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(async || Html(pages::GUESTS)))
         .route("/dj", get(dj_page))
-        .route("/phone.js", get(async || ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], pages::SCRIPT)))
+        .route("/phone.js", get(async || script(pages::SCRIPT)))
+        .route("/songbook-search.js", get(async || script(pages::SEARCH)))
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/library", get(library))
         .route("/api/state", get(guest_state))
         .route("/api/request", post(request))
         .route("/api/cancel", post(cancel))
+        .route("/api/preview", get(preview))
         .route("/api/audio", get(audio))
+        .route("/api/rate", post(rate))
+        .route("/api/rating", get(rating))
         .route("/api/background", post(background))
         .route("/api/dj/verify-pin", get(verify_dj_pin))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
+        .route("/api/dj/sessions", get(sessions))
+        .route("/api/dj/sessions/{id}", get(session_summary))
         .with_state(door)
 }
 
@@ -97,6 +106,11 @@ struct Params {
     lang: Option<String>,
     client: Option<String>,
     id: Option<String>,
+    player: Option<String>,
+}
+
+fn script(code: &'static str) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], code)
 }
 
 /// Proof that the phone sent the party PIN, or that none is needed.
@@ -241,24 +255,89 @@ async fn cancel<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(
     }
 }
 
-async fn audio<B: SongbookBackend>(
+/// 404: the song has none. 503: not now.
+async fn preview<B: SongbookBackend>(
     State(door): State<Door<B>>,
     _: Guest,
     Query(params): Query<Params>,
+    request: HeaderMap,
 ) -> Result<Response, StatusCode> {
-    let song_id = params.id.ok_or(StatusCode::BAD_REQUEST)?;
-    let slots = door.songbook.audio_slots.clone();
-    let slot = tokio::select! {
-        slot = slots.acquire_owned() => slot.map_err(failed)?,
-        () = door.stopping.cancelled() => return Err(StatusCode::SERVICE_UNAVAILABLE),
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::NOT_FOUND)?;
+    let preview = tokio::select! {
+        preview = door.songbook.app.preview(&song_id) => preview,
+        () = door.stopping.cancelled() => Preview::Later,
     };
-    let source = tokio::select! {
-        source = door.songbook.app.phone_audio(&song_id) => source.ok_or(StatusCode::NOT_FOUND)?,
-        () = door.stopping.cancelled() => return Err(StatusCode::SERVICE_UNAVAILABLE),
+    match preview {
+        Preview::Ready(clip) => {
+            let clip = send_file(&request, &clip, "audio/mpeg", None).await.map_err(failed)?;
+            Ok(kept(clip, "private, max-age=3600"))
+        }
+        Preview::None => Err(StatusCode::NOT_FOUND),
+        Preview::Later => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
+/// A whole song as an ordinary file: a length, byte ranges, HEAD. "player" is the page's own id, so that a jump stops the
+/// encoder before it.
+async fn audio<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    method: Method,
+    Query(params): Query<Params>,
+    request: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::NOT_FOUND)?;
+    let audio = tokio::select! {
+        audio = door.songbook.app.phone_audio(&song_id) => audio,
+        () = door.stopping.cancelled() => PhoneAudio::Later,
     };
-    let sound = source.stream(door.stopping, slot).map_err(failed)?;
-    let headers = [(header::CONTENT_TYPE, "audio/mpeg"), (header::CACHE_CONTROL, "private, no-store")];
-    Ok((headers, Body::from_stream(ReaderStream::new(sound))).into_response())
+    let track = match audio {
+        PhoneAudio::Track(track) => track,
+        PhoneAudio::None => return Err(StatusCode::NOT_FOUND),
+        PhoneAudio::Later => return Err(StatusCode::SERVICE_UNAVAILABLE),
+    };
+    let sent = match (track.direct_type, &track.inputs[..]) {
+        (Some(kind), [ClipInput::File(file)]) => send_file(&request, file, kind, Some(&track.tag)).await,
+        _ => {
+            let player = params.player.filter(|player| is_client(player));
+            door.songbook.songs.send(&method, &request, track, player, &door.stopping).await
+        }
+    };
+    Ok(kept(sent.map_err(failed)?, "private, no-store"))
+}
+
+fn kept(mut answer: Response, how: &'static str) -> Response {
+    answer.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static(how));
+    answer
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Rating {
+    song_id: String,
+    client: String,
+    liked: Option<i32>,
+    accuracy: Option<i32>,
+}
+
+/// Whether or not the DJ takes requests.
+async fn rate<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Rating>) -> Response {
+    if sent.song_id.is_empty() || !is_client(&sent.client) || !SongRating::is_valid(sent.liked, sent.accuracy) {
+        StatusCode::BAD_REQUEST.into_response()
+    } else if door.songbook.app.rate(&sent.song_id, &sent.client, sent.liked, sent.accuracy).await {
+        StatusCode::OK.into_response()
+    } else {
+        (StatusCode::CONFLICT, Json(serde_json::json!({ "message": "closed" }))).into_response()
+    }
+}
+
+async fn rating<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Query(params): Query<Params>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::BAD_REQUEST)?;
+    Ok(Json(door.songbook.app.rating(&song_id).await))
 }
 
 #[derive(Deserialize)]
@@ -286,13 +365,32 @@ struct DjAnswer {
     requests_open: bool,
 }
 
-async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj) -> impl IntoResponse {
+async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj, Query(params): Query<Params>) -> impl IntoResponse {
     let library_version = door.songbook.app.library_version();
-    let state = door.songbook.app.dj_state().await;
-    let answer = DjAnswer { state, library_version, requests_open: door.songbook.requests_open() };
-    let mut headers = HeaderMap::new();
-    headers.insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-store"));
-    (headers, Json(answer))
+    let client = params.client.filter(|client| is_client(client));
+    let state = door.songbook.app.dj_state(client.as_deref()).await;
+    ([NEVER_KEPT], Json(DjAnswer { state, library_version, requests_open: door.songbook.requests_open() }))
+}
+
+const NEVER_KEPT: (header::HeaderName, &str) = (header::CACHE_CONTROL, "no-store");
+
+#[derive(Serialize)]
+struct Sessions {
+    sessions: Vec<PhoneSession>,
+}
+
+async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj) -> impl IntoResponse {
+    ([NEVER_KEPT], Json(Sessions { sessions: door.songbook.app.sessions().await }))
+}
+
+async fn session_summary<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Dj,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let id = id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
+    let summary = door.songbook.app.session_summary(id).await.ok_or(StatusCode::NOT_FOUND)?;
+    Ok(([NEVER_KEPT], Json(summary)))
 }
 
 #[derive(Serialize)]

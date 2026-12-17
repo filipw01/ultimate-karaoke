@@ -8,8 +8,9 @@ mod backend;
 mod dj;
 mod host;
 mod offer;
+mod phone_sounds;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use uk_core::localization::text;
@@ -20,7 +21,7 @@ use uk_store::{JsonSettingsStore, SidecarLocator};
 use crate::Notice;
 
 pub use backend::Backend;
-pub use host::{Background, Marks, OnlineSound, PartyHost, PartyView, QueueRow, SongLibrary};
+pub use host::{Background, Marks, PartyHost, PartyView, QueueRow, SongLibrary};
 
 /// For the app's windows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,16 +43,18 @@ pub struct SongbookService<H> {
 
 impl<H: PartyHost> SongbookService<H> {
     /// - `languages`: the folder with the interface's texts, for the phones.
+    /// - `previews`: a folder for the phones' song previews; the app may delete what is in it.
     /// - `on_news`: called from any thread, but never while [`PartyHost`] holds its lock.
     pub fn new(
         host: Arc<H>,
         settings: JsonSettingsStore,
         sidecars: SidecarLocator,
         languages: &Path,
+        previews: PathBuf,
         on_news: impl Fn(SongbookNews) + Send + Sync + 'static,
     ) -> Self {
         let on_news: OnNews = Arc::new(on_news);
-        let backend = Arc::new(Backend::new(host, sidecars.clone(), on_news.clone()));
+        let backend = Arc::new(Backend::new(host, sidecars.ffmpeg(), previews, on_news.clone()));
         let on_event = move |event| {
             on_news(match event {
                 SongbookEvent::Changed => SongbookNews::Changed,
@@ -80,6 +83,7 @@ impl<H: PartyHost> SongbookService<H> {
     /// Songs came, went or changed, or a source was connected or lost: phones fetch the catalog again.
     pub fn library_changed(&self) {
         self.backend.offer.library_changed();
+        self.backend.sounds.library_changed();
     }
 
     /// A mark was set or removed, or a song failed to load or works again.

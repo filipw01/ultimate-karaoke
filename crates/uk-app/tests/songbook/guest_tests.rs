@@ -4,7 +4,7 @@ use uk_app::songbook::{Background, Marks, SongbookNews};
 use uk_core::playback::PlaybackState;
 use uk_http::reqwest::StatusCode;
 
-use crate::app::{App, USDB, ids};
+use crate::app::{App, CLIENT, USDB, ids};
 
 #[tokio::test]
 async fn guests_get_only_what_can_be_played_now_and_plays_well() {
@@ -122,53 +122,23 @@ async fn guests_switch_the_background_music() {
     assert_eq!(json!(false), app.state().await["backgroundEnabled"]);
 }
 
-#[cfg(unix)]
-mod listening {
-    use std::path::Path;
+#[tokio::test]
+async fn guests_rate_the_song_just_sung() {
+    let app = App::started().await;
+    let rate = async |song: &str| app.post("/api/rate", &json!({ "songId": song, "client": CLIENT, "liked": 5 })).await.0;
+    assert!(app.state().await["rating"].is_null());
+    assert_eq!(StatusCode::CONFLICT, rate("abba").await);
 
-    use uk_store::SidecarLocator;
+    app.host.ratings.song_sung(&app.host.song("abba"), true);
+    let card = app.state().await["rating"].clone();
+    assert_eq!((&json!("abba"), &json!("Waterloo"), &json!(null)), (&card["songId"], &card["title"], &card["liked"]));
+    assert_eq!(StatusCode::OK, rate("abba").await);
+    assert_eq!(StatusCode::CONFLICT, rate("toto").await);
 
-    use super::*;
-
-    fn with_ffmpeg(app: App) -> App {
-        // A link, as a file just written may still be "busy"
-        let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/songbook/programs/ffmpeg.sh");
-        std::os::unix::fs::symlink(program, app.folder.path().join("ffmpeg")).unwrap();
-        app
-    }
-
-    #[tokio::test]
-    async fn a_phone_plays_the_songs_file() {
-        let app = with_ffmpeg(App::started().await);
-        assert_eq!(StatusCode::NOT_FOUND, app.get("/api/audio?id=abba").await.0, "its file is gone");
-
-        let file = app.song_file("abba.mp3");
-        std::fs::write(&file, "").unwrap();
-        let (status, arguments) = app.get("/api/audio?id=abba").await;
-        assert_eq!(StatusCode::OK, status);
-        assert!(arguments.lines().any(|argument| Path::new(argument) == file), "{arguments}");
-
-        app.host.party(|party| party.marks.broken = ids(&["abba"]));
-        app.service.marks_changed();
-        assert_eq!(StatusCode::NOT_FOUND, app.get("/api/audio?id=abba").await.0, "guests do not get this song");
-    }
-
-    #[tokio::test]
-    async fn a_usdb_songs_text_names_the_video() {
-        let app = with_ffmpeg(App::started().await);
-        let (status, arguments) = app.get(&format!("/api/audio?id={USDB}")).await;
-        assert_eq!(StatusCode::OK, status);
-        assert!(arguments.contains("https://example.org/vid007mt005") && arguments.contains("User-Agent: test"), "{arguments}");
-    }
-
-    #[tokio::test]
-    async fn without_ffmpeg_there_is_no_sound() {
-        // The machine's own ffmpeg would be found.
-        if SidecarLocator::in_folders([]).ffmpeg().is_some() {
-            return;
-        }
-        let app = App::started().await;
-        std::fs::write(app.song_file("abba.mp3"), "").unwrap();
-        assert_eq!(StatusCode::NOT_FOUND, app.get("/api/audio?id=abba").await.0);
-    }
+    assert_eq!(json!(5), app.state().await["rating"]["liked"]);
+    assert_eq!(json!(5), app.json(&format!("/api/dj/state?client={CLIENT}")).await["rating"]["liked"]);
+    assert_eq!(json!(null), app.json("/api/dj/state").await["rating"]["liked"], "nobody's stars");
+    assert_eq!(json!({ "count": 1, "liked": 5.0 }), app.json("/api/rating?id=abba").await);
+    assert_eq!(json!({ "count": 0, "liked": null }), app.json("/api/rating?id=toto").await);
+    assert_eq!(1, app.host.party(|party| party.rated), "the library shows it");
 }

@@ -29,32 +29,100 @@ async function changeBackground(action) {
   }
 }
 
+// ── Listening on this phone. One sound at a time: a preview (the guest page's song dialog) or a whole song, also across
+// this phone's other songbook tabs. ──
+const otherTabs = window.BroadcastChannel ? new BroadcastChannel('usdj-sound') : null;
+if (otherTabs) otherTabs.onmessage = stopSound;
+
+function stopSound() {
+  const dialog = document.getElementById('listenDialog');
+  if (dialog && dialog.open) dialog.close();
+  stopPhoneAudio();
+  if (typeof stopPreview === 'function') stopPreview();
+}
+
+function claimSound() {
+  stopSound();
+  if (otherTabs) otherTabs.postMessage('play');
+}
+
+// The whole song: an ordinary file with a length (/api/audio), so it can be played from anywhere at once.
+const playerId = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+const phoneAudio = document.getElementById('phoneAudio');
+const phoneSeek = document.getElementById('phoneSeek');
+let draggingSong = false;
+
 function stopPhoneAudio() {
-  const player = document.getElementById('phoneAudio');
-  player.pause();
-  player.removeAttribute('src');
-  player.load();
-  player.hidden = true;
+  phoneAudio.pause();
+  phoneAudio.removeAttribute('src');
+  phoneAudio.load();
+  draggingSong = false;
+  document.getElementById('phonePlayer').hidden = true;
   const listen = document.getElementById('listen');
   if (listen) listen.hidden = false;
 }
 
 function playOnPhone(id, title) {
+  claimSound();
   const dialog = document.getElementById('listenDialog');
   if (dialog) {
     document.getElementById('listenTitle').textContent = title;
     dialog.showModal();
   }
-  const player = document.getElementById('phoneAudio');
-  player.hidden = false;
   const listen = document.getElementById('listen');
   if (listen) listen.hidden = true;
-  player.src = '/api/audio?' + new URLSearchParams({id, pin});
-  player.play().catch(error => {
-    if (error.name !== 'AbortError') {
-      stopPhoneAudio();
-      if (dialog) dialog.close();
-      toast(t('audio_unavailable'), false);
-    }
-  });
+  document.getElementById('phonePlayer').hidden = false;
+  document.getElementById('phoneToggle').setAttribute('aria-label', t('audio_toggle'));
+  phoneSeek.setAttribute('aria-label', t('audio_seek'));
+  phoneSeek.value = 0;
+  const url = '/api/audio?' + new URLSearchParams({id, pin, player:playerId});
+  phoneAudio.src = url;
+  showSongTime();
+  phoneAudio.play().catch(error => { if (error.name !== 'AbortError') songFailed(url); });
 }
+
+async function songFailed(url) {
+  // Stopped, or another song started meanwhile.
+  const current = () => phoneAudio.getAttribute('src') === url;
+  if (!current()) return;
+  const why = await whyNoSound(url);
+  if (!current()) return;
+  stopSound();
+  toast(t(why), false);
+}
+
+// An <audio> element does not say why it failed: ask for the answer's status only.
+async function whyNoSound(url) {
+  try { return (await fetch(url, {method:'HEAD'})).status === 503 ? 'audio_later' : 'audio_unavailable'; }
+  catch { return 'audio_unavailable'; }
+}
+
+function showSongTime() {
+  const total = Number.isFinite(phoneAudio.duration) ? phoneAudio.duration : 0;
+  const clock = sec => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+  phoneSeek.disabled = !total;
+  phoneSeek.max = total || 1;
+  if (!draggingSong) phoneSeek.value = phoneAudio.currentTime;
+  document.getElementById('phoneElapsed').textContent = clock(Number(phoneSeek.value));
+  document.getElementById('phoneTotal').textContent = total ? clock(total) : '–:––';
+  phoneSeek.setAttribute('aria-valuetext', clock(Number(phoneSeek.value)));
+  const waiting = !phoneAudio.paused && phoneAudio.readyState < 3;
+  const toggle = document.getElementById('phoneToggle');
+  toggle.textContent = phoneAudio.paused ? '▶' : waiting ? '…' : '❚❚';
+}
+
+function togglePhoneAudio() {
+  if (phoneAudio.paused) phoneAudio.play().catch(() => {}); else phoneAudio.pause();
+}
+
+// The thumb shows where the song will go on; it goes there when let go, so a drag is one request.
+phoneSeek.addEventListener('input', () => { draggingSong = true; showSongTime(); });
+phoneSeek.addEventListener('change', () => {
+  draggingSong = false;
+  phoneAudio.currentTime = Number(phoneSeek.value);
+  showSongTime();
+});
+for (const type of ['timeupdate', 'durationchange', 'play', 'pause', 'playing', 'waiting', 'seeking', 'seeked', 'ended'])
+  phoneAudio.addEventListener(type, showSongTime);
+// Broken off while it played (before that, play() reports it).
+phoneAudio.addEventListener('error', () => { if (phoneAudio.currentTime > 0) songFailed(phoneAudio.getAttribute('src')); });

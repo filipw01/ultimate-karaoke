@@ -6,11 +6,13 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uk_core::history::{
-    Performance, PersonLine, PlayCounts, ScoreLines, ScoreTrend, SessionSummary, SingingHistoryStore, SingingSession, play_counts,
+    Performance, PersonLine, PlayCounts, ScoreLines, ScoreTrend, SessionSummary, SingerResult, SingerStats, SingingHistoryStore,
+    SingingSession, play_counts,
 };
 use uk_core::localization::text;
 use uk_core::players::PlayerConfig;
 use uk_core::songs::{Song, StoreError};
+use uk_songbook::{PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore};
 
 use crate::stage::Stage;
 use crate::{Answer, Notice, lock};
@@ -45,6 +47,16 @@ impl State {
             started_at_utc: utc(session.started_at_utc),
             ended_at_utc: session.ended_at_utc.map(utc),
             songs: self.songs_of(session.id).count() as u32,
+        }
+    }
+
+    fn phone_view_of(&self, session: &SingingSession) -> PhoneSession {
+        PhoneSession {
+            id: session.id,
+            name: session.name.clone(),
+            started_at: utc(session.started_at_utc),
+            ended_at: session.ended_at_utc.map(utc),
+            songs: self.songs_of(session.id).count(),
         }
     }
 }
@@ -124,6 +136,56 @@ impl History {
         let state = lock(&self.state);
         let songs: Vec<&Performance> = state.songs_of(i64::from(session_id)).collect();
         SessionSummaryView::of(&songs)
+    }
+
+    /// For the DJ's phone: the latest first.
+    pub(crate) fn on_phone(&self) -> Vec<PhoneSession> {
+        let state = lock(&self.state);
+        state.sessions.iter().rev().map(|session| state.phone_view_of(session)).collect()
+    }
+
+    pub(crate) fn open_on_phone(&self) -> Option<PhoneSession> {
+        let state = lock(&self.state);
+        state.open().map(|session| state.phone_view_of(session))
+    }
+
+    /// `None`: there is no such session.
+    pub(crate) fn summary_on_phone(&self, session_id: i64) -> Option<PhoneSessionSummary> {
+        let state = lock(&self.state);
+        let session = state.sessions.iter().find(|session| session.id == session_id)?;
+        let SessionSummary { songs, best, singers } = SessionSummary::of(state.songs_of(session_id));
+        let score = |s: &SingerResult| PhoneSingerScore {
+            player_id: s.player_id,
+            name: s.name.clone(),
+            share: s.share(),
+            score: s.score,
+        };
+        let song = |p: &Performance| PhoneSessionSong {
+            title: p.title.clone(),
+            artist: p.artist.clone(),
+            started_at: utc(p.started_at_utc),
+            finished: p.finished,
+            counted: p.counts_as_play(),
+            sung_sec: p.sung_sec,
+            speed: p.speed,
+            singers: p.heard().map(score).collect(),
+        };
+        // The phone says "Player 1" in its own language, so whoever has no name goes as the player alone.
+        let last_as = |key: &str| songs.iter().flat_map(|p| p.heard()).filter(|s| s.person_key() == key).last();
+        let singer = |stats: &SingerStats| {
+            let last = last_as(&stats.person_key)?;
+            let (player_id, name) = (last.player_id, last.name.clone());
+            Some(PhoneSessionSinger { player_id, name, songs: stats.songs, average: stats.average, best: stats.best })
+        };
+        let best_song = best.as_ref().map(|best| &songs[best.song_index]);
+        Some(PhoneSessionSummary {
+            session: state.phone_view_of(session),
+            best_title: best_song.map(|song| song.title.clone()),
+            best_artist: best_song.map(|song| song.artist.clone()),
+            best: best.as_ref().map(|best| score(&best.singer)),
+            singers: singers.iter().filter_map(singer).collect(),
+            songs: songs.iter().map(song).collect(),
+        })
     }
 
     /// `None`: all songs ever sung.

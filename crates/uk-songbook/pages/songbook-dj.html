@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#121218">
 <title>Ultrastar DJ — DJ</title>
 <style>
-  :root { --bg:#121218; --card:#1c1c26; --card2:#262633; --text:#ecebf3; --muted:#9a98ab; --accent:#c8b8ff; --accent-text:#1a1a24; --danger:#ff6b6b; --ok:#4ecb71; --request:#1f3a2a; }
+  :root { --bg:#121218; --card:#1c1c26; --card2:#262633; --text:#ecebf3; --muted:#9a98ab; --accent:#c8b8ff; --accent-text:#1a1a24; --danger:#ff6b6b; --ok:#4ecb71; --request:#1f3a2a; --gold:#ffd700; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 -apple-system,"Segoe UI",Roboto,Inter,sans-serif; }
   header { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(env(safe-area-inset-top) + 12px) 14px 10px; border-bottom:1px solid #2a2a3a; }
@@ -32,6 +32,10 @@
   .search { display:flex; gap:8px; margin-bottom:10px; }
   input[type=search] { width:100%; min-width:0; background:var(--card2); border:1px solid #39394a; color:var(--text); border-radius:10px; padding:11px 12px; font-size:16px; outline:none; }
   input:focus { border-color:var(--accent); }
+  /* Search in: title or artist, only the artist, only the title — one segmented switch under the search. */
+  .scope { display:flex; gap:2px; margin-bottom:10px; background:var(--card2); border:1px solid #39394a; border-radius:10px; padding:2px; }
+  .scope button { flex:1; min-width:0; background:none; color:var(--muted); border-radius:8px; padding:6px 4px; font-weight:600; }
+  .scope button.on { background:var(--accent); color:var(--accent-text); }
   .chips > label { display:flex; align-items:center; gap:6px; background:var(--card2); border-radius:99px; padding:8px 11px; }
   .chips input { accent-color:var(--accent); width:18px; height:18px; }
   .player-card { width:100%; background:var(--card2); border-radius:12px; padding:9px 10px; }
@@ -43,6 +47,10 @@
   .player-voice { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; color:var(--muted); }
   .player-voice select { flex:1; min-width:0; background:var(--card); color:var(--text); border:1px solid #39394a; border-radius:8px; padding:7px; }
   .mix { display:grid; grid-template-columns:95px 1fr 44px; align-items:center; gap:9px; margin-top:10px; font-size:13px; }
+  .trackMix[hidden] { display:none; }
+  .mix input { width:100%; accent-color:var(--accent); }
+  .mix select { width:100%; min-width:0; background:var(--card); color:var(--text); border:1px solid #39394a; border-radius:8px; padding:7px; }
+  .mix output { color:var(--muted); text-align:right; }
   .mix-note { margin:4px 0 0 104px; color:var(--muted); font-size:13px; min-height:18px; }
   .switch { display:flex; align-items:center; gap:8px; margin:10px 0 0 104px; font-size:13px; }
   .switch input { accent-color:var(--accent); width:18px; height:18px; margin:0; flex:none; }
@@ -50,10 +58,6 @@
   .progress[hidden] { display:none; }
   .progress input { width:100%; accent-color:var(--accent); }
   .progress output:last-child { text-align:right; }
-  .trackMix[hidden] { display:none; }
-  .mix input { width:100%; accent-color:var(--accent); }
-  .mix select { width:100%; min-width:0; background:var(--card); color:var(--text); border:1px solid #39394a; border-radius:8px; padding:7px; }
-  .mix output { color:var(--muted); text-align:right; }
   .toggle { background:var(--card2); color:var(--text); }
   .toggle.on { background:var(--request); }
   .toggle.selected { background:var(--accent); color:var(--accent-text); }
@@ -69,6 +73,36 @@
   .card input { width:100%; background:var(--card2); color:var(--text); border:1px solid #39394a; border-radius:10px; padding:12px; text-align:center; font-size:24px; letter-spacing:9px; margin:4px 0 12px; }
   .card button { width:100%; }
   .error { color:var(--danger); min-height:20px; font-size:13px; margin-top:8px; }
+  /* After a song sung through: the DJ's phone rates it like a guest's. Floats at the bottom; --rate-h is the room it
+     takes, so the page's end and the toast stay above it. */
+  .rate { --star:#ffcf4a; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:15; max-width:480px; margin:0 auto;
+          background:var(--card2); border:1px solid #44445a; border-radius:16px; padding:10px 14px 12px; box-shadow:0 10px 30px rgba(0,0,0,.55); }
+  .rate[hidden] { display:none; }
+  .rate .head { display:flex; align-items:flex-start; gap:8px; }
+  .rate .head .meta { flex:1; min-width:0; }
+  .rate .label { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .rate .name { font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rate .q { font-size:14px; margin-top:8px; }
+  .rate .x { background:none; color:var(--muted); font-size:18px; line-height:1; padding:2px 4px; }
+  .stars { display:flex; gap:2px; }
+  .stars button { background:none; padding:0 6px; font-size:32px; line-height:1.15; color:#4a4a62; }
+  .stars button.on { color:var(--star); }
+  main { padding-bottom:calc(env(safe-area-inset-bottom) + 24px + var(--rate-h, 0px)); }
+  .toast { bottom:calc(max(env(safe-area-inset-bottom), var(--rate-h, 0px)) + 18px); }
+  input[type=text] { width:100%; min-width:0; background:var(--card2); border:1px solid #39394a; color:var(--text); border-radius:10px; padding:11px 12px; font-size:16px; outline:none; }
+  .player-top input.singer-name { flex:1; min-width:0; padding:7px 9px; font-size:15px; background:var(--card); }
+  button.danger { background:var(--danger); color:#1a1010; }
+  .session-name { font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .session-name::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--ok); }
+  details > summary { cursor:pointer; color:var(--muted); font-size:14px; padding:8px 0 2px; }
+  .overlay.scroll { align-items:flex-start; overflow-y:auto; }
+  .card.summary { max-width:560px; text-align:left; }
+  .card.summary h2 { text-transform:none; letter-spacing:0; font-size:20px; margin-bottom:4px; }
+  .card.summary h3 { font-size:12px; letter-spacing:.8px; text-transform:uppercase; color:var(--muted); margin:18px 0 4px; }
+  .best { background:var(--card2); border-radius:12px; padding:12px; margin:12px 0 4px; display:flex; gap:12px; align-items:center; }
+  .best .pct { color:var(--gold); font-size:28px; font-weight:800; white-space:nowrap; }
+  .score { white-space:nowrap; font-size:13px; text-align:right; }
+  .dim { opacity:.55; }
   #listenDialog { color:var(--text); border:none; overflow-wrap:anywhere; }
   #background { margin-bottom:12px; }
   #backgroundTrack { color:var(--text); overflow-wrap:anywhere; }
@@ -76,7 +110,10 @@
   .bgControls { justify-content:space-between; }
   .bgControls input { width:20px; height:20px; margin:0; accent-color:var(--accent); }
   #backgroundTrack:not(:empty) { margin-top:8px; }
-  #phoneAudio { width:100%; min-width:0; }
+  .phonePlayer { display:flex; align-items:center; gap:8px; width:100%; margin:8px 0; font-size:13px; font-variant-numeric:tabular-nums; }
+  .phonePlayer[hidden] { display:none; }
+  .phonePlayer button { flex:none; width:44px; height:44px; padding:0; border:none; border-radius:50%; background:var(--accent); color:var(--accent-text); font-size:15px; cursor:pointer; }
+  .phonePlayer input { flex:1; min-width:0; width:auto; height:44px; margin:0; padding:0; border:none; background:none; accent-color:var(--accent); touch-action:none; }
 </style>
 </head>
 <body>
@@ -120,6 +157,14 @@
     </div>
   </section>
   <section>
+    <h2 data-t="session.title">Singing session</h2>
+    <div id="session"></div>
+    <details id="pastSessions" ontoggle="if (this.open) loadSessions()">
+      <summary data-t="session.past">Past sessions</summary>
+      <div id="pastList"></div>
+    </details>
+  </section>
+  <section>
     <h2 data-t="dj.singers">Singers (kept for the next song)</h2>
     <div class="chips" id="players"></div>
   </section>
@@ -141,10 +186,30 @@
   <section>
     <h2 data-t="dj.library">Library</h2>
     <div class="search"><input id="search" type="search" data-tp="guest.search" placeholder="Search title or artist" autocomplete="off"></div>
+    <div class="scope" id="scope" role="radiogroup">
+      <button type="button" role="radio" data-scope="all" onclick="setScope('all')" data-t="library.search_in_all">All</button>
+      <button type="button" role="radio" data-scope="artist" onclick="setScope('artist')" data-t="library.search_in_artist">Artist</button>
+      <button type="button" role="radio" data-scope="title" onclick="setScope('title')" data-t="library.search_in_title">Title</button>
+    </div>
     <div id="library"></div>
   </section>
 </main>
 <div class="toast" id="toast"></div>
+<!-- The song just sung, to rate like the guests do (texts set in rateTexts: guest.* keys). -->
+<div class="rate" id="rate" hidden>
+  <div class="head"><div class="meta"><div class="label" id="rateTitle">Rate this song</div><div class="name" id="rateSong"></div></div>
+    <button class="x" id="rateClose" onclick="closeRating()" aria-label="Close">✕</button></div>
+  <div class="q" id="rateLikedQ">How did you like it?</div>
+  <div class="stars" id="rateLiked"></div>
+  <div class="q" id="rateAccuracyQ">How well did lyrics and notes match the music?</div>
+  <div class="stars" id="rateAccuracy"></div>
+</div>
+<div class="overlay scroll" id="summaryOverlay">
+  <div class="card summary">
+    <div id="summaryBody"></div>
+    <button onclick="closeSummary()" data-t="session.close" style="margin-top:16px">Close</button>
+  </div>
+</div>
 <div class="overlay visible" id="pinOverlay">
   <div class="card">
     <h2 data-t="songbook.party_pin">Party PIN</h2>
@@ -154,33 +219,53 @@
     <div class="error" id="pinError"></div>
   </div>
 </div>
+<script src="/songbook-search.js"></script>
 <dialog id="listenDialog" class="card" onclose="stopPhoneAudio()">
   <h2 id="listenTitle"></h2>
-  <audio id="phoneAudio" controls preload="none" hidden></audio>
+  <div class="phonePlayer" id="phonePlayer" hidden>
+      <audio id="phoneAudio" preload="auto"></audio>
+      <button id="phoneToggle" onclick="togglePhoneAudio()">▶</button>
+      <span id="phoneElapsed">0:00</span><input id="phoneSeek" type="range" min="0" max="1" step="0.1" value="0"><span id="phoneTotal"></span>
+    </div>
   <button onclick="this.parentNode.close()" data-t="close">Close</button>
 </dialog>
 <script src="/phone.js"></script>
 <script>
   var pin = sessionStorage.getItem('sb_pin') || '';
   var T = {}, state = null, catalog = null, libraryVersion = 0, toastTimer = null, polling = false, playersSnapshot = '';
-  // The lyrics slider sends each step as it moves, one request at a time (the last step wins); the state does not move it
-  // meanwhile.
+  // The lyrics slider sends each step as it moves, one request at a time (the last step wins); the state does not
+  // move it while the finger is on it or a step is still on its way.
   var lyricsHeld = false, lyricsSending = false, lyricsWanted = null;
   // When the state arrived (the song's time moves on from there between polls) and whether the slider is being dragged.
   var stateAt = 0, seeking = false;
+  // Where the library search looks: 'all' (title or artist), 'artist' or 'title' — kept while this tab is open.
+  var scope = sessionStorage.getItem('sb_scope') || 'all', searchTimer = null;
+  // The guest page's random phone id (same address, same storage): one rating per phone, whichever page rated.
+  var client = localStorage.getItem('sb_client');
+  if (!client) { client = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); localStorage.setItem('sb_client', client); }
   function t(key) { return T[key] || (key.indexOf('guest.') === 0 ? T[key.slice(6)] : null) || key; }
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  // A text with its {0}, {1:…} filled in (the .NET format part is the app's; the phone formats dates and times itself).
+  function fmt(key) { var args = Array.prototype.slice.call(arguments, 1); return t(key).replace(/\{(\d+)(:[^}]*)?\}/g, function (m, i) { return args[Number(i)] != null ? args[Number(i)] : m; }); }
+  function day(iso) { return new Date(iso).toLocaleDateString(document.documentElement.lang || undefined, {day:'numeric', month:'short', year:'numeric'}); }
+  function clock(iso) { return new Date(iso).toLocaleTimeString(document.documentElement.lang || undefined, {hour:'2-digit', minute:'2-digit'}); }
+  function mmss(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function pct(share) { return share == null ? '—' : Math.round(share * 100) + ' %'; }
+  function sessionName(s) { return s.name || day(s.startedAt); }
+  function singerName(s) { return s.name || fmt('player.name', s.playerId); }
   function setText() {
-    document.querySelectorAll('[data-t]').forEach(function (el) { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
-    document.querySelectorAll('[data-tp]').forEach(function (el) { if (T[el.dataset.tp]) el.placeholder = T[el.dataset.tp]; });
-    document.getElementById('skipForward').title = t('game_player.skip_forward');
-    document.getElementById('skipLyrics').title = t('game_player.skip_to_lyrics_tip');
-    document.getElementById('seek').setAttribute('aria-label', t('game_player.skip_drag'));
+    // t() gives the key back for a text not loaded: then the page's English stays.
+    document.querySelectorAll('[data-t]').forEach(function (el) { var text = t(el.dataset.t); if (text !== el.dataset.t) el.textContent = text; });
+    document.querySelectorAll('[data-tp]').forEach(function (el) { var text = t(el.dataset.tp); if (text !== el.dataset.tp) el.placeholder = text; });
   }
   async function loadTexts() {
     try { var r = await fetch('/api/texts?lang=' + encodeURIComponent((navigator.languages || [navigator.language]).join(','))); if (r.ok) { var d = await r.json(); T = d.texts || {}; document.documentElement.lang = d.lang || 'en'; } }
     catch (e) { /* Keep the English labels in the page while offline. */ }
     setText();
+    document.getElementById('skipForward').title = t('game_player.skip_forward');
+    document.getElementById('skipLyrics').title = t('game_player.skip_to_lyrics_tip');
+    document.getElementById('seek').setAttribute('aria-label', t('game_player.skip_drag'));
+    showScope();
   }
   function request(path, options) {
     options = options || {}; options.headers = Object.assign({}, options.headers || {}, {'X-Pin':pin});
@@ -205,10 +290,11 @@
   async function refresh() {
     if (polling) return; polling = true;
     try {
-      var r = await request('/api/dj/state');
+      var r = await request('/api/dj/state?client=' + client);
       if (r.status === 401) { sessionStorage.removeItem('sb_pin'); document.getElementById('pinOverlay').classList.add('visible'); document.getElementById('pinError').textContent = t('guest.pin_wrong'); return; }
       if (!r.ok) return;
       state = await r.json(); stateAt = Date.now(); renderState();
+      showRating(state.rating || null);
       if (state.libraryVersion !== libraryVersion) await loadLibrary(state.libraryVersion);
     } catch (e) { toast(t('guest.paused'), false); }
     finally { polling = false; }
@@ -216,7 +302,7 @@
   async function loadLibrary(version) {
     var r = await request('/api/library?v=' + encodeURIComponent(version));
     if (!r.ok) return;
-    catalog = await r.json(); libraryVersion = catalog.v || version; renderLibrary();
+    catalog = await r.json(); SongSearch.index(catalog.songs); libraryVersion = catalog.v || version; renderLibrary();
   }
   async function sendAction(action, extra) {
     var body = Object.assign({action:action}, extra || {});
@@ -224,7 +310,7 @@
       var r = await request('/api/dj/action', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
       var d = r.ok ? null : await r.json().catch(function () { return null; });
       if (!r.ok) { toast(d && d.message || t('guest.send_failed'), false); return; }
-      if (action === 'players') return;
+      if (action === 'players' || action === 'singer-name') return;
       if (action === 'load' || action === 'load-queue' || action === 'load-next' || action === 'load-request') toast(t('game_player.song_loading'), true);
       else toast('✓', true);
       await refresh();
@@ -267,7 +353,7 @@
     var next = (state.queue || []).filter(function (s) { return s.isNext; })[0];
     document.getElementById('loadNextButton').disabled = !state.canLoad || !next || !next.available;
     document.getElementById('clearQueueButton').disabled = !(state.queue || []).length;
-    renderPlayers(); renderQueue(); renderRequests();
+    renderSession(); renderPlayers(); renderQueue(); renderRequests();
     document.querySelector('[data-t="queue.requests_title"]').textContent = t('queue.requests_title').replace(/\s*\(\{0\}\)/, '') + ' (' + (state.requests || []).length + ')';
     document.querySelector('[data-t="queue.queue_title"]').textContent = t('queue.queue_title').replace(/\s*\(\{0\}\)/, '') + ' (' + (state.queue || []).length + ')';
   }
@@ -279,11 +365,13 @@
       el.innerHTML = (state.players || []).map(function (p) {
         var voice = state.isDuet ? '<label class="player-voice"><span>' + esc(t('game_player.assign_voices')) + '</span><select class="duet-voice" data-player="' + p.id + '" aria-label="' + esc(t('game_player.assign_voices')) + '" onchange="setDuetVoices()" ' + (!state.canManageSongSetup || !p.selected ? 'disabled' : '') + '>' +
           '<option value="-2">—</option><option value="0" ' + (p.voice === 0 ? 'selected' : '') + '>' + esc(t('duet.voice1')) + '</option><option value="1" ' + (p.voice === 1 ? 'selected' : '') + '>' + esc(t('duet.voice2')) + '</option></select></label>' : '';
+        // Fixed from the countdown until the song ends, like the singers themselves.
         var difficulty = '<label class="player-voice"><span>' + esc(t('difficulty.title')) + '</span><select aria-label="' + esc(t('difficulty.title')) + '" onchange="sendAction(\'difficulty\',{playerId:' + p.id + ',difficulty:this.value})" ' + (!state.canManageSongSetup ? 'disabled' : '') + '>' +
           ['Easy', 'Medium', 'Hard'].map(function (d) { return '<option value="' + d + '" ' + (p.difficulty === d ? 'selected' : '') + '>' + esc(t('difficulty.' + d)) + '</option>'; }).join('') + '</select></label>';
-        return '<div class="player-card"><div class="player-top"><label><input type="checkbox" value="' + p.id + '" ' + (p.selected ? 'checked' : '') + (!state.canManageSongSetup ? ' disabled' : '') + ' onchange="setPlayers()"><span>' + esc(p.name) + '</span></label>' +
+        return '<div class="player-card"><div class="player-top"><input type="checkbox" value="' + p.id + '" ' + (p.selected ? 'checked' : '') + (!state.canManageSongSetup ? ' disabled' : '') + ' onchange="setPlayers()" aria-label="' + esc(p.name) + '">' +
+          '<input class="singer-name" type="text" maxlength="24" value="' + esc(p.singerName || '') + '" placeholder="' + esc(fmt('player.name', p.id)) + '" aria-label="' + esc(t('session.singer_name')) + '" onchange="sendAction(\'singer-name\',{playerId:' + p.id + ',name:this.value})">' +
           '<button class="tiny" aria-label="' + esc(p.muted ? t('dj.unmute_speakers') : t('game_player.mute_speakers')) + '" onclick="sendAction(\'mic-mute\',{playerId:' + p.id + ',muted:' + !p.muted + '})">' + (p.muted ? '🔇' : '🎙') + '</button></div>' +
-          '<label class="player-mix"><span>' + esc(t('game_player.mix_knob')) + '</span><input type="range" min="0" max="1" step="0.01" value="' + p.mixGain + '" oninput="updateMixOutput(this)" onchange="sendAction(\'mic-gain\',{playerId:' + p.id + ',value:Number(this.value)})"><output>' + Math.round(p.mixGain * 100) + '%</output></label>' + difficulty + voice + '</div>';
+          '<label class="player-mix"><span>' + esc(t('game_player.mix_knob')) + '</span><input type="range" min="0" max="1" step="0.01" value="' + p.mixKnob + '" oninput="this.nextElementSibling.value = mixText(this.value)" onchange="sendAction(\'mic-mix\',{playerId:' + p.id + ',value:Number(this.value)})"><output>' + mixText(p.mixKnob) + '</output></label>' + difficulty + voice + '</div>';
       }).join('');
       playersSnapshot = snapshot;
     }
@@ -307,6 +395,12 @@
     document.getElementById('elapsed').textContent = clockText(shown - tm.startSec);
     document.getElementById('remaining').textContent = clockText(tm.endSec - shown);
   }
+  // The MIX knob's scale (Core.Players.MixScale): to 100 % over the first 60 % of its travel, then up to +30 dB.
+  function mixText(knob) {
+    knob = Number(knob);
+    return Math.abs(knob - 0.6) <= 0.015 ? '100%' : knob < 0.6 ? Math.round(knob / 0.6 * 100) + '%' : '+' + Math.round((knob - 0.6) / 0.4 * 60) / 2 + ' dB';
+  }
+  function updateMixOutput(input) { input.nextElementSibling.value = Math.round(input.value * 100) + '%'; }
   function showLyricsHiding(step) {
     document.getElementById('lyricsHidingValue').value = step + '/5';
     document.getElementById('lyricsHidingText').textContent = t('dj.hide_lyrics_' + step);
@@ -319,9 +413,8 @@
     try { while (lyricsWanted !== null) { var next = lyricsWanted; lyricsWanted = null; await sendAction('lyrics-hiding', {value:next}); } }
     finally { lyricsSending = false; }
   }
-  function updateMixOutput(input) { input.nextElementSibling.value = Math.round(input.value * 100) + '%'; }
   function setPlayers() {
-    var ids = Array.from(document.querySelectorAll('#players input:checked')).map(function (e) { return Number(e.value); });
+    var ids = Array.from(document.querySelectorAll('#players input[type=checkbox]:checked')).map(function (e) { return Number(e.value); });
     sendAction('players', {playerIds:ids});
   }
   function setDuetVoices() {
@@ -333,8 +426,74 @@
     if (!voice1.length && !voice2.length) { toast(t('game_player.players_changed_assign_voices')); refresh(); return; }
     sendAction('duet-voices', {voice1PlayerIds:voice1,voice2PlayerIds:voice2});
   }
+  var sessionSnapshot = null;
+  function renderSession() {
+    var el = document.getElementById('session'), s = state.session || null;
+    var snapshot = JSON.stringify(s);
+    // Not while the DJ types a name for the next session.
+    if (snapshot === sessionSnapshot || el.contains(document.activeElement)) return;
+    sessionSnapshot = snapshot;
+    el.innerHTML = s
+      ? '<div class="session-name">' + esc(sessionName(s)) + '</div><div class="sub">' + esc(fmt('session.songs_sung', s.songs)) + '</div>' +
+        '<div class="transport"><button onclick="showSummary(' + s.id + ')">' + esc(t('session.summary')) + '</button>' +
+        '<button class="danger" onclick="endSession()">' + esc(t('session.end')) + '</button></div>'
+      : '<div class="hint">' + esc(t('session.none_open')) + '</div>' +
+        '<div class="search"><input id="sessionName" type="text" maxlength="40" placeholder="' + esc(t('session.name_placeholder')) + '">' +
+        '<button class="primary" onclick="startSession()">' + esc(t('session.start')) + '</button></div>';
+    // A session started or ended: an open list of past sessions follows.
+    if (document.getElementById('pastSessions').open) loadSessions();
+  }
+  function startSession() {
+    var input = document.getElementById('sessionName');
+    sendAction('session-start', {name: input ? input.value : ''});
+  }
+  async function endSession() {
+    var s = state && state.session;
+    if (!s || !window.confirm(fmt('session.end_confirm', sessionName(s)))) return;
+    await sendAction('session-end');
+    showSummary(s.id);
+  }
+  async function loadSessions() {
+    var el = document.getElementById('pastList');
+    try {
+      var r = await request('/api/dj/sessions');
+      if (!r.ok) return;
+      var list = ((await r.json()).sessions || []).filter(function (s) { return s.endedAt; });
+      el.innerHTML = list.length ? list.map(function (s) {
+        return '<div class="row"><div class="meta"><strong>' + esc(sessionName(s)) + '</strong><small>' + esc(day(s.startedAt) + ' · ' + fmt('session.songs_sung', s.songs)) + '</small></div>' +
+          '<button class="tiny" onclick="showSummary(' + s.id + ')">' + esc(t('session.summary')) + '</button></div>';
+      }).join('') : '<div class="empty">' + esc(t('session.no_past')) + '</div>';
+    } catch (e) { toast(t('guest.send_failed'), false); }
+  }
+  async function showSummary(id) {
+    try {
+      var r = await request('/api/dj/sessions/' + id);
+      if (!r.ok) { toast(t('guest.send_failed'), false); return; }
+      var d = await r.json(), s = d.session;
+      var when = day(s.startedAt) + ', ' + clock(s.startedAt) + (s.endedAt ? ' – ' + clock(s.endedAt) : '') + ' · ' + fmt('session.songs_sung', d.songs.length);
+      var html = '<h2>' + esc(sessionName(s)) + '</h2><div class="sub">' + esc(when) + '</div>';
+      if (d.best) html += '<div class="best"><span class="pct">' + esc(pct(d.best.share)) + '</span><div class="meta"><small>' + esc(t('session.summary_best')) + '</small><strong>' + esc(singerName(d.best)) + '</strong><small>' + esc(d.bestTitle + ' — ' + d.bestArtist) + '</small></div></div>';
+      if (d.singers.length) {
+        html += '<h3>' + esc(t('session.summary_singers')) + '</h3>' + d.singers.map(function (p) {
+          return '<div class="row"><div class="meta"><strong>' + esc(singerName(p)) + '</strong><small>' + esc(fmt('session.singer_line', p.songs, pct(p.best))) + '</small></div><strong>' + esc(pct(p.average)) + '</strong></div>';
+        }).join('');
+      }
+      html += '<h3>' + esc(t('session.summary_songs')) + '</h3>' + (d.songs.length ? d.songs.map(function (p, i) {
+        var note = [clock(p.startedAt)];
+        if (!p.finished) note.push(fmt('session.summary_stopped', mmss(p.sungSec)));
+        if (Math.abs(p.speed - 1) > 0.001) note.push(fmt('display.sung_at_speed', Number(p.speed).toFixed(2).replace(/\.?0+$/, '') + '×'));
+        var scores = p.singers.length ? p.singers.map(function (x) { return esc(singerName(x)) + ' ' + esc(pct(x.share)); }).join('<br>') : esc(t('session.summary_no_singers'));
+        return '<div class="row' + (p.counted ? '' : ' dim') + '"><div class="meta"><strong>' + (i + 1) + '. ' + esc(p.title) + '</strong><small>' + esc(p.artist) + '</small><small>' + esc(note.join(' · ')) + '</small></div><div class="score">' + scores + '</div></div>';
+      }).join('') : '<div class="empty">' + esc(t('session.summary_empty')) + '</div>');
+      html += '<p class="hint">' + esc(t('session.summary_counted')) + '</p>';
+      document.getElementById('summaryBody').innerHTML = html;
+      document.getElementById('summaryOverlay').classList.add('visible');
+    } catch (e) { toast(t('guest.send_failed'), false); }
+  }
+  function closeSummary() { document.getElementById('summaryOverlay').classList.remove('visible'); }
   function songRow(song, buttons) {
-    var listen = '<button class="tiny listen" onclick="playOnPhone(' + esc(JSON.stringify(song.songId || song.id)) + ',' + esc(JSON.stringify(song.title + ' — ' + song.artist)) + ')">▶ ' + esc(t('audio_play')) + '</button>';
+    // The whole song on this phone (phone.js); only the ▶, so the row stays usable on a phone.
+    var listen = '<button class="tiny" title="' + esc(t('audio_play')) + '" aria-label="' + esc(t('audio_play')) + '" onclick="playOnPhone(' + esc(JSON.stringify(song.songId || song.id)) + ',' + esc(JSON.stringify(song.title + ' — ' + song.artist)) + ')">▶</button>';
     return '<div class="row"><div class="meta"><strong>' + esc(song.title) + '</strong><small>' + esc(song.artist) + (song.isNext ? ' · ' + esc(t('guest.status_upnext')) : '') + (song.guest ? ' · ' + esc(song.guest) : '') + '</small></div>' + listen + buttons + '</div>';
   }
   function loadQueued(song, action) {
@@ -363,18 +522,75 @@
         '<button class="tiny" onclick="sendAction(\'dismiss-request\',{requestId:' + esc(JSON.stringify(s.id)) + '})">' + esc(t('queue.dismiss')) + '</button>');
     }).join('') : '<div class="empty">' + esc(t('dj.no_requests')) + '</div>';
   }
+  // The switch under the search: the chosen field highlighted, the search box saying what it searches.
+  function showScope() {
+    document.querySelectorAll('#scope button').forEach(function (b) {
+      var on = b.dataset.scope === scope;
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    });
+    var hint = T[scope === 'artist' ? 'library.search_artist' : scope === 'title' ? 'library.search_title' : 'search'];
+    if (hint) document.getElementById('search').placeholder = hint;   // offline: the page's English stays
+  }
+  function setScope(value) {
+    scope = value; sessionStorage.setItem('sb_scope', value);
+    showScope(); renderLibrary();
+  }
   function renderLibrary() {
     if (!catalog) return;
-    function fold(value) { return String(value || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss'); }
-    var terms = fold(document.getElementById('search').value).split(/\s+/).filter(Boolean);
-    var found = catalog.songs.filter(function (s) { var text = fold(s[1] + ' ' + s[2]); return terms.every(function (term) { return text.includes(term); }); }).slice(0,40);
+    // The library's search rules (songbook-search.js): accents, punctuation, word order and a typo forgiven.
+    var found = SongSearch.find(catalog.songs, document.getElementById('search').value, scope).slice(0,40);
     document.getElementById('library').innerHTML = found.length ? found.map(function (s) {
       var title = {id:s[0],title:s[1],artist:s[2]};
       return songRow(title, '<button class="tiny" onclick="sendAction(\'queue\',{songId:' + esc(JSON.stringify(s[0])) + '})">' + esc(t('library.add_queue')) + '</button>' +
         '<button class="tiny" onclick="sendAction(\'load\',{songId:' + esc(JSON.stringify(s[0])) + '})" ' + (!state.canLoad ? 'disabled' : '') + '>' + esc(t('library.load_into_game')) + '</button>');
     }).join('') : '<div class="empty">' + esc(t('guest.no_songs')) + '</div>';
   }
-  document.getElementById('search').addEventListener('input', renderLibrary);
+  // ── Rating the song just sung, like a guest (state.rating: round, songId, title, artist, this phone's stars) ──
+  // Every tap is sent at once; ✕ or both questions answered closes it until the next song sung through.
+  var rating = null, stars = {liked:null, accuracy:null};
+  function showRating(card) {
+    var open = !!card && localStorage.getItem('sb_rated') !== card.round;
+    // Drawn once per round: redrawn on every poll, a star could vanish under the finger.
+    if (open && (!rating || rating.round !== card.round)) {
+      rating = card; stars = {liked:card.liked, accuracy:card.accuracy};
+      document.getElementById('rateTitle').textContent = t('guest.rate_title');
+      document.getElementById('rateLikedQ').textContent = t('guest.rate_liked');
+      document.getElementById('rateAccuracyQ').textContent = t('guest.rate_accuracy');
+      document.getElementById('rateClose').setAttribute('aria-label', t('guest.close'));
+      document.getElementById('rateSong').textContent = card.title + ' — ' + card.artist;
+      drawStars();
+    }
+    if (!open) rating = null;
+    document.getElementById('rate').hidden = !open;
+    fitRating();
+  }
+  function drawStars() {
+    [['liked','rateLiked'], ['accuracy','rateAccuracy']].forEach(function (p) {
+      document.getElementById(p[1]).innerHTML = [1,2,3,4,5].map(function (n) {
+        return '<button class="' + (stars[p[0]] >= n ? 'on' : '') + '" onclick="rate(\'' + p[0] + '\',' + n + ')" aria-label="' + esc(t('guest.rate_stars').replace('{0}', n)) + '">★</button>';
+      }).join('');
+    });
+  }
+  function fitRating() {
+    var box = document.getElementById('rate');
+    document.body.style.setProperty('--rate-h', box.hidden ? '0px' : Math.ceil(window.innerHeight - box.getBoundingClientRect().top) + 'px');
+  }
+  async function rate(part, n) {
+    if (!rating) return;
+    var card = rating, body = {songId:card.songId, client:client};
+    body[part] = n; stars[part] = n; drawStars();
+    try {
+      var r = await request('/api/rate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+      if (r.status === 401) { verifyPin(); return; }
+      if (r.status === 409) { toast(t('guest.rate_closed'), false); doneRating(card); return; }
+      if (!r.ok) { toast(t('guest.rate_failed'), false); return; }
+      if (rating === card && stars.liked && stars.accuracy) { toast(t('guest.rate_thanks'), true); doneRating(card); }
+    } catch (e) { toast(t('guest.rate_failed'), false); }
+  }
+  function doneRating(card) { localStorage.setItem('sb_rated', card.round); if (rating === card) showRating(null); }
+  function closeRating() { if (rating) doneRating(rating); }
+  window.addEventListener('resize', fitRating);
+  document.getElementById('search').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(renderLibrary, 150); });
   // Forward only: the thumb stops at the song's place; let go at least a second ahead and the song skips there.
   document.getElementById('seek').addEventListener('input', function () {
     var tm = state && state.time;
@@ -392,9 +608,9 @@
     if (target - songPos() >= 1) sendAction('seek', {value:target}); else renderTime();
   });
   setInterval(renderTime, 250);
+  document.getElementById('players').addEventListener('focusout', function () { setTimeout(renderPlayers, 0); });
   document.getElementById('lyricsHiding').addEventListener('pointerdown', function () { lyricsHeld = true; });
   ['pointerup', 'pointercancel'].forEach(function (type) { window.addEventListener(type, function () { lyricsHeld = false; }); });
-  document.getElementById('players').addEventListener('focusout', function () { setTimeout(renderPlayers, 0); });
   document.getElementById('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitPin(); });
   async function start() {
     await loadTexts();

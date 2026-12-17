@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
+use std::path::PathBuf;
 
 use serde::Serialize;
 use uk_core::game::{Difficulty, LyricsHiding};
@@ -8,7 +9,7 @@ use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
 
-use crate::{DjCommand, PhoneAudioSource};
+use crate::{DjCommand, PhoneAudio};
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
 pub trait SongbookBackend: Send + Sync + 'static {
@@ -27,16 +28,73 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// Takes back the phone's own request while the DJ has not decided. `false`: too late, or not theirs.
     fn cancel(&self, request_id: &str, client_id: &str) -> impl Future<Output = bool> + Send;
 
-    /// The song's sound for listening on the phone. `None`: no such song, or no sound to be had.
-    fn phone_audio(&self, song_id: &str) -> impl Future<Output = Option<PhoneAudioSource>> + Send;
+    /// Half a minute of a song for the phone's own speaker, made first if it is not kept yet, which may take seconds.
+    /// Dropped when the phone gives up.
+    fn preview(&self, song_id: &str) -> impl Future<Output = Preview> + Send;
+
+    /// The whole song for the phone's own speaker. Asked again for every range of it.
+    fn phone_audio(&self, song_id: &str) -> impl Future<Output = PhoneAudio> + Send;
+
+    /// A phone rates the song just sung. The stars are in range; a part left out keeps the phone's earlier ones. `false`:
+    /// that song is not open for rating (any more).
+    fn rate(
+        &self,
+        song_id: &str,
+        client_id: &str,
+        liked: Option<i32>,
+        accuracy: Option<i32>,
+    ) -> impl Future<Output = bool> + Send;
+
+    /// What all phones think of a song, for its dialog.
+    fn rating(&self, song_id: &str) -> impl Future<Output = GuestRating> + Send;
 
     /// The room's background music, which guests may switch and skip too.
     fn change_background(&self, action: BackgroundAction) -> impl Future<Output = ()> + Send;
 
-    fn dj_state(&self) -> impl Future<Output = DjState> + Send;
+    /// `client_id`: the DJ's phone rates songs too.
+    fn dj_state(&self, client_id: Option<&str>) -> impl Future<Output = DjState> + Send;
 
     /// Runs what the DJ tapped on the phone. Values are in range; whether the moment allows it is for the app to say.
     fn dj_command(&self, command: DjCommand) -> impl Future<Output = Result<(), DjRefused>> + Send;
+
+    /// Every singing session, the latest first.
+    fn sessions(&self) -> impl Future<Output = Vec<PhoneSession>> + Send;
+
+    /// `None`: there is no such session.
+    fn session_summary(&self, id: i64) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
+}
+
+/// A song's clip for a phone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Preview {
+    /// An MP3 file.
+    Ready(PathBuf),
+    /// There is nothing to play.
+    None,
+    /// Not right now: YouTube is busy or pauses, or USDB is away.
+    Later,
+}
+
+/// The song phones may rate, from a song sung through until the next one starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RatingCard {
+    /// New with each performance: a phone remembers the one it closed.
+    pub round: String,
+    pub song_id: String,
+    pub title: String,
+    pub artist: String,
+    /// This phone's stars for the song, 1–5.
+    pub liked: Option<i32>,
+    pub accuracy: Option<i32>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct GuestRating {
+    /// Phones that rated it.
+    pub count: usize,
+    /// On average, 1–5.
+    pub liked: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +157,7 @@ pub struct GuestState {
     pub mine: Vec<MyRequest>,
     /// Song ids nobody should ask for now, with a code for why; see [`RequestDesk::taken`](crate::RequestDesk::taken).
     pub taken: HashMap<String, String>,
+    pub rating: Option<RatingCard>,
     /// What the background music plays.
     pub background_track: Option<String>,
     pub background_enabled: bool,
@@ -144,7 +203,7 @@ pub struct DjSong {
     pub available: bool,
     pub blacklisted: bool,
     pub is_next: bool,
-    /// For requests.
+    /// To hear it on the phone.
     pub song_id: Option<String>,
 }
 
@@ -155,13 +214,79 @@ pub struct DjPlayer {
     pub id: i32,
     pub name: String,
     pub selected: bool,
-    /// 0–1.
+    /// How loud their voice is in the speakers. In JSON the place of the MIX knob, 0–1
+    /// ([`mix_scale`](uk_core::players::mix_scale)).
+    #[serde(rename = "mixKnob", serialize_with = "as_knob")]
     pub mix_gain: f64,
     pub muted: bool,
     /// In a duet: 0 (also for both voices) or 1. −2: none.
     pub voice: Option<i32>,
     /// What counts for them: their own, or the app-wide one.
     pub difficulty: Difficulty,
+    /// The name the DJ gave them. `None`: the phone says "Player 1" in its own language.
+    pub singer_name: Option<String>,
+}
+
+/// A singing session. Times in UTC, as RFC 3339.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneSession {
+    pub id: i64,
+    /// `None`: the day it started is shown.
+    pub name: Option<String>,
+    pub started_at: String,
+    /// `None` while it is open.
+    pub ended_at: Option<String>,
+    /// Sung in it so far.
+    pub songs: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneSingerScore {
+    pub player_id: i32,
+    /// `None`: "Player 1".
+    pub name: Option<String>,
+    /// 0–1, as on the score screen. `None`: there was nothing to score.
+    pub share: Option<f64>,
+    pub score: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneSessionSong {
+    pub title: String,
+    pub artist: String,
+    pub started_at: String,
+    pub finished: bool,
+    /// Sung at least half way: it counts for averages and the best score.
+    pub counted: bool,
+    pub sung_sec: f64,
+    pub speed: f64,
+    pub singers: Vec<PhoneSingerScore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneSessionSinger {
+    pub player_id: i32,
+    pub name: Option<String>,
+    pub songs: usize,
+    /// Shares. `None` without a song that counts.
+    pub average: Option<f64>,
+    pub best: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneSessionSummary {
+    pub session: PhoneSession,
+    /// In the order they were sung.
+    pub songs: Vec<PhoneSessionSong>,
+    pub best: Option<PhoneSingerScore>,
+    pub best_title: Option<String>,
+    pub best_artist: Option<String>,
+    pub singers: Vec<PhoneSessionSinger>,
 }
 
 /// Where the running song is, for the DJ phone's elapsed and remaining and its forward-only slider (game time). The phone
@@ -212,8 +337,15 @@ pub struct DjState {
     pub queue: Vec<DjSong>,
     pub requests: Vec<DjSong>,
     pub players: Vec<DjPlayer>,
+    /// The one that is open.
+    pub session: Option<PhoneSession>,
+    pub rating: Option<RatingCard>,
     pub background_track: Option<String>,
     pub background_enabled: bool,
+}
+
+fn as_knob<S: serde::Serializer>(gain: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_f64(uk_core::players::mix_scale::to_knob(*gain))
 }
 
 fn as_step<S: serde::Serializer>(hiding: &LyricsHiding, serializer: S) -> Result<S::Ok, S::Error> {

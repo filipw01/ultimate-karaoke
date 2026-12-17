@@ -1,29 +1,39 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use uk_app::songbook::{
-    Background, Marks, OnlineSound, PartyHost, PartyView, QueueRow, SongLibrary, SongbookNews, SongbookService,
-};
+use uk_app::history::History;
+use uk_app::ratings::Ratings;
+use uk_app::songbook::{Background, Marks, PartyHost, PartyView, QueueRow, SongLibrary, SongbookNews, SongbookService};
 use uk_core::game::Difficulty;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::{Song, SongRepository, SongSource, UsdbCatalog, UsdbCatalogEntry};
 use uk_http::reqwest::{self, StatusCode};
+use uk_media::youtube::{YouTubeResolver, YtDlpAnswer};
 use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, RequestDesk};
 use uk_store::documents::{Document, SongbookDocument, SourcesDocument};
-use uk_store::{Database, JsonSettingsStore, Library, LibraryTiming, SidecarLocator, SqliteSongRepository, SqliteUsdbCatalog};
+use uk_store::{
+    Database, JsonSettingsStore, Library, LibraryTiming, SidecarLocator, SqliteSingingHistoryStore, SqliteSongRatingStore,
+    SqliteSongRepository, SqliteUsdbCatalog,
+};
 
 pub const DISK: &str = "disk";
 pub const USDB: &str = "usdb::7";
-const CLIENT: &str = "0123456789abcdef";
+pub const CLIENT: &str = "0123456789abcdef";
 
 /// The rest of the app: a library of three songs from a folder and one from USDB, a queue and a stage without sound.
 pub struct Host {
     library: Library,
     pub party: Mutex<Party>,
+    pub ratings: Ratings,
+    pub history: History,
+    pub youtube: YouTubeResolver,
+    /// yt-dlp's error for the next lookups.
+    pub youtube_error: Arc<Mutex<Option<&'static str>>>,
 }
 
 pub struct Party {
@@ -40,6 +50,7 @@ pub struct Party {
     /// Its answer to the next commands.
     pub refuses: Option<String>,
     pub saved: usize,
+    pub rated: usize,
     last_id: u32,
 }
 
@@ -53,6 +64,7 @@ impl Party {
             muted: false,
             voice: None,
             difficulty: Difficulty::Easy,
+            singer_name: None,
         };
         let controls =
             DjState { can_load: true, speed: 1.0, players: vec![player(1, true), player(2, false)], ..DjState::default() };
@@ -67,6 +79,7 @@ impl Party {
             ran: Vec::new(),
             refuses: None,
             saved: 0,
+            rated: 0,
             last_id: 0,
         }
     }
@@ -190,10 +203,37 @@ impl PartyHost for Host {
         Some(format!("#TITLE:t\n#ARTIST:a\n#VIDEO:v=vid{usdb_id:03}mt{:03}\n#BPM:100\nE\n", mtime?))
     }
 
-    async fn youtube_sound(&self, video_id: &str) -> Option<OnlineSound> {
-        let headers = vec![("User-Agent".to_owned(), "test".to_owned())];
-        Some(OnlineSound { url: format!("https://example.org/{video_id}"), headers })
+    fn youtube(&self) -> Option<YouTubeResolver> {
+        Some(self.youtube.clone())
     }
+
+    fn ratings(&self) -> &Ratings {
+        &self.ratings
+    }
+
+    fn rated(&self) {
+        self.party(|party| party.rated += 1);
+    }
+
+    fn history(&self) -> &History {
+        &self.history
+    }
+}
+
+/// A YouTube that has one stream of sound for every video.
+fn youtube(error: Arc<Mutex<Option<&'static str>>>) -> YouTubeResolver {
+    let answer = move |arguments: &[String]| {
+        if let Some(error) = *error.lock().unwrap() {
+            return Ok(YtDlpAnswer { success: false, stdout: String::new(), stderr: format!("ERROR: {error}") });
+        }
+        let video = arguments.last().unwrap().split_once("v=").unwrap().1;
+        let stream = json!({
+            "format_id": "140", "url": format!("https://example.org/{video}"), "protocol": "https", "vcodec": "none",
+            "acodec": "mp4a", "tbr": 128.0, "http_headers": { "User-Agent": "test" },
+        });
+        Ok(YtDlpAnswer { success: true, stdout: json!({ "formats": [stream] }).to_string(), stderr: String::new() })
+    };
+    YouTubeResolver::with(Arc::new(answer), SystemTime::now)
 }
 
 /// The app with its songbook on, and one guest's phone.
@@ -206,19 +246,25 @@ pub struct App {
 }
 
 impl App {
-    pub fn new() -> Self {
-        Self::with(|_| {})
+    pub async fn started() -> Self {
+        Self::started_with(|_| {}).await
     }
 
-    pub async fn started() -> Self {
-        let app = Self::new();
+    /// `prepare`: the app's folder, before the app looks for its programs.
+    pub async fn started_with(prepare: impl FnOnce(&Path)) -> Self {
+        let app = Self::prepared(prepare, |_| {});
         app.service.songbook().start().await;
         assert_eq!(None, app.service.songbook().status().error);
         app
     }
 
     pub fn with(change: impl FnOnce(&mut SongbookDocument)) -> Self {
+        Self::prepared(|_| {}, change)
+    }
+
+    fn prepared(prepare: impl FnOnce(&Path), change: impl FnOnce(&mut SongbookDocument)) -> Self {
         let folder = TempDir::new().unwrap();
+        prepare(folder.path());
         let songs = folder.path().join("songs");
         std::fs::create_dir(&songs).unwrap();
         // An empty folder would be a drive that is not connected
@@ -231,8 +277,17 @@ impl App {
         change(&mut document);
         document.save(&settings).unwrap();
 
-        let library = library(&folder, &songs, settings.clone());
-        let host = Arc::new(Host { library, party: Mutex::new(Party::new()) });
+        let database = Arc::new(Database::open(&folder.path().join("library.db")).unwrap());
+        let library = library(&database, &songs, settings.clone());
+        let youtube_error = Arc::default();
+        let host = Arc::new(Host {
+            library,
+            party: Mutex::new(Party::new()),
+            ratings: Ratings::open(SqliteSongRatingStore::new(database.clone())).unwrap(),
+            history: History::open(SqliteSingingHistoryStore::new(database)).unwrap(),
+            youtube: youtube(Arc::clone(&youtube_error)),
+            youtube_error,
+        });
         host.go_online(true);
         let news = Arc::new(Mutex::new(Vec::new()));
         let service = SongbookService::new(
@@ -240,6 +295,7 @@ impl App {
             settings,
             SidecarLocator::in_folders([folder.path().to_owned()]),
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languages"),
+            folder.path().join("previews"),
             {
                 let news = news.clone();
                 move |one| news.lock().unwrap().push(one)
@@ -262,6 +318,11 @@ impl App {
         (response.status(), response.text().await.unwrap())
     }
 
+    /// Without the body, which may be no text.
+    pub async fn status_of(&self, path: &str) -> StatusCode {
+        self.http.get(self.url(path)).send().await.unwrap().status()
+    }
+
     pub async fn json(&self, path: &str) -> Value {
         let (status, body) = self.get(path).await;
         assert_eq!(StatusCode::OK, status, "{path}: {body}");
@@ -279,7 +340,7 @@ impl App {
         catalog["songs"].as_array().unwrap().iter().map(|song| song[1].as_str().unwrap().to_owned()).collect()
     }
 
-    async fn post(&self, path: &str, body: &Value) -> (StatusCode, Value) {
+    pub async fn post(&self, path: &str, body: &Value) -> (StatusCode, Value) {
         let response = self.http.post(self.url(path)).json(body).send().await.unwrap();
         let status = response.status();
         (status, serde_json::from_str(&response.text().await.unwrap()).unwrap_or_default())
@@ -313,9 +374,14 @@ impl App {
     }
 }
 
-fn library(folder: &TempDir, songs: &Path, settings: JsonSettingsStore) -> Library {
-    let database = Arc::new(Database::open(&folder.path().join("library.db")).unwrap());
+fn library(database: &Arc<Database>, songs: &Path, settings: JsonSettingsStore) -> Library {
+    let text = |id: &str| {
+        let file = songs.join(format!("{id}.txt"));
+        std::fs::write(&file, "#TITLE:t\n#ARTIST:a\n#PREVIEWSTART:12.5\n#BPM:100\n: 0 4 60 la\nE\n").unwrap();
+        file
+    };
     let song = |id: &str, artist: &str, title: &str| Song {
+        txt_path: Some(text(id).to_string_lossy().into_owned()),
         id: id.to_owned(),
         source_id: DISK.to_owned(),
         artist: artist.to_owned(),
@@ -326,7 +392,7 @@ fn library(folder: &TempDir, songs: &Path, settings: JsonSettingsStore) -> Libra
     let repository = SqliteSongRepository::new(database.clone());
     let all = [song("abba", "ABBA", "Waterloo"), song("queen", "Queen", "Don't Stop Me Now"), song("toto", "Toto", "Africa")];
     repository.replace_source(DISK, &all).unwrap();
-    let usdb = SqliteUsdbCatalog::new(database);
+    let usdb = SqliteUsdbCatalog::new(database.clone());
     let entry = UsdbCatalogEntry {
         song_id: 7,
         artist: "Wham!".to_owned(),

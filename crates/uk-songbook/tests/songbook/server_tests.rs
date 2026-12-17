@@ -16,7 +16,17 @@ fn asking(song_id: &str, guest: &str) -> Value {
 #[tokio::test]
 async fn an_open_party_needs_no_pin() {
     let party = Party::started().await;
-    for path in ["/", "/dj", "/phone.js", "/api/texts", "/api/verify-pin", "/api/dj/verify-pin", "/api/state", "/api/library"] {
+    for path in [
+        "/",
+        "/dj",
+        "/phone.js",
+        "/songbook-search.js",
+        "/api/texts",
+        "/api/verify-pin",
+        "/api/dj/verify-pin",
+        "/api/state",
+        "/api/library",
+    ] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
     assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/songs").await);
@@ -29,6 +39,7 @@ async fn pages_come_as_they_are() {
         ("/", "text/html; charset=utf-8", uk_songbook::pages::GUESTS),
         ("/dj", "text/html; charset=utf-8", uk_songbook::pages::DJ),
         ("/phone.js", "text/javascript; charset=utf-8", uk_songbook::pages::SCRIPT),
+        ("/songbook-search.js", "text/javascript; charset=utf-8", uk_songbook::pages::SEARCH),
     ] {
         let response = party.get(path).await;
         assert_eq!(kind, response.headers()[header::CONTENT_TYPE]);
@@ -39,19 +50,29 @@ async fn pages_come_as_they_are() {
 #[tokio::test]
 async fn the_pin_guards_everything_but_the_pages_and_their_words() {
     let party = Party::with(|document| document.pin_enabled = true).start().await;
-    for path in ["/", "/dj", "/phone.js", "/api/texts"] {
+    for path in ["/", "/dj", "/phone.js", "/songbook-search.js", "/api/texts"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
 
-    let guarded = ["/api/verify-pin", "/api/library", "/api/state", "/api/dj/verify-pin", "/api/dj/state"];
+    let guarded = [
+        "/api/verify-pin",
+        "/api/library",
+        "/api/state",
+        "/api/dj/verify-pin",
+        "/api/dj/state",
+        "/api/dj/sessions",
+        "/api/dj/sessions/3",
+    ];
     for path in guarded {
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(&format!("{path}?pin=9999")).await, "{path}");
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(&format!("{path}?pin=")).await, "{path}");
         assert_eq!(StatusCode::OK, party.status_of(&format!("{path}?v=1&pin=1234")).await, "{path}");
     }
-    assert_eq!(StatusCode::UNAUTHORIZED, party.status_of("/api/audio?id=abba").await);
-    for path in ["/api/request", "/api/cancel", "/api/background", "/api/dj/action"] {
+    for path in ["/api/audio?id=abba", "/api/preview?id=abba", "/api/rating?id=abba"] {
+        assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
+    }
+    for path in ["/api/rate", "/api/request", "/api/cancel", "/api/background", "/api/dj/action"] {
         assert_eq!(StatusCode::UNAUTHORIZED, party.sent(path, json!({ "action": "skip" })).await, "{path}");
     }
     assert!(party.app.party.lock().unwrap().background.is_empty());
@@ -172,7 +193,7 @@ async fn nonsense_is_a_bad_request() {
     assert_eq!(StatusCode::OK, party.sent("/api/request", asking("abba", &"ż".repeat(40))).await);
     assert_eq!(StatusCode::BAD_REQUEST, party.sent("/api/cancel", json!({ "id": "", "client": CLIENT })).await);
     assert_eq!(StatusCode::BAD_REQUEST, party.sent("/api/background", json!({ "action": "explode" })).await);
-    assert_eq!(StatusCode::BAD_REQUEST, party.status_of("/api/audio").await);
+    assert_eq!(StatusCode::BAD_REQUEST, party.status_of("/api/rating").await);
 }
 
 /// Another site can make a guest's browser send a form or plain text here, but not JSON.
@@ -229,7 +250,27 @@ async fn the_dj_page_switches_requests_for_good() {
 #[tokio::test]
 async fn the_djs_state_is_never_kept() {
     let party = Party::started().await;
-    assert_eq!("no-store", party.get("/api/dj/state").await.headers()[header::CACHE_CONTROL]);
+    for path in ["/api/dj/state", "/api/dj/sessions", "/api/dj/sessions/3"] {
+        assert_eq!("no-store", party.get(path).await.headers()[header::CACHE_CONTROL], "{path}");
+    }
+}
+
+#[tokio::test]
+async fn the_dj_looks_at_the_sessions() {
+    let party = Party::started().await;
+    let session = json!({ "id": 3, "name": "Birthday", "startedAt": "2026-12-17T20:00:00Z", "endedAt": null, "songs": 1 });
+    assert_eq!(json!({ "sessions": [session] }), party.json("/api/dj/sessions").await);
+    assert_eq!(session, party.json("/api/dj/sessions/3").await["session"]);
+    assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/dj/sessions/4").await);
+    assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/dj/sessions/last").await);
+}
+
+#[tokio::test]
+async fn the_mix_knob_stands_where_its_gain_is() {
+    let party = Party::started().await;
+    let player = &party.json("/api/dj/state").await["players"][0];
+    assert_eq!(uk_core::players::mix_scale::to_knob(0.5), player["mixKnob"].as_f64().unwrap());
+    assert_eq!("Anna", player["singerName"]);
 }
 
 #[tokio::test]
@@ -244,110 +285,4 @@ async fn a_restarted_app_has_another_session_and_later_versions() {
     // A phone that has kept version n of an earlier evening must not be given n again for another library.
     assert!(after["libraryVersion"].as_u64() >= before["libraryVersion"].as_u64());
     assert!(before["libraryVersion"].as_u64().unwrap() > 1_700_000_000);
-}
-
-#[cfg(unix)]
-mod listening {
-    use uk_songbook::PhoneAudioSource;
-
-    use super::*;
-
-    async fn party_with(file: &str) -> Party {
-        let party = Party::started().await;
-        let ffmpeg = party.program("ffmpeg", "ffmpeg.sh");
-        let song = party.folder.path().join(file);
-        std::fs::write(&song, []).unwrap();
-        *party.app.audio.lock().unwrap() = PhoneAudioSource::local(ffmpeg, party.folder.path(), &song);
-        party
-    }
-
-    fn arguments(party: &Party) -> Vec<String> {
-        let arguments = std::fs::read_to_string(party.folder.path().join("arguments")).unwrap();
-        arguments.split('\n').map(str::to_owned).collect()
-    }
-
-    /// Whether the fake ffmpeg still runs.
-    fn is_running(party: &Party) -> bool {
-        let pid = std::fs::read_to_string(party.folder.path().join("pid")).unwrap();
-        std::process::Command::new("kill").args(["-0", pid.trim()]).output().unwrap().status.success()
-    }
-
-    #[tokio::test]
-    async fn a_song_comes_as_mp3() {
-        let party = party_with("song.mp3").await;
-
-        let response = party.get("/api/audio?id=abba&pin=").await;
-
-        assert_eq!("audio/mpeg", response.headers()[header::CONTENT_TYPE]);
-        assert_eq!("private, no-store", response.headers()[header::CACHE_CONTROL]);
-        assert_eq!("sound", response.text().await.unwrap());
-        let arguments = arguments(&party).join(" ");
-        assert!(arguments.starts_with("-nostdin -loglevel quiet -protocol_whitelist file -threads 1 -i /"), "{arguments}");
-        assert!(
-            arguments.trim_end().ends_with("song.mp3 -map 0:a:0 -map_metadata -1 -ac 2 -c:a libmp3lame -b:a 128k -f mp3 pipe:1")
-        );
-    }
-
-    #[tokio::test]
-    async fn online_songs_are_asked_for_with_their_headers() {
-        let party = party_with("song.mp3").await;
-        let headers = [("User-Agent", "x"), ("Referer", "y")].map(|(name, value)| (name.to_owned(), value.to_owned()));
-        let source = PhoneAudioSource::online(party.folder.path().join("ffmpeg"), "https://example.org/a", headers);
-        *party.app.audio.lock().unwrap() = Some(source);
-
-        assert_eq!("sound", party.get("/api/audio?id=abba").await.text().await.unwrap());
-
-        let arguments = arguments(&party);
-        assert!(arguments.contains(&"https,http,tls,tcp".to_owned()));
-        assert!(arguments.join("\n").contains("-headers\nUser-Agent: x\r\nReferer: y\r\n"), "{arguments:?}");
-    }
-
-    #[tokio::test]
-    async fn no_sound_is_not_found() {
-        let party = Party::started().await;
-        assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/audio?id=abba").await);
-        assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/audio?id=nothing").await);
-    }
-
-    #[tokio::test]
-    async fn ffmpeg_ends_when_the_phone_goes_away() {
-        let party = party_with("endless.mp3").await;
-        let mut response = party.get("/api/audio?id=abba").await;
-        assert_eq!("sound", response.chunk().await.unwrap().unwrap());
-        assert!(is_running(&party));
-
-        drop(response);
-
-        party.until("ffmpeg has ended", || !is_running(&party)).await;
-    }
-
-    #[tokio::test]
-    async fn stopping_the_songbook_ends_what_phones_listen_to() {
-        let party = party_with("endless.mp3").await;
-        let mut response = party.get("/api/audio?id=abba").await;
-        response.chunk().await.unwrap();
-
-        let started = std::time::Instant::now();
-        party.songbook.stop().await;
-
-        assert!(started.elapsed().as_secs() < 3, "it does not wait for the end of the song");
-        party.until("ffmpeg has ended", || !is_running(&party)).await;
-    }
-
-    #[tokio::test]
-    async fn a_ninth_listener_waits_for_a_free_place() {
-        let party = party_with("endless.mp3").await;
-        let mut listening = Vec::new();
-        for _ in 0..8 {
-            listening.push(party.get("/api/audio?id=abba").await);
-        }
-        let ninth = party.get("/api/audio?id=abba");
-        tokio::pin!(ninth);
-        let waited = tokio::time::timeout(std::time::Duration::from_millis(200), &mut ninth).await;
-        assert!(waited.is_err());
-
-        listening.pop();
-
-        assert_eq!(StatusCode::OK, ninth.await.status());
-    }
 }

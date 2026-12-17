@@ -6,4 +6,6 @@
 mod app;
 mod dj_tests;
 mod guest_tests;
+#[cfg(unix)]
+mod phone_sounds_tests;
 mod service_tests;

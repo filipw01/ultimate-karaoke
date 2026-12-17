@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
-use tokio::sync::Semaphore;
 use tokio_util::task::AbortOnDropHandle;
 use uk_core::localization::text;
 use uk_core::songbook::best_address;
@@ -13,10 +12,9 @@ use uk_store::{JsonSettingsStore, SidecarLocator};
 
 use crate::catalog::CatalogCache;
 use crate::server::Server;
+use crate::song_streams::SongStreams;
 use crate::{PhoneTexts, SongbookBackend, Tunnel, TunnelError, local_addresses};
 
-/// Phones that listen at the same time.
-const LISTENERS: usize = 8;
 const LINK_RETRIES: usize = 3;
 
 /// Called on whichever thread changed something, never while the songbook is locked.
@@ -85,7 +83,7 @@ pub(crate) struct Shared<B> {
     pub texts: PhoneTexts,
     pub session: String,
     pub catalog: CatalogCache,
-    pub audio_slots: Arc<Semaphore>,
+    pub songs: SongStreams,
     settings: JsonSettingsStore,
     sidecars: SidecarLocator,
     on_event: OnSongbookEvent,
@@ -116,7 +114,7 @@ impl<B: SongbookBackend> Songbook<B> {
             texts,
             session: format!("{:016x}", getrandom::u64().unwrap_or_default()),
             catalog: CatalogCache::default(),
-            audio_slots: Arc::new(Semaphore::new(LISTENERS)),
+            songs: SongStreams::default(),
             settings,
             sidecars,
             on_event,

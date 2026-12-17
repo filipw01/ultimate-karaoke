@@ -24,7 +24,7 @@ pub struct Party {
     pub events: Arc<Mutex<Vec<SongbookEvent>>>,
     pub settings: JsonSettingsStore,
     pub folder: TempDir,
-    http: reqwest::Client,
+    pub http: reqwest::Client,
 }
 
 impl Party {

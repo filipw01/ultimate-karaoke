@@ -7,16 +7,18 @@ use uk_songbook::{DjCommand, DjRefused, DjSong, DjState};
 use super::backend::Backend;
 use super::host::{PartyHost, SongLibrary};
 
-pub fn state<H: PartyHost>(backend: &Backend<H>) -> DjState {
+pub fn state<H: PartyHost>(backend: &Backend<H>, client_id: Option<&str>) -> DjState {
     let (host, library) = (&backend.host, backend.host.library());
     let (songs, marks, background) = (backend.offer.songs(library), host.marks(), host.background());
     let (controls, blacklisted) = (host.controls(), &marks.blacklisted);
+    let (rating, session) = (backend.rating_card(client_id), host.history().open_on_phone());
     let row = |id: String, song: &Song, guest: Option<String>| DjSong {
         id,
         title: song.title.clone(),
         artist: song.artist.clone(),
         guest,
         available: library.is_available(&song.source_id),
+        song_id: Some(song.id.clone()),
         ..DjSong::default()
     };
     host.look(|party| {
@@ -30,11 +32,13 @@ pub fn state<H: PartyHost>(backend: &Backend<H>) -> DjState {
         });
         let requests = party.desk.waiting().into_iter().filter_map(|request| {
             let song = songs.find(&request.song_id)?;
-            Some(DjSong { song_id: Some(request.song_id), ..row(request.id, song, Some(request.guest)) })
+            Some(row(request.id, song, Some(request.guest)))
         });
         DjState {
             queue: queue.collect(),
             requests: requests.collect(),
+            rating,
+            session,
             background_track: background.track,
             background_enabled: background.enabled,
             ..controls
@@ -126,6 +130,11 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: DjCommand) -> Result<
         DjCommand::CancelLoad => allow(now.can_cancel_load, "player.cancel_loading", "Stop loading")?,
         DjCommand::Home => allow(now.can_home, "game_player.status_ready", "Ready")?,
         DjCommand::Preview => allow(now.can_preview, "game_player.show_get_ready_screen", "Show the get-ready screen")?,
+        // While one is open the app starts no other.
+        DjCommand::StartSession { .. } | DjCommand::SetSingerName { .. } => {}
+        DjCommand::EndSession => {
+            allow(backend.host.history().open_session().is_some(), "session.no_session", "No singing session is running.")?;
+        }
     }
     Ok(Some(command))
 }

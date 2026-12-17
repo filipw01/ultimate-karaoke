@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use uk_core::game::{Difficulty, DuetChoice, LyricsHiding};
 use uk_core::localization::text;
+use uk_core::players::mix_scale;
 
 use crate::DjRefused;
 
@@ -21,6 +22,7 @@ pub struct DjAction {
     pub voice1_player_ids: Option<Vec<i32>>,
     pub voice2_player_ids: Option<Vec<i32>>,
     pub difficulty: Option<String>,
+    pub name: Option<String>,
 }
 
 impl DjAction {
@@ -81,6 +83,7 @@ pub enum DjCommand {
     SetGameGain(f64),
     SetVocalsGain(f64),
     SetInstrumentalGain(f64),
+    /// The gain, made from the place of the phone's MIX knob.
     SetMicGain {
         player_id: i32,
         gain: f64,
@@ -105,6 +108,16 @@ pub enum DjCommand {
     CancelLoad,
     Home,
     Preview,
+    /// The name as typed; blank: the day is shown.
+    StartSession {
+        name: String,
+    },
+    EndSession,
+    /// Who sings as this player. As typed; blank: "Player 1" again.
+    SetSingerName {
+        player_id: i32,
+        name: String,
+    },
 }
 
 impl TryFrom<DjAction> for DjCommand {
@@ -148,11 +161,11 @@ impl TryFrom<DjAction> for DjCommand {
             "gain" => Self::SetGameGain(gain("game_player.song_knob", "Song knob")?),
             "vocals-gain" => Self::SetVocalsGain(gain("dj.vocals", "Vocals")?),
             "instrumental-gain" => Self::SetInstrumentalGain(gain("dj.instrumental", "Instrumental")?),
-            "mic-gain" => {
+            "mic-mix" => {
                 let refused = || refused("game_player.mix_knob", "Mix knob");
                 Self::SetMicGain {
                     player_id: sent.player_id.ok_or_else(refused)?,
-                    gain: gain("game_player.mix_knob", "Mix knob")?,
+                    gain: mix_scale::to_gain(gain("game_player.mix_knob", "Mix knob")?),
                 }
             }
             "mic-mute" => {
@@ -186,6 +199,12 @@ impl TryFrom<DjAction> for DjCommand {
             "cancel-load" => Self::CancelLoad,
             "home" => Self::Home,
             "preview" => Self::Preview,
+            "session-start" => Self::StartSession { name: sent.name.unwrap_or_default() },
+            "session-end" => Self::EndSession,
+            "singer-name" => Self::SetSingerName {
+                player_id: sent.player_id.filter(|id| (1..=MAX_PLAYERS as i32).contains(id)).ok_or_else(not_understood)?,
+                name: sent.name.unwrap_or_default(),
+            },
             _ => return Err(not_understood()),
         })
     }

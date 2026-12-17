@@ -6,8 +6,12 @@ use std::sync::Arc;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
+use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{BackgroundAction, DjCommand, DjRefused, DjState, RequestDesk};
 use uk_store::Library;
+
+use crate::history::History;
+use crate::ratings::Ratings;
 
 /// The songs and where they are from.
 pub trait SongLibrary: Send + Sync + 'static {
@@ -72,14 +76,24 @@ pub trait PartyHost: Send + Sync + 'static {
 
     fn change_background(&self, _action: BackgroundAction) {}
 
-    /// The text of a USDB song, which names its video.
+    /// What phones think of the songs, and the one they may rate now.
+    fn ratings(&self) -> &Ratings;
+
+    /// A phone has rated a song: the library shows other stars.
+    fn rated(&self) {}
+
+    /// The singing sessions, for the DJ's phone.
+    fn history(&self) -> &History;
+
+    /// The text of a USDB song, which names its video. `None`: not right now.
     fn usdb_text(&self, _usdb_id: i32, _mtime: Option<i64>) -> impl Future<Output = Option<String>> + Send {
         async { None }
     }
 
-    /// The best sound of a YouTube video.
-    fn youtube_sound(&self, _video_id: &str) -> impl Future<Output = Option<OnlineSound>> + Send {
-        async { None }
+    /// The one the songs on stage are looked up with, so that a video is looked up once for all. `None`: YouTube songs do
+    /// not play.
+    fn youtube(&self) -> Option<YouTubeResolver> {
+        None
     }
 }
 
@@ -127,10 +141,4 @@ pub struct Background {
     /// What it plays.
     pub track: Option<String>,
     pub enabled: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OnlineSound {
-    pub url: String,
-    pub headers: Vec<(String, String)>,
 }

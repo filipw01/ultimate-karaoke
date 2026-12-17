@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use uk_http::reqwest::StatusCode;
-use uk_songbook::pages;
+use uk_songbook::{ClipInput, PhoneAudio, PhoneTrack, Preview, pages};
 
 use crate::fake_app::song;
 use crate::party::{CLIENT, Party};
@@ -28,9 +28,20 @@ fn missing(fields: BTreeSet<String>, answer: &Value) -> Vec<String> {
     fields.into_iter().filter(|field| !answer.contains_key(field)).collect()
 }
 
-/// A party with something in every list.
+/// A party with something in every list, and the sound of "abba".
 async fn busy_party() -> Party {
     let party = Party::started().await;
+    let file = party.folder.path().join("abba.mp3");
+    std::fs::write(&file, "sound").unwrap();
+    party.app.previews.lock().unwrap().insert("abba".to_owned(), Preview::Ready(file.clone()));
+    *party.app.audio.lock().unwrap() = PhoneAudio::Track(PhoneTrack {
+        ffmpeg: "ffmpeg".into(),
+        inputs: vec![ClipInput::File(file)],
+        duration_sec: 1.0,
+        tag: "\"1\"".to_owned(),
+        direct_type: Some("audio/mpeg"),
+        on_no_sound: None,
+    });
     party.app.party.lock().unwrap().queue.add(song("toto", "Toto", "Africa"));
     let asked = json!({ "songId": "abba", "guest": "Anna", "client": CLIENT });
     assert_eq!(StatusCode::OK, party.sent("/api/request", asked).await);
@@ -39,7 +50,7 @@ async fn busy_party() -> Party {
 
 /// The addresses a page asks for, and whether it sends something there.
 fn calls(page: &str) -> BTreeSet<(String, bool)> {
-    let call = Regex::new(r#"(?:(?:fetch|api|request)\(|player\.src = |src=|href=)['"](/[a-z./-]*)"#).unwrap();
+    let call = Regex::new(r#"(?:(?:fetch|api|request)\(|url = |src=|href=)['"](/[a-z./-]*)"#).unwrap();
     let calls = call.captures_iter(page).map(|found| {
         let statement = &page[found.get(0).unwrap().start()..];
         let statement = &statement[..statement.find(';').unwrap_or(statement.len())];
@@ -58,7 +69,11 @@ async fn every_address_the_pages_ask_for_is_there() {
 
     for (path, is_post) in &asked {
         // 400: it wants to know more. 404 and 405 would say there is nothing like it.
-        let status = if *is_post { party.sent(path, json!({})).await } else { party.status_of(path).await };
+        let status = match path.as_str() {
+            _ if *is_post => party.sent(path, json!({})).await,
+            "/api/dj/sessions/" => party.status_of("/api/dj/sessions/3").await,
+            path => party.status_of(&format!("{path}?id=abba")).await,
+        };
         let is_there = status.is_success() || status == StatusCode::BAD_REQUEST || path == "/api/dj/action";
         assert!(is_there, "{path} {status}");
     }
@@ -69,15 +84,21 @@ async fn every_address_the_pages_ask_for_is_there() {
         "+/api/background",
         "+/api/cancel",
         "+/api/dj/action",
+        "/api/dj/sessions",
+        "/api/dj/sessions/",
         "/api/dj/state",
         "/api/dj/verify-pin",
         "/api/library",
+        "/api/preview",
+        "+/api/rate",
+        "/api/rating",
         "+/api/request",
         "/api/state",
         "/api/texts",
         "/api/verify-pin",
         "/dj",
         "/phone.js",
+        "/songbook-search.js",
     ];
     assert_eq!(expected, shown[..]);
 }
@@ -103,14 +124,48 @@ async fn the_djs_phone_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::DJ), &state));
     let background = part(pages::SCRIPT, "function showBackground", "async function");
     assert_eq!(Vec::<String>::new(), missing(all(r"\bs\.(\w+)", background), &state));
-    assert_eq!(Vec::<String>::new(), missing(all(r"\bp\.(\w+)", pages::DJ), &state["players"][0]));
-    let songs = all(r"\b(?:s|song|next)\.([a-z]\w*)", pages::DJ);
+    // The sessions have their own "s" and "p".
+    let sessions = part(pages::DJ, "function renderSession()", "function songRow(");
+    let page = pages::DJ.replace(sessions, "");
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bp\.(\w+)", &page), &state["players"][0]));
+    let songs = all(r"\b(?:s|song|next)\.([a-z]\w*)", &page);
+    let songs = songs.into_iter().filter(|field| !["name", "startedAt", "playerId"].contains(&field.as_str()));
+    let songs: BTreeSet<String> = songs.collect();
     assert_eq!(Vec::<String>::new(), missing(songs.clone(), &state["queue"][0]));
     assert_eq!(Vec::<String>::new(), missing(songs, &state["requests"][0]));
     // Values the page compares with.
     assert!(pages::DJ.contains(&format!("{}:", state["playback"].as_str().unwrap())), "{}", state["playback"]);
     assert!(pages::DJ.contains(&format!("'{}'", state["players"][0]["difficulty"].as_str().unwrap())));
     assert!(state["lyricsHiding"].as_u64().unwrap() <= 5 && pages::DJ.contains(r#"min="0" max="5" step="1""#));
+}
+
+#[tokio::test]
+async fn the_djs_phone_gets_every_field_of_a_session() {
+    let party = busy_party().await;
+    let page = part(pages::DJ, "function renderSession()", "function songRow(");
+    let session = party.json("/api/dj/sessions").await["sessions"][0].clone();
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bs\.([a-z]\w*)", page), &session));
+
+    let summary = party.json("/api/dj/sessions/3").await;
+    let page = part(page, "async function showSummary", "function closeSummary");
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bd\.(\w+)", page), &summary));
+    let (singers, songs) = page.split_once("session.summary_songs").unwrap();
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bp\.(\w+)", singers), &summary["singers"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bp\.(\w+)", songs), &summary["songs"][0]));
+    for score in [&summary["songs"][0]["singers"][0], &summary["best"]] {
+        let read = ["share", "name", "playerId"].map(str::to_owned).into();
+        assert_eq!(Vec::<String>::new(), missing(read, score));
+    }
+}
+
+#[tokio::test]
+async fn both_pages_get_every_field_of_the_song_to_rate() {
+    let party = busy_party().await;
+    for (page, path) in [(pages::GUESTS, "/api/state"), (pages::DJ, "/api/dj/state")] {
+        let card = party.json(path).await["rating"].clone();
+        let read = part(page, "function showRating(card)", "function closeRating()");
+        assert_eq!(Vec::<String>::new(), missing(all(r"\bcard\.(\w+)", read), &card), "{path}");
+    }
 }
 
 #[tokio::test]
@@ -153,6 +208,7 @@ async fn every_command_of_the_dj_page_is_understood() {
                 "value" if action == "lyrics-hiding" => json!(3),
                 "value" => json!(0.5),
                 "difficulty" => json!("Easy"),
+                "name" => json!("Anna"),
                 "muted" | "open" | "enabled" | "confirmBlacklisted" => json!(true),
                 other => panic!("{action} sends {other}, which is new"),
             };
@@ -162,7 +218,7 @@ async fn every_command_of_the_dj_page_is_understood() {
     }
 
     let names: BTreeSet<&str> = commands.iter().map(|(action, _)| action.as_str()).collect();
-    assert_eq!(33, names.len(), "{names:?}");
+    assert_eq!(36, names.len(), "{names:?}");
     // All but the switch for requests, which the songbook keeps itself.
     assert_eq!(commands.len() - 1, party.app.commands().len());
 }
@@ -202,7 +258,7 @@ async fn every_text_of_the_pages_is_there() {
     keys.extend(all(r":'(\w+)'", statuses).into_iter().map(|key| format!("game_player.{key}")));
     let status = ["waiting", "queue", "upnext", "onstage_now", "sung", "declined", "requested", "onstage"];
     keys.extend(status.map(|code| format!("status_{code}")));
-    let refusal = ["onstage", "queued", "mine", "requested_by", "limit", "closed"];
+    let refusal = ["onstage", "queued", "mine", "requested_by", "closed"];
     keys.extend(refusal.map(|code| format!("refusal_{code}")));
 
     let missing: Vec<&String> = keys.iter().filter(|key| !texts.contains_key(*key)).collect();

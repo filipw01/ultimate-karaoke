@@ -4,13 +4,18 @@ mod fake_app;
 // Some of it is for the tests with programs, which are scripts.
 #[cfg_attr(not(unix), allow(dead_code))]
 mod party;
+mod sounds;
 
 mod addresses_tests;
+mod audio_endpoint_tests;
 mod cloudflare_tunnel_tests;
 mod dj_command_tests;
 mod pages_tests;
-mod phone_audio_source_tests;
 mod phone_texts_tests;
+mod phone_track_tests;
+mod preview_clips_tests;
+mod preview_endpoint_tests;
+mod rating_tests;
 mod request_desk_tests;
 mod server_tests;
 mod songbook_tests;

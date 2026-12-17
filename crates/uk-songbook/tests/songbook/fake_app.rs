@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -8,16 +9,23 @@ use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, PhoneAudioSource, RequestDesk, SongbookBackend,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState,
+    LibraryVersion, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
+    Preview, RatingCard, RequestDesk, SongbookBackend,
 };
+
+pub type Rated = (String, String, Option<i32>, Option<i32>);
 
 /// An app with a library, a queue and requests, that plays nothing.
 pub struct FakeApp {
     pub songs: Vec<Song>,
     pub version: LibraryVersion,
     pub party: Mutex<Party>,
-    pub audio: Mutex<Option<PhoneAudioSource>>,
+    /// Of every song.
+    pub audio: Mutex<PhoneAudio>,
+    pub previews: Mutex<HashMap<String, Preview>>,
+    /// Song, phone, and the stars for both questions. "abba" is open for rating.
+    pub rated: Mutex<Vec<Rated>>,
     pub catalogs_built: AtomicUsize,
 }
 
@@ -58,7 +66,9 @@ impl FakeApp {
             songs: vec![queen, duet, song("abba", "ABBA", "Waterloo"), song("toto", "Toto", "Africa")],
             version: LibraryVersion::new(),
             party: Mutex::default(),
-            audio: Mutex::default(),
+            audio: Mutex::new(PhoneAudio::None),
+            previews: Mutex::default(),
+            rated: Mutex::default(),
             catalogs_built: AtomicUsize::new(0),
         }
     }
@@ -96,6 +106,7 @@ impl SongbookBackend for FakeApp {
             song_count: self.songs.len(),
             mine: client_id.map(|id| desk.mine(id, view, |song| self.find(song))).unwrap_or_default(),
             taken: desk.taken(view),
+            rating: Some(card()),
             background_track: Some("Chill – Waves".to_owned()),
             background_enabled: true,
         })
@@ -112,16 +123,31 @@ impl SongbookBackend for FakeApp {
         self.party.lock().unwrap().desk.cancel(request_id, client_id)
     }
 
-    async fn phone_audio(&self, song_id: &str) -> Option<PhoneAudioSource> {
-        self.find(song_id)?;
+    async fn preview(&self, song_id: &str) -> Preview {
+        self.previews.lock().unwrap().get(song_id).cloned().unwrap_or(Preview::None)
+    }
+
+    async fn phone_audio(&self, _song_id: &str) -> PhoneAudio {
         self.audio.lock().unwrap().clone()
+    }
+
+    async fn rate(&self, song_id: &str, client_id: &str, liked: Option<i32>, accuracy: Option<i32>) -> bool {
+        let is_open = song_id == "abba";
+        if is_open {
+            self.rated.lock().unwrap().push((song_id.to_owned(), client_id.to_owned(), liked, accuracy));
+        }
+        is_open
+    }
+
+    async fn rating(&self, song_id: &str) -> GuestRating {
+        if song_id == "abba" { GuestRating { count: 3, liked: Some(4.25) } } else { GuestRating::default() }
     }
 
     async fn change_background(&self, action: BackgroundAction) {
         self.party.lock().unwrap().background.push(action);
     }
 
-    async fn dj_state(&self) -> DjState {
+    async fn dj_state(&self, _client_id: Option<&str>) -> DjState {
         let party = self.party.lock().unwrap();
         let row = |id: &str, song: &Song| DjSong {
             id: id.to_owned(),
@@ -151,7 +177,10 @@ impl SongbookBackend for FakeApp {
                 muted: false,
                 voice: Some(-2),
                 difficulty: Difficulty::Easy,
+                singer_name: Some("Anna".to_owned()),
             }],
+            session: Some(session()),
+            rating: Some(card()),
             ..DjState::default()
         }
     }
@@ -165,4 +194,45 @@ impl SongbookBackend for FakeApp {
         party.commands.push(command);
         Ok(())
     }
+
+    async fn sessions(&self) -> Vec<PhoneSession> {
+        vec![session()]
+    }
+
+    async fn session_summary(&self, id: i64) -> Option<PhoneSessionSummary> {
+        let score = || PhoneSingerScore { player_id: 1, name: Some("Anna".to_owned()), share: Some(0.75), score: 7500 };
+        (id == session().id).then(|| PhoneSessionSummary {
+            session: session(),
+            songs: vec![PhoneSessionSong {
+                title: "Waterloo".to_owned(),
+                artist: "ABBA".to_owned(),
+                started_at: "2026-12-17T20:05:00Z".to_owned(),
+                finished: true,
+                counted: true,
+                sung_sec: 160.0,
+                speed: 1.0,
+                singers: vec![score()],
+            }],
+            best: Some(score()),
+            best_title: Some("Waterloo".to_owned()),
+            best_artist: Some("ABBA".to_owned()),
+            singers: vec![PhoneSessionSinger {
+                player_id: 1,
+                name: Some("Anna".to_owned()),
+                songs: 1,
+                average: Some(0.75),
+                best: Some(0.75),
+            }],
+        })
+    }
+}
+
+fn card() -> RatingCard {
+    let [song_id, title, artist] = ["abba", "Waterloo", "ABBA"].map(str::to_owned);
+    RatingCard { round: "1".to_owned(), song_id, title, artist, liked: Some(4), accuracy: None }
+}
+
+fn session() -> PhoneSession {
+    let started_at = "2026-12-17T20:00:00Z".to_owned();
+    PhoneSession { id: 3, name: Some("Birthday".to_owned()), started_at, ended_at: None, songs: 1 }
 }

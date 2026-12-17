@@ -6,6 +6,7 @@ use std::path::Path;
 use regex::Regex;
 use serde_json::{Value, json};
 use uk_core::game::{Difficulty, DuetChoice, LyricsHiding};
+use uk_core::players::mix_scale;
 use uk_songbook::{DjAction, DjCommand, DjRefused};
 
 use crate::party::languages;
@@ -27,6 +28,21 @@ fn values_are_taken_in_their_range() {
         Ok(DjCommand::SetDifficulty { player_id: 2, difficulty: Difficulty::Hard }),
         parse(json!({ "action": "difficulty", "playerId": 2, "difficulty": "Hard" }))
     );
+    assert_eq!(
+        Ok(DjCommand::SetMicGain { player_id: 2, gain: mix_scale::to_gain(0.4) }),
+        parse(json!({ "action": "mic-mix", "playerId": 2, "value": 0.4 }))
+    );
+    let name = |name: &str| name.to_owned();
+    assert_eq!(
+        Ok(DjCommand::StartSession { name: name(" Birthday ") }),
+        parse(json!({ "action": "session-start", "name": " Birthday " }))
+    );
+    assert_eq!(Ok(DjCommand::StartSession { name: name("") }), parse(json!({ "action": "session-start" })));
+    assert_eq!(Ok(DjCommand::EndSession), parse(json!({ "action": "session-end" })));
+    assert_eq!(
+        Ok(DjCommand::SetSingerName { player_id: 4, name: name("Anna") }),
+        parse(json!({ "action": "singer-name", "playerId": 4, "name": "Anna" }))
+    );
     assert_eq!(Ok(DjCommand::SkipTo(61.5)), parse(json!({ "action": "seek", "value": 61.5 })));
     assert_eq!(Ok(DjCommand::SetPlayers(vec![])), parse(json!({ "action": "players", "playerIds": [] })));
     assert_eq!(Ok(DjCommand::LoadNext { confirm_blacklisted: false }), parse(json!({ "action": " Load-Next " })));
@@ -46,7 +62,10 @@ fn values_are_taken_in_their_range() {
         json!({ "action": "difficulty", "playerId": 1, "difficulty": "Brutal" }),
         json!({ "action": "difficulty", "difficulty": "Easy" }),
         json!({ "action": "seek" }),
-        json!({ "action": "mic-gain", "value": 0.5 }),
+        json!({ "action": "mic-mix", "value": 0.5 }),
+        json!({ "action": "mic-mix", "playerId": 1, "value": 1.1 }),
+        json!({ "action": "singer-name", "name": "Anna" }),
+        json!({ "action": "singer-name", "playerId": 5, "name": "Anna" }),
         json!({ "action": "mic-mute", "playerId": 1 }),
         json!({ "action": "players", "playerIds": [1, 2, 3, 4, 5] }),
         json!({ "action": "accept-request" }),

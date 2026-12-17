@@ -24,6 +24,7 @@ async fn the_phone_shows_the_queue_and_the_requests() {
     assert_eq!(2, queue.len());
     assert_eq!(("1", "Waterloo", "Anna"), text3(&queue[0], ["id", "title", "guest"]));
     assert_eq!((true, true, true), flags(&queue[0]));
+    assert_eq!("abba", queue[0]["songId"], "to hear it on the phone");
     assert!(queue[1]["guest"].is_null());
     assert_eq!((false, false, false), flags(&queue[1]), "USDB is offline");
     let requests = rows(&app, "requests").await;
@@ -171,9 +172,9 @@ async fn knobs_that_do_nothing_now_say_so() {
     app.dj(instrumental).await.unwrap();
     assert_eq!(Err("Speed Round controls the speed.".to_owned()), app.dj(speed).await);
 
-    app.dj(json!({ "action": "mic-gain", "playerId": 2, "value": 0.5 })).await.unwrap();
+    app.dj(json!({ "action": "mic-mix", "playerId": 2, "value": 0.5 })).await.unwrap();
     app.dj(json!({ "action": "mic-mute", "playerId": 2, "muted": true })).await.unwrap();
-    assert!(app.dj(json!({ "action": "mic-gain", "playerId": 3, "value": 0.5 })).await.is_err());
+    assert!(app.dj(json!({ "action": "mic-mix", "playerId": 3, "value": 0.5 })).await.is_err());
     assert!(app.dj(json!({ "action": "mic-mute", "playerId": 3, "muted": true })).await.is_err());
 }
 
@@ -225,4 +226,37 @@ async fn whoever_sings_is_fixed_while_they_sing() {
         let refused = app.dj(action).await.unwrap_err();
         assert!(refused.starts_with("The players changed"), "{refused}");
     }
+}
+
+#[tokio::test]
+async fn the_phone_starts_and_ends_sessions_and_reads_their_summaries() {
+    let app = App::started().await;
+    let end = || app.dj(json!({ "action": "session-end" }));
+    assert_eq!(Err("No singing session is running.".to_owned()), end().await);
+    assert!(app.json("/api/dj/state").await["session"].is_null());
+
+    app.host.history.start_session("Birthday").unwrap();
+    let session = app.json("/api/dj/state").await["session"].clone();
+    assert_eq!((&json!("Birthday"), &json!(0), &json!(null)), (&session["name"], &session["songs"], &session["endedAt"]));
+    end().await.unwrap();
+    app.dj(json!({ "action": "session-start", "name": "Another" })).await.unwrap();
+    app.dj(json!({ "action": "singer-name", "playerId": 2, "name": "Ola" })).await.unwrap();
+    let name = |name: &str| name.to_owned();
+    let ran = [
+        DjCommand::EndSession,
+        DjCommand::StartSession { name: name("Another") },
+        DjCommand::SetSingerName { player_id: 2, name: name("Ola") },
+    ];
+    assert_eq!(ran, app.host.ran()[..]);
+
+    app.host.history.end_session().unwrap();
+    app.host.history.start_session("").unwrap();
+    let sessions = app.json("/api/dj/sessions").await["sessions"].clone();
+    let names: Vec<&Value> = sessions.as_array().unwrap().iter().map(|session| &session["name"]).collect();
+    assert_eq!([&json!(null), &json!("Birthday")], names[..], "the latest first");
+    let summary = app.json(&format!("/api/dj/sessions/{}", session["id"])).await;
+    assert_eq!(
+        (&json!("Birthday"), &json!([]), &json!(null)),
+        (&summary["session"]["name"], &summary["songs"], &summary["best"])
+    );
 }

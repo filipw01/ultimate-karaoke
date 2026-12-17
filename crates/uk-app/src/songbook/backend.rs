@@ -1,18 +1,18 @@
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::Utc;
 use uk_core::localization::text;
-use uk_core::songbook::{NewRequest, SongbookCatalog};
+use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
-use uk_core::songs::ultrastar_parser::parse_header;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GuestRefusal, GuestSong, GuestState, PhoneAudioSource, SongbookBackend,
+    BackgroundAction, DjCommand, DjRefused, DjState, GuestRating, GuestRefusal, GuestSong, GuestState, PhoneAudio, PhoneSession,
+    PhoneSessionSummary, Preview, RatingCard, SongbookBackend,
 };
-use uk_store::SidecarLocator;
 
 use super::host::{PartyHost, SongLibrary};
 use super::offer::Offer;
+use super::phone_sounds::PhoneSounds;
 use super::{OnNews, SongbookNews, dj};
 use crate::Notice;
 
@@ -23,13 +23,14 @@ const SHOWN: usize = 5;
 pub struct Backend<H> {
     pub(super) host: Arc<H>,
     pub(super) offer: Offer,
-    sidecars: SidecarLocator,
+    pub(super) sounds: Arc<PhoneSounds<H>>,
     on_news: OnNews,
 }
 
 impl<H: PartyHost> Backend<H> {
-    pub(super) fn new(host: Arc<H>, sidecars: SidecarLocator, on_news: OnNews) -> Self {
-        Self { offer: Offer::new(&host.marks()), host, sidecars, on_news }
+    pub(super) fn new(host: Arc<H>, ffmpeg: Option<PathBuf>, previews: PathBuf, on_news: OnNews) -> Self {
+        let sounds = Arc::new(PhoneSounds::new(host.clone(), ffmpeg, previews));
+        Self { offer: Offer::new(&host.marks()), host, sounds, on_news }
     }
 
     pub(super) fn playable(&self, song_id: &str) -> Option<Song> {
@@ -40,19 +41,19 @@ impl<H: PartyHost> Backend<H> {
         GuestSong::new(song, self.host.library().source_label(&song.source_id))
     }
 
-    /// The sound of the file, or else of the video.
-    fn file_of(&self, song: &Song, ffmpeg: &Path) -> Option<PhoneAudioSource> {
-        let folder = self.host.library().source_folder(&song.source_id).filter(|_| song.usdb_id.is_none())?;
-        let files = [&song.audio_path, &song.video_path].into_iter().flatten();
-        files.filter_map(|file| PhoneAudioSource::local(ffmpeg, &folder, Path::new(file))).next()
-    }
-
-    async fn video_of(&self, song: &Song) -> Option<String> {
-        let known = song.youtube_id.clone().filter(|id| !id.trim().is_empty());
-        match song.usdb_id {
-            Some(usdb_id) if known.is_none() => parse_header(&self.host.usdb_text(usdb_id, song.usdb_mtime).await?).youtube_id,
-            _ => known,
-        }
+    /// The song phones may rate, with this one's earlier stars.
+    pub(super) fn rating_card(&self, client_id: Option<&str>) -> Option<RatingCard> {
+        let ratings = self.host.ratings();
+        let RatingRound { id, song } = ratings.round()?;
+        let mine = client_id.and_then(|client| ratings.of(&song.id, client));
+        Some(RatingCard {
+            round: id,
+            liked: mine.as_ref().and_then(|mine| mine.liked),
+            accuracy: mine.and_then(|mine| mine.accuracy),
+            song_id: song.id,
+            title: song.title,
+            artist: song.artist,
+        })
     }
 }
 
@@ -67,7 +68,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     async fn guest_state(&self, client_id: Option<&str>) -> GuestState {
         let songs = self.offer.songs(self.host.library());
-        let background = self.host.background();
+        let (background, rating) = (self.host.background(), self.rating_card(client_id));
         self.host.look(|party| {
             party.viewed(|view| GuestState {
                 // From the countdown until it is over
@@ -76,6 +77,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
                 song_count: songs.len(),
                 mine: client_id.map(|id| party.desk.mine(id, view, |id| songs.find(id).cloned())).unwrap_or_default(),
                 taken: party.desk.taken(view),
+                rating,
                 background_track: background.track,
                 background_enabled: background.enabled,
             })
@@ -97,23 +99,39 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.change_requests(|desk, _| desk.cancel(request_id, client_id))
     }
 
-    /// The phone names a song, never a file or an address.
-    async fn phone_audio(&self, song_id: &str) -> Option<PhoneAudioSource> {
-        let (song, ffmpeg) = (self.playable(song_id)?, self.sidecars.ffmpeg()?);
-        if let Some(file) = self.file_of(&song, &ffmpeg) {
-            return Some(file);
+    /// The phone names a song, never a file or an address. Only what guests are offered.
+    async fn preview(&self, song_id: &str) -> Preview {
+        match self.playable(song_id) {
+            Some(song) => self.sounds.preview(song).await,
+            None => Preview::None,
         }
+    }
 
-        let sound = self.host.youtube_sound(&self.video_of(&song).await?).await?;
-        Some(PhoneAudioSource::online(ffmpeg, sound.url, sound.headers))
+    async fn phone_audio(&self, song_id: &str) -> PhoneAudio {
+        let Some(song) = self.playable(song_id) else { return PhoneAudio::None };
+        let folder = self.host.library().source_folder(&song.source_id).filter(|_| song.usdb_id.is_none());
+        self.sounds.whole_song(&song, folder.as_deref()).await
+    }
+
+    async fn rate(&self, song_id: &str, client_id: &str, liked: Option<i32>, accuracy: Option<i32>) -> bool {
+        let is_open = self.host.ratings().rate(song_id, client_id, liked, accuracy);
+        if is_open {
+            self.host.rated();
+        }
+        is_open
+    }
+
+    async fn rating(&self, song_id: &str) -> GuestRating {
+        let summary = self.host.ratings().summary_of(song_id);
+        summary.map(|summary| GuestRating { count: summary.count, liked: summary.liked }).unwrap_or_default()
     }
 
     async fn change_background(&self, action: BackgroundAction) {
         self.host.change_background(action);
     }
 
-    async fn dj_state(&self) -> DjState {
-        dj::state(self)
+    async fn dj_state(&self, client_id: Option<&str>) -> DjState {
+        dj::state(self, client_id)
     }
 
     async fn dj_command(&self, command: DjCommand) -> Result<(), DjRefused> {
@@ -121,5 +139,13 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
             Some(command) => self.host.run(command).await,
             None => Ok(()),
         }
+    }
+
+    async fn sessions(&self) -> Vec<PhoneSession> {
+        self.host.history().on_phone()
+    }
+
+    async fn session_summary(&self, id: i64) -> Option<PhoneSessionSummary> {
+        self.host.history().summary_on_phone(id)
     }
 }

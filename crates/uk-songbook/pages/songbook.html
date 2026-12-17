@@ -19,6 +19,10 @@
   .search { display:flex; gap:8px; }
   .search input { flex:1; background:var(--card2); border:1px solid #33334a; color:var(--text); border-radius:12px; padding:12px 14px; font-size:16px; outline:none; }
   .search input:focus { border-color:var(--accent); }
+  /* Search in: title or artist, only the artist, only the title — one segmented switch under the search. */
+  .scope { display:flex; gap:2px; margin-top:8px; background:var(--card2); border:1px solid #33334a; border-radius:10px; padding:2px; }
+  .scope button { flex:1; min-width:0; background:none; border:none; color:var(--muted); border-radius:8px; padding:6px 4px; font-size:14px; font-weight:600; cursor:pointer; }
+  .scope button.on { background:var(--accent); color:var(--accent-text); }
   main { padding:12px 16px calc(env(safe-area-inset-bottom) + 24px); }
   .now { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
   .now .label { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
@@ -79,6 +83,10 @@
   .modal input:focus { border-color:var(--accent); }
   .modal label { color:var(--muted); font-size:13px; margin-bottom:-4px; }
   .mark { font-size:11px; color:var(--accent); white-space:nowrap; flex:none; }
+  /* Preview: the button fills left to right while the clip plays; a ring turns while it loads. */
+  .modal .btn.listen.playing { background:linear-gradient(90deg, #3d3d58 var(--p, 0%), var(--card2) var(--p, 0%)); }
+  .spin { display:inline-block; width:13px; height:13px; margin:0 8px -2px 0; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
   /* Requests: the green wash the DJ's app uses for them too. */
   .mine { background:var(--request); border-radius:14px; padding:4px 14px 8px; margin-bottom:12px; }
   .mine summary, .mine .title { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; padding:8px 0 4px; cursor:pointer; }
@@ -98,12 +106,31 @@
          opacity:0; transform:translateY(12px); pointer-events:none; transition:.2s; z-index:20; cursor:pointer; }
   .top.visible { opacity:1; transform:none; pointer-events:auto; }
   .more { width:100%; background:var(--card); color:var(--text); }
+  /* After a song sung through: rate it, 1–5 stars per question. Floats at the bottom wherever the guest has scrolled,
+     the search stays free; --rate-h is the room it takes, so the list's end and ↑ stay above it. */
+  .rate { --star:#ffcf4a; position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:30; max-width:480px; margin:0 auto;
+          background:var(--card2); border:1px solid #3a3a52; border-radius:16px; padding:10px 14px 12px; box-shadow:0 10px 30px rgba(0,0,0,.55); }
+  .rate[hidden] { display:none; }
+  .rate .head { display:flex; align-items:flex-start; gap:8px; }
+  .rate .head .meta { flex:1; min-width:0; }
+  .rate .label { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .rate .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rate .q { font-size:14px; margin-top:8px; }
+  .rate .x { background:none; border:none; color:var(--muted); font-size:18px; line-height:1; padding:2px 4px; cursor:pointer; }
+  .stars { display:flex; gap:2px; }
+  .stars button { background:none; border:none; padding:0 6px; font-size:32px; line-height:1.15; color:#4a4a62; cursor:pointer; }
+  .stars button.on { color:var(--star); }
+  main { padding-bottom:calc(env(safe-area-inset-bottom) + 24px + var(--rate-h, 0px)); }
+  .top { bottom:calc(max(env(safe-area-inset-bottom), var(--rate-h, 0px)) + 16px); }
   #backgroundTrack { overflow-wrap:anywhere; }
   .bgControls, .bgControls label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; }
   .bgControls { justify-content:space-between; }
   .bgControls input { width:20px; height:20px; margin:0; accent-color:var(--accent); }
   #backgroundTrack:not(:empty) { margin-top:8px; }
-  #phoneAudio { width:100%; min-width:0; }
+  .phonePlayer { display:flex; align-items:center; gap:8px; width:100%; margin:8px 0; font-size:13px; font-variant-numeric:tabular-nums; }
+  .phonePlayer[hidden] { display:none; }
+  .phonePlayer button { flex:none; width:44px; height:44px; padding:0; border:none; border-radius:50%; background:var(--accent); color:var(--accent-text); font-size:15px; cursor:pointer; }
+  .phonePlayer input { flex:1; min-width:0; width:auto; height:44px; margin:0; padding:0; border:none; background:none; accent-color:var(--accent); touch-action:none; }
 </style>
 </head>
 <body>
@@ -112,6 +139,11 @@
     <a class="dj-link" id="djLink" href="/dj" hidden>🎛 <span data-t="dj.title">Mobile DJ</span></a>
     <label class="lang" aria-label="Language">🌐 <span id="langName"></span><select id="langPick" onchange="pickLanguage(this.value)"></select></label></h1>
   <div class="search"><input id="q" type="search" data-tp="search" placeholder="Search title or artist" autocomplete="off" autocorrect="off"></div>
+  <div class="scope" id="scope" role="radiogroup">
+    <button type="button" role="radio" data-scope="all" onclick="setScope('all')" data-t="library.search_in_all">All</button>
+    <button type="button" role="radio" data-scope="artist" onclick="setScope('artist')" data-t="library.search_in_artist">Artist</button>
+    <button type="button" role="radio" data-scope="title" onclick="setScope('title')" data-t="library.search_in_title">Title</button>
+  </div>
   <!-- One filter at a time: pick what to filter by, then the value (with how many songs it would show). -->
   <div class="filters">
     <select id="fk" onchange="kindChanged()">
@@ -152,6 +184,16 @@
   <div class="hint" id="hint" data-t="loading">Loading the songbook…</div>
 </main>
 <div class="toast" id="toast"></div>
+<!-- A song was sung through: how did you like it, how well did lyrics and notes match the music (1–5 stars each).
+     Optional — every tap is sent at once, ✕ closes it; it goes away when the next song starts. -->
+<div class="rate" id="rate" hidden>
+  <div class="head"><div class="meta"><div class="label" data-t="rate_title">Rate this song</div><div class="name" id="rateSong"></div></div>
+    <button class="x" onclick="closeRating()" data-ta="close" aria-label="Close">✕</button></div>
+  <div class="q" data-t="rate_liked">How did you like it?</div>
+  <div class="stars" id="rateLiked"></div>
+  <div class="q" data-t="rate_accuracy">How well did lyrics and notes match the music?</div>
+  <div class="stars" id="rateAccuracy"></div>
+</div>
 <!-- Back to the search after scrolling down a long list. -->
 <button class="top" id="top" data-ta="back_top" aria-label="Back to top" onclick="toTop()">↑</button>
 
@@ -165,14 +207,19 @@
   </div>
 </div>
 
-<!-- Tap a song (or its ⋯): its details, phone audio and Request. -->
+<!-- Tap a song (or its ⋯): its details, a preview or the whole song on this phone, and Request. -->
 <div class="modal" id="songModal" onclick="if (event.target === this) closeSong()">
   <div class="card">
     <div class="st" id="mTitle"></div>
     <div class="sa" id="mArtist"></div>
     <dl id="mInfo"></dl>
+    <button class="btn secondary listen" id="mListen" onclick="togglePreview()">▶ <span data-t="preview_listen">Listen to a preview</span></button>
     <button class="btn secondary" onclick="playOnPhone(lib.songs[openIndex][0])" id="listen"><span aria-hidden="true">▶ </span><span data-t="audio_play">Play on this device</span></button>
-    <audio id="phoneAudio" controls preload="none" hidden></audio>
+    <div class="phonePlayer" id="phonePlayer" hidden>
+      <audio id="phoneAudio" preload="auto"></audio>
+      <button id="phoneToggle" onclick="togglePhoneAudio()">▶</button>
+      <span id="phoneElapsed">0:00</span><input id="phoneSeek" type="range" min="0" max="1" step="0.1" value="0"><span id="phoneTotal"></span>
+    </div>
     <label for="mName" data-t="your_name">Your name</label>
     <input id="mName" type="text" maxlength="40" autocomplete="given-name" data-tp="name_placeholder" placeholder="So the DJ can call you">
     <button class="btn" id="mRequest" onclick="requestOpen()" data-t="request">Request song</button>
@@ -180,6 +227,7 @@
   </div>
 </div>
 
+<script src="/songbook-search.js"></script>
 <script src="/phone.js"></script>
 <script>
   // The library comes once (/api/library, cached per version); search and filtering run here on the phone,
@@ -192,6 +240,8 @@
   if (!client) { client = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); localStorage.setItem('sb_client', client); }
   var mine = [], taken = {}, requestsOpen = true;
   var lib = null, libVersion = 0, matches = [], shown = PAGE, timer = null;
+  // Where the search looks: 'all' (title or artist), 'artist' or 'title' — kept while this tab is open.
+  var scope = sessionStorage.getItem('sb_scope') || 'all';
   var STARS = ['Not rated', '★', '★★', '★★★', '★★★★'];
 
   // ── Words in the phone's language (/api/texts: the first language the phone lists that the app has, else English).
@@ -219,6 +269,7 @@
     document.querySelectorAll('[data-tp]').forEach(function (el) { if (T[el.dataset.tp]) el.placeholder = T[el.dataset.tp]; });
     document.querySelectorAll('[data-ta]').forEach(function (el) { if (T[el.dataset.ta]) el.setAttribute('aria-label', T[el.dataset.ta]); });
     STARS[0] = t('not_rated');
+    showScope();
   }
 
   async function pickLanguage(code) {
@@ -261,10 +312,9 @@
     var d = await res.json();
     d.songs.forEach(function (s, i) {
       s.i = i;
-      var folded = fold(s[2] + ' ' + s[1]);
-      s.key = compact(folded); s.words = words(folded);
       s.decade = s[3] ? Math.floor(s[3] / 10) * 10 + 's' : t('unknown_year');
     });
+    SongSearch.index(d.songs);
     lib = d; libVersion = d.v;
     fillValues(); render();
   }
@@ -278,52 +328,22 @@
     if (kind === 'voices') return [s[9] ? t('duet_two') : t('solo')];
     return [];
   }
-  // The library's search rules (Core SongSearch): accents, punctuation and word order do not matter; with few songs
-  // found, a typo per word from 4 letters (two from 8) is forgiven too.
-  var SPELLED = { 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i', '&': ' and ', "'": '', '’': '', '`': '', '´': '' };
-  function fold(text) {
-    var out = '';
-    var plain = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    for (var i = 0; i < plain.length; i++) {
-      var c = plain[i];
-      if (SPELLED[c] !== undefined) out += SPELLED[c];
-      else out += /[\p{L}\p{N}]/u.test(c) ? c : ' ';
-    }
-    return out;
+  // The library's search rules (songbook-search.js): accents, punctuation, word order and a typo forgiven.
+  function searchMatches() { return SongSearch.find(lib.songs, document.getElementById('q').value, scope); }
+
+  // The switch under the search: the chosen field highlighted, the search box saying what it searches.
+  function showScope() {
+    document.querySelectorAll('#scope button').forEach(function (b) {
+      var on = b.dataset.scope === scope;
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+    });
+    var hint = T[scope === 'artist' ? 'library.search_artist' : scope === 'title' ? 'library.search_title' : 'search'];
+    if (hint) document.getElementById('q').placeholder = hint;   // offline: the page's English stays
   }
-  function words(folded) { return folded.split(' ').filter(function (w) { return w; }); }
-  function compact(folded) { return folded.replace(/[^\p{L}\p{N}]/gu, ''); }
-  function allowedTypos(n) { return n >= 8 ? 2 : n >= 4 ? 1 : 0; }
-  // Typing distance: a wrong, missing or extra letter, or two swapped ones, is one step.
-  function distance(a, b, max) {
-    if (Math.abs(a.length - b.length) > max) return max + 1;
-    var before = [], prev = [], cur = [];
-    for (var j = 0; j <= b.length; j++) prev[j] = j;
-    for (var i = 1; i <= a.length; i++) {
-      cur = [i]; var rowMin = i;
-      for (j = 1; j <= b.length; j++) {
-        var d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, before[j - 2] + 1);
-        cur[j] = d; rowMin = Math.min(rowMin, d);
-      }
-      if (rowMin > max) return max + 1;
-      before = prev; prev = cur;
-    }
-    return prev[b.length];
-  }
-  function close(typed, word) {
-    var k = allowedTypos(typed.length);
-    return k > 0 && (distance(typed, word, k) <= k || (word.length > typed.length && distance(typed, word.slice(0, typed.length), k) <= k));
-  }
-  function searchMatches() {
-    var tokens = words(fold(document.getElementById('q').value)).map(compact).filter(function (t) { return t; });
-    if (!tokens.length) return lib.songs;
-    function plain(s) { return tokens.every(function (t) { return s.key.indexOf(t) >= 0; }); }
-    var found = lib.songs.filter(plain);
-    if (found.length >= 10) return found;
-    return found.concat(lib.songs.filter(function (s) {
-      return !plain(s) && tokens.every(function (t) { return s.key.indexOf(t) >= 0 || s.words.some(function (w) { return close(t, w); }); });
-    }));
+  function setScope(value) {
+    scope = value; sessionStorage.setItem('sb_scope', value);
+    showScope();
+    if (lib) { shown = PAGE; fillValues(); render(); }
   }
 
   // Values of the chosen kind with how many search matches each would show; the current value is kept.
@@ -370,13 +390,14 @@
     var i = s.i;
     var langs = s[4].map(function (x) { return lib.languages[x]; }).join(', ');
     var meta = [esc(s[2]), s[3] ? s[3] : '', esc(langs)].filter(Boolean).join(' · ');
-    // Title and artist get the whole width; the details, phone audio and Request are in the song's dialog.
+    // Title and artist get the whole width; the details, the preview, the whole song and Request are in the song's dialog.
     // Duets: two singers needed — a small sign before the title.
     var duet = s[9] ? '<span class="duet" title="' + esc(t('duet_tip')) + '">👥</span> ' : '';
     return '<div class="song" data-id="' + esc(s[0]) + '" onclick="openSong(' + i + ')"><div class="meta"><div class="t">' + duet + esc(s[1]) + '</div><div class="a">' + meta + '</div></div>'
       + '<span class="mark">' + esc(coded('status_', taken[s[0]])) + '</span><button class="dots" aria-label="' + esc(t('more')) + '">⋯</button></div>';
   }
 
+  // ── Song dialog: details, a preview or the whole song on this phone's speaker, Request. ──
   var openIndex = -1;
   function openSong(i) {
     openIndex = i;
@@ -387,11 +408,88 @@
       [t('f_genre'), s[5].map(function (x) { return lib.genres[x]; }).join(', ')], [t('f_popularity'), s[6] ? STARS[s[6]] : ''], [t('f_voices'), s[9] ? t('duet_tip') : ''], [t('f_source'), s[7] ? 'USDB' : '']];
     document.getElementById('mInfo').innerHTML = info.filter(function (r) { return r[1]; })
       .map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+    loadLiked(i);
     document.getElementById('mName').value = guest;
     updateRequestButton();
+    updatePreview();
     document.getElementById('songModal').classList.add('visible');
   }
-  function closeSong() { stopPhoneAudio(); document.getElementById('songModal').classList.remove('visible'); openIndex = -1; }
+  function closeSong() { stopSound(); document.getElementById('songModal').classList.remove('visible'); openIndex = -1; }
+
+  // ── Preview: about 30 s of the song (from its chorus or the part its file names), played on this phone — the app
+  // makes the clip once (/api/preview) and keeps it. One sound at a time on this phone (claimSound, phone.js);
+  // it stops when the song closes. One <audio> for the page: iOS plays sound only from an element a tap has started,
+  // so the tap starts it with a moment of silence while the clip is fetched. ──
+  var player = new Audio(), preview = { id: null, state: 'idle', ctrl: null, url: null }, noPreview = {};
+  var SILENCE = (function () {
+    function le(n, bytes) { var s = ''; for (var i = 0; i < bytes; i++) s += String.fromCharCode((n >> (8 * i)) & 255); return s; }
+    return 'data:audio/wav;base64,' + btoa('RIFF' + le(836, 4) + 'WAVEfmt ' + le(16, 4) + le(1, 2) + le(1, 2) + le(8000, 4) + le(8000, 4) + le(1, 2) + le(8, 2) + 'data' + le(800, 4) + new Array(801).join('\x80'));
+  })();
+  // Only the clip's end: the moment of silence ends too, while the clip is still on its way.
+  player.addEventListener('ended', function () { if (preview.state === 'playing') stopPreview(); });
+  player.addEventListener('timeupdate', function () {
+    if (preview.state === 'playing' && player.duration) document.getElementById('mListen').style.setProperty('--p', (100 * player.currentTime / player.duration).toFixed(1) + '%');
+  });
+  function togglePreview() {
+    var id = lib.songs[openIndex][0];
+    if (preview.id === id && preview.state !== 'idle') stopPreview(); else startPreview(id);
+  }
+  async function startPreview(id) {
+    claimSound();
+    var ctrl = new AbortController();
+    preview = { id: id, state: 'loading', ctrl: ctrl, url: null };
+    updatePreview();
+    player.src = SILENCE; player.play().catch(function () {});
+    var outcome = 'later';
+    try {
+      var res = await fetch('/api/preview?id=' + encodeURIComponent(id) + '&pin=' + encodeURIComponent(pin), { signal: ctrl.signal });
+      outcome = res.ok ? 'ok' : res.status === 404 ? 'none' : res.status === 401 ? 'pin' : 'later';
+      if (outcome === 'ok') {
+        var blob = await res.blob();
+        if (preview.ctrl !== ctrl) return;
+        preview.url = URL.createObjectURL(blob);
+        player.src = preview.url;
+        await player.play();
+        preview.state = 'playing';
+        updatePreview();
+        return;
+      }
+    } catch (e) { /* aborted, offline, or the phone refused to play: handled below */ }
+    if (preview.ctrl !== ctrl) return;   // stopped, or another clip started meanwhile
+    stopPreview();
+    if (outcome === 'none') { noPreview[id] = true; updatePreview(); }
+    else if (outcome === 'pin') verify();
+    else toast(t('preview_later'));
+  }
+  function stopPreview() {
+    if (preview.ctrl) preview.ctrl.abort();
+    player.pause(); player.removeAttribute('src'); player.load();
+    if (preview.url) URL.revokeObjectURL(preview.url);
+    preview = { id: null, state: 'idle', ctrl: null, url: null };
+    updatePreview();
+  }
+  function updatePreview() {
+    if (openIndex < 0) return;
+    var id = lib.songs[openIndex][0], btn = document.getElementById('mListen'), state = preview.id === id ? preview.state : 'idle';
+    btn.classList.toggle('playing', state === 'playing');
+    btn.style.setProperty('--p', '0%');
+    btn.disabled = !!noPreview[id];
+    btn.innerHTML = noPreview[id] ? esc(t('preview_none'))
+      : state === 'loading' ? '<span class="spin"></span>' + esc(t('preview_loading'))
+      : state === 'playing' ? '■ ' + esc(t('preview_stop'))
+      : '▶ ' + esc(t('preview_listen'));
+  }
+
+  // How much guests liked it (★ 4.3, 12 ratings) — asked when the dialog opens: ratings change all evening.
+  async function loadLiked(i) {
+    var res;
+    try { res = await api('/api/rating?id=' + encodeURIComponent(lib.songs[i][0])); } catch (e) { return; }
+    var r = res.ok ? await res.json() : null;
+    if (!r || !r.count || r.liked == null || openIndex !== i || document.getElementById('mLiked')) return;
+    var liked = r.liked.toLocaleString(document.documentElement.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    document.getElementById('mInfo').insertAdjacentHTML('beforeend', '<dt>' + esc(t('f_liked')) + '</dt><dd id="mLiked">★ ' + esc(liked)
+      + ' (' + esc(t(r.count === 1 ? 'n_rating' : 'n_ratings', r.count.toLocaleString())) + ')</dd>');
+  }
 
   // Request, or cancel my waiting request, or nothing (already queued / requested by someone).
   function updateRequestButton() {
@@ -451,8 +549,52 @@
     var open = mine.some(function (m) { return m.status === 'waiting' || m.status === 'upnext' || m.status.indexOf('queue|') === 0; });
     localStorage.setItem('sb_had', open ? '1' : '0');
     renderMine(); updateMarks(); updateRequestButton(); updateHandle();
+    showRating(s.rating || null);
     document.getElementById('count').textContent = t('n_songs', s.songCount.toLocaleString());
   }
+
+  // ── Rating the song just sung (state.rating: round, songId, title, artist, this phone's earlier stars) ──
+  // Every tap goes to the Mac at once; a question left out keeps this phone's earlier stars there. Closed with ✕ or
+  // with both questions answered: the round is remembered, the card comes back only after the next song sung through.
+  var rating = null, stars = { liked: null, accuracy: null };
+  function showRating(card) {
+    var open = !!card && localStorage.getItem('sb_rated') !== card.round;
+    // Drawn once per round: redrawn on every status check, a star could vanish under the guest's finger.
+    if (open && (!rating || rating.round !== card.round)) {
+      rating = card; stars = { liked: card.liked, accuracy: card.accuracy };
+      document.getElementById('rateSong').textContent = card.title + ' — ' + card.artist;
+      drawStars();
+    }
+    if (!open) rating = null;
+    document.getElementById('rate').hidden = !open;
+    fitRating();
+  }
+  function drawStars() {
+    [['liked', 'rateLiked'], ['accuracy', 'rateAccuracy']].forEach(function (p) {
+      document.getElementById(p[1]).innerHTML = [1, 2, 3, 4, 5].map(function (n) {
+        return '<button class="' + (stars[p[0]] >= n ? 'on' : '') + '" onclick="rate(\'' + p[0] + '\',' + n + ')" aria-label="' + esc(t('rate_stars', n)) + '">★</button>';
+      }).join('');
+    });
+  }
+  function fitRating() {
+    var box = document.getElementById('rate');
+    document.body.style.setProperty('--rate-h', box.hidden ? '0px' : Math.ceil(window.innerHeight - box.getBoundingClientRect().top) + 'px');
+  }
+  async function rate(part, n) {
+    if (!rating) return;
+    var card = rating, body = { songId: card.songId, client: client };
+    body[part] = n; stars[part] = n; drawStars();
+    var res;
+    try { res = await fetch('/api/rate?pin=' + encodeURIComponent(pin), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { toast(t('rate_failed')); return; }
+    if (res.status === 401) { verify(); return; }
+    if (res.status === 409) { toast(t('rate_closed')); doneRating(card); return; }
+    if (!res.ok) { toast(t('rate_failed')); return; }
+    if (rating === card && stars.liked && stars.accuracy) { toast(t('rate_thanks'), true); doneRating(card); }
+  }
+  function doneRating(card) { localStorage.setItem('sb_rated', card.round); if (rating === card) showRating(null); }
+  function closeRating() { if (rating) doneRating(rating); }
+  window.addEventListener('resize', fitRating);
 
   // ── Requests ──
   async function send(songId) {
