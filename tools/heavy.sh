@@ -12,10 +12,14 @@
 # HEAVY_NEED_GB  free memory that must be available before it starts (default: the limit plus 4)
 # HEAVY_NO_LOCK  1 = do not take the shared lock (only for jobs under 2 GB and one core)
 # HEAVY_WAIT_MIN how long to wait for room before giving up with exit code 75 (default 45)
+#
+# The job does not inherit the lock, so a process it leaves behind cannot keep the lock held. A script that is
+# itself running under this one may call it again for its steps: the inner call sees HEAVY_HELD, takes no lock
+# (the outer call holds it) and gives its step a limit of its own.
 set -uo pipefail
 
 if [ "$#" -eq 0 ]; then
-  sed -n '2,15p' "$0" >&2
+  sed -n '2,19p' "$0" >&2
   exit 64
 fi
 
@@ -25,7 +29,7 @@ mem_gb="${mem%[Gg]}"
 need_gb="${HEAVY_NEED_GB:-$((mem_gb + 4))}"
 wait_min="${HEAVY_WAIT_MIN:-45}"
 
-if [ "${HEAVY_NO_LOCK:-0}" != "1" ]; then
+if [ "${HEAVY_NO_LOCK:-0}" != "1" ] && [ -z "${HEAVY_HELD:-}" ]; then
   mkdir -p "$root/local/locks"
   exec 9>"$root/local/locks/heavy.lock"
   flock 9
@@ -49,9 +53,9 @@ while :; do
 done
 
 if systemd-run --user --scope --quiet --collect -- true 2>/dev/null; then
-  systemd-run --user --scope --quiet --collect \
+  HEAVY_HELD=1 systemd-run --user --scope --quiet --collect --expand-environment=no \
     -p "MemoryMax=$mem" -p MemorySwapMax=512M -p CPUWeight=20 -p IOWeight=20 \
-    -- nice -n 10 "$@"
+    -- nice -n 10 "$@" 9>&-
   code=$?
 else
   echo "heavy: no systemd scope here (a sandbox?), so no memory limit: run this command outside the sandbox." >&2
