@@ -234,7 +234,7 @@ The media thread's. 116 tests; DJ's 52 are among them, but the one for `StreamRe
 | `MediaService.cs` | `uk-app/playback/media.rs`, app `sound.rs` | ✔ |
 | `NotificationService.cs` | App `desktop.rs` (`Notice`), page `ui/toasts.tsx` | ✔ A guest's request is a notice, too |
 | `OutputsService.cs` | `uk-app/outputs.rs`, `desk.rs` | ✔ |
-| `PlaybackService.cs` | `uk-app/stage.rs`, `playback/`, `uk-core/screens/`; app `stage.rs`, `loading.rs`, `player.rs` | ✔ A local and a YouTube song ran from Load to the scores |
+| `PlaybackService.cs` | `uk-app/stage.rs`, `playback/`, `uk-core/screens/`; app `stage.rs`, `loading.rs`, `player.rs` | ✔ A local and a YouTube song ran from Load to the scores. Different on purpose: a song with both `#VOCALS` and `#INSTRUMENTAL` starts with both faders at 1, the song as it was recorded. DJ starts the instrumental at 0, so the first song of a run had no music. The mix still carries over from song to song and is not saved |
 | `PlayersService.cs` | `uk-app/desk.rs`; app `party.rs` (who sings) | ✔ |
 | `ScreenAwakeService.cs` (from `ff2053f`) | `uk-core` `playback/`, app `game/awake.rs` | ✔ Windows and macOS: never run |
 | `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone), app `songbook.rs` | ✔ [How it is wired](../crates/uk-app/README.md#the-songbook) |
