@@ -2,8 +2,9 @@
 
 FAKE_DELAY: seconds before it listens. FAKE_STUBBORN=1: ignores SIGTERM and starts a helper process.
 FAKE_CRASH=1: fails at the start. FAKE_OLD=1: health without pid and data_dir. FAKE_SPIN=<core>: keeps that
-processor core busy. A count of starts is kept in <data-dir>/starts."""
-import argparse, json, os, signal, subprocess, sys, time
+processor core busy. A count of starts is kept in <data-dir>/starts; <data-dir>/pids has what to end when a test failed.
+It ends by itself after two minutes, whatever happens to the tests."""
+import argparse, json, os, signal, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 parser = argparse.ArgumentParser()
@@ -13,16 +14,28 @@ options = parser.parse_args()
 
 with open(os.path.join(options.data_dir, "starts"), "a") as f:
     f.write("x")
+
+
+def note(pid):
+    with open(os.path.join(options.data_dir, "pids"), "a") as f:
+        f.write(f"{pid}\n")
+
+
+note(os.getpid())
+end = threading.Timer(120, os._exit, [3])
+end.daemon = True
+end.start()
 print("fake engine → starting")
 if os.environ.get("FAKE_CRASH"):
     sys.exit("the model folder is missing")
 if os.environ.get("FAKE_STUBBORN"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    helper = subprocess.Popen(["sleep", "300"])
+    # With the folder among its words, so that the tests know it as theirs
+    helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", options.data_dir])
+    note(helper.pid)
     with open(os.path.join(options.data_dir, "helper"), "w") as f:
         f.write(str(helper.pid))
 if core := os.environ.get("FAKE_SPIN"):
-    import threading
     os.sched_setaffinity(0, {int(core)})
     def spin():
         while True:

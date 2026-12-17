@@ -3,41 +3,73 @@
 
 use std::{
     fs,
-    net::TcpListener,
+    net::TcpStream,
     path::Path,
     process::{Child, Command},
-    sync::atomic::{AtomicU16, Ordering},
+    sync::{
+        OnceLock,
+        atomic::{AtomicU16, Ordering},
+    },
     time::{Duration, Instant},
 };
 
 use tempfile::TempDir;
 use uk_engine::{Config, Error, FORBIDDEN_PORT, State, ensure, find, log_path};
 
-const PATIENCE: Duration = Duration::from_secs(5);
+/// Far more than anything takes: on a computer that is out of memory, Python alone needs many seconds to start.
+const PATIENCE: Duration = Duration::from_secs(30);
+const START_TIMEOUT: Duration = Duration::from_secs(60);
 
 const STAND_IN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake_engine.py");
 
-/// A port of its own for every test, below those the system gives away by itself.
+/// A port of its own for every test, below those the system gives away by itself, and the next three with it: where
+/// somebody listens, the engine takes the next one, which must not be another test's. Nobody listens there to find out,
+/// see `free_port` in the crate.
 fn free_port() -> u16 {
     static NEXT: AtomicU16 = AtomicU16::new(0);
-    let first = 20_000 + (std::process::id() % 100) as u16 * 100;
+    static BLOCK: OnceLock<(u16, fs::File)> = OnceLock::new();
+    // Other runs of these tests, at the same time, have other blocks of 200
+    let (first, _lock) = BLOCK.get_or_init(|| {
+        let lock = |block: u16| fs::File::create(std::env::temp_dir().join(format!("uk-engine-tests-{block}.lock"))).ok();
+        (100..160)
+            .filter_map(|block| Some((block * 200, lock(block)?)))
+            .find(|(_, file)| file.try_lock().is_ok())
+            .expect("ports for these tests")
+    });
     loop {
-        let port = first + NEXT.fetch_add(1, Ordering::Relaxed);
-        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+        let port = first + NEXT.fetch_add(4, Ordering::Relaxed);
+        if TcpStream::connect(("127.0.0.1", port)).is_err() {
             return port;
         }
     }
 }
 
-/// The folder is removed when the first value goes.
-fn setup(environment: &[(&str, &str)]) -> (TempDir, Config) {
+/// A data folder. When it goes, also because a test failed, every stand-in that was started on it is ended.
+struct Folder(TempDir);
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let folder = self.0.path().display().to_string();
+        let pids = fs::read_to_string(self.0.path().join("pids")).unwrap_or_default();
+        for pid in pids.lines().filter_map(|pid| pid.parse::<u32>().ok()) {
+            let command = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+            // Not a stranger that got the number
+            if String::from_utf8_lossy(&command).contains(&folder) {
+                // SAFETY: a plain system call.
+                unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+            }
+        }
+    }
+}
+
+fn setup(environment: &[(&str, &str)]) -> (Folder, Config) {
     let folder = tempfile::tempdir().unwrap();
     let port = free_port();
     let mut command = vec!["/usr/bin/env".to_string()];
     command.extend(environment.iter().map(|(k, v)| format!("{k}={v}")));
     command.extend(["python3".into(), STAND_IN.into()]);
     let config = Config::new(command, "/".into(), folder.path().into(), "1");
-    (folder, Config { port, start_timeout: Duration::from_secs(15), ..config })
+    (Folder(folder), Config { port, start_timeout: START_TIMEOUT, ..config })
 }
 
 fn version(engine: &mut uk_engine::Engine) -> String {
@@ -53,6 +85,22 @@ fn starts(dir: &Path) -> usize {
 
 fn alive(pid: u32) -> bool {
     fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| !s.contains(") Z "))
+}
+
+fn comes_true(mut what: impl FnMut() -> bool) -> bool {
+    let end = Instant::now() + PATIENCE;
+    while Instant::now() < end {
+        if what() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+/// A process that was killed is there for a moment longer.
+fn ends(pid: u32) -> bool {
+    comes_true(|| !alive(pid))
 }
 
 #[test]
@@ -133,7 +181,7 @@ fn a_failed_start_tells_why() {
         }
         other => panic!("{other:?}"),
     }
-    assert!(t.elapsed() < Duration::from_secs(5), "not only after the timeout");
+    assert!(t.elapsed() < START_TIMEOUT, "not only after the timeout");
     assert!(find(&config).is_none());
 }
 
@@ -144,8 +192,7 @@ fn a_stubborn_engine_and_its_helper_are_ended() {
     let helper: u32 = fs::read_to_string(config.data_dir.join("helper")).unwrap().parse().unwrap();
     assert!(alive(helper));
     assert!(!engine.stop(Duration::from_millis(500)).unwrap());
-    std::thread::sleep(Duration::from_millis(100));
-    assert!(!alive(engine.record.pid) && !alive(helper));
+    assert!(ends(engine.record.pid) && ends(helper));
 }
 
 #[test]
@@ -162,6 +209,20 @@ fn a_stale_record_is_ignored() {
     let mut engine = ensure(&config).unwrap();
     assert!(!engine.attached);
     engine.stop(PATIENCE).unwrap();
+}
+
+/// Not even a stand-in that does not want to end, and its helper.
+#[test]
+fn a_failed_test_leaves_nothing_running() {
+    let (folder, config) = setup(&[("FAKE_STUBBORN", "1")]);
+    let engine = ensure(&config).unwrap();
+    let helper: u32 = fs::read_to_string(config.data_dir.join("helper")).unwrap().parse().unwrap();
+    let failed = std::thread::spawn(move || {
+        let _folder = folder;
+        panic!("as a failed test does");
+    });
+    assert!(failed.join().is_err());
+    assert!(ends(engine.record.pid) && ends(helper));
 }
 
 #[test]
@@ -186,10 +247,10 @@ fn starts_again_right_after_a_stop() {
 fn by_hand(config: &Config) -> Child {
     let arguments =
         [STAND_IN.into(), "--port".into(), config.port.to_string(), "--data-dir".into(), config.data_dir.display().to_string()];
-    let child = Command::new("python3").args(arguments).spawn().unwrap();
+    let mut child = Command::new("python3").args(arguments).spawn().unwrap();
     let end = Instant::now() + PATIENCE;
-    while std::net::TcpStream::connect(("127.0.0.1", config.port)).is_err() {
-        assert!(Instant::now() < end);
+    while TcpStream::connect(("127.0.0.1", config.port)).is_err() {
+        assert!(Instant::now() < end && child.try_wait().unwrap().is_none());
         std::thread::sleep(Duration::from_millis(50));
     }
     child
@@ -241,9 +302,10 @@ fn no_answer_is_not_the_end() {
     signal("-CONT");
     assert!(matches!(attached.state(), State::Ready(_)));
     signal("-KILL");
-    std::thread::sleep(Duration::from_millis(200));
+    assert!(ends(engine.record.pid));
     assert!(matches!(attached.state(), State::Gone));
-    assert!(matches!(engine.state(), State::Gone));
+    // Our own child can be waited for once its last thread has ended, which is a little later
+    assert!(comes_true(|| matches!(engine.state(), State::Gone)));
     engine.stop(PATIENCE).unwrap();
 }
 

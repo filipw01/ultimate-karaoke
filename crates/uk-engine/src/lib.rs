@@ -9,7 +9,7 @@ mod process;
 
 use std::{
     fs, io,
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    net::{Ipv4Addr, SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread::sleep,
@@ -366,11 +366,25 @@ fn is_listening(port: u16) -> bool {
     TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, port)), Duration::from_millis(300)).is_ok()
 }
 
+/// The wanted port, or the next one that nobody listens on.
+///
+/// It asks and does not listen there itself to find out: a program that another thread starts in that moment would inherit
+/// the listening socket and keep it until it has loaded, and the engine could not have the port.
 fn free_port(wanted: u16) -> io::Result<u16> {
-    if !is_listening(wanted) && TcpListener::bind((Ipv4Addr::LOCALHOST, wanted)).is_ok() {
-        return Ok(wanted);
-    }
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?.port())
+    (wanted..=wanted.saturating_add(100))
+        .find(|&port| port != FORBIDDEN_PORT && !is_listening(port) && may_listen(port))
+        .ok_or_else(|| io::Error::other(format!("no free port from {wanted} on")))
+}
+
+#[cfg(unix)]
+fn may_listen(_port: u16) -> bool {
+    true
+}
+
+/// Windows keeps ranges of ports for itself, which nobody listens on. Nothing is inherited there.
+#[cfg(windows)]
+fn may_listen(port: u16) -> bool {
+    std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
 }
 
 fn health(port: u16, timeout: Duration) -> Option<Health> {
