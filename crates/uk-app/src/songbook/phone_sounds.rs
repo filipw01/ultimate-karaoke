@@ -18,7 +18,7 @@ use uk_core::songbook::preview_clip_cache::{CAP_BYTES, file_name};
 use uk_core::songbook::{LookupAllowance, PreviewAttempt, PreviewMedia};
 use uk_core::songs::ultrastar_parser::{SongHeader, parse_header, parse_notes};
 use uk_core::songs::{Song, chart_text};
-use uk_media::youtube::streams::pick;
+use uk_media::youtube::streams::{pick, pick_clip_audio};
 use uk_media::youtube::{YouTubeFormat, YouTubeInfo, YouTubeResolver};
 use uk_media::{Cancel, MediaError, PlaybackError};
 use uk_songbook::{AudioProbe, ClipChoice, ClipInput, PhoneAudio, PhoneTrack, Preview, PreviewClips};
@@ -272,14 +272,17 @@ impl<H: PartyHost> PhoneSounds<H> {
         given_up: &CancellationToken,
     ) -> Result<PathBuf, Silence> {
         let _place = tokio::select! {
-            place = self.youtube_place.acquire() => place.map_err(|_| Silence::NotNow)?,
+            biased;
             () = given_up.cancelled() => return Err(Silence::NotNow),
+            place = self.youtube_place.acquire() => place.map_err(|_| Silence::NotNow)?,
         };
         let (youtube, info) = tokio::select! {
-            found = self.look_up(&plan.song_id, video) => found?,
+            // In this order: no lookup starts when nobody waits any more.
+            biased;
             () = given_up.cancelled() => return Err(Silence::NotNow),
+            found = self.look_up(&plan.song_id, video) => found?,
         };
-        let stream = clip_audio(&info).map(input).ok_or(Silence::Never)?;
+        let stream = pick_clip_audio(&info).map(input).ok_or(Silence::Never)?;
         let clip = self.clips.make(&plan.name, &[ClipChoice { inputs: vec![stream], start_sec }], given_up).await;
         clip.ok_or_else(|| {
             // YouTube may have refused the kept address (it expired early, the router got a new one).
@@ -442,18 +445,6 @@ fn input(stream: &YouTubeFormat) -> ClipInput {
     ClipInput::Stream { url: stream.url.clone(), headers: stream.headers.clone() }
 }
 
-/// The stream for a preview: the smallest that still sounds good, as it is made into a small clip anyway.
-fn clip_audio(info: &YouTubeInfo) -> Option<&YouTubeFormat> {
-    /// Below this, YouTube's sound (AAC at 48 kbit/s) is duller than the clip.
-    const ENOUGH_KBPS: f64 = 56.0;
-    let sound_alone = || info.formats.iter().filter(|f| f.has_audio() && !f.has_video());
-    let by_bitrate = |a: &&YouTubeFormat, b: &&YouTubeFormat| a.bitrate.total_cmp(&b.bitrate);
-    let by_size = |a: &&YouTubeFormat, b: &&YouTubeFormat| a.height.cmp(&b.height).then(a.bitrate.total_cmp(&b.bitrate));
-    let good = sound_alone().filter(|f| f.bitrate >= ENOUGH_KBPS).min_by(by_bitrate);
-    let best = || sound_alone().max_by(by_bitrate);
-    good.or_else(best).or_else(|| info.formats.iter().filter(|f| f.has_audio()).min_by(by_size))
-}
-
 /// Another one when the file has changed.
 fn stamp(file: &Path) -> String {
     let about = file.metadata().ok();
@@ -467,52 +458,4 @@ fn tag(identity: impl Hash) -> String {
     let mut hasher = DefaultHasher::new();
     identity.hash(&mut hasher);
     format!("\"{:016x}\"", hasher.finish())
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::SystemTime;
-
-    use super::*;
-
-    fn stream(id: &str, video: Option<&str>, audio: Option<&str>, bitrate: f64) -> YouTubeFormat {
-        YouTubeFormat {
-            id: id.to_owned(),
-            url: format!("https://example.org/{id}"),
-            height: video.map(|_| 360),
-            video_codec: video.map(str::to_owned),
-            audio_codec: audio.map(str::to_owned),
-            bitrate,
-            headers: Vec::new(),
-        }
-    }
-
-    fn sounds(streams: &[(&str, f64)]) -> Vec<YouTubeFormat> {
-        streams.iter().map(|(id, bitrate)| stream(id, None, Some("opus"), *bitrate)).collect()
-    }
-
-    fn chosen(formats: Vec<YouTubeFormat>) -> Option<String> {
-        let info = YouTubeInfo { video_id: "v".to_owned(), formats, expires: SystemTime::now() };
-        clip_audio(&info).map(|stream| stream.id.clone())
-    }
-
-    #[test]
-    fn pick_clip_audio_the_smallest_audio_stream_that_sounds_good() {
-        let streams = [("139", 48.8), ("249", 46.2), ("250", 61.1), ("140", 129.5), ("251", 128.9)];
-        assert_eq!(Some("250".to_owned()), chosen(sounds(&streams)));
-    }
-
-    #[test]
-    fn pick_clip_audio_only_small_streams_the_best_of_them() {
-        assert_eq!(Some("139".to_owned()), chosen(sounds(&[("139", 48.8), ("249", 46.2)])));
-    }
-
-    #[test]
-    fn pick_clip_audio_no_audio_only_stream_the_smallest_with_sound() {
-        let with_sound = stream("18", Some("avc1"), Some("mp4a"), 500.0);
-        let larger = YouTubeFormat { height: Some(720), ..stream("22", Some("avc1"), Some("mp4a"), 400.0) };
-        let silent = stream("134", Some("avc1"), None, 100.0);
-        assert_eq!(Some("18".to_owned()), chosen(vec![larger, silent, with_sound]));
-        assert_eq!(None, chosen(Vec::new()));
-    }
 }

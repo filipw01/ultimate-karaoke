@@ -128,8 +128,9 @@ impl PreviewClips {
     pub async fn make(&self, name: &str, choices: &[ClipChoice], given_up: &CancellationToken) -> Option<PathBuf> {
         let ffmpeg = self.ffmpeg.as_deref().filter(|_| !choices.is_empty())?;
         let _place = tokio::select! {
-            place = self.places.acquire() => place.ok()?,
+            biased;
             () = given_up.cancelled() => return None,
+            place = self.places.acquire() => place.ok()?,
         };
         // Made by somebody else while this waited
         if let Some(made) = self.cached(name) {
