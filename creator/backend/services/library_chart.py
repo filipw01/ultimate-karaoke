@@ -297,3 +297,35 @@ def keep_original(folder, chart, data: bytes) -> str:
     with open(folder / "index.jsonl", "a", encoding="utf-8") as index:
         index.write(json.dumps({"copy": copy.name, "chart": str(chart), "time": round(time.time())}, ensure_ascii=False) + "\n")
     return str(copy)
+
+
+def originals_of(folder, chart) -> list:
+    """The kept copies of a chart file, newest first: {"copy": name, "time": when it was kept first, "bytes", "current":
+    whether the file is this version now}. The last one is the file as the app first found it."""
+    folder, chart, rows = Path(folder), Path(chart), {}
+    try:
+        lines = (folder / "index.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    now = chart.read_bytes() if chart.is_file() else None
+    for line in lines:
+        try:
+            entry = json.loads(line)
+            name, time_kept = entry["copy"], entry["time"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        copy = folder / name
+        if entry.get("chart") == str(chart) and Path(name).name == name and name not in rows and copy.is_file():
+            rows[name] = {"copy": name, "time": time_kept, "bytes": copy.stat().st_size, "current": copy.read_bytes() == now}
+    return list(reversed(rows.values()))
+
+
+def restore_original(folder, chart, copy: str) -> bytes:
+    """Put a kept copy back in place of the chart file, which is kept as another copy first. Returns the file's bytes."""
+    if copy not in {row["copy"] for row in originals_of(folder, chart)}:
+        raise FileNotFoundError("This version of the chart isn't there any more.")
+    data, now = (Path(folder) / copy).read_bytes(), Path(chart).read_bytes()
+    if data != now:
+        keep_original(folder, chart, now)
+        export_file(str(chart), data)
+    return data

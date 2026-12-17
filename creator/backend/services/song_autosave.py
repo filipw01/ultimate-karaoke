@@ -317,6 +317,15 @@ class SongAutosave:
         if not job.get("writer"):
             job["writer"] = asyncio.create_task(self._save(session, job))
 
+    async def settle(self, session):
+        """Wait until nothing is being written for the song, and stop a video that is on its way."""
+        job = self.jobs.get(session["id"], {})
+        while job.get("writer") or job.get("video_job"):
+            if job.get("video_job"):
+                job["video_job"][1].set()
+            await asyncio.sleep(.02)
+        self.jobs.pop(session["id"], None)
+
     async def _save(self, session, job):
         try:
             while job.pop("dirty", False):

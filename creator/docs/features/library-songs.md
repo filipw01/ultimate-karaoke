@@ -33,5 +33,14 @@ Before the app writes over a version of the file that it didn't write itself, it
 `index.jsonl` says where each copy was. If the copy can't be made, nothing is written and the song shows the error. The
 copies stay when the project is deleted; nothing removes them.
 
+**Restoring.** `GET /api/song-library/originals?folder=…&chart=…` lists the kept versions, newest first (the last one is
+the file as the app first found it): `{originals: [{copy, time, bytes, current}], session_id}`. `POST
+/api/song-library/originals/restore` with `{folder, chart, copy}` puts one back, byte for byte. The file as it is now is
+kept as another version first, so restoring can be undone the same way. If the song has a project, the project is read
+again from the restored file: notes, names, pictures, video. Its previous chart is in **Backups**, and stems that were
+separated stay (the next edit saves them with the song again). 409 while the song is being processed, 404 for a version
+that isn't there. An open editor must load the chart again afterwards. Versions are found by the chart's path: after the
+song's folder is renamed or moved they are still in `library-originals/`, but not in the list.
+
 A project keeps the notes it was opened with: what somebody changed in the file's notes afterwards is replaced by the
 project's at the next save (and kept as a copy). Other tags added by hand stay.

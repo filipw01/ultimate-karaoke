@@ -31,7 +31,7 @@ All notable changes to Ultrastar Creator Tool. Newest first.
 ### 🐞 Fixes
 - Saving an edited library song changes only what was edited. Before, headers the app doesn't know, pictures and videos
   whose file was missing, a duet's medley and decimals of `#BPM` and `#GAP` were lost, a chart named `.TXT` got a second
-  file, and a song whose mix is a `.us3` played only its vocals. The chart as it was before is kept in the data folder
+  file, and a song whose mix is a `.us3` played only its vocals. The chart as it was before is kept in the data folder and can be restored
 - A library song without a video no longer gets one from YouTube unless you ask for it
 - Charts with `#RELATIVE:yes` open with their notes in the right places
 - Two words are no longer joined when the first one begins before the song's `#GAP`

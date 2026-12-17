@@ -408,6 +408,78 @@ def test_a_video_is_looked_for_only_when_asked(opened):
     assert "VIDEOGAP" not in headers(opened.chart)
 
 
+def originals(opened, library):   # noqa: F811
+    import main
+    return asyncio.run(main.list_library_originals(str(library), f"Singer - Song/{opened.chart.name}"))
+
+
+def restore(opened, library, copy):   # noqa: F811
+    import main
+    return asyncio.run(main.restore_library_original(OpenRequest(
+        {"folder": str(library), "chart": f"Singer - Song/{opened.chart.name}", "copy": copy})))
+
+
+@pytest.fixture
+def kept(opened, monkeypatch, tmp_path):
+    import main
+    monkeypatch.setattr(main, "_library_originals", lambda: str(tmp_path / "originals"))
+    return opened
+
+
+def test_the_original_chart_comes_back_and_the_edited_one_is_kept(kept, library, tmp_path):   # noqa: F811
+    replace_chart(kept, TYPED)
+    sid = kept.session["id"]
+    assert originals(kept, library) == {"originals": [], "session_id": sid}
+    cover = tmp_path / "new.png"
+    cover.write_bytes(b"new cover")
+    kept.session["cover_file"] = str(cover)
+    edit(kept, higher, bpm=120, tags=lambda extra: [h for h in extra if h["key"] != "FIXER"])
+    edited = kept.chart.read_bytes()
+    [original] = originals(kept, library)["originals"]
+    assert not original["current"] and original["bytes"] == len(kept.before["song.txt"])
+
+    answer = restore(kept, library, original["copy"])
+    assert kept.chart.read_bytes() == kept.before["song.txt"] and answer["session_id"] == sid
+    assert [row["current"] for row in answer["originals"]] == [False, True]
+    result = kept.session["result"]
+    assert result["bpm"] == 110.965 and "8 3 78  stone" in result["ultrastar_content"] and not kept.session.get("cover_file")
+    assert kept.save()["song.txt"] == kept.before["song.txt"]   # opening it again writes nothing
+    edit(kept, higher)   # and the next edit starts from the restored file
+    assert b"#FIXER:asb" in kept.chart.read_bytes() and b"#BPM:110,965" in kept.chart.read_bytes()
+    restore(kept, library, next(r["copy"] for r in originals(kept, library)["originals"]
+                                if (tmp_path / "originals" / r["copy"]).read_bytes() == edited))
+    assert kept.chart.read_bytes() == edited and headers(kept.chart)["COVER"] == "song [CO].png"
+    assert kept.session["result"]["bpm"] == 120 and Path(kept.session["cover_file"]).read_bytes() == b"new cover"
+
+
+def test_a_chart_whose_project_was_deleted_can_be_restored(kept, library):   # noqa: F811
+    import main
+    replace_chart(kept, TYPED)
+    edit(kept, higher)
+    asyncio.run(main.delete_session_endpoint(kept.session["id"]))
+    rows = originals(kept, library)
+    assert rows["session_id"] is None
+    assert restore(kept, library, rows["originals"][0]["copy"])["session_id"] is None
+    assert kept.chart.read_bytes() == kept.before["song.txt"]
+
+
+def test_what_cannot_be_restored_changes_nothing(kept, library, tmp_path):   # noqa: F811
+    from fastapi import HTTPException
+    replace_chart(kept, TYPED)
+    edit(kept, higher)
+    [row] = originals(kept, library)["originals"]
+    edited = kept.chart.read_bytes()
+    (tmp_path / "originals" / "other.txt").write_text("of another song")
+    for copy in ("other.txt", "../song.txt", ""):
+        with pytest.raises(HTTPException) as refused:
+            restore(kept, library, copy)
+        assert refused.value.status_code == 404
+    kept.session["processing_queue"] = {"state": "generating"}
+    with pytest.raises(HTTPException) as refused:
+        restore(kept, library, row["copy"])
+    assert refused.value.status_code == 409 and kept.chart.read_bytes() == edited
+
+
 DUET = """#TITLE:Both
 #ARTIST:Renée
 #MP3:song.us3

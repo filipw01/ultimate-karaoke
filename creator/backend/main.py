@@ -2182,7 +2182,7 @@ def _song_settings_path():
 
 
 song_autosave = SongAutosave(lambda: read_song_settings(_song_settings_path()), save_session,
-                            _song_base, _youtube, _ffmpeg_path, lambda: os.path.join(_DATA_DIR, "library-originals"))
+                            _song_base, _youtube, _ffmpeg_path, lambda: _library_originals())
 
 
 @app.get("/api/song-settings")
@@ -2374,6 +2374,100 @@ async def open_library_chart(request: Request):
     body = await request.json()
     session_id, imported = await _open_library_chart(str(body.get("folder") or ""), str(body.get("chart") or ""))
     return imported or await resume_specific_session(session_id)
+
+
+def _library_originals() -> str:
+    return os.path.join(_DATA_DIR, "library-originals")
+
+
+async def _read_library_chart_again(session: dict, path, data: bytes, content: str, parsed: dict) -> None:
+    """The project of a library song as if its chart, now `data`, had just been opened. Stems the chart doesn't name stay:
+    they took minutes to make. The notes the project had are kept as a backup."""
+    from services.library_chart import fingerprint
+    from services.song_library import chart_media, copy_library_media
+    from services.song_metadata import apply_metadata, metadata_from_headers
+    from services.ultrastar import parse_language_header, timings_from_chart
+
+    sid, result, headers = session["id"], session["result"], parsed["headers"]
+    media = chart_media(path, require_audio=False)
+    copied = await asyncio.to_thread(copy_library_media, media, Path(UPLOAD_DIR, sid), _normalize_audio_to_wav)
+    if result.get("ultrastar_content"):
+        _create_backup(SESSIONS_DIR, sid, result["ultrastar_content"])
+
+    for key in ("library_media", "library_files", "library_removed_tags", "cover_file", "bgimage_file", "video_file",
+                "video_source", "video_filename", "video_gap", "youtube_url", "song_video_url", "song_video_excluded",
+                "song_output", "autosave_error", "duet"):
+        session.pop(key, None)
+    session.update(copied)
+    remember_library_media(session, path.parent, {key: media[key] for key in copied})
+    session.update(video_assets_from_headers(headers))
+    language, session["language2"] = parse_language_header(headers.get("LANGUAGE", ""))
+    session.update(artist=headers.get("ARTIST", "Unknown Artist"), title=headers.get("TITLE", "Unknown Song"),
+                   language=language or "en")
+    apply_metadata(session, metadata_from_headers(headers))
+    if parsed["duet"]:
+        session["duet"] = parsed["duet"]
+
+    txt_filename = f"song_{sid}_{uuid.uuid4().hex[:8]}.txt"
+    with open(os.path.join(DOWNLOADS_DIR, txt_filename), "w", encoding="utf-8", newline="\r\n") as f:
+        f.write(content)
+    for old in {result.get("txt_file"), result.get("corrected_txt_file")} - {None, txt_filename}:
+        _safe_unlink_download_name(old)
+    timings = timings_from_chart(parsed)
+    result.update(txt_file=txt_filename, corrected_txt_file=txt_filename, bpm=parsed["bpm"], gap_ms=int(parsed["gap"]),
+                  beat_phase_sec=0.0, syllable_timings=timings, syllable_count=len(timings), ultrastar_content=content,
+                  pitch_method="imported", alignment_method="imported", last_saved=time.time())
+    _delete_pitch_lines(sid)   # drawn on the replaced chart's beat grid
+    _update_txt_asset_headers(session)
+    session["library_written"] = fingerprint(data)   # it is among the kept copies already
+    session["library_state"] = library_state(session)
+    save_session(sid)
+
+
+@app.get("/api/song-library/originals")
+async def list_library_originals(folder: str, chart: str):
+    """The versions kept of a library song's chart file, newest first (docs/features/library-songs.md). `session_id`: its
+    project, if it has one."""
+    from services.library_chart import originals_of
+    from services.song_library import library_chart_path
+    try:
+        path = library_chart_path(folder, chart)
+        rows = await asyncio.to_thread(originals_of, _library_originals(), path)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"originals": rows, "session_id": next((sid for sid, session in sessions.items()
+                                                   if session.get("library_chart") == str(path)), None)}
+
+
+@app.post("/api/song-library/originals/restore")
+async def restore_library_original(request: Request):
+    """Put a kept version back: {"folder", "chart", "copy"}. The file as it is now is kept as another version first, and
+    the song's project, if there is one, gets the restored chart. 409 while the song is being processed."""
+    _require_this_app(request)
+    body = await request.json()
+    from services.library_chart import originals_of, restore_original
+    from services.song_library import decode_chart, library_chart_path
+    folder = _library_originals()
+    try:
+        path = library_chart_path(str(body.get("folder") or ""), str(body.get("chart") or ""))
+        copy = str(body.get("copy") or "")
+        async with _library_import_lock:
+            session = next((s for s in sessions.values() if s.get("library_chart") == str(path)), None)
+            if session and queue_active(session):
+                raise HTTPException(status_code=409, detail="This song is being processed. Restore its chart afterwards.")
+            if copy not in {row["copy"] for row in originals_of(folder, path)}:
+                raise HTTPException(status_code=404, detail="This version of the chart isn't there any more.")
+            if session:   # nothing may be written after the restored file
+                await song_autosave.settle(session)
+                prepared = _prepare_chart(decode_chart((Path(folder) / copy).read_bytes()))   # unreadable: nothing changes
+            data = await asyncio.to_thread(restore_original, folder, path, copy)
+            if session:
+                await _read_library_chart_again(session, path, data, *prepared)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    log_step("LIBRARY", f"{path.name}: restored {copy}")
+    return {"status": "ok", "session_id": session["id"] if session else None,
+            "originals": originals_of(folder, path)}
 
 
 @app.post("/api/export-folder/{session_id}")
