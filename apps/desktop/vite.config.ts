@@ -10,7 +10,5 @@ export default defineConfig({
   build: {
     target: "safari18",
     outDir: "dist",
-    // The DJ's window and the singers' displays
-    rollupOptions: { input: ["index.html", "display.html"] },
   },
 });

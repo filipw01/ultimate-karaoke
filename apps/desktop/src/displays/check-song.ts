@@ -1,18 +1,16 @@
 /**
  * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
- * microphone: first on the displays, then over this window in single-screen mode. The tool has made the silent output and the
- * microphone that hears it.
+ * microphone, and once more with the keys of the game. The tool has made the silent output and the microphone that hears it.
  */
 import { commands } from "../bindings";
 import { expect, frame, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
 import { card, loadPreview } from "../sound/player";
-import { songbook } from "../sound/songbook";
-import { askDisplays } from "./check";
-import { displays } from "./state";
+import { isCodeFullScreen, songbook } from "../sound/songbook";
+import { gameReport, scores } from "./check-game";
 
-/** The tool takes a picture of all screens. */
+/** The tool takes a picture of the screen. */
 async function shot(name: string) {
   await commands.checkReport(`step-${name}`, "{}");
   await sleep(900);
@@ -30,11 +28,11 @@ async function measured(seconds: number) {
   }
   const after = await commands.videoStats();
   return {
-    djWindow: { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps) },
-    displays: await askDisplays(seconds),
-    video: after.map(({ window, source, received, shown, discarded }) => {
-      const was = before.find((it) => it.window === window && it.source === source);
-      return `${window} ${source}: ${shown - (was?.shown ?? 0)} of ${received - (was?.received ?? 0)} pictures shown, ${discarded - (was?.discarded ?? 0)} discarded`;
+    window: { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps) },
+    game: gameReport(seconds),
+    video: after.map(({ source, received, shown, discarded }) => {
+      const was = before.find((it) => it.source === source);
+      return `${source}: ${shown - (was?.shown ?? 0)} of ${received - (was?.received ?? 0)} pictures shown, ${discarded - (was?.discarded ?? 0)} discarded`;
     }),
   };
 }
@@ -61,6 +59,7 @@ function dragCard() {
 }
 
 const state = () => card()?.state;
+const isGameUp = () => !!document.querySelector(".game-layer canvas");
 
 export async function songSteps(report: Record<string, unknown>) {
   await until("a song is there", () => rows().length > 0 && !scanning(), 30_000);
@@ -75,7 +74,7 @@ export async function songSteps(report: Record<string, unknown>) {
   await commands.setMixMuted(1, true);
   await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
 
-  // --- The preview, in this window ---
+  // --- The preview ---
   await loadPreview(song.id);
   await until("the preview shows its video", () => !!document.querySelector(".right-panel .ukd-video"), 15_000);
   await sleep(500);
@@ -83,54 +82,55 @@ export async function songSteps(report: Record<string, unknown>) {
   await shot("1-preview");
   await commands.closePreview();
 
-  // --- On the displays ---
-  await commands.openDisplay("Beamer1");
-  await commands.openDisplay("Beamer2");
-  await until("both displays are fullscreen", () => !!displays()?.displays.every((display) => display.isFullscreen));
-  await commands.assignPlayer(1, "Beamer1");
+  // --- On stage, with the DJ's page ---
   const start = performance.now();
   report.load = await commands.loadSong({ Library: song.id }, true);
   report.loadMs = round(performance.now() - start);
-  await until("it is loaded", () => state() === "Loaded");
-  // A display counts when its page is there, a moment after its window
-  await until("the stage sees a display", () => !!card()?.canGetReady);
+  await until("it can be played", () => state() === "Loaded" && !!card()?.canPlay);
+  await sleep(500);
+  await shot("2-loaded");
 
   await commands.startSyncTest();
+  await until("the sync test brings the game view", () => isGameUp() && !!document.querySelector(".game-bar"));
   await sleep(1500);
-  await shot("2-sync-test");
-  await commands.stopSyncTest();
+  await shot("3-sync-test");
+  press("ArrowRight");
+  expect("its fader takes the keys", !!document.activeElement?.closest(".game-bar"));
+  press("Escape");
+  await until("Esc ends it", () => !audio()!.output.syncTestRuns && !isGameUp());
 
   await commands.switchSongbook("Running", true);
   await until("the songbook runs", () => !!songbook()?.url);
   report.songbook = songbook()?.status;
   await sleep(300);
   await commands.showSongbookCode(true);
-  await until("the code fills the displays", () => !!displays()?.isCodeFullScreen);
-  await shot("2-songbook-code");
+  await until("the code fills the window", () => isCodeFullScreen() && !!document.querySelector(".ukd-full-code"));
+  await shot("3-songbook-code");
   await sleep(1500);
   // Only if the tool has something to click with
-  report.codeClosedByClick = !displays()?.isCodeFullScreen;
+  report.codeClosedByClick = !isCodeFullScreen();
   await commands.showSongbookCode(true);
-  await until("the code is there again", () => !!displays()?.isCodeFullScreen);
+  await until("the code is there again", isCodeFullScreen);
 
+  // --- The game ---
   await commands.transport("GetReady");
-  await until("get ready", () => state() === "Preview");
+  await until("get ready fills the window", () => state() === "Preview" && isGameUp());
+  await commands.showSongbookCode(false);
   await sleep(700);
-  await shot("2-get-ready");
+  await shot("4-get-ready");
+  await commands.showSongbookCode(true);
+  await until("the code is over it", isCodeFullScreen);
   await commands.transport("Play");
   await until("the countdown", () => state() === "Countdown");
-  await until("the code made room for the song", () => !displays()?.isCodeFullScreen, 1000);
+  await until("the code made room for the song", () => !isCodeFullScreen(), 1000);
   await commands.switchSongbook("Running", false);
-  await shot("3-countdown");
+  await shot("4-countdown");
   await until("it plays", () => state() === "Playing");
-  await until("the card shows the video", () => !!document.querySelector(".ukd-player .ukd-video"), 5000);
   await sleep(2500);
-  await shot("4-playing");
+  const behind = [...document.querySelectorAll(".ground *, .ukd-player, .ukd-player *")];
+  expect("nothing of the DJ's page is seen behind the game", behind.length > 0 && behind.every((it) => getComputedStyle(it).visibility === "hidden"));
+  await shot("5-playing");
   report.playing = await measured(5);
-  const stopDragging = dragCard();
-  report.dragging = await measured(3);
-  await shot("4-dragged");
-  stopDragging();
   await commands.transport("Pause");
   await until("it pauses", () => state() === "Paused");
   await shot("5-paused");
@@ -148,25 +148,29 @@ export async function songSteps(report: Record<string, unknown>) {
     await commands.transport("Stop");
   }
   await until("the scores", () => state() === "Score", 30_000);
+  const sinceScores = performance.now();
   await sleep(4500);
   await shot("6-scores");
-  report.scores = await askDisplays(1);
-  if (!isLong) expect("somebody sang", report.scores instanceof Array && !JSON.stringify(report.scores).includes(": 0 of"));
+  report.scores = scores();
+  if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
+  await until("the DJ's page comes back by itself", () => !isGameUp(), 12_000);
+  report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);
+  await until("the card shows the last picture", () => !!document.querySelector(".ukd-player .ukd-video"));
+  await sleep(500);
+  await shot("6-card");
+  const stopDragging = dragCard();
+  report.dragging = await measured(3);
+  await shot("6-dragged");
+  stopDragging();
 
-  // --- Over this window ---
-  await commands.setSingleScreenMode("On");
-  await until("one screen for all", () => !!displays()?.isSingleScreen && displays()!.displays.every((display) => !display.isOpen));
+  // --- Once more, with the game's own keys ---
   await commands.transport("Play");
-  await until("the game fills this window", () => !!document.querySelector(".game-layer canvas"));
+  await until("the game fills the window again", isGameUp);
   await until("it plays again", () => state() === "Playing", 15_000);
-  await sleep(2500);
-  const behind = [...document.querySelectorAll(".ground *, .ukd-player, .ukd-player *")];
-  expect("nothing of the DJ's page is seen behind the game", behind.length > 0 && behind.every((it) => getComputedStyle(it).visibility === "hidden"));
-  await shot("7-single-screen");
-  report.singleScreen = await measured(4);
+  await sleep(1000);
   document.querySelector(".game-layer")!.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 300, bubbles: true }));
   await until("the bar comes with the pointer", () => !!document.querySelector(".game-bar"), 1000);
-  await shot("7-single-screen-bar");
+  await shot("7-bar");
   await until("and goes without it", () => !document.querySelector(".game-bar"), 5000);
   press(" ");
   await until("Space pauses", () => state() === "Paused");
@@ -181,10 +185,9 @@ export async function songSteps(report: Record<string, unknown>) {
   if (state() === "Playing") press("Escape");
   await until("Esc shows the scores", () => state() === "Score");
   await sleep(4500);
-  await shot("8-single-screen-scores");
+  await shot("8-scores");
   press("Escape");
-  await until("Esc goes back to the DJ", () => !document.querySelector(".game-layer"));
+  await until("Esc goes back to the DJ", () => !isGameUp());
   await sleep(300);
   await shot("9-back");
-  expect("the video is gone from the window", (await commands.videoStats()).every(({ window }) => window === "main"));
 }

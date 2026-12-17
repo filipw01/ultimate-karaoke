@@ -1,7 +1,7 @@
 #!/bin/bash
 # An evening without a break in the real app, in the invisible session of song-check.sh with its silent output and its
 # generated voice: songs back to back from a small made library (with video, without, from YouTube), with previews, pauses,
-# skips, songs stopped early, displays closed and opened, and the single-screen mode. YouTube is a server on this computer
+# skips and songs stopped early. YouTube is a server on this computer
 # (youtube-stand-in.py); nothing is asked of the real one. Every minute the app is measured from inside and from outside.
 #   tools/soak-check.sh <program> <work folder> [minutes, 60 if left out]
 # The work folder is emptied. The numbers are in samples.jsonl and run/check; tools/soak-report.py prints them, also while it runs.

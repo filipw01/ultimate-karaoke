@@ -10,9 +10,8 @@ import { expect, frame, problems, round, sleep, summary, until } from "../check-
 import { changeQuery, openDetails, rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
 import { card, heard, loadPreview } from "../sound/player";
-import { askDisplays } from "./check";
+import { gameReport, scores } from "./check-game";
 import { DISPLAY_FRAMES } from "./game";
-import { displays } from "./state";
 
 const state = () => card()?.state;
 const clockSec = () => card()?.position?.clockSec ?? 0;
@@ -24,11 +23,10 @@ interface Sung {
   readonly minute: number;
   readonly song: string;
   readonly way: (typeof WAYS)[number];
-  readonly where: "displays" | "single screen";
   readonly loadMs: number;
   /** What the song's clock gained on the core's, which never stops, over 15 s. */
   driftMs?: number;
-  scores?: readonly string[] | undefined;
+  scores?: readonly string[];
 }
 
 export async function soakSteps(report: Record<string, unknown>, minutes: number) {
@@ -38,7 +36,6 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   await commands.setMic(1, { deviceId: "uk_check_mic", side: "Mono" });
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
-  await commands.assignPlayer(1, "Beamer1");
 
   const start = performance.now();
   const minute = () => (performance.now() - start) / 60_000;
@@ -47,7 +44,6 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   const drawn: unknown[] = [];
   report.drawn = drawn;
   await listen(DISPLAY_FRAMES, ({ payload }) => void drawn.push(payload));
-  await openBoth();
 
   const songs = [...rows()];
   const sung: Sung[] = [];
@@ -57,7 +53,7 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
     const known = problems.length;
     const song = songs[number % songs.length]!;
     await between(number, songs[(number + 1) % songs.length]!);
-    sung.push(await sing(song, WAYS[(number + Math.floor(number / songs.length)) % WAYS.length]!, minute()));
+    sung.push(await sing(number, song, WAYS[(number + Math.floor(number / songs.length)) % WAYS.length]!, minute()));
     // Where in the evening it was
     if (problems.length > known) at(`after this: song ${number}, ${song.title}, ${sung.at(-1)!.way}`);
     if (problems.length > 40) break;
@@ -67,17 +63,9 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   report.songs = sung.length;
 
   // As it was at the start: what is still there after this has been kept
-  await commands.setSingleScreenMode("Off");
-  for (const display of displays()!.displays) if (display.isOpen) await commands.closeDisplay(display.id);
-  await until("the displays are closed", () => displays()!.displays.every(({ isOpen }) => !isOpen));
+  expect("the game is gone from the window", gameReport(1) === null);
   await sleep(65_000);
-  await commands.checkReport(`minute-${String(Math.ceil(minutes) + 2).padStart(4, "0")}`, JSON.stringify({ minute: round(minute()), state: "all closed" }));
-}
-
-async function openBoth() {
-  await commands.openDisplay("Beamer1");
-  await commands.openDisplay("Beamer2");
-  await until("both displays are open", () => !!displays()?.displays.every((display) => display.isFullscreen));
+  await commands.checkReport(`minute-${String(Math.ceil(minutes) + 2).padStart(4, "0")}`, JSON.stringify({ minute: round(minute()), state: "nothing plays" }));
 }
 
 /** Nothing plays. */
@@ -93,22 +81,6 @@ async function between(number: number, next: SongRow) {
     await until("the preview pauses", () => !heard()?.isPlaying);
     await commands.closePreview();
   }
-  if (number % 3 === 1 && !displays()?.isSingleScreen) {
-    await commands.closeDisplay("Beamer2");
-    await until("a display is closed", () => displays()?.displays[1]?.isOpen === false);
-    await sleep(1000);
-    await commands.openDisplay("Beamer2");
-    await until("and open again", () => displays()?.displays[1]?.isFullscreen === true);
-  }
-  // Two songs of six over the DJ's window
-  if (number % 6 === 4) {
-    await commands.setSingleScreenMode("On");
-    await until("one screen for all", () => !!displays()?.isSingleScreen && displays()!.displays.every(({ isOpen }) => !isOpen));
-  } else if (number % 6 === 0 && number > 0) {
-    await commands.setSingleScreenMode("Off");
-    await until("more screens again", () => displays()?.isSingleScreen === false);
-    await openBoth();
-  }
   setPanel(number % 2 ? "Settings" : "AudioOutput");
   await changeQuery({ search: "no" });
   await sleep(700);
@@ -119,17 +91,15 @@ async function between(number: number, next: SongRow) {
   await changeQuery({ search: "" });
 }
 
-async function sing(song: SongRow, way: (typeof WAYS)[number], minute: number): Promise<Sung> {
+async function sing(number: number, song: SongRow, way: (typeof WAYS)[number], minute: number): Promise<Sung> {
   const asked = performance.now();
   await commands.loadSong({ Library: song.id }, true);
   const sung: Sung = {
-    minute: round(minute), song: song.title, way, where: displays()?.isSingleScreen ? "single screen" : "displays",
-    loadMs: round(performance.now() - asked),
+    minute: round(minute), song: song.title, way, loadMs: round(performance.now() - asked),
   };
   await until(`${song.title} is loaded`, () => state() === "Loaded");
   if (state() !== "Loaded") return sung;
-  if (sung.where === "displays") {
-    await until("the stage sees a display", () => !!card()?.canGetReady);
+  if (number % 2) {
     await commands.transport("GetReady");
     await until("get ready", () => state() === "Preview");
     await sleep(1500);
@@ -159,7 +129,7 @@ async function sing(song: SongRow, way: (typeof WAYS)[number], minute: number): 
   const { startSec, endSec } = card()?.position?.timeline ?? { startSec: 0, endSec: 0 };
   await until("the scores", () => state() === "Score", (endSec - startSec + 20) * 1000);
   await sleep(5000);
-  if (sung.where === "displays") sung.scores = (await askDisplays(1))[0]?.scores;
+  sung.scores = scores();
   await commands.transport("Home");
   await until("nothing is on stage", () => state() !== "Score");
   return sung;
@@ -179,17 +149,16 @@ async function everyMinute(minute: () => number, minutes: number, songs: () => n
     }
     const drift = await commands.songDrift();
     const now = await commands.videoStats();
-    const video = now.map(({ window, source, received, shown, discarded }) => {
-      const old = was.find((it) => it.window === window && it.source === source);
-      // A window that was opened again counts from 0
-      const since = old && old.received <= received ? old : { received: 0, shown: 0, discarded: 0 };
-      return { window, source, received: received - since.received, shown: shown - since.shown, discarded: discarded - since.discarded };
+    const video = now.map(({ source, received, shown, discarded }) => {
+      const old = was.find((it) => it.source === source);
+      const since = old ?? { received: 0, shown: 0, discarded: 0 };
+      return { source, received: received - since.received, shown: shown - since.shown, discarded: discarded - since.discarded };
     });
     was = now;
     await commands.checkReport(`minute-${String(number).padStart(4, "0")}`, JSON.stringify({
-      minute: round(minute()), songs: songs(), state: state(), drift, singleScreen: displays()?.isSingleScreen,
-      djWindow: { fps: round((frames.length * 1000) / frames.reduce((a, b) => a + b, 0)), frameMs: summary(frames) },
-      displays: await askDisplays(5), video, pageElements: document.querySelectorAll("*").length, problems: problems.length,
+      minute: round(minute()), songs: songs(), state: state(), drift,
+      window: { fps: round((frames.length * 1000) / frames.reduce((a, b) => a + b, 0)), frameMs: summary(frames) },
+      game: gameReport(5), video, pageElements: document.querySelectorAll("*").length, problems: problems.length,
     }));
   }
 }

@@ -69,10 +69,7 @@ pub fn show(app: &AppHandle, event: Event) {
                 page.heard(meters);
             }
         }
-        Event::PlayersChanged => {
-            displays::players_changed(app);
-            tell(app, News::Players);
-        }
+        Event::PlayersChanged => tell(app, News::Players),
         Event::StageChanged => {
             displays::stage_changed(app);
             tell(app, News::Stage);
@@ -96,11 +93,6 @@ pub fn playback(app: &AppHandle, event: PlaybackEvent) {
 /// Another song, none, or switched on or off. The phones ask for it themselves.
 pub fn music(app: &AppHandle) {
     tell(app, News::Music);
-}
-
-/// Who is on which open display ([`displays::placed`]), or whether there are any.
-pub fn displays(app: &AppHandle) {
-    tell(app, News::Displays);
 }
 
 fn pass_on(app: &AppHandle, told: Receiver<News>) {
@@ -162,7 +154,7 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
             change(&|party| party.set_players(sound.show.desk.players()));
             tell_sessions(app, desktop, sound);
         }
-        News::Displays => change(&|party| party.set_displays(displays::placed(app))),
+        News::Displays => change(&|party| party.set_displays(displays::placed())),
         News::Stage => {
             let now = sound.show.stage.view().state;
             desktop.books.ratings.stage_changed(now);

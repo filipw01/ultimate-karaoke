@@ -1,12 +1,12 @@
 /**
- * Single-screen mode: the game fills the DJ's window for each song, from "Get ready" until back to the DJ. Its keys and its
- * mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
+ * The game fills the window for each song, from "Get ready" until back to the DJ, and while the sync test flashes. Its keys
+ * and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
  */
-import { GameBar } from "@uk/dj-panels";
+import { GameBar, SyncTestBar } from "@uk/dj-panels";
 import { Show, createMemo, createSignal, onSettled } from "solid-js";
 import { attempt, page } from "../app-state";
 import { commands } from "../bindings";
-import { audio } from "../sound/audio";
+import { audio, outputHost } from "../sound/audio";
 import { card, playerHost, stageView, turnVolume } from "../sound/player";
 import { isCodeFullScreen } from "../sound/songbook";
 import { type TextKey, t } from "../texts";
@@ -15,10 +15,15 @@ import { openWindowForGame } from "./holes";
 import { displays } from "./state";
 
 const BAR_STAYS_MS = 3000;
+/** Of the sync test's fader and button. */
+const TEST_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", " "];
+
+/** With no song on: it cannot start while one runs. */
+const isSyncTest = () => !displays()?.isUp && !!audio()?.output.syncTestRuns;
 
 export function GameLayer() {
   return (
-    <Show when={displays()?.hasGameLayer}>
+    <Show when={displays()?.isUp || isSyncTest()}>
       <Game />
     </Show>
   );
@@ -57,9 +62,11 @@ function Game() {
     if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]")) return;
     // Ctrl and the rest do what they do elsewhere
     if (event.ctrlKey || event.metaKey) return;
+    if (isSyncTest() && TEST_KEYS.includes(event.key)) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     if (event.type === "keyup") return;
+    if (isSyncTest()) return void (event.key === "Escape" && attempt(commands.stopSyncTest()));
     if (event.key === "Escape" && !event.repeat) escape();
     if (!isSong()) return;
     if (event.key === " " && !event.repeat) void attempt(state() === "Playing" ? playerHost.pause() : playerHost.resume());
@@ -71,6 +78,7 @@ function Game() {
   }
 
   function click(event: MouseEvent) {
+    if (isSyncTest()) return;
     if (game?.clickAt(event.clientX, event.clientY) === "open") void attempt(commands.showSongbookCode(true));
     else if (state() === "Score") backToDj();
   }
@@ -80,7 +88,8 @@ function Game() {
     game = showGame(canvas, (key) => t(key as TextKey));
     openWindowForGame(true);
     // A button behind it would answer the keys
-    (document.activeElement as HTMLElement | null)?.blur();
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && !layer.contains(focused)) focused.blur();
     for (const type of ["keydown", "keyup"] as const) window.addEventListener(type, onKey, true);
     return () => {
       game?.stop();
@@ -92,11 +101,18 @@ function Game() {
   });
   return (
     <div
-      class={["game-layer", { "hides-pointer": !barIsWanted() && state() !== "Score" }]}
+      class={["game-layer", { "hides-pointer": !barIsWanted() && state() !== "Score" && !isSyncTest() }]}
       ref={(element) => (layer = element)} onPointerMove={moved} onClick={click}
     >
       <canvas ref={(element) => (canvas = element)} />
-      <Show when={barIsWanted() || state() === "Score"}>
+      <Show when={isSyncTest() && audio()}>
+        {(audio) => (
+          <div class="game-bar">
+            <SyncTestBar page={page} view={audio().output} host={outputHost} />
+          </div>
+        )}
+      </Show>
+      <Show when={!isSyncTest() && (barIsWanted() || state() === "Score")}>
         <Show when={view()}>
           {(view) => (
             <div class="game-bar" onClick={(event) => event.stopPropagation()}>

@@ -156,7 +156,7 @@ pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
         state: state.into(),
         busy: stage.busy,
         any_display_open: stage.any_display_open,
-        is_single_screen: displays::is_single_screen(app),
+        is_single_screen: true,
         shows_video: song.is_some() && displays::shows_video(app, displays::VideoOf::Game),
         play_button: state.play_button().into(),
         can_play: is_there && state.play_button_enabled(stage.any_display_open),

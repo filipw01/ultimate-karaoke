@@ -178,12 +178,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             songbook::set_songbook_port,
             youtube::yt_dlp,
             youtube::update_yt_dlp,
-            displays::displays,
-            displays::set_single_screen_mode,
-            displays::open_display,
-            displays::close_display,
-            displays::set_display_fullscreen,
-            displays::assign_player,
+            displays::game_layer,
             displays::back_to_dj,
             displays::show_songbook_code,
             displays::watch_game,
@@ -215,7 +210,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             party::PartyChanged,
             loading::FailuresChanged,
             usdb::UsdbChanged,
-            displays::DisplaysChanged,
+            displays::GameLayerChanged,
             audio::AudioChanged,
             player::PlayerCardChanged,
             player::PreviewChanged,
@@ -330,8 +325,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 remember_window(app);
                 if system::wait_for_the_page(app) {
                     api.prevent_close();
-                } else {
-                    displays::close_all(app);
                 }
             }
             RunEvent::Exit => {

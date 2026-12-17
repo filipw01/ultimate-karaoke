@@ -199,28 +199,16 @@ export const commands = {
 	ytDlp: (options?: InvokeOptions) => __TAURI_INVOKE<YtDlpState_Serialize>("yt_dlp", undefined, options),
 	/** Looks for a newer version; with one known, installs it. How it goes is in [`YtDlpChanged`]. */
 	updateYtDlp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("update_yt_dlp", undefined, options),
-	displays: (options?: InvokeOptions) => __TAURI_INVOKE<DisplaysView_Serialize>("displays", undefined, options),
-	setSingleScreenMode: (mode: SingleScreenMode, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_single_screen_mode", { mode }, options),
-	/** Where it was the last time if that screen is there, else next to the DJ's window. */
-	openDisplay: (id: DisplayId, options?: InvokeOptions) => __TAURI_INVOKE<void>("open_display", { id }, options),
-	closeDisplay: (id: DisplayId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_display", { id }, options),
-	/** On the screen it is on. */
-	setDisplayFullscreen: (id: DisplayId, fullscreen: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_display_fullscreen", { id, fullscreen }, options),
-	/** null: on no display. */
-	assignPlayer: (playerId: number, display: DisplayId | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("assign_player", { playerId, display }, options),
-	/** Single-screen mode: enough of the scores. */
+	gameLayer: (options?: InvokeOptions) => __TAURI_INVOKE<GameLayer>("game_layer", undefined, options),
+	/** Enough of the scores. */
 	backToDj: (options?: InvokeOptions) => __TAURI_INVOKE<void>("back_to_dj", undefined, options),
 	/**
-	 * The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins, with the
-	 * songbook, and with the last display.
+	 * The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the
+	 * songbook.
 	 */
 	showSongbookCode: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_songbook_code", { on }, options),
-	/**
-	 * A page that shows the game is ready, also after a reload: from now on it gets everything. In the DJ's window that is
-	 * Display 1.
-	 */
+	/** The page shows the game now, also after a reload: from now on it gets everything. */
 	watchGame: (messages: Channel<Untyped>, options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_game", { messages }, options),
-	/** The DJ's window shows no game any more. */
 	stopWatchingGame: (options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_watching_game", undefined, options),
 	/**
 	 * Where the page is transparent for a song's video. null: nowhere now. False: nothing would be seen there but what is behind
@@ -262,10 +250,10 @@ export const commands = {
 export const events = {
 	areYouThere: makeEvent<AreYouThere, AreYouThere>("are-you-there"),
 	audioChanged: makeEvent<AudioChanged_Serialize, AudioChanged_Deserialize>("audio-changed"),
-	displaysChanged: makeEvent<DisplaysChanged_Serialize, DisplaysChanged_Deserialize>("displays-changed"),
 	engineChanged: makeEvent<EngineChanged_Serialize, EngineChanged_Deserialize>("engine-changed"),
 	failuresChanged: makeEvent<FailuresChanged, FailuresChanged>("failures-changed"),
 	fault: makeEvent<Fault, Fault>("fault"),
+	gameLayerChanged: makeEvent<GameLayerChanged, GameLayerChanged>("game-layer-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	musicChanged: makeEvent<MusicChanged_Serialize, MusicChanged_Deserialize>("music-changed"),
 	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
@@ -530,70 +518,6 @@ export type CreatorFilter =
 
 export type Difficulty = "Easy" | "Medium" | "Hard";
 
-/**  `uk-core`'s, for the page. */
-export type DisplayId = "Beamer1" | "Beamer2";
-
-export type DisplayView = DisplayView_Serialize | DisplayView_Deserialize;
-
-export type DisplayView_Deserialize = {
-	id: DisplayId,
-	isOpen: boolean,
-	isFullscreen: boolean,
-	/**  "BenQ MX525 · 1920×1080". null while it is closed. */
-	screen?: string | null,
-	/**  As assigned, also in single-screen mode. */
-	playerIds: number[],
-};
-
-export type DisplayView_Serialize = {
-	id: DisplayId,
-	isOpen: boolean,
-	isFullscreen: boolean,
-	/**  "BenQ MX525 · 1920×1080". null while it is closed. */
-	screen: string | null,
-	/**  As assigned, also in single-screen mode. */
-	playerIds: number[],
-};
-
-export type DisplaysChanged = DisplaysChanged_Serialize | DisplaysChanged_Deserialize;
-
-export type DisplaysChanged_Deserialize = DisplaysView_Deserialize;
-
-export type DisplaysChanged_Serialize = DisplaysView_Serialize;
-
-/**  For the Game Displays panel. */
-export type DisplaysView = DisplaysView_Serialize | DisplaysView_Deserialize;
-
-/**  For the Game Displays panel. */
-export type DisplaysView_Deserialize = {
-	/**  Higher is newer. */
-	revision: number,
-	screenCount: number,
-	singleScreenMode: SingleScreenMode,
-	/**  Changes only after a song, so it can differ from what the mode asks for. */
-	isSingleScreen: boolean,
-	/**  The game fills this window now. */
-	hasGameLayer: boolean,
-	/**  The songbook's code fills every open display, or the DJ's window when there is none. */
-	isCodeFullScreen: boolean,
-	displays: DisplayView_Deserialize[],
-};
-
-/**  For the Game Displays panel. */
-export type DisplaysView_Serialize = {
-	/**  Higher is newer. */
-	revision: number,
-	screenCount: number,
-	singleScreenMode: SingleScreenMode,
-	/**  Changes only after a song, so it can differ from what the mode asks for. */
-	isSingleScreen: boolean,
-	/**  The game fills this window now. */
-	hasGameLayer: boolean,
-	/**  The songbook's code fills every open display, or the DJ's window when there is none. */
-	isCodeFullScreen: boolean,
-	displays: DisplayView_Serialize[],
-};
-
 export type DjMicKnob = "InputGainDb" | "GateDb" | 
 /**  0 to 1. */
 "Volume";
@@ -754,6 +678,17 @@ export type FilterChoices = {
 	sources: Choice<string>[],
 	sourceTotal: number,
 };
+
+export type GameLayer = {
+	/**  Higher is newer. */
+	revision: number,
+	/**  The game fills the window. */
+	isUp: boolean,
+	/**  The songbook's code fills the window. */
+	isCodeFullScreen: boolean,
+};
+
+export type GameLayerChanged = GameLayer;
 
 export type Guest = {
 	name: string,
@@ -1586,9 +1521,6 @@ export type SingerStatsView_Serialize = {
 	best: number | null,
 };
 
-/**  `uk-core`'s, for the page. */
-export type SingleScreenMode = "Automatic" | "On" | "Off";
-
 export type SongDetails = SongDetails_Serialize | SongDetails_Deserialize;
 
 export type SongDetails_Deserialize = {
@@ -2006,9 +1938,8 @@ export type UsdbState_Serialize = {
 /**  Which song's picture a hole of the page shows. */
 export type VideoOf = "Game" | "Preview";
 
-/**  What became of the pictures of one window, for a check. */
+/**  What became of the pictures, for a check. */
 export type VideoStats = {
-	window: string,
 	source: VideoOf,
 	received: number,
 	shown: number,

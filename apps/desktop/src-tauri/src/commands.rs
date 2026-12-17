@@ -17,7 +17,6 @@ use uk_store::ScanProgress;
 
 use crate::desktop::{Desktop, Mark, ScanGuard, Settings, send};
 use crate::details::{self, SongDetails};
-use crate::displays;
 use crate::engine::EngineStatus;
 use crate::library_view::{LibraryQuery, QueryResult, SongRows};
 use crate::songbook;
@@ -104,11 +103,10 @@ pub fn app_texts(desktop: State<Desktop>, system_language: String) -> Texts {
 }
 
 #[tauri::command]
-pub fn choose_language(app: AppHandle, desktop: State<Desktop>, code: String) -> Answer<Texts> {
+pub fn choose_language(desktop: State<Desktop>, code: String) -> Answer<Texts> {
     let texts = texts::table(texts::pick(Some(&code), ""));
     told(desktop.change_document(|document| document.language = Some(texts.language.clone())))?;
     texts::speak(&texts);
-    displays::language_changed(&app);
     Ok(texts)
 }
 

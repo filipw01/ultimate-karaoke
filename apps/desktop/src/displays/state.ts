@@ -1,27 +1,18 @@
-/** The singers' displays, as the core has them, and what the Game Displays panel can do. */
+/** Whether the game fills the window, and the songbook's code, as the core has it. */
 import { createSignal, flush } from "solid-js";
-import type { DisplaysHost } from "@uk/dj-panels";
-import { type DisplaysView, commands, events } from "../bindings";
+import { type GameLayer, commands, events } from "../bindings";
 
-const [displays, setDisplays] = createSignal<DisplaysView | undefined>(undefined);
+const [displays, setDisplays] = createSignal<GameLayer | undefined>(undefined);
 export { displays };
 
 export async function startDisplays() {
-  await events.displaysChanged.listen(({ payload }) => show(payload));
-  show(await commands.displays());
+  await events.gameLayerChanged.listen(({ payload }) => show(payload));
+  show(await commands.gameLayer());
 }
 
-function show(view: DisplaysView) {
+function show(layer: GameLayer) {
   // An answer can be overtaken by an event
-  if (view.revision < (displays()?.revision ?? -1)) return;
-  setDisplays(view);
+  if (layer.revision < (displays()?.revision ?? -1)) return;
+  setDisplays(layer);
   flush();
 }
-
-export const displaysHost: DisplaysHost = {
-  setSingleScreenMode: (mode) => commands.setSingleScreenMode(mode),
-  openDisplay: (id) => commands.openDisplay(id),
-  closeDisplay: (id) => commands.closeDisplay(id),
-  setFullscreen: (id, fullscreen) => commands.setDisplayFullscreen(id, fullscreen),
-  assignPlayer: (playerId, display) => commands.assignPlayer(playerId, display),
-};

@@ -1,4 +1,4 @@
-/** The game on a canvas, as the core tells it. For a display's page and for the DJ's window in single-screen mode. */
+/** The game on a canvas, as the core tells it. */
 import { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import {
@@ -29,16 +29,17 @@ export interface Game {
 }
 
 const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null, background: null };
-/** To the DJ's window after each song: how evenly this display drew it (`FrameCounts`). */
+/** After each song: how evenly it was drawn (`FrameCounts`). */
 export const DISPLAY_FRAMES = "display-frames";
 /** Of the frames drawn last. */
 const REMEMBERED = 1200;
 
-export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number = 1): Game {
+/** For a check: the one on the window now. */
+export let shownGame: Game | undefined;
+
+export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game {
   const painter = createPainter(canvas.getContext("2d")!);
   const screen = createScreen();
-  // Until the core tells more, which it never does in an app without sound
-  receive(screen, { ...screen.display, type: "display", number });
   const frames: Game["frames"] = [];
   const monitor = new FrameMonitor((counts: FrameCounts) => void emit(DISPLAY_FRAMES, counts));
   let pictures = NONE;
@@ -102,7 +103,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number
       if (!isStopped) void commands.watchGame(channel);
     });
 
-  return {
+  return (shownGame = {
     frames,
     screen,
     changed,
@@ -112,8 +113,9 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number
       isStopped = true;
       cancelAnimationFrame(waits);
       resized.disconnect();
+      shownGame = undefined;
     },
-  };
+  });
 }
 
 async function loaded(address: string | null): Promise<Picture | null> {

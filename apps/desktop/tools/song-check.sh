@@ -1,10 +1,10 @@
 #!/bin/bash
-# One song from Load to the scores in the real app, on the displays and then in single-screen mode: an invisible session with
-# three screens, a silent output, and a microphone that hears this output (the song is sung by a generated voice). Linux with
+# One song from Load to the scores in the real app, and once more with the keys of the game: an invisible session with a
+# silent output, and a microphone that hears this output (the song is sung by a generated voice). Linux with
 # PipeWire only. No real output and no real microphone is used.
 #   tools/song-check.sh <program> <work folder> [more arguments for the program]
-# The work folder is emptied. Pictures of all screens, side by side, are in it. Environment: SONGS (a folder instead of the
-# made song), CHECK_PART, CLICK (as in displays-check.sh: closes the songbook's code with a click), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
+# The work folder is emptied. Pictures of the screen are in it. Environment: SONGS (a folder instead of the
+# made song), CHECK_PART, CLICK (a program that clicks at x,y in the session of $WAYLAND_DISPLAY: it closes the songbook's code), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
 # video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
@@ -36,8 +36,6 @@ out='{"mpvDeviceId":"pipewire/uk_check","deviceChannels":2,"channelOffset":0,"ga
 echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/outputs.json"
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
-place() { printf '{"x":%s,"y":0,"width":960,"height":540,"mode":"FullScreen","screenX":%s,"screenY":0}' "$1" "$1"; }
-echo "{\"beamer1\":{\"id\":\"Beamer1\",\"playerIds\":[],\"placement\":$(place 1920)},\"beamer2\":{\"id\":\"Beamer2\",\"playerIds\":[],\"placement\":$(place 3840)},\"singleScreen\":\"Off\"}" > "$W/data/settings/displays.json"
 
 cat > "$W/inside.sh" <<'INSIDE'
 #!/bin/bash
@@ -50,7 +48,7 @@ while kill -0 $app 2>/dev/null; do
   for step in "$W"/check/step-*.json; do
     name=$(basename "$step" .json)
     [ -e "$step" ] && [ ! -e "$W/$name.png" ] && python3 "$HERE/screens-shot.py" "$W/$name.png" 2>> "$W/shots.log" &&
-      [ $name = step-2-songbook-code ] && [ -n "${CLICK:-}" ] && WAYLAND_DISPLAY=nested "$CLICK" 2880,540 >> "$W/shots.log" 2>&1
+      [ $name = step-3-songbook-code ] && [ -n "${CLICK:-}" ] && WAYLAND_DISPLAY=nested "$CLICK" 960,540 >> "$W/shots.log" 2>&1
   done
   sleep 0.1
 done
@@ -58,7 +56,7 @@ wait $app; echo "$?" > "$W/exit"
 INSIDE
 chmod +x "$W/inside.sh"
 real=$XDG_RUNTIME_DIR
-ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_ARGS="--output-count 3" KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PIPEWIRE_RUNTIME_DIR=$real PULSE_SERVER=unix:$real/pulse/native \
+ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PIPEWIRE_RUNTIME_DIR=$real PULSE_SERVER=unix:$real/pulse/native \
   timeout $((more + 260)) "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
   --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds $((more + 220)) --check-sound "$@" > "$W/session.log" 2>&1
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
@@ -66,13 +64,13 @@ echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"
 pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
 # The page cannot see what lies below it: the made video has much magenta, and the app none
 case ${CHECK_PART:-song} in
-  song) steps="1-preview 2-get-ready 4-playing 4-dragged 7-single-screen 9-back";;
+  song) steps="1-preview 5-playing 6-card 6-dragged 7-bar 9-back";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac
 if [ -e "$SONGS/Nobody - Twenty seconds" ]; then
   for step in $steps; do
-    ffmpeg -v error -i "$W/step-$step.png" -vf crop=1920:ih:0:0 -f rawvideo -pix_fmt rgb24 - | python3 -c '
+    ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
 import sys
 data = sys.stdin.buffer.read()
 count = sum(r > 240 and g < 60 and b > 240 for r, g, b in zip(data[0::3], data[1::3], data[2::3]))

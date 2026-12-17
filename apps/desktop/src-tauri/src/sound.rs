@@ -80,7 +80,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
         store: desktop.store.clone(),
         send: Box::new({
             let app = app.clone();
-            move |display, message| displays::send(&app, display, message)
+            move |_, message| displays::send(&app, message)
         }),
         fetch: fetch_from_engine(),
     };

@@ -51,12 +51,12 @@ row("computer: load", [(s["minute"], s.get("load")) for s in samples], 1)
 row("computer: free memory, MB", [(s["minute"], s["available_mb"]) for s in samples])
 
 minutes = [json.loads(p.read_text()) for p in sorted((work / "run/check").glob("minute-*.json"))]
-inside = [m for m in minutes if "djWindow" in m]
-row("DJ's window: frames/s", [(m["minute"], m["djWindow"]["fps"]) for m in inside], 1)
-row("DJ's window: longest frame, ms", [(m["minute"], m["djWindow"]["frameMs"]["max"]) for m in inside], 1)
-for window in ("beamer1", "beamer2"):
-    row(f"{window}: canvas frames/s", [(m["minute"], d["fps"]) for m in inside for d in m["displays"] if window in d["window"].lower() and d["frames"] > 30], 1)
-    row(f"{window}: drawing, ms", [(m["minute"], d["drawMs"]["mean"]) for m in inside for d in m["displays"] if window in d["window"].lower() and d["frames"] > 30], 2)
+inside = [m for m in minutes if "window" in m]
+row("window: frames/s", [(m["minute"], m["window"]["fps"]) for m in inside], 1)
+row("window: longest frame, ms", [(m["minute"], m["window"]["frameMs"]["max"]) for m in inside], 1)
+game = [(m["minute"], m["game"]) for m in inside if m["game"] and m["game"]["frames"] > 30]
+row("game: canvas frames/s", [(minute, g["fps"]) for minute, g in game], 1)
+row("game: drawing, ms", [(minute, g["drawMs"]["mean"]) for minute, g in game], 2)
 playing = [m for m in inside if m["state"] == "Playing"]
 row("song's clock ahead of sound, ms", [(m["minute"], m["drift"]["clockMs"]) for m in playing], 1)
 row("picture ahead of sound, ms", [(m["minute"], m["drift"]["pictureMs"]) for m in playing], 1)
@@ -69,10 +69,10 @@ for m in inside:
 print(f"video pictures: {dict(pictures)}")
 # A build next door, or the app itself?
 for m in inside:
-    slowest = min([m["djWindow"]["fps"], *(d["fps"] for d in m["displays"] if d["frames"] > 30)])
-    if slowest < 55 or m["djWindow"]["frameMs"]["max"] > 100:
+    slowest = min([m["window"]["fps"], *(g["fps"] for minute, g in game if minute == m["minute"])])
+    if slowest < 55 or m["window"]["frameMs"]["max"] > 100:
         near = min(samples, key=lambda s: abs(s["minute"] - m["minute"]))
-        print(f"  minute {m['minute']}: {slowest} frames/s, longest {m['djWindow']['frameMs']['max']} ms; load {near.get('load')}, {near['available_mb']} MB free")
+        print(f"  minute {m['minute']}: {slowest} frames/s, longest {m['window']['frameMs']['max']} ms; load {near.get('load')}, {near['available_mb']} MB free")
 gaps = {}
 for s in samples:
     for node, count in (s["gaps"] or {}).items():
@@ -83,13 +83,13 @@ check = work / "run/check/check.json"
 if check.exists():
     report = json.loads(check.read_text())
     sung = report.get("sung", [])
-    print(f"{report.get('minutes')} minutes, {len(sung)} songs: {dict(Counter(s['way'] for s in sung))}, {dict(Counter(s['where'] for s in sung))}")
+    print(f"{report.get('minutes')} minutes, {len(sung)} songs: {dict(Counter(s['way'] for s in sung))}")
     row("song's clock against the core's, ms", [(s["minute"], s["driftMs"]) for s in sung if "driftMs" in s], 1)
     drawn = report.get("drawn", [])
-    print(f"frames of the displays during songs: {sum(d['frames'] for d in drawn)}, later than 50 ms: {sum(d['slow'] for d in drawn)}")
+    print(f"frames of the game during songs: {sum(d['frames'] for d in drawn)}, later than 50 ms: {sum(d['slow'] for d in drawn)}")
     for title in sorted({s["song"] for s in sung}):
         row(f"loading {title}, ms", [(s["minute"], s["loadMs"]) for s in sung if s["song"] == title])
-        print("   sung whole:", dict(Counter(", ".join(s.get("scores") or []) for s in sung if s["song"] == title and s["way"] == "whole" and s["where"] == "displays")))
+        print("   sung whole:", dict(Counter(", ".join(s.get("scores") or []) for s in sung if s["song"] == title and s["way"] == "whole")))
     print("PROBLEMS:" if report["problems"] else "no problems", *report["problems"], sep="\n  ")
 log = work / "run/app.log"
 if log.exists():
