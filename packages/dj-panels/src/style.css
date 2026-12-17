@@ -551,7 +551,7 @@ p.ukd-single-color {
 /* Screen, mute, name, fader, %: the same columns in every row, as wide as the longest name */
 .ukd-mix {
   display: grid;
-  grid-template-columns: 28px 32px auto minmax(180px, 1fr) 48px;
+  grid-template-columns: 28px 32px auto minmax(180px, 1fr) 56px;
   align-items: center;
   row-gap: 4px;
 }
