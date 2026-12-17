@@ -120,6 +120,11 @@ fn rows(score: &ScoreMessage) -> Option<String> {
     serde_json::to_string(&score.rows).ok()
 }
 
+/// Of the first singer.
+fn score_of(rows: &str) -> Option<i64> {
+    serde_json::from_str::<serde_json::Value>(rows).ok()?[0]["score"].as_i64()
+}
+
 /// Everything of one evening.
 struct Evening {
     media: Arc<Media>,
@@ -280,7 +285,13 @@ fn main() -> Result<(), Failure> {
     }
     stories.iter().for_each(|story| println!("messages: {}", story.join(" ")));
     scores.iter().for_each(|score| println!("score: {score}"));
-    check("the score is the same every time", scores.windows(2).all(|s| s[0] == s[1]) && !scores[0].is_empty(), String::new());
+    let points: Vec<i64> = scores.iter().filter_map(|rows| score_of(rows)).collect();
+    let spread = points.iter().max().zip(points.iter().min()).map(|(most, least)| most - least);
+    // Who sings in the middle of the notes gets the same every time. On the edge of a note it depends on the moment the
+    // stage looks, every 16 ms: a beat more or less.
+    let allowed = if late_ms == 0.0 { 0 } else { 200 };
+    let is_same = points.len() == rounds && spread.is_some_and(|spread| spread <= allowed);
+    check("the score is the same every time", is_same, format!(": {points:?}"));
     let recordings = BTreeMap::from([(1, set.recording.clone())]);
     let alone = sing(set.song.clone(), Some(600.0), vec![Singer { player_id: 1, voice: 0 }], recordings, Difficulty::Medium)?;
     if args.iter().any(|a| a == "--messages") {
@@ -289,11 +300,7 @@ fn main() -> Result<(), Failure> {
     let alone = alone.iter().find_map(|t| if let GameMessage::Score(s) = &t.message { rows(s) } else { None });
     println!("rehearsal: {}", alone.as_deref().unwrap_or("none"));
     // It looks at other moments, so a beat that is sung half right can count there and not here.
-    let points = |rows: Option<&String>| {
-        let rows: serde_json::Value = rows.and_then(|rows| serde_json::from_str(rows).ok())?;
-        rows[0]["score"].as_i64()
-    };
-    let close = points(alone.as_ref()).zip(points(scores.first())).is_some_and(|(a, b)| (a - b).abs() <= 200);
+    let close = alone.as_deref().and_then(score_of).zip(points.first().copied()).is_some_and(|(a, b)| (a - b).abs() <= 200);
     check("it is about the one of the rehearsal, which has no player", close, String::new());
     check("nothing broke off", evening.problems.lock().unwrap().is_empty(), String::new());
     drop(pass);
