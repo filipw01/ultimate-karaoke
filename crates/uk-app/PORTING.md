@@ -17,6 +17,7 @@ are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md
 | `Services/PhonePreviewService.cs` | `songbook/phone_sounds.rs`: what a phone hears of a song, previews and whole songs, and when YouTube may be asked |
 | `Services/SingingHistoryService.cs` | `history.rs`, with the shapes of `packages/dj-panels/src/sessions-host.ts` |
 | `Services/SongRatingsService.cs` | `ratings.rs` |
+| `App.axaml.cs` (Serilog, `CatchUnexpectedErrors`), `Diagnostics/MemoryLog.cs`, `UiHangLog.cs`; the files of `ViewModels/SettingsPanelViewModel.cs` | `diagnostics/` |
 | – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |
 
 What a round is (hiding lyrics, speed round, skipping ahead, difficulty per player), the history, the ratings and the phones
@@ -38,6 +39,10 @@ real HTTP, with a party made up for them.
 | Master volume of the DJ's microphone, meters | Polled by each view | One event with all open microphones, 20 a second | The page is another process |
 | A song that was sung | The history and the ratings listen to the playback state | `Event::Sung` brings the song and its scores; the app gives it to both | They need nothing of the stage, and can be tested alone |
 | Files a phone hears a preview of | Any the song names | Only those really inside the source's folder, as for whole songs | A song's text must not choose a file elsewhere |
+| Secrets in the log | Not written by DJ itself | Also masked in what other programs say (`secrets.rs`) | ffmpeg, mpv and yt-dlp print YouTube's signed addresses, with this computer's address in them |
+| The memory's line | The process and .NET's heap | The app, its pages, and the programs it started | The pages and the engine are programs of their own |
+| A freeze | Also told after the computer slept | Not then | Nothing was frozen |
+| Other libraries in the log | Everything | From `Warn` on | They would fill it |
 | Play while calibrating | Possible | The song takes the microphones; the calibration fails | – |
 
 ## The editor's recorder

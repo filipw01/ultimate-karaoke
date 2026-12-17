@@ -137,6 +137,27 @@ never while a song is loading for the stage.
 | The songs changed | `ratings.library_changed(songs)` |
 | A phone has rated (`PartyHost::rated`) | The library reads the stars again |
 
+## The log, and when something goes wrong
+
+`uk_app::diagnostics` has all of it. It replaces the app's own `log_file.rs`; the files keep their names.
+
+| When | Call |
+|---|---|
+| First, once the folders are known | `AppLog::new(&paths.logs).start()`, then a line with the version and the system |
+| Right after | `log_faults(\|what\| …)`: a panic on any thread is in the log, with the way there. `what` is for a "Something went wrong" in the window; it is called on the thread that failed, so only pass it on |
+| The app runs | `watch_memory()`: a line every 30 s |
+| The window is there | `HangWatch::start("The window", …)`: `ask` posts `watch.answered()` to the main thread. A second one for the page: `ask` sends it an event, its command calls `answered()` |
+| Settings: "Today's log", "Log folder" | `newest_log(&paths.logs)`, to open or to choose in its folder |
+| Settings, on macOS | `crash_report_folder()` and `crash_reports(&folder, "<the program's file name>")`, the newest first; nothing is shown when there are none |
+
+**Where and how much.** `logs/app-2026-12-17.log` in the app's data folder; a file that reaches 10 MB is followed by `…_001.log`.
+The last seven files stay, so at most 70 MB. Our crates log from `Debug` on, other libraries from `Warn` on.
+
+**What is never in it.** Nothing of ours logs a password, a PIN or a phone's id. What other programs say is masked as well:
+values after `pin`, `pass`, `password`, `token`, `sig`, cookies and authorization headers, and YouTube's signed addresses, which
+name this computer's address on the internet. **What is in it:** folders with their full names (so the name of the computer's
+user), songs, devices, and the songbook's public link, which is another one at every start.
+
 ## The editor
 
 The agreement is [`packages/editor/src/audio.ts`](../../packages/editor/src/audio.ts); `core-audio.ts` next to it calls these

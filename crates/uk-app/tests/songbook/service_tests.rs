@@ -62,3 +62,39 @@ async fn the_panels_switches_are_kept() {
     assert!(SongbookDocument::load(&JsonSettingsStore::new(app.folder.path())).requests_closed);
     assert_eq!("closed", app.ask_for("abba", "Anna").await.1["message"]);
 }
+
+/// Everything that is logged here, before anything is masked.
+struct Heard(&'static std::sync::Mutex<String>);
+
+impl log::Log for Heard {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        self.0.lock().unwrap().push_str(&format!("{} {}\n", record.target(), record.args()));
+    }
+
+    fn flush(&self) {}
+}
+
+#[tokio::test]
+async fn neither_the_pin_nor_who_asks_is_logged() {
+    static HEARD: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    log::set_boxed_logger(Box::new(Heard(&HEARD))).unwrap();
+    log::set_max_level(log::LevelFilter::Debug);
+
+    let app = App::with(|document| (document.pin_enabled, document.pin) = (true, "geheim-4711".to_owned()));
+    app.service.songbook().start().await;
+    for path in ["/api/library?v=1", "/api/state?client=phone-of-ala", "/api/dj/state", "/api/audio?id=none"] {
+        let and = if path.contains('?') { '&' } else { '?' };
+        app.get(&format!("{path}{and}pin=geheim-4711")).await;
+        app.get(&format!("{path}{and}pin=geheim-wrong")).await;
+    }
+    app.service.stop().await;
+
+    let heard = HEARD.lock().unwrap();
+    assert!(heard.contains("Songbook listening on port"), "{heard}");
+    let ours: Vec<&str> = heard.lines().filter(|line| line.starts_with("uk_")).collect();
+    assert!(!ours.iter().any(|line| line.contains("geheim") || line.contains("phone-of-ala")), "{ours:?}");
+}

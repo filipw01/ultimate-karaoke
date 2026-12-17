@@ -3,6 +3,7 @@
 //!
 //! - [`Show`]: everything below, put together and running.
 //! - [`desk`]: the players' microphones, the outputs' settings, calibration, test sync, the DJ's microphone.
+//! - [`diagnostics`]: the log and its limits, what is never written into it, memory, freezes, crash reports.
 //! - [`stage`]: the song on stage from Play to the scores, over `uk-core`'s `GameScreens`.
 //! - [`editor_audio`]: the sound of the editor; its interface is `packages/editor/src/audio.ts`.
 //! - [`history`]: every song sung, the singing sessions, what the panels show of them.
@@ -13,6 +14,7 @@
 //! - [`rehearsal`]: singing from files, with a clock of its own. For tests and examples.
 
 pub mod desk;
+pub mod diagnostics;
 pub mod editor_audio;
 pub mod history;
 mod notice;
