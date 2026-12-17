@@ -152,6 +152,7 @@ export async function songSteps(report: Record<string, unknown>) {
   await sleep(4500);
   await shot("6-scores");
   report.scores = scores();
+  report.hearing = await commands.songHearing();
   if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
   await until("the DJ's page comes back by itself", () => !isGameUp(), 12_000);
   report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);

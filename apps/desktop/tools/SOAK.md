@@ -25,7 +25,8 @@ run was under four minutes of building and some minutes of other programs' work.
 ## One song that lost 3.8 % of its points
 
 In the 20-minute run "From YouTube" with a skip got 86,700 of 90,100 points at a load of 26 to 30, without an underrun.
-**The cause is not known.** The same song was sung six times more with a trace (a build of its own, not in the repository)
+**Closed as: not reproduced in six songs; most likely the sound about 0.1 s late for one whole song; watched for from now on**
+(see below). The same song was sung six times more with a trace (a build of its own, not in the repository)
 of what the output played, what the microphone delivered, every analysis, and the clock:
 
 | | Quiet, 2 songs | Busy, 4 songs (load up to 8 in two, up to 34 in two) |
@@ -36,8 +37,29 @@ of what the output played, what the microphone delivered, every analysis, and th
 | Tone heard after the clock says so (median before and after the skip) | 46 to 52 ms | 44 to 54 ms |
 | Drop-outs the driver reported | 0 | 0 |
 
-In two of the busy songs the microphone's stream was about 15 ms later at the end than at the start, and no counter showed it.
+In two of the busy songs the microphone's stream fell behind once by 10 ms, one cycle of PipeWire, and no counter showed it. Now one
+does: `slips` in `MicPace` (`uk-audio`), printed with the song.
 
 The traced singing was judged again with the pitch made later. Up to 105 ms more cost at most one beat; about 115 ms more for
 the whole song costs these 3,400 points (one song), and so does a single stop of the analysis of 3 s or more. Single stops of up
 to 2 s never cost exactly that. So the lost points were no short hiccup. Nothing traced came near either size.
+
+## What is watched for since then
+
+Both checks ask `song_hearing` after every song: how late its tones came to the scorer after the song's clock (median and
+highest), how many were not heard, whether the microphone's stream fell behind, and the longest time between two analyses.
+`soak-report.py` prints it song by song. The time contains the output, the microphone and the analysis, before any delay is
+taken off; with a person singing it says nothing.
+
+First run with it, 12 minutes at a load of about 1 (ff54109, 2026-12-17): nine songs, no problems, no underrun, every tone heard.
+
+| | Median | Highest |
+|---|---|---|
+| From YouTube, 3 songs | 97 to 103 ms | 122 ms |
+| The others, 6 songs | 60 to 77 ms | 100 ms |
+
+Once the stream fell behind by 10 ms, in a quiet song, without a lost point. The song check's one song, at low priority, had a
+median of 64 ms and a highest of 74 ms, but its stream fell behind twice, 95 ms in all; all points were there. Why is open.
+
+A song that loses points and has a median about 100 ms above these numbers had its sound late. One that loses points with normal
+numbers did not, and the fault is elsewhere.

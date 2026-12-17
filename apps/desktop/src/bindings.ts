@@ -222,6 +222,8 @@ export const commands = {
 	 */
 	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("preview_video", { videoId }, options),
 	songDrift: (options?: InvokeOptions) => __TAURI_INVOKE<SongDrift>("song_drift", undefined, options),
+	/** Of the song that runs, or of the last one until the next starts. */
+	songHearing: (options?: InvokeOptions) => __TAURI_INVOKE<SongHearing | null>("song_hearing", undefined, options),
 	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
 	/** None: the app runs without sound, so nobody sings. */
 	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
@@ -1593,6 +1595,22 @@ export type SongFile = {
 	kind: FileKind,
 	name: string,
 	exists: boolean,
+};
+
+/**
+ *  How late the generated voice of a check came to the scorer, and what its microphone's stream lost
+ *  ([`Hearing`](uk_app::hearing::Hearing)). With a real singer the lateness says nothing.
+ */
+export type SongHearing = {
+	tones: number,
+	notHeard: number,
+	medianMs: number,
+	highestMs: number,
+	/**  How often the stream fell behind, and by how much in all. */
+	slips: number,
+	slippedMs: number,
+	/**  The longest time between two analyses. */
+	longestGapMs: number,
 };
 
 /**  How often each song was sung, and the guests' stars. Songs without any are left out. */

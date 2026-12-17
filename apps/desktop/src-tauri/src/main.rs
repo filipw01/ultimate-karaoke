@@ -187,6 +187,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             game::video_stats,
             game::preview_video,
             game::song_drift,
+            game::song_hearing,
             history::song_numbers,
             history::sessions,
             history::start_session,

@@ -383,3 +383,37 @@ pub async fn song_drift(app: AppHandle) -> Answer<SongDrift> {
     })
     .await?
 }
+
+/// How late the generated voice of a check came to the scorer, and what its microphone's stream lost
+/// ([`Hearing`](uk_app::hearing::Hearing)). With a real singer the lateness says nothing.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SongHearing {
+    pub tones: u32,
+    pub not_heard: u32,
+    pub median_ms: f64,
+    pub highest_ms: f64,
+    /// How often the stream fell behind, and by how much in all.
+    pub slips: u32,
+    pub slipped_ms: f64,
+    /// The longest time between two analyses.
+    pub longest_gap_ms: f64,
+}
+
+/// Of the song that runs, or of the last one until the next starts.
+#[tauri::command]
+pub async fn song_hearing(app: AppHandle) -> Answer<Option<SongHearing>> {
+    away(app, |app, _| {
+        let hearing = sound(app)?.show.stage.hearing();
+        Ok(hearing.map(|it| SongHearing {
+            tones: it.tones,
+            not_heard: it.not_heard,
+            median_ms: it.median_ms,
+            highest_ms: it.highest_ms,
+            slips: it.mic.slips,
+            slipped_ms: it.mic.slipped_ms,
+            longest_gap_ms: it.mic.longest_gap_ms,
+        }))
+    })
+    .await?
+}

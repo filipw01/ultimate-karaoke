@@ -90,6 +90,13 @@ if check.exists():
     for title in sorted({s["song"] for s in sung}):
         row(f"loading {title}, ms", [(s["minute"], s["loadMs"]) for s in sung if s["song"] == title])
         print("   sung whole:", dict(Counter(", ".join(s.get("scores") or []) for s in sung if s["song"] == title and s["way"] == "whole")))
+    print("song by song, how late its tones came after the clock (as the scorer has them; SOAK.md says what is normal):")
+    for s in sung:
+        h = s.get("hearing")
+        late = f"median {h['medianMs']:.0f}, highest {h['highestMs']:.0f} ms, {h['notHeard']} of {h['tones'] + h['notHeard']} not heard" if h else "not measured"
+        lost = f"; the microphone's stream fell behind, {h['slips']}×, {h['slippedMs']:.0f} ms in all" if h and h["slips"] else ""
+        gap = f"; {h['longestGapMs']:.0f} ms between two analyses" if h and h["longestGapMs"] > 100 else ""
+        print(f"  minute {s['minute']:6.1f}  {s['song']:16} {s['way']:10} {', '.join(s.get('scores') or []):34} {late}{lost}{gap}")
     print("PROBLEMS:" if report["problems"] else "no problems", *report["problems"], sep="\n  ")
 log = work / "run/app.log"
 if log.exists():

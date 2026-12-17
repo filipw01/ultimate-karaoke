@@ -4,7 +4,7 @@
  * one for every song in `check`. The tool measures the app from outside at the same time.
  */
 import { listen } from "@tauri-apps/api/event";
-import { type SongRow, commands, events } from "../bindings";
+import { type SongHearing, type SongRow, commands, events } from "../bindings";
 import { setPanel } from "../app-state";
 import { expect, frame, problems, round, sleep, summary, until } from "../check-tools";
 import { changeQuery, openDetails, rows, scanning } from "../library/state";
@@ -27,6 +27,8 @@ interface Sung {
   /** What the song's clock gained on the core's, which never stops, over 15 s. */
   driftMs?: number;
   scores?: readonly string[];
+  /** How late its tones came to the scorer, and what the microphone's stream lost. */
+  hearing?: SongHearing | null;
 }
 
 export async function soakSteps(report: Record<string, unknown>, minutes: number) {
@@ -130,6 +132,7 @@ async function sing(number: number, song: SongRow, way: (typeof WAYS)[number], m
   await until("the scores", () => state() === "Score", (endSec - startSec + 20) * 1000);
   await sleep(5000);
   sung.scores = scores();
+  sung.hearing = await commands.songHearing();
   await commands.transport("Home");
   await until("nothing is on stage", () => state() !== "Score");
   return sung;
