@@ -1,0 +1,24 @@
+[package]
+name = "uk-video-layer"
+description = "The video below a transparent web view: one picture in any number of windows."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+glow = "0.16.0"
+# The version Tauri 2.13 uses: the app hands its own windows over.
+gtk = "0.19.0"
+libloading = "0.8.9"
+log = "0.4.35"
+rustix = { version = "1.1.2", features = ["fs"] }
+wayland-backend = { version = "0.3.11", features = ["client_system"] }
+wayland-client = "0.31.11"
+wayland-protocols = { version = "0.32.9", features = ["client", "staging"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1.1.2", features = ["fs", "mm"] }
+webkit2gtk = { version = "3.0.0", features = ["v2_8"] }
