@@ -201,6 +201,21 @@ fn three_two_one_and_to_the_end() {
 }
 
 #[test]
+fn every_number_of_the_countdown_is_told() {
+    let setup = setup();
+    let mut told = vec![];
+    setup.stage.play();
+    for _ in 0..250 {
+        if setup.events.lock().unwrap().drain(..).any(|e| e == StageEvent::Changed) {
+            told.push(setup.stage.view().countdown);
+        }
+        setup.pass(0.016);
+    }
+    told.dedup();
+    assert_eq!([3, 2, 1, 0], told[..]);
+}
+
+#[test]
 fn again_from_the_scores_means_rewinding() {
     let setup = setup();
     setup.sing();

@@ -42,6 +42,8 @@ pub struct StageView {
     pub lyrics_hiding: LyricsHiding,
     /// It sets the speed itself.
     pub speed_round: bool,
+    /// 3, 2, 1 before the song, else 0.
+    pub countdown: i32,
     /// 3, 2, 1 before the speed round's speed drops back, else 0: the displays show it big.
     pub speed_drop: i32,
     pub speed: f64,
@@ -579,6 +581,7 @@ impl State {
             state: self.screens.state(),
             lyrics_hiding: self.screens.lyrics_hiding(),
             speed_round: self.screens.is_speed_round(),
+            countdown: self.screens.countdown(),
             speed_drop: self.screens.speed_drop(),
             speed: self.screens.speed(),
             can_skip_to_lyrics: self.screens.lyrics_skip_target(reading).is_some(),
