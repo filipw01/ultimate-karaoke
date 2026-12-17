@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """A DJ's phone and a guest's, for `--check-part phones`: what the pages would ask the songbook, in an evening's order.
+    phone.py <the app's settings/songbook.json, for the PIN>
 Started by tools/phones-check.sh. Ends with 1 and says why when an answer is not as expected."""
 
 import gzip
@@ -12,13 +13,14 @@ import urllib.request
 
 SITE = "http://127.0.0.1:18037"
 GUEST = "checkguest0001"
+PIN = ""  # What the phone sends; none at first
 problems: list[str] = []
 
 
 def ask(path: str, sent: object = None, **headers: str):
     """The status, the headers and the body; JSON is read."""
     data = None if sent is None else json.dumps(sent).encode()
-    request = urllib.request.Request(SITE + path, data, {"Content-Type": "application/json", **headers})
+    request = urllib.request.Request(SITE + path, data, {"Content-Type": "application/json", **({"X-Pin": PIN} if PIN else {}), **headers})
     try:
         with urllib.request.urlopen(request, timeout=60) as answer:
             status, got, body = answer.status, answer.headers, answer.read()
@@ -64,10 +66,47 @@ def guest() -> dict:
 until("the songbook is open", lambda: ask("/api/state")[0] == 200, 90)
 for page in ("/", "/dj", "/phone.js", "/songbook-search.js", "/api/texts?lang=pl"):
     expect(f"{page} is there", ask(page)[0] == 200)
+
+# Without a PIN the guests are in and nobody is the DJ (D19)
+DJ_ROUTES = ("/api/dj/verify-pin", f"/api/dj/state?client={GUEST}", "/api/dj/sessions", "/api/dj/sessions/1")
+
+
+def dj_answers() -> set[int]:
+    return {ask(path)[0] for path in DJ_ROUTES} | {ask("/api/dj/action", {"action": "session-start", "name": "Nobody's"})[0]}
+
+
+expect("without a PIN the DJ's routes refuse", dj_answers() == {403}, dj_answers())
+PIN = "1234"
+expect("also when the phone sends one", dj_answers() == {403}, dj_answers())
+PIN = ""
+expect("the DJ's page has a sentence for it", b'data-t="dj.pin_required"' in ask("/dj")[2])
+sentences = [ask(f"/api/texts?lang={language}")[2] for language in ("en", "pl")]
+sentences = [texts.get("texts", texts).get("dj.pin_required") for texts in sentences]
+expect("in both languages", all(sentences) and sentences[0] != sentences[1], sentences)
 version = guest()["libraryVersion"]
 ids = {row[1]: row[0] for row in ask(f"/api/library?v={version}")[2]["songs"]}
 short, long = ids["Party song 35"], ids["Party song 01"]
 of_short, of_long = (urllib.parse.urlencode({"id": song}) for song in (short, long))
+
+# The window turns the PIN on when it sees this
+asked = ask("/api/request", {"songId": long, "guest": "Ewa", "client": GUEST})
+expect("a guest asks for a song without a PIN", asked[0] == 200, asked)
+until("the PIN is on", lambda: ask("/api/state")[0] == 401)
+expect("the DJ's routes ask for it", dj_answers() == {401}, dj_answers())
+expect("the DJ's page still opens, to ask for it", ask("/dj")[0] == 200)
+
+
+def kept_pin() -> str:
+    with open(sys.argv[1], encoding="utf-8") as file:
+        kept = json.load(file)
+    return kept["pin"] if kept["pinEnabled"] else ""
+
+
+right = until("the app has kept it", kept_pin)
+PIN = "0000" if right != "0000" else "1111"
+expect("a wrong one is not enough", dj_answers() == {401}, dj_answers())
+PIN = right
+expect("the right one is", ask("/api/dj/verify-pin")[0] == 200)
 
 status, headers, clip = ask(f"/api/preview?{of_long}")
 expect("a preview of a song", status == 200 and headers["Content-Type"] == "audio/mpeg" and len(clip) > 1000, (status, clip[:200]))

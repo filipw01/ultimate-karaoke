@@ -8,7 +8,7 @@ rm -rf "$W"; mkdir -p "$W/data/settings"; W=$(cd "$W" && pwd)
 OUT='{"mpvDeviceId":"auto","deviceChannels":2,"channelOffset":0,"gain":0}'
 echo "{\"game\":$OUT,\"preview\":$OUT,\"latencyMs\":{}}" > "$W/data/settings/outputs.json"
 export PIPEWIRE_RUNTIME_DIR=/run/user/$(id -u) PULSE_SERVER=unix:/run/user/$(id -u)/pulse/native
-python3 "$HERE/phone.py" > "$W/phone.log" 2>&1 & PHONE=$!
+python3 "$HERE/phone.py" "$W/data/settings/songbook.json" > "$W/phone.log" 2>&1 & PHONE=$!
 WIDTH=1920 HEIGHT=1080 timeout 200 "$HERE/nested.sh" "$APP" --data-dir "$W/data" --songs "$W/songs" --engine-folder /nowhere \
   --usdb-url http://127.0.0.1:9 --check "$W/check" --check-sound --check-part phones --check-seconds 180 > "$W/app.log" 2>&1
 APP_CODE=$?

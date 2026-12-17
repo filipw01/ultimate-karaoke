@@ -21,6 +21,19 @@ export async function phoneSteps(report: Record<string, unknown>) {
   await commands.switchSongbook("Pin", false);
   await commands.switchSongbook("Running", true);
 
+  // Without a PIN no phone is the DJ's, and the panel offers no address for one (D19)
+  click('.sidebar [aria-label="Songbook"]', "the songbook");
+  const panel = () => one(".ukd-panel")?.textContent ?? "";
+  await until("the panel has the guests' address", () => panel().includes(`:${PORT}`));
+  expect("it says that the DJ page needs a PIN", panel().includes("works only with a PIN"));
+  expect("and has no address for it", !panel().includes("/dj"));
+  await picture("no-pin");
+  await until("a guest asks for a song", () => party().requests.length === 1, 30_000);
+  await commands.switchSongbook("Pin", true);
+  await until("with a PIN it has one", () => panel().includes(`:${PORT}/dj`));
+  await picture("pin");
+  press("Escape");
+
   await until("the phone starts a session", () => sessions()?.open?.name === "From the phone", 30_000);
   expect("the status bar says so", !!one(".status-bar")?.textContent.includes("From the phone"));
   const song = rows().find(({ title }) => title === "Party song 35")!.id;
