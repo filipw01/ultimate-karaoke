@@ -12,12 +12,14 @@ running the engine from Rust. The plan's gate asks for a pass on Windows, macOS,
 All six spikes pass on the owner's machine (Fedora 45, KDE, Wayland). The numbers are in the
 [plan](../plan.md#results-of-the-spikes-2026-12-17) and in each spike's `RESULT.md`. What is missing:
 
-- **Windows, macOS and Ubuntu were not run.** No such machine is available to the agents. For the video layer on
-  Windows and macOS there is a researched proposal, not a measurement.
+- **Windows and macOS were not run.** No such machine is available to the agents. For the video layer there is
+  a researched proposal, not a measurement. Ubuntu was run only in a container (GNOME Shell 50, headless): the
+  video layer works there.
 - **Nobody has looked or listened.** Every number comes from counters, captures and recordings on a nested screen
   or virtual sound outputs. The owner's checks take about half an hour in total.
-- **YouTube played for the first minute of a video only.** The system's yt-dlp gets addresses YouTube cuts off
-  after 60–76 seconds. A test with a current yt-dlp is running.
+- **YouTube depends on a current yt-dlp.** With the system's version (2026.10.21) a video was cut off after
+  60–76 seconds; with 2026.12.06 a 213 s song played to its end in three windows. Which of the two caused the
+  limit is not known, so it can come back.
 - **The engine baseline** (record, replay, three live runs) is built and reported separately.
 
 ## Decision
@@ -46,6 +48,6 @@ only for them. Three outcomes are prepared:
 
 - Windows and macOS are a known gap until they are run. The video layer and the device code sit behind small
   interfaces, so a system can get its own implementation or the fallback without touching the rest.
-- The media core's first task is a YouTube video played to its end.
+- The app has to keep its own yt-dlp current, as both old apps do.
 - `pipewire` instead of `pulse` for mpv's sound has to be confirmed on a real sound card.
 - The owner's checks by eye and ear decide whether "pass by numbers" is a pass.

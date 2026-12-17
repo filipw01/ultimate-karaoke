@@ -432,12 +432,12 @@ this (`tauri-plugin-libmpv` reports Linux embedding as not working), so the laye
 #### Results of the spikes (2026-12-17)
 
 All six spikes pass on the owner's machine (Fedora 45, KDE, Wayland, WebKitGTK 2.54.3, PipeWire 1.6). **Nothing was
-run on Windows, macOS or Ubuntu**, and nobody has looked or listened yet: the numbers come from counters, captures
+run on Windows or macOS, and Ubuntu only in a container**, and nobody has looked or listened yet: the numbers come from counters, captures
 and recordings. Each spike's `RESULT.md` has the details and the steps for the owner.
 
 | Spike | Verdict here | Measured | Open |
 |---|---|---|---|
-| [S1 Video layer](../spikes/s1-video-layer/RESULT.md) | Pass | One decode in three windows, every frame shown (483 of 483 at 1080p60) on the real 4K screen; clicks reach the page; the video trails a resized window by at most 22 px | YouTube is proven for the first minute of a video only; Windows, macOS, GNOME |
+| [S1 Video layer](../spikes/s1-video-layer/RESULT.md) | Pass | One decode in three windows, every frame shown (483 of 483 at 1080p60) on the real 4K screen; clicks reach the page; the video trails a resized window by at most 22 px | Windows, macOS; a real Ubuntu machine. Later runs: a 213 s YouTube video played to its end (5276 of 5276 frames in each window); the subsurface also works under GNOME Shell 50 on Ubuntu 26.04, headless in a container |
 | [S2 Audio routing](../spikes/s2-audio-routing/RESULT.md) | Pass, on virtual outputs | All seven items of DJ's list; drift after three minutes 37 ms (4 of 3,560 samples over 50 ms); channel pairs on a virtual 6-channel output | Two real outputs, a real multichannel interface, by ear |
 | [S3 Mics](../spikes/s3-mics/RESULT.md) | Pass | Tone to note 60 ms as in DJ (median 48–51 ms); 100 of 100 runs give identical pitches; no allocation in the callback; the dongle's two channels differ | Voices in the two SingStar mics (they were off); WASAPI exclusive |
 | [S4 Editor audio](../spikes/s4-editor-audio/RESULT.md) | Pass | 287 of 287 tones on the sample at six speeds; pitch within 3 cents; playhead at most 0.34 ms off over ten minutes | How slowed sound sounds |
@@ -457,8 +457,9 @@ Against the gate table this is the first row for Linux and "not known" for the o
 - **mpv's sound goes to `pipewire` on Linux, not `pulse`** (DJ prefers `pulse`): with `pulse` a third of a
   60 frames/s video is never shown. To be confirmed once on a real sound card.
 - **YouTube is read in bounded pieces** through libmpv's stream callback, with the sound as a second track (not
-  DJ's EDL); an external picture needs `cache=yes`. Playing a whole video with a current yt-dlp is the first task
-  of the media work.
+  DJ's EDL); an external picture needs `cache=yes`. With yt-dlp 2026.10.21 YouTube cut a video off after about a
+  minute; with 2026.12.06 a whole song plays. So the app keeps its own yt-dlp current. On a 403 the kept lookup
+  is forgotten and repeated, at most twice, and reading goes on at the same byte.
 - **PortAudio**, loaded at runtime and shipped with the app; not `cpal`. On Linux `PIPEWIRE_QUANTUM=512/48000`
   and a 50 ms buffer; the device list is ALSA's, matched by the name before `(hw:`.
 - **Our own time stretch** for the editor (about 150 lines, no dependency).
