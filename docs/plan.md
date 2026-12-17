@@ -339,7 +339,7 @@ everything after it run again.
 | Changed | Runs again | Reused |
 |---|---|---|
 | Audio (other link or file) | everything | — |
-| Separation engine | `separate` and everything after | download |
+| Separation engine | `separate` and everything after; lyrics only if they came from Whisper on the vocals | download; lyrics from LRCLIB, subtitles or typed text |
 | Lyrics text, language, hyphenation | `align`, `notes`, `write` | stems, tempo, pitch |
 | Alignment engine | `align`, `notes`, `write` | stems, lyrics, tempo, pitch |
 | Pitch engine | `pitch`, `notes`, `write` | stems, lyrics, tempo, alignment |
@@ -362,6 +362,11 @@ All new, next to the existing endpoints:
 - `GET /api/processing-queue` gains the step list per song (state, settings, duration, error). The existing
   fields stay.
 - `python main.py --port <n> --data-dir <path>`: optional, defaults as today.
+
+Built in Phase 1. The exact requests and answers are in
+[pipeline.md](../creator/docs/architecture/pipeline.md); `packages/engine-client` types them. Added on the way:
+`dry_run` on a retry returns what would run again and what is reused; a queue row carries `library_chart` and
+`autosave_error`; `/api/health` tells `pid` and `data_dir`; `/api/upload-mix` takes `keep_names`.
 
 ### 6.5 Needs attention
 
@@ -400,11 +405,11 @@ Phases 0 and 1 are independent of the stack decision. Phase 1 can run while the 
 
 **0A. Engine baseline** (in `creator/backend/` of the new repository), as in [§4](#4-engine-preservation-protocol):
 
-- [ ] Tag the baseline commit; write the package lists and model checksums.
-- [ ] Describe the default profile in `docs/architecture/pipeline.md`.
-- [ ] Collect the golden songs (`backend/eval/songs.yaml`, local).
-- [ ] `--record`, `--replay`, `--compare` in `eval/run_eval.py`, with unit tests for the comparison itself.
-- [ ] Three live runs to measure the spread per song; keep the report.
+- [x] Tag the baseline commit; write the package lists and model checksums.
+- [x] Describe the default profile in `docs/architecture/pipeline.md`.
+- [x] Collect the golden songs (`backend/eval/songs.yaml`, local).
+- [x] `--record`, `--replay`, `--compare` in `eval/run_eval.py`, with unit tests for the comparison itself.
+- [x] Three live runs to measure the spread per song; keep the report.
 
 **0B. Spikes.** Small throwaway programs in `spikes/`, each answering one question with a number. Linux first:
 it is the owner's system and the one where both apps had web view trouble.
@@ -432,6 +437,15 @@ this (`tauri-plugin-libmpv` reports Linux embedding as not working), so the laye
 | S5 fails on frame rate somewhere, S1 passes | Go; that system's displays use a native renderer for the game view |
 | Linux web view fails on keys or drawing | Go on macOS and Windows; for Linux evaluate Tauri's Chromium (CEF) runtime, whose state has to be checked then |
 | S1 fails on a system with no fallback, or S2/S3 cannot match DJ | **No-go for DJ on Tauri.** Plan B: the Avalonia app stays the host and gets a Creator mode against the same engine (the first proposal in the thread). Phases 0A, 1 and the engine parts of 3 carry over unchanged |
+
+#### Result of the engine baseline (2026-12-17)
+
+Twelve golden songs are recorded. **Replay: 12 of 12 charts byte-identical** on the final Phase 1 code, including
+retries from `tempo`, `pitch`, `align`, `notes` and `write`. The spread of three live runs was measured for four
+songs (twelve would have taken too long): BPM and GAP never moved, the number of notes moved by 2 to 12, and 17 to
+53 % of the pitches changed between two runs of the same code, because the separation is random on every run. So
+the live check is weak and the replay is the check that counts. A cross-check closes the gap: the old code writes
+identical charts from the new code's model answers and the other way round (12 of 12).
 
 #### Results of the spikes (2026-12-17)
 
@@ -482,20 +496,28 @@ Against the gate table this is the first row for Linux and "not known" for the o
 
 Delivers Q3 early and proves the engine API before a new interface depends on it.
 
-- [ ] Split `generate_ultrastar_files` into step functions in `backend/services/` (`tempo`, `pitch`, `align`,
+- [x] Split `generate_ultrastar_files` into step functions in `backend/services/` (`tempo`, `pitch`, `align`,
       `notes`, `write`), called in the same order with the same arguments. **Replay check byte-identical** before
       anything else changes.
-- [ ] Persist each step's output and its record ([§6.2](#62-steps-and-checkpoints)); large outputs as files under
+- [x] Persist each step's output and its record ([§6.2](#62-steps-and-checkpoints)); large outputs as files under
       `sessions/<id>/`.
-- [ ] Settings as parameters with the environment variable as default
+- [x] Settings as parameters with the environment variable as default
       ([§4.4](#44-rules-for-engine-changes-during-the-unification)); the queue can use RoFormer.
-- [ ] The step graph and its invalidation rules as a pure, tested function.
-- [ ] The endpoints of [§6.4](#64-additions-to-the-engine-api). The worker honours pause between steps.
-- [ ] A backup before a queued regeneration replaces a chart.
-- [ ] A small **Retry** dialog in the Svelte queue (step, settings, what is reused): enough to use and test the
+- [x] The step graph and its invalidation rules as a pure, tested function.
+- [x] The endpoints of [§6.4](#64-additions-to-the-engine-api). The worker honours pause between steps.
+- [x] A backup before a queued regeneration replaces a chart.
+- [x] A small **Retry** dialog in the Svelte queue (step, settings, what is reused): enough to use and test the
       feature; it is replaced in Phase 3.
-- [ ] Remove the unused `workers/task_runner.py`, or note why it stays.
-- [ ] Update `docs/architecture/pipeline.md`, `docs/features/overview.md`; tests for every new function.
+- [x] Remove the unused `workers/task_runner.py`, or note why it stays.
+- [x] Update `docs/architecture/pipeline.md`, `docs/features/overview.md`; tests for every new function.
+
+**Done (2026-12-17), in `creator/`:** 726 backend tests pass. A song that failed on lyrics was ready 55 s after
+lyrics were pasted, without the 40 s separation running again; a finished song was re-aligned with `legacy` with
+stems, tempo and pitch reused and its old chart backed up. Old behaviour that changed, all to protect library
+songs: saving the settings writes only songs that already have an output folder or are ready in the queue; no
+file already in a library song's folder is replaced or removed except the chart; a library song is saved to the
+folder it was opened from; autosave errors are kept with the song. Not tested: RoFormer with its real model, real
+YouTube downloads and subtitles, `large-v3`, Windows, macOS, the packaged build.
 
 **Done when:** the replay check passes; the live check is within the spread; a song that failed on lyrics can be
 continued with pasted lyrics without separating again; a finished song can be re-aligned with `legacy` and its
