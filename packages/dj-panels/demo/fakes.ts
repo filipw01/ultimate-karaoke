@@ -2,8 +2,6 @@
 import type {
   AudioInputHost, AudioOutputHost, AudioView, CalibrationView, DjMicView, Meter, Mic, MicOption, OutputOption, PlayerView,
 } from '../src/audio-host.ts';
-import { waitsForSongEnd } from '../src/displays.ts';
-import type { DisplayId, DisplayView, DisplaysHost, DisplaysView, SingleScreenMode } from '../src/displays-host.ts';
 
 const COLORS = ['blue', 'red', 'green', 'yellow'] as const;
 const DEVICES = ['USB Mic', 'USB Mic (2)'];
@@ -119,10 +117,6 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
   setInSong(inSong: boolean): void {
     if (inSong) this.#tested = [];
     this.#tell({ input: { inSong }, output: { syncTestBlocked: inSong ? 'Not while a song is running' : null }, djMic: inSong ? { on: false } : {} });
-  }
-
-  blockSyncTest(reason: string | null): void {
-    this.#tell({ output: { syncTestBlocked: reason } });
   }
 
   // ──── Commands ────
@@ -263,80 +257,5 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
       djMic: { ...dj, micOptions: withChosen(all, dj.mic), canTurnOn: !!dj.mic && !inSong },
     };
     for (const listener of this.#listeners) listener(this.#view);
-  }
-}
-
-/** Windows that only pretend: the app's side of the Game Displays panel. */
-export class FakeDisplays implements DisplaysHost {
-  readonly calls: string[] = [];
-  #view: DisplaysView = {
-    revision: 1, screenCount: 2, singleScreenMode: 'Automatic', isSingleScreen: false,
-    displays: [
-      { id: 'Beamer1', isOpen: false, isFullscreen: false, screen: null, playerIds: [1, 2] }, { id: 'Beamer2', isOpen: false, isFullscreen: false, screen: null, playerIds: [3] },
-    ],
-  };
-  #inSong = false;
-  #listeners = new Set<(view: DisplaysView) => void>();
-
-  get view(): DisplaysView {
-    return this.#view;
-  }
-
-  onView(listener: (view: DisplaysView) => void): () => void {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  }
-
-  plug(screenCount: number): void {
-    this.#tell({ screenCount });
-  }
-
-  setInSong(inSong: boolean): void {
-    this.#inSong = inSong;
-    this.#tell({});
-  }
-
-  setSingleScreenMode = async (mode: SingleScreenMode) => {
-    this.calls.push(`setSingleScreenMode ${mode}`);
-    this.#tell({ singleScreenMode: mode });
-  };
-
-  openDisplay = async (id: DisplayId) => {
-    this.calls.push(`openDisplay ${id}`);
-    this.#display(id, { isOpen: true, screen: id === 'Beamer1' ? 'BenQ MX525 · 1920×1080' : 'DELL U2720Q · 3840×2160 — same screen as Ultrastar DJ' });
-  };
-
-  closeDisplay = async (id: DisplayId) => {
-    this.calls.push(`closeDisplay ${id}`);
-    this.#display(id, { isOpen: false, isFullscreen: false, screen: null });
-  };
-
-  setFullscreen = async (id: DisplayId, isFullscreen: boolean) => {
-    this.calls.push(`setFullscreen ${id} ${isFullscreen}`);
-    this.#display(id, { isFullscreen });
-  };
-
-  assignPlayer = async (playerId: number, display: DisplayId | null) => {
-    this.calls.push(`assignPlayer ${playerId} ${display ?? '-'}`);
-    this.#tell({
-      displays: this.#view.displays.map(one => {
-        const others = one.playerIds.filter(id => id !== playerId);
-        return { ...one, playerIds: one.id === display ? [...others, playerId].sort() : others };
-      }),
-    });
-  };
-
-  #display(id: DisplayId, change: Partial<DisplayView>): void {
-    this.#tell({ displays: this.#view.displays.map(one => (one.id === id ? { ...one, ...change } : one)) });
-  }
-
-  #tell(change: Partial<DisplaysView>): void {
-    let view = { ...this.#view, ...change, revision: this.#view.revision + 1 };
-    // The windows close when the setup changes, and it never changes under a song
-    if (!this.#inSong && waitsForSongEnd(view)) {
-      view = { ...view, isSingleScreen: !view.isSingleScreen, displays: view.displays.map(one => ({ ...one, isOpen: false, isFullscreen: false, screen: null })) };
-    }
-    this.#view = view;
-    for (const listener of this.#listeners) listener(view);
   }
 }

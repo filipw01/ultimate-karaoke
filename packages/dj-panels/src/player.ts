@@ -73,20 +73,6 @@ export function playTip({ state, playButton }: GamePlayerView): TextKey {
   return state === 'Countdown' ? 'game_player.starting' : state === 'Score' ? 'game_player.play_again' : 'game_player.play';
 }
 
-/**
- * Without a display there is one clear button instead of dead ones. On one screen the display is in front only during a song: then there is
- * no start view to go to, and Stop only while there is something to stop.
- */
-export function buttonsOf({ anyDisplayOpen, isSingleScreen, canStop, song }: GamePlayerView) {
-  return {
-    selectDisplays: !anyDisplayOpen,
-    homeAndReady: anyDisplayOpen && !isSingleScreen,
-    play: anyDisplayOpen,
-    stopAndSkip: anyDisplayOpen && (!isSingleScreen || canStop),
-    speed: anyDisplayOpen && song !== null,
-  };
-}
-
 // ──── Where the card is ────
 
 export interface Size {

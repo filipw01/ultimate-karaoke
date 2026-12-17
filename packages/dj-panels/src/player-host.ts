@@ -22,21 +22,15 @@ export interface GamePlayerView {
   /** A song that ran to its end is loaded again before it can be shown or played. */
   readonly busy: boolean;
 
-  /** Also true in single-screen mode, whose display opens with the song. */
-  readonly anyDisplayOpen: boolean;
-  readonly isSingleScreen: boolean;
-
   readonly playButton: 'Play' | 'Pause' | 'Resume';
   readonly canPlay: boolean;
-  readonly canGetReady: boolean;
-  readonly canHome: boolean;
   readonly canStop: boolean;
   /** Forward, while it plays or is paused. */
   readonly canSkip: boolean;
   /** A long intro or break is ahead or runs. */
   readonly canSkipToLyrics: boolean;
 
-  /** 3, 2, 1, else 0: the numbers on the displays. */
+  /** 3, 2, 1, else 0: the numbers over the game. */
   readonly countdown: number;
   readonly speedDrop: number;
   /** null: no song is being sung. */
@@ -49,12 +43,12 @@ export interface GamePlayerView {
 
   /** The song's picture, or its backdrop while it runs without a video. An address for an `<img>`. */
   readonly picture: string | null;
-  /** The video is on the displays now; the app draws it into `videoBox`. */
+  /** The video plays in the game now; the app draws it into `videoBox`. */
   readonly showsVideo: boolean;
   /** 0 to 1 each. null: the song has one track. */
   readonly tracks: { readonly vocals: number; readonly instrumental: number } | null;
 
-  /** Who sings: with a microphone, on an open display, and in a duet with a voice. */
+  /** Who sings: with a microphone, and in a duet with a voice. */
   readonly singers: readonly StageSinger[];
   readonly duet: { readonly canAssign: boolean; /** The players changed since the voices were assigned. */ readonly unconfirmed: boolean } | null;
 }
@@ -81,7 +75,6 @@ export interface StagePosition {
 
 export interface StageSinger {
   readonly playerId: number;
-  readonly display: 1 | 2;
   /** −1: both. null: not a duet. */
   readonly voice: 0 | 1 | -1 | null;
 }
@@ -96,8 +89,6 @@ export interface Levels {
 }
 
 export interface GamePlayerHost {
-  home(): Promise<void>;
-  getReady(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
@@ -125,8 +116,6 @@ export interface GamePlayerHost {
 
 /** What the card asks of the app's window. */
 export interface GamePlayerWindow {
-  /** Opens the Game Displays panel. */
-  openDisplays(): void;
   /** Asks who sings which voice. With `thenPlay` the song starts once that is answered. */
   assignVoices(thenPlay: boolean): void;
   /** The card is put away; the app opens it again from its sidebar. */
@@ -141,7 +130,7 @@ export interface GamePlayerWindow {
   readonly keys?: { readonly [K in PlayerKey]?: string };
 }
 
-export type PlayerKey = 'home' | 'getReady' | 'play' | 'stop' | 'skipForward' | 'skipToLyrics' | 'volume';
+export type PlayerKey = 'play' | 'stop' | 'skipForward' | 'skipToLyrics' | 'volume';
 
 export interface Place {
   readonly x: number;

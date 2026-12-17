@@ -36,7 +36,7 @@ export interface FullScreenCodeProps {
 }
 
 /**
- * The code over the DJ's whole window, the game included, when there is no display for it. The address and the PIN are for phones that cannot
+ * The code over the whole window, the game included. The address and the PIN are for phones that cannot
  * scan. A click or any key closes it and does nothing else.
  */
 export function FullScreenCode(props: FullScreenCodeProps) {

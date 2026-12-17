@@ -16,7 +16,7 @@ npm test        # Node's test runner
 | `@uk/editor-view` | The editor's canvas (piano roll) without a framework: where things are, what is under the pointer, what a drag does, drawing a frame. No clock, no audio |
 | `@uk/editor` | The whole editor as one Solid component: toolbar, piano roll, menus, windows, saving. The app gives it the engine, the sound and a few answers |
 | `@uk/game-view` | The singers' screen: start view, "get ready", countdown, lanes and lyrics, scores. The Rust core computes, this draws. No clock, no audio |
-| [`@uk/dj-panels`](dj-panels/README.md) | The DJ's panels for outputs, microphones, displays and the game player (Solid 2). They show the Rust core's view and call it. No audio |
+| [`@uk/dj-panels`](dj-panels/README.md) | The DJ's panels for outputs, microphones and the game player (Solid 2). They show the Rust core's view and call it. No audio |
 | [`@uk/creator-panels`](creator-panels/README.md) | The Creator's windows outside the editor (Solid 2): a song from own files, YouTube results with a preview, LRCLIB's versions, storage, the engine's settings. No audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
@@ -247,6 +247,9 @@ A tick for two players has about 200 bytes:
   Then call `warmUp` on "get ready", after a change of size too, and draw again.
 - What a click does: `isCodeAt` says whether it is on the songbook's code. The app then shows the code over the whole window.
 - `showPlayhead`: a line at the song's beat. Off in Ultrastar DJ since its commit 43a96a2.
+
+`FrameMonitor` gets every message and every frame, and tells after each song how evenly it was drawn. When `struggled(counts)`, the app
+offers "Reduce effects".
 
 While a video plays the canvas is transparent but for what is drawn. `hasVideo` turns true with the first frame of the
 video, so the picture stays until then.

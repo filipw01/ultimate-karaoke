@@ -9,7 +9,6 @@ Sound, microphones and time are the core's.
 |---|---|---|
 | `AudioOutput` | `AudioView.output` | `AudioOutputHost` |
 | `AudioInput` | `AudioView` | `AudioInputHost` |
-| `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
 | `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
 | `GameBar` | `GamePlayerView`, and the game's volume of the `AudioView` | `GamePlayerHost` |
 | `SyncTestBar` | `AudioView.output` | `setLatency` and `stopSyncTest` of the `AudioOutputHost` |
@@ -40,14 +39,6 @@ import { AudioOutput, TITLES } from '@uk/dj-panels';
 - **`onMeters`**: the core's `Meters` from a Tauri channel, 20 a second, only while the panel is open. They are drawn at
   once, past the reactive state.
 - **`playing`** of `AudioOutput` (what plays there now, at the top right of a card) can be left out.
-- **`DisplaysView`, `DisplaysHost`** ([displays-host.ts](src/displays-host.ts)) are for the app to fill: it has the windows.
-  The rules are in `uk_core::displays`. Which screen a window goes to and whether it was fullscreen is remembered without the
-  panel. The picture of the sync test is drawn by `@uk/game-view` on the displays.
-- **`effects`** of `GameDisplays`: after a song with stutters it offers "Reduce effects", the switch of Settings. A display's page gives
-  `FrameMonitor` of `@uk/game-view` every message and every frame and sends its counts to the DJ's window after the song; there
-  `struggled(counts)` of any display is `stuttered`, until the next song's counts. DJ adds up both displays; here each one counts for itself, so
-  that a smooth one does not hide the other. DJ's own hint is the app's: once per run, not while the effects are reduced, 10 seconds,
-  `effects_hint.title` and `.detail` with "Open Settings" and "Ignore".
 
 ## The Game Player card
 
@@ -58,10 +49,10 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
 
 | Part | From |
 |---|---|
-| `state`, `speed`, `speedRound`, `lyricsHiding`, `speedDrop`, `position`, `countdown`, `busy`, `canSkipToLyrics`, `anyDisplayOpen` | `stage.view()` |
-| `playButton`, `canPlay`, `canGetReady`, `canHome`, `canStop` | `uk_core::playback`. `canSkip`: while it plays or is paused |
+| `state`, `speed`, `speedRound`, `lyricsHiding`, `speedDrop`, `position`, `countdown`, `busy`, `canSkipToLyrics` | `stage.view()` |
+| `playButton`, `canPlay`, `canStop` | `uk_core::playback`. `canSkip`: while it plays or is paused |
 | `tracks`, `picture` | `playback.view()` (`has_separate_tracks`, the gains, `backdrop`) |
-| `song`, `loading`, `singers`, `duet`, `isSingleScreen` | The app's party and displays |
+| `song`, `loading`, `singers`, `duet` | The app's party |
 
 - **`onLevels`**: `playback.level_rms()` and the desk's meters in one message, 20 a second, only while the card is there.
 - **`nowSec`**: the core's clock. The card draws elapsed and remaining from `position` and asks for nothing in between.
@@ -72,8 +63,8 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
 
 ## The bar over the game
 
-`GameBar` is for single-screen mode, where the game fills the DJ's window: pause, stop, the two skips, the song's volume and the
-speed while a song runs or is paused, "Back to DJ window" on the score screen, nothing otherwise. It draws only itself. Where it is,
+The game fills the window while a song runs. `GameBar` lies over it: pause, stop, the two skips, the song's volume and the speed
+while a song runs or is paused, "Back to DJ window" on the score screen, nothing otherwise. It draws only itself. Where it is,
 when it is there and the keys are the layer's under it.
 
 - Nothing in it keeps the focus, so that no button answers the release of the Space that paused, nor Escape.
@@ -90,7 +81,7 @@ Above 100 % it makes a voice louder, up to +30 dB. `mixGain` of a player and `vo
 
 ## The Songbook panel
 
-A panel like the first three, titled `TITLES.songbook`. After every `SongbookNews::Changed` the app puts the
+A panel like the first two, titled `TITLES.songbook`. After every `SongbookNews::Changed` the app puts the
 [`SongbookView`](src/songbook-host.ts) together from `SongbookService`:
 
 | Part | From |
@@ -98,13 +89,12 @@ A panel like the first three, titled `TITLES.songbook`. After every `SongbookNew
 | `status` | `songbook().status()` as it is |
 | `urls` | `songbook().urls()` |
 | `qr` | `code()`: its `qr`. The page only draws the squares |
-| `isCodeFullScreen` | The one switch for all displays, `DisplayMessage.code_full_screen` for `@uk/game-view` |
+| `isCodeFullScreen` | The stage's switch, also for a click on the code in the game (`isCodeAt` of `@uk/game-view`) |
 
 - `SongbookHost` has the functions of `uk_songbook::Songbook`, one to one. `start` need not reject when the server does not start:
   the panel shows `status.error`.
-- **The code full screen**: a click on it (`setCodeFullScreen`) shows it on every open display. Without one, and in single-screen mode,
-  the app puts `<FullScreenCode page qr url pin close />` over its whole window, the game included, while the switch is on; any key
-  or click closes it. The switch goes off before a song's countdown, with the songbook and when the last display closes.
+- **The code full screen**: while the switch is on (`setCodeFullScreen`) the app puts `<FullScreenCode page qr url pin close />` over its
+  whole window, the game included; any key or click closes it. The switch goes off before a song's countdown and with the songbook.
 - Guests can open it when `qr` is there: then DJ's button in the sidebar is green (`window.songbook_active`).
 
 ## Singing sessions
@@ -150,7 +140,7 @@ the search row beside it (`--top-bar-height`).
 
 The classes are the app's (`controls.css`), the own ones begin with `ukd-`. Colours of Ultrastar DJ that `tokens.css` does not
 have yet are at the top of `style.css`, each with the name under which the app can give it: `--meter-low`, `--meter-warn`,
-`--meter-clip`, `--single-screen`, `--stage-progress`, `--stage-text`, `--stage-pill`, `--stage-track`.
+`--meter-clip`, `--stage-progress`, `--stage-text`, `--stage-pill`, `--stage-track`.
 
 Texts: English and Polish. `languages/*.json` has only DJ's keys and, but for "this computer" below, DJ's translations. Where the app has a key, the text is the same (a test
 compares them).
@@ -158,6 +148,8 @@ compares them).
 ## Different from Ultrastar DJ
 
 - The Songbook panel says "this computer", not "this Mac".
+- The app has one window and one screen: the game fills it while a song runs, as in DJ's single-screen mode. There is no Game Displays panel,
+  and the Game Player card has no buttons for the start view and "Get ready": they have keys, and phones.
 - The songbook has no public link: guests' phones are in the same Wi-Fi.
 - A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.

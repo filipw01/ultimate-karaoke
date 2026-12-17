@@ -9,7 +9,6 @@
   --ukd-meter-low: var(--meter-low, #4ecb71);
   --ukd-meter-warn: var(--meter-warn, #f7c84f);
   --ukd-meter-clip: var(--meter-clip, #f75f5f);
-  --ukd-single-screen: var(--single-screen, light-dark(#e8710a, #ffa24c));
   --ukd-progress: var(--stage-progress, #4f8ef7);
   --ukd-on-picture: var(--stage-text, #fff);
   --ukd-pill: var(--stage-pill, rgb(255 255 255 / 0.15));
@@ -149,99 +148,6 @@
 
 .ukd-difficulty > :last-child {
   grid-column: 2;
-}
-
-/* ──── Displays ──── */
-
-.ukd-pill {
-  flex: none;
-  padding: 2px 10px;
-  border-radius: var(--radius-full);
-  background: var(--surface-container-high);
-  color: var(--on-surface-variant);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.ukd-pill.open {
-  background: var(--go);
-  color: var(--on-go-stop);
-}
-
-.ukd-pill.fullscreen {
-  background: var(--selected);
-  color: var(--on-surface);
-}
-
-.ukd-pill.single {
-  background: var(--ukd-single-screen);
-  color: var(--on-go-stop);
-}
-
-.ukd-single .ukd-head {
-  gap: 4px;
-}
-
-.ukd-single .ukd-pill {
-  margin-left: auto;
-}
-
-.icon-button.ukd-info,
-.ukd-single-color {
-  color: var(--ukd-single-screen);
-}
-
-p.ukd-single-color {
-  font-weight: 600;
-}
-
-.ukd-display {
-  gap: var(--space-3);
-}
-
-.ukd-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* The border is always there, so nothing moves on a press; it has the player's colour while they sing here */
-.ukd-chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 4px 12px;
-  border: 3px solid transparent;
-  border-radius: var(--radius-full);
-  background: var(--surface-container-high);
-}
-
-.ukd-chip:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--on-surface) 10%, var(--surface-container-high));
-}
-
-.ukd-chip[aria-pressed="true"] {
-  border-color: var(--player);
-}
-
-.ukd-chip .ukd-dot {
-  background: var(--player);
-}
-
-.ukd-explanation {
-  width: 560px;
-  padding: var(--space-6);
-}
-
-.ukd-explanation[open] {
-  display: grid;
-  gap: var(--space-3);
-  overflow-y: auto;
-}
-
-.ukd-screens {
-  display: block;
-  width: 100%;
 }
 
 /* ──── Preview player ──── */
@@ -435,23 +341,6 @@ input.ukd-port {
 .ukd-player-head .icon-button {
   width: 28px;
   height: 28px;
-}
-
-.ukd-single-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  justify-self: start;
-  margin: -6px 0 0 -6px;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  color: var(--ukd-single-screen);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.ukd-single-label:hover {
-  background: var(--hover);
 }
 
 .icon.ukd-large {
@@ -725,10 +614,10 @@ input.ukd-port {
   border-top: 1px solid var(--outline-variant);
 }
 
-/* Screen, mute, name, fader, %: the same columns in every row, as wide as the longest name */
+/* Mute, name, fader, %: the same columns in every row, as wide as the longest name */
 .ukd-mix {
   display: grid;
-  grid-template-columns: 28px 32px auto minmax(180px, 1fr) 56px;
+  grid-template-columns: 32px auto minmax(180px, 1fr) 56px;
   align-items: center;
   row-gap: 4px;
 }
@@ -749,26 +638,13 @@ input.ukd-port {
   font-size: var(--text-sm);
 }
 
-.ukd-display-number {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.ukd-display-number b {
-  position: absolute;
-  top: 5px;
-  font-size: 10px;
-  line-height: 1;
-}
-
 .icon-button.ukd-mute {
   color: var(--player);
 }
 
 .ukd-voice,
 .ukd-quiet {
-  grid-column: 3 / -1;
+  grid-column: 2 / -1;
   padding: 0 4px 4px;
 }
 
@@ -943,7 +819,7 @@ input.ukd-port {
   scale: 1.3;
 }
 
-/* ──── The bar over the game, in single-screen mode ──── */
+/* ──── The bar over the game ──── */
 
 /* Dark in both looks (`data-theme` on it): it lies on the game */
 .ukd-transport.ukd-bar {

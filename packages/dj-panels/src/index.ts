@@ -1,5 +1,4 @@
 export * from './audio-host.ts';
-export * from './displays-host.ts';
 export * from './player-host.ts';
 export * from './preview-host.ts';
 export * from './sessions-host.ts';
@@ -14,8 +13,6 @@ export { AudioOutput } from './ui/audio-output.tsx';
 export type { AudioOutputProps } from './ui/audio-output.tsx';
 export { GameBar } from './ui/game-bar.tsx';
 export type { GameBarProps } from './ui/game-bar.tsx';
-export { GameDisplays } from './ui/game-displays.tsx';
-export type { GameDisplaysProps } from './ui/game-displays.tsx';
 export { GamePlayer } from './ui/game-player.tsx';
 export type { GamePlayerProps } from './ui/game-player.tsx';
 export { PreviewPlayer } from './ui/preview-player.tsx';

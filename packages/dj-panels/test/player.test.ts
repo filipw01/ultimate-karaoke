@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import type { GamePlayerView, StagePosition } from '../src/player-host.ts';
+import type { StagePosition } from '../src/player-host.ts';
 import { LYRICS_HIDING } from '../src/player-host.ts';
-import { buttonsOf, clockAt, clockText, firstPlace, insideWindow, playTip, skipTarget, speedText, timesAt, voiceText } from '../src/player.ts';
+import { clockAt, clockText, firstPlace, insideWindow, playTip, skipTarget, speedText, timesAt, voiceText } from '../src/player.ts';
 import { DUET, FakeStage, SONG } from '../demo/fake-stage.ts';
 import en from '../languages/en.json' with { type: 'json' };
 import type { Translate } from '../src/texts.ts';
@@ -54,7 +54,7 @@ describe('the words on the card', () => {
   test('speed', () => assert.deepEqual([1, 0.9, 0.75, 1.5, 0.7000001].map(speedText), ['1×', '0.9×', '0.75×', '1.5×', '0.7×']));
 
   test('voices: the file\'s name, else a number', () => {
-    const singer = (voice: 0 | 1 | -1 | null) => ({ playerId: 1, display: 1 as const, voice });
+    const singer = (voice: 0 | 1 | -1 | null) => ({ playerId: 1, voice });
     assert.deepEqual([0, 1, -1, null].map(voice => voiceText(t, singer(voice as 0), DUET)), ['Bradley Cooper', 'Voice 2', 'Both voices', '']);
   });
 
@@ -65,30 +65,7 @@ describe('the words on the card', () => {
   });
 });
 
-describe('the buttons', () => {
-  const shown = (view: GamePlayerView) => Object.entries(buttonsOf(view)).filter(([, is]) => is).map(([name]) => name).join(' ');
-
-  test('without a display there is one', () => {
-    const { stage } = stageAt();
-    stage.load(SONG);
-    stage.loaded();
-    assert.equal(shown(stage.view), 'homeAndReady play stopAndSkip speed');
-    stage.displaysOpen = false;
-    stage.tell();
-    assert.equal(shown(stage.view), 'selectDisplays');
-  });
-
-  test('on one screen: play, and stop only during a song', async () => {
-    const { stage, pass } = stageAt();
-    stage.isSingleScreen = true;
-    stage.load(SONG);
-    stage.loaded();
-    assert.equal(shown(stage.view), 'play speed');
-    await stage.play();
-    pass(4);
-    assert.equal(shown(stage.view), 'play stopAndSkip speed');
-  });
-
+describe('the stage', () => {
   test('a whole round', async () => {
     const { stage, pass } = stageAt();
     const seen: string[] = [];
@@ -96,7 +73,7 @@ describe('the buttons', () => {
     stage.load(SONG);
     assert.deepEqual([stage.view.song, stage.view.loading?.title], [null, SONG.title]);
     stage.loaded();
-    await stage.getReady();
+    stage.getReady();
     await stage.play();
     assert.equal(playTip(stage.view), 'game_player.starting');
     pass(5);

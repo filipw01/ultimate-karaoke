@@ -7,13 +7,13 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, FullScreenCode, GameBar, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, SyncTestBar, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, FullScreenCode, GameBar, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, SyncTestBar, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
 import { FakePreview } from './fake-preview.ts';
 import { FakeSessions } from './fake-sessions.ts';
 import { FakeSongbook } from './fake-songbook.ts';
 import { DUET, FakeStage, SONG } from './fake-stage.ts';
-import { FakeDesk, FakeDisplays } from './fakes.ts';
+import { FakeDesk } from './fakes.ts';
 import { Game } from './game.tsx';
 import { fill } from './texts.ts';
 
@@ -32,11 +32,8 @@ const page: Page = {
 const desk = new FakeDesk();
 const [audio, setAudio] = createSignal(desk.view);
 desk.onView(view => setAudio(() => view));
-const screens = new FakeDisplays();
-const [displays, setDisplays] = createSignal(screens.view);
-screens.onView(view => setDisplays(() => view));
 setInterval(() => {
-  const calls = [desk, screens, stage, songbook, preview, sessions].flatMap(one => one.calls.splice(0));
+  const calls = [desk, stage, songbook, preview, sessions].flatMap(one => one.calls.splice(0));
   if (calls.length) setSaid(calls.join(' · '));
 }, 100);
 const stage = new FakeStage(() => performance.now(), desk);
@@ -64,12 +61,9 @@ setInterval(() => {
   stage.hear(desk.heard(now, stage.view.singers.map(singer => singer.playerId)));
 }, 50);
 
-const [effects, setEffects] = createSignal({ stuttered: query.has('stuttered'), reduced: false });
-
 const PANELS: readonly { id: string; title: TextKey; show: () => JSX.Element }[] = [
   { id: 'output', title: TITLES.audioOutput, show: () => <AudioOutput page={page} view={audio().output} host={desk} playing={{ Game: 'Idle', Preview: 'Playing' }} /> },
   { id: 'input', title: TITLES.audioInput, show: () => <AudioInput page={page} view={audio()} host={desk} /> },
-  { id: 'displays', title: TITLES.gameDisplays, show: () => <GameDisplays page={page} view={displays()} players={audio().input.players} host={screens} effects={{ ...effects(), setReduced: async reduced => void setEffects(now => ({ ...now, reduced })) }} /> },
   { id: 'songbook', title: TITLES.songbook, show: () => <Songbook page={page} view={guests()} host={songbook} /> },
   {
     id: 'sessions', title: TITLES.sessions,
@@ -98,7 +92,7 @@ function Player() {
       <GamePlayer
         page={page} view={player()} players={audio().input.players} volume={audio().output.game.gain} host={stage}
         window={{
-          openDisplays: () => setAsked('open Game Displays'), assignVoices: thenPlay => setAsked(`assign the voices${thenPlay ? ', then play' : ''}`),
+          assignVoices: thenPlay => setAsked(`assign the voices${thenPlay ? ', then play' : ''}`),
           close: () => setOpen(false), place: place(), moved: to => { setPlace(to); setAsked(`moved to ${Math.round(to.x)}, ${Math.round(to.y)}`); },
           keys: { play: 'Ctrl+P', stop: 'Ctrl+E' },
         }}
@@ -140,10 +134,7 @@ function Demo() {
           'USB Mic': { text: 'Shared with other programs through PipeWire', blocked: false }, 'USB Mic (2)': { text: 'In use by zoom', blocked: true },
         }))}
         {act('Pull the speakers', () => desk.plug(desk.devices, desk.speakers.slice(1)))}
-        {act('Song begins or ends', () => { const runs = !desk.view.input.inSong; desk.setInSong(runs); screens.setInSong(runs); })}
-        {act('Pull or plug the projector', () => screens.plug(screens.view.screenCount > 1 ? 1 : 2))}
-        {act('The displays stuttered or not', () => setEffects(now => ({ ...now, stuttered: !now.stuttered })))}
-        {act('No display is open', () => desk.blockSyncTest('Open a display first: the test flashes on it'))}
+        {act('Song begins or ends', () => desk.setInSong(!desk.view.input.inSong))}
         {act('The next calibration hears nothing', () => { desk.hearsNothing = true; })}
         {act('The next microphone does not open', () => { desk.cannotOpen = true; })}
         {act('The next command is refused', () => { desk.refuses = 'Another player has this microphone'; })}
@@ -152,9 +143,7 @@ function Demo() {
         {act('Load a song', () => { stage.load(SONG); setTimeout(() => stage.loaded(), 1500); })}
         {act('Load a duet', () => { stage.load(DUET); setTimeout(() => stage.loaded(), 1500); })}
         {act('A load that hangs', () => stage.load(SONG))}
-        {act('Displays open or closed', () => { stage.displaysOpen = !stage.displaysOpen; stage.tell(); })}
-        {act('One screen', () => { stage.isSingleScreen = !stage.isSingleScreen; stage.tell(); })}
-        {act('Four singers', () => { stage.players = [1, 2, 3, 4].map(id => ({ playerId: id, display: id > 2 ? 2 : 1, voice: null })); stage.tell(); })}
+        {act('Four singers', () => { stage.players = [1, 2, 3, 4].map(id => ({ playerId: id, voice: null })); stage.tell(); })}
         {act('The singers changed', () => { stage.unconfirmed = !stage.unconfirmed; stage.tell(); })}
         {act('Two tracks', () => { stage.hasTracks = !stage.hasTracks; stage.tell(); })}
         {act('Speed falls back', () => stage.dropSpeed())}
@@ -201,5 +190,5 @@ function Demo() {
   );
 }
 
-Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, sessions, setLanguage, setWithBar } });
+Object.assign(globalThis, { demo: { desk, stage, songbook, preview, sessions, setLanguage, setWithBar } });
 render(() => <Demo />, document.getElementById('app')!);

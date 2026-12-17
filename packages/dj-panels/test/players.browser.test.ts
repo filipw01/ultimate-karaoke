@@ -158,17 +158,18 @@ describe('in a browser', { skip }, () => {
     assert.deepEqual(await notes(), []);
   });
 
-  test('after a song with stutters the Game Displays panel offers to reduce the effects', async () => {
-    await page.js(`test.show('displays'); test.calls()`);
-    const hint = () => page.js<string | undefined>(`document.querySelector('#app .ukd-stuttered .title')?.textContent`);
-    const isOn = () => page.js<string | undefined>(`document.querySelector('#app .ukd-stuttered [role=switch]')?.ariaChecked`);
-    assert.equal(await hint(), undefined);
-    await page.js(`test.setEffects({ stuttered: true, reduced: false })`);
-    assert.deepEqual([await hint(), await isOn()], ['The displays stuttered during this song', 'false']);
-    await page.click('#app .ukd-stuttered [role=switch]');
-    assert.deepEqual([await calls(), await isOn()], [['setReduced true'], 'true'], 'and it stays, to be seen');
-    await page.js(`test.setEffects({ stuttered: false, reduced: true })`);
-    assert.equal(await hint(), undefined);
+  test('the buttons of the Game Player card: Stop and Skip only while there is something to stop', async () => {
+    await page.js(`test.show(null)`);
+    await stage('stage.load(test.SONG)');
+    await page.js(`test.show('card')`);
+    const shown = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-player > .ukd-transport > button')].map(b => (b.disabled ? '–' : '') + b.getAttribute('aria-label').replace(/ \\(.*/, ''))`);
+    assert.deepEqual(await shown(), ['–Play']);
+    await stage('stage.loaded()');
+    assert.deepEqual(await shown(), ['Play']);
+    await start();
+    assert.deepEqual(await shown(), ['Pause', 'Stop — show the scores', 'Skip 10 s ahead']);
+    await stage('await stage.stop()');
+    assert.deepEqual(await shown(), ['Play again from the start']);
   });
 
   describe('the song\'s fader on the Game Player card', () => {

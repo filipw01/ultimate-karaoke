@@ -54,7 +54,8 @@ const mark = (change: { favourite?: boolean; broken?: boolean }) => {
   return song ? changeMark(song.id, change) : Promise.resolve();
 };
 
-export const playerHost = hostOf<GamePlayerHost>({
+/** With what has no button on the card, only keys. */
+export const playerHost = hostOf<GamePlayerHost & Record<"home" | "getReady", () => Promise<void>>>({
   home: press("Home"),
   getReady: press("GetReady"),
   play: press("Play"),
@@ -106,10 +107,10 @@ export function turnVolume(of: "Game" | "Preview", up: boolean) {
 export function stageView(card: PlayerCard): GamePlayerView {
   const { song = null, guest = null, loading = null } = party().stage;
   const marked = song && markOf(song.id);
-  const { duet, singers, ...rest } = card;
+  const { duet, ...rest } = card;
   return {
     ...rest,
-    singers: singers.map((singer) => ({ ...singer, display: singer.display === 1 ? 1 : 2 })) as GamePlayerView["singers"],
+    singers: card.singers as GamePlayerView["singers"],
     song: song && {
       title: song.title, artist: song.artist, voice1: duet?.voice1 ?? null, voice2: duet?.voice2 ?? null,
       isFavourite: !!marked?.favourite, isBroken: !!marked?.broken,
@@ -136,7 +137,6 @@ export function PlayerOnWindow() {
           volume={audio()!.output.game.gain}
           host={playerHost}
           window={{
-            openDisplays: () => {},
             assignVoices,
             close: () => togglePlayer(false),
             place: place(),
@@ -146,8 +146,7 @@ export function PlayerOnWindow() {
             },
             videoBox: gameVideoBox,
             keys: {
-              home: ctrl("S"), getReady: ctrl("G"), play: ctrl("P"), stop: ctrl("E"),
-              skipForward: ctrl("→"), skipToLyrics: ctrl(shift("→")), volume: `${ctrl("↑")} ↓`,
+              play: ctrl("P"), stop: ctrl("E"), skipForward: ctrl("→"), skipToLyrics: ctrl(shift("→")), volume: `${ctrl("↑")} ↓`,
             },
           }}
         />

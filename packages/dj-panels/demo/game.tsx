@@ -1,4 +1,4 @@
-/** The game as the layer of the app shows it in single-screen mode: the real @uk/game-view with a made-up song, the bar over it. */
+/** The game as the layer of the app shows it: the real @uk/game-view with a made-up song, the bar over it. */
 import type { JSX } from '@solidjs/web';
 import { createEffect, onSettled } from 'solid-js';
 import { createFakeCore } from '../../game-view/demo/fake-core.ts';

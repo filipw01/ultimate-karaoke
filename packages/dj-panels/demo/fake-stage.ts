@@ -14,11 +14,9 @@ export class FakeStage implements GamePlayerHost {
   readonly calls: string[] = [];
   /** The next command is refused with this. */
   refuses: string | null = null;
-  displaysOpen = true;
-  isSingleScreen = false;
   hasTracks = false;
   picture: string | null = null;
-  players: readonly StageSinger[] = [1, 2].map(playerId => ({ playerId, display: 1, voice: null }));
+  players: readonly StageSinger[] = [1, 2].map(playerId => ({ playerId, voice: null }));
   unconfirmed = false;
 
   #state: PlaybackState = 'Idle';
@@ -77,6 +75,11 @@ export class FakeStage implements GamePlayerHost {
     this.#go('Loaded');
   }
 
+  /** With the keys or from a phone. */
+  getReady(): void {
+    this.#go('Preview');
+  }
+
   dropSpeed(): void {
     this.#speedDrop = 3;
     this.#countsFromSec = this.nowSec();
@@ -108,9 +111,6 @@ export class FakeStage implements GamePlayerHost {
   }
 
   // ──── Commands ────
-
-  home = () => this.#do('home', () => this.#go('Loaded'));
-  getReady = () => this.#do('getReady', () => this.#go('Preview'));
 
   play = () => this.#do('play', () => {
     this.#countdown = 3;
@@ -219,16 +219,12 @@ export class FakeStage implements GamePlayerHost {
 
   #make(): GamePlayerView {
     const state = this.#state;
-    const open = this.displaysOpen || this.isSingleScreen;
     const isRunning = state === 'Countdown' || state === 'Playing' || state === 'Paused';
     const isDuet = this.#song?.voice1 != null;
     return {
       revision: ++this.#revision, state, song: this.#song, loading: this.#loading, busy: false,
-      anyDisplayOpen: open, isSingleScreen: this.isSingleScreen,
       playButton: state === 'Playing' ? 'Pause' : state === 'Paused' ? 'Resume' : 'Play',
-      canPlay: state === 'Playing' || state === 'Paused' || (open && ['Loaded', 'Preview', 'Score'].includes(state)),
-      canGetReady: open && (state === 'Loaded' || state === 'Score'),
-      canHome: state === 'Preview' || state === 'Score',
+      canPlay: state === 'Playing' || state === 'Paused' || ['Loaded', 'Preview', 'Score'].includes(state),
       canStop: isRunning,
       canSkip: state === 'Playing' || state === 'Paused',
       canSkipToLyrics: this.#canSkipToLyrics(),
@@ -236,7 +232,7 @@ export class FakeStage implements GamePlayerHost {
       speed: this.#speed, speedRound: this.#speedRound, lyricsHiding: this.#hiding,
       picture: this.#song ? this.picture : null, showsVideo: false,
       tracks: this.#song && this.hasTracks ? this.#tracks : null,
-      singers: open ? this.players.map((one, i) => ({ ...one, voice: isDuet ? ([0, 1, -1] as const)[i % 3]! : null })) : [],
+      singers: this.players.map((one, i) => ({ ...one, voice: isDuet ? ([0, 1, -1] as const)[i % 3]! : null })),
       duet: isDuet ? { canAssign: !isRunning && this.players.length > 1, unconfirmed: this.unconfirmed } : null,
     };
   }

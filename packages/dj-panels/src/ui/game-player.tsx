@@ -4,9 +4,9 @@ import { mixLevel, percentText } from '../microphone.ts';
 import { quietText } from '../mix.ts';
 import type { Listen } from '../audio-host.ts';
 import { LYRICS_HIDING } from '../player-host.ts';
-import type { GamePlayerHost, GamePlayerView, GamePlayerWindow, Levels, PlayerKey, SingerMix, StageSinger, StageSong } from '../player-host.ts';
+import type { GamePlayerHost, GamePlayerView, GamePlayerWindow, Levels, PlayerKey, SingerMix, StageSong } from '../player-host.ts';
 import {
-  HIDING_NAMES, SPEEDS, TRACK, VOLUME, buttonsOf, firstPlace, insideWindow, playTip, skipTarget, speedText, timesAt, voiceText,
+  HIDING_NAMES, SPEEDS, TRACK, VOLUME, firstPlace, insideWindow, playTip, skipTarget, speedText, timesAt, voiceText,
 } from '../player.ts';
 import type { Page, TextKey } from '../texts.ts';
 import { PageContext, createSetting, usePage, useRun } from './context.ts';
@@ -95,13 +95,6 @@ function Card(props: GamePlayerProps) {
         <IconButton icon="close" name={t('game_player.close_reopen_sidebar')} onClick={() => props.window.close()} />
       </div>
 
-      <Show when={props.view.isSingleScreen}>
-        <button type="button" class="ukd-single-label" title={tip(t('single.label_tip'))} onClick={() => props.window.openDisplays()}>
-          <Icon name="screen" class="md" />
-          {t('single.title')}
-        </button>
-      </Show>
-
       <Picture {...props} />
 
       <div class="ukd-row">
@@ -166,7 +159,7 @@ function Marks(props: { song: StageSong; host: GamePlayerHost }) {
 
 // ──── The picture ────
 
-/** What the displays show behind the game, with their numbers. It has the same height when it is empty. */
+/** What the game shows behind the notes, with its numbers. It has the same height when it is empty. */
 function Picture(props: GamePlayerProps) {
   const { t, tip } = usePage();
   const run = useRun();
@@ -211,7 +204,6 @@ function Transport(props: GamePlayerProps) {
   const { t, tip } = usePage();
   const run = useRun();
   const view = () => props.view;
-  const buttons = () => buttonsOf(props.view);
   const isPause = () => view().playButton === 'Pause';
   const press = () => {
     if (isPause()) return run(() => props.host.pause());
@@ -223,27 +215,17 @@ function Transport(props: GamePlayerProps) {
   const key = (text: string, name: PlayerKey) => withKey(props, text, name);
   return (
     <div class="ukd-transport">
-      <Show when={buttons().homeAndReady}>
-        <IconButton
-          icon="home" large={true} name={key(t('game_player.displays_start_view_song'), 'home')} disabled={!view().canHome || view().busy} onClick={() => run(() => props.host.home())}
-        />
-        <IconButton
-          icon="screen" large={true} name={key(t('game_player.show_get_ready_screen'), 'getReady')} disabled={!view().canGetReady || view().busy}
-          onClick={() => run(() => props.host.getReady())}
-        />
-      </Show>
-      <Show when={buttons().play}>
-        <button
-          type="button" class={['button', 'ukd-round', { go: !isPause() }]} title={tip(key(t(playTip(view())), 'play'))} aria-label={t(playTip(view()))}
-          disabled={!view().canPlay || view().busy} onClick={press}
-        >
-          <Icon name={isPause() ? 'pause' : 'play'} class="ukd-large" />
-        </button>
-      </Show>
-      <Show when={buttons().stopAndSkip}>
+      <button
+        type="button" class={['button', 'ukd-round', { go: !isPause() }]} title={tip(key(t(playTip(view())), 'play'))} aria-label={t(playTip(view()))}
+        disabled={!view().canPlay || view().busy} onClick={press}
+      >
+        <Icon name={isPause() ? 'pause' : 'play'} class="ukd-large" />
+      </button>
+      {/* Only while there is something to stop */}
+      <Show when={view().canStop}>
         <button
           type="button" class="button stop ukd-round" title={tip(key(t('game_player.stop_show_scores'), 'stop'))} aria-label={t('game_player.stop_show_scores')}
-          disabled={!view().canStop} onClick={() => run(() => props.host.stop())}
+          onClick={() => run(() => props.host.stop())}
         >
           <Icon name="stop" />
         </button>
@@ -251,14 +233,8 @@ function Transport(props: GamePlayerProps) {
           icon="forward" large={true} name={key(t('game_player.skip_forward'), 'skipForward')} disabled={!view().canSkip} onClick={() => run(() => props.host.skipForward())}
         />
       </Show>
-      <Show when={buttons().speed}><Speed view={view()} host={props.host} /></Show>
+      <Show when={view().song}><Speed view={view()} host={props.host} /></Show>
       <Rules view={view()} host={props.host} />
-      <Show when={buttons().selectDisplays}>
-        <button type="button" class="button" title={tip(t('game_player.opens_game_displays_open'))} onClick={() => props.window.openDisplays()}>
-          <Icon name="screen" class="md" />
-          {t('game_player.select_displays')}
-        </button>
-      </Show>
     </div>
   );
 }
@@ -294,7 +270,7 @@ export function Speed(props: { view: GamePlayerView; host: GamePlayerHost }) {
   );
 }
 
-/** The party's rules, before loading or while it plays: how many words the displays hide, and the speed round. */
+/** The party's rules, before loading or while it plays: how many words the game hides, and the speed round. */
 function Rules(props: { view: GamePlayerView; host: GamePlayerHost }) {
   const { t } = usePage();
   const run = useRun();
@@ -362,9 +338,7 @@ function Mix(props: GamePlayerProps) {
   const singers = () => props.view.singers.filter(({ playerId }) => props.players.some(player => player.id === playerId));
   return (
     <div class="ukd-mix">
-      {/* Keeps its room while nothing can play, so the card does not jump when a display opens */}
-      <div class="ukd-mix-row" inert={!props.view.anyDisplayOpen} style={{ visibility: props.view.anyDisplayOpen ? 'visible' : 'hidden' }}>
-        <span />
+      <div class="ukd-mix-row">
         <Icon name="volume" class="md" />
         <span class="muted">{t('game_player.song')}</span>
         <SongFader
@@ -380,7 +354,7 @@ function Mix(props: GamePlayerProps) {
       <For each={singers()} keyed={singer => singer.playerId}>
         {singer => (
           <Singer
-            singer={singer()} player={props.players.find(player => player.id === singer().playerId)!} voice={voiceText(t, singer(), props.view.song)} host={props.host}
+            player={props.players.find(player => player.id === singer().playerId)!} voice={voiceText(t, singer(), props.view.song)} host={props.host}
             hears={hear => {
               const id = singer().playerId;
               rows.set(id, hear);
@@ -400,7 +374,6 @@ function Tracks(props: { tracks: NonNullable<GamePlayerView['tracks']>; host: Ga
   const row = (name: () => string, gain: typeof vocals) => (
     <div class="ukd-mix-row">
       <span />
-      <span />
       <span class="muted">{name()}</span>
       <Fader name={name()} range={TRACK} value={gain.value()} text={percentText(gain.value())} onInput={gain.set} />
       <span class="muted ukd-value">{percentText(gain.value())}</span>
@@ -414,8 +387,8 @@ function Tracks(props: { tracks: NonNullable<GamePlayerView['tracks']>; host: Ga
   );
 }
 
-function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; host: GamePlayerHost; hears: (hear: HearLevels) => () => void }) {
-  const { t, tip } = usePage();
+function Singer(props: { player: SingerMix; voice: string; host: GamePlayerHost; hears: (hear: HearLevels) => () => void }) {
+  const { t } = usePage();
   const run = useRun();
   const id = () => props.player.id;
   const mix = createSetting(() => props.player.mixGain, gain => props.host.setMixGain(id(), gain));
@@ -430,10 +403,6 @@ function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; 
   }));
   return (
     <div class="ukd-mix-row" style={{ '--player': `var(--player-${props.player.color})` }}>
-      <span class="ukd-display-number" title={tip(t('game_player.sings_on_display', props.singer.display))}>
-        <Icon name="screen" />
-        <b>{props.singer.display}</b>
-      </span>
       <IconButton
         icon={props.player.mixMuted ? 'micOff' : 'mic'} class="ukd-mute" name={t('game_player.mute_speakers')} on={props.player.mixMuted}
         onClick={() => run(() => props.host.setMixMuted(id(), !props.player.mixMuted))}

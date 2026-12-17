@@ -16,14 +16,14 @@ export interface GameBarProps {
   readonly backToDj: () => void;
 }
 
-/** The DJ's controls over the game in single-screen mode: for the song that runs, then the way back from the scores. */
+/** The DJ's controls over the game: for the song that runs, then the way back from the scores. */
 export function GameBar(props: GameBarProps) {
   const isSong = () => props.view.state === 'Playing' || props.view.state === 'Paused';
   return (
     <PageContext value={props.page}>
       <Show when={isSong() || props.view.state === 'Score'}>
         <div
-          class="ukd-transport ukd-bar" data-theme="dark" role="toolbar" aria-label={props.page.t('single.title')}
+          class="ukd-transport ukd-bar" data-theme="dark" role="toolbar" aria-label={props.page.t('game_player.game_player')}
           onFocusIn={event => {
             // The keys are the game's: a button with the focus would answer the release of the Space that just paused
             if (event.target instanceof HTMLElement) event.target.blur();

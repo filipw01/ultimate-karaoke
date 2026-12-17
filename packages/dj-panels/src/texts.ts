@@ -12,7 +12,6 @@ export const TITLES = {
   audioOutput: 'window.audio_output',
   audioInput: 'window.audio_input_players_microphones',
   gamePlayer: 'window.game_player_transport_song',
-  gameDisplays: 'window.game_displays',
   songbook: 'panel.Songbook',
   sessions: 'panel.Sessions',
 } as const satisfies Readonly<Record<string, TextKey>>;
