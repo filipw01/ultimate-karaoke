@@ -64,7 +64,13 @@ cp -a frontend/dist/. dist-backend/frontend/
 ```
 
 Keep the `backend` and `frontend` folders together. Open the same local URL as for the source build.
-This build targets the Linux system it was built on. The
+`backend.spec` takes no library from the system it is built on (it lists them as "left to the system"), so the glibc a
+package needs is that of the Python wheels, 2.28 with the versions above, and not the build system's. That is worked out
+from the files, not tried on an old system. From the system it uses glibc, `libstdc++`, `libgcc_s` and `libz`.
+
+It bundles the first `ffmpeg` on the `PATH`: put a static one there, such as the one in the `imageio-ffmpeg` wheel. An
+`ffprobe` is only bundled from the same folder. Without one the engine uses the system's. The release workflow's ffmpeg
+has none. The
 [release workflow](../../../.github/workflows/release.yml) has separate, disabled Tauri steps for a Debian installer.
 
 ## Data and logs

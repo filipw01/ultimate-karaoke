@@ -119,9 +119,17 @@ else:
 
 # ── Bundle ffprobe alongside ffmpeg (needed for sample rate detection) ────────
 _ffprobe_bin = _resolve_bin(_shutil.which('ffprobe'))
+_linux = sys.platform.startswith('linux')
+if _linux:
+    # Only one that lies beside the bundled ffmpeg: a distribution's own brings about 200 of its libraries along, which
+    # need that distribution's glibc
+    _beside = os.path.join(os.path.dirname(_ffmpeg_bin or ''), 'ffprobe')
+    _ffprobe_bin = _beside if os.path.isfile(_beside) and not _beside.startswith('/usr/bin/') else None
 if _ffprobe_bin:
     binaries += [(_ffprobe_bin, '.')]
     print(f"[spec] bundling ffprobe from {_ffprobe_bin}")
+elif _linux:
+    print("[spec] no static ffprobe beside ffmpeg: not bundled, the engine uses the system's if there is one")
 else:
     _ffprobe_search = [p.replace('ffmpeg', 'ffprobe') for p in _ffmpeg_search]
     for _p in _ffprobe_search:
@@ -273,6 +281,13 @@ def _runtime_only(entries):
 
 a.binaries = _runtime_only(a.binaries)
 a.datas = _runtime_only(a.datas)
+
+# Linux: no library of the machine this is built on (its libstdc++ needs its glibc, so the package would only run on
+# systems as new as that). The wheels bring what they need; libstdc++ and libgcc_s are on every desktop.
+if _linux:
+    _system = [e for e in a.binaries if os.path.realpath(e[1]).startswith(('/usr/lib', '/lib'))]
+    print(f"[spec] left to the system: {', '.join(sorted(os.path.basename(e[0]) for e in _system))}")
+    a.binaries = [e for e in a.binaries if e not in _system]
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
