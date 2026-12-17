@@ -19,7 +19,7 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 
 ## In short
 
-As of `b86adb3`, with the PIN for the phone's DJ page after it. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
+As of `b86adb3`, with the waiting time after wrong PINs. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
 owner has not checked it by eye and ear yet.
 
 | DJ's project | C# lines | State |
@@ -59,7 +59,7 @@ YouTube link.
 | Uncommitted in DJ | In this repository |
 |---|---|
 | `Core/Playback/PlaybackRules.cs` (`CanPlayBackgroundMusic`) and its test | ✔ with the changes |
-| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f`, but without the public link, and the DJ page says when it needs a PIN (D19), and both how long to wait after wrong ones |
+| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f`, but without the public link, and both pages say how long to wait after wrong PINs |
 | `Infrastructure/Songbook/SongbookServer.cs`, `ISongbookBackend.cs`, `PhoneAudioSource.cs` (new) and its tests | ✔ with the changes |
 | `App/Services/SongbookService.cs` | ✔ with the changes |
 | `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ with both switches, the phones' and the DJ's |
@@ -182,7 +182,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Songbook/CloudflareTunnel.cs` | – | ≠ The public link is not carried over (owner, 2026-12-17, D12) |
 | `Songbook/ISongbookBackend.cs` | `uk-songbook/backend.rs` | ✔ |
 | `Songbook/PhoneSongStreams.cs`, `PhoneTrack.cs`, `PreviewClipMaker.cs` | `uk-songbook/song_streams.rs`, `phone_track.rs`, `preview_clips.rs` | ✔ |
-| `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ Different on purpose: the DJ's page and its routes work only with a PIN (owner, 2026-12-17, D19); DJ opens them to the whole Wi-Fi when the PIN is off. New: an address that sends wrong PINs has to wait (`wrong_pins.rs`) |
+| `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ The DJ's page is guarded like the guests', as in DJ (owner, 2026-12-17, D19). New: an address that sends wrong PINs has to wait (`wrong_pins.rs`) |
 | `Usdb/SqliteUsdbCatalog.cs` | `uk-store/usdb_catalog.rs` | ✔ |
 | `Usdb/UsdbClient.cs`, `UsdbHtml.cs` | `uk-usdb/client.rs`, `html.rs` | ✔ |
 | `YtDlpUpdater.cs` | `uk-youtube/updater.rs` | ✔ One real update on each system is still to be tried |
@@ -334,7 +334,7 @@ A number in brackets is the place in the list of missing ones, at the end.
 | Toast "microphones not calibrated" with [Calibrate] | There | |
 | Toast "The displays stuttered" with [Open Settings] | There | "The game stuttered" here. The switch is in Settings |
 | Shortcuts overview | There | |
-| Phone pages, guest and DJ | There | Without a PIN the DJ page only says that it needs one (owner, D19). In DJ it then works for everybody on the Wi-Fi |
+| Phone pages, guest and DJ | There | |
 | Developer tools (UI inspector, translation editor, test toasts) | Different | The web view's own tools; the translation editor is not carried over (owner, D14); a test compares the two languages |
 
 **Keys.** All of DJ's are there: `/`, Ctrl+F, ↓ and Enter and Esc in the search; ↑ ↓, Enter, L, Q, I, H; G; Space;

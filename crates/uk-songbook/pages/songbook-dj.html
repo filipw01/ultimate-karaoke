@@ -213,8 +213,7 @@
 <div class="overlay visible" id="pinOverlay">
   <div class="card">
     <h2 data-t="songbook.party_pin">Party PIN</h2>
-    <p id="pinNone" data-t="dj.pin_required" hidden>Turn on the Songbook PIN in the desktop app to use DJ controls.</p>
-    <p id="pinHelp" data-t="guest.pin_ask">Ask the DJ for the 4-digit PIN.</p>
+    <p data-t="guest.pin_ask">Ask the DJ for the 4-digit PIN.</p>
     <input id="pinInput" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code">
     <button id="pinJoin" class="primary" onclick="submitPin()" data-t="guest.pin_join">Join the party</button>
     <div class="error" id="pinError"></div>
@@ -276,11 +275,7 @@
     var el = document.getElementById('toast'); el.textContent = message || ''; el.className = 'toast show' + (ok ? ' ok' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
-  // 403: no PIN is set in the app, so there is nothing to ask for.
   function askPin(response) {
-    var none = response.status === 403;
-    document.getElementById('pinNone').hidden = !none;
-    ['pinHelp', 'pinInput', 'pinJoin'].forEach(function (id) { document.getElementById(id).hidden = none; });
     showPinError(response);
     document.getElementById('pinOverlay').classList.add('visible');
   }
@@ -300,8 +295,7 @@
     if (polling) return; polling = true;
     try {
       var r = await request('/api/dj/state?client=' + client);
-      if (r.status === 401) sessionStorage.removeItem('sb_pin');
-      if (r.status === 401 || r.status === 403) { askPin(r); return; }
+      if (r.status === 401) { sessionStorage.removeItem('sb_pin'); askPin(r); return; }
       if (!r.ok) return;
       document.getElementById('pinOverlay').classList.remove('visible');
       state = await r.json(); stateAt = Date.now(); renderState();

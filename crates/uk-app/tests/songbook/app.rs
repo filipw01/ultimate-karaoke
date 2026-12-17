@@ -12,7 +12,6 @@ use uk_core::game::Difficulty;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::{Song, SongRepository, SongSource, UsdbCatalog, UsdbCatalogEntry};
-use uk_http::reqwest::header::{HeaderMap, HeaderValue};
 use uk_http::reqwest::{self, StatusCode};
 use uk_media::youtube::{YouTubeResolver, YtDlpAnswer};
 use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, RequestDesk};
@@ -237,7 +236,7 @@ fn youtube(error: Arc<Mutex<Option<&'static str>>>) -> YouTubeResolver {
     YouTubeResolver::with(Arc::new(answer), SystemTime::now)
 }
 
-/// The app with its songbook on, and one phone that sent the PIN: a guest's and the DJ's.
+/// The app with its songbook on, and one guest's phone.
 pub struct App {
     pub host: Arc<Host>,
     pub service: SongbookService<Host>,
@@ -274,8 +273,7 @@ impl App {
         let sources = vec![SongSource::local_folder(DISK, songs.to_string_lossy())];
         SourcesDocument { sources, usdb_hidden: false }.save(&settings).unwrap();
         // Port 0: the system picks one that is free
-        let pin = "1234".to_owned();
-        let mut document = SongbookDocument { port: 0, pin_enabled: true, pin, ..SongbookDocument::default() };
+        let mut document = SongbookDocument { port: 0, pin: "1234".to_owned(), ..SongbookDocument::default() };
         change(&mut document);
         document.save(&settings).unwrap();
 
@@ -303,8 +301,7 @@ impl App {
                 move |one| news.lock().unwrap().push(one)
             },
         );
-        let pin = HeaderMap::from_iter([("x-pin".parse().unwrap(), HeaderValue::from_static("1234"))]);
-        let http = uk_http::client().no_proxy().default_headers(pin).build().unwrap();
+        let http = uk_http::client().no_proxy().build().unwrap();
         Self { host, service, news, folder, http }
     }
 

@@ -30,7 +30,7 @@ fn missing(fields: BTreeSet<String>, answer: &Value) -> Vec<String> {
 
 /// A party with something in every list, and the sound of "abba".
 async fn busy_party() -> Party {
-    let party = Party::on_the_djs_phone().await;
+    let party = Party::started().await;
     let file = party.folder.path().join("abba.mp3");
     std::fs::write(&file, "sound").unwrap();
     party.app.previews.lock().unwrap().insert("abba".to_owned(), Preview::Ready(file.clone()));
@@ -225,7 +225,7 @@ async fn every_command_of_the_dj_page_is_understood() {
 
 #[tokio::test]
 async fn every_difficulty_of_the_dj_page_is_known() {
-    let party = Party::on_the_djs_phone().await;
+    let party = Party::started().await;
     let list = all(r"\[([^\]]*)\]\.map\(function \(d\)", pages::DJ).pop_first().unwrap();
     let names = all(r"'(\w+)'", &list);
     assert_eq!(3, names.len());
@@ -263,21 +263,6 @@ async fn every_text_of_the_pages_is_there() {
 
     let missing: Vec<&String> = keys.iter().filter(|key| !texts.contains_key(*key)).collect();
     assert!(missing.is_empty(), "{missing:?}");
-}
-
-/// What it says when no PIN is set (D19).
-#[tokio::test]
-async fn the_dj_page_says_that_it_needs_a_pin_in_the_phones_language() {
-    let party = Party::started().await;
-    assert!(pages::DJ.contains(r#"data-t="dj.pin_required" hidden"#));
-    let mut sentences = BTreeSet::new();
-    for language in ["en", "pl"] {
-        let answer = party.json(&format!("/api/texts?lang={language}")).await;
-        let sentence = answer["texts"]["dj.pin_required"].as_str().unwrap().to_owned();
-        assert!(sentence.contains("PIN"), "{sentence}");
-        sentences.insert(sentence);
-    }
-    assert_eq!(2, sentences.len(), "each in its own words");
 }
 
 /// Ultrastar DJ's public link is not carried over (D12).
