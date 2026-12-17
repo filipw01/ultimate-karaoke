@@ -118,19 +118,19 @@ impl Displays {
 /// Once, with the window and the sound there.
 pub fn start(app: &AppHandle, window: &WebviewWindow) {
     let (ask, asked) = channel();
-    app.manage(Displays {
-        asks: Mutex::new(ask),
-        layer: Mutex::default(),
-        page: Mutex::default(),
-        pictures: Mutex::default(),
-    });
+    app.manage(Displays { asks: Mutex::new(ask), layer: Mutex::default(), page: Mutex::default(), pictures: Mutex::default() });
     pictures::attach(app, window);
     if let Ok(sound) = sound(app) {
         sound.show.stage.set_single_screen(true);
         sound.show.stage.set_assignments(placed());
     }
-    let director =
-        Director { app: app.clone(), rules: Rules::default(), has_code: false, awake: Awake::new(), party_acted_at: Instant::now() };
+    let director = Director {
+        app: app.clone(),
+        rules: Rules::default(),
+        has_code: false,
+        awake: Awake::new(),
+        party_acted_at: Instant::now(),
+    };
     let body = move || director.run(&asked);
     std::thread::Builder::new().name("game layer".into()).spawn(body).expect("the system has a thread left");
 }
