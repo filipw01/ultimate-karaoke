@@ -16,6 +16,7 @@ use std::time::Duration;
 use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicSlot, PitchSample, offered_inputs};
 use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
 use uk_audio::{AudioBackend, AudioError, AudioLine, OutputOptions};
+use uk_core::game::Difficulty;
 use uk_core::localization::text;
 use uk_core::players::mic_presence::{self, DeviceChange};
 use uk_core::players::{MicBinding, PlayerConfig, input_gain_scale, mic_activity};
@@ -100,6 +101,8 @@ struct Heard {
 
 struct State {
     players: Vec<PlayerConfig>,
+    /// Of players who have none of their own.
+    difficulty: Difficulty,
     outputs: Outputs,
     /// Inputs plugged in.
     present: HashSet<String>,
@@ -156,6 +159,7 @@ impl AudioDesk {
         }
         let state = State {
             players,
+            difficulty: app.difficulty,
             outputs: Outputs::new(document),
             present,
             watch: None,
@@ -275,6 +279,25 @@ impl AudioDesk {
 
     pub fn set_active(&self, player_id: i32, active: bool) -> Answer<()> {
         self.inner.change(|state| state.update(&self.inner, player_id, |p| p.active = active))
+    }
+
+    /// How exactly this player's pitch must match. Refused while a song runs.
+    pub fn set_difficulty(&self, player_id: i32, difficulty: Difficulty) -> Answer<()> {
+        self.inner.change(|state| {
+            if state.song_runs {
+                return Err(text::get("difficulty.locked", "Locked while a song runs — applies from the next song"));
+            }
+            state.update(&self.inner, player_id, |p| p.difficulty = Some(difficulty))
+        })
+    }
+
+    /// Of everyone who has none of their own. The app saves it.
+    pub fn set_difficulty_of_all(&self, difficulty: Difficulty) {
+        self.inner.change(|state| {
+            if std::mem::replace(&mut state.difficulty, difficulty) != difficulty {
+                state.say(DeskEvent::Changed);
+            }
+        });
     }
 
     /// −40 to 20, in steps of half a dB.

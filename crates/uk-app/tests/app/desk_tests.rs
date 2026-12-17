@@ -7,6 +7,7 @@ use uk_app::desk::{AudioDesk, DeskEvent, Mic, Side};
 use uk_app::ports::{Channel, Microphones};
 use uk_app::{Notice, NoticeKind};
 use uk_audio::monitor::LatencyTest;
+use uk_core::game::Difficulty;
 use uk_core::players::{DjMicConfig, MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::settings::SettingsStore;
 use uk_store::JsonSettingsStore;
@@ -129,6 +130,23 @@ fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
     assert!((view.input.players[0].input_gain_db - 6.5).abs() < 0.001);
     assert!((view.input.players[0].gate_db + 45.0).abs() < 0.001);
     assert!(setup.desk.set_active(9, true).is_err());
+}
+
+#[test]
+fn a_difficulty_of_their_own_or_that_of_all() {
+    let setup = setup();
+    let shown = || setup.desk.view().input.players.iter().map(|p| p.difficulty).collect::<Vec<_>>();
+    assert_eq!([Difficulty::Easy; 4], shown()[..]);
+    setup.desk.set_difficulty(2, Difficulty::Hard).unwrap();
+    setup.desk.set_difficulty_of_all(Difficulty::Medium);
+    assert_eq!([Difficulty::Medium, Difficulty::Hard, Difficulty::Medium, Difficulty::Medium], shown()[..]);
+    assert_eq!((None, Some(Difficulty::Hard)), (setup.saved()[0].difficulty, setup.saved()[1].difficulty));
+
+    setup.desk.set_stage(true, true);
+    assert!(setup.desk.set_difficulty(2, Difficulty::Easy).is_err());
+    setup.desk.set_stage(false, true);
+    setup.desk.set_difficulty(2, Difficulty::Easy).unwrap();
+    assert_eq!(Difficulty::Easy, shown()[1]);
 }
 
 #[test]

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use uk_audio::AudioBackend;
 use uk_audio::mics::offered_inputs;
 use uk_audio::monitor::LatencyResult;
+use uk_core::game::Difficulty;
 use uk_core::localization::text;
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig, input_gain_scale};
 
@@ -43,6 +44,9 @@ pub struct PlayerView {
     /// Colour key: blue, red, green, yellow.
     pub color: String,
     pub active: bool,
+    /// Their own, or that of all while they have none. Not to be changed while a song runs.
+    #[cfg_attr(feature = "specta", specta(type = PlayerDifficulty))]
+    pub difficulty: Difficulty,
     pub mic: Option<Mic>,
     /// This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not.
     pub mic_options: Vec<MicOption>,
@@ -56,6 +60,16 @@ pub struct PlayerView {
     pub calibrated: bool,
     /// Their microphone is open.
     pub open: bool,
+}
+
+/// `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its settings.
+#[cfg(feature = "specta")]
+#[derive(specta::Type)]
+#[allow(dead_code)]
+enum PlayerDifficulty {
+    Easy,
+    Medium,
+    Hard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +209,7 @@ impl State {
             name: player.name(),
             color: player.color.clone(),
             active: player.active,
+            difficulty: player.difficulty_or(self.difficulty),
             mic: player.mic.clone().map(Mic::from),
             mic_options: with_chosen(options.iter().map(own).collect(), player.mic.as_ref()),
             input_gain_db: input_gain_scale::to_db(player.input_gain),

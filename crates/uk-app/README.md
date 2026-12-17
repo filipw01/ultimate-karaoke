@@ -71,6 +71,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 |---|---|---|
 | `audio_view()` | `desk.view()` | |
 | `set_mic(player, mic \| null)` | `desk.set_mic` | Slow during a test. Refused if another player has it |
+| `set_difficulty(player, "Easy" \| "Medium" \| "Hard")` | `desk.set_difficulty` | Refused while a song runs |
 | `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–1)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file |
 | `test_mics(players)` | `desk.test_mics` | Slow. Exactly these are open; an empty list closes them |
 | `stop_tests()` | `desk.stop_tests` | When the panel closes |
@@ -89,7 +90,8 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | Its screen was unplugged | `stage.screen_lost(id, name)` |
 | Who is on which display | `stage.set_assignments(vec![(Beamer1, ids), (Beamer2, ids)])`; players without a microphone may be in it |
 | Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
-| Single-screen mode, look, songbook, difficulty | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook`, `set_difficulty` |
+| Single-screen mode, look, songbook | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook` |
+| The settings' difficulty, for players who have none of their own | `show.set_difficulty`: the desk shows it, the stage judges by it |
 | Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
 | The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |

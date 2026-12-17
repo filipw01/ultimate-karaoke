@@ -5,6 +5,7 @@ use std::sync::{Arc, Weak};
 use std::thread;
 
 use uk_audio::AudioBackend;
+use uk_core::game::Difficulty;
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{AppDocument, Document};
 
@@ -68,6 +69,12 @@ impl Show {
         desk.run();
         stage.run();
         Self { desk, stage, editor }
+    }
+
+    /// The settings' difficulty: for every player who has none of their own, from the next song.
+    pub fn set_difficulty(&self, difficulty: Difficulty) {
+        self.desk.set_difficulty_of_all(difficulty);
+        self.stage.set_difficulty(difficulty);
     }
 }
 
