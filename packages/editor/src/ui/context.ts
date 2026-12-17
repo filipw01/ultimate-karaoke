@@ -1,6 +1,6 @@
 import type { Theme } from '@uk/editor-view';
 import { createContext, useContext } from 'solid-js';
-import type { Direction } from '../host.ts';
+import type { Direction, VideoPreviewHost } from '../host.ts';
 import type { Session, SessionState } from '../session.ts';
 import type { Translate } from '../texts.ts';
 
@@ -20,6 +20,8 @@ export interface EditorContext {
   readonly neighbours: () => { readonly [D in Direction]: boolean } | null;
   /** null: the app can't. */
   readonly processAgain: (() => void) | null;
+  /** null: the app can't. */
+  readonly videoPreview: VideoPreviewHost | null;
   /** Runs after each drawing of the canvas, for what moves with the playhead. Returns the function that ends it. */
   readonly onFrame: (listener: () => void) => () => void;
   /** The keyboard goes back to the canvas. */

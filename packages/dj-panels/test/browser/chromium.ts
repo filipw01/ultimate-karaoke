@@ -1,4 +1,4 @@
-/** Opens a page of `test/browser/` in a Chromium without a window, with a real mouse and keyboard: only they move the focus as a hand does. */
+/** Opens a page of a package's `test/browser/` in a Chromium without a window, with a real mouse and keyboard: only they move the focus as a hand does. */
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -34,9 +34,10 @@ async function until<T>(look: () => T | undefined | Promise<T | undefined>, what
   throw new Error(`${what}: not within 10 s`);
 }
 
+/** `page`: the path of its `.tsx`. */
 export async function openPage(chromium: string, page: string): Promise<OpenPage> {
   const folder = mkdtempSync(join(tmpdir(), 'dj-panels-'));
-  const build = ['--conditions=browser', '--conditions=development', join(import.meta.dirname, 'build.ts'), join(import.meta.dirname, page)];
+  const build = ['--conditions=browser', '--conditions=development', join(import.meta.dirname, 'build.ts'), page];
   writeFileSync(join(folder, 'page.html'), execFileSync(process.execPath, build, { maxBuffer: 64 * 1024 * 1024 }));
   const child = spawn(chromium, ['--no-sandbox', '--disable-gpu', '--window-size=1200,900', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, 'about:blank'], { stdio: 'ignore' });
   const ended = new Promise<void>(done => child.once('exit', () => done()));

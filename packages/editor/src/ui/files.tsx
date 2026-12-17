@@ -3,12 +3,19 @@ import type { YouTubeVideo } from '@uk/engine-client';
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { Picture, SongFiles } from '../song.ts';
 import { useEditor } from './context.ts';
+import { youTubeId } from '../youtube.ts';
 import { Dialog, Tool } from './controls.tsx';
+import { VideoPreviewer, minutes } from './video-preview.tsx';
+import type { Previewed } from './video-preview.tsx';
 
 export function FilesWindow() {
   const { session, state, t } = useEditor();
+  const [previewed, setPreviewed] = createSignal<Previewed | null>(null);
   return (
-    <Dialog title={t('editor.files')} close={() => session.openWindow(null)}>
+    <Dialog
+      title={t('editor.files')} close={() => session.openWindow(null)}
+      above={<Show when={previewed()} keyed>{video => <VideoPreviewer video={video} close={() => setPreviewed(null)} />}</Show>}
+    >
       <Show when={state().files} fallback={<p class="muted">{t('editor.loading')}</p>}>
         {files => (
           <>
@@ -16,7 +23,7 @@ export function FilesWindow() {
               {files().output.error ?? files().output.path ?? t('editor.files_none')}
             </p>
             <Show when={files().output.saving}><p class="small muted" role="status">{t('editor.folder_saving')}</p></Show>
-            <Video files={files()} />
+            <Video files={files()} previewed={previewed()} preview={video => setPreviewed(() => video)} />
             <div class="uke-two">
               <Artwork picture="cover" width={480} height={480} name={t('editor.cover')} />
               <Artwork picture="background" width={1920} height={1080} name={t('editor.background')} />
@@ -28,10 +35,8 @@ export function FilesWindow() {
   );
 }
 
-const minutes = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
-function Video(props: { files: SongFiles }) {
-  const { session, state, t } = useEditor();
+function Video(props: { files: SongFiles; previewed: Previewed | null; preview: (video: Previewed | null) => void }) {
+  const { session, state, t, videoPreview } = useEditor();
   const stored = session.state.files!.output;
   const { song } = session.state.editor;
   const [include, setInclude] = createSignal(stored.include_video);
@@ -44,21 +49,40 @@ function Video(props: { files: SongFiles }) {
     const { include_video, video_url, video_gap } = props.files.output;
     return include() !== include_video || url().trim() !== video_url || gapSec() !== video_gap;
   };
+  /** Plays it above, or ends that. */
+  const PreviewButton = (its: { id: string | null; title: string }) => {
+    const isOn = () => its.id !== null && props.previewed?.id === its.id;
+    const name = () => (isOn() ? t('editor.video_preview_close') : t('editor.video_preview'));
+    return (
+      <Show when={videoPreview}>
+        <Tool
+          name={`${name()}: ${its.title || its.id || ''}`} icon={isOn() ? 'close' : 'play'} on={isOn()} disabled={!its.id}
+          onClick={() => its.id && props.preview(isOn() ? null : { id: its.id, title: its.title || url().trim() })}
+        />
+      </Show>
+    );
+  };
   return (
     <section class="uke-form">
       <div class="setting">
         <span>{t('editor.video_include')}</span>
         <button
           type="button" class="toggle" role="switch" aria-label={t('editor.video_include')} aria-checked={include() ? 'true' : 'false'}
-          onClick={() => setInclude(!include())}
+          onClick={() => {
+            setInclude(!include());
+            props.preview(null);
+          }}
         />
       </div>
       <Show when={props.files.output.video_status}>{status => <p class="small muted">{status()}</p>}</Show>
       <Show when={include()}>
-        <label class="uke-labelled">
-          <span class="small muted">{t('editor.video_url')}</span>
-          <input type="text" class="text" placeholder={t('editor.video_auto')} value={url()} onInput={event => setUrl(event.currentTarget.value)} />
-        </label>
+        <div class="uke-inline">
+          <label class="uke-labelled">
+            <span class="small muted">{t('editor.video_url')}</span>
+            <input type="text" class="text" placeholder={t('editor.video_auto')} value={url()} onInput={event => setUrl(event.currentTarget.value)} />
+          </label>
+          <PreviewButton id={youTubeId(url())} title="" />
+        </div>
         <form
           class="uke-inline"
           onSubmit={event => {
@@ -76,6 +100,7 @@ function Video(props: { files: SongFiles }) {
               <For each={videos()}>
                 {video => (
                   <div class="uke-entry">
+                    <PreviewButton id={youTubeId(video.url)} title={video.title} />
                     <span>
                       <div class="ellipsis">{video.title}</div>
                       <div class="small muted ellipsis">{[video.channel, video.duration && minutes(video.duration)].filter(Boolean).join(' · ')}</div>
@@ -85,6 +110,7 @@ function Video(props: { files: SongFiles }) {
                       onClick={() => {
                         setUrl(video.url);
                         setFound(null);
+                        props.preview(null);
                       }}
                     >
                       {t('editor.usdb_use')}
@@ -95,7 +121,6 @@ function Video(props: { files: SongFiles }) {
             </div>
           )}
         </Show>
-        {/* The preview of the video goes here, once the app's native video layer can show one over the page */}
         <label class="uke-labelled">
           <span class="small muted">{t('editor.video_gap')}</span>
           <input type="text" inputmode="decimal" class="text uke-number" value={gap()} onInput={event => setGap(event.currentTarget.value)} />

@@ -166,7 +166,7 @@ which does more than they say.
 | Text view: the whole chart, edit, apply | 6316–6456, 11278 | model, app | `chartText` `applyChartText` | `files: as text`, `roundtrip: the shared charts` | ✔ `editor/session: becomes the chart, is saved at once and undone in one step` |
 | Title, artist, language and tags changed in the text are saved by the engine first | 6398–6452 | model, engine | `applyChartText` | `files: title, artist, language, tags` | ✔ `editor/session: title, artist, language and tags go to the engine before` |
 | Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | ✔ `editor/review: is the engine's at once, no edit and no undo step`, `editor/song: one or several, at once in the file; draft isn't one` |
-| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | ✔ `editor/song: video and pictures`, `editor/song: that it can't be written is told once`. Open: the preview of a YouTube video; it comes with the native video layer (uk-video-layer), its place is in the window |
+| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | ✔ `editor/song: video and pictures`, `editor/song: that it can't be written is told once`, `editor/preview.browser: loading, playing, paused, ended, closed` and what follows there: a YouTube video is played before it is chosen. Differs: its picture is at the top of the window, not in the list; the address in the field can be played, too; no link to YouTube |
 | Backups: list, restore, one made on opening | 9930, 10410, 10577 (`BackupModal.svelte`) | app, engine | `openChart` after a restore | | ✔ `editor/song: the first before the first change is saved, the next ones after some minutes of changes`, `editor/song: one of now has the changes in it; restoring keeps what was there as another one`. Differs: the automatic one is made before the first save, not on opening |
 | USDB's chart offered in place of the generated one | 2101–2113, 10571 (`UsdbChartOffer.svelte`) | app, engine | `openChart` after it | | ✔ `editor/song: is offered on opening; taking it saves before and begins anew`, `editor/song: can be refused; without an answer nobody is told` |
 | Resume: zoom, scroll, playhead, volume, speed, source, switches | 1071–1112, 9800–9890 | app | `createViewport` (takes zoom and waveform height) | | ✔ `editor/session: again: as it was left` |
@@ -284,7 +284,7 @@ Besides the rows above:
 | Smart cursors | ✔ |
 | Keyboard shortcuts | ✔ |
 | USDB lookup | ✔ |
-| Music video | ✔ except its preview: open, with the native video layer |
+| Music video | ✔ The page asks, the app plays (`EditorHost.videoPreview`) |
 | Audio and artwork | ✔ |
 
 `shortcuts.md`: every row is ticked; `packages/editor/test/keys.test.ts` has a check for each one, in the document's words.

@@ -9,7 +9,7 @@ import type {
 } from '@uk/engine-client';
 import type { Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
 import type { EditorEngine } from '../src/engine.ts';
-import type { SettingsStore } from '../src/host.ts';
+import type { SettingsStore, VideoPreview, VideoPreviewHost, VideoPreviewView } from '../src/host.ts';
 
 // ──── The engine ────
 
@@ -303,7 +303,7 @@ export class FakeEngine implements EditorEngine {
 
   readonly searchYouTube = async (query: string): Promise<Answer<'searchYouTube'>> => ({
     results: [1, 2, 3].map(n => ({
-      url: `https://www.youtube.com/watch?v=fake${n}`, title: `${query} (video ${n})`, channel: 'A channel', duration: 180 + n, thumbnail: '', song: { artist: '', title: '' },
+      url: `https://www.youtube.com/watch?v=made-up-id${n}`, title: `${query} (video ${n})`, channel: 'A channel', duration: 180 + n, thumbnail: '', song: { artist: '', title: '' },
     })),
   });
 
@@ -687,4 +687,68 @@ export function memorySettings(values = new Map<string, string>()): SettingsStor
     read: async key => values.get(key) ?? null,
     write: async (key, value) => void values.set(key, value),
   };
+}
+
+/** Plays nothing, but with the states and the time of one that plays. Loading ends with `loaded` or `fail`. */
+export class FakeVideoPreview implements VideoPreviewHost {
+  readonly calls: string[] = [];
+  box: HTMLElement | null = null;
+  readonly #now: () => number;
+  #changed: ((view: VideoPreviewView) => void) | null = null;
+  #view: VideoPreviewView = { state: 'loading', error: null, lengthSec: 0 };
+  #sec = 0;
+  #sinceMs = 0;
+
+  constructor(now: () => number) {
+    this.#now = now;
+  }
+
+  start(videoId: string, box: HTMLElement, changed: (view: VideoPreviewView) => void): VideoPreview {
+    this.calls.push(`start ${videoId}`);
+    this.box = box;
+    this.#changed = changed;
+    this.#sec = 0;
+    this.#view = { state: 'loading', error: null, lengthSec: 0 };
+    return {
+      positionSec: () => this.#position(),
+      toggle: () => {
+        this.calls.push('toggle');
+        if (this.#view.state === 'ended') this.#sec = 0;
+        this.#go(this.#view.state === 'playing' ? 'paused' : 'playing');
+      },
+      seek: sec => {
+        this.calls.push(`seek ${sec}`);
+        this.#sec = sec;
+        this.#sinceMs = this.#now();
+      },
+      stop: () => {
+        this.calls.push(`stop ${videoId}`);
+        this.box = null;
+      },
+    };
+  }
+
+  loaded(lengthSec = 183): void {
+    this.#view = { ...this.#view, lengthSec };
+    this.#go('playing');
+  }
+
+  fail(error: string | null): void {
+    this.#go('failed', error);
+  }
+
+  end(): void {
+    this.#go('ended');
+  }
+
+  #position(): number {
+    return this.#sec + (this.#view.state === 'playing' ? (this.#now() - this.#sinceMs) / 1000 : 0);
+  }
+
+  #go(state: VideoPreviewView['state'], error: string | null = null): void {
+    this.#sec = this.#position();
+    this.#sinceMs = this.#now();
+    this.#view = { ...this.#view, state, error };
+    this.#changed?.(this.#view);
+  }
 }

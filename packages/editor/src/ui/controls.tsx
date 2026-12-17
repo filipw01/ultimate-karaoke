@@ -48,7 +48,11 @@ export function Slider(props: {
 }
 
 /** A window over the editor. The browser keeps the keyboard inside; Escape and a press beside it close, with `keep` only Escape. */
-export function Dialog(props: { title: string; class?: string; keep?: boolean; close: () => void; children: JSX.Element }) {
+export function Dialog(props: {
+  title: string; class?: string; keep?: boolean; close: () => void; children: JSX.Element;
+  /** Between the title and what scrolls. */
+  above?: JSX.Element;
+}) {
   const { t, focusCanvas } = useEditor();
   let dialog!: HTMLDialogElement;
   let title!: HTMLSpanElement;
@@ -78,6 +82,7 @@ export function Dialog(props: { title: string; class?: string; keep?: boolean; c
           <Icon name="close" />
         </button>
       </div>
+      {props.above}
       <div class="uke-dialog-body">{props.children}</div>
       <Toast />
     </dialog>

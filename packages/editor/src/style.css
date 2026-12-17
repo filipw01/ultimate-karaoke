@@ -606,6 +606,59 @@
   padding: 0 var(--space-4) var(--space-4);
 }
 
+.uke-previewer {
+  flex: none;
+}
+
+.uke-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.uke-controls input {
+  accent-color: var(--primary);
+}
+
+.uke-time {
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.uke-video {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  aspect-ratio: 16 / 9;
+  padding: var(--space-4);
+  background: #000;
+  color: #fff;
+  text-align: center;
+}
+
+/* The picture lies below the whole page: nothing of the window may be over it, so each part has its own background, and a shadow dims
+   the editor in place of the backdrop */
+html:not([data-sees-no-video]) .uke-video.open {
+  background: none;
+}
+
+.uke-dialog:has(.uke-video) {
+  background: none;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.5);
+}
+
+.uke-dialog:has(.uke-video)::backdrop {
+  background: none;
+}
+
+.uke-dialog:has(.uke-video) > :not(.uke-previewer),
+.uke-controls {
+  background: var(--surface-container-low);
+}
+
 .uke-actions {
   display: flex;
   flex-wrap: wrap;
@@ -667,6 +720,7 @@
 }
 
 .uke-inline input,
+.uke-inline > .uke-labelled,
 .uke-entry > span {
   flex: 1;
   min-width: 0;

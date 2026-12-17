@@ -17,7 +17,34 @@ export interface EditorHost {
   /** The tags of all songs, to choose from. Left out: only the usual ones are offered. */
   knownTags?(): Promise<readonly string[]>;
 
+  /** Plays a YouTube video before it is chosen, sound and picture. Left out: no preview is offered. */
+  readonly videoPreview?: VideoPreviewHost;
+
   readonly settings: SettingsStore;
+}
+
+export interface VideoPreviewHost {
+  /** Looks the video up and plays it into `box`, where the page is see-through. `changed` is called with every new view, not with the time.
+   * The editor stops one before it starts the next. */
+  start(videoId: string, box: HTMLElement, changed: (view: VideoPreviewView) => void): VideoPreview;
+}
+
+export interface VideoPreviewView {
+  readonly state: 'loading' | 'playing' | 'paused' | 'ended' | 'failed';
+  /** Why it failed, for the user. */
+  readonly error: string | null;
+  /** 0 while it is not known. */
+  readonly lengthSec: number;
+}
+
+export interface VideoPreview {
+  /** Now, from the core's clock. */
+  positionSec(): number;
+  /** Plays or pauses; after the end from the start. */
+  toggle(): void;
+  seek(sec: number): void;
+  /** Ends everything, also a lookup; the box goes right after it. */
+  stop(): void;
 }
 
 export type Direction = 'previous' | 'next';

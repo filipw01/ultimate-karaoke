@@ -116,6 +116,7 @@ function Open(props: EditorProps & { open: Session }) {
     },
     neighbours: () => (props.host.openSong && props.host.neighbours?.()) || null,
     processAgain: untrack(() => props.host.processAgain) ? () => void session.save().then(saved => saved && props.host.processAgain!()) : null,
+    videoPreview: untrack(() => props.host.videoPreview) ?? null,
     onFrame: listener => {
       frames.add(listener);
       return () => frames.delete(listener);

@@ -8,7 +8,7 @@ import '../src/style.css';
 import './demo.css';
 import { Editor } from '../src/index.ts';
 import type { EditorHost, Translate } from '../src/index.ts';
-import { FakeAudio, FakeEngine, WHISPER, WORD_MODEL, draftWith, madeUpPeaks, madeUpPitches, madeUpVoice, memorySettings, songOf } from './fakes.ts';
+import { FakeAudio, FakeEngine, FakeVideoPreview, WHISPER, WORD_MODEL, draftWith, madeUpPeaks, madeUpPitches, madeUpVoice, memorySettings, songOf } from './fakes.ts';
 
 const charts = import.meta.glob<string>('../../../fixtures/charts/*.txt', { query: '?raw', import: 'default', eager: true });
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
@@ -75,6 +75,11 @@ ticks.onmessage = () => {
 };
 
 const settings = memorySettings();
+const video = new FakeVideoPreview(() => performance.now());
+const videoPreview: FakeVideoPreview['start'] = (...args) => {
+  setTimeout(() => video.loaded(), 1500);
+  return video.start(...args);
+};
 
 function Demo() {
   const wanted = new URLSearchParams(location.search);
@@ -85,7 +90,7 @@ function Demo() {
     (languages[`../languages/${language()}.json`]?.[key] ?? key).replace(/\{(\d)\}/g, (_, i) => String(args[i]));
   const at = () => names.indexOf(song());
   const host: EditorHost = {
-    close: () => setOpen(false), settings,
+    close: () => setOpen(false), settings, videoPreview: { start: videoPreview },
     knownTags: async () => ['Christmas', 'Family', 'Road trip'],
     neighbours: () => ({ previous: at() > 0, next: at() < names.length - 1 }),
     openSong: direction => setSong(names[at() + (direction === 'next' ? 1 : -1)]!),
@@ -119,5 +124,5 @@ function Demo() {
   );
 }
 
-Object.assign(globalThis, { engine, forget, audioOf, settings });
+Object.assign(globalThis, { engine, forget, audioOf, settings, video });
 render(() => <Demo />, document.querySelector('#app')!);
