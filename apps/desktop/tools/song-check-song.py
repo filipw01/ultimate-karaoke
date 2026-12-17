@@ -1,37 +1,68 @@
 #!/usr/bin/env python3
-"""The song for tools/song-check.sh: 20 seconds in which a generated voice sings the notes, a little flat, with a video whose
-picture moves. Usage: tools/song-check-song.py <folder for it>. Needs ffmpeg."""
+"""The songs for tools/song-check.sh and tools/soak-check.sh: a generated voice sings the notes, a little flat, with a video whose
+picture moves. Needs ffmpeg. Usage:
+    song-check-song.py <folder for it> [--title T] [--seconds N] [--no-video] [--youtube <folder for its two streams>]"""
+import argparse
 import math
 import struct
 import subprocess
-import sys
 import wave
 from pathlib import Path
 
-BPM, GAP_MS, RATE, SECONDS = 150, 2000, 48000, 20
-#        start, length, pitch
+BPM, GAP_MS, RATE = 150, 2000, 48000
+#        start, length, pitch; again every ROUND_BEATS, which are 16 seconds
 LINES = [[(0, 6, 0), (8, 6, 2), (16, 6, 4), (24, 6, 5)], [(36, 6, 7), (44, 6, 5), (52, 6, 4), (60, 6, 2)],
          [(72, 8, 0), (84, 8, 4), (96, 8, 7), (108, 8, 12)], [(124, 6, 7), (132, 6, 4), (140, 10, 0)]]
+ROUND_BEATS = 160
 
-folder = Path(sys.argv[1])
+wanted = argparse.ArgumentParser()
+wanted.add_argument("folder", type=Path)
+wanted.add_argument("--title", default="Twenty seconds")
+wanted.add_argument("--seconds", type=int, default=20)
+wanted.add_argument("--no-video", action="store_true")
+wanted.add_argument("--youtube", type=Path)
+wanted = wanted.parse_args()
+folder, rounds = wanted.folder, (wanted.seconds - 4) // 16
+seconds = rounds * 16 + 4
 folder.mkdir(parents=True)
-samples = [0.0] * (RATE * SECONDS)
-for start, length, pitch in (note for line in LINES for note in line):
+
+
+def beats_sec(beats):
     # A beat of the file is a quarter of one of BPM
-    at = lambda beat: GAP_MS / 1000 + beat * 60 / BPM / 4
-    first, last = int(at(start) * RATE), int(at(start + length) * RATE)
+    return beats * 60 / BPM / 4
+
+
+once = [0.0] * (RATE * 16)
+for start, length, pitch in (note for line in LINES for note in line):
+    first, last = int(beats_sec(start) * RATE), int(beats_sec(start + length) * RATE)
     hz = 440 * 2 ** ((60 + pitch - 0.3 - 69) / 12)
-    for i in range(first, min(last, len(samples))):
+    for i in range(first, last):
         t, fade = (i - first) / RATE, min((i - first) / 480, (last - i) / 480, 1)
-        samples[i] = 0.3 * fade * sum(a * math.sin(math.tau * hz * h * t) for a, h in ((0.5, 1), (0.3, 2), (0.2, 3)))
-with wave.open(str(folder / "voice.wav"), "wb") as file:
+        once[i] = 0.3 * fade * sum(a * math.sin(math.tau * hz * h * t) for a, h in ((0.5, 1), (0.3, 2), (0.2, 3)))
+once = b"".join(struct.pack("<h", int(32000 * s)) for s in once)
+silence = lambda ms: bytes(2 * RATE * ms // 1000)
+voice = folder / "voice.wav"
+with wave.open(str(voice), "wb") as file:
     file.setparams((1, 2, RATE, 0, "NONE", ""))
-    file.writeframes(b"".join(struct.pack("<h", int(32000 * s)) for s in samples))
+    file.writeframes(silence(GAP_MS) + once * rounds + silence(4000 - GAP_MS))
+
 ffmpeg = ["ffmpeg", "-v", "error", "-y"]
-subprocess.run([*ffmpeg, "-i", folder / "voice.wav", "-b:a", "160k", folder / "song.mp3"], check=True)
-subprocess.run([*ffmpeg, "-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30:duration={SECONDS}", "-pix_fmt", "yuv420p", "-preset", "veryfast",
-                folder / "song.mp4"], check=True)
-(folder / "voice.wav").unlink()
-notes = "".join("".join(f": {s} {n} {p} la\n" for s, n, p in line) + f"- {line[-1][0] + line[-1][1] + 1}\n" for line in LINES[:-1])
-notes += "".join(f": {s} {n} {p} la\n" for s, n, p in LINES[-1])
-(folder / "song.txt").write_text(f"#ARTIST:Nobody\n#TITLE:Twenty seconds\n#MP3:song.mp3\n#VIDEO:song.mp4\n#BPM:{BPM}\n#GAP:{GAP_MS}\n{notes}E\n")
+picture = ["-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30:duration={seconds}", "-pix_fmt", "yuv420p", "-preset", "veryfast",
+           "-movflags", "+faststart"]
+if wanted.youtube:
+    wanted.youtube.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*ffmpeg, "-i", voice, "-b:a", "128k", "-movflags", "+faststart", wanted.youtube / "audio.m4a"], check=True)
+    subprocess.run([*ffmpeg, *picture, wanted.youtube / "video.mp4"], check=True)
+    media = "#VIDEO:v=abcdefghijk\n"
+else:
+    subprocess.run([*ffmpeg, "-i", voice, "-b:a", "160k", folder / "song.mp3"], check=True)
+    media = "#MP3:song.mp3\n"
+    if not wanted.no_video:
+        subprocess.run([*ffmpeg, *picture, folder / "song.mp4"], check=True)
+        media += "#VIDEO:song.mp4\n"
+voice.unlink()
+
+lines = [[(s + again * ROUND_BEATS, n, p) for s, n, p in line] for again in range(rounds) for line in LINES]
+notes = "".join("".join(f": {s} {n} {p} la\n" for s, n, p in line) + f"- {line[-1][0] + line[-1][1] + 1}\n" for line in lines[:-1])
+notes += "".join(f": {s} {n} {p} la\n" for s, n, p in lines[-1])
+(folder / "song.txt").write_text(f"#ARTIST:Nobody\n#TITLE:{wanted.title}\n{media}#BPM:{BPM}\n#GAP:{GAP_MS}\n{notes}E\n")
