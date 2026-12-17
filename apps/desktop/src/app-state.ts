@@ -5,7 +5,7 @@ import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindin
 import { setTexts, t } from "./texts";
 
 export type Mode = "dj" | "creator";
-export type PanelName = "Layout" | "Sources" | "Settings";
+export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Displays" | "Songbook" | "Settings";
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
@@ -64,7 +64,12 @@ export function say(kind: Toast["kind"], title: string, detail = "") {
   setTimeout(() => dismiss(id), kind === "Warning" ? 8000 : 5000);
 }
 
-export const notYet = () => say("Info", t("app.not_yet"));
+/** What the panels of packages/dj-panels need of the app. */
+export const page = { t, tip, failed: (error: unknown) => say("Warning", String(error)) };
+
+type Answering<H> = { [K in keyof H]: H[K] extends (...args: infer A) => Promise<void> ? (...args: A) => Promise<unknown> : H[K] };
+/** What a panel calls: commands answer null where it waits for nothing. */
+export const hostOf = <H>(host: Answering<H>) => host as H;
 
 /** Waits for a command; what went wrong is told to the DJ, and the answer is undefined. */
 export async function attempt<T>(work: Promise<T>): Promise<T | undefined> {

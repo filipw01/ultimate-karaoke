@@ -1,6 +1,6 @@
 //! The Details popup and the pictures: what is read from a song's folder when the DJ asks for it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specta::Type;
@@ -120,7 +120,7 @@ fn describe(read: &Song, text: Option<String>, text_error: Option<String>) -> So
         usdb_id: read.usdb_id,
         usdb_views: read.usdb_views,
         youtube_id: read.youtube_id.clone(),
-        has_picture: picture(read).is_some(),
+        has_picture: has_picture(read),
         notes: tracks.map(|tracks| {
             let summary = SongSummary::of(read, tracks);
             Notes {
@@ -148,17 +148,29 @@ fn file(kind: FileKind, path: &str) -> Option<SongFile> {
     Some(SongFile { kind, name, exists: path.contains("://") || DiskFiles.exists(path) })
 }
 
-/// The first picture of the song that is on this computer. Thumbnails from YouTube come with the media part.
-fn picture(song: &Song) -> Option<String> {
+/// Without asking YouTube: that its picture cannot be had shows only when the page asks for it.
+fn has_picture(song: &Song) -> bool {
+    SongPicture::candidates(song).iter().any(|picture| match picture {
+        SongPicture::File(path) => DiskFiles.exists(path),
+        SongPicture::YouTubeThumbnail(_) => true,
+    })
+}
+
+/// The best picture of the song that can be had. `thumbnail` finds YouTube's picture of a video.
+fn picture(song: &Song, thumbnail: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
     SongPicture::candidates(song).into_iter().find_map(|picture| match picture {
-        SongPicture::File(path) if DiskFiles.exists(&path) => Some(path),
-        _ => None,
+        SongPicture::File(path) => DiskFiles.exists(&path).then(|| path.into()),
+        SongPicture::YouTubeThumbnail(id) => thumbnail(&id),
     })
 }
 
 /// Answers `picture://localhost/<song id>`: the page asks by song and never sees a path.
-pub fn serve_picture(song: Option<Song>) -> http::Response<Vec<u8>> {
-    let bytes = song.as_ref().and_then(picture).and_then(|path| std::fs::read(path).ok());
+pub fn serve_picture(song: Option<Song>, thumbnail: impl Fn(&str) -> Option<PathBuf>) -> http::Response<Vec<u8>> {
+    serve_file(song.and_then(|song| picture(&song, thumbnail)))
+}
+
+pub fn serve_file(path: Option<impl AsRef<Path>>) -> http::Response<Vec<u8>> {
+    let bytes = path.and_then(|path| std::fs::read(path).ok());
     let answer = http::Response::builder();
     let answer = match bytes {
         Some(bytes) => answer.header("Content-Type", image_type(&bytes)).header("Cache-Control", "no-cache").body(bytes),
@@ -220,10 +232,18 @@ mod tests {
     fn pictures_are_served_by_song() {
         let folder = tempfile::tempdir().unwrap();
         let song = song(folder.path());
-        assert_eq!(serve_picture(Some(song.clone())).status(), 404);
+        let offline = |_: &str| None;
+        assert_eq!(serve_picture(Some(song.clone()), offline).status(), 404);
+        let of_the_video = folder.path().join("video.jpg");
+        std::fs::write(&of_the_video, [0xff, 0xd8, 1]).unwrap();
+        let on_youtube = Song { youtube_id: Some("abc".into()), ..song.clone() };
+        assert!(has_picture(&on_youtube));
+        assert_eq!(serve_picture(Some(on_youtube.clone()), offline).status(), 404);
+        let answer = serve_picture(Some(on_youtube), |id| (id == "abc").then(|| of_the_video.clone()));
+        assert_eq!(answer.headers()["Content-Type"].to_str().unwrap(), "image/jpeg");
         std::fs::write(folder.path().join("cover.jpg"), [0x89, b'P', b'N', b'G', 1]).unwrap();
-        let answer = serve_picture(Some(song));
+        let answer = serve_picture(Some(song), offline);
         assert_eq!((answer.status().as_u16(), answer.headers()["Content-Type"].to_str().unwrap()), (200, "image/png"));
-        assert_eq!(serve_picture(None).status(), 404);
+        assert_eq!(serve_picture(None, offline).status(), 404);
     }
 }

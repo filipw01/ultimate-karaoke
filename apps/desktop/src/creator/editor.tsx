@@ -1,13 +1,14 @@
-import { type EditorAudio, type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
+import { type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
 import { type EngineClient, EngineError } from "@uk/engine-client";
-import { Show, createEffect, createMemo, onSettled } from "solid-js";
-import { FakeAudio } from "../../../../packages/editor/demo/fakes.ts";
+import { Show, createEffect, createMemo } from "solid-js";
 import { info, say, setMode } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
 import { result } from "../library/state";
+import { noSound } from "../sound/audio";
 import { language, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { client, reasonFor } from "./engine";
+import { editorSound } from "./editor-sound";
 import { type Direction, closeSong, editNeighbour, editing, jobOfSong, jobs, neighbour, openAdd, setFixing } from "./state";
 
 /** The open song's editor, once it has loaded. */
@@ -68,35 +69,9 @@ const host = {
   },
 };
 
-/** Nothing is heard until the core plays the song (crates/uk-app). The playhead moves, so the editor can be tried. */
-class Silence extends FakeAudio {
-  readonly #song: { now: () => number; durationMs: number };
-
-  constructor() {
-    const song = { now: () => performance.now(), durationMs: 0 };
-    super(song);
-    this.#song = song;
-  }
-
-  override async open(song: Parameters<EditorAudio["open"]>[0]) {
-    this.#song.durationMs = (await engine.getEditorData(song.sessionId)).audio_duration * 1000;
-    return super.open(song);
-  }
-
-  override tick() {
-    super.tick();
-    // What it was asked is of interest to the package's tests only
-    this.calls.length = 0;
-  }
-}
-
 /** The song that is open, in the table's place. */
 export function EditorPage(props: { song: SongRow; session: string | undefined }) {
-  const audio = new Silence();
-  onSettled(() => {
-    const ticks = setInterval(() => audio.tick(), 50);
-    return () => clearInterval(ticks);
-  });
+  const sound = editorSound();
   // The engine has made the open song again
   createEffect(
     () => jobs().find((job) => job.item.id === props.session)?.state,
@@ -106,10 +81,12 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
   const ready = createMemo<boolean>((before) => before || client() !== undefined);
   return (
     <div class="creator editor">
-      <p class="no-sound muted small">
-        <Icon name="noSound" class="sm" />
-        {t("creator.no_sound_yet")}
-      </p>
+      <Show when={noSound()}>
+        <p class="no-sound muted small">
+          <Icon name="noSound" class="sm" />
+          {noSound()}
+        </p>
+      </Show>
       <Show
         when={ready() && props.session}
         fallback={(
@@ -123,7 +100,7 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
           </div>
         )}
       >
-        {(session) => <Editor session={session()} engine={engine} audio={audio} host={host} t={t} language={language()} handle={setOpen} />}
+        {(session) => <Editor session={session()} engine={engine} audio={sound} host={host} t={t} language={language()} handle={setOpen} />}
       </Show>
     </div>
   );

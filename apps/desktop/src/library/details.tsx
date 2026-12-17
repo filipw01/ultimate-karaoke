@@ -6,6 +6,7 @@ import { enqueue, failures, load, party } from "../party/state";
 import { type TextKey, number, t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
+import { pictureOf } from "./picture";
 import { changeMark, markOf, openDetails, sourceLabel } from "./state";
 
 const FILE_LABELS: Record<FileKind, TextKey> = {
@@ -261,7 +262,3 @@ function Fields(props: { fields: Field[] }) {
     </dl>
   );
 }
-
-/** The Rust side finds the file of this song; Windows spells such addresses in its own way. */
-const pictureOf = (songId: string) =>
-  `${navigator.userAgent.includes("Windows") ? "http://picture.localhost" : "picture://localhost"}/${encodeURIComponent(songId)}`;

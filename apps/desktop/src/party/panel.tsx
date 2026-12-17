@@ -1,19 +1,17 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { attempt, tip } from "../app-state";
-import { type Guest, type LyricsHiding, type PartySong, type PlaybackState, type QueueEntry, type Singer, commands } from "../bindings";
+import { type Guest, type PartySong, type QueueEntry, type Singer, commands } from "../bindings";
 import { select } from "../library/state";
-import { type TextKey, t } from "../texts";
-import { Toggle } from "../ui/controls";
+import { t } from "../texts";
 import { Icon, type IconName } from "../ui/icon";
 import { placeAt } from "./singers";
-import { activePlayers, isSinging, load, loadNext, openWho, party } from "./state";
+import { activePlayers, load, loadNext, openWho, party } from "./state";
 import { PlayerChoice, PlayerMark } from "./who";
 
-/** Beside the library in DJ mode: the song on stage, the players, what guests ask for, and what comes next. */
+/** Beside the library in DJ mode: the players, what guests ask for, and what comes next. */
 export function PartyPanel() {
   return (
     <>
-      <OnStage />
       <Players />
       <Requests />
       <Queue />
@@ -26,120 +24,6 @@ function IconButton(props: { icon: IconName; label: string; act: () => void; dis
     <button type="button" class="icon-button" data-do={props.do} title={tip(props.label)} aria-label={props.label} disabled={props.disabled} onClick={() => props.act()}>
       <Icon name={props.icon} class="md" />
     </button>
-  );
-}
-
-// --- The stage ---
-
-const STATES: Record<PlaybackState, TextKey> = {
-  Idle: "game_player.status_idle",
-  Loaded: "game_player.status_ready",
-  Preview: "game_player.status_preview",
-  Countdown: "game_player.starting",
-  Playing: "game_player.status_playing",
-  Paused: "game_player.status_paused",
-  Score: "game_player.status_score",
-};
-
-/** In the order of the slider. */
-const HIDING: { hiding: LyricsHiding; about: TextKey }[] = [
-  { hiding: "None", about: "dj.hide_lyrics_0" },
-  { hiding: "LastWord", about: "dj.hide_lyrics_1" },
-  { hiding: "EveryThirdWord", about: "dj.hide_lyrics_2" },
-  { hiding: "EveryOtherWord", about: "dj.hide_lyrics_3" },
-  { hiding: "AllButFirstWord", about: "dj.hide_lyrics_4" },
-  { hiding: "All", about: "dj.hide_lyrics_5" },
-];
-
-function OnStage() {
-  const stage = () => party().stage;
-  const press = () => void attempt(commands.transport(stage().playButton));
-  const playTip = () => {
-    if (stage().playButton === "Pause") return t("game_player.pause");
-    if (stage().playButton === "Resume") return t("game_player.resume");
-    return t(stage().state === "Score" ? "game_player.play_again" : "game_player.play");
-  };
-  return (
-    <section class="card stage" data-state={stage().state}>
-      <span class="label">{t("game_player.game_player")}</span>
-      <Show
-        when={stage().loading}
-        fallback={(
-          <Show when={stage().song} fallback={<p class="muted small">{t("game_player.status_idle")}</p>}>
-            {(song) => (
-              <>
-                <SongLines song={song()} guest={stage().guest} />
-                <div class="setting">
-                  <span class="small muted">{t(STATES[stage().state])}</span>
-                  <SingersButton singers={stage().singers} disabled={isSinging()} open={() => openWho({ entryId: null })} />
-                </div>
-              </>
-            )}
-          </Show>
-        )}
-      >
-        {(title) => (
-          <div class="setting">
-            <span class="small ellipsis">{t("game_player.loading_song", title())}</span>
-            <IconButton icon="close" label={t("player.cancel_loading")} do="cancel-loading" act={() => void attempt(commands.cancelLoading())} />
-          </div>
-        )}
-      </Show>
-      <div class="transport">
-        <button type="button" class="button go" data-do="play" title={tip(playTip())} aria-label={playTip()} disabled={!stage().canPlay} onClick={press}>
-          <Icon name={stage().playButton === "Pause" ? "pause" : "play"} class="md" />
-        </button>
-        <button
-          type="button"
-          class="button stop"
-          data-do="stop"
-          title={tip(t("game_player.stop_show_scores"))}
-          aria-label={t("game_player.stop_show_scores")}
-          disabled={!stage().canStop}
-          onClick={() => void attempt(commands.transport("Stop"))}
-        >
-          <Icon name="stop" class="md" />
-        </button>
-        <IconButton
-          icon="home"
-          label={t("game_player.displays_start_view_song")}
-          do="home"
-          disabled={!stage().canHome}
-          act={() => void attempt(commands.transport("Home"))}
-        />
-      </div>
-      <Round />
-      <p class="muted small">{t("party.nothing_heard_yet")}</p>
-    </section>
-  );
-}
-
-/** How hard the round is: lyrics known by heart, and a song that changes its speed. */
-function Round() {
-  const stage = () => party().stage;
-  const step = () => HIDING.findIndex(({ hiding }) => hiding === stage().lyricsHiding);
-  const about = () => t(HIDING[step()]!.about);
-  return (
-    <>
-      <label class="setting">
-        <span class="small">{t("dj.hide_lyrics")}</span>
-        <input
-          type="range"
-          min={0}
-          max={HIDING.length - 1}
-          step={1}
-          value={step()}
-          aria-valuetext={about()}
-          data-do="hide-lyrics"
-          onInput={(event) => void attempt(commands.setLyricsHiding(HIDING[Number(event.currentTarget.value)]!.hiding))}
-        />
-      </label>
-      <span class="small muted">{about()}</span>
-      <div class="setting">
-        <span class="small">{t("dj.speed_round")}</span>
-        <Toggle label={t("dj.speed_round")} on={stage().speedRound} change={(on) => void attempt(commands.setSpeedRound(on))} />
-      </div>
-    </>
   );
 }
 

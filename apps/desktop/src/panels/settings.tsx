@@ -8,6 +8,7 @@ import { isSinging } from "../party/state";
 import { type TextKey, language, t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { Panel } from "./panel";
+import { YouTube } from "./youtube";
 
 const DIFFICULTIES: Record<Difficulty, TextKey> = {
   Easy: "settings.difficulty_easy_hint", Medium: "settings.difficulty_medium_hint", Hard: "settings.difficulty_hard_hint",
@@ -55,6 +56,7 @@ export function SettingsPanel() {
         </Setting>
       </section>
       <Game />
+      <YouTube />
       <Backup />
       <Logs />
       <p class="muted small">Ultimate Karaoke {info()?.version}</p>

@@ -18,6 +18,8 @@ use crate::desktop::{Desktop, Mark, ScanGuard, Settings, send};
 use crate::details::{self, SongDetails};
 use crate::engine::EngineStatus;
 use crate::library_view::{LibraryQuery, QueryResult, SongRows};
+use crate::songbook;
+use crate::sound::sound;
 use crate::texts::{self, Language, Texts};
 
 /// Between two progress messages of a scan.
@@ -91,8 +93,14 @@ pub fn choose_language(desktop: State<Desktop>, code: String) -> Answer<Texts> {
 }
 
 #[tauri::command]
-pub fn save_settings(desktop: State<Desktop>, settings: Settings) -> Answer<()> {
-    told(desktop.save_settings(&settings))
+pub fn save_settings(app: AppHandle, desktop: State<Desktop>, settings: Settings) -> Answer<()> {
+    told(desktop.save_settings(&settings))?;
+    if let Ok(sound) = sound(&app) {
+        let document = desktop.document();
+        sound.show.set_difficulty(document.difficulty);
+        sound.show.stage.set_settings(document.screen_settings());
+    }
+    Ok(())
 }
 
 // --- Library ---
@@ -114,7 +122,12 @@ pub fn marks(desktop: State<Desktop>) -> Vec<Mark> {
 
 #[tauri::command]
 pub async fn set_mark(app: AppHandle, mark: Mark) -> Answer<()> {
-    away(app, move |_, desktop| told(desktop.set_mark(&mark))).await?
+    away(app, move |app, desktop| {
+        told(desktop.set_mark(&mark))?;
+        songbook::marks_changed(app);
+        Ok(())
+    })
+    .await?
 }
 
 #[tauri::command]
@@ -145,7 +158,7 @@ pub async fn open_song_on_youtube(app: AppHandle, song_id: String) -> Answer<()>
 // --- Song sources ---
 
 #[derive(Debug, Clone, Serialize, Type)]
-pub struct Source {
+pub struct SongSource {
     pub id: String,
     pub label: String,
     /// None: not a folder (USDB).
@@ -158,10 +171,10 @@ pub struct Source {
 }
 
 #[tauri::command]
-pub async fn sources(app: AppHandle) -> Answer<Vec<Source>> {
+pub async fn sources(app: AppHandle) -> Answer<Vec<SongSource>> {
     away(app, |_, desktop| {
         let library = &desktop.library;
-        let source = |source: uk_core::songs::SongSource| Source {
+        let source = |source: uk_core::songs::SongSource| SongSource {
             available: library.is_available(&source.id),
             songs: library.count_for(&source.id).unwrap_or_default() as u32,
             id: source.id,
@@ -172,7 +185,7 @@ pub async fn sources(app: AppHandle) -> Answer<Vec<Source>> {
         let folders = library.sources().into_iter().map(source);
         // USDB is one more, once it has songs
         let count = desktop.library.usdb_count();
-        let usdb = (count > 0).then(|| Source {
+        let usdb = (count > 0).then(|| SongSource {
             available: library.is_available(UsdbCatalogEntry::SOURCE_ID),
             songs: count as u32,
             id: UsdbCatalogEntry::SOURCE_ID.into(),

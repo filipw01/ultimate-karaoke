@@ -17,11 +17,11 @@ def tone(path: Path, seconds: float = 2.0, rate: int = 8000) -> None:
         file.writeframes(b"".join(struct.pack("<h", int(3000 * math.sin(2 * math.pi * 220 * i / rate))) for i in range(int(seconds * rate))))
 
 
-def song(root: Path, artist: str, title: str, duet: bool = False, audio: bool = True) -> None:
+def song(root: Path, artist: str, title: str, duet: bool = False, audio: bool = True, seconds: float = 2.0) -> None:
     folder = root / f"{artist} - {title}"
     folder.mkdir(parents=True)
     if audio:
-        tone(folder / "song.wav")
+        tone(folder / "song.wav", seconds)
     voices, notes = ("#P1:Ada\n#P2:Ben\n", f"P1\n{NOTES}P2\n: 0 4 9 La \n: 6 4 9 la\n") if duet else ("", NOTES)
     (folder / "song.txt").write_text(
         f"#ARTIST:{artist}\n#TITLE:{title}\n#LANGUAGE:English\n{voices}#MP3:song.wav\n#BPM:240\n#GAP:100\n{notes}E\n", encoding="utf-8")
@@ -31,7 +31,8 @@ root = Path(sys.argv[1])
 if root.exists() and any(root.iterdir()):
     sys.exit(f"{root} is not empty")
 for number in range(1, 38):
-    song(root, f"Evening {number:02}", f"Party song {number:02}")
+    # The first one is sung, paused and stopped
+    song(root, f"Evening {number:02}", f"Party song {number:02}", seconds=40 if number == 1 else 2)
 for number in range(1, 4):
     song(root, f"Two voices {number}", f"Duet number {number}", duet=True)
 song(root, "Silent", "No audio here", audio=False)

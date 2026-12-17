@@ -137,7 +137,18 @@ export function WhoSings() {
               </button>
               <button type="button" class="button" data-do="everyone" onClick={() => change({ players: [] })}>{t("party.everyone")}</button>
             </Show>
-            <button type="button" class="button go" onClick={() => openWho(undefined)}>{t("window.close")}</button>
+            <button
+              type="button"
+              class="button go"
+              data-do="who-done"
+              onClick={() => {
+                const { after } = whoOf()!;
+                openWho(undefined);
+                void after?.();
+              }}
+            >
+              {t(whoOf()!.after ? "game_player.play" : "window.close")}
+            </button>
           </div>
         </Dialog>
       )}

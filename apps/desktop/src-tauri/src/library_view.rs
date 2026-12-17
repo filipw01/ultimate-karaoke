@@ -281,6 +281,7 @@ impl LibraryView {
             broken_ids: rules.marks.broken_ids().clone(),
             blacklisted_ids: rules.marks.blacklisted_ids().clone(),
             hidden: left_out,
+            ..SongQuery::default()
         };
         // Found songs are references into `songs`: their position is their index.
         let songs = &self.songs;

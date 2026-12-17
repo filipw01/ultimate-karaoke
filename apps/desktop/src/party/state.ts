@@ -9,15 +9,14 @@ import { language, t } from "../texts";
 const [party, setParty] = createSignal<PartyChanged>({
   revision: -1, players: [], newSongsFor: [], queue: [], requests: [],
   stage: {
-    state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], lyricsHiding: "None", speedRound: false,
-    canLoad: false, playButton: "Play", canPlay: false, canStop: false, canHome: false,
+    state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false,
   },
 });
 /** Songs that could not be loaded, until they can again. */
 const [failures, setFailures] = createSignal<ReadonlyMap<string, Failure>>(new Map());
 const [usdb, setUsdb] = createSignal<UsdbState | undefined>(undefined);
-/** "Who sings": of this entry of the queue, or of the song on stage (null). */
-const [whoOf, openWho] = createSignal<{ entryId: number | null } | undefined>(undefined);
+/** "Who sings": of this entry of the queue, or of the song on stage (null). `after`: the DJ has seen it and closed it. */
+const [whoOf, openWho] = createSignal<{ entryId: number | null; after?: () => Promise<void> } | undefined>(undefined);
 /** A blacklisted song waits for the DJ's yes. */
 const [toConfirm, setToConfirm] = createSignal<{ title: string; from: LoadFrom } | undefined>(undefined);
 export { failures, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
@@ -60,9 +59,8 @@ export const enqueue = (songId: string, players?: number[]) => attempt(commands.
 export async function load(from: LoadFrom, confirmed = false) {
   if (!party().stage.canLoad) return say("Info", t("game_player.load_blocked"));
   const answer = await attempt(commands.loadSong(from, confirmed));
-  if (answer === undefined || answer === "Loaded" || answer === "Cancelled") return;
-  if (answer.Failed !== undefined) return say("Warning", t("game_player.cannot_load"), answer.Failed);
-  setToConfirm({ title: answer.Blacklisted, from });
+  // Why a song failed comes as an event
+  if (typeof answer === "object" && answer.Blacklisted !== undefined) setToConfirm({ title: answer.Blacklisted, from });
 }
 
 export const loadNext = () => {

@@ -36,6 +36,7 @@ uk-songbook = { path = "../../../crates/uk-songbook" }
 uk-store = { path = "../../../crates/uk-store" }
 uk-usdb = { path = "../../../crates/uk-usdb" }
 uk-video-layer = { path = "../../../crates/uk-video-layer" }
+uk-youtube = { path = "../../../crates/uk-youtube" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Where a window is and which screen it fills. The version Tauri uses, which has them all already.

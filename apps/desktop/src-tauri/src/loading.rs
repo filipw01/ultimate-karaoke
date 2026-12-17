@@ -8,6 +8,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
+use uk_app::playback::Problem;
 use uk_core::localization::text;
 use uk_core::songs::ultrastar_parser::{parse_header, parse_notes};
 use uk_core::songs::{LoadFailure, LoadFailureStore, Song, source_availability, validate};
@@ -31,6 +32,13 @@ impl LoadError {
 
     fn passing(message: String) -> Self {
         Self { message, is_of_the_song: false }
+    }
+}
+
+impl From<LoadError> for Problem {
+    fn from(error: LoadError) -> Self {
+        let reasons = error.message.lines().map(String::from).collect();
+        Self { reasons, is_of_the_song: error.is_of_the_song, ..Self::passing(error.message) }
     }
 }
 

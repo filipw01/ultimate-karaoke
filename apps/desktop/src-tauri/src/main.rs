@@ -3,12 +3,14 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod check;
 mod commands;
 mod creator;
 mod desktop;
 mod details;
 mod displays;
+mod editor_sound;
 mod engine;
 mod library_view;
 mod loading;
@@ -17,13 +19,15 @@ mod mirrors;
 mod on_news;
 mod party;
 mod placement;
-mod requests;
+mod player;
+mod songbook;
 mod sound;
 mod stage;
 mod system;
 mod texts;
 mod usdb;
 mod usdb_commands;
+mod youtube;
 
 use std::{path::PathBuf, thread, time::Duration};
 
@@ -68,9 +72,6 @@ fn specta_builder() -> Builder<tauri::Wry> {
             stage::dismiss_request,
             stage::load_song,
             stage::cancel_loading,
-            stage::transport,
-            stage::set_lyrics_hiding,
-            stage::set_speed_round,
             stage::load_failures,
             usdb_commands::usdb_state,
             usdb_commands::connect_usdb,
@@ -108,6 +109,62 @@ fn specta_builder() -> Builder<tauri::Wry> {
             creator::upload_song,
             creator::upload_mix,
             sound::core_now_ms,
+            audio::audio_view,
+            audio::set_mic,
+            audio::set_player_difficulty,
+            audio::turn_player_knob,
+            audio::set_mix_muted,
+            audio::test_mics,
+            audio::stop_mic_tests,
+            audio::refresh_devices,
+            audio::calibrate,
+            audio::stop_calibration,
+            audio::choose_output,
+            audio::set_volume,
+            audio::set_output_latency,
+            audio::start_sync_test,
+            audio::stop_sync_test,
+            audio::set_dj_mic,
+            audio::turn_dj_mic_knob,
+            audio::toggle_dj_mic,
+            audio::listen_to_levels,
+            audio::stop_levels,
+            player::player_card,
+            player::transport,
+            player::skip_to,
+            player::set_lyrics_hiding,
+            player::set_speed_round,
+            player::set_speed,
+            player::set_track_gains,
+            player::agree_to_singers,
+            player::player_place,
+            player::keep_player_place,
+            player::preview,
+            player::load_preview,
+            player::toggle_preview,
+            player::seek_preview,
+            player::close_preview,
+            editor_sound::editor_listen,
+            editor_sound::editor_open,
+            editor_sound::editor_close,
+            editor_sound::editor_send,
+            editor_sound::editor_peaks,
+            editor_sound::editor_pitch_line,
+            editor_sound::editor_vocal_trace,
+            editor_sound::editor_reload,
+            editor_sound::editor_microphones,
+            editor_sound::editor_open_microphone,
+            editor_sound::editor_close_microphone,
+            editor_sound::editor_set_gain,
+            editor_sound::editor_record,
+            editor_sound::editor_stop_recording,
+            editor_sound::editor_play_take,
+            songbook::songbook,
+            songbook::switch_songbook,
+            songbook::new_songbook_pin,
+            songbook::set_songbook_port,
+            youtube::yt_dlp,
+            youtube::update_yt_dlp,
             displays::displays,
             displays::set_single_screen_mode,
             displays::open_display,
@@ -135,6 +192,12 @@ fn specta_builder() -> Builder<tauri::Wry> {
             loading::FailuresChanged,
             usdb::UsdbChanged,
             displays::DisplaysChanged,
+            audio::AudioChanged,
+            player::PlayerCardChanged,
+            player::PreviewChanged,
+            songbook::SongbookChanged,
+            youtube::YtDlpChanged,
+            youtube::SongFailed,
             system::QuitAsked,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
@@ -208,7 +271,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let id = percent_decoded(request.uri().path().trim_start_matches('/'));
                 responder.respond(match id.as_str() {
                     "stage/background" => displays::serve_background(&app),
-                    id => details::serve_picture(app.state::<Desktop>().song(id)),
+                    id => details::serve_picture(app.state::<Desktop>().song(id), |video| {
+                        app.state::<youtube::YouTube>().thumbnail(video)
+                    }),
                 });
             });
         })
@@ -231,6 +296,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             RunEvent::Exit => {
                 displays::let_go(app);
+                songbook::stop(app);
                 sound::stop(app);
                 commands::stop_everything(app);
             }
@@ -253,6 +319,9 @@ fn open(
     let usdb = desktop.usdb.clone();
     app.manage(desktop);
     usdb.start(app);
+    youtube::start(app, &app.state::<Desktop>().paths, quiet)?;
+    app.manage(audio::LevelMeters::default());
+    on_news::start(app);
     sound::start(app, !quiet || std::env::args().any(|word| word == "--check-sound"));
 
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
@@ -268,11 +337,16 @@ fn open(
     placement::restore(&window, placement.as_ref())?;
     window.show()?;
     displays::start(app, &window);
+    on_news::look_at_all(app);
 
     let app = app.clone();
     thread::spawn(move || {
         let desktop = app.state::<Desktop>();
         desktop.engine.attach(&app);
+        songbook::start(&app, &desktop.paths.cache.join("phone-texts"), !quiet);
+        if let Ok(sound) = sound::sound(&app) {
+            sound.show.desk.warn_missing_mics();
+        }
         if creator::CreatorDocument::load(&desktop.store).unfinished {
             desktop.engine.start(&app);
         }

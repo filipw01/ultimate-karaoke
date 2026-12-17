@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import type { FilterChoices, LibraryQuery, Source } from "../src/bindings.ts";
+import type { FilterChoices, LibraryQuery, SongSource } from "../src/bindings.ts";
 import { fill, minutes } from "../src/format.ts";
 import { latestOnly } from "../src/latest.ts";
 import { gridTemplate, leastWidth, shownColumns, sortedBy, toggled } from "../src/library/columns.ts";
@@ -66,7 +66,7 @@ test("only the newest question is asked again", async () => {
 });
 
 const key = (key: string, more: Partial<KeyPress> = {}): KeyPress => ({
-  key, code: "", repeat: false, isComposing: false, keyCode: 0, ctrlKey: false, metaKey: false, altKey: false, ...more,
+  key, code: "", repeat: false, isComposing: false, keyCode: 0, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more,
 });
 
 test("shortcuts", () => {
@@ -87,7 +87,22 @@ test("shortcuts: the four rules", () => {
   assert.equal(actionOf(key("Enter"), "button"), undefined, "Enter presses the focused button");
 });
 
+test("the game takes Ctrl, the preview Shift", () => {
+  assert.deepEqual(actionOf(key("p", { ctrlKey: true }), "text"), { do: "play" }, "also while typing");
+  assert.deepEqual(actionOf(key("E", { metaKey: true }), "page"), { do: "stop" });
+  assert.deepEqual(actionOf(key("ArrowUp", { ctrlKey: true, repeat: true }), "page"), { do: "volume", of: "Game", up: true });
+  assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true }), "page"), { do: "skipForward" });
+  assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true, shiftKey: true }), "page"), { do: "skipToLyrics" });
+  assert.equal(actionOf(key("ArrowRight", { ctrlKey: true }), "text"), undefined, "there it moves the cursor");
+  assert.deepEqual(actionOf(key(" "), "button"), { do: "previewPlay" });
+  assert.equal(actionOf(key(" "), "text"), undefined);
+  assert.deepEqual(actionOf(key("Q", { shiftKey: true }), "page"), { do: "previewQueue" });
+  assert.deepEqual(actionOf(key("ArrowDown", { shiftKey: true }), "page"), { do: "volume", of: "Preview", up: false });
+});
+
 test("shortcuts on other keyboards", () => {
+  assert.deepEqual(actionOf(key("?", { shiftKey: true, code: "Minus" }), "page"), { do: "shortcuts" }, "German");
+  assert.deepEqual(actionOf(key("1", { shiftKey: true, code: "Digit1" }), "page"), { do: "panel", number: 1 }, "French with Shift");
   assert.deepEqual(actionOf(key("й", { code: "KeyQ" }), "page"), { do: "queue" }, "Russian");
   assert.deepEqual(actionOf(key("&", { code: "Digit1" }), "page"), { do: "panel", number: 1 }, "French");
   assert.deepEqual(actionOf(key("q", { code: "KeyA" }), "page"), { do: "queue" }, "French: the letter counts, not its place");
@@ -138,7 +153,7 @@ const t = (key: string, ...args: (string | number)[]) => [key, ...args].join(" "
 const NONE: FilterChoices = {
   ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
 };
-const folder = (id: string, more: Partial<Source> = {}): Source => ({
+const folder = (id: string, more: Partial<SongSource> = {}): SongSource => ({
   id, label: id.toUpperCase(), path: `/${id}`, enabled: true, available: true, songs: 1, ...more,
 });
 

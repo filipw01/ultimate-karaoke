@@ -1,4 +1,4 @@
-import type { FilterChoices, LibraryQuery, RatingFilter, Source } from "../bindings";
+import type { FilterChoices, LibraryQuery, RatingFilter, SongSource } from "../bindings";
 import type { TextKey } from "../texts";
 
 /** A line of a drop-down. `value` "" is the first one: no filter. */
@@ -52,7 +52,7 @@ export function tagOptions(filters: FilterChoices, t: Translate): Option[] {
   return options;
 }
 
-export function sourceOptions(filters: FilterChoices, sources: readonly Source[], t: Translate): Option[] {
+export function sourceOptions(filters: FilterChoices, sources: readonly SongSource[], t: Translate): Option[] {
   const count = (id: string) => filters.sources.find((c) => c.value === id)?.count ?? 0;
   const on = sources.filter((s) => s.enabled);
   const folders = on.filter((s) => s.path !== null);
@@ -72,7 +72,7 @@ export function sourceOptions(filters: FilterChoices, sources: readonly Source[]
   return options;
 }
 
-export const sourceIdsOf = (choice: string, sources: readonly Source[]): string[] | null =>
+export const sourceIdsOf = (choice: string, sources: readonly SongSource[]): string[] | null =>
   choice === "" ? null : choice === LOCAL ? sources.filter((s) => s.path !== null).map((s) => s.id) : [choice];
 
 export const NO_FILTERS = { search: "", rating: null, language: null, genre: null, tag: null, sourceIds: null } as const;

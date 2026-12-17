@@ -1,0 +1,390 @@
+//! The guests' songbook and the DJ's phone: what they see of the library, the queue and the stage, and what a tap does. The
+//! server, its settings and which tap counts when are `uk-songbook`'s and `uk-app`'s.
+
+// One line for each command, most of which answer nothing
+#![allow(clippy::unit_arg)]
+
+use std::path::Path;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager};
+use tauri_specta::Event;
+use uk_app::playback::MusicView;
+use uk_app::ports::Channel;
+use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService};
+use uk_core::songbook::QueueView;
+use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, RequestDesk};
+use uk_store::{Library, SidecarLocator};
+
+use crate::commands::Answer;
+use crate::desktop::{Desktop, lock, send, send_notice};
+use crate::party::{LoadFrom, Voices, Who};
+use crate::sound::sound;
+use crate::stage::LoadAnswer;
+
+pub struct GuestHost {
+    app: AppHandle,
+}
+
+impl GuestHost {
+    fn desktop(&self) -> &Desktop {
+        self.app.state::<Desktop>().inner()
+    }
+
+    /// Away from the server's tasks: a song may take seconds to load.
+    async fn away<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&AppHandle, &Desktop) -> Answer<T> + Send + 'static,
+    ) -> Result<T, DjRefused> {
+        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(DjRefused)
+    }
+}
+
+/// The phone names an entry of the queue by its number.
+fn entry(id: &str) -> Answer<u32> {
+    id.parse().map_err(|_| crate::party::gone())
+}
+
+impl PartyHost for GuestHost {
+    fn library(&self) -> &impl uk_app::songbook::SongLibrary {
+        let library: &Library = &self.desktop().library;
+        library
+    }
+
+    fn marks(&self) -> Marks {
+        let desktop = self.desktop();
+        let marks = desktop.marks();
+        let ids = |is: fn(&crate::desktop::Mark) -> bool| marks.iter().filter(|m| is(m)).map(|m| m.song_id.clone()).collect();
+        Marks {
+            broken: ids(|mark| mark.broken),
+            blacklisted: ids(|mark| mark.blacklisted),
+            failed: desktop.failures.of(&desktop.library.songs()).into_iter().map(|failure| failure.song_id).collect(),
+        }
+    }
+
+    fn look<T>(&self, look: impl FnOnce(&PartyView) -> T) -> T {
+        lock(&self.desktop().party).view(look)
+    }
+
+    fn change_requests<T>(&self, change: impl FnOnce(&mut RequestDesk, QueueView) -> T) -> T {
+        let mut answer = None;
+        let told = self.desktop().change_party(&self.app, |party| {
+            answer = Some(party.with_view(change));
+            Ok(())
+        });
+        if let Err(e) = told {
+            log::warn!("The guests' requests could not be saved: {e}");
+        }
+        answer.expect("the party was asked")
+    }
+
+    fn controls(&self) -> DjState {
+        let desktop = self.desktop();
+        let Ok(sound) = sound(&self.app) else { return DjState::default() };
+        let (stage, playback, audio) = (sound.show.stage.view(), sound.playback.view(), sound.show.desk.view());
+        let party = lock(&desktop.party);
+        let state = stage.state;
+        let song = party.on_stage();
+        let is_there = song.is_some() && !stage.busy;
+        let singers = party.next_singers();
+        let is_duet = party.is_duet_open().is_some();
+        let voice = |id: i32| singers.iter().find(|s| s.player_id == id).map(|s| s.voice.max(0)).unwrap_or(-2);
+        let players = audio.input.players.iter().filter(|player| player.active && player.mic.is_some()).map(|player| DjPlayer {
+            id: player.id,
+            name: player.name.clone(),
+            selected: singers.iter().any(|s| s.player_id == player.id),
+            mix_gain: player.mix_gain,
+            muted: player.mix_muted,
+            voice: is_duet.then(|| voice(player.id)),
+            difficulty: player.difficulty,
+        });
+        DjState {
+            playback: state,
+            title: song.map(|song| song.title.clone()),
+            artist: song.map(|song| song.artist.clone()),
+            is_duet,
+            lyrics_hiding: stage.lyrics_hiding,
+            is_speed_round: stage.speed_round,
+            time: stage.position.filter(|_| state.can_skip()).map(|at| DjTime {
+                position_sec: at.clock_sec,
+                start_sec: at.timeline.start_sec,
+                end_sec: at.timeline.end_sec,
+                playing: at.running,
+                can_skip_to_lyrics: stage.can_skip_to_lyrics,
+            }),
+            has_track_mix: playback.has_separate_tracks,
+            vocals_gain: playback.vocals_gain,
+            instrumental_gain: playback.instrumental_gain,
+            can_load: !state.can_stop(),
+            can_play: is_there && state.can_play(stage.any_display_open),
+            can_pause: state.can_pause(),
+            can_resume: state.can_resume(),
+            can_stop: state.can_stop(),
+            can_home: state.can_home(),
+            can_preview: is_there && state.can_get_ready(stage.any_display_open),
+            can_cancel_load: playback.is_loading,
+            can_manage_song_setup: !playback.is_loading && !state.can_stop(),
+            speed: stage.speed,
+            game_gain: audio.output.game.gain,
+            players: players.collect(),
+            // The queue, the requests and the music are filled in by whoever asks
+            ..DjState::default()
+        }
+    }
+
+    async fn run(&self, command: DjCommand) -> Result<(), DjRefused> {
+        self.away(move |app, desktop| run(app, desktop, command)).await
+    }
+
+    fn background(&self) -> Background {
+        let Ok(sound) = sound(&self.app) else { return Background::default() };
+        let MusicView { is_enabled, song } = sound.music.view();
+        Background { track: song.map(|song| format!("{} – {}", song.artist, song.title)), enabled: is_enabled }
+    }
+
+    fn change_background(&self, action: BackgroundAction) {
+        let Ok(sound) = sound(&self.app) else { return };
+        if action == BackgroundAction::Skip {
+            return sound.music.skip();
+        }
+        let on = action == BackgroundAction::Enable;
+        sound.music.set_enabled(on);
+        if let Err(e) = self.desktop().change_document(|document| document.disable_background_music = !on) {
+            log::warn!("The background music's switch could not be saved: {e}");
+        }
+    }
+
+    async fn usdb_text(&self, usdb_id: i32, mtime: Option<i64>) -> Option<String> {
+        self.away(move |_, desktop| desktop.usdb.song_text(usdb_id, mtime)).await.ok()
+    }
+}
+
+/// What the DJ tapped. The moment has been checked.
+fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
+    let sound = sound(app)?;
+    let (stage, desk) = (&sound.show.stage, &sound.show.desk);
+    let load = |from, confirmed| match desktop.load(app, &from, confirmed)? {
+        LoadAnswer::Loaded | LoadAnswer::Cancelled => Ok(()),
+        LoadAnswer::Failed(why) | LoadAnswer::Blacklisted(why) => Err(why),
+    };
+    match command {
+        DjCommand::Load { song_id } => load(LoadFrom::Library(song_id), false),
+        DjCommand::LoadQueued { song_id, confirm_blacklisted } => load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted),
+        DjCommand::LoadRequest { request_id } => load(LoadFrom::Request(request_id), false),
+        DjCommand::Queue { song_id } => {
+            let song = desktop.song(&song_id).ok_or_else(crate::party::gone)?;
+            desktop.change_party(app, |party| Ok(party.enqueue(song, None)))
+        }
+        DjCommand::AcceptRequest { request_id } => {
+            desktop.change_party(app, |party| party.accept(&request_id, |id| desktop.song(id)))
+        }
+        DjCommand::RemoveFromQueue { song_id } => {
+            let id = entry(&song_id)?;
+            desktop.change_party(app, |party| Ok(party.remove(id)))
+        }
+        DjCommand::MoveUp { song_id } => {
+            let id = entry(&song_id)?;
+            desktop.change_party(app, |party| Ok(party.move_by(id, -1)))
+        }
+        DjCommand::MoveDown { song_id } => {
+            let id = entry(&song_id)?;
+            desktop.change_party(app, |party| Ok(party.move_by(id, 1)))
+        }
+        DjCommand::ClearQueue => desktop.change_party(app, |party| Ok(party.clear())),
+        DjCommand::SetPlayers(players) => desktop.change_party(app, |party| party.set_next_singers(players)),
+        DjCommand::SetDuetVoices(choice) => {
+            let voices = Voices { voice1: choice.voice1_player_ids, voice2: choice.voice2_player_ids };
+            desktop.change_party(app, |party| party.set_who(None, Who { players: Vec::new(), voices: Some(voices) }))
+        }
+        DjCommand::SetSpeed(speed) => Ok(stage.set_speed(speed)),
+        DjCommand::SetLyricsHiding(hiding) => Ok(stage.set_lyrics_hiding(hiding)),
+        DjCommand::SetSpeedRound(on) => Ok(stage.set_speed_round(on)),
+        DjCommand::SetGameGain(gain) => desk.set_volume(Channel::Game, gain),
+        DjCommand::SetVocalsGain(gain) => Ok(sound.playback.set_track_gains(gain, sound.playback.view().instrumental_gain)),
+        DjCommand::SetInstrumentalGain(gain) => Ok(sound.playback.set_track_gains(sound.playback.view().vocals_gain, gain)),
+        DjCommand::SetMicGain { player_id, gain } => desk.set_mix_gain(player_id, gain),
+        DjCommand::SetMicMuted { player_id, muted } => desk.set_mix_muted(player_id, muted),
+        DjCommand::SetDifficulty { player_id, difficulty } => desk.set_difficulty(player_id, difficulty),
+        DjCommand::Play => {
+            // The phone shows who sings what beside the button
+            desktop.change_party(app, |party| Ok(party.agree()))?;
+            Ok(stage.play())
+        }
+        DjCommand::Pause => Ok(stage.pause()),
+        DjCommand::Resume => Ok(stage.resume()),
+        DjCommand::Stop => Ok(stage.stop()),
+        DjCommand::SkipForward => Ok(_ = stage.skip_forward()),
+        DjCommand::SkipToLyrics => Ok(_ = stage.skip_to_lyrics()),
+        DjCommand::SkipTo(sec) => Ok(_ = stage.skip_to(sec)),
+        DjCommand::CancelLoad => {
+            sound.playback.cancel_load();
+            desktop.change_party(app, |party| Ok(party.cancel_loading()))
+        }
+        DjCommand::Home => Ok(stage.home()),
+        DjCommand::Preview => Ok(stage.get_ready()),
+        // Settled before they get here
+        DjCommand::LoadNext { .. } | DjCommand::DismissRequest { .. } => Ok(()),
+    }
+}
+
+// --- For the DJ's panel ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum PublicLink {
+    Off,
+    Connecting,
+    Reconnecting,
+    Open { url: String },
+    Failed { reason: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SongbookStatus {
+    pub is_running: bool,
+    pub port: u16,
+    pub pin_enabled: bool,
+    pub pin: String,
+    pub auto_start: bool,
+    pub requests_open: bool,
+    pub is_public: bool,
+    pub link: PublicLink,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct SongbookChanged {
+    pub status: SongbookStatus,
+    /// This computer on every network it is in.
+    pub urls: Vec<String>,
+    /// The squares of the code, with the white edge. None: no guest can open it now.
+    pub qr: Option<Vec<Vec<bool>>>,
+    /// What the code says.
+    pub url: Option<String>,
+}
+
+pub type Service = SongbookService<GuestHost>;
+
+fn look(service: &Service) -> SongbookChanged {
+    let songbook = service.songbook();
+    let status = songbook.status();
+    let code = service.code();
+    SongbookChanged {
+        status: SongbookStatus {
+            is_running: status.is_running,
+            port: status.port,
+            pin_enabled: status.pin_enabled,
+            pin: status.pin,
+            auto_start: status.auto_start,
+            requests_open: status.requests_open,
+            is_public: status.is_public,
+            link: match status.link {
+                uk_songbook::PublicLink::Off => PublicLink::Off,
+                uk_songbook::PublicLink::Connecting => PublicLink::Connecting,
+                uk_songbook::PublicLink::Reconnecting => PublicLink::Reconnecting,
+                uk_songbook::PublicLink::Open { url } => PublicLink::Open { url },
+                uk_songbook::PublicLink::Failed { reason } => PublicLink::Failed { reason },
+            },
+            error: status.error,
+        },
+        urls: songbook.urls(),
+        url: code.as_ref().map(|code| code.url.clone()),
+        qr: code.map(|code| code.qr),
+    }
+}
+
+/// Once, when the library and the sound are there. `languages`: an empty folder of ours.
+pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
+    let desktop = app.state::<Desktop>();
+    if let Err(e) = crate::texts::write_for_phones(languages) {
+        log::warn!("The phones' texts could not be written: {e}");
+    }
+    let (host, of_news) = (Arc::new(GuestHost { app: app.clone() }), app.clone());
+    let sidecars = SidecarLocator::new(&desktop.paths);
+    let service = Service::new(host, desktop.store.clone(), sidecars, languages, move |news| tell(&of_news, news));
+    app.manage(service);
+    if may_start {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { app.state::<Service>().auto_start().await });
+    }
+}
+
+fn tell(app: &AppHandle, news: SongbookNews) {
+    match news {
+        SongbookNews::Changed => {
+            let Some(service) = app.try_state::<Service>() else { return };
+            if let Ok(sound) = sound(app) {
+                sound.show.stage.set_songbook(service.code());
+            }
+            send(app, look(&service));
+        }
+        SongbookNews::NewRequest(notice) | SongbookNews::LinkLost(notice) => send_notice(app, notice),
+    }
+}
+
+/// Before the app ends: otherwise the public link's program may outlive it.
+pub fn stop(app: &AppHandle) {
+    if let Some(service) = app.try_state::<Service>() {
+        tauri::async_runtime::block_on(service.stop());
+    }
+}
+
+/// Songs or sources are other ones.
+pub fn library_changed(app: &AppHandle) {
+    if let Some(service) = app.try_state::<Service>() {
+        service.library_changed();
+    }
+}
+
+pub fn marks_changed(app: &AppHandle) {
+    if let Some(service) = app.try_state::<Service>() {
+        service.marks_changed();
+    }
+}
+
+#[tauri::command]
+pub fn songbook(app: AppHandle) -> Option<SongbookChanged> {
+    app.try_state::<Service>().map(|service| look(&service))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Type)]
+pub enum SongbookSwitch {
+    Running,
+    Public,
+    Pin,
+    Requests,
+    AutoStart,
+}
+
+#[tauri::command]
+pub async fn switch_songbook(app: AppHandle, switch: SongbookSwitch, on: bool) -> Answer<()> {
+    let service = app.try_state::<Service>().ok_or("the songbook is not there yet")?;
+    let songbook = service.songbook();
+    match (switch, on) {
+        (SongbookSwitch::Running, true) => songbook.start().await,
+        (SongbookSwitch::Running, false) => songbook.stop().await,
+        (SongbookSwitch::Public, on) => songbook.set_public(on).await,
+        (SongbookSwitch::Pin, on) => songbook.set_pin_enabled(on),
+        (SongbookSwitch::Requests, on) => songbook.set_requests_open(on),
+        (SongbookSwitch::AutoStart, on) => songbook.set_auto_start(on),
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn new_songbook_pin(app: AppHandle) {
+    if let Some(service) = app.try_state::<Service>() {
+        service.songbook().regenerate_pin();
+    }
+}
+
+/// For the next start.
+#[tauri::command]
+pub fn set_songbook_port(app: AppHandle, port: u16) {
+    if let Some(service) = app.try_state::<Service>() {
+        service.songbook().set_port(port);
+    }
+}

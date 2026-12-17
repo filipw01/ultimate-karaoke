@@ -1,5 +1,5 @@
 import { For, Show, onSettled } from "solid-js";
-import { type PanelName, mode, notYet, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
+import { type PanelName, attempt, mode, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
@@ -13,23 +13,30 @@ import { moved } from "./library/window";
 import { PartyPanel } from "./party/panel";
 import { enqueue, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
+import { AudioInputPanel } from "./panels/audio-input";
+import { AudioOutputPanel } from "./panels/audio-output";
+import { DisplaysPanel } from "./panels/displays";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
 import { Shortcuts } from "./panels/shortcuts";
+import { CodeOnWindow, SongbookPanel } from "./panels/songbook";
 import { SourcesPanel } from "./panels/sources";
 import { type Action, type Focus, actionOf } from "./shortcuts";
+import { FailureOnWindow } from "./sound/failure";
+import { PlayerOnWindow, PreviewAtTop, isPlayerOpen, loadPreview, playOrPause, playerHost, previewHost, togglePlayer, turnVolume } from "./sound/player";
+import { isSongbookOpen } from "./sound/songbook";
 import { type TextKey, t } from "./texts";
 import { Icon, type IconName } from "./ui/icon";
 import { Toasts } from "./ui/toasts";
 
-/** In the order of the keys 1 to 7. Without a panel: not built yet. */
-const SIDEBAR: { icon: IconName; label: TextKey; panel?: PanelName }[] = [
+/** In the order of the keys 1 to 7. */
+const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName }[] = [
   { icon: "table", label: "panel.Layout", panel: "Layout" },
   { icon: "songs", label: "panel.Sources", panel: "Sources" },
-  { icon: "speaker", label: "panel.AudioOutput" },
-  { icon: "mic", label: "panel.AudioInput" },
-  { icon: "tv", label: "panel.Displays" },
-  { icon: "phone", label: "panel.Songbook" },
+  { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput" },
+  { icon: "mic", label: "panel.AudioInput", panel: "AudioInput" },
+  { icon: "tv", label: "panel.Displays", panel: "Displays" },
+  { icon: "phone", label: "panel.Songbook", panel: "Songbook" },
   { icon: "settings", label: "panel.Settings", panel: "Settings" },
 ];
 
@@ -42,7 +49,13 @@ export function App() {
     <div class="app">
       <div class="ground">
         <nav class="sidebar">
-          <button type="button" title={tip(`${t("shortcuts.game_player")} (G) – ${t("app.not_yet")}`)} disabled>
+          <button
+            type="button"
+            aria-label={t("shortcuts.game_player")}
+            aria-pressed={isPlayerOpen() ? "true" : "false"}
+            title={tip(`${t("shortcuts.game_player")} (G)`)}
+            onClick={() => togglePlayer()}
+          >
             <Icon name="playCircle" />
           </button>
           <For each={SIDEBAR}>
@@ -50,10 +63,10 @@ export function App() {
               <button
                 type="button"
                 aria-label={t(item.label)}
-                aria-expanded={item.panel && panel() === item.panel ? "true" : "false"}
-                disabled={!item.panel}
-                title={tip(`${t(item.label)} (${index() + 1})${item.panel ? "" : ` – ${t("app.not_yet")}`}`)}
-                onClick={() => item.panel && togglePanel(item.panel)}
+                aria-expanded={panel() === item.panel ? "true" : "false"}
+                class={{ live: item.panel === "Songbook" && isSongbookOpen() }}
+                title={tip(`${t(item.panel === "Songbook" && isSongbookOpen() ? "window.songbook_active" : item.label)} (${index() + 1})`)}
+                onClick={() => togglePanel(item.panel)}
               >
                 <Icon name={item.icon} />
               </button>
@@ -90,13 +103,14 @@ export function App() {
 
         <aside class="right-panel">
           <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
-            <p class="small muted">{t("preview.preview_player")}: {t("app.not_yet")}</p>
+            <PreviewAtTop />
             <PartyPanel />
           </Show>
         </aside>
       </div>
 
       <Creator />
+      <PlayerOnWindow />
       <WhoSings />
       <ConfirmLoad />
 
@@ -105,6 +119,18 @@ export function App() {
       </Show>
       <Show when={panel() === "Sources"}>
         <SourcesPanel />
+      </Show>
+      <Show when={panel() === "AudioOutput"}>
+        <AudioOutputPanel />
+      </Show>
+      <Show when={panel() === "AudioInput"}>
+        <AudioInputPanel />
+      </Show>
+      <Show when={panel() === "Displays"}>
+        <DisplaysPanel />
+      </Show>
+      <Show when={panel() === "Songbook"}>
+        <SongbookPanel />
       </Show>
       <Show when={panel() === "Settings"}>
         <SettingsPanel />
@@ -116,6 +142,8 @@ export function App() {
       <Show when={shortcutsOpen()}>
         <Shortcuts />
       </Show>
+      <FailureOnWindow />
+      <CodeOnWindow />
       <Toasts />
       <GameLayer />
     </div>
@@ -136,6 +164,7 @@ function onKey(event: KeyboardEvent) {
   if (coversTable() && editing()?.session && !setupOpen() && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
   if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  if (mode() === "creator" && action.do.startsWith("preview") && action.do !== "preview") return;
   event.preventDefault();
   run(action);
 }
@@ -155,10 +184,10 @@ function run(action: Action) {
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
       const item = SIDEBAR[action.number - 1];
-      return item?.panel ? void togglePanel(item.panel) : notYet();
+      return void (item && togglePanel(item.panel));
     }
     case "preview":
-      return mode() === "creator" ? void edit(songAt(selectedRow())) : notYet();
+      return mode() === "creator" ? void edit(songAt(selectedRow())) : void (song && loadPreview(song));
     case "queue":
       return mode() === "dj" ? void (song && enqueue(song)) : undefined;
     case "load":
@@ -171,8 +200,20 @@ function run(action: Action) {
       return void setShortcutsOpen(true);
     case "close":
       return closeAll();
+    case "gamePlayer":
+      return togglePlayer();
+    case "play":
+      return playOrPause();
+    case "volume":
+      return turnVolume(action.of, action.up);
+    case "previewPlay":
+      return void attempt(previewHost.toggle());
+    case "previewQueue":
+      return void attempt(previewHost.addToQueue());
+    case "previewLoad":
+      return void attempt(previewHost.loadIntoGame());
     default:
-      return notYet();
+      return void attempt(playerHost[action.do]());
   }
 }
 

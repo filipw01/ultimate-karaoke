@@ -20,7 +20,7 @@ export const commands = {
 	showSongInFolder: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_song_in_folder", { songId }, options),
 	/** Opens the song's YouTube page in the browser. */
 	openSongOnYoutube: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_song_on_youtube", { songId }, options),
-	sources: (options?: InvokeOptions) => __TAURI_INVOKE<Source_Serialize[]>("sources", undefined, options),
+	sources: (options?: InvokeOptions) => __TAURI_INVOKE<SongSource_Serialize[]>("sources", undefined, options),
 	/** Asks for a folder and reads its songs. False: the DJ chose none. */
 	addSource: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("add_source", { title }, options),
 	rescanSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rescan_source", { sourceId }, options),
@@ -42,14 +42,9 @@ export const commands = {
 	setWhoSings: (entryId: number | null, who: Who_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_who_sings", { entryId, who }, options),
 	acceptRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("accept_request", { requestId }, options),
 	dismissRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dismiss_request", { requestId }, options),
-	/** Puts a song on stage. Takes as long as USDB needs. */
+	/** Puts a song on stage. Takes as long as USDB and the player need. */
 	loadSong: (from: LoadFrom, confirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("load_song", { from, confirmed }, options),
 	cancelLoading: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_loading", undefined, options),
-	/** Only changes the state for now: the player comes with the media part. */
-	transport: (action: Transport, options?: InvokeOptions) => __TAURI_INVOKE<null>("transport", { action }, options),
-	setLyricsHiding: (hiding: LyricsHiding, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_lyrics_hiding", { hiding }, options),
-	/** The song gets faster and slower by itself. */
-	setSpeedRound: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_speed_round", { on }, options),
 	loadFailures: (options?: InvokeOptions) => __TAURI_INVOKE<Failure[]>("load_failures", undefined, options),
 	usdbState: (options?: InvokeOptions) => __TAURI_INVOKE<UsdbState_Serialize>("usdb_state", undefined, options),
 	/** Logs in and fetches the song list; returns when that is over. The state tells how it goes. */
@@ -114,6 +109,77 @@ export const commands = {
 	uploadMix: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_mix", { session, path }, options),
 	/** The clock all times of the messages are on. The page asks some twenty times and takes the quickest answer. */
 	coreNowMs: (options?: InvokeOptions) => __TAURI_INVOKE<number>("core_now_ms", undefined, options),
+	audioView: (options?: InvokeOptions) => __TAURI_INVOKE<AudioView_Serialize>("audio_view", undefined, options),
+	setMic: (playerId: number, mic: Mic | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_mic", { playerId, mic }, options),
+	setPlayerDifficulty: (playerId: number, difficulty: Difficulty, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_player_difficulty", { playerId, difficulty }, options),
+	turnPlayerKnob: (playerId: number, knob: PlayerKnob, to: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("turn_player_knob", { playerId, knob, to }, options),
+	setMixMuted: (playerId: number, muted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_mix_muted", { playerId, muted }, options),
+	/** Exactly these are open then. */
+	testMics: (players: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("test_mics", { players }, options),
+	stopMicTests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_mic_tests", undefined, options),
+	refreshDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_devices", undefined, options),
+	/** Takes about ten seconds; how it goes is in the view. The room is silent meanwhile: the microphone listens for a tone. */
+	calibrate: (playerId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("calibrate", { playerId }, options),
+	stopCalibration: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_calibration", undefined, options),
+	chooseOutput: (channel: OutputChannel, key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("choose_output", { channel, key }, options),
+	/** 0 to 1. */
+	setVolume: (channel: OutputChannel, gain: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_volume", { channel, gain }, options),
+	setOutputLatency: (ms: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_output_latency", { ms }, options),
+	startSyncTest: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_sync_test", undefined, options),
+	stopSyncTest: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_sync_test", undefined, options),
+	setDjMic: (mic: Mic | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_dj_mic", { mic }, options),
+	turnDjMicKnob: (knob: DjMicKnob, to: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("turn_dj_mic_knob", { knob, to }, options),
+	/** `by_test`: the panel switched it on, and it goes off when the panel closes. */
+	toggleDjMic: (byTest: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_dj_mic", { byTest }, options),
+	/** 20 messages a second while something is heard, until [`stop_levels`]. The page asks while it shows a meter. */
+	listenToLevels: (channel: Channel<Levels_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<void>("listen_to_levels", { channel }, options),
+	stopLevels: (options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_levels", undefined, options),
+	/** None: the app runs without sound. */
+	playerCard: (options?: InvokeOptions) => __TAURI_INVOKE<PlayerCard_Serialize | null>("player_card", undefined, options),
+	transport: (action: Transport, options?: InvokeOptions) => __TAURI_INVOKE<null>("transport", { action }, options),
+	/** On the song's clock. Only ahead. */
+	skipTo: (clockSec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("skip_to", { clockSec }, options),
+	setLyricsHiding: (hiding: LyricsHiding, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_lyrics_hiding", { hiding }, options),
+	/** The song gets faster and slower by itself. */
+	setSpeedRound: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_speed_round", { on }, options),
+	setSpeed: (speed: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_speed", { speed }, options),
+	/** 0 to 1 each, for a song with two tracks. */
+	setTrackGains: (vocals: number, instrumental: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_track_gains", { vocals, instrumental }, options),
+	/** The DJ has seen who sings which voice. */
+	agreeToSingers: (options?: InvokeOptions) => __TAURI_INVOKE<null>("agree_to_singers", undefined, options),
+	playerPlace: (options?: InvokeOptions) => __TAURI_INVOKE<PlayerPlace_Serialize>("player_place", undefined, options),
+	keepPlayerPlace: (place: PlayerPlace_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_player_place", { place }, options),
+	preview: (options?: InvokeOptions) => __TAURI_INVOKE<PreviewCard_Serialize | null>("preview", undefined, options),
+	/** Into the DJ's headphones. Waits for the song, as [`crate::stage::load_song`]. */
+	loadPreview: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("load_preview", { songId }, options),
+	togglePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_preview", undefined, options),
+	seekPreview: (sec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("seek_preview", { sec }, options),
+	closePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_preview", undefined, options),
+	editorListen: (channel: Channel<EditorMessage_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_listen", { channel }, options),
+	editorOpen: (addresses: Addresses_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Opened>("editor_open", { addresses }, options),
+	editorClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_close", undefined, options),
+	/** Not `async`: the order counts. It returns at once. */
+	editorSend: (command: EditorCommand_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_send", { command }, options),
+	editorPeaks: (source: Source, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("editor_peaks", { source }, options),
+	editorPitchLine: (source: Source, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("editor_pitch_line", { source }, options),
+	editorVocalTrace: (source: Source, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("editor_vocal_trace", { source }, options),
+	editorReload: (source: Source, address: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_reload", { source, address }, options),
+	editorMicrophones: (options?: InvokeOptions) => __TAURI_INVOKE<Microphone[]>("editor_microphones", undefined, options),
+	editorOpenMicrophone: (id: string, gain: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_open_microphone", { id, gain }, options),
+	editorCloseMicrophone: (options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_close_microphone", undefined, options),
+	editorSetGain: (gain: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_set_gain", { gain }, options),
+	/** As long as the passage and its lead-in. A WAV file, empty if it was thrown away. */
+	editorRecord: (passage: SongRange, leadInMs: number, speed: number, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("editor_record", { passage, leadInMs, speed }, options),
+	editorStopRecording: (keep: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_stop_recording", { keep }, options),
+	editorPlayTake: (play: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("editor_play_take", { play }, options),
+	songbook: (options?: InvokeOptions) => __TAURI_INVOKE<SongbookChanged_Serialize | null>("songbook", undefined, options),
+	switchSongbook: (_switch: SongbookSwitch, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_songbook", { switch: _switch, on }, options),
+	newSongbookPin: (options?: InvokeOptions) => __TAURI_INVOKE<void>("new_songbook_pin", undefined, options),
+	/** For the next start. */
+	setSongbookPort: (port: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_songbook_port", { port }, options),
+	ytDlp: (options?: InvokeOptions) => __TAURI_INVOKE<YtDlpState_Serialize>("yt_dlp", undefined, options),
+	/** Looks for a newer version; with one known, installs it. How it goes is in [`YtDlpChanged`]. */
+	updateYtDlp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("update_yt_dlp", undefined, options),
 	displays: (options?: InvokeOptions) => __TAURI_INVOKE<DisplaysView_Serialize>("displays", undefined, options),
 	setSingleScreenMode: (mode: SingleScreenMode, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_single_screen_mode", { mode }, options),
 	/** Where it was the last time if that screen is there, else next to the DJ's window. */
@@ -152,15 +218,21 @@ export const commands = {
 
 /** Events */
 export const events = {
+	audioChanged: makeEvent<AudioChanged_Serialize, AudioChanged_Deserialize>("audio-changed"),
 	displaysChanged: makeEvent<DisplaysChanged_Serialize, DisplaysChanged_Deserialize>("displays-changed"),
 	engineChanged: makeEvent<EngineChanged_Serialize, EngineChanged_Deserialize>("engine-changed"),
 	failuresChanged: makeEvent<FailuresChanged, FailuresChanged>("failures-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	notice: makeEvent<Notice, Notice>("notice"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
+	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
+	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
 	quitAsked: makeEvent<QuitAsked, QuitAsked>("quit-asked"),
 	scanning: makeEvent<Scanning, Scanning>("scanning"),
+	songFailed: makeEvent<SongFailed_Serialize, SongFailed_Deserialize>("song-failed"),
+	songbookChanged: makeEvent<SongbookChanged_Serialize, SongbookChanged_Deserialize>("songbook-changed"),
 	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
+	ytDlpChanged: makeEvent<YtDlpChanged_Serialize, YtDlpChanged_Deserialize>("yt-dlp-changed"),
 };
 
 /** Built-in Tauri events */
@@ -200,6 +272,23 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  Where the engine gives the sources the song has. */
+export type Addresses = Addresses_Serialize | Addresses_Deserialize;
+
+/**  Where the engine gives the sources the song has. */
+export type Addresses_Deserialize = {
+	vocals?: string | null,
+	edited?: string | null,
+	original?: string | null,
+};
+
+/**  Where the engine gives the sources the song has. */
+export type Addresses_Serialize = {
+	vocals: string | null,
+	edited: string | null,
+	original: string | null,
+};
+
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
@@ -230,10 +319,88 @@ export type AppInfo_Serialize = {
 	check: string | null,
 };
 
+/**  The microphones, the outputs or what is set there are other ones. */
+export type AudioChanged = AudioChanged_Serialize | AudioChanged_Deserialize;
+
+/**  The microphones, the outputs or what is set there are other ones. */
+export type AudioChanged_Deserialize = AudioView_Deserialize;
+
+/**  The microphones, the outputs or what is set there are other ones. */
+export type AudioChanged_Serialize = AudioView_Serialize;
+
 export type AudioFile = {
 	path: string,
 	/**  The file's name, for the list. */
 	name: string,
+};
+
+export type AudioInputView = AudioInputView_Serialize | AudioInputView_Deserialize;
+
+export type AudioInputView_Deserialize = {
+	players: PlayerView_Deserialize[],
+	/**  What is wrong with the test; usually empty. */
+	status: string,
+	calibration?: CalibrationView | null,
+	/**  The microphones are a song's: no test and no calibration now. */
+	inSong: boolean,
+};
+
+export type AudioInputView_Serialize = {
+	players: PlayerView_Serialize[],
+	/**  What is wrong with the test; usually empty. */
+	status: string,
+	calibration: CalibrationView | null,
+	/**  The microphones are a song's: no test and no calibration now. */
+	inSong: boolean,
+};
+
+export type AudioOutputView = AudioOutputView_Serialize | AudioOutputView_Deserialize;
+
+export type AudioOutputView_Deserialize = {
+	options: OutputOption[],
+	game: ChosenOutput,
+	preview: ChosenOutput,
+	/**  "JBL Charge 5", or "System default · Speakers". */
+	gameName: string,
+	latencyMs: number,
+	syncTestRuns: boolean,
+	/**  Why the test cannot run now. */
+	syncTestBlocked?: string | null,
+};
+
+export type AudioOutputView_Serialize = {
+	options: OutputOption[],
+	game: ChosenOutput,
+	preview: ChosenOutput,
+	/**  "JBL Charge 5", or "System default · Speakers". */
+	gameName: string,
+	latencyMs: number,
+	syncTestRuns: boolean,
+	/**  Why the test cannot run now. */
+	syncTestBlocked: string | null,
+};
+
+export type AudioPlan = {
+	tones: NoteTone[],
+	clicks: PlanClick[],
+};
+
+export type AudioView = AudioView_Serialize | AudioView_Deserialize;
+
+export type AudioView_Deserialize = {
+	/**  Higher is newer: answers can overtake each other. */
+	revision: number,
+	input: AudioInputView_Deserialize,
+	output: AudioOutputView_Deserialize,
+	djMic: DjMicView_Deserialize,
+};
+
+export type AudioView_Serialize = {
+	/**  Higher is newer: answers can overtake each other. */
+	revision: number,
+	input: AudioInputView_Serialize,
+	output: AudioOutputView_Serialize,
+	djMic: DjMicView_Serialize,
 };
 
 export type Backup = {
@@ -241,10 +408,26 @@ export type Backup = {
 	file: string,
 };
 
+export type CalibrationView = {
+	playerId: number,
+	running: boolean,
+	/**  How it goes, how it ended, or why it failed. */
+	text: string,
+	/**  What was measured so far, one per tone that was heard. */
+	trialsMs: number[],
+};
+
 /**  A filter entry and how many songs it would show with everything else that is set. */
 export type Choice<T> = {
 	value: T,
 	count: number,
+};
+
+export type ChosenOutput = {
+	/**  Of one of the options, unless it is not there to choose now. */
+	key: string,
+	name: string,
+	gain: number,
 };
 
 /**  A column of the song table, and what the songs can be sorted by. */
@@ -337,6 +520,79 @@ export type DisplaysView_Serialize = {
 	hasGameLayer: boolean,
 	displays: DisplayView_Serialize[],
 };
+
+export type DjMicKnob = "InputGainDb" | "GateDb" | 
+/**  0 to 1. */
+"Volume";
+
+export type DjMicView = DjMicView_Serialize | DjMicView_Deserialize;
+
+export type DjMicView_Deserialize = {
+	mic?: Mic | null,
+	micOptions: MicOption_Deserialize[],
+	inputGainDb: number,
+	gateDb: number,
+	volume: number,
+	on: boolean,
+	/**  Opening it, which can take seconds. */
+	connecting: boolean,
+	/**  A microphone is chosen and no song runs. */
+	canTurnOn: boolean,
+};
+
+export type DjMicView_Serialize = {
+	mic: Mic | null,
+	micOptions: MicOption_Serialize[],
+	inputGainDb: number,
+	gateDb: number,
+	volume: number,
+	on: boolean,
+	/**  Opening it, which can take seconds. */
+	connecting: boolean,
+	/**  A microphone is chosen and no song runs. */
+	canTurnOn: boolean,
+};
+
+export type Duet = Duet_Serialize | Duet_Deserialize;
+
+export type Duet_Deserialize = {
+	canAssign: boolean,
+	/**  Nobody said yes to these singers yet. */
+	unconfirmed: boolean,
+	voice1?: string | null,
+	voice2?: string | null,
+};
+
+export type Duet_Serialize = {
+	canAssign: boolean,
+	/**  Nobody said yes to these singers yet. */
+	unconfirmed: boolean,
+	voice1: string | null,
+	voice2: string | null,
+};
+
+/**  What takes effect at once. In the page's order. */
+export type EditorCommand = EditorCommand_Serialize | EditorCommand_Deserialize;
+
+/**  What takes effect at once. In the page's order. */
+export type EditorCommand_Deserialize = { type: "play" } | { type: "pause" } | { type: "seek"; ms: number } | { type: "loop"; loop?: SongRange | null } | { type: "speed"; speed: number } | { type: "mix"; mix: Mix } | { type: "plan"; plan: AudioPlan } | { type: "scrub"; ms?: number | null } | { type: "tone"; pitch?: number | null; lengthMs?: number | null };
+
+/**  What takes effect at once. In the page's order. */
+export type EditorCommand_Serialize = { type: "play" } | { type: "pause" } | { type: "seek"; ms: number } | { type: "loop"; loop: SongRange | null } | { type: "speed"; speed: number } | { type: "mix"; mix: Mix } | { type: "plan"; plan: AudioPlan } | { type: "scrub"; ms: number | null } | { type: "tone"; pitch: number | null; lengthMs: number | null };
+
+export type EditorMessage = EditorMessage_Serialize | EditorMessage_Deserialize;
+
+export type EditorMessage_Deserialize = {
+	type: "playback",
+} & PlaybackMessage_Deserialize | {
+	type: "microphone",
+} & MicrophoneMessage_Deserialize;
+
+export type EditorMessage_Serialize = {
+	type: "playback",
+} & PlaybackMessage_Serialize | {
+	type: "microphone",
+} & MicrophoneMessage_Serialize;
 
 export type EngineChanged = EngineChanged_Serialize | EngineChanged_Deserialize;
 
@@ -446,6 +702,25 @@ export type Language = {
 	name: string,
 };
 
+/**  What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes. */
+export type Levels = Levels_Serialize | Levels_Deserialize;
+
+/**  What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes. */
+export type Levels_Deserialize = {
+	song: number,
+	preview: number,
+	/**  The open microphones; 0 is the DJ's. */
+	mics: Meter_Deserialize[],
+};
+
+/**  What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes. */
+export type Levels_Serialize = {
+	song: number,
+	preview: number,
+	/**  The open microphones; 0 is the DJ's. */
+	mics: Meter_Serialize[],
+};
+
 /**  The songs or the sources are other ones, or can be used again, or cannot. */
 export type LibraryChanged = null;
 
@@ -478,7 +753,7 @@ export type LibraryQuery_Serialize = {
 export type LoadAnswer = "Loaded" | 
 /**  Nothing happened: the DJ has to confirm this song's title first. */
 ({ Blacklisted: string }) & { Failed?: never } | 
-/**  Why, for the DJ. */
+/**  Why, for a phone. The page hears it from [`crate::youtube::SongFailed`]. */
 ({ Failed: string }) & { Blacklisted?: never } | 
 /**  Another song was chosen meanwhile, or the DJ stopped it. */
 "Cancelled";
@@ -490,7 +765,12 @@ export type LoadFrom = ({ Library: string }) & { Queue?: never; Request?: never 
 /**  Is accepted once it is loaded. */
 ({ Request: string }) & { Library?: never; Queue?: never };
 
-/**  How much of the lyrics the singers have to know by heart, from nothing to everything. */
+/**  The song on its way to the stage. */
+export type Loading = {
+	title: string,
+	artist: string,
+};
+
 export type LyricsHiding = "None" | "LastWord" | "EveryThirdWord" | "EveryOtherWord" | "AllButFirstWord" | "All";
 
 /**  What the DJ marked on one song. */
@@ -502,7 +782,108 @@ export type Mark = {
 	note: string,
 };
 
+/**  An open microphone now. */
+export type Meter = Meter_Serialize | Meter_Deserialize;
+
+/**  An open microphone now. */
+export type Meter_Deserialize = {
+	/**  0: the DJ's. */
+	playerId: number,
+	/**  After the gain, before the gate: 0–1 (RMS). */
+	level: number,
+	/**  Below the gate: silence for the score and the speakers. */
+	gated: boolean,
+	/**  `None`: no note. */
+	midiNote?: number | null,
+	frequencyHz?: number | null,
+};
+
+/**  An open microphone now. */
+export type Meter_Serialize = {
+	/**  0: the DJ's. */
+	playerId: number,
+	/**  After the gain, before the gate: 0–1 (RMS). */
+	level: number,
+	/**  Below the gate: silence for the score and the speakers. */
+	gated: boolean,
+	/**  `None`: no note. */
+	midiNote: number | null,
+	frequencyHz: number | null,
+};
+
+export type Mic = {
+	deviceId: string,
+	side: Side,
+};
+
+export type MicOption = MicOption_Serialize | MicOption_Deserialize;
+
+export type MicOption_Deserialize = {
+	mic: Mic,
+	label: string,
+	/**  The player who has it: it cannot be chosen. */
+	usedBy?: string | null,
+};
+
+export type MicOption_Serialize = {
+	mic: Mic,
+	label: string,
+	/**  The player who has it: it cannot be chosen. */
+	usedBy: string | null,
+};
+
+export type Microphone = {
+	id: string,
+	name: string,
+	isDefault: boolean,
+};
+
+/**  About 30 a second while a microphone is open. */
+export type MicrophoneMessage = MicrophoneMessage_Serialize | MicrophoneMessage_Deserialize;
+
+/**  About 30 a second while a microphone is open. */
+export type MicrophoneMessage_Deserialize = {
+	level: number,
+	overloaded: boolean,
+	/**  What the game would score: MIDI, smoothed, whole. `None`: nobody sings, or a passage is recorded. */
+	note?: number | null,
+	/**  As it was sung right then: MIDI with its fraction. */
+	pitch?: number | null,
+	/**  What the singer heard of the song when they sang this. */
+	songMs?: number | null,
+	/**  It was unplugged; nothing follows. */
+	lost: boolean,
+};
+
+/**  About 30 a second while a microphone is open. */
+export type MicrophoneMessage_Serialize = {
+	level: number,
+	overloaded: boolean,
+	/**  What the game would score: MIDI, smoothed, whole. `None`: nobody sings, or a passage is recorded. */
+	note: number | null,
+	/**  As it was sung right then: MIDI with its fraction. */
+	pitch: number | null,
+	/**  What the singer heard of the song when they sang this. */
+	songMs: number | null,
+	/**  It was unplugged; nothing follows. */
+	lost: boolean,
+};
+
+export type Mix = {
+	source: Source,
+	song: number,
+	tones: number,
+	clicks: number,
+};
+
 export type NoteBarStyle = "White" | "Black";
+
+export type NoteTone = {
+	startMs: number,
+	endMs: number,
+	/**  MIDI, 60 = C4. */
+	pitch: number,
+};
 
 export type Notes = Notes_Serialize | Notes_Deserialize;
 
@@ -540,6 +921,20 @@ export type Notice = {
 };
 
 export type NoticeKind = "Info" | "Success" | "Warning";
+
+export type Opened = {
+	/**  Of the longest source. */
+	durationMs: number,
+};
+
+export type OutputChannel = "Game" | "Preview";
+
+/**  An output to choose: a device, or a pair of channels of one with several. */
+export type OutputOption = {
+	/**  [`ChannelOutput::key`]; to choose it. */
+	key: string,
+	label: string,
+};
 
 /**  Everything, after every change: it is small. */
 export type PartyChanged = PartyChanged_Serialize | PartyChanged_Deserialize;
@@ -591,7 +986,45 @@ export type PartySong_Serialize = {
 	unavailable: string | null,
 };
 
+export type PlanClick = {
+	atMs: number,
+	accent: boolean,
+};
+
 export type PlayButton = "Play" | "Pause" | "Resume";
+
+/**  What is heard when. About 20 a second while it plays, and one at once after each jump. */
+export type PlaybackMessage = PlaybackMessage_Serialize | PlaybackMessage_Deserialize;
+
+/**  What is heard when. About 20 a second while it plays, and one at once after each jump. */
+export type PlaybackMessage_Deserialize = {
+	playing: boolean,
+	atMs: number,
+	/**  Below 0 in a recording's lead-in, as long as it is before the song. */
+	positionMs: number,
+	speed: number,
+	/**  The one it goes round in now. */
+	loop?: SongRange | null,
+	/**  Counts the jumps. */
+	jump: number,
+	/**  When the last one is heard. */
+	jumpAtMs: number,
+};
+
+/**  What is heard when. About 20 a second while it plays, and one at once after each jump. */
+export type PlaybackMessage_Serialize = {
+	playing: boolean,
+	atMs: number,
+	/**  Below 0 in a recording's lead-in, as long as it is before the song. */
+	positionMs: number,
+	speed: number,
+	/**  The one it goes round in now. */
+	loop: SongRange | null,
+	/**  Counts the jumps. */
+	jump: number,
+	/**  When the last one is heard. */
+	jumpAtMs: number,
+};
 
 export type PlaybackState = "Idle" | "Loaded" | "Preview" | "Countdown" | "Playing" | "Paused" | "Score";
 
@@ -600,6 +1033,202 @@ export type Player = {
 	color: string,
 	active: boolean,
 };
+
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type PlayerCard = PlayerCard_Serialize | PlayerCard_Deserialize;
+
+export type PlayerCardChanged = PlayerCardChanged_Serialize | PlayerCardChanged_Deserialize;
+
+export type PlayerCardChanged_Deserialize = PlayerCard_Deserialize;
+
+export type PlayerCardChanged_Serialize = PlayerCard_Serialize;
+
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type PlayerCard_Deserialize = {
+	/**  Higher is newer. */
+	revision: number,
+	state: PlaybackState,
+	/**  A song that ran to its end is loaded again before it can be played. */
+	busy: boolean,
+	anyDisplayOpen: boolean,
+	isSingleScreen: boolean,
+	/**  The video has a picture now. */
+	showsVideo: boolean,
+	playButton: PlayButton,
+	canPlay: boolean,
+	canGetReady: boolean,
+	canHome: boolean,
+	canStop: boolean,
+	canSkip: boolean,
+	canSkipToLyrics: boolean,
+	/**  3, 2, 1, else 0. */
+	countdown: number,
+	speedDrop: number,
+	position?: Position | null,
+	speed: number,
+	speedRound: boolean,
+	lyricsHiding: LyricsHiding,
+	tracks?: Tracks | null,
+	singers: StageSinger_Deserialize[],
+	duet?: Duet_Deserialize | null,
+};
+
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type PlayerCard_Serialize = {
+	/**  Higher is newer. */
+	revision: number,
+	state: PlaybackState,
+	/**  A song that ran to its end is loaded again before it can be played. */
+	busy: boolean,
+	anyDisplayOpen: boolean,
+	isSingleScreen: boolean,
+	/**  The video has a picture now. */
+	showsVideo: boolean,
+	playButton: PlayButton,
+	canPlay: boolean,
+	canGetReady: boolean,
+	canHome: boolean,
+	canStop: boolean,
+	canSkip: boolean,
+	canSkipToLyrics: boolean,
+	/**  3, 2, 1, else 0. */
+	countdown: number,
+	speedDrop: number,
+	position: Position | null,
+	speed: number,
+	speedRound: boolean,
+	lyricsHiding: LyricsHiding,
+	tracks: Tracks | null,
+	singers: StageSinger_Serialize[],
+	duet: Duet_Serialize | null,
+};
+
+/**  `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its settings. */
+export type PlayerDifficulty = "Easy" | "Medium" | "Hard";
+
+/**  The panels call these while a knob is dragged; `change` names the knob. */
+export type PlayerKnob = "InputGainDb" | "GateDb" | 
+/**  0 to 1. */
+"MixGain";
+
+/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
+export type PlayerPlace = PlayerPlace_Serialize | PlayerPlace_Deserialize;
+
+/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
+export type PlayerPlace_Deserialize = {
+	hidden: boolean,
+	/**  None: never moved. */
+	x?: number | null,
+	y?: number | null,
+};
+
+/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
+export type PlayerPlace_Serialize = {
+	hidden: boolean,
+	/**  None: never moved. */
+	x: number | null,
+	y: number | null,
+};
+
+export type PlayerView = PlayerView_Serialize | PlayerView_Deserialize;
+
+export type PlayerView_Deserialize = {
+	id: number,
+	name: string,
+	/**  Colour key: blue, red, green, yellow. */
+	color: string,
+	active: boolean,
+	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
+	difficulty: PlayerDifficulty,
+	mic?: Mic | null,
+	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
+	micOptions: MicOption_Deserialize[],
+	inputGainDb: number,
+	gateDb: number,
+	mixGain: number,
+	mixMuted: boolean,
+	/**  On the game's output. */
+	micDelayMs: number,
+	/**  Measured on this output, not estimated. */
+	calibrated: boolean,
+	/**  Their microphone is open. */
+	open: boolean,
+};
+
+export type PlayerView_Serialize = {
+	id: number,
+	name: string,
+	/**  Colour key: blue, red, green, yellow. */
+	color: string,
+	active: boolean,
+	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
+	difficulty: PlayerDifficulty,
+	mic: Mic | null,
+	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
+	micOptions: MicOption_Serialize[],
+	inputGainDb: number,
+	gateDb: number,
+	mixGain: number,
+	mixMuted: boolean,
+	/**  On the game's output. */
+	micDelayMs: number,
+	/**  Measured on this output, not estimated. */
+	calibrated: boolean,
+	/**  Their microphone is open. */
+	open: boolean,
+};
+
+export type Position = {
+	atCoreSec: number,
+	clockSec: number,
+	running: boolean,
+	timeline: Timeline,
+};
+
+/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+export type PreviewCard = PreviewCard_Serialize | PreviewCard_Deserialize;
+
+/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+export type PreviewCard_Deserialize = {
+	/**  Also while it loads. */
+	song?: PreviewSong | null,
+	isLoading: boolean,
+	isPlaying: boolean,
+	/**  The video has a picture now. */
+	showsVideo: boolean,
+	atCoreSec: number,
+	positionSec: number,
+	/**  0 while it is not known. */
+	lengthSec: number,
+};
+
+/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+export type PreviewCard_Serialize = {
+	/**  Also while it loads. */
+	song: PreviewSong | null,
+	isLoading: boolean,
+	isPlaying: boolean,
+	/**  The video has a picture now. */
+	showsVideo: boolean,
+	atCoreSec: number,
+	positionSec: number,
+	/**  0 while it is not known. */
+	lengthSec: number,
+};
+
+export type PreviewChanged = PreviewChanged_Serialize | PreviewChanged_Deserialize;
+
+export type PreviewChanged_Deserialize = PreviewCard_Deserialize;
+
+export type PreviewChanged_Serialize = PreviewCard_Serialize;
+
+export type PreviewSong = {
+	id: string,
+	title: string,
+	artist: string,
+};
+
+export type PublicLink = { state: "off" } | { state: "connecting" } | { state: "reconnecting" } | { state: "open"; url: string } | { state: "failed"; reason: string };
 
 export type QueryResult = {
 	revision: number,
@@ -660,6 +1289,8 @@ export type Settings = {
 	reduceEffects: boolean,
 };
 
+export type Side = "Left" | "Right" | "Mono";
+
 export type Singer = {
 	playerId: number,
 	/**  0, 1, or −1 for both. */
@@ -717,11 +1348,37 @@ export type SongDetails_Serialize = {
 	textError: string | null,
 };
 
+/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+export type SongFailed = SongFailed_Serialize | SongFailed_Deserialize;
+
+/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+export type SongFailed_Deserialize = {
+	title: string,
+	/**  Plain sentences. */
+	reasons: string[],
+	/**  What a DJ copies into a report. */
+	details?: string | null,
+};
+
+/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+export type SongFailed_Serialize = {
+	title: string,
+	/**  Plain sentences. */
+	reasons: string[],
+	/**  What a DJ copies into a report. */
+	details: string | null,
+};
+
 /**  A file the chart names. */
 export type SongFile = {
 	kind: FileKind,
 	name: string,
 	exists: boolean,
+};
+
+export type SongRange = {
+	startMs: number,
+	endMs: number,
 };
 
 export type SongRow = SongRow_Serialize | SongRow_Deserialize;
@@ -791,9 +1448,9 @@ export type SongRows_Serialize = {
 	rows: SongRow_Serialize[],
 };
 
-export type Source = Source_Serialize | Source_Deserialize;
+export type SongSource = SongSource_Serialize | SongSource_Deserialize;
 
-export type Source_Deserialize = {
+export type SongSource_Deserialize = {
 	id: string,
 	label: string,
 	/**  None: not a folder (USDB). */
@@ -805,7 +1462,7 @@ export type Source_Deserialize = {
 	songs: number,
 };
 
-export type Source_Serialize = {
+export type SongSource_Serialize = {
 	id: string,
 	label: string,
 	/**  None: not a folder (USDB). */
@@ -817,40 +1474,100 @@ export type Source_Serialize = {
 	songs: number,
 };
 
+export type SongbookChanged = SongbookChanged_Serialize | SongbookChanged_Deserialize;
+
+export type SongbookChanged_Deserialize = {
+	status: SongbookStatus_Deserialize,
+	/**  This computer on every network it is in. */
+	urls: string[],
+	/**  The squares of the code, with the white edge. None: no guest can open it now. */
+	qr?: boolean[][] | null,
+	/**  What the code says. */
+	url?: string | null,
+};
+
+export type SongbookChanged_Serialize = {
+	status: SongbookStatus_Serialize,
+	/**  This computer on every network it is in. */
+	urls: string[],
+	/**  The squares of the code, with the white edge. None: no guest can open it now. */
+	qr: boolean[][] | null,
+	/**  What the code says. */
+	url: string | null,
+};
+
+export type SongbookStatus = SongbookStatus_Serialize | SongbookStatus_Deserialize;
+
+export type SongbookStatus_Deserialize = {
+	isRunning: boolean,
+	port: number,
+	pinEnabled: boolean,
+	pin: string,
+	autoStart: boolean,
+	requestsOpen: boolean,
+	isPublic: boolean,
+	link: PublicLink,
+	error?: string | null,
+};
+
+export type SongbookStatus_Serialize = {
+	isRunning: boolean,
+	port: number,
+	pinEnabled: boolean,
+	pin: string,
+	autoStart: boolean,
+	requestsOpen: boolean,
+	isPublic: boolean,
+	link: PublicLink,
+	error: string | null,
+};
+
+export type SongbookSwitch = "Running" | "Public" | "Pin" | "Requests" | "AutoStart";
+
+/**  What is heard: the song's vocals, the vocals with the cleanup, or the full mix. */
+export type Source = "vocals" | "edited" | "original";
+
+export type StageSinger = StageSinger_Serialize | StageSinger_Deserialize;
+
+export type StageSinger_Deserialize = {
+	playerId: number,
+	/**  1 or 2. */
+	display: number,
+	/**  −1: both. None: not a duet. */
+	voice?: number | null,
+};
+
+export type StageSinger_Serialize = {
+	playerId: number,
+	/**  1 or 2. */
+	display: number,
+	/**  −1: both. None: not a duet. */
+	voice: number | null,
+};
+
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
 export type StageView = StageView_Serialize | StageView_Deserialize;
 
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
 export type StageView_Deserialize = {
 	state: PlaybackState,
 	song?: PartySong_Deserialize | null,
-	/**  The title of the song that is loading. */
-	loading?: string | null,
+	loading?: Loading | null,
 	guest?: Guest | null,
 	who: Who_Deserialize,
 	singers: Singer[],
-	lyricsHiding: LyricsHiding,
-	speedRound: boolean,
 	canLoad: boolean,
-	playButton: PlayButton,
-	canPlay: boolean,
-	canStop: boolean,
-	canHome: boolean,
 };
 
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
 export type StageView_Serialize = {
 	state: PlaybackState,
 	song: PartySong_Serialize | null,
-	/**  The title of the song that is loading. */
-	loading: string | null,
+	loading: Loading | null,
 	guest: Guest | null,
 	who: Who_Serialize,
 	singers: Singer[],
-	lyricsHiding: LyricsHiding,
-	speedRound: boolean,
 	canLoad: boolean,
-	playButton: PlayButton,
-	canPlay: boolean,
-	canStop: boolean,
-	canHome: boolean,
 };
 
 /**  Every text in one language; a text without translation is there in English. */
@@ -882,7 +1599,18 @@ export type TextsState = {
 	minutesLeft: number,
 };
 
-export type Transport = "Play" | "Pause" | "Resume" | "Stop" | "Home";
+export type Timeline = {
+	startSec: number,
+	endSec: number,
+};
+
+/**  0 to 1 each. */
+export type Tracks = {
+	vocals: number,
+	instrumental: number,
+};
+
+export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
 
 /**  The messages have no types for the page's side here: they are `@uk/game-view`'s. */
 export type Untyped = unknown;
@@ -960,6 +1688,39 @@ export type Who_Serialize = {
 	players: number[],
 	/**  The DJ's choice for a duet. None: the first two take a voice each. */
 	voices?: Voices,
+};
+
+export type YtDlpChanged = YtDlpChanged_Serialize | YtDlpChanged_Deserialize;
+
+export type YtDlpChanged_Deserialize = YtDlpState_Deserialize;
+
+export type YtDlpChanged_Serialize = YtDlpState_Serialize;
+
+/**  yt-dlp, for the settings. */
+export type YtDlpState = YtDlpState_Serialize | YtDlpState_Deserialize;
+
+/**  yt-dlp, for the settings. */
+export type YtDlpState_Deserialize = {
+	/**  null: not found, or it does not start. */
+	version?: string | null,
+	/**  null until GitHub answered. */
+	latest?: string | null,
+	updateAvailable: boolean,
+	isBusy: boolean,
+	/**  What it does now or why it failed, as a sentence; empty otherwise. */
+	note: string,
+};
+
+/**  yt-dlp, for the settings. */
+export type YtDlpState_Serialize = {
+	/**  null: not found, or it does not start. */
+	version: string | null,
+	/**  null until GitHub answered. */
+	latest: string | null,
+	updateAvailable: boolean,
+	isBusy: boolean,
+	/**  What it does now or why it failed, as a sentence; empty otherwise. */
+	note: string,
 };
 
 /* Tauri Specta runtime */

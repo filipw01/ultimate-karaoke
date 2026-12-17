@@ -1,7 +1,9 @@
-//! The 13 language files (`languages/`), built into the app together with the editor's own (`packages/editor/languages`). The page gets the whole table of its language; the crates
-//! below (song checks, drive messages) look texts up here.
+//! The 13 language files (`languages/`), built into the app together with those of the editor and of the DJ's panels
+//! (`packages/*/languages`). The page gets the whole table of its language; the crates below (song checks, drive messages)
+//! look texts up here.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use serde::Serialize;
 use specta::Type;
@@ -15,13 +17,14 @@ macro_rules! language {
             [
                 include_str!(concat!("../../../../languages/", $code, ".json")),
                 include_str!(concat!("../../../../packages/editor/languages/", $code, ".json")),
+                include_str!(concat!("../../../../packages/dj-panels/languages/", $code, ".json")),
             ],
         )
     };
 }
 
-/// Code, the language's own name, and its files: the app's and the editor's. English first, then as in Ultrastar DJ.
-const LANGUAGES: [(&str, &str, [&str; 2]); 13] = [
+/// Code, the language's own name, and its files: the app's, the editor's, the panels'. English first, then as in Ultrastar DJ.
+const LANGUAGES: [(&str, &str, [&str; 3]); 13] = [
     language!("en", "English"),
     language!("de", "Deutsch"),
     language!("fr", "Français"),
@@ -65,6 +68,12 @@ pub fn table(language: &str) -> Texts {
     let english = read("en");
     let table = TextTable::new(english.clone(), Some(read(language)));
     Texts { language: language.into(), texts: english.into_keys().map(|key| (key.clone(), table.get(&key))).collect() }
+}
+
+/// The guests' phones read their texts from a folder: `<code>.json`, as in `languages/`.
+pub fn write_for_phones(folder: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    LANGUAGES.iter().try_for_each(|(code, _, [of_the_app, ..])| std::fs::write(folder.join(format!("{code}.json")), of_the_app))
 }
 
 /// From now on the crates below the interface speak this language.
@@ -132,9 +141,11 @@ mod tests {
     ];
 
     #[test]
-    fn the_editor_and_the_app_do_not_use_one_key_for_two_texts() {
-        let [app, editor] = LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
-        assert_eq!(read("en").len(), app.len() + editor.len());
+    fn one_key_never_means_two_texts() {
+        let [app, editor, panels] = LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
+        assert!(!editor.keys().any(|key| app.contains_key(key) || panels.contains_key(key)));
+        // The panels of Ultrastar DJ use texts the app has as well
+        assert!(panels.iter().all(|(key, text)| app.get(key).is_none_or(|of_the_app| of_the_app == text)));
     }
 
     /// Texts this app added: in every language, so that none is forgotten.

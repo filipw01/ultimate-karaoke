@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
+use uk_core::game::Singer;
 use uk_core::localization::text;
 use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
 use uk_store::documents::{AppDocument, Document, LibraryColumn, MarksDocument};
@@ -23,6 +24,8 @@ use crate::library_view::{Column, LibraryQuery, LibraryView, MarkRules, QueryRes
 use crate::loading::Failures;
 use crate::mirrors::{Difficulty, NoteBarStyle};
 use crate::party::Party;
+use crate::songbook;
+use crate::sound::sound;
 use crate::stage::open_party;
 use crate::usdb::{Site, Usdb};
 
@@ -32,6 +35,8 @@ pub struct Desktop {
     pub usdb: Arc<Usdb>,
     pub failures: Failures,
     pub party: Mutex<Party>,
+    /// Whom the stage was told last.
+    pub told_singers: Mutex<Vec<Singer>>,
     /// What the engine was told last.
     pub told_singing: Mutex<bool>,
     pub paths: AppPaths,
@@ -171,6 +176,7 @@ impl Desktop {
             usdb,
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
             party: Mutex::new(open_party(&store, &library.songs())),
+            told_singers: Mutex::default(),
             told_singing: Mutex::new(false),
             paths,
             ultrastar_dj,
@@ -187,9 +193,11 @@ impl Desktop {
         })
     }
 
-    /// Finds what changed in the song folders while the app was closed.
+    /// Finds what changed in the song folders while the app was closed. One without songs yet is being read already.
     pub fn catch_up(&self) {
-        for source in self.library.sources().into_iter().filter(|s| s.enabled && self.library.is_available(&s.id)) {
+        for source in self.library.sources().into_iter().filter(|s| {
+            s.enabled && self.library.is_available(&s.id) && self.library.count_for(&s.id).is_ok_and(|songs| songs > 0)
+        }) {
             if let Err(e) = self.library.rescan(&source.id, |_| {}, &self.closing)
                 && !self.closing.load(Ordering::Relaxed)
             {
@@ -313,14 +321,14 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
                 desktop.reattach_marks();
                 desktop.refresh_party(app);
             }
-            send(app, LibraryChanged);
+            library_changed(app);
             return;
         }
         LibraryEvent::AvailabilityChanged => {
             if let Some(desktop) = app.try_state::<Desktop>() {
                 desktop.refresh_party(app);
             }
-            send(app, LibraryChanged);
+            library_changed(app);
             return;
         }
         LibraryEvent::WatchFailed { label } => Notice {
@@ -357,6 +365,22 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         },
     };
     send(app, notice);
+}
+
+fn library_changed(app: &AppHandle) {
+    send(app, LibraryChanged);
+    songbook::library_changed(app);
+    if let Ok(sound) = sound(app) {
+        sound.music.library_changed();
+    }
+}
+
+pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail }: uk_app::Notice) {
+    let kind = match kind {
+        uk_app::NoticeKind::Info => NoticeKind::Info,
+        uk_app::NoticeKind::Warning => NoticeKind::Warning,
+    };
+    send(app, Notice { kind, title, detail });
 }
 
 pub fn send(app: &AppHandle, event: impl Event + Clone + Serialize) {

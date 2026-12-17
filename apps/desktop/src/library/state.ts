@@ -3,7 +3,7 @@
 
 import { createSignal, flush } from "solid-js";
 import { attempt, say, settings } from "../app-state";
-import { type LibraryQuery, type Mark, type QueryResult, type SongRow, type Source, commands, events } from "../bindings";
+import { type LibraryQuery, type Mark, type QueryResult, type SongRow, type SongSource, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
 import { NO_FILTERS } from "./filters";
 
@@ -11,7 +11,7 @@ const [rows, setRows] = createSignal<readonly SongRow[]>([]);
 const [result, setResult] = createSignal<QueryResult | undefined>(undefined);
 const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, creator: null, sortBy: "Artist", descending: false });
 const [marks, setMarks] = createSignal<ReadonlyMap<string, Mark>>(new Map());
-const [sources, setSources] = createSignal<readonly Source[]>([]);
+const [sources, setSources] = createSignal<readonly SongSource[]>([]);
 const [selectedId, setSelectedId] = createSignal<string | undefined>(undefined);
 /** More chosen songs than that one: the Creator works on several at once. */
 const [alsoSelected, setAlsoSelected] = createSignal<ReadonlySet<string>>(new Set());

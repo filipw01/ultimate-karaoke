@@ -1,0 +1,27 @@
+/* A slight red, so that the YouTube settings are easy to find */
+.card.youtube {
+  background: #3a2224;
+  border-color: #7a3a3e;
+}
+
+[data-theme="light"] .card.youtube {
+  background: #fcecec;
+  border-color: #f0b8b8;
+}
+
+.failure {
+  width: 520px;
+}
+
+.failure .body {
+  padding: 0 var(--space-4) var(--space-4);
+  overflow: auto;
+}
+
+.failure pre {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

@@ -12,10 +12,11 @@ use uk_audio::port_audio::PortAudioBackend;
 use uk_core::songs::Song;
 use uk_core::songs::source_availability::not_connected;
 use uk_media::mpv::MpvPlayerFactory;
-use uk_media::youtube::{YouTubeResolver, YtDlp};
+use uk_media::youtube::YouTubeResolver;
 
 use crate::commands::Answer;
 use crate::desktop::{Desktop, lock};
+use crate::youtube::YouTube;
 use crate::{displays, on_news};
 
 /// Clones are the same sound. It ends with the last one, in the order of the fields.
@@ -58,7 +59,10 @@ pub fn stop(app: &AppHandle) {
 fn open(app: &AppHandle) -> Answer<Sound> {
     let desktop = app.state::<Desktop>();
     let backend = Arc::new(PortAudioBackend::new().map_err(|e| e.to_string())?);
-    let youtube = YouTubeResolver::new(|| YtDlp { path: program("yt-dlp"), js_runtime: None });
+    let youtube = YouTubeResolver::new({
+        let app = app.clone();
+        move || app.state::<YouTube>().programs()
+    });
     // `--library-dir <folder>`: where libmpv is, if not with the system's libraries.
     let folders: Vec<PathBuf> = crate::option("--library-dir").into_iter().collect();
     let players = MpvPlayerFactory::new(&folders, youtube).map_err(|e| e.to_string())?;
@@ -114,13 +118,6 @@ fn songs_for_music(app: &AppHandle) -> Vec<Song> {
     let songs = desktop.library.songs();
     let may_play = |song: &&Song| !marked.contains(&song.id) && desktop.library.is_available(&song.source_id);
     songs.iter().filter(may_play).cloned().collect()
-}
-
-/// On the search path. The app will bring its own yt-dlp (plan D10).
-fn program(name: &str) -> Option<PathBuf> {
-    let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|folder| folder.join(&name)).find(|file| file.is_file())
 }
 
 /// The clock all times of the messages are on. The page asks some twenty times and takes the quickest answer.

@@ -9,6 +9,9 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, State};
+use uk_app::playback::{LoadError, Problem};
+use uk_core::game::Singer;
+use uk_core::localization::text;
 use uk_core::songbook::NewRequest;
 use uk_core::songs::Song;
 use uk_store::documents::{Document, PlayersDocument};
@@ -17,15 +20,17 @@ use crate::check::Check;
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
 use crate::loading::{Failure, FailuresChanged, resolve};
-use crate::mirrors::LyricsHiding;
-use crate::party::{LoadFrom, Party, PartyChanged, Transport, Who};
+use crate::party::{LoadFrom, Party, PartyChanged, Who};
+use crate::player::tell_card;
+use crate::sound::sound;
+use crate::youtube::tell_failure;
 
 impl Desktop {
     /// Changes the party, saves what is kept over a restart, and tells the page and the engine.
     pub fn change_party<T>(&self, app: &AppHandle, change: impl FnOnce(&mut Party) -> Answer<T>) -> Answer<T> {
         let (answer, news) = {
             let mut party = lock(&self.party);
-            let (players, kept) = (party.players().to_vec(), party.to_save());
+            let kept = party.to_save();
             let answer = change(&mut party)?;
             let news = self.look_at(&mut party);
             // After the look: it drops the names of guests whose song is gone
@@ -33,14 +38,29 @@ impl Desktop {
             if now != kept {
                 now.save(&self.store).map_err(|e| e.to_string())?;
             }
-            if party.players() != players {
-                PlayersDocument { players: party.players().to_vec() }.save(&self.store).map_err(|e| e.to_string())?;
-            }
             (answer, news)
         };
         send(app, news);
+        self.tell_the_stage(app);
         self.leave_the_machine_to_the_singers(app);
         Ok(answer)
+    }
+
+    /// Who sings, for the stage and the player card.
+    fn tell_the_stage(&self, app: &AppHandle) {
+        let Ok(sound) = sound(app) else { return };
+        let singers = lock(&self.party)
+            .placed()
+            .into_iter()
+            .map(|placed| Singer { player_id: placed.singer.player_id, voice: placed.singer.voice });
+        let singers: Vec<Singer> = singers.collect();
+        let mut told = lock(&self.told_singers);
+        if *told != singers {
+            told.clone_from(&singers);
+            sound.show.stage.set_singers(singers);
+        }
+        drop(told);
+        tell_card(app, self);
     }
 
     fn look_at(&self, party: &mut Party) -> PartyChanged {
@@ -84,7 +104,12 @@ pub async fn party(app: AppHandle) -> Answer<PartyChanged> {
 
 #[tauri::command]
 pub async fn set_player_active(app: AppHandle, player_id: i32, active: bool) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| party.set_active(player_id, active))).await?
+    away(app, move |app, desktop| {
+        lock(&desktop.party).may_set_active(player_id, active)?;
+        // The party hears of it from the desk
+        sound(app)?.show.desk.set_active(player_id, active)
+    })
+    .await?
 }
 
 /// Who sings the songs queued from now on. Empty: everyone who is set up.
@@ -140,64 +165,77 @@ pub enum LoadAnswer {
     Loaded,
     /// Nothing happened: the DJ has to confirm this song's title first.
     Blacklisted(String),
-    /// Why, for the DJ.
+    /// Why, for a phone. The page hears it from [`crate::youtube::SongFailed`].
     Failed(String),
     /// Another song was chosen meanwhile, or the DJ stopped it.
     Cancelled,
 }
 
-/// Puts a song on stage. Takes as long as USDB needs.
+/// Puts a song on stage. Takes as long as USDB and the player need.
 #[tauri::command]
 pub async fn load_song(app: AppHandle, from: LoadFrom, confirmed: bool) -> Answer<LoadAnswer> {
-    away(app, move |app, desktop| {
-        let (song, who) = lock(&desktop.party).wanted(&from, |id| desktop.song(id))?;
-        if !confirmed && desktop.is_blacklisted(&song.id) {
+    away(app, move |app, desktop| desktop.load(app, &from, confirmed)).await?
+}
+
+impl Desktop {
+    /// Blocks.
+    pub fn load(&self, app: &AppHandle, from: &LoadFrom, confirmed: bool) -> Answer<LoadAnswer> {
+        let sound = sound(app)?;
+        let (song, who) = lock(&self.party).wanted(from, |id| self.song(id))?;
+        if !confirmed && self.is_blacklisted(&song.id) {
             return Ok(LoadAnswer::Blacklisted(song.title));
         }
-        let ticket = desktop.change_party(app, |party| party.begin_loading(&song))?;
-        let answer = match resolve(&song, &desktop.library, &desktop.usdb) {
-            Ok(full) => {
-                if desktop.failures.loaded(&song) {
-                    send(app, FailuresChanged);
-                }
-                let on_stage = desktop.change_party(app, |party| Ok(party.loaded(ticket, full, who, &from)))?;
-                if on_stage { LoadAnswer::Loaded } else { LoadAnswer::Cancelled }
+        let ticket = self.change_party(app, |party| party.begin_loading(&song))?;
+        let mut full = None;
+        let loaded = sound.playback.load(&song, || {
+            let song = resolve(&song, &self.library, &self.usdb)?;
+            full = Some(song.clone());
+            Ok(song)
+        });
+        if loaded.is_ok()
+            && let Some(full) = full
+        {
+            if self.failures.loaded(&song) {
+                send(app, FailuresChanged);
             }
-            Err(e) => {
-                log::warn!("{} could not be loaded: {}", song.id, e.message);
-                if e.is_of_the_song {
-                    desktop.failures.failed(&song, &e.message);
-                    send(app, FailuresChanged);
+            let on_stage = self.change_party(app, |party| Ok(party.loaded(ticket, full, who, from)))?;
+            return Ok(if on_stage { LoadAnswer::Loaded } else { LoadAnswer::Cancelled });
+        }
+        let was_wanted = self.change_party(app, |party| Ok(party.end_loading(ticket)))?;
+        Ok(match loaded {
+            Err(LoadError::Failed(problem)) => {
+                mark(app, self, &song, &problem);
+                if was_wanted {
+                    tell_failure(app, &text::get("game_player.cannot_load", "Song cannot be loaded"), &problem);
+                    LoadAnswer::Failed(problem.reasons.join("\n"))
+                } else {
+                    LoadAnswer::Cancelled
                 }
-                let was_wanted = desktop.change_party(app, |party| Ok(party.end_loading(ticket)))?;
-                if was_wanted { LoadAnswer::Failed(e.message) } else { LoadAnswer::Cancelled }
             }
-        };
-        Ok(answer)
-    })
-    .await?
+            _ => LoadAnswer::Cancelled,
+        })
+    }
+}
+
+/// Logs why a song did not load or broke off. A song at fault is marked in the library.
+pub fn mark(app: &AppHandle, desktop: &Desktop, song: &Song, problem: &Problem) {
+    let reasons = problem.reasons.join("\n");
+    log::warn!("{}: {reasons}\n{}", song.id, problem.details.as_deref().unwrap_or_default());
+    if problem.is_of_the_song {
+        desktop.failures.failed(song, &reasons);
+        send(app, FailuresChanged);
+    }
 }
 
 #[tauri::command]
 pub async fn cancel_loading(app: AppHandle) -> Answer<()> {
-    away(app, |app, desktop| desktop.change_party(app, |party| Ok(party.cancel_loading()))).await?
-}
-
-/// Only changes the state for now: the player comes with the media part.
-#[tauri::command]
-pub async fn transport(app: AppHandle, action: Transport) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.transport(action)))).await?
-}
-
-#[tauri::command]
-pub async fn set_lyrics_hiding(app: AppHandle, hiding: LyricsHiding) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_lyrics_hiding(hiding)))).await?
-}
-
-/// The song gets faster and slower by itself.
-#[tauri::command]
-pub async fn set_speed_round(app: AppHandle, on: bool) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_speed_round(on)))).await?
+    away(app, |app, desktop| {
+        if let Ok(sound) = sound(app) {
+            sound.playback.cancel_load();
+        }
+        desktop.change_party(app, |party| Ok(party.cancel_loading()))
+    })
+    .await?
 }
 
 #[tauri::command]

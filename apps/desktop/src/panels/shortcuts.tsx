@@ -3,11 +3,14 @@ import { setShortcutsOpen } from "../app-state";
 import { type TextKey, t } from "../texts";
 import { Dialog } from "../ui/dialog";
 
+export const ctrl = (key: string) => `${t("keys.ctrl")}+${key}`;
+export const shift = (key: string) => `${t("keys.shift")}+${key}`;
+
 const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
   {
     title: "shortcuts.group_search",
     keys: [
-      [() => `/  ${t("keys.ctrl")}+F`, "shortcuts.search"],
+      [() => `/  ${ctrl("F")}`, "shortcuts.search"],
       [() => `↓  ${t("keys.enter")}`, "shortcuts.search_to_list"],
       [() => "Esc", "shortcuts.search_clear"],
     ],
@@ -21,6 +24,27 @@ const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
       [() => "Q", "shortcuts.song_queue"],
       [() => "I", "shortcuts.song_details"],
       [() => "H", "shortcuts.song_favourite"],
+    ],
+  },
+  {
+    title: "shortcuts.group_preview",
+    keys: [
+      [() => t("keys.space"), "shortcuts.preview_play"],
+      [() => shift("Q"), "shortcuts.preview_queue"],
+      [() => shift("L"), "shortcuts.preview_game"],
+      [() => `${shift("↑")}  ↓`, "shortcuts.preview_volume"],
+    ],
+  },
+  {
+    title: "shortcuts.group_game",
+    keys: [
+      [() => ctrl("P"), "shortcuts.game_play"],
+      [() => ctrl("E"), "shortcuts.game_stop"],
+      [() => ctrl("S"), "shortcuts.game_home"],
+      [() => ctrl("G"), "shortcuts.game_ready"],
+      [() => ctrl("→"), "game_player.skip_forward"],
+      [() => ctrl(shift("→")), "game_player.skip_to_lyrics_tip"],
+      [() => `${ctrl("↑")}  ↓`, "shortcuts.game_volume"],
     ],
   },
   {

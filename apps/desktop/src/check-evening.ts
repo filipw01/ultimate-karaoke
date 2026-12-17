@@ -10,6 +10,7 @@ import { all, click, expect, fill, one, picture, press, problems, round, scroll,
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
+import { card } from "./sound/player";
 import { activePlayers, failures, isSinging, party, usdb } from "./party/state";
 import { language } from "./texts";
 
@@ -21,6 +22,9 @@ const queue = () => party().queue;
 const stage = () => party().stage;
 const entryOf = (id: number, part: string) => `[data-entry="${id}"] [data-do="${part}"]`;
 const close = () => void one("dialog")?.dispatchEvent(new Event("cancel", { cancelable: true }));
+/** A button of the Game Player card, by a part of its name. */
+const inCard = (selector: string, name: string) =>
+  all(`.ukd-player ${selector}`).find((b) => [b.ariaLabel, b.title, b.textContent].some((text) => text?.toLowerCase().includes(name.toLowerCase())));
 const inQueue = (title: string) => queue().find((entry) => entry.song.title === title)!;
 
 /** What has to survive a restart. */
@@ -204,27 +208,38 @@ async function onStage() {
   click('[data-do="load-next"]');
   await until("the next song is on stage", () => stage().song?.id === first.song.id && stage().state === "Loaded");
   expect("and has left the queue", queue().length === 20 && queue()[0]!.id !== first.id);
-  const slider = one<HTMLInputElement>('[data-do="hide-lyrics"]')!;
-  fill(slider, "2", "hide lyrics");
-  await until("lyrics are hidden, and it says which", () => stage().lyricsHiding === "EveryThirdWord" && !!one(".stage")?.textContent.includes("every third word"));
-  click('.stage [role="switch"]', "speed round");
-  await until("a speed round", () => stage().speedRound);
-  click('[data-do="play"]');
-  await until("it plays", () => stage().state === "Playing" && isSinging());
+  await until("the card shows it", () => !!one(".ukd-player")?.textContent.includes(first.song.title));
+  expect("nobody has a display: nothing plays", !card()!.canPlay);
+
+  await commands.openDisplay("Beamer1");
+  await until("a display is open", () => card()!.anyDisplayOpen && card()!.canPlay);
+  click(inCard(".ukd-text-button", "Lyrics"), "the rules");
+  fill(one<HTMLInputElement>('.ukd-rules input[type="range"]'), "2", "hide lyrics");
+  await until("lyrics are hidden, and it says which", () => card()!.lyricsHiding === "EveryThirdWord" && !!one(".ukd-hidden-name")?.textContent.includes("every third word"));
+  click('.ukd-rules [role="switch"]', "speed round");
+  await until("a speed round", () => card()!.speedRound);
+  click('.ukd-rules [role="switch"]', "no speed round");
+  await until("no speed round", () => !card()!.speedRound);
+  press("Escape");
+  click(inCard("button", "countdown on the displays"), "Play");
+  await until("it counts down", () => stage().state === "Countdown" && isSinging());
+  await until("it plays", () => stage().state === "Playing", 15_000);
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);
   press("7");
   flush();
   expect("the difficulty is locked", all<HTMLButtonElement>("[data-difficulty]").every((b) => b.disabled));
   await picture("7-playing");
   press("Escape");
-  click('[data-do="play"]');
+  click(inCard("button", "Pause"), "Pause");
   await until("it pauses", () => stage().state === "Paused");
-  click('[data-do="play"]');
+  click(inCard("button", "Resume"), "Resume");
   await until("it goes on", () => stage().state === "Playing");
-  click('[data-do="stop"]');
+  click(inCard("button", "Stop"), "Stop");
   await until("the scores", () => stage().state === "Score");
-  click('[data-do="home"]');
+  click(inCard("button", "start view"), "the start view");
   await until("the start view", () => stage().state === "Loaded" || stage().state === "Idle");
+  await commands.closeDisplay("Beamer1");
+  await until("the display is closed", () => !card()!.anyDisplayOpen);
 
   // A song that cannot be loaded keeps a mark that says why
   await find("No audio here");

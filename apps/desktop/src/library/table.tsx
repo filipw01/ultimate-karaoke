@@ -1,9 +1,10 @@
 import { For, Repeat, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { mode, notYet, settings, tip } from "../app-state";
+import { mode, settings, tip } from "../app-state";
 import type { SongRow } from "../bindings";
 import { edit } from "../creator/state";
 import { StatusCell } from "../creator/status";
 import { failures } from "../party/state";
+import { loadPreview } from "../sound/player";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
@@ -91,7 +92,7 @@ export function SongTable() {
                   style={{ ...grid(), transform: `translateY(${row() * ROW_HEIGHT}px)`, display: song() ? "" : "none" }}
                   title={tip(song() && !isAvailable(song()!) ? t(song()!.sourceId === "usdb" ? "library.usdb_offline" : "library.source_unreachable") : undefined)}
                   onPointerDown={(event) => choose(song(), event)}
-                  onDblClick={() => (mode() === "creator" ? void edit(song()) : notYet())}
+                  onDblClick={() => (mode() === "creator" ? void edit(song()) : void (song() && loadPreview(song()!.id)))}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     openMenu(song(), event.clientX, event.clientY);
