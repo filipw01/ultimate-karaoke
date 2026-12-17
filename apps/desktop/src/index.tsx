@@ -3,7 +3,7 @@ import { App } from "./app";
 import { attempt, say, start } from "./app-state";
 import { startEngineState } from "./creator/engine";
 import { startCreator } from "./creator/state";
-import { startDisplays } from "./displays/state";
+import { startGameLayer } from "./game/state";
 import { startLibrary } from "./library/state";
 import { startNotices } from "./notices";
 import { startSessions } from "./party/sessions";
@@ -30,7 +30,7 @@ async function main() {
   // Other weights of the font are fetched when first used, which would shift the text: fetch them now (spike S5)
   void Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)));
   const all = [
-    startFaults(), startStutter(), startNotices(), startDisplays(), startLibrary(), startParty(), startSessions(), startAudio(), startFailures(), startPlayers(), startSongbook(), startEngineState(), startCreator(),
+    startFaults(), startStutter(), startNotices(), startGameLayer(), startLibrary(), startParty(), startSessions(), startAudio(), startFailures(), startPlayers(), startSongbook(), startEngineState(), startCreator(),
   ];
   await Promise.all(all.map((part) => attempt<unknown>(part)));
   if (info.restored) say("Success", t("backup.restored"), t("backup.restored_detail"));

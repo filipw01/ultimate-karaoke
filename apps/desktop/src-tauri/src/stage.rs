@@ -19,7 +19,7 @@ use uk_store::documents::{Document, PlayersDocument};
 use crate::check::Check;
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
-use crate::displays;
+use crate::game;
 use crate::loading::{Failure, FailuresChanged, resolve};
 use crate::party::{LoadFrom, Party, PartyChanged, Who};
 use crate::player::tell_card;
@@ -44,7 +44,7 @@ impl Desktop {
         };
         send(app, news);
         if is_other {
-            displays::party_acted(app);
+            game::party_acted(app);
         }
         self.tell_the_stage(app);
         self.leave_the_machine_to_the_singers(app);
@@ -54,10 +54,8 @@ impl Desktop {
     /// Who sings, for the stage and the player card.
     fn tell_the_stage(&self, app: &AppHandle) {
         let Ok(sound) = sound(app) else { return };
-        let singers = lock(&self.party)
-            .placed()
-            .into_iter()
-            .map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
+        let singers =
+            lock(&self.party).placed().into_iter().map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
         let singers: Vec<Singer> = singers.collect();
         let mut told = lock(&self.told_singers);
         if *told != singers {

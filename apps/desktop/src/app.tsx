@@ -4,7 +4,7 @@ import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator
 import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
-import { GameLayer } from "./displays/game-layer";
+import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";

@@ -20,7 +20,7 @@ use uk_media::youtube::YouTubeResolver;
 use crate::commands::{Answer, away, told};
 use crate::desktop::{Desktop, lock};
 use crate::youtube::YouTube;
-use crate::{displays, on_news};
+use crate::{game, on_news};
 
 /// Clones are the same sound. It ends with the last one, in the order of the fields.
 #[derive(Clone)]
@@ -80,7 +80,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
         store: desktop.store.clone(),
         send: Box::new({
             let app = app.clone();
-            move |message| displays::send(&app, message)
+            move |message| game::send(&app, message)
         }),
         fetch: fetch_from_engine(),
     };

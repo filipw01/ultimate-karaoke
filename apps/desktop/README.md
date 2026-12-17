@@ -102,7 +102,7 @@ after three minutes (exit code 3).
 | `src-tauri/src/player.rs`, `audio.rs`, `editor_sound.rs` | The player card and the preview; microphones and outputs; the editor's sound |
 | `src-tauri/src/stage.rs`, `loading.rs` | Changes of the party; a song on its way to the stage, and why it failed |
 | `src-tauri/src/songbook.rs`, `history.rs`, `youtube.rs` | The guests' phones; sessions, scores and ratings; yt-dlp |
-| `src-tauri/src/displays/` | The game in the window: its video, notes and scores |
+| `src-tauri/src/game/` | The game in the window: its video, notes and scores |
 | `src-tauri/src/usdb.rs`, `usdb_commands.rs` | USDB over `uk-usdb`: login, sync, song texts on demand |
 | `src-tauri/src/diagnostics.rs`, `src/fault.tsx` | The log's other half: faults of the core and the page ("Something went wrong"), a page that no longer answers, crash reports |
 | `src-tauri/src/mirrors.rs` | Types of the crates as the page gets them |

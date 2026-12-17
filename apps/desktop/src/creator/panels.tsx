@@ -5,7 +5,7 @@ import type { EngineClient, YouTubeVideo } from "@uk/engine-client";
 import { Show, createSignal } from "solid-js";
 import { attempt, say, tip } from "../app-state";
 import { commands } from "../bindings";
-import { videoPreview } from "../displays/video-preview";
+import { videoPreview } from "../game/video-preview";
 import { usdb } from "../party/state";
 import { language, t } from "../texts";
 import { ensureEngine, reasonFor } from "./engine";

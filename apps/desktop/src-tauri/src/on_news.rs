@@ -14,7 +14,7 @@ use uk_core::playback::PlaybackState;
 
 use crate::audio::{AudioChanged, LevelMeters};
 use crate::desktop::{Desktop, lock, send, send_notice};
-use crate::displays;
+use crate::game;
 use crate::history::{sung, tell_sessions};
 use crate::player::{PreviewChanged, preview_card, tell_card};
 use crate::sound::{MusicChanged, Sound, sound};
@@ -70,7 +70,7 @@ pub fn show(app: &AppHandle, event: Event) {
         }
         Event::PlayersChanged => tell(app, News::Players),
         Event::StageChanged => {
-            displays::stage_changed(app);
+            game::stage_changed(app);
             tell(app, News::Stage);
         }
         Event::Sung(sung) => tell(app, News::Sung(sung)),
@@ -81,7 +81,7 @@ pub fn show(app: &AppHandle, event: Event) {
 pub fn playback(app: &AppHandle, event: PlaybackEvent) {
     match event {
         PlaybackEvent::Changed => {
-            displays::song_changed(app);
+            game::song_changed(app);
             tell(app, News::Song);
         }
         PlaybackEvent::PreviewChanged => tell(app, News::Preview),
@@ -127,7 +127,7 @@ fn pass_on(app: &AppHandle, told: Receiver<News>) {
             pass(app, &desktop, &sound, news, &mut state);
         }
         if let Some(until) = picture_until {
-            let is_there = displays::shows_video(app, displays::VideoOf::Preview);
+            let is_there = game::shows_video(app, game::VideoOf::Preview);
             if is_there {
                 send(app, PreviewChanged(preview_card(app, &sound)));
             }

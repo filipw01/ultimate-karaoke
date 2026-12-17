@@ -10,9 +10,9 @@ mod creator;
 mod desktop;
 mod details;
 mod diagnostics;
-mod displays;
 mod editor_sound;
 mod engine;
+mod game;
 mod history;
 mod library_view;
 mod loading;
@@ -178,15 +178,15 @@ fn specta_builder() -> Builder<tauri::Wry> {
             songbook::set_songbook_port,
             youtube::yt_dlp,
             youtube::update_yt_dlp,
-            displays::game_layer,
-            displays::back_to_dj,
-            displays::show_songbook_code,
-            displays::watch_game,
-            displays::stop_watching_game,
-            displays::set_video_hole,
-            displays::video_stats,
-            displays::preview_video,
-            displays::song_drift,
+            game::game_layer,
+            game::back_to_dj,
+            game::show_songbook_code,
+            game::watch_game,
+            game::stop_watching_game,
+            game::set_video_hole,
+            game::video_stats,
+            game::preview_video,
+            game::song_drift,
             history::song_numbers,
             history::sessions,
             history::start_session,
@@ -210,7 +210,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             party::PartyChanged,
             loading::FailuresChanged,
             usdb::UsdbChanged,
-            displays::GameLayerChanged,
+            game::GameLayerChanged,
             audio::AudioChanged,
             player::PlayerCardChanged,
             player::PreviewChanged,
@@ -303,7 +303,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             tauri::async_runtime::spawn_blocking(move || {
                 let id = percent_decoded(request.uri().path().trim_start_matches('/'));
                 responder.respond(match id.as_str() {
-                    "stage/background" => displays::serve_background(&app),
+                    "stage/background" => game::serve_background(&app),
                     id => details::serve_picture(app.state::<Desktop>().song(id), |video| {
                         app.state::<youtube::YouTube>().thumbnail(video)
                     }),
@@ -328,7 +328,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             RunEvent::Exit => {
-                displays::let_go(app);
+                game::let_go(app);
                 songbook::stop(app);
                 sound::stop(app);
                 commands::stop_everything(app);
@@ -369,7 +369,7 @@ fn open(
         .build()?;
     placement::restore(&window, placement.as_ref())?;
     window.show()?;
-    displays::start(app, &window);
+    game::start(app, &window);
     on_news::look_at_all(app);
 
     let app = app.clone();

@@ -3,7 +3,7 @@ import { type EngineClient, EngineError } from "@uk/engine-client";
 import { Show, createEffect, createMemo } from "solid-js";
 import { info, say, setMode } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
-import { videoPreview } from "../displays/video-preview";
+import { videoPreview } from "../game/video-preview";
 import { result } from "../library/state";
 import { noSound } from "../sound/audio";
 import { language, t } from "../texts";

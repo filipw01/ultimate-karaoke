@@ -1465,7 +1465,7 @@ export type Settings = {
 	showBroken: boolean,
 	showBlacklisted: boolean,
 	noteBarStyle: NoteBarStyle,
-	/**  Faint lines behind the notes on the displays. */
+	/**  Faint lines behind the notes. */
 	gridLines: boolean,
 	reduceEffects: boolean,
 };

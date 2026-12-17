@@ -84,7 +84,7 @@ enum Ask {
     End,
 }
 
-pub struct Displays {
+pub struct Game {
     asks: Mutex<Sender<Ask>>,
     layer: Mutex<GameLayer>,
     /// While it shows the game.
@@ -92,7 +92,7 @@ pub struct Displays {
     pictures: Mutex<Pictures>,
 }
 
-impl Displays {
+impl Game {
     fn ask(&self, ask: Ask) {
         // Nobody listens any more while the app closes.
         let _ = lock(&self.asks).send(ask);
@@ -113,7 +113,7 @@ impl Displays {
 /// Once, with the window and the sound there.
 pub fn start(app: &AppHandle, window: &WebviewWindow) {
     let (ask, asked) = channel();
-    app.manage(Displays { asks: Mutex::new(ask), layer: Mutex::default(), page: Mutex::default(), pictures: Mutex::default() });
+    app.manage(Game { asks: Mutex::new(ask), layer: Mutex::default(), page: Mutex::default(), pictures: Mutex::default() });
     pictures::attach(app, window);
     let director = Director {
         app: app.clone(),
@@ -128,16 +128,16 @@ pub fn start(app: &AppHandle, window: &WebviewWindow) {
 
 /// The app ends: on the main thread, before the sound goes.
 pub fn let_go(app: &AppHandle) {
-    if let Some(displays) = app.try_state::<Displays>() {
-        displays.ask(Ask::End);
+    if let Some(game) = app.try_state::<Game>() {
+        game.ask(Ask::End);
         pictures::take_away();
     }
 }
 
 /// The stage's message to the page. It returns at once.
 pub fn send(app: &AppHandle, message: &GameMessage) {
-    if let Some(displays) = app.try_state::<Displays>() {
-        displays.tell(&ToPage::Game(message));
+    if let Some(game) = app.try_state::<Game>() {
+        game.tell(&ToPage::Game(message));
     }
 }
 
@@ -154,30 +154,30 @@ pub fn shows_video(app: &AppHandle, source: VideoOf) -> bool {
 
 /// `StageChanged`.
 pub fn stage_changed(app: &AppHandle) {
-    if let (Some(displays), Ok(sound)) = (app.try_state::<Displays>(), sound(app)) {
+    if let (Some(game), Ok(sound)) = (app.try_state::<Game>(), sound(app)) {
         let stage = sound.show.stage.view();
-        displays.ask(Ask::Stage(stage.state, stage.code_full_screen));
+        game.ask(Ask::Stage(stage.state, stage.code_full_screen));
     }
 }
 
 /// The queue is another one, or a phone did something. The screen stays awake for a while after that.
 pub fn party_acted(app: &AppHandle) {
-    if let Some(displays) = app.try_state::<Displays>() {
-        displays.ask(Ask::PartyActed);
+    if let Some(game) = app.try_state::<Game>() {
+        game.ask(Ask::PartyActed);
     }
 }
 
 /// `PlaybackEvent::Changed`: another song may be on stage, with other pictures.
 pub fn song_changed(app: &AppHandle) {
-    let (Some(displays), Ok(sound)) = (app.try_state::<Displays>(), sound(app)) else { return };
+    let (Some(game), Ok(sound)) = (app.try_state::<Game>(), sound(app)) else { return };
     let song = sound.playback.song();
-    let is_known = lock(&displays.pictures).song_id == song.as_ref().map(|song| song.id.clone());
+    let is_known = lock(&game.pictures).song_id == song.as_ref().map(|song| song.id.clone());
     if is_known {
         return;
     }
     let pictures = song.as_ref().map(Pictures::of).unwrap_or_default();
-    *lock(&displays.pictures) = pictures.clone();
-    displays.tell(&ToPage::Pictures(&pictures));
+    *lock(&game.pictures) = pictures.clone();
+    game.tell(&ToPage::Pictures(&pictures));
 }
 
 /// Answers `picture://localhost/stage/background`. The covers come by the song.
@@ -261,8 +261,8 @@ impl Director {
 
     /// Says to the page what is new.
     fn tell(&self) {
-        let displays = self.app.state::<Displays>();
-        let mut layer = lock(&displays.layer);
+        let game = self.app.state::<Game>();
+        let mut layer = lock(&game.layer);
         let now = GameLayer { is_up: self.rules.is_up(), is_code_full_screen: self.has_code, ..*layer };
         if now != *layer {
             *layer = GameLayer { revision: layer.revision + 1, ..now };
@@ -274,14 +274,14 @@ impl Director {
 // ── Commands ────────────────────────────────────────────────────────────────
 
 #[tauri::command]
-pub fn game_layer(displays: State<Displays>) -> GameLayer {
-    *lock(&displays.layer)
+pub fn game_layer(game: State<Game>) -> GameLayer {
+    *lock(&game.layer)
 }
 
 /// Enough of the scores.
 #[tauri::command]
-pub fn back_to_dj(displays: State<Displays>) {
-    displays.ask(Ask::BackToDj);
+pub fn back_to_dj(game: State<Game>) {
+    game.ask(Ask::BackToDj);
 }
 
 /// The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the
@@ -294,16 +294,16 @@ pub async fn show_songbook_code(app: AppHandle, on: bool) -> Answer<()> {
 
 /// The page shows the game now, also after a reload: from now on it gets everything.
 #[tauri::command]
-pub fn watch_game(displays: State<Displays>, messages: Channel<Untyped>) {
-    *lock(&displays.page) = Some(messages);
-    let pictures = lock(&displays.pictures).clone();
-    displays.tell(&ToPage::Pictures(&pictures));
-    displays.ask(Ask::PageReady);
+pub fn watch_game(game: State<Game>, messages: Channel<Untyped>) {
+    *lock(&game.page) = Some(messages);
+    let pictures = lock(&game.pictures).clone();
+    game.tell(&ToPage::Pictures(&pictures));
+    game.ask(Ask::PageReady);
 }
 
 #[tauri::command]
-pub fn stop_watching_game(displays: State<Displays>) {
-    *lock(&displays.page) = None;
+pub fn stop_watching_game(game: State<Game>) {
+    *lock(&game.page) = None;
 }
 
 /// A place in the window, in its logical pixels.

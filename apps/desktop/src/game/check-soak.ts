@@ -11,7 +11,7 @@ import { changeQuery, openDetails, rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
 import { card, heard, loadPreview } from "../sound/player";
 import { gameReport, scores } from "./check-game";
-import { DISPLAY_FRAMES } from "./game";
+import { GAME_FRAMES } from "./game";
 
 const state = () => card()?.state;
 const clockSec = () => card()?.position?.clockSec ?? 0;
@@ -43,7 +43,7 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   await events.songFailed.listen(({ payload }) => void at(`${payload.title}: ${payload.reasons.join(" ")}`));
   const drawn: unknown[] = [];
   report.drawn = drawn;
-  await listen(DISPLAY_FRAMES, ({ payload }) => void drawn.push(payload));
+  await listen(GAME_FRAMES, ({ payload }) => void drawn.push(payload));
 
   const songs = [...rows()];
   const sung: Sung[] = [];

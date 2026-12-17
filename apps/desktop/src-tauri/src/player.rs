@@ -15,7 +15,7 @@ use uk_core::localization::text;
 
 use crate::commands::{Answer, away, told};
 use crate::desktop::{Desktop, lock, send};
-use crate::displays;
+use crate::game;
 use crate::loading::{FailuresChanged, resolve};
 use crate::mirrors::{LyricsHiding, PlayButton, PlaybackState};
 use crate::sound::{Sound, sound};
@@ -124,7 +124,7 @@ pub fn preview_card(app: &AppHandle, sound: &Sound) -> PreviewCard {
     let preview = sound.playback.preview();
     let PreviewView { is_loading, is_playing, at_core_sec, position_sec, length_sec, .. } = preview.view();
     let song = preview.song().map(|song| PreviewSong { id: song.id, title: song.title, artist: song.artist });
-    let shows_video = song.is_some() && displays::shows_video(app, displays::VideoOf::Preview);
+    let shows_video = song.is_some() && game::shows_video(app, game::VideoOf::Preview);
     PreviewCard { song, is_loading, is_playing, shows_video, at_core_sec, position_sec, length_sec }
 }
 
@@ -137,17 +137,15 @@ pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
     let party = lock(&desktop.party);
     let state = stage.state;
     let duet = party.is_duet_open();
-    let singers = party.placed().into_iter().map(|singer| StageSinger {
-        player_id: singer.player_id,
-        voice: duet.map(|_| singer.voice),
-    });
+    let singers =
+        party.placed().into_iter().map(|singer| StageSinger { player_id: singer.player_id, voice: duet.map(|_| singer.voice) });
     let song = party.on_stage();
     let is_there = song.is_some() && !stage.busy;
     PlayerCard {
         revision,
         state: state.into(),
         busy: stage.busy,
-        shows_video: song.is_some() && displays::shows_video(app, displays::VideoOf::Game),
+        shows_video: song.is_some() && game::shows_video(app, game::VideoOf::Game),
         play_button: state.play_button().into(),
         can_play: is_there && state.play_button_enabled(),
         can_stop: state.can_stop(),

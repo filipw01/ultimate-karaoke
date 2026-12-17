@@ -3,7 +3,7 @@ import { type GamePlayerHost, type GamePlayerView, type PreviewHost, type Previe
 import { Show, createEffect, createMemo, createSignal, flush } from "solid-js";
 import { attempt, hostOf, page } from "../app-state";
 import { type PlayerCard_Serialize as PlayerCard, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
-import { gameVideoBox, previewVideoBox } from "../displays/holes";
+import { gameVideoBox, previewVideoBox } from "../game/holes";
 import { changeMark, markOf } from "../library/state";
 import { pictureOf } from "../library/picture";
 import { ctrl, shift } from "../panels/shortcuts";

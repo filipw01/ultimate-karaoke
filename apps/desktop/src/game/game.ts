@@ -29,7 +29,7 @@ export interface Game {
 
 const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null, background: null };
 /** After each song: how evenly it was drawn (`FrameCounts`). */
-export const DISPLAY_FRAMES = "display-frames";
+export const GAME_FRAMES = "game-frames";
 /** Of the frames drawn last. */
 const REMEMBERED = 1200;
 
@@ -40,7 +40,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
   const painter = createPainter(canvas.getContext("2d")!);
   const screen = createScreen();
   const frames: Game["frames"] = [];
-  const monitor = new FrameMonitor((counts: FrameCounts) => void emit(DISPLAY_FRAMES, counts));
+  const monitor = new FrameMonitor((counts: FrameCounts) => void emit(GAME_FRAMES, counts));
   let pictures = NONE;
   let newest: PicturesMessage | undefined;
   let waits = 0;

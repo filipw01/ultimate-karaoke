@@ -2,14 +2,14 @@
 import type { SongbookHost } from "@uk/dj-panels";
 import { createSignal, flush } from "solid-js";
 import { attempt, hostOf } from "../app-state";
-import { displays } from "../displays/state";
+import { gameLayer } from "../game/state";
 import { type SongbookChanged_Serialize as SongbookChanged, type SongbookSwitch, commands, events } from "../bindings";
 
 const [songbook, setSongbook] = createSignal<SongbookChanged | undefined>(undefined);
 export { songbook };
 
 /** The code fills the window. The core closes it: at the countdown and with the songbook. */
-export const isCodeFullScreen = () => !!displays()?.isCodeFullScreen && !!songbook()?.qr;
+export const isCodeFullScreen = () => !!gameLayer()?.isCodeFullScreen && !!songbook()?.qr;
 export const closeCode = () => void attempt(commands.showSongbookCode(false));
 
 /** Guests can open it now: the sidebar's button is green. */

@@ -12,18 +12,18 @@ import { isCodeFullScreen } from "../sound/songbook";
 import { type TextKey, t } from "../texts";
 import { showGame } from "./game";
 import { openWindowForGame } from "./holes";
-import { displays } from "./state";
+import { gameLayer } from "./state";
 
 const BAR_STAYS_MS = 3000;
 /** Of the sync test's fader and button. */
 const TEST_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", " "];
 
 /** With no song on: it cannot start while one runs. */
-const isSyncTest = () => !displays()?.isUp && !!audio()?.output.syncTestRuns;
+const isSyncTest = () => !gameLayer()?.isUp && !!audio()?.output.syncTestRuns;
 
 export function GameLayer() {
   return (
-    <Show when={displays()?.isUp || isSyncTest()}>
+    <Show when={gameLayer()?.isUp || isSyncTest()}>
       <Game />
     </Show>
   );

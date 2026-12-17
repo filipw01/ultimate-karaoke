@@ -13,7 +13,7 @@ import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
 import { sessions } from "./party/sessions";
 import { card, heard } from "./sound/player";
-import { DISPLAY_FRAMES } from "./sound/stutter";
+import { GAME_FRAMES } from "./sound/stutter";
 import { activePlayers, failures, isSinging, music, party, usdb } from "./party/state";
 import { askForLanguage } from "./panels/first-language";
 import { language } from "./texts";
@@ -467,13 +467,13 @@ async function settingsOfTheDj() {
 async function whenSomethingIsWrong() {
   const hint = () => all(".toast").find((toast) => toast.textContent.includes("stuttered"));
   await changeSettings({ reduceEffects: false });
-  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 12 });
-  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
+  await emit(GAME_FRAMES, { frames: 6000, slow: 12 });
+  await emit(GAME_FRAMES, { frames: 6000, slow: 900 });
   await until("a game that stuttered is told", () => !!hint());
   await picture("13-stutter");
   click([...hint()!.querySelectorAll("button")].find((button) => button.textContent === "Ignore"), "Ignore");
   await until("the hint goes", () => !hint());
-  await emit(DISPLAY_FRAMES, { frames: 6000, slow: 900 });
+  await emit(GAME_FRAMES, { frames: 6000, slow: 900 });
   await sleep(300);
   expect("it is said only once", !hint());
   await changeSettings({ reduceEffects: true });

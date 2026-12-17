@@ -95,7 +95,7 @@ pub struct Settings {
     pub show_broken: bool,
     pub show_blacklisted: bool,
     pub note_bar_style: NoteBarStyle,
-    /// Faint lines behind the notes on the displays.
+    /// Faint lines behind the notes.
     pub grid_lines: bool,
     pub reduce_effects: bool,
 }
