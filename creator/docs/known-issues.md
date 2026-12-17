@@ -8,7 +8,7 @@ Looked at and left as it is:
 
 - **`#BPM` has two decimals.** The session keeps the exact tempo, the `.txt` rounds it (`_fmt_bpm` in
   `services/ultrastar.py`, `save-editor` in `main.py`). At most 0.005 BPM, so about 5 ms after five minutes at 300 BPM.
-  A chart read back has the rounded tempo.
+  A chart read back has the rounded tempo. A library song keeps the tempo its file has until the user changes it.
 - **LRCLIB can answer with another song's lyrics.** A title "BTS - Boy In Luv" (with the artist still in it) got
   "BTS - Danger": what follows a dash is taken for a version label. Nothing compares the lyrics with the singing, and the
   message on the song ("… on LRCLIB") names the song asked for. Which one was found is in the queue item's

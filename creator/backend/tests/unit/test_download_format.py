@@ -148,6 +148,16 @@ def test_a_tilde_never_keeps_a_hyphen():
     assert strip_added_hyphens(": 0 1 60 ~-\nE") == ": 0 1 60 ~\nE"
 
 
+def test_a_tilde_of_another_chart_keeps_the_hyphen_of_its_lyrics():
+    oh = ": 0 1 60 Oh\n: 1 1 60 ~-\n: 2 1 60 oh\nE"
+    assert strip_added_hyphens(oh, keep_tildes=True) == oh
+    assert "~-" not in strip_added_hyphens(OLD_DOWNLOAD, keep_tildes=True)
+
+
+def test_a_word_that_begins_before_the_gap_is_not_joined_to_the_next():
+    assert note_lines(format_for_download("#TITLE:T\n: -2 3 60 See\n: 4 3 60  the\nE\n")) == [": -2 3 0 See ", ": 4 3 0 the"]
+
+
 def test_all_note_types_are_formatted():
     out = format_for_download("#TITLE:T\n: 0 1 60 a\n* 1 1 62 b\nR 2 1 60 c\nF 3 1 60 d\nG 4 1 60 e \nE\n")
     assert note_lines(out) == [": 0 1 0 a", "* 1 1 2 b", "R 2 1 0 c", "F 3 1 0 d", "G 4 1 0 e "]

@@ -58,7 +58,7 @@ _HEADER_ORDER = ['ARTIST', 'TITLE', 'MP3', 'VOCALS', 'INSTRUMENTAL', 'CREATOR', 
                  'YEAR', 'LANGUAGE', 'BPM', 'GAP', 'VIDEO', 'VIDEOGAP', 'START', 'END', 'PREVIEWSTART', 'MEDLEYSTARTBEAT',
                  'MEDLEYENDBEAT', 'RELATIVE', 'ENCODING', 'TAGS', 'COMMENT', 'YOUTUBE', 'P1', 'P2', 'DUETSINGERP1',
                  'DUETSINGERP2']
-_DOWNLOAD_NOTE = re.compile(r'^([:*RFG] \d+ \d+ -?\d+ )(.*)$')
+_DOWNLOAD_NOTE = re.compile(r'^([:*RFG] -?\d+ \d+ -?\d+ )(.*)$')   # a chart may begin before its #GAP
 _SPACES = re.compile(r'[\t  -   　]')
 _INVISIBLE = re.compile(r'[\u0000-\u001f\u007f-\u009f​⁠﻿]')
 
@@ -70,10 +70,11 @@ def clean_syllable(text: str) -> str:
     return re.sub(r' {2,}', ' ', _INVISIBLE.sub('', _SPACES.sub(' ', text)))
 
 
-def strip_added_hyphens(content: str) -> str:
+def strip_added_hyphens(content: str, keep_tildes: bool = False) -> str:
     """Removes the `-` older versions of this app put on mid-word syllables on download ("gon-" + "na "), recognised by
     a chart whose mid-word syllables nearly all have one. A `-` in the lyrics ("three-" + "wheeler ") stays in any other
-    chart, whose mid-word syllables have no ending. `~-` is never right."""
+    chart, whose mid-word syllables have no ending. `~-` is never right in a chart of this app's; with `keep_tildes` one in
+    a chart from elsewhere is the lyrics' own ("Oh" + "~-" + "oh") and stays."""
     lines = content.split('\n')
     notes = [(i, m) for i, m in ((i, _DOWNLOAD_NOTE.match(ln.rstrip('\r'))) for i, ln in enumerate(lines)) if m]
     hyphens = open_ended = 0
@@ -87,9 +88,32 @@ def strip_added_hyphens(content: str) -> str:
     strip_all = hyphens >= 5 and open_ended <= hyphens * 0.5   # at most half: 38 of USDB's 28,868 charts
     for i, m in notes:
         text = m.group(2)
-        if text.endswith('-') and (strip_all or text.rstrip('-').strip() == '~'):
+        if text.endswith('-') and (strip_all or (text.rstrip('-').strip() == '~' and not keep_tildes)):
             lines[i] = lines[i].replace(m.group(0), m.group(1) + text.rstrip('-'))
     return '\n'.join(lines)
+
+
+def to_absolute_beats(content: str) -> str:
+    """A chart whose beats start again at every line (`#RELATIVE:yes`, as old converters wrote it) with beats counted from
+    the start of the song and without the tag; any other chart as it is. Such a chart's line break has the end of the line
+    and the start of the next one, both counted from the start of this one."""
+    if not re.search(r"(?:^|[\r\n])#RELATIVE:[ \t]*yes[ \t]*(?:[\r\n]|$)", content, re.IGNORECASE):
+        return content
+    out, start = [], 0
+    for line in re.split(r"(?<=\n)|(?<=\r)(?!\n)", content):
+        if re.match(r"#RELATIVE:", line, re.IGNORECASE):
+            continue
+        if re.match(r"\s*P\s*\d\s*$", line):   # a duet's second singer begins at 0 again
+            start = 0
+        note = re.match(r"(\s*(?:F:|R:|[:*FRG])\s+)(-?\d+)(\s+\d+\s+-?\d+.*)$", line, re.DOTALL)
+        rest = re.match(r"(\s*-\s*)(-?\d+)(?:\s+(-?\d+))?(\s*)$", line)
+        if note:
+            line = f"{note.group(1)}{int(note.group(2)) + start}{note.group(3)}"
+        elif rest:
+            line = f"{rest.group(1)}{int(rest.group(2)) + start}{rest.group(4)}"
+            start += int(rest.group(3) or 0)
+        out.append(line)
+    return "".join(out)
 
 
 def to_relative_pitches(content: str) -> str:

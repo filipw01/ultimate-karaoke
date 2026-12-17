@@ -10,10 +10,13 @@ from pathlib import Path
 from threading import Event
 
 from services.audio_export import AUDIO_FORMATS, audio_for_export
+from services.library_chart import fingerprint, keep_original, tag_values, update_chart
 from services.lyrics_search import normalize
 from services.song_export import export_file
+from services.song_library import chart_file
 from services.ultrastar import format_for_download
 from services.youtube import VIDEO_HEIGHTS, video_id
+from utils.app_paths import user_data_dir
 
 DEFAULT_SETTINGS = {"folder": "", "video_height": 720, "audio_format": "mp3"}
 
@@ -186,6 +189,51 @@ def write_chart(directory, stem, content, media, include_video):
     return str(path)
 
 
+def library_tags(session, chart, media, include_video):
+    """What a save changes about the files a library chart names: {tag: name, or None to take it out}. A tag whose file is
+    still the one it was opened with, or whose file the app couldn't read, isn't in it and stays."""
+    directory = chart.parent
+    old = tag_values(chart.read_bytes())
+    tags = {}
+    for tag, (key, _) in _MEDIA.items():
+        written = [name for name in ("MP3", "AUDIO") if name in old] if tag == "MP3" else [tag]
+        name = media.get(tag, {}).get("name")
+        if name:
+            current = old.get("AUDIO") or old.get("MP3") if tag == "MP3" else old.get(tag)
+            untagged = not current and library_original(directory, session, key)   # found by its name
+            if not untagged and chart_file(directory, current or "") != chart_file(directory, name):
+                tags.update(dict.fromkeys(written or ["MP3"], name))
+        elif not session.get(key) and (key in session.get("library_media", {})
+                                       or tag in session.get("song_output", {}).get("media", {})):
+            tags.update(dict.fromkeys(written, None))   # it was there and the user removed it
+    if not include_video:
+        return {**tags, "VIDEO": None, "VIDEOGAP": None}
+    if "VIDEO" in media and chart_file(directory, old.get("VIDEO", "")) != chart_file(directory, media["VIDEO"]["name"]):
+        tags["VIDEO"] = media["VIDEO"]["name"]
+    try:
+        old_gap = float(old.get("VIDEOGAP", "").replace(",", ".") or 0)
+    except ValueError:
+        old_gap = 0
+    gap = session.get("video_gap") or 0
+    if gap != old_gap:
+        tags["VIDEOGAP"] = gap or None
+    return tags
+
+
+def write_library_chart(session, chart, content, media, include_video, originals):
+    """Save a library song into its own file (services/library_chart.py)."""
+    chart = Path(chart)
+    before = chart.read_bytes()
+    after = update_chart(before, content, library_tags(session, chart, media, include_video),
+                         session.get("library_removed_tags") or ())
+    if after != before:
+        if fingerprint(before) != session.get("library_written"):
+            keep_original(originals, chart, before)
+        export_file(str(chart), after)
+        session["library_written"] = fingerprint(after)
+    return str(chart)
+
+
 def find_video(youtube, artist, title):
     if not artist or not title:
         raise ValueError("Enter the artist and title or set a video link.")
@@ -239,12 +287,13 @@ def video_spec(session, settings):
 
 
 class SongAutosave:
-    def __init__(self, settings, persist, song_name, youtube, ffmpeg):
+    def __init__(self, settings, persist, song_name, youtube, ffmpeg, originals=None):
         self.settings = settings
         self.persist = persist
         self.song_name = song_name
         self.youtube = youtube
         self.ffmpeg = ffmpeg
+        self.originals = originals or (lambda: user_data_dir() / "library-originals")
         self.jobs = {}
 
     def status(self, session):
@@ -264,7 +313,7 @@ class SongAutosave:
         job["dirty"] = True
         if retry_video:
             job.pop("failed_video", None)
-            job["asked"] = True
+            job["asked"] = job["video_wanted"] = True
         if not job.get("writer"):
             job["writer"] = asyncio.create_task(self._save(session, job))
 
@@ -313,11 +362,15 @@ class SongAutosave:
             media["VIDEO"] = {"name": original}
             job["video_status"] = "Video saved"
         content = session["result"]["ultrastar_content"]
-        # Video timing comes from the current song options, including changes made between chart edits.
-        content = "\n".join(line for line in content.splitlines() if not line.upper().startswith("#VIDEOGAP:"))
-        if "VIDEO" in media and session.get("video_gap"):
-            content = f"#VIDEOGAP:{session['video_gap']}\n" + content
-        output["path"] = await asyncio.to_thread(write_chart, directory, stem, content, media, spec is not None)
+        if library_chart:
+            output["path"] = await asyncio.to_thread(write_library_chart, session, library_chart, content, media,
+                                                     spec is not None, self.originals())
+        else:
+            # Video timing comes from the current song options, including changes made between chart edits.
+            content = "\n".join(line for line in content.splitlines() if not line.upper().startswith("#VIDEOGAP:"))
+            if "VIDEO" in media and session.get("video_gap"):
+                content = f"#VIDEOGAP:{session['video_gap']}\n" + content
+            output["path"] = await asyncio.to_thread(write_chart, directory, stem, content, media, spec is not None)
         output["media"] = {tag: value for tag, value in media.items() if tag != "VIDEO"}
         self.persist(session["id"])
         # Remove obsolete app-owned files only after publishing the new chart.
@@ -337,7 +390,10 @@ class SongAutosave:
         active = job.get("video_job")
         if active and active[0] != spec:
             active[1].set()
-        if spec is not None and "VIDEO" not in media and not active and job.get("failed_video") != spec:
+        # The folder of a library song gets a video only when the user asked for one, here or in an earlier run
+        wanted = (not library_chart or job.get("video_wanted") or session.get("song_video_url") or video
+                  or (spec and spec[1] == "local"))
+        if wanted and spec is not None and "VIDEO" not in media and not active and job.get("failed_video") != spec:
             cancelled = Event()
             job["video_status"] = "Preparing video…"
             job["video_job"] = (spec, cancelled)

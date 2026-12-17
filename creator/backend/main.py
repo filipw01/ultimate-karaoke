@@ -1625,9 +1625,10 @@ def _prepare_chart(txt_content: str) -> tuple:
     """An existing chart (an import, or one from USDB) ready for a session: (content, parsed). Raises a 400 when it
     has no notes."""
     from services.reference_comparison import parse_ultrastar_file
-    from services.ultrastar import strip_added_hyphens, to_midi_pitches
+    from services.ultrastar import strip_added_hyphens, to_absolute_beats, to_midi_pitches
     # One line ending inside the app: a CRLF file written with newline="\r\n" would get \r\r\n, read as blank lines
-    txt_content = strip_added_hyphens(txt_content.replace("\r\n", "\n").replace("\r", "\n"))
+    txt_content = strip_added_hyphens(to_absolute_beats(txt_content.replace("\r\n", "\n").replace("\r", "\n")),
+                                      keep_tildes=True)
     # Relative pitches (USDB: C4 = 0) as MIDI numbers like the app's own charts (C4 = 60)
     txt_content, pitches_shifted = to_midi_pitches(txt_content)
     if pitches_shifted:
@@ -2172,6 +2173,7 @@ def _require_this_app(request: Request) -> None:
         raise HTTPException(status_code=415, detail="JSON expected")
 
 
+from services.library_chart import removed_tags
 from services.song_autosave import SongAutosave, library_state, remember_library_media, read_settings as read_song_settings, write_settings as write_song_settings
 
 
@@ -2180,7 +2182,7 @@ def _song_settings_path():
 
 
 song_autosave = SongAutosave(lambda: read_song_settings(_song_settings_path()), save_session,
-                            _song_base, _youtube, _ffmpeg_path)
+                            _song_base, _youtube, _ffmpeg_path, lambda: os.path.join(_DATA_DIR, "library-originals"))
 
 
 @app.get("/api/song-settings")
@@ -5695,6 +5697,10 @@ async def save_editor_state(session_id: str, request: Request):
     lines.append("E")
     ultrastar_content = carry_tags("\n".join(lines), result.get("ultrastar_content"))
 
+    if session.get("library_chart"):   # the only tags the save takes out of the library's file
+        session["library_removed_tags"] = removed_tags(result.get("ultrastar_content") or "", ultrastar_content,
+                                                       session.get("library_removed_tags") or ())
+
     # Update session result
     result["bpm"] = editor_bpm
     result["gap_ms"] = int(editor_gap)
@@ -6460,15 +6466,17 @@ def _set_header(content: str, key: str, value: str) -> str:
     """Insert or replace a #KEY:value line in Ultrastar .txt content.
 
     Always removes any existing occurrences first to prevent duplicates,
-    then inserts after the last header line in the file.
+    then inserts after the last header line above the notes (a chart may have lines with # below its E).
     """
     new_line = f"#{key}:{value}"
     # Remove all existing occurrences of this key
     content = _remove_header(content, key)
-    # Find the last #... line in the entire file (not just consecutive from top)
+    # Find the last #... line above the end of the song (not just consecutive from top)
     lines = content.split("\n")
     idx = 0
     for i, ln in enumerate(lines):
+        if ln.strip() == "E":
+            break
         if ln.startswith("#"):
             idx = i + 1
     lines.insert(idx, new_line)

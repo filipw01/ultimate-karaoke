@@ -64,7 +64,8 @@ def test_library_chart_autosaves_in_its_existing_song_directory(tmp_path, monkey
         "result": {"ultrastar_content": "#BPM:128\n: 0 2 60 hello\nE\n"},
     }
     writer = SongAutosave(lambda: {"folder": str(library), "audio_format": "mp3", "video_height": 720},
-                          Mock(), lambda song: f"{song['artist']} - {song['title']}", None, lambda: None)
+                          Mock(), lambda song: f"{song['artist']} - {song['title']}", None, lambda: None,
+                          lambda: tmp_path / "originals")
 
     async def save():
         writer.schedule(session)

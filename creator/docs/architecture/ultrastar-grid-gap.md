@@ -66,6 +66,7 @@ syllables end in one, mostly the lyrics' own ("three-" + "wheeler "). The format
 (and `cleanSyllable` in the editor) makes odd spaces plain and removes invisible and control characters. Older versions
 of the app added a `-` to mid-word syllables: `strip_added_hyphens` removes them on import and download, recognised
 by a chart where mid-word syllables without one are at most half as many as those with one (38 of USDB's 28,868 charts).
+A chart from elsewhere keeps a `~-` ("Oh" + "~-" + "oh") when it is opened.
 
 **Where it goes.** Set the Songs folder in Settings. The editor publishes an `Artist - Title/` subfolder for each
 song; the processing queue publishes a song as soon as its chart is generated. The sidecar writes the chart atomically

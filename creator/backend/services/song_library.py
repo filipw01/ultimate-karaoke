@@ -9,7 +9,8 @@ from pathlib import Path, PureWindowsPath
 
 from services.song_tags import parse_tags
 
-AUDIO_TYPES = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac", ".mp4", ".webm"}
+# .us3 is an mp3 under another name (old UltraStar collections)
+AUDIO_TYPES = {".mp3", ".us3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac", ".mp4", ".webm"}
 
 
 def decode_chart(data: bytes) -> str:
@@ -99,12 +100,12 @@ def list_charts(folder: str) -> list:
     return sorted(charts, key=lambda row: (row["artist"].casefold(), row["title"].casefold(), row["chart"]))
 
 
-def _relative_file(directory: Path, name: str, suffixes: set) -> Path | None:
+def _relative_file(directory: Path, name: str, suffixes: set | None) -> Path | None:
     relative = Path(name.replace("\\", "/"))
     if not name or relative.is_absolute() or PureWindowsPath(name).drive or ".." in relative.parts:
         return None
     path = directory / relative
-    if path.suffix.lower() not in suffixes:
+    if suffixes is not None and path.suffix.lower() not in suffixes:
         return None
     # Match the spelling exactly first. Charts from case-insensitive file systems
     # can also refer to SONG.MP3 as song.mp3.
@@ -117,8 +118,13 @@ def _relative_file(directory: Path, name: str, suffixes: set) -> Path | None:
             return None
         path = matches[0]
     resolved = path.resolve()
-    return resolved if (resolved.is_relative_to(directory) and resolved.suffix.lower() in suffixes
-                        and resolved.is_file()) else None
+    return resolved if (resolved.is_relative_to(directory) and resolved.is_file()
+                        and (suffixes is None or resolved.suffix.lower() in suffixes)) else None
+
+
+def chart_file(directory: Path, name: str) -> Path | None:
+    """The file a chart in `directory` means by `name`, of any type; None if it isn't there."""
+    return _relative_file(directory.resolve(), name, None)
 
 
 def library_chart_path(folder: str, chart: str) -> Path:
@@ -139,7 +145,7 @@ def chart_media(path: Path, require_audio: bool = True) -> dict:
     mix = _relative_file(directory, mix_name, AUDIO_TYPES) if mix_name else None
     media = {}
     images = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
-    videos = {".mp4", ".m4v", ".webm", ".mkv", ".avi", ".mov", ".mpg", ".mpeg", ".wmv", ".flv"}
+    videos = {".mp4", ".m4v", ".webm", ".mkv", ".avi", ".divx", ".mov", ".mpg", ".mpeg", ".wmv", ".flv"}
     for key, header, types in (("cover_file", "COVER", images), ("bgimage_file", "BACKGROUND", images),
                                ("video_file", "VIDEO", videos), ("instrumental_audio", "INSTRUMENTAL", AUDIO_TYPES)):
         media[key] = _relative_file(directory, headers.get(header, ""), types)
