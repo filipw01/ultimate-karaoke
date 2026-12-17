@@ -491,6 +491,11 @@ Against the gate table this is the first row for Linux and "not known" for the o
   `<app data>/creator` and its port 8011, so the old Creator app (port 8001, `com.ultrastar.creator`) is never
   touched; its sessions are imported later.
 - **The noise gate works on fixed-size blocks**, a deliberate difference from DJ.
+- **A microphone the sound server holds is opened through it** (found after the spikes): desktop Linux can keep
+  a microphone open for good (Bazzite switches the suspending of idle sources off), and any program may take
+  one. Such a microphone is opened through PipeWire under the same id, automatically, at about 20 ms more delay
+  (measured: 0 drop-outs, channels separate, two receivers at once), and the players' view says so. The list
+  hides no microphone: one that cannot be opened is shown with the reason.
 
 ### Phase 1: Retry from a step (in today's app)
 
@@ -641,6 +646,8 @@ measured against (see [O3](#11-decisions)).
     inside, `ffprobe` is not and should be; yt-dlp and `qjs` are fetched after a yes; `~/.cache/numba` must be
     writable;
   - open: whether Intel Macs get the engine at all; whether macOS lets an engine run that the app downloaded.
+- [ ] Ship a PortAudio built without assertions next to the app, as DJ does: the system's (Fedora's) can end the
+      whole program when a source vanishes. Ship `qjs` (quickjs-ng) and a current yt-dlp, or fetch them after a yes.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
       that points to the new app).
 - [ ] An import of DJ's settings, marks and saved party on first start (built; read back whole from a copy of
