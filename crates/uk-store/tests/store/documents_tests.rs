@@ -35,7 +35,8 @@ fn app() {
         json!({
             "lightTheme": true, "difficulty": "Hard", "lyricsOffsetMs": -20.5, "nowPlayingHidden": true, "hideTooltips": true,
             "noteBarStyle": "Black", "hideGridLines": true, "reduceEffects": true, "nowPlayingX": 10.5, "nowPlayingY": 20.0,
-            "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "disableBackgroundMusic": true,
+            "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "hidePlaysColumn": true, "showRatingsColumn": true,
+            "showLikedColumn": true, "showAccuracyColumn": true, "disableBackgroundMusic": true,
             "showBrokenSongs": true, "hideBlacklistedSongs": true,
             "djWindow": { "x": 1, "y": 2, "width": 3.0, "height": 4.0, "mode": "Normal", "screenX": 0, "screenY": 0 },
             "language": "pl",
@@ -53,6 +54,10 @@ fn app() {
             now_playing_y: Some(20.0),
             visible_columns: Some(vec![LibraryColumn::Artist, LibraryColumn::Bpm]),
             show_tags_column: true,
+            hide_plays_column: true,
+            show_ratings_column: true,
+            show_liked_column: true,
+            show_accuracy_column: true,
             disable_background_music: true,
             show_broken_songs: true,
             hide_blacklisted_songs: true,
@@ -60,6 +65,18 @@ fn app() {
             language: Some("pl".into()),
         },
     );
+}
+
+#[test]
+fn the_columns_ultrastar_dj_may_not_know_are_kept_apart() {
+    use LibraryColumn::{Accuracy, Artist, Bpm, Liked, Plays, Ratings, Tags};
+    let mut app = AppDocument::default();
+    assert_eq!([&LibraryColumn::DEFAULT_VISIBLE[..], &[Plays]].concat(), app.columns(), "Plays shows by default");
+    app.set_columns(&[Accuracy, Liked, Ratings, Tags, Bpm, Artist]);
+    assert_eq!(Some(vec![Artist, Bpm]), app.visible_columns);
+    assert_eq!(vec![Artist, Tags, Bpm, Ratings, Liked, Accuracy], app.columns());
+    app.set_columns(&[]);
+    assert!(app.columns().is_empty());
 }
 
 #[test]

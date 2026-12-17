@@ -10,10 +10,11 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 
 use serde_json::Value;
-use uk_core::songs::{Song, SongRepository};
+use uk_core::history::SingingHistoryStore;
+use uk_core::songs::{Song, SongRatingStore, SongRepository};
 use uk_store::{
-    JsonSettingsStore, Library, LibraryTiming, SqliteLoadFailureStore, SqliteSongRepository, SqliteUsdbCatalog,
-    import_ultrastar_dj,
+    JsonSettingsStore, Library, LibraryTiming, SqliteLoadFailureStore, SqliteSingingHistoryStore, SqliteSongRatingStore,
+    SqliteSongRepository, SqliteUsdbCatalog, import_ultrastar_dj, import_ultrastar_dj_history,
 };
 
 use crate::{open, temp_dir};
@@ -131,6 +132,32 @@ fn the_library_is_upgraded_and_a_scan_finds_what_dj_found() {
         }
     }
     println!("{} songs compared, {differences} read differently", scanned.len());
+}
+
+/// Into a new library, as on a first start.
+#[test]
+fn the_history_and_the_ratings_arrive() {
+    let Some(data) = dj_data() else { return };
+    let dir = temp_dir();
+    let database = open(&dir.path().join("library.db"));
+
+    let imported = import_ultrastar_dj_history(&data, &database).unwrap();
+
+    let history = SqliteSingingHistoryStore::new(database.clone());
+    let (sessions, performances) = (history.sessions().unwrap(), history.performances().unwrap());
+    let ratings = SqliteSongRatingStore::new(database).all().unwrap();
+    println!("{imported:?}");
+    for p in &performances {
+        let singers: Vec<_> = p.singers.iter().map(|s| (s.player_id, s.share(), s.took_part())).collect();
+        println!("{} session {:?}, {:.0} of {:.0} s: {singers:?}", p.started_at_utc, p.session_id, p.sung_sec, p.length_sec);
+    }
+    let copy = dir.path().join("dj.db");
+    fs::copy(data.join("library.db"), &copy).unwrap();
+    let there = rows(&copy).1;
+    let singers = performances.iter().map(|p| p.singers.len()).sum();
+    let found = [sessions.len(), performances.len(), singers, ratings.len()];
+    let tables = ["singing_sessions", "performances", "performance_singers", "song_ratings"];
+    assert_eq!(tables.map(|table| there.get(table).copied().unwrap_or(0)), found.map(|count| count as i64));
 }
 
 fn by_id(songs: &[Song]) -> BTreeMap<String, Song> {

@@ -5,6 +5,7 @@
 mod app_paths_tests;
 mod chart_file_tests;
 mod database_tests;
+mod dj_history_import_tests;
 mod dj_import_tests;
 mod documents_tests;
 mod folder_scanner_tests;
@@ -15,6 +16,8 @@ mod real_library_tests;
 mod settings_backup_tests;
 mod sidecar_locator_tests;
 mod sqlite_load_failure_store_tests;
+mod sqlite_singing_history_store_tests;
+mod sqlite_song_rating_store_tests;
 mod sqlite_song_repository_tests;
 mod sqlite_usdb_catalog_tests;
 

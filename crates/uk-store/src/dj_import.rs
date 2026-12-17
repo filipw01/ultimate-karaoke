@@ -26,8 +26,9 @@ pub struct DjImport {
 
 /// Copies Ultrastar DJ's settings documents into `settings_folder`, before the app loads its own. Documents that are
 /// already there stay, and nothing in `dj_data_folder` ([`AppPaths::ultrastar_dj`](crate::AppPaths::ultrastar_dj)) is
-/// changed. The library database is not taken over: [`Library`](crate::Library) scans folders it knows no songs of, and
-/// the USDB catalog is synced again.
+/// changed. Of the library database only the history and the ratings are worth it, once there is one here:
+/// [`import_ultrastar_dj_history`](crate::import_ultrastar_dj_history). [`Library`](crate::Library) scans folders it knows
+/// no songs of, and the USDB catalog is synced again.
 pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Result<DjImport, StoreError> {
     let from = dj_data_folder.join("settings");
     let mut import = DjImport::default();

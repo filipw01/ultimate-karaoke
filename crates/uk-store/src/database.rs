@@ -4,12 +4,15 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use rusqlite::{Connection, ErrorCode, Transaction};
+use chrono::{DateTime, SecondsFormat, Utc};
+use rusqlite::types::Type;
+use rusqlite::{Connection, ErrorCode, Row, Transaction};
 use uk_core::songs::StoreError;
 
-/// `library.db`: the song headers, the USDB song list and the songs that failed to load. Everything in it can be built
-/// again (by a scan and a USDB sync), except for the failures. One connection, shared by the stores.
+/// `library.db`: the song headers and the USDB song list, which a scan and a sync can build again, and what cannot be had
+/// again: the score history, the guests' ratings and the songs that failed to load. One connection, shared by the stores.
 pub struct Database {
+    path: PathBuf,
     connection: Mutex<Connection>,
     needs_rescan: bool,
 }
@@ -87,6 +90,48 @@ const OTHER_TABLES: &str = "
         usdb_mtime INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ix_usdb_mtime ON usdb_catalog(usdb_mtime);
+    CREATE TABLE IF NOT EXISTS song_ratings (
+        song_id TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        liked INTEGER,
+        accuracy INTEGER,
+        at_utc TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        title TEXT NOT NULL,
+        PRIMARY KEY (song_id, client_id)
+    );
+    CREATE TABLE IF NOT EXISTS singing_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT,
+        started_utc TEXT NOT NULL,
+        ended_utc TEXT
+    );
+    CREATE TABLE IF NOT EXISTS performances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id INTEGER,
+        song_id TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        title TEXT NOT NULL,
+        started_utc TEXT NOT NULL,
+        sung_sec REAL NOT NULL,
+        length_sec REAL NOT NULL,
+        finished INTEGER NOT NULL,
+        difficulty TEXT,
+        speed REAL NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ix_performances_session ON performances(session_id);
+    CREATE TABLE IF NOT EXISTS performance_singers (
+        performance_id INTEGER NOT NULL,
+        player_id INTEGER NOT NULL,
+        name TEXT,
+        voice INTEGER NOT NULL,
+        score INTEGER NOT NULL,
+        max_score INTEGER NOT NULL,
+        possible_score INTEGER NOT NULL,
+        difficulty TEXT,
+        sang INTEGER,
+        PRIMARY KEY (performance_id, player_id)
+    );
 ";
 
 impl Database {
@@ -110,12 +155,16 @@ impl Database {
         let upgrade = connection.transaction()?;
         let needs_rescan = create_or_upgrade(&upgrade)?;
         upgrade.commit()?;
-        Ok(Self { connection: Mutex::new(connection), needs_rescan })
+        Ok(Self { path: path.to_owned(), connection: Mutex::new(connection), needs_rescan })
     }
 
     /// Upgraded just now: the new columns are only filled by scanning the files again.
     pub fn needs_rescan(&self) -> bool {
         self.needs_rescan
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
     }
 
     pub(crate) fn connection(&self) -> MutexGuard<'_, Connection> {
@@ -157,9 +206,34 @@ fn create_or_upgrade(database: &Transaction) -> Result<bool, StoreError> {
     }
 
     database.execute_batch(OTHER_TABLES)?;
+    // Ultrastar DJ added it later, without a new version.
+    if !has_column(database, "main", "performance_singers", "sang")? {
+        database.execute_batch("ALTER TABLE performance_singers ADD COLUMN sang INTEGER")?;
+    }
+
     if version < SCHEMA_VERSION {
         database.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
 
     Ok(version != 0 && version < SCHEMA_VERSION)
+}
+
+/// False also without the table.
+pub(crate) fn has_column(database: &Connection, schema: &str, table: &str, column: &str) -> rusqlite::Result<bool> {
+    let sql = "SELECT count(*) > 0 FROM pragma_table_info(?1, ?2) WHERE name = ?3";
+    database.query_row(sql, (table, schema, column), |row| row.get(0))
+}
+
+/// Times are ISO 8601 texts, as Ultrastar DJ writes them.
+pub(crate) fn utc_text(at: DateTime<Utc>) -> String {
+    at.to_rfc3339_opts(SecondsFormat::AutoSi, true)
+}
+
+pub(crate) fn read_utc(row: &Row, column: usize) -> rusqlite::Result<DateTime<Utc>> {
+    parse_utc(&row.get::<_, String>(column)?, column)
+}
+
+pub(crate) fn parse_utc(text: &str, column: usize) -> rusqlite::Result<DateTime<Utc>> {
+    let at = DateTime::parse_from_rfc3339(text);
+    at.map(|at| at.to_utc()).map_err(|e| rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(e)))
 }

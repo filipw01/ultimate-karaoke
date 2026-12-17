@@ -45,11 +45,16 @@ pub struct AppDocument {
     pub now_playing_x: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub now_playing_y: Option<f64>,
-    /// `None`: [`LibraryColumn::DEFAULT_VISIBLE`]. Never contains `Tags`.
+    /// `None`: [`LibraryColumn::DEFAULT_VISIBLE`]. Read and write it with [`columns`](Self::columns).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visible_columns: Option<Vec<LibraryColumn>>,
     /// The Tags column, apart from the others: Ultrastar DJ versions that do not know the name would reset all settings.
     pub show_tags_column: bool,
+    /// Plays, Ratings, Liked and Accuracy are apart too, for the same reason: see [`columns`](Self::columns).
+    pub hide_plays_column: bool,
+    pub show_ratings_column: bool,
+    pub show_liked_column: bool,
+    pub show_accuracy_column: bool,
     pub disable_background_music: bool,
     pub show_broken_songs: bool,
     pub hide_blacklisted_songs: bool,
@@ -75,6 +80,10 @@ impl Default for AppDocument {
             now_playing_y: None,
             visible_columns: None,
             show_tags_column: false,
+            hide_plays_column: false,
+            show_ratings_column: false,
+            show_liked_column: false,
+            show_accuracy_column: false,
             disable_background_music: false,
             show_broken_songs: false,
             hide_blacklisted_songs: false,
@@ -101,6 +110,31 @@ impl Document for AppDocument {
 }
 
 impl AppDocument {
+    /// The library's columns, the ones kept apart included, in [`LibraryColumn::ALL`]'s order.
+    pub fn columns(&self) -> Vec<LibraryColumn> {
+        let listed = self.visible_columns.as_deref().unwrap_or(&LibraryColumn::DEFAULT_VISIBLE);
+        let shown = |column: &LibraryColumn| match column {
+            LibraryColumn::Tags => self.show_tags_column,
+            LibraryColumn::Plays => !self.hide_plays_column,
+            LibraryColumn::Ratings => self.show_ratings_column,
+            LibraryColumn::Liked => self.show_liked_column,
+            LibraryColumn::Accuracy => self.show_accuracy_column,
+            listable => listed.contains(listable),
+        };
+        LibraryColumn::ALL.into_iter().filter(shown).collect()
+    }
+
+    pub fn set_columns(&mut self, columns: &[LibraryColumn]) {
+        let shown = |column| columns.contains(&column);
+        self.show_tags_column = shown(LibraryColumn::Tags);
+        self.hide_plays_column = !shown(LibraryColumn::Plays);
+        self.show_ratings_column = shown(LibraryColumn::Ratings);
+        self.show_liked_column = shown(LibraryColumn::Liked);
+        self.show_accuracy_column = shown(LibraryColumn::Accuracy);
+        let listed = LibraryColumn::ALL.into_iter().filter(|c| !c.is_kept_apart() && shown(*c));
+        self.visible_columns = Some(listed.collect());
+    }
+
     /// What the singers' screens need of it.
     pub fn screen_settings(&self) -> ScreenSettings {
         ScreenSettings {
@@ -125,11 +159,42 @@ pub enum LibraryColumn {
     Rating,
     Source,
     Media,
+    /// How often it was sung.
+    Plays,
+    /// How many guests rated it.
+    Ratings,
+    /// Their stars for the song.
+    Liked,
+    /// Their stars for how well its notes and timing fit.
+    Accuracy,
 }
 
 impl LibraryColumn {
+    pub const ALL: [Self; 15] = [
+        Self::Artist,
+        Self::Year,
+        Self::Language,
+        Self::Genre,
+        Self::Tags,
+        Self::Edition,
+        Self::Creator,
+        Self::Bpm,
+        Self::Rating,
+        Self::Source,
+        Self::Media,
+        Self::Plays,
+        Self::Ratings,
+        Self::Liked,
+        Self::Accuracy,
+    ];
+
     pub const DEFAULT_VISIBLE: [Self; 7] =
         [Self::Artist, Self::Year, Self::Language, Self::Genre, Self::Rating, Self::Source, Self::Media];
+
+    /// Never in [`AppDocument::visible_columns`]: an Ultrastar DJ that does not know the name would reset all settings.
+    fn is_kept_apart(self) -> bool {
+        matches!(self, Self::Tags | Self::Plays | Self::Ratings | Self::Liked | Self::Accuracy)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
