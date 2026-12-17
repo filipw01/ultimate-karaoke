@@ -79,6 +79,8 @@ Bazzite (Fedora 45, immutable), Wayland (KDE), 16 cores, 30 GB RAM.
   (it is the only place an HTTPS client is made); only the app wires them together. The app is two parts: `crates/uk-app` (orchestration
   without Tauri, so it can be tested without a window; it may depend on every `uk-*` crate) and
   `apps/desktop/src-tauri` (windows, commands and events around it).
+- **Two languages: English and Polish.** Every text the user sees goes through a key and exists in both; no
+  other language files are kept (owner, 2026-12-17).
 - Few dependencies in the interface; exact versions pinned. Solid 2.0 is new: check a library supports it before
   adding it.
 - Tests for new behaviour, and they pass before you report. Say plainly what you could not test (other operating

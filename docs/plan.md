@@ -231,7 +231,7 @@ ultimate_karaoke/
 ├── creator/                      ← the whole Creator Tool repository as a git subtree (upstream stays
 │                                   mergeable). `creator/backend/` is the engine; its Svelte frontend
 │                                   is the bridge until Phase 4 and is deleted then
-├── languages/                    the 13 JSON files, shared by the app and the phone pages
+├── languages/                    English and Polish (D14), shared by the app and the phone pages
 └── docs/
 ```
 
@@ -272,8 +272,8 @@ window) and `apps/desktop/src-tauri` (windows, commands and events around it).
   the view measures the offset between the core's time and `performance.now()` once and extrapolates between
   messages. Display time is the clock minus the output latency, as in DJ's `LatencyModel`.
 - **Design tokens** from DJ's `Tokens.axaml` become CSS variables; dark and light themes as today.
-- **Texts**: the 13 language files are used as they are (flat JSON, English fallback, `⟦key⟧` for a missing key).
-  The Creator and editor texts are added to all 13, as DJ's rule demands.
+- **Texts**: English and Polish (D14), in DJ's format (flat JSON, English fallback, `⟦key⟧` for a missing key).
+  Every text exists in both; the Creator's and the editor's texts are added to both.
 - **Drawing the game**: one `game` module draws note lanes, sung fill, lyrics, progress and the score screen on a
   canvas. It is used by the display windows, the single-screen layer in the main window, and the editor's test
   singing.
@@ -396,7 +396,7 @@ weeks, **XL** months. The two XL items are the editor and the DJ port.
 | 3 | Creator mode: add songs, queue, needs attention, fix and retry. Replaces the Creator's home screen | M | new app |
 | 4 | The editor, opened from the library. Replaces the Svelte app | XL | new app |
 | 5 | Singing: players, mics, displays, game, scores, queue. Test singing from the editor | XL | new app |
-| 6 | Everything else DJ does: USDB, songbook, DJ mic, calibration, modes, updates, 13 languages | L | new app |
+| 6 | Everything else DJ does: USDB, songbook, DJ mic, calibration, modes, updates, English and Polish | L | new app |
 | 7 | One installer, migration, the old apps retired | M | new app |
 
 Phases 0 and 1 are independent of the stack decision. Phase 1 can run while the spikes of Phase 0 are built.
@@ -536,7 +536,7 @@ stems and pitch are reused (visible in the step list and in the time it takes).
 - [ ] `uk-core`: song model, parser, beat maths, search, facets, validator, **with their tests ported first**.
 - [ ] `uk-store`: SQLite schema, scanner, watcher, settings documents; import of DJ's settings.
 - [ ] Typed bridge; the clock and meter channels.
-- [ ] Interface: main window, design tokens, themes, language lookup with the 13 files, the song table with
+- [ ] Interface: main window, design tokens, themes, language lookup with the two language files, the song table with
       virtual scrolling, search, filters with counts, column layout, details popup, marks.
 - [ ] `uk-media`: the libmpv wrapper and the **preview player** on its own output device, local files and
       YouTube (one lookup per song), with the video layer from S1. This is the first production use of the media
@@ -616,7 +616,7 @@ songs, with DJ's sync test and calibration giving the same values as the Avaloni
 USDB (login, catalog sync, texts on demand and offline), the songbook with requests, PIN, public link and QR
 code, the DJ phone page, DJ mic, background music, playback modes, practice speed, duet singer choice, output
 and screen hot-plug behaviour, song marks and backup, yt-dlp update, logs and diagnostics, keyboard shortcuts,
-all texts in 13 languages, the update dialog with "What's new".
+all texts in both languages, the update dialog with "What's new".
 
 The parity list is DJ's feature inventory (`docs/00-vision.md`) plus its roadmap up to the commit the port is
 measured against (see [O3](#11-decisions)).
@@ -645,7 +645,8 @@ measured against (see [O3](#11-decisions)).
     so by its files it needs glibc 2.28; a start on an old system (Ubuntu 20.04) is not tried. ffmpeg is
     inside, `ffprobe` is not and should be; yt-dlp and `qjs` are fetched after a yes; `~/.cache/numba` must be
     writable;
-  - open: whether Intel Macs get the engine at all; whether macOS lets an engine run that the app downloaded.
+  - Apple Silicon only on macOS (D15). Open: whether macOS lets an engine run that the app downloaded. The
+    start on an old Linux system is not tested: the owner tests on this system only.
 - [ ] Ship a PortAudio built without assertions next to the app, as DJ does: the system's (Fedora's) can end the
       whole program when a source vanishes. Ship `qjs` (quickjs-ng) and a current yt-dlp, or fetch them after a yes.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
@@ -662,7 +663,7 @@ measured against (see [O3](#11-decisions)).
 |---|---|---|
 | `backend/` (services, models, eval, tests) | `frontend/src/lib/*` → `packages/chart` (TypeScript) | Svelte components → Solid |
 | The chart format rules ([grid and GAP](../creator/docs/architecture/ultrastar-grid-gap.md), [recalculation](../creator/docs/architecture/recalculation.md)) | `api.js` → `packages/engine-client` | The editor component → model + canvas view |
-| DJ's phone pages (`songbook.html`, `songbook-dj.html`) | DJ's 13 language files + new keys | C# `Core`, `Media`, `Audio`, `Infrastructure`, `App/Services` → Rust |
+| DJ's phone pages (`songbook.html`, `songbook-dj.html`) | DJ's English and Polish files + new keys | C# `Core`, `Media`, `Audio`, `Infrastructure`, `App/Services` → Rust |
 | DJ's SQLite schema and settings documents | DJ's design tokens → CSS variables | XAML views and view models → Solid |
 | The song folder layout and `#TAGS` | DJ's tests → Rust tests | Editor audio (WebAudio → native mixer) |
 | yt-dlp, ffmpeg, cloudflared sidecars | The release workflows | Sing-along and recording (`getUserMedia` → native) |
@@ -701,7 +702,7 @@ measured against (see [O3](#11-decisions)).
 
 | # | Decision |
 |---|---|
-| D1 | One app: Tauri 2 + SolidJS 2 + Rust core + the Python engine. The Phase 0 spikes pass on Linux; Windows and macOS are not run. Proposed as a go in [decision 0005](decisions/0005-one-app-on-tauri.md), which waits for the owner |
+| D1 | One app: Tauri 2 + SolidJS 2 + Rust core + the Python engine. **Go on Linux** (owner, 2026-12-17, [decision 0005](decisions/0005-one-app-on-tauri.md)). Windows and macOS are tested by the owner once everything works on Linux |
 | D2 | The Python engine stays for good; no port of the pipeline to Rust or C# ([ADR 0001](../creator/docs/decisions/0001-keep-python-sidecar.md) continues) |
 | D3 | "No media in the web view" replaces "no WebView" |
 | D4 | The Python queue is the only scheduler; the default path is automatic; retries are per step |
@@ -712,7 +713,13 @@ measured against (see [O3](#11-decisions)).
 | D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
 | D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
-| D11 | The port follows Ultrastar DJ's branch at `ff2053f`, not `main` at `da8a41b`. **Provisional** (overseer, 2026-12-17) until the owner answers O3. Reasons: it is the owner's newest work, and the owner's real DJ data already holds a singing session and a song rating made with it, which `da8a41b` cannot read. Ported feature by feature in the [order of the port status](port-status.md#what-da8a41bff2053f-would-bring), each in commits that can be reverted |
+| D11 | The port follows Ultrastar DJ's newest local state, the branch at `ff2053f` (owner, 2026-12-17: "the latest local changes on this machine"; checked: it is the newest commit in any local branch or worktree, and its worktree is clean). Ported feature by feature in the [order of the port status](port-status.md#what-da8a41bff2053f-would-bring) |
+| D12 | **The songbook** on a new install: starts with the app, local network only (the public link is off until the DJ switches it on), PIN off (owner, 2026-12-17). Different from DJ, whose default is not started, public link on |
+| D13 | **No app-wide difficulty.** Each player has their own, with a default on the player (owner, 2026-12-17), as DJ at `ff2053f` |
+| D14 | **Two languages: English and Polish** (owner, 2026-12-17). DJ's other eleven and its translation editor are not carried over; every text exists in both |
+| D15 | The engine on macOS is built for Apple Silicon only (owner, 2026-12-17) |
+| D16 | The DJ search fault with accented letters is fixed here only; the Ultrastar DJ repository is not changed (owner, 2026-12-17) |
+| D17 | Whisper's long lyric lines stay as the engine makes them; the passage length remains an optional per-song setting (owner, 2026-12-17) |
 
 ### Open (none blocks Phase 0 or Phase 1)
 
@@ -720,7 +727,7 @@ measured against (see [O3](#11-decisions)).
 |---|---|---|
 | O1 | How the new repository relates to the upstream projects (both sources are forks of `retotito`'s) | Talk to upstream once the gate has passed, with the spike results in hand |
 | O2 | Game view drawn by the web view over native video (this plan) or fully native (the sketch in the thread) | This plan's version, decided by S1 and S5 |
-| O3 | Which DJ state the port is measured against. Ported: `main` at `da8a41b` with its uncommitted changes. The branch `bb/combined-test-copy-of-sprints-40-47` (`ff2053f`) is 21 commits and about 14,800 lines ahead ([what it would bring](port-status.md#what-da8a41bff2053f-would-bring)) | `ff2053f`, ported feature by feature in the order of that table. **Waits for the owner** |
+| O3 | Decided: see D11 |
 | O4 | Is showing the model licences enough when the creating part ships next to an app used commercially? | Ask upstream, who chose the models; keep the engine optional either way |
 
 ## 12. First steps

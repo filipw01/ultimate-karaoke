@@ -1,6 +1,6 @@
 # 0005: One app on Tauri, after the Phase 0 spikes
 
-> **Status:** Proposed (waits for the owner) · **Date:** 2026-12-17
+> **Status:** Accepted (owner, 2026-12-17) · **Date:** 2026-12-17
 
 ## Context
 
@@ -26,8 +26,8 @@ All six spikes pass on the owner's machine (Fedora 45, KDE, Wayland). The number
 
 **Go on Linux.** The app is built as planned, Linux first, with the layers and libraries the spikes chose.
 
-**Windows and macOS stay open.** They are tested as soon as a machine is available, before any work that exists
-only for them. What to build and run there first, in four steps, and which result means go, fallback or no-go, is
+**Windows and macOS stay open.** The owner has both and tests them once everything works on Linux, before any
+work that exists only for them. What to build and run there first, in four steps, and which result means go, fallback or no-go, is
 written in [uk-video-layer's README](../../crates/uk-video-layer/README.md#what-to-build-and-run-first). Three
 outcomes are prepared:
 
