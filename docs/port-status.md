@@ -19,7 +19,7 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 
 ## In short
 
-As of `ad764a3`. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
+As of `a091697`. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
 owner has not checked it by eye and ear yet.
 
 | DJ's project | C# lines | State |
@@ -32,15 +32,10 @@ owner has not checked it by eye and ear yet.
 | `App/ViewModels`, `Views`, `Controls` | 9,200 + XAML | ✔ on Linux: main window, library, details, all eight panels, Game Player, preview, queue and requests, the singers' screens, sessions with charts. Open: [the list of screens](#screens-dialogs-menus-and-keys) |
 
 **What is open** — the list to hand out. Nobody has any of it unless the last column says so. What single screens lack, in both
-old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), all of it for Linux now but the two for macOS.
+old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), with who works on it.
 
 | What | From | Where it can be done | Needs |
 |---|---|---|---|
-| Wiring of the log: limits, faults, memory, freezes, crash reports | `App.axaml.cs`, `MemoryLog.cs`, `UiHangLog.cs` | **Linux, now** | **app**. Built and tested in `uk-app` `diagnostics/`; [what to call](../crates/uk-app/README.md#the-log-and-when-something-goes-wrong) |
-| A soak test | `SoakTest.cs` | **Linux, now** | **media** has it, in the app's `--check` |
-| A song's YouTube video, previewed in the editor | The Creator Tool, not DJ | **Linux, now** | **app** wires it. The editor has it (`2a8d955`, `ui/video-preview.tsx`) |
-| The difficulty in Settings | DJ removed it with `fcb6fd1` | **Linux, now** | A decision: here it still counts for players who have none of their own |
-| The owner's tool for the 13 languages | `TranslationEditor.cs` | **Linux, now** | First ask whether it is still wanted |
 | Package for Linux: the app, PortAudio without assertions, libmpv, ffmpeg, cloudflared, yt-dlp, `qjs` | DJ's releases | **Linux, now** | Phase 7. `bundle` is off in `tauri.conf.json`; the engine's own package is built |
 | Updates of the app | `UpdateService.cs` | Linux, now, against a server of our own; for real **each system** | Phase 7: signing keys and a place for releases, which are the owner's to decide |
 | Video under the page | `VideoSurface`, `BeamerWindow` | **Windows, macOS** | `VideoLayer::attach` returns an error there, so songs play without a picture. [What to build and run first](../crates/uk-video-layer/README.md#what-to-build-and-run-first) |
@@ -50,7 +45,11 @@ old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), all of i
 | The evening with real things: receivers that drop out, two dongles of one model, calibration and delay, two projectors, the sound of the monitor and of `pipewire` on a sound card | – | **Linux, with hardware**, and the owner's eyes and ears | Nothing to build first |
 | Real phones (Safari, Chrome) on the Wi-Fi and through a real public link | `songbook.html`, `songbook-dj.html` | **Linux, with phones** | Tested with made-up phones and a stand-in for `cloudflared` only |
 
-## Which state of Ultrastar DJ is the reference (open question O3)
+## Which state of Ultrastar DJ is the reference
+
+**Decided (O3, the plan's D11; owner, 2026-12-17):** Ultrastar DJ at **`ff2053f`**, the branch
+`bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`. All of it is followed, but for what the owner decided otherwise: two
+languages (D14) and how the songbook begins (D12). How it came to that:
 
 **Read from:** the checkout `~/Projekty/Ultrastar-DJ` on 2026-12-16, `main` at **`da8a41b`**, *with* its uncommitted
 changes. They are one piece of work: background music between songs, and whole songs on the guests' phones in place of the
@@ -62,19 +61,15 @@ YouTube link.
 | `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f` |
 | `Infrastructure/Songbook/SongbookServer.cs`, `ISongbookBackend.cs`, `PhoneAudioSource.cs` (new) and its tests | ✔ with the changes |
 | `App/Services/SongbookService.cs` | ✔ with the changes |
-| `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ in the settings document; the phones' switch works, the DJ's is missing |
-| The 13 language files (4 texts new, 3 gone) | ✔ with the changes; none of DJ's texts is missing |
+| `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ with both switches, the phones' and the DJ's |
+| The 13 language files (4 texts new, 3 gone) | ✔ English and Polish, with the changes; the other eleven are not carried over (owner, D14) |
 | `Media/MediaChannel.cs` (the third channel) | ✔ in `uk-media` |
-| `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ✔ `uk-app` `outputs.rs`, `playback/music.rs`, but the switch in the DJ's window |
+| `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ✔ `uk-app` `outputs.rs`, `playback/music.rs` |
 
-**Not ported, and much more than that:** DJ has finished work on another branch that is not on `main`:
+**Much more than that:** DJ has finished work on another branch that is not on `main`:
 `bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`, at **`ff2053f`** (2026-12-16, all committed), 21 commits and
 +14,800 lines ahead of `da8a41b`. Its background music is the same work as the uncommitted changes above, later and on top
-of the rest. The owner has to say which one counts. What the second would mean is below.
-
-**Provisional decision (the plan's D11, 2026-12-17):** the port follows `ff2053f`, all of it, feature by feature in the order
-below. What is marked **ported** is in the crates, each feature in commits of its own; if the owner chooses `da8a41b`, they are
-reverted.
+of the rest. What it brings is below; what is marked **ported** is in the crates, each feature in commits of its own.
 
 ### What `da8a41b..ff2053f` would bring
 
@@ -225,9 +220,9 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 
 | C# | Here | State |
 |---|---|---|
-| `AppSettingsService.cs` | `uk-store/documents.rs`, app `desktop.rs` | ✔ The difficulty for everybody is still there, which DJ has no more |
+| `AppSettingsService.cs` | `uk-store/documents.rs`, app `desktop.rs` | ✔ No difficulty for everybody (D13): `uk-store` gives a saved one to the players who have none |
 | `AudioInputService.cs` | `uk-audio/mics/device_watch.rs`, `uk-app/desk.rs` | ✔ |
-| `BackgroundMusicService.cs` | `uk-app/playback/music.rs` | ✔ Open: the switch in the DJ's window |
+| `BackgroundMusicService.cs` | `uk-app/playback/music.rs` | ✔ with the switch in the DJ's window |
 | `ConnectivityService.cs` | App `usdb.rs` | ✔ app. One address is asked; DJ also listens to the system's network events |
 | `DisplayService.cs`, `IDisplayService.cs` | App `displays/` (`windows.rs`, `rules.rs`), over `uk-core`'s rules | ✔ with single-screen mode. Windows and macOS: never run |
 | `DjMicService.cs` | `uk-app/desk/dj_mic.rs` | ✔ |
@@ -258,13 +253,13 @@ Here nothing is ported line by line: the pages are new (Solid), DJ says what the
 
 | Screen | C# | Here | State |
 |---|---|---|---|
-| Main window: panels, keys, modes | `DjWindowViewModel`, `DjWindow`, `ShortcutList`, `Localization/Shortcuts`, `WindowMemory`, `SidebarPanelConverters` | Page `app.tsx`, `shortcuts.ts`, `panels/shortcuts.tsx`, `displays/game-layer.tsx`; app `placement.rs` | ◐ app. Open: the switch for the background music |
+| Main window: panels, keys, modes | `DjWindowViewModel`, `DjWindow`, `ShortcutList`, `Localization/Shortcuts`, `WindowMemory`, `SidebarPanelConverters` | Page `app.tsx`, `shortcuts.ts`, `panels/shortcuts.tsx`, `displays/game-layer.tsx`; app `placement.rs` | ✔ app |
 | Library table, search, filters | `LibraryViewModel`, `LibraryView`, `FacetConverters`, `Library/LibraryColumn`, `LibraryTableLayout` | Page `library/`; app `library_view.rs` | ✔ app |
 | Song details | `SongDetailsViewModel`, `SongDetailsView` | Page `library/details.tsx`; app `details.rs` | ✔ app |
 | Layout panel | `LayoutPanelViewModel` | Page `panels/layout.tsx` | ✔ app |
 | Song Sources | `SourcesPanelViewModel` | Page `panels/sources.tsx`, `panels/usdb.tsx`; app `usdb_commands.rs` | ✔ app |
-| Settings | `SettingsPanelViewModel` | Page `panels/settings.tsx`, `panels/youtube.tsx`; app `system.rs` | ◐ app: all but the crash reports, which DJ has on macOS only |
-| About | `AboutWindow` | – | ○ The version is at the end of Settings |
+| Settings | `SettingsPanelViewModel` | Page `panels/settings.tsx`, `panels/youtube.tsx`; app `system.rs` | ✔ app. macOS's crash reports: never run |
+| About | `AboutWindow` | Page `panels/about.tsx` | ✔ app, with "What's new" |
 | Game Player card, the bar over the game | `NowPlayingViewModel`, `NowPlayingView`, `Controls/MeterFader`, `SeekStrip`, `Spinner`, `VideoSurface`, `LevelMeter` | `@uk/dj-panels` `GamePlayer`, `GameBar`; page `sound/player.tsx`; app `player.rs` | ✔ |
 | Who sings a duet | `DuetSingersViewModel`, `Controls/ToggleRadioButton` | Page `party/who.tsx`; app `party.rs` | ✔ app |
 | Queue and requests | `QueueViewModel`, `QueueView` | Page `party/panel.tsx`; app `party.rs` | ✔ app |
@@ -282,10 +277,10 @@ Not ported, because the web view or Solid does it: `ViewLocator`, `ViewModelBase
 
 | Diagnostics | State |
 |---|---|
-| `MemoryLog.cs`, `UiHangLog.cs`, the log of `App.axaml.cs` | ◐ core: `uk-app` `diagnostics/`, tested. The app wires it |
-| `Game/FrameMonitor.cs` | ◐ `@uk/game-view` `frame-monitor.ts` counts, `@uk/dj-panels` `GameDisplays` offers "Reduce effects" (`837a254`). The app wires it |
-| `SoakTest.cs` | ◐ media: in the app's `--check` |
-| `TranslationEditor.cs` | ○ The owner's tool for the 13 languages |
+| `MemoryLog.cs`, `UiHangLog.cs`, the log of `App.axaml.cs` | ✔ `uk-app` `diagnostics/`, app `diagnostics.rs`, page `fault.tsx` |
+| `Game/FrameMonitor.cs` | ✔ `@uk/game-view` `frame-monitor.ts` counts, page `sound/stutter.ts` tells, the Game Displays panel offers "Reduce effects" |
+| `SoakTest.cs` | ✔ the app's `--check`, `apps/desktop/tools/soak-check.sh` |
+| `TranslationEditor.cs` | ≠ Not carried over (owner, D14) |
 | `UiInspector.cs` | ≠ The web view has an inspector |
 
 ## Screens, dialogs, menus and keys
@@ -303,42 +298,42 @@ A number in brackets is the place in the list of missing ones, at the end.
 | Window: opens where it was | There | |
 | Window: content up to the top edge, app icon in the corner | Different | The system's own title bar |
 | macOS app menu (About, Keyboard Shortcuts…) | Missing (12) | |
-| About window (version, project page) | Missing (12) | |
-| First start: language screen | Missing (6) | The language can be changed in Settings |
-| Update notice, "What's new", Update now | Missing (9) | The check is the plan's Phase 7 |
-| "Something went wrong" (copy details, open log folder) | Missing (8) | An error in the page shows nothing. Failed actions are told |
+| About window (version, project page) | There | With "What's new", in both languages. No link to a project page: there is none yet |
+| First start: language screen | There | A choice of two, English and Polish (D14) |
+| Update notice, "What's new", Update now | Missing (9) | The check is the plan's Phase 7. "What's new" is in About |
+| "Something went wrong" (copy details, open log folder) | There | Also when the page does not answer any more |
 | Sidebar: player, six panels, sessions, Settings; green while live; three locked during a song | There | |
-| Sidebar: displays icon orange in single-screen mode | Missing (14) | |
+| Sidebar: displays icon orange in single-screen mode | There | |
 | Library: search with scope, filters, rating, columns, sorting, widths, status bar | There | |
 | Song menu (right-click, ⋮) | There | More: who sings, edit, make again |
 | Song details | Different | Draft stands beside the title, not in a Status line. More: kept versions |
-| Layout panel | There | Tooltip on "Show blacklisted" missing (15) |
-| Song Sources, folders | There | Tooltips on the switches missing (15) |
+| Layout panel | There | |
+| Song Sources, folders | There | |
 | Song Sources, USDB: login, sync, texts offline | There | |
 | Audio Output: devices, test sync, lyrics ahead | There | |
 | Audio Input: players, microphones, MIX, calibration, DJ microphone | There | |
 | Game Displays, single-screen mode, its game layer | There | |
 | Display windows, QR code full screen, score screen with the trend | There | |
-| Songbook panel | There | |
+| Songbook panel | There | A new install starts it with the app, on the Wi-Fi only; the public link is a switch (owner, D12) |
 | Sessions panel, summary, charts | There | |
-| Settings: language, theme, tooltips, note bar, grid lines, effects, yt-dlp, logs, backup | There | Crash reports of macOS missing (13) |
-| Settings: difficulty for the whole app | To decide | DJ dropped it (only per player). Ours still has it, as the default for players |
+| Settings: language, theme, tooltips, note bar, grid lines, effects, yt-dlp, logs, backup | There | macOS's crash reports: never run |
+| Settings: difficulty for the whole app | Different | Only per player, as in DJ (owner, D13) |
 | Settings: take over from Ultrastar DJ, projects of the Creator Tool | Different | New here |
-| Backup restored: notice after the restart | Missing (15) | |
+| Backup restored: notice after the restart | There | |
 | Preview player | There | |
-| Background music: switch and title above the queue | Missing (1) | The core plays it and keeps the switch; only a phone can change it |
+| Background music: switch and title above the queue | There | |
 | Queue, requests | There | More: players for each song |
 | Game Player card | There | No status line, as in DJ, which hides its own on purpose (`NowPlayingView.axaml`) |
 | Who sings (duet) | Different | One dialog for solo and duet, each click counts at once. The sections per display are gone |
 | Who sings: "Only one player is set up" | Different | It says that this player sings both voices |
 | Blacklisted song: load anyway? | There | |
 | Song cannot be played: reasons, details, copy | There | |
-| Toasts | There | None has a button (7) |
-| Toast "microphones not calibrated" with [Calibrate] | Missing (7) | The core says when (`Notice::action`); the app wires the button |
-| Toast "The displays stuttered" with [Open Settings] | Different | The Game Displays panel offers the switch itself (`837a254`); the app has to wire it (7) |
-| Shortcuts overview | There | Missing (10): the groups "Display windows" and "Game in single-screen mode" |
+| Toasts | There | |
+| Toast "microphones not calibrated" with [Calibrate] | There | |
+| Toast "The displays stuttered" with [Open Settings] | There | The switch itself is in the Game Displays panel |
+| Shortcuts overview | There | |
 | Phone pages, guest and DJ | There | |
-| Developer tools (UI inspector, translation editor, test toasts) | Different | The web view's own tools; a test compares the 13 languages |
+| Developer tools (UI inspector, translation editor, test toasts) | Different | The web view's own tools; the translation editor is not carried over (owner, D14); a test compares the two languages |
 
 **Keys.** All of DJ's are there: `/`, Ctrl+F, ↓ and Enter and Esc in the search; ↑ ↓, Enter, L, Q, I, H; G; Space;
 Ctrl+P, E, S, G, ↑, ↓, →, Shift+→; Shift+↑, ↓, Q, L; 1–7; Esc; ?. On a display: F, double-click, Esc, Ctrl+P, E, →,
@@ -353,49 +348,46 @@ Creator mode the open editor has the keys.
 | An engine of another version is running | Different | It is replaced without asking |
 | Setup: models, sizes, licences | There | "Continue without models" is "Later" |
 | Home: Create New Song | Different | Add songs: files, folders, links, search, all into the queue |
-| Home: open a `.txt` with audio chosen by hand | Missing (5) | Only songs in a source folder can be opened |
+| Home: open a `.txt` with audio chosen by hand | In work (5) | `@uk/creator-panels` has it; the app wires it |
 | Home: Recent Sessions (open, tags, Draft) | Different | The library is the list: filters Drafts, In queue, Needs attention |
-| Home: delete a session | Missing (4) | With the storage manager |
+| Home: delete a session | In work (4) | With the storage manager |
 | Song library table | Different | The app's own library |
-| YouTube search | There | Watching or hearing a result before choosing it is missing (2); the plan wants it in Phase 3 |
+| YouTube search | There | Watching or hearing a result before choosing it is in work (2): `@uk/creator-panels` has it, the app wires it |
 | "Already in your songs" | There | As "In your library: make again" |
 | Queue: list, percentage, pause, take out, log | There | The log is in "Fix and retry" |
 | Retry from a step | Different | "Fix and retry": the reason, the settings that help, several songs at once |
 | Step 1: full mix, better separation | Different | Queue and advanced settings |
-| Step 1: own vocals file | Missing (5) | |
+| Step 1: own vocals file | In work (5) | As above |
 | "Which song is this?" | Different | Asked only when the names are missing |
 | Step 2: pasted lyrics, Whisper, subtitles, two languages | There | Advanced settings and "Fix and retry" |
-| Step 2: LRCLIB's versions to choose from | Missing (3) | The engine's first choice is taken; otherwise the text has to be pasted |
+| Step 2: LRCLIB's versions to choose from | In work (3) | As above. Until then the engine's first choice is taken |
 | Step 2: two texts side by side, colours | Different | No comparing before the song is made; the text is edited after it |
-| Step 2: empty UltraStar file, to write notes by hand | Missing (5) | |
+| Step 2: empty UltraStar file, to write notes by hand | In work (5) | As above |
 | Step 3: progress | There | In the panel |
 | Step 3: timing compared with a reference | Different | A developers' tool |
 | Settings: Songs folder | Different | Chosen in "Add songs" |
-| Settings: video quality (360p–1080p), MP3 or Ogg | Missing (4) | Stays at 720p and MP3 |
-| Settings: USDB account of the engine | Missing (3) | There is no place to enter it and the app's USDB login is not passed on, so the editor's offer of the USDB chart stays empty |
-| Storage manager: sessions, leftovers, models, sizes | Missing (4) | |
+| Settings: video quality (360p–1080p), MP3 or Ogg | In work (4) | As above. Until then 720p and MP3 |
+| Settings: USDB account of the engine | In work (3) | As above. Until then the editor's offer of the USDB chart stays empty |
+| Storage manager: sessions, leftovers, models, sizes | In work (4) | As above |
 | Update dialog | Missing (9) | The same as DJ's |
 | Files of a song, artwork, tags, backups, duet, help | There | In the editor |
-| Unexpected error | Missing (8) | The same as DJ's |
+| Unexpected error | There | The same as DJ's |
 
 Keys outside its editor were only Enter and Esc in fields and dialogs: there.
 
 ### The missing ones, by how much the owner would notice
 
-The app thread does 1 and the About part of 12.
+The numbers are those of the list of 2026-12-17, so that older messages stay right. Done since: 1, 6, 7, 8, 10, 13, 14, 15 and
+About of 12 (`d331f55`). Taken off: 11, the Game Player's status line, which DJ hides on purpose.
 
-1. Background music: the switch and the title above the queue.
-2. YouTube search: see and hear a result before it is made into a song.
-3. Choosing among LRCLIB's versions of the lyrics; the engine's USDB account, for the chart offer in the editor.
-4. Storage: what the projects and models take, and deleting them; video quality and MP3 or Ogg.
-5. Starting otherwise than from audio alone: a `.txt` from anywhere, own vocals, an empty chart.
-6. The language screen at the first start.
-7. Toasts with a button: Calibrate, and "Reduce effects" after stuttering (built as a hint in the Game Displays panel with `837a254`, not wired yet).
-8. "Something went wrong" for an unexpected error (the core reports them: `log_faults`).
-9. The update notice with "What's new".
-10. Shortcuts overview: the keys of the display windows and of single-screen mode.
-11. Taken off: the Game Player's status line, which DJ hides on purpose. The other numbers stay.
-12. About, and the macOS app menu.
-13. Crash reports of macOS in Settings (the core finds them: `crash_reports`).
-14. The displays icon in orange in single-screen mode.
-15. Small texts: "Backup restored", tooltips on the source switches and on "Show blacklisted".
+In work: `@uk/creator-panels` has them (`c6462c8`), the app wires them.
+
+- 2: YouTube search: see and hear a result before it is made into a song.
+- 3: Choosing among LRCLIB's versions of the lyrics; the engine's USDB account, for the chart offer in the editor.
+- 4: Storage: what the projects and models take, and deleting them; video quality and MP3 or Ogg.
+- 5: Starting otherwise than from audio alone: a `.txt` from anywhere, own vocals, an empty chart.
+
+Open:
+
+- 9: The update notice, with Phase 7.
+- 12: The macOS app menu, which needs a Mac to be seen.
