@@ -1,6 +1,5 @@
 //! The real libmpv, without a sound (`null` output) and without a window.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -215,14 +214,13 @@ fn draws_the_picture_once_for_everyone() {
 
 // ── A picture and its sound in one player ───────────────────────────────────
 
-/// One picture in this video lasts so long: mpv's own time is that much ahead of the sound.
-const PICTURE_SEC: f64 = 0.1;
-
-/// A video of 10 pictures a second with a tone of `sound_sec` (none: without a sound track), or `None` without ffmpeg.
-fn video_with_sound(dir: &TempDir, seconds: f64, sound_sec: Option<f64>) -> Option<PathBuf> {
+/// A video whose pictures last `picture_sec` each, with a tone of `sound_sec` (none: without a sound track), or `None`
+/// without ffmpeg. mpv's own time is one picture or more ahead of the sound.
+fn video_with_sound(dir: &TempDir, picture_sec: f64, seconds: f64, sound_sec: Option<f64>) -> Option<PathBuf> {
     let path = dir.path().join("with sound.mkv");
     let mut ffmpeg = Command::new("ffmpeg");
-    ffmpeg.args(["-v", "error", "-y", "-f", "lavfi", "-i", &format!("testsrc=size=320x180:rate=10:duration={seconds}")]);
+    let pictures = format!("testsrc=size=320x180:rate={}:duration={seconds}", 1.0 / picture_sec);
+    ffmpeg.args(["-v", "error", "-y", "-f", "lavfi", "-i", &pictures]);
     if let Some(sound_sec) = sound_sec {
         ffmpeg.arg("-i").arg(wav_file(dir, sound_sec)).args(["-c:a", "pcm_s16le"]);
     }
@@ -243,23 +241,22 @@ fn picture_player(factory: &MpvPlayerFactory) -> (Arc<dyn MediaPlayer>, FrameBus
     (player, bus)
 }
 
-/// Plays to the end. How far the position was ahead of the sound meanwhile: what is left of the sound at a moment is the
-/// time until it ends. Looked at while the position is in `within`; the middle of all looks. The `null` output ends early,
-/// always by the same time, so only the difference between two players means something.
-fn ahead_of_the_sound(player: &Arc<dyn MediaPlayer>, sound_sec: f64, within: std::ops::Range<f64>) -> f64 {
-    let looks = RefCell::new(vec![]);
+/// Plays on from `from_sec` for a second. How far the position is ahead of the time that has passed since it plays; the
+/// middle of all looks. Both players need some time to begin, so only their difference means something. (The end of the
+/// sound is no help: the `null` output ends 0.36 s early, but after a pause sometimes not.)
+fn ahead_of_the_time(player: &Arc<dyn MediaPlayer>, from_sec: f64) -> f64 {
     player.play();
-    wait_until("it ends", || {
-        if player.state() == MediaState::Playing {
-            looks.borrow_mut().push((Instant::now(), player.report().now_sec(1.0)));
+    wait_until("it plays", || player.state() == MediaState::Playing);
+    let began = Instant::now();
+    let mut ahead = vec![];
+    while began.elapsed() < Duration::from_secs(1) {
+        std::thread::sleep(Duration::from_millis(5));
+        let (passed, at_sec) = (began.elapsed(), player.report().now_sec(1.0));
+        if passed > Duration::from_millis(400) {
+            ahead.push(at_sec - from_sec - passed.as_secs_f64());
         }
-        player.state() == MediaState::Ended
-    });
-    let end = Instant::now();
-    let looks = looks.into_inner().into_iter().filter(|(_, at_sec)| within.contains(at_sec));
-    let mut ahead: Vec<f64> = looks.map(|(at, at_sec)| at_sec - (sound_sec - (end - at).as_secs_f64())).collect();
+    }
     ahead.sort_by(f64::total_cmp);
-    assert!(ahead.len() > 20, "only {} looks within {within:?}", ahead.len());
     ahead[ahead.len() / 2]
 }
 
@@ -267,19 +264,21 @@ fn ahead_of_the_sound(player: &Arc<dyn MediaPlayer>, sound_sec: f64, within: std
 fn with_a_picture_the_position_is_that_of_the_sound() {
     let Some(factory) = local() else { return };
     let dir = tempfile::tempdir().unwrap();
-    // The sound is longer, so that its end is the end.
-    let Some(video) = video_with_sound(&dir, 3.0, Some(3.5)) else { return };
+    let picture_sec = 0.2;
+    // To the start of a picture: mpv goes to the next one otherwise, with its sound.
+    let jump_sec = 8.0 * picture_sec;
+    let Some(video) = video_with_sound(&dir, picture_sec, 4.0, Some(4.0)) else { return };
     let ((with_picture, _bus), (sound_only, _)) = (picture_player(&factory), player(&factory));
-    let sound = wav_file(&dir, 3.5);
+    let sound = wav_file(&dir, 4.0);
     let measured = [(&sound_only, &sound), (&with_picture, &video)].map(|(player, file)| {
         load(player, file);
-        let from_the_start = ahead_of_the_sound(player, 3.5, 0.5..2.8);
+        let from_the_start = ahead_of_the_time(player, 0.0);
 
         load(player, file);
         player.play();
         wait_until("it plays", || player.position_sec() > 0.2);
-        player.seek(1.5);
-        let after_a_jump = ahead_of_the_sound(player, 3.5, 1.7..2.8);
+        player.seek(jump_sec);
+        let after_a_jump = ahead_of_the_time(player, jump_sec);
 
         load(player, file);
         player.play();
@@ -289,19 +288,21 @@ fn with_a_picture_the_position_is_that_of_the_sound() {
         std::thread::sleep(Duration::from_millis(100));
         let at = player.position_sec();
         std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(player.position_sec(), at, "it stands still in pause");
-        player.seek(1.5);
+        // Alone, mpv may correct its time by some milliseconds while it stands.
+        let moves_sec = if player.name() == "picture" { 0.0 } else { 0.02 };
+        assert!((player.position_sec() - at).abs() <= moves_sec, "{} stands still in pause", player.name());
+        player.seek(jump_sec);
         std::thread::sleep(Duration::from_millis(200));
         // Alone, mpv's time is that of the old sound buffer until it plays again: too low by up to 0.2 s.
         let low_sec = if player.name() == "picture" { 0.0 } else { 0.2 };
-        assert!((1.5 - low_sec..=1.5).contains(&player.position_sec()), "a jump in pause is there at once, and stays");
-        [from_the_start, after_a_jump, ahead_of_the_sound(player, 3.5, 1.7..2.8)]
+        assert!((jump_sec - low_sec..=jump_sec).contains(&player.position_sec()), "a jump in pause is there at once, and stays");
+        [from_the_start, after_a_jump, ahead_of_the_time(player, jump_sec)]
     });
     for (when, (sound, picture)) in
         ["from the start", "after a jump", "after a pause"].iter().zip(measured[0].iter().zip(measured[1]))
     {
         let ahead = picture - sound;
-        assert!(ahead.abs() < PICTURE_SEC / 2.0, "{when}: {ahead:.3} s ahead of the sound ({measured:.3?})");
+        assert!(ahead.abs() < picture_sec / 2.0, "{when}: {ahead:.3} s ahead of the sound ({measured:.3?})");
     }
 }
 
@@ -310,8 +311,9 @@ fn with_a_picture_the_position_is_that_of_the_sound() {
 fn with_a_picture_the_position_never_goes_back() {
     let Some(factory) = local() else { return };
     let dir = tempfile::tempdir().unwrap();
+    let picture_sec = 0.1;
     for sound_sec in [Some(3.0), Some(1.5), None] {
-        let Some(video) = video_with_sound(&dir, 3.0, sound_sec) else { return };
+        let Some(video) = video_with_sound(&dir, picture_sec, 3.0, sound_sec) else { return };
         let (player, _bus) = picture_player(&factory);
         load(&player, &video);
         player.play();
@@ -328,7 +330,7 @@ fn with_a_picture_the_position_never_goes_back() {
         }
         assert_eq!(player.state(), MediaState::Ended);
         assert!(last > 2.7, "sound of {sound_sec:?} s: the last position was {last}");
-        assert!(largest < 2.5 * PICTURE_SEC, "sound of {sound_sec:?} s: a step of {largest} s");
+        assert!(largest < 2.5 * picture_sec, "sound of {sound_sec:?} s: a step of {largest} s");
     }
 }
 

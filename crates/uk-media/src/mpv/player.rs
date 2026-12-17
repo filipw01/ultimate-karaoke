@@ -681,15 +681,17 @@ impl Shared {
 
     /// mpv says its time.
     fn reported(&self, time_pos_sec: f64, mpv: &Mpv) {
-        let (seeking, paused) = {
+        let (seeking, paused, played) = {
             let status = lock(&self.status);
-            (status.seeking, status.paused)
+            (status.seeking, status.paused, status.played)
         };
         if seeking {
             return;
         }
         let sec = match &mut *lock(&self.by_the_sound) {
-            // After a jump in pause mpv still counts the sound it has thrown away, until it plays again.
+            // In pause it is where the pause or a jump has put it. mpv's times are no help there: the picture's is ahead by
+            // another distance than before, and the sound's still counts what it has thrown away, until it plays again.
+            Some(_) if paused && played => return,
             Some(position) => position.at(time_pos_sec, if paused { None } else { mpv.sound_sec() }),
             None => time_pos_sec,
         };
