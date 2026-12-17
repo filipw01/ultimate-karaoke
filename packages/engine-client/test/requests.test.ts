@@ -41,6 +41,17 @@ test('an object goes as JSON', async () => {
   });
 });
 
+test('another full mix: the song keeps its name only when asked to', async () => {
+  const { baseUrl, received } = await fakeEngine({ 'POST /api/upload-mix/ab12': {} });
+  const engine = createEngineClient({ baseUrl, log: null });
+  const file = new File(['RIFF'], 'mix.wav', { type: 'audio/wav' });
+  await engine.uploadMixAudio('ab12', file);
+  await engine.uploadMixAudio('ab12', file, null, true);
+
+  const audio = ['mix.wav', 'audio/wav', 'RIFF'];
+  assert.deepEqual(await Promise.all(received.map(formOf)), [{ audio }, { audio, keep_names: 'true' }]);
+});
+
 test('a form goes as multipart, without the fields that have no value', async () => {
   const { baseUrl, received } = await fakeEngine({
     'POST /api/import': {},

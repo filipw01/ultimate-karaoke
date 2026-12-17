@@ -141,8 +141,11 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     uploadCorrectedVocals: (sessionId: string, file: File, signal: AbortSignal | null = null) =>
       request<T.UploadedVocals>('POST', `/upload-vocals/${sessionId}`, { body: form({ vocals: file }), signal }),
 
-    uploadMixAudio: (sessionId: string, file: File, signal: AbortSignal | null = null) =>
-      request<T.UploadedMix>('POST', `/upload-mix/${sessionId}`, { body: form({ audio: file }), signal }),
+    /** Replaces the full mix. The song is named after the file, to be confirmed; with `keepNames` it stays as it is named. */
+    uploadMixAudio: (sessionId: string, file: File, signal: AbortSignal | null = null, keepNames = false) =>
+      request<T.UploadedMix>('POST', `/upload-mix/${sessionId}`, {
+        body: form({ audio: file, keep_names: keepNames ? 'true' : undefined }), signal,
+      }),
 
     deleteAudio: (sessionId: string, type: 'original' | 'vocals' | 'instrumental') =>
       request<T.RemainingAudio>('DELETE', `/delete-audio/${sessionId}/${type}`),
