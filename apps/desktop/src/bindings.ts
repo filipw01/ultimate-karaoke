@@ -1398,8 +1398,6 @@ export type PreviewSong = {
 	artist: string,
 };
 
-export type PublicLink = { state: "off" };
-
 export type QueryResult = {
 	revision: number,
 	/**  Indexes into [`SongRows::rows`], in the order to show. */
@@ -1817,9 +1815,6 @@ export type SongbookStatus_Deserialize = {
 	pin: string,
 	autoStart: boolean,
 	requestsOpen: boolean,
-	/**  Never: guests come on the same network only (the plan's D12). The panel still asks. */
-	isPublic: boolean,
-	link: PublicLink,
 	error?: string | null,
 };
 
@@ -1830,9 +1825,6 @@ export type SongbookStatus_Serialize = {
 	pin: string,
 	autoStart: boolean,
 	requestsOpen: boolean,
-	/**  Never: guests come on the same network only (the plan's D12). The panel still asks. */
-	isPublic: boolean,
-	link: PublicLink,
 	error: string | null,
 };
 

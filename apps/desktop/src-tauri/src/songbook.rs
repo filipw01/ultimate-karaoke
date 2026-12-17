@@ -267,12 +267,6 @@ fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
 // --- For the DJ's panel ---
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
-#[serde(tag = "state", rename_all = "camelCase")]
-pub enum PublicLink {
-    Off,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SongbookStatus {
     pub is_running: bool,
@@ -281,9 +275,6 @@ pub struct SongbookStatus {
     pub pin: String,
     pub auto_start: bool,
     pub requests_open: bool,
-    /// Never: guests come on the same network only (the plan's D12). The panel still asks.
-    pub is_public: bool,
-    pub link: PublicLink,
     pub error: Option<String>,
 }
 
@@ -312,8 +303,6 @@ fn look(service: &Service) -> SongbookChanged {
             pin: status.pin,
             auto_start: status.auto_start,
             requests_open: status.requests_open,
-            is_public: false,
-            link: PublicLink::Off,
             error: status.error,
         },
         urls: songbook.urls(),
@@ -340,14 +329,16 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
 }
 
 fn tell(app: &AppHandle, news: SongbookNews) {
-    if let SongbookNews::NewRequest(notice) = news {
-        return send_notice(app, notice);
+    match news {
+        SongbookNews::Changed => {
+            let Some(service) = app.try_state::<Service>() else { return };
+            if let Ok(sound) = sound(app) {
+                sound.show.stage.set_songbook(service.code());
+            }
+            send(app, look(&service));
+        }
+        SongbookNews::NewRequest(notice) => send_notice(app, notice),
     }
-    let Some(service) = app.try_state::<Service>() else { return };
-    if let Ok(sound) = sound(app) {
-        sound.show.stage.set_songbook(service.code());
-    }
-    send(app, look(&service));
 }
 
 /// Before the app ends.
