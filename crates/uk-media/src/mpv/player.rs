@@ -677,6 +677,10 @@ impl Shared {
         status.file_started = false;
         status.file_loaded = false;
         status.seeking = false;
+        // Closed: mpv calls it an error that its picture has nowhere to go any more.
+        if self.stop.load(Ordering::SeqCst) {
+            return;
+        }
         // A stream that broke off looks like the end of the file to mpv.
         let broken = lock(&self.streams).as_ref().and_then(SongStreams::failure);
         let error = broken.or((reason == names::end_reason::ERROR).then(|| error_text(code))).map(|what| {
