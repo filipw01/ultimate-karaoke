@@ -131,7 +131,6 @@ fn setup() -> Setup {
     let stage = Stage::new(
         band.clone(),
         ScreenSettings::default(),
-        Difficulty::Easy,
         move || clock.now_sec(),
         Box::new(move |id, message| to.lock().unwrap().push((id, message.clone()))),
         move |event| heard.lock().unwrap().push(event),
@@ -350,7 +349,7 @@ fn the_party_rules_stay_for_the_next_song() {
 }
 
 #[test]
-fn a_players_own_difficulty_wins_over_that_of_all() {
+fn each_singer_is_judged_by_their_own_difficulty() {
     let setup = setup();
     setup.band.players.lock().unwrap()[1].difficulty = Some(Difficulty::Hard);
     setup.sing();

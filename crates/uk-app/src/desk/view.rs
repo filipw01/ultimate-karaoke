@@ -67,7 +67,7 @@ pub struct PlayerView {
     pub open: bool,
 }
 
-/// `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its settings.
+/// `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its commands.
 #[cfg(feature = "specta")]
 #[derive(specta::Type)]
 #[allow(dead_code)]
@@ -241,7 +241,7 @@ impl State {
             name: player.name(),
             color: player.color.clone(),
             active: player.active,
-            difficulty: player.difficulty_or(self.difficulty),
+            difficulty: player.difficulty(),
             mic: player.mic.clone().map(Mic::from),
             mic_blocked: access.as_ref().is_some_and(InputAccess::is_blocked),
             mic_note: access.and_then(|a| a.note()),

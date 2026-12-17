@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use uk_core::displays::DisplayId;
-use uk_core::game::{Difficulty, LyricsHiding, Singer};
+use uk_core::game::{LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
@@ -104,7 +104,6 @@ struct State {
     assigned: Vec<(DisplayId, Vec<i32>)>,
     open: Vec<DisplayId>,
     singers: Vec<Singer>,
-    difficulty: Difficulty,
     readings: Vec<MicReading>,
     busy: bool,
     closed: bool,
@@ -119,7 +118,6 @@ impl Stage {
     pub fn new(
         mics: Arc<dyn Microphones>,
         settings: ScreenSettings,
-        difficulty: Difficulty,
         now_sec: impl Fn() -> f64 + Send + Sync + 'static,
         send: SendMessage,
         events: impl Fn(StageEvent) + Send + 'static,
@@ -132,7 +130,6 @@ impl Stage {
             assigned: vec![],
             open: vec![],
             singers: vec![],
-            difficulty,
             readings: vec![],
             busy: false,
             closed: false,
@@ -328,11 +325,6 @@ impl Stage {
                 state.busy = false;
             }
         });
-    }
-
-    /// How strict the next song is judged for players who have no difficulty of their own.
-    pub fn set_difficulty(&self, difficulty: Difficulty) {
-        self.inner.change(|_, state| state.difficulty = difficulty);
     }
 
     pub fn home(&self) {
@@ -669,7 +661,7 @@ impl State {
                 player: ScreenPlayer::new(player),
                 voice: singer.voice,
                 mic_delay_ms: mics.mic_delay_ms(player.id),
-                difficulty: player.difficulty_or(self.difficulty),
+                difficulty: player.difficulty(),
             })
         };
         self.singers.iter().filter_map(with_mic).collect()

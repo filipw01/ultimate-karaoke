@@ -137,13 +137,12 @@ fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
 }
 
 #[test]
-fn a_difficulty_of_their_own_or_that_of_all() {
+fn each_player_has_a_difficulty_easy_until_one_is_chosen() {
     let setup = setup();
     let shown = || setup.desk.view().input.players.iter().map(|p| p.difficulty).collect::<Vec<_>>();
     assert_eq!([Difficulty::Easy; 4], shown()[..]);
     setup.desk.set_difficulty(2, Difficulty::Hard).unwrap();
-    setup.desk.set_difficulty_of_all(Difficulty::Medium);
-    assert_eq!([Difficulty::Medium, Difficulty::Hard, Difficulty::Medium, Difficulty::Medium], shown()[..]);
+    assert_eq!([Difficulty::Easy, Difficulty::Hard, Difficulty::Easy, Difficulty::Easy], shown()[..]);
     assert_eq!((None, Some(Difficulty::Hard)), (setup.saved()[0].difficulty, setup.saved()[1].difficulty));
 
     setup.desk.set_stage(true, true);

@@ -218,6 +218,7 @@ impl Microphones for Hum {
     fn players(&self) -> Vec<PlayerConfig> {
         let mut players: Vec<PlayerConfig> = (1..=4).map(PlayerConfig::new).collect();
         players[0].mic = Some(MicBinding::new("mic", MicChannelSide::Mono));
+        players[0].difficulty = Some(Difficulty::Medium);
         players
     }
     fn mic_delay_ms(&self, _: i32) -> f64 {
@@ -253,7 +254,7 @@ pub fn party() -> Party {
     let unplugged: Arc<Mutex<Option<String>>> = Arc::default();
     let (heard, now) = (sent.clone(), clock.clone());
     let send = Box::new(move |_, message: &GameMessage| heard.lock().unwrap().push(message.clone()));
-    let stage = Stage::new(Arc::new(Hum), ScreenSettings::default(), Difficulty::Medium, move || now.now_sec(), send, |_| {});
+    let stage = Stage::new(Arc::new(Hum), ScreenSettings::default(), move || now.now_sec(), send, |_| {});
     let stage = Arc::new(stage);
     stage.set_assignments(vec![(DisplayId::Beamer1, vec![1])]);
     stage.set_singers(vec![Singer { player_id: 1, voice: 0 }]);

@@ -72,7 +72,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 |---|---|---|
 | `audio_view()` | `desk.view()` | `PlayerView.mic_note` and `MicOption.note` say why a microphone is not simply there: shared through PipeWire (it works, 20 ms later, which is accounted for), in use by a program, cannot be opened. `PlayerView.mic_blocked`: it is one of the latter two, nothing is heard |
 | `set_mic(player, mic \| null)` | `desk.set_mic` | Slow during a test. Refused if another player has it |
-| `set_difficulty(player, "Easy" \| "Medium" \| "Hard")` | `desk.set_difficulty` | Refused while a song runs |
+| `set_difficulty(player, "Easy" \| "Medium" \| "Hard")` | `desk.set_difficulty` | Each player's own, Easy until one is chosen (`PlayerView.difficulty`). Refused while a song runs |
 | `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–31.6)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file. MIX is a factor, 1 is 100 %; above that the sum of the microphones has a limiter. `Meter.quiet` says when someone is scored but not heard, and which knob helps |
 | `test_mics(players)` | `desk.test_mics` | Slow. Exactly these are open; an empty list closes them |
 | `stop_tests()` | `desk.stop_tests` | When the panel closes |
@@ -92,7 +92,6 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | Who is on which display | `stage.set_assignments(vec![(Beamer1, ids), (Beamer2, ids)])`; players without a microphone may be in it |
 | Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
 | Single-screen mode, look, songbook | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook` |
-| The settings' difficulty, for players who have none of their own | `show.set_difficulty`: the desk shows it, the stage judges by it |
 | Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
 | The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |
@@ -114,7 +113,7 @@ what it has to answer. Then, once per app:
 
 | When | Call |
 |---|---|
-| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, previews_folder, on_news)`, then `auto_start()`: it starts only if the DJ has chosen that, so on a new install nothing does |
+| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, previews_folder, on_news)`, then `auto_start()`: it starts if the settings say so, as they do on a new install (on the Wi-Fi only, no public link) |
 | Songs came, went or changed; a source was connected or lost | `library_changed()` |
 | A mark was set or removed; a song failed to load or works again | `marks_changed()` |
 | `SongbookNews::Changed` | Read `songbook().status()` for the panel and give `code()` to `stage.set_songbook` |

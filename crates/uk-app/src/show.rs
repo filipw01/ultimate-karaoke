@@ -5,7 +5,6 @@ use std::sync::{Arc, Weak};
 use std::thread;
 
 use uk_audio::AudioBackend;
-use uk_core::game::Difficulty;
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{AppDocument, Document};
 
@@ -65,19 +64,13 @@ impl Show {
         let desk = AudioDesk::new(backend.clone(), speakers, store, move |event| drop(from_desk.send(News::Desk(event))));
         let desk = Arc::new(desk);
         let on_stage_event = move |event| drop(from_stage.send(News::Stage(event)));
-        let stage = Stage::new(desk.clone(), app.screen_settings(), app.difficulty, core_now_sec, send, on_stage_event);
+        let stage = Stage::new(desk.clone(), app.screen_settings(), core_now_sec, send, on_stage_event);
         let stage = Arc::new(stage);
         let editor = Arc::new(EditorAudio::new(backend, desk.clone(), fetch));
         deliver(news, Arc::downgrade(&desk), Arc::downgrade(&stage), on_event);
         desk.run();
         stage.run();
         Self { desk, stage, editor }
-    }
-
-    /// The settings' difficulty: for every player who has none of their own, from the next song.
-    pub fn set_difficulty(&self, difficulty: Difficulty) {
-        self.desk.set_difficulty_of_all(difficulty);
-        self.stage.set_difficulty(difficulty);
     }
 }
 

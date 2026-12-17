@@ -146,6 +146,12 @@ impl RecordedMics {
         }
         Self { clock, players, recordings, mic_delay_ms, open: Mutex::default() }
     }
+
+    /// For all of them.
+    pub fn with_difficulty(mut self, difficulty: Difficulty) -> Self {
+        self.players.iter_mut().for_each(|p| p.difficulty = Some(difficulty));
+        self
+    }
 }
 
 impl Microphones for RecordedMics {
@@ -233,10 +239,10 @@ pub fn sing(
         lock(&note).push(Told { at_sec: at.now_sec(), display, message: message.clone() });
     };
     let ids = singers.iter().map(|s| s.player_id).collect();
-    let mics = Arc::new(RecordedMics::new(clock.clone(), recordings, RECOGNITION_MS));
+    let mics = Arc::new(RecordedMics::new(clock.clone(), recordings, RECOGNITION_MS).with_difficulty(difficulty));
     let now = clock.clone();
     let settings = ScreenSettings::default();
-    let stage = Stage::new(mics, settings, difficulty, move || now.now_sec(), Box::new(send), |_| {});
+    let stage = Stage::new(mics, settings, move || now.now_sec(), Box::new(send), |_| {});
     stage.set_assignments(vec![(DisplayId::Beamer1, ids)]);
     stage.open_display(DisplayId::Beamer1);
     stage.set_singers(singers);

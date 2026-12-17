@@ -148,14 +148,14 @@ impl Set {
         media.route(Channel::Game, &quiet);
         let clock = VirtualClock::default();
         let recordings = BTreeMap::from([(1, self.recording.clone())]);
-        let inner = RecordedMics::new(clock.clone(), recordings, RECOGNITION_MS);
+        let inner = RecordedMics::new(clock.clone(), recordings, RECOGNITION_MS).with_difficulty(Difficulty::Medium);
         let mics = SongMics { inner, clock, media: media.clone(), heard_sec: Mutex::default() };
         let display = TestDisplay::default();
         let told = display.told.clone();
         let send = Box::new(move |_, message: &GameMessage| told.lock().unwrap().push(message.clone()));
         let notice = |event| log::debug!("{event:?}");
         let settings = ScreenSettings::default();
-        let stage = Arc::new(Stage::new(Arc::new(mics), settings, Difficulty::Medium, core_now_sec, send, notice));
+        let stage = Arc::new(Stage::new(Arc::new(mics), settings, core_now_sec, send, notice));
         stage.set_assignments(vec![(DisplayId::Beamer1, vec![1])]);
         stage.set_singers(vec![Singer { player_id: 1, voice: 0 }]);
         stage.open_display(DisplayId::Beamer1);

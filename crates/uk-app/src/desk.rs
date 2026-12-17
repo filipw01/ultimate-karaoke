@@ -102,8 +102,6 @@ struct Heard {
 
 struct State {
     players: Vec<PlayerConfig>,
-    /// Of players who have none of their own.
-    difficulty: Difficulty,
     outputs: Outputs,
     /// Inputs plugged in.
     present: HashSet<String>,
@@ -162,7 +160,6 @@ impl AudioDesk {
         }
         let state = State {
             players,
-            difficulty: app.difficulty,
             outputs: Outputs::new(document),
             present,
             watch: None,
@@ -298,15 +295,6 @@ impl AudioDesk {
             }
             state.update(&self.inner, player_id, |p| p.difficulty = Some(difficulty))
         })
-    }
-
-    /// Of everyone who has none of their own. The app saves it.
-    pub fn set_difficulty_of_all(&self, difficulty: Difficulty) {
-        self.inner.change(|state| {
-            if std::mem::replace(&mut state.difficulty, difficulty) != difficulty {
-                state.say(DeskEvent::Changed);
-            }
-        });
     }
 
     /// −40 to 20, in steps of half a dB.
