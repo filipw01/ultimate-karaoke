@@ -2,7 +2,7 @@
 
 > **Status:** Current · **Last updated:** 2026-12-17
 
-The DJ's device panels as Solid 2 components, after Ultrastar DJ. They keep nothing: they show the core's view and call it.
+The DJ's panels and players as Solid 2 components, after Ultrastar DJ. They keep nothing: they show the core's view and call it.
 Sound, microphones and time are the core's.
 
 | Component | Shows | Calls |
@@ -11,6 +11,8 @@ Sound, microphones and time are the core's.
 | `AudioInput` | `AudioView` | `AudioInputHost` |
 | `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
 | `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
+| `PreviewPlayer` | `PreviewView`, and the preview's volume and the DJ's microphone of the `AudioView` | `PreviewHost`, `PreviewWindow` |
+| `Songbook` | `SongbookView` | `SongbookHost` |
 
 `npm run demo -w @uk/dj-panels` writes `local/demo.html`: all of them with a core that only pretends, and buttons for what goes
 wrong.
@@ -60,6 +62,40 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
   picture has to lie over the page there, or everything behind the box has to be open.
 - **`place`** is where it was put; `moved` comes once, when it is let go.
 
+## The Songbook panel
+
+A panel like the first three, titled `TITLES.songbook`. After every `SongbookNews::Changed` the app puts the
+[`SongbookView`](src/songbook-host.ts) together from `SongbookService`:
+
+| Part | From |
+|---|---|
+| `status` | `songbook().status()` as it is |
+| `urls` | `songbook().urls()` |
+| `qr` | `code()`: its `qr`. The page only draws the squares |
+
+- `SongbookHost` has the functions of `uk_songbook::Songbook`, one to one. `start` need not reject when the server does not start:
+  the panel shows `status.error`.
+- Guests can open it when `qr` is there: then DJ's button in the sidebar is green (`window.songbook_active`).
+
+## The Preview player
+
+It belongs at the top of the column beside the library, above the queue, and is always there. It brings its title, as high as
+the search row beside it (`--top-bar-height`).
+
+| Part of [`PreviewView`](src/preview-host.ts) | From |
+|---|---|
+| `isLoading`, `isPlaying`, `atCoreSec`, `positionSec`, `lengthSec` | `playback.preview().view()` as it is |
+| `song`, `picture` | The library, by the view's `song_id` |
+| `showsVideo` | The app's pass of `preview().show_on(…)` has a first picture |
+| `canLoad` | No song is being sung |
+
+- **`onLevels`**: `preview().level_rms()` and the DJ's microphone of the desk's meters (`playerId` 0, null when it is off) in one
+  message, 20 a second.
+- **`videoBox`**: the element the core's picture belongs in, null when it is gone. The player is see-through there; what the app
+  puts behind it (the column, the window) has to be as well.
+- **`setVolume`** is the desk's `set_volume(Preview, …)`, `toggleDjMic` its `toggle_dj_mic(false)`.
+- The app pauses it when the game fills the DJ's window, and tells why a song could not be loaded.
+
 ## Looks
 
 The classes are the app's (`controls.css`), the own ones begin with `ukd-`. Colours of Ultrastar DJ that `tokens.css` does not
@@ -73,8 +109,10 @@ compares them).
 
 - A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.
+- Why the songbook did not start is in its panel, not in a window over everything; a port is taken when it is finished, not with
+  every digit.
 - A fader sends only its newest value and waits for the answer before the next one.
 
 Measured in WebKitGTK, 1920 × 1080: five microphones with ten meters, 60 messages a second: 61 frames a second, 95 % within
 18 ms, the longest 19 ms. At rest nothing is drawn. The Game Player card with a song and four singers: 61 frames a second, the
-longest 18 ms.
+longest 18 ms. The Preview player with a song and the DJ's microphone: 62, the longest 17 ms.
