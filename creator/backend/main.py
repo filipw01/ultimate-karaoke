@@ -3054,6 +3054,8 @@ async def segment_preview(session_id: str, request: Request):
       - language (optional, e.g. en/de/auto)
       - audio_source (optional: vocals|edited|original)
       - source_type (optional: cleanup|loop)
+
+    Always WhisperX `medium` (vanilla Whisper as the fallback). The editor also sends `model_preset`; it isn't read.
     """
     session = sessions.get(session_id)
     if not session:
@@ -5996,10 +5998,10 @@ async def edit_vocal(
 
 @app.post("/api/generate-cleaned-audio/{session_id}")  # DEPRECATED: use /api/edit-vocal/{id} op=mute
 async def generate_cleaned_audio_endpoint(session_id: str, request: Request):
-    """[DEPRECATED] Generate cleaned audio by muting specified beat ranges.
-    
+    """[DEPRECATED] Generate cleaned audio by muting time ranges.
+
     Accepts JSON body with:
-        cleanup_segments: list of {start_beat, end_beat}
+        cleanup_segments: list of {start_ms, end_ms}, in milliseconds (not beats)
     
     Mutes the specified ranges in the vocal track while preserving total duration,
     then saves to session for later use in regeneration.

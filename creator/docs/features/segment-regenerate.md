@@ -90,6 +90,10 @@ Single movable modal for both paths, anchored near selected range by default.
 
 ## Backend API Shape (proposed)
 
+> This is the design. What was built differs: `segment-preview` takes `start_ms`, `end_ms`, `language`, `audio_source`
+> and `source_type`, always uses Whisper `medium` (a `model_preset` sent along is not read) and returns `lyrics_lines`
+> and `confidence`; notes come from `segment-generate` with the confirmed lyrics. See their descriptions in `main.py`.
+
 ### 1) Preview transcription for selected range
 
 POST /api/segment-preview/:session_id

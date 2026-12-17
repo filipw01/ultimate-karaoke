@@ -1,6 +1,19 @@
 # Known Issues & Future Improvements
 
-> **Status:** Current · **Last updated:** 2026-04-07
+> **Status:** Current · **Last updated:** 2026-12-17
+
+## Known behaviour
+
+Looked at and left as it is:
+
+- **`#BPM` has two decimals.** The session keeps the exact tempo, the `.txt` rounds it (`_fmt_bpm` in
+  `services/ultrastar.py`, `save-editor` in `main.py`). At most 0.005 BPM, so about 5 ms after five minutes at 300 BPM.
+  A chart read back has the rounded tempo.
+- **LRCLIB can answer with another song's lyrics** when it doesn't have the one asked for: "BTS - Boy In Luv" got
+  "Danger". Nothing compares the lyrics with the singing, and the message on the song ("… on LRCLIB") names the song
+  asked for, not the one found. **Retry…** with pasted lyrics or Whisper puts it right.
+
+---
 
 ## Alignment Issues
 
@@ -111,7 +124,7 @@ Ah!  (x12 lines)
 2. Sequential matching with lookahead can't handle repeated identical sections
 3. Gap-fill energy detection works but can't distinguish between different "La-da-dee" choruses
 
-**Debug files generated**: `alignment_whisper_debug_pre_gap_fill.txt`, `alignment_whisper_debug_post_gap_fill.txt` in `backend/downloads/`
+**Debug files generated**: `alignment_whisper_debug_pre_gap_fill.txt`, `alignment_whisper_debug_post_gap_fill.txt` in `backend/downloads/` (with `--data-dir`: its `downloads/`)
 
 ---
 
