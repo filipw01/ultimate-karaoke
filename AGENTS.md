@@ -22,6 +22,12 @@ One checkout, no branches, so:
   `git commit -m "<message>" -- <your paths>`. Never `git add -A`, `git commit -a`, `git stash`, `git reset`,
   `git checkout <path>`, `git clean` or a rebase: they touch other agents' work. If `index.lock` exists, wait a
   moment and try again.
+- **Work in the checkout, never on a copy you copy back.** On 2026-12-17 a tree copied over the checkout
+  overwrote other agents' uncommitted edits, and they were lost. If you must build elsewhere (a clean copy of
+  HEAD under `local/`), nothing flows back by copying: make the change again in the checkout, file by file, in
+  your own paths. A change in someone else's folder is made by its owner.
+- **Commit often**, so little can be lost and HEAD stays buildable. A change that breaks another folder is
+  announced before it is committed, and the other side commits right after.
 - Conventional commit messages (`feat(core): …`, `test(engine): …`, `docs(plan): …`).
 - **No remotes, no pushes.** This repository is local until the owner says otherwise.
 - Never commit audio, video, session data, models or evaluation songs. Local-only files go in a `local/` folder
