@@ -164,12 +164,12 @@ recordings), and locally on the golden songs.
 ┌──────────────────────────── one desktop app (Tauri 2) ────────────────────────────┐
 │                                                                                   │
 │  Web views (SolidJS 2 + TypeScript)                                               │
-│  ┌ Main window ────────────────────────────┐  ┌ Display 1 ┐  ┌ Display 2 ┐        │
-│  │ Library · DJ · Creator · Editor ·       │  │ game view │  │ game view │        │
-│  │ Settings · game layer (single screen)   │  │           │  │           │        │
-│  └──────────────────┬──────────────────────┘  └─────┬─────┘  └─────┬─────┘        │
-│   transparent where video shows                     │              │              │
-│  ┌──────────────────┴─────────── native video layer under each window ──────────┐ │
+│  ┌ The one window (D18) ───────────────────┐                                      │
+│  │ Library · DJ · Creator · Editor ·       │                                      │
+│  │ Settings · the game while a song runs   │                                      │
+│  └──────────────────┬──────────────────────┘                                      │
+│   transparent where video shows                                                   │
+│  ┌──────────────────┴─────────── native video layer under the window ───────────┐ │
 │  └──────────────────────────────────────────────────────────────────────────────┘ │
 │                     │ commands, events, channels (typed)                          │
 │  Rust core ─────────┴──────────────────────────────────────────────────────────── │
@@ -260,8 +260,8 @@ window) and `apps/desktop/src-tauri` (windows, commands and events around it).
 
 ### 5.4 The interface
 
-- **SolidJS 2 + TypeScript + Vite**, no meta-framework. One bundle with two entries: the main window and a
-  display window.
+- **SolidJS 2 + TypeScript + Vite**, no meta-framework. One bundle, one window (D18; the display windows built in
+  Phase 1 are removed).
 - **Modes in the main window**: DJ and Creator share the library; the editor opens over it. A mode is a piece of
   state, not a route.
 - **Typed bridge.** Commands and events are generated from the Rust types (for example `tauri-specta`; check the
@@ -275,11 +275,10 @@ window) and `apps/desktop/src-tauri` (windows, commands and events around it).
 - **Texts**: English and Polish (D14), in DJ's format (flat JSON, English fallback, `⟦key⟧` for a missing key).
   Every text exists in both; the Creator's and the editor's texts are added to both.
 - **Drawing the game**: one `game` module draws note lanes, sung fill, lyrics, progress and the score screen on a
-  canvas. It is used by the display windows, the single-screen layer in the main window, and the editor's test
-  singing.
+  canvas. It is used by the game layer in the window and the editor's test singing.
 - **Video**: frames from libmpv are drawn by a native layer under the web view, which is transparent there. The
-  web view tells the core where the video goes (the whole window on a display, a rectangle for the preview
-  player). One decode feeds every window, as DJ's `FrameBus` does.
+  web view tells the core where the video goes (the whole window while a song is sung, a rectangle for the preview
+  player). One decode feeds every place the video shows.
 
 > **Change against the sketch approved in the thread:** there, the whole karaoke screen was drawn natively
 > (wgpu). Here only the **video** is native and the lanes, lyrics and scores are drawn by the web view. Reasons:
@@ -600,15 +599,15 @@ Port in the order of DJ's own first sprints, tests first each time.
 - [ ] `uk-core`: scorer, pitch matching, lane geometry, duet voices, playback rules, latency model.
 - [ ] `uk-media`: game audio and visual roles, the media plan for the six cases, the clock and follower,
       stems with their own gains, readiness rules.
-- [ ] Orchestration: playback state machine, game session at 60 Hz, outputs, players, displays (windows the DJ
-      drags to the projector, remembered per screen), single-screen mode.
-- [ ] Interface: Audio Output, Audio Input (players, mic test, calibration), Game Displays, the Game Player card,
+- [ ] Orchestration: playback state machine, game session at 60 Hz, outputs, players, the game in the
+      one window as in DJ's single-screen mode (no display windows, D18).
+- [ ] Interface: Audio Output, Audio Input (players, mic test, calibration), the Game Player card,
       the singing queue; the game view (lanes, fill, lyrics, countdown, progress, effects, score screen with the
       podium).
 - [ ] **Test singing from the editor**: play the song being edited through the real game view and scorer.
 - [ ] The quality reasons for Needs attention ([§6.5](#65-needs-attention)).
 
-**Done when:** a full evening can be sung in the new app with two displays, four players, local and YouTube
+**Done when:** a full evening can be sung in the new app in its one window, with four players, local and YouTube
 songs, with DJ's sync test and calibration giving the same values as the Avalonia app on the same hardware.
 
 ### Phase 6: Everything else DJ does
@@ -720,6 +719,7 @@ measured against (see [O3](#11-decisions)).
 | D15 | The engine on macOS is built for Apple Silicon only (owner, 2026-12-17) |
 | D16 | The DJ search fault with accented letters is fixed here only; the Ultrastar DJ repository is not changed (owner, 2026-12-17) |
 | D17 | Whisper's long lyric lines stay as the engine makes them; the passage length remains an optional per-song setting (owner, 2026-12-17) |
+| D18 | **One window, one screen** (owner, 2026-12-17). The app never opens a window on a second screen: DJ's display windows, its Game Displays settings and the choice of single-screen mode are not carried over; the game shows in the one window while a song runs, as in DJ's single-screen mode. The display windows built in Phase 1 (S1 measured three windows from one decode) are removed; the video layer keeps the window, the preview rectangle and the editor's test singing |
 
 ### Open (none blocks Phase 0 or Phase 1)
 
