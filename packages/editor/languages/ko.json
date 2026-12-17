@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "쉬움",
   "editor.sung_shown": "부른 내용 보기",
   "editor.sung_clear": "부른 내용 지우기",
+  "editor.sung_export": "부른 내용을 파일로 내보내기",
+  "editor.sung_exported": "앱의 데이터 폴더에 저장됨: {0}",
   "editor.trace_shown": "보컬 궤적 보기",
   "editor.tap": "BPM 두드리기",
   "editor.start": "START",

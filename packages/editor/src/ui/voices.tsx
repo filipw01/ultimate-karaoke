@@ -43,6 +43,7 @@ export function VoiceTools() {
             onClick={() => tool.toggleSung()}
           />
           <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />
+          <Tool name={t('editor.sung_export')} icon="export" onClick={() => void tool.exportSung()} />
         </Show>
       </Show>
       <Show when={isToolShown('vocal', state().hidden, state())}>

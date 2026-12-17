@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "Leicht",
   "editor.sung_shown": "Zeigen, was gesungen wurde",
   "editor.sung_clear": "Löschen, was gesungen wurde",
+  "editor.sung_export": "Gesungenes als Datei exportieren",
+  "editor.sung_exported": "Im Datenordner der App gespeichert: {0}",
   "editor.trace_shown": "Gesangsspur zeigen",
   "editor.tap": "BPM klopfen",
   "editor.start": "START",

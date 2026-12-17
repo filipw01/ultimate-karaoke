@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "简单",
   "editor.sung_shown": "显示唱过的内容",
   "editor.sung_clear": "清除唱过的内容",
+  "editor.sung_export": "将唱的内容导出为文件",
+  "editor.sung_exported": "已保存到应用的数据文件夹:{0}",
   "editor.trace_shown": "显示人声轨迹",
   "editor.tap": "敲击测 BPM",
   "editor.start": "START",

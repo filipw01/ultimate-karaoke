@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "ง่าย",
   "editor.sung_shown": "แสดงสิ่งที่ร้อง",
   "editor.sung_clear": "ล้างสิ่งที่ร้อง",
+  "editor.sung_export": "ส่งออกสิ่งที่ร้องเป็นไฟล์",
+  "editor.sung_exported": "บันทึกไว้ในโฟลเดอร์ข้อมูลของแอปแล้ว: {0}",
   "editor.trace_shown": "แสดงเส้นเสียงร้อง",
   "editor.tap": "เคาะหา BPM",
   "editor.start": "START",

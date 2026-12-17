@@ -8,7 +8,7 @@ export const EDITOR_CALLS = [
   'editVocal', 'restoreSegment',
   'previewSegment', 'previewRecording', 'hyphenateLyrics', 'generateSegment', 'suggestVibrato',
   'listBackups', 'createBackup', 'restoreBackup', 'deleteBackup',
-  'findUsdbCharts', 'useUsdbChart',
+  'findUsdbCharts', 'useUsdbChart', 'saveMicTrail',
   'getSongOutput', 'syncSongOutput', 'searchYouTube',
   'getAssetsMeta', 'uploadCover', 'deleteCover', 'getCoverUrl', 'uploadBgImage', 'deleteBgImage', 'getBgImageUrl',
 ] as const satisfies readonly (keyof EngineClient)[];

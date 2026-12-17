@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "やさしい",
   "editor.sung_shown": "歌った内容を表示",
   "editor.sung_clear": "歌った内容を消す",
+  "editor.sung_export": "歌った内容をファイルに書き出す",
+  "editor.sung_exported": "アプリのデータフォルダーに保存しました:{0}",
   "editor.trace_shown": "ボーカルの軌跡を表示",
   "editor.tap": "BPMをタップ",
   "editor.start": "START",

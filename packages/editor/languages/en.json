@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "Easy",
   "editor.sung_shown": "Show what was sung",
   "editor.sung_clear": "Clear what was sung",
+  "editor.sung_export": "Export what was sung as a file",
+  "editor.sung_exported": "Saved in the app's data folder: {0}",
   "editor.trace_shown": "Show the vocal trace",
   "editor.tap": "Tap the BPM",
   "editor.start": "START",

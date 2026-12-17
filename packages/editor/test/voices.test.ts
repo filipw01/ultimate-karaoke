@@ -6,6 +6,7 @@ import { DEFAULT_THEME, arrange, sungBlocks } from '@uk/editor-view';
 import type { VoiceSample } from '../demo/fakes.ts';
 import { settingKeys } from '../src/host.ts';
 import { SungTrack, readVoices } from '../src/voices.ts';
+import type { trailFile } from '../src/trail.ts';
 import type { Tolerance } from '../src/voices.ts';
 import { LINES, chart, open, pointAt, settle } from './helpers.ts';
 import type { Opened } from './helpers.ts';
@@ -72,6 +73,26 @@ describe('singing along', () => {
     o.key('Shift+M');
     o.session.voices.clearSung();
     assert.deepEqual([o.session.scene(DEFAULT_THEME).mic, o.session.state.hasSung], [null, false]);
+  });
+
+  test('what was sung is exported with each note and every pitch; the song stays as it is', async () => {
+    const o = await openToSing();
+    await o.session.voices.exportSung();
+    assert.equal(o.engine.trail, null, 'nothing was sung');
+    await sing(o);
+    const before = o.notes();
+    await o.session.voices.exportSung();
+    const trail = JSON.parse(JSON.stringify(o.engine.trail)) as ReturnType<typeof trailFile>;
+    assert.deepEqual([o.toast(), o.notes()], ["Saved in the app's data folder: downloads/mic_trail_song_1.json", before]);
+    assert.equal(trail.rawSamples.length, o.session.voices.sung.timesMs.length);
+    const of = Object.fromEntries(Object.values(trail.noteHits).map(hit => [hit.target.text.trim(), hit]));
+    assert.ok(of['right']!.hitRate > 75 && of['octave']!.hitRate > 75 && of['wrong']!.hitRate < 15 && of['silent'] === undefined);
+    assert.equal(of['right']!.samples.filter(s => s.isHit).length, of['right']!.hitSamples);
+    assert.deepEqual(Object.keys(trail.rawSamples[0]!), ['time', 'freq', 'rawMidi', 'smoothed']);
+    assert.ok(trail.rawSamples.some(s => s.rawMidi !== s.smoothed));
+    o.engine.failure = 'disk full';
+    await o.session.voices.exportSung();
+    assert.equal(o.toast(), "That didn't work: disk full");
   });
 
   test('what is sung again takes the place of what was there, also round after round in a loop', async () => {

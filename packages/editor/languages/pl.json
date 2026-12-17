@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "Łatwy",
   "editor.sung_shown": "Pokaż, co zaśpiewano",
   "editor.sung_clear": "Wyczyść to, co zaśpiewano",
+  "editor.sung_export": "Eksportuj to, co zaśpiewano, do pliku",
+  "editor.sung_exported": "Zapisano w folderze danych aplikacji: {0}",
   "editor.trace_shown": "Pokaż ślad wokalu",
   "editor.tap": "Wystukaj BPM",
   "editor.start": "START",

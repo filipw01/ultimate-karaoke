@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "Легко",
   "editor.sung_shown": "Показать спетое",
   "editor.sung_clear": "Стереть спетое",
+  "editor.sung_export": "Экспортировать спетое в файл",
+  "editor.sung_exported": "Сохранено в папке данных приложения: {0}",
   "editor.trace_shown": "Показать след вокала",
   "editor.tap": "Настучать BPM",
   "editor.start": "START",

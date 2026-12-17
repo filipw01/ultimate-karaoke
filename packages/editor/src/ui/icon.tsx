@@ -11,6 +11,7 @@ import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw
 import draft from '@material-symbols/svg-400/outlined/edit_square.svg?raw';
 import duet from '@material-symbols/svg-400/outlined/group.svg?raw';
 import error from '@material-symbols/svg-400/outlined/error.svg?raw';
+import exportFile from '@material-symbols/svg-400/outlined/file_save.svg?raw';
 import files from '@material-symbols/svg-400/outlined/folder_open.svg?raw';
 import follow from '@material-symbols/svg-400/outlined/keyboard_tab_rtl.svg?raw';
 import gap from '@material-symbols/svg-400/outlined/first_page.svg?raw';
@@ -50,7 +51,7 @@ import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  again, align, back, backup, clear, close, done, doneNext, down, downbeat, draft, duet, error, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
+  again, align, back, backup, clear, close, done, doneNext, down, downbeat, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
   pause, pitch, play, redo, remove, right, saved, search,
   shown, spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
 };

@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "आसान",
   "editor.sung_shown": "जो गाया गया उसे दिखाएँ",
   "editor.sung_clear": "जो गाया गया उसे मिटाएँ",
+  "editor.sung_export": "गाया हुआ फ़ाइल में निर्यात करें",
+  "editor.sung_exported": "ऐप के डेटा फ़ोल्डर में सहेजा गया: {0}",
   "editor.trace_shown": "गायन की रेखा दिखाएँ",
   "editor.tap": "BPM थपथपाएँ",
   "editor.start": "START",

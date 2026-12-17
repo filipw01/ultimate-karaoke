@@ -63,6 +63,8 @@
   "editor.tolerance_easy": "Fácil",
   "editor.sung_shown": "Mostrar lo cantado",
   "editor.sung_clear": "Borrar lo cantado",
+  "editor.sung_export": "Exportar lo cantado a un archivo",
+  "editor.sung_exported": "Guardado en la carpeta de datos de la aplicación: {0}",
   "editor.trace_shown": "Mostrar el trazo vocal",
   "editor.tap": "Marcar el BPM",
   "editor.start": "START",

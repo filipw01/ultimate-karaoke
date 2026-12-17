@@ -6,6 +6,7 @@ import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
 import { settingKeys } from './host.ts';
 import type { MicrophoneUse, MicState } from './microphone.ts';
+import { trailFile } from './trail.ts';
 
 export type Tolerance = 1 | 2 | 3;
 export const TOLERANCES: readonly Tolerance[] = [1, 2, 3];
@@ -55,11 +56,13 @@ const LONGEST_STEP_MS = 150;
 export class SungTrack implements PitchTrack {
   readonly timesMs: number[] = [];
   readonly pitches: number[] = [];
+  /** As they were sung right then, not smoothed. */
+  readonly rawPitches: number[] = [];
   readonly stepMs = STEP_MS;
   #last = -Infinity;
 
   /** `pitch` null: nobody sang. */
-  add(ms: number, pitch: number | null): void {
+  add(ms: number, pitch: number | null, raw = pitch): void {
     const goesOn = ms >= this.#last && ms - this.#last <= LONGEST_STEP_MS;
     const from = goesOn ? this.#last : ms - STEP_MS / 2;
     this.#last = ms;
@@ -67,14 +70,16 @@ export class SungTrack implements PitchTrack {
     while (place > 0 && this.timesMs[place - 1]! > from) place--;
     let end = place;
     while (end < this.timesMs.length && this.timesMs[end]! <= ms) end++;
-    const added = pitch === null ? [[], []] as const : [[ms], [pitch]] as const;
-    this.timesMs.splice(place, end - place, ...added[0]);
-    this.pitches.splice(place, end - place, ...added[1]);
+    const put = (row: number[], value: number | null) => row.splice(place, end - place, ...(pitch === null ? [] : [value ?? pitch]));
+    put(this.timesMs, ms);
+    put(this.pitches, pitch);
+    put(this.rawPitches, raw);
   }
 
   clear(): void {
     this.timesMs.length = 0;
     this.pitches.length = 0;
+    this.rawPitches.length = 0;
     this.#last = -Infinity;
   }
 }
@@ -131,9 +136,9 @@ export class VoicesTool {
     if (!await this.#mic.take(this.#use) && !this.#mic.isUsedBy(this.#use)) this.#set({ singing: false });
   }
 
-  #heard({ songMs, note }: MicrophoneMessage): void {
+  #heard({ songMs, note, pitch }: MicrophoneMessage): void {
     if (songMs === null) return;
-    this.sung.add(songMs, note);
+    this.sung.add(songMs, note, pitch);
     const hasSung = this.sung.timesMs.length > 0;
     if (hasSung !== this.#desk.state().hasSung) this.#desk.set({ hasSung });
   }
@@ -146,6 +151,18 @@ export class VoicesTool {
   clearSung(): void {
     this.sung.clear();
     this.#set({ hasSung: false });
+  }
+
+  /** Into the engine's folder for downloads; it keeps the last five of a song. */
+  async exportSung(): Promise<void> {
+    const { editor, tolerance, hasSung } = this.#desk.state();
+    if (!hasSung) return;
+    try {
+      const { filename } = await this.#desk.engine.saveMicTrail(this.#desk.id, trailFile(editor, arrange(editor).sung, this.sung, tolerance));
+      if (!this.#desk.closed()) this.#desk.tell('editor.sung_exported', `downloads/${filename}`);
+    } catch (error) {
+      if (!this.#desk.closed()) this.#desk.tell('editor.failed', errorText(error));
+    }
   }
 
   async chooseMicrophone(id: string): Promise<void> {

@@ -223,6 +223,14 @@ export class FakeEngine implements EditorEngine {
 
   // ──── Folder, video, pictures ────
 
+  trail: object | null = null;
+
+  readonly saveMicTrail = async (id: string, trail: object): Promise<Answer<'saveMicTrail'>> => {
+    await this.#answer('trail', id);
+    this.trail = trail;
+    return { status: 'ok', filename: `mic_trail_${id}_1.json` };
+  };
+
   readonly getSongOutput = async (id: string): Promise<SongOutput> =>
     ({ path: `/songs/${this.songs[id]!.artist} - ${this.songs[id]!.title}`, saving: false, error: this.folderError, video_status: null, ...this.songs[id]!.video });
 
