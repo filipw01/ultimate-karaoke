@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { Show, createSignal, onSettled } from 'solid-js';
 import type { AudioOutputHost, AudioOutputView, ChosenOutput, OutputChannel } from '../audio-host.ts';
-import { LATENCY, MEDIA_STATES, isOnlySystem, outputChoices } from '../output.ts';
+import { LATENCY, MEDIA_STATES, isOnlySystem, outputChoices, shownKey } from '../output.ts';
 import type { MediaState } from '../output.ts';
 import { msText } from '../microphone.ts';
 import type { Page } from '../texts.ts';
@@ -68,9 +68,10 @@ function Output(props: AudioOutputProps & { channel: OutputChannel; chosen: Chos
       </div>
       <span class="label">{t('audio_output.output_device')}</span>
       <Dropdown
-        name={t('audio_output.output_device')} options={outputChoices(props.view.options, props.chosen)} value={props.chosen.key}
+        name={t('audio_output.output_device')} options={outputChoices(props.view.options, props.chosen)} value={shownKey(props.chosen)}
         change={key => run(() => props.host.chooseOutput(props.channel, key))}
       />
+      <Show when={props.chosen.note}>{note => <p class={['small', props.chosen.playingKey ? 'muted' : 'ukd-missing']} role="status">{note()}</p>}</Show>
       {props.children}
     </section>
   );

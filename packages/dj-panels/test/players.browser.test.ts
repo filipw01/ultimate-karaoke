@@ -158,6 +158,28 @@ describe('in a browser', { skip }, () => {
     assert.deepEqual(await notes(), []);
   });
 
+  test('an output that is gone: the list shows what plays instead and says why, until the chosen one is chosen again', async () => {
+    await page.js(`test.show('output'); test.calls(); globalThis.all = test.desk.speakers`);
+    const game = () => page.js<[string, string | null]>(`(() => {
+      const card = document.querySelector('#app .card');
+      return [card.querySelector(".dropdown button").textContent, card.querySelector("p[role=status]")?.textContent ?? null];
+    })()`);
+    assert.deepEqual(await game(), ['Built-in Audio Analog Stereo (default)', null]);
+    await page.js(`test.desk.plug(test.desk.devices, [])`);
+    assert.deepEqual(await game(), ['Built-in Audio Analog Stereo', 'Built-in Audio Analog Stereo is not connected: nothing can be heard.'], 'nothing plays: the choice');
+    assert.equal(await page.js(`document.querySelector('#app .card p[role=status]').className`), 'small ukd-missing');
+    await page.js(`test.desk.plug(test.desk.devices, all.slice(1))`);
+    assert.deepEqual(await game(), ['HDMI — BenQ MX525', 'Built-in Audio Analog Stereo is not connected: HDMI — BenQ MX525 plays until it is back.']);
+    assert.equal(await page.js(`document.querySelector('#app .card p[role=status]').className`), 'small muted');
+    await page.js(`test.desk.plug(test.desk.devices, [all[1], all[0]])`);
+    assert.deepEqual(await game(), ['HDMI — BenQ MX525', 'Built-in Audio Analog Stereo is back: choose it to play there again. Until then HDMI — BenQ MX525 plays.']);
+    await page.click('#app .card .dropdown button');
+    await page.click('#app .list button:nth-of-type(2)');
+    assert.deepEqual(await calls(), ['chooseOutput Game alsa/speakers|0']);
+    assert.deepEqual(await game(), ['Built-in Audio Analog Stereo (default)', null]);
+    await page.js(`test.desk.plug(test.desk.devices, all); test.show(null); test.calls()`);
+  });
+
   test('the phone\'s DJ page: its addresses while the songbook runs, and whether it asks for the PIN', async () => {
     await page.js(`(async () => { test.show('songbook'); await test.book.setPinEnabled(false); await test.book.start(); })()`);
     const seen = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-address.small')].map(p => p.previousElementSibling.textContent + '\\n' + p.textContent)`);

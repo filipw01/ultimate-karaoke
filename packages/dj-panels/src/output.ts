@@ -27,5 +27,11 @@ export function outputChoices(options: readonly OutputOption[], chosen: ChosenOu
   return choices.some(({ value }) => value === chosen.key) ? choices : [...choices, { value: chosen.key, label: chosen.name }];
 }
 
+/**
+ * What the list shows: what is heard while another output stands in, so that the chosen one can be chosen again when it is back. While
+ * nothing is heard, the chosen one, "not connected".
+ */
+export const shownKey = ({ key, playingKey, note }: ChosenOutput): string => (note !== null && playingKey ? playingKey : key);
+
 /** "System default" has the key "auto|0"; no speaker of its own was found. */
 export const isOnlySystem = ({ options }: AudioOutputView): boolean => options.every(({ key }) => key.startsWith('auto|'));

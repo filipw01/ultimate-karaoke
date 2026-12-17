@@ -1,4 +1,4 @@
-/** The bar over the game, the Game Player card, the bar of the sync test, the Audio Input or the Songbook panel, with a stage whose time only goes on when the test says so. */
+/** The bar over the game, the Game Player card, the bar of the sync test, the Audio Input, Audio Output or Songbook panel, with a stage whose time only goes on when the test says so. */
 import { render } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
 import { DUET, FakeStage, SONG } from '../../demo/fake-stage.ts';
@@ -8,6 +8,7 @@ import { fill } from '../../demo/texts.ts';
 import type { GamePlayerHost } from '../../src/player-host.ts';
 import type { Page, TextKey } from '../../src/texts.ts';
 import { AudioInput } from '../../src/ui/audio-input.tsx';
+import { AudioOutput } from '../../src/ui/audio-output.tsx';
 import { GameBar } from '../../src/ui/game-bar.tsx';
 import { GamePlayer } from '../../src/ui/game-player.tsx';
 import { Songbook } from '../../src/ui/songbook.tsx';
@@ -54,6 +55,7 @@ const card = () => (
 );
 
 const input = () => <AudioInput page={page} view={audio()} host={desk} />;
+const output = () => <AudioOutput page={page} view={audio().output} host={desk} />;
 
 const sync = () => <Show when={audio().output.syncTestRuns}><SyncTestBar page={page} view={audio().output} host={desk} /></Show>;
 
@@ -66,9 +68,9 @@ let takeAway = () => {};
 globalThis.test = {
   stage, desk, book, SONG, DUET,
   get listening() { return listening; },
-  show(what: 'bar' | 'card' | 'input' | 'sync' | 'songbook' | null) {
+  show(what: 'bar' | 'card' | 'input' | 'output' | 'sync' | 'songbook' | null) {
     takeAway();
-    takeAway = what ? render({ bar, card, input, sync, songbook }[what], document.getElementById('app')!) : () => {};
+    takeAway = what ? render({ bar, card, input, output, sync, songbook }[what], document.getElementById('app')!) : () => {};
   },
   /** Time goes by, a little at a time as in the app. */
   pass(seconds: number) {

@@ -98,6 +98,10 @@ export interface ChosenOutput {
   readonly name: string;
   /** 0 to 1. */
   readonly gain: number;
+  /** What is heard: `key`, the output that stands in for it, or "" while nothing can be heard. */
+  readonly playingKey: string;
+  /** While another output stands in for the chosen one, or none does: why, as a finished line. */
+  readonly note: string | null;
 }
 
 export interface DjMicView {

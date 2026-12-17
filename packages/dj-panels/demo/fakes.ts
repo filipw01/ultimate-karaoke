@@ -1,6 +1,6 @@
 /** A core that only pretends: it answers after a moment, changes its view as crates/uk-app does, and "hears" singers that are made up. */
 import type {
-  AudioInputHost, AudioOutputHost, AudioView, CalibrationView, DjMicView, Meter, Mic, MicOption, OutputOption, PlayerView,
+  AudioInputHost, AudioOutputHost, AudioView, CalibrationView, ChosenOutput, DjMicView, Meter, Mic, MicOption, OutputChannel, OutputOption, PlayerView,
 } from '../src/audio-host.ts';
 
 const COLORS = ['blue', 'red', 'green', 'yellow'] as const;
@@ -51,7 +51,8 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
         status: '', calibration: null, inSong: false,
       },
       output: {
-        options: [], game: { key: SPEAKERS[0]!.key, name: 'Built-in Audio Analog Stereo', gain: 0.8 }, preview: { key: SPEAKERS[2]!.key, name: 'Scarlett 4i4', gain: 0.6 },
+        options: [], game: { key: SPEAKERS[0]!.key, name: 'Built-in Audio Analog Stereo', gain: 0.8, playingKey: '', note: null },
+        preview: { key: SPEAKERS[2]!.key, name: 'Scarlett 4i4', gain: 0.6, playingKey: '', note: null },
         gameName: 'Built-in Audio Analog Stereo', latencyMs: 15, syncTestRuns: false, syncTestBlocked: null,
       },
       djMic: { mic: null, micOptions: [], inputGainDb: -2, gateDb: -50, volume: 0.8, on: false, connecting: false, canTurnOn: false },
@@ -123,7 +124,8 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
 
   chooseOutput = (channel: 'Game' | 'Preview', key: string) => this.#do(`chooseOutput ${channel} ${key}`, () => {
     const label = this.speakers.find(option => option.key === key)!.label;
-    const chosen = { key, name: label, gain: 0.8 };
+    this.#standIn[channel] = null;
+    const chosen = { key, name: label, gain: 0.8, playingKey: key, note: null };
     this.#tell({ output: channel === 'Game' ? { game: chosen, gameName: label, latencyMs: 0 } : { preview: chosen } });
     if (channel === 'Game') this.#players(player => ({ ...player, calibrated: false }));
   });
@@ -233,6 +235,26 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
     return this.devices.flatMap(deviceId => (['Left', 'Right', 'Mono'] as const).map(side => ({ mic: { deviceId, side }, label: `${deviceId} — ${SIDES[side]}`, usedBy: null, note: this.notes[deviceId]?.text ?? null })));
   }
 
+  /** Of an output that is gone: the one that plays instead, as the core does it. */
+  #standIn: Record<OutputChannel, string | null> = { Game: null, Preview: null };
+
+  #heard(output: AudioView['output']): Pick<AudioView['output'], 'game' | 'preview'> {
+    const label = (key: string) => this.speakers.find(option => option.key === key)!.label;
+    const heard = (channel: OutputChannel, chosen: ChosenOutput): ChosenOutput => {
+      const isThere = this.speakers.some(option => option.key === chosen.key);
+      let standIn = this.#standIn[channel];
+      if (isThere && !standIn) return { ...chosen, playingKey: chosen.key, note: null };
+      if (!isThere) {
+        if (!this.speakers.some(option => option.key === standIn)) standIn = this.speakers[0]?.key ?? null;
+        this.#standIn[channel] = standIn;
+        if (!standIn) return { ...chosen, playingKey: '', note: `${chosen.name} is not connected: nothing can be heard.` };
+        return { ...chosen, playingKey: standIn, note: `${chosen.name} is not connected: ${label(standIn)} plays until it is back.` };
+      }
+      return { ...chosen, playingKey: standIn!, note: `${chosen.name} is back: choose it to play there again. Until then ${label(standIn!)} plays.` };
+    };
+    return { game: heard('Game', output.game), preview: heard('Preview', output.preview) };
+  }
+
   #tell(change: { input?: Partial<AudioView['input']>; output?: Partial<AudioView['output']>; djMic?: Partial<DjMicView> }): void {
     const { input, output, djMic, revision } = this.#view;
     const all = this.#options();
@@ -253,7 +275,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
           micOptions: withChosen(all.map(option => ({ ...option, usedBy: players.find(other => other.id !== player.id && collide(other.mic, option.mic))?.name ?? null })), player.mic),
         })),
       },
-      output: { ...output, ...change.output, options: this.speakers },
+      output: { ...output, ...change.output, ...this.#heard({ ...output, ...change.output }), options: this.speakers },
       djMic: { ...dj, micOptions: withChosen(all, dj.mic), canTurnOn: !!dj.mic && !inSong },
     };
     for (const listener of this.#listeners) listener(this.#view);

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import type { DjMicView, Mic } from '../src/audio-host.ts';
 import { MicTests, djMicTip, gainText, micKey, micOf, mixLevel, noteText } from '../src/microphone.ts';
-import { isOnlySystem, outputChoices } from '../src/output.ts';
+import { isOnlySystem, outputChoices, shownKey } from '../src/output.ts';
 import { FakeDesk } from '../demo/fakes.ts';
 
 const now = () => Promise.resolve();
@@ -59,8 +59,10 @@ describe('what a card says', () => {
   test('outputs: one that is gone stays to be seen', () => {
     const { view: { output } } = new FakeDesk();
     assert.equal(outputChoices(output.options, output.game).length, 4);
-    assert.deepEqual(outputChoices(output.options, { key: 'alsa/jbl|0', name: 'JBL Charge 5', gain: 1 }).at(-1), { value: 'alsa/jbl|0', label: 'JBL Charge 5' });
+    assert.deepEqual(outputChoices(output.options, { key: 'alsa/jbl|0', name: 'JBL Charge 5', gain: 1, playingKey: '', note: 'JBL Charge 5 is not connected: nothing can be heard.' }).at(-1), { value: 'alsa/jbl|0', label: 'JBL Charge 5' });
     assert.equal(isOnlySystem(output), false);
+    const chosen = { key: 'alsa/jbl|0', name: 'JBL', gain: 1, playingKey: 'alsa/tv|0', note: 'JBL is not connected: TV plays until it is back.' };
+    assert.deepEqual([shownKey(chosen), shownKey({ ...chosen, playingKey: '' }), shownKey({ ...chosen, playingKey: chosen.key, note: null })], ['alsa/tv|0', 'alsa/jbl|0', 'alsa/jbl|0']);
     assert.equal(isOnlySystem({ ...output, options: [{ key: 'auto|0', label: 'System default' }] }), true);
   });
 
