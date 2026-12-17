@@ -1,0 +1,31 @@
+[package]
+name = "uk-songbook"
+description = "The songbook for Ultimate Karaoke: the pages guests and the DJ open on their phones, and the server behind them."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+uk-core = { path = "../uk-core" }
+uk-store = { path = "../uk-store" }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+chrono = { version = "0.4.45", default-features = false }
+flate2 = "1.1.11"
+getrandom = "0.4.3"
+log = "0.4.35"
+netdev = { version = "0.48.1", default-features = false }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.151"
+tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-util = { version = "0.7.20", features = ["io", "rt"] }
+
+[dev-dependencies]
+regex = "1.12.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
+# Only because uk-usdb gives reqwest TLS when both are built together, and then every client needs a provider.
+rustls = { version = "0.23.31", default-features = false, features = ["ring", "std"] }
+tempfile = "3.27.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "test-util"] }

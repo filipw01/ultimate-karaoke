@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121218">
+<title>Ultrastar DJ — Songbook</title>
+<style>
+  :root { --request:#1f3a2a; --bg:#121218; --card:#1c1c26; --card2:#262633; --text:#ecebf3; --muted:#9a98ab; --accent:#c8b8ff; --accent-text:#1a1a24; --danger:#ff6b6b; --ok:#4ecb71; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 -apple-system, "Segoe UI", Roboto, Inter, sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(env(safe-area-inset-top) + 12px) 16px 10px; border-bottom:1px solid #2a2a3a; }
+  h1 { margin:0 0 8px; font-size:18px; letter-spacing:.4px; display:flex; align-items:center; gap:8px; }
+  h1 small { color:var(--muted); font-weight:400; font-size:13px; }
+  .dj-link { margin-left:auto; color:var(--text); text-decoration:none; background:var(--card2); border-radius:10px; padding:6px 9px; font-size:13px; white-space:nowrap; }
+  /* The language picker: a globe on the right of the title; the native select opens the phone's own list. */
+  .lang { margin-left:auto; position:relative; display:flex; align-items:center; gap:4px; color:var(--muted); font-size:13px; font-weight:400; }
+  .lang select { position:absolute; inset:0; opacity:0; font-size:16px; }
+  .search { display:flex; gap:8px; }
+  .search input { flex:1; background:var(--card2); border:1px solid #33334a; color:var(--text); border-radius:12px; padding:12px 14px; font-size:16px; outline:none; }
+  .search input:focus { border-color:var(--accent); }
+  main { padding:12px 16px calc(env(safe-area-inset-bottom) + 24px); }
+  .now { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
+  .now .label { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .now .title { font-weight:600; }
+  .now .artist, .queue li { color:var(--muted); font-size:14px; }
+  .queue { margin:6px 0 0; padding:0 0 0 18px; }
+  .song { display:flex; align-items:center; gap:12px; background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:8px; }
+  .song .meta { flex:1; min-width:0; }
+  .song .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .song .a { color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badge { font-size:10px; letter-spacing:.6px; padding:2px 7px; border-radius:99px; background:var(--card2); color:var(--muted); }
+  .badge.usdb { background:#2e9e5b; color:#fff; }
+  .btn { background:var(--accent); color:var(--accent-text); border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:700; cursor:pointer; }
+  .btn:disabled { opacity:.5; }
+  .btn.ok { background:var(--ok); }
+  .hint { color:var(--muted); text-align:center; padding:24px 0; font-size:14px; }
+  /* In the middle of the screen, where the eye is after tapping in the dialog. */
+  .toast { position:fixed; left:24px; right:24px; top:50%; z-index:110; background:var(--card2); border:1px solid #33334a; border-radius:14px; padding:16px; text-align:center; font-weight:600;
+           opacity:0; transform:translateY(-50%) scale(.96); transition:.25s; pointer-events:none; box-shadow:0 8px 28px rgba(0,0,0,.5); }
+  .toast.show { opacity:1; transform:translateY(-50%); }
+  .toast.ok { background:var(--request); border-color:#3a6a4b; }
+  .notice { background:var(--card2); border:1px solid #4a4a66; border-radius:14px; padding:12px 14px; margin-bottom:12px; font-size:14px; display:flex; gap:10px; align-items:flex-start; }
+  .notice[hidden] { display:none; }   /* display:flex above would otherwise show a hidden banner */
+  .notice span { flex:1; }
+  .notice.warn { border-color:#8a6a2a; background:#2e2616; }
+  header .notice { margin:10px 0 0; }
+  .notice button { background:none; border:none; color:var(--muted); font-size:18px; line-height:1; padding:0 2px; cursor:pointer; }
+  .overlay { display:none; position:fixed; inset:0; background:var(--bg); z-index:100; align-items:center; justify-content:center; padding:24px; }
+  .overlay.visible { display:flex; }
+  .card { background:var(--card); border:1px solid #2a2a3a; border-radius:16px; padding:28px 24px; width:100%; max-width:320px; display:flex; flex-direction:column; gap:14px; align-items:center; text-align:center; }
+  .card h2 { margin:0; font-size:20px; }
+  .card p { margin:0; color:var(--muted); font-size:14px; }
+  .card input { width:100%; background:var(--card2); border:2px solid #3a3a4a; color:var(--text); border-radius:12px; padding:12px; font-size:24px; text-align:center; outline:none; }
+  .card input.pin { letter-spacing:12px; font-weight:700; }
+  .card input:focus { border-color:var(--accent); }
+  .card .btn { width:100%; padding:14px; font-size:16px; }
+  .err { color:var(--danger); font-size:13px; min-height:18px; }
+  .filters { display:flex; gap:8px; margin-top:8px; }
+  .filters select { flex:1; min-width:0; background:var(--card2); border:1px solid #33334a; color:var(--text); border-radius:10px; padding:9px 10px; font-size:15px; outline:none; -webkit-appearance:none; appearance:none; }
+  .filters select:disabled { opacity:.45; }
+  .count { color:var(--muted); font-size:13px; margin:2px 2px 8px; }
+  .song { cursor:pointer; padding-right:6px; }
+  .dots { background:none; color:var(--muted); border:none; width:36px; height:36px; font-size:22px; line-height:1; cursor:pointer; flex:none; border-radius:10px; }
+  .dots:active { background:var(--card2); }
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:90; align-items:center; justify-content:center; padding:24px; }
+  .modal.visible { display:flex; }
+  .modal .card { max-height:100%; overflow:auto; align-items:stretch; text-align:left; gap:10px; }
+  .modal .st { font-size:20px; font-weight:700; line-height:1.25; }
+  .modal .sa { color:var(--muted); font-size:15px; margin-top:-6px; }
+  .modal dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:4px 0; font-size:14px; }
+  .modal dt { color:var(--muted); }
+  .modal dd { margin:0; }
+  .modal .btn { text-align:center; text-decoration:none; display:block; }
+  .modal .btn.secondary { background:var(--card2); color:var(--text); }
+  .modal .btn[hidden] { display:none; }
+  .modal .btn:disabled { opacity:.5; pointer-events:none; }
+  .modal input { width:100%; background:var(--card2); border:1px solid #33334a; color:var(--text); border-radius:10px; padding:11px 12px; font-size:16px; outline:none; }
+  .modal input:focus { border-color:var(--accent); }
+  .modal label { color:var(--muted); font-size:13px; margin-bottom:-4px; }
+  .mark { font-size:11px; color:var(--accent); white-space:nowrap; flex:none; }
+  /* Requests: the green wash the DJ's app uses for them too. */
+  .mine { background:var(--request); border-radius:14px; padding:4px 14px 8px; margin-bottom:12px; }
+  .mine summary, .mine .title { color:var(--muted); font-size:11px; letter-spacing:1px; text-transform:uppercase; padding:8px 0 4px; cursor:pointer; }
+  .mine .r { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #2c4a37; }
+  .mine .r:first-of-type { border-top:none; }
+  .mine .r .meta { flex:1; min-width:0; }
+  .mine .st { font-size:13px; color:var(--accent); }
+  .mine .cancel { background:#2c4a37; color:var(--text); border:none; border-radius:9px; padding:8px 10px; font-size:13px; }
+  /* "My requests" scrolled away: a small tab under the search shows how many; tap to open them right there. */
+  .handle { position:absolute; top:100%; right:16px; background:var(--request); color:var(--text); border:1px solid #3a6a4b; border-top:none;
+            border-radius:0 0 12px 12px; padding:4px 14px 6px; font-size:14px; font-weight:700; cursor:pointer; }
+  .handle[hidden] { display:none; }
+  .drop { position:absolute; top:100%; left:0; right:0; padding:0 16px; }
+  .drop .mine { margin:8px 0 0; box-shadow:0 10px 30px rgba(0,0,0,.55); max-height:60vh; overflow:auto; }
+  .top { position:fixed; right:16px; bottom:calc(env(safe-area-inset-bottom) + 16px); width:48px; height:48px; border-radius:50%; border:none;
+         background:var(--accent); color:var(--accent-text); font-size:22px; font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.45);
+         opacity:0; transform:translateY(12px); pointer-events:none; transition:.2s; z-index:20; cursor:pointer; }
+  .top.visible { opacity:1; transform:none; pointer-events:auto; }
+  .more { width:100%; background:var(--card); color:var(--text); }
+  #backgroundTrack { overflow-wrap:anywhere; }
+  .bgControls, .bgControls label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; }
+  .bgControls { justify-content:space-between; }
+  .bgControls input { width:20px; height:20px; margin:0; accent-color:var(--accent); }
+  #backgroundTrack:not(:empty) { margin-top:8px; }
+  #phoneAudio { width:100%; min-width:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎤 <span data-t="title">Songbook</span> <small id="count"></small>
+    <a class="dj-link" id="djLink" href="/dj" hidden>🎛 <span data-t="dj.title">Mobile DJ</span></a>
+    <label class="lang" aria-label="Language">🌐 <span id="langName"></span><select id="langPick" onchange="pickLanguage(this.value)"></select></label></h1>
+  <div class="search"><input id="q" type="search" data-tp="search" placeholder="Search title or artist" autocomplete="off" autocorrect="off"></div>
+  <!-- One filter at a time: pick what to filter by, then the value (with how many songs it would show). -->
+  <div class="filters">
+    <select id="fk" onchange="kindChanged()">
+      <option value="" data-t="filter">Filter…</option>
+      <option value="language" data-t="kind_language">Language</option>
+      <option value="genre" data-t="kind_genre">Genre</option>
+      <option value="decade" data-t="kind_decade">Decade</option>
+      <option value="popularity" data-t="kind_popularity">Popularity</option>
+      <option value="voices" data-t="kind_voices">Duet / solo</option>
+    </select>
+    <select id="fv" onchange="valueChanged()" disabled><option value="">—</option></select>
+  </div>
+  <button class="handle" id="handle" hidden onclick="openDrop()" data-ta="my_requests" aria-label="My requests"></button>
+  <!-- In the sticky header, so it is seen wherever the guest has scrolled. "paused": no answer (the phone's internet,
+       or the app away on the Wi-Fi address) — it comes back by itself. "ended": Cloudflare says the public link is
+       gone (the app closed or got a new link) — this page will not work again. -->
+  <div class="notice warn" id="paused" hidden><span id="pausedText" data-t="paused">The songbook is paused right now. It reconnects by itself. If it doesn't come back, scan the QR code on the screen again.</span></div>
+  <div class="drop" id="drop" hidden><div class="mine"><div class="title" id="dropTitle" data-t="my_requests">My requests</div><div id="dropList"></div></div></div>
+</header>
+<main>
+  <div class="now" id="background" hidden>
+      <div class="bgControls">
+        <label><input id="backgroundEnabled" type="checkbox" onchange="changeBackground(this.checked ? 'enable' : 'disable')"> <span data-t="dj.background_music">Background music</span></label>
+        <button class="btn" id="backgroundSkip" onclick="changeBackground('skip')" data-t="skip">Skip</button>
+      </div>
+      <div class="title" id="backgroundTrack" aria-live="polite"></div>
+  </div>
+  <!-- The app was restarted: this phone's earlier requests are still with the DJ, but no longer listed here. -->
+  <div class="notice" id="restarted" hidden><span data-t="restarted">The songbook was restarted. Your earlier requests are still with the DJ, but are no longer shown here.</span><button onclick="this.parentNode.hidden = true" data-ta="close" aria-label="Close">✕</button></div>
+  <!-- This phone's requests and where they stand; cancel while the DJ has not decided. -->
+  <details class="mine" id="mine" open hidden>
+    <summary id="mineTitle" data-t="my_requests">My requests</summary>
+    <div id="mineList"></div>
+  </details>
+  <div class="count" id="matches"></div>
+  <div id="list"></div>
+  <button class="btn more" id="more" hidden onclick="showMore()"></button>
+  <div class="hint" id="hint" data-t="loading">Loading the songbook…</div>
+</main>
+<div class="toast" id="toast"></div>
+<!-- Back to the search after scrolling down a long list. -->
+<button class="top" id="top" data-ta="back_top" aria-label="Back to top" onclick="toTop()">↑</button>
+
+<div class="overlay" id="pinOverlay">
+  <div class="card">
+    <h2>🎉 <span data-t="pin_title">Party PIN</span></h2>
+    <p data-t="pin_ask">Ask the DJ for the 4-digit PIN.</p>
+    <input class="pin" id="pinInput" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code">
+    <button class="btn" onclick="submitPin()" data-t="pin_join">Join the party</button>
+    <div class="err" id="pinError"></div>
+  </div>
+</div>
+
+<!-- Tap a song (or its ⋯): its details, phone audio and Request. -->
+<div class="modal" id="songModal" onclick="if (event.target === this) closeSong()">
+  <div class="card">
+    <div class="st" id="mTitle"></div>
+    <div class="sa" id="mArtist"></div>
+    <dl id="mInfo"></dl>
+    <button class="btn secondary" onclick="playOnPhone(lib.songs[openIndex][0])" id="listen"><span aria-hidden="true">▶ </span><span data-t="audio_play">Play on this device</span></button>
+    <audio id="phoneAudio" controls preload="none" hidden></audio>
+    <label for="mName" data-t="your_name">Your name</label>
+    <input id="mName" type="text" maxlength="40" autocomplete="given-name" data-tp="name_placeholder" placeholder="So the DJ can call you">
+    <button class="btn" id="mRequest" onclick="requestOpen()" data-t="request">Request song</button>
+    <button class="btn secondary" onclick="closeSong()" data-t="close">Close</button>
+  </div>
+</div>
+
+<script src="/phone.js"></script>
+<script>
+  // The library comes once (/api/library, cached per version); search and filtering run here on the phone,
+  // so the party's Mac answers no request per keystroke. Requests and previews still go to the Mac.
+  var PAGE = 100;
+  var pin = sessionStorage.getItem('sb_pin') || '';
+  var guest = localStorage.getItem('sb_name') || '';
+  // A random id for this phone: its own requests ("My requests") — never shown, not tied to the name.
+  var client = localStorage.getItem('sb_client');
+  if (!client) { client = Array.from(crypto.getRandomValues(new Uint8Array(12)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); localStorage.setItem('sb_client', client); }
+  var mine = [], taken = {}, requestsOpen = true;
+  var lib = null, libVersion = 0, matches = [], shown = PAGE, timer = null;
+  var STARS = ['Not rated', '★', '★★', '★★★', '★★★★'];
+
+  // ── Words in the phone's language (/api/texts: the first language the phone lists that the app has, else English).
+  // Statuses and refusals arrive as codes ("queue|3") and are worded here. ──
+  var T = {};
+  function t(key) {
+    var s = T[key] || key;
+    for (var i = 1; i < arguments.length; i++) s = s.split('{' + (i - 1) + '}').join(arguments[i]);
+    return s;
+  }
+  function coded(prefix, code) { if (!code) return ''; var p = String(code).split('|'); return t(prefix + p[0], p[1]); }
+  // A language picked on this phone wins over the phone's own languages; it is remembered.
+  async function loadTexts() {
+    var wanted = localStorage.getItem('sb_lang') || (navigator.languages || [navigator.language]).join(',');
+    try {
+      var res = await fetch('/api/texts?lang=' + encodeURIComponent(wanted));
+      if (res.ok) {
+        var d = await res.json(); T = d.texts || {}; document.documentElement.lang = d.lang || 'en';
+        var pick = document.getElementById('langPick');
+        pick.innerHTML = (d.languages || []).map(function (l) { return '<option value="' + esc(l.code) + '"' + (l.code === d.lang ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('');
+        document.getElementById('langName').textContent = ((d.languages || []).filter(function (l) { return l.code === d.lang; })[0] || {}).name || '';
+      }
+    } catch (e) { /* offline: the page's English stays */ }
+    document.querySelectorAll('[data-t]').forEach(function (el) { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
+    document.querySelectorAll('[data-tp]').forEach(function (el) { if (T[el.dataset.tp]) el.placeholder = T[el.dataset.tp]; });
+    document.querySelectorAll('[data-ta]').forEach(function (el) { if (T[el.dataset.ta]) el.setAttribute('aria-label', T[el.dataset.ta]); });
+    STARS[0] = t('not_rated');
+  }
+
+  async function pickLanguage(code) {
+    localStorage.setItem('sb_lang', code);
+    await loadTexts();
+    if (lib) { lib.songs.forEach(function (s) { if (!s[3]) s.decade = t('unknown_year'); }); fillValues(); render(); }
+    refreshState();
+  }
+
+  function api(path) { return fetch(path + (path.indexOf('?') < 0 ? '?' : '&') + 'pin=' + encodeURIComponent(pin)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // ok: the green of requests — only for "it worked". Visible 3.2 s.
+  var toastTimer = null;
+  function toast(msg, ok) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.toggle('ok', !!ok); t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
+  }
+
+  async function verify() {
+    var res = await api('/api/verify-pin');
+    if (res.status === 401) { document.getElementById('pinOverlay').classList.add('visible'); return false; }
+    document.getElementById('pinOverlay').classList.remove('visible');
+    return true;
+  }
+  async function submitPin() {
+    pin = document.getElementById('pinInput').value.trim();
+    var res = await api('/api/verify-pin');
+    if (res.status === 401) { document.getElementById('pinError').textContent = t('pin_wrong'); return; }
+    sessionStorage.setItem('sb_pin', pin);
+    document.getElementById('pinOverlay').classList.remove('visible');
+    refreshState();
+  }
+
+  // ── Catalog ── songs: [id, title, artist, year, [languages], [genres], stars, usdb, reserved, duet]
+  async function loadLibrary(v) {
+    var res = await api('/api/library?v=' + v);
+    if (!res.ok) { if (res.status === 401) verify(); return; }
+    var d = await res.json();
+    d.songs.forEach(function (s, i) {
+      s.i = i;
+      var folded = fold(s[2] + ' ' + s[1]);
+      s.key = compact(folded); s.words = words(folded);
+      s.decade = s[3] ? Math.floor(s[3] / 10) * 10 + 's' : t('unknown_year');
+    });
+    lib = d; libVersion = d.v;
+    fillValues(); render();
+  }
+
+  // The values a song has for the chosen filter kind (a song can be in several languages or genres).
+  function valuesOf(s, kind) {
+    if (kind === 'language') return s[4].map(function (i) { return lib.languages[i]; });
+    if (kind === 'genre') return s[5].map(function (i) { return lib.genres[i]; });
+    if (kind === 'decade') return [s.decade];
+    if (kind === 'popularity') return [STARS[s[6]]];
+    if (kind === 'voices') return [s[9] ? t('duet_two') : t('solo')];
+    return [];
+  }
+  // The library's search rules (Core SongSearch): accents, punctuation and word order do not matter; with few songs
+  // found, a typo per word from 4 letters (two from 8) is forgiven too.
+  var SPELLED = { 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'd', 'þ': 'th', 'ı': 'i', '&': ' and ', "'": '', '’': '', '`': '', '´': '' };
+  function fold(text) {
+    var out = '';
+    var plain = String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (var i = 0; i < plain.length; i++) {
+      var c = plain[i];
+      if (SPELLED[c] !== undefined) out += SPELLED[c];
+      else out += /[\p{L}\p{N}]/u.test(c) ? c : ' ';
+    }
+    return out;
+  }
+  function words(folded) { return folded.split(' ').filter(function (w) { return w; }); }
+  function compact(folded) { return folded.replace(/[^\p{L}\p{N}]/gu, ''); }
+  function allowedTypos(n) { return n >= 8 ? 2 : n >= 4 ? 1 : 0; }
+  // Typing distance: a wrong, missing or extra letter, or two swapped ones, is one step.
+  function distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var before = [], prev = [], cur = [];
+    for (var j = 0; j <= b.length; j++) prev[j] = j;
+    for (var i = 1; i <= a.length; i++) {
+      cur = [i]; var rowMin = i;
+      for (j = 1; j <= b.length; j++) {
+        var d = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, before[j - 2] + 1);
+        cur[j] = d; rowMin = Math.min(rowMin, d);
+      }
+      if (rowMin > max) return max + 1;
+      before = prev; prev = cur;
+    }
+    return prev[b.length];
+  }
+  function close(typed, word) {
+    var k = allowedTypos(typed.length);
+    return k > 0 && (distance(typed, word, k) <= k || (word.length > typed.length && distance(typed, word.slice(0, typed.length), k) <= k));
+  }
+  function searchMatches() {
+    var tokens = words(fold(document.getElementById('q').value)).map(compact).filter(function (t) { return t; });
+    if (!tokens.length) return lib.songs;
+    function plain(s) { return tokens.every(function (t) { return s.key.indexOf(t) >= 0; }); }
+    var found = lib.songs.filter(plain);
+    if (found.length >= 10) return found;
+    return found.concat(lib.songs.filter(function (s) {
+      return !plain(s) && tokens.every(function (t) { return s.key.indexOf(t) >= 0 || s.words.some(function (w) { return close(t, w); }); });
+    }));
+  }
+
+  // Values of the chosen kind with how many search matches each would show; the current value is kept.
+  function fillValues() {
+    var kind = document.getElementById('fk').value, sel = document.getElementById('fv');
+    sel.disabled = !kind || !lib;
+    if (sel.disabled) { sel.innerHTML = '<option value="">—</option>'; return; }
+    var keep = sel.value, counts = {};
+    searchMatches().forEach(function (s) { valuesOf(s, kind).forEach(function (v) { counts[v] = (counts[v] || 0) + 1; }); });
+    var values = Object.keys(counts);
+    if (kind === 'popularity') values.sort(function (a, b) { return STARS.indexOf(b) - STARS.indexOf(a); });
+    else if (kind === 'decade') values.sort().reverse();
+    else values.sort(function (a, b) { return a.localeCompare(b); });
+    if (keep && values.indexOf(keep) < 0) values.unshift(keep);
+    sel.innerHTML = '<option value="">' + esc(t('all')) + '</option>' + values.map(function (v) {
+      return '<option value="' + esc(v) + '"' + (v === keep ? ' selected' : '') + '>' + esc(v) + ' (' + (counts[v] || 0).toLocaleString() + ')</option>';
+    }).join('');
+  }
+  function kindChanged() { document.getElementById('fv').value = ''; fillValues(); shown = PAGE; render(); }
+  function valueChanged() { shown = PAGE; render(); }
+
+  function render() {
+    if (!lib) return;
+    var kind = document.getElementById('fk').value, value = document.getElementById('fv').value;
+    matches = searchMatches();
+    if (kind && value) matches = matches.filter(function (s) { return valuesOf(s, kind).indexOf(value) >= 0; });
+    document.getElementById('matches').textContent = t(matches.length === 1 ? 'n_song' : 'n_songs', matches.length.toLocaleString());
+    var hint = document.getElementById('hint');
+    hint.hidden = matches.length > 0; hint.textContent = t('no_songs');
+    document.getElementById('list').innerHTML = matches.slice(0, shown).map(row).join('');
+    var more = document.getElementById('more'), rest = matches.length - shown;
+    more.hidden = rest <= 0;
+    more.textContent = t('show_more', rest.toLocaleString());
+  }
+  function showMore() {
+    var list = document.getElementById('list');
+    list.insertAdjacentHTML('beforeend', matches.slice(shown, shown + PAGE).map(row).join(''));
+    shown += PAGE;
+    var more = document.getElementById('more'), rest = matches.length - shown;
+    more.hidden = rest <= 0;
+    more.textContent = t('show_more', rest.toLocaleString());
+  }
+  function row(s) {
+    var i = s.i;
+    var langs = s[4].map(function (x) { return lib.languages[x]; }).join(', ');
+    var meta = [esc(s[2]), s[3] ? s[3] : '', esc(langs)].filter(Boolean).join(' · ');
+    // Title and artist get the whole width; the details, phone audio and Request are in the song's dialog.
+    // Duets: two singers needed — a small sign before the title.
+    var duet = s[9] ? '<span class="duet" title="' + esc(t('duet_tip')) + '">👥</span> ' : '';
+    return '<div class="song" data-id="' + esc(s[0]) + '" onclick="openSong(' + i + ')"><div class="meta"><div class="t">' + duet + esc(s[1]) + '</div><div class="a">' + meta + '</div></div>'
+      + '<span class="mark">' + esc(coded('status_', taken[s[0]])) + '</span><button class="dots" aria-label="' + esc(t('more')) + '">⋯</button></div>';
+  }
+
+  var openIndex = -1;
+  function openSong(i) {
+    openIndex = i;
+    var s = lib.songs[i];
+    document.getElementById('mTitle').textContent = s[1];
+    document.getElementById('mArtist').textContent = s[2];
+    var info = [[t('f_year'), s[3] || ''], [t('f_language'), s[4].map(function (x) { return lib.languages[x]; }).join(', ')],
+      [t('f_genre'), s[5].map(function (x) { return lib.genres[x]; }).join(', ')], [t('f_popularity'), s[6] ? STARS[s[6]] : ''], [t('f_voices'), s[9] ? t('duet_tip') : ''], [t('f_source'), s[7] ? 'USDB' : '']];
+    document.getElementById('mInfo').innerHTML = info.filter(function (r) { return r[1]; })
+      .map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+    document.getElementById('mName').value = guest;
+    updateRequestButton();
+    document.getElementById('songModal').classList.add('visible');
+  }
+  function closeSong() { stopPhoneAudio(); document.getElementById('songModal').classList.remove('visible'); openIndex = -1; }
+
+  // Request, or cancel my waiting request, or nothing (already queued / requested by someone).
+  function updateRequestButton() {
+    if (openIndex < 0) return;
+    var id = lib.songs[openIndex][0], btn = document.getElementById('mRequest');
+    var own = mine.filter(function (m) { return m.songId === id && m.canCancel; })[0];
+    if (own) { btn.disabled = false; btn.textContent = t('cancel_mine'); btn.dataset.cancel = own.id; return; }
+    delete btn.dataset.cancel;
+    // The DJ switched requests off: the songbook is for browsing (the name field goes too).
+    document.getElementById('mName').hidden = !requestsOpen;
+    document.querySelector('label[for="mName"]').hidden = !requestsOpen;
+    btn.disabled = paused || !requestsOpen || !!taken[id];
+    btn.textContent = !requestsOpen ? t('refusal_closed') : taken[id] ? coded('status_', taken[id]) : t('request');
+  }
+  async function requestOpen() {
+    var btn = document.getElementById('mRequest');
+    if (btn.dataset.cancel) { await cancel(btn.dataset.cancel); closeSong(); return; }
+    var name = document.getElementById('mName').value.trim();
+    if (!name) { document.getElementById('mName').focus(); toast(t('enter_name')); return; }
+    guest = name; localStorage.setItem('sb_name', name);
+    var id = lib.songs[openIndex][0];
+    closeSong();
+    await send(id);
+  }
+
+  // ── Now playing, queue, and a new catalog when the library changed ──
+  // Two missed checks in a row (10 s): the Mac is away — say so, and hold requests until it answers again.
+  var misses = 0, paused = false, pageTitle = document.title;
+  var publicLink = /\.trycloudflare\.com$/i.test(location.hostname);
+  // ended: on the public link, Cloudflare itself answers (5xx) that the address has no app behind it any more.
+  function setPaused(on, ended) {
+    document.getElementById('pausedText').textContent = t(ended ? 'link_ended' : 'paused');
+    if (paused === on) return;
+    paused = on;
+    document.getElementById('paused').hidden = !on;
+    // Seen from another tab or app too.
+    document.title = on ? '⚠ ' + pageTitle : pageTitle;
+    if (on) closeSong();
+    updateRequestButton();
+  }
+  async function refreshState() {
+    var res;
+    try { res = await api('/api/state?client=' + client); }
+    catch (e) { res = null; }
+    if (!res || res.status >= 500) { if (++misses >= 2) setPaused(true, !!res && publicLink); return; }
+    misses = 0; setPaused(false, false);
+    if (!res.ok) { if (res.status === 401) verify(); return; }
+    var s = await res.json();
+    showBackground(s);
+    document.getElementById('djLink').hidden = !s.djAvailable;
+    if (s.libraryVersion !== libVersion) loadLibrary(s.libraryVersion);
+    mine = s.mine || []; taken = s.taken || {}; requestsOpen = s.requestsOpen !== false;
+    // A new session means the app was restarted: the requests this phone had are kept by the DJ, not listed here.
+    var seen = localStorage.getItem('sb_session');
+    if (seen && seen !== s.session && localStorage.getItem('sb_had') === '1' && mine.length === 0) document.getElementById('restarted').hidden = false;
+    localStorage.setItem('sb_session', s.session);
+    var open = mine.some(function (m) { return m.status === 'waiting' || m.status === 'upnext' || m.status.indexOf('queue|') === 0; });
+    localStorage.setItem('sb_had', open ? '1' : '0');
+    renderMine(); updateMarks(); updateRequestButton(); updateHandle();
+    document.getElementById('count').textContent = t('n_songs', s.songCount.toLocaleString());
+  }
+
+  // ── Requests ──
+  async function send(songId) {
+    var res;
+    try { res = await fetch('/api/request?pin=' + encodeURIComponent(pin), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ songId: songId, guest: guest, client: client }) }); }
+    catch (e) { toast(t('paused')); setPaused(true, false); return; }
+    if (res.ok) toast(t('requested_ok'), true);
+    else if (res.status === 401) verify();
+    else if (res.status === 404) toast(t('gone'));
+    else if (res.status === 409) toast(coded('refusal_', (await res.json()).message));
+    else toast(t('send_failed'));
+    refreshState();
+  }
+  async function cancel(id) {
+    var res;
+    try { res = await fetch('/api/cancel?pin=' + encodeURIComponent(pin), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, client: client }) }); }
+    catch (e) { toast(t('paused')); setPaused(true, false); return; }
+    toast(res.ok ? t('cancelled') : t('too_late'), res.ok);
+    refreshState();
+  }
+
+  function renderMine() {
+    var box = document.getElementById('mine');
+    box.hidden = mine.length === 0;
+    document.getElementById('mineTitle').textContent = document.getElementById('dropTitle').textContent = t('my_requests_n', mine.length);
+    document.getElementById('handle').textContent = mine.length;
+    document.getElementById('mineList').innerHTML = document.getElementById('dropList').innerHTML = mine.map(function (m) {
+      return '<div class="r"><div class="meta"><div class="t">' + esc(m.title) + '</div><div class="st">' + esc(coded('status_', m.status)) + '</div></div>'
+        + (m.canCancel ? '<button class="cancel" onclick="cancel(\'' + esc(m.id) + '\')">' + esc(t('cancel')) + '</button>' : '') + '</div>';
+    }).join('');
+  }
+  // The handle shows while the card is scrolled away under the header; an open drop closes on the next scroll.
+  var dropAt = -1;
+  function updateHandle() {
+    var card = document.getElementById('mine'), header = document.querySelector('header');
+    var away = mine.length > 0 && card.getBoundingClientRect().bottom < header.getBoundingClientRect().bottom;
+    document.getElementById('handle').hidden = !away || dropAt >= 0;
+    if (!away) closeDrop();
+  }
+  function openDrop() { dropAt = window.scrollY; document.getElementById('drop').hidden = false; document.getElementById('handle').hidden = true; }
+  function closeDrop() { if (dropAt < 0) return; dropAt = -1; document.getElementById('drop').hidden = true; updateHandle(); }
+
+  // Markers on the rows already shown ("Requested", "In the queue #3") — updated in place, the list keeps its place.
+  function updateMarks() {
+    document.querySelectorAll('#list .song').forEach(function (el) {
+      el.querySelector('.mark').textContent = coded('status_', taken[el.dataset.id]);
+    });
+  }
+
+  document.getElementById('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { shown = PAGE; fillValues(); render(); }, 150); });
+  document.getElementById('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitPin(); });
+  document.getElementById('mName').addEventListener('keydown', function (e) { if (e.key === 'Enter') requestOpen(); });
+  // A quarter second, eased — the browser's own smooth scroll takes ages on a long list.
+  function toTop() {
+    var from = window.scrollY, start = performance.now();
+    (function step(now) {
+      var t = Math.min(1, (now - start) / 250);
+      window.scrollTo(0, from * Math.pow(1 - t, 3));
+      if (t < 1) requestAnimationFrame(step);
+    })(start);
+  }
+  window.addEventListener('scroll', function () {
+    document.getElementById('top').classList.toggle('visible', window.scrollY > 600);
+    if (dropAt >= 0 && Math.abs(window.scrollY - dropAt) > 24) closeDrop();
+    updateHandle();
+  }, { passive: true });
+  loadTexts().then(verify).then(function (ok) { if (ok) refreshState(); });
+  setInterval(refreshState, 5000);
+</script>
+</body>
+</html>
