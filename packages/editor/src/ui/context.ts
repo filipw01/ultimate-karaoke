@@ -1,5 +1,6 @@
 import type { Theme } from '@uk/editor-view';
 import { createContext, useContext } from 'solid-js';
+import type { Direction } from '../host.ts';
 import type { Session, SessionState } from '../session.ts';
 import type { Translate } from '../texts.ts';
 
@@ -11,8 +12,12 @@ export interface EditorContext {
   readonly theme: () => Theme;
   /** Cmd and ⌥ in the key names. */
   readonly mac: boolean;
-  /** Saves and tells the app; asks first if saving fails. */
-  readonly leave: () => void;
+  /** Saves and tells the app: to the library, or to another song. Asks first if saving fails. */
+  readonly leave: (to?: Direction) => void;
+  /** null: the app has no songs before and after this one. */
+  readonly neighbours: () => { readonly [D in Direction]: boolean } | null;
+  /** null: the app can't. */
+  readonly processAgain: (() => void) | null;
   /** Runs after each drawing of the canvas, for what moves with the playhead. Returns the function that ends it. */
   readonly onFrame: (listener: () => void) => () => void;
   /** The keyboard goes back to the canvas. */

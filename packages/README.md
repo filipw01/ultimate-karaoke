@@ -143,9 +143,12 @@ What the app gives:
   With the Rust core it is ready-made, in [src/core-audio.ts](editor/src/core-audio.ts):
   `coreAudio({ invoke, channel: listener => Object.assign(new Channel(), { onmessage: listener }) })`, one for the whole app.
 - **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, `pickFile`, and `settings`: small texts kept
-  by key (the tools' layout; for each song its flags, notes and view). Later also the song before and after this one.
+  by key (the tools' layout; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
+  after in the library's filter, "done, next song") and `processAgain`.
 - **`t`**: the app's, after it has merged `editor/languages/<code>.json` into its own files. Placeholders are `{0}`, `{1}`.
-- **`handle`**: gets `{ save }` while a song is open. Before the app quits: `await editor?.save()`.
+- **`handle`**: gets `{ save, reload }` while a song is open. Before the app quits: `await editor?.save()`; when the engine has changed the
+  song, `reload()`.
+- **What it doesn't do**: a song that is opened, looked at and closed isn't written by the engine, not even for a library song.
 - **Styles**: `tokens.css` and `controls.css` of the app; the editor's own classes begin with `uke-`.
 - **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, as in the old editor, also when the app is light.
 - **Vite**: `resolve: { dedupe: ['solid-js', '@solidjs/web'] }`, or there are two Solids.

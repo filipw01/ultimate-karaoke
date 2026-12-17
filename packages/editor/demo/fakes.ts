@@ -46,6 +46,7 @@ export class FakeEngine implements EditorEngine {
   readonly calls: string[] = [];
   /** Each call fails with this. */
   failure: string | null = null;
+  onlyWritingFails = false;
   /** Each call waits for this. */
   wait: () => Promise<void> = () => Promise.resolve();
   sources = { has_vocals: true, has_original: true, has_edited_vocal: false };
@@ -54,17 +55,17 @@ export class FakeEngine implements EditorEngine {
     this.songs = songs;
   }
 
-  async #answer(call: string, id: string): Promise<FakeSong> {
+  async #answer(call: string, id: string, { reads = false } = {}): Promise<FakeSong> {
     this.calls.push(call);
     await this.wait();
-    if (this.failure) throw Object.assign(new Error(this.failure), { detail: this.failure });
+    if (this.failure && !(reads && this.onlyWritingFails)) throw Object.assign(new Error(this.failure), { detail: this.failure });
     const song = this.songs[id];
     if (!song) throw new Error(`no song ${id}`);
     return song;
   }
 
   readonly getEditorData = async (id: string): Promise<EditorData> => {
-    const song = await this.#answer('load', id);
+    const song = await this.#answer('load', id, { reads: true });
     return {
       status: 'ok', session_id: id, bpm: song.bpm, gap_ms: song.gapMs, beat_phase_ms: 0, audio_duration: song.seconds, syllable_timings: [],
       ultrastar_content: song.text, vocal_url: '', has_edits: false, edit_count: 0, last_saved: null, cleanup_segments: song.cleanup,

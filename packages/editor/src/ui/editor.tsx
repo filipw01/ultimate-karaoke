@@ -1,9 +1,9 @@
 import { DEFAULT_THEME } from '@uk/editor-view';
 import type { Theme } from '@uk/editor-view';
-import { Show, createSignal, onSettled } from 'solid-js';
+import { Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { EditorAudio } from '../audio.ts';
 import type { EditorEngine } from '../engine.ts';
-import type { EditorHost } from '../host.ts';
+import type { Direction, EditorHost } from '../host.ts';
 import { errorText, openSession } from '../session.ts';
 import type { Focus, Session } from '../session.ts';
 import type { Translate } from '../texts.ts';
@@ -30,6 +30,8 @@ export interface EditorProps {
 export interface EditorHandle {
   /** Saves what isn't saved, before the app quits. false: that failed, the user has been told. */
   save(): Promise<boolean>;
+  /** The engine changed the song: it is read again. Save before. false: that failed, the user has been told. */
+  reload(): Promise<boolean>;
 }
 
 /** The whole editor for one song. It fills its parent. */
@@ -49,7 +51,7 @@ function Song(props: EditorProps) {
       opened = await openSession({ id: props.session, engine: props.engine, audio: props.audio, host: props.host });
       if (closed) return void opened.close({ anyway: true });
       setSession(() => opened);
-      props.handle?.({ save: () => opened!.save() });
+      props.handle?.({ save: () => opened!.save(), reload: () => opened!.reload() });
     } catch (reason) {
       if (!closed) setError(errorText(reason));
     }
@@ -97,10 +99,18 @@ function Open(props: EditorProps & { open: Session }) {
   let canvas!: HTMLCanvasElement;
   const focusCanvas = () => canvas.focus({ preventScroll: true });
 
+  let leaveTo: Direction | undefined;
+  const gone = () => (leaveTo ? props.host.openSong!(leaveTo) : props.host.close());
+
   const context: EditorContext = {
     session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? DEFAULT_THEME,
     mac: /mac/i.test(navigator.platform), focusCanvas,
-    leave: () => void session.close().then(closed => (closed ? props.host.close() : session.openWindow('notSaved'))),
+    leave: to => {
+      leaveTo = to;
+      void session.close().then(closed => (closed ? gone() : session.openWindow('notSaved')));
+    },
+    neighbours: () => (props.host.openSong && props.host.neighbours?.()) || null,
+    processAgain: untrack(() => props.host.processAgain) ? () => void session.save().then(saved => saved && props.host.processAgain!()) : null,
     onFrame: listener => {
       frames.add(listener);
       return () => frames.delete(listener);
@@ -134,7 +144,7 @@ function Open(props: EditorProps & { open: Session }) {
         <Toolbar />
       </div>
       <Roll canvas={element => (canvas = element)} onFrame={() => frames.forEach(run => run())} />
-      <Windows leaveAnyway={() => void session.close({ anyway: true }).then(() => props.host.close())} />
+      <Windows leaveAnyway={() => void session.close({ anyway: true }).then(gone)} />
       <Show when={!state().window}><Toast /></Show>
     </Context>
   );

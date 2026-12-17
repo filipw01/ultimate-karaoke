@@ -160,10 +160,10 @@ which does more than they say.
 | Open what `/api/editor-data` returns | 9621–9915 | model, engine | `openChart` | `files: opening`, `roundtrip: the shared charts` | ✔ `editor/roundtrip: opened and saved` |
 | Other headers (`#YOUTUBE`, `#COVER`, `#GENRE` …) are kept | 9625–9668, 1995 | model | `openChart` `saveRequest` | `files: notes, headers, START, END and what belongs to the song`, `roundtrip: the shared charts` | ✔ `editor/roundtrip: opened and saved` |
 | Save: 800 ms after a change, every 10 s, Ctrl+S, on leaving | 1950–2085, 2115, 9930–9990 | model, view, app, engine | `saveRequest` `unsaved` `markSaved` `changeEditor` | `files: saving`, `view/gestures: an answer of the engine isn't lost` | ✔ `editor/session: saving` |
-| Reload the last saved | 2090–2099 | model, app | `openChart` | `files: opening` | open: 4g |
+| Reload the last saved | 2090–2099 | model, app | `openChart` | `files: opening` | ✔ `editor/review: what the engine has replaces the chart; undo begins anew, flags, notes and the place stay`. No button: the component has the function, but nothing calls it; the app can |
 | Text view: the whole chart, edit, apply | 6316–6456, 11278 | model, app | `chartText` `applyChartText` | `files: as text`, `roundtrip: the shared charts` | ✔ `editor/session: becomes the chart, is saved at once and undone in one step` |
 | Title, artist, language and tags changed in the text are saved by the engine first | 6398–6452 | model, engine | `applyChartText` | `files: title, artist, language, tags` | ✔ `editor/session: title, artist, language and tags go to the engine before` |
-| Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | open: 4g and 4f (in the text view it works) |
+| Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | ✔ `editor/review: is the engine's at once, no edit and no undo step`; tags open: 4f (in the text view they work) |
 | Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | open: 4f |
 | Backups: list, restore, one made on opening | 9930, 10410, 10577 (`BackupModal.svelte`) | app, engine | `openChart` after a restore | | open: 4f |
 | USDB's chart offered in place of the generated one | 2101–2113, 10571 (`UsdbChartOffer.svelte`) | app, engine | `openChart` after it | | open: 4f |
@@ -218,7 +218,8 @@ Besides the rows above:
   says so. The downbeat's panel doesn't need the metronome and locks nothing else.
 - What is said about a command is short and goes away by itself; in an open window it shows there.
 - If the core refuses something or the sound can't be loaded, the rest of the editor works.
-- A song that was only looked at isn't saved. Leaving waits for the save; if that fails, it asks.
+- Previous and next song, "done, next song" and "process again": new, if the app offers them.
+- A song that was only looked at isn't saved, and nothing else in the engine changes: `test/untouched.test.ts`. Leaving waits for the save; if that fails, it asks.
 - Saving that fails is tried again every ten seconds and told once.
 - Changed text isn't lost by a press beside the window.
 - Space in a button presses it, after a click with the mouse it plays again.
@@ -250,7 +251,7 @@ Besides the rows above:
 | Downbeat alignment | ✔ |
 | Metronome | ✔ |
 | Extra headers | ✔ |
-| Draft or done, and tags | open: 4g and 4f (in the text view it works) |
+| Draft or done, and tags | ✔; tags open: 4f (in the text view they work) |
 | Context menus | ✔ |
 | Sing-along mode | uk-audio |
 | Pitch tolerance / difficulty | uk-audio |
@@ -280,7 +281,7 @@ Release checklist:
 |---|---|
 | Play, stop, click to seek, play: the audio matches the position; the same with the arrow keys | ✔ with the fake sound; to be heard with the app's |
 | Editor changes update the chart file in the Songs folder | ✔ the engine does it on every save |
-| Mark as done and tags update `#TAGS`, and an editor save keeps them | open: 4g and 4f; a save keeps them |
+| Mark as done and tags update `#TAGS`, and an editor save keeps them | ✔ `editor/review: done: the edits are saved before; without one only the status is written`; tags open: 4f |
 | The editor opens with notes | ✔ |
 | Audio plays in sync with notes | to be heard with the app's sound |
 | Resume last session | ✔ the song opens as it was left; which one was last is the app's |

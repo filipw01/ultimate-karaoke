@@ -2,7 +2,7 @@ import { chartProblems, isDuetChart } from '@uk/chart';
 import type { EditorToolId, Singer } from '@uk/chart';
 import { namesOf, setActiveSinger } from '@uk/editor-model';
 import { WAVEFORM, ZOOM_SLIDER, formatTime } from '@uk/editor-view';
-import { For, Show, createMemo, onSettled } from 'solid-js';
+import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { SPEEDS } from '../audio.ts';
 import type { Source } from '../audio.ts';
 import { PROBLEMS, nameOf } from '../notices.ts';
@@ -31,7 +31,7 @@ const SAVING: Readonly<Record<SessionState['saving'], readonly [TextKey, IconNam
 };
 
 function SongRow() {
-  const { session, state, t, leave } = useEditor();
+  const { session, state, t, leave, neighbours, processAgain } = useEditor();
   const song = createMemo(() => state().editor.song);
   const history = createMemo(() => state().editor.history);
   const selected = createMemo(() => {
@@ -40,11 +40,21 @@ function SongRow() {
   });
   return (
     <div class="uke-row">
-      <Tool name={t('editor.back')} icon="back" onClick={leave} />
+      <Tool name={t('editor.back')} icon="back" onClick={() => leave()} />
+      <Show when={neighbours()}>
+        {songs => (
+          <>
+            <Tool name={t('editor.previous_song')} icon="left" disabled={!songs().previous} onClick={() => songs().previous && leave('previous')} />
+            <Tool name={t('editor.next_song')} icon="right" disabled={!songs().next} onClick={() => songs().next && leave('next')} />
+          </>
+        )}
+      </Show>
       <span class="uke-song ellipsis">{song().title} <span class="muted">{song().artist}</span></span>
       <span class={['uke-saving', 'small', { muted: state().saving !== 'failed' }]} role="status">
         <Icon name={SAVING[state().saving][1]} class="sm" />{t(SAVING[state().saving][0])}
       </span>
+      <Status />
+      <Show when={processAgain}>{run => <Tool name={t('editor.process_again')} icon="again" onClick={() => run()()} />}</Show>
       <Show when={isToolShown('duet', state().hidden, state())}><Singers /></Show>
       <span class="uke-gap" />
       <Show when={selected()}>
@@ -66,6 +76,41 @@ function SongRow() {
       <Tool name={t('editor.help')} icon="keyboard" onClick={() => session.openWindow('help')} />
       <Tool name={t('editor.layout')} icon="tune" onClick={() => session.openWindow('layout')} />
     </div>
+  );
+}
+
+/** Draft or done. */
+function Status() {
+  const { session, state, t, leave, neighbours } = useEditor();
+  const [busy, setBusy] = createSignal(false);
+  const run = async (change: () => Promise<boolean>, then?: () => void) => {
+    if (busy()) return;
+    setBusy(true);
+    const changed = await change();
+    setBusy(false);
+    if (changed) then?.();
+  };
+  return (
+    <span class="uke-chip small">
+      <Show
+        when={state().editor.song.draft}
+        fallback={(
+          <>
+            <span class="muted" title={t('editor.done_hint')}>{t('editor.done')}</span>
+            <Tool name={t('editor.mark_draft')} icon="draft" disabled={busy()} onClick={() => void run(() => session.setStatus({ draft: true }))} />
+          </>
+        )}
+      >
+        <span class="uke-draft" title={t('editor.draft_hint')}>{t('editor.draft')}</span>
+        <Tool name={t('editor.mark_done')} icon="done" label={t('editor.mark_done')} disabled={busy()} onClick={() => void run(() => session.markDone())} />
+        <Show when={neighbours()?.next}>
+          <Tool
+            name={t('editor.done_next')} icon="doneNext" label={t('editor.done_next')} disabled={busy()}
+            onClick={() => void run(() => session.markDone(), () => leave('next'))}
+          />
+        </Show>
+      </Show>
+    </span>
   );
 }
 

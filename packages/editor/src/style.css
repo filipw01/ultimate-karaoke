@@ -129,6 +129,11 @@
   color: var(--error);
 }
 
+.uke-draft {
+  margin-right: var(--space-1);
+  font-weight: 600;
+}
+
 .uke-chip {
   display: inline-flex;
   align-items: center;

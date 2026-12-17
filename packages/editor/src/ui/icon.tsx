@@ -1,13 +1,18 @@
+import again from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import align from '@material-symbols/svg-400/outlined/align_horizontal_center.svg?raw';
 import back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
+import done from '@material-symbols/svg-400/outlined/check.svg?raw';
+import doneNext from '@material-symbols/svg-400/outlined/done_all.svg?raw';
 import downbeat from '@material-symbols/svg-400/outlined/more_time.svg?raw';
 import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
+import draft from '@material-symbols/svg-400/outlined/edit_square.svg?raw';
 import error from '@material-symbols/svg-400/outlined/error.svg?raw';
 import follow from '@material-symbols/svg-400/outlined/keyboard_tab_rtl.svg?raw';
 import gap from '@material-symbols/svg-400/outlined/first_page.svg?raw';
 import goTo from '@material-symbols/svg-400/outlined/my_location.svg?raw';
 import keyboard from '@material-symbols/svg-400/outlined/keyboard.svg?raw';
+import left from '@material-symbols/svg-400/outlined/chevron_left.svg?raw';
 import loop from '@material-symbols/svg-400/outlined/repeat.svg?raw';
 import metronome from '@material-symbols/svg-400/outlined/timer.svg?raw';
 import mic from '@material-symbols/svg-400/outlined/mic.svg?raw';
@@ -17,6 +22,7 @@ import pause from '@material-symbols/svg-400/outlined/pause.svg?raw';
 import pitch from '@material-symbols/svg-400/outlined/show_chart.svg?raw';
 import play from '@material-symbols/svg-400/outlined/play_arrow.svg?raw';
 import redo from '@material-symbols/svg-400/outlined/redo.svg?raw';
+import right from '@material-symbols/svg-400/outlined/chevron_right.svg?raw';
 import saved from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
 import search from '@material-symbols/svg-400/outlined/search.svg?raw';
 import spaces from '@material-symbols/svg-400/outlined/space_bar.svg?raw';
@@ -36,7 +42,8 @@ import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  align, back, close, down, downbeat, error, follow, gap, goTo, keyboard, loop, metronome, mic, muted, notes, pause, pitch, play, redo, saved, search,
+  again, align, back, close, done, doneNext, down, downbeat, draft, error, follow, gap, goTo, keyboard, left, loop, metronome, mic, muted, notes,
+  pause, pitch, play, redo, right, saved, search,
   spaces, start, sync, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
 };
 

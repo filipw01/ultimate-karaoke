@@ -29,7 +29,9 @@ function longer(text: string, times: number, every: number): string {
 const SECONDS = 180;
 const names = Object.keys(charts).map(path => path.split('/').at(-1)!.replace('.txt', '')).sort();
 const engine = new FakeEngine(Object.fromEntries(names.map(name =>
-  [name, songOf(longer(charts[`../../../fixtures/charts/${name}.txt`]!, 60, 40), SECONDS)])));
+  [name, songOf(longer(charts[`../../../fixtures/charts/${name}.txt`]!.replace('#BPM', '#TAGS:Draft\n#BPM'), 60, 40), SECONDS)])));
+
+engine.onlyWritingFails = true;
 
 const [asked, setAsked] = createSignal('');
 const audios = new Map<string, FakeAudio>();
@@ -58,7 +60,12 @@ function Demo() {
   const [open, setOpen] = createSignal(true);
   const t: Translate = (key, ...args) =>
     (languages[`../languages/${language()}.json`]?.[key] ?? key).replace(/\{(\d)\}/g, (_, i) => String(args[i]));
-  const host: EditorHost = { close: () => setOpen(false), pickFile: async () => null, settings };
+  const at = () => names.indexOf(song());
+  const host: EditorHost = {
+    close: () => setOpen(false), pickFile: async () => null, settings,
+    neighbours: () => ({ previous: at() > 0, next: at() < names.length - 1 }),
+    openSong: direction => setSong(names[at() + (direction === 'next' ? 1 : -1)]!),
+  };
   return (
     <>
       <div class="demo">

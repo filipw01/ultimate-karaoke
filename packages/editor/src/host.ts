@@ -5,15 +5,22 @@ export interface EditorHost {
   close(): void;
 
   /** Opens the song before or after this one in the library's current filter: another `session` for the component. Everything is
-   * saved by then. `neighbours` says which there are; left out: the editor has no buttons for it. */
-  openSong?(direction: 'previous' | 'next'): void;
-  neighbours?(): { readonly previous: boolean; readonly next: boolean };
+   * saved by then and this song is closed, so something has to come: another song, or the library if that fails.
+   * `neighbours` says which there are, and may read signals; left out: the editor has no buttons for it. */
+  openSong?(direction: Direction): void;
+  neighbours?(): { readonly [D in Direction]: boolean };
+
+  /** Opens the app's window to process the song again (new lyrics, new notes). Everything is saved by then. The song stays open:
+   * when the engine has changed it, call the handle's `reload`. Left out: no button. */
+  processAgain?(): void;
 
   /** The system's window to choose a file: its path, null if the user closed it. */
   pickFile(kind: 'image' | 'video' | 'audio'): Promise<string | null>;
 
   readonly settings: SettingsStore;
 }
+
+export type Direction = 'previous' | 'next';
 
 /** Small texts kept by the app, not by the engine: the toolbar's layout, and for each song the flags, the notes and the view. */
 export interface SettingsStore {

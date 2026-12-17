@@ -11,7 +11,7 @@ import {
   multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
   setBpm, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
 } from '@uk/editor-model';
-import type { EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, WhoseNotes } from '@uk/editor-model';
+import type { EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
 import {
   arrange, arrangedFor, beatToX, cancelGesture, centerOn, changeEditor, createStage, createViewport, doubleClick, follow, insideSong,
   keyContext, middleBeat, openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
@@ -20,7 +20,7 @@ import {
 import type {
   Arranged, MenuTarget, Peaks, Playback, Point, Press, Reaction, Scene, Stage, Theme, Viewport, WheelTurn,
 } from '@uk/editor-view';
-import type { EditorData } from '@uk/engine-client';
+import type { EditorData, TagsAndDraft } from '@uk/engine-client';
 import type { Addresses, EditorAudio, Source } from './audio.ts';
 import { STOPPED, ask, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
 import type { Clock } from './clock.ts';
@@ -854,6 +854,50 @@ export class Session {
   /** A change by an answer that comes later, also into the chart from before a drag. */
   #late(update: (editor: EditorState) => EditorState): void {
     this.#put(changeEditor(this.stage, update));
+  }
+
+  // ──── What belongs to the song and not to the chart ────
+
+  /** Tags, draft or done: the engine writes them into the song's file at once. false: it couldn't, and the user is told. */
+  async setStatus(changes: Partial<Pick<Song, 'tags' | 'draft'>>): Promise<boolean> {
+    // Saving writes the same file
+    while (this.#saving) await this.#saving;
+    try {
+      const { tags, draft } = await this.#engine.setSongTags(this.#id, { ...changes, ...(changes.tags && { tags: [...changes.tags] }) } as Partial<TagsAndDraft>);
+      this.#late(editor => setSong(editor, { tags, draft }));
+      return true;
+    } catch (error) {
+      this.tell('editor.save_failed', errorText(error));
+      return false;
+    }
+  }
+
+  async markDone(): Promise<boolean> {
+    if (!await this.save()) return false;
+    return !this.stage.editor.song.draft || this.setStatus({ draft: false });
+  }
+
+  /** The engine changed the song (a backup, another chart): it is read again. What wasn't saved is lost, and undo begins anew.
+   * false: it couldn't be read; the old one stays. */
+  async reload(): Promise<boolean> {
+    clearTimeout(this.#saveTimer);
+    while (this.#saving) await this.#saving;
+    const before = this.stage.editor;
+    try {
+      const data = await this.#engine.getEditorData(this.#id);
+      if (this.#closed) return false;
+      const { songDurationSec } = this.stage.editor;
+      let editor = openChart(data, { flags: flagsJson(this.stage.editor), sessionNotes: this.stage.editor.sessionNotes });
+      if (!editor.songDurationSec) editor = setSongDuration(editor, songDurationSec);
+      this.closeMenu();
+      this.#put({ ...this.stage, gesture: null, editor, view: settle(this.stage.view, before, editor) });
+      this.#set({ saving: 'saved' });
+      return true;
+    } catch (error) {
+      this.tell('editor.load_failed', errorText(error));
+      if (unsaved(this.#steady()).chart) this.#scheduleSave(SAVE_AFTER_MS);
+      return false;
+    }
   }
 
   // ──── Saving ────
