@@ -10,6 +10,7 @@ Sound, microphones and time are the core's.
 | `AudioOutput` | `AudioView.output` | `AudioOutputHost` |
 | `AudioInput` | `AudioView` | `AudioInputHost` |
 | `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
+| `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
 
 `npm run demo -w @uk/dj-panels` writes `local/demo.html`: all of them with a core that only pretends, and buttons for what goes
 wrong.
@@ -39,11 +40,33 @@ import { AudioOutput, TITLES } from '@uk/dj-panels';
   The rules are in `uk_core::displays`. Which screen a window goes to and whether it was fullscreen is remembered without the
   panel. The picture of the sync test is drawn by `@uk/game-view` on the displays.
 
+## The Game Player card
+
+It is no panel: the app puts `GamePlayer` once over its whole window, while the card is not put away. It brings its frame, its
+title and its ✕, is moved by its header and stays inside the window.
+
+The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `revision` for every change:
+
+| Part | From |
+|---|---|
+| `state`, `speed`, `speedRound`, `lyricsHiding`, `speedDrop`, `position`, `busy`, `canSkipToLyrics`, `anyDisplayOpen` | `stage.view()` |
+| `countdown` | Not in `stage.view()` yet |
+| `playButton`, `canPlay`, `canGetReady`, `canHome`, `canStop` | `uk_core::playback`. `canSkip`: while it plays or is paused |
+| `tracks`, `picture` | `playback.view()` (`has_separate_tracks`, the gains, `backdrop`) |
+| `song`, `loading`, `singers`, `duet`, `isSingleScreen` | The app's party and displays |
+
+- **`onLevels`**: `playback.level_rms()` and the desk's meters in one message, 20 a second, only while the card is there.
+- **`nowSec`**: the core's clock. The card draws elapsed and remaining from `position` and asks for nothing in between.
+- **`assignVoices(true)`**: the singers changed since the voices were assigned; the app asks first and then plays.
+- **`videoBox`**: the element the core's picture belongs in, null when it is gone. The card lies over other things, so the
+  picture has to lie over the page there, or everything behind the box has to be open.
+- **`place`** is where it was put; `moved` comes once, when it is let go.
+
 ## Looks
 
 The classes are the app's (`controls.css`), the own ones begin with `ukd-`. Colours of Ultrastar DJ that `tokens.css` does not
 have yet are at the top of `style.css`, each with the name under which the app can give it: `--meter-low`, `--meter-warn`,
-`--meter-clip`, `--single-screen`.
+`--meter-clip`, `--single-screen`, `--stage-progress`, `--stage-text`, `--stage-pill`, `--stage-track`.
 
 Texts: `languages/*.json` has only DJ's keys and DJ's translations. Where the app has a key, the text is the same (a test
 compares them).

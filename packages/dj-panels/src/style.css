@@ -535,6 +535,14 @@ p.ukd-single-color {
   min-height: 2.7em;
 }
 
+/* Not one of the menu's lines */
+.ukd-popup .menu .toggle {
+  display: block;
+  width: 52px;
+  padding: 0;
+  border-radius: 16px;
+}
+
 .ukd-rules .setting {
   padding-top: 8px;
   border-top: 1px solid var(--outline-variant);

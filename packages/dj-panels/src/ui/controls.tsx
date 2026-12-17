@@ -85,7 +85,7 @@ export function Popup(props: { name: string; label: JSX.Element; class?: string;
     flush();
     const menu = box.querySelector<HTMLElement>('.menu')!;
     placeAt(box, menu, 480);
-    (menu.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ?? menu.querySelector<HTMLElement>('button:not(:disabled), input'))?.focus();
+    (menu.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? menu.querySelector<HTMLElement>('button:not(:disabled), input'))?.focus();
   };
   closeElsewhere(() => box, () => setOpen(false));
   return (
