@@ -26,6 +26,8 @@ pub struct Sound {
     pub playback: Arc<Playback>,
     pub show: Arc<Show>,
     pub media: Arc<Media>,
+    /// Looks every video up once, for the stage and for the phones.
+    pub youtube: YouTubeResolver,
 }
 
 /// What the app has, or why not.
@@ -65,7 +67,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
     });
     // `--library-dir <folder>`: where libmpv is, if not with the system's libraries.
     let folders: Vec<PathBuf> = crate::option("--library-dir").into_iter().collect();
-    let players = MpvPlayerFactory::new(&folders, youtube).map_err(|e| e.to_string())?;
+    let players = MpvPlayerFactory::new(&folders, youtube.clone()).map_err(|e| e.to_string())?;
     log::info!("mpv {}", players.version());
     let media = Media::new(Arc::new(players));
 
@@ -97,7 +99,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
     let (of_songs, of_news) = (app.clone(), app.clone());
     let songs = move || songs_for_music(&of_songs);
     let music = Music::start(&media, &playback, is_wanted, is_measuring, songs, move || on_news::music(&of_news));
-    Ok(Sound { music: Arc::new(music), playback: Arc::new(playback), show, media })
+    Ok(Sound { music: Arc::new(music), playback: Arc::new(playback), show, media, youtube })
 }
 
 /// The name of the drive a song is on, if it is not plugged in now.

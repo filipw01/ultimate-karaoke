@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Thanks for rating! ⭐",
   "guest.rate_title": "Rate this song",
   "guest.refusal_closed": "The DJ isn't taking requests right now.",
-  "guest.refusal_limit": "You have {0} open requests — wait until one has been sung.",
   "guest.refusal_mine": "You already requested this song.",
   "guest.refusal_onstage": "This song is on stage right now.",
   "guest.refusal_queued": "Already in the queue (#{0}).",

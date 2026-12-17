@@ -476,7 +476,6 @@
   "guest.rate_thanks": "評価ありがとうございます！⭐",
   "guest.rate_title": "この曲を評価",
   "guest.refusal_closed": "DJ はいまリクエストを受け付けていません。",
-  "guest.refusal_limit": "リクエスト中の曲が {0} 曲あります — 1 曲歌われるまでお待ちください。",
   "guest.refusal_mine": "この曲はもうリクエスト済みです。",
   "guest.refusal_onstage": "この曲はいま歌われています。",
   "guest.refusal_queued": "すでにキューにあります（{0} 番目）。",

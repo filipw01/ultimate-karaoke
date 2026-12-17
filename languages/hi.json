@@ -476,7 +476,6 @@
   "guest.rate_thanks": "रेटिंग देने के लिए धन्यवाद! ⭐",
   "guest.rate_title": "इस गाने को रेटिंग दें",
   "guest.refusal_closed": "DJ अभी अनुरोध नहीं ले रहे हैं।",
-  "guest.refusal_limit": "आपके {0} अनुरोध बाकी हैं — एक गाना पूरा होने तक रुकें।",
   "guest.refusal_mine": "आप यह गाना पहले ही माँग चुके हैं।",
   "guest.refusal_onstage": "यह गाना अभी मंच पर है।",
   "guest.refusal_queued": "पहले से कतार में है (#{0})।",

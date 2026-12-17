@@ -476,7 +476,6 @@
   "guest.rate_thanks": "感谢评分！⭐",
   "guest.rate_title": "给这首歌打分",
   "guest.refusal_closed": "DJ 现在不接受点歌。",
-  "guest.refusal_limit": "你有 {0} 首歌还在等待 — 等其中一首唱完再点。",
   "guest.refusal_mine": "你已经点过这首歌了。",
   "guest.refusal_onstage": "这首歌正在演唱。",
   "guest.refusal_queued": "已在队列中（第 {0} 首）。",

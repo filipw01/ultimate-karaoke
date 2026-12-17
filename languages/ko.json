@@ -476,7 +476,6 @@
   "guest.rate_thanks": "평가해 주셔서 감사합니다! ⭐",
   "guest.rate_title": "이 곡 평가하기",
   "guest.refusal_closed": "DJ가 지금은 신청을 받지 않습니다.",
-  "guest.refusal_limit": "대기 중인 신청이 {0}곡 있습니다 — 한 곡을 부를 때까지 기다리세요.",
   "guest.refusal_mine": "이미 이 곡을 신청했습니다.",
   "guest.refusal_onstage": "이 곡은 지금 무대에서 부르는 중입니다.",
   "guest.refusal_queued": "이미 대기열에 있습니다 ({0}번째).",

@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Dzięki za ocenę! ⭐",
   "guest.rate_title": "Oceń tę piosenkę",
   "guest.refusal_closed": "DJ nie przyjmuje teraz zamówień.",
-  "guest.refusal_limit": "Masz {0} otwarte zamówienia — poczekaj, aż jedno zostanie zaśpiewane.",
   "guest.refusal_mine": "Już zamówiłeś tę piosenkę.",
   "guest.refusal_onstage": "Ta piosenka jest właśnie na scenie.",
   "guest.refusal_queued": "Już w kolejce (#{0}).",

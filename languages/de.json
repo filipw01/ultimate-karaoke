@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Danke fürs Bewerten! ⭐",
   "guest.rate_title": "Bewerte diesen Song",
   "guest.refusal_closed": "Der DJ nimmt gerade keine Wünsche an.",
-  "guest.refusal_limit": "Du hast {0} offene Wünsche — warte, bis einer gesungen wurde.",
   "guest.refusal_mine": "Du hast diesen Song schon gewünscht.",
   "guest.refusal_onstage": "Dieser Song ist gerade auf der Bühne.",
   "guest.refusal_queued": "Schon in der Warteschlange (#{0}).",

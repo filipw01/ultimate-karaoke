@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Спасибо за оценку! ⭐",
   "guest.rate_title": "Оцените эту песню",
   "guest.refusal_closed": "DJ сейчас не принимает заказы.",
-  "guest.refusal_limit": "У вас {0} открытых заказа — дождитесь, пока одну споют.",
   "guest.refusal_mine": "Вы уже заказали эту песню.",
   "guest.refusal_onstage": "Эта песня сейчас на сцене.",
   "guest.refusal_queued": "Уже в очереди (№{0}).",

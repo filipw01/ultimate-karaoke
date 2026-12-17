@@ -476,7 +476,6 @@
   "guest.rate_thanks": "ขอบคุณที่ให้คะแนน! ⭐",
   "guest.rate_title": "ให้คะแนนเพลงนี้",
   "guest.refusal_closed": "ตอนนี้ DJ ไม่รับคำขอเพลง",
-  "guest.refusal_limit": "คุณมีคำขอค้างอยู่ {0} เพลง — รอให้ร้องไปหนึ่งเพลงก่อน",
   "guest.refusal_mine": "คุณขอเพลงนี้ไปแล้ว",
   "guest.refusal_onstage": "เพลงนี้กำลังร้องอยู่ตอนนี้",
   "guest.refusal_queued": "อยู่ในคิวแล้ว (ลำดับที่ {0})",

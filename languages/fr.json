@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Merci pour votre note ! ⭐",
   "guest.rate_title": "Notez cette chanson",
   "guest.refusal_closed": "Le DJ ne prend pas de demandes pour le moment.",
-  "guest.refusal_limit": "Vous avez {0} demandes en cours — attendez qu'une soit chantée.",
   "guest.refusal_mine": "Vous avez déjà demandé cette chanson.",
   "guest.refusal_onstage": "Cette chanson est sur scène en ce moment.",
   "guest.refusal_queued": "Déjà dans la file (#{0}).",

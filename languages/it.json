@@ -476,7 +476,6 @@
   "guest.rate_thanks": "Grazie per la valutazione! ⭐",
   "guest.rate_title": "Valuta questo brano",
   "guest.refusal_closed": "Il DJ non accetta richieste in questo momento.",
-  "guest.refusal_limit": "Hai {0} richieste aperte — aspetta che una venga cantata.",
   "guest.refusal_mine": "Hai già richiesto questo brano.",
   "guest.refusal_onstage": "Questo brano è sul palco proprio ora.",
   "guest.refusal_queued": "Già in coda (#{0}).",

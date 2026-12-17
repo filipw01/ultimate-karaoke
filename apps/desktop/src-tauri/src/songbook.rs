@@ -11,16 +11,20 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
+use uk_app::history::History;
 use uk_app::playback::MusicView;
-use uk_app::ports::Channel;
+use uk_app::ports::{Channel, Microphones as _};
+use uk_app::ratings::Ratings;
 use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService};
 use uk_core::songbook::QueueView;
+use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, RequestDesk};
 use uk_store::{Library, SidecarLocator};
 
 use crate::commands::Answer;
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::displays;
+use crate::history::tell_sessions;
 use crate::party::{LoadFrom, Voices, Who};
 use crate::sound::sound;
 use crate::stage::LoadAnswer;
@@ -92,6 +96,8 @@ impl PartyHost for GuestHost {
         let singers = party.next_singers();
         let is_duet = party.is_duet_open().is_some();
         let voice = |id: i32| singers.iter().find(|s| s.player_id == id).map(|s| s.voice.max(0)).unwrap_or(-2);
+        let configured = sound.show.desk.players();
+        let singer_name = |id: i32| configured.iter().find(|player| player.id == id)?.singer_name.clone();
         let players = audio.input.players.iter().filter(|player| player.active && player.mic.is_some()).map(|player| DjPlayer {
             id: player.id,
             name: player.name.clone(),
@@ -100,6 +106,7 @@ impl PartyHost for GuestHost {
             muted: player.mix_muted,
             voice: is_duet.then(|| voice(player.id)),
             difficulty: player.difficulty,
+            singer_name: singer_name(player.id),
         });
         DjState {
             playback: state,
@@ -156,6 +163,22 @@ impl PartyHost for GuestHost {
         if let Err(e) = self.desktop().change_document(|document| document.disable_background_music = !on) {
             log::warn!("The background music's switch could not be saved: {e}");
         }
+    }
+
+    fn ratings(&self) -> &Ratings {
+        &self.desktop().books.ratings
+    }
+
+    fn rated(&self) {
+        send(&self.app, self.desktop().numbers());
+    }
+
+    fn history(&self) -> &History {
+        &self.desktop().books.history
+    }
+
+    fn youtube(&self) -> Option<YouTubeResolver> {
+        Some(sound(&self.app).ok()?.youtube)
     }
 
     async fn usdb_text(&self, usdb_id: i32, mtime: Option<i64>) -> Option<String> {
@@ -226,6 +249,18 @@ fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
         }
         DjCommand::Home => Ok(stage.home()),
         DjCommand::Preview => Ok(stage.get_ready()),
+        DjCommand::StartSession { name } => {
+            desktop.books.history.start_session(&name)?;
+            Ok(tell_sessions(app, desktop, &sound))
+        }
+        DjCommand::EndSession => {
+            desktop.books.history.end_session()?;
+            Ok(tell_sessions(app, desktop, &sound))
+        }
+        DjCommand::SetSingerName { player_id, name } => {
+            desk.set_singer_name(player_id, &name)?;
+            Ok(tell_sessions(app, desktop, &sound))
+        }
         // Settled before they get here
         DjCommand::LoadNext { .. } | DjCommand::DismissRequest { .. } => Ok(()),
     }
@@ -298,7 +333,7 @@ fn look(service: &Service) -> SongbookChanged {
     }
 }
 
-/// Once, when the library and the sound are there. `languages`: an empty folder of ours.
+/// Once, when the library and the sound are there. `languages`: a folder of ours for the phones' texts.
 pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     let desktop = app.state::<Desktop>();
     if let Err(e) = crate::texts::write_for_phones(languages) {
@@ -306,7 +341,8 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     }
     let (host, of_news) = (Arc::new(GuestHost { app: app.clone() }), app.clone());
     let sidecars = SidecarLocator::new(&desktop.paths);
-    let service = Service::new(host, desktop.store.clone(), sidecars, languages, move |news| tell(&of_news, news));
+    let previews = desktop.paths.cache.join("previews");
+    let service = Service::new(host, desktop.store.clone(), sidecars, languages, previews, move |news| tell(&of_news, news));
     app.manage(service);
     if may_start {
         let app = app.clone();
