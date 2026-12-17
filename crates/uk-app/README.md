@@ -1,0 +1,137 @@
+# uk-app
+
+> **Status:** Current · **Last updated:** 2026-12-17
+
+What the app does besides windows: microphones and outputs, the song on stage, the editor's sound. No Tauri in here, so all
+of it is tested without a window and without a device. This page is for `apps/desktop/src-tauri`, which wraps it. What came
+from where in Ultrastar DJ is in [PORTING.md](PORTING.md).
+
+Try it: `cargo run -p uk-app --example sing -- ../fixtures/charts/note-types.txt --messages` sings a chart from a WAV file
+through everything but the devices, and says the same score every time.
+
+## Starting
+
+1. **First in `main`, before anything else** (Tauri, logging, any thread):
+
+   ```rust
+   // SAFETY: there is no other thread yet.
+   unsafe { uk_audio::port_audio::use_short_pipewire_cycle() };
+   ```
+
+   It sets an environment variable. Without it the singers hear themselves later; after a thread has started it is unsound.
+
+2. When the windows can be made:
+
+   ```rust
+   let show = Show::start(
+       Parts {
+           backend: Arc::new(PortAudioBackend::new()?),
+           speakers,                       // `ports::Speakers`, by uk-media (not written yet)
+           store: store.clone(),           // the settings folder
+           send: Box::new(move |display, message| { /* to that display's channel */ }),
+           fetch: fetch_from_engine(),
+       },
+       move |event| { /* see below */ },
+   );
+   ```
+
+   `PortAudioBackend::new` fails where PortAudio is missing: tell the user and go on without sound. Everything in `Show`
+   takes `&self` from any thread. Dropping it stops the song and closes the devices.
+
+3. Once the page can show notices: `show.desk.release_missing_mics()`.
+
+The types below have `specta::Type` with the feature `specta` (`uk-app = { path = "…", features = ["specta"] }`), and the
+field names of the page. Errors are texts for the user in their language.
+
+## Who owns what
+
+- **The players belong to `show.desk`.** It loads and saves the documents `players`, `outputs` and `dj-mic`. Today
+  `Party` has its own copy and saves it (`stage.rs::change_party`): both would overwrite each other. Take the players from
+  `desk.players()` on `Event::PlayersChanged`, and let `set_player_active` call `desk.set_active`.
+- **The playback state belongs to `show.stage`.** `Party` keeps the queue, who sings, and loading; its `transport` and
+  `set_mode` become the calls below, and `is_singing` is `stage.view().state.can_stop()`.
+
+## Events
+
+`Show::start` gets one function, called on a thread of its own. It may call anything in `Show`.
+
+| Event | What the app does |
+|---|---|
+| `AudioChanged` | Emits `desk.view()` (`AudioView`). An older `revision` than the last one is thrown away by the page |
+| `Meters(Vec<Meter>)` | To the page, 20 a second while a microphone is open. Best through a channel, and only while a panel with meters is open |
+| `PlayersChanged` | Computes who sings again and calls `stage.set_singers`; emits the party |
+| `StageChanged` | Emits `stage.view()` (`StageView`: plain Rust with `uk-core`'s enums, for the party's message). On `Score`, marks the song as sung |
+| `CloseDisplays` | Closes all display windows |
+| `Notice(Notice)` | Shows it. `Info` or `Warning`, title, detail |
+
+## Commands for the DJ's panels
+
+Not `async`-marked ones return at once. **Slow** ones may take seconds and belong on a blocking thread (`away`).
+
+| Command | Calls | |
+|---|---|---|
+| `audio_view()` | `desk.view()` | |
+| `set_mic(player, mic \| null)` | `desk.set_mic` | Slow during a test. Refused if another player has it |
+| `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–1)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file |
+| `test_mics(players)` | `desk.test_mics` | Slow. Exactly these are open; an empty list closes them |
+| `stop_tests()` | `desk.stop_tests` | When the panel closes |
+| `refresh_devices()` | `desk.refresh_devices` | Plugging in is noticed by itself |
+| `calibrate(player)`, `stop_calibration()` | `desk.calibrate`, `stop_calibration` | `calibrate` is slow: ten seconds. The view has its progress |
+| `choose_output(channel, key)`, `set_volume(channel, 0–1)`, `set_latency(ms)` | `desk.choose_output`, `set_volume`, `set_latency_ms` | |
+| `start_sync_test()`, `stop_sync_test()` | the same | Also when that panel closes |
+| `set_dj_mic(mic \| null)`, `…_gain(db)`, `…_gate(db)`, `…_volume(0–1)`, `toggle_dj_mic(by_test)` | `desk.set_dj_mic…`, `toggle_dj_mic` | The last one is slow |
+
+## The stage
+
+| When | Call |
+|---|---|
+| A display's view is ready, also after a reload | `stage.open_display(id)` |
+| Its window closes | `stage.close_display(id)` |
+| Its screen was unplugged | `stage.screen_lost(id, name)` |
+| Who is on which display | `stage.set_assignments(vec![(Beamer1, ids), (Beamer2, ids)])`; players without a microphone may be in it |
+| Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
+| Single-screen mode, look, songbook, difficulty | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook`, `set_difficulty` |
+| Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
+| The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `seek(sec)`, `set_mode`, `set_speed`. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
+| The player says its file ended, or it broke off | `stage.ended()` |
+| First video frame, video gone | `stage.set_has_video` |
+
+What is allowed when is `uk-core`'s `PlaybackState::can_…` with the view's `any_display_open`; a call that is not allowed does
+nothing. For elapsed and remaining time `StageView::position` has a moment, the song's place at it and its timeline: between two
+views the page goes on by itself with `speed` while `running`.
+
+`send` gets `uk-core`'s `GameMessage`s for `packages/game-view`, about 60 a second. It is called under the stage's lock: put
+them into the display's Tauri channel and return. Times in them are on the clock of `core_now_sec()`.
+
+`player` is a [`ports::SongPlayer`](src/ports.rs), `speakers` a `ports::Speakers`: both are for `uk-media` to fill.
+
+## The editor
+
+The agreement is [`packages/editor/src/audio.ts`](../../packages/editor/src/audio.ts); `core-audio.ts` next to it calls these
+commands. The types are in [`messages.rs`](src/editor_audio/messages.rs).
+
+| Command | Calls `show.editor` | |
+|---|---|---|
+| `editor_listen(channel)` | `listen(move \|m\| channel.send(m))` | A `Channel<EditorMessage>` |
+| `editor_open(addresses)`, `editor_close()` | `open`, `close` | Slow |
+| `editor_send(command)` | `send` | **A plain `fn`, not `async`:** the order counts. Returns at once |
+| `editor_peaks(source)`, `editor_pitch_line(source)`, `editor_vocal_trace(source)` | `peaks`, `pitch_line`, `vocal_trace` | Slow. `tauri::ipc::Response::new(bytes)` |
+| `editor_reload(source, address \| null)` | `reload` | Slow |
+| `editor_microphones()` | `microphones` | |
+| `editor_open_microphone(id, gain)`, `editor_close_microphone()` | `open_microphone`, `close_microphone` | Slow |
+| `editor_set_gain(gain)` | `set_gain` | |
+| `editor_record(passage, leadInMs)` | `record` | As long as the passage. A `Response` with a WAV file, empty if it was thrown away |
+| `editor_stop_recording(keep)` | `stop_recording` | |
+| `core_now_ms()` | `uk_app::core_now_ms()` | A plain `fn`: the page measures how long it takes |
+
+It plays on the game's output. A song on stage and the editor do not know of each other: leave the editor before a party.
+
+## Texts
+
+New keys for `languages/*.json` (the English ones are in the code until then):
+
+| Key | English |
+|---|---|
+| `recorder.busy` | Not while a passage is being recorded |
+| `recorder.no_microphone` | Choose a microphone first |
+| `recorder.gaps` | The recording has gaps: the computer was too busy. Sing it once more. |

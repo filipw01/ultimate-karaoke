@@ -1,0 +1,38 @@
+# Porting `UltrastarDJ.App/Services` to `uk-app`
+
+> **Status:** Current · **Last updated:** 2026-12-17
+
+The half of DJ's services that has no window: what connects microphones, outputs, the song and the score. The rules of the port
+are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md](README.md).
+
+| C# (`UltrastarDJ.App`) | Rust (`src/`) |
+|---|---|
+| `Services/OutputsService.cs` | `outputs.rs` (the rules), `desk.rs` (saving, what follows from a change) |
+| `Services/PlayersService.cs`, `AudioInputService.cs`, `SyncTestService.cs` | `desk.rs` |
+| `Services/DjMicService.cs` | `desk/dj_mic.rs` |
+| The logic of `ViewModels/PlayersPanelViewModel.cs` and `DjMicViewModel.cs` | `desk.rs`, `desk/view.rs` |
+| `Services/PlaybackService.cs` from Play to the scores | `stage.rs`, over `uk-core`'s `GameScreens` |
+| `PlaybackService`: loading, pictures, error texts | Not here: `uk-media` and the app |
+| – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |
+
+DJ has no tests for its app project, so all tests here are new (`tests/app/`). They run against `room.rs`, a backend without
+devices that runs in real time and whose microphones hear its speakers.
+
+## Different on purpose
+
+| What | C# | Here | Why |
+|---|---|---|---|
+| Who tells whom | Events on the UI thread, in which services call each other | The desk and the stage only report; `show.rs` passes on what concerns the other | No UI thread; neither can wait for the other's lock while it holds its own |
+| Linux speakers | `pulse/…` | `pipewire/…`; the same speaker's old settings, latencies and calibrations count | Another output of libmpv is used |
+| Microphone names | With ALSA's card number | Without; old names are renamed when loading | The number changes with every restart |
+| A microphone lost in a song | The song stops, then the player is unassigned | The same, but the two can overlap for a moment | The events pass through a queue |
+| The microphones of a song | Opened for whoever sings | Also refused to tests and calibration until the song is over | Two users of one stream |
+| Master volume of the DJ's microphone, meters | Polled by each view | One event with all open microphones, 20 a second | The page is another process |
+| Play while calibrating | Possible | The song takes the microphones; the calibration fails | – |
+
+## The editor's recorder
+
+A take is placed by two measured things: the mixer says when a moment of the song is at the output's converter, the recorder when
+a sample was at the microphone's. What is left, the speaker's and the microphone's own delay, comes from the player's
+calibration with the same microphone: its total, minus the output's buffer (two blocks of 512) and the pitch analysis
+(`RECOGNITION_MS`, measured by a test), minus the driver's input delay. Without a calibration it is DJ's estimate.

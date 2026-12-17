@@ -1,0 +1,31 @@
+[package]
+name = "uk-app"
+description = "What Ultimate Karaoke's services do together, without windows: microphones, outputs, singing, the editor's sound."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# The types of this crate for `tauri-specta`. The version moves together with the one in `apps/desktop/src-tauri`.
+specta = ["dep:specta"]
+
+[[test]]
+name = "app"
+path = "tests/app/main.rs"
+
+[dependencies]
+uk-audio = { path = "../uk-audio" }
+uk-core = { path = "../uk-core" }
+uk-store = { path = "../uk-store" }
+log = "0.4.35"
+serde = { version = "1.0.228", features = ["derive"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive"], optional = true }
+tempfile = "3.27.0"
+# The engine's audio files, from this computer: plain HTTP.
+ureq = { version = "3.6.0", default-features = false }
+
+[dev-dependencies]
+serde_json = "1.0.149"

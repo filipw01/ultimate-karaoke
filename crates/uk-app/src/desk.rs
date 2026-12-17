@@ -1,0 +1,972 @@
+//! The microphones and the outputs: Ultrastar DJ's `PlayersService`, `AudioInputService`, `SyncTestService`,
+//! `DjMicService`, and the logic of its Audio Input panel.
+//!
+//! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
+
+mod dj_mic;
+mod view;
+
+use std::collections::{BTreeSet, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Mutex, Weak};
+use std::thread;
+use std::time::Duration;
+
+use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicSlot, PitchSample, offered_inputs};
+use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
+use uk_audio::{AudioBackend, AudioError, AudioLine, OutputOptions};
+use uk_core::localization::text;
+use uk_core::players::mic_presence::{self, DeviceChange};
+use uk_core::players::{MicBinding, PlayerConfig, input_gain_scale, mic_activity};
+use uk_core::screens::{MicReading, SyncTest};
+use uk_core::timing::latency_model::{self, SYNC_PERIOD_SEC};
+use uk_store::JsonSettingsStore;
+use uk_store::documents::{AppDocument, Document, OutputsDocument, PlayersDocument};
+
+use crate::outputs::{News, Outputs};
+use crate::ports::{Channel, Microphones, Speakers};
+use crate::{Answer, Listener, Notice, lock};
+
+use dj_mic::DjMic;
+pub use view::{
+    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, DjMicView, Meter, Mic, MicOption, PlayerView, Side,
+};
+
+/// How often the meters move while a microphone is open.
+const METER_PERIOD: Duration = Duration::from_millis(50);
+/// How often the speakers are looked at.
+const SPEAKERS_PERIOD: Duration = Duration::from_secs(3);
+
+/// The gate's range in the settings.
+pub const GATE_DB: std::ops::RangeInclusive<f64> = -70.0..=-20.0;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DeskEvent {
+    /// Ask for the [`view`](AudioDesk::view) again.
+    Changed,
+    /// About 20 times a second while a microphone is open.
+    Meters(Vec<Meter>),
+    Notice(Notice),
+    /// A player got or lost a microphone, or something of theirs changed that the singers' screens show or the scorer uses.
+    PlayersChanged,
+    /// A singer's microphone was unplugged during the song: the song has to stop. They have none any more.
+    SingersLost(Vec<PlayerConfig>),
+    /// The game's speaker was unplugged: a song has to stop.
+    GameOutputLost(String),
+    /// For the singers' screens.
+    SyncTest(Option<SyncTest>),
+}
+
+/// What drivers and other threads report.
+enum Inbox {
+    /// Of which engine: one that is closed by now has nothing to say.
+    MicLost {
+        engine: u64,
+        device_id: String,
+    },
+    DjMicLost {
+        engine: u64,
+        device_id: String,
+    },
+    InputsChanged(DeviceChange),
+    /// A microphone or the sync test was started: there is something to look at often.
+    Wake,
+}
+
+pub struct AudioDesk {
+    inner: Arc<Inner>,
+    /// Read by the thread of [`run`](Self::run), or by [`pump`](Self::pump).
+    inbox: Arc<Mutex<Receiver<Inbox>>>,
+}
+
+struct Inner {
+    backend: Arc<dyn AudioBackend>,
+    speakers: Arc<dyn Speakers>,
+    store: JsonSettingsStore,
+    /// Locked around every change, so that the events come in the order of the changes.
+    events: Mutex<Listener<DeskEvent>>,
+    inbox: Sender<Inbox>,
+    state: Mutex<State>,
+    /// What the pass of the stage reads 60 times a second, without the state's lock.
+    heard: Arc<Mutex<Heard>>,
+    output_latency_ms: AtomicU64,
+    stop_calibration: AtomicBool,
+}
+
+#[derive(Default)]
+struct Heard {
+    samples: Vec<PitchSample>,
+    thresholds: Vec<(i32, f64)>,
+}
+
+struct State {
+    players: Vec<PlayerConfig>,
+    outputs: Outputs,
+    /// Inputs plugged in.
+    present: HashSet<String>,
+    watch: Option<DeviceWatch>,
+    mics: Option<MicEngine>,
+    /// Counts the engines opened.
+    engine: u64,
+    /// The microphones are a song's. They are heard as the DJ mixes them, and losing one stops the song.
+    in_song: bool,
+    /// Players whose microphone is being tried out.
+    tested: BTreeSet<i32>,
+    monitor: MonitorMixer,
+    /// What is wrong with the test, for the panel.
+    status: String,
+    calibration: Option<CalibrationView>,
+    sync: Option<RunningSync>,
+    dj_mic: DjMic,
+    /// A song runs, counting down included: no test sync, no DJ microphone.
+    song_runs: bool,
+    any_display_open: bool,
+    revision: u32,
+    events: Vec<DeskEvent>,
+}
+
+struct RunningSync {
+    _line: Box<dyn AudioLine>,
+    first_click: FirstClick,
+    output_key: String,
+    told: SyncTest,
+}
+
+impl AudioDesk {
+    /// Reads the settings, opens nothing and starts no thread: [`run`](Self::run) does. `events` must return at once and
+    /// not call the desk.
+    pub fn new(
+        backend: Arc<dyn AudioBackend>,
+        speakers: Arc<dyn Speakers>,
+        store: JsonSettingsStore,
+        events: impl Fn(DeskEvent) + Send + 'static,
+    ) -> Self {
+        let (sender, inbox) = channel();
+        let present = inputs_of(&*backend);
+        let mut players = PlayersDocument::load(&store).players;
+        if adopt_ids(&mut players, &*backend) {
+            save_players(&store, &players);
+        }
+        let mut document = OutputsDocument::load(&store);
+        let mut app = AppDocument::load(&store);
+        let game_key = document.game.key();
+        if document.adopt_lyrics_offset(&mut app, &game_key)
+            && let Err(e) = document.save(&store).and_then(|()| app.save(&store))
+        {
+            log::warn!("The old lyrics offset could not be moved: {e}");
+        }
+        let state = State {
+            players,
+            outputs: Outputs::new(document),
+            present,
+            watch: None,
+            mics: None,
+            engine: 0,
+            in_song: false,
+            tested: BTreeSet::new(),
+            monitor: MonitorMixer::new(backend.clone()),
+            status: String::new(),
+            calibration: None,
+            sync: None,
+            dj_mic: DjMic::load(&store, &*backend),
+            song_runs: false,
+            any_display_open: false,
+            revision: 0,
+            events: vec![],
+        };
+        let inner = Inner {
+            backend,
+            speakers,
+            store,
+            events: Mutex::new(Box::new(events)),
+            inbox: sender,
+            output_latency_ms: AtomicU64::new(state.outputs.game_latency_ms().to_bits()),
+            state: Mutex::new(state),
+            heard: Arc::default(),
+            stop_calibration: AtomicBool::new(false),
+        };
+        for channel in [Channel::Game, Channel::Preview] {
+            inner.route(channel);
+        }
+        Self { inner: Arc::new(inner), inbox: Arc::new(Mutex::new(inbox)) }
+    }
+
+    /// Watches the devices and moves the meters, until this is dropped.
+    pub fn run(&self) {
+        let sender = self.inner.inbox.clone();
+        let on_change = move |change| drop(sender.send(Inbox::InputsChanged(change)));
+        let watch = DeviceWatch::start(self.inner.backend.clone(), DeviceWatch::INTERVAL, on_change);
+        self.inner.state().watch = Some(watch);
+
+        let (inner, inbox) = (Arc::downgrade(&self.inner), self.inbox.clone());
+        spawn("audio desk", move || {
+            loop {
+                let Some(period) = inner.upgrade().map(|inner| inner.period()) else {
+                    return;
+                };
+                match lock(&inbox).recv_timeout(period) {
+                    Ok(first) => {
+                        let Some(inner) = inner.upgrade() else { return };
+                        inner.take(first);
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return,
+                }
+                let Some(inner) = inner.upgrade() else { return };
+                inner.tick();
+            }
+        });
+        let inner = Arc::downgrade(&self.inner);
+        spawn("speakers", move || {
+            while let Some(desk) = Weak::upgrade(&inner) {
+                desk.look_at_speakers();
+                drop(desk);
+                thread::sleep(SPEAKERS_PERIOD);
+            }
+        });
+    }
+
+    /// What the thread of [`run`](Self::run) does: deals with everything reported since, and reads the meters once.
+    pub fn pump(&self) {
+        let waiting: Vec<Inbox> = lock(&self.inbox).try_iter().collect();
+        waiting.into_iter().for_each(|news| self.inner.take(news));
+        self.inner.tick();
+    }
+
+    /// The same for the speakers. May take a second.
+    pub fn look_at_speakers(&self) {
+        self.inner.look_at_speakers();
+    }
+
+    /// Everything the panels show.
+    pub fn view(&self) -> AudioView {
+        let mut state = self.inner.state();
+        state.revision += 1;
+        state.view(&*self.inner.backend)
+    }
+
+    /// Once, when the page is there to show it: players whose microphone is not plugged in lose it.
+    pub fn release_missing_mics(&self) {
+        self.inner.change(|state| {
+            let missing: Vec<PlayerConfig> = mic_presence::missing(&state.players, &state.present).into_iter().cloned().collect();
+            if missing.is_empty() {
+                return;
+            }
+            let title = if missing.len() == 1 {
+                text::get("mic.not_found", "Microphone not found")
+            } else {
+                text::format("mic.n_not_found", "{0} microphones not found", &[missing.len().into()])
+            };
+            state.tell(Notice::warning(title, unassigned(&missing)));
+            state.unassign(&self.inner, &missing);
+        });
+    }
+
+    // ── The players ─────────────────────────────────────────────────────
+
+    /// `None`: no microphone.
+    pub fn set_mic(&self, player_id: i32, mic: Option<Mic>) -> Answer<()> {
+        let mic: Option<MicBinding> = mic.map(Into::into);
+        self.inner.change(|state| {
+            let uses = |p: &&PlayerConfig| {
+                p.id != player_id && p.mic.as_ref().zip(mic.as_ref()).is_some_and(|(a, b)| a.conflicts_with(b))
+            };
+            if let Some(user) = state.players.iter().find(uses) {
+                let device = mic.as_ref().map(|m| m.device_id.as_str()).unwrap_or_default();
+                return Err(text::format("audio_input.used_by", "{0} — used by {1}", &[device.into(), user.name().into()]));
+            }
+            state.update(&self.inner, player_id, |p| p.mic = mic)?;
+            if !state.tested.is_empty() {
+                state.apply_tests(&self.inner);
+            }
+            Ok(())
+        })
+    }
+
+    pub fn set_active(&self, player_id: i32, active: bool) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.active = active))
+    }
+
+    /// −40 to 20, in steps of half a dB.
+    pub fn set_input_gain_db(&self, player_id: i32, db: f64) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.input_gain = gain_of(db)))
+    }
+
+    pub fn set_gate_db(&self, player_id: i32, db: f64) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.threshold = threshold_of(db)))
+    }
+
+    /// 0 to 1: how loud they hear themselves.
+    pub fn set_mix_gain(&self, player_id: i32, gain: f64) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.mix_gain = volume_of(gain)))
+    }
+
+    /// Only during songs; the score does not change.
+    pub fn set_mix_muted(&self, player_id: i32, muted: bool) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.mix_muted = muted))
+    }
+
+    /// Opens exactly these players' microphones to try them out; they are heard on the game's output. None: closes them.
+    /// Refused while a song runs.
+    pub fn test_mics(&self, player_ids: &[i32]) {
+        self.inner.change(|state| {
+            if state.in_song || state.calibration.as_ref().is_some_and(|c| c.running) {
+                return;
+            }
+            state.tested = player_ids.iter().copied().collect();
+            state.apply_tests(&self.inner);
+        });
+    }
+
+    /// Reads the device list again. Plugging in is noticed by itself; this does it now.
+    pub fn refresh_devices(&self) -> Answer<()> {
+        if !self.inner.backend.refresh_devices() {
+            return Err(text::get("audio_input.stop_test_first", "Stop the mic test before refreshing devices"));
+        }
+        self.inner.change(|state| {
+            let now = inputs_of(&*self.inner.backend);
+            let change = mic_presence::diff(&state.present, &now);
+            state.inputs_changed(&self.inner, &change);
+            state.say(DeskEvent::Changed);
+        });
+        Ok(())
+    }
+
+    // ── Calibration ─────────────────────────────────────────────────────
+
+    /// Plays five tones on the game's output and listens for them with this player's microphone: about ten seconds. The
+    /// view shows how it goes.
+    pub fn calibrate(&self, player_id: i32) -> Answer<()> {
+        self.calibrate_with(player_id, LatencyTest::default())
+    }
+
+    /// The same with other tones; the player's own gain is used.
+    pub fn calibrate_with(&self, player_id: i32, test: LatencyTest) -> Answer<()> {
+        let inner = &self.inner;
+        let (player, output, key) = inner.change(|state| {
+            let player = state.player(player_id)?.clone();
+            if state.in_song || state.song_runs || state.calibration.as_ref().is_some_and(|c| c.running) {
+                return Err(text::get("sync.not_while_song", "Not while a song is running"));
+            }
+            if player.mic.is_none() {
+                return Err(text::get("audio_input.bind_mic_first", "Bind a mic to calibrate"));
+            }
+            let output = state.outputs.game_device(&*inner.backend).ok_or_else(output_missing)?;
+            state.close_mics(inner);
+            state.stop_sync();
+            state.dj_mic.turn_off();
+            state.calibration = Some(CalibrationView::started(&player));
+            state.say(DeskEvent::Changed);
+            Ok((player, output, state.outputs.game_key().to_owned()))
+        })?;
+
+        inner.stop_calibration.store(false, Relaxed);
+        let Some(mic) = &player.mic else {
+            return Ok(());
+        };
+        let test = LatencyTest { input_gain: player.input_gain, ..test };
+        let progress = |ms| {
+            inner.change(|state| {
+                if let Some(calibration) = &mut state.calibration {
+                    calibration.heard(&player, ms);
+                }
+                state.say(DeskEvent::Changed);
+            });
+        };
+        let result = test.run(&*inner.backend, &output, mic, &inner.stop_calibration, progress);
+        inner.change(|state| {
+            let answer = match result {
+                Ok(result) => {
+                    let total_ms = result.median_ms.round();
+                    state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
+                        let delay = state.player(player_id).map(|p| state.outputs.mic_delay(p).ms).unwrap_or_default();
+                        state.calibration = Some(CalibrationView::done(&player, &result, delay));
+                    })
+                }
+                Err(AudioError::Cancelled) => {
+                    state.calibration = None;
+                    Ok(())
+                }
+                Err(e) => {
+                    if matches!(e, AudioError::NotResponding(_)) {
+                        state.warn_not_responding(&[player_id]);
+                    }
+                    Err(e.to_string())
+                }
+            };
+            if let Err(message) = &answer {
+                state.calibration = Some(CalibrationView::failed(player_id, message.clone()));
+            }
+            state.apply_tests(inner);
+            answer
+        })
+    }
+
+    pub fn stop_calibration(&self) {
+        self.inner.stop_calibration.store(true, Relaxed);
+    }
+
+    // ── The outputs ─────────────────────────────────────────────────────
+
+    /// `key`: of one of the view's options.
+    pub fn choose_output(&self, channel: Channel, key: &str) -> Answer<()> {
+        self.inner.change(|state| {
+            let news = state.outputs.choose(channel, key, &*self.inner.backend).ok_or_else(output_missing)?;
+            state.follow_outputs(&self.inner, news)
+        })
+    }
+
+    /// 0 to 1.
+    pub fn set_volume(&self, channel: Channel, gain: f64) -> Answer<()> {
+        self.inner.change(|state| {
+            state.outputs.set_gain(channel, gain);
+            state.follow_outputs(&self.inner, News { route: vec![channel], ..News::default() })
+        })
+    }
+
+    /// How much later the audience hears the game's output: what the lyrics are shifted by.
+    pub fn set_latency_ms(&self, ms: f64) -> Answer<()> {
+        self.inner.change(|state| {
+            state.outputs.set_game_latency_ms(ms);
+            state.follow_outputs(&self.inner, News::default())
+        })
+    }
+
+    /// Clicks on the game's output and flashes on every open display, to set the latency by.
+    pub fn start_sync_test(&self) -> Answer<()> {
+        self.inner.change(|state| {
+            if let Some(why) = state.sync_blocker() {
+                return Err(why);
+            }
+            state.start_sync(&self.inner)
+        })
+    }
+
+    pub fn stop_sync_test(&self) {
+        self.inner.change(State::stop_sync);
+    }
+
+    // ── What the stage tells ────────────────────────────────────────────
+
+    /// A song runs, from the countdown to its end, or a display is open. Test sync and the DJ's microphone depend on it.
+    pub fn set_stage(&self, song_runs: bool, any_display_open: bool) {
+        self.inner.change(|state| {
+            if (state.song_runs, state.any_display_open) == (song_runs, any_display_open) {
+                return;
+            }
+            (state.song_runs, state.any_display_open) = (song_runs, any_display_open);
+            if state.sync_blocker().is_some() {
+                state.stop_sync();
+            }
+            if song_runs {
+                state.dj_mic.turn_off();
+            }
+            state.say(DeskEvent::Changed);
+        });
+    }
+
+    // ── For the editor ──────────────────────────────────────────────────
+
+    /// The game's PortAudio output and its first channel.
+    pub fn game_output(&self) -> Option<(String, usize)> {
+        let state = self.inner.state();
+        let device = state.outputs.game_device(&*self.inner.backend)?;
+        Some((device, state.outputs.routed(Channel::Game).channel_offset.max(0) as usize))
+    }
+
+    pub(crate) fn mic_options(&self) -> Vec<MicOption> {
+        view::mic_options(&*self.inner.backend)
+    }
+
+    pub(crate) fn default_input(&self) -> Option<String> {
+        self.inner.backend.devices().into_iter().find(|d| d.is_default_input).map(|d| d.id)
+    }
+
+    /// From the sound leaving the app to a note sung with it being recognised: as it was measured for a player with this
+    /// microphone, or an estimate.
+    pub fn round_trip_ms(&self, mic: &MicBinding) -> f64 {
+        let state = self.inner.state();
+        let delay = state.players.iter().find(|p| p.mic.as_ref() == Some(mic)).map(|p| state.outputs.mic_delay(p));
+        let latency_ms = state.outputs.game_latency_ms();
+        let delay = delay.unwrap_or_else(|| latency_model::mic_delay(None, latency_ms, state.outputs.game_kind()));
+        delay.ms + latency_ms
+    }
+}
+
+impl Microphones for AudioDesk {
+    fn players(&self) -> Vec<PlayerConfig> {
+        self.inner.state().players.clone()
+    }
+
+    fn mic_delay_ms(&self, player_id: i32) -> f64 {
+        let state = self.inner.state();
+        state.player(player_id).map(|p| state.outputs.mic_delay(p).ms).unwrap_or_default()
+    }
+
+    fn output_latency_ms(&self) -> f64 {
+        f64::from_bits(self.inner.output_latency_ms.load(Relaxed))
+    }
+
+    fn start(&self, player_ids: &[i32]) {
+        self.inner.change(|state| {
+            state.tested.clear();
+            state.stop_sync();
+            state.dj_mic.turn_off();
+            state.close_mics(&self.inner);
+            state.in_song = true;
+            if !player_ids.is_empty() {
+                state.open_mics(&self.inner, player_ids);
+                state.start_monitor(&self.inner);
+            }
+            state.say(DeskEvent::Changed);
+        });
+    }
+
+    fn read(&self, readings: &mut Vec<MicReading>) {
+        let heard = lock(&self.inner.heard);
+        readings.clear();
+        readings.extend(heard.samples.iter().map(|sample| {
+            let gate = heard.thresholds.iter().find(|(id, _)| *id == sample.player_id).map_or(0.0, |(_, gate)| *gate);
+            let level = mic_activity::level(sample.level_rms, gate);
+            MicReading { player_id: sample.player_id, midi_note: sample.midi_note, level }
+        }));
+    }
+
+    fn stop(&self) {
+        self.inner.change(|state| {
+            state.close_mics(&self.inner);
+            state.say(DeskEvent::Changed);
+        });
+    }
+}
+
+impl Inner {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        lock(&self.state)
+    }
+
+    /// Changes the state, then says what happened.
+    fn change<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
+        let events = lock(&self.events);
+        let mut state = self.state();
+        let answer = change(&mut state);
+        self.output_latency_ms.store(state.outputs.game_latency_ms().to_bits(), Relaxed);
+        let mut said: Vec<DeskEvent> = vec![];
+        for event in state.events.drain(..) {
+            // Once is enough.
+            if event != DeskEvent::Changed || !said.contains(&event) {
+                said.push(event);
+            }
+        }
+        drop(state);
+        said.into_iter().for_each(&**events);
+        answer
+    }
+
+    fn route(&self, channel: Channel) {
+        let output = self.state().outputs.routed(channel);
+        self.speakers.route(channel, &output);
+    }
+
+    fn period(&self) -> Duration {
+        let state = self.state();
+        let busy = state.mics.is_some() || state.sync.is_some() || state.dj_mic.is_on();
+        if busy { METER_PERIOD } else { Duration::from_secs(3600) }
+    }
+
+    fn take(&self, news: Inbox) {
+        self.change(|state| match news {
+            Inbox::Wake => {}
+            Inbox::InputsChanged(change) => state.inputs_changed(self, &change),
+            Inbox::MicLost { engine, device_id } if engine == state.engine => state.mic_lost(self, &device_id),
+            Inbox::DjMicLost { engine, device_id } => state.dj_mic_lost(engine, &device_id),
+            Inbox::MicLost { .. } => {}
+        });
+    }
+
+    fn tick(&self) {
+        self.change(|state| {
+            let meters = state.meters(&lock(&self.heard).samples);
+            if !meters.is_empty() {
+                state.say(DeskEvent::Meters(meters));
+            }
+            state.follow_sync();
+        });
+    }
+
+    fn look_at_speakers(&self) {
+        let Some(speakers) = self.speakers.list() else {
+            return;
+        };
+        let devices = self.backend.devices();
+        let default = devices.iter().find(|d| d.is_default_output);
+        let by_name = default.and_then(|d| speakers.iter().find(|s| s.name == d.name)).map(|s| s.id.clone());
+        let system_default = [self.speakers.system_default(), by_name];
+        self.change(|state| {
+            let before = state.outputs.document().clone();
+            let news = state.outputs.look(speakers, system_default);
+            if news != News::default() || *state.outputs.document() != before {
+                // The error is in the log; nobody asked for anything.
+                let _ = state.follow_outputs(self, news);
+            }
+        });
+    }
+}
+
+impl State {
+    fn say(&mut self, event: DeskEvent) {
+        self.events.push(event);
+    }
+
+    fn tell(&mut self, notice: Notice) {
+        self.say(DeskEvent::Notice(notice));
+    }
+
+    fn player(&self, player_id: i32) -> Answer<&PlayerConfig> {
+        self.players.iter().find(|p| p.id == player_id).ok_or_else(|| format!("there is no player {player_id}"))
+    }
+
+    /// Changes a player, saves, and applies what needs no new stream.
+    fn update(&mut self, inner: &Inner, player_id: i32, change: impl FnOnce(&mut PlayerConfig)) -> Answer<()> {
+        self.player(player_id)?;
+        let mut players = self.players.clone();
+        players.iter_mut().filter(|p| p.id == player_id).take(1).for_each(change_once(change));
+        if players == self.players {
+            return Ok(());
+        }
+        PlayersDocument { players: players.clone() }.save(&inner.store).map_err(|e| e.to_string())?;
+        self.players = players;
+        self.apply_mix(inner);
+        self.say(DeskEvent::PlayersChanged);
+        self.say(DeskEvent::Changed);
+        Ok(())
+    }
+
+    fn unassign(&mut self, inner: &Inner, players: &[PlayerConfig]) {
+        for player in players {
+            if let Err(e) = self.update(inner, player.id, |p| p.mic = None) {
+                log::warn!("{} could not be changed: {e}", player.name());
+            }
+        }
+    }
+
+    // ── Open microphones ────────────────────────────────────────────────
+
+    fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
+        let slots: Vec<MicSlot> = self.players.iter().filter(|p| player_ids.contains(&p.id)).filter_map(slot_of).collect();
+        self.engine += 1;
+        let (engine, sender, heard) = (self.engine, inner.inbox.clone(), inner.heard.clone());
+        let mics = MicEngine::start(&*inner.backend, &slots, move |event| match event {
+            MicEvent::Analyzed(samples) => lock(&heard).samples = samples,
+            MicEvent::DeviceLost(device_id) => drop(sender.send(Inbox::MicLost { engine, device_id })),
+        });
+        let silent = mics.not_responding().to_vec();
+        self.mics = Some(mics).filter(MicEngine::is_running);
+        self.apply_mix(inner);
+        self.warn_not_responding(&silent);
+        let _ = inner.inbox.send(Inbox::Wake);
+    }
+
+    fn close_mics(&mut self, inner: &Inner) {
+        self.in_song = false;
+        self.monitor.stop();
+        self.mics = None;
+        *lock(&inner.heard) = Heard::default();
+        // An engine that is closed has nothing to say.
+        self.engine += 1;
+    }
+
+    /// The knobs, for the microphones that are open.
+    fn apply_mix(&mut self, inner: &Inner) {
+        let Some(mics) = &self.mics else { return };
+        for input in mics.inputs() {
+            let Some(player) = self.players.iter().find(|p| p.id == input.player_id()) else {
+                continue;
+            };
+            input.set_input_gain(player.input_gain);
+            input.set_threshold(player.threshold);
+            self.monitor.set_gain(player.id, player.mix_gain);
+            self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
+        }
+        lock(&inner.heard).thresholds = self.players.iter().map(|p| (p.id, p.threshold)).collect();
+        self.monitor.open_if_audible();
+    }
+
+    /// Lets the open microphones be heard where the song is.
+    fn start_monitor(&mut self, inner: &Inner) {
+        let Some(mics) = &self.mics else { return };
+        let offset = self.outputs.routed(Channel::Game).channel_offset.max(0) as usize;
+        let Some(output) = self.outputs.game_device(&*inner.backend) else {
+            self.status = output_missing();
+            return;
+        };
+        self.monitor.start(&output, offset, mics.inputs());
+        self.apply_mix(inner);
+        if !self.monitor.is_running() {
+            self.status = text::get("audio_input.cannot_open_monitor", "Could not open the monitor output (see log)");
+        }
+    }
+
+    /// Opens the microphones that are being tried out again; players who have none any more are left out.
+    fn apply_tests(&mut self, inner: &Inner) {
+        self.tested = self.tested.iter().copied().filter(|id| self.player(*id).is_ok_and(|p| p.mic.is_some())).collect();
+        self.close_mics(inner);
+        self.status.clear();
+        if !self.tested.is_empty() {
+            let tested: Vec<i32> = self.tested.iter().copied().collect();
+            self.open_mics(inner, &tested);
+            if self.mics.is_none() {
+                self.status = text::get("audio_input.cannot_open_mic", "Could not open the microphone (see log)");
+            }
+            self.start_monitor(inner);
+        }
+        self.say(DeskEvent::Changed);
+    }
+
+    /// They keep their microphone: it is there, it only did not start (switched off, or held by another program).
+    fn warn_not_responding(&mut self, player_ids: &[i32]) {
+        let who: Vec<String> = self.players.iter().filter(|p| player_ids.contains(&p.id)).map(mic_presence::describe).collect();
+        if who.is_empty() {
+            return;
+        }
+        let who = who.join(", ");
+        let detail = if self.in_song {
+            text::format(
+                "mic.not_responding_game_detail",
+                "{0} — the song plays without it. Is it switched on? An app that changes sound or microphones (e.g. a volume mixer) may be holding it.",
+                &[who.into()],
+            )
+        } else {
+            not_responding_detail(&who)
+        };
+        self.tell(Notice::warning(text::get("mic.not_responding", "Mic doesn't answer"), detail));
+    }
+
+    // ── Plugged in and out ──────────────────────────────────────────────
+
+    fn inputs_changed(&mut self, inner: &Inner, change: &DeviceChange) {
+        if change.is_empty() {
+            return;
+        }
+        self.present.retain(|id| !change.removed.contains(id));
+        self.present.extend(change.added.iter().cloned());
+        let removed: Vec<&str> = change.removed.iter().map(String::as_str).collect();
+        let gone: Vec<PlayerConfig> = mic_presence::on_devices(&self.players, &removed).into_iter().cloned().collect();
+        if !gone.is_empty() {
+            self.tell(Notice::warning(disconnected(), unassigned(&gone)));
+            self.unassign(inner, &gone);
+        }
+        for id in &change.added {
+            let detail =
+                text::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.as_str().into()]);
+            self.tell(Notice::info(text::get("mic.connected", "Microphone connected"), detail));
+        }
+        self.say(DeskEvent::Changed);
+    }
+
+    /// A stream ended by itself.
+    fn mic_lost(&mut self, inner: &Inner, device_id: &str) {
+        self.present.remove(device_id);
+        if let Some(watch) = &self.watch {
+            watch.lost(device_id);
+        }
+        let lost: Vec<PlayerConfig> = mic_presence::on_devices(&self.players, &[device_id]).into_iter().cloned().collect();
+        if self.in_song {
+            self.say(DeskEvent::SingersLost(lost.clone()));
+        } else {
+            let who = if lost.is_empty() { device_id.to_owned() } else { unassigned(&lost) };
+            self.tell(Notice::warning(disconnected(), who));
+        }
+        self.unassign(inner, &lost);
+        if !self.in_song && !self.tested.is_empty() {
+            self.apply_tests(inner);
+        }
+        self.say(DeskEvent::Changed);
+    }
+
+    // ── The outputs ─────────────────────────────────────────────────────
+
+    /// Saves the outputs, and takes along what depends on them.
+    fn follow_outputs(&mut self, inner: &Inner, news: News) -> Answer<()> {
+        let saved = self.outputs.document().save(&inner.store).map_err(|e| e.to_string());
+        for channel in &news.route {
+            inner.speakers.route(*channel, &self.outputs.routed(*channel));
+        }
+        self.events.extend(news.notices.into_iter().map(DeskEvent::Notice));
+        if let Some(name) = news.game_lost {
+            self.say(DeskEvent::GameOutputLost(name));
+        }
+        if news.game_moved {
+            self.dj_mic.turn_off();
+            self.warn_uncalibrated();
+            if !self.in_song && self.mics.is_some() {
+                self.start_monitor(inner);
+            }
+        }
+        if self.sync.as_ref().is_some_and(|s| s.output_key != self.outputs.game_key()) {
+            // Another latency belongs to another device, so the clicks move with it.
+            self.stop_sync();
+            if let Err(e) = self.start_sync(inner) {
+                log::warn!("Test sync: {e}");
+            }
+        }
+        // The delays of all players are for this output.
+        self.say(DeskEvent::PlayersChanged);
+        self.say(DeskEvent::Changed);
+        if let Err(e) = &saved {
+            log::warn!("The outputs could not be saved: {e}");
+        }
+        saved
+    }
+
+    /// Delays are measured for one speaker: on another one, who still has to calibrate?
+    fn warn_uncalibrated(&mut self) {
+        if self.outputs.is_game_unknown() {
+            return;
+        }
+        let uncalibrated = |p: &&PlayerConfig| p.mic.is_some() && !self.outputs.mic_delay(p).calibrated;
+        let who: Vec<String> = self.players.iter().filter(uncalibrated).map(PlayerConfig::name).collect();
+        if who.is_empty() {
+            return;
+        }
+        let title = text::format("calibration.needed", "Mics not calibrated for {0}", &[self.outputs.game_name().into()]);
+        let detail = text::format(
+            "calibration.needed_detail",
+            "{0} — scoring uses an estimate until calibrated.",
+            &[who.join(", ").into()],
+        );
+        self.tell(Notice::warning(title, detail));
+    }
+
+    // ── Test sync ───────────────────────────────────────────────────────
+
+    /// Why it cannot run now.
+    fn sync_blocker(&self) -> Option<String> {
+        if self.song_runs {
+            Some(text::get("sync.not_while_song", "Not while a song is running"))
+        } else if !self.any_display_open {
+            Some(text::get("sync.open_display_first", "Open a display first: the test flashes on it"))
+        } else {
+            None
+        }
+    }
+
+    fn start_sync(&mut self, inner: &Inner) -> Answer<()> {
+        if self.sync.is_some() {
+            return Ok(());
+        }
+        let device =
+            self.outputs.game_device(&*inner.backend).and_then(|id| inner.backend.find(&id)).ok_or_else(output_missing)?;
+        let clicks = SyncClicks::new(device.default_sample_rate_hz, SYNC_PERIOD_SEC);
+        let first_click = clicks.first_click();
+        let channel_offset = self.outputs.routed(Channel::Game).channel_offset.max(0) as usize;
+        let options = OutputOptions { channel_offset, ..Default::default() };
+        let line = inner.backend.open_output(&device.id, options, clicks.into_callback()).map_err(|e| e.to_string())?;
+        let told = SyncTest { first_click_core_sec: None, latency_ms: self.outputs.game_latency_ms() };
+        self.sync = Some(RunningSync { _line: line, first_click, output_key: self.outputs.game_key().to_owned(), told });
+        self.say(DeskEvent::SyncTest(Some(told)));
+        self.say(DeskEvent::Changed);
+        let _ = inner.inbox.send(Inbox::Wake);
+        Ok(())
+    }
+
+    fn stop_sync(&mut self) {
+        if self.sync.take().is_some() {
+            self.say(DeskEvent::SyncTest(None));
+            self.say(DeskEvent::Changed);
+        }
+    }
+
+    /// The first click is known a moment after the start, and better after a few blocks.
+    fn follow_sync(&mut self) {
+        let latency_ms = self.outputs.game_latency_ms();
+        let Some(sync) = &mut self.sync else { return };
+        let now = SyncTest { first_click_core_sec: sync.first_click.at_us().map(|us| us / 1e6), latency_ms };
+        if now != sync.told {
+            sync.told = now;
+            self.say(DeskEvent::SyncTest(Some(now)));
+        }
+    }
+}
+
+/// A closure that may only be called once, for an iterator that has one item.
+fn change_once<T>(change: impl FnOnce(&mut T)) -> impl FnMut(&mut T) {
+    let mut change = Some(change);
+    move |item| {
+        if let Some(change) = change.take() {
+            change(item);
+        }
+    }
+}
+
+fn spawn(name: &str, body: impl FnOnce() + Send + 'static) {
+    thread::Builder::new().name(name.into()).spawn(body).expect("the system has a thread left");
+}
+
+fn inputs_of(backend: &dyn AudioBackend) -> HashSet<String> {
+    offered_inputs(&backend.devices()).map(|d| d.id.clone()).collect()
+}
+
+/// Microphones saved under another name of the same device: Ultrastar DJ's has ALSA's card number in it, which changes.
+fn adopt_ids(players: &mut [PlayerConfig], backend: &dyn AudioBackend) -> bool {
+    let mut changed = false;
+    for mic in players.iter_mut().filter_map(|p| p.mic.as_mut()) {
+        changed |= adopt_id(mic, backend);
+    }
+    changed
+}
+
+fn adopt_id(mic: &mut MicBinding, backend: &dyn AudioBackend) -> bool {
+    let Some(device) = backend.find(&mic.device_id).filter(|d| d.is_input() && d.id != mic.device_id) else {
+        return false;
+    };
+    log::info!("Microphone {} is now {}", mic.device_id, device.id);
+    mic.device_id = device.id;
+    true
+}
+
+fn save_players(store: &JsonSettingsStore, players: &[PlayerConfig]) {
+    if let Err(e) = (PlayersDocument { players: players.to_vec() }).save(store) {
+        log::warn!("The players could not be saved: {e}");
+    }
+}
+
+fn slot_of(player: &PlayerConfig) -> Option<MicSlot> {
+    let mic = player.mic.clone()?;
+    Some(MicSlot { player_id: player.id, mic, input_gain: player.input_gain, threshold: player.threshold })
+}
+
+/// Four digits, as Ultrastar DJ saves it.
+fn gain_of(db: f64) -> f64 {
+    (input_gain_scale::to_gain(input_gain_scale::snap_db(db)) * 1e4).round() / 1e4
+}
+
+fn threshold_of(db: f64) -> f64 {
+    10f64.powf(db.round().clamp(*GATE_DB.start(), *GATE_DB.end()) / 20.0)
+}
+
+fn volume_of(gain: f64) -> f64 {
+    (gain.clamp(0.0, 1.0) * 100.0).round() / 100.0
+}
+
+fn unassigned(players: &[PlayerConfig]) -> String {
+    let who: Vec<String> = players.iter().map(mic_presence::describe).collect();
+    who.join(", ") + &text::get("mic.unassigned_detail", " — unassigned. Plug it in and assign it under Audio Input.")
+}
+
+fn disconnected() -> String {
+    text::get("mic.disconnected", "Microphone disconnected")
+}
+
+fn output_missing() -> String {
+    text::get("audio_input.output_missing", "The game output was not found — check Audio Output")
+}
+
+pub(crate) fn not_responding_detail(who: &str) -> String {
+    text::format(
+        "mic.not_responding_detail",
+        "{0}. Is it switched on? An app that changes sound or microphones (e.g. a volume mixer) may be holding it.",
+        &[who.into()],
+    )
+}
