@@ -12,6 +12,7 @@ Sound, microphones and time are the core's.
 | `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
 | `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
 | `GameBar` | `GamePlayerView`, and the game's volume of the `AudioView` | `GamePlayerHost` |
+| `SyncTestBar` | `AudioView.output` | `setLatency` and `stopSyncTest` of the `AudioOutputHost` |
 | `PreviewPlayer` | `PreviewView`, and the preview's volume and the DJ's microphone of the `AudioView` | `PreviewHost`, `PreviewWindow` |
 | `Songbook` | `SongbookView` | `SongbookHost` |
 | `Sessions`, `SessionSummary`, `ScoreCharts`, `SessionPill` | `SessionsView` | `SessionsHost` |
@@ -76,6 +77,10 @@ speed while a song runs or is paused, "Back to DJ window" on the score screen, n
 when it is there and the keys are the layer's under it.
 
 - Nothing in it keeps the focus, so that no button answers the release of the Space that paused, nor Escape.
+
+`SyncTestBar` takes its place while the sync test runs: the flashes cover the Audio Output panel, so LATENCY is here too, beside "Stop
+test". Mount it while `syncTestRuns`, and keep the panel below it mounted: the test ends when the panel goes. The fader has the focus,
+so the layer lets the arrow keys through; Escape (`stopSyncTest`) is the layer's.
 
 ## MIX
 

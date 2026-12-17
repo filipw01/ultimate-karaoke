@@ -7,7 +7,7 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, FullScreenCode, GameBar, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, FullScreenCode, GameBar, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, SyncTestBar, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
 import { FakePreview } from './fake-preview.ts';
 import { FakeSessions } from './fake-sessions.ts';
@@ -119,7 +119,14 @@ function Preview() {
   );
 }
 
-const Bar = () => <GameBar page={page} view={player()} volume={audio().output.game.gain} host={stage} backToDj={() => setAsked('back to the DJ window')} />;
+const Bar = () => (
+  <Show
+    when={audio().output.syncTestRuns}
+    fallback={<GameBar page={page} view={player()} volume={audio().output.game.gain} host={stage} backToDj={() => setAsked('back to the DJ window')} />}
+  >
+    <SyncTestBar page={page} view={audio().output} host={desk} />
+  </Show>
+);
 
 function Demo() {
   const act = (name: string, run: () => void) => <button type="button" class="button" onClick={run}>{name}</button>;

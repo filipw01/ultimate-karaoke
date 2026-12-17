@@ -33,7 +33,7 @@
   "audio_output.stop_clicks": "Stop the clicks",
   "audio_output.stop_test": "Stop test",
   "audio_output.test_sync": "Test sync",
-  "audio_output.test_sync_tip": "Plays a click every second on the game speakers and flashes the displays when each click should be heard. Move LATENCY until flash and click happen together.",
+  "audio_output.test_sync_tip": "Plays a click every second on the game speakers and flashes the screen when each click should be heard. Move LATENCY until flash and click happen together.",
   "chart.all_songs": "All songs",
   "chart.empty": "No scores yet — the chart fills as songs are sung at least half way.",
   "chart.evening": "{0:d MMM}",

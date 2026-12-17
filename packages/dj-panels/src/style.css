@@ -970,6 +970,16 @@ input.ukd-port {
   font-size: var(--text-sm);
 }
 
+/* Long: a step of 5 ms is 2 px of it */
+.ukd-bar-latency {
+  display: grid;
+  grid-template-columns: auto 332px 56px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 4px 0 12px;
+  font-size: var(--text-sm);
+}
+
 /* ──── Singing sessions ──── */
 
 .ukd-strong {

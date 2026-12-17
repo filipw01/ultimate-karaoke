@@ -28,5 +28,7 @@ export { SessionSummary } from './ui/session-summary.tsx';
 export type { SessionSummaryProps } from './ui/session-summary.tsx';
 export { SessionPill, Sessions } from './ui/sessions.tsx';
 export type { SessionsProps } from './ui/sessions.tsx';
+export { SyncTestBar } from './ui/sync-test-bar.tsx';
+export type { SyncTestBarProps } from './ui/sync-test-bar.tsx';
 export { Songbook } from './ui/songbook.tsx';
 export type { SongbookProps } from './ui/songbook.tsx';

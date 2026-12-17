@@ -118,6 +118,33 @@ describe('in a browser', { skip }, () => {
     });
   });
 
+  describe('the bar of the sync test', () => {
+    const KNOB = '#app .ukd-bar .knob';
+    const latency = () => page.js<number>('test.desk.view.output.latencyMs');
+    beforeEach(async () => {
+      await page.js(`(async () => { test.show(null); await test.desk.setLatency(100); await test.desk.startSyncTest(); test.show('sync'); test.calls(); })()`);
+    });
+
+    test('its fader moves the latency: at once with the arrow keys, and with the mouse', async () => {
+      assert.equal(await page.js(`document.activeElement === document.querySelector('${KNOB}')`), true);
+      await page.key('ArrowRight');
+      assert.deepEqual(await calls(), ['setLatency 115']);
+      await page.key('ArrowLeft');
+      assert.deepEqual(await calls(), ['setLatency 100']);
+      await page.drag(KNOB, 80);
+      const sent = await calls();
+      assert.ok(sent.length > 0 && sent.every(call => call.startsWith('setLatency')), sent.join());
+      assert.equal(await latency(), 300);
+      assert.equal(await page.js(`document.querySelector('#app .ukd-value').textContent`), '300 ms');
+    });
+
+    test('its button ends the test', async () => {
+      assert.deepEqual(await buttons(), ['Stop test']);
+      await page.click('#app .ukd-bar button');
+      assert.deepEqual([await calls(), await buttons()], [['stopSyncTest'], []]);
+    });
+  });
+
   test('why a microphone is not simply there: on the card and in the list, red only when it is not heard', async () => {
     await page.js(`test.show('input')`);
     const notes = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-mic > p[role=status]')].map(p => p.className + ': ' + p.textContent)`);
