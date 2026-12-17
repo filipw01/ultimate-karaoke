@@ -25,9 +25,8 @@ export function lookText(doubts: readonly Doubt[]): string {
   return [
     ...doubts.map((doubt) =>
       doubt.kind === "lyrics" ? t("fix.other_lyrics", `${doubt.artist} – ${doubt.title}`)
-        : doubt.kind === "tempo" ? t("fix.look_tempo", Math.round(doubt.bpm))
-          : doubt.kind === "unsung" ? t("fix.look_unsung", minutes(Math.round(doubt.startMs / 1000)))
-            : undefined),
+        : doubt.kind === "unsung" ? t("fix.look_unsung", minutes(Math.round(doubt.startMs / 1000)))
+          : undefined),
     lines.length > 0 && t("fix.look_lines", `${lines.slice(0, MOST_LINES).join(", ")}${lines.length > MOST_LINES ? " …" : ""}`),
   ].filter(Boolean).join("\n");
 }

@@ -1,5 +1,5 @@
 import { type EditorAudio, type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
-import type { EngineClient, EngineDownload } from "@uk/engine-client";
+import { type EngineClient, EngineError } from "@uk/engine-client";
 import { Show, createEffect, createMemo, onSettled } from "solid-js";
 import { FakeAudio } from "../../../../packages/editor/demo/fakes.ts";
 import { info, say, setMode } from "../app-state";
@@ -8,7 +8,6 @@ import { result } from "../library/state";
 import { language, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { client, reasonFor } from "./engine";
-import { offer, withOffer } from "./fetching";
 import { type Direction, closeSong, editNeighbour, editing, jobOfSong, jobs, neighbour, openAdd, setFixing } from "./state";
 
 /** The open song's editor, once it has loaded. */
@@ -23,27 +22,24 @@ async function asked<T>(question: (engine: EngineClient) => T | Promise<T>): Pro
   const engine = client();
   if (!engine) throw new Error(t("creator.engine_gone"));
   try {
-    return await withOffer(engine, question);
+    return await question(engine);
   } catch (error) {
-    throw new Error(reasonFor(error));
+    // What the engine said stays as it is: the editor reads from it which download is missing
+    throw error instanceof EngineError ? error : new Error(reasonFor(error));
   }
 }
 
 type Call = (...args: unknown[]) => unknown;
 
-/** A stream that stops for a download says which: the question for it comes over the editor, which tells the rest. */
-const heard = (arg: unknown) =>
-  typeof arg !== "function" ? arg : (...said: unknown[]) => {
-    const parts = (said[0] as { downloads?: readonly EngineDownload[] } | undefined)?.downloads;
-    if (parts?.length) void offer(parts);
-    return (arg as Call)(...said);
-  };
-
-/** The client, looked up for every call: the engine may have been started anew, on another port. Addresses come at once. */
+/**
+ * The client, looked up for every call: the engine may have been started anew, on another port. Addresses come at once,
+ * and so does the function that stops a download. The editor itself asks before one and tells what went wrong.
+ */
 const engine = new Proxy({} as EditorEngine, {
   get: (_, name: keyof EditorEngine) => (...args: unknown[]) => {
-    const call = (engine: EngineClient) => (engine[name] as Call)(...args.map(heard));
+    const call = (engine: EngineClient) => (engine[name] as Call)(...args);
     if (name.endsWith("Url")) return client() ? call(client()!) : "";
+    if (name === "streamDownload" && client()) return call(client()!);
     // A check never asks the real USDB
     if (name.includes("Usdb") && info()?.check) return Promise.reject(new Error("not in a check"));
     return asked(call);
@@ -151,7 +147,7 @@ async function writtenInItsFolder(session: string): Promise<boolean> {
       await new Promise((next) => setTimeout(next, 100));
     }
   } catch (error) {
-    say("Warning", t("creator.folder_failed"), (error as Error).message);
+    say("Warning", t("creator.folder_failed"), reasonFor(error));
     return false;
   }
 }
