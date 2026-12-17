@@ -622,10 +622,25 @@ measured against (see [O3](#11-decisions)).
       only sing keep a small download. The engine keeps its current release build (PyInstaller, per
       architecture).
 - [ ] The app checks the engine's version and offers its update.
+
+  How the engine ships (engine thread's recommendation, 2026-12-17, accepted as the proposal):
+  - its own signed archive per system with its own version, 0.5–0.9 GB, unpacked to
+    `<app data>/engine/<version>/`; projects and models stay outside and survive updates;
+  - a small signed manifest (version, address, size, checksum); size and licences are shown and nothing is
+    fetched before a yes; models come later, when a step needs them (`--ask-before-downloads`);
+  - a new version is unpacked beside the old one, verified, started once as a check, then switched to; the
+    previous one stays as the way back; updates only when the queue is idle; each app version says which engine
+    versions it accepts;
+  - for comparison, the old app (v5.0.4) carries the engine inside its installer: 489 MB on Windows (`.msi`
+    only, with a 2 GB limit), 625 MB on Apple Silicon, 870 MB on Intel Macs (older torch, experimental), Linux
+    switched off;
+  - first step: build today's engine as a package on Linux and run one golden song with it;
+  - open: whether Intel Macs get the engine at all; whether macOS lets an engine run that the app downloaded.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
       that points to the new app).
-- [ ] An import of DJ's settings, marks and saved party on first start; the Creator's sessions are already where
-      the engine expects them.
+- [ ] An import of DJ's settings, marks and saved party on first start (built; read back whole from a copy of
+      the owner's real DJ folder). The Creator's projects are imported from the old app's data folder by choice
+      (built: Settings, "Import projects…"; the owner's folder has 42 projects, 3.52 GB).
 - [ ] Write the docs for the one app from the docs of both sources; one website.
 - [ ] The two old repositories get a last release that points to the new app.
 
