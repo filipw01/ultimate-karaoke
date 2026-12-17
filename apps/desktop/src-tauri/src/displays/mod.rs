@@ -78,9 +78,6 @@ struct Pictures {
 #[serde(transparent)]
 pub struct Untyped(#[specta(type = specta_typescript::Unknown)] serde_json::Value);
 
-/// Who is on which display: everyone on the first.
-pub type Placed = Vec<(DisplayId, Vec<i32>)>;
-
 enum Ask {
     PageReady,
     Stage(PlaybackState, bool),
@@ -122,7 +119,8 @@ pub fn start(app: &AppHandle, window: &WebviewWindow) {
     pictures::attach(app, window);
     if let Ok(sound) = sound(app) {
         sound.show.stage.set_single_screen(true);
-        sound.show.stage.set_assignments(placed());
+        // Everyone; the stage leaves out who has no microphone
+        sound.show.stage.set_assignments(vec![(DisplayId::Beamer1, (1..=PlayerConfig::MAX_PLAYERS).collect())]);
     }
     let director = Director {
         app: app.clone(),
@@ -148,11 +146,6 @@ pub fn send(app: &AppHandle, message: &GameMessage) {
     if let Some(displays) = app.try_state::<Displays>() {
         displays.tell(&ToPage::Game(message));
     }
-}
-
-/// Everyone; the stage leaves out who has no microphone.
-pub fn placed() -> Placed {
-    vec![(DisplayId::Beamer1, (1..=PlayerConfig::MAX_PLAYERS).collect())]
 }
 
 /// The song's video has a picture now.

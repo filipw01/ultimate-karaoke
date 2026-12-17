@@ -57,7 +57,7 @@ impl Desktop {
         let singers = lock(&self.party)
             .placed()
             .into_iter()
-            .map(|placed| Singer { player_id: placed.singer.player_id, voice: placed.singer.voice });
+            .map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
         let singers: Vec<Singer> = singers.collect();
         let mut told = lock(&self.told_singers);
         if *told != singers {

@@ -1145,14 +1145,10 @@ export type PlayerCard_Deserialize = {
 	state: PlaybackState,
 	/**  A song that ran to its end is loaded again before it can be played. */
 	busy: boolean,
-	anyDisplayOpen: boolean,
-	isSingleScreen: boolean,
 	/**  The video has a picture now. */
 	showsVideo: boolean,
 	playButton: PlayButton,
 	canPlay: boolean,
-	canGetReady: boolean,
-	canHome: boolean,
 	canStop: boolean,
 	canSkip: boolean,
 	canSkipToLyrics: boolean,
@@ -1175,14 +1171,10 @@ export type PlayerCard_Serialize = {
 	state: PlaybackState,
 	/**  A song that ran to its end is loaded again before it can be played. */
 	busy: boolean,
-	anyDisplayOpen: boolean,
-	isSingleScreen: boolean,
 	/**  The video has a picture now. */
 	showsVideo: boolean,
 	playButton: PlayButton,
 	canPlay: boolean,
-	canGetReady: boolean,
-	canHome: boolean,
 	canStop: boolean,
 	canSkip: boolean,
 	canSkipToLyrics: boolean,
@@ -1769,16 +1761,12 @@ export type StageSinger = StageSinger_Serialize | StageSinger_Deserialize;
 
 export type StageSinger_Deserialize = {
 	playerId: number,
-	/**  1 or 2. */
-	display: number,
 	/**  −1: both. None: not a duet. */
 	voice?: number | null,
 };
 
 export type StageSinger_Serialize = {
 	playerId: number,
-	/**  1 or 2. */
-	display: number,
 	/**  −1: both. None: not a duet. */
 	voice: number | null,
 };

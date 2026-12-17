@@ -1,4 +1,4 @@
-//! What the sound has to say, passed on: to the party, to the page, to the displays. The callers hold locks, so everything
+//! What the sound has to say, passed on: to the party, to the page, to the game. The callers hold locks, so everything
 //! that asks them something goes over a thread of its own, in order.
 
 use std::sync::Mutex;
@@ -32,7 +32,6 @@ enum News {
     Song,
     Preview,
     Music,
-    Displays,
     Sung(Box<Sung>),
     Stopped(Box<(String, Problem)>),
 }
@@ -47,9 +46,9 @@ pub fn start(app: &AppHandle) {
     std::thread::Builder::new().name("news".into()).spawn(move || pass_on(&app, told)).expect("the system has a thread left");
 }
 
-/// The sound and the displays are there: what they said until now may have met nobody.
+/// The sound and the game are there: what they said until now may have met nobody.
 pub fn look_at_all(app: &AppHandle) {
-    for news in [News::Players, News::Displays, News::Stage, News::Audio, News::Preview, News::Music] {
+    for news in [News::Players, News::Stage, News::Audio, News::Preview, News::Music] {
         tell(app, news);
     }
 }
@@ -154,7 +153,6 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
             change(&|party| party.set_players(sound.show.desk.players()));
             tell_sessions(app, desktop, sound);
         }
-        News::Displays => change(&|party| party.set_displays(displays::placed())),
         News::Stage => {
             let now = sound.show.stage.view().state;
             desktop.books.ratings.stage_changed(now);

@@ -11,7 +11,6 @@ use specta::Type;
 use tauri::AppHandle;
 use tauri_specta::Event;
 use uk_app::playback::{LoadError, Preview, PreviewView, Problem};
-use uk_core::displays::DisplayId;
 use uk_core::localization::text;
 
 use crate::commands::{Answer, away, told};
@@ -32,14 +31,10 @@ pub struct PlayerCard {
     pub state: PlaybackState,
     /// A song that ran to its end is loaded again before it can be played.
     pub busy: bool,
-    pub any_display_open: bool,
-    pub is_single_screen: bool,
     /// The video has a picture now.
     pub shows_video: bool,
     pub play_button: PlayButton,
     pub can_play: bool,
-    pub can_get_ready: bool,
-    pub can_home: bool,
     pub can_stop: bool,
     pub can_skip: bool,
     pub can_skip_to_lyrics: bool,
@@ -82,8 +77,6 @@ pub struct Tracks {
 #[serde(rename_all = "camelCase")]
 pub struct StageSinger {
     pub player_id: i32,
-    /// 1 or 2.
-    pub display: u8,
     /// −1: both. None: not a duet.
     pub voice: Option<i32>,
 }
@@ -144,10 +137,9 @@ pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
     let party = lock(&desktop.party);
     let state = stage.state;
     let duet = party.is_duet_open();
-    let singers = party.placed().into_iter().map(|placed| StageSinger {
-        player_id: placed.singer.player_id,
-        display: if placed.display == DisplayId::Beamer1 { 1 } else { 2 },
-        voice: duet.map(|_| placed.singer.voice),
+    let singers = party.placed().into_iter().map(|singer| StageSinger {
+        player_id: singer.player_id,
+        voice: duet.map(|_| singer.voice),
     });
     let song = party.on_stage();
     let is_there = song.is_some() && !stage.busy;
@@ -155,13 +147,9 @@ pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
         revision,
         state: state.into(),
         busy: stage.busy,
-        any_display_open: stage.any_display_open,
-        is_single_screen: true,
         shows_video: song.is_some() && displays::shows_video(app, displays::VideoOf::Game),
         play_button: state.play_button().into(),
         can_play: is_there && state.play_button_enabled(stage.any_display_open),
-        can_get_ready: is_there && state.can_get_ready(stage.any_display_open),
-        can_home: state.can_home(),
         can_stop: state.can_stop(),
         can_skip: state.can_skip(),
         can_skip_to_lyrics: stage.can_skip_to_lyrics,

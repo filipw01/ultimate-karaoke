@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
 use uk_app::songbook::{PartyView, QueueRow};
-use uk_core::displays::DisplayId;
 use uk_core::game::duet_voices::{DuetChoice, singers};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
@@ -201,13 +200,6 @@ struct Stage {
     loading: Option<(u32, Loading)>,
 }
 
-/// A singer of the song on stage, for the stage and the player card.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Placed {
-    pub singer: Singer,
-    pub display: DisplayId,
-}
-
 #[derive(Default)]
 pub struct Party {
     players: Vec<PlayerConfig>,
@@ -215,8 +207,6 @@ pub struct Party {
     queue: Vec<Entry>,
     desk: RequestDesk,
     stage: Stage,
-    /// Who is on which open display.
-    displays: Vec<(DisplayId, Vec<i32>)>,
     /// Numbers entries and loads.
     last_id: u32,
     revision: u32,
@@ -272,11 +262,7 @@ impl Party {
         self.players = players;
     }
 
-    pub fn set_displays(&mut self, displays: Vec<(DisplayId, Vec<i32>)>) {
-        self.displays = displays;
-    }
-
-    /// Who is there to sing. On the stage they also need a microphone and a display: [`placed`](Self::placed).
+    /// Who is there to sing. On the stage they also need a microphone: [`placed`](Self::placed).
     fn available(&self) -> Vec<i32> {
         self.players.iter().filter(|player| player.active).map(|player| player.id).collect()
     }
@@ -493,19 +479,17 @@ impl Party {
         Ok(())
     }
 
-    /// Who really sings: with a microphone and on an open display.
-    pub fn placed(&self) -> Vec<Placed> {
+    /// Who really sings the song on stage: those with a microphone.
+    pub fn placed(&self) -> Vec<Singer> {
         let Some(on) = &self.stage.on else { return Vec::new() };
-        let display = |id: i32| self.displays.iter().find(|(_, players)| players.contains(&id)).map(|(display, _)| *display);
         let has_mic = |id: i32| self.players.iter().any(|player| player.id == id && player.mic.is_some());
-        let available = self.available().into_iter().filter(|id| has_mic(*id) && display(*id).is_some()).collect();
-        let singers = Self::singers_among(available, &on.who, self.voices_on_stage());
-        singers.into_iter().filter_map(|singer| Some(Placed { display: display(singer.player_id)?, singer })).collect()
+        let available = self.available().into_iter().filter(|id| has_mic(*id)).collect();
+        Self::singers_among(available, &on.who, self.voices_on_stage())
     }
 
     /// The DJ has seen who sings which voice of the duet on stage.
     pub fn agree(&mut self) {
-        let singers = self.placed().into_iter().map(|placed| placed.singer).collect();
+        let singers = self.placed();
         if let Some(on) = &mut self.stage.on {
             on.agreed = Some(singers);
         }
@@ -515,7 +499,7 @@ impl Party {
     pub fn is_duet_open(&self) -> Option<bool> {
         let on = self.stage.on.as_ref().filter(|_| self.voices_on_stage() > 1)?;
         let placed = self.placed();
-        Some(!placed.is_empty() && on.agreed.as_ref().is_none_or(|agreed| !agreed.iter().eq(placed.iter().map(|p| &p.singer))))
+        Some(!placed.is_empty() && on.agreed.as_ref().is_none_or(|agreed| *agreed != placed))
     }
 
     /// The song on stage with its notes.
@@ -636,12 +620,10 @@ mod tests {
         party.players.iter_mut().find(|player| player.id == id).unwrap().active = active;
     }
 
-    /// Everyone has a microphone, and the players of display 1 and 2 are these.
-    fn on_displays(party: &mut Party, first: &[i32], second: &[i32]) {
+    fn give_microphones(party: &mut Party) {
         for player in &mut party.players {
             player.mic = Some(MicBinding::new(format!("mic {}", player.id), MicChannelSide::Mono));
         }
-        party.set_displays(vec![(DisplayId::Beamer1, first.into()), (DisplayId::Beamer2, second.into())]);
     }
 
     #[test]
@@ -748,24 +730,20 @@ mod tests {
     }
 
     #[test]
-    fn who_sings_has_a_microphone_and_a_display() {
+    fn who_sings_has_a_microphone() {
         let mut party = party();
-        let placed =
-            |party: &Party| -> Vec<(i32, DisplayId)> { party.placed().iter().map(|p| (p.singer.player_id, p.display)).collect() };
         assert!(load(&mut party, LoadFrom::Library("1".into())));
-        assert_eq!(placed(&party), [], "no microphones yet");
-        on_displays(&mut party, &[2], &[1, 3]);
-        assert_eq!(placed(&party), [(1, DisplayId::Beamer2), (2, DisplayId::Beamer1)], "player 3 is not set up");
+        assert_eq!(who(&party.placed()), [], "no microphones yet");
+        give_microphones(&mut party);
+        assert_eq!(who(&party.placed()), [(1, 0), (2, 0)], "player 3 is not set up");
         party.players[0].mic = None;
-        assert_eq!(placed(&party), [(2, DisplayId::Beamer1)]);
-        party.set_displays(Vec::new());
-        assert_eq!(placed(&party), []);
+        assert_eq!(who(&party.placed()), [(2, 0)]);
     }
 
     #[test]
     fn a_duet_asks_again_when_its_singers_change() {
         let mut party = party();
-        on_displays(&mut party, &[1, 2, 3], &[]);
+        give_microphones(&mut party);
         assert!(load(&mut party, LoadFrom::Library("1".into())));
         assert_eq!(party.is_duet_open(), None);
         assert!(load(&mut party, LoadFrom::Library("duet".into())));
