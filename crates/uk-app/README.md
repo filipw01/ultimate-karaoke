@@ -135,8 +135,9 @@ commands. The types are in [`messages.rs`](src/editor_audio/messages.rs).
 | `editor_microphones()` | `microphones` | |
 | `editor_open_microphone(id, gain)`, `editor_close_microphone()` | `open_microphone`, `close_microphone` | Slow |
 | `editor_set_gain(gain)` | `set_gain` | |
-| `editor_record(passage, leadInMs)` | `record` | As long as the passage. A `Response` with a WAV file, empty if it was thrown away |
+| `editor_record(passage, leadInMs, speed)` | `record` | As long as the passage and its lead-in, divided by the speed. A `Response` with a WAV file, empty if it was thrown away |
 | `editor_stop_recording(keep)` | `stop_recording` | |
+| `editor_play_take(play)` | `play_take` | Slow: `true` answers when the take was heard or stopped |
 | `core_now_ms()` | `uk_app::core_now_ms()` | A plain `fn`: the page measures how long it takes |
 
 It plays on the game's output. A song on stage and the editor do not know of each other: leave the editor before a party.

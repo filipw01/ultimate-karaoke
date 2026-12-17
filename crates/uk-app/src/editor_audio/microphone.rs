@@ -101,6 +101,7 @@ impl Inner {
                     let is_sung = sample.midi_note >= 0.0 && sample.frequency_hz > 0.0;
                     let heard_sec = lock(&inner.heard).at_us(clock::now_us() - delay_us);
                     MicrophoneMessage {
+                        note: (sample.midi_note >= 0.0).then_some(sample.midi_note),
                         pitch: is_sung.then(|| 69.0 + 12.0 * (sample.frequency_hz / 440.0).log2()),
                         song_ms: heard_sec.map(|sec| sec * 1e3),
                         ..MicrophoneMessage::of_peak(peak)

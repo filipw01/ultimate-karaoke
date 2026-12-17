@@ -24,10 +24,11 @@ impl Heard {
         }
     }
 
-    /// Seconds of the song; `None` if it did not play then.
+    /// Seconds of the song; `None` if it did not play then, as in a lead-in before its start.
     pub fn at_us(&self, us: f64) -> Option<f64> {
         let now = self.now?;
-        if us >= now.last.jump_at_us { now.at_us(us) } else { self.before?.at_us(us) }
+        let sec = if us >= now.last.jump_at_us { now.at_us(us) } else { self.before?.at_us(us) };
+        sec.filter(|sec| *sec >= 0.0)
     }
 }
 
@@ -45,9 +46,7 @@ impl Stretch {
         let length_sec = last.loop_end_sec - last.loop_start_sec;
         let straight_on_sec = first.position_sec + (last.at_us - first.at_us) / 1e6 * last.speed;
         let went_round = length_sec > 0.0 && straight_on_sec >= last.loop_end_sec;
-        let position_sec =
-            if went_round && position_sec < last.loop_start_sec { position_sec + length_sec } else { position_sec };
-        Some(position_sec.max(0.0))
+        Some(if went_round && position_sec < last.loop_start_sec { position_sec + length_sec } else { position_sec })
     }
 }
 

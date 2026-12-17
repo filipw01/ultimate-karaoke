@@ -6,6 +6,7 @@ mod messages;
 mod microphone;
 mod recording;
 mod sources;
+mod take;
 
 use std::sync::{Arc, Mutex, Weak};
 use std::thread;
@@ -31,6 +32,7 @@ use microphone::EditorMic;
 use recording::Recording;
 use sources::SourceFile;
 pub use sources::{Fetch, fetch_from_engine};
+use take::{Sung, TakePlayer};
 
 /// How soon the page hears of a jump.
 const LOOK_EVERY: Duration = Duration::from_millis(5);
@@ -70,7 +72,8 @@ impl EditorDevices for AudioDesk {
 type Listen = Box<dyn Fn(EditorMessage) + Send>;
 
 /// One per app. Everything that says so may be called from any thread; nothing but [`open`](Self::open),
-/// [`reload`](Self::reload), the rows of numbers, [`record`](Self::record) and opening a microphone takes time.
+/// [`reload`](Self::reload), the rows of numbers, [`record`](Self::record), [`play_take`](Self::play_take) and opening a
+/// microphone takes time.
 pub struct EditorAudio {
     inner: Arc<Inner>,
 }
@@ -90,6 +93,9 @@ struct State {
     song: Option<OpenSong>,
     mic: Option<EditorMic>,
     recording: Option<Arc<Recording>>,
+    /// The last take.
+    take: Option<Arc<Sung>>,
+    take_player: Option<Arc<TakePlayer>>,
     /// Counts songs and microphones opened.
     count: u64,
 }
@@ -113,6 +119,8 @@ struct OpenSong {
     mix: [f32; 3],
     speed: f64,
     region: Option<(i64, i64)>,
+    /// A recording's lead-in before the song's start: it plays from there, in silence.
+    count_in: Option<PlaybackPosition>,
     told: Told,
     lost_since: Option<Instant>,
 }
@@ -197,6 +205,7 @@ impl EditorAudio {
             mix: [1.0, 0.3, 0.3],
             speed: 1.0,
             region: None,
+            count_in: None,
             told: Told::default(),
             lost_since: None,
         });
@@ -217,6 +226,8 @@ impl EditorAudio {
             if let Some(recording) = state.recording.take() {
                 recording.stop(false);
             }
+            state.stop_take();
+            state.take = None;
             (state.song.take(), state.mic.take())
         };
         // Devices take a moment to close.
@@ -230,6 +241,9 @@ impl EditorAudio {
         let mut state = lock(&inner.state);
         if state.recording.is_some() {
             return Err(text::get("recorder.busy", "Not while a passage is being recorded"));
+        }
+        if matches!(command, EditorCommand::Play | EditorCommand::Scrub { ms: Some(_) }) {
+            state.stop_take();
         }
         let song = state.song.as_mut().ok_or_else(nothing_open)?;
         if song.lost_since.is_some() && !inner.reopen(song) {
@@ -391,10 +405,9 @@ impl Inner {
         if song.lost_since.is_some() {
             return true;
         }
-        let Some(mut position) = song.playback.position() else {
+        let Some(position) = song.position() else {
             return true;
         };
-        position.jump += song.told.jumps_before;
         lock(&self.heard).is_at(position);
         let jumped = song.told.last.is_none_or(|last| last.jump != position.jump);
         if jumped || position.speed > 0.0 && song.told.at.is_none_or(|at| at.elapsed() >= TELL_EVERY) {
@@ -448,6 +461,31 @@ impl OpenSong {
     fn change_to(&mut self, source: Source, sound: Arc<Song>) {
         self.source = source;
         self.playback.send(Command::Song(sound));
+    }
+
+    /// `None` until the output runs.
+    fn position(&self) -> Option<PlaybackPosition> {
+        let position = self.playback.position()?;
+        if let Some(begin) = self.count_in {
+            return Some(PlaybackPosition { at_us: position.at_us, position_sec: begin.position_at(position.at_us), ..begin });
+        }
+        Some(PlaybackPosition { jump: position.jump + self.told.jumps_before, ..position })
+    }
+
+    /// Counts up to the song's start from `sec` below it.
+    fn begin_count_in(&mut self, sec: f64, speed: f64) -> Option<()> {
+        let p = self.position()?;
+        let jump = p.jump.max(self.told.last.map_or(0, |last| last.jump)) + 1;
+        self.count_in =
+            Some(PlaybackPosition { at_us: p.at_us, position_sec: -sec, speed, jump, jump_at_us: p.at_us, ..Default::default() });
+        Some(())
+    }
+
+    fn end_count_in(&mut self) {
+        if self.count_in.take().is_some() {
+            // It was a jump more than the output knows of.
+            self.told.jumps_before += 1;
+        }
     }
 
     fn sample(&self, ms: f64) -> i64 {

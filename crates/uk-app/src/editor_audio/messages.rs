@@ -109,6 +109,7 @@ pub enum EditorMessage {
 pub struct PlaybackMessage {
     pub playing: bool,
     pub at_ms: f64,
+    /// Below 0 in a recording's lead-in, as long as it is before the song.
     pub position_ms: f64,
     pub speed: f64,
     /// The one it goes round in now.
@@ -126,7 +127,9 @@ pub struct PlaybackMessage {
 pub struct MicrophoneMessage {
     pub level: f64,
     pub overloaded: bool,
-    /// MIDI with its fraction.
+    /// What the game would score: MIDI, smoothed, whole. `None`: nobody sings, or a passage is recorded.
+    pub note: Option<f64>,
+    /// As it was sung right then: MIDI with its fraction.
     pub pitch: Option<f64>,
     /// What the singer heard of the song when they sang this.
     pub song_ms: Option<f64>,

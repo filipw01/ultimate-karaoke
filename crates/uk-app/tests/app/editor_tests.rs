@@ -323,6 +323,7 @@ fn singing_along_comes_with_the_place_in_the_song() {
     until("the note", || setup.microphone().iter().any(|m| m.pitch.is_some()));
     let first = setup.microphone().into_iter().find(|m| m.pitch.is_some()).unwrap();
     assert!((first.pitch.unwrap() - 57.0).abs() < 0.3, "{first:?}");
+    until("the note as it is scored", || setup.microphone().iter().any(|m| m.note == Some(57.0)));
     assert!((first.song_ms.unwrap() - 1500.0).abs() < 60.0, "{first:?}");
     let count = setup.microphone().len();
     thread::sleep(Duration::from_secs(1));
@@ -370,7 +371,7 @@ fn a_take_is_in_time_with_the_song() {
     let passage = SongRange { start_ms: 1250.0, end_ms: 1750.0 };
     let busy = setup.audio.clone();
     let wav = thread::scope(|scope| {
-        let take = scope.spawn(|| setup.audio.record(passage, 500.0).unwrap());
+        let take = scope.spawn(|| setup.audio.record(passage, 500.0, 1.0).unwrap());
         until("it plays", || setup.playback().last().is_some_and(|p| p.playing && p.speed == 1.0));
         assert!(busy.send(EditorCommand::Pause).is_err(), "not now");
         take.join().unwrap()
@@ -387,12 +388,98 @@ fn a_take_is_in_time_with_the_song() {
 }
 
 #[test]
-fn the_lead_in_of_the_first_note_is_silence() {
+fn a_take_sung_at_half_speed_is_twice_as_long_and_in_time() {
     let setup = recording_setup();
+    let region = SongRange { start_ms: 100.0, end_ms: 3000.0 };
+    setup.send(EditorCommand::Loop { r#loop: Some(region) });
+    // Stretching moves the song's own sounds a little; the metronome is exact at every speed.
+    setup.send(EditorCommand::Mix { mix: Mix { source: Source::Original, song: 0.0, tones: 0.0, clicks: 1.0 } });
+    let clicks = vec![PlanClick { at_ms: 1500.0, accent: true }];
+    setup.send(EditorCommand::Plan { plan: AudioPlan { tones: vec![], clicks } });
     let asked = core_now_ms();
-    let wav = setup.audio.record(SongRange { start_ms: 0.0, end_ms: 400.0 }, 600.0).unwrap();
+    let wav = setup.audio.record(SongRange { start_ms: 1250.0, end_ms: 1750.0 }, 250.0, 0.5).unwrap();
+    assert!(core_now_ms() - asked > 1480.0, "the lead-in is half a second then");
+    let samples = samples_of(&setup, &wav);
+    assert_eq!(RATE as usize, samples.len());
+    let click = samples.iter().position(|s| s.abs() > 0.1).expect("the click is in it") as f64 / RATE * 1e3;
+    assert!((click - 500.0).abs() < 4.0, "the click is at {click} ms instead of 500");
+    assert!(setup.playback().iter().any(|p| p.playing && p.speed == 0.5));
+    setup.send(EditorCommand::Play);
+    until("speed and loop are as before", || {
+        setup.playback().last().is_some_and(|p| p.playing && p.speed == 1.0 && p.r#loop == Some(region))
+    });
+}
+
+#[test]
+fn the_lead_in_of_the_first_note_is_silence_and_counts_up_to_the_start() {
+    let setup = recording_setup();
+    let jump = setup.last_jump();
+    let asked = core_now_ms();
+    let wav = setup.audio.record(SongRange { start_ms: 0.0, end_ms: 400.0 }, 600.0, 1.0).unwrap();
     assert!(core_now_ms() - asked > 990.0);
     assert_eq!((0.4 * RATE) as usize, samples_of(&setup, &wav).len());
+
+    let told = setup.playback();
+    let counted: Vec<_> = told.iter().filter(|p| p.position_ms < 0.0).collect();
+    assert!(counted.len() > 8 && counted.iter().all(|p| p.playing && p.speed == 1.0), "{counted:?}");
+    assert!((counted[0].position_ms + 600.0).abs() < 30.0, "{:?}", counted[0]);
+    let start_at = |p: &PlaybackMessage| p.at_ms - p.position_ms;
+    assert!(counted.iter().all(|p| (start_at(p) - start_at(counted[0])).abs() < 0.01), "evenly");
+    let first = told.iter().find(|p| p.jump > counted[0].jump && p.playing).expect("then the song plays");
+    assert!((start_at(first) - start_at(counted[0])).abs() < 40.0, "{first:?} after {:?}", counted[0]);
+    assert!(told.windows(2).all(|two| two[1].jump >= two[0].jump) && counted[0].jump > jump);
+    assert!(setup.microphone().iter().all(|m| m.song_ms.is_none_or(|ms| ms >= 0.0)));
+}
+
+#[test]
+fn the_last_take_is_heard_by_itself_as_loud_as_the_song() {
+    let setup = recording_setup();
+    assert!(setup.audio.play_take(true).is_err(), "there is none");
+    setup.audio.record(SongRange { start_ms: 1250.0, end_ms: 1750.0 }, 0.0, 1.0).unwrap();
+    let hear = || {
+        thread::scope(|scope| {
+            let playing = scope.spawn(|| {
+                let asked = core_now_ms();
+                setup.audio.play_take(true).unwrap();
+                core_now_ms() - asked
+            });
+            let mut loudest = 0f32;
+            while !playing.is_finished() {
+                loudest = loudest.max(setup.room.loudness(20));
+                thread::sleep(Duration::from_millis(5));
+            }
+            (playing.join().unwrap(), loudest)
+        })
+    };
+    thread::sleep(Duration::from_millis(100));
+    let (took_ms, loud) = hear();
+    assert!((500.0..800.0).contains(&took_ms), "{took_ms}");
+    let half = Mix { source: Source::Original, song: 0.5, tones: 0.0, clicks: 0.0 };
+    setup.send(EditorCommand::Mix { mix: half });
+    thread::sleep(Duration::from_millis(100));
+    let (_, quieter) = hear();
+    assert!(loud > 0.2 && (quieter / loud - 0.5).abs() < 0.1, "{loud} and {quieter}");
+
+    let stopped_by = |stop: &dyn Fn()| {
+        thread::scope(|scope| {
+            let playing = scope.spawn(|| {
+                let asked = core_now_ms();
+                setup.audio.play_take(true).unwrap();
+                core_now_ms() - asked
+            });
+            thread::sleep(Duration::from_millis(150));
+            stop();
+            let took_ms = playing.join().unwrap();
+            assert!(took_ms < 300.0, "{took_ms}");
+        });
+    };
+    stopped_by(&|| setup.audio.play_take(false).unwrap());
+    stopped_by(&|| setup.send(EditorCommand::Play));
+    until("the song plays", || setup.playback().last().is_some_and(|p| p.playing));
+    setup.audio.play_take(true).unwrap();
+    until("the song paused for it", || setup.playback().last().is_some_and(|p| !p.playing));
+    stopped_by(&|| setup.audio.close());
+    assert!(setup.room.open().is_empty());
 }
 
 #[test]
@@ -401,7 +488,7 @@ fn a_recording_can_be_stopped_kept_or_thrown_away() {
     let passage = SongRange { start_ms: 200.0, end_ms: 4800.0 };
     let record_and_stop = |keep| {
         thread::scope(|scope| {
-            let take = scope.spawn(|| setup.audio.record(passage, 100.0).unwrap());
+            let take = scope.spawn(|| setup.audio.record(passage, 100.0, 1.0).unwrap());
             thread::sleep(Duration::from_millis(900));
             setup.audio.stop_recording(keep);
             take.join().unwrap()
@@ -412,14 +499,14 @@ fn a_recording_can_be_stopped_kept_or_thrown_away() {
     assert!((0.3..0.95).contains(&seconds), "{seconds}");
     assert!(record_and_stop(false).is_empty());
     setup.audio.close_microphone();
-    assert!(setup.audio.record(passage, 0.0).unwrap_err().contains("microphone"));
+    assert!(setup.audio.record(passage, 0.0, 1.0).unwrap_err().contains("microphone"));
 }
 
 #[test]
 fn closing_ends_a_recording() {
     let setup = recording_setup();
     thread::scope(|scope| {
-        let take = scope.spawn(|| setup.audio.record(SongRange { start_ms: 0.0, end_ms: 4000.0 }, 0.0));
+        let take = scope.spawn(|| setup.audio.record(SongRange { start_ms: 0.0, end_ms: 4000.0 }, 0.0, 1.0));
         thread::sleep(Duration::from_millis(300));
         setup.audio.close();
         assert_eq!(Ok(vec![]), take.join().unwrap());
@@ -463,7 +550,7 @@ fn speaks_the_pages_json() {
         serde_json::to_string(&EditorMessage::Playback(playback)).unwrap()
     );
     assert_eq!(
-        r#"{"type":"microphone","level":0.0,"overloaded":false,"pitch":null,"songMs":null,"lost":false}"#,
+        r#"{"type":"microphone","level":0.0,"overloaded":false,"note":null,"pitch":null,"songMs":null,"lost":false}"#,
         serde_json::to_string(&EditorMessage::Microphone(MicrophoneMessage::default())).unwrap()
     );
 }
