@@ -27,7 +27,9 @@ All six spikes pass on the owner's machine (Fedora 45, KDE, Wayland). The number
 **Go on Linux.** The app is built as planned, Linux first, with the layers and libraries the spikes chose.
 
 **Windows and macOS stay open.** They are tested as soon as a machine is available, before any work that exists
-only for them. Three outcomes are prepared:
+only for them. What to build and run there first, in four steps, and which result means go, fallback or no-go, is
+written in [uk-video-layer's README](../../crates/uk-video-layer/README.md#what-to-build-and-run-first). Three
+outcomes are prepared:
 
 - the proposed native layer works: nothing changes;
 - it does not, but frames drawn in the page do: that system ships with the page layer (it works on Linux at about
@@ -43,6 +45,12 @@ only for them. Three outcomes are prepared:
   fallback for a system where the layer fails.
 - **Draw the game natively as well**: the canvas held 60 frames a second over playing 1080p video on the weak
   integrated GPU, so the reason for it is gone on Linux.
+
+## Since then (2026-12-17)
+
+The app on Linux now plays a local song and a whole YouTube song (213 s) from load to scores with two displays in
+an invisible session: every picture shown in three windows, 60 frames a second on the displays. The crates and the
+app pass a type check for Windows and macOS; nothing was linked or run there.
 
 ## Consequences
 
