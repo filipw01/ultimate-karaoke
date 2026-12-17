@@ -9,7 +9,7 @@ import { PlayerMark } from "../party/who";
 import { loadPreview } from "../sound/player";
 import { listKeys } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
-import { changeMark, markOf, openDetails, setMenu } from "./state";
+import { changeMark, isAvailable, markOf, openDetails, setMenu } from "./state";
 
 /** What can be done with a song: right click, or the three dots of its row. */
 export function SongMenu(props: { song: SongRow; x: number; y: number }) {
@@ -49,6 +49,7 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
     </button>
   );
   const song = () => props.song.id;
+  const playable = (act: () => void) => (isAvailable(props.song) ? act : undefined);
   const job = () => jobOfSong(song());
   const session = () => job()?.item.id;
   return (
@@ -57,8 +58,8 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
         when={mode() === "creator"}
         fallback={
           <>
-            {item("play", () => t("library.preview"), t("keys.enter"), () => void loadPreview(song()))}
-            {item("queue", () => t("library.add_queue"), "Q", () => void enqueue(song()))}
+            {item("play", () => t("library.preview"), t("keys.enter"), playable(() => void loadPreview(song())))}
+            {item("queue", () => t("library.add_queue"), "Q", playable(() => void enqueue(song())))}
             <Show when={activePlayers().length > 1}>
               <div class="for-one" role="group" aria-label={t("party.who_sings")}>
                 <For each={activePlayers()}>
@@ -67,6 +68,7 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
                       type="button"
                       role="menuitem"
                       data-player={id}
+                      disabled={!isAvailable(props.song)}
                       aria-label={`${t("library.add_queue")}: ${playerName(id)}`}
                       onClick={() => {
                         close();
@@ -79,7 +81,7 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
                 </For>
               </div>
             </Show>
-            {item("playCircle", () => t("library.load_into_game"), "L", () => void load({ Library: song() }))}
+            {item("playCircle", () => t("library.load_into_game"), "L", playable(() => void load({ Library: song() })))}
           </>
         }
       >

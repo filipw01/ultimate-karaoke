@@ -1,5 +1,5 @@
-import { For, Show, onSettled } from "solid-js";
-import { type PanelName, attempt, mode, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
+import { For, Show, createEffect, onSettled } from "solid-js";
+import { type PanelName, attempt, mode, panel, say, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
@@ -8,11 +8,11 @@ import { GameLayer } from "./displays/game-layer";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
-import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
+import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById, whyUnavailable } from "./library/state";
 import { moved } from "./library/window";
 import { sessions } from "./party/sessions";
 import { PartyPanel } from "./party/panel";
-import { enqueue, load } from "./party/state";
+import { enqueue, isSinging, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { AudioInputPanel } from "./panels/audio-input";
 import { AudioOutputPanel } from "./panels/audio-output";
@@ -45,8 +45,11 @@ const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName; key?: number 
 
 const LIVE_TIPS: Partial<Record<PanelName, TextKey>> = { Songbook: "window.songbook_active", Sessions: "window.session_running" };
 const isLive = (panel: PanelName) => (panel === "Songbook" && isSongbookOpen()) || (panel === "Sessions" && !!sessions()?.open);
+/** Sound, microphones and displays aren't changed under a song that is sung. */
+const isLocked = (panel: PanelName | undefined) => isSinging() && (panel === "AudioOutput" || panel === "AudioInput" || panel === "Displays");
 
 export function App() {
+  createEffect(() => isLocked(panel()), (locked) => void (locked && setPanel(undefined)));
   onSettled(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -72,6 +75,7 @@ export function App() {
                 aria-expanded={panel() === item.panel ? "true" : "false"}
                 class={{ live: isLive(item.panel) }}
                 title={tip(`${t(isLive(item.panel) ? LIVE_TIPS[item.panel]! : item.label)}${item.key ? ` (${item.key})` : ""}`)}
+                disabled={isLocked(item.panel)}
                 onClick={() => togglePanel(item.panel)}
               >
                 <Icon name={item.icon} />
@@ -194,14 +198,14 @@ function run(action: Action) {
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
       const item = SIDEBAR.find(({ key }) => key === action.number);
-      return void (item && togglePanel(item.panel));
+      return void (item && !isLocked(item.panel) && togglePanel(item.panel));
     }
     case "preview":
-      return mode() === "creator" ? void edit(songAt(selectedRow())) : void (song && loadPreview(song));
+      return mode() === "creator" ? void edit(songAt(selectedRow())) : void (song && isPlayable() && loadPreview(song));
     case "queue":
-      return mode() === "dj" ? void (song && enqueue(song)) : undefined;
+      return mode() === "dj" ? void (song && isPlayable() && enqueue(song)) : undefined;
     case "load":
-      return mode() === "dj" ? void (song && load({ Library: song })) : undefined;
+      return mode() === "dj" ? void (song && isPlayable() && load({ Library: song })) : undefined;
     case "details":
       return void (song && openDetails(song));
     case "favourite":
@@ -225,6 +229,13 @@ function run(action: Action) {
     default:
       return void attempt(playerHost[action.do]());
   }
+}
+
+/** A key has no greyed button to look at, so it says why. */
+function isPlayable() {
+  const why = whyUnavailable(songAt(selectedRow()));
+  if (why) say("Info", why);
+  return !why;
 }
 
 function closeAll() {

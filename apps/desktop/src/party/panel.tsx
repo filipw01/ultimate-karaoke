@@ -97,7 +97,7 @@ function Requests() {
             <div class={["party-entry", { unavailable: request().song.unavailable !== null }]} data-request={request().id}>
               <SongLines song={request().song} guest={request().guest} />
               <span class="acts">
-                <IconButton icon="playCircle" label={t("game_player.load_tip")} do="load" disabled={!party().stage.canLoad} act={() => void load({ Request: request().id })} />
+                <IconButton icon="playCircle" label={t("game_player.load_tip")} do="load" disabled={!party().stage.canLoad || request().song.unavailable !== null} act={() => void load({ Request: request().id })} />
                 <IconButton icon="check" label={t("queue.add_queue")} do="accept" act={() => void attempt(commands.acceptRequest(request().id))} />
                 <IconButton icon="close" label={t("queue.dismiss")} do="dismiss" act={() => void attempt(commands.dismissRequest(request().id))} />
               </span>
@@ -174,7 +174,7 @@ function Queue() {
                 <SongLines song={entry().song} guest={entry().guest} />
                 <SingersButton singers={entry().singers} open={() => openWho({ entryId: entry().id })} />
                 <span class="acts">
-                  <IconButton icon="playCircle" label={t("game_player.load_tip")} do="load" disabled={!party().stage.canLoad} act={() => void load({ Queue: entry().id })} />
+                  <IconButton icon="playCircle" label={t("game_player.load_tip")} do="load" disabled={!party().stage.canLoad || entry().song.unavailable !== null} act={() => void load({ Queue: entry().id })} />
                   <IconButton icon="up" label={t("queue.move_up")} do="up" disabled={index() === 0} act={() => void attempt(commands.moveInQueue(entry().id, index() - 1))} />
                   <IconButton icon="down" label={t("queue.move_down")} do="down" disabled={index() === count() - 1} act={() => void attempt(commands.moveInQueue(entry().id, index() + 1))} />
                   <IconButton icon="close" label={t("queue.remove")} do="remove" act={() => void attempt(commands.removeFromQueue(entry().id))} />

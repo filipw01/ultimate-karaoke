@@ -1,7 +1,8 @@
 /**
  * `--check-part editor-look` and `editor-edit`: with the real engine, on copies of songs, every song is opened and left
  * without a change, or with one note a semitone higher. `editor-import`: the same look after the projects of `old-tool/`
- * beside the songs were imported. Nothing but the edited note may differ on the disk: tools/editor-check.sh compares.
+ * beside the songs were imported. `editor-restore`: the first kept version of every song is put back, in its details.
+ * Nothing but the edited note may differ on the disk: tools/editor-check.sh compares.
  *
  * `--check-part editor`: more of the editor around it. The first songs are opened and left without
  * a change; in the last one (a draft) a note is moved, by hand and again just before the window closes. What is on the disk
@@ -15,7 +16,7 @@ import { all, click, expect, frame, one, picture, press, problems, round, sleep,
 import { leaveForDj } from "./creator/editor";
 import { lookAtFolder, setImportOpen } from "./creator/old-projects";
 import { editNeighbour, editing, neighbour } from "./creator/state";
-import { rowCount, rows, songAt } from "./library/state";
+import { openDetails, rowCount, rows, songAt } from "./library/state";
 
 const canvas = () => one<HTMLCanvasElement>(".uk-editor canvas");
 const shownRows = () => all(".song-row").filter((row) => row.style.display !== "none");
@@ -65,6 +66,24 @@ export async function everySong(report: Record<string, unknown>, edit: boolean) 
   report.opened = opened;
   expect("every chart has a session of its own", new Set(opened.map(({ session }) => session)).size === songs.length);
   expect("every song was opened", songs.length > 0 && songs.length === rows().length);
+}
+
+/** Each song's file as it was before the app wrote it. */
+export async function restoreAll(report: Record<string, unknown>) {
+  await putOffSetup();
+  const songs = Array.from({ length: rowCount() }, (_, row) => songAt(row)!);
+  report.versions = [];
+  for (const song of songs) {
+    openDetails(song.id);
+    await until(`${song.title} has kept versions`, () => all("dialog .versions .setting").length >= 1);
+    (report.versions as unknown[]).push(all("dialog .versions .setting").map((row) => row.textContent));
+    await picture(`versions-${song.title}`);
+    const last = () => all("dialog .versions .setting").at(-1);
+    click(last()?.querySelector<HTMLElement>("button") ?? undefined, `restore ${song.title}`);
+    await until("it is in the file now", () => !!last()?.textContent.includes("in the file now") && !last()!.querySelector("button"));
+    openDetails(undefined);
+    flush();
+  }
 }
 
 /** All projects of an old data folder that can be copied. */

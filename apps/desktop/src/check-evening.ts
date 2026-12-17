@@ -4,7 +4,7 @@
  */
 
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, setMode, settings } from "./app-state";
+import { changeSettings, chooseLanguage, panel, setMode, settings } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
@@ -240,6 +240,11 @@ async function onStage() {
   expect("the difficulty is locked", all<HTMLButtonElement>("[data-difficulty]").every((b) => b.disabled));
   await picture("7-playing");
   press("Escape");
+  const locked = all<HTMLButtonElement>(".sidebar button").filter((button) => button.disabled).map((button) => button.ariaLabel);
+  expect("sound, microphones and displays are locked", locked.length === 3);
+  press("4");
+  flush();
+  expect("also for the keys", panel() === undefined);
   click(inCard("button", "Pause"), "Pause");
   await until("it pauses", () => stage().state === "Paused");
   click(inCard("button", "Resume"), "Resume");
@@ -423,16 +428,20 @@ async function offline(report: Record<string, unknown>) {
   await until("its songs are greyed", () => !!one(".song-row.selected.unavailable") && sources().some((s) => s.id === "usdb" && !s.available));
   const entry = queue().at(-1)!;
   expect("also in the queue, with the reason", !!entry.song.unavailable && !!one(`[data-entry="${entry.id}"].unavailable`));
+  expect("the queue can't load it", one<HTMLButtonElement>(`[data-entry="${entry.id}"] [data-do="load"]`)!.disabled);
   press("q");
-  await until("it can still be queued", () => queue().at(-1)!.song.title === "Brand new 2");
-  press("l");
-  await until("offline, loading says why", () => !!one("dialog.failure"));
+  await until("a key says why", () => !!one(".toasts")?.textContent.includes("USDB songs need the internet"));
+  press("i");
+  await until("the details still open", () => !!one(".details .foot"));
+  expect("but play nothing", ["preview", "enqueue", "load"].every((act) => one<HTMLButtonElement>(`.details [data-do="${act}"]`)!.disabled));
   await picture("12-offline");
   close();
-  await until("the failure is closed", () => !one("dialog"));
-  expect("it is not marked as broken for that", !failures().has(selectedId()!));
+  await until("the details are closed", () => !one("dialog"));
+  expect("it was not queued, and is not marked as broken", queue().at(-1)!.id === entry.id && !failures().has(selectedId()!));
   await until("back online", () => usdb()?.online === true, 30_000);
   await until("its songs can be used again", () => queue().at(-1)!.song.unavailable === null && !one(".song-row.selected.unavailable"));
+  press("q");
+  await until("it can be queued", () => queue().at(-1)!.song.title === "Brand new 2");
 }
 
 async function settingsOfTheDj() {

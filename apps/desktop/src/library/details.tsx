@@ -9,7 +9,7 @@ import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { loadPreview } from "../sound/player";
 import { pictureOf } from "./picture";
-import { changeMark, markOf, numbers, openDetails, sourceLabel } from "./state";
+import { changeMark, isAvailable, markOf, numbers, openDetails, sourceLabel, whyUnavailable } from "./state";
 
 const FILE_LABELS: Record<FileKind, TextKey> = {
   Audio: "details.field_audio",
@@ -235,6 +235,8 @@ export function Details(props: { song: SongRow }) {
           type="button"
           class="button"
           data-do="preview"
+          disabled={!isAvailable(props.song)}
+          title={tip(whyUnavailable(props.song))}
           onClick={() => {
             openDetails(undefined);
             void loadPreview(props.song.id);
@@ -243,7 +245,7 @@ export function Details(props: { song: SongRow }) {
           <Icon name="play" class="md" />
           {t("details.preview")}
         </button>
-        <button type="button" class="button" data-do="enqueue" onClick={() => void enqueue(props.song.id)}>
+        <button type="button" class="button" data-do="enqueue" disabled={!isAvailable(props.song)} title={tip(whyUnavailable(props.song))} onClick={() => void enqueue(props.song.id)}>
           <Icon name="queue" class="md" />
           {t("details.add_queue")}
         </button>
@@ -251,7 +253,8 @@ export function Details(props: { song: SongRow }) {
           type="button"
           class="button go"
           data-do="load"
-          disabled={!party().stage.canLoad}
+          disabled={!party().stage.canLoad || !isAvailable(props.song)}
+          title={tip(whyUnavailable(props.song))}
           onClick={() => {
             openDetails(undefined);
             void load({ Library: props.song.id });

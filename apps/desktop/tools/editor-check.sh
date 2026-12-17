@@ -1,6 +1,7 @@
 #!/bin/bash
 # The check that protects somebody's song collection: the editor with the real engine on COPIES of songs. Every song is
 # opened and left (nothing on the disk may change), then one note of each is moved (one line of each chart may change).
+# Then the first kept version of each is put back: every file is the original again.
 # The same again in a new data folder into which the projects were imported, and for a song the engine made itself.
 #   tools/editor-check.sh <program> <work folder> <folder of songs> <data folder of a song made with the engine> <song>...
 # The work folder is emptied. The engine's models are not needed.
@@ -26,11 +27,12 @@ run() {
   local files; files=$(grep '^[<>]' "$set/changed-$part.txt" | sed 's/^[<>] [0-9a-f]*  //' | sort -u)
   echo "== $1, $part: exit $code, $(wc -l < "$set/sums-before.txt") files, changed: $([ -n "$files" ] && wc -l <<< "$files" || echo 0)"
   [ $code = 0 ] || FAILED=1
+  [ "$part" != editor-restore ] || return
   if [ "$part" != editor-edit ]; then
     [ -z "$files" ] || { echo "$files"; FAILED=1; }
     return
   fi
-  [ "$(wc -l <<< "$files")" = "$(find "$set/library" -mindepth 1 -maxdepth 1 -type d | wc -l)" ] || { echo "not one file per song"; FAILED=1; }
+  [ "$(wc -l <<< "$files")" = "$(find "$set/library" -name "*.txt" | wc -l)" ] || { echo "not every chart, or more than the charts"; FAILED=1; }
   while IFS= read -r file; do
     echo "-- $file: $(diff -a "$set/before/$file" "$set/library/$file" | grep -ac '^>') lines"
     [ "${file##*.}" = txt ] || { echo "not a chart"; FAILED=1; continue; }
@@ -48,7 +50,10 @@ old_tool() {
 run direct editor-look
 mkdir -p "$W/imported"; cp -a "$W/direct/library" "$W/imported/library"
 old_tool imported "$W/direct/data/creator" "$W/direct/library"
+cp "$W/direct/sums-before.txt" "$W/direct/sums-original.txt"
 run direct editor-edit
+run direct editor-restore
+diff "$W/direct/sums-original.txt" "$W/direct/sums-after.txt" && echo "every file is the original again" || FAILED=1
 
 run imported editor-import
 run imported editor-edit

@@ -5,6 +5,7 @@ import { createSignal, flush } from "solid-js";
 import { attempt, say, settings } from "../app-state";
 import { type LibraryQuery, type Mark, type QueryResult, type SongNumbers_Serialize as SongNumbers, type SongRow, type SongSource, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
+import { t } from "../texts";
 import { NO_FILTERS } from "./filters";
 
 const [rows, setRows] = createSignal<readonly SongRow[]>([]);
@@ -140,6 +141,9 @@ export async function changeMark(id: string, change: Partial<Mark>) {
 }
 
 export const isAvailable = (song: SongRow) => sources().find((source) => source.id === song.sourceId)?.available ?? true;
+/** Why a greyed song can't be previewed, queued or loaded: its drive is away, or USDB is offline. */
+export const whyUnavailable = (song: SongRow | undefined) =>
+  song && !isAvailable(song) ? t(song.sourceId === "usdb" ? "library.usdb_offline" : "library.source_unreachable") : undefined;
 export const sourceLabel = (song: SongRow) => sources().find((source) => source.id === song.sourceId)?.label ?? song.sourceId.toUpperCase();
 
 /** The tooltips need the settings, the filters the marks: one place asks again. */

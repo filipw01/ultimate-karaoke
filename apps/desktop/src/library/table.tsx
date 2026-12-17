@@ -8,7 +8,7 @@ import { loadPreview } from "../sound/player";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
-import { changeQuery, isAvailable, isSelected, marks, numbers, query, rowCount, select, selectMore, selectedId, selectedRow, setMenu, songAt, sourceLabel } from "./state";
+import { changeQuery, isAvailable, isSelected, marks, numbers, query, rowCount, select, selectMore, selectedId, selectedRow, setMenu, songAt, sourceLabel, whyUnavailable } from "./state";
 import { ROW_HEIGHT, firstRow, rowOfSlot, scrollToShow, slotCount } from "./window";
 
 const HEAD_HEIGHT = 36;
@@ -101,9 +101,9 @@ export function SongTable() {
                   role="row"
                   class={["song-row", { alt: row() % 2 === 1, selected: !!song() && isSelected(song()!.id), unavailable: !!song() && !isAvailable(song()!) }]}
                   style={{ ...grid(), transform: `translateY(${row() * ROW_HEIGHT}px)`, display: song() ? "" : "none" }}
-                  title={tip(song() && !isAvailable(song()!) ? t(song()!.sourceId === "usdb" ? "library.usdb_offline" : "library.source_unreachable") : undefined)}
+                  title={tip(whyUnavailable(song()))}
                   onPointerDown={(event) => choose(song(), event)}
-                  onDblClick={() => (mode() === "creator" ? void edit(song()) : void (song() && loadPreview(song()!.id)))}
+                  onDblClick={() => (mode() === "creator" ? void edit(song()) : void (song() && isAvailable(song()!) && loadPreview(song()!.id)))}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     openMenu(song(), event.clientX, event.clientY);

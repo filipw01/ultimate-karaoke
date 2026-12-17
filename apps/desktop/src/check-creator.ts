@@ -9,7 +9,7 @@ import { flush } from "solid-js";
 import { chooseLanguage, setMode, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
-import { editorSteps, everySong, importAll } from "./check-editor";
+import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
@@ -60,6 +60,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   if (part === "real") return await oneRealSong(report);
   if (part === "editor") return await editorSteps(report);
   if (part === "download") return await oneDownload(report);
+  if (part === "editor-restore") return await restoreAll(report);
   if (part === "editor-import") await importAll(beside("old-tool"), report);
   if (part.startsWith("editor-")) return await everySong(report, part === "editor-edit");
 
