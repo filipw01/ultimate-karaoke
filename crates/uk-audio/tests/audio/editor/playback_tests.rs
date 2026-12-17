@@ -86,6 +86,23 @@ fn a_jump_keeps_its_own_moment() {
 }
 
 #[test]
+fn every_seek_counts_however_short() {
+    let mut p = Player::new();
+    p.playback.send(Command::Play);
+    p.block();
+    let before = p.playback.position().unwrap();
+    p.playback.send(Command::Seek(512 + 100));
+    let jumped = p.block();
+    let after = p.playback.position().unwrap();
+    assert_eq!((before.jump + 1, jumped), (after.jump, after.jump_at_us));
+    // What does not move the song is none.
+    p.playback.send(Command::ToneGain(0.5));
+    p.playback.send(Command::Tone(None));
+    p.block();
+    assert_eq!(after.jump, p.playback.position().unwrap().jump);
+}
+
+#[test]
 fn the_page_reads_it_as_json_fields() {
     let mut p = Player::new();
     p.playback.send(Command::Play);

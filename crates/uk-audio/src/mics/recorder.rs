@@ -9,7 +9,7 @@ use rtrb::{Consumer, Producer, RingBuffer};
 use uk_core::localization::text;
 use uk_core::players::{MicBinding, MicChannelSide};
 
-use super::mic_input::pick;
+use super::mic_input::{note_peak, pick};
 use crate::wav::WavWriter;
 use crate::{AudioBackend, AudioError, AudioLine, BlockTime};
 
@@ -48,6 +48,7 @@ struct Shared {
     /// The callback is inside a block that it may be recording.
     in_block: AtomicBool,
     level_rms: AtomicU64,
+    peak: AtomicU64,
     from_us: AtomicU64,
     /// Infinity: until stopped.
     until_us: AtomicU64,
@@ -75,6 +76,16 @@ impl Recorder {
     /// RMS of the last block: for a meter before and during a take.
     pub fn level_rms(&self) -> f64 {
         f64::from_bits(self.shared.level_rms.load(Relaxed))
+    }
+
+    /// The loudest sample since the last call.
+    pub fn take_peak(&self) -> f64 {
+        f64::from_bits(self.shared.peak.swap(0, Relaxed))
+    }
+
+    /// What the driver adds between the microphone and our callback.
+    pub fn latency_sec(&self) -> f64 {
+        self.line.latency_sec()
     }
 
     /// False once the mic is gone.
@@ -177,6 +188,8 @@ impl Shared {
         let frames = interleaved.chunks_exact(channels);
         let sum: f64 = frames.clone().map(|f| f64::from(pick(channel, f)).powi(2)).sum();
         self.level_rms.store((sum / frames.len().max(1) as f64).sqrt().to_bits(), Relaxed);
+
+        note_peak(&self.peak, frames.clone().map(|f| pick(channel, f)));
 
         // With `stop` and the writer: whoever sees `recording` still on is seen by them in here.
         self.in_block.store(true, SeqCst);

@@ -31,6 +31,7 @@ fn a_take_is_the_frames_between_its_two_moments() {
     };
     push(480, &backend);
     assert!(recorder.level_rms() > 0.0, "a level before anything is recorded");
+    assert!(recorder.take_peak() >= recorder.level_rms());
 
     // From 20 ms to 120 ms after the first frame.
     recorder.record(&path, 5_020_000.0, Some(5_120_000.0)).unwrap();

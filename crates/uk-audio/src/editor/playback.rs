@@ -13,7 +13,7 @@ use crate::{AudioBackend, AudioError, AudioLine, OutputOptions};
 
 /// Enough for a system that is busy drawing; a click on play is heard soon enough.
 const MIN_LATENCY_SEC: f64 = 0.05;
-/// A position this far from where the last one leads is a jump.
+/// A position this far from where the last one leads is a jump, also without a command.
 const JUMP_SEC: f64 = 0.02;
 
 /// What is heard when. Send it to the page about 20 times a second, and at once when `jump` has changed; in between
@@ -31,7 +31,7 @@ pub struct PlaybackPosition {
     pub loop_start_sec: f64,
     /// 0 = no loop.
     pub loop_end_sec: f64,
-    /// Counts starts, stops, seeks, and changes of speed and loop. Going round in the loop is none.
+    /// Counts starts, stops, seeks (however short), and changes of speed and loop. Going round in the loop is none.
     pub jump: u32,
     /// When the last jump is heard. Until then the page goes on with the message before.
     pub jump_at_us: f64,
@@ -70,6 +70,7 @@ impl EditorPlayback {
         let publish = published.clone();
         let mut times = BlockTimes::new(rate);
         let mut last = PlaybackPosition::default();
+        let mut jumps = 0;
         let options = OutputOptions { channel_offset, sample_rate_hz: Some(rate), min_latency_sec: MIN_LATENCY_SEC };
         let line = backend.open_output(
             output_device_id,
@@ -78,7 +79,8 @@ impl EditorPlayback {
                 let at_us = times.smooth(time.at_us, frames);
                 // First, so that a command already shows in what is published about this block.
                 mixer.prepare();
-                last = next_position(&last, &mixer, at_us, rate);
+                let commanded = std::mem::replace(&mut jumps, mixer.jumps()) != mixer.jumps();
+                last = next_position(&last, &mixer, at_us, rate, commanded);
                 publish.set(&last);
                 if let Some(from_pair) = interleaved.get_mut(channel_offset..) {
                     mixer.render(from_pair, channels);
@@ -105,13 +107,15 @@ impl EditorPlayback {
 }
 
 /// What to say about the block whose first frame is heard at `at_us`.
-fn next_position(last: &PlaybackPosition, mixer: &Mixer, at_us: f64, rate: f64) -> PlaybackPosition {
+/// `commanded`: it was told to jump, however short the way.
+fn next_position(last: &PlaybackPosition, mixer: &Mixer, at_us: f64, rate: f64, commanded: bool) -> PlaybackPosition {
     let (position, speed) = mixer.position();
     let (loop_start, loop_end) = mixer.region().unwrap_or_default();
     let (loop_start_sec, loop_end_sec) = (loop_start as f64 / rate, loop_end as f64 / rate);
     let next = PlaybackPosition { at_us, position_sec: position / rate, speed, loop_start_sec, loop_end_sec, ..*last };
     let expected = last.position_at(at_us);
-    let goes_on = speed == last.speed
+    let goes_on = !commanded
+        && speed == last.speed
         && (loop_start_sec, loop_end_sec) == (last.loop_start_sec, last.loop_end_sec)
         && (next.position_sec - expected).abs() < JUMP_SEC;
     if goes_on { next } else { PlaybackPosition { jump: last.jump + 1, jump_at_us: at_us, ..next } }

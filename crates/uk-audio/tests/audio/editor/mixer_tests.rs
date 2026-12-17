@@ -4,13 +4,13 @@ use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use uk_audio::dsp::YinDetector;
-use uk_audio::editor::{Click, Command, HOP, Metronome, Mixer, Plan, Remote, Song, Stem, Tone};
+use uk_audio::editor::{Click, Command, HOP, LoneTone, Metronome, Mixer, Plan, Remote, Song, Stem, Tone};
 use uk_audio::realtime;
 
 use crate::support::Noise;
 
 const RATE: u32 = 48000;
-const SPEEDS: [f64; 7] = [1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5];
+const SPEEDS: [f64; 9] = [1.0, 0.95, 0.9, 0.8, 0.75, 0.7, 0.6, 0.5, 0.25];
 
 /// Beats at 117.3 BPM: no round sample numbers.
 fn beats(n: i64) -> Vec<i64> {
@@ -291,6 +291,84 @@ fn scrubbing_holds_the_sound_and_lets_go() {
     assert_eq!((200_000.0, 0.0), m.position());
 }
 
+fn rms(v: &[f32]) -> f32 {
+    (v.iter().map(|s| s * s).sum::<f32>() / v.len() as f32).sqrt()
+}
+
+fn silence(seconds: usize) -> Stem {
+    let v = vec![0f32; RATE as usize * seconds];
+    Stem::new([v.clone(), v])
+}
+
+fn hears(v: &[f32], hz: f64) -> bool {
+    let (heard, clarity) = YinDetector::new(2048, RATE as f64).detect(&v[..2048]);
+    clarity > 0.8 && (heard - hz).abs() < 2.0
+}
+
+#[test]
+fn a_held_playhead_sounds_the_tones_under_it_and_no_others() {
+    let song = song(vec![silence(10)]);
+    let plan =
+        Plan::new(vec![Tone { start: 10_000, end: 50_000, hz: 440.0 }, Tone { start: 60_000, end: 90_000, hz: 330.0 }], vec![]);
+    let (mut m, mut r) = mixer(&song, plan, vec![Command::Scrub(Some(20_000))]);
+    assert!(hears(&render(&mut m, 48_000)[40_000..], 440.0), "as long as it is held");
+    r.send(Command::Scrub(Some(70_000)));
+    assert!(hears(&render(&mut m, 9_600)[7_000..], 330.0));
+    r.send(Command::Scrub(Some(55_000)));
+    assert_eq!(0.0, rms(&render(&mut m, 9_600)[4_800..]), "between two notes");
+    r.send(Command::Scrub(Some(20_000)));
+    render(&mut m, 4_800);
+    r.send(Command::Scrub(None));
+    assert_eq!(0.0, rms(&render(&mut m, 9_600)[4_800..]));
+}
+
+#[test]
+fn a_tone_by_itself_sounds_also_while_paused() {
+    let song = song(vec![silence(10)]);
+    let tone = |hz, frames| Command::Tone(Some(LoneTone { hz, frames }));
+    let (mut m, mut r) = mixer(&song, Plan::default(), vec![tone(440.0, None)]);
+    let mut heard = render(&mut m, 48_000);
+    assert!(hears(&heard[40_000..], 440.0));
+    // Another one in its place, and the song moving underneath.
+    r.send(tone(330.0, None));
+    r.send(Command::Play);
+    heard.extend(render(&mut m, 24_000));
+    r.send(Command::Seek(100_000));
+    heard.extend(render(&mut m, 24_000));
+    assert!(hears(&heard[90_000..], 330.0));
+    let step = heard.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+    assert!(step < 0.05, "a click of {step}");
+    r.send(Command::Tone(None));
+    assert_eq!(0.0, rms(&render(&mut m, 9_600)[4_800..]));
+    r.send(tone(440.0, Some(24_000)));
+    let heard = render(&mut m, 48_000);
+    assert!(hears(&heard[20_000..], 440.0));
+    assert_eq!(0.0, rms(&heard[26_000..]));
+}
+
+#[test]
+fn other_sound_of_the_same_song_goes_on_at_the_same_sample() {
+    let (one, other) = (song(vec![music(10)]), song(vec![bursts(&beats(18), 10)]));
+    let (mut m, mut r) = mixer(&one, Plan::default(), vec![Command::Seek(1000), Command::Play]);
+    render(&mut m, 10_000);
+    r.send(Command::Song(other.clone()));
+    let heard = render(&mut m, 100_000);
+    assert_eq!((111_000.0, 1.0), m.position());
+    assert_eq!(&other.stems[0].channels[0][12_000..111_000], &heard[1_000..]);
+    // In a loop at reduced speed, and then one that is shorter than where it is.
+    r.send(Command::Speed(0.5));
+    r.send(Command::Loop(Some((120_000, 130_000))));
+    render(&mut m, 60_000);
+    r.send(Command::Song(one.clone()));
+    render(&mut m, 60_000);
+    assert_eq!(Some((120_000, 130_000)), m.region());
+    assert!((120_000.0..130_000.0).contains(&m.position().0));
+    r.send(Command::Song(song(vec![silence(1)])));
+    r.send(Command::Loop(None));
+    render(&mut m, 4_800);
+    assert_eq!((48_000.0, 0.0), m.position());
+}
+
 #[test]
 fn the_position_is_the_one_heard() {
     let song = song(vec![music(10)]);
@@ -311,6 +389,7 @@ fn rendering_and_commands_do_not_allocate() {
     let (mut m, mut r) = mixer(&song, Plan::new(tones_on(&at), vec![]), vec![Command::Play]);
     let mut out = vec![0f32; 1024];
     let plan = Arc::new(Plan::new(tones_on(&at), vec![]));
+    let other = self::song(vec![music(10), bursts(&at, 10)]);
     let mut total = 0;
     for c in [
         Command::Speed(0.5),
@@ -320,6 +399,9 @@ fn rendering_and_commands_do_not_allocate() {
         Command::Scrub(Some(5000)),
         Command::Scrub(None),
         Command::StemGain(0, 0.5),
+        Command::Song(other),
+        Command::Tone(Some(LoneTone { hz: 440.0, frames: None })),
+        Command::Tone(None),
         Command::Speed(0.75),
         Command::Pause,
         Command::Play,

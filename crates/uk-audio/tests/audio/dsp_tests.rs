@@ -165,3 +165,14 @@ fn tone_onset_is_reported_after_the_analysis_delay() {
     // DJ accepts 40–160; its comment says 60 at 48 kHz, and so it is here.
     assert_eq!(60.0, delay_ms);
 }
+
+#[test]
+fn the_peak_is_the_loudest_since_it_was_last_read() {
+    let mic = pipeline(1, Mono, RATE);
+    let input = mic.input();
+    input.set_input_gain(2.0);
+    process(input, &[0.1, -0.6, 0.2], 1);
+    process(input, &[0.3], 1);
+    assert!((input.take_peak() - 1.2).abs() < 1e-6);
+    assert_eq!(0.0, input.take_peak());
+}

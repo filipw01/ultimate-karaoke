@@ -17,7 +17,7 @@ mod stretch;
 mod timeline;
 
 pub use decode::{StereoAudio, decode, decode_at};
-pub use mixer::{Command, MAX_STEMS, Mixer, Remote};
+pub use mixer::{Command, LoneTone, MAX_STEMS, Mixer, Remote};
 pub use peaks::{PEAKS_PER_SEC, peaks};
 pub use pitch_track::{PITCH_LINE_HOP, PitchFrame, TraceFrame, pitch_line, vocal_trace};
 pub use plan::{Click, Metronome, Plan, Tone};

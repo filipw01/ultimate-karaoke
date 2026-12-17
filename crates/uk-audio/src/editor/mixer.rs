@@ -8,7 +8,7 @@ use rtrb::{Consumer, Producer, PushError, RingBuffer};
 
 use super::stretch::{HOP, Stretcher, View};
 use super::timeline::Timeline;
-use super::{Plan, Song};
+use super::{Plan, Song, Tone};
 
 pub const MAX_STEMS: usize = 4;
 /// Crossfade at a seek or a change of speed (5 ms at 48 kHz), and the fade-in from silence.
@@ -16,6 +16,9 @@ const FADE: usize = 240;
 const FADE_IN: usize = 48;
 /// Tones and clicks that can sound at once.
 const VOICES: usize = 24;
+/// The same for tones that are held: a lone one, and those under a dragged playhead with the ones just left.
+const SUSTAINED: usize = 8;
+const ENDLESS: i64 = i64::MAX / 2;
 /// After a note's end, as the Creator Tool's editor.
 const TONE_RELEASE_SEC: f64 = 0.03;
 /// A tone or click that is interrupted.
@@ -32,7 +35,7 @@ pub enum Command {
     Play,
     Pause,
     Seek(i64),
-    /// 0.5 to 1.
+    /// 0.25 to 1.
     Speed(f64),
     /// First sample, and the one after the last. Playing behind it goes to its start.
     Loop(Option<(i64, i64)>),
@@ -41,21 +44,41 @@ pub enum Command {
     ToneGain(f32),
     ClickGain(f32),
     Master(f32),
-    /// Holds the sound at a place while the playhead is dragged; `None` lets go, and playing goes on there.
+    /// Holds the sound at a place while the playhead is dragged, with the plan's tones there; `None` lets go, and playing
+    /// goes on there.
     Scrub(Option<i64>),
+    /// One tone by itself, also while paused, in place of the one before. `None`: silence.
+    Tone(Option<LoneTone>),
+    /// The same song with other sound (another source, or an edited one), at the same rate and with as many stems. It goes
+    /// on where it is.
+    Song(Arc<Song>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LoneTone {
+    pub hz: f64,
+    /// `None`: until the next one.
+    pub frames: Option<i64>,
+}
+
+/// What the callback is done with. Only kept to be dropped on another thread.
+#[expect(dead_code)]
+enum Used {
+    Plan(Arc<Plan>),
+    Song(Arc<Song>),
 }
 
 /// The other end of a [`Mixer`], for any thread.
 pub struct Remote {
     commands: Producer<Command>,
-    /// Plans the callback is done with: freed here, not there.
-    used_plans: Consumer<Arc<Plan>>,
+    /// Freed here, not in the callback.
+    used: Consumer<Used>,
 }
 
 impl Remote {
     /// False when 64 commands are waiting: the output does not run.
     pub fn send(&mut self, command: Command) -> bool {
-        while self.used_plans.pop().is_ok() {}
+        while self.used.pop().is_ok() {}
         self.commands.push(command).is_ok()
     }
 }
@@ -82,11 +105,30 @@ struct Voice {
     cut: f32,
 }
 
+/// A tone that sounds until it is released.
+#[derive(Clone, Copy, Default)]
+struct Sustained {
+    voice: Voice,
+    by: By,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum By {
+    /// Released, or never used.
+    #[default]
+    Nobody,
+    Itself,
+    /// The playhead is held on this one.
+    Scrub(Tone),
+}
+
 pub struct Mixer {
     song: Arc<Song>,
     plan: Arc<Plan>,
     commands: Consumer<Command>,
-    used_plans: Producer<Arc<Plan>>,
+    used: Producer<Used>,
+    /// Commands so far that moved the song or may have.
+    jumps: u32,
     state: State,
     speed: f64,
     /// The loop asked for. The timeline leaves it out when playing from behind its end.
@@ -108,6 +150,7 @@ pub struct Mixer {
     has_fade_out: bool,
     fade_in: usize,
     voices: [Voice; VOICES],
+    sustained: [Sustained; SUSTAINED],
 }
 
 impl Mixer {
@@ -119,11 +162,12 @@ impl Mixer {
         let stems = song.stems.len();
         assert!(stems <= MAX_STEMS, "{stems} stems");
         let (commands, waiting_commands) = RingBuffer::new(64);
-        let (used_plans_in, used_plans) = RingBuffer::new(128);
+        let (used_in, used) = RingBuffer::new(128);
         let mixer = Self {
             plan: Arc::default(),
             commands: waiting_commands,
-            used_plans: used_plans_in,
+            used: used_in,
+            jumps: 0,
             state: State::Paused,
             speed: 1.0,
             region: None,
@@ -142,9 +186,10 @@ impl Mixer {
             has_fade_out: false,
             fade_in: 0,
             voices: [Voice::default(); VOICES],
+            sustained: [Sustained::default(); SUSTAINED],
             song,
         };
-        (mixer, Remote { commands, used_plans })
+        (mixer, Remote { commands, used })
     }
 
     /// The song's sample heard with the next one [`render`](Self::render) gives, and how fast it moves.
@@ -163,6 +208,11 @@ impl Mixer {
     /// The loop it plays in.
     pub fn region(&self) -> Option<(i64, i64)> {
         self.timeline.region
+    }
+
+    /// Counts the commands that start, stop or move the song, or change its speed or loop.
+    pub fn jumps(&self) -> u32 {
+        self.jumps
     }
 
     /// Makes the next piece now if the last one is used up, so [`position`](Self::position) knows the waiting commands.
@@ -268,8 +318,10 @@ impl Mixer {
     }
 
     fn add_voices(&mut self) {
+        self.hold_scrubbed();
         let rate = f64::from(self.song.rate);
-        for voice in self.voices.iter_mut().filter(|v| v.left > 0) {
+        let sustained = self.sustained.iter_mut().map(|s| &mut s.voice);
+        for voice in self.voices.iter_mut().chain(sustained).filter(|v| v.left > 0) {
             let delay = voice.delay.min(HOP as i64);
             voice.delay -= delay;
             for frame in &mut self.piece[delay as usize..] {
@@ -282,7 +334,70 @@ impl Mixer {
         }
     }
 
+    /// Sounds the plan's tones under a held playhead, and no others.
+    fn hold_scrubbed(&mut self) {
+        let at = matches!(self.state, State::Scrubbing { .. }).then_some(self.stretcher.held_at);
+        let covers = |tone: &Tone| at.is_some_and(|at| tone.start <= at && at < tone.end);
+        self.release(|by| matches!(by, By::Scrub(tone) if !covers(&tone)));
+        let Some(at) = at else { return };
+        let begun = self.plan.tones.partition_point(|t| t.start <= at);
+        for i in begun.saturating_sub(VOICES / 2)..begun {
+            let tone = self.plan.tones[i];
+            if covers(&tone) && !self.sustained.iter().any(|s| s.by == By::Scrub(tone)) {
+                self.sustain(tone.hz, ENDLESS, By::Scrub(tone));
+            }
+        }
+    }
+
+    fn sustain(&mut self, hz: f64, length: i64, by: By) {
+        let voice = Voice::tone(hz, length, self.tone_gain, f64::from(self.song.rate));
+        if let Some(slot) = self.sustained.iter_mut().filter(|s| s.by == By::Nobody).min_by_key(|s| s.voice.left) {
+            *slot = Sustained { voice, by };
+        }
+    }
+
+    /// Lets them fade.
+    fn release(&mut self, which: impl Fn(By) -> bool) {
+        let fade = (TONE_RELEASE_SEC * f64::from(self.song.rate)) as i64;
+        for s in self.sustained.iter_mut().filter(|s| which(s.by)) {
+            s.voice.left = s.voice.left.min(fade);
+            s.by = By::Nobody;
+        }
+    }
+
+    /// If nobody sends any more the ring is full. Then losing the memory is better than freeing it here.
+    fn give_back(&mut self, used: Used) {
+        if let Err(PushError::Full(used)) = self.used.push(used) {
+            std::mem::forget(used);
+        }
+    }
+
+    /// Crossfades to another sound of the same song.
+    fn exchange(&mut self, song: Arc<Song>) {
+        if song.stems.len() != self.song.stems.len() || song.rate != self.song.rate {
+            return self.give_back(Used::Song(song));
+        }
+        let at = match self.state {
+            State::Paused => self.parked,
+            State::Playing => self.song_now(),
+            State::Scrubbing { .. } => self.stretcher.held_at,
+        }
+        .min(song.frames());
+        self.leave();
+        let before = std::mem::replace(&mut self.song, song);
+        self.give_back(Used::Song(before));
+        match self.state {
+            State::Paused => self.parked = at,
+            State::Playing => self.start_at(at, self.speed, FADE),
+            State::Scrubbing { .. } => self.start_at(at, 0.0, FADE),
+        }
+    }
+
     fn obey(&mut self, command: Command) {
+        use Command::{Loop, Pause, Play, Scrub, Seek, Speed};
+        if matches!(command, Play | Pause | Seek(_) | Speed(_) | Loop(_) | Scrub(_)) {
+            self.jumps = self.jumps.wrapping_add(1);
+        }
         match command {
             Command::Play => match &mut self.state {
                 State::Paused => {
@@ -313,7 +428,7 @@ impl Mixer {
                 }
             }
             Command::Speed(speed) => {
-                let speed = speed.clamp(0.5, 1.0);
+                let speed = speed.clamp(0.25, 1.0);
                 if speed != self.speed {
                     self.speed = speed;
                     if self.state == State::Playing {
@@ -334,10 +449,7 @@ impl Mixer {
             }
             Command::Plan(plan) => {
                 let used = std::mem::replace(&mut self.plan, plan);
-                // Full only if nobody sends any more. Then losing the memory is better than freeing it here.
-                if let Err(PushError::Full(plan)) = self.used_plans.push(used) {
-                    std::mem::forget(plan);
-                }
+                self.give_back(Used::Plan(used));
             }
             Command::StemGain(stem, gain) => {
                 if let Some(to) = self.stem_gains.get_mut(stem) {
@@ -347,6 +459,13 @@ impl Mixer {
             Command::ToneGain(gain) => self.tone_gain = gain,
             Command::ClickGain(gain) => self.click_gain = gain,
             Command::Master(gain) => self.master = gain,
+            Command::Tone(tone) => {
+                self.release(|by| by == By::Itself);
+                if let Some(LoneTone { hz, frames }) = tone {
+                    self.sustain(hz, frames.unwrap_or(ENDLESS), By::Itself);
+                }
+            }
+            Command::Song(song) => self.exchange(song),
             Command::Scrub(Some(at)) => {
                 let at = at.clamp(0, self.song.frames());
                 if !matches!(self.state, State::Scrubbing { .. }) {

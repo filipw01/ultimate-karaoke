@@ -19,6 +19,8 @@ pub struct MicInput {
     /// What [`level_rms`](Self::level_rms) says.
     level_rms: AtomicF64,
     gated: AtomicBool,
+    /// What [`take_peak`](Self::take_peak) says.
+    peak: AtomicU64,
     /// Gained but not gated: the analysis applies the gate to the window it reads.
     samples: SampleRing,
     /// The verdict on each complete block still in `samples`, stored before its last sample is published.
@@ -66,6 +68,7 @@ impl MicInput {
             threshold: AtomicF64::new(Self::DEFAULT_THRESHOLD),
             level_rms: AtomicF64::default(),
             gated: AtomicBool::default(),
+            peak: AtomicU64::default(),
             samples: SampleRing::new(half_second),
             blocks: (0..half_second / GATE_BLOCK + 2).map(|_| Verdict::default()).collect(),
             open_block: AtomicF64::default(),
@@ -102,6 +105,11 @@ impl MicInput {
         self.gated.load(Relaxed)
     }
 
+    /// The loudest sample (0–1 and more) after the gain since the last call: at 1 the voice is distorted.
+    pub fn take_peak(&self) -> f64 {
+        f64::from_bits(self.peak.swap(0, Relaxed))
+    }
+
     /// Gained and gated, for the monitor mix.
     pub fn monitor(&self) -> &SampleRing {
         &self.monitor
@@ -118,6 +126,7 @@ impl MicInput {
         for (sample, frame) in mono.iter_mut().zip(interleaved.chunks_exact(channels)) {
             *sample = pick(self.channel, frame) * gain;
         }
+        note_peak(&self.peak, mono.iter().copied());
 
         let mut rest = &mut mono[..];
         while !rest.is_empty() {
@@ -194,6 +203,11 @@ impl MicInput {
         let kept = last_block > 0 && last_block > self.total_written() - self.samples.capacity() as i64;
         if kept { self.verdict(last_block - 1).rms.get() } else { self.level_rms() }
     }
+}
+
+/// Non-negative floats sort like their bits.
+pub(super) fn note_peak(peak: &AtomicU64, samples: impl Iterator<Item = f32>) {
+    peak.fetch_max(samples.fold(0.0, |peak: f64, s| peak.max(f64::from(s.abs()))).to_bits(), Relaxed);
 }
 
 /// One player's sample out of a device's frame.
