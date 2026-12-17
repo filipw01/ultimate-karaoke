@@ -4,7 +4,7 @@
 # PipeWire only. No real output and no real microphone is used.
 #   tools/song-check.sh <program> <work folder> [more arguments for the program]
 # The work folder is emptied. Pictures of all screens, side by side, are in it. Environment: SONGS (a folder instead of the
-# made song), CHECK_PART, YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
+# made song), CHECK_PART, CLICK (as in displays-check.sh: closes the songbook's code with a click), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
 # video, and YouTube is asked for nothing but its streams).
 set -u
 APP=$(realpath "$1") W=$2; shift 2
@@ -41,10 +41,13 @@ cat > "$W/inside.sh" <<'INSIDE'
 # In the session: <here> <work folder> <program and its arguments>. A picture for every report "step-…"
 HERE=$1 W=$2; shift 2
 "$@" > "$W/app.log" 2>&1 & app=$!
+# The program that clicks looks for a session of this name
+ln -s wayland-uk "$XDG_RUNTIME_DIR/nested" 2>/dev/null
 while kill -0 $app 2>/dev/null; do
   for step in "$W"/check/step-*.json; do
     name=$(basename "$step" .json)
-    [ -e "$step" ] && [ ! -e "$W/$name.png" ] && python3 "$HERE/screens-shot.py" "$W/$name.png" 2>> "$W/shots.log"
+    [ -e "$step" ] && [ ! -e "$W/$name.png" ] && python3 "$HERE/screens-shot.py" "$W/$name.png" 2>> "$W/shots.log" &&
+      [ $name = step-2-songbook-code ] && [ -n "${CLICK:-}" ] && WAYLAND_DISPLAY=nested "$CLICK" 2880,540 >> "$W/shots.log" 2>&1
   done
   sleep 0.1
 done
@@ -67,5 +70,8 @@ count = sum(r > 240 and g < 60 and b > 240 for r, g, b in zip(data[0::3], data[1
 print(f"{sys.argv[1]}: {count} pixels of the video in the window")
 sys.exit(count < 2000)' "$step" || { echo "NO VIDEO in $step"; echo 1 > "$W/exit"; }
   done
+fi
+if [ -n "${CLICK:-}" ]; then
+  grep -q '"codeClosedByClick": *true' "$W/check/check.json" && echo "a click closes the songbook's code" || { echo "THE CLICK did not close the code"; echo 1 > "$W/exit"; }
 fi
 [ "$(cat "$W/exit" 2>/dev/null)" = 0 ]

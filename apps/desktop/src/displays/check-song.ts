@@ -109,6 +109,11 @@ export async function songSteps(report: Record<string, unknown>) {
   await commands.showSongbookCode(true);
   await until("the code fills the displays", () => !!displays()?.isCodeFullScreen);
   await shot("2-songbook-code");
+  await sleep(1500);
+  // Only if the tool has something to click with
+  report.codeClosedByClick = !displays()?.isCodeFullScreen;
+  await commands.showSongbookCode(true);
+  await until("the code is there again", () => !!displays()?.isCodeFullScreen);
 
   await commands.transport("GetReady");
   await until("get ready", () => state() === "Preview");
