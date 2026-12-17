@@ -37,7 +37,7 @@ export type StageLayer = 'None' | 'BlurredPicture' | 'Picture' | 'Backdrop' | 'V
 /** `PlayerConfig::COLORS`. */
 export type PlayerColor = 'blue' | 'red' | 'green' | 'yellow';
 
-/** From the settings document of `crates/uk-store`. */
+/** In `crates/uk-core`, `screens`. */
 export type NoteBarStyle = 'White' | 'Black';
 
 export const endBeatOf = (note: Note): number => note.startBeat + note.lengthBeats;
