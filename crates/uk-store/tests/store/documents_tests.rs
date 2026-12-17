@@ -170,23 +170,13 @@ fn songbook() {
     assert_document(
         "songbook",
         json!({
-            "port": 5000, "pinEnabled": true, "pin": "0042", "autoStart": true, "requestsClosed": true, "publicLink": true,
+            "port": 5000, "pinEnabled": true, "pin": "0042", "autoStart": true, "requestsClosed": true,
         }),
-        SongbookDocument {
-            port: 5000,
-            pin_enabled: true,
-            pin: "0042".into(),
-            auto_start: true,
-            requests_closed: true,
-            public_link: true,
-        },
+        SongbookDocument { port: 5000, pin_enabled: true, pin: "0042".into(), auto_start: true, requests_closed: true },
     );
 
     let first = SongbookDocument::first_start();
-    assert_eq!((4747, false), (first.port, first.pin_enabled));
-    assert_eq!((true, false), (first.auto_start, first.public_link), "with the app, on the Wi-Fi only");
-    // From before the public link: those guests used the Wi-Fi.
-    assert!(!serde_json::from_value::<SongbookDocument>(json!({ "port": 4747 })).unwrap().public_link);
+    assert_eq!((4747, false, true), (first.port, first.pin_enabled, first.auto_start));
 }
 
 #[test]

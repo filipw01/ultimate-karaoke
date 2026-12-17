@@ -36,20 +36,20 @@ old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), with who
 
 | What | From | Where it can be done | Needs |
 |---|---|---|---|
-| Package for Linux: the app, PortAudio without assertions, libmpv, ffmpeg, cloudflared, yt-dlp, `qjs` | DJ's releases | **Linux, now** | Phase 7. `bundle` is off in `tauri.conf.json`; the engine's own package is built |
+| Package for Linux: the app, PortAudio without assertions, libmpv, ffmpeg, yt-dlp, `qjs` | DJ's releases | **Linux, now** | Phase 7. `bundle` is off in `tauri.conf.json`; the engine's own package is built |
 | Updates of the app | `UpdateService.cs` | Linux, now, against a server of our own; for real **each system** | Phase 7: signing keys and a place for releases, which are the owner's to decide |
 | Video under the page | `VideoSurface`, `BeamerWindow` | **Windows, macOS** | `VideoLayer::attach` returns an error there, so songs play without a picture. [What to build and run first](../crates/uk-video-layer/README.md#what-to-build-and-run-first) |
 | Everything else there: devices, WASAPI exclusive, the watchdog, displays on their screens, screens kept awake, the sidecars | `PortAudioBackend.cs`, `DeviceWatchdog.cs`, `DisplayService.cs`, `ScreenAwakeService.cs` | **Windows, macOS, with hardware** | Written, passes `cargo check`, never linked or run |
 | The default output by name on macOS | `SystemDefaultOutput.cs` | **macOS** (to run) | For "System default (Speakers)". Until then PortAudio's is used, as in DJ |
 | Installers for Windows and macOS | DJ's releases | **Windows, macOS** | Phase 7, signing |
 | The evening with real things: receivers that drop out, two dongles of one model, calibration and delay, two projectors, the sound of the monitor and of `pipewire` on a sound card | – | **Linux, with hardware**, and the owner's eyes and ears | Nothing to build first |
-| Real phones (Safari, Chrome) on the Wi-Fi and through a real public link | `songbook.html`, `songbook-dj.html` | **Linux, with phones** | Tested with made-up phones and a stand-in for `cloudflared` only |
+| Real phones (Safari, Chrome) on the Wi-Fi | `songbook.html`, `songbook-dj.html` | **Linux, with phones** | Tested with made-up phones only |
 
 ## Which state of Ultrastar DJ is the reference
 
 **Decided (O3, the plan's D11; owner, 2026-12-17):** Ultrastar DJ at **`ff2053f`**, the branch
 `bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`. All of it is followed, but for what the owner decided otherwise: two
-languages (D14) and how the songbook begins (D12). How it came to that:
+languages (D14), how the songbook begins, and no public link for it (D12). How it came to that:
 
 **Read from:** the checkout `~/Projekty/Ultrastar-DJ` on 2026-12-16, `main` at **`da8a41b`**, *with* its uncommitted
 changes. They are one piece of work: background music between songs, and whole songs on the guests' phones in place of the
@@ -58,7 +58,7 @@ YouTube link.
 | Uncommitted in DJ | In this repository |
 |---|---|
 | `Core/Playback/PlaybackRules.cs` (`CanPlayBackgroundMusic`) and its test | ✔ with the changes |
-| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f` |
+| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f`, but without the public link |
 | `Infrastructure/Songbook/SongbookServer.cs`, `ISongbookBackend.cs`, `PhoneAudioSource.cs` (new) and its tests | ✔ with the changes |
 | `App/Services/SongbookService.cs` | ✔ with the changes |
 | `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ with both switches, the phones' and the DJ's |
@@ -177,7 +177,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Library/SqliteSongRepository.cs`, `SqliteLoadFailureStore.cs`, `SqliteSingingHistoryStore.cs`, `SqliteSongRatingStore.cs` | `uk-store/database.rs`, `song_repository.rs`, `load_failure_store.rs`, `singing_history_store.rs`, `rating_store.rs` | ✔ |
 | `Settings/JsonSettingsStore.cs`, `SettingsBackup.cs` | `uk-store/settings_store.rs`, `settings_backup.rs` | ✔ |
 | `SidecarLocator.cs` | `uk-store/sidecar_locator.rs` | ✔ |
-| `Songbook/CloudflareTunnel.cs` | `uk-songbook/tunnel.rs` | ✔ |
+| `Songbook/CloudflareTunnel.cs` | – | ≠ The public link is not carried over (owner, 2026-12-17, D12) |
 | `Songbook/ISongbookBackend.cs` | `uk-songbook/backend.rs` | ✔ |
 | `Songbook/PhoneSongStreams.cs`, `PhoneTrack.cs`, `PreviewClipMaker.cs` | `uk-songbook/song_streams.rs`, `phone_track.rs`, `preview_clips.rs` | ✔ |
 | `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ |
@@ -314,7 +314,7 @@ A number in brackets is the place in the list of missing ones, at the end.
 | Audio Input: players, microphones, MIX, calibration, DJ microphone | There | |
 | Game Displays, single-screen mode, its game layer | There | |
 | Display windows, QR code full screen, score screen with the trend | There | |
-| Songbook panel | There | A new install starts it with the app, on the Wi-Fi only; the public link is a switch (owner, D12) |
+| Songbook panel | There | A new install starts it with the app. DJ's public link is not carried over (owner, 2026-12-17, D12) |
 | Sessions panel, summary, charts | There | |
 | Settings: language, theme, tooltips, note bar, grid lines, effects, yt-dlp, logs, backup | There | macOS's crash reports: never run |
 | Settings: difficulty for the whole app | Different | Only per player, as in DJ (owner, D13) |

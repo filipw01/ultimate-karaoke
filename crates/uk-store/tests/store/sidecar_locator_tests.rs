@@ -42,11 +42,11 @@ fn find_single_file_is_found() {
 fn updated_copy_in_the_data_folder_comes_first_and_unknown_programs_are_not_found() {
     let dir = temp_dir();
     let paths = AppPaths::below(dir.path()).unwrap();
-    let expected = write(paths.sidecars().join(exe("cloudflared")), "");
+    let expected = write(paths.sidecars().join(exe("yt-dlp")), "");
 
     let sidecars = SidecarLocator::new(&paths);
 
-    assert_eq!(Some(expected), sidecars.cloudflared());
+    assert_eq!(Some(expected), sidecars.yt_dlp());
     assert_eq!(None, sidecars.find("no-such-program-anywhere"));
 }
 

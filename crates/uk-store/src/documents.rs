@@ -360,8 +360,6 @@ pub struct SongbookDocument {
     pub pin: String,
     pub auto_start: bool,
     pub requests_closed: bool,
-    /// Guests connect through the public link instead of the Wi-Fi.
-    pub public_link: bool,
 }
 
 impl SongbookDocument {
@@ -370,21 +368,14 @@ impl SongbookDocument {
 
 impl Default for SongbookDocument {
     fn default() -> Self {
-        Self {
-            port: Self::PORT,
-            pin_enabled: false,
-            pin: new_pin(),
-            auto_start: false,
-            requests_closed: false,
-            public_link: false,
-        }
+        Self { port: Self::PORT, pin_enabled: false, pin: new_pin(), auto_start: false, requests_closed: false }
     }
 }
 
 impl Document for SongbookDocument {
     const NAME: &str = "songbook";
 
-    /// Guests on the Wi-Fi find it at once. Nothing is on the internet until the DJ wants that.
+    /// Guests on the Wi-Fi find it at once.
     fn first_start() -> Self {
         Self { auto_start: true, ..Self::default() }
     }

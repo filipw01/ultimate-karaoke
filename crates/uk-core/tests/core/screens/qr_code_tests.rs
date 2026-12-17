@@ -2,7 +2,7 @@
 
 use uk_core::screens::{SongbookCode, qr_modules};
 
-const LINK: &str = "https://some-very-long-words-here.trycloudflare.com/";
+const LINK: &str = "https://some-very-long-words-here.songbook.example/";
 
 /// What a phone reads.
 fn read(modules: &[Vec<bool>]) -> String {
@@ -37,7 +37,7 @@ fn it_is_square_with_four_white_modules_around() {
 }
 
 #[test]
-fn the_long_public_link_still_gives_big_modules() {
+fn a_long_address_still_gives_big_modules() {
     // Error correction L: version 3 (29 modules) holds 53 letters; M would need version 4.
     assert_eq!(29 + 8, qr_modules(LINK).unwrap().len());
 }

@@ -2,7 +2,7 @@
 
 > **Status:** Current · **Last updated:** 2026-12-17
 
-The pages guests and the DJ open on their phones, the server behind them, its public link, and the guests' requests. From
+The pages guests and the DJ open on their phones, the server behind them, and the guests' requests. From
 `src/UltrastarDJ.Infrastructure/Songbook` and the half of the app's `SongbookService` that faces the phones. The rules for
 requests, the catalog and the choice of address are in [`uk-core`](../uk-core/PORTING.md), whose rules of the port apply
 here too.
@@ -15,10 +15,10 @@ here too.
 
 | C# | Rust (`src/`) |
 |---|---|
-| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte |
+| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte but for the public link in `songbook.html` |
 | `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog) |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
-| `Songbook/CloudflareTunnel.cs` | `tunnel.rs` |
+| `Songbook/CloudflareTunnel.cs` | Not carried over (owner, D12) |
 | `Songbook/PreviewClipMaker.cs` | `preview_clips.rs`: makes and keeps the clips |
 | `Songbook/PhoneTrack.cs`, `PhoneSongStreams.cs` | `phone_track.rs` (what a song is for a phone, ffmpeg's arguments), `song_streams.rs` (the encoders), `ranges.rs` (byte ranges, files sent as they are) |
 | – | `process.rs`: programs at the lowest priority |
@@ -33,7 +33,7 @@ here too.
 | Route | PIN | Answer |
 |---|---|---|
 | `GET /`, `/phone.js`, `/songbook-search.js` | No | The page |
-| `GET /dj` | No | The page; 404 with the public link |
+| `GET /dj` | No | The page |
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |
 | `GET /api/library?v=` | Yes | The catalog, gzipped, to be kept for good: the version is in the address |
@@ -44,27 +44,26 @@ here too.
 | `POST /api/rate` | Yes | 200; 400; 409 `closed`: not the song that may be rated now |
 | `GET /api/rating?id=` | Yes | How many rated it and the stars |
 | `POST /api/background` | Yes | 204, 400 |
-| `GET /api/dj/verify-pin` | Yes | 200, 401; 404 with the public link |
-| `GET /api/dj/state?client=`, `POST /api/dj/action` | Yes | `no-store`; 409 with the reason; 401 with the public link, PIN or not |
+| `GET /api/dj/verify-pin` | Yes | 200, 401 |
+| `GET /api/dj/state?client=`, `POST /api/dj/action` | Yes | `no-store`; 409 with the reason |
 | `GET /api/dj/sessions`, `/api/dj/sessions/{id}` | Yes | `no-store`; the singing sessions, and one with its songs; 404 |
 
 The PIN comes as `?pin=` or in `X-Pin`; the first counts.
 
 ## Tests
 
-All of DJ's are ported: `CloudflareTunnelTests` (1), `PhoneTrackTests` (5), `PreviewClipMakerTests` (8),
+All of DJ's are ported but `CloudflareTunnelTests` (1): `PhoneTrackTests` (5), `PreviewClipMakerTests` (8),
 `SongbookAudioEndpointTests` (6), `SongbookPreviewEndpointTests` (4) and `SongbookServerRatingTests` (4). Those that make
-sound need `ffmpeg` and are skipped without it. The rest is new, over real HTTP on a port the system picks. `pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the
-server has it. `cloudflared` and `ffmpeg` are shell scripts (`tests/songbook/programs/`), so those tests run on Linux and
-macOS only. **No test opens a real link.**
-`a_new_install_starts_on_the_wifi_without_a_public_link`: it starts with the app, and no `cloudflared` runs until the DJ
-switches the public link on.
+sound need `ffmpeg` and are skipped without it. The rest is new, over real HTTP on a port the system picks.
+`pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the server has it. In some
+tests `ffmpeg` is a shell script (`tests/songbook/programs/`); they run on Linux and macOS only.
 
 ## Different on purpose
 
 | What | C# | Here | Why |
 |---|---|---|---|
-| A new install | Not started; public link chosen | Starts with the app; on the Wi-Fi only; PIN off in both | The owner's choice (D12) |
+| A new install | Not started; public link chosen | Starts with the app; PIN off in both | The owner's choice (D12) |
+| The public link (`cloudflared`) | Guests come over the internet instead of the Wi-Fi | Not carried over: no program, setting, text or address for it. `songbook.html` is without it too, and the only page that differs from DJ's | The owner's choice (D12) |
 | Languages of the phones | 13 | English and Polish; a phone that asks for another gets English | The owner's choice (D14) |
 | The library's version | Counts from 1 at each start | From the current time (`LibraryVersion`) | Phones keep `/api/library?v=1` for a year, so on the Wi-Fi they could show last week's library |
 | The DJ page's texts "guest.…" | Served only without "guest." | With and without | The page asks for `guest.title`, `guest.pin_ask`, `guest.pin_join` and `guest.search` as they are, and showed them in English |
@@ -75,7 +74,5 @@ switches the public link on.
 | "This Mac" in the texts | On every system | "This computer" | The app runs on Windows and Linux too |
 | A changed port while it runs | Shown in the addresses at once | Shown from the next start | The old one is still the right one |
 | Names of kept clips, tags of whole songs | From SHA-256 | From FNV-1a (128 bits) and the standard hasher | Nobody attacks them; one dependency less |
-| `cloudflared` forwards to | `localhost` | `127.0.0.1` | The only address the server listens on |
-| Starting with the public link | Returns when the link is there or failed | Returns when the server runs; `PublicLink` tells the rest | – |
 | A row of the queue on the DJ's phone | Named by its song | Named by its entry | A song may be queued twice |
 | Bridges of virtual machines and containers (Linux) | Count as Ethernet | Come last | They are not where the phones are |

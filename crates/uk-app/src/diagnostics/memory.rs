@@ -14,7 +14,7 @@ pub struct Memory {
     pub app: u64,
     /// The pages' own programs, where they are children of the app: not on macOS.
     pub pages: u64,
-    /// What else it has started: the engine, ffmpeg, yt-dlp, cloudflared.
+    /// What else it has started: the engine, ffmpeg, yt-dlp.
     pub helpers: u64,
 }
 

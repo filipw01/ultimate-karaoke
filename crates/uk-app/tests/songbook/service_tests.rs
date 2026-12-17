@@ -32,29 +32,6 @@ async fn the_screens_show_the_address_while_there_is_one() {
     }
 }
 
-#[cfg(unix)]
-#[tokio::test]
-async fn the_dj_hears_of_a_lost_link() {
-    use std::time::Duration;
-    use uk_app::songbook::SongbookNews;
-
-    let app = App::with(|document| document.public_link = true);
-    let program = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/songbook/programs/cloudflared.sh");
-    std::os::unix::fs::symlink(program, app.folder.path().join("cloudflared")).unwrap();
-    app.service.songbook().set_link_retry_delay(Duration::from_millis(10));
-    app.service.songbook().start().await;
-
-    for _ in 0..1000 {
-        if let [SongbookNews::LinkLost(message)] = &app.messages()[..] {
-            assert_eq!("Public songbook link lost", message.title);
-            app.service.stop().await;
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("waited in vain, status: {:?}", app.service.songbook().status());
-}
-
 #[tokio::test]
 async fn the_panels_switches_are_kept() {
     let app = App::started().await;

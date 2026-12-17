@@ -264,3 +264,12 @@ async fn every_text_of_the_pages_is_there() {
     let missing: Vec<&String> = keys.iter().filter(|key| !texts.contains_key(*key)).collect();
     assert!(missing.is_empty(), "{missing:?}");
 }
+
+/// Ultrastar DJ's public link is not carried over (D12).
+#[test]
+fn no_page_knows_a_way_over_the_internet() {
+    for page in [pages::GUESTS, pages::DJ, pages::SCRIPT, pages::SEARCH] {
+        let page = page.to_lowercase();
+        assert!(!["cloudflare", "publiclink", "link_ended", "https://"].iter().any(|word| page.contains(word)));
+    }
+}

@@ -39,10 +39,9 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     copy::<OutputsDocument>(&from, settings_folder, &mut import)?;
     copy::<DisplaysDocument>(&from, settings_folder, &mut import)?;
     copy::<SourcesDocument>(&from, settings_folder, &mut import)?;
-    // As on a new install: it starts with the app, and the public link is the DJ's choice.
+    // As on a new install: it starts with the app.
     copy_changed(&from, settings_folder, &mut import, |songbook: SongbookDocument| SongbookDocument {
         auto_start: true,
-        public_link: false,
         ..songbook
     })?;
     copy::<SavedParty>(&from, settings_folder, &mut import)?;

@@ -3,8 +3,8 @@
 > **Status:** Current · **Last updated:** 2026-12-17
 
 The storage side of Ultrastar DJ: `src/UltrastarDJ.Infrastructure` (folders `Library`, `Settings`, the stored catalog of
-`Usdb`, `AppPaths`, `SidecarLocator`) and `LibraryService` of the app. Not here: USDB itself, the songbook server and its
-tunnel, updating yt-dlp (network). The rules of the port are those of [`uk-core`](../uk-core/PORTING.md).
+`Usdb`, `AppPaths`, `SidecarLocator`) and `LibraryService` of the app. Not here: USDB itself, the songbook server,
+updating yt-dlp (network). The rules of the port are those of [`uk-core`](../uk-core/PORTING.md).
 
 Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. `real_library_tests` scans `$ULTRASTAR_SONGS` into a
 temporary database, prints times (`--nocapture`), and is skipped without it.
@@ -78,7 +78,7 @@ sessions only one stays open. The songs themselves are scanned again.
 
 Some settings begin differently here; `DjImport::changed` names them, and the log does:
 
-- The songbook keeps its port and PIN, starts with the app and has no public link until the DJ switches it on (D12).
+- The songbook keeps its port and PIN, and starts with the app (D12). Its public link stays behind (`DjImport::unknown`).
 - The difficulty for everybody becomes that of the players who have none (D13). `PlayersDocument::load` does the same with
   settings of this app from before.
 - The whole USDB catalog is synced again.

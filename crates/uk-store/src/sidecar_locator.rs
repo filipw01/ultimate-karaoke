@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::AppPaths;
 
-/// Finds the programs the app runs (yt-dlp, ffmpeg, cloudflared): first updates in the data folder, then next to the app
+/// Finds the programs the app runs (yt-dlp, ffmpeg): first updates in the data folder, then next to the app
 /// in `natives/` (in a macOS .app: `Contents/Resources/natives/`), then a `natives/<system>/` folder above it during
 /// development, then `PATH`. In each folder a folder build (`yt-dlp/yt-dlp` beside its `_internal/`) wins over a single
 /// file: it starts in about 0.2 s, while single files unpack themselves on every run (about 9 s on macOS).
@@ -36,11 +36,6 @@ impl SidecarLocator {
 
     pub fn ffmpeg(&self) -> Option<PathBuf> {
         self.find("ffmpeg")
-    }
-
-    /// Cloudflare's tunnel client — the songbook's public link for guests not on the Wi-Fi.
-    pub fn cloudflared(&self) -> Option<PathBuf> {
-        self.find("cloudflared")
     }
 
     /// The JavaScript runtime for yt-dlp (QuickJS, `quickjs` to yt-dlp), only where the app brings it: with a runtime

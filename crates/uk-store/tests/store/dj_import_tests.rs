@@ -63,7 +63,7 @@ fn documents_are_copied_and_ultrastar_djs_stay_as_they_are() {
 }
 
 #[test]
-fn its_songbook_keeps_port_and_pin_but_starts_with_the_app_and_stays_on_the_wifi() {
+fn its_songbook_keeps_port_and_pin_but_starts_with_the_app_and_has_no_public_link() {
     let dir = temp_dir();
     let (data, settings) = (dir.path().join("UltrastarDJ"), dir.path().join("settings"));
     write(
@@ -75,8 +75,10 @@ fn its_songbook_keeps_port_and_pin_but_starts_with_the_app_and_stays_on_the_wifi
 
     let songbook = SongbookDocument::load(&JsonSettingsStore::new(&settings));
     assert_eq!((5000, true, "0042"), (songbook.port, songbook.pin_enabled, songbook.pin.as_str()));
-    assert_eq!((true, false), (songbook.auto_start, songbook.public_link));
-    assert_eq!(["songbook.autoStart", "songbook.publicLink"], import.changed[..]);
+    assert!(songbook.auto_start);
+    assert_eq!(["songbook.autoStart"], import.changed[..]);
+    assert_eq!(["songbook.publicLink"], import.unknown[..], "told once, and it stays behind");
+    assert!(!fs::read_to_string(settings.join("songbook.json")).unwrap().contains("publicLink"));
 }
 
 #[test]

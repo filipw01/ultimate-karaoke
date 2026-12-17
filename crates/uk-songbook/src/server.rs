@@ -36,11 +36,11 @@ pub(crate) struct Server {
 
 impl Server {
     /// With port 0 the system picks a free one.
-    pub async fn start<B: SongbookBackend>(songbook: Arc<Shared<B>>, address: SocketAddr, is_dj_open: bool) -> io::Result<Self> {
+    pub async fn start<B: SongbookBackend>(songbook: Arc<Shared<B>>, address: SocketAddr) -> io::Result<Self> {
         let listener = TcpListener::bind(address).await?;
         let port = listener.local_addr()?.port();
         let stop = CancellationToken::new();
-        let routes = routes(Door { songbook, is_dj_open, stopping: stop.clone() });
+        let routes = routes(Door { songbook, stopping: stop.clone() });
         let server = axum::serve(listener, routes).with_graceful_shutdown(stop.clone().cancelled_owned());
         let task = tokio::spawn(async move {
             if let Err(e) = server.await {
@@ -62,21 +62,19 @@ impl Server {
 
 struct Door<B> {
     songbook: Arc<Shared<B>>,
-    /// Not through the public link: that would put the DJ's page on the internet.
-    is_dj_open: bool,
     stopping: CancellationToken,
 }
 
 impl<B> Clone for Door<B> {
     fn clone(&self) -> Self {
-        Self { songbook: self.songbook.clone(), is_dj_open: self.is_dj_open, stopping: self.stopping.clone() }
+        Self { songbook: self.songbook.clone(), stopping: self.stopping.clone() }
     }
 }
 
 fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(async || Html(pages::GUESTS)))
-        .route("/dj", get(dj_page))
+        .route("/dj", get(async || Html(pages::DJ)))
         .route("/phone.js", get(async || script(pages::SCRIPT)))
         .route("/songbook-search.js", get(async || script(pages::SEARCH)))
         .route("/api/texts", get(texts))
@@ -90,7 +88,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rate", post(rate))
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
-        .route("/api/dj/verify-pin", get(verify_dj_pin))
+        .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
         .route("/api/dj/sessions", get(sessions))
@@ -113,7 +111,7 @@ fn script(code: &'static str) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], code)
 }
 
-/// Proof that the phone sent the party PIN, or that none is needed.
+/// Proof that the phone sent the party PIN, or that none is needed. The PIN is the DJ's too.
 struct Guest;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
@@ -127,18 +125,6 @@ impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
     }
 }
 
-/// Like [`Guest`], on the Wi-Fi: the party PIN is the DJ's too.
-struct Dj;
-
-impl<B: SongbookBackend> FromRequestParts<Door<B>> for Dj {
-    type Rejection = StatusCode;
-
-    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, StatusCode> {
-        Guest::from_request_parts(parts, door).await?;
-        if door.is_dj_open { Ok(Self) } else { Err(StatusCode::UNAUTHORIZED) }
-    }
-}
-
 /// A JSON body. Other sites cannot send one from a guest's browser.
 struct Sent<T>(T);
 
@@ -149,14 +135,6 @@ impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Sent<T> {
         let body = Json::from_request(request, state).await;
         body.map(|Json(body)| Self(body)).map_err(|_| StatusCode::BAD_REQUEST)
     }
-}
-
-async fn dj_page<B: SongbookBackend>(State(door): State<Door<B>>) -> Response {
-    if door.is_dj_open { Html(pages::DJ).into_response() } else { StatusCode::NOT_FOUND.into_response() }
-}
-
-async fn verify_dj_pin<B: SongbookBackend>(State(door): State<Door<B>>, pin: Result<Guest, StatusCode>) -> StatusCode {
-    if door.is_dj_open { pin.err().unwrap_or(StatusCode::OK) } else { StatusCode::NOT_FOUND }
 }
 
 /// Without the PIN, as the page that asks for it needs its words too.
@@ -185,7 +163,6 @@ struct GuestAnswer<'a> {
     /// New after each start of the app: a phone that sees another one tells its guest that earlier requests are still
     /// with the DJ but no longer shown.
     session: &'a str,
-    dj_available: bool,
 }
 
 async fn guest_state<B: SongbookBackend>(
@@ -202,7 +179,6 @@ async fn guest_state<B: SongbookBackend>(
         library_version,
         requests_open: songbook.requests_open(),
         session: &songbook.session,
-        dj_available: door.is_dj_open,
     })
     .into_response()
 }
@@ -365,7 +341,7 @@ struct DjAnswer {
     requests_open: bool,
 }
 
-async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj, Query(params): Query<Params>) -> impl IntoResponse {
+async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Query(params): Query<Params>) -> impl IntoResponse {
     let library_version = door.songbook.app.library_version();
     let client = params.client.filter(|client| is_client(client));
     let state = door.songbook.app.dj_state(client.as_deref()).await;
@@ -379,13 +355,13 @@ struct Sessions {
     sessions: Vec<PhoneSession>,
 }
 
-async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj) -> impl IntoResponse {
+async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
     ([NEVER_KEPT], Json(Sessions { sessions: door.songbook.app.sessions().await }))
 }
 
 async fn session_summary<B: SongbookBackend>(
     State(door): State<Door<B>>,
-    _: Dj,
+    _: Guest,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, StatusCode> {
     let id = id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
@@ -399,7 +375,7 @@ struct DjResult {
     message: Option<String>,
 }
 
-async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj, Sent(sent): Sent<DjAction>) -> Response {
+async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
     let done = match sent.requests_open() {
         Some(open) => open.map(|open| door.songbook.set_requests_open(open)).ok_or_else(not_understood),
         None => match DjCommand::try_from(sent) {

@@ -7,7 +7,7 @@ const QUIET_ZONE: i32 = 4;
 /// for any code.
 ///
 /// Error correction L: a screen does not get scratched or stained, and fewer, bigger modules are what a phone at a
-/// distance needs most — the public link (`https://….trycloudflare.com`) is long.
+/// distance needs most.
 pub fn qr_modules(text: &str) -> Option<Vec<Vec<bool>>> {
     if text.is_empty() {
         return None;

@@ -1,13 +1,14 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use serde_json::Value;
 use tempfile::TempDir;
 use uk_http::reqwest::{self, RequestBuilder, Response, StatusCode};
-use uk_songbook::{PhoneTexts, Songbook, SongbookEvent};
+use uk_songbook::{PhoneTexts, Songbook};
+use uk_store::JsonSettingsStore;
 use uk_store::documents::{Document, SongbookDocument};
-use uk_store::{JsonSettingsStore, SidecarLocator};
 
 use crate::fake_app::FakeApp;
 
@@ -21,7 +22,8 @@ pub fn languages() -> PathBuf {
 pub struct Party {
     pub app: Arc<FakeApp>,
     pub songbook: Songbook<FakeApp>,
-    pub events: Arc<Mutex<Vec<SongbookEvent>>>,
+    /// How often it said that something is another one now.
+    pub changes: Arc<AtomicUsize>,
     pub settings: JsonSettingsStore,
     pub folder: TempDir,
     pub http: reqwest::Client,
@@ -43,7 +45,6 @@ impl Party {
     }
 
     /// As on a computer the app was never started on, but for the port.
-    #[cfg(unix)]
     pub fn new_install() -> Self {
         Self::in_folder(|settings| SongbookDocument { port: 0, ..SongbookDocument::first_start() }.save(settings).unwrap())
     }
@@ -54,19 +55,18 @@ impl Party {
         prepare(&settings);
 
         let app = Arc::new(FakeApp::new());
-        let events = Arc::new(Mutex::new(Vec::new()));
+        let changes = Arc::new(AtomicUsize::new(0));
         let songbook = Songbook::new(
             app.clone(),
             PhoneTexts::read(&languages()),
             settings.clone(),
-            SidecarLocator::in_folders([folder.path().to_owned()]),
             Box::new({
-                let events = events.clone();
-                move |event| events.lock().unwrap().push(event)
+                let changes = changes.clone();
+                move || _ = changes.fetch_add(1, Ordering::Relaxed)
             }),
         );
         let http = http_client();
-        Self { app, songbook, events, settings, folder, http }
+        Self { app, songbook, changes, settings, folder, http }
     }
 
     pub async fn started() -> Self {
@@ -112,8 +112,8 @@ impl Party {
         SongbookDocument::load(&self.settings)
     }
 
-    pub fn events(&self) -> Vec<SongbookEvent> {
-        self.events.lock().unwrap().clone()
+    pub fn changes(&self) -> usize {
+        self.changes.load(Ordering::Relaxed)
     }
 
     /// Puts one of `programs/` where the songbook looks for `name`. A link, as a file just written may still be "busy".
@@ -126,7 +126,6 @@ impl Party {
     }
 
     pub async fn until(&self, what: &str, mut is_so: impl FnMut() -> bool) {
-        // Long enough for the 40 s a link may take, in a test with its own time.
         for _ in 0..5000 {
             if is_so() {
                 return;

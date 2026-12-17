@@ -113,12 +113,12 @@ what it has to answer. Then, once per app:
 
 | When | Call |
 |---|---|
-| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, previews_folder, on_news)`, then `auto_start()`: it starts if the settings say so, as they do on a new install (on the Wi-Fi only, no public link) |
+| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, previews_folder, on_news)`, then `auto_start()`: it starts if the settings say so, as they do on a new install |
 | Songs came, went or changed; a source was connected or lost | `library_changed()` |
 | A mark was set or removed; a song failed to load or works again | `marks_changed()` |
 | `SongbookNews::Changed` | Read `songbook().status()` for the panel and give `code()` to `stage.set_songbook` |
-| `NewRequest(Notice)`, `LinkLost(Notice)` | Show it |
-| The app closes | `stop()`, and wait for it: otherwise the public link's program may outlive the app |
+| `NewRequest(Notice)` | Show it |
+| The app closes | `stop()` |
 
 `run` gets only commands that the moment allows (`songbook/dj.rs` has checked them), already in range.
 
@@ -155,7 +155,7 @@ The last seven files stay, so at most 70 MB. Our crates log from `Debug` on, oth
 **What is never in it.** Nothing of ours logs a password, a PIN or a phone's id. What other programs say is masked as well:
 values after `pin`, `pass`, `password`, `token`, `sig`, cookies and authorization headers, and YouTube's signed addresses, which
 name this computer's address on the internet. **What is in it:** folders with their full names (so the name of the computer's
-user), songs, devices, and the songbook's public link, which is another one at every start.
+user), songs and devices.
 
 ## The editor
 

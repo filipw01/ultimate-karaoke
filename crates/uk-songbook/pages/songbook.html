@@ -157,10 +157,9 @@
     <select id="fv" onchange="valueChanged()" disabled><option value="">—</option></select>
   </div>
   <button class="handle" id="handle" hidden onclick="openDrop()" data-ta="my_requests" aria-label="My requests"></button>
-  <!-- In the sticky header, so it is seen wherever the guest has scrolled. "paused": no answer (the phone's internet,
-       or the app away on the Wi-Fi address) — it comes back by itself. "ended": Cloudflare says the public link is
-       gone (the app closed or got a new link) — this page will not work again. -->
-  <div class="notice warn" id="paused" hidden><span id="pausedText" data-t="paused">The songbook is paused right now. It reconnects by itself. If it doesn't come back, scan the QR code on the screen again.</span></div>
+  <!-- In the sticky header, so it is seen wherever the guest has scrolled. No answer (the phone's Wi-Fi, or the app is
+       away): it comes back by itself. -->
+  <div class="notice warn" id="paused" hidden><span data-t="paused">The songbook is paused right now. It reconnects by itself. If it doesn't come back, scan the QR code on the screen again.</span></div>
   <div class="drop" id="drop" hidden><div class="mine"><div class="title" id="dropTitle" data-t="my_requests">My requests</div><div id="dropList"></div></div></div>
 </header>
 <main>
@@ -518,10 +517,7 @@
   // ── Now playing, queue, and a new catalog when the library changed ──
   // Two missed checks in a row (10 s): the Mac is away — say so, and hold requests until it answers again.
   var misses = 0, paused = false, pageTitle = document.title;
-  var publicLink = /\.trycloudflare\.com$/i.test(location.hostname);
-  // ended: on the public link, Cloudflare itself answers (5xx) that the address has no app behind it any more.
-  function setPaused(on, ended) {
-    document.getElementById('pausedText').textContent = t(ended ? 'link_ended' : 'paused');
+  function setPaused(on) {
     if (paused === on) return;
     paused = on;
     document.getElementById('paused').hidden = !on;
@@ -534,12 +530,12 @@
     var res;
     try { res = await api('/api/state?client=' + client); }
     catch (e) { res = null; }
-    if (!res || res.status >= 500) { if (++misses >= 2) setPaused(true, !!res && publicLink); return; }
-    misses = 0; setPaused(false, false);
+    if (!res || res.status >= 500) { if (++misses >= 2) setPaused(true); return; }
+    misses = 0; setPaused(false);
     if (!res.ok) { if (res.status === 401) verify(); return; }
     var s = await res.json();
     showBackground(s);
-    document.getElementById('djLink').hidden = !s.djAvailable;
+    document.getElementById('djLink').hidden = false;
     if (s.libraryVersion !== libVersion) loadLibrary(s.libraryVersion);
     mine = s.mine || []; taken = s.taken || {}; requestsOpen = s.requestsOpen !== false;
     // A new session means the app was restarted: the requests this phone had are kept by the DJ, not listed here.
