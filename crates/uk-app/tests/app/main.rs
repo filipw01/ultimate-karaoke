@@ -1,6 +1,8 @@
 mod desk_tests;
 mod editor_tests;
+mod history_tests;
 mod outputs_tests;
+mod ratings_tests;
 mod rehearsal_tests;
 mod room;
 mod show_tests;

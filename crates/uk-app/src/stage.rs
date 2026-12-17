@@ -8,8 +8,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use chrono::Utc;
 use uk_core::displays::DisplayId;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
+use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::players::PlayerConfig;
@@ -30,7 +32,18 @@ pub const PASS: Duration = Duration::from_millis(16);
 pub enum StageEvent {
     /// Ask for the [`view`](Stage::view) again.
     Changed,
+    /// The score screen of a song that was sung.
+    Sung(Box<Sung>),
     Notice(Notice),
+}
+
+/// A song that was sung, through or not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sung {
+    /// Without its notes.
+    pub song: Song,
+    /// Not stored yet, and of no session.
+    pub performance: Performance,
 }
 
 /// What the DJ's window needs to know. What it may do now is `uk-core`'s `PlaybackState::can_…`.
@@ -49,6 +62,8 @@ pub struct StageView {
     pub speed: f64,
     /// A long intro or break lies ahead: [`skip_to_lyrics`](Stage::skip_to_lyrics) has somewhere to go.
     pub can_skip_to_lyrics: bool,
+    /// The songbook's code fills the displays, or the DJ's window when there is none.
+    pub code_full_screen: bool,
     pub any_display_open: bool,
     /// The song is being rewound: Play has to wait.
     pub busy: bool,
@@ -93,6 +108,7 @@ struct State {
     readings: Vec<MicReading>,
     busy: bool,
     closed: bool,
+    performances: PerformanceTracker,
     revision: u32,
     told: Option<StageView>,
 }
@@ -120,6 +136,7 @@ impl Stage {
             readings: vec![],
             busy: false,
             closed: false,
+            performances: PerformanceTracker::default(),
             revision: 0,
             told: None,
         };
@@ -264,6 +281,16 @@ impl Stage {
         self.inner.change(|_, state| state.screens.set_songbook(songbook));
     }
 
+    /// The songbook's code fills the displays. It goes by itself before the singing starts.
+    pub fn set_code_full_screen(&self, full_screen: bool) {
+        self.inner.change(|_, state| state.screens.set_code_full_screen(full_screen));
+    }
+
+    /// The singers' graphs for the score screen that is open, by player. Too late they are nowhere.
+    pub fn set_trends(&self, trends: &[(i32, ScoreTrend)]) {
+        self.inner.change(|_, state| state.screens.set_trends(trends));
+    }
+
     pub fn set_sync_test(&self, test: Option<SyncTest>) {
         self.inner.change(|_, state| state.screens.set_sync_test(test));
     }
@@ -394,7 +421,7 @@ impl Stage {
     pub fn ended(&self) {
         self.inner.change(|inner, state| {
             if state.is_singing() {
-                inner.stop(state);
+                inner.end(state, true);
             }
         });
     }
@@ -492,6 +519,9 @@ impl Inner {
     /// Sends what is to be sent.
     fn finish(&self, mut state: MutexGuard<'_, State>) {
         state.send_messages();
+        if let Some(sung) = self.sung(&mut state) {
+            state.say(StageEvent::Sung(Box::new(sung)));
+        }
         let view = StageView { revision: 0, ..state.view(self.reading(&state)) };
         if state.told.replace(view) != Some(view) {
             state.say(StageEvent::Changed);
@@ -499,6 +529,15 @@ impl Inner {
         if state.is_moving() {
             self.wake.notify_all();
         }
+    }
+
+    fn sung(&self, state: &mut State) -> Option<Sung> {
+        let started_at_utc = state.performances.next(state.screens.state(), Utc::now())?;
+        let players = self.mics.players();
+        let name_of = |id| players.iter().find(|p| p.id == id)?.singer_name.clone();
+        let performance = state.screens.performance(started_at_utc, None, name_of)?;
+        let song = Song { notes: None, ..state.screens.session()?.song().clone() };
+        Some(Sung { song, performance })
     }
 
     fn pass(&self, state: &mut State) {
@@ -539,8 +578,12 @@ impl Inner {
 
     /// The scores first, then the silence. False if no song ran.
     fn stop(&self, state: &mut State) -> bool {
+        self.end(state, false)
+    }
+
+    fn end(&self, state: &mut State, by_itself: bool) -> bool {
         let reading = self.reading(state);
-        let stopped = state.screens.stop(reading);
+        let stopped = if by_itself { state.screens.media_ended(reading) } else { state.screens.stop(reading) };
         if stopped {
             state.send_messages();
             if let Some(player) = &state.player {
@@ -586,6 +629,7 @@ impl State {
             speed: self.screens.speed(),
             can_skip_to_lyrics: self.screens.lyrics_skip_target(reading).is_some(),
             any_display_open: self.screens.any_display_open(),
+            code_full_screen: self.screens.code_full_screen(),
             busy: self.busy,
             position: None,
         }

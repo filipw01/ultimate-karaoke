@@ -285,6 +285,11 @@ impl AudioDesk {
         self.inner.change(|state| state.update(&self.inner, player_id, |p| p.active = active))
     }
 
+    /// Who sings there: for the displays and the score history. Blank: "Player 1" again.
+    pub fn set_singer_name(&self, player_id: i32, name: &str) -> Answer<()> {
+        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.singer_name = PlayerConfig::clean_name(name)))
+    }
+
     /// How exactly this player's pitch must match. Refused while a song runs.
     pub fn set_difficulty(&self, player_id: i32, difficulty: Difficulty) -> Answer<()> {
         self.inner.change(|state| {

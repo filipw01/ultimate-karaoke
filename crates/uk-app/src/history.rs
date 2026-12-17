@@ -1,0 +1,355 @@
+//! The score history: every song sung is recorded when its score screen opens, into the session open at that moment. Ported
+//! from Ultrastar DJ's `SingingHistoryService.cs`; what can be read from the history is `uk-core`'s.
+
+use std::sync::{Arc, Mutex};
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
+use uk_core::history::{
+    Performance, PersonLine, PlayCounts, ScoreLines, ScoreTrend, SessionSummary, SingingHistoryStore, SingingSession, play_counts,
+};
+use uk_core::localization::text;
+use uk_core::players::PlayerConfig;
+use uk_core::songs::{Song, StoreError};
+
+use crate::stage::Stage;
+use crate::{Answer, Notice, lock};
+
+/// Owns the open session: one at a time, kept over a restart.
+pub struct History {
+    store: Box<dyn SingingHistoryStore>,
+    state: Mutex<State>,
+}
+
+struct State {
+    /// Oldest first, as `sessions`.
+    performances: Vec<Performance>,
+    sessions: Vec<SingingSession>,
+    /// For which songs and how many performances they were counted.
+    counted: Option<(Arc<Vec<Song>>, usize, PlayCounts)>,
+}
+
+impl State {
+    fn open(&self) -> Option<&SingingSession> {
+        self.sessions.iter().rev().find(|s| s.is_open())
+    }
+
+    fn songs_of(&self, session_id: i64) -> impl Iterator<Item = &Performance> {
+        self.performances.iter().filter(move |p| p.session_id == Some(session_id))
+    }
+
+    fn view_of(&self, session: &SingingSession) -> SessionView {
+        SessionView {
+            id: session.id as i32,
+            name: session.name.clone(),
+            started_at_utc: utc(session.started_at_utc),
+            ended_at_utc: session.ended_at_utc.map(utc),
+            songs: self.songs_of(session.id).count() as u32,
+        }
+    }
+}
+
+impl History {
+    pub fn open(store: impl SingingHistoryStore + 'static) -> Result<Self, StoreError> {
+        let state = State { performances: store.performances()?, sessions: store.sessions()?, counted: None };
+        Ok(Self { store: Box::new(store), state: Mutex::new(state) })
+    }
+
+    /// The song whose score screen just opened ([`Event::Sung`](crate::Event::Sung)). Its singers get their graphs on the
+    /// `stage`. A notice if it could not be saved: then it is kept until the app closes.
+    pub fn record(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
+        let mut state = lock(&self.state);
+        let mut sung = Performance { session_id: state.open().map(|s| s.id), ..sung };
+        let failed = match self.store.add(&sung) {
+            Ok(id) => {
+                sung.id = id;
+                None
+            }
+            Err(e) => {
+                log::error!("The score of {} could not be saved: {e}", sung.song_id);
+                let title = text::get("session.save_failed", "The score could not be saved");
+                Some(Notice::warning(title, e.to_string()))
+            }
+        };
+        state.performances.push(sung);
+        let sung = &state.performances[state.performances.len() - 1];
+        let trend = |singer| ScoreTrend::of(&state.performances, sung, singer);
+        let trends: Vec<_> = sung.singers.iter().map(|singer| (singer.player_id, trend(singer))).collect();
+        drop(state);
+        stage.set_trends(&trends);
+        failed
+    }
+
+    /// `name`: as typed; blank: shown as its day. While one is open nothing happens.
+    pub fn start_session(&self, name: &str) -> Answer<()> {
+        let mut state = lock(&self.state);
+        if state.open().is_none() {
+            let name = SingingSession::clean_name(name);
+            let started = self.store.start_session(name.as_deref(), Utc::now()).map_err(|e| e.to_string())?;
+            state.sessions.push(started);
+        }
+        Ok(())
+    }
+
+    /// The id of the one that ended; `None`: none was open.
+    pub fn end_session(&self) -> Answer<Option<i32>> {
+        let mut state = lock(&self.state);
+        let Some(open) = state.sessions.iter_mut().rev().find(|s| s.is_open()) else { return Ok(None) };
+        let now = Utc::now();
+        self.store.end_session(open.id, now).map_err(|e| e.to_string())?;
+        open.ended_at_utc = Some(now);
+        Ok(Some(open.id as i32))
+    }
+
+    /// The session songs go into now.
+    pub fn open_session(&self) -> Option<SessionView> {
+        let state = lock(&self.state);
+        state.open().map(|session| state.view_of(session))
+    }
+
+    /// `players`: the desk's.
+    pub fn view(&self, players: &[PlayerConfig]) -> SessionsView {
+        let state = lock(&self.state);
+        let slot = |p: &PlayerConfig| SingerSlot { player_id: p.id, color: p.color.clone(), name: p.singer_name.clone() };
+        SessionsView {
+            open: state.open().map(|session| state.view_of(session)),
+            past: state.sessions.iter().rev().filter(|s| !s.is_open()).map(|s| state.view_of(s)).collect(),
+            has_scores: !state.performances.is_empty(),
+            singers: players.iter().filter(|p| p.mic.is_some()).map(slot).collect(),
+        }
+    }
+
+    /// Of an open session: the songs so far.
+    pub fn summary_of(&self, session_id: i32) -> SessionSummaryView {
+        let state = lock(&self.state);
+        let songs: Vec<&Performance> = state.songs_of(i64::from(session_id)).collect();
+        SessionSummaryView::of(&songs)
+    }
+
+    /// `None`: all songs ever sung.
+    pub fn score_lines(&self, session_id: Option<i32>) -> ScoreLinesView {
+        let state = lock(&self.state);
+        ScoreLinesView::from(match session_id {
+            Some(id) => ScoreLines::of(state.songs_of(i64::from(id))),
+            None => ScoreLines::of(&state.performances),
+        })
+    }
+
+    /// The library's Plays column. Counted again only when a song was sung or the songs are others.
+    pub fn play_counts(&self, library: &Arc<Vec<Song>>) -> PlayCounts {
+        let mut state = lock(&self.state);
+        let sung = state.performances.len();
+        if let Some((songs, at, counts)) = &state.counted
+            && Arc::ptr_eq(songs, library)
+            && *at == sung
+        {
+            return counts.clone();
+        }
+        let counts = play_counts(&state.performances, library);
+        state.counted = Some((library.clone(), sung, counts.clone()));
+        counts
+    }
+}
+
+// --- What the page sees: `packages/dj-panels/src/sessions-host.ts` ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SessionView {
+    pub id: i32,
+    /// `None`: the day it started is shown.
+    pub name: Option<String>,
+    pub started_at_utc: String,
+    /// `None` while it is open.
+    pub ended_at_utc: Option<String>,
+    pub songs: u32,
+}
+
+/// A player with a microphone: somebody could sing there.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SingerSlot {
+    pub player_id: i32,
+    pub color: String,
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SessionsView {
+    pub open: Option<SessionView>,
+    /// Ended ones, the latest first.
+    pub past: Vec<SessionView>,
+    /// Something was sung, in a session or not.
+    pub has_scores: bool,
+    pub singers: Vec<SingerSlot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ScorePointView {
+    pub song_index: u32,
+    pub share: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct PersonLineView {
+    pub person_key: String,
+    pub display_name: String,
+    pub points: Vec<ScorePointView>,
+    pub average: f64,
+    pub best: f64,
+    pub latest: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ChartSong {
+    pub artist: String,
+    pub title: String,
+    pub started_at_utc: String,
+}
+
+/// [`ScoreLines`], with what its methods say.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct ScoreLinesView {
+    pub songs: Vec<ChartSong>,
+    pub people: Vec<PersonLineView>,
+    /// The song index where each evening starts.
+    pub evenings: Vec<u32>,
+}
+
+/// One of the singers who were heard.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SungScore {
+    pub display_name: String,
+    pub share: Option<f64>,
+    /// The session's best result is this one.
+    pub is_best: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SungSong {
+    pub artist: String,
+    pub title: String,
+    pub started_at_utc: String,
+    pub sung_sec: f64,
+    pub finished: bool,
+    pub speed: f64,
+    pub counts_as_play: bool,
+    pub singers: Vec<SungScore>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct BestScore {
+    pub display_name: String,
+    pub share: f64,
+    pub score: i32,
+    pub artist: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SingerStatsView {
+    pub person_key: String,
+    pub display_name: String,
+    pub songs: u32,
+    pub average: Option<f64>,
+    pub best: Option<f64>,
+}
+
+/// [`SessionSummary`], with the [`ScoreLines`] of the same songs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSummaryView {
+    pub songs: Vec<SungSong>,
+    pub best: Option<BestScore>,
+    pub singers: Vec<SingerStatsView>,
+    pub scores: ScoreLinesView,
+}
+
+impl From<ScoreLines> for ScoreLinesView {
+    fn from(lines: ScoreLines) -> Self {
+        let person = |line: &PersonLine| PersonLineView {
+            person_key: line.person_key.clone(),
+            display_name: line.display_name.clone(),
+            points: line.points.iter().map(|p| ScorePointView { song_index: p.song_index as u32, share: p.share }).collect(),
+            average: line.average(),
+            best: line.best(),
+            latest: line.latest(),
+        };
+        let song = |p: &Performance| ChartSong {
+            artist: p.artist.clone(),
+            title: p.title.clone(),
+            started_at_utc: utc(p.started_at_utc),
+        };
+        Self {
+            songs: lines.songs.iter().map(song).collect(),
+            people: lines.people.iter().map(person).collect(),
+            evenings: lines.evenings().into_iter().map(|at| at as u32).collect(),
+        }
+    }
+}
+
+impl SessionSummaryView {
+    fn of(songs: &[&Performance]) -> Self {
+        let SessionSummary { songs: in_order, best, singers } = SessionSummary::of(songs.iter().copied());
+        let song = |(index, p): (usize, &Performance)| {
+            let is_best = |id| best.as_ref().is_some_and(|b| b.song_index == index && b.singer.player_id == id);
+            let score =
+                p.heard().map(|s| SungScore { display_name: s.display_name(), share: s.share(), is_best: is_best(s.player_id) });
+            SungSong {
+                artist: p.artist.clone(),
+                title: p.title.clone(),
+                started_at_utc: utc(p.started_at_utc),
+                sung_sec: p.sung_sec,
+                finished: p.finished,
+                speed: p.speed,
+                counts_as_play: p.counts_as_play(),
+                singers: score.collect(),
+            }
+        };
+        let best_score = best.as_ref().map(|b| BestScore {
+            display_name: b.singer.display_name(),
+            share: b.singer.share().unwrap_or(0.0),
+            score: b.singer.score,
+            artist: in_order[b.song_index].artist.clone(),
+            title: in_order[b.song_index].title.clone(),
+        });
+        let stats = singers.into_iter().map(|s| SingerStatsView {
+            person_key: s.person_key,
+            display_name: s.display_name,
+            songs: s.songs as u32,
+            average: s.average,
+            best: s.best,
+        });
+        Self {
+            songs: in_order.iter().enumerate().map(song).collect(),
+            best: best_score,
+            singers: stats.collect(),
+            scores: ScoreLines::of(&in_order).into(),
+        }
+    }
+}
+
+fn utc(at: DateTime<Utc>) -> String {
+    at.to_rfc3339_opts(SecondsFormat::AutoSi, true)
+}

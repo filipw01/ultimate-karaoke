@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use uk_app::Sung;
 use uk_app::ports::{Microphones, SongPlayer};
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
 use uk_app::stage::{Stage, StageEvent};
@@ -98,6 +99,11 @@ impl Microphones for Band {
     }
 }
 
+/// With no song and nobody who sings.
+pub fn silent_stage() -> Arc<Stage> {
+    setup().stage
+}
+
 struct Setup {
     stage: Arc<Stage>,
     band: Arc<Band>,
@@ -162,6 +168,12 @@ impl Setup {
         events.into_iter().filter_map(|e| if let StageEvent::Notice(n) = e { Some(n.title) } else { None }).collect()
     }
 
+    /// Since the last time asked.
+    fn sung(&self) -> Vec<Sung> {
+        let events = std::mem::take(&mut *self.events.lock().unwrap());
+        events.into_iter().filter_map(|e| if let StageEvent::Sung(sung) = e { Some(*sung) } else { None }).collect()
+    }
+
     fn sing(&self) {
         self.stage.play();
         self.pass(4.0);
@@ -213,6 +225,30 @@ fn every_number_of_the_countdown_is_told() {
     }
     told.dedup();
     assert_eq!([3, 2, 1, 0], told[..]);
+}
+
+#[test]
+fn a_song_is_told_once_when_its_scores_open() {
+    let setup = setup();
+    setup.band.players.lock().unwrap()[0].singer_name = Some("Ala".into());
+    setup.sing();
+    setup.stage.pause();
+    setup.stage.resume();
+    assert!(setup.sung().is_empty());
+    setup.pass(15.0);
+    let [Sung { song, performance }] = &setup.sung()[..] else { panic!("one song was sung") };
+    assert_eq!(("T", None), (song.title.as_str(), song.notes.as_ref()));
+    assert!(performance.finished && performance.sung_sec > 9.0, "{performance:?}");
+    let singers: Vec<_> = performance.singers.iter().map(|s| (s.player_id, s.name.as_deref(), s.score > 0)).collect();
+    assert_eq!([(1, Some("Ala"), true), (2, None, false)], singers[..]);
+    assert!(performance.started_at_utc <= chrono::Utc::now());
+
+    setup.stage.home();
+    assert!(setup.sung().is_empty());
+    setup.sing();
+    setup.stage.stop();
+    let [again] = &setup.sung()[..] else { panic!("and again") };
+    assert!(!again.performance.finished, "broken off");
 }
 
 #[test]

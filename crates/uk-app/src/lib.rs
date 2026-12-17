@@ -5,6 +5,8 @@
 //! - [`desk`]: the players' microphones, the outputs' settings, calibration, test sync, the DJ's microphone.
 //! - [`stage`]: the song on stage from Play to the scores, over `uk-core`'s `GameScreens`.
 //! - [`editor_audio`]: the sound of the editor; its interface is `packages/editor/src/audio.ts`.
+//! - [`history`]: every song sung, the singing sessions, what the panels show of them.
+//! - [`ratings`]: what guests think of the songs, and which one they may rate now.
 //! - [`ports`]: what others put in: the player of the songs, the list of speakers.
 //! - [`playback`]: songs from the files and from YouTube: loading, the preview, the music between them, the pictures.
 //! - [`songbook`]: the songbook for the phones: whether it runs, and what the guests and the DJ phone see and may do.
@@ -12,10 +14,12 @@
 
 pub mod desk;
 pub mod editor_audio;
+pub mod history;
 mod notice;
 pub mod outputs;
 pub mod playback;
 pub mod ports;
+pub mod ratings;
 pub mod rehearsal;
 mod show;
 pub mod songbook;
@@ -23,6 +27,7 @@ pub mod stage;
 
 pub use notice::{Notice, NoticeKind};
 pub use show::{Event, Parts, Show};
+pub use stage::Sung;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

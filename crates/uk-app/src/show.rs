@@ -12,7 +12,7 @@ use uk_store::documents::{AppDocument, Document};
 use crate::desk::{AudioDesk, DeskEvent, Meter};
 use crate::editor_audio::{EditorAudio, Fetch};
 use crate::ports::Speakers;
-use crate::stage::{SendMessage, Stage, StageEvent};
+use crate::stage::{SendMessage, Stage, StageEvent, Sung};
 use crate::{Notice, core_now_sec};
 
 /// What the app puts in.
@@ -37,6 +37,9 @@ pub enum Event {
     PlayersChanged,
     /// Ask for [`Stage::view`] again.
     StageChanged,
+    /// The score screen of a song that was sung: [`History::record`](crate::history::History::record) and
+    /// [`Ratings::song_sung`](crate::ratings::Ratings::song_sung).
+    Sung(Box<Sung>),
     Notice(Notice),
 }
 
@@ -97,6 +100,7 @@ fn deliver(news: Receiver<News>, desk: Weak<AudioDesk>, stage: Weak<Stage>, mut 
                 }
                 News::Desk(DeskEvent::GameOutputLost(name)) => stage.output_lost(&name),
                 News::Desk(DeskEvent::SyncTest(test)) => stage.set_sync_test(test),
+                News::Stage(StageEvent::Sung(sung)) => on_event(Event::Sung(sung)),
                 News::Stage(StageEvent::Changed) => {
                     let view = stage.view();
                     desk.set_stage(view.state.can_stop(), view.any_display_open);

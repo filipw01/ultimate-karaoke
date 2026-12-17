@@ -184,6 +184,16 @@ fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
 }
 
 #[test]
+fn a_singer_has_a_name_until_it_is_blank() {
+    let setup = setup();
+    setup.desk.set_singer_name(2, "  Ala   K. ").unwrap();
+    assert_eq!("Ala K.", setup.desk.view().input.players[1].name);
+    assert_eq!(Some("Ala K."), setup.saved()[1].singer_name.as_deref());
+    setup.desk.set_singer_name(2, " ").unwrap();
+    assert_eq!("Player 2", setup.desk.view().input.players[1].name);
+}
+
+#[test]
 fn a_tested_microphone_shows_its_note_and_is_heard() {
     let setup = setup();
     setup.room.sing("SingStar", tone);
