@@ -210,7 +210,7 @@ JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, not
 | Message | When | What |
 |---|---|---|
 | `settings` | at first, and when one changes | `noteBarStyle`, `hideGridLines`, `reduceEffects` |
-| `display` | at first; players, microphones or songbook change | `number`, `players` with a microphone, `songbook` (`qr` as rows of booleans with the white edge, `pin`) or `null`, `windowHint` |
+| `display` | at first; players, microphones or songbook change | `players` with a microphone, `songbook` (`qr` as rows of booleans with the white edge, `pin`) or `null` |
 | `song` | a song is loaded, and again before every round | `title`, `artist`, `bpm`, `gapMs`, `timeline`, `voices`, `lanes` (who sings here, which voice, `micDelayMs`) |
 | `lyrics` | the DJ hides more or less of them | `hiding`: which words; the view does it as `lyrics_mask` |
 | `stage` | state, a countdown or video changes | `state`, `countdown` (3, 2, 1), `speedDrop` (3, 2, 1 before the speed of a speed round falls back), `hasVideo` |
@@ -228,23 +228,24 @@ A tick for two players has about 200 bytes:
 
 - `beats` has four numbers per beat judged since the last tick: lane, beat, 1 or 0, row pitch. From `PitchTick`: leave out
   `beat` -1. Between two ticks of the view no beat may get lost, however often the core scores.
-- **A display that opens late** gets everything once: `settings`, `display`, `song`, `lyrics`, `stage`, then a `tick` with all
+- **A view that comes late** gets everything once: `settings`, `display`, `song`, `lyrics`, `stage`, then a `tick` with all
   beats so far. The first tick after `song` is drawn settled, without flares.
 - Between ticks the view goes on by itself from `atCoreSec`, for half a second at most. It also works out each singer's
   beat (`displaySec` minus `micDelayMs`, as `sung_beat_at`), so the fill glides.
 - **Order for a round**: `song`, `stage` with `Playing`, `tick`. A jump inside a song: `song` again, then a `tick` with
   what still counts. It only goes forwards.
-- The core counts the 3-2-1. In Ultrastar DJ the display did and told the core when it was over.
-- A single singer of a duet sings the merged track. Send it as one more entry of `voices`, only to the display with that singer.
+- The core counts the 3-2-1. In Ultrastar DJ the view did and told the core when it was over.
+- A single singer of a duet sings the merged track. Send it as one more entry of `voices`.
 - In the speed round the core changes `speed` in the ticks; the view has nothing to do for it.
 
 ### What the app gives (`Surroundings`)
 
 - The canvas in CSS pixels, and `scale`, the device pixels for each. The canvas itself has `width × scale` pixels.
-- `t(key)`: the raw text of a language file. Keys: `display.*` (not `window_title`), `rating.*` and `difficulty.*` (the three names).
+- `t(key)`: the raw text of a language file. Keys: `display.*`, `rating.*` and `difficulty.*` (the three names).
 - The pictures, loaded: the app's logo, the song's cover, the cover from `blurPicture`, the song's background.
 - **The fonts first**: wait for `document.fonts.load` of the theme's font in weights 600 and 700 before the first `song`.
   Then call `warmUp` on "get ready", after a change of size too, and draw again.
+- What a click does: `isCodeAt` says whether it is on the songbook's code. The app then shows the code over the whole window.
 - `showPlayhead`: a line at the song's beat. Off in Ultrastar DJ since its commit 43a96a2.
 
 While a video plays the canvas is transparent but for what is drawn. `hasVideo` turns true with the first frame of the

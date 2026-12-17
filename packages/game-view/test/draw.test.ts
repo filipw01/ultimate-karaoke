@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { codeClickAt, createPainter, drawScreen, receive, warmUp } from '../src/index.ts';
-import type { GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
+import { createPainter, drawScreen, isCodeAt, receive, warmUp } from '../src/index.ts';
+import type { DisplayMessage, GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
 import { blurPicture } from '../src/draw.ts';
 import { fillIn, wrapText } from '../src/draw-stages.ts';
 import { gameLayout } from '../src/layout.ts';
@@ -221,13 +221,12 @@ describe('the strip', () => {
 
 describe('the other screens', () => {
   const players = [{ playerId: 1, name: 'Ann', color: 'blue' as const }, { playerId: 2, name: 'Bo', color: 'red' as const }];
-  const display: GameMessage = { type: 'display', number: 2, players, windowHint: true, codeFullScreen: false,
-    songbook: { qr: [[true, false], [false, true]], url: 'http://192.168.1.5:8080', pin: '1234' } };
+  const display: DisplayMessage = { type: 'display', players, songbook: { qr: [[true, false], [false, true]], pin: '1234' } };
   const song = songOf(phrase(note(0, 20)));
 
   test('the start view', () => {
     const ctx = frame(screenAfter(display));
-    assert.deepEqual(ctx.texts(), ['Karaoke', '<display.label>', 'Ann', 'Bo', '<display.double_click_f_fullscreen>', '<display.songbook>', '<display.pin>']);
+    assert.deepEqual(ctx.texts(), ['Karaoke', 'Ann', 'Bo', '<display.songbook>', '<display.pin>']);
     assert.equal(ctx.in(RED).length, 1);
     assert.deepEqual(ctx.painted[0]!.args, [0, 0, 1920, 1080]);
   });
@@ -314,25 +313,13 @@ describe('the other screens', () => {
     assert.ok(lowest * smallest < 720 - 40 && lowest * smallest > 500);
     assert.equal(scales.at(-1), 1);
   });
-  test('the code fills the screen: black on white, with address and PIN, over everything', () => {
-    const s = screenAfter({ ...display, codeFullScreen: true } as GameMessage, song, score, stageOf('Score'));
-    const ctx = frame(s, 12, { width: 1280, height: 800 });
-    assert.deepEqual(ctx.texts(), ['http://192.168.1.5:8080', '<display.pin>', '<display.qr_close>']);
-    assert.deepEqual([ctx.painted[0]!.color, ctx.painted[0]!.args], ['#ffffff', [0, 0, 1280, 800]]);
-    const [first] = ctx.in('#000000').find(p => p.rects.length === 2)!.rects;
-    assert.ok(first![2]! * 2 > 550, 'as large as it fits');
-    assert.ok(first![1]! + 2 * first![3]! < (ctx.text('http://192.168.1.5:8080')[0]!.args[2] as number));
-    const off = screenAfter({ ...display, songbook: null, codeFullScreen: true } as GameMessage);
-    assert.ok(frame(off).texts().includes('Karaoke'));
-  });
-  test('a click on the code opens it, a click anywhere closes it', () => {
+  test('what is on the songbook\'s code, for a click', () => {
     const s = screenAfter(display);
-    assert.equal(codeClickAt(s, 1920, 1080, 1900 - 150, 1080 - 200), 'open');
-    assert.equal(codeClickAt(s, 1920, 1080, 960, 540), null);
-    assert.equal(codeClickAt(s, 600, 360, 600 - 75, 360 - 100), 'open', 'the box is smaller in a small window');
-    assert.equal(codeClickAt(screenAfter(display, song, stageOf('Playing')), 1920, 1080, 1750, 880), null);
-    assert.equal(codeClickAt(screenAfter({ ...display, songbook: null } as GameMessage), 1920, 1080, 1750, 880), null);
-    assert.equal(codeClickAt(screenAfter({ ...display, codeFullScreen: true } as GameMessage), 1920, 1080, 1, 1), 'close');
+    assert.equal(isCodeAt(s, 1920, 1080, 1900 - 150, 1080 - 200), true);
+    assert.equal(isCodeAt(s, 1920, 1080, 960, 540), false);
+    assert.equal(isCodeAt(s, 600, 360, 600 - 75, 360 - 100), true, 'the box is smaller in a small window');
+    assert.equal(isCodeAt(screenAfter(display, song, stageOf('Playing')), 1920, 1080, 1750, 880), false);
+    assert.equal(isCodeAt(screenAfter({ ...display, songbook: null }), 1920, 1080, 1750, 880), false);
   });
   test('the sync test covers all and flashes with the click', () => {
     const s = screenAfter(display, { type: 'syncTest', running: true, firstClickCoreSec: 100, latencyMs: 200 });
@@ -341,7 +328,7 @@ describe('the other screens', () => {
   });
   test('the code: whole device pixels, and white around it as it came', () => {
     const qr = Array.from({ length: 33 }, (_, r) => Array.from({ length: 33 }, (_, c) => (r + c) % 2 === 0));
-    const s = screenAfter({ ...display, songbook: { qr, url: '', pin: null } } as GameMessage);
+    const s = screenAfter({ ...display, songbook: { qr, pin: null } });
     const modules = frame(s, 0, { scale: 1.5 }).in('#000000').find(p => p.rects.length > 100)!.rects;
     assert.equal(modules.length, 545);
     for (const value of modules.flat()) assert.ok(Math.abs(value * 1.5 - Math.round(value * 1.5)) < 1e-6);

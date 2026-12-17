@@ -1,4 +1,4 @@
-/** All a display knows. Messages change it, frames only read it (and move the meters on). */
+/** All the view knows. Messages change it, frames only read it (and move the meters on). */
 import type { LyricsHiding } from './core.ts';
 import { METER_BARS, moveMeter } from './effects.ts';
 import type { Voice } from './lyrics.ts';
@@ -33,7 +33,7 @@ export interface GameScreen {
 /** Before any message: the start view. */
 export const createScreen = (): GameScreen => ({
   settings: { noteBarStyle: 'Black', hideGridLines: false, reduceEffects: false },
-  display: { number: 1, players: [], songbook: null, codeFullScreen: false, windowHint: false },
+  display: { players: [], songbook: null },
   stage: { state: 'Idle', countdown: 0, speedDrop: 0, hasVideo: false },
   hiding: 'None', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
 });

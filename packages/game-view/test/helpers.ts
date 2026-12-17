@@ -22,7 +22,7 @@ export const tickAt = (sec: number, rest: Partial<TickMessage> = {}): TickMessag
 export const stageOf = (state: PlaybackState, rest: { countdown?: number; speedDrop?: number; hasVideo?: boolean } = {}): GameMessage =>
   ({ type: 'stage', state, countdown: 0, speedDrop: 0, hasVideo: true, ...rest });
 
-/** A display after these messages. */
+/** The view after these messages. */
 export function screenAfter(...messages: GameMessage[]): GameScreen {
   const screen = createScreen();
   for (const message of messages) receive(screen, message);

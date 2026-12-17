@@ -39,13 +39,15 @@ describe('as in crates/', () => {
     assert.deepEqual(members<keyof NoteTrack>({ player: true, lines: true }), fields('uk-core/src/songs/song.rs', 'NoteTrack'));
     assert.deepEqual(members<keyof SongTimeline>({ startSec: true, endSec: true }), fields('uk-core/src/timing/song_timeline.rs', 'SongTimeline'));
   });
+  /** Of the second display and its window. The core still sends them, until it has no displays either. */
+  const GOING = ['number', 'codeFullScreen', 'windowHint', 'url'];
   test('the nine messages', () => {
     const player = ['playerId', 'name', 'color'];
-    const of = (name: string) => fields(MESSAGES, name).flatMap(field => (field === 'player' ? player : [field])).sort();
+    const of = (name: string) => fields(MESSAGES, name).filter(field => !GOING.includes(field)).flatMap(field => (field === 'player' ? player : [field])).sort();
     type Of<K extends GameMessage['type']> = Record<Exclude<keyof Extract<GameMessage, { type: K }>, 'type'>, true>;
     const messages: { [K in GameMessage['type']]: Of<K> } = {
       settings: { noteBarStyle: true, hideGridLines: true, reduceEffects: true },
-      display: { number: true, players: true, songbook: true, codeFullScreen: true, windowHint: true },
+      display: { players: true, songbook: true },
       song: { title: true, artist: true, bpm: true, gapMs: true, timeline: true, voices: true, lanes: true },
       lyrics: { hiding: true },
       stage: { state: true, countdown: true, speedDrop: true, hasVideo: true },
@@ -62,7 +64,7 @@ describe('as in crates/', () => {
     const row = members<keyof ScoreRow>({ playerId: true, name: true, color: true, score: true, possibleScore: true, place: true, difficulty: true, trend: true });
     assert.deepEqual(row, of('ScoreRow'));
     assert.deepEqual(members<keyof ScoreTrend>({ shares: true, endsWithThisSong: true }), fields('uk-core/src/history/score_trend.rs', 'ScoreTrend'));
-    assert.deepEqual(members<keyof SongbookCode>({ qr: true, url: true, pin: true }), of('SongbookCode'));
+    assert.deepEqual(members<keyof SongbookCode>({ qr: true, pin: true }), of('SongbookCode'));
   });
   test('what a speed round falls back to', () =>
     assert.equal(Number(/START_SPEED: f64 = ([\d.]+)/.exec(source('uk-core/src/timing/speed_round.rs'))![1]), START_SPEED));
@@ -76,7 +78,7 @@ test('every text is one of Ultrastar DJ\'s', () => {
   const texts = JSON.parse(readFileSync(new URL('../demo/texts.en.json', import.meta.url), 'utf8')) as Record<string, string>;
   const asked = new Set<string>();
   const t = (key: string) => (asked.add(key), key);
-  const display: GameMessage = { type: 'display', number: 1, players: [], windowHint: true, codeFullScreen: false, songbook: { qr: [[true]], url: 'http://a', pin: '1' } };
+  const display: GameMessage = { type: 'display', players: [], songbook: { qr: [[true]], pin: '1' } };
   const song = songOf([track(line(note(0, 20)))], [laneOf(1)]);
   const score: ScoreMessage = {
     type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5, countsAsPlay: true,
@@ -84,7 +86,6 @@ test('every text is one of Ultrastar DJ\'s', () => {
   };
   for (const state of ['Idle', 'Preview', 'Paused', 'Score'] as const) frame(screenAfter(display, song, score, tickAt(1), stageOf(state)), 9, { t });
   frame(screenAfter(song, { ...score, countsAsPlay: false }, stageOf('Score')), 9, { t });
-  frame(screenAfter({ ...display, codeFullScreen: true }), 0, { t });
   frame(screenAfter(song, stageOf('Playing', { speedDrop: 3 }), tickAt(1)), 1, { t });
   for (const rating of [6, 7, 8]) {
     frame(screenAfter(song, stageOf('Playing'), tickAt(1), { type: 'phrase', lane: 0, atSec: 0.9, rating, full: false }), 1, { t });

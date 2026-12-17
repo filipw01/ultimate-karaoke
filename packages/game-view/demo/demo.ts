@@ -1,5 +1,5 @@
 /** The singers' screen without an app. Only here does an animation frame move the time: there is no core. */
-import { blurPicture, codeClickAt, createPainter, createScreen, drawScreen, isMoving, receive, warmUp } from '../src/index.ts';
+import { blurPicture, createPainter, createScreen, drawScreen, isCodeAt, isMoving, receive, warmUp } from '../src/index.ts';
 import type { GameMessage, LyricsHiding, Picture, Surroundings } from '../src/index.ts';
 import { createFakeCore } from './fake-core.ts';
 
@@ -106,16 +106,8 @@ on('#sync', 'change', () =>
   send({ type: 'syncTest', running: checked('#sync'), firstClickCoreSec: performance.now() / 1000, latencyMs: 0 }));
 on('#full', 'click', () => document.body.classList.add('full'));
 canvas.addEventListener('mousemove', event =>
-  void (canvas.style.cursor = codeClickAt(screen, canvas.clientWidth, canvas.clientHeight, event.offsetX, event.offsetY) === 'open' ? 'pointer' : ''));
-canvas.addEventListener('pointerdown', event => {
-  const click = codeClickAt(screen, canvas.clientWidth, canvas.clientHeight, event.offsetX, event.offsetY);
-  if (click) core.setCodeFullScreen(click === 'open');
-});
+  void (canvas.style.cursor = isCodeAt(screen, canvas.clientWidth, canvas.clientHeight, event.offsetX, event.offsetY) ? 'pointer' : ''));
 addEventListener('keydown', event => {
-  if (screen.display.codeFullScreen) {
-    event.preventDefault();
-    return core.setCodeFullScreen(false);
-  }
   if (event.key === 'Escape') document.body.classList.remove('full');
   if (event.key !== ' ' || event.repeat) return;
   event.preventDefault();

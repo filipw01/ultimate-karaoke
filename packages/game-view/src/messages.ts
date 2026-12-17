@@ -23,26 +23,16 @@ export interface SettingsMessage {
 
 export interface SongbookCode {
   readonly qr: readonly (readonly boolean[])[];
-  /** The same address in text, for phones that cannot scan. */
-  readonly url: string;
   readonly pin: string | null;
 }
 
-/** When the display's players or the songbook's address change. */
+/** When the players or the songbook's address change. */
 export interface DisplayMessage {
   readonly type: 'display';
-  readonly number: number;
-  /** Everyone on this display with a microphone, for the start view and "get ready". */
+  /** Everyone with a microphone, for the start view and "get ready". */
   readonly players: readonly ScreenPlayer[];
   /** `null`: the songbook is off. */
   readonly songbook: SongbookCode | null;
-  /**
-   * The code fills the screen, for guests to scan from across the room. A click or any key closes it, and the core does so
-   * before a song's countdown. Never in single-screen mode: there the DJ's window shows it over everything.
-   */
-  readonly codeFullScreen: boolean;
-  /** "Double-click or F: fullscreen" on the start view: not in single-screen mode. */
-  readonly windowHint: boolean;
 }
 
 /** When the playback state, a countdown or the video changes. */
@@ -57,7 +47,7 @@ export interface StageMessage {
   readonly hasVideo: boolean;
 }
 
-/** One player who sings on this display. */
+/** One player who sings. */
 export interface LaneInfo extends ScreenPlayer {
   /** Index into `voices`. */
   readonly voice: number;
@@ -72,7 +62,7 @@ export interface SongMessage {
   readonly bpm: number;
   readonly gapMs: number;
   readonly timeline: SongTimeline | null;
-  /** The song's voices. Who sings both gets the merged track, sent as one more voice to that player's display only. */
+  /** The song's voices. Who sings both gets the merged track, sent as one more voice. */
   readonly voices: readonly NoteTrack[];
   /** Top to bottom. Empty: lyrics without notes. */
   readonly lanes: readonly LaneInfo[];
@@ -137,7 +127,7 @@ export interface ScoreRow extends ScreenPlayer {
   readonly trend: ScoreTrend | null;
 }
 
-/** Before the state becomes `Score`. All players of the song, by number, on every display that was open. */
+/** Before the state becomes `Score`. All players of the song, by number. */
 export interface ScoreMessage {
   readonly type: 'score';
   /** When the bars start to grow. */

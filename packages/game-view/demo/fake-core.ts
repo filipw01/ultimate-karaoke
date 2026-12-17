@@ -1,7 +1,7 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
 import { isNote, parseUltrastar } from '@uk/chart';
 import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
-import type { DisplayMessage, GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
+import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
 
 const COLORS: readonly PlayerColor[] = ['blue', 'red', 'green', 'yellow'];
 const TICK_SEC = 1 / 20;
@@ -72,8 +72,6 @@ export interface FakeCore {
   dropSpeed(): void;
   setSpeed(speed: number): void;
   setVideo(on: boolean): void;
-  /** On every display, as the core does it. */
-  setCodeFullScreen(on: boolean): void;
   jumpTo(sec: number): void;
 }
 
@@ -96,7 +94,6 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   let count = 0;
   let dropAtSec = 0;
   let speedDrop = 0;
-  let display: DisplayMessage | null = null;
 
   const beatAt = (sec: number) => (sec - gapMs / 1000) / beatSec;
   const stage = () => send({ type: 'stage', state, countdown: count, speedDrop, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
@@ -172,7 +169,6 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     }
     speedDrop = dropAtSec = 0;
     if (next === 'Score') score();
-    if (next === 'Countdown' && display?.codeFullScreen) send(display = { ...display, codeFullScreen: false });
     state = next;
     sinceSec = now;
     tickDue = now;
@@ -218,8 +214,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
       endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
       songSec = 0;
       const qr = Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => x > 3 && y > 3 && x < 29 && y < 29 && (x * 7 + y * 13 + x * y) % 3 === 0));
-      display = { type: 'display', number: 1, windowHint: true, players: singers.map(s => s.lane), songbook: { qr, url: 'http://192.168.178.42:8080', pin: '4711' }, codeFullScreen: false };
-      send(display);
+      send({ type: 'display', players: singers.map(s => s.lane), songbook: { qr, pin: '4711' } });
       song();
       go('Idle');
     },
@@ -236,9 +231,6 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     setVideo(on) {
       hasVideo = on;
       stage();
-    },
-    setCodeFullScreen(on) {
-      if (display && display.codeFullScreen !== on) send(display = { ...display, codeFullScreen: on });
     },
     jumpTo(sec) {
       hasJumped = true;

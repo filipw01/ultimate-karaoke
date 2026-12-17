@@ -1,10 +1,10 @@
-/** One frame of a display. */
+/** One frame of the game. */
 import { stageLayer } from './core.ts';
 import { drawLane, makeRatings } from './draw-lane.ts';
 import type { Moment } from './draw-lane.ts';
 import { drawStrip } from './draw-lyrics.ts';
 import {
-  codeBox, drawCountdown, drawCovering, drawGetReady, drawFullCode, drawPaused, drawScores, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
+  codeBox, drawCountdown, drawCovering, drawGetReady, drawPaused, drawScores, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { gameLayout } from './layout.ts';
@@ -47,23 +47,16 @@ function stageArea({ width, height, scale }: Pick<Surroundings, 'width' | 'heigh
 
 const showsCode = ({ stage: { state } }: GameScreen): boolean => state === 'Idle' || state === 'Loaded' || state === 'Preview';
 
-/**
- * What a click at a point of the canvas does to the songbook's code: open it on every display, or close it. The app tells
- * the core, and takes such a click away from the window: two quick ones are no double-click for fullscreen. Any key closes it
- * too, and does nothing else.
- */
-export function codeClickAt(screen: GameScreen, width: number, height: number, x: number, y: number): 'open' | 'close' | null {
-  const { songbook, codeFullScreen } = screen.display;
-  if (!songbook) return null;
-  if (codeFullScreen) return 'close';
-  if (!showsCode(screen)) return null;
+/** Whether a point of the canvas is on the songbook's code. A click there opens it over the whole window, which is the app's. */
+export function isCodeAt(screen: GameScreen, width: number, height: number, x: number, y: number): boolean {
+  if (!screen.display.songbook || !showsCode(screen)) return false;
   const area = stageArea({ width, height, scale: 1 });
   const box = codeBox(screen, area);
   const [boxX, boxY] = [x / area.scale - box.x, y / area.scale - box.y];
-  return boxX >= 0 && boxX < box.width && boxY >= 0 && boxY < box.height ? 'open' : null;
+  return boxX >= 0 && boxX < box.width && boxY >= 0 && boxY < box.height;
 }
 
-/** Draws the display at a moment of the core's clock. */
+/** Draws the game at a moment of the core's clock. */
 export function drawScreen(painter: Painter, screen: GameScreen, around: Surroundings, nowCoreSec: number): void {
   const { ctx } = painter;
   const { state, countdown, speedDrop, hasVideo } = screen.stage;
@@ -73,13 +66,6 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
   moveMeters(screen, nowCoreSec);
 
   const area = stageArea(around);
-  const { songbook, codeFullScreen } = screen.display;
-  if (songbook && codeFullScreen) {
-    ctx.setTransform(area.scale, 0, 0, area.scale, 0, 0);
-    drawFullCode(painter, songbook, area, t);
-    return;
-  }
-
   const layer = stageLayer(state, hasVideo);
   if (layer === 'Video') ctx.clearRect(0, 0, width, height);
   else {
@@ -93,7 +79,7 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
 
   ctx.setTransform(area.scale, 0, 0, area.scale, 0, 0);
   switch (state) {
-    case 'Idle': case 'Loaded': drawStart(painter, screen, area, t, around.appName, pictures.logo); break;
+    case 'Idle': case 'Loaded': drawStart(painter, screen, area, around.appName, pictures.logo); break;
     case 'Preview': drawGetReady(painter, screen, area, t); break;
     case 'Countdown': if (countdown > 0) drawCountdown(painter, countdown, area); break;
     case 'Paused': drawPaused(painter, area, t); break;

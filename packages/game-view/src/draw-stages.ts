@@ -5,7 +5,7 @@ import { starShower } from './effects.ts';
 import { LINE_HEIGHT, drawText as drawPlain, widthOf, withStars } from './painter.ts';
 import type { Context, Painter, Weight } from './painter.ts';
 import type { GameScreen } from './screen.ts';
-import type { ScoreTrend, SongbookCode } from './messages.ts';
+import type { ScoreTrend } from './messages.ts';
 import type { Rect } from './layout.ts';
 import {
   countedScore, isDip, percentText, scoreShare, showerSinceSec, trendAlpha, trendHeights, trendOf, trophyAlpha, winnerOf,
@@ -120,17 +120,13 @@ function chipsItem(painter: Painter, area: Area, players: readonly { name: strin
   };
 }
 
-export function drawStart(painter: Painter, screen: GameScreen, area: Area, t: Translate, appName: string, logo: Picture | null): void {
+export function drawStart(painter: Painter, screen: GameScreen, area: Area, appName: string, logo: Picture | null): void {
   const { display } = screen;
   stack([
     ...(logo ? [{ height: 160, draw: (top: number) => painter.ctx.drawImage(logo.image, area.width / 2 - 80, top, 160, 160) }] : []),
     textItem(painter, area, appName, 64, 700),
-    textItem(painter, area, fillIn(t('display.label'), display.number), 24, 600, 0.6),
     ...(display.players.length ? [chipsItem(painter, area, display.players)] : []),
   ], 16, area);
-  if (display.windowHint) {
-    drawText(painter, area, t('display.double_click_f_fullscreen'), area.width - 16, area.height - 16 - 14 * LINE_HEIGHT, 14, 600, 0.5, 'right');
-  }
 }
 
 export function drawGetReady(painter: Painter, screen: GameScreen, area: Area, t: Translate): void {
@@ -201,38 +197,11 @@ export function drawSongbook(painter: Painter, screen: GameScreen, area: Area, t
   if (songbook.pin) drawText(painter, area, fillIn(t('display.pin'), songbook.pin), x + width / 2, top + CODE_LINE + 8, 20, 700);
 }
 
-const PAPER = '#ffffff';
-const INK = '#000000';
-const PAPER_MARGIN = 24;
-
-/** As large as the screen allows, black on white whatever the theme, the address and the PIN below it. */
-export function drawFullCode(painter: Painter, { qr, url, pin }: SongbookCode, area: Area, t: Translate): void {
-  const { ctx } = painter;
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, area.width, area.height);
-  const room = area.width - 2 * PAPER_MARGIN;
-  const below: { text: string; size: number; weight: Weight; alpha: number; gap: number }[] = [
-    ...wrapText(url, room, part => widthOf(painter, part, 40, 600)).map((text, i) => ({ text, size: 40, weight: 600 as const, alpha: 1, gap: i ? 0 : 8 })),
-    ...(pin ? [{ text: fillIn(t('display.pin'), pin), size: 40, weight: 700 as const, alpha: 1, gap: 0 }] : []),
-    { text: t('display.qr_close'), size: 16, weight: 600, alpha: 0.5, gap: 8 },
-  ];
-  let top = area.height - PAPER_MARGIN - below.reduce((sum, { size, gap }) => sum + size * LINE_HEIGHT + gap, 0);
-  const size = Math.max(0, Math.min(room, top - PAPER_MARGIN));
-  drawQr(ctx, qr, (area.width - size) / 2, PAPER_MARGIN + (top - PAPER_MARGIN - size) / 2, size, area.scale);
-  for (const { text, size: textSize, weight, alpha, gap } of below) {
-    top += gap;
-    ctx.globalAlpha = alpha;
-    drawPlain(painter, text, area.width / 2, top, textSize, weight, INK, 'center', room);
-    top += textSize * LINE_HEIGHT;
-  }
-  ctx.globalAlpha = 1;
-}
-
 // ──── Scores ────
 
 /** The scores are laid out this wide, and get smaller together where they do not fit. */
 const SCORE_WIDTH = 1200;
-/** Beside the scores and below them. Above them twice that: the bar of single-screen mode is there. */
+/** Beside the scores and below them. Above them twice that: the DJ's bar is there. */
 const SCORE_MARGIN = 48;
 const NAME_SIZE = 40;
 const DIFFICULTY_SIZE = 20;

@@ -3,8 +3,8 @@ import { describe, test } from 'node:test';
 import { FrameMonitor, struggled } from '../src/index.ts';
 import type { FrameCounts, PlaybackState } from '../src/index.ts';
 
-/** A display whose frames come when the test says. */
-function display() {
+/** A view whose frames come when the test says. */
+function view() {
   const told: FrameCounts[] = [];
   const monitor = new FrameMonitor(counts => told.push(counts));
   let now = 5000;
@@ -17,9 +17,9 @@ function display() {
   };
 }
 
-describe('how evenly a display draws', () => {
+describe('how evenly the game is drawn', () => {
   test('told once after each song, counted anew for the next', () => {
-    const { told, go, frames } = display();
+    const { told, go, frames } = view();
     go('Countdown');
     go('Playing');
     frames(1, 16);
@@ -41,7 +41,7 @@ describe('how evenly a display draws', () => {
   });
 
   test('50 ms is in time, a second and more is a pause', () => {
-    const { told, go, frames } = display();
+    const { told, go, frames } = view();
     go('Playing');
     frames(1, 16);
     frames(3, 50);
@@ -52,7 +52,7 @@ describe('how evenly a display draws', () => {
   });
 
   test('a frame after a rest is not late', () => {
-    const { told, go, frames } = display();
+    const { told, go, frames } = view();
     go('Countdown');
     frames(3, 900, false);
     go('Playing');
@@ -63,7 +63,7 @@ describe('how evenly a display draws', () => {
   });
 
   test('nothing drawn, nothing told', () => {
-    const { told, go } = display();
+    const { told, go } = view();
     go('Countdown');
     go('Loaded');
     assert.deepEqual(told, []);

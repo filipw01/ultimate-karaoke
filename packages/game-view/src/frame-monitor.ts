@@ -1,5 +1,5 @@
 /**
- * How evenly a display draws during a song, as Ultrastar DJ's `FrameMonitor`. After a song that this computer could not draw smoothly the DJ
+ * How evenly the game is drawn during a song, as Ultrastar DJ's `FrameMonitor`. After a song that this computer could not draw smoothly the DJ
  * is told that "Reduce effects" can help. Nothing is switched by itself.
  */
 import type { PlaybackState } from './core.ts';
@@ -12,7 +12,7 @@ const PAUSE_MS = 1000;
 /** About ten seconds at 60 a second, less on a slower screen. */
 const ENOUGH_FRAMES = 300;
 
-/** Of one display during one song. */
+/** During one song. */
 export interface FrameCounts {
   readonly frames: number;
   readonly slow: number;

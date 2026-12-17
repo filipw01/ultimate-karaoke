@@ -4,7 +4,7 @@ import type { LyricLine, LyricsHiding, NoteTrack } from './core.ts';
 import { activeLine } from './lane.ts';
 import { isRightToLeft, maskedSyllables } from './words.ts';
 
-/** A voice and the colour of who sings it; `null`: nobody on this display. */
+/** A voice and the colour of who sings it; `null`: nobody. */
 export interface Voice<Color> { readonly track: NoteTrack; readonly color: Color | null }
 
 /** The voices sung here, each in its first singer's colour, or all voices when nobody sings here. */

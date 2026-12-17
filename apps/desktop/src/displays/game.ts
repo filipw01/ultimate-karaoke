@@ -2,8 +2,8 @@
 import { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import {
-  type FrameCounts, type GameMessage, type Picture, type Surroundings, FrameMonitor, blurPicture, codeClickAt, createPainter,
-  createScreen, drawScreen, isMoving, receive, warmUp,
+  type FrameCounts, type GameMessage, type Picture, type Surroundings, FrameMonitor, blurPicture, createPainter,
+  createScreen, drawScreen, isCodeAt, isMoving, receive, warmUp,
 } from "@uk/game-view";
 import { commands } from "../bindings";
 import { pictureOf } from "../library/picture";
@@ -17,9 +17,8 @@ interface PicturesMessage {
 }
 
 export interface Game {
-  /** What a click there does to the songbook's code. */
-  clickAt(x: number, y: number): "open" | "close" | null;
-  isCodeOpen(): boolean;
+  /** The songbook's code is there: a click opens it. */
+  isCodeAt(x: number, y: number): boolean;
   /** Draws again: the texts are others. */
   changed(): void;
   stop(): void;
@@ -107,8 +106,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     frames,
     screen,
     changed,
-    clickAt: (x, y) => codeClickAt(screen, canvas.clientWidth, canvas.clientHeight, x, y),
-    isCodeOpen: () => screen.display.codeFullScreen ?? false,
+    isCodeAt: (x, y) => isCodeAt(screen, canvas.clientWidth, canvas.clientHeight, x, y),
     stop() {
       isStopped = true;
       cancelAnimationFrame(waits);

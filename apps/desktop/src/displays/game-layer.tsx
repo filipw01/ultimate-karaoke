@@ -79,7 +79,7 @@ function Game() {
 
   function click(event: MouseEvent) {
     if (isSyncTest()) return;
-    if (game?.clickAt(event.clientX, event.clientY) === "open") void attempt(commands.showSongbookCode(true));
+    if (game?.isCodeAt(event.clientX, event.clientY)) void attempt(commands.showSongbookCode(true));
     else if (state() === "Score") backToDj();
   }
 
