@@ -134,13 +134,14 @@ impl SongMarks {
     }
 }
 
-type SongKey = (String, String, String);
+/// Source, artist and title, without case: what a local song is found by after its folder moved.
+pub(crate) type SongKey = (String, String, String);
 
-fn song_key(source_id: &str, artist: &str, title: &str) -> SongKey {
+pub(crate) fn song_key(source_id: &str, artist: &str, title: &str) -> SongKey {
     (source_id.to_owned(), lower_str(artist.trim()), lower_str(title.trim()))
 }
 
 /// Song ids are "{source_id}::{…}".
-fn source_of(song_id: &str) -> &str {
+pub(crate) fn source_of(song_id: &str) -> &str {
     song_id.split_once("::").map_or("", |(source, _)| source)
 }

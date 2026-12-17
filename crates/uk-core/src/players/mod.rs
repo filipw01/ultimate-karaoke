@@ -9,5 +9,6 @@ mod player_config;
 mod quiet_mic_watch;
 
 pub use dj_mic_config::DjMicConfig;
+pub(crate) use player_config::clean_name;
 pub use player_config::{MicBinding, MicChannelSide, PlayerConfig};
 pub use quiet_mic_watch::{QuietMicHint, QuietMicWatch};

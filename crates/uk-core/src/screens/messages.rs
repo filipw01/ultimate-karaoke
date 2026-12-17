@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use super::qr_modules;
 use crate::game::{Difficulty, LyricsHiding};
+use crate::history::ScoreTrend;
 use crate::playback::PlaybackState;
 use crate::players::PlayerConfig;
 use crate::songs::NoteTrack;
@@ -73,13 +74,15 @@ pub struct ScreenSettings {
 pub struct SongbookCode {
     /// [`qr_modules`].
     pub qr: Vec<Vec<bool>>,
+    /// The same address, under the code when it fills the screen.
+    pub url: String,
     /// What guests must type, if anything.
     pub pin: Option<String>,
 }
 
 impl SongbookCode {
     pub fn new(guest_url: &str, pin: Option<String>) -> Option<Self> {
-        Some(Self { qr: qr_modules(guest_url)?, pin })
+        Some(Self { qr: qr_modules(guest_url)?, url: guest_url.to_owned(), pin })
     }
 }
 
@@ -93,6 +96,8 @@ pub struct DisplayMessage {
     pub songbook: Option<SongbookCode>,
     /// "Double-click or F: fullscreen" on the start view.
     pub window_hint: bool,
+    /// The songbook's code fills the screen, over everything.
+    pub code_full_screen: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -206,9 +211,11 @@ pub struct ScoreMessage {
     /// The DJ jumped over notes of somebody: they do not count.
     pub skipped_notes: bool,
     pub speed: f64,
+    /// [`Performance::counts_as_play`](crate::history::Performance::counts_as_play).
+    pub counts_as_play: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScoreRow {
     #[serde(flatten)]
@@ -220,6 +227,8 @@ pub struct ScoreRow {
     pub possible_score: i32,
     /// [`podium::places`](crate::game::podium::places).
     pub place: usize,
+    /// `None` until the song is recorded: then the message comes again with it.
+    pub trend: Option<ScoreTrend>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

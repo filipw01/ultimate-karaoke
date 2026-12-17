@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 
+use chrono::{DateTime, Utc};
+
 use super::{ScoreMessage, ScoreRow, ScreenPlayer, SungBeat};
 use crate::game::{Difficulty, GamePlayer, GameSession, NoNotes, phrase_rating, podium};
+use crate::history::Performance;
+use crate::playback::{PlaybackState, sung_through};
 use crate::songs::Song;
-use crate::timing::SongTimeline;
+use crate::timing::{SongTimeline, beat_math};
 
 /// Songs play to `#END` or the end of the media; this only applies when neither is known.
 const TAIL_WITHOUT_KNOWN_END_SEC: f64 = 4.0;
@@ -45,7 +49,16 @@ pub(super) struct Round {
     pub timeline: SongTimeline,
     /// The end was reached: nothing is judged any more.
     pub over: bool,
+    end: Option<End>,
     sung: Vec<Sung>,
+}
+
+/// How the song stopped.
+#[derive(Debug, Clone, Copy)]
+struct End {
+    /// What the audience heard then.
+    position_sec: f64,
+    sung_through: bool,
 }
 
 /// What one singer has sung. Last tick per beat wins.
@@ -74,7 +87,7 @@ impl Round {
         let session = GameSession::new(song.clone(), &players)?;
         let timeline = SongTimeline::new(song, session.last_beat(), TAIL_WITHOUT_KNOWN_END_SEC, media_length_sec);
         let sung = singers.iter().map(|_| Sung::default()).collect();
-        Ok(Self { session, singers, timeline, over: false, sung })
+        Ok(Self { session, singers, timeline, over: false, end: None, sung })
     }
 
     /// Judges what is sung at `position_sec` and rates every phrase a singer's beat has passed.
@@ -121,6 +134,27 @@ impl Round {
         self.sung.iter_mut().for_each(|s| s.untold.clear());
     }
 
+    /// The song stops now, in the state `before`. `media_ended`: by itself.
+    pub fn end(&mut self, before: PlaybackState, media_ended: bool, position_sec: f64) {
+        let (session, song) = (&self.session, self.session.song());
+        let last_note_end_sec = beat_math::seconds_at(f64::from(session.last_beat()), song.bpm, song.gap_ms);
+        let reached_end = media_ended || self.over;
+        let sung_through = sung_through(before, reached_end, position_sec, last_note_end_sec, session.skipped_notes());
+        self.end = Some(End { position_sec, sung_through });
+    }
+
+    /// `None` before the song has stopped.
+    pub fn performance(
+        &self,
+        started_at_utc: DateTime<Utc>,
+        session_id: Option<i64>,
+        name_of: impl Fn(i32) -> Option<String>,
+    ) -> Option<Performance> {
+        let End { position_sec, sung_through } = self.end?;
+        let (game, timeline) = (&self.session, &self.timeline);
+        Some(Performance::of(game, timeline, position_sec, sung_through, started_at_utc, session_id, name_of))
+    }
+
     /// The result when the song stops now.
     pub fn score(&self, at_core_sec: f64, position_sec: f64, clock_sec: f64) -> ScoreMessage {
         let standings = self.session.standings();
@@ -137,6 +171,7 @@ impl Round {
             score,
             possible_score: possible(singer.player.player_id),
             place,
+            trend: None,
         });
         ScoreMessage {
             at_core_sec,
@@ -144,6 +179,7 @@ impl Round {
             stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),
             skipped_notes: self.session.has_skipped_notes(),
             speed: self.session.speed,
+            counts_as_play: self.performance(DateTime::UNIX_EPOCH, None, |_| None).is_some_and(|p| p.counts_as_play()),
         }
     }
 }

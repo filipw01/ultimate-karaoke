@@ -15,6 +15,50 @@ mod game {
     mod podium_tests;
     mod timing_and_pitch_tests;
 }
+mod history {
+    use chrono::{DateTime, Utc};
+    use uk_core::game::Difficulty;
+    use uk_core::history::{Performance, SingerResult};
+
+    mod performance_tests;
+    mod performance_tracker_tests;
+    mod play_counts_tests;
+    mod score_lines_tests;
+    mod score_trend_tests;
+    mod session_summary_tests;
+
+    /// As a version recorded it that did not keep who sang.
+    fn singer(player_id: i32, name: Option<&str>, score: i32, possible_score: i32) -> SingerResult {
+        SingerResult {
+            player_id,
+            name: name.map(str::to_owned),
+            voice: 0,
+            score,
+            max_score: 10000,
+            possible_score,
+            difficulty: None,
+            sang: None,
+        }
+    }
+
+    /// Nobody sang it, and it was stopped.
+    fn performance(title: &str, started_at_utc: DateTime<Utc>, sung_sec: f64, length_sec: f64) -> Performance {
+        Performance {
+            id: 0,
+            song_id: format!("s::{title}"),
+            artist: "a".into(),
+            title: title.into(),
+            started_at_utc,
+            sung_sec,
+            length_sec,
+            finished: false,
+            difficulty: Some(Difficulty::Easy),
+            speed: 1.0,
+            session_id: None,
+            singers: Vec::new(),
+        }
+    }
+}
 mod localization {
     mod text_table_tests;
 }
@@ -46,6 +90,7 @@ mod screens {
 }
 mod songbook {
     mod guest_requests_tests;
+    mod rating_rounds_tests;
     mod songbook_address_tests;
     mod songbook_catalog_tests;
 }
@@ -59,6 +104,7 @@ mod songs {
     mod song_marks_tests;
     mod song_picture_tests;
     mod song_query_tests;
+    mod song_ratings_tests;
     mod song_search_tests;
     mod song_validator_tests;
     mod source_availability_tests;

@@ -5,8 +5,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::value_list::{self, GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS};
-use super::{Song, SongSearch};
+use super::{RatingSummaries, RatingSummary, Song, SongSearch};
 use crate::casing::cmp_ignore_case;
+use crate::history::PlayCounts;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SongSort {
@@ -23,6 +24,20 @@ pub enum SongSort {
     Creator,
     Bpm,
     Tags,
+    /// By [`SongQuery::play_counts`]; songs never played count as 0.
+    Plays,
+    /// By how many phones rated the song ([`SongQuery::ratings`]). Not `Rating`, which is USDB's.
+    Ratings,
+    /// By the guests' average "how did you like it?".
+    Liked,
+    /// By the guests' average "how well did lyrics and notes match the music?".
+    Accuracy,
+}
+
+impl SongSort {
+    fn is_by_guests(self) -> bool {
+        matches!(self, Self::Ratings | Self::Liked | Self::Accuracy)
+    }
 }
 
 /// A set of song ids ([`Song::id`]), shared without copying.
@@ -72,6 +87,12 @@ pub struct SongQuery {
     /// Songs left out everywhere, filters and counts included (broken or blacklisted songs while they are not shown).
     #[serde(skip)]
     pub hidden: SongIds,
+    /// What [`SongSort::Plays`] orders by: [`play_counts`](crate::history::play_counts).
+    #[serde(skip)]
+    pub play_counts: PlayCounts,
+    /// For the sorts by guests' ratings: [`SongRatings::summaries`](super::SongRatings::summaries).
+    #[serde(skip)]
+    pub ratings: RatingSummaries,
 }
 
 impl SongQuery {
@@ -159,14 +180,37 @@ impl SongQuery {
             SongSort::Creator => self.sort_by_key(songs, |a, b| cmp_optional(&a.creator, &b.creator)),
             SongSort::Bpm => self.sort_by_key(songs, |a, b| a.bpm.total_cmp(&b.bpm)),
             SongSort::Tags => self.sort_by_key(songs, |a, b| cmp_optional(&a.tags, &b.tags)),
+            SongSort::Plays => {
+                let plays = |s: &Song| self.play_counts.get(&s.id).copied().unwrap_or(0);
+                self.sort_by_key(songs, |a, b| plays(a).cmp(&plays(b)));
+            }
+            SongSort::Ratings => self.sort_by_rating(songs, |r| Some(r.count as f64)),
+            SongSort::Liked => self.sort_by_rating(songs, |r| r.liked),
+            SongSort::Accuracy => self.sort_by_rating(songs, |r| r.accuracy),
         }
+    }
+
+    /// Songs without a value come last in both directions: lowest first is for finding the bad songs, not the thousands
+    /// nobody rated. Equal values: more ratings first (the surer average).
+    fn sort_by_rating(&self, songs: &mut [&Song], value: impl Fn(&RatingSummary) -> Option<f64>) {
+        let rating_of = |s: &Song| self.ratings.get(&s.id);
+        songs.sort_by(|a, b| {
+            let (of_a, of_b) = (rating_of(a), rating_of(b));
+            let by_value = match (of_a.and_then(&value), of_b.and_then(&value)) {
+                (Some(a), Some(b)) if self.descending => b.total_cmp(&a),
+                (Some(a), Some(b)) => a.total_cmp(&b),
+                (a, b) => a.is_none().cmp(&b.is_none()),
+            };
+            let count = |r: Option<&RatingSummary>| r.map_or(0, |r| r.count);
+            by_value.then_with(|| count(of_b).cmp(&count(of_a))).then_with(|| cmp_names(a, b))
+        });
     }
 
     /// By `key`, then artist, then title. Only the key follows `descending`.
     fn sort_by_key(&self, songs: &mut [&Song], key: impl Fn(&Song, &Song) -> Ordering) {
         songs.sort_by(|a, b| {
             let by_key = if self.descending { key(b, a) } else { key(a, b) };
-            by_key.then_with(|| cmp_ignore_case(&a.artist, &b.artist)).then_with(|| cmp_ignore_case(&a.title, &b.title))
+            by_key.then_with(|| cmp_names(a, b))
         });
     }
 }
@@ -180,13 +224,16 @@ pub struct SongOrder {
     descending: bool,
     /// The sources' names, when the order follows them.
     source_labels: BTreeMap<String, String>,
+    /// The numbers, when the order follows them.
+    play_counts: PlayCounts,
+    ratings: RatingSummaries,
     /// Positions in `songs`.
     order: Vec<usize>,
 }
 
 impl SongOrder {
-    /// The songs to list, in order. Sorts only when there are other songs, another sort, or other names of sources while
-    /// sorting by them.
+    /// The songs to list, in order. Sorts only when there are other songs, another sort, or other names of sources, play
+    /// counts or ratings while sorting by them.
     pub fn apply<'a>(
         &mut self,
         query: &SongQuery,
@@ -194,15 +241,19 @@ impl SongOrder {
         source_label: impl Fn(&str) -> String,
     ) -> Vec<&'a Song> {
         let source_labels = if query.sort_by == SongSort::Source { labels(songs, source_label) } else { BTreeMap::new() };
+        let play_counts = if query.sort_by == SongSort::Plays { query.play_counts.clone() } else { PlayCounts::default() };
+        let ratings = if query.sort_by.is_by_guests() { query.ratings.clone() } else { RatingSummaries::default() };
         let is_sorted = Arc::ptr_eq(songs, &self.songs)
             && (query.sort_by, query.descending) == (self.sort_by, self.descending)
-            && source_labels == self.source_labels;
+            && source_labels == self.source_labels
+            && (Arc::ptr_eq(&play_counts, &self.play_counts) || play_counts == self.play_counts)
+            && (Arc::ptr_eq(&ratings, &self.ratings) || ratings == self.ratings);
         if !is_sorted {
             let mut sorted: Vec<&Song> = songs.iter().collect();
             query.sort(&mut sorted, |id| source_labels.get(id).cloned().unwrap_or_default());
             let order = sorted.into_iter().filter_map(|song| songs.element_offset(song)).collect();
             let SongQuery { sort_by, descending, .. } = *query;
-            *self = Self { songs: songs.clone(), sort_by, descending, source_labels, order };
+            *self = Self { songs: songs.clone(), sort_by, descending, source_labels, play_counts, ratings, order };
         }
 
         // Searched in the order of the library: hopping through the memory in the order of the list takes twice as long.
@@ -224,6 +275,10 @@ fn labels(songs: &[Song], source_label: impl Fn(&str) -> String) -> BTreeMap<Str
 
 fn matches_entry(chosen: &Option<String>, list: &Option<String>, separators: &[char]) -> bool {
     chosen.as_ref().is_none_or(|c| value_list::contains(list.as_deref(), c, separators))
+}
+
+fn cmp_names(a: &Song, b: &Song) -> Ordering {
+    cmp_ignore_case(&a.artist, &b.artist).then_with(|| cmp_ignore_case(&a.title, &b.title))
 }
 
 fn cmp_optional(a: &Option<String>, b: &Option<String>) -> Ordering {

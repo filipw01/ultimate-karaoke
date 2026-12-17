@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 use uk_core::game::{Difficulty, LyricsHiding};
+use uk_core::history::ScoreTrend;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::screens::*;
@@ -33,8 +34,13 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
             GameMessage::Display(DisplayMessage {
                 number: 2,
                 players: vec![anna()],
-                songbook: Some(SongbookCode { qr: vec![vec![true, false]], pin: Some("1234".into()) }),
+                songbook: Some(SongbookCode {
+                    qr: vec![vec![true, false]],
+                    url: "http://192.168.1.2:5055".into(),
+                    pin: Some("1234".into()),
+                }),
                 window_hint: true,
+                code_full_screen: false,
             }),
         ),
         (
@@ -81,10 +87,12 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                     score: 5000,
                     possible_score: 6000,
                     place: 1,
+                    trend: Some(ScoreTrend { shares: vec![0.4, 0.6], ends_with_this_song: true }),
                 }],
                 stopped_at_sec: None,
                 skipped_notes: false,
                 speed: 1.0,
+                counts_as_play: true,
             }),
         ),
         (
@@ -125,6 +133,8 @@ fn every_message_has_the_fields_the_view_knows() {
     assert_eq!(members("ScreenPlayer"), keys(&json(1)["players"][0]));
     assert_eq!(members("LaneInfo"), keys(&json(2)["lanes"][0]));
     assert_eq!(members("ScoreRow"), keys(&json(7)["rows"][0]));
+    assert_eq!(members("ScoreTrend"), keys(&json(7)["rows"][0]["trend"]));
+    assert_eq!(members("SongbookCode"), keys(&json(1)["songbook"]));
 }
 
 #[test]

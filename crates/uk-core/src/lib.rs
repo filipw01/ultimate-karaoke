@@ -7,6 +7,7 @@ mod casing;
 
 pub mod displays;
 pub mod game;
+pub mod history;
 pub mod localization;
 pub mod playback;
 pub mod players;

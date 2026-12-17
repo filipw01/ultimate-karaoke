@@ -1,6 +1,7 @@
 //! Which Game Player transport action is allowed in which state. Four buttons: Home (beamers to the start view, song
 //! stays loaded), Get ready, Play/Pause, Stop (score screen).
 
+use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 
 use super::PlaybackState;
@@ -103,4 +104,26 @@ pub fn sung_through(
     skipped_notes: bool,
 ) -> bool {
     before.can_skip() && (reached_end || position_sec >= last_note_end_sec) && !skipped_notes
+}
+
+/// In single-screen mode no display window says that a party is on, and a phone's taps are no use of the computer: it counts
+/// as on for this long after the app's start, a song loaded, queued or ended, or a phone's request or DJ action. A song
+/// merely left loaded does not prolong it.
+pub const PARTY_PAUSE: TimeDelta = TimeDelta::minutes(30);
+
+/// The computer must not dim, blank, lock or sleep: while a song runs, and while the singers have a screen — a display window
+/// open (between songs too: a party's screens must not go dark while the next song is picked) or, in single-screen mode, the
+/// game over the DJ window. In single-screen mode also between the songs, until the party pauses for [`PARTY_PAUSE`].
+/// Otherwise it dims and sleeps as usual.
+///
+/// - `singers_screen_shown`: a display window is open, or the single-screen game layer is up.
+/// - `single_screen`: the DJ window is the party's only screen.
+/// - `since_activity`: time since the party last did something.
+pub fn keep_screens_awake(
+    state: PlaybackState,
+    singers_screen_shown: bool,
+    single_screen: bool,
+    since_activity: TimeDelta,
+) -> bool {
+    singers_screen_shown || state.can_stop() || (single_screen && since_activity < PARTY_PAUSE)
 }

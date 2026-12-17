@@ -1,9 +1,12 @@
 //! Not from C#: Ultrastar DJ has this in `PlaybackService`, `BeamerViewModel` and `GameScene` of its app, without tests.
 //! The expectations are what those classes do, and the contract in `packages/README.md`.
 
+use chrono::DateTime;
+
 use crate::assert_close;
 use uk_core::displays::DisplayId::{self, Beamer1, Beamer2};
 use uk_core::game::{Difficulty, LyricsHiding, NoNotes, duet_voices::BOTH_VOICES};
+use uk_core::history::{Performance, ScoreTrend};
 use uk_core::playback::PlaybackState;
 use uk_core::screens::*;
 use uk_core::songs::{LyricLine, Note, NoteTrack, NoteType, Song};
@@ -634,6 +637,127 @@ fn unloading_empties_the_screens() {
     assert_eq!((PlaybackState::Idle, false), (stage.state, stage.has_video));
     party.screens.open_display(Beamer2, Vec::new());
     assert_eq!(vec!["settings", "display", "lyrics", "stage"], kinds(&party.told(Beamer2)));
+}
+
+// ── The songbook's code on the whole screen ─────────────────────────────
+
+fn code() -> Option<SongbookCode> {
+    SongbookCode::new("http://192.168.1.2:5055/", None)
+}
+
+/// The code fills display 1.
+fn with_code(mut party: Party) -> Party {
+    party.screens.set_songbook(code());
+    party.screens.set_code_full_screen(true);
+    let display = only!(party.told(Beamer1), Display).pop().unwrap();
+    assert!(display.code_full_screen);
+    assert_eq!("http://192.168.1.2:5055/", display.songbook.unwrap().url);
+    party
+}
+
+#[test]
+fn the_code_goes_from_the_whole_screen_before_the_singing_starts() {
+    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
+
+    assert!(party.screens.get_ready());
+    assert!(party.screens.code_full_screen());
+    assert!(party.screens.play(party.core_sec));
+
+    assert!(!party.screens.code_full_screen());
+    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
+}
+
+#[test]
+fn the_code_goes_with_the_songbook_and_with_the_last_display() {
+    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
+    party.screens.set_songbook(None);
+    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
+    party.screens.set_code_full_screen(true);
+    assert!(!party.screens.code_full_screen(), "there is none");
+
+    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
+    party.screens.open_display(Beamer2, Vec::new());
+    party.screens.close_display(Beamer1);
+    assert!(party.screens.code_full_screen());
+    party.screens.close_display(Beamer2);
+    assert!(!party.screens.code_full_screen());
+}
+
+#[test]
+fn with_one_screen_the_code_is_for_the_djs_window() {
+    let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
+
+    party.screens.set_single_screen(true);
+
+    assert!(party.screens.code_full_screen());
+    assert!(!only!(party.told(Beamer1), Display)[0].code_full_screen);
+}
+
+// ── What is recorded, and the graphs ────────────────────────────────────
+
+/// Player 1 sings from the start to `until_sec`, then the song stops.
+fn stopped_at(until_sec: f64, media_ended: bool) -> Party {
+    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+    party.sung[0] = C4;
+    party.sing_until(until_sec);
+    party.told(Beamer1);
+    let reading = party.reading();
+    assert!(if media_ended { party.screens.media_ended(reading) } else { party.screens.stop(reading) });
+    party
+}
+
+fn performance(party: &Party) -> Option<Performance> {
+    party.screens.performance(DateTime::UNIX_EPOCH, Some(7), |id| Some(format!("Singer {id}")))
+}
+
+#[test]
+fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
+    let mut party = stopped_at(3.5, false);
+
+    let sung = performance(&party).unwrap();
+    let score = only!(party.told(Beamer1), Score).remove(0);
+
+    assert_eq!(("s", Some(7), false), (sung.song_id.as_str(), sung.session_id, sung.finished));
+    assert_eq!((Some("Singer 1"), Some(Difficulty::Medium)), (sung.singers[0].name.as_deref(), sung.difficulty));
+    let row = &score.rows[0];
+    assert_eq!((row.score, row.possible_score), (sung.singers[0].score, sung.singers[0].possible_score));
+    assert_close(party.clock_sec, sung.sung_sec, 9);
+    assert!(!score.counts_as_play && !sung.counts_as_play(), "3.5 of 8 s");
+    assert!(only!(stopped_at(4.5, false).told(Beamer1), Score)[0].counts_as_play);
+
+    assert!(party.screens.home());
+    assert_eq!(None, performance(&party));
+}
+
+#[test]
+fn sung_through_is_a_stop_after_the_last_note_or_an_end_by_itself() {
+    // The last note ends at 6 s, the song at 8 s.
+    for (until_sec, media_ended, finished) in [(5.5, false, false), (6.1, false, true), (8.0, false, true), (3.0, true, true)] {
+        let party = stopped_at(until_sec, media_ended);
+        assert_eq!(finished, performance(&party).unwrap().finished, "{until_sec} {media_ended}");
+    }
+}
+
+#[test]
+fn the_graphs_come_with_the_same_scores_once_more() {
+    let mut party = stopped_at(4.5, false);
+    party.screens.open_display(Beamer2, vec![player(1)]);
+    let first = only!(party.told(Beamer1), Score).remove(0);
+    assert_eq!(None, first.rows[0].trend);
+    let trend = ScoreTrend { shares: vec![0.5, 1.0], ends_with_this_song: true };
+
+    party.screens.set_trends(&[(2, trend.clone()), (1, trend.clone())]);
+
+    let messages = party.screens.take_messages();
+    assert_eq!(1, messages.len(), "the display that opened on the score screen shows none");
+    let mut expected = first;
+    expected.rows[0].trend = Some(trend.clone());
+    assert_eq!((Beamer1, GameMessage::Score(expected)), messages[0]);
+
+    party.begin();
+    party.told(Beamer1);
+    party.screens.set_trends(&[(1, trend)]);
+    assert!(party.told(Beamer1).is_empty(), "too late");
 }
 
 // ── Speed, the party rules and skipping ahead ─────────────────────────────────────────────────────

@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+
 use super::round::Round;
 use super::{
     DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, PhraseMessage, RoundSinger, ScoreMessage, ScreenPlayer,
@@ -5,6 +7,7 @@ use super::{
 };
 use crate::displays::DisplayId;
 use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
+use crate::history::{Performance, ScoreTrend};
 use crate::playback::{PlaybackEvent, PlaybackState, skip_target};
 use crate::songs::Song;
 use crate::timing::{SongTimeline, latency_model, speed_round};
@@ -64,6 +67,7 @@ pub struct GameScreens {
     single_screen: bool,
     settings: ScreenSettings,
     songbook: Option<SongbookCode>,
+    code_full_screen: bool,
     sync_test: Option<SyncTest>,
     has_video: bool,
     lyrics_hiding: LyricsHiding,
@@ -75,6 +79,8 @@ pub struct GameScreens {
     singers: Vec<RoundSinger>,
     countdown: Option<Countdown>,
     round: Option<Round>,
+    /// What the score screen shows.
+    score: Option<ScoreMessage>,
     /// The last one, for displays that open between two passes.
     reading: ClockReading,
     last_tick_core_sec: Option<f64>,
@@ -199,6 +205,10 @@ impl GameScreens {
     pub fn close_display(&mut self, id: DisplayId) {
         self.screens.retain(|s| s.id != id);
         self.messages.retain(|(to, _)| *to != id);
+        // Not moved to the DJ's window: the DJ closed the screen it was meant for.
+        if self.screens.is_empty() {
+            self.code_full_screen = false;
+        }
     }
 
     /// The display's players, their names or microphones changed. A song that runs keeps its lanes.
@@ -218,9 +228,24 @@ impl GameScreens {
     /// `None`: the songbook is off.
     pub fn set_songbook(&mut self, songbook: Option<SongbookCode>) {
         if self.songbook != songbook {
+            self.code_full_screen &= songbook.is_some();
             self.songbook = songbook;
             self.send(|me, screen| Some(me.display_message(screen)));
         }
+    }
+
+    /// The songbook's code fills the displays, for guests who stand far away. Until it is switched off, the next countdown
+    /// begins (never over the lyrics), the songbook goes off or the last display closes. In single-screen mode, and without
+    /// a display, it is for the DJ's window to show.
+    pub fn set_code_full_screen(&mut self, full_screen: bool) {
+        let full_screen = full_screen && self.songbook.is_some();
+        if std::mem::replace(&mut self.code_full_screen, full_screen) != full_screen {
+            self.send(|me, screen| Some(me.display_message(screen)));
+        }
+    }
+
+    pub fn code_full_screen(&self) -> bool {
+        self.code_full_screen
     }
 
     pub fn set_settings(&mut self, settings: ScreenSettings) {
@@ -369,21 +394,59 @@ impl GameScreens {
         skip_target(reading.clock_sec, to_sec, self.in_song()?.timeline.end_sec)
     }
 
-    /// The DJ's Stop, or the end of the song: the scores.
+    /// The DJ's Stop, a fault, or what [`NextStep::StopSong`] asks for: the scores.
     pub fn stop(&mut self, reading: ClockReading) -> bool {
-        let position_sec = self.position_sec(reading);
+        self.end(reading, false)
+    }
+
+    /// The same when the media has ended by itself, perhaps before the notes did: the song was sung through.
+    pub fn media_ended(&mut self, reading: ClockReading) -> bool {
+        self.end(reading, true)
+    }
+
+    fn end(&mut self, reading: ClockReading, media_ended: bool) -> bool {
+        let (before, position_sec) = (self.state, self.position_sec(reading));
         self.go(PlaybackEvent::Stop) && {
+            if let Some(round) = &mut self.round {
+                round.end(before, media_ended, position_sec);
+            }
+
             let nobody = ScoreMessage {
                 at_core_sec: reading.at_core_sec,
                 rows: Vec::new(),
                 stopped_at_sec: None,
                 skipped_notes: false,
                 speed: self.speed.0,
+                counts_as_play: false,
             };
             let score = self.round.as_ref().map_or(nobody, |r| r.score(reading.at_core_sec, position_sec, reading.clock_sec));
             self.send(|_, _| Some(GameMessage::Score(score.clone())));
+            self.score = Some(score);
             self.send_stage()
         }
+    }
+
+    /// The song on the score screen, to be recorded. Call it when [`PerformanceTracker`] says so.
+    /// `name_of`: a player's singer name.
+    ///
+    /// [`PerformanceTracker`]: crate::history::PerformanceTracker
+    pub fn performance(
+        &self,
+        started_at_utc: DateTime<Utc>,
+        session_id: Option<i64>,
+        name_of: impl Fn(i32) -> Option<String>,
+    ) -> Option<Performance> {
+        self.round.as_ref().filter(|_| self.state == PlaybackState::Score)?.performance(started_at_utc, session_id, name_of)
+    }
+
+    /// The singers' graphs, by player id: the scores are sent again with them. Only on the score screen.
+    pub fn set_trends(&mut self, trends: &[(i32, ScoreTrend)]) {
+        let Some(score) = &mut self.score else { return };
+        for row in &mut score.rows {
+            row.trend = trends.iter().find(|(id, _)| *id == row.player.player_id).map(|(_, trend)| trend.clone());
+        }
+
+        self.send(|me, screen| me.score.clone().filter(|_| !screen.sits_out).map(GameMessage::Score));
     }
 
     /// A party rule: kept from song to song.
@@ -522,10 +585,15 @@ impl GameScreens {
         self.state = next;
         if next != PlaybackState::Score {
             self.screens.iter_mut().for_each(|s| s.sits_out = false);
+            self.score = None;
         }
 
         if next != PlaybackState::Countdown {
             self.countdown = None;
+        }
+
+        if matches!(next, PlaybackState::Countdown | PlaybackState::Playing) {
+            self.set_code_full_screen(false);
         }
 
         // After a pause the next pass counts again.
@@ -602,6 +670,7 @@ impl GameScreens {
             players: screen.players.clone(),
             songbook: self.songbook.clone(),
             window_hint: !self.single_screen,
+            code_full_screen: self.code_full_screen && !self.single_screen,
         })
     }
 

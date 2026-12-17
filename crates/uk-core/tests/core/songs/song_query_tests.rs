@@ -1,8 +1,9 @@
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::set;
-use uk_core::songs::{Song, SongOrder, SongQuery, SongSort};
+use uk_core::songs::{RatingSummaries, RatingSummary, Song, SongOrder, SongQuery, SongSort};
 
 fn label(source_id: &str) -> String {
     match source_id {
@@ -205,6 +206,47 @@ fn apply_tag_matches_one_entry_ignoring_case() {
 }
 
 // Not from C#: `SongOrder` keeps the order between queries.
+
+/// Beautiful Day and Roxanne both liked 4.5 (by 4 and 2 phones), Lovefool 2 without an accuracy answer; nobody rated
+/// 99 Luftballons.
+fn rated() -> RatingSummaries {
+    let of = |count, liked, accuracy| RatingSummary { count, liked: Some(liked), accuracy };
+    Arc::new(HashMap::from([
+        ("a::Roxanne".to_owned(), of(2, 4.5, Some(3.0))),
+        ("b::Lovefool".to_owned(), of(1, 2.0, None)),
+        ("usdb::Beautiful Day".to_owned(), of(4, 4.5, Some(1.5))),
+    ]))
+}
+
+fn by_rating(sort_by: SongSort, descending: bool) -> Vec<String> {
+    let query = SongQuery { ratings: rated(), sort_by, descending, ..query() };
+    let sorted = titles(query.clone());
+    let songs = Arc::new(songs().to_vec());
+    let kept = SongOrder::default().apply(&query, &songs, label).into_iter().map(|s| s.title.clone()).collect::<Vec<_>>();
+    assert_eq!(sorted, kept);
+    sorted
+}
+
+#[test]
+fn apply_sort_by_liked_lowest_first_equal_by_more_ratings_unrated_last() {
+    assert_eq!(vec!["Lovefool", "Beautiful Day", "Roxanne", "99 Luftballons"], by_rating(SongSort::Liked, false));
+}
+
+#[test]
+fn apply_sort_by_liked_descending_best_first_unrated_still_last() {
+    // Unrated songs never come first: thousands of them would hide the rated ones in both directions.
+    assert_eq!(vec!["Beautiful Day", "Roxanne", "Lovefool", "99 Luftballons"], by_rating(SongSort::Liked, true));
+}
+
+#[test]
+fn apply_sort_by_accuracy_songs_without_an_accuracy_answer_last() {
+    assert_eq!(vec!["Beautiful Day", "Roxanne", "Lovefool", "99 Luftballons"], by_rating(SongSort::Accuracy, false));
+}
+
+#[test]
+fn apply_sort_by_ratings_descending_most_rated_first() {
+    assert_eq!(vec!["Beautiful Day", "Roxanne", "Lovefool", "99 Luftballons"], by_rating(SongSort::Ratings, true));
+}
 
 /// Songs with many equal values, so that every tie break is needed.
 fn many_songs() -> Arc<Vec<Song>> {

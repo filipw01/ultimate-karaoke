@@ -91,6 +91,11 @@ impl GameSession {
         self.player(player_id).map(|(player, _)| player.difficulty)
     }
 
+    /// The voice a player sings: [`GamePlayer::track_index`].
+    pub fn voice_of(&self, player_id: i32) -> Option<i32> {
+        self.player(player_id).map(|(player, _)| player.track_index)
+    }
+
     pub fn player_ids(&self) -> impl Iterator<Item = i32> {
         self.players.iter().map(|(p, _)| p.player_id)
     }

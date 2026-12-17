@@ -1,5 +1,6 @@
+use chrono::TimeDelta;
 use uk_core::playback::PlaybackState::{self, *};
-use uk_core::playback::{PlayButton, skip_target, sung_through};
+use uk_core::playback::{PARTY_PAUSE, PlayButton, keep_screens_awake, skip_target, sung_through};
 
 #[track_caller]
 fn assert_rule(rule: impl Fn(PlaybackState) -> bool, rows: &[(PlaybackState, bool)]) {
@@ -181,4 +182,28 @@ fn sung_through_to_the_end_of_the_media_or_the_last_note() {
 #[test]
 fn sung_through_not_when_the_dj_jumped_over_notes() {
     assert!(!sung_through(Playing, true, 200.0, 180.0, true));
+}
+
+#[test]
+fn keep_screens_awake_song_running_even_without_a_screen_however_long() {
+    for state in [Countdown, Playing, Paused] {
+        assert!(keep_screens_awake(state, false, false, TimeDelta::hours(5)), "{state:?}");
+    }
+}
+
+#[test]
+fn keep_screens_awake_between_songs_while_the_singers_have_a_screen() {
+    for state in [Idle, Loaded, Preview, Score] {
+        assert!(keep_screens_awake(state, true, false, TimeDelta::hours(5)), "{state:?}");
+        assert!(!keep_screens_awake(state, false, false, TimeDelta::zero()), "{state:?}");
+    }
+}
+
+#[test]
+fn keep_screens_awake_single_screen_between_songs_until_the_party_pauses() {
+    for state in [Idle, Loaded, Score] {
+        assert!(keep_screens_awake(state, false, true, TimeDelta::zero()), "{state:?}");
+        assert!(keep_screens_awake(state, false, true, PARTY_PAUSE - TimeDelta::seconds(1)), "{state:?}");
+        assert!(!keep_screens_awake(state, false, true, PARTY_PAUSE), "{state:?}");
+    }
 }
