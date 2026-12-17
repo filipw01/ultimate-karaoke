@@ -1,3 +1,5 @@
+import type { EngineDownload } from './types.ts';
+
 /** Where the client writes what it does: `console`, or the app's own log. */
 export interface EngineLog {
   log(...data: unknown[]): void;
@@ -19,11 +21,14 @@ export class EngineError extends Error {
   readonly status: number;
   /** The engine's explanation, fit to show. */
   readonly detail: string;
+  /** An engine that asks first needs these for it. Once they are there (`streamDownload`), the same request works. */
+  readonly downloads: readonly EngineDownload[];
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, downloads: readonly EngineDownload[] = []) {
     super(`API error ${status}: ${detail}`);
     this.status = status;
     this.detail = detail;
+    this.downloads = downloads;
   }
 }
 
@@ -56,9 +61,9 @@ export function createRequest(baseUrl: string, log: EngineLog | null): Request {
     const response = await fetch(url, options);
 
     if (!response.ok) {
-      const detail = await errorDetail(response);
+      const { detail, downloads } = await explain(response);
       if (!silent) log?.error(`[API] ❌ ${method} ${url} → ${response.status}: ${detail}`);
-      throw new EngineError(response.status, detail);
+      throw new EngineError(response.status, detail, downloads);
     }
 
     const data = await response.json() as T;
@@ -67,13 +72,16 @@ export function createRequest(baseUrl: string, log: EngineLog | null): Request {
   };
 }
 
-/** The engine's `detail` (its own errors also have a `message`), else the status text. */
-async function errorDetail(response: Response): Promise<string> {
+/** The engine's `detail` (its own errors also have a `message`), else the status text; and what it has to download first. */
+async function explain(response: Response): Promise<{ detail: string; downloads?: EngineDownload[] }> {
   try {
-    const { detail, message } = await response.json() as { detail?: string | InvalidField[]; message?: string };
-    return (Array.isArray(detail) ? detail.map(invalidField).join('; ') : detail) || message || response.statusText;
+    const { detail, message, downloads } = await response.json() as { detail?: string | InvalidField[]; message?: string; downloads?: EngineDownload[] };
+    return {
+      detail: (Array.isArray(detail) ? detail.map(invalidField).join('; ') : detail) || message || response.statusText,
+      ...(downloads && { downloads }),
+    };
   } catch {
-    return response.statusText;
+    return { detail: response.statusText };
   }
 }
 

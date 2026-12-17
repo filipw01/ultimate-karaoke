@@ -12,6 +12,10 @@ export interface ClientOptions extends EngineOptions {
 /** `pollGenerate` gives up after this many questions without an answer. */
 const MAX_LOST_POLLS = 5;
 
+/** What a stream's error event says, as the error a request with the same reason throws. */
+const streamError = (message: string, { downloads }: T.NeedsDownloads): Error =>
+  (downloads?.length ? new EngineError(409, message, downloads) : new Error(message));
+
 /** What the engine knows of a finished generation, as `pollGenerate` gives it. */
 export type GenerationDone = T.FinishedGeneration & { type: 'done' };
 
@@ -70,9 +74,18 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
 
     /** All the engine may download, or only what a song with these choices needs. Downloads nothing. */
     getDownloads: (song?: T.SongChoices) => {
-      const query = new URLSearchParams(Object.entries(song ?? {}).filter(([, value]) => value).map(([name, value]) => [name, String(value)]));
+      const query = new URLSearchParams(Object.entries(song ?? {}).filter(([name, value]) => value || (name === 'word_times' && value === false)).map(([name, value]) => [name, String(value)]));
       return request<{ downloads: T.EngineDownload[] }>('GET', `/setup/downloads${query.size ? `?${query}` : ''}`, { silent: true });
     },
+
+    /** Downloads exactly this one, after somebody said yes to it. A second stream for the same follows the first. Stopping it stops the
+     * download, except one from Hugging Face: that goes on, and a later stream follows it. */
+    streamDownload: (id: string, onEvent: (event: T.DownloadEvent) => void): StopStream =>
+      openStream<T.DownloadEvent>(`${baseUrl}/setup/downloads/${encodeURIComponent(id)}`, {
+        onEvent,
+        isLast: ({ phase }) => phase !== 'download',
+        lost: lostConnection,
+      }),
 
     // ─── Sessions ──────────────────────────────────
     listSessions: () => request<T.Ok & { sessions: T.SessionRow[] }>('GET', '/sessions'),
@@ -242,7 +255,7 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
         const stop = streamYouTubeImport(video.video_id, sessionId, (event) => {
           if (event.phase === 'done' || event.phase === 'error') {
             signal.removeEventListener('abort', cancelDownload);
-            if (event.phase === 'error') reject(new Error(event.message));
+            if (event.phase === 'error') reject(streamError(event.message, event));
             else resolve(event);
           } else {
             progress(event.message, event.percent ?? null);
@@ -301,7 +314,7 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
             end();
             resolve(event);
           } else if (event.phase === 'error') {
-            fail(new Error(event.message || 'Transcription failed'));
+            fail(streamError(event.message || 'Transcription failed', event));
           } else if (event.phase === 'cancelled') {
             abort();
           }

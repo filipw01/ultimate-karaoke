@@ -29,6 +29,8 @@ export interface Health {
   pid: number;
   data_dir: string;
   models: { pitch: string; alignment: string; demucs: boolean };
+  /** Started with `--ask-before-downloads`: it fetches nothing by itself. What needs something fails with the list of it. */
+  asks_before_downloads: boolean;
 }
 
 export type SetupStep = 'ffmpeg' | 'whisperx' | 'demucs' | 'wav2vec2' | 'aligner' | 'pitch' | 'notes';
@@ -58,6 +60,17 @@ export interface EngineDownload {
   installed: boolean;
 }
 
+/** One download somebody said yes to. "done" and "error" are the last ones. */
+export type DownloadEvent =
+  | { phase: 'download'; percent: number; /** Bytes. */ done: number; total: number }
+  | { phase: 'done'; download: EngineDownload }
+  | { phase: 'error'; message: string };
+
+/** With an engine that asks first: what has to be downloaded before this can go on. */
+export interface NeedsDownloads {
+  downloads?: EngineDownload[];
+}
+
 /** How a song is going to be made; what isn't given has its default. */
 export interface SongChoices {
   language: string;
@@ -66,6 +79,8 @@ export interface SongChoices {
   lyrics?: StepSettings['lyrics']['source'];
   model?: StepSettings['lyrics']['model'];
   align?: StepSettings['align']['engine'];
+  /** As `StepSettings.lyrics.word_times`. */
+  word_times?: boolean;
   /** It comes from a link. */
   youtube?: boolean;
 }
@@ -351,6 +366,8 @@ export interface StepSettings {
     /** For "whisper": how long a passage it hears at once, each of which becomes a line: whole seconds, 2 to 30. Without it 30, for songs in
      * two languages 8. */
     passage_seconds: number;
+    /** For "whisper": also when each word is sung (the default). Only the alignment "legacy" uses it, and it needs the language's word model. */
+    word_times: boolean;
     text: string;
     /** `text` is already split into syllables. */
     hyphenated: boolean;
@@ -388,8 +405,61 @@ export type QueueStep = {
     error: string | null;
     /** The last log lines of a failed step. */
     log?: string[];
-  };
+    /** Of "write": how sure the engine is of the chart. Not there for one that was made before it had this. */
+    quality?: Quality;
+  } & NeedsDownloads;
 }[ProcessingStep];
+
+/** A line of the draft, counted from 1 as in the chart. */
+export interface DraftLine {
+  line: number;
+  /** In the song. */
+  start_ms: number;
+  syllables: number;
+}
+
+/** What the engine knows about how sure a draft is (creator/docs/architecture/pipeline.md, "Quality notes"). `doubtsOf` says what is worth a look. */
+export interface Quality {
+  syllables: number;
+  /** With the held ones (`~`). */
+  notes: number;
+  /** Notes whose pitch came from GAME. */
+  game_notes: number;
+  /** Share of the syllables per alignment method. */
+  methods: Record<string, number>;
+  /** `lines`: all with a syllable the aligner was unsure about; `low`: how many of them; `confidence`: the lowest. */
+  low_confidence: { syllables: number; share: number; lines: (DraftLine & { low: number; confidence: number })[] };
+  /** `median` and `longest` in syllables; `long`: far longer than the rest, or than anybody sings. */
+  lines: { count: number; median: number; longest: number; long: DraftLine[] };
+  voice: {
+    sung_sec: number;
+    /** Singing that no note covers. */
+    without_note_sec: number;
+    /** Notes where nobody sings. */
+    notes_without_voice: number;
+    /** Over a second. */
+    longest_gap: { start_ms: number; end_ms: number } | null;
+  };
+  tempo: {
+    song_bpm: number;
+    chart_bpm: number;
+    chart_factor: number;
+    refined: boolean;
+    /** What each beat tracker said; null with a tempo from before the engine kept this. */
+    heard: number[] | null;
+    /** How many of them had to be, to come between 80 and 180. */
+    halved: number | null;
+    doubled: number | null;
+  };
+}
+
+/** The song asked for and the one LRCLIB's lyrics are filed under. `same_…`: but for case, accents and punctuation. */
+export interface LyricsMatch {
+  asked: { artist: string; title: string };
+  found: { artist: string; title: string; album: string; duration: number | null; id: number | null };
+  same_artist: boolean;
+  same_title: boolean;
+}
 
 /** What the engine holds in memory. */
 export interface EngineMemory {
@@ -414,7 +484,7 @@ export interface Queue {
   paused: boolean;
 }
 
-export interface QueueItem extends TagsAndDraft {
+export interface QueueItem extends TagsAndDraft, NeedsDownloads {
   id: string;
   filename: string;
   /** Unix seconds. */
@@ -437,6 +507,8 @@ export interface QueueItem extends TagsAndDraft {
   library_chart: string | null;
   /** Why the chart couldn't be written to the song's folder. The state stays "ready"; null again after a save that worked. */
   autosave_error: string | null;
+  /** null: the lyrics aren't from LRCLIB. */
+  lyrics_match: LyricsMatch | null;
 }
 
 export interface RetryRequest {
@@ -469,7 +541,7 @@ export interface ExtractedVocals extends Ok {
   vocal_url: string;
 }
 
-export interface ExtractionEvent {
+export interface ExtractionEvent extends NeedsDownloads {
   /** "downloading": the RoFormer model, the first time. "done", "error" and "cancelled" are the last ones. */
   phase: 'loading' | 'downloading' | 'separating' | 'heartbeat' | 'done' | 'error' | 'cancelled';
   message: string;
@@ -511,7 +583,7 @@ export interface YouTubeProgressEvent {
   percent?: number | null;
 }
 
-export interface YouTubeErrorEvent {
+export interface YouTubeErrorEvent extends NeedsDownloads {
   phase: 'error';
   message: string;
 }
@@ -605,7 +677,7 @@ export interface TranscriptionDone extends Transcription {
 
 export type TranscriptionEvent =
   | TranscriptionDone
-  | { phase: 'loading' | 'transcribing' | 'heartbeat' | 'error' | 'cancelled'; message: string };
+  | ({ phase: 'loading' | 'transcribing' | 'heartbeat' | 'error' | 'cancelled'; message: string } & NeedsDownloads);
 
 export interface SubmittedLyrics extends Ok {
   session_id: string;
@@ -676,7 +748,7 @@ export interface FoundLyrics {
 
 /** With `found`, the best match's fields are in the object itself. */
 export type LyricsSearch = { candidates: (FoundLyrics & { score: number; length_match: boolean | null })[]; song_duration: number | null }
-  & (({ found: true } & FoundLyrics) | { found: false });
+  & (({ found: true; match: LyricsMatch } & FoundLyrics) | { found: false; match: null });
 
 export interface HyphenatedLyrics extends Ok {
   pyphen_available: boolean;
