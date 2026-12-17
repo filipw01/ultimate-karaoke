@@ -3,6 +3,7 @@ mod editor_tests;
 mod history_tests;
 mod outputs_tests;
 mod ratings_tests;
+mod real_dj_data_tests;
 mod rehearsal_tests;
 mod room;
 mod show_tests;
