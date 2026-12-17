@@ -49,3 +49,15 @@ fn updated_copy_in_the_data_folder_comes_first_and_unknown_programs_are_not_foun
     assert_eq!(Some(expected), sidecars.cloudflared());
     assert_eq!(None, sidecars.find("no-such-program-anywhere"));
 }
+
+// Not from C#.
+#[test]
+fn the_javascript_runtime_is_the_apps_own_or_none() {
+    let dir = temp_dir();
+    let sidecars = SidecarLocator::in_folders([dir.path().into()]);
+    // Whether or not this computer has one on its PATH.
+    assert_eq!(None, sidecars.js_runtime());
+
+    let expected = write(dir.path().join(exe("qjs")), "");
+    assert_eq!(Some(expected), sidecars.js_runtime());
+}

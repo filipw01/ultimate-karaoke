@@ -43,13 +43,30 @@ impl SidecarLocator {
         self.find("cloudflared")
     }
 
-    pub fn find(&self, name: &str) -> Option<PathBuf> {
-        let file = format!("{name}{}", env::consts::EXE_SUFFIX);
-        let in_own = self.folders.iter().flat_map(|folder| [folder.join(name).join(&file), folder.join(&file)]);
-        let path = env::var_os("PATH").unwrap_or_default();
-        let on_path = env::split_paths(&path).filter(|folder| !folder.as_os_str().is_empty()).map(|folder| folder.join(&file));
-        in_own.chain(on_path).find(|candidate| candidate.is_file())
+    /// The JavaScript runtime for yt-dlp (QuickJS, `quickjs` to yt-dlp), only where the app brings it: with a runtime
+    /// yt-dlp reaches YouTube another way, so one that happens to be on this computer would make it behave differently
+    /// from the others. `None` is fine, yt-dlp works without. Open: nobody has tried a lookup with QuickJS yet.
+    pub fn js_runtime(&self) -> Option<PathBuf> {
+        self.find_own("qjs")
     }
+
+    pub fn find(&self, name: &str) -> Option<PathBuf> {
+        self.find_own(name).or_else(|| {
+            let path = env::var_os("PATH")?;
+            let folders = env::split_paths(&path).filter(|folder| !folder.as_os_str().is_empty());
+            folders.map(|folder| folder.join(file_name(name))).find(|candidate| candidate.is_file())
+        })
+    }
+
+    fn find_own(&self, name: &str) -> Option<PathBuf> {
+        let file = file_name(name);
+        let mut candidates = self.folders.iter().flat_map(|folder| [folder.join(name).join(&file), folder.join(&file)]);
+        candidates.find(|candidate| candidate.is_file())
+    }
+}
+
+fn file_name(program: &str) -> String {
+    format!("{program}{}", env::consts::EXE_SUFFIX)
 }
 
 /// .NET's name of this system ("linux-x64", "osx-arm64"), which the folders in `natives/` have.
