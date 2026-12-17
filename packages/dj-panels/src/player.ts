@@ -46,11 +46,14 @@ export function timesAt(position: StagePosition, speed: number, nowSec: number):
   return { elapsed: clockText(elapsed), remaining: clockText(inSong(endSec - clock)), fraction: length > 0 ? elapsed / length : 0 };
 }
 
+/** As `playback_rules::MIN_SKIP_SEC`: less is a slip on the progress line. */
+const MIN_SKIP_SEC = 1;
+
 /** The song's clock at a place of the progress line; null: that is behind it, or nearly where it is. */
 export function skipTarget(position: StagePosition, speed: number, nowSec: number, fraction: number): number | null {
   const { startSec, endSec } = position.timeline;
   const target = startSec + fraction * (endSec - startSec);
-  return target > clockAt(position, speed, nowSec) + 0.5 ? target : null;
+  return target - clockAt(position, speed, nowSec) >= MIN_SKIP_SEC ? target : null;
 }
 
 // ──── Singers ────

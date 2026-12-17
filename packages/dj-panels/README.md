@@ -62,6 +62,12 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
   picture has to lie over the page there, or everything behind the box has to be open.
 - **`place`** is where it was put; `moved` comes once, when it is let go.
 
+## MIX
+
+Above 100 % it makes a voice louder, up to +30 dB. `mixGain` of a player and `volume` of the DJ's microphone are one factor, 0 to
+31.6; where the knob is for it is `src/mix.ts`, as `uk_core::players::mix_scale`. `Meter.quiet` is the answer of the core's
+`QuietMicWatch`: the player's card and the Game Player then say which knob to raise.
+
 ## The Songbook panel
 
 A panel like the first three, titled `TITLES.songbook`. After every `SongbookNews::Changed` the app puts the
@@ -72,9 +78,13 @@ A panel like the first three, titled `TITLES.songbook`. After every `SongbookNew
 | `status` | `songbook().status()` as it is |
 | `urls` | `songbook().urls()` |
 | `qr` | `code()`: its `qr`. The page only draws the squares |
+| `isCodeFullScreen` | The one switch for all displays, `DisplayMessage.code_full_screen` for `@uk/game-view` |
 
 - `SongbookHost` has the functions of `uk_songbook::Songbook`, one to one. `start` need not reject when the server does not start:
   the panel shows `status.error`.
+- **The code full screen**: a click on it (`setCodeFullScreen`) shows it on every open display. Without one, and in single-screen mode,
+  the app puts `<FullScreenCode page qr url pin close />` over its whole window, the game included, while the switch is on; any key
+  or click closes it. The switch goes off before a song's countdown, with the songbook and when the last display closes.
 - Guests can open it when `qr` is there: then DJ's button in the sidebar is green (`window.songbook_active`).
 
 ## The Preview player

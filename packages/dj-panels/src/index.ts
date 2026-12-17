@@ -16,5 +16,7 @@ export { GamePlayer } from './ui/game-player.tsx';
 export type { GamePlayerProps } from './ui/game-player.tsx';
 export { PreviewPlayer } from './ui/preview-player.tsx';
 export type { PreviewPlayerProps } from './ui/preview-player.tsx';
+export { FullScreenCode } from './ui/qr-code.tsx';
+export type { FullScreenCodeProps } from './ui/qr-code.tsx';
 export { Songbook } from './ui/songbook.tsx';
 export type { SongbookProps } from './ui/songbook.tsx';

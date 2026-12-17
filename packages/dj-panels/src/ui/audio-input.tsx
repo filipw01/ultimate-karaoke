@@ -2,14 +2,16 @@ import { For, Show, createEffect, createSignal, onSettled } from 'solid-js';
 import { DIFFICULTIES, DJ } from '../audio-host.ts';
 import type { AudioInputHost, AudioView, Difficulty, DjMicView, Meter, MicOption, PlayerView } from '../audio-host.ts';
 import { MICROPHONE } from '../meter.ts';
-import { GATE, INPUT_GAIN, MIX, MicTests, NO_NOTE, djMicTip, gainText, gateText, micKey, micOf, mixLevel, msText, noteText, percentText } from '../microphone.ts';
-import type { Page } from '../texts.ts';
+import { GATE, INPUT_GAIN, MicTests, NO_NOTE, djMicTip, gainText, gateText, micKey, micOf, mixLevel, msText, noteText } from '../microphone.ts';
+import { quietText } from '../mix.ts';
+import type { Page, TextKey } from '../texts.ts';
 import { PageContext, createSetting, usePage, useRun } from './context.ts';
 import { Dropdown, IconButton, StartStop } from './controls.tsx';
 import type { Choice } from './controls.tsx';
 import { Fader } from './fader.tsx';
 import type { Hear } from './fader.tsx';
 import { Icon } from './icon.tsx';
+import { MixFader } from './mix-fader.tsx';
 
 export interface AudioInputProps {
   readonly page: Page;
@@ -81,12 +83,14 @@ function PlayerCard(props: {
   const id = () => props.player.id;
   let note!: HTMLSpanElement;
   let heard: ShowMeter = () => {};
+  const [quiet, setQuiet] = createSignal<TextKey | null>(null);
 
   /** Past the reactive state: 20 times a second. */
   const show: ShowMeter = meter => {
     const text = !meter ? '' : meter.gated ? t('audio_input.gated') : noteText(meter);
     if (note.textContent !== text) note.textContent = text;
     heard(meter);
+    setQuiet(quietText(meter?.quiet));
   };
   onSettled(() => props.shows(show));
   createEffect(() => props.player.open, isOpen => {
@@ -123,6 +127,7 @@ function PlayerCard(props: {
         setInputGain={db => props.host.setInputGain(id(), db)} setGate={db => props.host.setGate(id(), db)} setMix={gain => props.host.setMixGain(id(), gain)}
         hears={hear => (heard = hear)}
       />
+      <Show when={quiet()}>{text => <p class="ukd-missing small" role="status">{t(text())}</p>}</Show>
       <DifficultyOf value={props.player.difficulty} isLocked={props.inSong} change={next => run(() => props.host.setDifficulty(id(), next))} />
       <div class="ukd-calibration">
         <div class="ukd-row">
@@ -194,11 +199,7 @@ function MicFaders(props: {
       />
       <span class="muted ukd-value">{gainText(gain.value())}<small>{gateText(gate.value())}</small></span>
       <span class="label" title={tip(props.mixTip)}>MIX</span>
-      <Fader
-        name={`${props.name}: MIX`} tip={props.mixTip} range={MIX} value={mix.value()} text={percentText(mix.value())} onInput={mix.set}
-        meter={{ scale: MICROPHONE, hear: hear => (hearMix = hear) }}
-      />
-      <span class="muted ukd-value">{percentText(mix.value())}</span>
+      <MixFader name={`${props.name}: MIX`} tip={props.mixTip} mix={mix.value()} set={mix.set} hear={hear => (hearMix = hear)} />
     </div>
   );
 }

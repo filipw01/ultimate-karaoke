@@ -45,6 +45,8 @@ describe('time', () => {
     assert.equal(skipTarget(position, 1, 100, 0.5), 110);
     assert.equal(skipTarget(position, 1, 100, 0.1), null);
     assert.equal(skipTarget(position, 1, 100, 0.151), null, 'a press on the knob');
+    const rust = readFileSync(new URL('../../../crates/uk-core/src/playback/playback_rules.rs', import.meta.url), 'utf8');
+    assert.match(rust, /MIN_SKIP_SEC: f64 = 1\.0;/);
   });
 });
 

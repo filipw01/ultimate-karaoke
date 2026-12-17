@@ -17,11 +17,13 @@ export function madeUpCode(text: string, side = 33): boolean[][] {
 export class FakeSongbook implements SongbookHost {
   readonly calls: string[] = [];
   codeOf: (url: string) => boolean[][] = madeUpCode;
+  /** In the code. */
+  url = '';
   /** The next start fails with this. */
   cannotStart: string | null = null;
   #view: SongbookView = {
     status: { isRunning: false, port: 8090, pinEnabled: true, pin: '4821', autoStart: false, requestsOpen: true, isPublic: false, link: { state: 'off' }, error: null },
-    urls: ['http://192.168.1.23:8090', 'http://10.8.0.2:8090'], qr: null,
+    urls: ['http://192.168.1.23:8090', 'http://10.8.0.2:8090'], qr: null, isCodeFullScreen: false,
   };
   readonly #listeners = new Set<(view: SongbookView) => void>();
   readonly #wait: (ms: number) => Promise<void>;
@@ -44,7 +46,8 @@ export class FakeSongbook implements SongbookHost {
     const status = { ...this.#view.status, ...changes };
     const urls = this.#view.urls.map(url => url.replace(/\d+$/, String(status.port)));
     const url = !status.isRunning ? null : status.isPublic ? (status.link.state === 'open' ? status.link.url : null) : urls[0]!;
-    this.#view = { status, urls, qr: url ? this.codeOf(url) : null };
+    this.url = url ?? '';
+    this.#view = { status, urls, qr: url ? this.codeOf(url) : null, isCodeFullScreen: this.#view.isCodeFullScreen && !!url };
     for (const listener of this.#listeners) listener(this.#view);
   }
 
@@ -81,5 +84,10 @@ export class FakeSongbook implements SongbookHost {
   regeneratePin = () => this.#do('regeneratePin', { pin: String(1000 + (Number(this.#view.status.pin) * 7 + 13) % 9000) });
   setRequestsOpen = (requestsOpen: boolean) => this.#do(`setRequestsOpen ${requestsOpen}`, { requestsOpen });
   setAutoStart = (autoStart: boolean) => this.#do(`setAutoStart ${autoStart}`, { autoStart });
+  setCodeFullScreen = async (isCodeFullScreen: boolean) => {
+    this.calls.push(`setCodeFullScreen ${isCodeFullScreen}`);
+    this.#view = { ...this.#view, isCodeFullScreen };
+    this.put({});
+  };
   setPort = (port: number) => this.#do(`setPort ${port}`, { port });
 }

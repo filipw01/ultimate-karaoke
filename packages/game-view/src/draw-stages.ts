@@ -214,7 +214,7 @@ export function drawFullCode(painter: Painter, { qr, url, pin }: SongbookCode, a
   const below: { text: string; size: number; weight: Weight; alpha: number; gap: number }[] = [
     ...wrapText(url, room, part => widthOf(painter, part, 40, 600)).map((text, i) => ({ text, size: 40, weight: 600 as const, alpha: 1, gap: i ? 0 : 8 })),
     ...(pin ? [{ text: fillIn(t('display.pin'), pin), size: 40, weight: 700 as const, alpha: 1, gap: 0 }] : []),
-    { text: t('display.qr_close'), size: 14, weight: 600, alpha: 0.5, gap: 8 },
+    { text: t('display.qr_close'), size: 16, weight: 600, alpha: 0.5, gap: 8 },
   ];
   let top = area.height - PAPER_MARGIN - below.reduce((sum, { size, gap }) => sum + size * LINE_HEIGHT + gap, 0);
   const size = Math.max(0, Math.min(room, top - PAPER_MARGIN));

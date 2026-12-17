@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { DIFFICULTIES, START_SPEED } from '../src/core.ts';
 import type { LyricLine, Note, NoteBarStyle, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, SongTimeline, StageLayer } from '../src/index.ts';
-import type { GameMessage, LaneInfo, ScoreMessage, ScoreRow, SongbookCode, ScreenPlayer } from '../src/index.ts';
+import type { GameMessage, LaneInfo, ScoreMessage, ScoreRow, ScoreTrend, SongbookCode, ScreenPlayer } from '../src/index.ts';
 import { frame, laneOf, line, note, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
 const source = (path: string) => readFileSync(new URL(`../../../crates/${path}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
@@ -18,9 +18,6 @@ const fields = (path: string, name: string) =>
   [...body(path, `struct ${name}`).matchAll(/(?:rename = "(\w+)"\)\]\s*)?pub (\w+):/g)]
     .map(m => m[1] ?? m[2]!.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())).sort();
 const MESSAGES = 'uk-core/src/screens/messages.rs';
-/** Agreed with the core, which has not got them yet. Empty this when it has. */
-const AHEAD = ['url', 'codeFullScreen', 'countsAsPlay', 'trend'];
-const known = (names: string[]) => names.filter(name => !AHEAD.includes(name));
 /** The compiler makes sure that every member of the type is named. */
 const members = <T extends string>(all: Record<T, true>) => Object.keys(all).sort();
 
@@ -57,14 +54,15 @@ describe('as in crates/', () => {
       score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true },
       syncTest: { running: true, firstClickCoreSec: true, latencyMs: true },
     };
-    const inRust = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, known(of(struct!))]);
-    assert.deepEqual(Object.fromEntries(inRust), Object.fromEntries(Object.entries(messages).map(([type, all]) => [type, known(Object.keys(all).sort())])));
+    const inRust = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, of(struct!)]);
+    assert.deepEqual(Object.fromEntries(inRust), Object.fromEntries(Object.entries(messages).map(([type, all]) => [type, Object.keys(all).sort()])));
 
     assert.deepEqual(members<keyof ScreenPlayer>({ playerId: true, name: true, color: true }), of('ScreenPlayer'));
     assert.deepEqual(members<keyof LaneInfo>({ playerId: true, name: true, color: true, voice: true, micDelayMs: true }), of('Lane'));
     const row = members<keyof ScoreRow>({ playerId: true, name: true, color: true, score: true, possibleScore: true, place: true, difficulty: true, trend: true });
-    assert.deepEqual(known(row), known(of('ScoreRow')));
-    assert.deepEqual(known(members<keyof SongbookCode>({ qr: true, url: true, pin: true })), known(of('SongbookCode')));
+    assert.deepEqual(row, of('ScoreRow'));
+    assert.deepEqual(members<keyof ScoreTrend>({ shares: true, endsWithThisSong: true }), fields('uk-core/src/history/score_trend.rs', 'ScoreTrend'));
+    assert.deepEqual(members<keyof SongbookCode>({ qr: true, url: true, pin: true }), of('SongbookCode'));
   });
   test('what a speed round falls back to', () =>
     assert.equal(Number(/START_SPEED: f64 = ([\d.]+)/.exec(source('uk-core/src/timing/speed_round.rs'))![1]), START_SPEED));

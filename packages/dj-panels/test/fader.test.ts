@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Drag, Sending, placeOf, stepped, valueAfterKey, valueAt } from '../src/fader.ts';
-import { GATE, INPUT_GAIN, MIX } from '../src/microphone.ts';
+import { GATE, INPUT_GAIN } from '../src/microphone.ts';
+import { VOLUME } from '../src/player.ts';
 import { LATENCY } from '../src/output.ts';
 
 const settle = () => new Promise<void>(done => setImmediate(done));
 
 describe('a fader\'s values', () => {
   test('are steps, without rests and without −0', () => {
-    assert.equal(stepped(MIX, 0.1 + 0.2), 0.3);
+    assert.equal(stepped(VOLUME, 0.1 + 0.2), 0.3);
     assert.equal(stepped(INPUT_GAIN, 3.26), 3.5);
     assert.ok(Object.is(stepped(INPUT_GAIN, -0.1), 0));
     assert.equal(stepped(LATENCY, 152), 150);
@@ -23,17 +24,17 @@ describe('a fader\'s values', () => {
   });
 
   test('follow the keys in fifty steps', () => {
-    assert.equal(valueAfterKey(MIX, 0.5, 'ArrowRight'), 0.52);
-    assert.equal(valueAfterKey(MIX, 0.5, 'ArrowDown'), 0.48);
+    assert.equal(valueAfterKey(VOLUME, 0.5, 'ArrowRight'), 0.52);
+    assert.equal(valueAfterKey(VOLUME, 0.5, 'ArrowDown'), 0.48);
     assert.equal(valueAfterKey(GATE, -50, 'ArrowUp'), -49);
-    assert.equal(valueAfterKey(MIX, 1, 'ArrowRight'), 1);
+    assert.equal(valueAfterKey(VOLUME, 1, 'ArrowRight'), 1);
     assert.equal(valueAfterKey(LATENCY, 200, 'Home'), 0);
     assert.equal(valueAfterKey(LATENCY, 200, 'End'), 800);
     assert.equal(valueAfterKey(LATENCY, 200, 'a'), null);
   });
 
   test('do not jump to where the knob was taken', () => {
-    const drag = new Drag(MIX, 0.5, 0.52);
+    const drag = new Drag(VOLUME, 0.5, 0.52);
     assert.equal(drag.to(0.52), 0.5);
     assert.equal(drag.to(0.62), 0.6);
     assert.equal(drag.to(5), 1);

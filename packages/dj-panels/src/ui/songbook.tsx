@@ -1,10 +1,11 @@
 import type { JSX } from '@solidjs/web';
-import { Show, createEffect, createSignal, onSettled } from 'solid-js';
-import { isOpenToAll, linkText, portOf, squareSize } from '../songbook.ts';
+import { Show, createEffect, createSignal } from 'solid-js';
+import { isOpenToAll, linkText, portOf } from '../songbook.ts';
 import type { SongbookHost, SongbookView } from '../songbook-host.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.ts';
 import { Dropdown, IconButton, StartStop, Switch } from './controls.tsx';
+import { QrCode } from './qr-code.tsx';
 
 export interface SongbookProps {
   readonly page: Page;
@@ -62,7 +63,7 @@ function Panel(props: SongbookProps) {
         <p class="muted small">{t(status().isPublic ? 'songbook.public_https_link_cloudflare' : 'songbook.only_phones_same_wi')}</p>
       </section>
 
-      <Show when={status().isRunning}><Address view={props.view} /></Show>
+      <Show when={status().isRunning}><Address view={props.view} host={props.host} /></Show>
 
       <section class="card">
         <Setting name={t('songbook.allow_requests')} about={t('songbook.off_guests_can_browse')} on={status().requestsOpen} change={on => run(() => props.host.setRequestsOpen(on))} />
@@ -125,8 +126,11 @@ function Port(props: { port: number; disabled: boolean; change: (port: number) =
   );
 }
 
-function Address(props: { view: SongbookView }) {
+const CODE_SIZE = 180;
+
+function Address(props: { view: SongbookView; host: SongbookHost }) {
   const { t } = usePage();
+  const run = useRun();
   const link = () => props.view.status.link;
   const url = () => {
     const now = link();
@@ -139,35 +143,24 @@ function Address(props: { view: SongbookView }) {
         <p class="ukd-address">{props.view.urls.join('\n')}</p>
         <p class="muted small">{t('songbook.several_addresses_several_network')}</p>
       </Show>
-      <Show when={props.view.qr}>{qr => <QrCode qr={qr()} name={url() || props.view.urls.join(', ')} />}</Show>
+      <Show when={props.view.qr}>
+        {qr => (
+          <>
+            {/* For guests to scan from across the room. The same click puts it away again. */}
+            <button
+              type="button" class="ukd-code" aria-describedby="ukd-code-hint" aria-pressed={props.view.isCodeFullScreen ? 'true' : 'false'}
+              onClick={() => run(() => props.host.setCodeFullScreen(!props.view.isCodeFullScreen))}
+            >
+              <QrCode qr={qr()} name={url() || props.view.urls.join(', ')} size={CODE_SIZE} />
+            </button>
+            <p class="muted small" id="ukd-code-hint">{t(props.view.isCodeFullScreen ? 'songbook.qr_hide_full_screen' : 'songbook.qr_show_full_screen')}</p>
+          </>
+        )}
+      </Show>
       <Show when={url()}><p class="ukd-address small">{url()}</p></Show>
       <Show when={linkText(t, link())}>
         {text => <p class={['small', link().state === 'failed' ? 'ukd-missing' : 'muted']} role="status">{text()}</p>}
       </Show>
     </section>
   );
-}
-
-const CODE_SIZE = 180;
-
-/** Black on white in both looks. One pixel per square, made larger by a whole number of the screen's pixels. */
-function QrCode(props: { qr: readonly (readonly boolean[])[]; name: string }) {
-  let canvas!: HTMLCanvasElement;
-  const [pixelRatio, setPixelRatio] = createSignal(devicePixelRatio);
-  onSettled(() => {
-    // Also when the window comes to another screen
-    const look = () => setPixelRatio(devicePixelRatio);
-    window.addEventListener('resize', look);
-    return () => window.removeEventListener('resize', look);
-  });
-  createEffect(() => props.qr, qr => {
-    canvas.width = canvas.height = qr.length;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, qr.length, qr.length);
-    ctx.fillStyle = '#000';
-    qr.forEach((row, y) => row.forEach((isDark, x) => isDark && ctx.fillRect(x, y, 1, 1)));
-  });
-  const side = () => `${squareSize(props.qr.length, CODE_SIZE, pixelRatio()) * props.qr.length}px`;
-  return <canvas class="ukd-qr" role="img" aria-label={props.name} ref={el => (canvas = el)} style={{ width: side(), height: side() }} />;
 }

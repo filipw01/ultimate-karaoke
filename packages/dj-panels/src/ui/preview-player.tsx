@@ -1,7 +1,7 @@
 import { Show, createEffect, onSettled } from 'solid-js';
 import type { DjMicView } from '../audio-host.ts';
-import { MICROPHONE, MUSIC, amplitudeOfVolume } from '../meter.ts';
-import { MIX, mixLevel, percentText } from '../microphone.ts';
+import { MUSIC, amplitudeOfVolume } from '../meter.ts';
+import { mixLevel, percentText } from '../microphone.ts';
 import { VOLUME } from '../player.ts';
 import { djMicSwitchTip, previewTimes } from '../preview.ts';
 import type { PreviewHost, PreviewKey, PreviewLevels, PreviewView, PreviewWindow } from '../preview-host.ts';
@@ -11,6 +11,7 @@ import { IconButton } from './controls.tsx';
 import { Fader } from './fader.tsx';
 import type { Hear } from './fader.tsx';
 import { Icon } from './icon.tsx';
+import { MixFader } from './mix-fader.tsx';
 import { Progress, Spinner, VideoBox } from './picture.tsx';
 
 export interface PreviewPlayerProps {
@@ -130,11 +131,7 @@ function Faders(props: PreviewPlayerProps & { tip: string }) {
             <Show when={props.djMic.connecting} fallback={<Icon name={props.djMic.on ? 'mic' : 'micOff'} class="md" />}><span class="ukd-spinner small" /></Show>
           </button>
         </span>
-        <Fader
-          name={t('dj_mic.title')} tip={t('dj_mic.volume_tip')} range={MIX} value={micVolume.value()} text={percentText(micVolume.value())} onInput={micVolume.set}
-          meter={{ scale: MICROPHONE, hear: hear => (hearMic = hear) }}
-        />
-        <span class="muted ukd-value">{percentText(micVolume.value())}</span>
+        <MixFader name={t('dj_mic.title')} tip={t('dj_mic.volume_tip')} mix={micVolume.value()} set={micVolume.set} hear={hear => (hearMic = hear)} />
       </Show>
     </div>
   );

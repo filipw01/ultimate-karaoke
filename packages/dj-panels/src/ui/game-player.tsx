@@ -1,17 +1,19 @@
 import { For, Show, createEffect, createSignal, onSettled, untrack } from 'solid-js';
-import { MICROPHONE, MUSIC, amplitudeOfVolume } from '../meter.ts';
-import { MIX, mixLevel, percentText } from '../microphone.ts';
+import { MUSIC, amplitudeOfVolume } from '../meter.ts';
+import { mixLevel, percentText } from '../microphone.ts';
+import { quietText } from '../mix.ts';
 import { LYRICS_HIDING } from '../player-host.ts';
 import type { GamePlayerHost, GamePlayerView, GamePlayerWindow, Levels, PlayerKey, SingerMix, StageSinger, StageSong } from '../player-host.ts';
 import {
   HIDING_NAMES, SPEEDS, TRACK, VOLUME, buttonsOf, firstPlace, insideWindow, playTip, skipTarget, speedText, timesAt, voiceText,
 } from '../player.ts';
-import type { Page } from '../texts.ts';
+import type { Page, TextKey } from '../texts.ts';
 import { PageContext, createSetting, usePage, useRun } from './context.ts';
 import { IconButton, Popup, Switch } from './controls.tsx';
 import { Fader } from './fader.tsx';
 import type { Hear } from './fader.tsx';
 import { Icon } from './icon.tsx';
+import { MixFader } from './mix-fader.tsx';
 import { Progress, Spinner, VideoBox } from './picture.tsx';
 
 export interface GamePlayerProps {
@@ -402,10 +404,12 @@ function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; 
   const mix = createSetting(() => props.player.mixGain, gain => props.host.setMixGain(id(), gain));
   let hear: Hear = () => {};
   let passes = { mix: 0, muted: false };
+  const [quiet, setQuiet] = createSignal<TextKey | null>(null);
   createEffect(() => ({ mix: mix.value(), muted: props.player.mixMuted }), now => void (passes = now));
   onSettled(() => props.hears(({ mics }) => {
     const mic = mics.find(one => one.playerId === props.player.id);
     hear(mic && !passes.muted ? mixLevel(mic, passes.mix) : 0);
+    setQuiet(quietText(mic?.quiet));
   }));
   return (
     <div class="ukd-mix-row" style={{ '--player': `var(--player-${props.player.color})` }}>
@@ -418,12 +422,11 @@ function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; 
         onClick={() => run(() => props.host.setMixMuted(id(), !props.player.mixMuted))}
       />
       <span class="muted">{props.player.name}</span>
-      <Fader
-        name={`${props.player.name}: MIX`} tip={t('game_player.mix_knob')} range={MIX} value={mix.value()} text={percentText(mix.value())} onInput={mix.set}
-        disabled={props.player.mixMuted} meter={{ scale: MICROPHONE, hear: one => (hear = one) }}
+      <MixFader
+        name={`${props.player.name}: MIX`} tip={t('game_player.mix_knob')} mix={mix.value()} set={mix.set} disabled={props.player.mixMuted} hear={one => (hear = one)}
       />
-      <span class="muted ukd-value">{percentText(mix.value())}</span>
       <Show when={props.voice}><b class="ukd-voice ellipsis small">{props.voice}</b></Show>
+      <Show when={quiet()}>{text => <p class="ukd-quiet ukd-missing small" role="status">{t(text())}</p>}</Show>
     </div>
   );
 }

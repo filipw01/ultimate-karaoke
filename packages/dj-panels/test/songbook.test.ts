@@ -28,9 +28,10 @@ describe('as the core has it', () => {
 
   test('every command of the host is a function there', () => {
     const commands = [.../interface SongbookHost \{([\s\S]*?)\n\}/.exec(page)![1]!.matchAll(/^ {2}(\w+)\(/gm)].map(m => m[1]!);
-    assert.equal(commands.length, 8);
+    assert.equal(commands.length, 9);
     const snake = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
-    assert.deepEqual(commands.filter(name => !new RegExp(`pub (async )?fn ${snake(name)}\\(`).test(rust)), []);
+    // The displays', not the songbook's
+    assert.deepEqual(commands.filter(name => name !== 'setCodeFullScreen' && !new RegExp(`pub (async )?fn ${snake(name)}\\(`).test(rust)), []);
   });
 });
 
@@ -75,6 +76,15 @@ describe('a songbook that pretends', () => {
     assert.deepEqual([songbook.view.status.link.state, side()], ['open', 41]);
     songbook.setLink({ state: 'reconnecting' });
     assert.equal(side(), null);
+  });
+
+  test('its code fills the screens until the songbook stops', async () => {
+    const songbook = new FakeSongbook(now);
+    await songbook.start();
+    await songbook.setCodeFullScreen(true);
+    assert.equal(songbook.view.isCodeFullScreen, true);
+    await songbook.stop();
+    assert.deepEqual([songbook.view.isCodeFullScreen, songbook.view.qr], [false, null]);
   });
 
   test('says why it could not start', async () => {

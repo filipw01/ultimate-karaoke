@@ -80,7 +80,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
   /** What the open microphones hear at this moment. */
   hear(ms: number): void {
     const meters = this.heard(ms, this.#view.input.players.filter(player => player.open).map(player => player.id));
-    if (this.#view.djMic.on) meters.push({ playerId: 0, level: 0.15 + 0.1 * Math.sin(ms / 90), gated: false, midiNote: null, frequencyHz: null });
+    if (this.#view.djMic.on) meters.push({ playerId: 0, level: 0.15 + 0.1 * Math.sin(ms / 90), gated: false, midiNote: null, frequencyHz: null, quiet: 'None' });
     if (meters.length) for (const listener of this.#meters) listener(meters);
   }
 
@@ -92,7 +92,11 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
       const level = (sings ? 0.12 + 0.1 * Math.sin(at * 9) * Math.sin(at * 2.3) : 0.0012) * 10 ** ((player.inputGainDb + 2) / 20);
       const gated = 20 * Math.log10(level) < player.gateDb;
       const midiNote = sings && !gated ? 57 + player.id * 3 + Math.round(2 * Math.sin(at * 1.7)) : null;
-      return { playerId: player.id, level, gated, midiNote, frequencyHz: midiNote === null ? null : 440 * 2 ** ((midiNote - 69) / 12) };
+      // The core watches the loudest of the last words; here it is the level of the words
+      const loudest = 0.15 * 10 ** ((player.inputGainDb + 2) / 20);
+      const isQuiet = !player.mixMuted && player.mixGain > 0 && 20 * Math.log10(loudest) > player.gateDb && 20 * Math.log10(loudest * player.mixGain) < -34;
+      const quiet = !isQuiet ? 'None' : 10 ** (-31 / 20) / loudest <= 31.6 ? 'RaiseMix' : 'RaiseGain';
+      return { playerId: player.id, level, gated, midiNote, frequencyHz: midiNote === null ? null : 440 * 2 ** ((midiNote - 69) / 12), quiet };
     });
   }
 

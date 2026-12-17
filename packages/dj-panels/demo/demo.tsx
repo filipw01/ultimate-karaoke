@@ -7,7 +7,7 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, GameDisplays, GamePlayer, PreviewPlayer, Songbook, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, FullScreenCode, GameDisplays, GamePlayer, PreviewPlayer, Songbook, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
 import { FakePreview } from './fake-preview.ts';
 import { FakeSongbook } from './fake-songbook.ts';
@@ -50,7 +50,7 @@ const [asked, setAsked] = createSignal('');
 setInterval(() => {
   const now = performance.now();
   desk.hear(now);
-  preview.hear(desk.view.djMic.on ? { playerId: 0, level: 0.15 + 0.1 * Math.sin(now / 90), gated: false, midiNote: null, frequencyHz: null } : null);
+  preview.hear(desk.view.djMic.on ? { playerId: 0, level: 0.15 + 0.1 * Math.sin(now / 90), gated: false, midiNote: null, frequencyHz: null, quiet: 'None' } : null);
   stage.tick();
   stage.hear(desk.heard(now, stage.view.singers.map(singer => singer.playerId)));
 }, 50);
@@ -146,6 +146,13 @@ function Demo() {
       <div class="panels">
         <For each={PANELS.filter(panel => (query.get('panel') ?? panel.id) === panel.id)}>{panel => <Frame title={page.t(panel.title)}>{panel.show()}</Frame>}</For>
       </div>
+      <Show when={guests().isCodeFullScreen && guests().qr}>
+        {qr => (
+          <FullScreenCode
+            page={page} qr={qr()} url={songbook.url} pin={guests().status.pinEnabled ? guests().status.pin : null} close={() => void songbook.setCodeFullScreen(false)}
+          />
+        )}
+      </Show>
       <Show when={(query.get('panel') ?? 'player') === 'player'}><Player /></Show>
       <Show when={(query.get('panel') ?? 'preview') === 'preview'}><Preview /></Show>
     </div>

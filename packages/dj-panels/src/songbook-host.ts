@@ -36,9 +36,11 @@ export interface SongbookView {
   readonly urls: readonly string[];
   /** `code()?.qr`: the rows of the code's squares, true for a dark one, with the white edge. null: no guest can open it now. */
   readonly qr: readonly (readonly boolean[])[] | null;
+  /** The code fills every open display, or the DJ's window (`FullScreenCode`) when there is none. */
+  readonly isCodeFullScreen: boolean;
 }
 
-/** The functions of `uk_songbook::Songbook`. */
+/** The functions of `uk_songbook::Songbook`, and one of the displays. */
 export interface SongbookHost {
   /** Answers when the server runs, or when it is clear that it does not: `status.error` says why, and the panel shows it. */
   start(): Promise<void>;
@@ -48,6 +50,11 @@ export interface SongbookHost {
   regeneratePin(): Promise<void>;
   setRequestsOpen(open: boolean): Promise<void>;
   setAutoStart(on: boolean): Promise<void>;
+  /**
+   * Never kept. It goes off by itself: before a song's countdown, with the songbook, and when the last display closes (it does not move to the
+   * DJ's window then: the DJ closed the screen it was meant for).
+   */
+  setCodeFullScreen(on: boolean): Promise<void>;
   /** For the next start. */
   setPort(port: number): Promise<void>;
 }

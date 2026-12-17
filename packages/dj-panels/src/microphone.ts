@@ -5,8 +5,6 @@ import type { TextKey } from './texts.ts';
 
 export const INPUT_GAIN: FaderRange = { min: -40, max: 20, reset: -2, step: 0.5 };
 export const GATE: FaderRange = { min: -70, max: -20, reset: -50, step: 1 };
-/** Of a microphone on the speakers. */
-export const MIX: FaderRange = { min: 0, max: 1, reset: 0.8, step: 0.01 };
 
 /** "+3.5 dB", "-2 dB", "0 dB". */
 export const gainText = (db: number): string => `${db > 0 ? '+' : ''}${Number(db.toFixed(1))} dB`;

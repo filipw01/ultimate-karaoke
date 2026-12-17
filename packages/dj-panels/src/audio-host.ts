@@ -38,7 +38,7 @@ export interface PlayerView {
   readonly micOptions: readonly MicOption[];
   readonly inputGainDb: number;
   readonly gateDb: number;
-  /** 0 to 1. */
+  /** On the speakers: 1 is 100 %, above it is louder than the microphone gives, up to 31.6 (+30 dB). */
   readonly mixGain: number;
   readonly mixMuted: boolean;
   /** On the game's output. */
@@ -99,7 +99,7 @@ export interface DjMicView {
   readonly micOptions: readonly MicOption[];
   readonly inputGainDb: number;
   readonly gateDb: number;
-  /** 0 to 1. */
+  /** As `mixGain` of a player. */
   readonly volume: number;
   readonly on: boolean;
   /** Opening it, which can take seconds. */
@@ -119,7 +119,11 @@ export interface Meter {
   /** null: no note. */
   readonly midiNote: number | null;
   readonly frequencyHz: number | null;
+  /** Scored, but almost silent in the room: which knob helps. `uk_core::players::QuietMicWatch`; never for the DJ's. */
+  readonly quiet: QuietMicHint;
 }
+
+export type QuietMicHint = 'None' | 'RaiseMix' | 'RaiseGain';
 
 export const DJ = 0;
 

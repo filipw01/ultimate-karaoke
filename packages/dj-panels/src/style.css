@@ -261,7 +261,7 @@ p.ukd-single-color {
 
 .ukd-preview-faders {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 48px;
+  grid-template-columns: 28px minmax(0, 1fr) 60px;
   align-items: center;
 }
 
@@ -317,6 +317,60 @@ p.ukd-single-color {
   justify-self: start;
   border-radius: var(--radius-md);
   image-rendering: pixelated;
+}
+
+.ukd-code {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.ukd-code:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Black on white in both looks, over everything of the app */
+.ukd-full-code {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-6);
+  background: #fff;
+  color: #000;
+  text-align: center;
+  cursor: pointer;
+}
+
+.ukd-full-code-room {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  align-self: stretch;
+  min-height: 0;
+  margin-bottom: 8px;
+}
+
+.ukd-full-code .ukd-qr {
+  justify-self: center;
+}
+
+.ukd-full-code-line {
+  font: 600 40px / 1.2 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.ukd-full-code > .small {
+  margin-top: 8px;
+  font-size: var(--text-base);
+  opacity: 0.5;
 }
 
 .ukd-pin {
@@ -695,9 +749,13 @@ input.ukd-port {
   color: var(--player);
 }
 
-.ukd-voice {
+.ukd-voice,
+.ukd-quiet {
   grid-column: 3 / -1;
   padding: 0 4px 4px;
+}
+
+.ukd-voice {
   color: var(--player);
 }
 
