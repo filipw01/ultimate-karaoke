@@ -7,7 +7,8 @@ Source: `src/UltrastarDJ.Core` of Ultrastar DJ as it is on disk, including the u
 
 **What came later is as in DJ's branch at `ff2053f`** (the plan's decision D11, provisional; see
 [the port's status](../../docs/port-status.md)): hiding lyrics, the speed round, skipping ahead, the difficulty per player,
-MIX above 100 %, singers' names, the history with its sessions, ratings, keeping the screens awake.
+MIX above 100 %, singers' names, the history with its sessions, ratings, keeping the screens awake, requests without limit, search by field, and what
+phones hear of the songs.
 
 The storage side is in [`uk-store`](../uk-store/PORTING.md).
 
@@ -30,7 +31,7 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Players/*.cs` (7 files) | `players/*.rs`, same names |
 | `Queue/Playlist.cs`, `SavedParty.cs` | `queue/playlist.rs`, `saved_party.rs` |
 | `Sidecars/YtDlpVersion.cs` | `yt_dlp_version.rs` |
-| `Songbook/*.cs` (3 files) | `songbook/*.rs`, same names |
+| `Songbook/*.cs` (8 files) | `songbook/*.rs`, same names |
 | `Songs/UltraStarParser.cs` | `songs/ultrastar_parser.rs` |
 | `Songs/YouTubeId.cs` | `songs/youtube_id.rs` |
 | `Abstractions/ISongRatingStore.cs`, `Songs/SongRating*.cs` | `songs/song_ratings.rs` |
@@ -84,6 +85,10 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Queue/SavedPartyTests.cs` | `queue/saved_party_tests.rs` | 4 |  | 4 |  |
 | `Sidecars/YtDlpVersionTests.cs` | `yt_dlp_version_tests.rs` | 2 | 7 | 2 |  |
 | `Songbook/GuestRequestsTests.cs` | `songbook/guest_requests_tests.rs` | 9 |  | 9 |  |
+| `Songbook/LookupAllowanceTests.cs` | `songbook/lookup_allowance_tests.rs` | 4 |  | 4 |  |
+| `Songbook/PhoneMp3Tests.cs` | `songbook/phone_mp3_tests.rs` | 4 | 19 | 4 |  |
+| `Songbook/PreviewClipCacheTests.cs` | `songbook/preview_clip_cache_tests.rs` | 5 |  | 5 |  |
+| `Songbook/PreviewClipTests.cs` | `songbook/preview_clip_tests.rs` | 20 |  | 20 |  |
 | `Songbook/RatingRoundsTests.cs` | `songbook/rating_rounds_tests.rs` | 6 | 5 | 6 |  |
 | `Songbook/SongbookAddressTests.cs` | `songbook/songbook_address_tests.rs` | 4 |  | 4 |  |
 | `Songbook/SongbookCatalogTests.cs` | `songbook/songbook_catalog_tests.rs` | 5 |  | 5 |  |
@@ -91,22 +96,22 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Songs/LoadFailureTests.cs` | `songs/load_failure_tests.rs` | 4 |  | 4 |  |
 | `Songs/RealCorpusTests.cs` | `songs/real_corpus_tests.rs` | 1 |  | 1 |  |
 | `Songs/SongDetailsTests.cs` | `songs/song_details_tests.rs` | 11 | 4 | 11 | 1 |
-| `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 11 |  | 10 |  |
+| `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 11 |  | 11 |  |
 | `Songs/SongMarksTests.cs` | `songs/song_marks_tests.rs` | 11 |  | 11 |  |
 | `Songs/SongPictureTests.cs` | `songs/song_picture_tests.rs` | 6 |  | 6 |  |
 | `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 22 | 7 | 22 | 3 |
 | `Songs/SongRatingsTests.cs` | `songs/song_ratings_tests.rs` | 14 | 7 | 14 |  |
-| `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 10 | 35 | 8 |  |
+| `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 10 | 35 | 10 | 2 |
 | `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
 | `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
-| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 17 | 13 | 17 |  |
+| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 17 | 13 | 17 | 1 |
 | `Songs/UsdbTextFilesTests.cs` | `songs/usdb_text_files_tests.rs` | 8 | 6 | 8 |  |
 | `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Timing/SpeedRoundTests.cs` | `timing/speed_round_tests.rs` | 16 | 13 | 16 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **55 files** | | **442** | **357** | **430** | **13** |
+| **59 files** | | **475** | **376** | **466** | **16** |
 
 Not ported, because something else does it: of `MicPresenceTests` the eight about names with ALSA's card number and about
 microphones that drop out and come back (names have no number here, and `uk-audio`'s engine opens them again), of

@@ -7,22 +7,21 @@ The pages guests and the DJ open on their phones, the server behind them, its pu
 requests, the catalog and the choice of address are in [`uk-core`](../uk-core/PORTING.md), whose rules of the port apply
 here too.
 
-Ported from the DJ checkout as it was on 2026-12-16: commit `da8a41b` **and the changes not committed there** (background
-music for guests, listening on the phone, `phone.js`).
-
-**The DJ's page also has what a round is at `ff2053f`** (hiding lyrics, speed round, difficulty per player, skipping ahead;
-a provisional decision, see [the port's status](../../docs/port-status.md)). Of that page at `ff2053f`, the search by field,
-the history's card and the rest are not here.
+**All of it is as at `ff2053f`**, DJ's branch that is not on its `main` (a provisional decision, see
+[the port's status](../../docs/port-status.md)). The phones at `ff2053f` are the commits `de767a5` (`uk-core`) and `47587e4`
+(here and in `uk-app`); before them the pages were those of `da8a41b` with the changes not committed there.
 
 ## Files
 
 | C# | Rust (`src/`) |
 |---|---|
-| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js` | `pages/`, the same; in `songbook-dj.html` the round's controls are those of `ff2053f` |
+| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte |
 | `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog) |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
 | `Songbook/CloudflareTunnel.cs` | `tunnel.rs` |
-| `Songbook/PhoneAudioSource.cs` | `phone_audio.rs` |
+| `Songbook/PreviewClipMaker.cs` | `preview_clips.rs`: makes and keeps the clips |
+| `Songbook/PhoneTrack.cs`, `PhoneSongStreams.cs` | `phone_track.rs` (what a song is for a phone, ffmpeg's arguments), `song_streams.rs` (the encoders), `ranges.rs` (byte ranges, files sent as they are) |
+| – | `process.rs`: programs at the lowest priority |
 | App: `Services/SongbookService.cs`, settings, start, stop, link, addresses | `songbook.rs`, `addresses.rs` |
 | App: the same, `GuestTexts` and the list of languages | `phone_texts.rs` |
 | App: the same, requests, names in the queue, `party.json` | `request_desk.rs` |
@@ -33,26 +32,33 @@ the history's card and the rest are not here.
 
 | Route | PIN | Answer |
 |---|---|---|
-| `GET /`, `/phone.js` | No | The page |
+| `GET /`, `/phone.js`, `/songbook-search.js` | No | The page |
 | `GET /dj` | No | The page; 404 with the public link |
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |
 | `GET /api/library?v=` | Yes | The catalog, gzipped, to be kept for good: the version is in the address |
 | `GET /api/state?client=` | Yes | Now playing, queue, the phone's requests |
 | `POST /api/request`, `/api/cancel` | Yes | 200; 404 no such song; 409 refused, with a code; 400 |
-| `GET /api/audio?id=` | Yes | MP3 while ffmpeg makes it, `no-store`; eight phones at a time, others wait; 404 |
+| `GET /api/preview?id=` | Yes | About 30 s of MP3, with ranges, kept for an hour; 404 the song has none; 503 not now |
+| `GET`, `HEAD /api/audio?id=&player=` | Yes | The whole song as a file with a length and ranges, `no-store`: as it is if every phone plays its kind, else MP3 of a constant bit rate while ffmpeg makes it. Eight encoders at a time, others wait; a jump of the same `player` stops the one before. 404 and 503 as above |
+| `POST /api/rate` | Yes | 200; 400; 409 `closed`: not the song that may be rated now |
+| `GET /api/rating?id=` | Yes | How many rated it and the stars |
 | `POST /api/background` | Yes | 204, 400 |
 | `GET /api/dj/verify-pin` | Yes | 200, 401; 404 with the public link |
-| `GET /api/dj/state`, `POST /api/dj/action` | Yes | `no-store`; 409 with the reason; 401 with the public link, PIN or not |
+| `GET /api/dj/state?client=`, `POST /api/dj/action` | Yes | `no-store`; 409 with the reason; 401 with the public link, PIN or not |
+| `GET /api/dj/sessions`, `/api/dj/sessions/{id}` | Yes | `no-store`; the singing sessions, and one with its songs; 404 |
 
 The PIN comes as `?pin=` or in `X-Pin`; the first counts.
 
 ## Tests
 
-`CloudflareTunnelTests.cs` (1) and `PhoneAudioSourceTests.cs` (2) are ported. The rest is new, over real HTTP on a port the
-system picks. `pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the
+All of DJ's are ported: `CloudflareTunnelTests` (1), `PhoneTrackTests` (5), `PreviewClipMakerTests` (8),
+`SongbookAudioEndpointTests` (6), `SongbookPreviewEndpointTests` (4) and `SongbookServerRatingTests` (4). Those that make
+sound need `ffmpeg` and are skipped without it. The rest is new, over real HTTP on a port the system picks. `pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the
 server has it. `cloudflared` and `ffmpeg` are shell scripts (`tests/songbook/programs/`), so those tests run on Linux and
 macOS only. **No test opens a real link.**
+`a_new_install_starts_nothing_by_itself`: the public link is chosen on a fresh install, but nothing listens and no
+`cloudflared` runs until the DJ starts the songbook.
 
 ## Different on purpose
 
@@ -66,6 +72,7 @@ macOS only. **No test opens a real link.**
 | PIN and body both wrong | 400 | 401 | – |
 | "This Mac" in the texts | On every system | "This computer" | The app runs on Windows and Linux too |
 | A changed port while it runs | Shown in the addresses at once | Shown from the next start | The old one is still the right one |
+| Names of kept clips, tags of whole songs | From SHA-256 | From FNV-1a (128 bits) and the standard hasher | Nobody attacks them; one dependency less |
 | `cloudflared` forwards to | `localhost` | `127.0.0.1` | The only address the server listens on |
 | Starting with the public link | Returns when the link is there or failed | Returns when the server runs; `PublicLink` tells the rest | – |
 | A row of the queue on the DJ's phone | Named by its song | Named by its entry | A song may be queued twice |

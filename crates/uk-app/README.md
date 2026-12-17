@@ -114,7 +114,7 @@ what it has to answer. Then, once per app:
 
 | When | Call |
 |---|---|
-| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, on_news)`, then `auto_start()` |
+| The app starts | `SongbookService::new(host, settings, sidecars, languages_folder, previews_folder, on_news)`, then `auto_start()`: it starts only if the DJ has chosen that, so on a new install nothing does |
 | Songs came, went or changed; a source was connected or lost | `library_changed()` |
 | A mark was set or removed; a song failed to load or works again | `marks_changed()` |
 | `SongbookNews::Changed` | Read `songbook().status()` for the panel and give `code()` to `stage.set_songbook` |
@@ -122,6 +122,20 @@ what it has to answer. Then, once per app:
 | The app closes | `stop()`, and wait for it: otherwise the public link's program may outlive the app |
 
 `run` gets only commands that the moment allows (`songbook/dj.rs` has checked them), already in range.
+
+`previews_folder` is for the phones' clips (up to 200 MB, the longest unused go first); it belongs to the cache. `youtube()` is the resolver of
+the stage: a video that was looked up for a song costs a phone nothing. Phones ask YouTube only a few times an hour, and
+never while a song is loading for the stage.
+
+## History and ratings
+
+| When | Call |
+|---|---|
+| The app starts | `History::open(store)`, `Ratings::open(store)`; `PartyHost` gives both to the songbook |
+| `Event::Sung` | `ratings.song_sung(song, finished)`, `history.record(performance, stage)`; the latter may bring a notice |
+| `StageChanged` | `ratings.stage_changed(state)` |
+| The songs changed | `ratings.library_changed(songs)` |
+| A phone has rated (`PartyHost::rated`) | The library reads the stars again |
 
 ## The editor
 

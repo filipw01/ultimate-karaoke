@@ -14,12 +14,13 @@ are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md
 | `Services/PlaybackService.cs` from Play to the scores | `stage.rs`, over `uk-core`'s `GameScreens` |
 | `PlaybackService`: loading, pictures, error texts | Not here: `uk-media` and the app |
 | `Services/SongbookService.cs`: what guests and the DJ's phone see and may do | `songbook/`; the server, its settings, requests and texts are in [`uk-songbook`](../uk-songbook/PORTING.md) |
+| `Services/PhonePreviewService.cs` | `songbook/phone_sounds.rs`: what a phone hears of a song, previews and whole songs, and when YouTube may be asked |
 | `Services/SingingHistoryService.cs` | `history.rs`, with the shapes of `packages/dj-panels/src/sessions-host.ts` |
 | `Services/SongRatingsService.cs` | `ratings.rs` |
 | – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |
 
-What a round is (hiding lyrics, speed round, skipping ahead, difficulty per player) is as in DJ's branch at `ff2053f`, also on
-the DJ's phone: a provisional decision, see [the port's status](../../docs/port-status.md).
+What a round is (hiding lyrics, speed round, skipping ahead, difficulty per player), the history, the ratings and the phones
+are as in DJ's branch at `ff2053f`: a provisional decision, see [the port's status](../../docs/port-status.md).
 
 DJ has no tests for its app project, so all tests here are new (`tests/app/`). They run against `room.rs`, a backend without
 devices that runs in real time and whose microphones hear its speakers. The songbook's (`tests/songbook/`) ask its server over
@@ -36,6 +37,7 @@ real HTTP, with a party made up for them.
 | The microphones of a song | Opened for whoever sings | Also refused to tests and calibration until the song is over | Two users of one stream |
 | Master volume of the DJ's microphone, meters | Polled by each view | One event with all open microphones, 20 a second | The page is another process |
 | A song that was sung | The history and the ratings listen to the playback state | `Event::Sung` brings the song and its scores; the app gives it to both | They need nothing of the stage, and can be tested alone |
+| Files a phone hears a preview of | Any the song names | Only those really inside the source's folder, as for whole songs | A song's text must not choose a file elsewhere |
 | Play while calibrating | Possible | The song takes the microphones; the calibration fails | – |
 
 ## The editor's recorder
