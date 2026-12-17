@@ -199,12 +199,12 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 
 ## `Media` → `crates/uk-media`
 
-The media thread's. 116 tests; DJ's 52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
+The media thread's. 124 tests; DJ's 52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
 
 | C# | Here | State |
 |---|---|---|
 | `IMediaPlayer.cs`, `MediaTypes.cs` | `player.rs`, `types.rs` | ✔ |
-| `MediaChannel.cs` | `channel.rs` | ✔ |
+| `MediaChannel.cs` | `channel.rs` | ✔ Different on purpose: the vocals and the instrumental of a song are played by one player that mixes both files, in step to the sample. DJ uses two players and lets them drift up to 50 ms apart. A moved fader is heard after about 0.2 s, without a gap or a click, and the song's level meter shows the mix after the faders, not the vocals alone |
 | `MediaPlan.cs` | `plan.rs` | ✔ |
 | `MediaGameClock.cs`, `ClockFollower.cs` | `clock.rs`, `follower.rs` | ✔ |
 | `FrameBuffer.cs`, `FrameBus.cs` | `frames.rs` | ✔ One pool that windows read without a copy |
