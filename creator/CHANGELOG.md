@@ -29,7 +29,8 @@ All notable changes to Ultrastar Creator Tool. Newest first.
   YouTube** opens it in the browser, also when it can't be played in the app
 
 ### 🐞 Fixes
-- An empty chart (straight to the editor, without notes) has the project's artist, title and year, not "Unknown"
+- An empty chart (straight to the editor, without notes) has the project's artist and title, not "Unknown", and keeps its
+  year, genre, edition and creator
 - Saving an edited library song changes only what was edited. Before, headers the app doesn't know, pictures and videos
   whose file was missing, a duet's medley and decimals of `#BPM` and `#GAP` were lost, a chart named `.TXT` got a second
   file, and a song whose mix is a `.us3` played only its vocals. The chart as it was before is kept in the data folder and can be restored

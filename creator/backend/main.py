@@ -5541,6 +5541,9 @@ async def generate_empty(session_id: str):
         f"#GAP:{gap_ms}\n"
         f"#YEAR:{session.get('year') or info.get('year') or ''}\n"
     )
+    # The editor's first save clears a credit that isn't in the chart it was given
+    header += "".join(f"#{tag}:{session[field]}\n" for tag, field in (("GENRE", "genre"), ("EDITION", "edition"),
+                                                                      ("CREATOR", "creator")) if session.get(field))
     # A draft until the user marks it done, like every chart the app makes; the song keeps its tags
     ultrastar_content = carry_tags(header + "E\n", (session.get("result") or {}).get("ultrastar_content"), draft=True)
 

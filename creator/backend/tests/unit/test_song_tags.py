@@ -232,6 +232,23 @@ def test_an_empty_chart_has_the_names_of_the_project(app, monkeypatch, names, ex
     assert session["result"]["ultrastar_content"] == answer["ultrastar_preview"]
 
 
+def test_the_first_save_of_an_empty_chart_keeps_the_credits_of_the_project(app, monkeypatch):
+    """A library song made again whose lyrics failed, then written by hand: the editor sends back the tags it was given."""
+    _quiet_bpm_detection(monkeypatch)
+    session, credits = app.sessions["s1"], {"genre": "Pop", "year": "1999", "edition": "SingStar", "creator": "Somebody"}
+    session.update(credits)
+    chart = run(app.generate_empty("s1"))["ultrastar_preview"]
+    sent = [dict(zip(("key", "value"), line[1:].split(":", 1))) for line in chart.split("\n") if line.startswith("#")]
+    run(app.save_editor_state("s1", JsonRequest({
+        "notes": [{"startBeat": 0, "duration": 4, "pitch": 60, "syllable": "la"}], "bpm": 120, "gap_ms": 0,
+        "extra_headers": [h for h in sent if h["key"] not in ("TITLE", "ARTIST", "LANGUAGE", "TAGS", "BPM", "GAP")]})))
+    assert {field: session.get(field) for field in credits} == credits
+    for field in ("genre", "edition", "creator"):
+        session.pop(field)
+    chart = run(app.generate_empty("s1"))["ultrastar_preview"]
+    assert not any(tag in chart for tag in ("#GENRE", "#EDITION", "#CREATOR"))   # no empty tags for what isn't known
+
+
 def test_generated_chart_is_a_draft_and_regenerating_keeps_the_songs_tags(app, monkeypatch, tmp_path):
     from services import (alignment_whisper, midi_export, note_pipeline, pitch_detection, syllable_alignment)
     _quiet_bpm_detection(monkeypatch)
