@@ -104,7 +104,7 @@ def tempo(vocal_path: str, original_path) -> dict:
 def pitch(vocal_path: str, engine_name=None) -> dict:
     work(session_of(vocal_path), "pitch", "The pitch model gave no answer.")
     times = np.arange(0, 20, 0.01)
-    return {"times": times, "frequencies": np.full(len(times), 220.0), "midi_notes": np.full(len(times), 57.0),
+    return {"times": times, "frequencies": np.full(len(times), 220.0), "midi_notes": np.where(times < 11, 57.0, 0.0),   # the last note ends there
             "confidences": np.ones(len(times)), "method": engine_name or "FCPE"}
 
 

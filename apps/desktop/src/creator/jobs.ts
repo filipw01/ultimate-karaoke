@@ -1,6 +1,6 @@
 /** The engine's queue as the Creator shows it. Pure functions: no signals, no requests. */
 
-import type { EngineDownload, ProcessingStep, QueueItem, StepSettingsChanges } from "@uk/engine-client";
+import { type Doubt, type EngineDownload, type ProcessingStep, type QueueItem, type StepSettingsChanges, doubtsOfSong } from "@uk/engine-client";
 import type { SongRow } from "../bindings";
 
 export const STEPS: readonly ProcessingStep[] = ["download", "separate", "lyrics", "tempo", "pitch", "align", "notes", "write"];
@@ -10,24 +10,8 @@ export type JobState = "queued" | "running" | "attention" | "done";
 /** Why a song needs attention (plan, 6.5). It decides what is offered first. */
 export type Reason = "names" | "no_lyrics" | "no_words" | "no_subtitles" | "download" | "alignment" | "not_saved" | "missing" | "other";
 
-/** The song LRCLIB's lyrics are filed under. */
-type LyricsMatch = { found: { artist: string; title: string }; same_artist: boolean; same_title: boolean };
-/** How sure the engine is of a chart it wrote (creator/docs/architecture/pipeline.md, "Quality notes"). Lines count from 1. */
-type Quality = {
-  low_confidence: { lines: readonly { line: number; syllables: number; low: number }[] };
-  lines: { long: readonly { line: number }[] };
-};
-/** The client's types do not have these yet. */
-type NewItem = QueueItem & { downloads?: readonly EngineDownload[]; lyrics_match?: LyricsMatch | null };
-
 /** What has to be downloaded before the song can go on. */
-export const missingFor = (item: QueueItem): readonly EngineDownload[] => (item as NewItem).downloads ?? [];
-
-/** "Artist – Title" of the lyrics, if they were found under another name than the song's. */
-export function otherSong(item: QueueItem): string | undefined {
-  const match = (item as NewItem).lyrics_match;
-  return match && !(match.same_artist && match.same_title) ? `${match.found.artist} – ${match.found.title}` : undefined;
-}
+export const missingFor = (item: QueueItem): readonly EngineDownload[] => item.downloads ?? [];
 
 export type Job = {
   item: QueueItem;
@@ -70,8 +54,8 @@ export const HELPS: Record<Reason, readonly ProcessingStep[]> = {
 /** For the step itself, where the reason says nothing. */
 export const helpsFor = (job: Job): readonly ProcessingStep[] => {
   const helps = HELPS[job.reason ?? "other"];
-  const look = job.reason ? undefined : lookAt(job.item);
-  if (look) return look.song ? ["lyrics"] : ["lyrics", "align"];
+  const doubts = job.reason ? [] : doubtsIn(job.item);
+  if (doubts.length) return doubts.some(({ kind }) => kind === "lyrics") ? ["lyrics"] : ["lyrics", "align"];
   return helps.length || (job.reason !== "other" && job.reason !== "missing") || !job.step ? helps : [job.step];
 };
 
@@ -110,20 +94,8 @@ export function jobOf(item: QueueItem, live: boolean, song?: SongRow, goesOn = f
 
 const OF_STATE: Partial<Record<QueueItem["state"], ProcessingStep>> = { downloading: "download", separating: "separate", lyrics: "lyrics" };
 
-/** From this share of unsure syllables on, two of three such lines move when the song is made again (twelve songs). */
-const UNSURE = 0.4;
-
-export type Look = { song: string | undefined; lines: readonly number[] };
-
-/** What somebody should look at in a new draft: lyrics of another song, lines the engine was unsure about or that nobody can sing. */
-export function lookAt(item: QueueItem): Look | undefined {
-  if (item.state !== "ready" || !item.draft) return undefined;
-  const quality = (item.steps.find((step) => step.step === "write") as { quality?: Quality } | undefined)?.quality;
-  const unsure = quality?.low_confidence.lines.filter((line) => line.low >= UNSURE * line.syllables) ?? [];
-  const lines = [...new Set([...unsure, ...(quality?.lines.long ?? [])].map(({ line }) => line))].sort((a, b) => a - b);
-  const song = otherSong(item);
-  return song || lines.length ? { song, lines } : undefined;
-}
+/** What somebody should look at in a new draft (the rule is the client's, the editor has the same). Empty: nothing. */
+export const doubtsIn = (item: QueueItem): readonly Doubt[] => (item.state === "ready" && item.draft ? doubtsOfSong(item) : []);
 
 // --- Queue and library ---
 
@@ -157,7 +129,7 @@ export function sortJobs(jobs: readonly Job[]): Job[] {
 export type Shown = "all" | "drafts" | "queue" | "attention" | "look";
 
 export const isShown = (job: Job, shown: Shown): boolean =>
-  shown === "all" ? true : shown === "look" ? job.state === "done" && lookAt(job.item) !== undefined : shown === "attention" ? job.state === "attention" : shown === "queue" ? job.state === "queued" || job.state === "running" : false;
+  shown === "all" ? true : shown === "look" ? job.state === "done" && doubtsIn(job.item).length > 0 : shown === "attention" ? job.state === "attention" : shown === "queue" ? job.state === "queued" || job.state === "running" : false;
 
 /** A song of the queue that has no folder yet, as a row of the table. */
 export function pendingRow(job: Job): SongRow {

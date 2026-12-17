@@ -7,7 +7,7 @@ import { Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, client, reasonFor } from "./engine";
-import { type Job, STEPS, type StepValues, countSteps, helpsFor, isEmpty, lacksText, linksIn, lookAt, seconds, withSetting, withWhisper } from "./jobs";
+import { type Job, STEPS, type StepValues, countSteps, doubtsIn, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting, withWhisper } from "./jobs";
 import { Downloads, sizeOf } from "./downloads";
 import { agree } from "./fetching";
 import { LanguageField, StepFields } from "./settings-fields";
@@ -253,8 +253,8 @@ function One(props: { job: Job }) {
           </div>
         </div>
       </Show>
-      <Show when={lookAt(props.job.item)}>
-        {(look) => <p class="bad small look">{lookText(look())}</p>}
+      <Show when={doubtsIn(props.job.item).length > 0}>
+        <p class="bad small look">{lookText(doubtsIn(props.job.item))}</p>
       </Show>
       <ol class="steps">
         <For each={props.job.item.steps} keyed={(step) => step.step}>

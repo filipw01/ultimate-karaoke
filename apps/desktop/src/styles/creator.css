@@ -130,7 +130,8 @@
 }
 
 .add-songs,
-.fix {
+.fix,
+.import {
   width: 780px;
 }
 
@@ -140,6 +141,7 @@
 
 .add-songs .body,
 .offer .body,
+.import .body,
 .fix .body {
   display: grid;
   align-content: start;
@@ -151,6 +153,7 @@
 
 .add-songs > .foot,
 .offer > .foot,
+.import > .foot,
 .fix > .foot {
   display: flex;
   justify-content: flex-end;
@@ -381,6 +384,31 @@ details > .setting {
   place-content: center;
   justify-items: center;
   flex: 1;
+}
+
+.import > .foot {
+  align-items: center;
+}
+
+.projects {
+  max-height: 42vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.projects label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px var(--space-3);
+}
+
+.projects li + li {
+  border-top: 1px solid var(--outline-variant);
 }
 
 .look {

@@ -1,21 +1,19 @@
 /** Downloads somebody said yes to, one after another, and the question before them. The engine fetches nothing by itself. */
 
-import { type EngineClient, type EngineDownload, EngineError, type StopStream, openStream } from "@uk/engine-client";
+import { type EngineClient, type EngineDownload, EngineError, type StopStream } from "@uk/engine-client";
 import { Show, createSignal, flush } from "solid-js";
 import { say, tip } from "../app-state";
 import { t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { Parts, sizeOf } from "./downloads";
-import { client, engine } from "./engine";
+import { client } from "./engine";
 
 /** In this order; the first one is on its way. */
 const [wanted, setWanted] = createSignal<readonly EngineDownload[]>([]);
 const [got, setGot] = createSignal<ReadonlySet<string>>(new Set());
 const [percent, setPercent] = createSignal(0);
 export { got, wanted };
-
-type Progress = { phase: "download"; percent: number } | { phase: "done" } | { phase: "error"; message: string };
 
 let stop: StopStream | undefined;
 const waiting = new Set<() => void>();
@@ -48,25 +46,17 @@ async function fetchAll() {
 function fetchOne(part: EngineDownload): Promise<string | undefined> {
   setPercent(0);
   flush();
-  const port = client() && engine()?.port;
   return new Promise((done) => {
-    const gone = t("creator.engine_gone");
-    const end = port
-      ? openStream<Progress>(`http://127.0.0.1:${port}/api/setup/downloads/${encodeURIComponent(part.id)}`, {
-          onEvent: (event) => {
-            if (event.phase === "download") return void setPercent(event.percent);
-            done(event.phase === "error" ? event.message : undefined);
-          },
-          isLast: (event) => event.phase !== "download",
-          lost: { phase: "error", message: gone },
-        })
-      : () => {};
+    const end = client()?.streamDownload(part.id, (event) => {
+      if (event.phase === "download") return void setPercent(event.percent);
+      done(event.phase === "error" ? event.message : undefined);
+    });
     stop = () => {
       stop = undefined;
-      end();
+      end?.();
       done("");
     };
-    if (!port) done(gone);
+    if (!end) done(t("creator.engine_gone"));
   });
 }
 
@@ -160,18 +150,13 @@ export function DownloadOffer() {
 /** Somebody said no to a download. */
 export class Declined extends Error {}
 
-const FIRST = "To go on, this has to be downloaded first:";
-
 /** Asks the engine; if it needs a download for the answer, somebody is asked for that, and then the engine again. */
 export async function withOffer<T>(engine: EngineClient, question: (engine: EngineClient) => T | Promise<T>): Promise<T> {
   try {
     return await question(engine);
   } catch (error) {
-    if (!(error instanceof EngineError) || error.status !== 409 || !error.detail.startsWith(FIRST)) throw error;
-    // The answer names them; the client does not pass on its list
-    const { downloads } = await engine.getDownloads();
-    const parts = downloads.filter((part) => !part.installed && error.detail.includes(`${part.name} (`));
-    if (parts.length && !(await offer(parts))) throw new Declined(error.detail);
+    if (!(error instanceof EngineError) || !error.downloads.length) throw error;
+    if (!(await offer(error.downloads))) throw new Declined(error.detail);
     return question(engine);
   }
 }

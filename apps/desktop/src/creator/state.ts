@@ -173,7 +173,7 @@ export async function retry(sessions: readonly string[], request: RetryRequest, 
 export const folders = () => sources().filter((source) => source.path !== null && source.enabled);
 
 /** Tells the engine where new songs go. */
-async function saveFolder(folder: string): Promise<boolean> {
+export async function saveFolder(folder: string): Promise<boolean> {
   return (await ask(async (engine) => {
     const now = await engine.getSongSettings();
     if (now.folder !== folder) await engine.saveSongSettings({ ...now, folder });

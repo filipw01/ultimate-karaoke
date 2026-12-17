@@ -100,6 +100,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             creator::save_editor_setting,
             creator::find_audio,
             creator::choose_audio,
+            creator::choose_folder,
+            creator::old_creator_folder,
             creator::upload_song,
             creator::upload_mix,
             check::check_report,

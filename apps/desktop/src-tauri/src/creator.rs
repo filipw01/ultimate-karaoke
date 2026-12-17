@@ -91,6 +91,24 @@ pub fn save_editor_setting(desktop: State<Desktop>, key: String, value: String) 
     told(document.save(&desktop.store))
 }
 
+/// Asks for a folder.
+#[tauri::command]
+pub async fn choose_folder(app: AppHandle, title: String) -> Answer<Option<String>> {
+    away(app, move |app, _| {
+        let window = app.get_webview_window("main").ok_or("no window")?;
+        let chosen = app.dialog().file().set_title(title).set_parent(&window).blocking_pick_folder();
+        chosen.map(|folder| folder.into_path().map(|path| path.display().to_string()).map_err(|e| e.to_string())).transpose()
+    })
+    .await?
+}
+
+/// Where the installed Ultrastar Creator Tool keeps its projects, if it was used on this computer.
+#[tauri::command]
+pub fn old_creator_folder(app: AppHandle) -> Option<String> {
+    let folder = app.path().data_dir().ok()?.join("com.ultrastar.creator");
+    folder.join("sessions").is_dir().then(|| folder.display().to_string())
+}
+
 /// The songs among what was dropped on the window: files as they are, folders with everything in them.
 #[tauri::command]
 pub async fn find_audio(app: AppHandle, paths: Vec<String>) -> Answer<Vec<AudioFile>> {

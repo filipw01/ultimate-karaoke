@@ -3,9 +3,10 @@ import { test } from "node:test";
 import type { EngineDownload, ProcessingStep, QueueItem } from "@uk/engine-client";
 import type { SongRow } from "../src/bindings.ts";
 import {
-  STEPS, countSteps, helpsFor, indexSongs, isEmpty, isShown, isUsed, jobOf, lacksText, linksIn, lookAt, matches, nameOf, otherSong, pendingRow, reasonOf, seconds, songOf,
+  STEPS, countSteps, doubtsIn, helpsFor, indexSongs, isEmpty, isShown, isUsed, jobOf, lacksText, linksIn, matches, nameOf, pendingRow, reasonOf, seconds, songOf,
   sortJobs, withSetting, withWhisper,
 } from "../src/creator/jobs.ts";
+import { type OldProject, isChosenFirst, isNotInLibrary, kindOf, needsFolder } from "../src/creator/old-projects-list.ts";
 import { isSongLanguage, languageOptions } from "../src/creator/languages.ts";
 
 type Change = Partial<Omit<QueueItem, "steps">> & { failed?: ProcessingStep; running?: ProcessingStep };
@@ -16,7 +17,7 @@ function item({ failed, running, ...change }: Change = {}): QueueItem {
   })) as QueueItem["steps"];
   return {
     id: "a1", filename: "Some Song.mp3", added: 1, state: "waiting", steps, artist: "Artist", title: "Song", alignment: null, progress: null,
-    song_path: null, autosave_error: null, library_chart: null, tags: [], draft: false, ...change,
+    song_path: null, autosave_error: null, library_chart: null, lyrics_match: null, tags: [], draft: false, ...change,
   };
 }
 
@@ -68,29 +69,16 @@ test("only what the song uses is downloaded for it", () => {
   assert.deepEqual(used({ align: { engine: "legacy" } }, "pl"), ["demucs", "whisper-medium", "fcpe", "game", "roformer"]);
 });
 
-test("lyrics of another song are told", () => {
-  const found = { artist: "Queen", title: "Innuendo (Live)" };
-  const match = (same_artist: boolean, same_title: boolean) => ({ ...item({ state: "ready", draft: true }), lyrics_match: { found, same_artist, same_title } });
-  assert.equal(otherSong(match(true, false)), "Queen – Innuendo (Live)");
-  assert.equal(otherSong(match(true, true)), undefined);
-  assert.equal(otherSong(item()), undefined);
-  assert.deepEqual(helpsFor(jobOf(match(false, true), true)), ["lyrics"]);
-});
-
-test("a draft needs a look at lines the engine was unsure about, not at every unsure syllable", () => {
-  const made = (change: Change = {}, long: { line: number }[] = []) => {
-    const song = item({ state: "ready", draft: true, ...change });
-    const lines = [{ line: 7, syllables: 5, low: 2 }, { line: 3, syllables: 8, low: 1 }, { line: 2, syllables: 2, low: 2 }];
-    Object.assign(song.steps.at(-1)!, { quality: { low_confidence: { lines }, lines: { long } } });
-    return song;
-  };
-  assert.deepEqual(lookAt(made()), { song: undefined, lines: [2, 7] });
-  assert.deepEqual(lookAt(made({}, [{ line: 5 }, { line: 7 }])), { song: undefined, lines: [2, 5, 7] });
-  assert.equal(isShown(jobOf(made(), true), "look"), true);
+test("a draft needs a look while it is one", () => {
+  const found = { artist: "Queen", title: "Innuendo (Live)", album: "", duration: null, id: null };
+  const lyrics_match = { asked: { artist: "Queen", title: "Innuendo" }, found, same_artist: true, same_title: false };
+  const draft = item({ state: "ready", draft: true, lyrics_match });
+  assert.deepEqual(doubtsIn(draft), [{ kind: "lyrics", artist: "Queen", title: "Innuendo (Live)" }]);
+  assert.deepEqual(helpsFor(jobOf(draft, true)), ["lyrics"]);
+  assert.equal(isShown(jobOf(draft, true), "look"), true);
+  assert.deepEqual(doubtsIn(item({ state: "ready", draft: true })), []);
   // Somebody said it is done
-  assert.equal(lookAt(made({ draft: false })), undefined);
-  // Made before the engine kept this
-  assert.equal(lookAt(item({ state: "ready", draft: true })), undefined);
+  assert.deepEqual(doubtsIn(item({ state: "ready", lyrics_match })), []);
 });
 
 test("a chart that could not be written needs attention", () => {
@@ -196,4 +184,20 @@ test("Whisper's other settings go along when it is named again", () => {
   const byWords = { align: { engine: "legacy" } } as const;
   assert.deepEqual(withWhisper({ lyrics: { source: "whisper" }, ...byWords }, undefined), { lyrics: { source: "whisper" }, ...byWords });
   assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, byWords), { lyrics: { source: "whisper" } });
+});
+
+test("old projects: charts are chosen, work is not started unasked", () => {
+  const project = (change: Partial<OldProject>): OldProject => ({
+    id: "x", artist: "A", title: "T", state: "generated", bytes: 1, draft: false, song_folder: "/songs/x", song_folder_exists: true,
+    missing: [], already_here: false, ...change,
+  });
+  assert.deepEqual([project({}), project({ draft: true }), project({ state: "queued" }), project({ state: "failed" })].map(kindOf), ["done", "draft", "unfinished", "failed"]);
+  assert.equal(isChosenFirst(project({})), true);
+  for (const change of [{ state: "unfinished" }, { already_here: true }, { missing: ["vocal_audio"] }, { song_folder_exists: false }] as const) {
+    assert.equal(isChosenFirst(project(change)), false, JSON.stringify(change));
+  }
+  // Never saved: somewhere to save it is needed. A folder that is gone is made again where it was
+  const [never, gone] = [project({ song_folder: null, song_folder_exists: null }), project({ song_folder_exists: false })];
+  assert.deepEqual([never, gone, project({})].map(needsFolder), [true, false, false]);
+  assert.deepEqual([never, gone, project({})].map(isNotInLibrary), [true, true, false]);
 });

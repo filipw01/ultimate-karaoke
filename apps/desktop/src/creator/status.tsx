@@ -1,9 +1,11 @@
+import type { Doubt } from "@uk/engine-client";
 import { Match, Show, Switch, createMemo } from "solid-js";
 import { tip } from "../app-state";
 import type { SongRow } from "../bindings";
+import { minutes } from "../format";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
-import { type Job, type Look, lookAt } from "./jobs";
+import { type Job, doubtsIn } from "./jobs";
 import { jobOfSong } from "./state";
 
 /** "Lyrics · 40 %" */
@@ -17,12 +19,18 @@ export const shortReason = (job: Job) =>
 
 const MOST_LINES = 12;
 
-/** Said once, in this order. */
-export const lookText = ({ song, lines }: Look) =>
-  [
-    song && t("fix.other_lyrics", song),
+/** One line for each kind. */
+export function lookText(doubts: readonly Doubt[]): string {
+  const lines = doubts.flatMap((doubt) => (doubt.kind === "long" || doubt.kind === "unsure" ? [doubt.line] : []));
+  return [
+    ...doubts.map((doubt) =>
+      doubt.kind === "lyrics" ? t("fix.other_lyrics", `${doubt.artist} – ${doubt.title}`)
+        : doubt.kind === "tempo" ? t("fix.look_tempo", Math.round(doubt.bpm))
+          : doubt.kind === "unsung" ? t("fix.look_unsung", minutes(Math.round(doubt.startMs / 1000)))
+            : undefined),
     lines.length > 0 && t("fix.look_lines", `${lines.slice(0, MOST_LINES).join(", ")}${lines.length > MOST_LINES ? " …" : ""}`),
   ].filter(Boolean).join("\n");
+}
 
 export function Progress(props: { job: Job }) {
   return (
@@ -61,8 +69,8 @@ export function StatusCell(props: { song: SongRow | undefined }) {
           {(song) => (
             <Show when={song().chart}>
               <span class={{ draft: song().isDraft }}>{t(song().isDraft ? "creator.draft" : "creator.done")}</span>
-              <Show when={job() && lookAt(job()!.item)}>
-                {(look) => <span title={tip(lookText(look()))}><Icon name="warning" class="md bad" /></span>}
+              <Show when={job() && doubtsIn(job()!.item).length > 0}>
+                <span title={tip(lookText(doubtsIn(job()!.item)))}><Icon name="warning" class="md bad" /></span>
               </Show>
             </Show>
           )}

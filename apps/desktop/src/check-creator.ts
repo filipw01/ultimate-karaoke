@@ -13,6 +13,7 @@ import { editorSteps } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
+import { lookAtFolder, setImportOpen } from "./creator/old-projects";
 import { adding, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
 import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
 import { language } from "./texts";
@@ -64,6 +65,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await watch(report);
   await fixAll(report);
   await declined();
+  await importsOld(report);
   await editorOpens();
   await engineDies(report);
 
@@ -347,6 +349,29 @@ async function declined() {
   await until("the model that is there needs nothing", () => !one("dialog .downloads"), 5000);
   click('[data-do="retry"]');
   await until("and the song gets ready", () => job()?.state === "done", 20_000);
+}
+
+/** Projects of the old Creator Tool, from an invented data folder of it. */
+async function importsOld(report: Record<string, unknown>) {
+  setImportOpen(true);
+  await until("the import opens", () => !!one("dialog.import"));
+  await lookAtFolder(beside("old-tool"));
+  await until("the old projects are listed", () => all("dialog [data-project]").length === 3, 10_000);
+  const box = (id: string) => one<HTMLInputElement>(`[data-project="${id}"] input`)!;
+  expect("the finished one is chosen, the others are not", box("0ld00001").checked && !box("0ld00002").checked && box("0ld00003").disabled);
+  click('[data-project="0ld00002"] input');
+  await until("it says what that takes", () => /KB|MB/.test(one("dialog [data-room]")?.textContent ?? ""), 5000);
+  await picture("8-import");
+  click('[data-do="import"]');
+  await until("both are copied", () => all("dialog.import input:checked:disabled").length === 2 && !one("dialog.import .foot .small"), 20_000);
+  await picture("8-imported");
+  one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  const inLibrary = (title: string) => rows().find((song) => song.artist === "Old Tool" && song.title === title);
+  await until("the one that was never saved is in the library", () => inLibrary("Never Saved")?.creatorSession === "0ld00001", 20_000);
+  await until("the one left halfway was finished", () => jobNamed("Left Halfway")?.state === "done" && !!inLibrary("Left Halfway"), 30_000);
+  const steps = jobNamed("Left Halfway")!.item.steps;
+  report.imported = steps.map((step) => `${step.step}: ${step.reused ? "kept" : step.state}`);
+  expect("its separated voice was kept", steps.find((step) => step.step === "separate")?.seconds === null);
 }
 
 async function editorOpens() {

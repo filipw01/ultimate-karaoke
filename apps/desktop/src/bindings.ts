@@ -101,6 +101,10 @@ export const commands = {
 	findAudio: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("find_audio", { paths }, options),
 	/** Asks for audio files, or for a folder of them. Nothing: none was chosen. */
 	chooseAudio: (title: string, folder: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("choose_audio", { title, folder }, options),
+	/** Asks for a folder. */
+	chooseFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("choose_folder", { title }, options),
+	/** Where the installed Ultrastar Creator Tool keeps its projects, if it was used on this computer. */
+	oldCreatorFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("old_creator_folder", undefined, options),
 	/**
 	 * Sends a file to the engine as a new song and gives its session. With a language the song is queued at once; without
 	 * one it waits for `retry` with settings of its own.

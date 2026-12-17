@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { attempt, changeSettings, chooseLanguage, info, say, settings } from "../app-state";
 import { type Difficulty, type NoteBarStyle, commands } from "../bindings";
 import { quit } from "../creator/editor";
+import { setImportOpen } from "../creator/old-projects";
 import { isSinging } from "../party/state";
 import { type TextKey, language, t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
@@ -118,6 +119,9 @@ function Backup() {
           <button type="button" class="button" data-do="take-over" onClick={() => void takeOver()}>{t("party.take_over")}</button>
         </Setting>
       </Show>
+      <Setting name="Ultrastar Creator Tool" about={t("import.about")}>
+        <button type="button" class="button" data-do="import-projects" onClick={() => setImportOpen(true)}>{t("import.open")}</button>
+      </Setting>
       <Show when={waiting()}>
         <Setting name={t("party.restart_needed")}>
           <button type="button" class="button go" onClick={() => void quit()}>{t("settings.quit_now")}</button>

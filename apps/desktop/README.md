@@ -129,3 +129,10 @@ yes to the list shown above the button (`src/creator/downloads.tsx`); anything e
 YouTube search or a button of the editor, opens the question in `src/creator/fetching.tsx`. A song whose downloads are on
 their way waits and goes on by itself. The yes is not remembered over a restart: then the song stands under "Needs
 attention". `tools/fake-engine` with `UK_FAKE_SETUP=1` has none of the downloads at first and fetches them from nowhere.
+
+## Projects of the old Creator Tool
+
+Settings, "Import projects…" (`src/creator/old-projects.tsx`): the engine lists the projects of another data folder and
+copies the chosen ones one by one. The app suggests the installed tool's folder (`com.ultrastar.creator` in the user's
+data folder); the folder of a source checkout (`backend/`) is chosen by hand. The app shows only songs of the library or
+of the queue, so a chart that was never saved is written to the chosen song folder, and an unfinished project is queued.

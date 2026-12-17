@@ -10,6 +10,7 @@ import { engine, ensureEngine } from "./engine";
 import { DownloadOffer, wanted } from "./fetching";
 import { FixAndRetry } from "./fix";
 import type { Shown } from "./jobs";
+import { ImportProjects, importOpen } from "./old-projects";
 import { Setup, lookAtSetup } from "./setup";
 import { addOpen, chosenJobs, counts, editing, fixing, lookAtQueue, openAdd, setFixing, setShown, setupOpen, shown } from "./state";
 
@@ -46,6 +47,7 @@ export function Creator() {
     <>
       <Show when={addOpen()}><AddSongs /></Show>
       <Show when={fixing()}>{(sessions) => <FixAndRetry sessions={sessions()} />}</Show>
+      <Show when={importOpen()}><ImportProjects /></Show>
       <DownloadOffer />
     </>
   );

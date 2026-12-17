@@ -7,7 +7,7 @@ import { t } from "../texts";
 import { Icon } from "../ui/icon";
 import { engine } from "./engine";
 import { Fetching } from "./fetching";
-import { type Job, STEPS, lookAt, pendingId } from "./jobs";
+import { type Job, STEPS, doubtsIn, pendingId } from "./jobs";
 import { adding, jobsOf, pause, queue, remove, setFixing, setSetupOpen } from "./state";
 import { missing } from "./setup";
 import { Progress, lookText, shortReason, stepText } from "./status";
@@ -21,7 +21,7 @@ export function ProcessingPanel() {
   const queued = createMemo(() => jobsOf("queued"));
   const attention = createMemo(() => jobsOf("attention"));
   // First those with something to look at
-  const done = createMemo(() => jobsOf("done").toSorted((a, b) => Number(!lookAt(a.item)) - Number(!lookAt(b.item))));
+  const done = createMemo(() => jobsOf("done").toSorted((a, b) => Number(!doubtsIn(a.item).length) - Number(!doubtsIn(b.item).length)));
   return (
     <>
       <div class="setting">
@@ -92,11 +92,11 @@ function JobList(props: { label: string; jobs: readonly Job[]; kind: Job["state"
                 <Show when={job().state === "queued" && job().reason === "missing"}>
                   <span class="small muted ellipsis">{t("creator.waits_download")}</span>
                 </Show>
-                <Show when={lookAt(job().item)}>
-                  {(look) => <span class="small bad ellipsis" data-look="" title={tip(lookText(look()))}>{lookText(look())}</span>}
+                <Show when={doubtsIn(job().item).length > 0}>
+                  <span class="small bad ellipsis" data-look="" title={tip(lookText(doubtsIn(job().item)))}>{lookText(doubtsIn(job().item))}</span>
                 </Show>
               </span>
-              <Show when={props.kind === "attention" || (props.kind === "done" && lookAt(job().item))}>
+              <Show when={props.kind === "attention" || (props.kind === "done" && doubtsIn(job().item).length > 0)}>
                 <button type="button" class="icon-button" title={tip(t("fix.title"))} aria-label={t("fix.title")} onClick={() => setFixing([job().item.id])}>
                   <Icon name="build" class="md" />
                 </button>

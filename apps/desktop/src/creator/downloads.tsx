@@ -18,8 +18,7 @@ export function Downloads(props: {
     const choices = new Set(props.languages.map(([language, language2]) =>
       JSON.stringify({
         language, language2, separate: separate?.engine, lyrics: lyrics?.source, model: lyrics?.model, align: align?.engine, youtube: props.link,
-        // As a word: the client leaves out what is false
-        ...(lyrics?.word_times === false && { word_times: "false" }),
+        word_times: lyrics?.word_times,
       })));
     return [...choices].join("\n");
   });
