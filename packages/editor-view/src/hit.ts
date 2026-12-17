@@ -200,7 +200,7 @@ export function menuTargetAt(stage: Stage, point: Point, trace: PitchTrack | nul
   const flag = editor.flags.find(f => Math.abs(point.x - beatToX(view, f.beat)) <= REACH.flag);
   if (flag) return { on: 'flag', id: flag.id, beat: flag.beat };
   const place = { beat: Math.round(beat), pitch: Math.round(yToPitch(view, point.y)) };
-  return { on: 'empty', ...place, traced: trace && noteFromTrace(framesOf(editor, trace), place, stepOf(editor, view)) };
+  return { on: 'empty', ...place, traced: trace && noteFromTrace(framesOf(editor, trace), place, stepOf(editor, view), pauseOf(editor, trace)) };
 }
 
 /** The trace as the model wants it: whole semitones, at beats. */
@@ -208,6 +208,9 @@ function framesOf(editor: EditorState, { timesMs, pitches }: PitchTrack): PitchF
   return Array.from(timesMs, (ms, i) => ({ beat: beatAt(editor, ms), pitch: Math.round(pitches[i]!) }))
     .filter(frame => !Number.isNaN(frame.pitch));
 }
+
+/** Beats without a voice after which it is another note. A single moment may be missing. */
+const pauseOf = ({ chart }: EditorState, { stepMs }: PitchTrack): number => 2.5 * stepMs * chart.bpm / 15000;
 
 /** The pitch of the vocal trace at a point over a note, null without one. */
 export function tracedPitchAt(stage: Stage, { timesMs, pitches }: PitchTrack, point: Point): number | null {

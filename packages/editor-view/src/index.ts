@@ -1,6 +1,7 @@
 export * from './viewport.ts';
 export * from './stage.ts';
 export * from './tracks.ts';
+export * from './sung.ts';
 export * from './hit.ts';
 export * from './gestures.ts';
 export * from './bar.ts';

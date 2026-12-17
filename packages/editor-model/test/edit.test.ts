@@ -143,6 +143,8 @@ describe('adding and deleting', () => {
     assert.deepEqual(noteFromTrace(frames, { beat: 11.6, pitch: 62 }, 4), { beat: 12, pitch: 62, duration: 1 });
     assert.equal(noteFromTrace(frames, { beat: 11, pitch: 65 }), null);
     assert.equal(noteFromTrace([], { beat: 11, pitch: 65 }), null);
+    const twice = [10, 10.5, 11, 15, 15.5].map(beat => ({ beat, pitch: 60 }));
+    assert.deepEqual(noteFromTrace(twice, { beat: 10, pitch: 60 }, 1, 1.25), { beat: 10, pitch: 60, duration: 1 }, 'a pause ends it');
   });
 });
 

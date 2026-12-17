@@ -120,9 +120,10 @@ export function insertBreak(state: EditorState, beat: number): EditorState {
 }
 
 /** The note "insert from the vocal trace" makes at a place: the whole stretch of the trace with one pitch. null if the
- * trace isn't there. `frames` in song order, `step` as in `nudgeBreak`. */
+ * trace isn't there. `frames` in song order, `step` as in `nudgeBreak`; `pause`: so many beats
+ * without a voice end the stretch. */
 export function noteFromTrace(
-  frames: readonly PitchFrame[], place: { beat: number; pitch: number }, step = 1,
+  frames: readonly PitchFrame[], place: { beat: number; pitch: number }, step = 1, pause = Infinity,
 ): { beat: number; pitch: number; duration: number } | null {
   let nearest = -1;
   let least = Infinity;
@@ -136,8 +137,9 @@ export function noteFromTrace(
   if (pitch === undefined) return null;
   let start = nearest;
   let end = nearest;
-  while (frames[start - 1]?.pitch === pitch) start--;
-  while (frames[end + 1]?.pitch === pitch) end++;
+  const goesOn = (i: number) => frames[i]?.pitch === pitch && frames[i + 1]?.pitch === pitch && frames[i + 1]!.beat - frames[i]!.beat <= pause;
+  while (goesOn(start - 1)) start--;
+  while (goesOn(end)) end++;
   const beat = snapTo(frames[start]!.beat, step);
   return { beat, pitch, duration: Math.max(1, snapTo(frames[end]!.beat + 0.3, step) - beat) };
 }
