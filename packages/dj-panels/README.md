@@ -152,8 +152,8 @@ compares them).
 
 ## Different from Ultrastar DJ
 
-- The Songbook panel says "this computer", not "this Mac". The public link is a switch, off until the DJ turns it on, in place of DJ's choice
-  between Wi-Fi and public link; as there, it can't be changed while the songbook runs.
+- The Songbook panel says "this computer", not "this Mac".
+- The songbook has no public link: guests' phones are in the same Wi-Fi.
 - A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.
 - Why the songbook did not start is in its panel, not in a window over everything; a port is taken when it is finished, not with

@@ -160,8 +160,6 @@ function Demo() {
         {act('The stage is busy or free', () => preview.put({ canLoad: !preview.view.canLoad }))}
         {act('A microphone for the DJ', () => void desk.setDjMic({ deviceId: 'USB Mic (2)', side: 'Mono' }))}
         {act('The songbook cannot start', () => { songbook.cannotStart = 'Cannot listen on port 8090: the address is in use'; })}
-        {act('The link is lost', () => songbook.setLink({ state: 'reconnecting' }))}
-        {act('The link fails', () => songbook.setLink({ state: 'failed', reason: page.t('songbook.could_not_start') }))}
       </div>
       <div class="choices">
         {act('Sing a song', () => sessions.sing())}

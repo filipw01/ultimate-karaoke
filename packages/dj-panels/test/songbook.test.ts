@@ -2,11 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { FakeSongbook, madeUpCode } from '../demo/fake-songbook.ts';
-import { isOpenToAll, linkText, portOf, squareSize } from '../src/songbook.ts';
-import en from '../languages/en.json' with { type: 'json' };
-import type { Translate } from '../src/texts.ts';
+import { portOf, squareSize } from '../src/songbook.ts';
 
-const t: Translate = (key, ...args) => en[key].replace(/\{(\d)\}/g, (_, i) => String(args[i]));
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const camel = (name: string) => name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
 
@@ -20,15 +17,9 @@ describe('as the core has it', () => {
     assert.deepEqual(here, there);
   });
 
-  test('the link has the same states', () => {
-    const body = /pub enum PublicLink \{([\s\S]*?)\n\}/.exec(rust)![1]!;
-    const there = [...body.matchAll(/^ {4}([A-Z]\w+)/gm)].map(m => m[1]!.toLowerCase());
-    assert.deepEqual([...page.matchAll(/state: '(\w+)'/g)].map(m => m[1]), there);
-  });
-
   test('every command of the host is a function there', () => {
     const commands = [.../interface SongbookHost \{([\s\S]*?)\n\}/.exec(page)![1]!.matchAll(/^ {2}(\w+)\(/gm)].map(m => m[1]!);
-    assert.equal(commands.length, 9);
+    assert.equal(commands.length, 8);
     const snake = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
     // The displays', not the songbook's
     assert.deepEqual(commands.filter(name => name !== 'setCodeFullScreen' && !new RegExp(`pub (async )?fn ${snake(name)}\\(`).test(rust)), []);
@@ -36,18 +27,6 @@ describe('as the core has it', () => {
 });
 
 describe('what the panel says', () => {
-  test('how far the link is; nothing once there is an address', () => {
-    assert.deepEqual([
-      linkText(t, { state: 'off' }), linkText(t, { state: 'connecting' }), linkText(t, { state: 'reconnecting' }), linkText(t, { state: 'open', url: 'https://x' }),
-      linkText(t, { state: 'failed', reason: 'cloudflared is missing' }),
-    ], ['', 'Connecting…', 'Reconnecting…', '', 'cloudflared is missing']);
-  });
-
-  test('the warning: a public link without a PIN', () => {
-    const { status } = new FakeSongbook().view;
-    assert.deepEqual([[true, false], [true, true], [false, false]].map(([isPublic, pinEnabled]) => isOpenToAll({ ...status, isPublic: isPublic!, pinEnabled: pinEnabled! })), [true, false, false]);
-  });
-
   test('a port', () => assert.deepEqual(['8090', ' 1024 ', '65535', '80', '65536', '', '80a0', '8090.5', '-8090'].map(portOf), [8090, 1024, 65535, null, null, null, null, null, null]));
 });
 
@@ -61,20 +40,12 @@ describe('a songbook that pretends', () => {
   const now = () => Promise.resolve();
 
   test('has a code only while a guest can open it', async () => {
-    let opens = () => {};
-    const songbook = new FakeSongbook(ms => (ms > 1000 ? new Promise(done => (opens = done)) : now()));
+    const songbook = new FakeSongbook(now);
     const side = () => songbook.view.qr?.length ?? null;
     assert.equal(side(), null);
     await songbook.start();
     assert.equal(side(), 41);
     await songbook.stop();
-    await songbook.setPublic(true);
-    await songbook.start();
-    assert.deepEqual([songbook.view.status.link.state, side()], ['connecting', null]);
-    opens();
-    await now();
-    assert.deepEqual([songbook.view.status.link.state, side()], ['open', 41]);
-    songbook.setLink({ state: 'reconnecting' });
     assert.equal(side(), null);
   });
 

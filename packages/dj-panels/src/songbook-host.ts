@@ -3,16 +3,6 @@
  * code's squares. The app puts them together after every `SongbookNews::Changed`.
  */
 
-/** As `uk_songbook::PublicLink`. */
-export type PublicLink =
-  /** The songbook is off, or on the Wi-Fi. */
-  | { readonly state: 'off' }
-  | { readonly state: 'connecting' }
-  | { readonly state: 'reconnecting' }
-  | { readonly state: 'open'; readonly url: string }
-  /** `reason` is a text for the DJ. */
-  | { readonly state: 'failed'; readonly reason: string };
-
 /** As `uk_songbook::SongbookStatus`. */
 export interface SongbookStatus {
   readonly isRunning: boolean;
@@ -23,9 +13,6 @@ export interface SongbookStatus {
   readonly autoStart: boolean;
   /** Guests may ask for songs, not only browse. */
   readonly requestsOpen: boolean;
-  /** Guests come through the public link instead of the Wi-Fi. */
-  readonly isPublic: boolean;
-  readonly link: PublicLink;
   /** Why the last start failed, for the DJ. */
   readonly error: string | null;
 }
@@ -45,7 +32,6 @@ export interface SongbookHost {
   /** Answers when the server runs, or when it is clear that it does not: `status.error` says why, and the panel shows it. */
   start(): Promise<void>;
   stop(): Promise<void>;
-  setPublic(isPublic: boolean): Promise<void>;
   setPinEnabled(on: boolean): Promise<void>;
   regeneratePin(): Promise<void>;
   setRequestsOpen(open: boolean): Promise<void>;

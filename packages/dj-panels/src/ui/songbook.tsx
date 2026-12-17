@@ -1,6 +1,5 @@
-import type { JSX } from '@solidjs/web';
 import { Show, createEffect, createSignal } from 'solid-js';
-import { isOpenToAll, linkText, portOf } from '../songbook.ts';
+import { portOf } from '../songbook.ts';
 import type { SongbookHost, SongbookView } from '../songbook-host.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.ts';
@@ -50,24 +49,13 @@ function Panel(props: SongbookProps) {
         {error => <p class="ukd-missing small" role="alert">{t('songbook.could_not_start')}: {error()}</p>}
       </Show>
       <p class="muted small">{t('songbook.guests_scan_qr_code')}</p>
-
-      <section class="card">
-        {/* Another way would cut off the phones that are there */}
-        <Setting
-          name={t('songbook.connect.Public link')} about={t(status().isPublic ? 'songbook.public_https_link_cloudflare' : 'songbook.only_phones_same_wi')}
-          on={status().isPublic} disabled={busy() || status().isRunning} change={on => void slowly(() => props.host.setPublic(on))}
-        >
-          <Show when={status().isRunning}><p class="muted small">{t('songbook.stop_to_change_connect')}</p></Show>
-        </Setting>
-      </section>
+      <p class="muted small">{t('songbook.only_phones_same_wi')}</p>
 
       <Show when={status().isRunning}><Address view={props.view} host={props.host} /></Show>
 
       <section class="card">
         <Setting name={t('songbook.allow_requests')} about={t('songbook.off_guests_can_browse')} on={status().requestsOpen} change={on => run(() => props.host.setRequestsOpen(on))} />
-        <Setting name={t('songbook.party_pin')} about={t('songbook.guests_must_enter_before')} on={status().pinEnabled} change={on => run(() => props.host.setPinEnabled(on))}>
-          <Show when={isOpenToAll(status())}><p class="ukd-missing small">{t('songbook.no_pin_public_warning')}</p></Show>
-        </Setting>
+        <Setting name={t('songbook.party_pin')} about={t('songbook.guests_must_enter_before')} on={status().pinEnabled} change={on => run(() => props.host.setPinEnabled(on))} />
         <Show when={status().pinEnabled}>
           <div class="ukd-row">
             <strong class="ukd-pin ukd-grow">{status().pin}</strong>
@@ -90,15 +78,14 @@ function Panel(props: SongbookProps) {
   );
 }
 
-function Setting(props: { name: string; about?: string; on: boolean; disabled?: boolean; change: (on: boolean) => void; children?: JSX.Element }) {
+function Setting(props: { name: string; about?: string; on: boolean; change: (on: boolean) => void }) {
   return (
     <div class="setting">
       <div>
         <p>{props.name}</p>
         <Show when={props.about}><p class="muted small">{props.about}</p></Show>
-        {props.children}
       </div>
-      <Switch on={props.on} name={props.name} disabled={!!props.disabled} change={on => props.change(on)} />
+      <Switch on={props.on} name={props.name} change={on => props.change(on)} />
     </div>
   );
 }
@@ -129,18 +116,11 @@ const CODE_SIZE = 180;
 function Address(props: { view: SongbookView; host: SongbookHost }) {
   const { t } = usePage();
   const run = useRun();
-  const link = () => props.view.status.link;
-  const url = () => {
-    const now = link();
-    return now.state === 'open' ? now.url : '';
-  };
   return (
     <section class="card">
       <span class="label">{t('songbook.address')}</span>
-      <Show when={!props.view.status.isPublic}>
-        <p class="ukd-address">{props.view.urls.join('\n')}</p>
-        <p class="muted small">{t('songbook.several_addresses_several_network')}</p>
-      </Show>
+      <p class="ukd-address">{props.view.urls.join('\n')}</p>
+      <p class="muted small">{t('songbook.several_addresses_several_network')}</p>
       <Show when={props.view.qr}>
         {qr => (
           <>
@@ -149,15 +129,11 @@ function Address(props: { view: SongbookView; host: SongbookHost }) {
               type="button" class="ukd-code" aria-describedby="ukd-code-hint" aria-pressed={props.view.isCodeFullScreen ? 'true' : 'false'}
               onClick={() => run(() => props.host.setCodeFullScreen(!props.view.isCodeFullScreen))}
             >
-              <QrCode qr={qr()} name={url() || props.view.urls.join(', ')} size={CODE_SIZE} />
+              <QrCode qr={qr()} name={props.view.urls.join(', ')} size={CODE_SIZE} />
             </button>
             <p class="muted small" id="ukd-code-hint">{t(props.view.isCodeFullScreen ? 'songbook.qr_hide_full_screen' : 'songbook.qr_show_full_screen')}</p>
           </>
         )}
-      </Show>
-      <Show when={url()}><p class="ukd-address small">{url()}</p></Show>
-      <Show when={linkText(t, link())}>
-        {text => <p class={['small', link().state === 'failed' ? 'ukd-missing' : 'muted']} role="status">{text()}</p>}
       </Show>
     </section>
   );
