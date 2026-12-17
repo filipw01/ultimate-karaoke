@@ -726,6 +726,11 @@ html:not([data-sees-no-video]) .uke-video.open {
   min-width: 0;
 }
 
+/* Beside the field, not its name */
+.uke-inline:has(> .uke-labelled) {
+  align-items: end;
+}
+
 .uke-chips {
   display: flex;
   flex-wrap: wrap;

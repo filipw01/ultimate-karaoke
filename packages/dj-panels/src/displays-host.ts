@@ -32,6 +32,15 @@ export interface DisplayView {
   readonly playerIds: readonly number[];
 }
 
+/** The hint after a song that this computer could not draw smoothly (`struggled` of `@uk/game-view`), with the switch of Settings. */
+export interface EffectsHint {
+  /** Any display, during the last song. */
+  readonly stuttered: boolean;
+  /** "Reduce effects" is on. */
+  readonly reduced: boolean;
+  setReduced(reduced: boolean): Promise<void>;
+}
+
 /** Who can sing on a display: from the `AudioView`. */
 export type DisplayPlayer = Pick<PlayerView, 'id' | 'name' | 'color' | 'mic'>;
 

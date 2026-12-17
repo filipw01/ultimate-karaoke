@@ -131,6 +131,19 @@ describe('in a browser', { skip }, () => {
     assert.deepEqual(await notes(), []);
   });
 
+  test('after a song with stutters the Game Displays panel offers to reduce the effects', async () => {
+    await page.js(`test.show('displays'); test.calls()`);
+    const hint = () => page.js<string | undefined>(`document.querySelector('#app .ukd-stuttered .title')?.textContent`);
+    const isOn = () => page.js<string | undefined>(`document.querySelector('#app .ukd-stuttered [role=switch]')?.ariaChecked`);
+    assert.equal(await hint(), undefined);
+    await page.js(`test.setEffects({ stuttered: true, reduced: false })`);
+    assert.deepEqual([await hint(), await isOn()], ['The displays stuttered during this song', 'false']);
+    await page.click('#app .ukd-stuttered [role=switch]');
+    assert.deepEqual([await calls(), await isOn()], [['setReduced true'], 'true'], 'and it stays, to be seen');
+    await page.js(`test.setEffects({ stuttered: false, reduced: true })`);
+    assert.equal(await hint(), undefined);
+  });
+
   describe('the song\'s fader on the Game Player card', () => {
     const KNOB = '#app .ukd-mix-row .knob';
     const NONE = 'inset(0px calc(100% + 1px) 0px 0px)';

@@ -2,6 +2,8 @@ export * from './core.ts';
 export * from './messages.ts';
 export { createScreen, isMoving, receive } from './screen.ts';
 export type { GameScreen, SongOnScreen } from './screen.ts';
+export { FrameMonitor, struggled } from './frame-monitor.ts';
+export type { FrameCounts } from './frame-monitor.ts';
 export { DEFAULT_THEME } from './theme.ts';
 export type { GameTheme } from './theme.ts';
 export { createPainter } from './painter.ts';

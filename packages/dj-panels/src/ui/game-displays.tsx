@@ -1,10 +1,10 @@
 import { For, Show, createSignal } from 'solid-js';
 import { SINGLE_SCREEN_MODES } from '../displays-host.ts';
-import type { DisplayPlayer, DisplayView, DisplaysHost, DisplaysView, SingleScreenMode } from '../displays-host.ts';
+import type { DisplayPlayer, DisplayView, DisplaysHost, DisplaysView, EffectsHint, SingleScreenMode } from '../displays-host.ts';
 import { MODE_NAMES, numberOf, stateOf, useOf, waitsForSongEnd } from '../displays.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.ts';
-import { Dropdown, IconButton, StartStop } from './controls.tsx';
+import { Dropdown, IconButton, StartStop, Switch } from './controls.tsx';
 import { Dialog } from './dialog.tsx';
 import { Icon } from './icon.tsx';
 import { ScreensPicture } from './screens-picture.tsx';
@@ -15,6 +15,8 @@ export interface GameDisplaysProps {
   /** All of them; one without a microphone cannot be put on a display. */
   readonly players: readonly DisplayPlayer[];
   readonly host: DisplaysHost;
+  /** Left out: no hint. */
+  readonly effects?: EffectsHint | undefined;
 }
 
 /** Where the singers see their notes: one screen for all, or one or two displays, and who sings on which. */
@@ -30,12 +32,31 @@ function Panel(props: GameDisplaysProps) {
   const { t } = usePage();
   return (
     <div class="ukd-panel">
+      <Show when={props.effects?.stuttered}><Stuttered effects={props.effects!} /></Show>
       <SingleScreen view={props.view} host={props.host} />
       <For each={props.view.displays} keyed={display => display.id}>
         {display => <Display display={display()} view={props.view} players={props.players} host={props.host} />}
       </For>
       <p class="muted small">{t('displays.players_need_microphone_audio')}</p>
     </div>
+  );
+}
+
+/** Stays when it is switched on: until a song ran smoothly. */
+function Stuttered(props: { effects: EffectsHint }) {
+  const { t } = usePage();
+  const run = useRun();
+  return (
+    <section class="card ukd-stuttered" role="status">
+      <h3 class="title">{t('effects_hint.title')}</h3>
+      <div class="setting">
+        <div>
+          <p>{t('settings.reduce_effects')}</p>
+          <p class="muted small">{t('settings.reduce_effects_hint')}</p>
+        </div>
+        <Switch name={t('settings.reduce_effects')} on={props.effects.reduced} change={on => run(() => props.effects.setReduced(on))} />
+      </div>
+    </section>
   );
 }
 

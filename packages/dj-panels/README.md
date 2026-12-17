@@ -42,6 +42,11 @@ import { AudioOutput, TITLES } from '@uk/dj-panels';
 - **`DisplaysView`, `DisplaysHost`** ([displays-host.ts](src/displays-host.ts)) are for the app to fill: it has the windows.
   The rules are in `uk_core::displays`. Which screen a window goes to and whether it was fullscreen is remembered without the
   panel. The picture of the sync test is drawn by `@uk/game-view` on the displays.
+- **`effects`** of `GameDisplays`: after a song with stutters it offers "Reduce effects", the switch of Settings. A display's page gives
+  `FrameMonitor` of `@uk/game-view` every message and every frame and sends its counts to the DJ's window after the song; there
+  `struggled(counts)` of any display is `stuttered`, until the next song's counts. DJ adds up both displays; here each one counts for itself, so
+  that a smooth one does not hide the other. DJ's own hint is the app's: once per run, not while the effects are reduced, 10 seconds,
+  `effects_hint.title` and `.detail` with "Open Settings" and "Ignore".
 
 ## The Game Player card
 

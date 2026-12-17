@@ -64,10 +64,12 @@ setInterval(() => {
   stage.hear(desk.heard(now, stage.view.singers.map(singer => singer.playerId)));
 }, 50);
 
+const [effects, setEffects] = createSignal({ stuttered: query.has('stuttered'), reduced: false });
+
 const PANELS: readonly { id: string; title: TextKey; show: () => JSX.Element }[] = [
   { id: 'output', title: TITLES.audioOutput, show: () => <AudioOutput page={page} view={audio().output} host={desk} playing={{ Game: 'Idle', Preview: 'Playing' }} /> },
   { id: 'input', title: TITLES.audioInput, show: () => <AudioInput page={page} view={audio()} host={desk} /> },
-  { id: 'displays', title: TITLES.gameDisplays, show: () => <GameDisplays page={page} view={displays()} players={audio().input.players} host={screens} /> },
+  { id: 'displays', title: TITLES.gameDisplays, show: () => <GameDisplays page={page} view={displays()} players={audio().input.players} host={screens} effects={{ ...effects(), setReduced: async reduced => void setEffects(now => ({ ...now, reduced })) }} /> },
   { id: 'songbook', title: TITLES.songbook, show: () => <Songbook page={page} view={guests()} host={songbook} /> },
   {
     id: 'sessions', title: TITLES.sessions,
@@ -133,6 +135,7 @@ function Demo() {
         {act('Pull the speakers', () => desk.plug(desk.devices, desk.speakers.slice(1)))}
         {act('Song begins or ends', () => { const runs = !desk.view.input.inSong; desk.setInSong(runs); screens.setInSong(runs); })}
         {act('Pull or plug the projector', () => screens.plug(screens.view.screenCount > 1 ? 1 : 2))}
+        {act('The displays stuttered or not', () => setEffects(now => ({ ...now, stuttered: !now.stuttered })))}
         {act('No display is open', () => desk.blockSyncTest('Open a display first: the test flashes on it'))}
         {act('The next calibration hears nothing', () => { desk.hearsNothing = true; })}
         {act('The next microphone does not open', () => { desk.cannotOpen = true; })}
