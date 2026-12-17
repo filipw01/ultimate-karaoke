@@ -59,24 +59,74 @@ YouTube link.
 | `Media/MediaChannel.cs` (the third channel) | ◐ in `uk-media` |
 | `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ○ read, not ported |
 
-**Not read, and much more than that:** DJ has finished work on other branches that is not on `main`. The branch
-`bb/combined-test-copy-of-sprints-40-47` (`ff2053f`, all committed) is 21 commits ahead of `da8a41b`: 182 files,
-+14,800 lines. It replaces the uncommitted work above by its own version of it (`0583b71`, `2a4c8b7`, `9acbace`).
+**Not ported, and much more than that:** DJ has finished work on another branch that is not on `main`:
+`bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`, at **`ff2053f`** (2026-12-16, all committed), 21 commits and
++14,800 lines ahead of `da8a41b`. Its background music is the same work as the uncommitted changes above, later and on top
+of the rest. The owner has to say which one counts. What the second would mean is below, read but not ported.
 
-| In that branch | Touches what is ported already |
+### What `da8a41b..ff2053f` would bring
+
+Oldest first. **Lines** are C#, XAML and pages added, and tests added; docs and the 13 language files are not counted.
+**Port the state at `ff2053f`, feature by feature, not commit by commit:** later commits rewrite earlier ones.
+
+| | |
 |---|---|
-| Singing sessions, score history, summary, charts, play counts, scores over time on the score screen | `GameSession`, the database (new tables), the library's columns, `@uk/game-view` |
-| Difficulty per player; a skipped song counts only what was sung; one rule for "sung to the end" | `PlayerConfig`, the scorer |
-| Lyrics-hiding slider; Speed round as a switch of its own, 0.75×–1.5×, with a 3-2-1 before each drop | `PlaybackMode`, the round in `GameScreens`, `@uk/game-view`, the DJ's phone |
-| Skip forward in a song | `GameScreens::jump` exists for it |
-| Songbook: ratings from phones, unlimited requests, search by artist or title, songs as tracks to scrub through, full-screen QR code | Requests, catalog, server, all three pages |
-| Background music between songs | As above |
-| MIX above 100 %; microphones stay assigned when a wireless receiver drops out; singers heard again on Linux; the screen stays awake | `uk-audio`, players |
+| **FIX** | Repairs something we have ported, so our code has the fault now |
+| fix | Repairs something that only exists in this branch: part of porting that feature |
 
-So the owner has to say which one counts: **`da8a41b` with the uncommitted changes** (what is ported), or
-**`ff2053f`** (what the owner tested last). In the second case the changes are a job of their own, best done before
-playback and the DJ's screens are built, because they change what both look like. The differences per file come from
-`git diff da8a41b ff2053f`.
+| Commit | What it changes | Lands in | Tests with it | Who | Lines |
+|---|---|---|---|---|--:|
+| `9ce3c05` Hiding lyrics, speed round as a switch | One level 0–5 replaces No lyrics, First word and Word blackout; the speed round can be combined with it. `PlaybackMode` goes; the DJ's phone sends `lyricsHiding` and `isSpeedRound` | `uk-core` `game/`, `screens/` (the message to the displays), `@uk/game-view` (lyrics), `uk-songbook` (phone, commands), `uk-app` `stage`, page: player card | `LyricsMaskTests` | core, editor (game-view), audio (`stage`), app | 302 + 142 |
+| `9ab3adf` Speed round 0.75×–1.5× | Other ramps, slow at first; 3-2-1 before each drop | `uk-core` `timing/` and `screens/game_screens.rs` (has the old 1×–2× ramps), `@uk/game-view`, player card | `SpeedRoundTests` | core, editor, app | 196 + 191 |
+| `e4ee706` Skip forward | +10 s, "Skip to lyrics", dragging the progress line, keys, phone. Skipped notes count neither as missed nor in the maximum | `uk-core` scorer, session, rules, `GameScreens::jump` (it has the old rule); `uk-media` (one seek for all streams), `uk-app` `stage`, `uk-songbook`, player card, shortcuts | `GameSession`, `PlayerScorer`, `PlaybackRules`, `MediaChannel`, `MediaGameClock` | core, media, audio, app | 494 + 363 |
+| `d277c45` Screens stay awake | While a display is open or a song runs. Windows, macOS and D-Bus calls | The rule in `uk-core`; the calls in the app or a small crate (new dependency on Linux: D-Bus) | `LinuxIdleInhibitor`, `ScreenWakeLock`, `PlaybackRules` | app | 533 + 148 |
+| `9e55a26` Requests without limit, search by field | No more "3 open requests"; search in title, artist or both, desktop and phones; one shared script for both pages | `uk-core` `songbook/guest_requests.rs`, `songs/song_search.rs`, `song_query.rs`; `uk-songbook` pages; library page | `GuestRequests`, `SongFacets`, `SongSearch` | core, app | 278 + 74 |
+| `1361cf4` Ratings from phones | Two rows of stars after a song was sung through; three library columns; in song details | `uk-core` (`RatingRounds`, `SongRatings`, sorting), `uk-store` (new table `song_ratings`), `uk-songbook` (route, pages), `uk-app` `songbook`, library page, details, layout | `RatingRounds`, `SongQuery`, `SongRatings`, `SongbookServerRating`, `SqliteSongRatingStore`, `PlaybackRules` | core, app | 812 + 518 |
+| `740a0ea` Singing sessions and history | Every scored song is recorded; names for players; a panel with sessions, summary and charts; a Plays column; a card on the DJ's phone | `uk-core` (new `history/`, `PlayerConfig` gets a name), `uk-store` (three new tables), `uk-songbook`, `uk-app` (`desk`: names; recording after the score), a new panel with charts, library page | Five files in `History/`, `SqliteSingingHistoryStore`, `SongbookServerRating` | core, audio (names), app | 2,135 + 453 |
+| `0583b71` Previews on phones | About 30 s from the chorus, made by ffmpeg and kept; lookups at YouTube are rationed | `uk-core` (`PreviewClip`, `PreviewClipCache`, `LookupAllowance`, `#PREVIEWSTART`), `uk-songbook` (clip maker, route, pages), `uk-media` (`YouTubeStreams`), `uk-app` `songbook` | `LookupAllowance`, `PreviewClip`, `PreviewClipCache`, `UltraStarParser`, `PreviewClipMaker`, `SongbookPreviewEndpoint`, `YouTubeStreams` | core, media | 1,254 + 696 |
+| `d42387a` **FIX** Singers heard on Linux | The monitor's output gets at least four blocks of buffer (46 ms). [See below](#d42387a-and-our-own-fix) | `uk-audio` `port_audio/backend.rs`, `stream.rs` | `SoundServerSink` | audio | 36 + 19 |
+| `0573496` Full-screen QR code | A click on the code shows it on every display, with address and PIN | `@uk/game-view` (it draws the corner code), display windows, songbook panel; `uk-core` `SongbookCode` has what it shows | None | editor, app | 261 |
+| `fcb6fd1` Difficulty per player | On the player's card and the DJ's phone; named on the score screen; the app-wide setting goes | `uk-core` (`PlayerConfig`, session, score message; `GameScreens::start` takes one difficulty today), `uk-store` documents, `uk-app` `desk` and `stage`, `uk-songbook`, `@uk/game-view`, settings page | `GameSession`, `Performance`, `PlayerDifficulty`, `SqliteSingingHistoryStore` | core, audio, editor, app | 151 + 106 |
+| `5e5767e` fix: one rule for "sung to the end" | The history uses the rule of the ratings | `uk-core` `history/`: with `740a0ea` | `Performance` | core | 9 + 16 |
+| `aa2fa15` fix: a skipped song counts what was sung | Jumping over notes means not sung to the end; the history leaves out what was skipped | `uk-core` session, rules, `history/`: with `e4ee706` and `740a0ea` | `Performance`, `PlaybackRules` | core | 23 + 42 |
+| `0a3a20b` **FIX** Microphones stay assigned | A receiver that drops out no longer unassigns its players or stops the song; it is used again when it is back | `uk-core` `players/mic_presence.rs`; `uk-audio` `mics/` (engine, device watch, ALSA's cards); `uk-app` `desk.rs` (`inputs_changed`, `mic_lost`) and `stage.rs`, which do it the old way | `AlsaCaptureCards`, `MicEngine`, `MicPresence` | audio, core | 464 + 285 |
+| `2a4c8b7` Background music, whole songs on phones | As the uncommitted changes, plus the previews next to it, the allowance for lookups and a switch on every phone | `uk-media` (third channel), a music player nobody has yet, `uk-songbook`, `uk-app` `songbook` and `outputs`, a switch above the queue | `PlaybackRules`, `PhoneAudioSource` | core (phones), media and app (music) | 831 + 70, partly ported |
+| `fa99370` fix: search box beside five filters | Closed filter boxes are at most 130 px wide | Only to check: our library page has a layout of its own | None | app | 21 |
+| `9acbace` Songs on phones as tracks | Length and a slider to any place; byte ranges; constant bit rate. Replaces the endless stream we have ported | `uk-core` (`PhoneMp3`), `uk-songbook` (`phone_audio.rs`, server, pages), `uk-app` `songbook` | `PhoneMp3`, `PhoneAudioSource`, `PhoneTrack`, `SongbookAudioEndpoint` | core | 597 + 362 |
+| `e55623a` fix: awake in single-screen mode | Until 30 minutes after the last activity | With `d277c45` | `PlaybackRules` | app | 66 + 16 |
+| `c2d43ac` MIX above 100 % | Up to +30 dB, a limiter on the sum, a word when a microphone is scored but too quiet to hear | `uk-core` (`MixScale`, `QuietMicWatch`, player and DJ microphone), `uk-audio` `monitor/`, `dsp/`, `uk-app` `desk`, `uk-songbook`, the cards | `MonitorMixer`, `SoftLimiter`, `MixScale`, `QuietMicWatch` | audio, core, app | 293 + 226 |
+| `f8a35a6` fix: MIX in whole dB | With `c2d43ac` | `uk-core` `MixScale`, the cards | None | audio | 3 |
+| `ff2053f` Scores over time on the score screen | The last ten songs of each singer; a player who never sang no longer counts as 0 % | `uk-core` (`ScoreTrend`, `history/`, score message), `uk-store` (a column), `@uk/game-view`, the sessions panel | `Performance`, `ScoreLines`, `ScoreTrend`, `SessionSummary`, `SqliteSingingHistoryStore` | core, editor, app | 270 + 133 |
+
+**Only two of the 21 are FIXes to what we have.** `aa2fa15` and `5e5767e` look like it, but skipping, ratings and the
+history do not exist at `da8a41b`, so neither does their fault. The two can be ported whatever the owner decides.
+
+If `ff2053f` counts, an order that avoids building things twice:
+
+1. `d42387a`, `0a3a20b` (audio): faults we have today.
+2. What a round is: `9ce3c05`, `9ab3adf`, `e4ee706` with `aa2fa15`, `fcb6fd1` (core, then the game view and `stage`).
+   **Before playback and the player card are built**: they change the messages, the modes and the card.
+3. `c2d43ac` with `f8a35a6` (audio), before the pages for microphones.
+4. Ratings and history: `1361cf4`, `740a0ea` with `5e5767e`, `ff2053f`. All new tables and modules, so they can come later.
+   Who brings an existing DJ folder along expects them to be imported too (`uk-store`'s `dj_import.rs`).
+5. The phones: `9e55a26`, `0583b71`, `2a4c8b7`, `9acbace`, in one go, because each rewrites the pages.
+6. With the display windows: `d277c45` with `e55623a`, `0573496`.
+
+#### `d42387a` and our own fix
+
+It is the same stall: PipeWire's ALSA plugin gets less buffer than it needs, the stream runs at a fraction of its speed and
+the singers hear bursts. The audio thread found it on its own in spike S3 and cured it another way:
+
+| | DJ | `uk-audio` |
+|---|---|---|
+| Cure | At least four blocks of buffer (46 ms), always | PipeWire is asked for short cycles (`use_short_pipewire_cycle`), and the stream keeps the driver's own short buffer; without that call, at least 50 ms |
+| Singers hear themselves | Later | Sooner |
+| A slow output is noticed | Yes: "output ran at N % speed" in the log | No |
+
+One case is open. DJ measured the stall with a buffer of 8.7 ms, **less than one block** of 512 frames, and not only beside a
+program with a long cycle. Here the driver's short buffer was 12 ms, just more than a block, and the short cycle was enough.
+Where the driver says 8.7 ms, our path with short cycles has no lower limit. To be measured by audio; a lower limit of some
+blocks in `least_latency_sec` and DJ's line in the log would close it.
 
 ## `Core` → `crates/uk-core`
 
