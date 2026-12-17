@@ -52,3 +52,20 @@ test("a retry that isn't possible says why", async () => {
   const { baseUrl } = await fakeEngine({ 'POST /api/processing-queue/ab12/retry': (_, response) => json(response, 409, { detail }) });
   await assert.rejects(createEngineClient({ baseUrl, log: null }).retryQueuedSong('ab12', {}), { status: 409, detail });
 });
+
+test('the words of the chart, shorter passages, and the memory', async () => {
+  const released = { waiting: false, released: [{ model: 'whisper', mb: 5000 }], resident_mb: { before: 10_300, after: 990 } };
+  const { baseUrl, received } = await fakeEngine({
+    'POST /api/processing-queue/ab12/retry': PLAN,
+    'GET /api/memory': { resident_mb: null, loaded: ['whisper'], working: false },
+    'POST /api/memory/release': released,
+  });
+  const engine = createEngineClient({ baseUrl, log: null });
+  await engine.retryQueuedSong('ab12', { settings: { lyrics: { source: 'chart' } } });
+  await engine.retryQueuedSong('ab12', { settings: { lyrics: { source: 'whisper', model: 'balanced', passage_seconds: 8 } } });
+  assert.deepEqual(received.map(({ body }) => JSON.parse(body.toString()).settings.lyrics), [
+    { source: 'chart' }, { source: 'whisper', model: 'balanced', passage_seconds: 8 },
+  ]);
+  assert.deepEqual((await engine.getMemory()).loaded, ['whisper']);
+  assert.deepEqual(await engine.releaseMemory(), released);
+});

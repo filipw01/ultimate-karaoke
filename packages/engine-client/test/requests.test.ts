@@ -65,6 +65,7 @@ test('a form goes as multipart, without the fields that have no value', async ()
   await engine.editVocal('ab12', {
     op: 'splice', start_ms: 0, end_ms: 1500.5, recording: new Blob(['sound'], { type: 'audio/mp4' }),
   });
+  await engine.editVocal('ab12', { op: 'splice', start_ms: 0, end_ms: 10, recording: new Blob(['sound'], { type: 'audio/wav' }) });
   await engine.editVocal('ab12', { op: 'create' });
   await engine.saveMicTrail('ab12', { samples: [1] }, new Blob(['sound'], { type: 'audio/webm' }));
 
@@ -73,6 +74,7 @@ test('a form goes as multipart, without the fields that have no value', async ()
     { txt_file: ['żółć.txt', 'text/plain', '#TITLE:Zażółć'] },
     { artist: 'Artist', title: 'Title', language2: '' },
     { op: 'splice', start_ms: '0', end_ms: '1500.5', recording: ['recording.mp4', 'audio/mp4', 'sound'] },
+    { op: 'splice', start_ms: '0', end_ms: '10', recording: ['recording.wav', 'audio/wav', 'sound'] },
     { op: 'create' },
     { trail: '{"samples":[1]}', audio: ['mic-recording.webm', 'audio/webm', 'sound'] },
   ]);

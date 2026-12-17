@@ -317,10 +317,14 @@ export interface StepSettings {
   download: { url: string };
   separate: { engine: SeparationEngine };
   lyrics: {
-    /** "text": the ones in `text`. */
-    source: 'lrclib' | 'whisper' | 'youtube' | 'text';
+    /** "text": the ones in `text`. "chart": words, syllables and line breaks of the chart the song has now; status 400 if it has none. A retry
+     * that names a source forgets the other lyrics settings: send them with it. */
+    source: 'lrclib' | 'whisper' | 'youtube' | 'text' | 'chart';
     /** For "whisper". */
     model: 'fast' | 'balanced' | 'large-v3';
+    /** For "whisper": how long a passage it hears at once, each of which becomes a line: whole seconds, 2 to 30. Without it 30, for songs in
+     * two languages 8. */
+    passage_seconds: number;
     text: string;
     /** `text` is already split into syllables. */
     hyphenated: boolean;
@@ -360,6 +364,23 @@ export type QueueStep = {
     log?: string[];
   };
 }[ProcessingStep];
+
+/** What the engine holds in memory. */
+export interface EngineMemory {
+  /** Null outside Linux. */
+  resident_mb: number | null;
+  /** The kinds of models that are loaded. */
+  loaded: string[];
+  /** The queue is processing a song. */
+  working: boolean;
+}
+
+export interface ReleasedMemory {
+  /** The queue works: it is done when that stops. */
+  waiting: boolean;
+  released: { model: string; mb: number | null }[];
+  resident_mb: { before: number | null; after: number | null };
+}
 
 export interface Queue {
   items: QueueItem[];

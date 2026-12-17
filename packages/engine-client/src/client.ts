@@ -150,6 +150,12 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     deleteAudio: (sessionId: string, type: 'original' | 'vocals' | 'instrumental') =>
       request<T.RemainingAudio>('DELETE', `/delete-audio/${sessionId}/${type}`),
 
+    // ─── Memory ────────────────────────────────────
+    getMemory: () => request<T.EngineMemory>('GET', '/memory', { silent: true }),
+
+    /** Drops the loaded models; the next step that needs one loads it again. Status 403 from a page that isn't the app's. */
+    releaseMemory: () => request<T.ReleasedMemory>('POST', '/memory/release'),
+
     // ─── Processing queue ──────────────────────────
     getProcessingQueue: () => request<T.Queue>('GET', '/processing-queue', { silent: true }),
 
@@ -559,6 +565,6 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
 
 /** A recording as a file whose ending says its format; the engine decodes by it. */
 function recordingFile(recording: Blob, name: string): File {
-  const extension = recording.type.includes('mp4') ? 'mp4' : recording.type.includes('ogg') ? 'ogg' : 'webm';
+  const extension = recording.type.includes('wav') ? 'wav' : recording.type.includes('mp4') ? 'mp4' : recording.type.includes('ogg') ? 'ogg' : 'webm';
   return new File([recording], `${name}.${extension}`, { type: recording.type });
 }
