@@ -1,4 +1,3 @@
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
 use uk_app::ports::{Microphones, SongPlayer};
@@ -25,7 +24,10 @@ struct Band {
     inner: SilentPlayer,
     players: Mutex<Vec<PlayerConfig>>,
     log: Mutex<Vec<String>>,
-    broken: AtomicBool,
+    /// Why it cannot be rewound.
+    broken: Mutex<Option<&'static str>>,
+    /// What happens while it is rewound.
+    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Band {
@@ -65,7 +67,10 @@ impl SongPlayer for Band {
     }
     fn rewind(&self) -> Result<(), String> {
         self.say("rewind");
-        if self.broken.load(SeqCst) { Err("the file is gone".into()) } else { self.inner.rewind() }
+        if let Some(meanwhile) = self.meanwhile.lock().unwrap().take() {
+            meanwhile();
+        }
+        self.broken.lock().unwrap().map_or_else(|| self.inner.rewind(), |why| Err(why.into()))
     }
     fn length_sec(&self) -> Option<f64> {
         self.inner.length_sec()
@@ -94,7 +99,7 @@ impl Microphones for Band {
 }
 
 struct Setup {
-    stage: Stage,
+    stage: Arc<Stage>,
     band: Arc<Band>,
     sent: Arc<Mutex<Vec<(DisplayId, GameMessage)>>>,
     events: Arc<Mutex<Vec<StageEvent>>>,
@@ -111,7 +116,8 @@ fn setup() -> Setup {
         clock: clock.clone(),
         players: Mutex::new(players),
         log: Mutex::default(),
-        broken: AtomicBool::new(false),
+        broken: Mutex::default(),
+        meanwhile: Mutex::default(),
     });
     let sent: Arc<Mutex<Vec<(DisplayId, GameMessage)>>> = Arc::default();
     let events: Arc<Mutex<Vec<StageEvent>>> = Arc::default();
@@ -128,7 +134,7 @@ fn setup() -> Setup {
     stage.open_display(Beamer1);
     stage.load(song(), band.clone()).unwrap();
     stage.set_singers((1..=3).map(|player_id| Singer { player_id, voice: 0 }).collect());
-    Setup { stage, band, sent, events }
+    Setup { stage: Arc::new(stage), band, sent, events }
 }
 
 impl Setup {
@@ -209,10 +215,44 @@ fn again_from_the_scores_means_rewinding() {
 
     setup.sing();
     setup.stage.ended();
-    setup.band.broken.store(true, SeqCst);
+    *setup.band.broken.lock().unwrap() = Some("the file is gone");
     setup.stage.home();
     assert_eq!((PlaybackState::Score, false), (setup.state(), setup.stage.view().busy));
     assert_eq!(["Song cannot be played again"], setup.notices()[..]);
+}
+
+/// The rewound one belongs to a song that is no longer there.
+#[test]
+fn another_song_while_one_is_rewound() {
+    for why in [None, Some("the file is gone")] {
+        let setup = setup();
+        setup.sing();
+        setup.stage.stop();
+        *setup.band.broken.lock().unwrap() = why;
+        let next = Arc::new(SilentPlayer::new(setup.band.clock.clone(), Some(14.0)));
+        let (stage, player) = (setup.stage.clone(), next.clone());
+        *setup.band.meanwhile.lock().unwrap() = Some(Box::new(move || {
+            assert!(stage.view().busy);
+            stage.load(song(), player).unwrap();
+            assert!(!stage.view().busy);
+        }));
+        setup.stage.play();
+        assert_eq!((PlaybackState::Loaded, false), (setup.state(), setup.stage.view().busy));
+        assert!(setup.notices().is_empty());
+        setup.stage.play();
+        assert_eq!(PlaybackState::Countdown, setup.state());
+    }
+}
+
+#[test]
+fn a_song_that_is_no_longer_wanted_is_not_told() {
+    let setup = setup();
+    setup.sing();
+    setup.stage.stop();
+    *setup.band.broken.lock().unwrap() = Some("");
+    setup.stage.play();
+    assert_eq!((PlaybackState::Score, false), (setup.state(), setup.stage.view().busy));
+    assert!(setup.notices().is_empty());
 }
 
 #[test]

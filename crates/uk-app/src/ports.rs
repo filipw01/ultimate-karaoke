@@ -15,6 +15,7 @@ pub trait SongPlayer: GameClock + Send + Sync {
     fn seek(&self, sec: f64);
     /// Back to the start after a song. A file that played to its very end may have to be loaded again, which takes as long
     /// as loading. The error is a text for the DJ.
+    /// An empty error is not shown: the song is no longer wanted.
     fn rewind(&self) -> Result<(), String>;
     /// In game time; `None` while it is not known.
     fn length_sec(&self) -> Option<f64>;

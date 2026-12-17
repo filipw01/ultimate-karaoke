@@ -285,6 +285,7 @@ impl Stage {
             }
             player.set_speed(state.screens.speed());
             state.player = Some(player);
+            state.busy = false;
             state.refresh_players(&*inner.mics);
             Ok(())
         })
@@ -295,6 +296,7 @@ impl Stage {
         self.inner.change(|_, state| {
             if state.screens.unload() {
                 state.player = None;
+                state.busy = false;
             }
         });
     }
@@ -317,7 +319,8 @@ impl Stage {
         self.rewind_then(|state, now_sec| state.screens.play(now_sec));
     }
 
-    /// After a song it is rewound first. That can take as long as loading it, so it is not done under the lock.
+    /// After a song it is rewound first. That can take as long as loading it, so it is not done under the lock. If another
+    /// song took its place meanwhile, nothing more happens.
     fn rewind_then(&self, go: impl FnOnce(&mut State, f64) -> bool) {
         let mut go = Some(go);
         let player = self.inner.change(|inner, state| {
@@ -338,10 +341,13 @@ impl Stage {
         let Some(player) = player else { return };
         let rewound = player.rewind();
         self.inner.change(|inner, state| {
+            if !state.player.as_ref().is_some_and(|now| Arc::ptr_eq(now, &player)) {
+                return;
+            }
             state.busy = false;
             match (rewound, go.take()) {
                 (Ok(()), Some(go)) => drop(go(state, (inner.now_sec)())),
-                (Err(why), _) => {
+                (Err(why), _) if !why.is_empty() => {
                     state.tell(Notice::warning(text::get("playback.cannot_replay", "Song cannot be played again"), why));
                 }
                 _ => {}
