@@ -158,16 +158,15 @@ describe('in a browser', { skip }, () => {
     assert.deepEqual(await notes(), []);
   });
 
-  test('the phone\'s DJ page: that it needs a PIN is always said, its addresses are there only with one', async () => {
+  test('the phone\'s DJ page: its addresses while the songbook runs, and whether it asks for the PIN', async () => {
     await page.js(`(async () => { test.show('songbook'); await test.book.setPinEnabled(false); await test.book.start(); })()`);
-    const addresses = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-address')].map(p => p.textContent)`);
-    const says = () => page.js<boolean>(`document.querySelector('#app .ukd-panel').textContent.includes('The DJ page on phones works only with a PIN.')`);
-    const guests = 'http://192.168.1.23:8090\nhttp://10.8.0.2:8090';
-    assert.deepEqual([await addresses(), await says()], [[guests], true]);
+    const seen = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-address.small')].map(p => p.previousElementSibling.textContent + '\\n' + p.textContent)`);
+    const addresses = 'http://192.168.1.23:8090/dj\nhttp://10.8.0.2:8090/dj';
+    assert.deepEqual(await seen(), [`DJ page for your phone:\n${addresses}`]);
     await page.click('#app [role=switch][aria-label="Party PIN"]');
-    assert.deepEqual([await addresses(), await says()], [[guests, 'http://192.168.1.23:8090/dj\nhttp://10.8.0.2:8090/dj'], true]);
+    assert.deepEqual(await seen(), [`DJ page for your phone (it asks for the PIN):\n${addresses}`]);
     await page.js('test.book.stop()');
-    assert.deepEqual([await addresses(), await says()], [[], true], 'a PIN, but no server');
+    assert.deepEqual(await seen(), []);
     await page.js(`test.show(null); test.calls()`);
   });
 

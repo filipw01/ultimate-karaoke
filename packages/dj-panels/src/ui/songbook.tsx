@@ -56,19 +56,11 @@ function Panel(props: SongbookProps) {
       <section class="card">
         <Setting name={t('songbook.allow_requests')} about={t('songbook.off_guests_can_browse')} on={status().requestsOpen} change={on => run(() => props.host.setRequestsOpen(on))} />
         <Setting name={t('songbook.party_pin')} about={t('songbook.guests_must_enter_before')} on={status().pinEnabled} change={on => run(() => props.host.setPinEnabled(on))} />
-        <p class="muted small">{t('songbook.dj_page_needs_pin')}</p>
         <Show when={status().pinEnabled}>
           <div class="ukd-row">
             <strong class="ukd-pin ukd-grow">{status().pin}</strong>
             <IconButton icon="dice" name={t('songbook.new_pin')} onClick={() => run(() => props.host.regeneratePin())} />
           </div>
-          {/* No code for it: the one above is for guests */}
-          <Show when={status().isRunning}>
-            <div>
-              <p class="muted small">{t('songbook.dj_page_address')}</p>
-              <p class="ukd-address small">{props.view.urls.map(url => `${url}/dj`).join('\n')}</p>
-            </div>
-          </Show>
         </Show>
       </section>
 
@@ -143,6 +135,11 @@ function Address(props: { view: SongbookView; host: SongbookHost }) {
           </>
         )}
       </Show>
+      {/* Anybody may be the DJ. No code for it: the one above is for guests */}
+      <div>
+        <p class="muted small">{t(props.view.status.pinEnabled ? 'songbook.dj_page_address_pin' : 'songbook.dj_page_address')}</p>
+        <p class="ukd-address small">{props.view.urls.map(url => `${url}/dj`).join('\n')}</p>
+      </div>
     </section>
   );
 }
