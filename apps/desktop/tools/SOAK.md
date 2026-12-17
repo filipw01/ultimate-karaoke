@@ -58,6 +58,12 @@ First run with it, 12 minutes at a load of about 1 (ff54109, 2026-12-17): nine s
 | From YouTube, 3 songs | 97 to 103 ms | 122 ms |
 | The others, 6 songs | 60 to 77 ms | 100 ms |
 
+**Why YouTube is about 35 ms later:** not the format and not the network. The same sound as WAV, MP3 and AAC came at 60 to 67 ms,
+twice each, and the same AAC file through the YouTube path at 101 and 102. A song whose video is also its sound (only YouTube, or
+only a local video) plays both in one mpv, and the clock reads mpv's `time-pos`. With a picture that is the time of the picture about
+to be shown, one or two pictures ahead of the sound: 33 ms at 30 or 60 pictures a second, 40 at 25 or 50, 42 at 24. Without a picture it is
+exact. Ultrastar DJ does the same.
+
 Once the stream fell behind by 10 ms, in a quiet song, without a lost point. The song check's one song, at low priority, had a
 median of 64 ms and a highest of 74 ms, but its stream fell behind twice, 95 ms in all; all points were there. Why is open.
 
