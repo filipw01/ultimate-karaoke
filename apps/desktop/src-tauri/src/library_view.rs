@@ -1,6 +1,7 @@
 //! The library as the interface shows it: one row per song, and for each search the order of the rows and the numbers in
 //! the filters. The rows stay in the page; a search sends only their indexes.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -88,6 +89,10 @@ pub struct SongRow {
     pub has_audio: bool,
     pub has_video: bool,
     pub has_youtube: bool,
+    /// The chart's file; none for USDB songs.
+    pub chart: Option<String>,
+    /// The engine's session that made the song's folder.
+    pub creator_session: Option<String>,
 }
 
 impl From<&Song> for SongRow {
@@ -110,6 +115,8 @@ impl From<&Song> for SongRow {
             has_audio: song.has_local_audio(),
             has_video: song.has_local_video(),
             has_youtube: song.has_youtube(),
+            chart: song.txt_path.clone(),
+            creator_session: song.creator_session.clone(),
         }
     }
 }
@@ -134,6 +141,15 @@ pub enum RatingFilter {
     Stars4,
 }
 
+/// Creator mode's own filter.
+#[derive(Debug, Clone, PartialEq, Deserialize, Type)]
+pub enum CreatorFilter {
+    /// Charts that still have to be checked.
+    Drafts,
+    /// These songs: the engine's queue knows which.
+    Songs(Vec<String>),
+}
+
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryQuery {
@@ -143,6 +159,7 @@ pub struct LibraryQuery {
     pub genre: Option<String>,
     pub tag: Option<String>,
     pub source_ids: Option<Vec<String>>,
+    pub creator: Option<CreatorFilter>,
     pub sort_by: Column,
     pub descending: bool,
 }
@@ -177,6 +194,8 @@ pub struct QueryResult {
     pub order: Vec<u32>,
     /// Songs there would be without search and filters.
     pub total: u32,
+    /// How many of them are drafts.
+    pub drafts: u32,
     pub filters: FilterChoices,
 }
 
@@ -232,6 +251,11 @@ impl LibraryView {
             self.values = Some(Values::of(&self.songs, hidden.clone()));
         }
 
+        // Songs outside the Creator's filter are left out as hidden ones are: of the list and of every number.
+        let left_out = match &query.creator {
+            None => hidden.clone(),
+            Some(filter) => left_out(&self.songs, filter, &hidden),
+        };
         let rating = query.rating;
         let query = SongQuery {
             search: query.search,
@@ -255,17 +279,31 @@ impl LibraryView {
             favourite_ids: rules.marks.favourite_ids().clone(),
             broken_ids: rules.marks.broken_ids().clone(),
             blacklisted_ids: rules.marks.blacklisted_ids().clone(),
-            hidden: hidden.clone(),
+            hidden: left_out,
         };
         // Found songs are references into `songs`: their position is their index.
         let index = |song: &Song| self.songs.element_offset(song).expect("a song of the library") as u32;
         let order = query.apply(&self.songs, source_label).into_iter().map(index).collect();
         let facets = SongFacets::of(&self.songs, &query);
-        let total =
-            if hidden.is_empty() { self.songs.len() } else { self.songs.iter().filter(|s| !hidden.contains(&s.id)).count() };
+        let shown = || self.songs.iter().filter(|s| hidden.is_empty() || !hidden.contains(&s.id));
         let filters = self.values.as_ref().map(|values| choices(&facets, values, rules)).unwrap_or_default();
-        QueryResult { revision: self.revision, order, total: total as u32, filters }
+        QueryResult {
+            revision: self.revision,
+            order,
+            total: shown().count() as u32,
+            drafts: shown().filter(|s| s.is_draft()).count() as u32,
+            filters,
+        }
     }
+}
+
+fn left_out(songs: &[Song], filter: &CreatorFilter, hidden: &SongIds) -> SongIds {
+    let wanted: HashSet<&str> = match filter {
+        CreatorFilter::Drafts => songs.iter().filter(|s| s.is_draft()).map(|s| s.id.as_str()).collect(),
+        CreatorFilter::Songs(ids) => ids.iter().map(String::as_str).collect(),
+    };
+    let left_out = songs.iter().filter(|s| !wanted.contains(s.id.as_str())).map(|s| s.id.clone());
+    Arc::new(left_out.chain(hidden.iter().cloned()).collect())
 }
 
 impl Values {
@@ -350,6 +388,7 @@ mod tests {
             genre: None,
             tag: None,
             source_ids: None,
+            creator: None,
             sort_by: Column::Artist,
             descending: false,
         }
@@ -391,6 +430,18 @@ mod tests {
         let result = ask(&mut view, LibraryQuery { rating: Some(RatingFilter::Duets), ..everything() });
         assert_eq!(result.order, [2]);
         assert!(result.filters.ratings.contains(&Choice { value: RatingFilter::Duets, count: 1 }));
+    }
+
+    #[test]
+    fn the_creators_filter_counts_like_the_others() {
+        let mut view = library();
+        let only = |creator| LibraryQuery { creator: Some(creator), ..everything() };
+        let drafts = ask(&mut view, only(CreatorFilter::Drafts));
+        assert_eq!((drafts.order, drafts.total, drafts.drafts), (vec![2], 3, 1));
+        assert_eq!(drafts.filters.language_total, 1);
+        assert_eq!(drafts.filters.languages.len(), 3, "the entries stay");
+        let two = ask(&mut view, only(CreatorFilter::Songs(vec!["a::1".into(), "a::2".into(), "gone".into()])));
+        assert_eq!(two.order, [1, 0]);
     }
 
     #[test]

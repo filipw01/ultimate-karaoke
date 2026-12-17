@@ -22,15 +22,15 @@ use crate::texts::{self, Language, Texts};
 /// Between two progress messages of a scan.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
-type Answer<T> = Result<T, String>;
+pub type Answer<T> = Result<T, String>;
 
 /// Runs `work` away from the window's thread.
-async fn away<T: Send + 'static>(app: AppHandle, work: impl FnOnce(&AppHandle, &Desktop) -> T + Send + 'static) -> Answer<T> {
+pub async fn away<T: Send + 'static>(app: AppHandle, work: impl FnOnce(&AppHandle, &Desktop) -> T + Send + 'static) -> Answer<T> {
     let work = move || work(&app, &app.state::<Desktop>());
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())
 }
 
-fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
+pub fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
     result.map_err(|e| e.to_string())
 }
 
@@ -41,8 +41,8 @@ pub struct AppInfo {
     /// False until the DJ chose one: the page then uses the system's.
     pub language_chosen: bool,
     pub settings: Settings,
-    /// The self-check runs (`--check`).
-    pub check: bool,
+    /// The self-check runs (`--check`): the part it goes through.
+    pub check: Option<String>,
 }
 
 #[tauri::command]
@@ -52,7 +52,7 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
         languages: texts::languages(),
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
-        check: check.is_on(),
+        check: check.is_on().then(|| check.part.clone().unwrap_or_else(|| "library".into())),
     }
 }
 

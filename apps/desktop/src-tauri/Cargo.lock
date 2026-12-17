@@ -4099,6 +4099,7 @@ dependencies = [
  "uk-core",
  "uk-engine",
  "uk-store",
+ "ureq",
  "webkit2gtk",
 ]
 

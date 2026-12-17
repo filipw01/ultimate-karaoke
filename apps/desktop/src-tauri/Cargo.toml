@@ -23,6 +23,7 @@ tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-single-instance = "=2.5.5"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+ureq = { version = "3.6.0", default-features = false, features = ["json"] }
 uk-core = { path = "../../../crates/uk-core" }
 uk-engine = { path = "../../../crates/uk-engine" }
 uk-store = { path = "../../../crates/uk-store" }

@@ -101,12 +101,14 @@ mod tests {
         }
     }
 
+    const OURS: [&str; 10] = ["add.", "app.", "column.status", "creator.", "engine.", "fix.", "mode.", "set.", "setup.", "step."];
+
     /// Texts this app added: in every language, so that none is forgotten.
     #[test]
     fn our_own_texts_are_translated_everywhere() {
         for (code, ..) in LANGUAGES {
             let texts: BTreeMap<_, _> = read(code).into_iter().collect();
-            for key in read("en").keys().filter(|k| ["app.", "engine.", "mode."].iter().any(|p| k.starts_with(p))) {
+            for key in read("en").keys().filter(|k| OURS.iter().any(|p| k.starts_with(p))) {
                 assert!(texts.get(key).is_some_and(|t| !t.trim().is_empty()), "{code}: {key}");
             }
         }

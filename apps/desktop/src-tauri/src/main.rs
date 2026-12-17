@@ -5,6 +5,7 @@
 
 mod check;
 mod commands;
+mod creator;
 mod desktop;
 mod details;
 mod engine;
@@ -21,12 +22,12 @@ use std::{
 
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_specta::{Builder, collect_commands, collect_events};
-use uk_store::AppPaths;
+use uk_store::{AppPaths, documents::Document};
 
 use crate::{check::Check, desktop::Desktop, engine::EngineControl};
 
-/// A check that hangs must not stay on somebody's screen.
-const CHECK_LIMIT: Duration = Duration::from_secs(120);
+/// A check that hangs must not stay on somebody's screen. `--check-seconds <n>`: more, for a run with the real models.
+const CHECK_SECONDS: u64 = 170;
 
 fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
@@ -52,9 +53,16 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::start_engine,
             commands::stop_engine,
             commands::open_engine_log,
+            creator::creator_document,
+            creator::save_creator_document,
+            creator::find_audio,
+            creator::choose_audio,
+            creator::upload_song,
+            creator::upload_mix,
             check::check_report,
             check::check_picture,
             check::check_finish,
+            check::check_singing,
         ])
         .events(collect_events![desktop::LibraryChanged, desktop::Notice, commands::Scanning, engine::EngineChanged])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
@@ -81,12 +89,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let data = option("--data-dir");
-    let check = Check { folder: option("--check") };
+    let check = Check { folder: option("--check"), part: option("--check-part").map(|part| part.display().to_string()) };
     if let Some(folder) = &check.folder {
         std::fs::create_dir_all(folder)?;
-        thread::spawn(|| {
-            thread::sleep(CHECK_LIMIT);
-            eprintln!("[check] {} s are over, closing. A screen that is off draws nothing: is it on?", CHECK_LIMIT.as_secs());
+        let seconds = option("--check-seconds").and_then(|s| s.to_str()?.parse().ok()).unwrap_or(CHECK_SECONDS);
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(seconds));
+            eprintln!("[check] {seconds} s are over, closing. A screen that is off draws nothing: is it on?");
             std::process::exit(3);
         });
     }
@@ -157,6 +166,9 @@ fn open(app: &AppHandle, paths: AppPaths, ultrastar_dj: Option<&Path>, quiet: bo
     thread::spawn(move || {
         let desktop = app.state::<Desktop>();
         desktop.engine.attach(&app);
+        if creator::CreatorDocument::load(&desktop.store).unfinished {
+            desktop.engine.start(&app);
+        }
         desktop.catch_up();
         // For the first start from a terminal, and for checks
         if let Some(folder) = option("--songs")

@@ -47,6 +47,8 @@ pub struct EngineStatus {
     /// Its priority can be switched while a song plays; otherwise it is low all the time.
     pub can_switch_priority: bool,
     pub memory_mb: Option<u32>,
+    /// Somebody sings: the queue waits and the engine runs at low priority.
+    pub makes_room: bool,
     pub error: Option<String>,
 }
 
@@ -58,6 +60,15 @@ pub struct EngineControl {
     config: Result<Config, String>,
     engine: Mutex<Option<Engine>>,
     status: Mutex<EngineStatus>,
+    room: Mutex<Room>,
+}
+
+/// What the engine does while a song is sung.
+#[derive(Default)]
+struct Room {
+    singing: bool,
+    /// The queue was paused for the song, not by the user: it goes on afterwards.
+    paused_queue: bool,
 }
 
 impl EngineControl {
@@ -81,7 +92,7 @@ impl EngineControl {
             Ok(_) => EngineStatus::default(),
             Err(error) => EngineStatus { state: EngineState::Failed, error: Some(error.clone()), ..EngineStatus::default() },
         };
-        Self { config, engine: Mutex::default(), status: Mutex::new(status) }
+        Self { config, engine: Mutex::default(), status: Mutex::new(status), room: Mutex::default() }
     }
 
     pub fn status(&self) -> EngineStatus {
@@ -156,10 +167,19 @@ impl EngineControl {
                 by_hand: engine.is_by_hand(),
                 can_switch_priority: record.scope.is_some(),
                 memory_mb: memory(&engine),
+                makes_room: false,
                 error: None,
             }
         });
         *lock(&self.engine) = Some(engine);
+        {
+            let mut room = lock(&self.room);
+            // Another engine: it knows of no pause
+            room.paused_queue = false;
+            if room.singing {
+                self.make_room(app, &mut room);
+            }
+        }
         let app = app.clone();
         thread::spawn(move || app.state::<Desktop>().engine.watch(&app, record.pid));
     }
@@ -194,6 +214,29 @@ impl EngineControl {
         }
     }
 
+    /// A song begins or ends. While it is sung, the engine starts no further step and the game has the processor; a step
+    /// that runs goes on at low priority. The one place for this: whoever plays songs calls it.
+    pub fn set_singing(&self, app: &AppHandle, singing: bool) {
+        let mut room = lock(&self.room);
+        if room.singing != singing {
+            room.singing = singing;
+            self.make_room(app, &mut room);
+        }
+    }
+
+    fn make_room(&self, app: &AppHandle, room: &mut Room) {
+        let Some(port) = lock(&self.status).port else { return };
+        if let Some(engine) = lock(&self.engine).as_mut()
+            && let Err(e) = engine.set_background(room.singing)
+        {
+            log::warn!("The engine's priority could not be changed: {e}");
+        }
+        if let Err(e) = pause_queue(port, room) {
+            log::warn!("The engine's queue could not be {}: {e}", if room.singing { "paused" } else { "resumed" });
+        }
+        self.tell(app, |s| s.makes_room = room.singing);
+    }
+
     fn is_running(&self, pid: u32) -> bool {
         let status = lock(&self.status);
         status.pid == Some(pid) && matches!(status.state, EngineState::Ready | EngineState::Busy)
@@ -224,6 +267,26 @@ impl EngineControl {
     }
 }
 
+/// Pauses the queue for a song, or lets it go on if it was paused for one. A pause of the user's stays.
+fn pause_queue(port: u16, room: &mut Room) -> Result<(), ureq::Error> {
+    #[derive(Deserialize)]
+    struct Queue {
+        paused: bool,
+    }
+    let url = |end: &str| format!("http://127.0.0.1:{port}/api/processing-queue{end}");
+    let patience = Some(Duration::from_secs(5));
+    if room.singing {
+        let queue: Queue = ureq::get(url("")).config().timeout_global(patience).build().call()?.body_mut().read_json()?;
+        if !queue.paused {
+            ureq::post(url("/pause")).config().timeout_global(patience).build().send_empty()?;
+            room.paused_queue = true;
+        }
+    } else if std::mem::take(&mut room.paused_queue) {
+        ureq::post(url("/resume")).config().timeout_global(patience).build().send_empty()?;
+    }
+    Ok(())
+}
+
 /// An engine of another version is left over from before an update: it makes way.
 fn ensure(config: &Config) -> Result<Engine, Error> {
     match uk_engine::ensure(config) {
@@ -240,4 +303,92 @@ fn ensure(config: &Config) -> Result<Engine, Error> {
 
 fn memory(engine: &Engine) -> Option<u32> {
     engine.memory_mb().map(|(now, _)| now as u32)
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::Arc,
+    };
+
+    use super::*;
+
+    /// Takes one request per answer, in the engine's place.
+    pub struct Listener {
+        port: u16,
+        requests: Arc<Mutex<Vec<String>>>,
+        thread: Mutex<Option<thread::JoinHandle<()>>>,
+    }
+
+    impl Listener {
+        pub fn start(answers: Vec<(u16, &'static str)>) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let seen = requests.clone();
+            let thread = thread::spawn(move || {
+                for (status, body) in answers {
+                    let (mut stream, _) = listener.accept().unwrap();
+                    lock(&seen).push(read_request(&mut stream));
+                    let length = body.len();
+                    let head = "Content-Type: application/json\r\nConnection: close";
+                    write!(stream, "HTTP/1.1 {status} X\r\n{head}\r\nContent-Length: {length}\r\n\r\n{body}").unwrap();
+                }
+            });
+            Self { port, requests, thread: Mutex::new(Some(thread)) }
+        }
+
+        pub fn url(&self, end: &str) -> String {
+            format!("http://127.0.0.1:{}/api/{end}", self.port)
+        }
+
+        /// All of them, once every answer was given.
+        pub fn requests(&self) -> Vec<String> {
+            if let Some(thread) = lock(&self.thread).take() {
+                thread.join().unwrap();
+            }
+            lock(&self.requests).clone()
+        }
+    }
+
+    fn read_request(stream: &mut impl Read) -> String {
+        let (mut bytes, mut part) = (Vec::new(), [0; 4096]);
+        loop {
+            let count = stream.read(&mut part).unwrap();
+            bytes.extend_from_slice(&part[..count]);
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let Some(head) = bytes.windows(4).position(|w| w == b"\r\n\r\n") else { continue };
+            let length = text.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length: ")?.trim().parse().ok());
+            if count == 0 || bytes.len() - head - 4 >= length.unwrap_or(0) {
+                return text;
+            }
+        }
+    }
+
+    fn lines(engine: &Listener) -> Vec<String> {
+        engine.requests().iter().map(|r| r.lines().next().unwrap().replace(" HTTP/1.1", "")).collect()
+    }
+
+    #[test]
+    fn the_queue_waits_while_somebody_sings() {
+        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": false}"#), (200, "{}"), (200, "{}")]);
+        let mut room = Room { singing: true, ..Room::default() };
+        pause_queue(engine.port, &mut room).unwrap();
+        room.singing = false;
+        pause_queue(engine.port, &mut room).unwrap();
+        let queue = "/api/processing-queue";
+        assert_eq!(lines(&engine), [format!("GET {queue}"), format!("POST {queue}/pause"), format!("POST {queue}/resume")]);
+    }
+
+    #[test]
+    fn a_pause_of_the_users_outlives_the_song() {
+        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": true}"#)]);
+        let mut room = Room { singing: true, ..Room::default() };
+        pause_queue(engine.port, &mut room).unwrap();
+        room.singing = false;
+        pause_queue(engine.port, &mut room).unwrap();
+        assert_eq!(lines(&engine), ["GET /api/processing-queue"]);
+    }
 }

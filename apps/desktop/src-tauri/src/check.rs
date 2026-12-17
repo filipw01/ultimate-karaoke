@@ -3,10 +3,12 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 pub struct Check {
     pub folder: Option<PathBuf>,
+    /// `--check-part <name>`: what to go through; without it the library.
+    pub part: Option<String>,
 }
 
 impl Check {
@@ -32,6 +34,15 @@ pub fn check_finish(app: AppHandle, check: State<Check>, failed: bool) {
     if check.is_on() {
         app.exit(i32::from(failed));
     }
+}
+
+/// As if somebody began or ended a song: nothing in the app says so yet.
+#[tauri::command]
+pub async fn check_singing(app: AppHandle, on: bool) -> Result<(), String> {
+    if app.state::<Check>().is_on() {
+        crate::commands::away(app, move |app, desktop| desktop.engine.set_singing(app, on)).await?;
+    }
+    Ok(())
 }
 
 /// A picture of the page as it is now. Answers when the file is written.
