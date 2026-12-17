@@ -2435,6 +2435,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "uk-http"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+ "tokio",
+]
+
+[[package]]
 name = "uk-songbook"
 version = "0.1.0"
 dependencies = [
@@ -2445,14 +2454,13 @@ dependencies = [
  "log",
  "netdev",
  "regex",
- "reqwest",
- "rustls",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
  "uk-core",
+ "uk-http",
  "uk-store",
 ]
 
@@ -2479,13 +2487,12 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "log",
- "reqwest",
- "rustls",
  "scraper",
  "tempfile",
  "tokio",
  "tokio-util",
  "uk-core",
+ "uk-http",
  "uk-store",
 ]
 

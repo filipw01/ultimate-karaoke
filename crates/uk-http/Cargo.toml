@@ -1,0 +1,18 @@
+[package]
+name = "uk-http"
+description = "The one place Ultimate Karaoke's HTTPS clients come from."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# TLS is rustls with `ring`, which needs a C compiler but no system library, headers or cmake. `reqwest` has no feature
+# that chooses `ring`: `client()` does.
+reqwest = { version = "0.13.5", default-features = false, features = ["charset", "cookies", "form", "gzip", "json", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23.31", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.2", features = ["macros", "rt"] }

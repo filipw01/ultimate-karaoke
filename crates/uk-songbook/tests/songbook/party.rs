@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use reqwest::{RequestBuilder, Response, StatusCode};
 use serde_json::Value;
 use tempfile::TempDir;
+use uk_http::reqwest::{self, RequestBuilder, Response, StatusCode};
 use uk_songbook::{PhoneTexts, Songbook, SongbookEvent};
 use uk_store::documents::{Document, SongbookDocument};
 use uk_store::{JsonSettingsStore, SidecarLocator};
@@ -131,7 +131,5 @@ impl Party {
 
 /// A phone that shows what really comes: not unpacked, and never through a proxy.
 pub fn http_client() -> reqwest::Client {
-    #[allow(deprecated)] // as in uk-usdb
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    reqwest::Client::builder().no_proxy().no_gzip().build().unwrap()
+    uk_http::client().no_proxy().no_gzip().build().unwrap()
 }

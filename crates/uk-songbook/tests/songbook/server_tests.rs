@@ -2,8 +2,8 @@
 
 use std::sync::atomic::Ordering;
 
-use reqwest::{StatusCode, header};
 use serde_json::{Value, json};
+use uk_http::reqwest::{StatusCode, header};
 use uk_songbook::{BackgroundAction, DjCommand};
 
 use crate::fake_app::song;

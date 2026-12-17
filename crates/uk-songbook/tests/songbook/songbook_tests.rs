@@ -1,9 +1,9 @@
 //! Not from C#: this half of `SongbookService` has no tests there.
 
-use reqwest::StatusCode;
+use uk_http::reqwest::StatusCode;
 use uk_songbook::{PublicLink, SongbookEvent};
 
-use crate::party::Party;
+use crate::party::{Party, http_client};
 
 #[tokio::test]
 async fn it_starts_and_stops_as_often_as_wanted() {
@@ -28,7 +28,7 @@ async fn it_takes_the_same_port_again_after_phones_were_there() {
         assert_eq!(StatusCode::OK, first.status_of("/api/state").await);
         let url = first.url("/");
         first.songbook.stop().await;
-        assert!(reqwest::get(&url).await.is_err(), "closed");
+        assert!(http_client().get(&url).send().await.is_err(), "closed");
         first.songbook.start().await;
         assert_eq!((true, port), (first.songbook.status().is_running, first.songbook.status().port));
     }
@@ -158,7 +158,7 @@ mod public_link {
     async fn the_wifi_is_closed_meanwhile() {
         let party = public("cloudflared-links.sh").start().await;
         for url in party.songbook.urls() {
-            assert!(reqwest::get(&url).await.is_err(), "{url}");
+            assert!(http_client().get(&url).send().await.is_err(), "{url}");
         }
 
         party.songbook.set_public(false).await;

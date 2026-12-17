@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use regex::Regex;
-use reqwest::StatusCode;
 use serde_json::{Map, Value, json};
+use uk_http::reqwest::StatusCode;
 use uk_songbook::pages;
 
 use crate::fake_app::song;

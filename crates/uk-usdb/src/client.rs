@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use uk_core::localization::text;
 use uk_core::songs::{UsdbCatalogEntry, UsdbClient, UsdbError, UsdbSyncProgress, UsdbWatermark};
+use uk_http::reqwest;
 
 use crate::html;
 
@@ -41,11 +42,7 @@ impl HttpUsdbClient {
 
     /// Another server with USDB's pages. Tests use this: they must never ask the real site.
     pub fn at(base_url: &str) -> Result<Self, UsdbError> {
-        // `ring` lacks post-quantum algorithms, hence "deprecated"; the provider that has them needs cmake to build.
-        // An error only says that the app has chosen one already.
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let http = reqwest::Client::builder()
+        let http = uk_http::client()
             .cookie_store(true)
             .timeout(TIMEOUT)
             .user_agent(concat!("UltimateKaraoke/", env!("CARGO_PKG_VERSION")))

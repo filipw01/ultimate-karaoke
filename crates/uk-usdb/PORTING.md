@@ -22,7 +22,7 @@ never spoken to the real site: that needs an account and the owner's word.
 | App: `Services/UsdbService.cs` | `service.rs`, `status.rs` |
 | App: `Services/ConnectivityService.cs` | Not ported, see below |
 
-TLS is rustls with `ring`: no system library, headers or cmake. It trusts the system's certificates.
+TLS comes from `uk-http`: rustls with `ring`, so no system library, headers or cmake. It trusts the system's certificates.
 
 ## Tests
 
