@@ -125,7 +125,7 @@ mod tests {
         "import.",
         "mode.",
         "party.",
-        "recorder.nothing",
+        "recorder.",
         "set.",
         "setup.",
         "step.",
