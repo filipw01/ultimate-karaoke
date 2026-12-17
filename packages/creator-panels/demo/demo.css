@@ -1,0 +1,7 @@
+body { overflow: auto; }
+.demo { display: grid; gap: 16px; padding: 16px; justify-items: start; }
+.demo .choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo .told { min-height: 20px; }
+.demo .right { display: grid; gap: 16px; width: 520px; padding: 16px; border: 1px solid var(--outline-variant); border-radius: var(--radius-md); background: var(--surface-container-low); }
+/* Where the app's video would be, below the page */
+.demo-picture { position: fixed; z-index: -1; inset: 0; background: repeating-linear-gradient(45deg, #1d6b5c 0 40px, #7a3b2e 40px 80px); }

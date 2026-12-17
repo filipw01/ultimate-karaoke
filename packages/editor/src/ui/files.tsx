@@ -9,12 +9,23 @@ import { VideoPreviewer, minutes } from './video-preview.tsx';
 import type { Previewed } from './video-preview.tsx';
 
 export function FilesWindow() {
-  const { session, state, t } = useEditor();
+  const { session, state, t, videoPreview } = useEditor();
   const [previewed, setPreviewed] = createSignal<Previewed | null>(null);
   return (
     <Dialog
       title={t('editor.files')} close={() => session.openWindow(null)}
-      above={<Show when={previewed()} keyed>{video => <VideoPreviewer video={video} close={() => setPreviewed(null)} />}</Show>}
+      above={(
+        <Show when={videoPreview && previewed()} keyed>
+          {video => (
+            <VideoPreviewer
+              video={video} host={videoPreview!} t={t} close={() => setPreviewed(null)}
+              starts={() => {
+                if (session.state.playing) session.togglePlayback();
+              }}
+            />
+          )}
+        </Show>
+      )}
     >
       <Show when={state().files} fallback={<p class="muted">{t('editor.loading')}</p>}>
         {files => (

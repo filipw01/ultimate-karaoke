@@ -1,0 +1,31 @@
+{
+  "name": "@uk/creator-panels",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./style.css": "./src/style.css",
+    "./languages/*": "./languages/*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "demo": "vite build --config demo/vite.config.ts"
+  },
+  "dependencies": {
+    "@uk/chart": "0.1.0",
+    "@uk/editor": "0.1.0",
+    "@uk/engine-client": "0.1.0"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "2.0.5",
+    "solid-js": "2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "3.0.1",
+    "@solidjs/web": "2.0.5",
+    "solid-js": "2.0.5",
+    "vite": "8.4.4"
+  }
+}

@@ -5,6 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./icon": "./src/ui/icon.tsx",
+    "./languages": "./src/languages.ts",
+    "./video-preview": "./src/ui/video-preview.tsx",
+    "./youtube": "./src/youtube.ts",
     "./style.css": "./src/style.css",
     "./languages/*": "./languages/*"
   },

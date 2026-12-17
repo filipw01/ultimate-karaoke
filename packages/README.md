@@ -1,6 +1,6 @@
 # Packages
 
-TypeScript for the app's interface, without a framework except `@uk/editor` and `@uk/dj-panels` (Solid 2). One npm workspace:
+TypeScript for the app's interface, without a framework except `@uk/editor`, `@uk/dj-panels` and `@uk/creator-panels` (Solid 2). One npm workspace:
 
 ```sh
 npm install
@@ -17,6 +17,7 @@ npm test        # Node's test runner
 | `@uk/editor` | The whole editor as one Solid component: toolbar, piano roll, menus, windows, saving. The app gives it the engine, the sound and a few answers |
 | `@uk/game-view` | The singers' screen: start view, "get ready", countdown, lanes and lyrics, scores. The Rust core computes, this draws. No clock, no audio |
 | [`@uk/dj-panels`](dj-panels/README.md) | The DJ's panels for outputs, microphones, displays and the game player (Solid 2). They show the Rust core's view and call it. No audio |
+| [`@uk/creator-panels`](creator-panels/README.md) | The Creator's windows outside the editor (Solid 2): a song from own files, YouTube results with a preview, LRCLIB's versions, storage, the engine's settings. No audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
 app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vite's template. Node needs version 26.
@@ -132,7 +133,7 @@ import '@uk/editor/style.css';
 ```
 
 Look at it: `npm run demo -w editor` (a bundler build: through the heavy-job lock), then open `packages/editor/local/demo.html` in
-a browser as a file. It has the charts of the fixtures, all languages and the light and dark look. The engine and the sound only
+a browser as a file. It has the charts of the fixtures, both languages and the light and dark look. The engine and the sound only
 pretend (`demo/fakes.ts`): nothing is heard, the page says what it would have asked of the sound, and what is saved is gone with
 the page. `?song=duet-p1-p2&language=de` opens another one.
 

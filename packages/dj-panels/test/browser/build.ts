@@ -1,8 +1,9 @@
 /**
- * node --conditions=browser --conditions=development test/browser/build.ts <page.tsx>: the page as one HTML text with the styles and the English texts of its package, on stdout. Without a bundler, as
+ * node --conditions=browser --conditions=development test/browser/build.ts <page.tsx>: the page as one HTML text with the styles and the English texts of its package and of those it shows
+ * parts of, on stdout. Without a bundler, as
  * the demo of @uk/game-view: browsers load no modules from files, so each one is a data URL that an import map gives its name.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire, stripTypeScriptTypes } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +14,11 @@ const { transform } = createRequire(import.meta.resolve('@solidjs/vite-plugin'))
 const packages = resolve(import.meta.dirname, '../../..');
 const page = resolve(process.argv[2]!);
 const own = relative(packages, page).split('/')[0]!;
-const styles = [...['tokens', 'controls', 'layout'].map(name => `../apps/desktop/src/styles/${name}.css`), `${own}/src/style.css`];
 const read = (path: string) => readFileSync(resolve(packages, path), 'utf8');
+const needs: object = JSON.parse(read(`${own}/package.json`)).dependencies ?? {};
+const shown = [...Object.keys(needs).map(name => name.replace('@uk/', '')).filter(name => existsSync(resolve(packages, name, 'languages/en.json'))), own];
+const styles = [...['tokens', 'controls', 'layout'].map(name => `../apps/desktop/src/styles/${name}.css`), ...shown.map(name => `${name}/src/style.css`)];
+const texts = Object.assign({}, ...shown.map(name => JSON.parse(read(`${name}/languages/en.json`))));
 const modules: Record<string, string> = {};
 
 /** A module and everything it imports. Gives its name in the page: its path, with a word before it, as a data URL has no folder to start from. */
@@ -38,6 +42,6 @@ function add(address: string): string {
 
 const entry = add(page);
 process.stdout.write(`<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><style>${styles.map(read).join('\n')}</style><div id="app"></div>
-<script>TEXTS = ${read(`${own}/languages/en.json`).replaceAll('</', '<\\/')}</script>
+<script>TEXTS = ${JSON.stringify(texts).replaceAll('</', '<\\/')}</script>
 <script type="importmap">${JSON.stringify({ imports: modules })}</script>
 <script type="module">import ${JSON.stringify(entry)}</script></html>`);

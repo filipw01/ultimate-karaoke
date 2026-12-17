@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"], "resolveJsonModule": true, "types": ["node"] },
+  "include": ["test/**/*.ts", "demo/fakes.ts", "demo/vite.config.ts"]
+}
