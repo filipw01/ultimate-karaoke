@@ -58,9 +58,8 @@ export const startEmpty = (ask: Ask, audio: Audio, song: Song, separate: boolean
 /** Gives a project an empty chart, for example one whose lyrics can't be found. The chart it has is lost. */
 export async function writeEmpty(ask: Ask, session: string, { artist, title, language, language2 }: Song): Promise<void> {
   await ask(engine => engine.updateMetadata(session, artist, title, language, language2));
-  const { bpm, gap_ms } = await ask(engine => engine.generateEmptyUltrastar(session));
-  // It is written without the song's names. The editor's save puts them in, and the song into the songs folder
-  await ask(engine => engine.saveEditorState(session, [], bpm, gap_ms));
+  await ask(engine => engine.generateEmptyUltrastar(session));
+  await save(ask, session);
 }
 
 /** Into the songs folder. Without one, or when that fails, the song is open all the same: the editor shows what is wrong. */

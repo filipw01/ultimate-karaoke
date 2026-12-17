@@ -25,11 +25,11 @@ export function fillDisk(engine: FakeEngine): void {
     engine.projects.set(id, project);
     engine.storage.sizes[id] = { total_size_bytes: bytes, ...more };
   };
-  put('new', { artist: 'ABBA', title: 'Honey', chart: 'saved', folder: '/songs/ABBA - Honey' }, 96_000_000, {
+  put('new', { artist: 'ABBA', title: 'Honey', chart: 'imported', folder: '/songs/ABBA - Honey' }, 96_000_000, {
     created_at: 1_797_400_000, files: [file('original_audio', 'honey.wav', 52_000_000), file('vocal_audio', 'honey_vocals.wav', 43_000_000)],
     backup_files: [file('backup', '1797400000000.json', 600_000), file('backup', '1797400100000.json', 400_000)],
   });
-  put('library', { artist: 'Queen', title: 'Bohemian', chart: 'saved', isOfLibrary: true }, 310_000_000, { created_at: 1_797_300_000 });
+  put('library', { artist: 'Queen', title: 'Bohemian', chart: 'imported', isOfLibrary: true }, 310_000_000, { created_at: 1_797_300_000 });
   put('only', { artist: 'Band', title: 'Song', chart: 'empty' }, 61_000_000, { created_at: 1_797_200_000 });
   put('audio', {}, 40_000_000, { created_at: 1_797_100_000 });
   put('queued', { artist: 'Maanam', title: 'Kocham cię' }, 12_000_000, { created_at: 1_797_000_000, queue_active: true });

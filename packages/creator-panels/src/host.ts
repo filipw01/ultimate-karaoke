@@ -5,7 +5,7 @@ import type { VideoPreviewHost } from '@uk/editor/host';
 /** The calls they make, so tests can stand in for them. */
 export const CREATOR_CALLS = [
   'importUltrastar', 'newSession', 'uploadAudio', 'uploadCorrectedVocals', 'deleteSession', 'updateMetadata', 'generateEmptyUltrastar',
-  'saveEditorState', 'syncSongOutput', 'getSongOutput', 'getAssetsMeta', 'retryQueuedSong', 'downloadYouTubeAudio', 'searchYouTube',
+  'syncSongOutput', 'getSongOutput', 'getAssetsMeta', 'retryQueuedSong', 'downloadYouTubeAudio', 'searchYouTube',
   'streamExtractVocals', 'cancelExtractVocals', 'searchLyricsOnline', 'getUsdbAccount', 'setUsdbAccount',
   'getSongSettings', 'saveSongSettings', 'getStorageInfo', 'cleanupOrphans', 'cleanupDebugData', 'deleteModelCache',
 ] as const satisfies readonly (keyof EngineClient)[];

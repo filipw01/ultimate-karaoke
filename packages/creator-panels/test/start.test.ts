@@ -72,9 +72,9 @@ describe('starting with own files', () => {
     assert.deepEqual([...engine.projects.keys()], ['yt']);
   });
 
-  test('an empty chart has the song\'s names: the engine writes it without them', async () => {
+  test('the song gets its names before its empty chart', async () => {
     const id = await startEmpty(askOf(engine), { mix: null, vocals: file('voice.wav') }, song, true, watch());
-    assert.deepEqual(engine.calls.slice(2), [`updateMetadata ${id} Band / Song pl -`, `generateEmptyUltrastar ${id}`, `saveEditorState ${id} 0 240 0`]);
+    assert.deepEqual(engine.calls.slice(2), [`updateMetadata ${id} Band / Song pl -`, `generateEmptyUltrastar ${id}`, `syncSongOutput ${id}`]);
     assert.deepEqual(told, ['uploading', 'writing']);
   });
 
@@ -101,7 +101,7 @@ describe('starting with own files', () => {
   test('a project that is there already gets an empty chart', async () => {
     engine.projects.set('old', { mix: 'a' });
     await writeEmpty(askOf(engine), 'old', song);
-    assert.equal(engine.projects.get('old')!.chart, 'saved');
+    assert.equal(engine.projects.get('old')!.chart, 'empty');
   });
 });
 

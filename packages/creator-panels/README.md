@@ -67,7 +67,6 @@ it, and nothing has to be done for it.
   by hand are left out: they delete what projects still use.
 - **Lyrics**: the text of a version is read before it is taken, and the song of the present lyrics is named when it isn't the one
   asked for.
-- **An empty chart** gets its names: the engine writes `#TITLE:Unknown` into it, so it is saved once more with the right ones.
 - The song folder is chosen in the app's Song Sources, not here.
 
 ## Tests

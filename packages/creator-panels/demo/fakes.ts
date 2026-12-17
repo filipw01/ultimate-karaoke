@@ -12,7 +12,7 @@ export interface Project {
   title?: string;
   mix?: string;
   vocals?: string;
-  chart?: 'imported' | 'empty' | 'saved';
+  chart?: 'imported' | 'empty';
   queued?: object;
   /** Its folder in the library. */
   folder?: string | null;
@@ -103,13 +103,7 @@ export class FakeEngine implements CreatorEngine {
   readonly generateEmptyUltrastar = async (id: string): Promise<Answer<'generateEmptyUltrastar'>> => {
     await this.#call('generateEmptyUltrastar', id);
     this.#of(id).chart = 'empty';
-    return { status: 'ok', session_id: id, bpm: 240, gap_ms: 0, audio_duration: 60, ultrastar_preview: '#TITLE:Unknown' };
-  };
-
-  readonly saveEditorState = async (id: string, notes: readonly unknown[], bpm: number, gapMs: number): Promise<Answer<'saveEditorState'>> => {
-    await this.#call('saveEditorState', id, notes.length, bpm, gapMs);
-    this.#of(id).chart = 'saved';
-    return { status: 'ok' } as Answer<'saveEditorState'>;
+    return { status: 'ok', session_id: id, bpm: 240, gap_ms: 0, audio_duration: 60, ultrastar_preview: '#TITLE:Song' };
   };
 
   readonly syncSongOutput = async (id: string): Promise<Answer<'syncSongOutput'>> => {
