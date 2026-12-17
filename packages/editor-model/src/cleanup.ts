@@ -148,6 +148,21 @@ export function audioEdits(before: readonly CleanupRange[], after: readonly Clea
   return hasEdited || !edits.length ? edits : [{ op: 'create' }, ...edits];
 }
 
+/** Where a recording was and is none any more. Old sessions have theirs in the vocals themselves: there the untouched ones have to
+ * come back as well. */
+export function lostRecordings(before: readonly CleanupRange[], after: readonly CleanupRange[]): { start_ms: number; end_ms: number }[] {
+  const kept = after.filter(r => r.recorded);
+  return before.filter(r => r.recorded).flatMap(({ startMs, endMs }) => {
+    const lost: { start_ms: number; end_ms: number }[] = [];
+    let from = startMs;
+    for (const range of kept.filter(r => r.startMs < endMs && r.endMs > startMs)) {
+      if (range.startMs > from) lost.push({ start_ms: from, end_ms: range.startMs });
+      from = Math.max(from, range.endMs);
+    }
+    return from < endMs ? [...lost, { start_ms: from, end_ms: endMs }] : lost;
+  });
+}
+
 // ──── The engine's format ────
 
 /** As `/api/editor-data` has them; old sessions in beats. */

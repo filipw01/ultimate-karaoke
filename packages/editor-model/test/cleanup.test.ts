@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  addCleanup, audioEdits, deleteCleanup, joinCleanup, joinable, moveCleanup, nudgeCleanup, readCleanup, selectCleanup,
+  addCleanup, audioEdits, deleteCleanup, joinCleanup, joinable, lostRecordings, moveCleanup, nudgeCleanup, readCleanup, selectCleanup,
   setLoop, setRecorded, splitCleanup, undo,
 } from '../src/index.ts';
 import type { EditorState } from '../src/index.ts';
@@ -136,6 +136,16 @@ describe('the edits of the vocals', () => {
   test('ranges from before there were edited vocals are muted too', () => {
     assert.deepEqual(edits([[1000, 2000]], [[1000, 2000], [3000, 4000]], false), ['create', 'mute 1000-2000', 'mute 3000-4000']);
   });
+});
+
+test('recordings that are gone: deleted, emptied, not split or joined', () => {
+  const lost = (before: Stored[], after: Stored[]) =>
+    lostRecordings(withRanges(...before).chart.cleanup, withRanges(...after).chart.cleanup).map(r => [r.start_ms, r.end_ms]);
+  assert.deepEqual(lost([[1000, 2000, true], [3000, 4000]], []), [[1000, 2000]]);
+  assert.deepEqual(lost([[1000, 2000, true]], [[1000, 2000]]), [[1000, 2000]]);
+  assert.deepEqual(lost([[1000, 2000, true]], [[1000, 1400, true], [1400, 2000, true]]), []);
+  assert.deepEqual(lost([[1000, 2000, true]], [[1000, 1400, true], [1400, 2000]]), [[1400, 2000]]);
+  assert.deepEqual(lost([[1000, 1400, true], [1400, 2000, true]], [[1000, 2000, true]]), []);
 });
 
 test('reading what the engine stored', () => {
