@@ -93,7 +93,7 @@ fn is_hidden_entry(entry: &DirEntry) -> bool {
 
 #[cfg(windows)]
 fn has_hidden_attribute(entry: &DirEntry) -> bool {
-    use std::os::windows::fs::MetadataExt;
+    use walkdir::os::windows::MetadataExt;
     const HIDDEN_OR_SYSTEM: u32 = 0x2 | 0x4;
     entry.metadata().is_ok_and(|file| file.file_attributes() & HIDDEN_OR_SYSTEM != 0)
 }
