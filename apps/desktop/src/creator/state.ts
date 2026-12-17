@@ -230,7 +230,7 @@ async function regenerate(song: SongRow, settings: Wishes["settings"], replaceDo
 }
 
 /** Where the engine finds a library song. */
-function placeOf(song: SongRow): { folder: string; chart: string } | undefined {
+export function placeOf(song: SongRow): { folder: string; chart: string } | undefined {
   const folder = sources().find((source) => source.id === song.sourceId)?.path;
   const chart = folder && song.chart ? inside(folder, song.chart) : undefined;
   return folder && chart ? { folder, chart } : undefined;

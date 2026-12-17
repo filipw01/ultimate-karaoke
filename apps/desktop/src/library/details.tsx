@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
-import { attempt, tip } from "../app-state";
+import { attempt, mode, tip } from "../app-state";
 import { type FileKind, type SongDetails, type SongRow, commands } from "../bindings";
+import { KeptVersions } from "../creator/versions";
 import { minutes } from "../format";
 import { enqueue, failures, load, party } from "../party/state";
 import { type TextKey, number, t } from "../texts";
@@ -25,9 +26,10 @@ type Field = [TextKey | "BPM" | "YouTube", string | number | null | undefined];
 /** Everything about one song: what its file says, what is wrong with it, and the DJ's marks. */
 export function Details(props: { song: SongRow }) {
   const [details, setDetails] = createSignal<SongDetails | null | undefined>(undefined);
+  const [looked, lookAgain] = createSignal(0);
   createEffect(
-    () => props.song.id,
-    (id) => {
+    () => ({ id: props.song.id, looked: looked() }),
+    ({ id }) => {
       let wanted = true;
       void attempt(commands.songDetails(id)).then((answer) => wanted && setDetails(answer ?? null));
       return () => void (wanted = false);
@@ -147,6 +149,9 @@ export function Details(props: { song: SongRow }) {
               <span class="label">{t("details.notes")}</span>
               <Fields fields={noteFields()} />
             </section>
+          </Show>
+          <Show when={mode() === "creator"}>
+            <KeptVersions song={props.song} restored={() => lookAgain((times) => times + 1)} />
           </Show>
           <Show when={details()?.files.length}>
             <section class="card">

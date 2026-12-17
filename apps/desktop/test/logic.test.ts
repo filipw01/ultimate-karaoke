@@ -180,7 +180,7 @@ test("filters: sources", () => {
 });
 
 test("filters: what counts as set", () => {
-  const query: LibraryQuery = { ...NO_FILTERS, sortBy: "Artist", descending: true };
+  const query: LibraryQuery = { ...NO_FILTERS, searchIn: "All", creator: null, sortBy: "Artist", descending: true };
   assert.equal(hasFilters(query), false, "the order is not a filter");
   assert.equal(hasFilters({ ...query, genre: "Pop" }), true);
 });

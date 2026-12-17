@@ -9,7 +9,8 @@ import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
-import { changeMark, changeQuery, detailsId, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
+import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
+import { sessions } from "./party/sessions";
 import { card, heard } from "./sound/player";
 import { activePlayers, failures, isSinging, party, usdb } from "./party/state";
 import { language } from "./texts";
@@ -214,6 +215,12 @@ async function onStage() {
   await until("the card shows it", () => !!one(".ukd-player")?.textContent.includes(first.song.title));
   expect("nobody has a display: nothing plays", !card()!.canPlay);
 
+  click('.sidebar [aria-label="Singing sessions"]', "the sessions");
+  fill(one<HTMLInputElement>(".popover input"), "Friday", "the session's name");
+  click(all(".popover .button").find((b) => b.textContent.includes("Start")), "start a session");
+  await until("a session runs", () => sessions()?.open?.name === "Friday" && !!one(".status-bar")?.textContent.includes("Friday"));
+  press("Escape");
+
   await commands.openDisplay("Beamer1");
   await until("a display is open", () => card()!.anyDisplayOpen && card()!.canPlay);
   click(inCard(".ukd-text-button", "Lyrics"), "the rules");
@@ -239,8 +246,35 @@ async function onStage() {
   await until("it goes on", () => stage().state === "Playing");
   click(inCard("button", "Stop"), "Stop");
   await until("the scores", () => stage().state === "Score");
+  await until("the song is in the session", () => sessions()?.open?.songs === 1);
+  expect("it was not sung half way", numbers().plays[first.song.id] === undefined);
   click(inCard("button", "start view"), "the start view");
   await until("the start view", () => stage().state === "Loaded" || stage().state === "Idle");
+
+  // To its end: that one counts
+  await find("Party song 35");
+  press("l");
+  await until("a short song is loaded", () => stage().song?.title === "Party song 35" && stage().state === "Loaded" && card()!.canPlay);
+  press("p", "", true);
+  await until("it ends by itself", () => stage().state === "Score", 20_000);
+  await until("it was sung once", () => numbers().plays[stage().song!.id] === 1 && sessions()?.open?.songs === 2);
+  await changeQuery({ ...NO_FILTERS, sortBy: "Plays", descending: true });
+  expect("the most sung is the first", songAt(0)?.title === "Party song 35");
+  click('.sidebar [aria-label="Singing sessions"]', "the sessions");
+  await picture("7-session");
+  click(all(".popover .button").find((b) => b.textContent.includes("End")), "end the session");
+  await until("the session is over, and its summary open", () => !sessions()?.open && !!one("dialog")?.textContent.includes("Party song 35"));
+  await picture("7-summary");
+  close();
+  await until("the summary is closed", () => !one("dialog"));
+  click(all(".popover .button").find((b) => b.textContent.includes("chart")), "the charts");
+  await until("the charts are open", () => !!one("dialog"));
+  await picture("7-charts");
+  close();
+  await until("the charts are closed", () => !one("dialog"));
+  press("Escape");
+  await changeQuery({ sortBy: "Artist", descending: false });
+  await commands.transport("Home");
   await commands.closeDisplay("Beamer1");
   await until("the display is closed", () => !card()!.anyDisplayOpen);
 
@@ -392,8 +426,10 @@ async function offline(report: Record<string, unknown>) {
   press("q");
   await until("it can still be queued", () => queue().at(-1)!.song.title === "Brand new 2");
   press("l");
-  await sleep(300);
+  await until("offline, loading says why", () => !!one("dialog.failure"));
   await picture("12-offline");
+  close();
+  await until("the failure is closed", () => !one("dialog"));
   expect("it is not marked as broken for that", !failures().has(selectedId()!));
   await until("back online", () => usdb()?.online === true, 30_000);
   await until("its songs can be used again", () => queue().at(-1)!.song.unavailable === null && !one(".song-row.selected.unavailable"));

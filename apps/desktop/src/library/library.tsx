@@ -1,18 +1,22 @@
-import { Match, Show, Switch, createSignal } from "solid-js";
+import { For, Match, Show, Switch, createSignal } from "solid-js";
 import { SessionPill } from "@uk/dj-panels";
 import { page, setPanel, setShortcutsOpen, tip } from "../app-state";
 import { sessions } from "../party/sessions";
+import { ctrl } from "../panels/shortcuts";
 import { addFolder } from "../panels/sources";
 import { TextsProgress } from "../panels/usdb";
-import { number, t } from "../texts";
+import { type TextKey, number, t } from "../texts";
 import { Dropdown } from "../ui/controls";
 import { Icon } from "../ui/icon";
-import type { LibraryQuery, RatingFilter } from "../bindings";
+import type { LibraryQuery, RatingFilter, SearchScope } from "../bindings";
 import { NO_FILTERS, hasFilters, listOptions, ratingOptions, sourceIdsOf, sourceOptions, tagOptions } from "./filters";
 import { changeQuery, pendingRows, query, result, rowCount, scanning, select, songAt, sources } from "./state";
 import { SongTable } from "./table";
 
 export const SEARCH_ID = "search";
+
+/** In only one of them, or in both. */
+const SEARCH_HINTS: Record<SearchScope, TextKey> = { All: "library.search_title_artist", Artist: "library.search_artist", Title: "library.search_title" };
 
 /** Search and filters, in the top bar. */
 export function LibraryBar() {
@@ -46,7 +50,8 @@ export function LibraryBar() {
         <input
           id={SEARCH_ID}
           class="text"
-          placeholder={t("library.search_title_artist")}
+          placeholder={t(SEARCH_HINTS[query().searchIn])}
+          title={tip(`${t("library.search_tip")} (/ · ${ctrl("F")})`)}
           spellcheck={false}
           autocomplete="off"
           value={query().search}
@@ -58,6 +63,27 @@ export function LibraryBar() {
             <Icon name="close" class="md" />
           </button>
         </Show>
+        <div class="scopes">
+          <For each={["Artist", "Title"] as const}>
+            {(scope) => (
+              <button
+                type="button"
+                class="icon-button"
+                aria-pressed={query().searchIn === scope ? "true" : "false"}
+                aria-label={t(SEARCH_HINTS[scope])}
+                title={tip(t(SEARCH_HINTS[scope]))}
+                // The typing goes on in the field
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  set({ searchIn: query().searchIn === scope ? "All" : scope });
+                  document.getElementById(SEARCH_ID)?.focus();
+                }}
+              >
+                <Icon name={scope === "Artist" ? "artist" : "title"} class="sm" />
+              </button>
+            )}
+          </For>
+        </div>
       </div>
       <Show when={filters()}>
         {(filters) => (

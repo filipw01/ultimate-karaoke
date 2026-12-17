@@ -787,6 +787,7 @@ export type LibraryQuery = LibraryQuery_Serialize | LibraryQuery_Deserialize;
 
 export type LibraryQuery_Deserialize = {
 	search: string,
+	searchIn: SearchScope,
 	rating?: RatingFilter | null,
 	language?: string | null,
 	genre?: string | null,
@@ -799,6 +800,7 @@ export type LibraryQuery_Deserialize = {
 
 export type LibraryQuery_Serialize = {
 	search: string,
+	searchIn: SearchScope,
 	rating: RatingFilter | null,
 	language: string | null,
 	genre: string | null,
@@ -1219,6 +1221,8 @@ export type PlayerView_Deserialize = {
 	mic?: Mic | null,
 	/**  Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say. */
 	micNote?: string | null,
+	/**  `mic_note` says that nothing is heard from it, not only that it is shared. */
+	micBlocked: boolean,
 	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
 	micOptions: MicOption_Deserialize[],
 	inputGainDb: number,
@@ -1245,6 +1249,8 @@ export type PlayerView_Serialize = {
 	mic: Mic | null,
 	/**  Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say. */
 	micNote: string | null,
+	/**  `mic_note` says that nothing is heard from it, not only that it is shared. */
+	micBlocked: boolean,
 	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
 	micOptions: MicOption_Serialize[],
 	inputGainDb: number,
@@ -1374,6 +1380,8 @@ export type ScorePointView = {
 	songIndex: number,
 	share: number,
 };
+
+export type SearchScope = "All" | "Artist" | "Title";
 
 /**  [`SessionSummary`], with the [`ScoreLines`] of the same songs. */
 export type SessionSummaryView = SessionSummaryView_Serialize | SessionSummaryView_Deserialize;

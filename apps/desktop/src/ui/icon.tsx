@@ -17,6 +17,8 @@ import build from "@material-symbols/svg-400/outlined/build.svg?raw";
 import check from "@material-symbols/svg-400/outlined/check.svg?raw";
 import pause from "@material-symbols/svg-400/outlined/pause.svg?raw";
 import edit from "@material-symbols/svg-400/outlined/edit.svg?raw";
+import artist from "@material-symbols/svg-400/outlined/artist.svg?raw";
+import title from "@material-symbols/svg-400/outlined/title.svg?raw";
 import back from "@material-symbols/svg-400/outlined/arrow_back.svg?raw";
 import songs from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import mic from "@material-symbols/svg-400/outlined/mic_external_on.svg?raw";
@@ -53,8 +55,8 @@ import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  add, addFolder, arrowDown, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, mic, minus, more, movie,
-  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, tv, up, update, warning, youtube,
+  add, addFolder, arrowDown, artist, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, mic, minus, more, movie,
+  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, title, tv, up, update, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;

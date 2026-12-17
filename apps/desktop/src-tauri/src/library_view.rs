@@ -11,6 +11,8 @@ use uk_core::songs::value_list::{GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPA
 use uk_core::songs::{RatingSummaries, Song, SongFacets, SongIds, SongMarks, SongOrder, SongQuery, SongSort};
 use uk_store::documents::LibraryColumn;
 
+use crate::mirrors::SearchScope;
+
 /// A column of the song table, and what the songs can be sorted by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum Column {
@@ -174,6 +176,7 @@ pub enum CreatorFilter {
 #[serde(rename_all = "camelCase")]
 pub struct LibraryQuery {
     pub search: String,
+    pub search_in: SearchScope,
     pub rating: Option<RatingFilter>,
     pub language: Option<String>,
     pub genre: Option<String>,
@@ -286,6 +289,7 @@ impl LibraryView {
         let rating = query.rating;
         let query = SongQuery {
             search: query.search,
+            search_in: query.search_in.into(),
             language: query.language,
             genre: query.genre,
             tag: query.tag,
@@ -413,6 +417,7 @@ mod tests {
     fn everything() -> LibraryQuery {
         LibraryQuery {
             search: String::new(),
+            search_in: SearchScope::All,
             rating: None,
             language: None,
             genre: None,

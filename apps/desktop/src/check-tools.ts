@@ -25,8 +25,8 @@ export function summary(values: number[]) {
   return { n: s.length, mean: round(s.reduce((a, b) => a + b, 0) / (s.length || 1)), p50: at(0.5), p99: at(0.99), max: at(1) };
 }
 
-export const press = (key: string, code = "") =>
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true }));
+export const press = (key: string, code = "", ctrlKey = false) =>
+  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey, bubbles: true, cancelable: true }));
 export const button = (text: string, where = "button") =>
   [...document.querySelectorAll<HTMLElement>(where)].find((b) => b.textContent.includes(text) || b.title.includes(text) || b.ariaLabel === text);
 

@@ -3,8 +3,8 @@
 One window for the DJ and the Creator: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
 the page draws. What is built: the main window in 13 languages and two themes, the library, the DJ's bookkeeping
 (singing queue, players, guest requests, who sings, USDB, settings) and the Creator (adding songs, the processing queue,
-Fix and retry, downloads, the editor). Nothing is heard or shown on a display yet: "Play" only changes state, the device
-screens say that they come later, and guest requests are invented by the self-check until the songbook is wired.
+Fix and retry, downloads, the editor), the game with its player card, microphones, outputs and displays, the preview, the
+songbook for the guests' phones, singing sessions with their scores, and yt-dlp for YouTube songs.
 
 ## Run
 
@@ -23,6 +23,7 @@ Options of the program:
 | `--engine-python <file>`, `--engine-folder <folder>` | Another Python or engine than `.venv` and `creator/backend` of this repository |
 | `--check <folder>` | The app drives itself, writes `check.json` and pictures to the folder and closes. Exit code 1: something was not as expected |
 | `--check-part evening`, `creator`, `editor` or `real` | With `--check`: the DJ's evening, the Creator with invented work, the editor, or one song with the real engine (see Test) |
+| `--check-sound` | With `--check`: the sound starts too, without the background music. Set both outputs to gain 0 first (`settings/outputs.json`) |
 | `--check-seconds <n>` | With `--check`: when it gives up, instead of 170 |
 | `--usdb-url <url>` | Another server than the real USDB site. Every check uses it: none may ask the real one |
 | `--ultrastar-dj <folder>` | Where Ultrastar DJ's documents are taken from at a first start, also with `--data-dir` |
@@ -55,14 +56,15 @@ UK_FAKE_SETUP=1 tools/nested.sh src-tauri/target/release/ultimate-karaoke --data
 ```
 
 The evening's check runs twice on one data folder, against an invented USDB (port 8033, password `sesame`). The first
-run adds players, queues songs, reorders, accepts a request and syncs; the second finds everything still there:
+run adds players, queues songs, reorders, accepts a request, plays songs in a session, opens the panels and syncs; the second
+finds everything still there. In the invisible session PipeWire is found with `PIPEWIRE_RUNTIME_DIR=/run/user/$(id -u)`:
 
 ```sh
 tools/evening-songs.py local/evening-songs
 python3 tools/fake-usdb/main.py &
 tools/nested.sh src-tauri/target/release/ultimate-karaoke --data-dir local/data-evening --songs local/evening-songs \
   --engine-folder /nowhere --usdb-url http://127.0.0.1:8033 --check local/check-evening-1 --check-part evening \
-  --check-seconds 300
+  --check-sound --check-seconds 300
 # The same again without --songs, with --check local/check-evening-2; then stop the invented USDB
 ```
 
@@ -93,14 +95,18 @@ after three minutes (exit code 3).
 | `src-tauri/src/desktop.rs` | The state of the app: library (`uk-store`), marks, settings |
 | `src-tauri/src/engine.rs` | The engine as the app uses it (`uk-engine`) |
 | `src-tauri/src/party.rs` | Queue, players, who sings and the round: state and its document |
-| `src-tauri/src/requests.rs` | Guest requests, until the songbook is wired |
-| `src-tauri/src/stage.rs`, `loading.rs` | What plays (state only so far); a queue entry on its way there |
+| `src-tauri/src/sound.rs`, `on_news.rs` | Starts everything that is heard (`uk-app`); passes on what it says, on a thread of its own |
+| `src-tauri/src/player.rs`, `audio.rs`, `editor_sound.rs` | The player card and the preview; microphones and outputs; the editor's sound |
+| `src-tauri/src/stage.rs`, `loading.rs` | Changes of the party; a song on its way to the stage, and why it failed |
+| `src-tauri/src/songbook.rs`, `history.rs`, `youtube.rs` | The guests' phones; sessions, scores and ratings; yt-dlp |
+| `src-tauri/src/displays/` | The singers' windows and single-screen mode |
 | `src-tauri/src/usdb.rs`, `usdb_commands.rs` | USDB over `uk-usdb`: login, sync, song texts on demand |
 | `src-tauri/src/mirrors.rs` | Types of the crates as the page gets them |
 | `src-tauri/src/commands.rs` | What the page can ask for |
 | `src/bindings.ts` | Generated; a test fails when it is out of date |
 | `src-tauri/src/creator.rs` | Audio files from the disk to the engine, and what the Creator remembers |
 | `src/library/`, `src/panels/`, `src/party/`, `src/creator/` | The screens |
+| `src/sound/`, `src/displays/` | What is heard and shown, as the panels of `@uk/dj-panels` need it |
 | `src/creator/jobs.ts` | The engine's queue as the table shows it: pure and tested |
 | `src/creator/state.ts` | Asks the queue, merges it with the library, and everything that can be done with it |
 | `src/check*.ts` | The self-checks |
