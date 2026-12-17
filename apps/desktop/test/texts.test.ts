@@ -26,3 +26,10 @@ test("the texts of the crates are in the languages", () => {
   assert.ok(asked.length > 100);
   assert.deepEqual(missing(asked), []);
 });
+
+test("in Polish no noun stands behind a number that changes: it would need three forms", () => {
+  const nouns = /\{\d[^}]*\}\)? (piosen|nut|wers|sylab|plik|grac|głos|mikrofon|ocen|zamówie|tekst|częś|projekt|kopi|raport|próg|prób|monitor|ekran|utwor|uderze|minut|sekund|godzin|punkt|gwiazd)/i;
+  const wrong = ["languages", ...globSync("packages/*/languages", { cwd: ROOT })].flatMap((folder) =>
+    Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>).filter(([, text]) => nouns.test(text)).map(([key]) => key));
+  assert.deepEqual(wrong, []);
+});

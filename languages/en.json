@@ -589,7 +589,7 @@
   "library.search_title": "Search title",
   "library.search_title_artist": "Search title or artist",
   "library.song_source": "Song source",
-  "library.songs": " songs",
+  "library.songs": "{0:N0} / {1:N0} songs",
   "library.source_not_connected": "{0} (not connected)",
   "library.source_unreachable": "Source folder not reachable (drive unplugged?)",
   "library.tags_filter_tip": "Tags from the song files (#TAGS). \"Drafts\": charts generated automatically",

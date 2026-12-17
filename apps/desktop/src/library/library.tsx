@@ -5,7 +5,7 @@ import { sessions } from "../party/sessions";
 import { ctrl } from "../panels/shortcuts";
 import { addFolder } from "../panels/sources";
 import { TextsProgress } from "../panels/usdb";
-import { type TextKey, number, t } from "../texts";
+import { type TextKey, t } from "../texts";
 import { Dropdown } from "../ui/controls";
 import { Icon } from "../ui/icon";
 import type { LibraryQuery, RatingFilter, SearchScope } from "../bindings";
@@ -171,8 +171,7 @@ export function Library() {
       </div>
       <div class="status-bar">
         <span class="muted">
-          {number(rowCount())} / {number((result()?.total ?? 0) + pendingRows().length)}
-          {t("library.songs")}
+          {t("library.songs", rowCount(), (result()?.total ?? 0) + pendingRows().length)}
         </span>
         <Show when={scanning()}>{(scan) => <span class="muted">{t("sources.scanning", scan().songs, scan().files)}</span>}</Show>
         <TextsProgress />
