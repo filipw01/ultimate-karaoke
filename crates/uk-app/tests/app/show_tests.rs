@@ -6,6 +6,7 @@ use uk_core::displays::DisplayId::Beamer1;
 use uk_core::game::Singer;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
+use uk_core::screens::GameMessage;
 use uk_core::songs::Song;
 use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 use uk_store::JsonSettingsStore;
@@ -54,4 +55,35 @@ fn a_song_goes_on_without_a_microphone_that_drops_out() {
     let view = show.stage.view();
     assert_eq!((PlaybackState::Playing, true), (view.state, view.any_display_open));
     assert!(show.desk.view().input.players[0].mic.is_some());
+}
+
+/// With one screen the game comes up for the test alone: its view is ready after the clicks have begun.
+#[test]
+fn the_sync_test_is_seen_with_no_song_loaded() {
+    let folder = tempfile::tempdir().unwrap();
+    let told: Arc<Mutex<Vec<GameMessage>>> = Arc::default();
+    let to = told.clone();
+    let parts = Parts {
+        backend: Room::with(vec![speaker("Built-in")]),
+        speakers: Boxes::with(&["Built-in"]),
+        store: JsonSettingsStore::new(folder.path()),
+        send: Box::new(move |_, message| to.lock().unwrap().push(message.clone())),
+        fetch: Arc::new(|_, _| Err("no engine".into())),
+    };
+    let show = Show::start(parts, |_| {});
+    show.stage.set_single_screen(true);
+    until("the desk knows the screen", || show.desk.view().output.sync_test_blocked.is_none());
+    show.desk.set_latency_ms(120.0).unwrap();
+    show.desk.start_sync_test().unwrap();
+    show.stage.open_display(Beamer1);
+    let last = || {
+        let told = told.lock().unwrap();
+        told.iter().rev().find_map(|m| if let GameMessage::SyncTest(test) = m { Some(*test) } else { None })
+    };
+    until("the view knows the first click", || last().is_some_and(|t| t.running && t.first_click_core_sec.is_some()));
+    assert_eq!(120.0, last().unwrap().latency_ms);
+    show.desk.set_latency_ms(80.0).unwrap();
+    until("LATENCY moves the flash", || last().is_some_and(|t| t.latency_ms == 80.0));
+    show.desk.stop_sync_test();
+    until("it has ended", || last().is_some_and(|t| !t.running));
 }
