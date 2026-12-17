@@ -30,14 +30,14 @@ those of [`uk-core`](../uk-core/PORTING.md). How to use and check it: [README.md
 | `AudioDeviceListTests.cs` (6) | `audio_device_list_tests.rs` | 6 | 1 |
 | `FrameBufferTests.cs` (1), `FrameBusTests.cs` (3) | `frame_bus_tests.rs` | 4 | 4 |
 | `MediaChannelTests.cs` (1) | `media_channel_tests.rs` | 1 | 10 |
-| `MediaGameClockTests.cs` (9) | `media_game_clock_tests.rs` | 9 | 1 |
+| `MediaGameClockTests.cs` (9) | `media_game_clock_tests.rs` | 9 | 2 |
 | `MediaSourceResolverTests.cs` (9) | `media_source_resolver_tests.rs` | 9 | 3 |
 | `OutputKindsTests.cs` (1) | `output_kinds_tests.rs` | 1 | 0 |
 | `PlaybackErrorTests.cs` (6) | `playback_error_tests.rs` | 6 | 1 |
 | `StreamRetryTests.cs` (1) | `src/youtube/reader_tests.rs`: refusals are told by the HTTP status | 1 | 10 |
 | `YouTubeStreamsTests.cs` (15) | `youtube_streams_tests.rs`; not `MpvUrl_TwoStreams_IsAnEdlWithByteLengths`, there is no EDL any more | 14 | 3 |
 
-New: `follow_rule_tests.rs`, `mpv_player_tests.rs` (the real libmpv with a `null` output). `FrameBufferTests` checked that
+New: `follow_rule_tests.rs`, `sound_position_tests.rs`, `mpv_player_tests.rs` (the real libmpv with a `null` output). `FrameBufferTests` checked that
 a frame stays readable while the buffer is made anew; here the same is checked of slots.
 
 ## Different on purpose
@@ -49,6 +49,7 @@ a frame stays readable while the buffer is made anew; here the same is checked o
 | Downloading them | FFmpeg; during a load `StreamRetry` finds a 403 in mpv's log and loads again; nothing helps in mid-song | Our reader: pieces of 1 MB; a refused or expired address is replaced, also in mid-song, up to twice a song | The song goes on at the same place, and the rule looks at the HTTP status, not at a log line |
 | mpv's own yt-dlp hook | On, for a player without a resolver | Off | One lookup per song is only true if nobody else asks |
 | Position | mpv's last report | The report and its age (`Report`) | An mp3 reports every 64 ms, a video once per frame. Without the age the clock stood still for 50–150 ms whenever it was read rarely, and the picture followed it |
+| Position of a song whose video is also its sound (only YouTube, or only a local video) | mpv's `time-pos` | The sound's, `audio-pts` (`SoundPosition`); without one, `time-pos` less what it was last ahead | With a picture `time-pos` is the picture about to be shown, 33 to 42 ms ahead of what is heard: the words and the scoring ran that much early (decision D20). **A `#GAP` somebody set by ear in DJ for such a song is about 35 ms late here.** A song with a sound file of its own has a player without a picture: nothing differs |
 | A seek | Old reports still count | The position is the new one at once; reports before mpv's `PLAYBACK_RESTART` are ignored, and the state is `Buffering` | The picture went back and forth |
 | The follower | Corrects always | Not while either side buffers, nor for 3 steps after a seek | Seeks upon seeks on a slow line |
 | A new load | Waits for the one before | Ends it | A DJ who picks another song does not wait 60 s |
