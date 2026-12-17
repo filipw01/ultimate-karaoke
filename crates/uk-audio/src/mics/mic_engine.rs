@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
@@ -6,7 +6,7 @@ use uk_core::players::MicBinding;
 
 use super::worker::Worker;
 use super::{ANALYZE_PERIOD, MicInput, MicPipeline, PitchSample};
-use crate::{AudioBackend, AudioError, AudioLine, InputCallback, LineStats};
+use crate::{AudioBackend, AudioError, AudioLine, InputAccess, InputCallback, LineStats};
 
 /// What to open for one player.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,11 +45,50 @@ struct Device {
     inputs: Vec<Arc<MicInput>>,
     /// Its stream delivers.
     is_heard: AtomicBool,
+    /// It comes through the sound server.
+    is_shared: AtomicBool,
     /// Locked for a moment only, never while a driver is asked for something.
     line: Mutex<Option<Box<dyn AudioLine>>>,
+    /// Callbacks at the last look, and how many looks ago there was a new one.
+    callbacks: AtomicU64,
+    still_for: AtomicU32,
 }
 
 impl Device {
+    fn new(id: String, inputs: Vec<Arc<MicInput>>, line: Option<Box<dyn AudioLine>>) -> Self {
+        let is_heard = AtomicBool::new(line.is_some());
+        Self {
+            id,
+            inputs,
+            is_heard,
+            is_shared: AtomicBool::new(false),
+            line: Mutex::new(line),
+            callbacks: AtomicU64::new(0),
+            still_for: AtomicU32::new(0),
+        }
+    }
+
+    /// The sound server had it and gave it up: its stream is silent for good.
+    fn is_shared_no_more(&self, backend: &dyn AudioBackend) -> bool {
+        let is_shared = matches!(backend.input_access(&self.id), InputAccess::Shared { .. });
+        self.is_shared.load(SeqCst) && !is_shared
+    }
+
+    fn opened(&self, backend: &dyn AudioBackend) {
+        self.is_shared.store(matches!(backend.input_access(&self.id), InputAccess::Shared { .. }), SeqCst);
+        self.callbacks.store(0, SeqCst);
+    }
+
+    /// It delivered once and stopped. A stream says nothing of it if the sound server took its microphone away.
+    fn stands_still(&self) -> bool {
+        let callbacks = self.line().as_ref().map_or(0, |line| line.stats().callbacks);
+        if self.callbacks.swap(callbacks, SeqCst) != callbacks || callbacks == 0 {
+            self.still_for.store(0, SeqCst);
+            return false;
+        }
+        self.still_for.fetch_add(1, SeqCst) + 1 >= MicEngine::STILL_LOOKS
+    }
+
     fn line(&self) -> MutexGuard<'_, Option<Box<dyn AudioLine>>> {
         self.line.lock().unwrap()
     }
@@ -58,9 +97,11 @@ impl Device {
 impl MicEngine {
     /// How often a missing device is looked for.
     pub const LOOK_PERIOD: Duration = Duration::from_secs(1);
+    /// A stream without a callback for so many looks is opened again.
+    pub const STILL_LOOKS: u32 = 2;
 
-    /// Opens what can be opened. A player whose mic is unplugged is silent until it is there; one whose mic was never
-    /// seen, refuses or does not answer is left out. `on_event` runs on the analysis thread; the engine may be dropped from
+    /// Opens what can be opened. A player whose mic is unplugged, or in use by another program, is silent until it can be
+    /// had; one whose mic was never seen, refuses or does not answer is left out. `on_event` runs on the analysis thread; the engine may be dropped from
     /// inside it.
     pub fn start(backend: Arc<dyn AudioBackend>, slots: &[MicSlot], on_event: impl FnMut(MicEvent) + Send + 'static) -> Self {
         Self::start_with(backend, slots, Self::LOOK_PERIOD, on_event)
@@ -97,6 +138,10 @@ impl MicEngine {
                         not_responding.extend(inputs.iter().map(|i| i.player_id()));
                         continue;
                     }
+                    Err(e) if is_in_use(&*backend, &id) => {
+                        log::warn!("Mic device in use, waiting for it: {e}");
+                        None
+                    }
                     Err(e) => {
                         log::error!("Cannot open mic device {id}: {e}");
                         continue;
@@ -106,7 +151,9 @@ impl MicEngine {
                 log::warn!("Mic device not connected, waiting for it: {id}");
                 None
             };
-            devices.push(Device { id, inputs, is_heard: AtomicBool::new(line.is_some()), line: Mutex::new(line) });
+            let device = Device::new(id, inputs, line);
+            device.opened(&*backend);
+            devices.push(device);
             running.push(pipelines);
         }
 
@@ -142,7 +189,7 @@ impl MicEngine {
         &self.not_responding
     }
 
-    /// Devices that are away.
+    /// Devices that are away or in use.
     pub fn waiting(&self) -> Vec<String> {
         self.devices.iter().filter(|d| !d.is_heard.load(SeqCst)).map(|d| d.id.clone()).collect()
     }
@@ -159,6 +206,10 @@ fn is_there(backend: &dyn AudioBackend, id: &str) -> bool {
         Some(live) => live.iter().any(|d| d.id == id),
         None => backend.find(id).is_some(),
     }
+}
+
+fn is_in_use(backend: &dyn AudioBackend, id: &str) -> bool {
+    matches!(backend.input_access(id), InputAccess::InUse { .. })
 }
 
 /// `devices` is held only for a moment: an engine dropped from an event closes its streams at once.
@@ -204,7 +255,10 @@ fn look(devices: &Weak<Vec<Device>>, backend: &dyn AudioBackend) {
         let Some(gone) = devices.upgrade().map(|devices| {
             let device = &devices[n];
             // The system sees an unplugged device before its stream ends.
-            if live.as_ref().is_some_and(|live| live.iter().all(|d| d.id != device.id)) {
+            if live.as_ref().is_some_and(|live| live.iter().all(|d| d.id != device.id))
+                || device.stands_still()
+                || device.is_shared_no_more(backend)
+            {
                 device.is_heard.store(false, SeqCst);
             }
             if device.is_heard.load(SeqCst) { None } else { device.line().take() }
@@ -224,7 +278,10 @@ fn look(devices: &Weak<Vec<Device>>, backend: &dyn AudioBackend) {
         let Some((id, inputs)) = devices.upgrade().map(|devices| (devices[n].id.clone(), devices[n].inputs.clone())) else {
             return;
         };
-        if devices.upgrade().is_none_or(|devices| devices[n].line().is_some()) || there.iter().all(|d| d.id != id) {
+        if devices.upgrade().is_none_or(|devices| devices[n].line().is_some())
+            || there.iter().all(|d| d.id != id)
+            || is_in_use(backend, &id)
+        {
             continue;
         }
         match backend.open_input(&id, 2, input_callback(inputs)) {
@@ -232,6 +289,7 @@ fn look(devices: &Weak<Vec<Device>>, backend: &dyn AudioBackend) {
                 // Stopped meanwhile: the stream is closed again.
                 let Some(devices) = devices.upgrade() else { return };
                 *devices[n].line() = Some(line);
+                devices[n].opened(backend);
                 devices[n].is_heard.store(true, SeqCst);
             }
             Err(e) => log::warn!("Mic device {id} is back but does not open yet: {e}"),

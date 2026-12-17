@@ -170,6 +170,7 @@ impl Drop for Stream {
             log::warn!("{}: ran at {:.0} % speed, with gaps of silence: {stats:?}", self.device_id, speed * 100.0);
         }
         let (owner, handles) = (self.owner.clone(), Handles { ..self.handles });
+        let device_id = self.device_id.clone();
         self.owner.watchdog.stop(&self.device_id, move || {
             let handles = handles;
             let pa = owner.port_audio;
@@ -182,7 +183,7 @@ impl Drop for Stream {
                 (pa.close_stream)(handles.stream);
                 drop(Box::from_raw(handles.state));
             }
-            owner.stream_closed();
+            owner.stream_closed(&device_id);
         });
     }
 }

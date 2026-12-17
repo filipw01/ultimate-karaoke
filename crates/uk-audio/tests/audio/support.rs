@@ -1,12 +1,14 @@
 //! A backend without devices whose callbacks the tests call by hand, and voices to sing into it.
 
+use std::collections::HashMap;
 use std::f64::consts::TAU;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
 use uk_audio::mics::{MicInput, MicPipeline};
 use uk_audio::{
-    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputCallback, LineStats, OutputCallback, OutputOptions,
+    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputAccess, InputCallback, LineStats, OutputCallback,
+    OutputOptions,
 };
 use uk_core::players::MicChannelSide;
 
@@ -37,6 +39,11 @@ pub struct FakeBackend {
     pub active: Arc<AtomicBool>,
     /// What the system says is plugged in, if it says it.
     pub live: Mutex<Option<Vec<String>>>,
+    pub access: Mutex<HashMap<String, InputAccess>>,
+    /// Callbacks every stream says it had.
+    pub callbacks: Arc<AtomicU64>,
+    pub refreshed: AtomicU32,
+    pub opened: AtomicU32,
 }
 
 impl FakeBackend {
@@ -51,14 +58,16 @@ impl FakeBackend {
 
     fn line(&self, rate: f64, channels: usize) -> Box<dyn AudioLine> {
         self.open_lines.fetch_add(1, SeqCst);
-        Box::new(FakeLine { rate, channels, open: self.open_lines.clone(), active: self.active.clone() })
+        self.opened.fetch_add(1, SeqCst);
+        let (open, active, callbacks) = (self.open_lines.clone(), self.active.clone(), self.callbacks.clone());
+        Box::new(FakeLine { rate, channels, open, active, callbacks })
     }
 
     fn check(&self, id: &str) -> Result<AudioDevice, AudioError> {
         if self.hanging.iter().any(|d| d == id) {
             return Err(AudioError::NotResponding(id.into()));
         }
-        if self.refusing.iter().any(|d| d == id) {
+        if self.refusing.iter().any(|d| d == id) || matches!(self.input_access(id), InputAccess::InUse { .. }) {
             return Err(AudioError::Failed("refused".into()));
         }
         self.find(id).ok_or_else(|| AudioError::Failed("missing".into()))
@@ -86,6 +95,7 @@ impl AudioBackend for FakeBackend {
     }
 
     fn refresh_devices(&self) -> bool {
+        self.refreshed.fetch_add(1, SeqCst);
         self.open_lines.load(SeqCst) == 0
     }
 
@@ -96,6 +106,10 @@ impl AudioBackend for FakeBackend {
     fn live_inputs(&self) -> Option<Vec<AudioDevice>> {
         let live = self.live.lock().unwrap().clone()?;
         Some(self.devices().into_iter().filter(|d| live.contains(&d.id)).collect())
+    }
+
+    fn input_access(&self, device_id: &str) -> InputAccess {
+        self.access.lock().unwrap().get(device_id).cloned().unwrap_or_default()
     }
 
     fn sink_output_id(&self, _sink_name: &str) -> Option<String> {
@@ -128,6 +142,7 @@ struct FakeLine {
     channels: usize,
     open: Arc<AtomicU32>,
     active: Arc<AtomicBool>,
+    callbacks: Arc<AtomicU64>,
 }
 
 impl AudioLine for FakeLine {
@@ -144,7 +159,7 @@ impl AudioLine for FakeLine {
         0.0
     }
     fn stats(&self) -> LineStats {
-        LineStats::default()
+        LineStats { callbacks: self.callbacks.load(SeqCst), ..LineStats::default() }
     }
 }
 

@@ -12,8 +12,8 @@ use std::time::Duration;
 use uk_audio::editor::{Command, EditorPlayback, Plan, Song, Stem, Tone};
 use uk_audio::mics::{MicEngine, MicEvent, MicSlot, offered_inputs};
 use uk_audio::monitor::{LatencyTest, MonitorMixer};
-use uk_audio::port_audio::PortAudioBackend;
-use uk_audio::{AudioBackend, AudioLine, OutputOptions, realtime};
+use uk_audio::port_audio::{PortAudioBackend, stay_on_the_chosen_device};
+use uk_audio::{AudioBackend, AudioLine, InputAccess, OutputOptions, realtime};
 use uk_core::players::{MicBinding, MicChannelSide::Mono};
 
 /// A virtual speaker and a virtual mic that hears it, gone when dropped.
@@ -52,6 +52,9 @@ fn pactl(arguments: &[&str]) -> Option<String> {
 }
 
 fn backend() -> Arc<PortAudioBackend> {
+    // Without it a stream whose virtual microphone ended went on with a real one, which PipeWire then never closed again.
+    // SAFETY: the tests here run one at a time, and nothing of them reads the environment at this moment.
+    unsafe { stay_on_the_chosen_device() };
     Arc::new(PortAudioBackend::new().expect("PortAudio"))
 }
 
@@ -98,6 +101,44 @@ fn the_kernels_names_are_those_of_the_list() {
         .collect();
     println!("{live:#?}");
     assert!(listed.is_subset(&live), "{listed:#?}");
+}
+
+/// Every microphone of the kernel is in the list, with a reason if it is not simply there. One that PipeWire has open is
+/// heard through it, at its own rate, both channels for themselves. Needs one that PipeWire has open.
+#[test]
+#[cfg(target_os = "linux")]
+#[ignore = "needs a microphone in use"]
+fn a_microphone_in_use_is_listed_and_heard() {
+    let backend = backend();
+    let devices = backend.devices();
+    let live = backend.live_inputs().expect("ALSA");
+    for d in offered_inputs(&live) {
+        assert!(devices.iter().any(|other| other.id == d.id && other.is_input()), "{}", d.id);
+        println!("{}: {:?}", d.id, backend.input_access(&d.id));
+    }
+    let shared = offered_inputs(&devices).find(|d| matches!(backend.input_access(&d.id), InputAccess::Shared { .. }));
+    let shared = shared.expect("a microphone PipeWire has open");
+    let differ = Arc::new(AtomicU64::new(0));
+    let counted = differ.clone();
+    let count = move |samples: &[f32], _: usize, channels: usize, _: &uk_audio::BlockTime| {
+        counted.fetch_add(samples.chunks(channels).filter(|f| f[0] != f[channels - 1]).count() as u64, Relaxed);
+    };
+    let line = backend.open_input(&shared.id, 2, Box::new(count)).unwrap();
+    thread::sleep(Duration::from_millis(2500));
+    assert_clean(&*line, &shared.id);
+    let (stats, rate) = (line.stats(), line.sample_rate_hz());
+    assert_eq!(shared.default_sample_rate_hz, rate);
+    assert!((0.98..1.02).contains(&stats.speed(rate).unwrap()), "{stats:?}");
+    assert!(differ.load(Relaxed) > stats.frames / 2, "left and right are two microphones");
+}
+
+/// What PipeWire does by itself: it gives us another microphone.
+#[test]
+#[ignore = "needs PipeWire"]
+fn a_source_that_is_not_there_is_refused() {
+    let backend = backend();
+    let id = backend.sink_output_id("uk_audio_no_such_source").expect("PipeWire's ALSA plugin");
+    assert!(backend.open_input(&id, 2, Box::new(|_, _, _, _| {})).is_err());
 }
 
 /// DJ: `Linux_EverySinkOpens`.
@@ -168,7 +209,7 @@ fn the_monitor_runs_beside_a_program_with_a_long_cycle() {
     let cable = Cable::new(&backend);
     let mut other = Process::new("pw-play")
         .args([
-            "--latency=2048/48000",
+            "--latency=2048",
             "--target",
             Cable::SPEAKER,
             "--format=s16",

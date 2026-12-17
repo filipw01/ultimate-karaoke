@@ -19,5 +19,6 @@ pub mod realtime;
 pub mod wav;
 
 pub use backend::{
-    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputCallback, LineStats, OutputCallback, OutputOptions,
+    AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputAccess, InputCallback, LineStats, OutputCallback,
+    OutputOptions,
 };

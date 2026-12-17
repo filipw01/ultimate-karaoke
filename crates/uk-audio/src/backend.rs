@@ -28,6 +28,40 @@ impl AudioDevice {
     }
 }
 
+/// How a microphone can be had now.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum InputAccess {
+    #[default]
+    Direct,
+    /// The sound server has it open, so we get it from there, as every other program does (Linux).
+    Shared { with: String },
+    /// Another program has it open and does not share it.
+    InUse { by: Option<String> },
+    /// It is there, nobody uses it, and it still does not open.
+    Refused,
+}
+
+impl InputAccess {
+    /// How much older the sound is when it arrives than from the device itself. Measured with PipeWire at our short cycle:
+    /// 20.2 ms, the same beside a program with a long one (`PORTING.md`).
+    pub fn later_ms(&self) -> f64 {
+        if matches!(self, Self::Shared { .. }) { 20.0 } else { 0.0 }
+    }
+
+    /// For the interface, in its language; nothing to say about a device that is just there.
+    pub fn note(&self) -> Option<String> {
+        Some(match self {
+            Self::Direct => return None,
+            Self::Shared { with } => {
+                text::format("mic.shared", "Shared with other programs through {0}", &[with.as_str().into()])
+            }
+            Self::InUse { by: Some(by) } => text::format("mic.in_use", "In use by {0}", &[by.as_str().into()]),
+            Self::InUse { by: None } => text::get("mic.in_use_unknown", "In use by another program"),
+            Self::Refused => text::get("mic.refused", "Cannot be opened"),
+        })
+    }
+}
+
 /// When a block's first frame is (input: was) at the converter, on the core's clock ([`clock::now_us`](crate::clock)).
 /// Output: usually a little in the future, because the block goes through the driver's buffer first.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -109,12 +143,17 @@ pub trait AudioBackend: Send + Sync {
         self.find(device_id)
     }
 
+    /// How the microphone can be had, as of the last look at the devices; an open one: how it is had. Returns at once.
+    fn input_access(&self, _device_id: &str) -> InputAccess {
+        InputAccess::Direct
+    }
+
     /// The output id that plays on a sound server's sink (Linux: PipeWire or PulseAudio, by the sink's name). It is not
     /// in [`devices`](Self::devices), but [`find`](Self::find) and [`open_output`](Self::open_output) take it.
     fn sink_output_id(&self, sink_name: &str) -> Option<String>;
 
     /// Up to `channels` inputs at the device's own rate. One of [`live_inputs`](Self::live_inputs) opens also if the list
-    /// was not read again since it was plugged in.
+    /// was not read again since it was plugged in, and one that the sound server has open is had from there.
     fn open_input(&self, device_id: &str, channels: usize, callback: InputCallback) -> Result<Box<dyn AudioLine>, AudioError>;
 
     fn open_output(

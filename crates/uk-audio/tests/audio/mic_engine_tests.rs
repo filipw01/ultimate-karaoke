@@ -5,8 +5,8 @@ use std::sync::atomic::Ordering::SeqCst;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-use uk_audio::BlockTime;
 use uk_audio::mics::{MicEngine, MicEvent, MicSlot, PitchSample};
+use uk_audio::{BlockTime, InputAccess};
 use uk_core::players::MicBinding;
 use uk_core::players::MicChannelSide::{Left, Right};
 
@@ -180,6 +180,52 @@ fn a_device_away_at_the_start_is_waited_for() {
     backend.plugged_in(&["dongle 1", "dongle 2"]);
     assert_eq!(Some(MicEvent::DeviceBack("dongle 1".into())), wait_back(&events));
     assert_eq!(2, backend.open_lines.load(SeqCst));
+}
+
+#[test]
+fn a_microphone_in_use_is_waited_for() {
+    let backend = Arc::new(FakeBackend::new(dongles()));
+    backend.plugged_in(&["dongle 1", "dongle 2"]);
+    backend.access.lock().unwrap().insert("dongle 1".into(), InputAccess::InUse { by: Some("zoom".into()) });
+    let (engine, events) = start(&backend, &[slot(1, "dongle 1", Left), slot(2, "dongle 2", Left)]);
+    assert_eq!(["dongle 1"], engine.waiting()[..]);
+    sing(&backend, "dongle 2");
+    assert!(next(&events, 2, |s| s.midi_note == 69.0).is_empty(), "the others are heard");
+
+    backend.access.lock().unwrap().clear();
+    assert_eq!(Some(MicEvent::DeviceBack("dongle 1".into())), wait_back(&events));
+    sing(&backend, "dongle 1");
+    next(&events, 1, |s| s.midi_note == 69.0);
+}
+
+#[test]
+fn one_the_sound_server_gave_up_is_opened_again() {
+    let backend = Arc::new(FakeBackend::new(dongles()));
+    backend.plugged_in(&["dongle 1"]);
+    backend.access.lock().unwrap().insert("dongle 1".into(), InputAccess::Shared { with: "PipeWire".into() });
+    let _running = start(&backend, &[slot(1, "dongle 1", Left)]);
+    std::thread::sleep(LOOK * 5);
+    assert_eq!(1, backend.opened.load(SeqCst));
+    backend.access.lock().unwrap().clear();
+    std::thread::sleep(LOOK * 10);
+    assert_eq!((2, 1), (backend.opened.load(SeqCst), backend.open_lines.load(SeqCst)), "directly now, once");
+}
+
+/// The sound server takes a microphone away without ending the stream.
+#[test]
+fn a_stream_that_stands_still_is_opened_again() {
+    let backend = Arc::new(FakeBackend::new(dongles()));
+    backend.plugged_in(&["dongle 1"]);
+    let _running = start(&backend, &[slot(1, "dongle 1", Left)]);
+    let delivering = backend.callbacks.clone();
+    for _ in 0..10 {
+        delivering.fetch_add(1, SeqCst);
+        std::thread::sleep(LOOK / 2);
+    }
+    assert_eq!(1, backend.opened.load(SeqCst));
+    std::thread::sleep(LOOK * 6);
+    assert!(backend.opened.load(SeqCst) > 1);
+    assert_eq!(1, backend.open_lines.load(SeqCst), "the old one is closed");
 }
 
 /// Windows and macOS: the list can only be read again once nothing is open.
