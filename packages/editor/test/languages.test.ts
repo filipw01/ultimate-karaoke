@@ -8,6 +8,8 @@ const en = read('en.json');
 const files = ['en.json', 'pl.json'];
 
 describe('texts', () => {
+  test('English and Polish', () => assert.deepEqual(readdirSync(folder).sort(), files));
+
   for (const name of files) {
     test(name, () => {
       const texts = read(name);
