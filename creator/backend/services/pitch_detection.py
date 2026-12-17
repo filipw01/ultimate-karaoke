@@ -5,6 +5,7 @@ from typing import Optional
 
 import numpy as np
 import librosa
+from services.downloads import DownloadNeeded
 from services.model_memory import Models
 from utils.logger import log_step
 
@@ -46,6 +47,8 @@ def detect_pitches(audio_path: str, engine: Optional[str] = None) -> dict:
     if (engine or configured_engine()) != "pyin":
         try:
             return detect_pitches_fcpe(audio_path)
+        except DownloadNeeded:   # somebody can say yes to it: no worse engine in its place
+            raise
         except Exception as error:  # model can't be downloaded/loaded, audio too short, ...
             log_step("PITCH", f"FCPE failed ({type(error).__name__}: {error}), using PYIN")
     return detect_pitches_pyin(audio_path)
@@ -123,8 +126,8 @@ def fcpe_model_downloaded() -> bool:
 
 
 def download_fcpe_model() -> None:
-    from services.model_mirror import fetch
-    fetch(FCPE_MODEL)
+    from services.model_mirror import download
+    download(FCPE_MODEL)
 
 
 def _fcpe_session():

@@ -332,6 +332,8 @@ class YouTube:
 
     def _programs(self, update: bool = False) -> _Programs:
         # A search and an import can both be the first call. They share the installer and its manifest.
+        from services import downloads
+        downloads.require(lambda: downloads.youtube_tools(self.tools.folder))   # an update of one that is here isn't asked for
         with _install_lock:
             try:
                 return _Programs(self.tools.ensure("yt-dlp", update=update), self.tools.ensure("quickjs", update=update))

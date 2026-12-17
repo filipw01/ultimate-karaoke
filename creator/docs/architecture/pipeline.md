@@ -55,7 +55,7 @@ download → separate → lyrics → tempo → pitch → align → notes → wri
 |---|---|---|---|
 | `download` | – | `url` | the mix |
 | `separate` | the mix | `engine`: `demucs`, `roformer` | the stems |
-| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`, `chart`; `text`, `hyphenated`; `model`, `passage_seconds` (Whisper); `language`, `language2` | the hyphenated lyrics |
+| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`, `chart`; `text`, `hyphenated`; `model`, `passage_seconds`, `word_times` (Whisper); `language`, `language2` | the hyphenated lyrics |
 | `tempo` | mix and stems | – | in the record |
 | `pitch` | stems | `engine`: `fcpe`, `pyin` | `pitch.npz` |
 | `align` | stems, lyrics, tempo | `engine`: `ctc`, `legacy`, `energy` | `align.json` |
@@ -104,7 +104,7 @@ chart marked done 409.
 
 | Request | Does |
 |---|---|
-| `GET /api/processing-queue` | `{items, paused}`; each item has `steps`: `step`, `state` (`waiting`, `running`, `done`, `failed`), `settings`, `seconds`, `reused`, `error`, `log`. `library_chart` is the path of the chart a library song came from, `autosave_error` why the finished song couldn't be written to the songs folder; both `null` otherwise |
+| `GET /api/processing-queue` | `{items, paused}`; each item has `steps`: `step`, `state` (`waiting`, `running`, `done`, `failed`), `settings`, `seconds`, `reused`, `error`, `log`. `library_chart` is the path of the chart a library song came from, `autosave_error` why the finished song couldn't be written to the songs folder; both `null` otherwise. `downloads` is only there when the song waits for something to be downloaded ([Asking first](ai-models.md#asking-first)) |
 | `POST /api/processing-queue/{id}/retry` | Queues the song again. Returns `{rerun, reused, settings}` |
 | `POST /api/processing-queue/retry` | The same for `ids`. Returns `{queued, refused}`; one refused song doesn't stop the others |
 | `POST /api/processing-queue/pause`, `/resume` | Stops after the running step; goes on. A restart of the app ends a pause |

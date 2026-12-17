@@ -41,7 +41,7 @@ def queue_active(session):
 
 class ProcessingQueue:
     def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None, publish=None, *,
-                 separate_with=None, lyrics_from=None):
+                 separate_with=None, lyrics_from=None, before_step=None):
         self.sessions = sessions
         self.save = save
         self.separate = separate
@@ -54,6 +54,7 @@ class ProcessingQueue:
         self.publish = publish
         self.separate_with = separate_with   # (session id, engine): separation with another engine than Demucs
         self.lyrics_from = lyrics_from       # (session, source, settings) → text: lyrics not from LRCLIB
+        self.before_step = before_step       # (session, step, settings): refuses a step that can't run, by raising
         self.on_stop = None   # called when the worker stops, paused or with nothing left to do
         self.worker = None
         self.paused = False
@@ -165,11 +166,13 @@ class ProcessingQueue:
         self.save(session['id'])
 
     # ── worker ──
-    def _set_state(self, session, state, error=None):
+    def _set_state(self, session, state, error=None, downloads=None):
         item = session['processing_queue']
         item['state'] = state
         if error:
             item['error'] = error
+        if downloads:   # a yes to these and a retry is what it takes (services/downloads.py)
+            item['downloads'] = downloads
         self.save(session['id'])
 
     async def _work(self):
@@ -194,7 +197,7 @@ class ProcessingQueue:
                 self._set_state(session, 'waiting')
             except Exception as exc:
                 message = getattr(exc, 'detail', '') or str(exc) or type(exc).__name__
-                self._set_state(session, 'failed', str(message))
+                self._set_state(session, 'failed', str(message), getattr(exc, 'downloads', None))
             else:
                 if self.publish:
                     self.publish(session)
@@ -203,7 +206,7 @@ class ProcessingQueue:
         sid = session['id']
         rerun = session['processing_queue'].get('rerun') or []
         settings = {step: effective_settings(step, session.get('step_settings')) for step in ('download', 'separate', 'lyrics')}
-        records = StepRecords(session, None, lambda: self.save(sid), rerun)
+        records = StepRecords(session, None, lambda: self.save(sid), rerun, self.before_step)
 
         if (session.get('youtube_download_id') and not session.get('original_audio')) or 'download' in rerun:
             self.check_pause()
@@ -284,5 +287,6 @@ class ProcessingQueue:
                 if row['state'] == 'failed' and result is not None and not kept_chart:
                     row['state'] = 'ready'
                     row.pop('error', None)
+                    row.pop('downloads', None)
                 items.append(row)
         return sorted(items, key=lambda item: item['added'])

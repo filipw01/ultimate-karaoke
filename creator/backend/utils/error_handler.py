@@ -45,6 +45,7 @@ async def service_exception_handler(request: Request, exc: ServiceError) -> JSON
         content={
             "status": "error",
             "message": exc.message,
-            "detail": exc.detail
+            "detail": exc.detail,
+            **({"downloads": exc.downloads} if getattr(exc, "downloads", None) else {}),   # services/downloads.py
         }
     )

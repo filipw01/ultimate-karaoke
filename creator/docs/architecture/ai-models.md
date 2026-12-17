@@ -40,4 +40,24 @@ pinned and checked (`requirements-lock/models.json` has the checksums of what wa
 for the current version each time when there is a network, and works without one. pyannote, part of WhisperX, would report
 every use to its maker; the engine switches that off (`PYANNOTE_METRICS_ENABLED=0`).
 
+### Asking first
+
+Started with `--ask-before-downloads`, the engine downloads nothing by itself. Without it everything stays as described
+above. `GET /api/health` has `asks_before_downloads`.
+
+- A step that needs something missing fails before it does any work. The failed step and the queue item carry
+  `downloads`: the entries of the list, each with `id`, `name`, `used_for`, `source`, `bytes`, `licence`,
+  `non_commercial`. Requests outside the queue answer 409 with `error` and `downloads`; event streams send `downloads`
+  in their error event.
+- `GET /api/setup/downloads/{id}` downloads exactly one, as an event stream: `{phase: "download", percent, done, total}`,
+  then `{phase: "done", download}` or `{phase: "error", message}`. A second request for the same one follows the first.
+  Closing the stream stops the download, except for those from Hugging Face: they go on, and a later request follows them.
+- A retry without `from_step` then goes on at the failed step.
+- Whisper's words need the language's word model only for their times, which only the alignments `legacy` and WhisperX
+  use. `{"lyrics": {"source": "whisper", "word_times": false}}` takes the lyrics without it.
+- Models are then loaded from the cache only, so a newer version isn't fetched either. The original Whisper, which steps
+  in when WhisperX fails, isn't offered: the step fails with WhisperX's error. A missing GAME makes the notes step ask;
+  without the option the notes are made without it. yt-dlp and QuickJS, once downloaded, still update themselves when a
+  download fails.
+
 > **Torch dependency:** WhisperX, openai-whisper, and Demucs all require PyTorch. If `torch` doesn't support your platform (e.g. older Intel Macs), the app still works — you just skip AI-powered transcription and vocal separation. Upload vocals directly and provide lyrics manually instead.

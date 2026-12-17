@@ -96,7 +96,7 @@ class Studio:
 
         self.queue = ProcessingQueue(self.sessions, main.save_session, separate, find, main.submit_lyrics,
                                      main._generate_queued, download, self.published.append,
-                                     separate_with=separate, lyrics_from=lyrics_from)
+                                     separate_with=separate, lyrics_from=lyrics_from, before_step=main._require_downloads)
         return self.queue
 
     def restart(self):

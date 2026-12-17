@@ -147,7 +147,9 @@ def separate_vocals(audio_path: str, output_dir: str, on_progress: Optional[Call
     """
     if not DEMUCS_AVAILABLE:
         raise RuntimeError("Demucs is not installed. Install with: pip install demucs")
-    
+    from services import downloads
+    downloads.require(lambda: [downloads.demucs()])
+
     log_step("SEPARATE", f"Starting vocal separation: {os.path.basename(audio_path)}")
     
     with tempfile.TemporaryDirectory() as temp_dir:

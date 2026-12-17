@@ -8,6 +8,7 @@ energy-based. The engine comes from the ULTRASTAR_ALIGNMENT_ENGINE environment v
 import os
 from typing import Callable, List, Optional, Tuple
 
+from services.downloads import DownloadNeeded
 from utils.logger import log_step
 
 ENGINES = ("ctc", "legacy")
@@ -49,6 +50,8 @@ def align_syllables(
             if timings:
                 return timings, "ctc"
             log_step("ALIGN", "Forced alignment returned nothing, falling back to WhisperX matching")
+        except DownloadNeeded:   # somebody can say yes to it: no worse engine in its place
+            raise
         except ImportError as error:
             log_step("ALIGN", f"Forced alignment unavailable ({error}), falling back to WhisperX matching")
         except Exception as error:  # AlignmentError, model download/load problems, ...
@@ -61,6 +64,8 @@ def align_syllables(
     if not whisper_words and get_whisper is not None:
         try:
             whisper_words, whisper_chars = get_whisper()
+        except DownloadNeeded:
+            raise
         except Exception as error:
             log_step("ALIGN", f"Transcription for WhisperX matching failed: {error}")
             whisper_words, whisper_chars = [], []

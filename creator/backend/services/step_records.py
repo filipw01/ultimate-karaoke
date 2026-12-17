@@ -87,7 +87,9 @@ class StepRecords:
     """One song's records. `folder` is where its large outputs go, `save` persists the session, `rerun` (the queue's
     list, changed in place) names steps that must run even if their output could be reused."""
 
-    def __init__(self, session: dict, folder: Optional[str], save: Callable[[], None], rerun: Optional[list] = None):
+    def __init__(self, session: dict, folder: Optional[str], save: Callable[[], None], rerun: Optional[list] = None,
+                 before: Optional[Callable[[dict, str, dict], None]] = None):
+        self.before = before   # (session, step, settings): called first in a step that runs; may refuse it by raising
         self.session = session
         self.folder = folder
         self.save = save
@@ -111,10 +113,14 @@ class StepRecords:
         lines = _LastLines()
         log.addHandler(lines)
         try:
+            if self.before:
+                self.before(self.session, step, settings)
             yield record
         except BaseException as error:
             record.update(state="failed", finished=time.time(), log=list(lines.lines),
                           error=str(getattr(error, "detail", "") or error or type(error).__name__))
+            if getattr(error, "downloads", None):   # what to download before it can go on (services/downloads.py)
+                record["downloads"] = error.downloads
             self.save()
             raise
         finally:
@@ -225,7 +231,7 @@ def lyrics_are_the_users(session: dict) -> bool:
 
 
 def summary(session: dict) -> list:
-    """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?}. State: "done",
+    """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?, "downloads"?}. State: "done",
     "running", "failed", or "waiting" (not run yet, or to run again)."""
     records = session.get("steps") or {}
     rows = []
@@ -244,5 +250,7 @@ def summary(session: dict) -> list:
                "error": record.get("error") if state == "failed" else None}
         if state == "failed" and record.get("log"):
             row["log"] = record["log"]
+        if state == "failed" and record.get("downloads"):
+            row["downloads"] = record["downloads"]
         rows.append(row)
     return rows

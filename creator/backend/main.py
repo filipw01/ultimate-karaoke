@@ -77,8 +77,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import BROWSER_MODE, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
-from services import model_memory
+from utils.app_paths import ASK_BEFORE_DOWNLOADS, BROWSER_MODE, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
+from services import downloads, model_memory
+from services.downloads import DownloadNeeded
 from utils.error_handler import (
     global_exception_handler,
     service_exception_handler,
@@ -96,6 +97,8 @@ try:
     fix_windows_cache()   # Windows: Hugging Face cache files the app can open (no symlinks)
 except Exception as _e:
     log_step("HF_CACHE", f"Couldn't check the Hugging Face cache: {_e}")
+
+downloads.asking = ASK_BEFORE_DOWNLOADS
 
 # ────────────────────────────────────────────────────────────
 # App setup
@@ -313,6 +316,42 @@ def _extract_segment_clip_to_wav(source_path: str, start_ms: float, end_ms: floa
     sf.write(out_path, clip.T, sr, subtype="PCM_16")
 
 
+def _require_downloads(session: dict, step: str, settings: dict) -> None:
+    """Called before a step runs: with --ask-before-downloads it fails here, before any work, when something has to be
+    downloaded for it."""
+    if not downloads.asking or (settings.get("engine") == "legacy" and session.get("whisper_words")):
+        return
+    languages = [code for code in (session.get("language") or "en", session.get("language2")) if code]
+    downloads.require(lambda: downloads.for_step(step, settings, languages, MODELS_DIR, TOOLS_DIR))
+
+
+def _downloads_of(error) -> dict:
+    """For a stream's error event: what has to be downloaded first, when that is the error."""
+    entries = error if isinstance(error, list) else getattr(error, "downloads", None)
+    return {"downloads": entries} if entries else {}
+
+
+def _load_whisperx(whisperx, name: str):
+    """A WhisperX model that isn't loaded yet; fetched first if it isn't here, unless the engine asks before that."""
+    downloads.require(lambda: [downloads.whisper_model(name)])
+    only_here = {"local_files_only": True} if downloads.asking else {}   # else it also fetches a newer version
+    return model_memory.apart(lambda: whisperx.load_model(name, "cpu", compute_type="int8", **only_here))
+
+
+def _load_word_model(whisperx, language: str):
+    """WhisperX's word model of a language (and its metadata); what it needs is fetched first, as above."""
+    downloads.require(lambda: [downloads.sentence_data(), downloads.word_model(language)])
+    only_here = {"model_cache_only": True} if downloads.asking else {}
+    return whisperx.load_align_model(language_code=language, device="cpu", **only_here)
+
+
+def _load_whisper(whisper, name: str):
+    """The original Whisper, which steps in when WhisperX fails. It isn't offered for download: what failed is WhisperX."""
+    if downloads.asking and not os.path.isfile(os.path.expanduser(f"~/.cache/whisper/{name}.pt")):
+        raise RuntimeError("WhisperX failed (the log says why), and the original Whisper isn't downloaded")
+    return whisper.load_model(name)
+
+
 def _transcribe_preview_clip(audio_path: str, language: str = "en") -> tuple[list[str], Optional[float], str]:
     lang = (language or "en").strip().lower()
     whisper_lang = None if lang in ("", "auto") else lang
@@ -324,7 +363,7 @@ def _transcribe_preview_clip(audio_path: str, language: str = "en") -> tuple[lis
         _model_name = "medium"
         if _model_name not in _whisperx_model_cache:
             log_step("SEGMENT_PREVIEW", f"Loading WhisperX {_model_name} model (first call — cached for reuse)")
-            _whisperx_model_cache[_model_name] = model_memory.apart(lambda: whisperx.load_model(_model_name, "cpu", compute_type="int8"))
+            _whisperx_model_cache[_model_name] = _load_whisperx(whisperx, _model_name)
         model = _whisperx_model_cache[_model_name]
         audio = whisperx.load_audio(audio_path)
         result = model.transcribe(audio, batch_size=4, language=whisper_lang)
@@ -339,6 +378,8 @@ def _transcribe_preview_clip(audio_path: str, language: str = "en") -> tuple[lis
             confidence = float(sum(vals) / len(vals))
 
         return lines, confidence, "whisperx"
+    except DownloadNeeded:
+        raise
     except Exception as wx_err:
         log_step("SEGMENT_PREVIEW", f"WhisperX preview failed, fallback to Whisper: {wx_err}")
 
@@ -348,7 +389,7 @@ def _transcribe_preview_clip(audio_path: str, language: str = "en") -> tuple[lis
         _model_name = "medium"
         if _model_name not in _whisper_model_cache:
             log_step("SEGMENT_PREVIEW", f"Loading Whisper {_model_name} model (first call — cached for reuse)")
-            _whisper_model_cache[_model_name] = whisper.load_model(_model_name)
+            _whisper_model_cache[_model_name] = _load_whisper(whisper, _model_name)
         model = _whisper_model_cache[_model_name]
         result = model.transcribe(audio_path, language=whisper_lang, word_timestamps=False)
         segments = result.get("segments", []) or []
@@ -425,6 +466,7 @@ async def health_check():
         # Which engine this is: tells one started by hand from the app's own, and shows who uses a data folder
         "pid": os.getpid(),
         "data_dir": os.path.abspath(_DATA_DIR),
+        "asks_before_downloads": downloads.asking,   # --ask-before-downloads
         "models": {
             "pitch": "PYIN" if os.environ.get("ULTRASTAR_PITCH_ENGINE", "fcpe").lower() == "pyin" else "FCPE + GAME",
             "alignment": _alignment_engine_label(),
@@ -587,13 +629,12 @@ async def setup_status():
 @app.get("/api/setup/downloads")
 async def setup_downloads(language: Optional[str] = None, language2: Optional[str] = None, separate: Optional[str] = None,
                           lyrics: Optional[str] = None, model: Optional[str] = None, align: Optional[str] = None,
-                          youtube: bool = False):
+                          youtube: bool = False, word_times: bool = True):
     """Everything the engine may download to keep, with size, licence and whether it is here: {"downloads": [{id, name,
     used_for, source, bytes, licence, non_commercial, in_setup, installed}]}. Downloads nothing.
 
     With `language` only what a song with these choices uses: `separate` and `align` are the engines, `lyrics` the source
     and `model` the Whisper model, as in a retry; what isn't given has its default. `youtube`: the song comes from a link."""
-    from services import downloads
     from services.pipeline_steps import InvalidRetry, check_settings, effective_settings
     if not language:
         return {"downloads": await asyncio.to_thread(downloads.everything, MODELS_DIR, TOOLS_DIR)}
@@ -605,8 +646,44 @@ async def setup_downloads(language: Optional[str] = None, language2: Optional[st
         except InvalidRetry as e:
             raise HTTPException(status_code=400, detail=str(e))
     settings = {step: effective_settings(step, chosen) for step in chosen}
+    settings["lyrics"]["word_times"] = word_times
     languages = [code for code in (language, language2) if code]
     return {"downloads": await asyncio.to_thread(downloads.needed, MODELS_DIR, TOOLS_DIR, languages, settings, youtube)}
+
+
+@app.get("/api/setup/downloads/{download_id}")
+async def download_one(download_id: str, request: Request):
+    """SSE: download exactly this entry of the list above, for somebody who said yes to it. Events: {phase: "download",
+    percent, done, total} in bytes, then {phase: "done", download} with the entry, or {phase: "error", message}. Asking
+    again for one that is being downloaded follows it. Closing the stream stops it, except for models from Hugging Face,
+    which go on."""
+    _require_app_origin(request.headers.get("origin"))
+    try:
+        running = await asyncio.to_thread(downloads.start, download_id, MODELS_DIR, TOOLS_DIR)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="The engine has no such download.")
+
+    def send(phase: str, **more) -> str:
+        return f"data: {json.dumps({'phase': phase, **more})}\n\n"
+
+    async def events():
+        try:
+            while running and not running.finished.is_set():
+                yield send("download", percent=running.percent, done=running.done, total=running.total)
+                await asyncio.sleep(downloads.POLL_SEC)
+        finally:
+            if running:
+                running.leave()
+        entry = await asyncio.to_thread(downloads.find, download_id, MODELS_DIR, TOOLS_DIR)
+        if running and running.error:
+            yield send("error", message=f"{entry['name']} couldn't be downloaded: {running.error}")
+        elif not entry["installed"]:
+            yield send("error", message=f"{entry['name']} was downloaded, but isn't complete. Try again.")
+        else:
+            yield send("done", download=entry)
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/setup/download")
@@ -2456,6 +2533,8 @@ async def youtube_video_stream(session_id: str):
                     log_step("YOUTUBE", f"Video download of {vid} cancelled")
                 except YouTubeError as e:
                     outcome["error"] = str(e)
+                except DownloadNeeded as e:
+                    outcome.update(error=e.detail, downloads=e.downloads)
                 except Exception as e:  # unexpected: show it rather than hang
                     outcome["error"] = f"{type(e).__name__}: {e}"
                 finally:
@@ -2477,7 +2556,7 @@ async def youtube_video_stream(session_id: str):
                 cancelled.set()
                 raise
             if "error" in outcome:
-                yield send("error", outcome["error"])
+                yield send("error", outcome["error"], **_downloads_of(outcome.get("downloads")))
                 return
             if "file" not in outcome:
                 return
@@ -2579,6 +2658,8 @@ async def youtube_import_stream(video_id: str, session_id: str = ""):
                         shutil.rmtree(subs_folder, ignore_errors=True)
             except YouTubeError as e:
                 outcome["error"] = str(e)
+            except DownloadNeeded as e:
+                outcome.update(error=e.detail, downloads=e.downloads)
             except Exception as e:  # unexpected: show it rather than hang
                 outcome["error"] = f"{type(e).__name__}: {e}"
             finally:
@@ -2607,7 +2688,7 @@ async def youtube_import_stream(video_id: str, session_id: str = ""):
             raise
 
         if "error" in outcome:
-            yield send("error", outcome["error"])
+            yield send("error", outcome["error"], **_downloads_of(outcome.get("downloads")))
             return
         details = outcome["details"]
         session = sessions.get(target_id)
@@ -2697,6 +2778,8 @@ async def extract_vocals(session_id: str):
     except Exception as e:
         session["status"] = "extraction_failed"
         save_session(session_id)
+        if isinstance(e, DownloadNeeded):
+            raise
         raise ServiceError("Vocal extraction failed", str(e))
 
 
@@ -2777,7 +2860,7 @@ async def extract_vocals_stream(session_id: str, engine: str = "demucs"):
         if exc:
             session["status"] = "extraction_failed"
             save_session(session_id)
-            yield _send("error", str(exc))
+            yield _send("error", getattr(exc, "detail", "") or str(exc), **_downloads_of(exc))
             return
 
         vocal_path, instrumental_path = executor_future.result()
@@ -2835,6 +2918,10 @@ async def _roformer_extraction(session: dict, session_id: str, send):
                 break
 
     if not rs.is_downloaded(MODELS_DIR):
+        if downloads.asking:
+            needed = DownloadNeeded([downloads.roformer(MODELS_DIR)])
+            yield send("error", needed.detail, downloads=needed.downloads)
+            return
         yield send("downloading", "Downloading the separation model (464 MB, first time only)…", percent=0)
         future = loop.run_in_executor(None, lambda: rs.download(
             MODELS_DIR, lambda d, t: state.update(percent=int(d * 100 / t)), cancelled))
@@ -3212,19 +3299,15 @@ def _transcribe_clip_for_alignment(audio_path: str, language: str = "en") -> tup
         import whisperx
 
         device = "cpu"
-        compute_type = "int8"
         if "medium" not in _whisperx_model_cache:
-            _whisperx_model_cache["medium"] = model_memory.apart(lambda: whisperx.load_model("medium", device, compute_type=compute_type))
+            _whisperx_model_cache["medium"] = _load_whisperx(whisperx, "medium")
         model = _whisperx_model_cache["medium"]
         audio = whisperx.load_audio(audio_path)
         result = model.transcribe(audio, batch_size=4, language=whisper_lang)
         segments = result.get("segments", []) or []
 
         try:
-            align_model, align_metadata = whisperx.load_align_model(
-                language_code=result.get("language", whisper_lang or "en"),
-                device=device,
-            )
+            align_model, align_metadata = _load_word_model(whisperx, result.get("language", whisper_lang or "en"))
             aligned = whisperx.align(
                 segments, align_model, align_metadata, audio, device, return_char_alignments=True
             )
@@ -3246,6 +3329,8 @@ def _transcribe_clip_for_alignment(audio_path: str, language: str = "en") -> tup
                                 {"char": ch.get("char", ""), "start": round(ch["start"], 4), "end": round(ch["end"], 4)}
                             )
             return whisper_words, whisper_chars
+        except DownloadNeeded:
+            raise
         except Exception as align_err:
             log_step("SEG_GEN", f"Forced char alignment failed: {align_err}, using word timestamps only")
             whisper_words = [
@@ -3259,6 +3344,8 @@ def _transcribe_clip_for_alignment(audio_path: str, language: str = "en") -> tup
                 for w in seg.get("words", [])
             ]
             return whisper_words, []
+    except DownloadNeeded:
+        raise
     except Exception as wx_err:
         log_step("SEG_GEN", f"WhisperX unavailable ({wx_err}), trying vanilla Whisper")
 
@@ -3266,7 +3353,7 @@ def _transcribe_clip_for_alignment(audio_path: str, language: str = "en") -> tup
         import whisper
 
         if "medium" not in _whisper_model_cache:
-            _whisper_model_cache["medium"] = whisper.load_model("medium")
+            _whisper_model_cache["medium"] = _load_whisper(whisper, "medium")
         model = _whisper_model_cache["medium"]
         result = model.transcribe(audio_path, language=whisper_lang, word_timestamps=True)
         segments = result.get("segments", []) or []
@@ -3719,11 +3806,12 @@ async def live_words_window(
 
 @app.get("/api/transcribe-stream/{session_id}")
 async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: bool = False, model_preset: str = "balanced",
-                            passage_seconds: Optional[int] = None):
+                            passage_seconds: Optional[int] = None, word_times: bool = True):
     """SSE stream for transcription — keeps connection alive during long Whisper runs.
 
     Each passage Whisper hears becomes a line. `passage_seconds` is their longest length (2–30); without it WhisperX's
-    own (30) counts, and 8 for a song in two languages."""
+    own (30) counts, and 8 for a song in two languages. Without `word_times` the times of the words are left out: they need
+    the word model of the language, and only the alignment with WhisperX uses them."""
     if passage_seconds is not None and passage_seconds not in PASSAGE_SECONDS:
         raise HTTPException(status_code=400, detail="The passage length is 2 to 30 seconds.")
     # Normalize full language names to ISO codes (e.g. "English" -> "en")
@@ -3785,14 +3873,16 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
 
             # Try WhisperX first
             try:
+                _require_downloads({**session, "language": language}, "lyrics",
+                                   {"source": "whisper", "model": model_preset if model_preset in downloads.WHISPER_OF_PRESET
+                                    else "large-v3", "word_times": word_times})
                 import whisperx
                 import torch
                 device = "cpu"
-                compute_type = "int8"
                 log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (device={device})...")
                 if model_name not in _whisperx_model_cache:
                     log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (caching for reuse)")
-                    _whisperx_model_cache[model_name] = model_memory.apart(lambda: whisperx.load_model(model_name, device, compute_type=compute_type))
+                    _whisperx_model_cache[model_name] = _load_whisperx(whisperx, model_name)
                 model = _whisperx_model_cache[model_name]
                 log_step("WHISPERX", "Loading audio...")
                 audio = whisperx.load_audio(audio_path)
@@ -3819,9 +3909,9 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                 by_language = {}
                 for seg in segments:
                     by_language.setdefault(seg.get("language") or transcribe_result.get("language", language or "en"), []).append(seg)
-                for code, code_segments in by_language.items():
+                for code, code_segments in by_language.items() if word_times else ():
                     try:
-                        align_model, align_metadata = whisperx.load_align_model(language_code=code, device=device)
+                        align_model, align_metadata = _load_word_model(whisperx, code)
                         aligned = whisperx.align(code_segments, align_model, align_metadata, audio, device, return_char_alignments=True)
                         for w in aligned.get("word_segments", []):
                             all_words.append({"word": w.get("word","").strip(), "start": round(w.get("start",0),4), "end": round(w.get("end",0),4), "score": round(w.get("score",0),4)})
@@ -3829,6 +3919,8 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                             for c in seg.get("chars", []):
                                 if c.get("char","").strip():
                                     all_chars.append({"char": c["char"], "start": round(c.get("start",0),4), "end": round(c.get("end",0),4)})
+                    except DownloadNeeded:
+                        raise
                     except Exception as align_err:
                         log_step("WHISPERX", f"Alignment ({code}) failed (non-fatal): {align_err}")
                 all_words.sort(key=lambda w: w["start"])
@@ -3846,6 +3938,9 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                     "model": f"whisperx-medium", "alignment": "wav2vec2", "char_timestamps": len(all_chars),
                 }
                 return
+            except DownloadNeeded as e:
+                result_container.update(error=e.detail, downloads=e.downloads)
+                return
             except ImportError as e:
                 log_step("WHISPER", f"WhisperX ImportError: {e}, falling back to vanilla Whisper...")
             except Exception as e:
@@ -3858,7 +3953,7 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
                 import whisper
                 log_step("WHISPER", f"Loading Whisper model '{model_name}'...")
                 if model_name not in _whisper_model_cache:
-                    _whisper_model_cache[model_name] = whisper.load_model(model_name)
+                    _whisper_model_cache[model_name] = _load_whisper(whisper, model_name)
                 model = _whisper_model_cache[model_name]
                 log_step("WHISPER", "Running transcription...")
                 result = model.transcribe(audio_path, language=language, word_timestamps=True)
@@ -3908,7 +4003,7 @@ async def transcribe_stream(session_id: str, language: str = "en", use_cleaned: 
         await executor_future
 
         if "error" in result_container:
-            yield _send("error", result_container["error"])
+            yield _send("error", result_container["error"], **_downloads_of(result_container.get("downloads")))
         else:
             yield _send("done", "Transcription complete", **result_container["result"])
 
@@ -3951,10 +4046,9 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         import torch
         
         device = "cpu"  # MPS has limited WhisperX support
-        compute_type = "int8"  # Efficient for CPU
         log_step("WHISPERX", f"Loading WhisperX model '{model_name}' (device={device})...")
         if model_name not in _whisperx_model_cache:
-            _whisperx_model_cache[model_name] = model_memory.apart(lambda: whisperx.load_model(model_name, device, compute_type=compute_type))
+            _whisperx_model_cache[model_name] = _load_whisperx(whisperx, model_name)
         model = _whisperx_model_cache[model_name]
         
         # Load audio at WhisperX's expected sample rate
@@ -3967,9 +4061,7 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         
         # Step 2: Forced alignment with wav2vec2 for precise word boundaries
         log_step("WHISPERX", "Running forced alignment (wav2vec2)...")
-        align_model, align_metadata = whisperx.load_align_model(
-            language_code=language, device=device
-        )
+        align_model, align_metadata = _load_word_model(whisperx, language)
         result = whisperx.align(
             result["segments"],
             align_model,
@@ -4074,6 +4166,8 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
             "char_timestamps": len(all_chars),
         })
     
+    except DownloadNeeded:
+        raise
     except ImportError as e:
         log_step("WHISPER", f"WhisperX ImportError: {e}, falling back to vanilla Whisper...")
     except Exception as e:
@@ -4086,7 +4180,7 @@ def transcribe_audio(session_id: str, language: str = Form("en"), model_preset: 
         
         log_step("WHISPER", f"Loading Whisper model '{model_name}'...")
         if model_name not in _whisper_model_cache:
-            _whisper_model_cache[model_name] = whisper.load_model(model_name)
+            _whisper_model_cache[model_name] = _load_whisper(whisper, model_name)
         model = _whisper_model_cache[model_name]
         
         log_step("WHISPER", "Running transcription...")
@@ -4749,7 +4843,7 @@ def _generate(session_id: str, queued: bool = False):
     own_settings = session.get("step_settings") if queued else None
     settings = {step: effective_settings(step, own_settings) for step in ("tempo", "pitch", "align", "notes", "write")}
     records = StepRecords(session, _steps_dir(session_id), lambda: save_session(session_id),
-                          rerun=(session.get("processing_queue") or {}).get("rerun"))
+                          rerun=(session.get("processing_queue") or {}).get("rerun"), before=_require_downloads)
 
     def check_cancelled():
         if session.get("cancelled"):
@@ -4899,6 +4993,9 @@ def _generate(session_id: str, queued: bool = False):
         log.error(f"Generation failed for session {session_id}: {e}")
         import traceback
         traceback.print_exc()
+        if isinstance(e, DownloadNeeded):
+            session["error"] = e.detail
+            raise
         raise ServiceError("Generation failed", str(e))
 
 
@@ -4936,9 +5033,12 @@ async def _lyrics_for_queue(session: dict, source: str, settings: dict) -> str:
     if source == "youtube":
         return (await youtube_subtitles(session["id"]))["text"]
     stream = await transcribe_stream(session["id"], session.get("language") or "en", False,
-                                     settings.get("model") or "balanced", settings.get("passage_seconds"))
+                                     settings.get("model") or "balanced", settings.get("passage_seconds"),
+                                     **({"word_times": False} if settings.get("word_times") is False else {}))
     async for chunk in stream.body_iterator:
         event = json.loads(chunk.removeprefix("data: "))
+        if event.get("downloads"):
+            raise DownloadNeeded(event["downloads"])
         if event["phase"] in ("error", "cancelled"):
             raise ServiceError("Transcription failed", event["message"])
         if event["phase"] == "done":
@@ -4950,7 +5050,7 @@ async def _lyrics_for_queue(session: dict, source: str, settings: dict) -> str:
 processing_queue = ProcessingQueue(sessions, save_session, extract_vocals, lyrics_search,
                                    submit_lyrics, _generate_queued, _download_queued_song,
                                    song_autosave.schedule, separate_with=_separate_queued,
-                                   lyrics_from=_lyrics_for_queue)
+                                   lyrics_from=_lyrics_for_queue, before_step=_require_downloads)
 
 
 @app.on_event("startup")

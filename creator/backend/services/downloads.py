@@ -2,14 +2,27 @@
 
 The setup (`/api/setup/download`) covers what every song needs. The rest is fetched without asking when a choice first
 needs it: another separation, another Whisper model, the word model of a song's language, the YouTube tools. An app can
-show those before they happen with `needed` (`GET /api/setup/downloads`). Nothing here downloads or loads anything.
+show those before they happen with `needed` (`GET /api/setup/downloads`).
+
+With `--ask-before-downloads` (`asking`) they don't happen: whatever would fetch something that isn't here raises
+`DownloadNeeded` with its entries of this list, and `fetch` downloads exactly one (`GET /api/setup/downloads/{id}`).
 
 Sizes and licences as published on 2026-12-17; "not stated" where the publisher names none. The YouTube tools and the
 word models aren't pinned to a version, so their sizes can change.
 """
 
+import hashlib
 import os
-from typing import List, Optional
+import tempfile
+import threading
+import urllib.request
+from typing import Callable, List, Optional
+
+from utils.error_handler import ServiceError
+from utils.logger import log_step
+
+asking = False     # set by main.py from --ask-before-downloads
+POLL_SEC = 1.0     # how often a download's progress is reported
 
 # language → (Hugging Face repository, or file of PyTorch's own server; bytes; licence): WhisperX's defaults
 # (whisperx/alignment.py), which tests/unit/test_downloads.py compares with the installed version.
@@ -56,11 +69,39 @@ WORD_MODELS = {
     "zh": ("jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn", 1_276_296_151, "Apache-2.0"),
 }
 
+# The word models published as safetensors, which is what gets loaded then; the others as pytorch_model.bin
+SAFETENSORS = {"cs", "da", "eu", "he", "hi", "hr", "ko", "lv", "nn", "no", "ro", "sv", "uk", "ur"}
+
 # Whisper model → bytes for WhisperX (Systran/faster-whisper-…), and of the original Whisper that steps in when
 # WhisperX fails
 WHISPER = {"small": (483_546_902, 483_617_219), "medium": (1_527_906_378, 1_528_008_539),
            "large-v3": (3_087_284_237, 3_087_371_615)}
 WHISPER_OF_PRESET = {"fast": "small", "balanced": "medium", "large-v3": "large-v3"}   # main._resolve_transcribe_model_name
+
+
+class DownloadNeeded(ServiceError):
+    """The engine was told to ask first, and this isn't here. `downloads`: the entries of the list."""
+
+    def __init__(self, entries: List[dict]):
+        names = ", ".join(f"{entry['name']} ({_size(entry['bytes'])})" for entry in entries)
+        super().__init__("Something has to be downloaded first", f"To go on, this has to be downloaded first: {names}.", 409)
+        self.downloads = entries
+
+
+class Cancelled(Exception):
+    pass
+
+
+def _size(size: int) -> str:
+    return f"{size / 1e9:.1f} GB" if size >= 1e9 else f"{max(1, round(size / 1e6))} MB"
+
+
+def require(entries: Callable[[], List[Optional[dict]]]) -> None:
+    """Called before something that would download these. Raises DownloadNeeded when the engine asks first and one isn't
+    here; otherwise it doesn't even look."""
+    missing = [entry for entry in entries() if entry and not entry["installed"]] if asking else []
+    if missing:
+        raise DownloadNeeded(missing)
 
 
 def _hf_hub() -> str:
@@ -105,10 +146,13 @@ def word_model(language: str) -> Optional[dict]:
 
 
 def whisper(preset: str) -> dict:
-    model = WHISPER_OF_PRESET[preset]
+    return whisper_model(WHISPER_OF_PRESET[preset])
+
+
+def whisper_model(model: str) -> dict:
     repo, size = f"Systran/faster-whisper-{model}", WHISPER[model][0]
     return _entry(f"whisper-{model}", repo, "Lyrics from the vocals (Whisper)", f"https://huggingface.co/{repo}", size, "MIT",
-                  _in_hf_cache(repo, size), setup=model == "medium")
+                  _in_hf_cache(repo, size // 2), setup=model == "medium")
 
 
 def sentence_data() -> dict:
@@ -140,23 +184,41 @@ def youtube_tools(tools_dir: str) -> List[dict]:
                    "MIT", bool(tools.installed("quickjs")))]
 
 
+def demucs() -> dict:
+    name = "955717e8-8726e21a.th"
+    return _entry("demucs", "Demucs v4 (htdemucs)", "Separates voice and music",
+                  f"https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/{name}", 84_141_911, "MIT",
+                  os.path.isfile(_torch_file(name)), setup=True)
+
+
+def aligner() -> dict:
+    from services import forced_alignment as fa
+    from services.model_mirror import MODEL_REPO
+    return _entry("aligner", "Tune Studio aligner", "Times of the syllables", f"https://huggingface.co/{MODEL_REPO}",
+                  fa.SUNG_MODEL["bytes"], "CC-BY-NC-4.0", fa.is_model_downloaded(), setup=True)
+
+
+def fcpe() -> dict:
+    from services import pitch_detection as pitch
+    from services.model_mirror import MODEL_REPO
+    return _entry("fcpe", "FCPE", "Pitch of the voice", f"https://huggingface.co/{MODEL_REPO}", pitch.FCPE_MODEL["bytes"],
+                  "MIT", pitch.fcpe_model_downloaded(), setup=True)
+
+
+def require_mirrored(model: dict) -> None:
+    """For services/model_mirror.py, which has only these two."""
+    require(lambda: [fcpe() if "fcpe" in model["path"] else aligner()])
+
+
+def game(models_dir: str) -> dict:
+    from services import game_notes
+    return _entry("game", f"GAME {game_notes.MODEL_VERSION}", "The sung notes", game_notes.MODEL_URL, 361_619_205,
+                  "CC-BY-NC-SA-4.0", game_notes.is_downloaded(models_dir), setup=True)
+
+
 def setup(models_dir: str) -> List[dict]:
     """What the setup downloads: every song with the default settings needs it."""
-    from services import forced_alignment as fa, game_notes as game, pitch_detection as pitch
-    from services.model_mirror import MODEL_REPO
-    ours = f"https://huggingface.co/{MODEL_REPO}"
-    demucs = "955717e8-8726e21a.th"
-    return [
-        _entry("demucs", "Demucs v4 (htdemucs)", "Separates voice and music",
-               f"https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/{demucs}", 84_141_911, "MIT",
-               os.path.isfile(_torch_file(demucs)), setup=True),
-        whisper("balanced"), word_model("en"),
-        _entry("aligner", "Tune Studio aligner", "Times of the syllables", ours, fa.SUNG_MODEL["bytes"], "CC-BY-NC-4.0",
-               fa.is_model_downloaded(), setup=True),
-        _entry("fcpe", "FCPE", "Pitch of the voice", ours, pitch.FCPE_MODEL["bytes"], "MIT", pitch.fcpe_model_downloaded(), setup=True),
-        _entry("game", f"GAME {game.MODEL_VERSION}", "The sung notes", game.MODEL_URL, 361_619_205, "CC-BY-NC-SA-4.0",
-               game.is_downloaded(models_dir), setup=True),
-    ]
+    return [demucs(), whisper("balanced"), word_model("en"), aligner(), fcpe(), game(models_dir)]
 
 
 def everything(models_dir: str, tools_dir: str) -> List[dict]:
@@ -165,17 +227,201 @@ def everything(models_dir: str, tools_dir: str) -> List[dict]:
             + youtube_tools(tools_dir) + [word_model(language) for language in WORD_MODELS if language != "en"])
 
 
+def for_step(step: str, settings: dict, languages: List[str], models_dir: str, tools_dir: str) -> List[dict]:
+    """What a step uses with its settings (services/pipeline_steps.py, with the defaults filled in)."""
+    def words(codes):
+        return [sentence_data()] + [model for model in map(word_model, codes) if model]
+    if step == "download":
+        return youtube_tools(tools_dir)
+    if step == "separate":
+        return [roformer(models_dir) if settings["engine"] == "roformer" else demucs()]
+    if step == "lyrics" and settings["source"] == "youtube":
+        return youtube_tools(tools_dir)
+    if step == "lyrics" and settings["source"] == "whisper":
+        return [whisper(settings.get("model") or "balanced")] + (words(languages) if settings.get("word_times") is not False else [])
+    if step == "pitch" and settings["engine"] != "pyin":
+        return [fcpe()]
+    if step == "align" and settings["engine"] == "ctc":
+        return [aligner()]
+    if step == "align" and settings["engine"] == "legacy":   # transcribes in the first language
+        return [whisper("balanced")] + words(languages[:1])
+    if step == "notes" and settings["engine"] == "game":
+        return [game(models_dir)]
+    return []
+
+
 def needed(models_dir: str, tools_dir: str, languages: List[str], settings: dict, youtube: bool = False) -> List[dict]:
-    """What a song with these settings ({step: {setting: value}}, with the defaults filled in) uses: to show what isn't
-    `installed` before it starts. `youtube`: its audio comes from a YouTube link."""
+    """What a song with these settings ({step: {setting: value}}, with the defaults filled in) uses besides the setup,
+    which comes first: to show what isn't `installed` before it starts. `youtube`: its audio comes from a YouTube link."""
     out = setup(models_dir)
-    if settings["separate"]["engine"] == "roformer":
-        out.append(roformer(models_dir))
-    from_whisper = settings["lyrics"]["source"] == "whisper"
-    if from_whisper:
-        out.append(whisper(settings["lyrics"].get("model") or "balanced"))
-    if from_whisper or settings["align"]["engine"] == "legacy":   # both time words with WhisperX, legacy in one language
-        out += [sentence_data()] + [model for model in map(word_model, languages if from_whisper else languages[:1]) if model]
-    if youtube or settings["lyrics"]["source"] == "youtube":
+    for step, own in settings.items():
+        out += for_step(step, own, languages, models_dir, tools_dir)
+    if youtube:
         out += youtube_tools(tools_dir)
     return list({entry["id"]: entry for entry in out}.values())
+
+
+# ── downloading one of them ─────────────────────────────────
+_running: dict = {}          # id → its Download: a second request for the same thing follows the first
+_running_lock = threading.Lock()
+
+
+class Download:
+    """One entry being downloaded, in a thread of its own."""
+
+    def __init__(self, entry: dict, how: Callable):
+        self.id, self.total = entry["id"], entry["bytes"]
+        self.done = 0
+        self.error: Optional[Exception] = None
+        self.followers = 0
+        self._cancelled = threading.Event()
+        self.finished = threading.Event()
+        threading.Thread(target=self._run, args=(how,), name=f"download-{self.id}", daemon=True).start()
+
+    def _run(self, how: Callable) -> None:
+        log_step("DOWNLOAD", f"{self.id}: started")
+        try:
+            how(self._progress)
+            log_step("DOWNLOAD", f"{self.id}: done")
+        except Exception as error:
+            self.error = error
+            log_step("DOWNLOAD", f"{self.id}: {type(error).__name__}: {error}")
+        finally:
+            with _running_lock:
+                _running.pop(self.id, None)
+            self.finished.set()
+
+    def _progress(self, done: int, total: int = 0) -> None:
+        self.done, self.total = done, total or self.total
+        if self._cancelled.is_set():
+            raise Cancelled("It was stopped.")
+
+    @property
+    def percent(self) -> int:
+        return min(99, int(self.done * 100 / max(1, self.total)))
+
+    def follow(self) -> "Download":
+        self.followers += 1
+        self._cancelled.clear()
+        return self
+
+    def leave(self) -> None:
+        """A follower goes. With the last one it is cancelled, where that can be done (not for Hugging Face: those go on,
+        and the next request follows them)."""
+        self.followers -= 1
+        if self.followers <= 0:
+            self._cancelled.set()
+
+
+def start(id: str, models_dir: str, tools_dir: str) -> Optional[Download]:
+    """Download this entry, or follow it when it is being downloaded. None when it is here already. KeyError when the list
+    has no such entry."""
+    how = _how(id, models_dir, tools_dir)
+    with _running_lock:
+        if id not in _running:
+            entry = find(id, models_dir, tools_dir)
+            if entry["installed"]:
+                return None
+            _running[id] = Download(entry, how)
+        return _running[id].follow()
+
+
+def find(id: str, models_dir: str, tools_dir: str) -> dict:
+    return next((entry for entry in everything(models_dir, tools_dir) if entry["id"] == id), None) or _unknown(id)
+
+
+def _unknown(id: str):
+    raise KeyError(id)
+
+
+def _how(id: str, models_dir: str, tools_dir: str) -> Callable:
+    """The function that downloads an entry; it is given on_progress(done, total)."""
+    from services import forced_alignment, game_notes, pitch_detection, roformer_separation
+    from services.download_tools import Tools
+    from services.model_mirror import MODEL_REPO
+    if id.startswith("words-") and id[6:] in WORD_MODELS:
+        language = id[6:]
+        name, _, _ = WORD_MODELS[language]
+        if "/" in name:
+            return lambda on_progress: _watched(name, lambda: _fetch_word_model(language), on_progress)
+        return lambda on_progress: _fetch_file(word_model(language)["source"], _torch_file(name), on_progress)
+    if id.startswith("whisper-") and id[8:] in WHISPER:
+        repo = f"Systran/faster-whisper-{id[8:]}"
+        return lambda on_progress: _watched(repo, lambda: _fetch_whisper(repo), on_progress)
+    return {
+        "demucs": lambda on_progress: _fetch_file(demucs()["source"], _torch_file("955717e8-8726e21a.th"), on_progress, "8726e21a"),
+        "aligner": lambda on_progress: _watched(MODEL_REPO, forced_alignment.download_model, on_progress),
+        "fcpe": lambda on_progress: _watched(MODEL_REPO, pitch_detection.download_fcpe_model, on_progress),
+        "game": lambda on_progress: game_notes.download(models_dir, on_progress),
+        "roformer": lambda on_progress: roformer_separation.download(models_dir, on_progress),
+        "punkt_tab": lambda on_progress: _fetch_sentence_data(),
+        "yt-dlp": lambda on_progress: Tools(tools_dir).ensure("yt-dlp", on_progress=on_progress),
+        "quickjs": lambda on_progress: Tools(tools_dir).ensure("quickjs", on_progress=on_progress),
+    }.get(id) or _unknown(id)
+
+
+def _fetch_file(url: str, target: str, on_progress: Callable[[int, int], None], sha256: str = "") -> None:
+    """`url` as `target`, which is only there when it is complete. `sha256`: how its checksum must begin."""
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    handle, pending = tempfile.mkstemp(dir=os.path.dirname(target), suffix=".partial")
+    try:
+        digest, done = hashlib.sha256(), 0
+        with os.fdopen(handle, "wb") as out, urllib.request.urlopen(url, timeout=60) as answer:
+            total = int(answer.headers.get("Content-Length") or 0)
+            while block := answer.read(1 << 20):
+                out.write(block)
+                digest.update(block)
+                done += len(block)
+                on_progress(done, total)
+        if total and done != total:
+            raise RuntimeError("The download was cut off. Try again.")
+        if not digest.hexdigest().startswith(sha256):
+            raise RuntimeError("The download is damaged (checksum mismatch). Try again.")
+        os.chmod(pending, 0o644)
+        os.replace(pending, target)
+    finally:
+        if os.path.exists(pending):
+            os.remove(pending)
+
+
+def _watched(repo: str, work: Callable, on_progress: Callable[[int, int], None]) -> None:
+    """Hugging Face's own download, followed by the size of what it has written."""
+    blobs = os.path.join(_hf_hub(), "models--" + repo.replace("/", "--"), "blobs")
+
+    def size():
+        try:
+            return sum(entry.stat().st_size for entry in os.scandir(blobs))
+        except OSError:
+            return 0
+    before, over = size(), threading.Event()
+
+    def watch():
+        while not over.wait(POLL_SEC):
+            try:
+                on_progress(max(0, size() - before), 0)
+            except Cancelled:   # can't be stopped; it goes on for the next one who asks
+                pass
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        work()
+    finally:
+        over.set()
+
+
+def _fetch_whisper(repo: str) -> None:
+    from huggingface_hub import snapshot_download
+    snapshot_download(repo, allow_patterns=["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json",
+                                            "vocabulary.*"])   # what faster-whisper asks for
+
+
+def _fetch_word_model(language: str) -> None:
+    """What loading it would fetch: the weights and the small files, not its language model or training files."""
+    from huggingface_hub import snapshot_download
+    weights = "model.safetensors" if language in SAFETENSORS else "pytorch_model.bin"
+    snapshot_download(WORD_MODELS[language][0], allow_patterns=["*.json", weights], ignore_patterns=["language_model/*"])
+
+
+def _fetch_sentence_data() -> None:
+    import nltk
+    if not nltk.download("punkt_tab", quiet=True):
+        raise RuntimeError("NLTK's sentence data couldn't be downloaded. Check your internet connection.")

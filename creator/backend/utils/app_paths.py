@@ -19,6 +19,7 @@ def parse_options(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--unload-idle-minutes", type=float, default=0)   # 0: the models stay loaded
+    parser.add_argument("--ask-before-downloads", action="store_true")   # services/downloads.py `asking`
     return parser.parse_known_args(argv)[0]
 
 
@@ -31,6 +32,7 @@ OPTIONS = parse_options(sys.argv[1:] if sys.argv and _is_server_start(sys.argv[0
 BROWSER_MODE: bool = OPTIONS.browser
 PORT: int = OPTIONS.port
 UNLOAD_IDLE_MINUTES: float = OPTIONS.unload_idle_minutes
+ASK_BEFORE_DOWNLOADS: bool = OPTIONS.ask_before_downloads
 DATA_DIR: Optional[Path] = OPTIONS.data_dir and OPTIONS.data_dir.expanduser().resolve()
 
 

@@ -497,8 +497,8 @@ def is_model_downloaded() -> bool:
 
 def download_model() -> None:
     """Download the pinned default aligner into the Hugging Face cache (from our mirror if the original is gone)."""
-    from services.model_mirror import fetch
-    fetch(SUNG_MODEL)
+    from services.model_mirror import download
+    download(SUNG_MODEL)
 
 
 def _cache_key(audio_path: str, revision: str) -> str:

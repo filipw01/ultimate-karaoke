@@ -36,7 +36,7 @@ SETTINGS = {
     "download": {"url": str},
     "separate": {"engine": ("demucs", "roformer")},
     "lyrics": {"source": LYRICS_SOURCES, "model": WHISPER_MODELS, "text": str, "hyphenated": bool,
-               "passage_seconds": PASSAGE_SECONDS, "language": str, "language2": str},
+               "passage_seconds": PASSAGE_SECONDS, "word_times": bool, "language": str, "language2": str},
     "tempo": {},
     "pitch": {"engine": ("fcpe", "pyin")},
     "align": {"engine": ("ctc", "legacy", "energy")},

@@ -39,6 +39,9 @@ A second engine next to the installed app, with its own port and data folder (se
 `--unload-idle-minutes 10` gives the memory of the loaded models back after ten minutes without use (off by default, see
 [Memory of the loaded models](../architecture/pipeline.md#memory-of-the-loaded-models)).
 
+`--ask-before-downloads` downloads nothing by itself: a step that needs a model or tool that isn't here fails and says
+which ([Asking first](../architecture/ai-models.md#asking-first)).
+
 `--browser` also serves the built UI (`frontend/dist`) on that port.
 
 ---

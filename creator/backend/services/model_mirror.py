@@ -51,6 +51,16 @@ def fetch(model: dict) -> str:
     found = cached_path(model)
     if found:
         return found
+    from services import downloads
+    downloads.require_mirrored(model)
+    return download(model)
+
+
+def download(model: dict) -> str:
+    """`fetch` for who was asked to download it: the setup, or somebody who said yes to it."""
+    found = cached_path(model)
+    if found:
+        return found
     from huggingface_hub import hf_hub_download
     path = hf_hub_download(MODEL_REPO, model["path"], revision=MODEL_REVISION)
     if os.path.getsize(path) != model["bytes"] or _sha256(path) != model["sha256"]:
