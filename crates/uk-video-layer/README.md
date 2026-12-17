@@ -52,9 +52,71 @@ A setting that cannot work here is replaced, and the log says so. `layer.kind()`
 ## Windows and macOS: not written
 
 `VideoLayer::attach` returns an error there, so the app runs without a picture. The interface is the same except for what
-`attach` takes (the window's `HWND`, the `WKWebView`). What belongs behind it, with the risks and what to test first:
-[WINDOWS-MACOS.md](../../spikes/s1-video-layer/WINDOWS-MACOS.md). In short: a DirectComposition visual with one swap
-chain below WebView2, and a layer-backed view with `IOSurface`s below the WKWebView.
+`attach` takes (the window's `HWND`, the `WKWebView`). What belongs behind it, with the sources and risks:
+[WINDOWS-MACOS.md](../../spikes/s1-video-layer/WINDOWS-MACOS.md).
+
+### What to build and run first
+
+In this order; each step decides whether the next is worth doing. Use a machine like the DJ's (a laptop from about 2020)
+with two more screens. On 2026-12-17 all our crates and the app passed `cargo check` for `x86_64-pc-windows-msvc` and
+`aarch64-apple-darwin` on Linux, with stand-ins for the C compilers: the types fit, nothing was linked or run.
+
+**1. The app as it is.**
+
+| | Windows 10 or 11 | macOS 14 or later |
+|---|---|---|
+| Needs | Rust 1.100, Node 26, Visual Studio Build Tools (C++ and the Windows SDK), the WebView2 runtime | Rust 1.100, Node 26, Xcode's command line tools |
+| Libraries | `libmpv-2.dll`; `portaudio.dll` beside the program | `libmpv.2.dylib`, `libportaudio.2.dylib` (Homebrew's `mpv`, `portaudio`) |
+
+```sh
+cd apps/desktop && npm install && npm run build
+cargo run --release --manifest-path src-tauri/Cargo.toml -- --data-dir <new folder> --songs <folder> --library-dir <folder of libmpv>
+```
+
+Play a local song with a video and both displays open. Expected: sound, lyrics and notes on every screen, black where the
+video belongs, and in the log `no video layer: not written for windows yet` (or `macos`). Each display fills the screen it
+was given, also after a restart. If this fails, repair it first: it says nothing about the video.
+
+**2. One colour under the web view.** A day's work at most. A Tauri window with `transparent: true` and a page that is
+see-through in one rectangle and has a button over it:
+
+- Windows: `IDCompositionDevice::CreateTargetForHwnd(hwnd, FALSE)`, a visual with a `CreateSwapChainForComposition` swap
+  chain, filled with magenta. Also with `no_redirection_bitmap(true)`.
+- macOS: a layer-hosting `NSView`, added with `addSubview:positioned:NSWindowBelow relativeTo:` the WKWebView, with a
+  magenta `IOSurface` as its layer's `contents`. Also as a signed `.app`, not only from the terminal.
+
+Look at it with your eyes or a screenshot, not at counters. **The magenta shows in the rectangle only and the button takes
+clicks: step 3.** It does not show: step 4.
+
+**3. Moving pictures in three windows.** Write `src/windows/` or `src/macos/` behind this crate's interface, about 300
+lines as in `src/linux/subsurface.rs`, and the windows for the new system in `examples/windows.rs`, which is for GTK now.
+Run the test picture at 60 a second, 1280×720, in three windows of 1920×1080, two of them fullscreen on their own
+screens, for ten minutes. Then step 1's song.
+
+**4. Only if 2 or 3 fails: the next native way, then pictures in the page.** Windows: a child window below the web view.
+macOS: a `CAMetalLayer`. Then the `page` layer of [the spike](../../spikes/s1-video-layer/ui/view.js) (`pageVideo`, with
+the `frame://` address from its `main.rs`), under the game canvas, with a video of 30 pictures a second. The rest of the
+spike's program is for Linux.
+
+### What the result means
+
+| | Go: the native layer | Fallback: pictures in the page | No-go for that system |
+|---|---|---|---|
+| Comes from | Step 3, or the other native way in step 4 | Step 4 | Step 4 |
+| Pictures on the screen, every window | 99 of 100 at 60 a second | 95 of 100 at 30 a second | fewer |
+| Game canvas over it | 60 frames a second, under 1 % of them later than 25 ms | at least 50 a second, and the lyrics' fill looks even | below that, or it stutters visibly |
+| Clicks | all reach the page | the same | – |
+| Resizing, fullscreen | black may show beside the picture for a moment, the desktop for at most two frames | the same | – |
+| Sleep and wake, a screen unplugged and back, three hours open | the picture comes back by itself | the same | it stays black or white until a restart |
+| Then | finish the layer, ship | ship with it, with 720p30 as the most; note the processor load (twice the native one on Linux) | no displays with video there. The plan's gate (S1 without a fallback) then asks for plan B on that system |
+
+The 60 frames and the 720p are the plan's; the other limits are a proposal from what Linux reached. Two findings are no
+reason to stop: a picture that trails the edge while a window is resized (it does on Linux too), and higher power use on
+macOS, which has to be measured with `powermetrics` and told to the owner.
+
+**Windows alone, once it works:** WebView2 updates itself, and some of its versions were reported to have lost their
+transparency. Run step 2's window with the Stable and the Beta runtime. If one of them is opaque, the app needs a fixed
+runtime of its own before it ships; the layer itself is still a go.
 
 ## Checking it
 
