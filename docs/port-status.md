@@ -19,7 +19,7 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 
 ## In short
 
-As of `a091697`. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
+As of `bbecd90`. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
 owner has not checked it by eye and ear yet.
 
 | DJ's project | C# lines | State |
@@ -348,27 +348,27 @@ Creator mode the open editor has the keys.
 | An engine of another version is running | Different | It is replaced without asking |
 | Setup: models, sizes, licences | There | "Continue without models" is "Later" |
 | Home: Create New Song | Different | Add songs: files, folders, links, search, all into the queue |
-| Home: open a `.txt` with audio chosen by hand | In work (5) | `@uk/creator-panels` has it; the app wires it |
+| Home: open a `.txt` with audio chosen by hand | There | A window of `@uk/creator-panels` |
 | Home: Recent Sessions (open, tags, Draft) | Different | The library is the list: filters Drafts, In queue, Needs attention |
-| Home: delete a session | In work (4) | With the storage manager |
+| Home: delete a session | There | In Storage |
 | Song library table | Different | The app's own library |
-| YouTube search | There | Watching or hearing a result before choosing it is in work (2): `@uk/creator-panels` has it, the app wires it |
+| YouTube search | There | With watching and hearing a result before it is chosen |
 | "Already in your songs" | There | As "In your library: make again" |
 | Queue: list, percentage, pause, take out, log | There | The log is in "Fix and retry" |
 | Retry from a step | Different | "Fix and retry": the reason, the settings that help, several songs at once |
 | Step 1: full mix, better separation | Different | Queue and advanced settings |
-| Step 1: own vocals file | In work (5) | As above |
+| Step 1: own vocals file | There | A window of `@uk/creator-panels` |
 | "Which song is this?" | Different | Asked only when the names are missing |
 | Step 2: pasted lyrics, Whisper, subtitles, two languages | There | Advanced settings and "Fix and retry" |
-| Step 2: LRCLIB's versions to choose from | In work (3) | As above. Until then the engine's first choice is taken |
+| Step 2: LRCLIB's versions to choose from | There | A window of `@uk/creator-panels` |
 | Step 2: two texts side by side, colours | Different | No comparing before the song is made; the text is edited after it |
-| Step 2: empty UltraStar file, to write notes by hand | In work (5) | As above |
+| Step 2: empty UltraStar file, to write notes by hand | There | A window of `@uk/creator-panels` |
 | Step 3: progress | There | In the panel |
 | Step 3: timing compared with a reference | Different | A developers' tool |
 | Settings: Songs folder | Different | Chosen in "Add songs" |
-| Settings: video quality (360p–1080p), MP3 or Ogg | In work (4) | As above. Until then 720p and MP3 |
-| Settings: USDB account of the engine | In work (3) | As above. Until then the editor's offer of the USDB chart stays empty |
-| Storage manager: sessions, leftovers, models, sizes | In work (4) | As above |
+| Settings: video quality (360p–1080p), MP3 or Ogg | There | A window of `@uk/creator-panels` |
+| Settings: USDB account of the engine | There | A window of `@uk/creator-panels` |
+| Storage manager: sessions, leftovers, models, sizes | There | A window of `@uk/creator-panels` |
 | Update dialog | Missing (9) | The same as DJ's |
 | Files of a song, artwork, tags, backups, duet, help | There | In the editor |
 | Unexpected error | There | The same as DJ's |
@@ -378,14 +378,7 @@ Keys outside its editor were only Enter and Esc in fields and dialogs: there.
 ### The missing ones, by how much the owner would notice
 
 The numbers are those of the list of 2026-12-17, so that older messages stay right. Done since: 1, 6, 7, 8, 10, 13, 14, 15 and
-About of 12 (`d331f55`). Taken off: 11, the Game Player's status line, which DJ hides on purpose.
-
-In work: `@uk/creator-panels` has them (`c6462c8`), the app wires them.
-
-- 2: YouTube search: see and hear a result before it is made into a song.
-- 3: Choosing among LRCLIB's versions of the lyrics; the engine's USDB account, for the chart offer in the editor.
-- 4: Storage: what the projects and models take, and deleting them; video quality and MP3 or Ogg.
-- 5: Starting otherwise than from audio alone: a `.txt` from anywhere, own vocals, an empty chart.
+About of 12 (`d331f55`), and 2 to 5 (`27c8594`). Taken off: 11, the Game Player's status line, which DJ hides on purpose.
 
 Open:
 
