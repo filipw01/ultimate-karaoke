@@ -100,6 +100,12 @@ impl YouTubeResolver {
         lock(&self.0.paused_until).is_some_and(|until| (self.0.now)() < until)
     }
 
+    /// [`resolve`](Self::resolve) would answer at once, without asking YouTube.
+    pub fn has_answer(&self, video_id: &str) -> bool {
+        let lookup = lock(&self.0.lookups).get(video_id).cloned();
+        lookup.is_some_and(|lookup| matches!(&*lock(&lookup.answer), Some(Ok(info)) if info.expires > (self.0.now)()))
+    }
+
     /// Blocks until the answer is there.
     pub fn resolve(&self, video_id: &str, cancel: &Cancel) -> Result<Arc<YouTubeInfo>, MediaError> {
         cancel.check()?;

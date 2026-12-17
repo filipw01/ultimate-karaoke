@@ -143,6 +143,23 @@ fn second_lookup_of_the_same_song_is_served_from_the_cache() {
 }
 
 #[test]
+fn an_answer_is_there_until_it_expires_or_is_forgotten() {
+    let (yt, resolver) = fake(None);
+    assert!(!resolver.has_answer("abc"));
+    ask(&resolver, "abc").unwrap();
+    assert!(resolver.has_answer("abc") && !resolver.has_answer("other"));
+    *yt.now.lock().unwrap() = now() + 6 * HOUR;
+    assert!(!resolver.has_answer("abc"));
+    *yt.now.lock().unwrap() = now();
+    resolver.forget("abc");
+    assert!(!resolver.has_answer("abc"));
+    let (_, failing) = fake(Some("ERROR: gone"));
+    ask(&failing, "abc").unwrap_err();
+    assert!(!failing.has_answer("abc"));
+    assert_eq!(yt.runs.load(SeqCst), 1, "it never asks");
+}
+
+#[test]
 fn expired_or_forgotten_is_looked_up_again() {
     let (yt, resolver) = fake(None);
     ask(&resolver, "abc").unwrap();
