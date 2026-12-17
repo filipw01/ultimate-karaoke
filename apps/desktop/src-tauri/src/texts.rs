@@ -123,7 +123,7 @@ mod tests {
         }
     }
 
-    const OURS: [&str; 14] = [
+    const OURS: [&str; 18] = [
         "add.",
         "app.",
         "column.status",
@@ -132,6 +132,10 @@ mod tests {
         "engine.",
         "fix.",
         "import.",
+        "mic.in_use",
+        "mic.refused",
+        "mic.shared",
+        "mic.taken",
         "mode.",
         "party.",
         "recorder.",
