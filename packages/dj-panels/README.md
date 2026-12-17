@@ -9,6 +9,7 @@ Sound, microphones and time are the core's.
 |---|---|---|
 | `AudioOutput` | `AudioView.output` | `AudioOutputHost` |
 | `AudioInput` | `AudioView` | `AudioInputHost` |
+| `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
 
 `npm run demo -w @uk/dj-panels` writes `local/demo.html`: all of them with a core that only pretends, and buttons for what goes
 wrong.
@@ -34,6 +35,9 @@ import { AudioOutput, TITLES } from '@uk/dj-panels';
   once, past the reactive state.
 - **`setDifficulty`** can be left out until the core has a difficulty per player; then the choice is not shown.
 - **`playing`** of `AudioOutput` (what plays there now, at the top right of a card) can be left out.
+- **`DisplaysView`, `DisplaysHost`** ([displays-host.ts](src/displays-host.ts)) are for the app to fill: it has the windows.
+  The rules are in `uk_core::displays`. Which screen a window goes to and whether it was fullscreen is remembered without the
+  panel. The picture of the sync test is drawn by `@uk/game-view` on the displays.
 
 ## Looks
 

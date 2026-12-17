@@ -16,13 +16,13 @@ export function IconButton(props: { icon: IconName; name: string; class?: string
 
 /** Green starts it, red ends it. A disabled one still says why when the mouse is on it. */
 export function StartStop(props: {
-  on: boolean; start: JSX.Element; stop: JSX.Element; icon: IconName; stopIcon?: IconName; tip?: string; disabled?: boolean; onClick: () => void;
+  on: boolean; start: JSX.Element; stop: JSX.Element; icon: IconName; stopIcon?: IconName; tip?: string | undefined; disabled?: boolean; large?: boolean; onClick: () => void;
 }) {
   const { tip } = usePage();
   return (
     <span title={tip(props.tip)}>
-      <button type="button" class={['button', 'ukd-small', props.on ? 'stop' : 'go']} disabled={!!props.disabled} onClick={() => props.onClick()}>
-        <Icon name={props.on ? props.stopIcon ?? props.icon : props.icon} class="sm" />
+      <button type="button" class={['button', { 'ukd-small': !props.large }, props.on ? 'stop' : 'go']} disabled={!!props.disabled} onClick={() => props.onClick()}>
+        <Icon name={props.on ? props.stopIcon ?? props.icon : props.icon} class={props.large ? 'md' : 'sm'} />
         {props.on ? props.stop : props.start}
       </button>
     </span>
