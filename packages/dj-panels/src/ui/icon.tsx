@@ -1,3 +1,4 @@
+import back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
 import broken from '@material-symbols/svg-400/outlined/report.svg?raw';
 import chart from '@material-symbols/svg-400/outlined/show_chart.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
@@ -38,7 +39,7 @@ import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  broken, chart, close, dice, djMic, down, drag, duet, exitFullscreen, favourite, forward, fullscreen, game, home, info, lyrics, mic, micOff, openWindow,
+  back, broken, chart, close, dice, djMic, down, drag, duet, exitFullscreen, favourite, forward, fullscreen, game, home, info, lyrics, mic, micOff, openWindow,
   pause, play, player, preview, queue, refresh, right, screen, sessions, skipNext, speed, stop, sync, timer, trophy, voices, volume, warning,
 };
 

@@ -12,6 +12,8 @@ export { AudioInput } from './ui/audio-input.tsx';
 export type { AudioInputProps } from './ui/audio-input.tsx';
 export { AudioOutput } from './ui/audio-output.tsx';
 export type { AudioOutputProps } from './ui/audio-output.tsx';
+export { GameBar } from './ui/game-bar.tsx';
+export type { GameBarProps } from './ui/game-bar.tsx';
 export { GameDisplays } from './ui/game-displays.tsx';
 export type { GameDisplaysProps } from './ui/game-displays.tsx';
 export { GamePlayer } from './ui/game-player.tsx';

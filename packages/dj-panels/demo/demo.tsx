@@ -7,7 +7,7 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, FullScreenCode, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, FullScreenCode, GameBar, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
 import { FakePreview } from './fake-preview.ts';
 import { FakeSessions } from './fake-sessions.ts';
@@ -177,6 +177,11 @@ function Demo() {
         )}
       </Show>
       <Show when={(query.get('panel') ?? 'player') === 'player'}><Player /></Show>
+      <Show when={query.get('panel') === 'bar'}>
+        <div class="game">
+          <GameBar page={page} view={player()} volume={audio().output.game.gain} host={stage} backToDj={() => setAsked('back to the DJ window')} />
+        </div>
+      </Show>
       <Show when={(query.get('panel') ?? 'preview') === 'preview'}><Preview /></Show>
     </div>
   );

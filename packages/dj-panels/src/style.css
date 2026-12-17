@@ -4,6 +4,7 @@
 .ukd-panel,
 .ukd-player,
 .ukd-preview,
+.ukd-bar,
 .ukd-dialog {
   --ukd-meter-low: var(--meter-low, #4ecb71);
   --ukd-meter-warn: var(--meter-warn, #f7c84f);
@@ -935,6 +936,33 @@ input.ukd-port {
 .ukd-fader .gate:hover,
 .ukd-fader .gate.dragged {
   scale: 1.3;
+}
+
+/* ──── The bar over the game, in single-screen mode ──── */
+
+/* Dark in both looks (`data-theme` on it): it lies on the game */
+.ukd-transport.ukd-bar {
+  gap: var(--space-3);
+  width: max-content;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+}
+
+.ukd-bar .icon-button,
+.ukd-bar .ukd-on {
+  color: #fff;
+}
+
+.ukd-bar-volume {
+  display: grid;
+  grid-template-columns: auto 180px 40px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 4px 0 8px;
+  font-size: var(--text-sm);
 }
 
 /* ──── Singing sessions ──── */

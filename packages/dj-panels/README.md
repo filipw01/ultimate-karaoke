@@ -11,6 +11,7 @@ Sound, microphones and time are the core's.
 | `AudioInput` | `AudioView` | `AudioInputHost` |
 | `GameDisplays` | `DisplaysView` and the players of the `AudioView` | `DisplaysHost` |
 | `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
+| `GameBar` | `GamePlayerView`, and the game's volume of the `AudioView` | `GamePlayerHost` |
 | `PreviewPlayer` | `PreviewView`, and the preview's volume and the DJ's microphone of the `AudioView` | `PreviewHost`, `PreviewWindow` |
 | `Songbook` | `SongbookView` | `SongbookHost` |
 | `Sessions`, `SessionSummary`, `ScoreCharts`, `SessionPill` | `SessionsView` | `SessionsHost` |
@@ -62,6 +63,15 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
 - **`videoBox`**: the element the core's picture belongs in, null when it is gone. The card lies over other things, so the
   picture has to lie over the page there, or everything behind the box has to be open.
 - **`place`** is where it was put; `moved` comes once, when it is let go.
+
+## The bar over the game
+
+`GameBar` is for single-screen mode, where the game fills the DJ's window: pause, stop, the two skips, the song's volume and the
+speed while a song runs or is paused, "Back to DJ window" on the score screen, nothing otherwise. It draws only itself. Where it is,
+when it is there and the keys are the layer's under it.
+
+- Nothing in it keeps the focus, so that no button answers the release of the Space that paused, nor Escape.
+- Its speed menu is placed in the window: nothing around the bar may have a `transform` or a `filter`.
 
 ## MIX
 

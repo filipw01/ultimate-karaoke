@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal, onSettled, untrack } from 'solid
 import { MUSIC, amplitudeOfVolume } from '../meter.ts';
 import { mixLevel, percentText } from '../microphone.ts';
 import { quietText } from '../mix.ts';
+import type { Listen } from '../audio-host.ts';
 import { LYRICS_HIDING } from '../player-host.ts';
 import type { GamePlayerHost, GamePlayerView, GamePlayerWindow, Levels, PlayerKey, SingerMix, StageSinger, StageSong } from '../player-host.ts';
 import {
@@ -263,7 +264,7 @@ function Transport(props: GamePlayerProps) {
 }
 
 /** Back to 1× with every new song. */
-function Speed(props: { view: GamePlayerView; host: GamePlayerHost }) {
+export function Speed(props: { view: GamePlayerView; host: GamePlayerHost }) {
   const { t } = usePage();
   const run = useRun();
   return (
@@ -330,19 +331,32 @@ function Rules(props: { view: GamePlayerView; host: GamePlayerHost }) {
 
 // ──── The mix ────
 
-type HearMic = (levels: Levels) => void;
+type HearLevels = (levels: Levels) => void;
+
+/** The game's volume, over the song's level as it is heard with it. */
+export function SongFader(props: { volume: number; set: (gain: number) => void; tip?: string; onLevels: Listen<Levels> }) {
+  const { t } = usePage();
+  let hearSong: Hear = () => {};
+  let volumeNow = 0;
+  createEffect(() => props.volume, value => void (volumeNow = value));
+  // Measured before the volume
+  onSettled(() => props.onLevels(levels => hearSong(levels.song * amplitudeOfVolume(volumeNow))));
+  return (
+    <Fader
+      name={t('dj.game_volume')} tip={props.tip ?? ''} range={VOLUME} value={props.volume} text={percentText(props.volume)} onInput={gain => props.set(gain)}
+      meter={{ scale: MUSIC, hear: hear => (hearSong = hear) }}
+    />
+  );
+}
 
 /** The song and every singer on the speakers. */
 function Mix(props: GamePlayerProps) {
   const { t } = usePage();
   const volume = createSetting(() => props.volume, gain => props.host.setVolume(gain));
-  const rows = new Map<number, HearMic>();
-  let hearSong: Hear = () => {};
-  let volumeNow = 0;
-  createEffect(volume.value, value => void (volumeNow = value));
+  const rows = new Map<number, HearLevels>();
+  let hearSong: HearLevels = () => {};
   onSettled(() => props.host.onLevels(levels => {
-    // Measured before the volume
-    hearSong(levels.song * amplitudeOfVolume(volumeNow));
+    hearSong(levels);
     for (const hear of rows.values()) hear(levels);
   }));
   const singers = () => props.view.singers.filter(({ playerId }) => props.players.some(player => player.id === playerId));
@@ -353,9 +367,12 @@ function Mix(props: GamePlayerProps) {
         <span />
         <Icon name="volume" class="md" />
         <span class="muted">{t('game_player.song')}</span>
-        <Fader
-          name={t('dj.game_volume')} tip={withKey(props, t('game_player.song_knob'), 'volume')} range={VOLUME} value={volume.value()} text={percentText(volume.value())}
-          onInput={volume.set} meter={{ scale: MUSIC, hear: hear => (hearSong = hear) }}
+        <SongFader
+          volume={volume.value()} set={volume.set} tip={withKey(props, t('game_player.song_knob'), 'volume')}
+          onLevels={hear => {
+            hearSong = hear;
+            return () => (hearSong = () => {});
+          }}
         />
         <span class="muted ukd-value">{percentText(volume.value())}</span>
       </div>
@@ -397,7 +414,7 @@ function Tracks(props: { tracks: NonNullable<GamePlayerView['tracks']>; host: Ga
   );
 }
 
-function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; host: GamePlayerHost; hears: (hear: HearMic) => () => void }) {
+function Singer(props: { singer: StageSinger; player: SingerMix; voice: string; host: GamePlayerHost; hears: (hear: HearLevels) => () => void }) {
   const { t, tip } = usePage();
   const run = useRun();
   const id = () => props.player.id;
