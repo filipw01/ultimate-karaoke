@@ -90,7 +90,7 @@ impl YouTubeResolver {
         }))
     }
 
-    /// How often YouTube was really asked (kept answers and calls during a pause do not count), for the logs.
+    /// How often YouTube was really asked (kept answers and refusals during a pause do not count), for the logs.
     pub fn lookup_count(&self) -> u32 {
         self.0.count.load(Ordering::Relaxed)
     }
@@ -106,10 +106,10 @@ impl YouTubeResolver {
         lookup.is_some_and(|lookup| matches!(&*lock(&lookup.answer), Some(Ok(info)) if info.expires > (self.0.now)()))
     }
 
-    /// Blocks until the answer is there.
+    /// Blocks until the answer is there. One that is kept is given also while YouTube pauses: it asks for nothing.
     pub fn resolve(&self, video_id: &str, cancel: &Cancel) -> Result<Arc<YouTubeInfo>, MediaError> {
         cancel.check()?;
-        if self.is_paused() {
+        if self.is_paused() && !self.has_answer(video_id) {
             // Worded like yt-dlp's own line, so `PlaybackError` explains it as the same pause.
             return Err(MediaError::new(format!(
                 "YouTube paused (\"{BOT_MARKER}\" check) — the app waits a few minutes before asking again"

@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use uk_media::youtube::streams::{parse, pick};
+use uk_media::youtube::streams::{parse, pick, pick_clip_audio};
 use uk_media::youtube::{YouTubeFormat, YouTubeInfo, YouTubeResolver, YtDlpAnswer};
 use uk_media::{Cancel, MediaError};
 
@@ -221,6 +221,42 @@ fn failed_lookup_says_why_and_is_not_kept() {
     assert_eq!(yt.runs.load(SeqCst), 2);
 }
 
+// ── The sound for a phone's preview ──
+
+fn clip_audio(formats: &[(&str, &str, Option<u32>, f64)]) -> Option<String> {
+    let formats = formats.iter().map(|(id, carries, height, bitrate)| YouTubeFormat {
+        id: (*id).to_owned(),
+        url: format!("https://example.org/{id}"),
+        height: *height,
+        video_codec: carries.contains("video").then(|| "avc1".to_owned()),
+        audio_codec: carries.contains("audio").then(|| "opus".to_owned()),
+        bitrate: *bitrate,
+        headers: vec![],
+    });
+    let info = YouTubeInfo { video_id: "abc".into(), formats: formats.collect(), expires: now() };
+    pick_clip_audio(&info).map(|f| f.id.clone())
+}
+
+#[test]
+fn clip_audio_the_smallest_audio_stream_that_sounds_good() {
+    let sound = |id, bitrate| (id, "audio", None, bitrate);
+    let all = [sound("139", 48.8), sound("249", 46.2), sound("250", 61.1), sound("140", 129.5), sound("251", 128.9)];
+    assert_eq!(clip_audio(&all).as_deref(), Some("250"));
+}
+
+#[test]
+fn clip_audio_only_small_streams_the_best_of_them() {
+    assert_eq!(clip_audio(&[("139", "audio", None, 48.8), ("249", "audio", None, 46.2)]).as_deref(), Some("139"));
+}
+
+#[test]
+fn clip_audio_no_audio_only_stream_the_smallest_with_sound() {
+    let both = "video and audio";
+    let all = [("22", both, Some(720), 400.0), ("134", "video", Some(360), 100.0), ("18", both, Some(360), 500.0)];
+    assert_eq!(clip_audio(&all).as_deref(), Some("18"));
+    assert_eq!(clip_audio(&[]), None);
+}
+
 // ── YouTube's "not a bot" pause: wait instead of asking again with every song ──
 
 #[test]
@@ -238,6 +274,18 @@ fn not_a_bot_no_more_lookups_for_a_while_then_tries_again() {
     ask(&resolver, "other").unwrap();
     assert_eq!(yt.runs.load(SeqCst), 2);
     assert!(!resolver.is_paused());
+}
+
+/// Not from C#, where also a song whose streams are known waits.
+#[test]
+fn a_kept_answer_is_given_during_the_pause() {
+    let (yt, resolver) = fake(None);
+    ask(&resolver, "abc").unwrap();
+    *yt.error.lock().unwrap() = Some("ERROR: [youtube] other: Sign in to confirm you're not a bot".into());
+    ask(&resolver, "other").unwrap_err();
+    assert!(resolver.is_paused() && resolver.has_answer("abc"));
+    ask(&resolver, "abc").unwrap();
+    assert_eq!(yt.runs.load(SeqCst), 2, "nothing was asked for it");
 }
 
 #[test]

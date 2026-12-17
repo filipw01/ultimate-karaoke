@@ -109,6 +109,20 @@ pub fn pick(info: &YouTubeInfo, video: bool, audio: bool, max_height: u32) -> Op
     }
 }
 
+/// What a phone's preview is made from: the smallest stream of sound alone that still sounds good, as it becomes a small
+/// clip anyway and the party's internet is for the stage. Else the best sound alone, else the smallest stream with sound
+/// and picture.
+pub fn pick_clip_audio(info: &YouTubeInfo) -> Option<&YouTubeFormat> {
+    /// Below this, YouTube's sound (AAC at 48 kbit/s) is duller than the clip.
+    const ENOUGH_KBPS: f64 = 56.0;
+    let sound_alone = || info.formats.iter().filter(|f| f.has_audio() && !f.has_video());
+    let good = sound_alone().filter(|f| f.bitrate >= ENOUGH_KBPS).min_by(|a, b| a.bitrate.total_cmp(&b.bitrate));
+    let smallest = |a: &&YouTubeFormat, b: &&YouTubeFormat| {
+        a.height.unwrap_or(0).cmp(&b.height.unwrap_or(0)).then(a.bitrate.total_cmp(&b.bitrate))
+    };
+    good.or_else(|| first_best(sound_alone(), |_| 0)).or_else(|| info.formats.iter().filter(|f| f.has_audio()).min_by(smallest))
+}
+
 /// The tallest, then the one with the highest bitrate.
 fn best<'a>(formats: impl Iterator<Item = &'a YouTubeFormat>) -> Option<&'a YouTubeFormat> {
     first_best(formats, |f| f.height.unwrap_or(0))
