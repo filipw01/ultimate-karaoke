@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "Not sure when this line is sung: listen to it",
   "editor.doubt_long": "Very long line ({0} syllables): it needs line breaks",
   "editor.doubt_unsung": "Somebody sings here for {0} s without notes",
-  "editor.doubt_tempo": "The tempo may be half or double: check it with the metronome",
   "editor.doubt_lyrics": "Lyrics of another song? Found: {0}",
   "editor.lyrics_match": "Lyrics from LRCLIB. Asked for: {0}. Found: {1}",
   "editor.download_title": "Something has to be downloaded first",

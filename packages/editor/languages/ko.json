@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "이 줄을 부르는 때가 확실하지 않음: 들어 보세요",
   "editor.doubt_long": "매우 긴 줄({0}음절): 줄바꿈이 필요함",
   "editor.doubt_unsung": "여기서 {0}초 동안 음표 없이 노래가 들립니다",
-  "editor.doubt_tempo": "템포가 절반이거나 두 배일 수 있음: 메트로놈으로 확인하세요",
   "editor.doubt_lyrics": "다른 노래의 가사인가요? 찾은 곡: {0}",
   "editor.lyrics_match": "LRCLIB의 가사. 찾은 이름: {0}. 나온 곡: {1}",
   "editor.download_title": "먼저 다운로드가 필요합니다",

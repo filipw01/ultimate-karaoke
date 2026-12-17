@@ -22,11 +22,7 @@ const COVERED_MS = 100;
 
 /** Tells them apart when the song is opened again. A new draft has its lines at other times. */
 export const doubtKey = (doubt: Doubt): string => {
-  switch (doubt.kind) {
-    case 'lyrics': return `lyrics ${doubt.artist} - ${doubt.title}`;
-    case 'tempo': return `tempo ${doubt.bpm}`;
-    default: return `${doubt.kind} ${doubt.startMs}`;
-  }
+  return doubt.kind === 'lyrics' ? `lyrics ${doubt.artist} - ${doubt.title}` : `${doubt.kind} ${doubt.startMs}`;
 };
 
 export const setDoubts = (state: EditorState, doubts: readonly Doubt[]): EditorState => change(state, { doubts, notice: state.notice });
@@ -41,10 +37,7 @@ export function openDoubts(state: EditorState): DoubtPlace[] {
 function placeOf(state: EditorState, notes: readonly ChartNote[], doubt: Doubt): DoubtPlace | null {
   const { kind } = doubt;
   switch (kind) {
-    case 'tempo': case 'lyrics': {
-      const changed = kind === 'tempo' && Math.abs(state.chart.bpm - doubt.bpm) > 0.1;
-      return changed ? null : { kind, beat: notes[0]?.startBeat ?? 0, endBeat: null, ids: [], doubt };
-    }
+    case 'lyrics': return { kind, beat: notes[0]?.startBeat ?? 0, endBeat: null, ids: [], doubt };
     case 'unsung': {
       const covered = notes.some(n => Math.min(msAt(state, endOf(n)), doubt.endMs) - Math.max(msAt(state, n.startBeat), doubt.startMs) > COVERED_MS);
       return covered ? null : { kind, beat: beatAt(state, doubt.startMs), endBeat: beatAt(state, doubt.endMs), ids: [], doubt };

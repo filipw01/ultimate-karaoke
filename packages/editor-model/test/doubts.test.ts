@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Doubt } from '@uk/engine-client/doubt';
 import {
-  deleteNotes, dismissDoubts, doubtKey, insertBreak, insertNote, moveNotes, nextProblem, openDoubts, setBpm, setDoubts, setSong,
+  deleteNotes, dismissDoubts, doubtKey, insertBreak, insertNote, moveNotes, nextProblem, openDoubts, setDoubts, setSong,
 } from '../src/index.ts';
 import type { EditorState } from '../src/index.ts';
 import { open, select, selected, steps } from './helpers.ts';
@@ -14,15 +14,14 @@ const draft = open([': 0 4 60 One_', ': 5 4 60 more_', '- 12', ': 20 4 62 A_', '
 const UNSURE: Doubt = { kind: 'unsure', line: 1, startMs: 1020 };
 const LONG: Doubt = { kind: 'long', line: 2, startMs: 2000, syllables: 3 };
 const UNSUNG: Doubt = { kind: 'unsung', startMs: 3200, endMs: 4800 };
-const TEMPO: Doubt = { kind: 'tempo', bpm: 300 };
 const LYRICS: Doubt = { kind: 'lyrics', artist: 'Other', title: 'Song' };
 const withDoubts = (...doubts: Doubt[]) => setDoubts(draft, doubts);
 const places = (state: EditorState) => openDoubts(state).map(({ kind, beat, endBeat, ids }) => [kind, Math.round(beat), endBeat && Math.round(endBeat), ids.length]);
 
 describe('where the engine wasn\'t sure', () => {
   test('a line has its notes, singing without notes its stretch, what is about the song comes first', () => {
-    assert.deepEqual(places(withDoubts(UNSURE, UNSUNG, LONG, TEMPO, LYRICS)), [
-      ['tempo', 0, null, 0], ['lyrics', 0, null, 0], ['unsure', 0, 9, 2], ['long', 20, 36, 4], ['unsung', 44, 76, 0],
+    assert.deepEqual(places(withDoubts(UNSURE, UNSUNG, LONG, LYRICS)), [
+      ['lyrics', 0, null, 0], ['unsure', 0, 9, 2], ['long', 20, 36, 4], ['unsung', 44, 76, 0],
     ]);
   });
 
@@ -32,12 +31,11 @@ describe('where the engine wasn\'t sure', () => {
     assert.equal(openDoubts(setSong(state, { draft: true })).length, 2);
   });
 
-  test('what was acted on is gone: a divided line, notes for the singing, another tempo', () => {
-    const state = withDoubts(LONG, UNSUNG, TEMPO);
+  test('what was acted on is gone: a divided line, notes for the singing', () => {
+    const state = withDoubts(LONG, UNSUNG);
     const kinds = (s: EditorState) => openDoubts(s).map(d => d.kind);
-    assert.deepEqual(kinds(insertBreak(state, 31)), ['tempo', 'unsung']);
-    assert.deepEqual(kinds(insertNote(state, { beat: 50, pitch: 60 })), ['tempo', 'long']);
-    assert.deepEqual(kinds(setBpm(state, 150)), ['long', 'unsung']);
+    assert.deepEqual(kinds(insertBreak(state, 31)), ['unsung']);
+    assert.deepEqual(kinds(insertNote(state, { beat: 50, pitch: 60 })), ['long']);
   });
 
   test('it stays at its moment of the song when the notes are moved or deleted', () => {
@@ -82,5 +80,5 @@ describe('on the way through the problems', () => {
 });
 
 test('each is known again by what it is about', () => {
-  assert.deepEqual([UNSURE, LONG, UNSUNG, TEMPO, LYRICS].map(doubtKey), ['unsure 1020', 'long 2000', 'unsung 3200', 'tempo 300', 'lyrics Other - Song']);
+  assert.deepEqual([UNSURE, LONG, UNSUNG, LYRICS].map(doubtKey), ['unsure 1020', 'long 2000', 'unsung 3200', 'lyrics Other - Song']);
 });

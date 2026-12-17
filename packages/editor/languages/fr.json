@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "Pas sûr du moment où cette ligne est chantée : écoutez-la",
   "editor.doubt_long": "Ligne très longue ({0} syllabes) : il manque des sauts de ligne",
   "editor.doubt_unsung": "Ici, quelqu’un chante {0} s sans notes",
-  "editor.doubt_tempo": "Le tempo est peut-être à moitié ou au double : vérifiez avec le métronome",
   "editor.doubt_lyrics": "Paroles d’une autre chanson ? Trouvé : {0}",
   "editor.lyrics_match": "Paroles de LRCLIB. Demandé : {0}. Trouvé : {1}",
   "editor.download_title": "Il faut d’abord télécharger quelque chose",

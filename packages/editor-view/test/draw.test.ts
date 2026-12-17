@@ -69,7 +69,7 @@ describe('notes', () => {
 
   test('a strip over a line the engine wasn\'t sure about, as far as it is on the screen', () => {
     const unsure = { kind: 'unsure', line: 1, startMs: 1000 + 10 * 50 } as const;
-    const draft = setDoubts(setSong(song, { draft: true }), [unsure, { kind: 'tempo', bpm: 300 }]);
+    const draft = setDoubts(setSong(song, { draft: true }), [unsure, { kind: 'lyrics', artist: 'Other', title: 'Song' }]);
     const strips = (canvas: FakeContext) => canvas.in(theme.doubt).filter(p => p.call === 'fillRect' && p.alpha === 1).map(p => [p.args[0], p.args[2]]);
     assert.deepEqual(strips(drawn(draft)), [[100, 80]]);
     assert.deepEqual(strips(drawn(draft, {}, { scrollX: 140 })), [[0, 40]]);

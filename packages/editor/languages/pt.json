@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "Não é certo quando esta linha é cantada: ouça",
   "editor.doubt_long": "Linha muito longa ({0} sílabas): faltam quebras de linha",
   "editor.doubt_unsung": "Aqui alguém canta por {0} s sem notas",
-  "editor.doubt_tempo": "O andamento pode ser a metade ou o dobro: confira com o metrônomo",
   "editor.doubt_lyrics": "Letra de outra música? Encontrada: {0}",
   "editor.lyrics_match": "Letra do LRCLIB. Procurada: {0}. Encontrada: {1}",
   "editor.download_title": "É preciso baixar algo primeiro",

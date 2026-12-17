@@ -6,7 +6,5 @@ export type Doubt =
   | { readonly kind: 'long'; readonly line: number; readonly startMs: number; readonly syllables: number }
   /** Singing without notes: words are missing, or it is one without words. */
   | { readonly kind: 'unsung'; readonly startMs: number; readonly endMs: number }
-  /** Not reported any more; goes when the app no longer names it. */
-  | { readonly kind: 'tempo'; readonly bpm: number }
   /** LRCLIB had these lyrics under another name. */
   | { readonly kind: 'lyrics'; readonly artist: string; readonly title: string };

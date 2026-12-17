@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "不确定这一行何时唱：请听一下",
   "editor.doubt_long": "这一行很长（{0} 个音节）：需要换行",
   "editor.doubt_unsung": "这里有人唱了 {0} 秒，但没有音符",
-  "editor.doubt_tempo": "速度可能是一半或两倍：请用节拍器检查",
   "editor.doubt_lyrics": "是另一首歌的歌词吗？找到的是：{0}",
   "editor.lyrics_match": "歌词来自 LRCLIB。查找：{0}。找到：{1}",
   "editor.download_title": "需要先下载一些内容",

@@ -285,7 +285,6 @@
   "editor.doubt_unsure": "Nie wiadomo na pewno, kiedy śpiewa się ten wers: posłuchaj go",
   "editor.doubt_long": "Bardzo długi wers (sylaby: {0}): brakuje podziałów",
   "editor.doubt_unsung": "Tu ktoś śpiewa {0} s bez nut",
-  "editor.doubt_tempo": "Tempo może być dwa razy wolniejsze lub szybsze: sprawdź z metronomem",
   "editor.doubt_lyrics": "Tekst innej piosenki? Znaleziono: {0}",
   "editor.lyrics_match": "Tekst z LRCLIB. Szukano: {0}. Znaleziono: {1}",
   "editor.download_title": "Najpierw trzeba coś pobrać",

@@ -15,7 +15,6 @@ export function doubtText(doubt: Doubt): Message {
     case 'unsure': return { key: 'editor.doubt_unsure' };
     case 'long': return { key: 'editor.doubt_long', args: [doubt.syllables] };
     case 'unsung': return { key: 'editor.doubt_unsung', args: [Math.round((doubt.endMs - doubt.startMs) / 1000)] };
-    case 'tempo': return { key: 'editor.doubt_tempo' };
     case 'lyrics': return { key: 'editor.doubt_lyrics', args: [`${doubt.artist} – ${doubt.title}`] };
   }
 }
