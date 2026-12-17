@@ -84,7 +84,7 @@ class Studio:
 
         async def find(sid, artist, title):
             self.calls.append("lrclib")
-            return {"found": bool(self.lrclib), "text": self.lrclib}
+            return {"found": bool(self.lrclib), "text": self.lrclib, "match": {"asked": title, "found": "Other"}}
 
         async def lyrics_from(session, source, settings):
             self.calls.append(source)
@@ -609,4 +609,22 @@ def test_a_chart_without_words_is_not_taken_for_lyrics(studio):
         studio.queue.retry(session, "lyrics", {"lyrics": {"source": "chart"}}, replace_done=True)
         await studio.finish()
         assert "no words" in studio.row()["error"]
+    asyncio.run(run())
+
+
+def test_the_row_says_which_song_lrclibs_lyrics_are_of(studio):
+    async def run():
+        session = studio.add()
+        assert studio.row()["lyrics_match"] is None
+        await studio.finish()
+        assert studio.row()["lyrics_match"] == {"asked": session["title"], "found": "Other"}
+        studio.queue.retry(session, "align", {}, replace_done=True)     # the lyrics stay, and so does this
+        await studio.finish()
+        assert studio.row()["lyrics_match"]["found"] == "Other"
+        session["lyrics"] = "typed by the user"
+        assert studio.row()["lyrics_match"] is None
+        session["lyrics"] = ""
+        studio.queue.retry(session, "lyrics", {"lyrics": {"source": "text", "text": "pas-ted"}}, replace_done=True)
+        await studio.finish()
+        assert studio.row()["state"] == "ready" and studio.row()["lyrics_match"] is None
     asyncio.run(run())

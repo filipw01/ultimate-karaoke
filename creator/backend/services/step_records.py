@@ -230,6 +230,15 @@ def lyrics_are_the_users(session: dict) -> bool:
     return digest(session["lyrics"]) not in (known, to_replace)
 
 
+def lyrics_match(session: dict) -> Optional[dict]:
+    """Which song LRCLIB's lyrics are of, next to the one asked for (lyrics_search.match_of). None when the song has other
+    lyrics, or they were found before this was kept."""
+    record = (session.get("steps") or {}).get("lyrics") or {}
+    if record.get("state") != "done" or not session.get("lyrics") or lyrics_are_the_users(session):
+        return None
+    return record.get("match")
+
+
 def summary(session: dict) -> list:
     """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?, "downloads"?}. State: "done",
     "running", "failed", or "waiting" (not run yet, or to run again)."""

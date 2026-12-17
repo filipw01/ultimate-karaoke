@@ -129,6 +129,23 @@ def entry_lyrics(entry: dict) -> dict:
     }
 
 
+# Letters that don't come apart into a base letter and an accent
+PLAIN_LETTERS = str.maketrans({"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE"})
+
+
+def match_of(artist: str, title: str, found: dict) -> dict:
+    """The song asked for next to the one LRCLIB's lyrics (`entry_lyrics`) are filed under, so a wrong one can be seen.
+    `same_…`: equal apart from case, accents and punctuation. It says nothing about the choice, which `pick` made."""
+    return {"asked": {"artist": artist, "title": title},
+            "found": {"artist": found.get("artist") or "", "title": found.get("track") or "", "album": found.get("album") or "",
+                      "duration": found.get("duration"), "id": found.get("id")},
+            "same_artist": _same(artist, found.get("artist")), "same_title": _same(title, found.get("track"))}
+
+
+def _same(a: str, b: Optional[str]) -> bool:
+    return normalize(a.translate(PLAIN_LETTERS)) == normalize((b or "").translate(PLAIN_LETTERS))
+
+
 def fetch(params: dict, sleep=time.sleep) -> List[dict]:
     url = f"{API}?{urllib.parse.urlencode(params)}"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})

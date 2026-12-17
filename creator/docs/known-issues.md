@@ -9,9 +9,14 @@ Looked at and left as it is:
 - **`#BPM` has two decimals.** The session keeps the exact tempo, the `.txt` rounds it (`_fmt_bpm` in
   `services/ultrastar.py`, `save-editor` in `main.py`). At most 0.005 BPM, so about 5 ms after five minutes at 300 BPM.
   A chart read back has the rounded tempo.
-- **LRCLIB can answer with another song's lyrics** when it doesn't have the one asked for: "BTS - Boy In Luv" got
-  "Danger". Nothing compares the lyrics with the singing, and the message on the song ("… on LRCLIB") names the song
-  asked for, not the one found. **Retry…** with pasted lyrics or Whisper puts it right.
+- **LRCLIB can answer with another song's lyrics.** A title "BTS - Boy In Luv" (with the artist still in it) got
+  "BTS - Danger": what follows a dash is taken for a version label. Nothing compares the lyrics with the singing, and the
+  message on the song ("… on LRCLIB") names the song asked for. Which one was found is in the queue item's
+  `lyrics_match`. That doesn't help when an entry has the right title and the wrong text: under "Boy In Luv" LRCLIB mostly
+  has the Chinese version. **Retry…** with pasted lyrics or Whisper puts it right.
+- **English words in -nt's get a syllable too many**: "commitment's" becomes "com-mit-men-t's", "moment's" "mo-men-t's".
+  The hyphenation patterns don't know the ending. Pasting the lyrics with the right hyphens (`"hyphenated": true`) puts it
+  right.
 
 ---
 

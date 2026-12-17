@@ -185,6 +185,40 @@ def http_error(code, retry_after="1"):
     return urllib.error.HTTPError("https://lrclib.net/api/search", code, "busy", headers, None)
 
 
+def test_the_answer_names_the_song_the_lyrics_are_filed_under():
+    """A real case: the title still had the artist in it, " - Boy In Luv" was taken for a version label, and what was left
+    ("bts") matched the same artist's other song. The choice stays as it is; the difference can be seen now."""
+    other = entry(title="BTS - Danger", artist="BTS", duration=248.0, plain="Yo in danger", id=7)
+    best = lyrics.pick([other], "BTS - Boy In Luv", "BTS")
+    assert best is other
+    assert lyrics.match_of("BTS", "BTS - Boy In Luv", lyrics.entry_lyrics(best)) == {
+        "asked": {"artist": "BTS", "title": "BTS - Boy In Luv"},
+        "found": {"artist": "BTS", "title": "BTS - Danger", "album": "", "duration": 248.0, "id": 7},
+        "same_artist": True, "same_title": False}
+
+
+@pytest.mark.parametrize("title, artist, same", [
+    ("Nie Ma Fal", "Dawid Podsiadlo", (True, True)),            # case and accents
+    ("Nie ma fal (Live)", "Dawid Podsiadło", (True, False)),    # another version
+    ("Nie ma fal", "Dawid Podsiadło & Kortez", (False, True)),
+])
+def test_what_counts_as_the_same_song(title, artist, same):
+    found = lyrics.entry_lyrics(entry(title=title, artist=artist, plain="la"))
+    match = lyrics.match_of("Dawid Podsiadło", "Nie ma fal", found)
+    assert (match["same_artist"], match["same_title"]) == same
+
+
+def test_the_endpoint_answers_with_the_match(monkeypatch):
+    import asyncio
+    import main
+    monkeypatch.setattr(lyrics, "fetch", lambda params, *a: [entry(title="Cop Out", artist="Freakpower", plain="la")])
+    answer = asyncio.run(main.lyrics_search("none", "Freak Power", "Cop Out"))
+    assert answer["found"] and answer["track"] == "Cop Out"      # as before
+    assert answer["match"]["found"]["artist"] == "Freakpower" and not answer["match"]["same_artist"]
+    monkeypatch.setattr(lyrics, "fetch", lambda params, *a: [])
+    assert asyncio.run(main.lyrics_search("none", "Freak Power", "Cop Out"))["match"] is None
+
+
 def test_fetch_retries_while_lrclib_is_busy(monkeypatch):
     answers = [http_error(503), http_error(503), FakeResponse(b'[{"id": 7}]')]
 

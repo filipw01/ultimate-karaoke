@@ -4475,7 +4475,7 @@ async def lyrics_search(session_id: str, artist: str = "", title: str = ""):
             duration = await asyncio.to_thread(get_audio_duration, audio)
         except Exception:
             pass
-    from services.lyrics_search import LyricsServiceBusy, search
+    from services.lyrics_search import LyricsServiceBusy, match_of, search
     try:
         found = await asyncio.to_thread(search, artist, title, duration)
     except LyricsServiceBusy:
@@ -4486,7 +4486,7 @@ async def lyrics_search(session_id: str, artist: str = "", title: str = ""):
         # No network or timeout.
         raise ServiceError("Lyrics search failed", f"LRCLIB (lrclib.net) couldn't be reached ({e}).")
     best = found["best"]
-    return {"found": best is not None, **(best or {}), "candidates": found["candidates"],
+    return {"found": best is not None, **(best or {}), "match": match_of(artist, title, best) if best else None, "candidates": found["candidates"],
             "song_duration": round(duration, 1) if duration else None}
 
 

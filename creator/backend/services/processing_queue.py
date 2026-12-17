@@ -15,7 +15,7 @@ from services.lyrics_sources import merge
 from services.pipeline_steps import (STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
                                      to_rerun)
 from services.song_tags import song_tags
-from services.step_records import StepRecords, digest, file_stamp, has_output, is_open, lyrics_are_the_users, summary
+from services.step_records import StepRecords, digest, file_stamp, has_output, is_open, lyrics_are_the_users, lyrics_match, summary
 from services.youtube import video_id, watch_url
 
 
@@ -226,14 +226,17 @@ class ProcessingQueue:
             self.check_pause()
             self._set_state(session, 'lyrics')
             with records.step('lyrics', settings['lyrics'], {}) as record:
-                await self._find_lyrics(session, settings['lyrics'])
+                match = await self._find_lyrics(session, settings['lyrics'])
+                if match:
+                    record['match'] = match
                 record['output_hash'] = digest(session.get('lyrics') or '')
         self.check_pause()
         self._set_state(session, 'generating')
         await asyncio.to_thread(self.generate, sid)
 
     async def _find_lyrics(self, session, settings):
-        sid, source = session['id'], settings['source']
+        """Returns which song LRCLIB's lyrics are of (lyrics_search.match_of), None for another source."""
+        sid, source, found_as = session['id'], settings['source'], None
         artist, title = session.get('artist'), session.get('title')
         if not artist or not title:
             raise ValueError('Artist and title are needed to find lyrics. Open this song to enter them.')
@@ -241,7 +244,7 @@ class ProcessingQueue:
             match = await self.find_lyrics(sid, artist, title)
             if not match['found'] or not (match.get('text') or '').strip():
                 raise ValueError('No matching lyrics on LRCLIB. Open this song to choose or enter lyrics.')
-            text = match['text']
+            text, found_as = match['text'], match.get('match')
             self._show_lyrics(session, 'lrclib', text, f'{artist} – {title} on LRCLIB')
         elif source == 'text':
             text = settings['text']
@@ -260,6 +263,7 @@ class ProcessingQueue:
         if not settings.get('hyphenated') and source != 'chart':
             text = (await asyncio.to_thread(hyphenate_lyrics, text, language, session.get('language2')))['hyphenated']
         await self.submit(sid, text, artist, title, language)
+        return found_as
 
     def _show_lyrics(self, session, source, text, message):
         """Keep the text as one of Step 2's lyric sources, for when the song is opened."""
@@ -280,6 +284,7 @@ class ProcessingQueue:
                        'song_path': (session.get('song_output') or {}).get('path'),   # the autosaved chart
                        'autosave_error': session.get('autosave_error'),
                        'library_chart': session.get('library_chart'),   # the chart of the library song this is
+                       'lyrics_match': lyrics_match(session),
                        'steps': summary(session)}
                 kept_chart = 'replaces' in row and row.pop('replaces') == (result or {}).get('txt_file')
                 row.pop('lyrics_before', None)
