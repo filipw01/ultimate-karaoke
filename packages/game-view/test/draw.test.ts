@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { createPainter, drawScreen, receive, warmUp } from '../src/index.ts';
+import { codeClickAt, createPainter, drawScreen, receive, warmUp } from '../src/index.ts';
 import type { GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
 import { blurPicture } from '../src/draw.ts';
 import { fillIn, wrapText } from '../src/draw-stages.ts';
@@ -221,7 +221,8 @@ describe('the strip', () => {
 
 describe('the other screens', () => {
   const players = [{ playerId: 1, name: 'Ann', color: 'blue' as const }, { playerId: 2, name: 'Bo', color: 'red' as const }];
-  const display: GameMessage = { type: 'display', number: 2, players, windowHint: true, songbook: { qr: [[true, false], [false, true]], pin: '1234' } };
+  const display: GameMessage = { type: 'display', number: 2, players, windowHint: true, codeFullScreen: false,
+    songbook: { qr: [[true, false], [false, true]], url: 'http://192.168.1.5:8080', pin: '1234' } };
   const song = songOf(phrase(note(0, 20)));
 
   test('the start view', () => {
@@ -263,8 +264,8 @@ describe('the other screens', () => {
   test('nothing but the video before the first tick', () => assert.deepEqual(frame(screenAfter(song, stageOf('Playing'))).texts(), []));
 
   const score: ScoreMessage = {
-    type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65, skippedNotes: true,
-    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy' }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard' }],
+    type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65, skippedNotes: true, countsAsPlay: true,
+    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy', trend: null }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard', trend: null }],
   };
   test('the scores count up, then the trophies and the stars', () => {
     const s = screenAfter(song, score, stageOf('Score'));
@@ -285,6 +286,54 @@ describe('the other screens', () => {
     const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null, skippedNotes: false }, stageOf('Score'));
     assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['Nine Lives', 'Ann']);
   });
+  test('each singer\'s last songs under their bar, this one ringed', () => {
+    const [ann, bo] = score.rows;
+    const s = screenAfter(song, {
+      ...score, rows: [{ ...ann!, trend: { shares: [0.5, 0.7, 0.6, 0.8], endsWithThisSong: true } }, { ...bo!, trend: { shares: [0.1], endsWithThisSong: true } }],
+    }, stageOf('Score'));
+    assert.ok(!frame(s, 12.4).texts().includes('<display.trend_title>'), 'it would tell who won');
+    const ctx = frame(s, 14);
+    assert.deepEqual(ctx.texts().slice(6, 11), ['<display.trend_title>', '50 %', '70 %', '60 %', '80 %']);
+    assert.equal(ctx.texts().filter(t => t.startsWith('<display.trend_first')).length, 1);
+    const tops = ['50 %', '70 %', '60 %'].map(t => ctx.text(t)[0]!.args[2] as number);
+    assert.ok(tops[1]! < tops[2]! && tops[2]! < tops[0]!);
+    assert.equal(ctx.painted.filter(p => p.call === 'fill' && p.rects[0]?.[2] === 30).length, 1);
+    assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.width === 5).length, 1);
+  });
+  test('four graphs get smaller together instead of leaving the screen', () => {
+    const trend = { shares: Array.from({ length: 10 }, (_, i) => i / 10), endsWithThisSong: true };
+    const rows = [1, 2, 3, 4].map(playerId => ({ ...score.rows[0]!, playerId, place: 0, trend }));
+    const scales: number[] = [];
+    const ctx = new FakeContext();
+    ctx.setTransform = ((scale: number) => void scales.push(scale)) as never;
+    const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, fakeCanvas);
+    drawScreen(painter, screenAfter(song, { ...score, rows }, stageOf('Score')), { ...around, width: 1280, height: 720 }, 30);
+    const smallest = Math.min(...scales);
+    assert.ok(smallest < 0.8 && smallest > 0.5, `${smallest}`);
+    const lowest = Math.max(...ctx.painted.filter(p => p.call === 'fillText').map(p => p.args[2] as number));
+    assert.ok(lowest * smallest < 720 - 40 && lowest * smallest > 500);
+    assert.equal(scales.at(-1), 1);
+  });
+  test('the code fills the screen: black on white, with address and PIN, over everything', () => {
+    const s = screenAfter({ ...display, codeFullScreen: true } as GameMessage, song, score, stageOf('Score'));
+    const ctx = frame(s, 12, { width: 1280, height: 800 });
+    assert.deepEqual(ctx.texts(), ['http://192.168.1.5:8080', '<display.pin>', '<display.qr_close>']);
+    assert.deepEqual([ctx.painted[0]!.color, ctx.painted[0]!.args], ['#ffffff', [0, 0, 1280, 800]]);
+    const [first] = ctx.in('#000000').find(p => p.rects.length === 2)!.rects;
+    assert.ok(first![2]! * 2 > 550, 'as large as it fits');
+    assert.ok(first![1]! + 2 * first![3]! < (ctx.text('http://192.168.1.5:8080')[0]!.args[2] as number));
+    const off = screenAfter({ ...display, songbook: null, codeFullScreen: true } as GameMessage);
+    assert.ok(frame(off).texts().includes('Karaoke'));
+  });
+  test('a click on the code opens it, a click anywhere closes it', () => {
+    const s = screenAfter(display);
+    assert.equal(codeClickAt(s, 1920, 1080, 1900 - 150, 1080 - 200), 'open');
+    assert.equal(codeClickAt(s, 1920, 1080, 960, 540), null);
+    assert.equal(codeClickAt(s, 600, 360, 600 - 75, 360 - 100), 'open', 'the box is smaller in a small window');
+    assert.equal(codeClickAt(screenAfter(display, song, stageOf('Playing')), 1920, 1080, 1750, 880), null);
+    assert.equal(codeClickAt(screenAfter({ ...display, songbook: null } as GameMessage), 1920, 1080, 1750, 880), null);
+    assert.equal(codeClickAt(screenAfter({ ...display, codeFullScreen: true } as GameMessage), 1920, 1080, 1, 1), 'close');
+  });
   test('the sync test covers all and flashes with the click', () => {
     const s = screenAfter(display, { type: 'syncTest', running: true, firstClickCoreSec: 100, latencyMs: 200 });
     const flashes = (sec: number) => frame(s, sec).painted.some(p => p.call === 'fill' && p.color === DEFAULT_THEME.text && p.rects[0]?.[2] === 2 * 1080 * 0.22);
@@ -292,7 +341,7 @@ describe('the other screens', () => {
   });
   test('the code: whole device pixels, and white around it as it came', () => {
     const qr = Array.from({ length: 33 }, (_, r) => Array.from({ length: 33 }, (_, c) => (r + c) % 2 === 0));
-    const s = screenAfter({ ...display, songbook: { qr, pin: null } } as GameMessage);
+    const s = screenAfter({ ...display, songbook: { qr, url: '', pin: null } } as GameMessage);
     const modules = frame(s, 0, { scale: 1.5 }).in('#000000').find(p => p.rects.length > 100)!.rects;
     assert.equal(modules.length, 545);
     for (const value of modules.flat()) assert.ok(Math.abs(value * 1.5 - Math.round(value * 1.5)) < 1e-6);

@@ -21,6 +21,13 @@ export interface SettingsMessage {
   readonly reduceEffects: boolean;
 }
 
+export interface SongbookCode {
+  readonly qr: readonly (readonly boolean[])[];
+  /** The same address in text, for phones that cannot scan. */
+  readonly url: string;
+  readonly pin: string | null;
+}
+
 /** When the display's players or the songbook's address change. */
 export interface DisplayMessage {
   readonly type: 'display';
@@ -28,7 +35,12 @@ export interface DisplayMessage {
   /** Everyone on this display with a microphone, for the start view and "get ready". */
   readonly players: readonly ScreenPlayer[];
   /** `null`: the songbook is off. */
-  readonly songbook: { readonly qr: readonly (readonly boolean[])[]; readonly pin: string | null } | null;
+  readonly songbook: SongbookCode | null;
+  /**
+   * The code fills the screen, for guests to scan from across the room. A click or any key closes it, and the core does so
+   * before a song's countdown. Never in single-screen mode: there the DJ's window shows it over everything.
+   */
+  readonly codeFullScreen: boolean;
   /** "Double-click or F: fullscreen" on the start view: not in single-screen mode. */
   readonly windowHint: boolean;
 }
@@ -105,6 +117,14 @@ export interface PhraseMessage {
   readonly full: boolean;
 }
 
+/** A singer's last songs, across sessions: `ScoreTrend` of Ultrastar DJ. */
+export interface ScoreTrend {
+  /** Their shares of the possible points, 0 to 1, oldest first, at most ten. Only songs that count and that they sang. */
+  readonly shares: readonly number[];
+  /** The last one is the song just sung. It is not when the song does not count, or this player never sang. */
+  readonly endsWithThisSong: boolean;
+}
+
 export interface ScoreRow extends ScreenPlayer {
   readonly score: number;
   /** The most this player could have had until the end or the stop. */
@@ -113,6 +133,8 @@ export interface ScoreRow extends ScreenPlayer {
   readonly place: number;
   /** What this player sang on. */
   readonly difficulty: Difficulty;
+  /** `null`: the song is not recorded, or not yet. The message may come again with it, `atCoreSec` staying the same. */
+  readonly trend: ScoreTrend | null;
 }
 
 /** Before the state becomes `Score`. All players of the song, by number, on every display that was open. */
@@ -126,6 +148,8 @@ export interface ScoreMessage {
   /** Parts were jumped over: they count for nobody. */
   readonly skippedNotes: boolean;
   readonly speed: number;
+  /** At least half of the song was sung, or it was sung through: else it is in nobody's graph. */
+  readonly countsAsPlay: boolean;
 }
 
 /** When the sync test starts, its latency changes or it ends. */

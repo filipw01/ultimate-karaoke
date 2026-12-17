@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FLARES, burst, flareAt, flareShare, goldenSparkles, moveMeter, noteStars, ratingAt, scatter, shimmer, starShower, twinkle } from '../src/effects.ts';
 import type { ScoreMessage } from '../src/index.ts';
-import { countedScore, percentText, revealOrder, scoreSettledSec, scoreShare, showerSinceSec, trophyAlpha, winnerOf } from '../src/score.ts';
+import {
+  countedScore, isDip, percentText, revealOrder, scoreSettledSec, scoreShare, showerSinceSec, trendAlpha, trendHeights, trendOf, trophyAlpha, winnerOf,
+} from '../src/score.ts';
 
 const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => ({
-  type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1,
-  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, color: 'blue', score, possibleScore: 10_000, place, difficulty: 'Easy' })),
+  type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true,
+  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, color: 'blue', score, possibleScore: 10_000, place, difficulty: 'Easy', trend: null })),
 });
 
 describe('the score screen', () => {
@@ -41,6 +43,39 @@ describe('the score screen', () => {
     assert.deepEqual(score.rows.map(row => trophyAlpha(score, row, 2.3)), [0, 1, 0]);
     assert.deepEqual(score.rows.map(row => trophyAlpha(score, row, 3)), [1, 1, 1]);
     assert.equal(winnerOf(score)?.playerId, 1);
+  });
+  test('the graphs come with the last trophy, or right after the count', () => {
+    const at = (score: ScoreMessage) => [1.79, 2, 2.2, 2.7, 3.1].map(sec => Number(trendAlpha(score, sec).toFixed(2)));
+    assert.deepEqual(at(scoreOf([9100, 1], [7000, 2])), [0, 0, 0, 0.5, 1]);
+    assert.deepEqual(at(scoreOf([9100, 1])), [0, 0.5, 1, 1, 1]);
+    assert.deepEqual(at(scoreOf([0, 0])), [0, 0.5, 1, 1, 1]);
+    assert.ok(scoreSettledSec(scoreOf([0, 0])) > 2.2);
+  });
+  test('what stands under the bar', () => {
+    const under = (shares: number[], endsWithThisSong: boolean, countsAsPlay = true) => {
+      const score = { ...scoreOf([100, 1]), countsAsPlay };
+      const { graph, text } = trendOf(score, { ...score.rows[0]!, trend: { shares, endsWithThisSong } });
+      return [graph?.shares.length ?? 0, text];
+    };
+    assert.deepEqual(under([0.5, 0.6], true), [2, 'display.trend_title']);
+    assert.deepEqual(under([0.5], true), [0, 'display.trend_first'], 'one point is no graph');
+    assert.deepEqual(under([0.5], false, false), [1, 'display.trend_not_counted'], 'the earlier ones show');
+    assert.deepEqual(under([], false, false), [0, 'display.trend_not_counted']);
+    assert.deepEqual(under([0.5], false), [1, 'display.trend_title'], 'this player did not sing today');
+    assert.deepEqual(under([], false), [0, null], 'nor ever before');
+    const [row] = scoreOf([100, 1]).rows;
+    assert.deepEqual(trendOf(scoreOf([100, 1]), row!), { graph: null, text: null });
+  });
+  test('the graph is as high as the singer\'s own range, but a few per cent stay small', () => {
+    const heights = (...shares: number[]) => trendHeights(shares).map(h => Number(h.toFixed(2)));
+    assert.deepEqual(heights(0.2, 1, 0.6), [0, 1, 0.5]);
+    assert.deepEqual(heights(0.5, 0.56), [0.4, 0.6]);
+    assert.deepEqual(heights(0.5), [0.5]);
+  });
+  test('dips have their percentage below', () => {
+    const dips = (...shares: number[]) => shares.map((_, i) => isDip(shares, i));
+    assert.deepEqual(dips(0.5, 0.8, 0.3, 0.3, 0.9, 0.1), [true, false, false, false, false, true]);
+    assert.deepEqual(dips(0.5), [false]);
   });
   test('no winner without points', () => assert.equal(winnerOf(scoreOf([0, 0])), null));
 });

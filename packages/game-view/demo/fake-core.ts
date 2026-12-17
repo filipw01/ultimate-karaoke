@@ -1,7 +1,7 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
 import { isNote, parseUltrastar } from '@uk/chart';
 import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
-import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
+import type { DisplayMessage, GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
 
 const COLORS: readonly PlayerColor[] = ['blue', 'red', 'green', 'yellow'];
 const TICK_SEC = 1 / 20;
@@ -54,6 +54,10 @@ function longSong(text: string, scripts: boolean): NoteTrack[] {
 const points = (note: Note): number => (isScorable(note) ? (note.type.endsWith('olden') ? 2 : 1) : 0);
 const pointsOf = (notes: readonly Note[]): number => notes.reduce((sum, n) => sum + points(n) * n.lengthBeats, 0);
 
+/** Made up: player 1 has sung nine songs, the others fewer, player 4 none. */
+const pastShares = (playerId: number): number[] =>
+  [[0.62, 0.71, 0.58, 0.8, 0.77, 0.84, 0.69, 0.88, 0.91], [0.35, 0.52, 0.48], [0.74, 0.7, 0.73, 0.71, 0.76, 0.75], []][playerId - 1] ?? [];
+
 interface Singer { readonly lane: LaneInfo; readonly track: NoteTrack; readonly right: Set<number>; told: number; phrase: number }
 
 export interface FakeCore {
@@ -68,6 +72,8 @@ export interface FakeCore {
   dropSpeed(): void;
   setSpeed(speed: number): void;
   setVideo(on: boolean): void;
+  /** On every display, as the core does it. */
+  setCodeFullScreen(on: boolean): void;
   jumpTo(sec: number): void;
 }
 
@@ -90,6 +96,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   let count = 0;
   let dropAtSec = 0;
   let speedDrop = 0;
+  let display: DisplayMessage | null = null;
 
   const beatAt = (sec: number) => (sec - gapMs / 1000) / beatSec;
   const stage = () => send({ type: 'stage', state, countdown: count, speedDrop, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
@@ -142,13 +149,17 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
 
   const score = () => {
     const stopped = songSec < endSec - 0.1;
+    // The demo's songs are stopped after a few seconds: the core's rule is half of the song.
+    const countsAsPlay = songSec > 8;
     const rows = singers.map((s): Omit<ScoreRow, 'place'> => {
       const all = s.track.lines.flatMap(l => l.notes);
-      return { ...s.lane, score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore: Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all)) };
+      const possibleScore = Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all));
+      const shares = [...pastShares(s.lane.playerId), ...(countsAsPlay ? [possibleScore ? Math.min(1, scoreOf(s) / possibleScore) : 0] : [])];
+      return { ...s.lane, score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore, trend: { shares, endsWithThisSong: countsAsPlay } };
     });
     const place = (points: number) => (points > 0 ? 1 + rows.filter(r => r.score > points).length : 0);
     send({
-      type: 'score', atCoreSec: now, speed, skippedNotes: hasJumped, stoppedAtSec: stopped ? songSec : null,
+      type: 'score', atCoreSec: now, speed, skippedNotes: hasJumped, countsAsPlay, stoppedAtSec: stopped ? songSec : null,
       rows: rows.map(r => ({ ...r, place: place(r.score) > 3 ? 0 : place(r.score) })),
     });
   };
@@ -161,6 +172,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     }
     speedDrop = dropAtSec = 0;
     if (next === 'Score') score();
+    if (next === 'Countdown' && display?.codeFullScreen) send(display = { ...display, codeFullScreen: false });
     state = next;
     sinceSec = now;
     tickDue = now;
@@ -206,7 +218,8 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
       endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
       songSec = 0;
       const qr = Array.from({ length: 33 }, (_, y) => Array.from({ length: 33 }, (_, x) => x > 3 && y > 3 && x < 29 && y < 29 && (x * 7 + y * 13 + x * y) % 3 === 0));
-      send({ type: 'display', number: 1, windowHint: true, players: singers.map(s => s.lane), songbook: { qr, pin: '4711' } });
+      display = { type: 'display', number: 1, windowHint: true, players: singers.map(s => s.lane), songbook: { qr, url: 'http://192.168.178.42:8080', pin: '4711' }, codeFullScreen: false };
+      send(display);
       song();
       go('Idle');
     },
@@ -223,6 +236,9 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     setVideo(on) {
       hasVideo = on;
       stage();
+    },
+    setCodeFullScreen(on) {
+      if (display && display.codeFullScreen !== on) send(display = { ...display, codeFullScreen: on });
     },
     jumpTo(sec) {
       hasJumped = true;

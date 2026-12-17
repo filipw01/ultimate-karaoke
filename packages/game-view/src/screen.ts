@@ -33,7 +33,7 @@ export interface GameScreen {
 /** Before any message: the start view. */
 export const createScreen = (): GameScreen => ({
   settings: { noteBarStyle: 'Black', hideGridLines: false, reduceEffects: false },
-  display: { number: 1, players: [], songbook: null, windowHint: false },
+  display: { number: 1, players: [], songbook: null, codeFullScreen: false, windowHint: false },
   stage: { state: 'Idle', countdown: 0, speedDrop: 0, hasVideo: false },
   hiding: 'None', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
 });

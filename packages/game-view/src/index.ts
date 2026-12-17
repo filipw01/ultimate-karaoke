@@ -6,6 +6,6 @@ export { DEFAULT_THEME } from './theme.ts';
 export type { GameTheme } from './theme.ts';
 export { createPainter } from './painter.ts';
 export type { Painter } from './painter.ts';
-export { blurPicture, drawScreen, warmUp } from './draw.ts';
+export { blurPicture, codeClickAt, drawScreen, warmUp } from './draw.ts';
 export type { Surroundings } from './draw.ts';
 export type { Picture, Translate } from './draw-stages.ts';
