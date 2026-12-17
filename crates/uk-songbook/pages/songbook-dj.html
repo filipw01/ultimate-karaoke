@@ -213,9 +213,10 @@
 <div class="overlay visible" id="pinOverlay">
   <div class="card">
     <h2 data-t="songbook.party_pin">Party PIN</h2>
+    <p id="pinNone" data-t="dj.pin_required" hidden>Turn on the Songbook PIN in the desktop app to use DJ controls.</p>
     <p id="pinHelp" data-t="guest.pin_ask">Ask the DJ for the 4-digit PIN.</p>
     <input id="pinInput" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code">
-    <button class="primary" onclick="submitPin()" data-t="guest.pin_join">Join the party</button>
+    <button id="pinJoin" class="primary" onclick="submitPin()" data-t="guest.pin_join">Join the party</button>
     <div class="error" id="pinError"></div>
   </div>
 </div>
@@ -275,11 +276,18 @@
     var el = document.getElementById('toast'); el.textContent = message || ''; el.className = 'toast show' + (ok ? ' ok' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
+  // 401: the PIN is missing or wrong. 403: none is set in the app, so there is nothing to ask for.
+  function askPin(status) {
+    var none = status === 403;
+    document.getElementById('pinNone').hidden = !none;
+    ['pinHelp', 'pinInput', 'pinJoin'].forEach(function (id) { document.getElementById(id).hidden = none; });
+    document.getElementById('pinError').textContent = pin && !none ? t('guest.pin_wrong') : '';
+    document.getElementById('pinOverlay').classList.add('visible');
+  }
   async function verifyPin() {
     var r = await request('/api/dj/verify-pin');
     if (r.ok) { document.getElementById('pinOverlay').classList.remove('visible'); await refresh(); return true; }
-    document.getElementById('pinOverlay').classList.add('visible');
-    document.getElementById('pinError').textContent = r.status === 403 ? t('dj.pin_required') : (pin ? t('guest.pin_wrong') : '');
+    askPin(r.status);
     return false;
   }
   async function submitPin() {
@@ -291,8 +299,10 @@
     if (polling) return; polling = true;
     try {
       var r = await request('/api/dj/state?client=' + client);
-      if (r.status === 401) { sessionStorage.removeItem('sb_pin'); document.getElementById('pinOverlay').classList.add('visible'); document.getElementById('pinError').textContent = t('guest.pin_wrong'); return; }
+      if (r.status === 401) sessionStorage.removeItem('sb_pin');
+      if (r.status === 401 || r.status === 403) { askPin(r.status); return; }
       if (!r.ok) return;
+      document.getElementById('pinOverlay').classList.remove('visible');
       state = await r.json(); stateAt = Date.now(); renderState();
       showRating(state.rating || null);
       if (state.libraryVersion !== libraryVersion) await loadLibrary(state.libraryVersion);

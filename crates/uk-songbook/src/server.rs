@@ -88,7 +88,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rate", post(rate))
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
-        .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
+        .route("/api/dj/verify-pin", get(async |_: Dj| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
         .route("/api/dj/sessions", get(sessions))
@@ -111,18 +111,37 @@ fn script(code: &'static str) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], code)
 }
 
-/// Proof that the phone sent the party PIN, or that none is needed. The PIN is the DJ's too.
+/// Proof that the phone sent the party PIN, or that none is needed.
 struct Guest;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
     type Rejection = StatusCode;
 
     async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, StatusCode> {
-        let Some(pin) = door.songbook.pin() else { return Ok(Self) };
-        let params = Query::<Params>::try_from_uri(&parts.uri).map(|query| query.0).unwrap_or_default();
-        let given = params.pin.or_else(|| Some(parts.headers.get("X-Pin")?.to_str().ok()?.to_owned()));
-        if given.is_some_and(|given| given.trim() == pin) { Ok(Self) } else { Err(StatusCode::UNAUTHORIZED) }
+        match door.songbook.pin() {
+            Some(pin) if !has_sent(parts, &pin) => Err(StatusCode::UNAUTHORIZED),
+            _ => Ok(Self),
+        }
     }
+}
+
+/// Proof that the phone may command the app: it sent the party PIN. Without one nobody may (403, so that the page does not
+/// ask for a PIN that does not exist), as everybody on the Wi-Fi could.
+struct Dj;
+
+impl<B: SongbookBackend> FromRequestParts<Door<B>> for Dj {
+    type Rejection = StatusCode;
+
+    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, StatusCode> {
+        let pin = door.songbook.pin().ok_or(StatusCode::FORBIDDEN)?;
+        if has_sent(parts, &pin) { Ok(Self) } else { Err(StatusCode::UNAUTHORIZED) }
+    }
+}
+
+fn has_sent(parts: &Parts, pin: &str) -> bool {
+    let params = Query::<Params>::try_from_uri(&parts.uri).map(|query| query.0).unwrap_or_default();
+    let sent = params.pin.or_else(|| Some(parts.headers.get("X-Pin")?.to_str().ok()?.to_owned()));
+    sent.is_some_and(|sent| sent.trim() == pin)
 }
 
 /// A JSON body. Other sites cannot send one from a guest's browser.
@@ -341,7 +360,7 @@ struct DjAnswer {
     requests_open: bool,
 }
 
-async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Query(params): Query<Params>) -> impl IntoResponse {
+async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj, Query(params): Query<Params>) -> impl IntoResponse {
     let library_version = door.songbook.app.library_version();
     let client = params.client.filter(|client| is_client(client));
     let state = door.songbook.app.dj_state(client.as_deref()).await;
@@ -355,13 +374,13 @@ struct Sessions {
     sessions: Vec<PhoneSession>,
 }
 
-async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
+async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj) -> impl IntoResponse {
     ([NEVER_KEPT], Json(Sessions { sessions: door.songbook.app.sessions().await }))
 }
 
 async fn session_summary<B: SongbookBackend>(
     State(door): State<Door<B>>,
-    _: Guest,
+    _: Dj,
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse, StatusCode> {
     let id = id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
@@ -375,7 +394,7 @@ struct DjResult {
     message: Option<String>,
 }
 
-async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
+async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Dj, Sent(sent): Sent<DjAction>) -> Response {
     let done = match sent.requests_open() {
         Some(open) => open.map(|open| door.songbook.set_requests_open(open)).ok_or_else(not_understood),
         None => match DjCommand::try_from(sent) {

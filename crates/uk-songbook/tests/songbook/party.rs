@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tempfile::TempDir;
+use uk_http::reqwest::header::{HeaderMap, HeaderValue};
 use uk_http::reqwest::{self, RequestBuilder, Response, StatusCode};
 use uk_songbook::{PhoneTexts, Songbook};
 use uk_store::JsonSettingsStore;
@@ -71,6 +72,14 @@ impl Party {
 
     pub async fn started() -> Self {
         Self::new().start().await
+    }
+
+    /// With a PIN, on the phone of somebody who sent it: the DJ's.
+    pub async fn on_the_djs_phone() -> Self {
+        let party = Self::with(|document| document.pin_enabled = true).start().await;
+        let pin = HeaderMap::from_iter([("x-pin".parse().unwrap(), HeaderValue::from_static("1234"))]);
+        let http = uk_http::client().no_proxy().no_gzip().default_headers(pin).build().unwrap();
+        Self { http, ..party }
     }
 
     pub async fn start(self) -> Self {
