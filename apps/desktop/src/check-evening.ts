@@ -256,7 +256,9 @@ async function onStage() {
   await until("the song is in the session", () => sessions()?.open?.songs === 1);
   expect("it was not sung half way", numbers().plays[first.song.id] === undefined);
   await backToDj();
-  await until("which is also the start view", () => stage().state === "Loaded" || stage().state === "Idle");
+  expect("the song is still at its scores", stage().state === "Score");
+  press("s", "", true);
+  await until("Ctrl+S: the start view", () => stage().state === "Loaded" || stage().state === "Idle");
 
   // To its end: that one counts
   await find("Party song 35");
