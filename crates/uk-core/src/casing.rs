@@ -42,7 +42,8 @@ pub(crate) fn lower_str(text: &str) -> String {
     text.chars().map(lower).collect()
 }
 
-pub(crate) fn eq_ignore_case(a: &str, b: &str) -> bool {
+/// Equal but for upper and lower case, also of letters like "É".
+pub fn eq_ignore_case(a: &str, b: &str) -> bool {
     if a.is_ascii() && b.is_ascii() {
         return a.eq_ignore_ascii_case(b);
     }

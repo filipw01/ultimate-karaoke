@@ -174,7 +174,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | C# | Here | State |
 |---|---|---|
 | `AppPaths.cs` | `uk-store/app_paths.rs` | ✔ The folder is `UltimateKaraoke` |
-| `Library/FileSystemExistence.cs` (with `SongNotesLoader`) | `uk-store/chart_file.rs` | ✔ |
+| `Library/FileSystemExistence.cs` (with `SongNotesLoader`) | `uk-store/chart_file.rs` | ✔ Different on purpose: a file whose name differs from the chart's only in case is found on Linux too. DJ finds it on Windows and macOS only; 16 of the owner's charts name their sound so |
 | `Library/LocalFolderScanner.cs` | `uk-store/folder_scanner.rs` | ✔ and a watcher, which DJ does not have |
 | `Library/SqliteSongRepository.cs`, `SqliteLoadFailureStore.cs`, `SqliteSingingHistoryStore.cs`, `SqliteSongRatingStore.cs` | `uk-store/database.rs`, `song_repository.rs`, `load_failure_store.rs`, `singing_history_store.rs`, `rating_store.rs` | ✔ |
 | `Settings/JsonSettingsStore.cs`, `SettingsBackup.cs` | `uk-store/settings_store.rs`, `settings_backup.rs` | ✔ |

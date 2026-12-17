@@ -19,3 +19,5 @@ pub mod timing;
 pub mod updates;
 pub mod window_placement;
 pub mod yt_dlp_version;
+
+pub use casing::eq_ignore_case;

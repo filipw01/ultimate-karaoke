@@ -22,7 +22,8 @@ pub struct Database {
 // 4: vocals_path, from #VOCALS → rescan.
 // 5: tags, from #TAGS → rescan. The last version of Ultrastar DJ.
 // 6: creator_session, from the song folder's .ultrastar-creator file → rescan.
-const SCHEMA_VERSION: i64 = 6;
+// 7: the same columns, but files under their names on disk, also where the chart writes them in another case → rescan.
+const SCHEMA_VERSION: i64 = 7;
 
 const ADDED_BY_VERSION: [(i64, &str); 5] = [
     (2, "ALTER TABLE songs ADD COLUMN is_duet INTEGER NOT NULL DEFAULT 0;"),

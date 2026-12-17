@@ -8,9 +8,12 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use uk_core::songs::SongSource;
+use uk_core::songs::ultrastar_parser::parse_song;
+use uk_core::songs::{Song, SongSource, validate};
 use uk_store::documents::{Document, SourcesDocument};
-use uk_store::{JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteSongRepository, SqliteUsdbCatalog};
+use uk_store::{
+    DiskFiles, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteSongRepository, SqliteUsdbCatalog, read_chart,
+};
 
 use crate::{open, temp_dir};
 
@@ -55,4 +58,19 @@ fn second_start_reads_the_library_without_a_scan() {
     assert_eq!(first, library.songs());
     let sessions = first.iter().filter(|song| song.creator_session.is_some()).count();
     println!("Songs with a Creator session: {sessions}");
+    own_sound(&first);
+}
+
+/// How many songs play with the sound file their chart names, and which of them only because the case does not count.
+fn own_sound(songs: &[Song]) {
+    let checked: Vec<_> = songs.iter().map(|song| (song, validate(song, &DiskFiles))).collect();
+    let playing = checked.iter().filter(|(_, check)| check.is_valid() && check.song.audio_path.is_some()).count();
+    println!("Songs with a sound file of their own: {playing} of {}", songs.len());
+    for (song, check) in &checked {
+        let chart = song.txt_path.as_deref().unwrap();
+        let named = parse_song(chart, &song.source_id, &read_chart(Path::new(chart)).unwrap()).unwrap();
+        if named.audio_path != song.audio_path {
+            println!("In another case: valid {}, {:?}", check.is_valid(), check.song.audio_path);
+        }
+    }
 }

@@ -1,7 +1,8 @@
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
+use uk_core::eq_ignore_case;
 use uk_core::songs::ultrastar_parser::{parse_header, parse_notes, parse_song};
 use uk_core::songs::{FileExistence, Song, chart_text};
 
@@ -13,13 +14,46 @@ pub fn read_chart(path: &Path) -> io::Result<String> {
     Ok(chart_text::decode(&std::fs::read(path)?))
 }
 
-/// The library row of a chart: its headers and the Creator session of its folder, without what the library does not store
-/// ([`with_notes`]). `None`: not a song (other text files lie in song folders too).
+/// The library row of a chart: its headers, its files under their names on disk and the Creator session of its folder,
+/// without what the library does not store ([`with_notes`]). `None`: not a song (other text files lie in song folders too).
 pub fn parse_chart(source_id: &str, path: &Path) -> io::Result<Option<Song>> {
     let text = read_chart(path)?;
     let song = parse_song(&path.to_string_lossy(), source_id, &text);
     let creator_session = path.parent().and_then(creator_session_of);
-    Ok(song.map(|song| Song { creator_session, voice1: None, voice2: None, comment: None, ..song }))
+    let mut song = song.map(|song| Song { creator_session, voice1: None, voice2: None, comment: None, ..song });
+    for file in song.iter_mut().flat_map(files_of) {
+        if let Some(there) = in_another_case(Path::new(file.as_str()), path) {
+            *file = there.to_string_lossy().into_owned();
+        }
+    }
+
+    Ok(song)
+}
+
+/// A file the chart names is not there, under any name that could be meant.
+pub(crate) fn misses_a_file(song: &Song) -> bool {
+    files_of(&mut song.clone()).any(|file| !Path::new(file.as_str()).is_file())
+}
+
+fn files_of(song: &mut Song) -> impl Iterator<Item = &mut String> {
+    let sound = [&mut song.audio_path, &mut song.vocals_path, &mut song.instrumental_path];
+    let pictures = [&mut song.video_path, &mut song.cover_path, &mut song.background_path];
+    sound.into_iter().chain(pictures).flatten()
+}
+
+/// Windows and macOS find "Song.MP3" for a chart that says "Song.mp3"; Linux does not. The one file beside the chart whose
+/// name differs only in case, if the file itself is not there. With two of them nobody knows which is meant: `None`.
+fn in_another_case(file: &Path, chart: &Path) -> Option<PathBuf> {
+    let folder = chart.parent().filter(|folder| file.parent() == Some(folder))?;
+    let name = file.file_name()?.to_str()?;
+    if file.is_file() {
+        return None;
+    }
+
+    let entries = std::fs::read_dir(folder).ok()?.flatten();
+    let same = entries.filter(|entry| entry.file_name().to_str().is_some_and(|other| eq_ignore_case(other, name)));
+    let mut files = same.map(|entry| entry.path()).filter(|path| path.is_file());
+    files.next().filter(|_| files.next().is_none())
 }
 
 fn creator_session_of(folder: &Path) -> Option<String> {

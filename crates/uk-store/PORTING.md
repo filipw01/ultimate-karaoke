@@ -52,6 +52,7 @@ data folder, when there is one), and the unit tests in
 | What | C# | Here | Why |
 |---|---|---|---|
 | Schema | Version 5 | 6: `songs.creator_session`, the id in the song folder's `.ultrastar-creator` file. The tables of history and ratings are made when missing, as in DJ | Opening a song for editing |
+| A file whose name differs from the chart's only in case (`Song.MP3`, `Song.mp3`) | Found on Windows and macOS, missing on Linux | Found everywhere, if it is the only one beside the chart; with two, none. The path in the library has the name on disk; the chart is not touched. Schema 7 (no new column) has older libraries scanned once | 16 of the owner's charts. The engine does the same when it opens a song |
 | Connections | A pool | One, shared by the three stores (`Database`) | The same file, less to configure |
 | A damaged `library.db` | The app does not start | Put aside as `library.db.damaged`, a new one begun | All of it can be built again |
 | Scanning a folder that is not there | No songs, so a rescan empties the source | `ScanError::FolderMissing`; the songs stay | An unplugged drive is not an empty one |
@@ -87,7 +88,8 @@ Some settings begin differently here; `DjImport::changed` names them, and the lo
 
 One thread per `Library` and one watcher (`notify`) per source that is on and there.
 
-- A watcher tells only about charts, `.ultrastar-creator` files and folders. Hidden files and folders do not count: the
+- A watcher tells only about charts, `.ultrastar-creator` files, folders and new files: a chart beside a new file is read
+  again if it misses one. Hidden files and folders do not count: the
   engine builds an export in a hidden folder and renames it.
 - Events are collected until 300 ms pass without one, at most 2 s. Then each path is compared with the disk: what is
   there is read, what is not there is removed with everything below it. The events themselves are not trusted, so their

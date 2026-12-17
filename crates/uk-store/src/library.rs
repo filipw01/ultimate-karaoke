@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use uk_core::localization::text;
 use uk_core::songs::{Song, SongRepository, SongSource, StoreError, UsdbCatalog, UsdbCatalogEntry, source_availability};
 
-use crate::chart_file::parse_chart;
+use crate::chart_file::{misses_a_file, parse_chart};
 use crate::documents::{Document, SourcesDocument};
 use crate::folder_scanner::{ScanError, ScanProgress, is_text_file, scan_folder};
 use crate::folder_watcher::{Burst, BurstTiming, FolderNews, FolderWatcher};
@@ -425,7 +425,9 @@ impl Shared {
     fn changes_at(&self, source_id: &str, paths: &BTreeSet<PathBuf>) -> Result<ChartChanges, StoreError> {
         let mut known = HashMap::new();
         let mut found = HashMap::new();
-        for path in paths {
+        let (files, charts): (Vec<&PathBuf>, Vec<&PathBuf>) = paths.iter().partition(|p| !is_text_file(p) && p.is_file());
+        let waiting = self.charts_waiting_beside(source_id, &files);
+        for path in charts.into_iter().chain(&waiting) {
             let now = match charts_at(source_id, path, &self.stopping) {
                 Ok(songs) => songs,
                 Err(e) => {
@@ -442,6 +444,21 @@ impl Shared {
         removed.sort();
         updated.sort_by(|a, b| a.id.cmp(&b.id));
         Ok(ChartChanges { updated, removed })
+    }
+
+    /// The charts that miss a file, in the folders of these new files: one of them may be it, in another case.
+    fn charts_waiting_beside(&self, source_id: &str, files: &[&PathBuf]) -> Vec<PathBuf> {
+        let folders: HashSet<&Path> = files.iter().filter_map(|file| file.parent()).collect();
+        if folders.is_empty() {
+            return Vec::new();
+        }
+
+        let beside = |song: &&Song| {
+            let chart = song.txt_path.as_deref().map(Path::new);
+            song.source_id == source_id && chart.and_then(Path::parent).is_some_and(|folder| folders.contains(folder))
+        };
+        let songs: Vec<Song> = self.state().local.iter().filter(beside).cloned().collect();
+        songs.into_iter().filter(misses_a_file).filter_map(|song| song.txt_path).map(PathBuf::from).collect()
     }
 
     // --- Availability ---

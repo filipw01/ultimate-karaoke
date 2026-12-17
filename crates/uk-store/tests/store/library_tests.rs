@@ -99,6 +99,10 @@ impl Running {
         titles(&self.library.songs()).into_iter().map(str::to_owned).collect()
     }
 
+    fn sound_of_abba(&self) -> PathBuf {
+        self.library.songs()[0].audio_path.as_deref().unwrap().into()
+    }
+
     fn saw(&self, event: impl Fn(&LibraryEvent) -> bool) -> bool {
         self.events.lock().unwrap().iter().any(event)
     }
@@ -169,6 +173,24 @@ fn upgraded_library_is_rescanned() {
     upgraded.wait("the rescan", |r| r.library.songs()[0].creator_session.as_deref() == Some("0123456789ab"));
 }
 
+/// Version 7 has no new column, but the paths in an older library are those the charts name.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_library_from_before_names_in_another_case_finds_the_files() {
+    let world = World::new();
+    write(world.path("Abba/A.MP3"), "x");
+    drop(world.start_with_two_songs());
+    let database = rusqlite::Connection::open(world.dir.path().join("library.db")).unwrap();
+    database
+        .execute_batch("UPDATE songs SET audio_path = replace(audio_path, 'A.MP3', 'a.mp3'); PRAGMA user_version = 6;")
+        .unwrap();
+    drop(database);
+
+    let upgraded = world.start();
+
+    upgraded.wait("the rescan", |r| r.sound_of_abba() == world.path("Abba/A.MP3"));
+}
+
 #[test]
 fn folder_missing_at_start_keeps_its_songs_greyed() {
     let world = World::new();
@@ -219,6 +241,22 @@ fn save_with_many_events_is_one_update() {
     running.wait_for_titles(&["Waterloo", "Parklife"]);
     a_while();
     assert_eq!(1, running.chart_changes().len());
+}
+
+/// A song folder that is copied slowly: the chart is read before its sound is there.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_in_another_case_that_comes_later_is_found() {
+    let world = World::new();
+    let running = world.start_with_two_songs();
+    assert_eq!(world.path("Abba/a.mp3"), running.sound_of_abba());
+
+    write(world.path("Abba/A.mp3"), "x");
+    running.wait("the sound", |r| r.sound_of_abba() == world.path("Abba/A.mp3"));
+
+    fs::rename(world.path("Abba/A.mp3"), world.path("Abba/a.MP3")).unwrap();
+    running.wait("its new name", |r| r.sound_of_abba() == world.path("Abba/a.MP3"));
+    assert!(running.chart_changes().iter().all(|c| c.removed.is_empty() && titles(&c.updated) == ["Waterloo"]));
 }
 
 #[test]

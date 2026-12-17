@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use notify::event::{CreateKind, ModifyKind, RemoveKind};
+use notify::event::{ModifyKind, RemoveKind};
 use notify::{Config, Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::chart_file::CREATOR_SESSION_FILE;
@@ -28,7 +28,7 @@ impl Default for BurstTiming {
 /// What an event in a song folder means for the library.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FolderNews {
-    /// Look at these charts and folders again.
+    /// Look at these charts and folders again. Other files are new: a chart beside them may have waited for one.
     Touched(BTreeSet<PathBuf>),
     /// The system lost events: look at everything again.
     Everything,
@@ -71,7 +71,7 @@ fn news_of(event: &Event, root: &Path) -> Option<FolderNews> {
     (!touched.is_empty()).then_some(FolderNews::Touched(touched))
 }
 
-/// The chart or folder the library has to look at because of an event at `path`.
+/// The chart, folder or new file the library has to look at because of an event at `path`.
 fn to_look_at(path: &Path, kind: &EventKind, root: &Path) -> Option<PathBuf> {
     let inside = path.strip_prefix(root).ok()?;
     let name = inside.file_name()?;
@@ -88,17 +88,14 @@ fn to_look_at(path: &Path, kind: &EventKind, root: &Path) -> Option<PathBuf> {
         return None;
     }
 
-    let may_be_a_folder = match kind {
+    let matters = match kind {
         _ if is_text_file(path) => true,
-        EventKind::Create(CreateKind::Folder) | EventKind::Remove(RemoveKind::Folder) => true,
-        EventKind::Create(_) => path.is_dir(),
         EventKind::Remove(RemoveKind::File) => false,
-        EventKind::Remove(_) => true,
         // A folder moved away does not exist any more, so it cannot be told from a file.
-        EventKind::Modify(ModifyKind::Name(_)) => path.is_dir() || !path.exists(),
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_)) => true,
         _ => false,
     };
-    may_be_a_folder.then(|| path.to_owned())
+    matters.then(|| path.to_owned())
 }
 
 /// Everything that happened in the song folders since the library last acted on it.
@@ -139,7 +136,7 @@ impl Burst {
 
 #[cfg(test)]
 mod tests {
-    use notify::event::{DataChange, Flag, RenameMode};
+    use notify::event::{CreateKind, DataChange, Flag, RenameMode};
 
     use super::*;
 
@@ -166,8 +163,13 @@ mod tests {
         assert_eq!(touched(&["/songs/a/a.TXT"]), news(WRITTEN, &["/songs/a/a.TXT"]));
         assert_eq!(None, news(WRITTEN, &["/songs/a/a.mp3"]));
         assert_eq!(None, news(WRITTEN, &["/songs/a"]));
-        assert_eq!(None, news(EventKind::Create(CreateKind::File), &["/songs/a/a.mp3"]));
         assert_eq!(None, news(WRITTEN, &["/elsewhere/a.txt"]));
+    }
+
+    #[test]
+    fn new_files_count() {
+        assert_eq!(touched(&["/songs/a/a.mp3"]), news(EventKind::Create(CreateKind::File), &["/songs/a/a.mp3"]));
+        assert_eq!(touched(&["/songs/a/b.mp3", "/songs/a/a.mp3"]), news(RENAMED, &["/songs/a/b.mp3", "/songs/a/a.mp3"]));
     }
 
     #[test]
