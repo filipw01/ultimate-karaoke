@@ -49,7 +49,7 @@ test('every row says what the whole editor has; what is ticked names tests that 
     const named = inBackticks(state);
     if (state.startsWith('✔') && !/model|view/.test(kind)) assert.ok(named.length || state.includes('demo'), `${feature}: a test of the editor`);
     for (const name of named) {
-      const [, file, title = ''] = /^editor\/(\w+): (.+)$/.exec(name) ?? [];
+      const [, file, title = ''] = /^editor\/([\w.]+): (.+)$/.exec(name) ?? [];
       assert.ok(read(`../../editor/test/${file}.test.ts`).replaceAll('\\\'', '\'').includes(`${title}'`), `${feature}: ${name}`);
     }
   }
