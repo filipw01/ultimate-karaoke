@@ -1,7 +1,8 @@
-.app {
+.ground {
   display: grid;
   grid-template: var(--top-bar-height) minmax(0, 1fr) / var(--sidebar-width) minmax(0, 1fr) var(--right-panel-width);
   height: 100vh;
+  background: var(--background);
 }
 
 .sidebar {

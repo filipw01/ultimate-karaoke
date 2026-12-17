@@ -8,14 +8,17 @@ mod commands;
 mod creator;
 mod desktop;
 mod details;
+mod displays;
 mod engine;
 mod library_view;
 mod loading;
 mod log_file;
 mod mirrors;
+mod on_news;
 mod party;
 mod placement;
 mod requests;
+mod sound;
 mod stage;
 mod system;
 mod texts;
@@ -104,6 +107,18 @@ fn specta_builder() -> Builder<tauri::Wry> {
             creator::old_creator_folder,
             creator::upload_song,
             creator::upload_mix,
+            sound::core_now_ms,
+            displays::displays,
+            displays::set_single_screen_mode,
+            displays::open_display,
+            displays::close_display,
+            displays::set_display_fullscreen,
+            displays::assign_player,
+            displays::back_to_dj,
+            displays::watch_game,
+            displays::stop_watching_game,
+            displays::set_video_hole,
+            displays::video_stats,
             check::check_report,
             check::check_picture,
             check::check_finish,
@@ -119,6 +134,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             party::PartyChanged,
             loading::FailuresChanged,
             usdb::UsdbChanged,
+            displays::DisplaysChanged,
             system::QuitAsked,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
@@ -140,6 +156,8 @@ fn option(name: &str) -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // SAFETY: there is no other thread yet.
+    unsafe { uk_audio::port_audio::use_short_pipewire_cycle() };
     if std::env::args().any(|word| word == "--export-bindings") {
         return export_bindings();
     }
@@ -188,7 +206,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 let id = percent_decoded(request.uri().path().trim_start_matches('/'));
-                responder.respond(details::serve_picture(app.state::<Desktop>().song(&id)));
+                responder.respond(match id.as_str() {
+                    "stage/background" => displays::serve_background(&app),
+                    id => details::serve_picture(app.state::<Desktop>().song(id)),
+                });
             });
         })
         .setup(move |app| {
@@ -200,13 +221,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(tauri::generate_context!())?
         .run(|app, event| match event {
-            RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
+            RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } if label == "main" => {
                 remember_window(app);
                 if system::wait_for_the_page(app) {
                     api.prevent_close();
+                } else {
+                    displays::close_all(app);
                 }
             }
-            RunEvent::Exit => commands::stop_everything(app),
+            RunEvent::Exit => {
+                displays::let_go(app);
+                sound::stop(app);
+                commands::stop_everything(app);
+            }
             _ => {}
         });
     Ok(())
@@ -226,17 +253,21 @@ fn open(
     let usdb = desktop.usdb.clone();
     app.manage(desktop);
     usdb.start(app);
+    sound::start(app, !quiet || std::env::args().any(|word| word == "--check-sound"));
 
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Ultimate Karaoke")
         .inner_size(placement::SIZE.0, placement::SIZE.1)
         .min_inner_size(placement::MIN_SIZE.0, placement::MIN_SIZE.1)
         .visible(false)
+        // The page is see-through where a song's video is
+        .transparent(true)
         // A check does not take the keyboard from whoever works here.
         .focused(!quiet)
         .build()?;
     placement::restore(&window, placement.as_ref())?;
     window.show()?;
+    displays::start(app, &window);
 
     let app = app.clone();
     thread::spawn(move || {

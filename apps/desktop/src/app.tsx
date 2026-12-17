@@ -4,6 +4,7 @@ import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator
 import { ProcessingPanel } from "./creator/panel";
 import { leaveForDj } from "./creator/editor";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
+import { GameLayer } from "./displays/game-layer";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
@@ -39,59 +40,61 @@ export function App() {
   });
   return (
     <div class="app">
-      <nav class="sidebar">
-        <button type="button" title={tip(`${t("shortcuts.game_player")} (G) – ${t("app.not_yet")}`)} disabled>
-          <Icon name="playCircle" />
-        </button>
-        <For each={SIDEBAR}>
-          {(item, index) => (
-            <button
-              type="button"
-              aria-label={t(item.label)}
-              aria-expanded={item.panel && panel() === item.panel ? "true" : "false"}
-              disabled={!item.panel}
-              title={tip(`${t(item.label)} (${index() + 1})${item.panel ? "" : ` – ${t("app.not_yet")}`}`)}
-              onClick={() => item.panel && togglePanel(item.panel)}
-            >
-              <Icon name={item.icon} />
+      <div class="ground">
+        <nav class="sidebar">
+          <button type="button" title={tip(`${t("shortcuts.game_player")} (G) – ${t("app.not_yet")}`)} disabled>
+            <Icon name="playCircle" />
+          </button>
+          <For each={SIDEBAR}>
+            {(item, index) => (
+              <button
+                type="button"
+                aria-label={t(item.label)}
+                aria-expanded={item.panel && panel() === item.panel ? "true" : "false"}
+                disabled={!item.panel}
+                title={tip(`${t(item.label)} (${index() + 1})${item.panel ? "" : ` – ${t("app.not_yet")}`}`)}
+                onClick={() => item.panel && togglePanel(item.panel)}
+              >
+                <Icon name={item.icon} />
+              </button>
+            )}
+          </For>
+        </nav>
+
+        <header class="top-bar">
+          <LibraryBar />
+        </header>
+        <div class="mode-bar">
+          <div class="segments">
+            <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => void leaveForDj()}>
+              {t("mode.dj")}
             </button>
-          )}
-        </For>
-      </nav>
-
-      <header class="top-bar">
-        <LibraryBar />
-      </header>
-      <div class="mode-bar">
-        <div class="segments">
-          <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => void leaveForDj()}>
-            {t("mode.dj")}
-          </button>
-          <button type="button" aria-pressed={mode() === "creator" ? "true" : "false"} onClick={() => setMode("creator")}>
-            {t("mode.creator")}
-          </button>
+            <button type="button" aria-pressed={mode() === "creator" ? "true" : "false"} onClick={() => setMode("creator")}>
+              {t("mode.creator")}
+            </button>
+          </div>
         </div>
+
+        <main class="main">
+          <Show when={mode() === "creator" && !coversTable()}>
+            <CreatorBar />
+          </Show>
+          {/* The table stays, and keeps its place, while something else is open */}
+          <div class="under-bar" style={{ display: coversTable() ? "none" : "" }}>
+            <Library />
+          </div>
+          <Show when={coversTable()}>
+            <CreatorPage />
+          </Show>
+        </main>
+
+        <aside class="right-panel">
+          <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
+            <p class="small muted">{t("preview.preview_player")}: {t("app.not_yet")}</p>
+            <PartyPanel />
+          </Show>
+        </aside>
       </div>
-
-      <main class="main">
-        <Show when={mode() === "creator" && !coversTable()}>
-          <CreatorBar />
-        </Show>
-        {/* The table stays, and keeps its place, while something else is open */}
-        <div class="under-bar" style={{ display: coversTable() ? "none" : "" }}>
-          <Library />
-        </div>
-        <Show when={coversTable()}>
-          <CreatorPage />
-        </Show>
-      </main>
-
-      <aside class="right-panel">
-        <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
-          <p class="small muted">{t("preview.preview_player")}: {t("app.not_yet")}</p>
-          <PartyPanel />
-        </Show>
-      </aside>
 
       <Creator />
       <WhoSings />
@@ -114,6 +117,7 @@ export function App() {
         <Shortcuts />
       </Show>
       <Toasts />
+      <GameLayer />
     </div>
   );
 }

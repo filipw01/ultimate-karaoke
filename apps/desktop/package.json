@@ -13,7 +13,9 @@
     "@solidjs/web": "2.0.5",
     "@tauri-apps/api": "2.13.0",
     "@uk/editor": "file:../../packages/editor",
+    "@uk/dj-panels": "file:../../packages/dj-panels",
     "@uk/engine-client": "file:../../packages/engine-client",
+    "@uk/game-view": "file:../../packages/game-view",
     "solid-js": "2.0.5"
   },
   "devDependencies": {

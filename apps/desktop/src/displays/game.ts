@@ -1,0 +1,121 @@
+/** The game on a canvas, as the core tells it. For a display's page and for the DJ's window in single-screen mode. */
+import { Channel, convertFileSrc } from "@tauri-apps/api/core";
+import {
+  type GameMessage, type Picture, type Surroundings, blurPicture, codeClickAt, createPainter, createScreen, drawScreen, isMoving,
+  receive, warmUp,
+} from "@uk/game-view";
+import { commands } from "../bindings";
+import { compareClocks, nowCoreSec } from "./clock";
+
+/** With `@uk/game-view`'s messages come the pictures of the song: what there is, and where. */
+interface PicturesMessage {
+  readonly type: "pictures";
+  readonly songId: string | null;
+  readonly hasCover: boolean;
+  readonly hasBackground: boolean;
+  readonly youtubeId: string | null;
+}
+
+export interface Game {
+  /** What a click there does to the songbook's code. */
+  clickAt(x: number, y: number): "open" | "close" | null;
+  isCodeOpen(): boolean;
+  /** Draws again: the texts are others. */
+  changed(): void;
+  stop(): void;
+  /** For a check. */
+  readonly frames: { at: number; cost: number }[];
+}
+
+const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null, background: null };
+/** Of the frames drawn last. */
+const REMEMBERED = 1200;
+
+export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game {
+  const painter = createPainter(canvas.getContext("2d")!);
+  const screen = createScreen();
+  const frames: Game["frames"] = [];
+  let pictures = NONE;
+  let newest: PicturesMessage | undefined;
+  let waits = 0;
+  let isStopped = false;
+
+  const around = (): Surroundings => ({
+    width: canvas.clientWidth, height: canvas.clientHeight, scale: devicePixelRatio,
+    t, appName: "Ultimate Karaoke", pictures, showPlayhead: false,
+  });
+
+  function draw() {
+    waits = 0;
+    if (isStopped) return;
+    const at = performance.now();
+    drawScreen(painter, screen, around(), nowCoreSec());
+    frames.push({ at, cost: performance.now() - at });
+    if (frames.length > REMEMBERED) frames.shift();
+    if (isMoving(screen, nowCoreSec())) changed();
+  }
+  const changed = () => {
+    waits ||= requestAnimationFrame(draw);
+  };
+
+  async function load(message: PicturesMessage) {
+    newest = message;
+    pictures = NONE;
+    changed();
+    const { songId, youtubeId } = message;
+    const cover = message.hasCover && songId ? convertFileSrc(songId, "picture")
+      : youtubeId ? `https://i.ytimg.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg` : null;
+    // The address is the same for every song
+    const background = message.hasBackground ? `${convertFileSrc("stage/background", "picture")}?${encodeURIComponent(songId ?? "")}` : null;
+    const [first, second] = await Promise.all([cover, background].map(loaded));
+    if (newest !== message) return;
+    pictures = { logo: null, cover: first ?? null, blurred: first ? blurPicture(painter, first) : null, background: second ?? null };
+    changed();
+  }
+
+  const channel = new Channel<unknown>();
+  channel.onmessage = (message) => {
+    const told = message as GameMessage | PicturesMessage;
+    if (told.type === "pictures") return void load(told);
+    receive(screen, told);
+    // Everything the first second of singing needs, while there is time
+    if (told.type === "stage" && told.state === "Preview") warmUp(painter, screen, around());
+    changed();
+  };
+
+  const resized = new ResizeObserver(() => {
+    canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+    canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+    changed();
+  });
+  resized.observe(canvas);
+  // Nothing may be measured with another font
+  void Promise.all([compareClocks(), ...[400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`))])
+    .then(() => {
+      if (!isStopped) void commands.watchGame(channel);
+    });
+
+  return {
+    frames,
+    changed,
+    clickAt: (x, y) => codeClickAt(screen, canvas.clientWidth, canvas.clientHeight, x, y),
+    isCodeOpen: () => screen.display.codeFullScreen ?? false,
+    stop() {
+      isStopped = true;
+      cancelAnimationFrame(waits);
+      resized.disconnect();
+    },
+  };
+}
+
+async function loaded(address: string | null): Promise<Picture | null> {
+  if (!address) return null;
+  const image = new Image();
+  image.src = address;
+  try {
+    await image.decode();
+    return { image, width: image.naturalWidth, height: image.naturalHeight };
+  } catch {
+    return null;
+  }
+}

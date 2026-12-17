@@ -1,0 +1,54 @@
+/* Where the page is open for a song's video, which lies below the whole page. `holes.ts` cuts everything under the Game
+   Player card; here the boxes themselves are open, with their round corners: the shadow paints all around them. */
+
+.right-panel:has(.ukd-video),
+.ukd-player:has(.ukd-video) {
+  --around-video: var(--surface-container-low);
+
+  background: none;
+  /* The shadow ends here */
+  overflow: hidden auto;
+  isolation: isolate;
+}
+
+.ukd-player:has(.ukd-video) {
+  --around-video: var(--surface-container);
+
+  overflow: hidden;
+}
+
+.ukd-picture:has(.ukd-video) {
+  /* Below what stands beside it */
+  z-index: -1;
+  box-shadow: 0 0 0 200vmax var(--around-video);
+}
+
+html[data-sees-no-video] .ukd-video {
+  background: #000;
+}
+
+/* The game fills this window: nothing else of it is there. */
+.game-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.game-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.game-layer.hides-pointer {
+  cursor: none;
+}
+
+.app:has(> .game-layer) > :not(.game-layer, .toasts) {
+  visibility: hidden;
+}
+
+/* A microphone that broke off has to be told there, too */
+.app:has(> .game-layer) > .toasts {
+  z-index: 101;
+}

@@ -7,7 +7,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--background);
+  /* Holes for the videos are cut into what lies over it (src/displays/holes.css), so nothing here */
+  background: transparent;
   color: var(--on-surface);
   font: 400 var(--text-base) / 1.35 var(--font-sans);
   cursor: default;

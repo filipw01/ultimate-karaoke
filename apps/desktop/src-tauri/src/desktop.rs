@@ -56,12 +56,13 @@ pub struct LibraryChanged;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
 pub enum NoticeKind {
+    Info,
     Success,
     Warning,
 }
 
 /// Something to tell the DJ, in the interface's language.
-#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 pub struct Notice {
     pub kind: NoticeKind,
     pub title: String,
