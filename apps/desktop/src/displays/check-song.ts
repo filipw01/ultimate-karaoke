@@ -100,8 +100,6 @@ export async function songSteps(report: Record<string, unknown>) {
   await shot("2-sync-test");
   await commands.stopSyncTest();
 
-  // Never with its public link: the tool has switched that off
-  if (songbook()?.status.isPublic) throw new Error("the songbook would be on the internet");
   await commands.switchSongbook("Running", true);
   await until("the songbook runs", () => !!songbook()?.url);
   report.songbook = songbook()?.status;

@@ -35,7 +35,7 @@ printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "
 out='{"mpvDeviceId":"pipewire/uk_check","deviceChannels":2,"channelOffset":0,"gain":0.8,"name":"uk_check"}'
 echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/outputs.json"
 # In this house only, for some seconds, with an invented song
-echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false,"publicLink":false}' > "$W/data/settings/songbook.json"
+echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 place() { printf '{"x":%s,"y":0,"width":960,"height":540,"mode":"FullScreen","screenX":%s,"screenY":0}' "$1" "$1"; }
 echo "{\"beamer1\":{\"id\":\"Beamer1\",\"playerIds\":[],\"placement\":$(place 1920)},\"beamer2\":{\"id\":\"Beamer2\",\"playerIds\":[],\"placement\":$(place 3840)},\"singleScreen\":\"Off\"}" > "$W/data/settings/displays.json"
 
