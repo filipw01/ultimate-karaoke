@@ -20,6 +20,8 @@ const collide = (a: Mic | null, b: Mic): boolean => !!a && a.deviceId === b.devi
 export class FakeDesk implements AudioOutputHost, AudioInputHost {
   readonly calls: string[] = [];
   devices: readonly string[] = DEVICES;
+  /** What another program does with a device. */
+  notes: Readonly<Record<string, { readonly text: string; readonly blocked: boolean }>> = {};
   speakers: readonly OutputOption[] = SPEAKERS;
   /** The next command is refused with this. */
   refuses: string | null = null;
@@ -39,7 +41,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
   constructor(wait: (ms: number) => Promise<void> = ms => new Promise(done => setTimeout(done, ms))) {
     this.#wait = wait;
     const player = (id: number, mic: Mic | null): PlayerView => ({
-      id, name: `Player ${id}`, color: COLORS[id - 1]!, active: true, mic, micOptions: [], inputGainDb: [-2, 4.5, 0, -6][id - 1]!, gateDb: -50, mixGain: 0.8, mixMuted: false,
+      id, name: `Player ${id}`, color: COLORS[id - 1]!, active: true, mic, micNote: null, micBlocked: false, micOptions: [], inputGainDb: [-2, 4.5, 0, -6][id - 1]!, gateDb: -50, mixGain: 0.8, mixMuted: false,
       micDelayMs: id === 1 ? 212 : 160, calibrated: id === 1, open: false, difficulty: id === 3 ? 'Easy' : 'Medium',
     });
     this.#view = {
@@ -106,6 +108,11 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
     this.devices = devices;
     this.speakers = speakers;
     this.#tested = this.#tested.filter(id => this.devices.includes(this.#player(id).mic?.deviceId ?? ''));
+    this.#tell({});
+  }
+
+  setNotes(notes: FakeDesk['notes']): void {
+    this.notes = notes;
     this.#tell({});
   }
 
@@ -229,7 +236,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
   }
 
   #options(): MicOption[] {
-    return this.devices.flatMap(deviceId => (['Left', 'Right', 'Mono'] as const).map(side => ({ mic: { deviceId, side }, label: `${deviceId} — ${SIDES[side]}`, usedBy: null })));
+    return this.devices.flatMap(deviceId => (['Left', 'Right', 'Mono'] as const).map(side => ({ mic: { deviceId, side }, label: `${deviceId} — ${SIDES[side]}`, usedBy: null, note: this.notes[deviceId]?.text ?? null })));
   }
 
   #tell(change: { input?: Partial<AudioView['input']>; output?: Partial<AudioView['output']>; djMic?: Partial<DjMicView> }): void {
@@ -237,7 +244,7 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
     const all = this.#options();
     const players = change.input?.players ?? input.players;
     const withChosen = (options: MicOption[], mic: Mic | null): MicOption[] => (mic && !options.some(option => same(option.mic, mic))
-      ? [...options, { mic, label: `${mic.deviceId} — ${mic.side} (not connected)`, usedBy: null }] : options);
+      ? [...options, { mic, label: `${mic.deviceId} — ${mic.side} (not connected)`, usedBy: null, note: null }] : options);
     const dj = { ...djMic, ...change.djMic };
     const inSong = change.input?.inSong ?? input.inSong;
     this.#view = {
@@ -246,6 +253,8 @@ export class FakeDesk implements AudioOutputHost, AudioInputHost {
         ...input, ...change.input,
         players: players.map(player => ({
           ...player,
+          micNote: this.notes[player.mic?.deviceId ?? '']?.text ?? null,
+          micBlocked: !!this.notes[player.mic?.deviceId ?? '']?.blocked,
           open: !!player.mic && this.#tested.includes(player.id),
           micOptions: withChosen(all.map(option => ({ ...option, usedBy: players.find(other => other.id !== player.id && collide(other.mic, option.mic))?.name ?? null })), player.mic),
         })),

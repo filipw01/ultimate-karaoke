@@ -34,6 +34,10 @@ export interface PlayerView {
   /** How exactly their pitch must match: their own, or that of all. */
   readonly difficulty: Difficulty;
   readonly mic: Mic | null;
+  /** Why it is not simply there, in the DJ's language: shared with other programs, in use by one, cannot be opened. null: nothing to say. */
+  readonly micNote: string | null;
+  /** What `micNote` says keeps it from being heard: a warning. Else it is only information. */
+  readonly micBlocked: boolean;
   /** "No microphone" is not in it. A chosen one that is unplugged is. */
   readonly micOptions: readonly MicOption[];
   readonly inputGainDb: number;
@@ -59,6 +63,8 @@ export interface MicOption {
   readonly label: string;
   /** The player who has it: it cannot be chosen. */
   readonly usedBy: string | null;
+  /** As a player's `micNote`. It can still be chosen. */
+  readonly note: string | null;
 }
 
 export interface CalibrationView {

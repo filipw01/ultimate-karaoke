@@ -117,6 +117,19 @@ describe('in a browser', { skip }, () => {
     });
   });
 
+  test('why a microphone is not simply there: on the card and in the list, red only when it is not heard', async () => {
+    await page.js(`test.show('input')`);
+    const notes = () => page.js<string[]>(`[...document.querySelectorAll('#app .ukd-mic > p[role=status]')].map(p => p.className + ': ' + p.textContent)`);
+    assert.deepEqual(await notes(), []);
+    await page.js(`test.desk.setNotes({ 'USB Mic': { text: 'Shared', blocked: false }, 'USB Mic (2)': { text: 'In use by zoom', blocked: true } })`);
+    assert.deepEqual((await notes()).sort(), ['small muted: Shared', 'small muted: Shared', 'small ukd-missing: In use by zoom']);
+    await page.click('#app .ukd-mic .dropdown button');
+    const taken = await page.js<string[]>(`[...document.querySelectorAll('#app .list .ukd-choice-note')].map(note => note.textContent)`);
+    assert.deepEqual(taken, [...Array(3).fill('Shared'), ...Array(3).fill('In use by zoom')]);
+    await page.js(`test.desk.setNotes({}); test.calls()`);
+    assert.deepEqual(await notes(), []);
+  });
+
   describe('the song\'s fader on the Game Player card', () => {
     const KNOB = '#app .ukd-mix-row .knob';
     const NONE = 'inset(0px calc(100% + 1px) 0px 0px)';

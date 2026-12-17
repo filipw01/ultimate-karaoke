@@ -101,6 +101,10 @@
   color: var(--error);
 }
 
+.ukd-choice-note {
+  display: block;
+}
+
 .ukd-fold {
   display: flex;
   align-items: center;

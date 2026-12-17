@@ -134,6 +134,8 @@ export function StartStop(props: {
 export interface Choice {
   readonly value: string;
   readonly label: string;
+  /** Below it in the list, smaller. */
+  readonly note?: string | null;
   readonly disabled?: boolean;
 }
 
@@ -179,7 +181,10 @@ export function Dropdown(props: { name: string; options: readonly Choice[]; valu
                   if (value !== props.value) props.change(value);
                 }}
               >
-                {option().label}
+                <span>
+                  {option().label}
+                  <Show when={option().note}>{note => <small class="ukd-choice-note muted">{note()}</small>}</Show>
+                </span>
               </button>
             )}
           </For>

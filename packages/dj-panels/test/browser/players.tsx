@@ -1,4 +1,4 @@
-/** The bar over the game, or the Game Player card, with a stage whose time only goes on when the test says so. */
+/** The bar over the game, the Game Player card or the Audio Input panel, with a stage whose time only goes on when the test says so. */
 import { render } from '@solidjs/web';
 import { createSignal } from 'solid-js';
 import { DUET, FakeStage, SONG } from '../../demo/fake-stage.ts';
@@ -6,6 +6,7 @@ import { FakeDesk } from '../../demo/fakes.ts';
 import { fill } from '../../demo/texts.ts';
 import type { GamePlayerHost } from '../../src/player-host.ts';
 import type { Page, TextKey } from '../../src/texts.ts';
+import { AudioInput } from '../../src/ui/audio-input.tsx';
 import { GameBar } from '../../src/ui/game-bar.tsx';
 import { GamePlayer } from '../../src/ui/game-player.tsx';
 
@@ -50,13 +51,15 @@ const card = () => (
   />
 );
 
+const input = () => <AudioInput page={page} view={audio()} host={desk} />;
+
 let takeAway = () => {};
 globalThis.test = {
   stage, desk, SONG, DUET,
   get listening() { return listening; },
-  show(what: 'bar' | 'card' | null) {
+  show(what: 'bar' | 'card' | 'input' | null) {
     takeAway();
-    takeAway = what ? render(what === 'bar' ? bar : card, document.getElementById('app')!) : () => {};
+    takeAway = what ? render({ bar, card, input }[what], document.getElementById('app')!) : () => {};
   },
   /** Time goes by, a little at a time as in the app. */
   pass(seconds: number) {

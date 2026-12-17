@@ -127,6 +127,9 @@ function Demo() {
         <select onChange={event => setLanguage(event.currentTarget.value)}><For each={codes}>{code => <option selected={code === language()}>{code}</option>}</For></select>
         {act('Light or dark', () => { document.documentElement.dataset['theme'] = document.documentElement.dataset['theme'] === 'light' ? 'dark' : 'light'; })}
         {act('Pull or plug a microphone', () => desk.plug(desk.devices.length > 1 ? desk.devices.slice(1) : ['USB Mic', 'USB Mic (2)']))}
+        {act('Microphones shared and taken', () => desk.setNotes(Object.keys(desk.notes).length ? {} : {
+          'USB Mic': { text: 'Shared with other programs through PipeWire', blocked: false }, 'USB Mic (2)': { text: 'In use by zoom', blocked: true },
+        }))}
         {act('Pull the speakers', () => desk.plug(desk.devices, desk.speakers.slice(1)))}
         {act('Song begins or ends', () => { const runs = !desk.view.input.inSong; desk.setInSong(runs); screens.setInSong(runs); })}
         {act('Pull or plug the projector', () => screens.plug(screens.view.screenCount > 1 ? 1 : 2))}

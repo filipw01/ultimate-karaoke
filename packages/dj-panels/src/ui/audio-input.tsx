@@ -101,7 +101,8 @@ function PlayerCard(props: {
   const choices = (): Choice[] => [
     { value: '', label: t('audio_input.no_mic') },
     ...props.player.micOptions.map(option => ({
-      value: micKey(option.mic), label: option.usedBy ? t('audio_input.used_by', option.label, option.usedBy) : option.label, disabled: option.usedBy !== null,
+      value: micKey(option.mic), label: option.usedBy ? t('audio_input.used_by', option.label, option.usedBy) : option.label, note: option.note,
+      disabled: option.usedBy !== null,
     })),
   ];
   return (
@@ -122,6 +123,7 @@ function PlayerCard(props: {
           onClick={() => props.toggleTest()}
         />
       </div>
+      <Show when={props.player.micNote}>{text => <p class={['small', props.player.micBlocked ? 'ukd-missing' : 'muted']} role="status">{text()}</p>}</Show>
       <MicFaders
         name={props.player.name} inputGainDb={props.player.inputGainDb} gateDb={props.player.gateDb} mix={props.player.mixGain} mixTip={t('audio_input.mix_knob')}
         setInputGain={db => props.host.setInputGain(id(), db)} setGate={db => props.host.setGate(id(), db)} setMix={gain => props.host.setMixGain(id(), gain)}
@@ -232,8 +234,9 @@ function DjCard(props: { mic: DjMicView; host: AudioInputHost; shows: (show: Sho
     if (!on) heard(null);
   });
   const choices = (): Choice[] => [
-    { value: '', label: t('audio_input.no_mic') }, ...props.mic.micOptions.map((option: MicOption) => ({ value: micKey(option.mic), label: option.label })),
+    { value: '', label: t('audio_input.no_mic') }, ...props.mic.micOptions.map((option: MicOption) => ({ value: micKey(option.mic), label: option.label, note: option.note })),
   ];
+  const chosenNote = () => props.mic.micOptions.find(option => micKey(option.mic) === micKey(props.mic.mic))?.note;
   return (
     <section class="card ukd-mic" aria-label={t('dj_mic.title')}>
       <div class="ukd-head">
@@ -247,6 +250,7 @@ function DjCard(props: { mic: DjMicView; host: AudioInputHost; shows: (show: Sho
           disabled={!props.mic.on && !props.mic.connecting && !props.mic.canTurnOn} onClick={() => run(() => props.host.toggleDjMic(true))}
         />
       </div>
+      <Show when={chosenNote()}>{text => <p class="muted small" role="status">{text()}</p>}</Show>
       <MicFaders
         name={t('dj_mic.title')} inputGainDb={props.mic.inputGainDb} gateDb={props.mic.gateDb} mix={props.mic.volume} mixTip={t('dj_mic.volume_tip')}
         setInputGain={db => props.host.setDjMicGain(db)} setGate={db => props.host.setDjMicGate(db)} setMix={volume => props.host.setDjMicVolume(volume)}
