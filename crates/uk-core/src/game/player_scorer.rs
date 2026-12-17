@@ -217,6 +217,13 @@ impl PlayerScorer {
         sung + LINE_BONUS_POINTS * perfect_lines as i32
     }
 
+    /// The song was moved back: what was sung from `beat` on does not count any more.
+    pub fn forget_from(&mut self, beat: i32) {
+        self.correct_at_beat.retain(|&b, _| b < beat);
+        self.joker = false;
+        self.score = self.compute_score();
+    }
+
     pub fn reset(&mut self) {
         self.correct_at_beat.clear();
         self.joker = false;

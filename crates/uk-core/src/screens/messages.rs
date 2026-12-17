@@ -1,0 +1,222 @@
+//! The contract with the view: `packages/game-view/src/messages.ts` has the same types. Change both together.
+//!
+//! Two times: **core time** (`…_core_sec`) is the app's own steady clock; **song time** is in seconds of the song, 0 = its
+//! audio starts.
+
+use serde::ser::SerializeSeq;
+use serde::{Deserialize, Serialize, Serializer};
+
+use super::qr_modules;
+use crate::game::PlaybackMode;
+use crate::playback::PlaybackState;
+use crate::players::PlayerConfig;
+use crate::songs::NoteTrack;
+use crate::timing::SongTimeline;
+
+/// What a display is told. JSON with the message's name as `type`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum GameMessage {
+    Settings(ScreenSettings),
+    Display(DisplayMessage),
+    Song(SongMessage),
+    Mode(ModeMessage),
+    Stage(StageMessage),
+    Tick(TickMessage),
+    Phrase(PhraseMessage),
+    Score(ScoreMessage),
+    SyncTest(SyncTestMessage),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenPlayer {
+    pub player_id: i32,
+    pub name: String,
+    /// One of [`PlayerConfig::COLORS`].
+    pub color: String,
+}
+
+impl ScreenPlayer {
+    pub fn new(player: &PlayerConfig) -> Self {
+        Self { player_id: player.id, name: player.name(), color: player.color.clone() }
+    }
+
+    /// Everyone put on a display who has a microphone, by number.
+    pub fn on_display(players: &[PlayerConfig], player_ids: &[i32]) -> Vec<Self> {
+        players.iter().filter(|p| p.mic.is_some() && player_ids.contains(&p.id)).map(Self::new).collect()
+    }
+}
+
+/// The look of the note bars.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoteBarStyle {
+    White,
+    #[default]
+    Black,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenSettings {
+    pub note_bar_style: NoteBarStyle,
+    pub hide_grid_lines: bool,
+    /// For slow computers: no glows, stars, sparkles or shimmer.
+    pub reduce_effects: bool,
+}
+
+/// The songbook's address for the guests' phones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SongbookCode {
+    /// [`qr_modules`].
+    pub qr: Vec<Vec<bool>>,
+    /// What guests must type, if anything.
+    pub pin: Option<String>,
+}
+
+impl SongbookCode {
+    pub fn new(guest_url: &str, pin: Option<String>) -> Option<Self> {
+        Some(Self { qr: qr_modules(guest_url)?, pin })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayMessage {
+    pub number: i32,
+    /// For the start view and "get ready".
+    pub players: Vec<ScreenPlayer>,
+    /// `None`: the songbook is off.
+    pub songbook: Option<SongbookCode>,
+    /// "Double-click or F: fullscreen" on the start view.
+    pub window_hint: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SongMessage {
+    pub title: String,
+    pub artist: String,
+    pub bpm: f64,
+    pub gap_ms: f64,
+    pub timeline: Option<SongTimeline>,
+    /// The song's voices. For a single singer of a duet there is one more: both merged.
+    pub voices: Vec<NoteTrack>,
+    /// Who sings on this display, top to bottom. Empty: lyrics without notes.
+    pub lanes: Vec<Lane>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lane {
+    #[serde(flatten)]
+    pub player: ScreenPlayer,
+    /// Index into the message's `voices`.
+    pub voice: usize,
+    pub mic_delay_ms: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModeMessage {
+    pub mode: PlaybackMode,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageMessage {
+    pub state: PlaybackState,
+    /// 3, 2, 1 during the countdown, else 0.
+    pub countdown: i32,
+    /// A frame of the video is on the screen. Until then the picture is drawn.
+    pub has_video: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TickMessage {
+    /// When the two positions were read.
+    pub at_core_sec: f64,
+    /// What the audience hears now ([`latency_model::display_sec`](crate::timing::latency_model::display_sec)).
+    pub display_sec: f64,
+    /// The player's clock, for elapsed and remaining.
+    pub clock_sec: f64,
+    pub speed: f64,
+    pub running: bool,
+    /// Per lane.
+    pub scores: Vec<i32>,
+    /// Per lane: 0 at the gate, 1 at full ([`mic_activity::level`](crate::players::mic_activity::level)).
+    pub levels: Vec<f64>,
+    /// What changed since the last tick; all beats so far in the first one after `song`.
+    #[serde(serialize_with = "four_numbers_each")]
+    pub beats: Vec<SungBeat>,
+}
+
+/// A beat somebody sang. In JSON four numbers: lane, beat, 1 right or 0 wrong, row pitch.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SungBeat {
+    pub lane: usize,
+    pub beat: i32,
+    pub correct: bool,
+    /// [`PitchTick::row_pitch`](crate::game::PitchTick::row_pitch).
+    pub row_pitch: f64,
+}
+
+fn four_numbers_each<S: Serializer>(beats: &[SungBeat], serializer: S) -> Result<S::Ok, S::Error> {
+    let mut numbers = serializer.serialize_seq(Some(beats.len() * 4))?;
+    for sung in beats {
+        numbers.serialize_element(&sung.lane)?;
+        numbers.serialize_element(&sung.beat)?;
+        numbers.serialize_element(&i32::from(sung.correct))?;
+        numbers.serialize_element(&sung.row_pitch)?;
+    }
+
+    numbers.end()
+}
+
+/// A phrase that was good enough for a word, or full.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhraseMessage {
+    pub lane: usize,
+    /// Song time, as the tick's `display_sec`.
+    pub at_sec: f64,
+    /// [`phrase_rating::rate`](crate::game::phrase_rating::rate).
+    pub rating: i32,
+    /// Every beat right: the stars burst.
+    pub full: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoreMessage {
+    /// When the bars start to grow.
+    pub at_core_sec: f64,
+    /// All players of the song, by number.
+    pub rows: Vec<ScoreRow>,
+    /// How long it was sung, if it was stopped early.
+    pub stopped_at_sec: Option<f64>,
+    pub speed: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoreRow {
+    #[serde(flatten)]
+    pub player: ScreenPlayer,
+    pub score: i32,
+    /// The most this player could have had until the end or the stop.
+    pub possible_score: i32,
+    /// [`podium::places`](crate::game::podium::places).
+    pub place: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncTestMessage {
+    pub running: bool,
+    /// `None`: no click yet.
+    pub first_click_core_sec: Option<f64>,
+    pub latency_ms: f64,
+}

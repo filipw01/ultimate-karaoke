@@ -32,6 +32,9 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Timing/LatencyModel.cs`, `OutputKind.cs` | `timing/latency_model.rs` |
 | `Timing/BeatMath.cs`, `SongTimeline.cs` | `timing/beat_math.rs`, `song_timeline.rs` |
 | `Updates/ReleaseNotes.cs` | `updates.rs` |
+| App: the game half of `Services/PlaybackService.cs` (countdown, tick loop, speed round, timeline), `ViewModels/BeamerViewModel.cs`, `Game/GameScene.cs`'s `Apply` | `screens/game_screens.rs`, `round.rs` |
+| App: `Controls/QrCode.cs` (the matrix) | `screens/qr_code.rs` |
+| – | `screens/messages.rs`: the contract with `packages/game-view` |
 | – | `songs/chart_text.rs`: the text of a chart file, as the engine reads it |
 | – | `Song::creator_session`: the engine's session that made the song, filled by `uk-store` |
 | – | `casing.rs`: .NET's `OrdinalIgnoreCase`, `ToUpperInvariant` and character classes |
@@ -74,7 +77,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 10 |  | 10 |  |
 | `Songs/SongMarksTests.cs` | `songs/song_marks_tests.rs` | 11 |  | 11 |  |
 | `Songs/SongPictureTests.cs` | `songs/song_picture_tests.rs` | 6 |  | 6 |  |
-| `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 18 | 7 | 18 |  |
+| `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 18 | 7 | 18 | 3 |
 | `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 6 | 19 | 6 | 2 |
 | `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
 | `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
@@ -84,9 +87,9 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **42 files** | | **296** | **226** | **296** | **10** |
+| **42 files** | | **296** | **226** | **296** | **13** |
 
-Further tests without a C# original: `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
+Further tests without a C# original: `screens/` (DJ has no tests for its app layer), `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
 entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and
 `localization/text.rs`.
 
@@ -115,6 +118,11 @@ by two review agents that had not written the port; what they found is fixed or 
 - **The parser takes text**, which `chart_text::decode` makes of a file's bytes. C#'s `File.ReadAllText` knows UTF-8 and
   byte order marks only; `decode` follows the engine's `decode_chart` and also reads Windows-1252, UTF-16 without a mark
   and CR line ends.
+- **`SongOrder`** is new: it keeps the library's order between queries, so a key press filters and does not sort. Its
+  answers are those of `SongQuery::apply`.
+- **`GameScreens`** is what DJ's `PlaybackService` and the two `BeamerViewModel`s did together, as one object without clock
+  or thread. The core counts the 3-2-1, not each display. Every judged beat is kept until the next tick for the view, so
+  none is lost. New is `jump` (DJ cannot seek in a song). What an app does with it is in the next section.
 - **No events.** `Playlist` has a `revision()` instead of `Changed`.
 - **`Option` and `Result` for -1, null and exceptions**: the playlist's active index, unknown players in `GameSession`,
   a song without notes (`NoNotes`).
@@ -132,7 +140,30 @@ by two review agents that had not written the port; what they found is fixed or 
   DJ also writes `isEmpty` into each song mark; it is ignored when read and not written.
   Enum names must be spelled exactly (C# ignores case), times are written with 3, 6 or 9 decimals.
 
+## The singers' screens in the app
+
+One `GameScreens` behind a lock. After every call send what `take_messages` gives, in its order.
+
+| When | Call |
+|---|---|
+| A display window's view is ready (also after a reload) | `open_display` with `ScreenPlayer::on_display` |
+| It closes | `stop` if a song runs (as DJ), then `close_display` |
+| Players, microphones, names, assignments | `set_players` for each display, `set_singers` with `duet_voices::singers` and `latency_model::mic_delay` |
+| Song loading starts / is ready | `unload`, then `load`, and set the player to speed 1 |
+| Home, Get ready, Play from `Score` | Rewind the media first, then `home`, `get_ready`, `play` |
+| Every 16 ms during countdown and song | `advance` with the clock and, per player, the pitch and `mic_activity::level` |
+| → `StartSong` | `set_singers` again (delays are fresh), start microphones and media, then `start` |
+| → `SetSpeed(x)`, or `Some(x)` from `set_speed` / `set_mode` | Set the player's speed |
+| → `StopSong`, the player's end of file, or Stop | `stop`, then stop media and microphones |
+| First video frame, video gone | `set_has_video` |
+| The songbook starts, stops, gets another address or PIN | `set_songbook` with `SongbookCode::new(guest_url, pin)` |
+| Settings | `set_settings(app_document.screen_settings())` |
+
 ## Kept although odd
+
+- After a speed round the score screen says the speed of its last moment ("Sung at 1.98×").
+- A pass judges only the beat of that moment. If the app does not get to run for longer than a beat, the beats between are
+  not judged.
 
 - `song_validator` wants a space after the note type; the parser also reads a tab there. A chart with only tabs is
   therefore "without notes" for the validator.

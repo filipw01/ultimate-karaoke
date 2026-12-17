@@ -1,0 +1,189 @@
+use std::collections::BTreeMap;
+
+use super::{ScoreMessage, ScoreRow, ScreenPlayer, SungBeat};
+use crate::game::{Difficulty, GamePlayer, GameSession, NoNotes, phrase_rating, podium};
+use crate::songs::Song;
+use crate::timing::SongTimeline;
+
+/// Songs play to `#END` or the end of the media; this only applies when neither is known.
+const TAIL_WITHOUT_KNOWN_END_SEC: f64 = 4.0;
+
+/// Someone who sings the song.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoundSinger {
+    pub player: ScreenPlayer,
+    /// [`Singer::voice`](crate::game::Singer::voice).
+    pub voice: i32,
+    /// [`latency_model::mic_delay`](crate::timing::latency_model::mic_delay).
+    pub mic_delay_ms: f64,
+}
+
+/// What a player's microphone hears now.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MicReading {
+    pub player_id: i32,
+    /// Smoothed MIDI note, -1 = silence.
+    pub midi_note: f64,
+    /// [`mic_activity::level`](crate::players::mic_activity::level).
+    pub level: f64,
+}
+
+/// A phrase of `singer` (index) that deserves a word or stars.
+pub(super) struct Rated {
+    pub singer: usize,
+    pub rating: i32,
+    pub full: bool,
+}
+
+/// One song sung once: the scores, and what each singer has sung so far.
+#[derive(Debug)]
+pub(super) struct Round {
+    pub session: GameSession,
+    pub singers: Vec<RoundSinger>,
+    pub timeline: SongTimeline,
+    /// The end was reached: nothing is judged any more.
+    pub over: bool,
+    sung: Vec<Sung>,
+}
+
+/// What one singer has sung. Last tick per beat wins.
+#[derive(Debug, Default)]
+struct Sung {
+    beats: BTreeMap<i32, (bool, f64)>,
+    /// Beats in `beats` the displays do not know yet.
+    untold: Vec<i32>,
+    level: f64,
+    next_to_rate: usize,
+    /// False until the first pass: phrases before the start position (a later `#START`) are skipped, not rated.
+    started: bool,
+}
+
+impl Round {
+    pub fn new(
+        song: &Song,
+        singers: Vec<RoundSinger>,
+        difficulty: Difficulty,
+        media_length_sec: Option<f64>,
+    ) -> Result<Self, NoNotes> {
+        let players: Vec<GamePlayer> = singers
+            .iter()
+            .map(|s| GamePlayer { player_id: s.player.player_id, track_index: s.voice, mic_delay_ms: s.mic_delay_ms })
+            .collect();
+        let session = GameSession::new(song.clone(), &players, difficulty)?;
+        let timeline = SongTimeline::new(song, session.last_beat(), TAIL_WITHOUT_KNOWN_END_SEC, media_length_sec);
+        let sung = singers.iter().map(|_| Sung::default()).collect();
+        Ok(Self { session, singers, timeline, over: false, sung })
+    }
+
+    /// Judges what is sung at `position_sec` and rates every phrase a singer's beat has passed.
+    pub fn sing(&mut self, position_sec: f64, mics: &[MicReading]) -> Vec<Rated> {
+        let mic = |player_id| mics.iter().find(|m| m.player_id == player_id);
+        let ticks = self.session.tick(position_sec, |id| mic(id).map_or(-1.0, |m| m.midi_note));
+        let mut rated = Vec::new();
+        for (singer, (tick, sung)) in ticks.iter().zip(&mut self.sung).enumerate() {
+            sung.level = mic(tick.player_id).map_or(0.0, |m| m.level);
+            if tick.beat >= 0 {
+                sung.sing(tick.beat, tick.correct, tick.row_pitch);
+            }
+
+            rated.extend(sung.rate(&self.session, tick.player_id, position_sec).map(|(rating, full)| Rated {
+                singer,
+                rating,
+                full,
+            }));
+        }
+
+        rated
+    }
+
+    /// The song goes on from `position_sec`: what was sung from there on does not count any more.
+    pub fn jump(&mut self, position_sec: f64) {
+        self.session.forget_from(position_sec);
+        self.over = false;
+        for (singer, sung) in self.singers.iter().zip(&mut self.sung) {
+            let from_beat = self.session.sung_beat_at(position_sec, singer.player.player_id).map_or(0.0, f64::floor);
+            sung.beats.retain(|&beat, _| f64::from(beat) < from_beat);
+            sung.untold.clear();
+            (sung.next_to_rate, sung.started) = (0, false);
+        }
+    }
+
+    pub fn score_of(&self, singer: usize) -> i32 {
+        self.session.scorer(self.singers[singer].player.player_id).map_or(0, |s| s.score())
+    }
+
+    pub fn level_of(&self, singer: usize) -> f64 {
+        self.sung[singer].level
+    }
+
+    /// The beats of `singer` as lane `lane`: only the untold ones, or all.
+    pub fn beats_of(&self, singer: usize, lane: usize, all: bool) -> Vec<SungBeat> {
+        let sung = &self.sung[singer];
+        let as_message = |(&beat, &(correct, row_pitch)): (&i32, &(bool, f64))| SungBeat { lane, beat, correct, row_pitch };
+        if all {
+            sung.beats.iter().map(as_message).collect()
+        } else {
+            sung.untold.iter().filter_map(|beat| sung.beats.get_key_value(beat)).map(as_message).collect()
+        }
+    }
+
+    pub fn all_told(&mut self) {
+        self.sung.iter_mut().for_each(|s| s.untold.clear());
+    }
+
+    /// The result when the song stops now.
+    pub fn score(&self, at_core_sec: f64, position_sec: f64, clock_sec: f64) -> ScoreMessage {
+        let standings = self.session.standings();
+        let possible = |player_id| self.session.possible_score_at(position_sec, player_id).unwrap_or(0);
+        // Stopped early: each score is a share of what was possible until then, not of the whole song.
+        let finished = standings.iter().all(|s| possible(s.player_id) >= s.max_score);
+
+        let mut singers: Vec<(usize, &RoundSinger)> = self.singers.iter().enumerate().collect();
+        singers.sort_by_key(|(_, s)| s.player.player_id);
+        let scores: Vec<i32> = singers.iter().map(|&(i, _)| self.score_of(i)).collect();
+        let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((_, singer), place), &score)| ScoreRow {
+            player: singer.player.clone(),
+            score,
+            possible_score: possible(singer.player.player_id),
+            place,
+        });
+        ScoreMessage {
+            at_core_sec,
+            rows: rows.collect(),
+            stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),
+            speed: self.session.speed,
+        }
+    }
+}
+
+impl Sung {
+    fn sing(&mut self, beat: i32, correct: bool, row_pitch: f64) {
+        let before = self.beats.insert(beat, (correct, row_pitch));
+        if before != Some((correct, row_pitch)) && !self.untold.contains(&beat) {
+            self.untold.push(beat);
+        }
+    }
+
+    /// The rating of the last phrase that ended, if it gets a word. Rated once the mic has delivered the phrase's last
+    /// beat (USDX's `OnSentenceEnd`).
+    fn rate(&mut self, session: &GameSession, player_id: i32, position_sec: f64) -> Option<(i32, bool)> {
+        let scorer = session.scorer(player_id)?;
+        let sung_beat = session.sung_beat_at(position_sec, player_id)?;
+        let mut praised = None;
+        while let Some(line) = scorer.track().lines.get(self.next_to_rate).filter(|l| f64::from(l.end_beat()) <= sung_beat) {
+            self.next_to_rate += 1;
+            if !self.started {
+                continue;
+            }
+
+            let rating = phrase_rating::rate(scorer.line_perfection(line));
+            let full = scorer.is_line_perfect(line);
+            if phrase_rating::popup_text(rating).is_some() || full {
+                praised = Some((rating, full));
+            }
+        }
+
+        self.started = true;
+        praised
+    }
+}

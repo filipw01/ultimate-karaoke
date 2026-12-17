@@ -34,6 +34,12 @@ mod queue {
     mod playlist_tests;
     mod saved_party_tests;
 }
+/// Not from C#: the app layer's part of the singers' screens.
+mod screens {
+    mod game_screens_tests;
+    mod messages_tests;
+    mod qr_code_tests;
+}
 mod songbook {
     mod guest_requests_tests;
     mod songbook_address_tests;

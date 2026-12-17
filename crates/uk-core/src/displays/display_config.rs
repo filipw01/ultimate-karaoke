@@ -3,10 +3,20 @@ use serde::{Deserialize, Serialize};
 use super::WindowPlacement;
 
 /// Identifies one of the two singer screens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum DisplayId {
     Beamer1,
     Beamer2,
+}
+
+impl DisplayId {
+    /// "Display 1", "Display 2".
+    pub fn number(self) -> i32 {
+        match self {
+            Self::Beamer1 => 1,
+            Self::Beamer2 => 2,
+        }
+    }
 }
 
 /// Persisted configuration of one singer screen. The open/closed state is runtime-only and lives in the display service.

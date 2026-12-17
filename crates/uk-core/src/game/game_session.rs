@@ -101,6 +101,14 @@ impl GameSession {
             .collect()
     }
 
+    /// The song was moved to `position_sec`: forgets what each player sang from there on.
+    pub fn forget_from(&mut self, position_sec: f64) {
+        let beat = self.beat_at(position_sec);
+        for (player, scorer) in &mut self.players {
+            scorer.forget_from((beat - mic_delay_beats(player, self.song.bpm, self.speed)).floor() as i32);
+        }
+    }
+
     /// The beat a player's mic is singing at `position_sec`: the song beat minus that player's mic delay (USDX's
     /// `MidBeatD`, per player). The scorer evaluates it and the beamer's sung fill grows up to it, so the fill edge
     /// always matches the score.

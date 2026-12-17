@@ -11,6 +11,7 @@ pub mod localization;
 pub mod playback;
 pub mod players;
 pub mod queue;
+pub mod screens;
 pub mod settings;
 pub mod songbook;
 pub mod songs;
