@@ -5,19 +5,6 @@ HEAVY_SH="$(dirname "${BASH_SOURCE[0]}")/../tools/heavy.sh"
 HEAVY_SH="$(realpath "$HEAVY_SH")"
 readonly HEAVY_SH NOT_IN_SANDBOX=69 NO_ROOM=75
 
-# A step would wait for the lock that its own parent holds, forever.
-refuse_to_be_wrapped() {
-  local pid=$PPID command
-  while [ "${pid:-0}" -gt 1 ]; do
-    command=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2> /dev/null)
-    if [[ "$command" =~ ^[^\ ]*bash\ [^\ ]*heavy\.sh\  || "$command" =~ ^[^\ ]*flock\ .*heavy\.lock\  ]]; then
-      echo "$(basename "$0") takes the heavy lock itself, step by step. Start it without tools/heavy.sh."
-      exit 2
-    fi
-    pid=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status" 2> /dev/null)
-  done
-}
-
 # heavy <limit> <command>…: the last line tells the most memory it had, the file cache included.
 heavy() {
   local limit=$1

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Is HEAD whole? Exports the last commit into local/head/tree and builds and tests all of it there, so that nobody's
-# uncommitted work helps or disturbs. Nothing is copied back. Each step goes through tools/heavy.sh by itself: do NOT start
-# the script under it, and start it outside a command sandbox. With names of steps only those run: crates packages app-page
+# uncommitted work helps or disturbs. Nothing is copied back. Each step goes through tools/heavy.sh by itself, so the
+# script needs none around it. Start it outside a command sandbox. With names of steps only those run: crates packages app-page
 # app engine creator-page. Exit code 75: there was no room for a step, so it says nothing about HEAD; try later.
 #
 #   crates/check-head.sh            # everything; local/head/logs/<step>.log has the details
@@ -10,7 +10,6 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 root="$PWD"
 . crates/heavy-step.sh
-refuse_to_be_wrapped
 head="$root/local/head"
 tree="$head/tree"
 mkdir -p "$tree" "$head/logs"

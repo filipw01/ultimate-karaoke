@@ -6,12 +6,11 @@
 #   rustup target add x86_64-pc-windows-msvc aarch64-apple-darwin
 #   crates/check-platforms.sh
 #
-# Each check goes through tools/heavy.sh by itself: do NOT start the script under it, and start it outside a command
+# Each check goes through tools/heavy.sh by itself, so the script needs none around it. Start it outside a command
 # sandbox. Exit code 75: there was no room, so nothing is said about the code; try later.
 set -u
 cd "$(dirname "$0")" || exit 1
 . ./heavy-step.sh
-refuse_to_be_wrapped
 fake="$PWD/target/fake-compiler"
 mkdir -p "$fake/sdk"
 
