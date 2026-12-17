@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -115,8 +115,15 @@ impl SongQuery {
     }
 
     /// The songs to list, in order. `source_label` is the display name of a source id; sorting by source orders by
-    /// this, not by the id.
+    /// this, not by the id. For one query after another over the same songs, [`SongOrder::apply`] is faster.
     pub fn apply<'a>(&self, songs: &'a [Song], source_label: impl Fn(&str) -> String) -> Vec<&'a Song> {
+        let mut found: Vec<&Song> = songs.iter().zip(self.find(songs)).filter(|(_, found)| *found).map(|(s, _)| s).collect();
+        self.sort(&mut found, source_label);
+        found
+    }
+
+    /// For each song whether to list it.
+    fn find(&self, songs: &[Song]) -> Vec<bool> {
         let search = SongSearch::new(&self.search);
         let filters = |s: &Song| {
             !self.is_hidden(s)
@@ -126,38 +133,93 @@ impl SongQuery {
                 && self.matches_stars(s)
                 && self.matches_source(s)
         };
-        let mut found: Vec<&Song> = songs.iter().filter(|s| filters(s) && search.matches(s)).collect();
+        let found: Vec<bool> = songs.iter().map(|s| filters(s) && search.matches(s)).collect();
         // Few songs found: a typo is likely — songs that match with one are added (never when the search found plenty).
-        if !search.is_empty() && found.len() < Self::SIMILAR_BELOW {
-            found.extend(songs.iter().filter(|s| filters(s) && !search.matches(s) && search.matches_similar(s)));
+        if search.is_empty() || found.iter().filter(|&&found| found).count() >= Self::SIMILAR_BELOW {
+            return found;
         }
 
+        songs.iter().zip(found).map(|(s, found)| found || (filters(s) && search.matches_similar(s))).collect()
+    }
+
+    fn sort(&self, songs: &mut [&Song], source_label: impl Fn(&str) -> String) {
         match self.sort_by {
-            SongSort::Artist => self.sort(&mut found, |a, b| cmp_ignore_case(&a.artist, &b.artist)),
-            SongSort::Title => self.sort(&mut found, |a, b| cmp_ignore_case(&a.title, &b.title)),
-            SongSort::Year => self.sort(&mut found, |a, b| a.year.unwrap_or(0).cmp(&b.year.unwrap_or(0))),
-            SongSort::Language => self.sort(&mut found, |a, b| cmp_optional(&a.language, &b.language)),
+            SongSort::Artist => self.sort_by_key(songs, |a, b| cmp_ignore_case(&a.artist, &b.artist)),
+            SongSort::Title => self.sort_by_key(songs, |a, b| cmp_ignore_case(&a.title, &b.title)),
+            SongSort::Year => self.sort_by_key(songs, |a, b| a.year.unwrap_or(0).cmp(&b.year.unwrap_or(0))),
+            SongSort::Language => self.sort_by_key(songs, |a, b| cmp_optional(&a.language, &b.language)),
             SongSort::Source => {
-                self.sort(&mut found, |a, b| cmp_ignore_case(&source_label(&a.source_id), &source_label(&b.source_id)));
+                self.sort_by_key(songs, |a, b| cmp_ignore_case(&source_label(&a.source_id), &source_label(&b.source_id)));
             }
-            SongSort::Rating => self.sort(&mut found, |a, b| a.usdb_views.unwrap_or(-1).cmp(&b.usdb_views.unwrap_or(-1))),
-            SongSort::Genre => self.sort(&mut found, |a, b| cmp_optional(&a.genre, &b.genre)),
-            SongSort::Edition => self.sort(&mut found, |a, b| cmp_optional(&a.edition, &b.edition)),
-            SongSort::Creator => self.sort(&mut found, |a, b| cmp_optional(&a.creator, &b.creator)),
-            SongSort::Bpm => self.sort(&mut found, |a, b| a.bpm.total_cmp(&b.bpm)),
-            SongSort::Tags => self.sort(&mut found, |a, b| cmp_optional(&a.tags, &b.tags)),
+            SongSort::Rating => {
+                self.sort_by_key(songs, |a, b| a.usdb_views.unwrap_or(-1).cmp(&b.usdb_views.unwrap_or(-1)));
+            }
+            SongSort::Genre => self.sort_by_key(songs, |a, b| cmp_optional(&a.genre, &b.genre)),
+            SongSort::Edition => self.sort_by_key(songs, |a, b| cmp_optional(&a.edition, &b.edition)),
+            SongSort::Creator => self.sort_by_key(songs, |a, b| cmp_optional(&a.creator, &b.creator)),
+            SongSort::Bpm => self.sort_by_key(songs, |a, b| a.bpm.total_cmp(&b.bpm)),
+            SongSort::Tags => self.sort_by_key(songs, |a, b| cmp_optional(&a.tags, &b.tags)),
         }
-
-        found
     }
 
     /// By `key`, then artist, then title. Only the key follows `descending`.
-    fn sort(&self, songs: &mut [&Song], key: impl Fn(&Song, &Song) -> Ordering) {
+    fn sort_by_key(&self, songs: &mut [&Song], key: impl Fn(&Song, &Song) -> Ordering) {
         songs.sort_by(|a, b| {
             let by_key = if self.descending { key(b, a) } else { key(a, b) };
             by_key.then_with(|| cmp_ignore_case(&a.artist, &b.artist)).then_with(|| cmp_ignore_case(&a.title, &b.title))
         });
     }
+}
+
+/// All songs in the order of the last query, so the next one only has to filter: with the 30,000 songs of USDB, sorting
+/// them again at every key press would be felt. The answers are those of [`SongQuery::apply`].
+#[derive(Debug, Clone, Default)]
+pub struct SongOrder {
+    songs: Arc<Vec<Song>>,
+    sort_by: SongSort,
+    descending: bool,
+    /// The sources' names, when the order follows them.
+    source_labels: BTreeMap<String, String>,
+    /// Positions in `songs`.
+    order: Vec<usize>,
+}
+
+impl SongOrder {
+    /// The songs to list, in order. Sorts only when there are other songs, another sort, or other names of sources while
+    /// sorting by them.
+    pub fn apply<'a>(
+        &mut self,
+        query: &SongQuery,
+        songs: &'a Arc<Vec<Song>>,
+        source_label: impl Fn(&str) -> String,
+    ) -> Vec<&'a Song> {
+        let source_labels = if query.sort_by == SongSort::Source { labels(songs, source_label) } else { BTreeMap::new() };
+        let is_sorted = Arc::ptr_eq(songs, &self.songs)
+            && (query.sort_by, query.descending) == (self.sort_by, self.descending)
+            && source_labels == self.source_labels;
+        if !is_sorted {
+            let mut sorted: Vec<&Song> = songs.iter().collect();
+            query.sort(&mut sorted, |id| source_labels.get(id).cloned().unwrap_or_default());
+            let order = sorted.into_iter().filter_map(|song| songs.element_offset(song)).collect();
+            let SongQuery { sort_by, descending, .. } = *query;
+            *self = Self { songs: songs.clone(), sort_by, descending, source_labels, order };
+        }
+
+        // Searched in the order of the library: hopping through the memory in the order of the list takes twice as long.
+        let found = query.find(songs);
+        self.order.iter().filter(|&&i| found[i]).map(|&i| &songs[i]).collect()
+    }
+}
+
+fn labels(songs: &[Song], source_label: impl Fn(&str) -> String) -> BTreeMap<String, String> {
+    let mut labels = BTreeMap::new();
+    for song in songs {
+        if !labels.contains_key(&song.source_id) {
+            labels.insert(song.source_id.clone(), source_label(&song.source_id));
+        }
+    }
+
+    labels
 }
 
 fn matches_entry(chosen: &Option<String>, list: &Option<String>, separators: &[char]) -> bool {

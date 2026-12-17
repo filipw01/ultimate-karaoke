@@ -1,7 +1,8 @@
+use std::cell::Cell;
 use std::sync::Arc;
 
 use crate::set;
-use uk_core::songs::{Song, SongQuery, SongSort};
+use uk_core::songs::{Song, SongOrder, SongQuery, SongSort};
 
 fn label(source_id: &str) -> String {
     match source_id {
@@ -201,4 +202,82 @@ fn apply_tag_matches_one_entry_ignoring_case() {
     let party = SongQuery { tag: Some("Party".into()), sort_by: SongSort::Title, ..query() };
     assert_eq!(vec!["Done", "Draft"], titles_in(&songs, party));
     assert_eq!(vec!["Draft"], titles_in(&songs, SongQuery { tag: Some("draft".into()), ..query() }));
+}
+
+// Not from C#: `SongOrder` keeps the order between queries.
+
+/// Songs with many equal values, so that every tie break is needed.
+fn many_songs() -> Arc<Vec<Song>> {
+    let pick = |i: usize, values: &[&str]| values[i % values.len()].to_owned();
+    let song = |i: usize| Song {
+        id: i.to_string(),
+        source_id: pick(i / 2, &["a", "b", "usdb"]),
+        artist: pick(i * 7, &["ABBA", "abba", "Queen", "Łona", "Toto"]),
+        title: format!("{} {}", pick(i * 5, &["Waterloo", "Africa", "roxanne"]), i % 11),
+        year: (!i.is_multiple_of(4)).then_some(1970 + (i % 9) as i32),
+        language: (!i.is_multiple_of(3)).then(|| pick(i, &["English", "german"])),
+        genre: i.is_multiple_of(5).then(|| pick(i, &["Pop", "Rock, Pop"])),
+        edition: i.is_multiple_of(6).then(|| pick(i, &["SingStar", "Solo"])),
+        creator: i.is_multiple_of(7).then(|| pick(i, &["x", "Y"])),
+        tags: i.is_multiple_of(8).then(|| pick(i / 8, &["Draft", "party"])),
+        usdb_views: i.is_multiple_of(2).then_some((i % 13) as i32 * 100),
+        bpm: 200.0 + (i % 10) as f64,
+        ..Song::default()
+    };
+    Arc::new((0..300).map(song).collect())
+}
+
+#[test]
+fn a_kept_order_gives_the_same_songs_as_sorting_every_time() {
+    use SongSort::{Artist, Bpm, Creator, Edition, Genre, Language, Rating, Source, Tags, Title, Year};
+    let songs = many_songs();
+    let mut order = SongOrder::default();
+    let mut listed = 0;
+    for sort_by in [Artist, Title, Year, Language, Source, Rating, Genre, Edition, Creator, Bpm, Tags] {
+        for descending in [false, true] {
+            // The last one finds few songs, and more with a typo.
+            for search in ["", "abba", "queen afr", "roxane 7"] {
+                let query = SongQuery { search: search.into(), sort_by, descending, ..query() };
+                let ids = |found: Vec<&Song>| found.into_iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+                let kept = ids(order.apply(&query, &songs, label));
+                assert_eq!(ids(query.apply(&songs, label)), kept, "{sort_by:?} {descending} {search}");
+                assert!(!kept.is_empty(), "{search}");
+                listed += kept.len();
+            }
+        }
+    }
+    assert!(listed > 300 * 22);
+}
+
+#[test]
+fn a_kept_order_notices_other_songs_and_renamed_sources() {
+    let songs = Arc::new(songs().to_vec());
+    let mut order = SongOrder::default();
+    let by_source = SongQuery { sort_by: SongSort::Source, ..query() };
+    let first = |found: Vec<&Song>| found[0].title.clone();
+
+    assert_eq!("Lovefool", first(order.apply(&by_source, &songs, label)));
+    let renamed = |id: &str| if id == "a" { "A".to_owned() } else { label(id) };
+    assert_eq!("Roxanne", first(order.apply(&by_source, &songs, renamed)));
+
+    let fewer = Arc::new(songs[1..].to_vec());
+    assert_eq!(3, order.apply(&by_source, &fewer, label).len());
+    assert_eq!("99 Luftballons", first(order.apply(&query(), &fewer, label)));
+    assert!(order.apply(&query(), &Arc::default(), label).is_empty());
+}
+
+#[test]
+fn a_kept_order_does_not_ask_for_labels_it_does_not_need() {
+    let songs = many_songs();
+    let asked = Cell::new(0);
+    let count = |id: &str| {
+        asked.set(asked.get() + 1);
+        label(id)
+    };
+    let mut order = SongOrder::default();
+
+    order.apply(&query(), &songs, count);
+    assert_eq!(0, asked.get());
+    order.apply(&SongQuery { sort_by: SongSort::Source, ..query() }, &songs, count);
+    assert_eq!(3, asked.get(), "once per source");
 }

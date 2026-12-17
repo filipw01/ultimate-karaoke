@@ -26,7 +26,7 @@ pub use song_check::problems;
 pub use song_facets::{CountsByText, SongFacets};
 pub use song_marks::{SongMark, SongMarks};
 pub use song_picture::SongPicture;
-pub use song_query::{SongIds, SongQuery, SongSort};
+pub use song_query::{SongIds, SongOrder, SongQuery, SongSort};
 pub use song_search::{SearchKeyCache, SongSearch, allowed_typos, distance, fold};
 pub use song_summary::{SongSummary, note_name};
 pub use song_validator::{FileExistence, SongValidation, SongValidationError, validate};
