@@ -1,6 +1,6 @@
 # Porting `UltrastarDJ.Infrastructure` to `uk-store`
 
-> **Status:** Current · **Last updated:** 2026-12-16
+> **Status:** Current · **Last updated:** 2026-12-17
 
 The storage side of Ultrastar DJ: `src/UltrastarDJ.Infrastructure` (folders `Library`, `Settings`, the stored catalog of
 `Usdb`, `AppPaths`, `SidecarLocator`) and `LibraryService` of the app. Not here: USDB itself, the songbook server and its
@@ -16,6 +16,8 @@ temporary database, prints times (`--nocapture`), and is skipped without it.
 | `AppPaths.cs` | `app_paths.rs`; the folder is `UltimateKaraoke` |
 | `Library/SqliteSongRepository.cs` | `database.rs` (schema, upgrades), `song_repository.rs` |
 | `Library/SqliteLoadFailureStore.cs` | `load_failure_store.rs` |
+| `Library/SqliteSingingHistoryStore.cs` | `singing_history_store.rs` |
+| `Library/SqliteSongRatingStore.cs` | `rating_store.rs` |
 | `Usdb/SqliteUsdbCatalog.cs` | `usdb_catalog.rs` |
 | `Library/LocalFolderScanner.cs` | `folder_scanner.rs` |
 | `Library/FileSystemExistence.cs`, `SongNotesLoader.cs` | `chart_file.rs` |
@@ -26,6 +28,7 @@ temporary database, prints times (`--nocapture`), and is skipped without it.
 | App: the `…Document` records in `Services/*.cs`, `LibraryColumn` | `documents.rs` |
 | – | `folder_watcher.rs`: what happens in the song folders, bursts folded |
 | – | `dj_import.rs`: Ultrastar DJ's settings into the new app |
+| – | `dj_history_import.rs`: its sessions, sung songs and guests' ratings |
 
 ## Tests
 
@@ -34,10 +37,12 @@ temporary database, prints times (`--nocapture`), and is skipped without it.
 | `SettingsBackupTests.cs` (6) | `settings_backup_tests.rs` | 6 | 1 |
 | `SidecarLocatorTests.cs` (3) | `sidecar_locator_tests.rs` | 3 | 1 |
 | `SqliteLoadFailureStoreTests.cs` (2) | `sqlite_load_failure_store_tests.rs` | 2 | 1 |
+| `SqliteSingingHistoryStoreTests.cs` (5) | `sqlite_singing_history_store_tests.rs` | 5 | 1 |
+| `SqliteSongRatingStoreTests.cs` (4) | `sqlite_song_rating_store_tests.rs` | 4 |  |
 | `SqliteSongRepositoryTests.cs` (8) | `sqlite_song_repository_tests.rs`, `folder_scanner_tests.rs` | 8 | 11 |
 | `UsdbTests.cs` (the 2 about storage) | `sqlite_usdb_catalog_tests.rs` | 2 | 1 |
 
-New, because there were none: `app_paths_tests`, `chart_file_tests`, `database_tests`, `dj_import_tests`,
+New, because there were none: `app_paths_tests`, `chart_file_tests`, `database_tests`, `dj_history_import_tests`, `dj_import_tests`,
 `documents_tests`, `json_settings_store_tests`, `library_tests`, `real_library_tests`, `real_dj_data_tests` (a copy of a real
 data folder, when there is one), and the unit tests in
 `folder_watcher.rs`.
@@ -46,7 +51,7 @@ data folder, when there is one), and the unit tests in
 
 | What | C# | Here | Why |
 |---|---|---|---|
-| Schema | Version 5 | 6: `songs.creator_session`, the id in the song folder's `.ultrastar-creator` file | Opening a song for editing |
+| Schema | Version 5 | 6: `songs.creator_session`, the id in the song folder's `.ultrastar-creator` file. The tables of history and ratings are made when missing, as in DJ | Opening a song for editing |
 | Connections | A pool | One, shared by the three stores (`Database`) | The same file, less to configure |
 | A damaged `library.db` | The app does not start | Put aside as `library.db.damaged`, a new one begun | All of it can be built again |
 | Scanning a folder that is not there | No songs, so a rescan empties the source | `ScanError::FolderMissing`; the songs stay | An unplugged drive is not an empty one |
@@ -63,6 +68,13 @@ data folder, when there is one), and the unit tests in
 
 A settings document is the same JSON. Only its spelling differs, which both apps read: letters such as "é" are written as
 they are (.NET writes `é`), and whole numbers in decimal fields as `300.0`.
+
+## What comes along from Ultrastar DJ
+
+`import_ultrastar_dj` takes the settings, `import_ultrastar_dj_history` the sessions, the songs sung with their singers' scores,
+and the guests' ratings. The second reads a copy of DJ's `library.db` (with its `-wal` file, so nothing recent is missed) and
+leaves the original alone. It can be repeated: what is here already, by the time it began, is not taken twice, and of open
+sessions only one stays open. The songs themselves are scanned again.
 
 ## How the library follows the folders
 

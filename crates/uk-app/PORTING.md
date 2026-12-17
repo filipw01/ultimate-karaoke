@@ -14,6 +14,8 @@ are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md
 | `Services/PlaybackService.cs` from Play to the scores | `stage.rs`, over `uk-core`'s `GameScreens` |
 | `PlaybackService`: loading, pictures, error texts | Not here: `uk-media` and the app |
 | `Services/SongbookService.cs`: what guests and the DJ's phone see and may do | `songbook/`; the server, its settings, requests and texts are in [`uk-songbook`](../uk-songbook/PORTING.md) |
+| `Services/SingingHistoryService.cs` | `history.rs`, with the shapes of `packages/dj-panels/src/sessions-host.ts` |
+| `Services/SongRatingsService.cs` | `ratings.rs` |
 | – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |
 
 What a round is (hiding lyrics, speed round, skipping ahead, difficulty per player) is as in DJ's branch at `ff2053f`, also on
@@ -33,6 +35,7 @@ real HTTP, with a party made up for them.
 | A microphone that drops out and comes back (`0a3a20b`) | The service opens it again when its poll sees it | `uk-audio`'s engine does, once a second; the desk only tells it | It owns the streams |
 | The microphones of a song | Opened for whoever sings | Also refused to tests and calibration until the song is over | Two users of one stream |
 | Master volume of the DJ's microphone, meters | Polled by each view | One event with all open microphones, 20 a second | The page is another process |
+| A song that was sung | The history and the ratings listen to the playback state | `Event::Sung` brings the song and its scores; the app gives it to both | They need nothing of the stage, and can be tested alone |
 | Play while calibrating | Possible | The song takes the microphones; the calibration fails | – |
 
 ## The editor's recorder

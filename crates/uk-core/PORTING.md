@@ -5,10 +5,9 @@
 Source: `src/UltrastarDJ.Core` of Ultrastar DJ as it is on disk, including the uncommitted
 `PlaybackRules.CanPlayBackgroundMusic` and its test. The C# code and its tests are the specification.
 
-**What a round is comes from DJ's branch at `ff2053f`** (a provisional decision, see
-[the port's status](../../docs/port-status.md)): hiding lyrics, the speed round, skipping ahead and the difficulty per
-player. The rest of that branch is not here: ratings, the history, singers' names, MIX above 100 %, keeping the screens
-awake. Of `PlaybackRules.cs` at `ff2053f` only `KeepScreensAwake` and its three tests are missing.
+**What came later is as in DJ's branch at `ff2053f`** (the plan's decision D11, provisional; see
+[the port's status](../../docs/port-status.md)): hiding lyrics, the speed round, skipping ahead, the difficulty per player,
+MIX above 100 %, singers' names, the history with its sessions, ratings, keeping the screens awake.
 
 The storage side is in [`uk-store`](../uk-store/PORTING.md).
 
@@ -25,14 +24,16 @@ Run: `cargo test` and `cargo clippy --all-targets` in `crates/`. The corpus test
 | `Displays/DisplayConfig.cs`, `DisplayId.cs` | `displays/display_config.rs` |
 | `Displays/SingleScreen.cs`, `WindowPlacement.cs` | `displays/single_screen.rs`, `window_placement.rs` |
 | `Game/*.cs` (11 files) | `game/*.rs`, same names; `score_rules.rs` holds the points out of `PlayerScorer.cs` |
+| `History/*.cs` (9 files) | `history/*.rs`, same names; `ISingingHistoryStore` is `store.rs` |
 | `Localization/Text.cs`, `TextTable.cs` | `localization/text.rs`, `text_table.rs` |
 | `Playback/*.cs` (6 files) | `playback/*.rs`, same names (`IGameClock` is `game_clock.rs`) |
-| `Players/*.cs` (5 files) | `players/*.rs`, same names |
+| `Players/*.cs` (7 files) | `players/*.rs`, same names |
 | `Queue/Playlist.cs`, `SavedParty.cs` | `queue/playlist.rs`, `saved_party.rs` |
 | `Sidecars/YtDlpVersion.cs` | `yt_dlp_version.rs` |
 | `Songbook/*.cs` (3 files) | `songbook/*.rs`, same names |
 | `Songs/UltraStarParser.cs` | `songs/ultrastar_parser.rs` |
 | `Songs/YouTubeId.cs` | `songs/youtube_id.rs` |
+| `Abstractions/ISongRatingStore.cs`, `Songs/SongRating*.cs` | `songs/song_ratings.rs` |
 | The other `Songs/*.cs` | `songs/*.rs`, same names |
 | `Timing/LatencyModel.cs`, `OutputKind.cs` | `timing/latency_model.rs` |
 | `Timing/BeatMath.cs`, `SongTimeline.cs`, `SpeedRound.cs` | `timing/beat_math.rs`, `song_timeline.rs`, `speed_round.rs` |
@@ -60,42 +61,56 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Game/PlayerScorerTests.cs` | `game/player_scorer_tests.rs` | 26 | 10 | 26 |  |
 | `Game/PodiumTests.cs` | `game/podium_tests.rs` | 6 |  | 6 |  |
 | `Game/TimingAndPitchTests.cs` | `game/timing_and_pitch_tests.rs` | 22 | 9 | 22 |  |
+| `History/PerformanceTests.cs` | `history/performance_tests.rs` | 13 | 7 | 12 | 1 |
+| `History/PerformanceTrackerTests.cs` | `history/performance_tracker_tests.rs` | 4 |  | 4 |  |
+| `History/PlayCountsTests.cs` | `history/play_counts_tests.rs` | 4 |  | 4 |  |
+| `History/ScoreLinesTests.cs` | `history/score_lines_tests.rs` | 4 |  | 4 |  |
+| `History/ScoreTrendTests.cs` | `history/score_trend_tests.rs` | 5 |  | 5 |  |
+| `History/SessionSummaryTests.cs` | `history/session_summary_tests.rs` | 5 |  | 5 |  |
 | `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 | 1 |
 | `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
 | `Playback/OutputPresenceTests.cs` | `playback/output_presence_tests.rs` | 5 |  | 5 |  |
-| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 13 | 68 | 13 | 1 |
+| `Playback/PlaybackRulesTests.cs` | `playback/playback_rules_tests.rs` | 16 | 78 | 16 | 1 |
 | `Playback/StageViewTests.cs` | `playback/stage_view_tests.rs` | 3 | 16 | 3 |  |
 | `Players/CalibrationTests.cs` | `players/calibration_tests.rs` | 5 |  | 5 |  |
 | `Players/InputGainScaleTests.cs` | `players/input_gain_scale_tests.rs` | 4 | 14 | 4 |  |
 | `Players/MicActivityTests.cs` | `players/mic_activity_tests.rs` | 2 | 5 | 2 |  |
-| `Players/MicPresenceTests.cs` | `players/mic_presence_tests.rs` | 8 | 5 | 8 |  |
+| `Players/MicPresenceTests.cs` | `players/mic_presence_tests.rs` | 16 | 5 | 8 |  |
+| `Players/MixScaleTests.cs` | `players/mix_scale_tests.rs` | 5 | 12 | 5 |  |
 | `Players/MonitorMuteTests.cs` | `players/monitor_mute_tests.rs` | 3 | 2 | 3 |  |
 | `Players/PlayerDifficultyTests.cs` | `players/player_difficulty_tests.rs` | 4 |  | 4 |  |
+| `Players/QuietMicWatchTests.cs` | `players/quiet_mic_watch_tests.rs` | 8 |  | 8 |  |
 | `Queue/PlaylistTests.cs` | `queue/playlist_tests.rs` | 4 |  | 4 | 1 |
 | `Queue/SavedPartyTests.cs` | `queue/saved_party_tests.rs` | 4 |  | 4 |  |
 | `Sidecars/YtDlpVersionTests.cs` | `yt_dlp_version_tests.rs` | 2 | 7 | 2 |  |
 | `Songbook/GuestRequestsTests.cs` | `songbook/guest_requests_tests.rs` | 9 |  | 9 |  |
+| `Songbook/RatingRoundsTests.cs` | `songbook/rating_rounds_tests.rs` | 6 | 5 | 6 |  |
 | `Songbook/SongbookAddressTests.cs` | `songbook/songbook_address_tests.rs` | 4 |  | 4 |  |
 | `Songbook/SongbookCatalogTests.cs` | `songbook/songbook_catalog_tests.rs` | 5 |  | 5 |  |
 | `Songs/DuetDetectionTests.cs` | `songs/duet_detection_tests.rs` | 5 | 7 | 5 |  |
 | `Songs/LoadFailureTests.cs` | `songs/load_failure_tests.rs` | 4 |  | 4 |  |
 | `Songs/RealCorpusTests.cs` | `songs/real_corpus_tests.rs` | 1 |  | 1 |  |
 | `Songs/SongDetailsTests.cs` | `songs/song_details_tests.rs` | 11 | 4 | 11 | 1 |
-| `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 10 |  | 10 |  |
+| `Songs/SongFacetsTests.cs` | `songs/song_facets_tests.rs` | 11 |  | 10 |  |
 | `Songs/SongMarksTests.cs` | `songs/song_marks_tests.rs` | 11 |  | 11 |  |
 | `Songs/SongPictureTests.cs` | `songs/song_picture_tests.rs` | 6 |  | 6 |  |
-| `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 18 | 7 | 18 | 3 |
-| `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 6 | 19 | 6 | 2 |
+| `Songs/SongQueryTests.cs` | `songs/song_query_tests.rs` | 22 | 7 | 22 | 3 |
+| `Songs/SongRatingsTests.cs` | `songs/song_ratings_tests.rs` | 14 | 7 | 14 |  |
+| `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 10 | 35 | 8 |  |
 | `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
 | `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
-| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 16 | 13 | 16 | 1 |
+| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 17 | 13 | 17 |  |
 | `Songs/UsdbTextFilesTests.cs` | `songs/usdb_text_files_tests.rs` | 8 | 6 | 8 |  |
 | `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Timing/SpeedRoundTests.cs` | `timing/speed_round_tests.rs` | 16 | 13 | 16 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **45 files** | | **353** | **300** | **353** | **15** |
+| **55 files** | | **442** | **357** | **430** | **13** |
+
+Not ported, because something else does it: of `MicPresenceTests` the eight about names with ALSA's card number and about
+microphones that drop out and come back (names have no number here, and `uk-audio`'s engine opens them again), of
+`PerformanceTests` the name of a session without one (the page writes its day).
 
 Further tests without a C# original: `screens/` (DJ has no tests for its app layer), `songs/chart_text_tests.rs`, `chart_fixtures_tests.rs` (the 38 charts of `fixtures/charts/`, with their `dj`
 entries), `settings_json_tests.rs` (settings documents as DJ writes them) and four unit tests in `casing.rs` and

@@ -21,7 +21,7 @@ Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr
 
 | DJ's project | C# lines | State |
 |---|--:|---|
-| `Core` | 3,700 | ✔ all files and tests of `da8a41b`; what a round is, from `ff2053f` |
+| `Core` | 3,700 | ✔ all files and tests of `da8a41b`, and of `ff2053f` all but the phones' (step 5) |
 | `Infrastructure` | 1,700 | ✔ all files |
 | `Audio` | 1,700 | ✔ all files, all 39 tests |
 | `Media` | 3,000 | ✔ all files and tests. Open: the system's default output on Windows and macOS |
@@ -62,9 +62,9 @@ YouTube link.
 +14,800 lines ahead of `da8a41b`. Its background music is the same work as the uncommitted changes above, later and on top
 of the rest. The owner has to say which one counts. What the second would mean is below.
 
-**Provisional decision of the overseer (2026-12-17):** what a round is comes from `ff2053f` now, so playback is not built
-twice. That is step 2 below: `9ce3c05`, `9ab3adf`, `e4ee706`, `fcb6fd1` and the part of `aa2fa15` about skipping, marked
-**ported**. It sits in commits of its own; if the owner chooses `da8a41b`, they are reverted.
+**Provisional decision (the plan's D11, 2026-12-17):** the port follows `ff2053f`, all of it, feature by feature in the order
+below. What is marked **ported** is in the crates, each feature in commits of its own; if the owner chooses `da8a41b`, they are
+reverted.
 
 ### What `da8a41b..ff2053f` would bring
 
@@ -81,36 +81,36 @@ Oldest first. **Lines** are C#, XAML and pages added, and tests added; docs and 
 | `9ce3c05` **ported** Hiding lyrics, speed round as a switch | One level 0–5 replaces No lyrics, First word and Word blackout; the speed round can be combined with it. `PlaybackMode` goes; the DJ's phone sends `lyricsHiding` and `isSpeedRound` | `uk-core` `game/`, `screens/` (the message to the displays), `@uk/game-view` (lyrics), `uk-songbook` (phone, commands), `uk-app` `stage`, page: player card | `LyricsMaskTests` | core, editor (game-view), audio (`stage`), app | 302 + 142 |
 | `9ab3adf` **ported** Speed round 0.75×–1.5× | Other ramps, slow at first; 3-2-1 before each drop | `uk-core` `timing/` and `screens/game_screens.rs` (has the old 1×–2× ramps), `@uk/game-view`, player card | `SpeedRoundTests` | core, editor, app | 196 + 191 |
 | `e4ee706` **ported** Skip forward | +10 s, "Skip to lyrics", dragging the progress line, keys, phone. Skipped notes count neither as missed nor in the maximum | `uk-core` scorer, session, rules, `GameScreens::jump` (it has the old rule); `uk-media` (one seek for all streams), `uk-app` `stage`, `uk-songbook`, player card, shortcuts | `GameSession`, `PlayerScorer`, `PlaybackRules`, `MediaChannel`, `MediaGameClock` | core, media, audio, app | 494 + 363 |
-| `d277c45` Screens stay awake | While a display is open or a song runs. Windows, macOS and D-Bus calls | The rule in `uk-core`; the calls in the app or a small crate (new dependency on Linux: D-Bus) | `LinuxIdleInhibitor`, `ScreenWakeLock`, `PlaybackRules` | app | 533 + 148 |
+| `d277c45` **rule ported** Screens stay awake | While a display is open or a song runs. Windows, macOS and D-Bus calls | The rule in `uk-core`; the calls in the app or a small crate (new dependency on Linux: D-Bus) | `LinuxIdleInhibitor`, `ScreenWakeLock`, `PlaybackRules` | app | 533 + 148 |
 | `9e55a26` Requests without limit, search by field | No more "3 open requests"; search in title, artist or both, desktop and phones; one shared script for both pages | `uk-core` `songbook/guest_requests.rs`, `songs/song_search.rs`, `song_query.rs`; `uk-songbook` pages; library page | `GuestRequests`, `SongFacets`, `SongSearch` | core, app | 278 + 74 |
-| `1361cf4` Ratings from phones | Two rows of stars after a song was sung through; three library columns; in song details | `uk-core` (`RatingRounds`, `SongRatings`, sorting), `uk-store` (new table `song_ratings`), `uk-songbook` (route, pages), `uk-app` `songbook`, library page, details, layout | `RatingRounds`, `SongQuery`, `SongRatings`, `SongbookServerRating`, `SqliteSongRatingStore`, `PlaybackRules` | core, app | 812 + 518 |
-| `740a0ea` Singing sessions and history | Every scored song is recorded; names for players; a panel with sessions, summary and charts; a Plays column; a card on the DJ's phone | `uk-core` (new `history/`, `PlayerConfig` gets a name), `uk-store` (three new tables), `uk-songbook`, `uk-app` (`desk`: names; recording after the score), a new panel with charts, library page | Five files in `History/`, `SqliteSingingHistoryStore`, `SongbookServerRating` | core, audio (names), app | 2,135 + 453 |
+| `1361cf4` **ported, but the phones** Ratings from phones | Two rows of stars after a song was sung through; three library columns; in song details | `uk-core` (`RatingRounds`, `SongRatings`, sorting), `uk-store` (new table `song_ratings`), `uk-songbook` (route, pages), `uk-app` `songbook`, library page, details, layout | `RatingRounds`, `SongQuery`, `SongRatings`, `SongbookServerRating`, `SqliteSongRatingStore`, `PlaybackRules` | core, app | 812 + 518 |
+| `740a0ea` **ported, but the phones** Singing sessions and history | Every scored song is recorded; names for players; a panel with sessions, summary and charts; a Plays column; a card on the DJ's phone | `uk-core` (new `history/`, `PlayerConfig` gets a name), `uk-store` (three new tables), `uk-songbook`, `uk-app` (`desk`: names; recording after the score), a new panel with charts, library page | Five files in `History/`, `SqliteSingingHistoryStore`, `SongbookServerRating` | core, audio (names), app | 2,135 + 453 |
 | `0583b71` Previews on phones | About 30 s from the chorus, made by ffmpeg and kept; lookups at YouTube are rationed | `uk-core` (`PreviewClip`, `PreviewClipCache`, `LookupAllowance`, `#PREVIEWSTART`), `uk-songbook` (clip maker, route, pages), `uk-media` (`YouTubeStreams`), `uk-app` `songbook` | `LookupAllowance`, `PreviewClip`, `PreviewClipCache`, `UltraStarParser`, `PreviewClipMaker`, `SongbookPreviewEndpoint`, `YouTubeStreams` | core, media | 1,254 + 696 |
 | `d42387a` **FIX, ported** Singers heard on Linux | The monitor's output gets at least four blocks of buffer (46 ms). [See below](#d42387a-and-our-own-fix) | `uk-audio` `port_audio/backend.rs`, `stream.rs` | `SoundServerSink` | audio | 36 + 19 |
 | `0573496` Full-screen QR code | A click on the code shows it on every display, with address and PIN | `@uk/game-view` (it draws the corner code), display windows, songbook panel; `uk-core` `SongbookCode` has what it shows | None | editor, app | 261 |
 | `fcb6fd1` **ported** Difficulty per player | On the player's card and the DJ's phone; named on the score screen; the app-wide setting goes | `uk-core` (`PlayerConfig`, session, score message; `GameScreens::start` takes one difficulty today), `uk-store` documents, `uk-app` `desk` and `stage`, `uk-songbook`, `@uk/game-view`, settings page | `GameSession`, `Performance`, `PlayerDifficulty`, `SqliteSingingHistoryStore` | core, audio, editor, app | 151 + 106 |
-| `5e5767e` fix: one rule for "sung to the end" | The history uses the rule of the ratings | `uk-core` `history/`: with `740a0ea` | `Performance` | core | 9 + 16 |
-| `aa2fa15` **ported, but the history** fix: a skipped song counts what was sung | Jumping over notes means not sung to the end; the history leaves out what was skipped | `uk-core` session, rules, `history/`: with `e4ee706` and `740a0ea` | `Performance`, `PlaybackRules` | core | 23 + 42 |
+| `5e5767e` **ported** fix: one rule for "sung to the end" | The history uses the rule of the ratings | `uk-core` `history/`: with `740a0ea` | `Performance` | core | 9 + 16 |
+| `aa2fa15` **ported** fix: a skipped song counts what was sung | Jumping over notes means not sung to the end; the history leaves out what was skipped | `uk-core` session, rules, `history/`: with `e4ee706` and `740a0ea` | `Performance`, `PlaybackRules` | core | 23 + 42 |
 | `0a3a20b` **FIX, ported** Microphones stay assigned | A receiver that drops out no longer unassigns its players or stops the song; it is used again when it is back | `uk-core` `players/mic_presence.rs`; `uk-audio` `mics/` (engine, device watch, ALSA's cards); `uk-app` `desk.rs` (`inputs_changed`, `mic_lost`) and `stage.rs`, which do it the old way | `AlsaCaptureCards`, `MicEngine`, `MicPresence` | audio, core | 464 + 285 |
 | `2a4c8b7` Background music, whole songs on phones | As the uncommitted changes, plus the previews next to it, the allowance for lookups and a switch on every phone | `uk-media` (third channel), a music player nobody has yet, `uk-songbook`, `uk-app` `songbook` and `outputs`, a switch above the queue | `PlaybackRules`, `PhoneAudioSource` | core (phones), media and app (music) | 831 + 70, partly ported |
 | `fa99370` fix: search box beside five filters | Closed filter boxes are at most 130 px wide | Only to check: our library page has a layout of its own | None | app | 21 |
 | `9acbace` Songs on phones as tracks | Length and a slider to any place; byte ranges; constant bit rate. Replaces the endless stream we have ported | `uk-core` (`PhoneMp3`), `uk-songbook` (`phone_audio.rs`, server, pages), `uk-app` `songbook` | `PhoneMp3`, `PhoneAudioSource`, `PhoneTrack`, `SongbookAudioEndpoint` | core | 597 + 362 |
-| `e55623a` fix: awake in single-screen mode | Until 30 minutes after the last activity | With `d277c45` | `PlaybackRules` | app | 66 + 16 |
+| `e55623a` **rule ported** fix: awake in single-screen mode | Until 30 minutes after the last activity | With `d277c45` | `PlaybackRules` | app | 66 + 16 |
 | `c2d43ac` MIX above 100 % | Up to +30 dB, a limiter on the sum, a word when a microphone is scored but too quiet to hear | `uk-core` (`MixScale`, `QuietMicWatch`, player and DJ microphone), `uk-audio` `monitor/`, `dsp/`, `uk-app` `desk`, `uk-songbook`, the cards | `MonitorMixer`, `SoftLimiter`, `MixScale`, `QuietMicWatch` | audio, core, app | 293 + 226 |
 | `f8a35a6` fix: MIX in whole dB | With `c2d43ac` | `uk-core` `MixScale`, the cards | None | audio | 3 |
-| `ff2053f` Scores over time on the score screen | The last ten songs of each singer; a player who never sang no longer counts as 0 % | `uk-core` (`ScoreTrend`, `history/`, score message), `uk-store` (a column), `@uk/game-view`, the sessions panel | `Performance`, `ScoreLines`, `ScoreTrend`, `SessionSummary`, `SqliteSingingHistoryStore` | core, editor, app | 270 + 133 |
+| `ff2053f` **ported** Scores over time on the score screen | The last ten songs of each singer; a player who never sang no longer counts as 0 % | `uk-core` (`ScoreTrend`, `history/`, score message), `uk-store` (a column), `@uk/game-view`, the sessions panel | `Performance`, `ScoreLines`, `ScoreTrend`, `SessionSummary`, `SqliteSingingHistoryStore` | core, editor, app | 270 + 133 |
 
 **Only two of the 21 are FIXes to what we have.** `aa2fa15` and `5e5767e` look like it, but skipping, ratings and the
 history do not exist at `da8a41b`, so neither does their fault. Both FIXes are ported; they count whatever the owner decides.
 
-If `ff2053f` counts, an order that avoids building things twice:
+The order, so that nothing is built twice:
 
 1. `d42387a`, `0a3a20b` (audio): faults we had. **Done.**
 2. What a round is: `9ce3c05`, `9ab3adf`, `e4ee706` with `aa2fa15`, `fcb6fd1`. **Done in the crates**; the player card, the
    keys and the line to drag are still to be built.
-3. `c2d43ac` with `f8a35a6` (audio), before the pages for microphones.
-4. Ratings and history: `1361cf4`, `740a0ea` with `5e5767e`, `ff2053f`. All new tables and modules, so they can come later.
-   Who brings an existing DJ folder along expects them to be imported too (`uk-store`'s `dj_import.rs`).
+3. `c2d43ac` with `f8a35a6` (audio), before the pages for microphones. The rules are in `uk-core`.
+4. Ratings and history: `1361cf4`, `740a0ea` with `5e5767e`, `ff2053f`. **Done in the crates**, with the import from DJ: from
+   the owner's data came 1 session, 5 songs and 1 rating. The library's columns and the panels are the app's.
 5. The phones: `9e55a26`, `0583b71`, `2a4c8b7`, `9acbace`, in one go, because each rewrites the pages.
 6. With the display windows: `d277c45` with `e55623a`, `0573496`.
 
@@ -138,13 +138,14 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Abstractions/` `ISettingsStore`, `ISongRepository`, `ILoadFailureStore`, `IUsdbClient` | `settings.rs`, `songs/repository.rs`, `songs/usdb.rs` | ✔ |
 | `Displays/` `DisplayConfig`, `DisplayId`, `SingleScreen`, `WindowPlacement` | `displays/` | ✔ |
 | `Game/` `Difficulty`, `DuetVoices`, `GameSession`, `NoteLaneGeometry`, `PhraseRating`, `PitchMatching`, `PitchRingBuffer`, `PlayerScorer`, `Podium` | `game/` | ✔ `GameSession` and `PlayerScorer` as at `ff2053f`; from there also `LyricsHiding` (in place of `PlaybackMode`) and `LyricsMask` |
+| `History/` (from `ff2053f`) | `history/` | ✔ |
 | `Localization/` `Text`, `TextTable` | `localization/` | ✔ |
 | `Playback/` `IGameClock`, `MeterScale`, `OutputPresence`, `PlaybackRules`, `PlaybackState`, `StageView` | `playback/` | ✔ |
-| `Players/` `DjMicConfig`, `InputGainScale`, `MicActivity`, `MicPresence`, `PlayerConfig` | `players/` | ✔ |
+| `Players/` `DjMicConfig`, `InputGainScale`, `MicActivity`, `MicPresence`, `MixScale`, `PlayerConfig`, `QuietMicWatch` | `players/` | ✔ |
 | `Queue/` `Playlist`, `SavedParty` | `queue/` | ✔ The app uses a queue of its own (`party.rs`): entries have ids and singers |
 | `Sidecars/YtDlpVersion` | `yt_dlp_version.rs` | ✔ |
-| `Songbook/` `GuestRequests`, `SongbookAddress`, `SongbookCatalog` | `songbook/` | ✔ |
-| `Songs/` `LoadFailure`, `Song`, `SongCheck`, `SongFacets`, `SongMarks`, `SongPicture`, `SongQuery`, `SongSearch`, `SongSummary`, `SongValidator`, `SourceAvailability`, `UltraStarParser`, `UsdbCatalogEntry`, `UsdbTextFiles`, `ValueList`, `YouTubeId` | `songs/` | ✔ |
+| `Songbook/` `GuestRequests`, `RatingRounds`, `SongbookAddress`, `SongbookCatalog` | `songbook/` | ✔ Open: `LookupAllowance`, `PhoneMp3`, `PreviewClip`, `PreviewClipCache` |
+| `Songs/` `LoadFailure`, `Song`, `SongCheck`, `SongFacets`, `SongMarks`, `SongPicture`, `SongQuery`, `SongRatings`, `SongSearch`, `SongSummary`, `SongValidator`, `SourceAvailability`, `UltraStarParser`, `UsdbCatalogEntry`, `UsdbTextFiles`, `ValueList`, `YouTubeId` | `songs/` | ✔ |
 | `Timing/` `BeatMath`, `LatencyModel`, `OutputKind`, `SongTimeline` | `timing/` | ✔ and `SpeedRound` from `ff2053f` |
 | `Updates/ReleaseNotes` | `updates.rs` | ✔ |
 
@@ -155,7 +156,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `AppPaths.cs` | `uk-store/app_paths.rs` | ✔ The folder is `UltimateKaraoke` |
 | `Library/FileSystemExistence.cs` (with `SongNotesLoader`) | `uk-store/chart_file.rs` | ✔ |
 | `Library/LocalFolderScanner.cs` | `uk-store/folder_scanner.rs` | ✔ and a watcher, which DJ does not have |
-| `Library/SqliteSongRepository.cs`, `SqliteLoadFailureStore.cs` | `uk-store/database.rs`, `song_repository.rs`, `load_failure_store.rs` | ✔ |
+| `Library/SqliteSongRepository.cs`, `SqliteLoadFailureStore.cs`, `SqliteSingingHistoryStore.cs`, `SqliteSongRatingStore.cs` | `uk-store/database.rs`, `song_repository.rs`, `load_failure_store.rs`, `singing_history_store.rs`, `rating_store.rs` | ✔ |
 | `Settings/JsonSettingsStore.cs`, `SettingsBackup.cs` | `uk-store/settings_store.rs`, `settings_backup.rs` | ✔ |
 | `SidecarLocator.cs` | `uk-store/sidecar_locator.rs` | ✔ |
 | `Songbook/CloudflareTunnel.cs` | `uk-songbook/tunnel.rs` | ✔ |
@@ -216,6 +217,7 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 | `PlaybackService.cs` | `uk-core/screens/` (countdown, rounds, scoring, speed round), app `party.rs`, `stage.rs` (states, loading) | ◐ The middle is missing: media, microphones and screens driven together |
 | `PlayersService.cs` | App `party.rs` (who sings), `uk-app` (microphones and settings) | ◐ app, audio |
 | `SongbookService.cs` | `uk-songbook` (settings, start, link, texts, requests), `uk-app/songbook` (library, party, the DJ's phone) | ✔ core. The app has to wire it in: [how](../crates/uk-app/README.md#the-songbook) |
+| `SingingHistoryService.cs`, `SongRatingsService.cs` | `uk-app/history.rs`, `ratings.rs` | ✔ core. The app wires them in |
 | `SongImages.cs` | App `details.rs` (`picture://`) | ✔ app. Pictures on this computer; see thumbnails |
 | `SongMarksService.cs` | App `desktop.rs` | ✔ app |
 | `SongResolver.cs` | App `loading.rs` | ✔ app |
