@@ -62,6 +62,11 @@ ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMI
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
 echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"
 pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
+# How late the tones came (SOAK.md says what is normal)
+[ ! -e "$W/check/check.json" ] || python3 -c '
+import json, sys
+h = json.load(open(sys.argv[1])).get("hearing")
+if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0f} ms, {notHeard} not heard; the microphone\x27s stream fell behind {slips}×, {slippedMs:.0f} ms".format(**h))' "$W/check/check.json"
 # The page cannot see what lies below it: the made video has much magenta, and the app none
 case ${CHECK_PART:-song} in
   song) steps="1-preview 5-playing 6-card 6-dragged 7-bar 9-back";;
