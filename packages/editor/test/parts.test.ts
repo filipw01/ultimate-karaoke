@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { ChartProblem } from '@uk/chart';
-import { openChart, selectIds, setLoop, setStart, toggleLoop } from '@uk/editor-model';
+import { openChart, selectIds, setLoop, setStart, toggleLoop, setRecorded } from '@uk/editor-model';
 import type { EditorState, Notice } from '@uk/editor-model';
 import { languageCodes } from '../src/languages.ts';
 import { NOTE_TYPES, menuFor, menuOfSelected, setType } from '../src/menus.ts';
@@ -37,7 +37,8 @@ describe('menus', () => {
     const editor = select(opened(), 'world');
     const menu = menuFor(editor, { on: 'note', id: idOf(editor, 'world'), beat: 13 }, context);
     assert.deepEqual(menu?.parts.map(p => p.kind), ['text', 'entries', 'types', 'entries', 'entries']);
-    assert.deepEqual(told(menu), ['Play its pitch', 'Split', 'Join with the previous', 'Join with the next', 'Cut', 'Copy', 'Delete']);
+    assert.deepEqual(told(menu), ['Play its pitch', 'Split', 'Join with the previous', 'Join with the next', 'Split by vibrato…', 'Cut', 'Copy', 'Delete']);
+    assert.deepEqual(menu?.parts.flatMap(p => (p.kind === 'entries' ? p.entries : [])).find(e => 'vibrato' in e.action)?.action, { vibrato: idOf(editor, 'world') });
     // Split where it was clicked, or at the playhead if that is inside
     const beats = (playheadBeat: number) =>
       doing(editor, menuFor(editor, { on: 'note', id: 0, beat: 13 }, { ...context, playheadBeat }), 'Split').chart.notes.map(n => n.startBeat);
@@ -59,9 +60,9 @@ describe('menus', () => {
   test('singers in a duet', () => {
     const editor = opened(DUET);
     const own = menuFor(select(editor, 'b'), { on: 'note', id: 0, beat: 11 }, context);
-    assert.deepEqual(told(own).slice(4, 7), ['Give to Singer 2', 'Also for Singer 2', 'Select all notes of Singer 1']);
+    assert.deepEqual(told(own).slice(5, 8), ['Give to Singer 2', 'Also for Singer 2', 'Select all notes of Singer 1']);
     const linked = menuFor(select(editor, 'a'), { on: 'note', id: 0, beat: 1 }, context);
-    assert.deepEqual(told(linked).slice(4, 8), ['Separate', 'Only Singer 1', 'Only Singer 2', 'Select all notes of Singer 1']);
+    assert.deepEqual(told(linked).slice(5, 9), ['Separate', 'Only Singer 1', 'Only Singer 2', 'Select all notes of Singer 1']);
     const mixed = menuFor(select(editor, 'a', 'b'), { on: 'note', id: 0, beat: 1 }, context)!;
     assert.ok(mixed.parts.some(p => p.kind === 'hint'));
   });
@@ -92,9 +93,24 @@ describe('menus', () => {
     assert.equal(doing(editor, between, 'Join the silenced parts on both sides').chart.cleanup.length, 1);
     const left = menuFor(editor, { on: 'cleanup', id: first!.id, ms: 1500 }, context);
     const right = menuFor(editor, { on: 'cleanup', id: second!.id, ms: 2500 }, context);
-    assert.deepEqual([told(left), told(right)], [['Split here', 'Join with the next one', 'Delete'], ['Split here', 'Join with the previous one', 'Delete']]);
+    assert.deepEqual([told(left), told(right)], [
+      ['Split here', 'Join with the next one', 'Make its words and notes again…', 'Delete'],
+      ['Split here', 'Join with the previous one', 'Make its words and notes again…', 'Delete'],
+    ]);
     assert.equal(doing(editor, right, 'Join with the previous one').chart.cleanup.length, 1);
     assert.equal(doing(editor, left, 'Split here').chart.cleanup.length, 3);
+  });
+
+  test('in the loop: its words and notes again; a recording can be emptied', () => {
+    const looped = setLoop(opened(), 0, 40);
+    for (const target of [{ on: 'waveform', ms: 2000 }, { on: 'empty', beat: 20, pitch: 60, traced: null }] as const) {
+      const entry = menuFor(looped, target, context)!.parts.flatMap(p => (p.kind === 'entries' ? p.entries : [])).find(e => 'regenerate' in e.action);
+      assert.deepEqual(entry?.action, { regenerate: { startMs: 1000, endMs: 3000, of: 'loop' } });
+    }
+    assert.equal(told(menuFor(looped, { on: 'waveform', ms: 5000 }, context)).length, 2);
+    const recorded = setRecorded(opened(LINES, [[1000, 2000]]), opened(LINES, [[1000, 2000]]).chart.cleanup[0]!.id, true);
+    const menu = menuFor(recorded, { on: 'cleanup', id: recorded.chart.cleanup[0]!.id, ms: 1500 }, context);
+    assert.equal(doing(recorded, menu, 'Delete the recording, keep it silent').chart.cleanup[0]!.recorded, false);
   });
 
   test('the one that E opens', () => {

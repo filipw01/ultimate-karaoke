@@ -24,7 +24,11 @@ import type { EditorData, TagsAndDraft } from '@uk/engine-client';
 import type { Addresses, EditorAudio, Source } from './audio.ts';
 import { STOPPED, ask, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
 import type { Clock } from './clock.ts';
+import { errorText } from './desk.ts';
+import type { Desk } from './desk.ts';
 import type { EditorEngine } from './engine.ts';
+import { RegenerateTool, VibratoTool } from './generate.ts';
+import type { Regenerate, Vibrato } from './generate.ts';
 import { settingKeys } from './host.ts';
 import type { EditorHost, SettingsStore } from './host.ts';
 import { languageCodes } from './languages.ts';
@@ -32,7 +36,10 @@ import { menuFor, menuOfSelected } from './menus.ts';
 import type { Menu, MenuAction } from './menus.ts';
 import { noticeText } from './notices.ts';
 import { SILENT, makePlan } from './plan.ts';
+import { SongTool, readBackupRule } from './song.ts';
+import type { SongParts } from './song.ts';
 import type { Message, TextKey } from './texts.ts';
+import { EditedVocals } from './vocals.ts';
 import { chooseSource, readView } from './view-settings.ts';
 import type { ViewSettings } from './view-settings.ts';
 
@@ -41,13 +48,14 @@ export interface SessionOptions {
   readonly id: string;
   readonly engine: EditorEngine;
   readonly audio: EditorAudio;
-  readonly host: Pick<EditorHost, 'settings'>;
+  readonly host: Pick<EditorHost, 'settings' | 'knownTags'>;
   /** The clock of the audio's messages. */
   readonly now?: () => number;
 }
 
 /** A window over the editor: it has the keyboard. */
-export type WindowName = 'text' | 'notes' | 'selectAll' | 'fixSpaces' | 'help' | 'layout' | 'notSaved' | 'tap' | 'lowBpm';
+export type WindowName = 'text' | 'notes' | 'selectAll' | 'fixSpaces' | 'help' | 'layout' | 'notSaved' | 'tap' | 'lowBpm'
+  | 'duet' | 'tags' | 'backups' | 'files' | 'usdb';
 
 export interface OpenMenu {
   readonly target: MenuTarget;
@@ -66,7 +74,7 @@ export interface Find {
 
 type Sound = Omit<ViewSettings, 'playheadMs' | 'middleBeat' | 'source'>;
 
-export interface SessionState extends Sound {
+export interface SessionState extends Sound, SongParts {
   /** Without what is being dragged right now. */
   readonly editor: EditorState;
   readonly playing: boolean;
@@ -84,8 +92,10 @@ export interface SessionState extends Sound {
   readonly taps: readonly number[];
   /** A very low BPM the user should confirm, and the window to go back to. */
   readonly lowBpm: { readonly bpm: number; readonly from: WindowName | null } | null;
-  /** The downbeat's panel is open. */
+  /** The panels over the roll: one at a time. */
   readonly downbeatPanel: boolean;
+  readonly regenerate: Regenerate | null;
+  readonly vibrato: Vibrato | null;
   readonly saving: 'saved' | 'unsaved' | 'saving' | 'failed';
   readonly toast: { readonly id: number; readonly message: Message } | null;
 }
@@ -116,17 +126,17 @@ const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
   'seek', 'goToPlace', 'undo', 'redo', 'nextMatch',
 ]);
 
-export const errorText = (error: unknown): string =>
-  (error && typeof error === 'object' && 'detail' in error ? String(error.detail) : error instanceof Error ? error.message : String(error));
-
 /** Loads the song. Fails if the engine can't give it; sound that can't be loaded is told and leaves the rest working. */
 export async function openSession(options: SessionOptions): Promise<Session> {
   const { id, engine, host: { settings } } = options;
   const read = (key: string) => settings.read(key).catch(() => null);
-  const [data, flags, sessionNotes, view, hidden] = await Promise.all([
+  const [data, flags, sessionNotes, view, hidden, backups] = await Promise.all([
     engine.getEditorData(id), read(settingKeys.flags(id)), read(settingKeys.notes(id)), read(settingKeys.view(id)), read(settingKeys.hiddenTools),
+    read(settingKeys.backups),
   ]);
-  return new Session(options, data, openChart(data, { flags, sessionNotes }), readView(view), parseHiddenTools(hidden));
+  return new Session(options, data, openChart(data, { flags, sessionNotes }), {
+    view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups),
+  });
 }
 
 export class Session {
@@ -135,13 +145,16 @@ export class Session {
   playback: Playback;
   /** The waveform of the source that is heard; null while it isn't there. */
   peaks: Peaks | null = null;
+  readonly regenerate: RegenerateTool;
+  readonly vibrato: VibratoTool;
+  readonly song: SongTool;
 
   readonly #id: string;
   readonly #engine: EditorEngine;
   readonly #audio: EditorAudio;
   readonly #settings: SettingsStore;
   readonly #now: () => number;
-  readonly #addresses: Addresses;
+  #vocals: EditedVocals;
 
   readonly #stateListeners = new Set<() => void>();
   readonly #stageListeners = new Set<() => void>();
@@ -155,26 +168,23 @@ export class Session {
   #planIsSilent = true;
   #sentLoop = '';
   #allPeaks = new Map<Source, Promise<Peaks>>();
+  readonly #soundLoaded: Promise<void>;
   #lastSpace = -Infinity;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<boolean> | null = null;
   #closed = false;
 
-  constructor({ id, engine, audio, host, now = () => performance.now() }: SessionOptions, data: EditorData, editor: EditorState,
-    view: ViewSettings, hidden: ReadonlySet<EditorToolId>) {
+  constructor(
+    { id, engine, audio, host, now = () => performance.now() }: SessionOptions, data: EditorData, editor: EditorState,
+    { view, hidden, backupRule }: { view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule'] },
+  ) {
     this.#id = id;
     this.#engine = engine;
     this.#audio = audio;
     this.#settings = host.settings;
     this.#now = now;
-    const has = new Set<Source>([
-      ...(data.has_vocals ? ['vocals'] as const : []),
-      ...(data.has_vocals && (data.has_edited_vocal || data.cleaned_audio_available) ? ['edited'] as const : []),
-      ...(data.has_original ? ['original'] as const : []),
-    ]);
-    // Sessions from before there were edited vocals keep the untouched ones under another name
-    const kindOf = (source: Source) => (source === 'vocals' && data.has_original_demucs && !data.has_edited_vocal ? 'demucs' : source);
-    this.#addresses = Object.fromEntries([...has].map(source => [source, engine.getAudioUrl(id, kindOf(source))]));
+    this.#vocals = new EditedVocals(id, engine, data, editor.chart.cleanup);
+    const has = new Set(this.#vocals.sources().keys());
 
     this.stage = createStage(editor, createViewport(editor, 800, 400, { zoom: view.zoom, waveform: view.waveform }));
     this.#arranged = arrange(editor);
@@ -186,14 +196,25 @@ export class Session {
     this.state = {
       editor, playing: false, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
-      window: null, taps: [], lowBpm: null, downbeatPanel: false, menu: null, find: null, whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
+      window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, menu: null, find: null,
+      whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
+      backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false,
     };
     this.#endMessages = audio.onMessage(message => {
       const jumped = message.jump !== this.#clock.message?.jump;
       this.#clock = heard(this.#clock, message);
       if (jumped) this.#stageChanged();
     });
-    void this.#loadSound();
+    const desk: Desk = {
+      id, engine, host, state: () => this.state, set: changes => this.#set(changes), tell: (key, ...args) => this.tell(key, ...args),
+      change: (edit, options) => this.change(edit, options), save: () => this.save(), reload: () => this.reload({ sound: false }),
+      setStatus: changes => this.setStatus(changes), closed: () => this.#closed,
+    };
+    this.regenerate = new RegenerateTool(desk);
+    this.vibrato = new VibratoTool(desk);
+    this.song = new SongTool(desk, now);
+    this.#soundLoaded = this.#loadSound();
+    void this.song.lookUpUsdb();
   }
 
   // ──── Telling ────
@@ -392,10 +413,15 @@ export class Session {
     });
   }
 
+  #address(source: Source): string | null {
+    const type = this.#vocals.sources().get(source);
+    return type ? this.#engine.getAudioUrl(this.#id, type) : null;
+  }
+
   async #loadSound(): Promise<void> {
     if (!this.state.has.size) return this.#set({ sound: 'failed' });
     try {
-      const { durationMs } = await this.#audio.open({ sessionId: this.#id, addresses: this.#addresses });
+      const { durationMs } = await this.#audio.open({ sessionId: this.#id, addresses: Object.fromEntries([...this.state.has].map(source => [source, this.#address(source)!])) as Addresses });
       if (this.#closed) return;
       if (!this.stage.editor.songDurationSec) this.#late(editor => setSongDuration(editor, durationMs / 1000));
       this.#set({ sound: 'ready' });
@@ -410,6 +436,24 @@ export class Session {
       this.#set({ sound: 'failed' });
       this.tell('editor.sound_failed', errorText(error));
     }
+  }
+
+  /** The engine wrote these sources anew, or they are gone. */
+  async #reloadSound(...sources: Source[]): Promise<void> {
+    await this.#soundLoaded;
+    const has = new Set(this.#vocals.sources().keys());
+    if (this.#closed) return;
+    if (this.state.sound === 'ready') {
+      for (const source of sources) {
+        this.#allPeaks.delete(source);
+        await this.#audio.reload(source, this.#address(source)).catch(error => this.tell('editor.sound_failed', errorText(error)));
+      }
+    }
+    if (this.#closed) return;
+    const { source } = this.state;
+    this.#set({ has, source: has.has(source) ? source : chooseSource(null, has) });
+    if (this.state.source !== source) this.#sendMix();
+    if (this.state.source !== source || sources.includes(source)) await this.#showPeaks();
   }
 
   /** Without a waveform the editor still works. */
@@ -472,6 +516,12 @@ export class Session {
     }
     this.frame();
     this.#stageChanged();
+  }
+
+  /** Plays on from there if it plays already. */
+  playFrom(ms: number): void {
+    this.seek(ms);
+    if (!this.state.playing) this.togglePlayback();
   }
 
   seek(ms: number, { scroll = true } = {}): void {
@@ -552,6 +602,8 @@ export class Session {
       if (this.stage.gesture) return this.pointer.cancel(), true;
       if (menu) return this.closeMenu(), true;
       if (find) return this.closeFind(), true;
+      if (this.state.regenerate) return this.regenerate.close(), true;
+      if (this.state.vibrato) return this.vibrato.close(), true;
     }
     const command = lookUpKey(this.stage.editor, keys, { playing });
     if (!command) return false;
@@ -630,6 +682,8 @@ export class Session {
     this.closeMenu();
     if ('command' in action) this.run(action.command);
     else if ('edit' in action) this.change(action.edit, { show: true });
+    else if ('regenerate' in action) this.regenerate.open(action.regenerate);
+    else if ('vibrato' in action) this.vibrato.open(action.vibrato);
     else this.seek(action.seekMs);
   }
 
@@ -772,7 +826,7 @@ export class Session {
 
   toggleDownbeatPanel(): void {
     const downbeatPanel = !this.state.downbeatPanel;
-    this.#set({ downbeatPanel });
+    this.#set({ downbeatPanel, ...(downbeatPanel && { regenerate: null, vibrato: null }) });
     if (!downbeatPanel) this.change(editor => (editor.pickMode === 'downbeat' ? change(editor, { pickMode: null }) : editor));
   }
 
@@ -782,6 +836,7 @@ export class Session {
     this.closeMenu();
     this.#set({ window });
     this.#sendPlan();
+    if (window === 'tags' || window === 'backups' || window === 'files') void this.song.load(window);
   }
 
   setWhose(whose: WhoseNotes): void {
@@ -878,8 +933,8 @@ export class Session {
   }
 
   /** The engine changed the song (a backup, another chart): it is read again. What wasn't saved is lost, and undo begins anew.
-   * false: it couldn't be read; the old one stays. */
-  async reload(): Promise<boolean> {
+   * `sound`: that may be new as well. false: it couldn't be read; the old one stays. */
+  async reload({ sound = true } = {}): Promise<boolean> {
     clearTimeout(this.#saveTimer);
     while (this.#saving) await this.#saving;
     const before = this.stage.editor;
@@ -892,6 +947,10 @@ export class Session {
       this.closeMenu();
       this.#put({ ...this.stage, gesture: null, editor, view: settle(this.stage.view, before, editor) });
       this.#set({ saving: 'saved' });
+      this.regenerate.close();
+      this.vibrato.close();
+      this.#vocals = new EditedVocals(this.#id, this.#engine, data, editor.chart.cleanup);
+      if (sound) await this.#reloadSound('vocals', 'edited', 'original');
       return true;
     } catch (error) {
       this.tell('editor.load_failed', errorText(error));
@@ -926,17 +985,26 @@ export class Session {
   async #saveNow(force: boolean): Promise<boolean> {
     await this.#storeLocal();
     const sent = this.#steady();
-    if (!force && !unsaved(sent).chart) {
+    const changed = unsaved(sent).chart;
+    const { cleanup } = sent.chart;
+    if (!force && !changed && !this.#vocals.behind(cleanup)) {
       this.#set({ saving: 'saved' });
       return true;
     }
     const failedBefore = this.state.saving === 'failed';
     this.#set({ saving: 'saving' });
     try {
+      if (changed) await this.song.beforeSaving();
+      // The chart is saved also if the vocals can't be written
+      const vocals = this.#followVocals(cleanup);
+      await vocals.catch(() => {});
       const { notes, bpm, gapMs, extraHeaders, cleanupSegments } = saveRequest(sent);
       await this.#engine.saveEditorState(this.#id, notes, bpm, gapMs, extraHeaders, cleanupSegments);
       this.#late(editor => markSaved(editor, sent));
-      const left = unsaved(this.#steady()).chart;
+      this.song.watchFolder();
+      await vocals;
+      const now = this.#steady();
+      const left = unsaved(now).chart || this.#vocals.behind(now.chart.cleanup);
       this.#set({ saving: left ? 'unsaved' : 'saved' });
       if (left) this.#scheduleSave(SAVE_AFTER_MS);
       return !left;
@@ -946,6 +1014,17 @@ export class Session {
       if (force || !failedBefore) this.tell('editor.save_failed', errorText(error));
       this.#scheduleSave(TRY_AGAIN_MS);
       return false;
+    }
+  }
+
+  /** The edited vocals get the silence that the chart's ranges say. */
+  async #followVocals(cleanup: EditorState['chart']['cleanup']): Promise<void> {
+    if (!this.#vocals.behind(cleanup)) return;
+    try {
+      await this.#vocals.follow(cleanup);
+    } finally {
+      // Saving doesn't wait for the sound
+      void this.#reloadSound('edited');
     }
   }
 
@@ -981,6 +1060,7 @@ export class Session {
     this.#storeView();
     this.#closed = true;
     clearTimeout(this.#saveTimer);
+    this.song.close();
     this.#endMessages();
     await this.#audio.close().catch(() => {});
     return true;

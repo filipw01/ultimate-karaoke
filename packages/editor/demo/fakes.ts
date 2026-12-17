@@ -2,7 +2,10 @@
 import { isNote, notesToUltrastar, tagsHeader } from '@uk/chart';
 import { openChart } from '@uk/editor-model';
 import type { Peaks } from '@uk/editor-view';
-import type { CleanupSegment, EditorData, EditorNote, HeaderEntry, TagsAndDraft } from '@uk/engine-client';
+import type {
+  Backup, CleanupSegment, EditorData, EditorNote, HeaderEntry, SegmentGenerateRequest, SegmentPreviewRequest, SongAssets, SongOutput, SongOutputOptions,
+  TagsAndDraft, UsdbChart, VibratoRequest, VocalEdit,
+} from '@uk/engine-client';
 import type { Addresses, AudioPlan, EditorAudio, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
 import type { EditorEngine } from '../src/engine.ts';
 import type { SettingsStore } from '../src/host.ts';
@@ -20,6 +23,11 @@ export interface FakeSong {
   gapMs: number;
   seconds: number;
   cleanup: CleanupSegment[];
+  /** The edited vocals as the engine would have them: what was done to them. null: there are none. */
+  edited: string[] | null;
+  backups: (Backup & { text: string })[];
+  video: { include_video: boolean; video_url: string; video_gap: number };
+  pictures: { cover?: string; background?: string };
 }
 
 const header = (text: string, key: string): string => new RegExp(`^\\uFEFF?#${key}:(.*)`, 'mi').exec(text)?.[1]?.trim() ?? '';
@@ -28,7 +36,8 @@ const number = (text: string, key: string): number => parseFloat(header(text, ke
 export function songOf(text: string, seconds = 240): FakeSong {
   const { song } = openChart({ ultrastar_content: text, bpm: 300, gap_ms: 0, audio_duration: seconds });
   return {
-    ...song, tags: [...song.tags], text, seconds, cleanup: [],
+    ...song, tags: [...song.tags], text, seconds, cleanup: [], edited: null, backups: [], pictures: {},
+    video: { include_video: true, video_url: '', video_gap: 0 },
     bpm: number(text, 'BPM') || 300, gapMs: Math.trunc(number(text, 'GAP')) || 0,
   };
 }
@@ -49,7 +58,15 @@ export class FakeEngine implements EditorEngine {
   onlyWritingFails = false;
   /** Each call waits for this. */
   wait: () => Promise<void> = () => Promise.resolve();
-  sources = { has_vocals: true, has_original: true, has_edited_vocal: false };
+  sources: Partial<EditorData> = {};
+  /** What USDB has; asked once for each song. */
+  usdb: UsdbChart[] = [];
+  /** The words the engine hears, and how it divides them. */
+  heard = ['hello world'];
+  divided: Record<string, string> = { 'hello world': 'hel-lo world' };
+  folderError: string | null = null;
+
+  readonly #lookedUp = new Set<string>();
 
   constructor(songs: Record<string, FakeSong>) {
     this.songs = songs;
@@ -70,7 +87,7 @@ export class FakeEngine implements EditorEngine {
       status: 'ok', session_id: id, bpm: song.bpm, gap_ms: song.gapMs, beat_phase_ms: 0, audio_duration: song.seconds, syllable_timings: [],
       ultrastar_content: song.text, vocal_url: '', has_edits: false, edit_count: 0, last_saved: null, cleanup_segments: song.cleanup,
       cleaned_audio_available: false, has_vocal_splice: false, has_original_demucs: false, pitch_line_blue: null, pitch_line_green: null,
-      ...this.sources,
+      has_vocals: true, has_original: true, has_edited_vocal: song.edited !== null, ...this.sources,
     } as EditorData;
   };
 
@@ -97,6 +114,142 @@ export class FakeEngine implements EditorEngine {
     Object.assign(song, changes);
     return { tags: song.tags, draft: song.draft };
   };
+
+  // ──── The edited vocals ────
+
+  readonly editVocal = async (id: string, edit: VocalEdit): Promise<Answer<'editVocal'>> => {
+    const what = 'start_ms' in edit ? `${edit.op} ${Math.round(edit.start_ms)}-${Math.round(edit.end_ms)}` : edit.op;
+    const song = await this.#answer(`vocal ${what}`, id);
+    if (edit.op === 'create') song.edited = [];
+    else if (edit.op === 'delete') song.edited = null;
+    else if (!song.edited) throw new Error('edited_vocal does not exist');
+    else song.edited.push(what);
+    return { status: 'ok', op: edit.op };
+  };
+
+  readonly restoreSegment = async (id: string, startMs: number, endMs: number): Promise<Answer<'restoreSegment'>> => {
+    await this.#answer(`vocals restore ${startMs}-${endMs}`, id);
+    return { status: 'ok' };
+  };
+
+  // ──── Listening ────
+
+  readonly previewSegment = async (id: string, { start_ms, end_ms, language, audio_source = 'vocals' }: SegmentPreviewRequest): Promise<Answer<'previewSegment'>> => {
+    await this.#answer(`words ${Math.round(start_ms)}-${Math.round(end_ms)} ${language} ${audio_source}`, id);
+    return { status: 'ok', lyrics_lines: this.heard, confidence: 0.87, engine: 'fake', source_type: '', audio_source };
+  };
+
+  readonly hyphenateLyrics = async (lyrics: string, language = 'en'): Promise<Answer<'hyphenateLyrics'>> => {
+    this.calls.push(`hyphenate ${language}`);
+    const lines = lyrics.split('\n').map(original => ({ original, hyphenated: this.divided[original] ?? original, syllable_count: 0 }));
+    return { status: 'ok', lines, hyphenated: lines.map(l => l.hyphenated).join('\n') } as Answer<'hyphenateLyrics'>;
+  };
+
+  /** One note for each syllable, evenly. */
+  readonly generateSegment = async (
+    id: string, { start_ms, end_ms, lyrics, language, audio_source = 'vocals' }: SegmentGenerateRequest,
+  ): Promise<Answer<'generateSegment'>> => {
+    const song = await this.#answer(`notes ${Math.round(start_ms)}-${Math.round(end_ms)} ${language} ${audio_source}`, id);
+    const syllables = lyrics.split(/\s+/).flatMap(word => word.split('-').map((text, i, all) => (i === all.length - 1 ? `${text} ` : text)));
+    const each = (end_ms - start_ms) / 1000 / syllables.length;
+    const timings = syllables.map((syllable, i) => ({ syllable, start: start_ms / 1000 + i * each, end: start_ms / 1000 + (i + 0.8) * each }));
+    const beat = (seconds: number) => Math.round((seconds * 1000 - song.gapMs) * song.bpm / 15000);
+    return {
+      status: 'ok', start_ms, end_ms, audio_source, syllable_timings: timings, notes: timings.map(({ syllable, start, end }, i) => {
+        const [startBeat, duration, pitch] = [beat(start), Math.max(1, beat(end) - beat(start)), 60 + i % 5];
+        return { id: i, startBeat, duration, pitch, syllable, isRap: false, confidence: 1, original: { startBeat, duration, pitch } };
+      }),
+    } as unknown as Answer<'generateSegment'>;
+  };
+
+  readonly suggestVibrato = async (
+    id: string, { start_ms, end_ms, audio_source = 'vocals', max_segments = 8 }: VibratoRequest,
+  ): Promise<Answer<'suggestVibrato'>> => {
+    await this.#answer(`vibrato ${Math.round(start_ms)}-${Math.round(end_ms)} ${audio_source} ${max_segments}`, id);
+    const each = (end_ms - start_ms) / 4000;
+    return {
+      status: 'ok', start_ms, end_ms, audio_source,
+      segments: [60, 62, 60, 61].map((pitch, i) => ({ start_sec: start_ms / 1000 + i * each, end_sec: start_ms / 1000 + (i + 1) * each, pitch })),
+    };
+  };
+
+  // ──── Backups, USDB ────
+
+  readonly listBackups = async (id: string): Promise<Answer<'listBackups'>> =>
+    ({ status: 'ok', backups: [...(await this.#answer('backups', id, { reads: true })).backups] });
+
+  readonly createBackup = async (id: string, { auto = false } = {}): Promise<Answer<'createBackup'>> => {
+    const song = await this.#answer(`backup${auto ? ' auto' : ''}`, id);
+    const ts = Math.max(Date.now(), (song.backups[0]?.ts ?? 0) + 1);
+    const backup = { ts, filename: `backup_${ts}.txt`, size_bytes: song.text.length, is_auto: auto, text: song.text };
+    song.backups.unshift(backup);
+    return { status: 'ok', backup };
+  };
+
+  readonly restoreBackup = async (id: string, ts: number): Promise<Answer<'restoreBackup'>> => {
+    const song = await this.#answer('restore', id);
+    const { text } = song.backups.find(backup => backup.ts === ts)!;
+    this.#replace(song, text);
+    return { status: 'ok', bpm: song.bpm, gap_ms: song.gapMs, ultrastar_content: text };
+  };
+
+  #replace(song: FakeSong, text: string): void {
+    Object.assign(song, { text, bpm: number(text, 'BPM'), gapMs: Math.trunc(number(text, 'GAP')) || 0 });
+  }
+
+  readonly deleteBackup = async (id: string, ts: number): Promise<Answer<'deleteBackup'>> => {
+    const song = await this.#answer('delete backup', id);
+    song.backups = song.backups.filter(backup => backup.ts !== ts);
+    return { status: 'ok' };
+  };
+
+  readonly findUsdbCharts = async (id: string): Promise<Answer<'findUsdbCharts'>> => {
+    if (this.#lookedUp.has(id)) return { status: 'skipped', matches: [] };
+    this.#lookedUp.add(id);
+    return { status: 'ok', matches: this.usdb };
+  };
+
+  readonly useUsdbChart = async (id: string, songId: number): Promise<Answer<'useUsdbChart'>> => {
+    const song = await this.#answer(`usdb ${songId}`, id);
+    this.#replace(song, `#TITLE:${song.title}\n#ARTIST:${song.artist}\n#BPM:${song.bpm}\n#GAP:${song.gapMs}\n* 0 8 72 USDB\nE`);
+    return { status: 'ok', song_id: songId, note_count: 1 };
+  };
+
+  // ──── Folder, video, pictures ────
+
+  readonly getSongOutput = async (id: string): Promise<SongOutput> =>
+    ({ path: `/songs/${this.songs[id]!.artist} - ${this.songs[id]!.title}`, saving: false, error: this.folderError, video_status: null, ...this.songs[id]!.video });
+
+  readonly syncSongOutput = async (id: string, { include_video = true, video_url = '', video_gap = 0 }: SongOutputOptions = {}): Promise<SongOutput> => {
+    (await this.#answer(`output ${include_video} ${video_url} ${video_gap}`, id)).video = { include_video, video_url, video_gap };
+    return this.getSongOutput(id);
+  };
+
+  readonly searchYouTube = async (query: string): Promise<Answer<'searchYouTube'>> => ({
+    results: [1, 2, 3].map(n => ({
+      url: `https://www.youtube.com/watch?v=fake${n}`, title: `${query} (video ${n})`, channel: 'A channel', duration: 180 + n, thumbnail: '', song: { artist: '', title: '' },
+    })),
+  });
+
+  readonly getAssetsMeta = async (id: string): Promise<SongAssets> => {
+    const { cover, background } = this.songs[id]!.pictures;
+    return { cover_ext: cover ? '.jpg' : '', background_ext: background ? '.jpg' : '' } as SongAssets;
+  };
+
+  async #picture(call: string, id: string, which: 'cover' | 'background', image: Blob | null): Promise<{ status: 'ok' }> {
+    const { pictures } = await this.#answer(call, id);
+    if (image) pictures[which] = URL.createObjectURL(image);
+    else delete pictures[which];
+    return { status: 'ok' };
+  }
+
+  readonly uploadCover = (id: string, image: Blob) => this.#picture('cover', id, 'cover', image);
+  readonly deleteCover = (id: string) => this.#picture('delete cover', id, 'cover', null);
+  readonly uploadBgImage = (id: string, image: Blob) => this.#picture('background', id, 'background', image);
+  readonly deleteBgImage = (id: string) => this.#picture('delete background', id, 'background', null);
+  /** With a #: what is put behind it to get past the browser's memory is nothing to a made-up address. */
+  readonly getCoverUrl = (id: string): string => `${this.songs[id]!.pictures.cover ?? ''}#`;
+  readonly getBgImageUrl = (id: string): string => `${this.songs[id]!.pictures.background ?? ''}#`;
 
   readonly getAudioUrl: EditorEngine['getAudioUrl'] = (id, type) => `fake://${id}/${type}`;
 }

@@ -1,4 +1,5 @@
-/** Looking at a song must not touch it: for a library song the engine would write its .txt anew. */
+/** Looking at a song must not change its folder: for a library song the engine would write its .txt anew. Every request that isn't a GET
+ * fails these tests unless it is named here, with its reason. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
@@ -35,8 +36,16 @@ async function openWithRealClient(context: TestContext) {
   return { session, requests, pass, key: (keys: string) => session.keyDown({ ...pressed(keys), timeStamp: (now += 200) }, 'page') };
 }
 
+/** They change the engine's session only, never the song's folder. */
+const SESSION_ONLY: readonly string[] = [
+  // Asks USDB for charts of the song, once, and keeps in the session that it did (`usdb_match` in creator/backend/main.py)
+  'POST /usdb/match/song',
+];
+const told = (requests: readonly string[]) => requests.filter(r => !r.startsWith('GET ') && !SESSION_ONLY.includes(r));
+
 const WINDOWS: { readonly [W in WindowName]: true } = {
   text: true, notes: true, selectAll: true, fixSpaces: true, help: true, layout: true, notSaved: true, tap: true, lowBpm: true,
+  duet: true, tags: true, backups: true, files: true, usdb: true,
 };
 
 async function lookAround(session: Session, key: (keys: string) => boolean, pass: (ms: number) => Promise<void>): Promise<void> {
@@ -53,6 +62,11 @@ async function lookAround(session: Session, key: (keys: string) => boolean, pass
     session.openWindow(null);
   }
   session.toggleDownbeatPanel();
+  session.vibrato.open(session.state.editor.chart.notes[0]!.id);
+  session.regenerate.open({ startMs: 1000, endMs: 2000, of: 'loop' });
+  session.regenerate.set({ words: 'something else' });
+  session.regenerate.close();
+  session.song.refuseUsdb();
   session.setSource('original');
   session.setSpeed(0.5);
   session.setVolume(0.3);
@@ -69,19 +83,19 @@ test('open, look around, close: the engine is asked, never told', async context 
   const { session, requests, key, pass } = await openWithRealClient(context);
   await lookAround(session, key, pass);
   assert.equal(await session.close(), true);
-  assert.ok(requests.length);
-  assert.deepEqual(requests.filter(r => !r.startsWith('GET ')), []);
+  for (const read of ['/editor-data/song', '/sessions/song/backups', '/song-output/song', '/assets/song']) assert.ok(requests.includes(`GET ${read}`), read);
+  assert.deepEqual(told(requests), []);
 });
 
-test('the text applied as it is changes nothing either; an edit is saved once', async context => {
+test('the text applied as it is changes nothing either; an edit is saved once, after a backup', async context => {
   const { session, requests, key } = await openWithRealClient(context);
   session.openWindow('text');
   assert.equal(await session.applyText(chartText(session.stage.editor)), true);
   await session.save();
-  assert.deepEqual(requests.filter(r => !r.startsWith('GET ')), []);
+  assert.deepEqual(told(requests), []);
   session.pointer.down(pointAt(session, 14, 64));
   session.pointer.up(pointAt(session, 14, 64));
   key('ArrowUp');
   await session.close();
-  assert.deepEqual(requests.filter(r => !r.startsWith('GET ')), ['POST /save-editor/song']);
+  assert.deepEqual(told(requests), ['POST /sessions/song/backup?auto=true', 'POST /save-editor/song']);
 });

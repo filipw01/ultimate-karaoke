@@ -3,13 +3,14 @@ import { BOTH, isDuetChart } from '@uk/chart';
 import type { ChartNote, Singer } from '@uk/chart';
 import {
   addCleanup, addFlag, cleanupById, deleteFlag, deleteNotes, deleteSelected, insertBreak, insertNote, joinCleanup, joinable,
-  linkSingers, mergePartner, moveToSinger, msAt, namesOf, noteTypeOf, nudgeBreak, nudgeFlag, onlySinger, paste,
-  primaryNote, selectSinger, selectedBreak, selectedNotes, setBreakSinger, setNoteType, singerActions, splitCleanup, splitNote,
+  linkSingers, loopMs, mergePartner, moveToSinger, msAt, namesOf, noteTypeOf, nudgeBreak, nudgeFlag, onlySinger, paste,
+  primaryNote, selectSinger, selectedBreak, selectedNotes, setBreakSinger, setNoteType, setRecorded, singerActions, splitCleanup, splitNote,
   unlinkSingers,
 } from '@uk/editor-model';
 import type { EditorState, KeyCommand, NoteType } from '@uk/editor-model';
 import { formatTime, pitchName } from '@uk/editor-view';
 import type { MenuTarget } from '@uk/editor-view';
+import type { Passage } from './generate.ts';
 import { nameOf } from './notices.ts';
 import type { Message } from './texts.ts';
 
@@ -18,7 +19,10 @@ export type MenuAction =
   | { readonly edit: (editor: EditorState) => EditorState }
   | { readonly command: KeyCommand }
   /** The playhead goes there. */
-  | { readonly seekMs: number };
+  | { readonly seekMs: number }
+  /** The panel for the notes of a passage, or the one for a note's vibrato. */
+  | { readonly regenerate: Passage }
+  | { readonly vibrato: number };
 
 export interface MenuEntry {
   readonly text: Message;
@@ -83,6 +87,7 @@ function noteMenu(editor: EditorState, beat: number, { playheadBeat }: MenuConte
         { text: { key: 'editor.split' }, keys: 'S', action: edit(e => splitNote(e, inside ? playheadBeat : beat)) },
         { text: { key: 'editor.join_previous' }, keys: 'Shift+J', disabled: !mergePartner(editor, -1), action: { command: { do: 'merge', direction: -1 } } },
         { text: { key: 'editor.join_next' }, keys: 'J', disabled: !mergePartner(editor, 1), action: { command: { do: 'merge', direction: 1 } } },
+        { text: { key: 'editor.vibrato_open' }, disabled: !!note.isRap || note.duration < 2, action: { vibrato: note.id } },
       ) : []),
       ...(isDuetChart(editor.chart.notes) ? singerParts(editor) : []),
       { kind: 'types', type: types.size === 1 ? [...types][0]! : null },
@@ -155,6 +160,15 @@ function flagMenu(editor: EditorState, id: number, { step }: MenuContext): Menu 
   } : null;
 }
 
+const regenerate = (range: Passage): MenuEntry =>
+  ({ text: { key: range.of === 'loop' ? 'editor.regenerate_loop' : 'editor.regenerate_open' }, action: { regenerate: range } });
+
+/** Only where the loop was clicked. */
+function regenerateLoop(editor: EditorState, ms: number): MenuEntry | null {
+  const loop = loopMs(editor);
+  return loop && ms >= loop.startMs && ms <= loop.endMs ? regenerate({ ...loop, of: 'loop' }) : null;
+}
+
 const join = (leftId: number): MenuAction => edit(e => joinCleanup(e, leftId));
 
 function cleanupMenu(editor: EditorState, id: number, ms: number): Menu | null {
@@ -171,7 +185,11 @@ function cleanupMenu(editor: EditorState, id: number, ms: number): Menu | null {
         !!previous && { text: { key: 'editor.cleanup_join_previous' }, action: join(previous.id) },
         pairs.some(r => r.id === id) && { text: { key: 'editor.cleanup_join_next' }, action: join(id) },
       ),
-      ...entries({ text: { key: 'editor.delete' }, keys: 'Delete', danger: true, action: edit(deleteSelected) }),
+      ...entries(regenerate({ startMs: range.startMs, endMs: range.endMs, of: 'cleanup' })),
+      ...entries(
+        range.recorded && { text: { key: 'editor.cleanup_empty' }, action: edit(e => setRecorded(e, id, false)) },
+        { text: { key: 'editor.delete' }, keys: 'Delete', danger: true, action: edit(deleteSelected) },
+      ),
     ],
   };
 }
@@ -183,6 +201,7 @@ function waveformMenu(editor: EditorState, ms: number): Menu {
     parts: entries(
       { text: { key: 'editor.cleanup_add' }, action: edit(e => addCleanup(e, ms)) },
       !!left && { text: { key: 'editor.cleanup_join' }, action: join(left.id) },
+      regenerateLoop(editor, ms),
       { text: { key: 'editor.seek_here' }, action: { seekMs: Math.max(0, ms) } },
     ),
   };
@@ -211,7 +230,10 @@ function emptyMenu(
         { text: { key: 'editor.add_break' }, action: edit(e => insertBreak(e, beat)) },
         { text: { key: 'editor.add_flag' }, action: edit(e => addFlag(e, beat, step)) },
       ),
-      ...entries({ text: { key: 'editor.seek_here' }, action: { seekMs: Math.max(0, msAt(editor, beat)) } }),
+      ...entries(
+        regenerateLoop(editor, msAt(editor, beat)),
+        { text: { key: 'editor.seek_here' }, action: { seekMs: Math.max(0, msAt(editor, beat)) } },
+      ),
     ],
   };
 }

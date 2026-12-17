@@ -10,6 +10,8 @@ export interface EditorContext {
   readonly state: () => SessionState;
   readonly t: Translate;
   readonly theme: () => Theme;
+  /** The interface's language, for dates and the names of languages. */
+  readonly locale: () => string;
   /** Cmd and ⌥ in the key names. */
   readonly mac: boolean;
   /** Saves and tells the app: to the library, or to another song. Asks first if saving fails. */

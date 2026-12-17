@@ -85,7 +85,7 @@ which does more than they say.
 
 | Feature | Lines | Kind | Command | Tests | Editor |
 |---|---|---|---|---|---|
-| Make a duet, rename the singers, solo again | 1600–1626, 11250 (`DuetModal.svelte`) | model, app | `makeDuet` `renameSingers` `makeSolo` `noteCounts` | `duet: making and unmaking` | open: 4f |
+| Make a duet, rename the singers, solo again | 1600–1626, 11250 (`DuetModal.svelte`) | model, app | `makeDuet` `renameSingers` `makeSolo` `noteCounts` | `duet: making and unmaking` | ✔ demo |
 | Switch the singer you edit: D, chips | 1669–1685, 7306, 10426 | model | `setActiveSinger` | `select: another singer: their notes and the linked ones stay selected` | ✔ `editor/keys: D` |
 | Only their notes can be clicked and changed | 1597, 3785, 4162 | model, view | `isEditable` `hitAt` | `select: in a duet only what the active singer sings`, `view/hit: the note drawn on top; in a duet only the active singer's` | ✔ `editor/keys: D` |
 | Move to the other singer, link, unlink, only one: menu | 1628–1649, 10867–10888 | model | `moveToSinger` `linkSingers` `unlinkSingers` `onlySinger` `singerActions` | `duet: whose a note is` | ✔ `editor/parts: singers in a duet` |
@@ -129,13 +129,13 @@ which does more than they say.
 
 | Feature | Lines | Kind | Command | Tests | Editor |
 |---|---|---|---|---|---|
-| Add: menu on the waveform; inside a loop the loop | 672–715, 10980 | model, engine | `addCleanup` | `cleanup: adding` | ✔ `editor/parts: of the waveform and its silenced parts`; open: 4f, the edited vocals |
+| Add: menu on the waveform; inside a loop the loop | 672–715, 10980 | model, engine | `addCleanup` | `cleanup: adding` | ✔ `editor/parts: of the waveform and its silenced parts` |
 | Drag, resize; arrows, Shift ×4, Ctrl end, Ctrl+Shift start | 163–201, 523–598, 964–976, 2484–2514, 3525–3557, 3929–3975, 4331–4393 | model, view | `moveCleanup` `nudgeCleanup` `hitAt` `pointerMove` `drawFrame` | `cleanup: moving`, `view/hit: a cleanup range: its ends and its inside, only on the waveform`, `view/gestures: a cleanup range and its ends`, `view/gestures: the view goes along with the end of the range that is ahead`, `view/draw: cleanup ranges: muted, sung again, being recorded; nothing of it without the strip` | ✔ |
 | Split, join | 834–944, 10933 | model | `splitCleanup` `joinCleanup` `joinable` | `cleanup: splitting and joining` | ✔ `editor/parts: of the waveform and its silenced parts` |
-| Delete; empty a recorded one | 764–832 | model, engine | `deleteCleanup` `setRecorded` | `cleanup: deleting, emptying, recording` | ✔ `editor/parts: of the waveform and its silenced parts`; open: 4f, the edited vocals |
-| The edited vocals always fit the ranges: create, mute, restore, delete | 493–512, 716–762 | model, engine | `audioEdits` | `cleanup: the edits of the vocals` | open: 4f |
+| Delete; empty a recorded one | 764–832 | model, engine | `deleteCleanup` `setRecorded` | `cleanup: deleting, emptying, recording` | ✔ `editor/parts: of the waveform and its silenced parts` |
+| The edited vocals always fit the ranges: create, mute, restore, delete | 493–512, 716–762 | model, engine | `audioEdits` | `cleanup: the edits of the vocals` | ✔ `editor/song: the first part makes them, a moved one is heard and silenced where it has to be, the last one removes them`, `editor/song: if the engine can't write them the chart is saved all the same, and it is tried again`. Differs: sent with the save and not at every step |
 | Saved and loaded, old formats too | 620–670 | model | `readCleanup` `storedCleanup` | `cleanup: reading what the engine stored`, `files: cleanup ranges` | ✔ |
-| "Cleaned" audio made on save (older way) | 2035–2085 | engine | `generateCleanedAudio`; not needed when `audioEdits` is sent at once | | open: 4f |
+| "Cleaned" audio made on save (older way) | 2035–2085 | engine | `generateCleanedAudio`; not needed when `audioEdits` is sent at once | | — not needed: the edited vocals are always up to date when the chart is saved. Sessions that have the older file play it: `editor/song: sessions from before: what was cut is heard from the older file, recordings leave the vocals as well` |
 | Record a range: arm, pre-roll, record, listen, use, retry, discard | 8646–8919, 10040–10165 | audio, app, engine | `editVocal` with `splice`, then `setRecorded` | | uk-audio |
 | Recording: microphone, level, gain, overload warning | 8229–8547, 10060–10095 | audio, app | | | uk-audio |
 | Recording: recognize the words, go on to the AI window | 8568–8645, 8920–8962, 10107–10140 | engine, app | `previewRecording` | | uk-audio |
@@ -144,13 +144,13 @@ which does more than they say.
 
 | Feature | Lines | Kind | Command | Tests | Editor |
 |---|---|---|---|---|---|
-| Open for a cleanup range or the loop; the loop goes there | 5066–5180, 10933 | model, app | `loopRange` `loopMs` | `markers: in ms, not before the song; and on a range` | open: 4f |
-| Window: move, play the range, language, model, source | 5181–5184, 5777, 5861–5883, 11300–11396 | app, audio | | | open: 4f |
-| Recognize the words, edit them, hyphenate | 5532–5578, 5781–5855 | engine, app | `previewSegment`, `hyphenateLyrics` | | open: 4f |
-| Make notes of them; they replace those of the range | 5579–5776 | model, engine | `replaceRange` | `edit: generated notes` | open: 4f |
+| Open for a cleanup range or the loop; the loop goes there | 5066–5180, 10933 | model, app | `loopRange` `loopMs` | `markers: in ms, not before the song; and on a range` | ✔ `editor/generate: from the menu of a silenced part: the loop goes there, and the edited vocals are brought up to date first` |
+| Window: move, play the range, language, source | 5181–5184, 5777, 5861–5883, 11300–11396 | app, audio | | | ✔ demo. Differs: a panel at the left that stays there; the full mix can be listened to as well |
+| Recognize the words, edit them, hyphenate | 5532–5578, 5781–5855 | engine, app | `previewSegment`, `hyphenateLyrics` | | ✔ `editor/generate: recognized, divided, made into notes: one undo step`, `editor/generate: what goes wrong is told in the panel, and the notes stay`. Differs: the words can be changed or typed, the old window only showed them |
+| Make notes of them; they replace those of the range | 5579–5776 | model, engine | `replaceRange` | `edit: generated notes` | ✔ `editor/generate: recognized, divided, made into notes: one undo step`, `editor/generate: an answer that comes after closing changes nothing` |
 | One go: without looking at the words | 5856 | — | not built: an unused stub in the component, "phase 2" in the docs | | — |
-| Vibrato: window with a suggestion, tolerance, preview | 5193–5465, 11398 | engine, app, audio | `suggestVibrato` | | open: 4f |
-| Vibrato: split the note by pitch | 5466–5531 | model | `splitByPitch` | `edit: by pitch (the vibrato window)`, `edit: by pitch: every part has a beat, and there are no more parts than beats` | open: 4f |
+| Vibrato: window with a suggestion, tolerance, preview | 5193–5465, 11398 | engine, app, audio | `suggestVibrato` | | ✔ `editor/generate: none found; another choice clears what was found; not for rap` |
+| Vibrato: split the note by pitch | 5466–5531 | model | `splitByPitch` | `edit: by pitch (the vibrato window)`, `edit: by pitch: every part has a beat, and there are no more parts than beats` | ✔ `editor/generate: the pitches are found and the note is split: one undo step` |
 | "Analyze 5 s" and the live words | 7608–8078, 10444 | — | not built: nothing calls it | | — |
 
 ## Files
@@ -163,10 +163,10 @@ which does more than they say.
 | Reload the last saved | 2090–2099 | model, app | `openChart` | `files: opening` | ✔ `editor/review: what the engine has replaces the chart; undo begins anew, flags, notes and the place stay`. No button: the component has the function, but nothing calls it; the app can |
 | Text view: the whole chart, edit, apply | 6316–6456, 11278 | model, app | `chartText` `applyChartText` | `files: as text`, `roundtrip: the shared charts` | ✔ `editor/session: becomes the chart, is saved at once and undone in one step` |
 | Title, artist, language and tags changed in the text are saved by the engine first | 6398–6452 | model, engine | `applyChartText` | `files: title, artist, language, tags` | ✔ `editor/session: title, artist, language and tags go to the engine before` |
-| Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | ✔ `editor/review: is the engine's at once, no edit and no undo step`; tags open: 4f (in the text view they work) |
-| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | open: 4f |
-| Backups: list, restore, one made on opening | 9930, 10410, 10577 (`BackupModal.svelte`) | app, engine | `openChart` after a restore | | open: 4f |
-| USDB's chart offered in place of the generated one | 2101–2113, 10571 (`UsdbChartOffer.svelte`) | app, engine | `openChart` after it | | open: 4f |
+| Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | ✔ `editor/review: is the engine's at once, no edit and no undo step`, `editor/song: one or several, at once in the file; draft isn't one` |
+| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | ✔ `editor/song: video and pictures`, `editor/song: that it can't be written is told once`. Differs: no preview of a YouTube video (the page plays nothing) |
+| Backups: list, restore, one made on opening | 9930, 10410, 10577 (`BackupModal.svelte`) | app, engine | `openChart` after a restore | | ✔ `editor/song: the first before the first change is saved, the next ones after some minutes of changes`, `editor/song: one of now has the changes in it; restoring keeps what was there as another one`. Differs: the automatic one is made before the first save, not on opening |
+| USDB's chart offered in place of the generated one | 2101–2113, 10571 (`UsdbChartOffer.svelte`) | app, engine | `openChart` after it | | ✔ `editor/song: is offered on opening; taking it saves before and begins anew`, `editor/song: can be refused; without an answer nobody is told` |
 | Resume: zoom, scroll, playhead, volume, speed, source, switches | 1071–1112, 9800–9890 | app | `createViewport` (takes zoom and waveform height) | | ✔ `editor/session: again: as it was left` |
 
 ## Playback and sound
@@ -219,10 +219,21 @@ Besides the rows above:
 - What is said about a command is short and goes away by itself; in an open window it shows there.
 - If the core refuses something or the sound can't be loaded, the rest of the editor works.
 - Previous and next song, "done, next song" and "process again": new, if the app offers them.
-- A song that was only looked at isn't saved, and nothing else in the engine changes: `test/untouched.test.ts`. Leaving waits for the save; if that fails, it asks.
+- A song that was only looked at isn't saved: no file in its folder changes. The only request that writes is USDB's lookup, automatic as before;
+  the engine keeps its answer in the session and asks USDB once per song. `test/untouched.test.ts` has the list. Leaving waits for the save; if that fails, it asks.
 - Saving that fails is tried again every ten seconds and told once.
 - Changed text isn't lost by a press beside the window.
 - Space in a button presses it, after a click with the mouse it plays again.
+- The first automatic backup is made before the first change is saved, not on opening, so a song that was only looked at gets none. Restoring
+  one saves and backs up what was there first.
+- The edited vocals are written with the save, in one go for all changes, not at every step of a drag or undo. If that fails the chart is saved
+  all the same. "Edited" is played from the new file as soon as it is there.
+- Whether the song's folder could be written shows in the window with the song's files; an error is also told once.
+- The notes of a passage: the panel is not a window, so the song can be played and the notes be seen; it can't be moved. Words can be typed
+  without listening.
+- The song's files have no button to the settings: the app's are elsewhere.
+- Not built, since nothing in the old editor calls it either: sending corrections (`saveCorrections`), the notes of the whole song in one go and
+  the analysis of five seconds.
 - Every text is in the app's 13 languages; the old one has English only.
 
 ## The documents, item by item
@@ -232,7 +243,7 @@ Besides the rows above:
 | Item | Editor |
 |---|---|
 | Full note editing | ✔ |
-| Duets | ✔, making one and the singers' names: open: 4f |
+| Duets | ✔ |
 | Golden, rap, golden rap and freestyle notes | ✔ |
 | Warnings | ✔ |
 | Set START and END | ✔ |
@@ -251,7 +262,7 @@ Besides the rows above:
 | Downbeat alignment | ✔ |
 | Metronome | ✔ |
 | Extra headers | ✔ |
-| Draft or done, and tags | ✔; tags open: 4f (in the text view they work) |
+| Draft or done, and tags | ✔ |
 | Context menus | ✔ |
 | Sing-along mode | uk-audio |
 | Pitch tolerance / difficulty | uk-audio |
@@ -267,9 +278,9 @@ Besides the rows above:
 | Playhead scrub | ✔ |
 | Smart cursors | ✔ |
 | Keyboard shortcuts | ✔ |
-| USDB lookup | open: 4f |
-| Music video | open: 4f |
-| Audio and artwork | open: 4f |
+| USDB lookup | ✔ |
+| Music video | ✔ without the preview, which would play in the page |
+| Audio and artwork | ✔ |
 
 `shortcuts.md`: every row is ticked; `packages/editor/test/keys.test.ts` has a check for each one, in the document's words. Two of them
 do nothing yet but say so (M, uk-audio), and ← and → with nothing selected scroll instead of seeking, as in the component: the
@@ -281,7 +292,7 @@ Release checklist:
 |---|---|
 | Play, stop, click to seek, play: the audio matches the position; the same with the arrow keys | ✔ with the fake sound; to be heard with the app's |
 | Editor changes update the chart file in the Songs folder | ✔ the engine does it on every save |
-| Mark as done and tags update `#TAGS`, and an editor save keeps them | ✔ `editor/review: done: the edits are saved before; without one only the status is written`; tags open: 4f |
+| Mark as done and tags update `#TAGS`, and an editor save keeps them | ✔ `editor/review: done: the edits are saved before; without one only the status is written`, `editor/song: one or several, at once in the file; draft isn't one` |
 | The editor opens with notes | ✔ |
 | Audio plays in sync with notes | to be heard with the app's sound |
 | Resume last session | ✔ the song opens as it was left; which one was last is the app's |

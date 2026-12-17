@@ -5,9 +5,11 @@ import { For, Match, Switch, createSignal, onSettled } from 'solid-js';
 import { HELP, LEGEND, keyLabel, lookOf } from '../help.ts';
 import { nameOf } from '../notices.ts';
 import { say } from '../texts.ts';
-import { NOT_BUILT, TOOL_GROUPS } from '../tools.ts';
+import { TOOL_GROUPS } from '../tools.ts';
 import { useEditor } from './context.ts';
 import { Dialog } from './controls.tsx';
+import { FilesWindow } from './files.tsx';
+import { BackupsWindow, DuetWindow, TagsWindow, UsdbWindow } from './song.tsx';
 import { LowBpmWindow, TapWindow } from './timing.tsx';
 
 export function Windows(props: { leaveAnyway: () => void }) {
@@ -22,6 +24,11 @@ export function Windows(props: { leaveAnyway: () => void }) {
       <Match when={state().window === 'layout'}><LayoutWindow /></Match>
       <Match when={state().window === 'tap'}><TapWindow /></Match>
       <Match when={state().window === 'lowBpm'}><LowBpmWindow /></Match>
+      <Match when={state().window === 'duet'}><DuetWindow /></Match>
+      <Match when={state().window === 'tags'}><TagsWindow /></Match>
+      <Match when={state().window === 'backups'}><BackupsWindow /></Match>
+      <Match when={state().window === 'files'}><FilesWindow /></Match>
+      <Match when={state().window === 'usdb'}><UsdbWindow /></Match>
       <Match when={state().window === 'notSaved'}><NotSavedWindow leave={() => props.leaveAnyway()} /></Match>
     </Switch>
   );
@@ -176,7 +183,7 @@ function LayoutWindow() {
         {group => (
           <section>
             <h2 class="label">{t(group.title)}</h2>
-            <For each={group.tools.filter(tool => !NOT_BUILT.has(tool.id))}>
+            <For each={group.tools}>
               {tool => (
                 <div class="setting">
                   <span>{t(tool.name)}</span>

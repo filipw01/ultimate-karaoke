@@ -21,3 +21,9 @@ export function languageCodes(header: string): string[] {
   });
   return [...new Set(codes)].slice(0, 2);
 }
+
+/** All of them by their names in the interface's language. */
+export function languageChoices(locale: string): { code: string; name: string }[] {
+  const names = new Intl.DisplayNames([locale, 'en'], { type: 'language' });
+  return NAMES.map(({ code }) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, locale));
+}

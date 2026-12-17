@@ -74,7 +74,7 @@ describe('opening', () => {
   });
 
   test('a song without vocals plays the full mix', async () => {
-    const { session, toast } = await open(undefined, ({ engine }) => (engine.sources = { has_vocals: false, has_original: true, has_edited_vocal: false }));
+    const { session, toast } = await open(undefined, ({ engine }) => (engine.sources = { has_vocals: false, has_original: true }));
     assert.equal(session.state.source, 'original');
     session.setSource('vocals');
     assert.deepEqual([session.state.source, toast()], ['original', t('editor.no_source')]);
@@ -218,6 +218,7 @@ describe('saving', () => {
     const tick = byHand(context);
     const o = await openWithTimers();
     const ready: (() => void)[] = [];
+    o.session.song.setBackupRule({ auto: false });
     o.engine.wait = () => new Promise(done => ready.push(done));
     press(o, 14, 64);
     o.key('ArrowUp');
@@ -306,7 +307,7 @@ describe('as text', () => {
     const o = await open();
     await o.session.applyText(edited.replace('Song', 'Other').replace('#BPM', '#LANGUAGE:German\n#TAGS:Party, Draft\n#BPM'));
     await settle();
-    assert.deepEqual(o.engine.calls.slice(1), ['metadata Band - Other de ', 'tags Party true', 'save']);
+    assert.deepEqual(o.engine.calls.slice(1), ['metadata Band - Other de ', 'tags Party true', 'backup auto', 'save']);
     assert.deepEqual([o.session.state.editor.song.title, o.session.state.editor.song.draft], ['Other', true]);
     assert.match(text(o), /#TITLE:Other/);
   });

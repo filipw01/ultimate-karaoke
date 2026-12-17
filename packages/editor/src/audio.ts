@@ -103,6 +103,8 @@ export interface EditorAudio {
   reload(source: Source, address: string | null): Promise<void>;
 }
 
+export const SOURCES: readonly Source[] = ['vocals', 'edited', 'original'];
+
 export type Addresses = { readonly [S in Source]?: string };
 
 export const SPEEDS: readonly number[] = [0.25, 0.5, 0.75, 1];

@@ -14,15 +14,15 @@ export interface EditorHost {
    * when the engine has changed it, call the handle's `reload`. Left out: no button. */
   processAgain?(): void;
 
-  /** The system's window to choose a file: its path, null if the user closed it. */
-  pickFile(kind: 'image' | 'video' | 'audio'): Promise<string | null>;
+  /** The tags of all songs, to choose from. Left out: only the usual ones are offered. */
+  knownTags?(): Promise<readonly string[]>;
 
   readonly settings: SettingsStore;
 }
 
 export type Direction = 'previous' | 'next';
 
-/** Small texts kept by the app, not by the engine: the toolbar's layout, and for each song the flags, the notes and the view. */
+/** Small texts kept by the app, not by the engine: the toolbar's layout, when backups are made, and for each song the flags, the notes and the view. */
 export interface SettingsStore {
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
@@ -31,6 +31,7 @@ export interface SettingsStore {
 /** The keys in use. `session` is the engine's id of the song. */
 export const settingKeys = {
   hiddenTools: 'editor.tools.hidden',
+  backups: 'editor.backups',
   flags: (session: string) => `editor.song.${session}.flags`,
   notes: (session: string) => `editor.song.${session}.notes`,
   view: (session: string) => `editor.song.${session}.view`,

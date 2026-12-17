@@ -32,6 +32,10 @@ const engine = new FakeEngine(Object.fromEntries(names.map(name =>
   [name, songOf(longer(charts[`../../../fixtures/charts/${name}.txt`]!.replace('#BPM', '#TAGS:Draft\n#BPM'), 60, 40), SECONDS)])));
 
 engine.onlyWritingFails = true;
+engine.usdb = [
+  { id: 1, artist: 'Band', title: 'Song', edition: 'SingStar', language: 'English', creator: 'somebody', year: '2004', golden_notes: true, views: 1234, url: '', score: 1 },
+  { id: 2, artist: 'Band', title: 'Song (Live)', edition: '', language: 'English', creator: '', year: '', golden_notes: false, views: 56, url: '', score: 0.8 },
+];
 
 const [asked, setAsked] = createSignal('');
 const audios = new Map<string, FakeAudio>();
@@ -62,7 +66,8 @@ function Demo() {
     (languages[`../languages/${language()}.json`]?.[key] ?? key).replace(/\{(\d)\}/g, (_, i) => String(args[i]));
   const at = () => names.indexOf(song());
   const host: EditorHost = {
-    close: () => setOpen(false), pickFile: async () => null, settings,
+    close: () => setOpen(false), settings,
+    knownTags: async () => ['Christmas', 'Family', 'Road trip'],
     neighbours: () => ({ previous: at() > 0, next: at() < names.length - 1 }),
     openSong: direction => setSong(names[at() + (direction === 'next' ? 1 : -1)]!),
   };
@@ -88,7 +93,7 @@ function Demo() {
         <code class="muted">Asked of the sound: {asked()}</code>
       </div>
       <Show when={open()} fallback={<div class="closed"><button type="button" class="button" onClick={() => setOpen(true)}>Open the editor</button></div>}>
-        <Editor session={song()} engine={engine} audio={audioOf(song())} host={host} t={t} />
+        <Editor session={song()} engine={engine} audio={audioOf(song())} host={host} t={t} language={language()} />
       </Show>
     </>
   );

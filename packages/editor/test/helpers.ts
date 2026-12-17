@@ -6,6 +6,7 @@ import en from '../languages/en.json' with { type: 'json' };
 import { openSession } from '../src/session.ts';
 import type { Focus, KeyDown, Session } from '../src/session.ts';
 import { say } from '../src/texts.ts';
+export { say };
 import type { Translate } from '../src/texts.ts';
 
 export const t: Translate = (key, ...args) => en[key].replace(/\{(\d)\}/g, (_, i) => String(args[i]));
@@ -23,6 +24,8 @@ export interface Opened {
   settings: ReturnType<typeof memorySettings>;
   /** The clock goes on, the sound tells about it, the page draws. */
   pass: (ms: number) => Promise<void>;
+  /** Only the clock goes on. */
+  wait: (ms: number) => void;
   key: (keys: string, focus?: Focus, more?: Partial<KeyDown>) => boolean;
   /** As `: 0 4 60 Hel_`. */
   notes: () => string[];
@@ -52,6 +55,7 @@ export async function open(text = chart(...LINES), prepare: (o: Pick<Opened, 'en
   await pass(100);
   return {
     session, engine, audio, settings, pass,
+    wait: ms => (now += ms),
     key: (keys, focus = 'page', more = {}) => {
       now += 200;
       return session.keyDown({ ...pressed(keys), timeStamp: now, ...more }, focus);

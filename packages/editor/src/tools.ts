@@ -31,8 +31,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   { title: 'editor.duet', tools: [{ id: 'duet', name: 'editor.duet' }] },
 ];
 
-/** Not in the toolbar yet: the menu of the layout leaves them out. */
-export const NOT_BUILT: ReadonlySet<EditorToolId> = new Set(['backup']);
 /** In the toolbar, but they do nothing until the app's microphone and pitch detection are there. */
 export const WAITS_FOR_AUDIO: ReadonlySet<EditorToolId> = new Set(['mic', 'vocal', 'pitch']);
 
@@ -43,7 +41,7 @@ export interface ToolUse {
 }
 
 export function isToolShown(id: EditorToolId, hidden: ReadonlySet<EditorToolId>, use: ToolUse): boolean {
-  return !NOT_BUILT.has(id) && (!hidden.has(id) || isInUse(id, use));
+  return !hidden.has(id) || isInUse(id, use);
 }
 
 function isInUse(id: EditorToolId, { editor, metronome, speed }: ToolUse): boolean {

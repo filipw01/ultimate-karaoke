@@ -135,20 +135,25 @@ the page. `?song=duet-p1-p2&language=de` opens another one.
 What the app gives:
 
 - **`session`**: the engine's id of the song. Another id opens the other song.
-- **`engine`**: the client of `packages/engine-client`.
+- **`engine`** (`EditorEngine`, [src/engine.ts](editor/src/engine.ts)): the client of `packages/engine-client`, or an object with the calls
+  named in `EDITOR_CALLS`. Who wraps them (to log, to wait for the engine) goes through that list. `getAudioUrl`, `getCoverUrl` and
+  `getBgImageUrl` answer at once, the others with a promise.
 - **`audio`** (`EditorAudio`, explained in [src/audio.ts](editor/src/audio.ts)): loads the song's sources, plays, pauses, seeks, loops,
   changes the speed, mixes, scrubs, plays one pitch, gives the waveforms. Notes as tones and the metronome's clicks come as a
   plan, all at once, so the core plays them to the sample. Its messages say where the song is, with two times; the page
   has no clock of its own.
   With the Rust core it is ready-made, in [src/core-audio.ts](editor/src/core-audio.ts):
   `coreAudio({ invoke, channel: listener => Object.assign(new Channel(), { onmessage: listener }) })`, one for the whole app.
-- **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, `pickFile`, and `settings`: small texts kept
-  by key (the tools' layout; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
-  after in the library's filter, "done, next song") and `processAgain`.
+- **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, and `settings`: small texts kept
+  by key (the tools' layout, how often backups are made; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
+  after in the library's filter, "done, next song") and `processAgain`; with
+  `knownTags` the library's tags are suggested.
 - **`t`**: the app's, after it has merged `editor/languages/<code>.json` into its own files. Placeholders are `{0}`, `{1}`.
+- **`language`** (optional): the app's language, for the names of languages and for dates.
 - **`handle`**: gets `{ save, reload }` while a song is open. Before the app quits: `await editor?.save()`; when the engine has changed the
   song, `reload()`.
 - **What it doesn't do**: a song that is opened, looked at and closed isn't written by the engine, not even for a library song.
+  Only USDB is asked for a chart, once per song; the engine keeps the answer in the session.
 - **Styles**: `tokens.css` and `controls.css` of the app; the editor's own classes begin with `uke-`.
 - **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, as in the old editor, also when the app is light.
 - **Vite**: `resolve: { dedupe: ['solid-js', '@solidjs/web'] }`, or there are two Solids.

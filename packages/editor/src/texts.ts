@@ -1,5 +1,6 @@
 /** Every text goes through a key of `languages/en.json`. The app merges these files with its own and gives its `t`. */
 import type en from '../languages/en.json';
+import type { Source } from './audio.ts';
 
 export type TextKey = keyof typeof en;
 export type TextArg = string | number;
@@ -15,3 +16,7 @@ export interface Message {
 
 export const say = (t: Translate, text: string | Message): string =>
   (typeof text === 'string' ? text : t(text.key, ...(text.args ?? []).map(arg => (typeof arg === 'object' ? say(t, arg) : arg))));
+
+export const SOURCE_NAMES: Readonly<Record<Source, TextKey>> = {
+  vocals: 'editor.source_vocals', edited: 'editor.source_edited', original: 'editor.source_original',
+};

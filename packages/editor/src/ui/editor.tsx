@@ -4,7 +4,8 @@ import { Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { EditorAudio } from '../audio.ts';
 import type { EditorEngine } from '../engine.ts';
 import type { Direction, EditorHost } from '../host.ts';
-import { errorText, openSession } from '../session.ts';
+import { errorText } from '../desk.ts';
+import { openSession } from '../session.ts';
 import type { Focus, Session } from '../session.ts';
 import type { Translate } from '../texts.ts';
 import { Context } from './context.ts';
@@ -21,6 +22,8 @@ export interface EditorProps {
   readonly audio: EditorAudio;
   readonly host: EditorHost;
   readonly t: Translate;
+  /** The language `t` answers in, as "de": for dates and the names of languages. Left out: the system's. */
+  readonly language?: string;
   /** The colours and fonts of the piano roll. */
   readonly theme?: Theme;
   /** Gets the open song, and null when it is closed. */
@@ -104,6 +107,7 @@ function Open(props: EditorProps & { open: Session }) {
 
   const context: EditorContext = {
     session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? DEFAULT_THEME,
+    locale: () => props.language ?? navigator.language,
     mac: /mac/i.test(navigator.platform), focusCanvas,
     leave: to => {
       leaveTo = to;

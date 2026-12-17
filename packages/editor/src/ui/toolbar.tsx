@@ -3,11 +3,10 @@ import type { EditorToolId, Singer } from '@uk/chart';
 import { namesOf, setActiveSinger } from '@uk/editor-model';
 import { WAVEFORM, ZOOM_SLIDER, formatTime } from '@uk/editor-view';
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
-import { SPEEDS } from '../audio.ts';
-import type { Source } from '../audio.ts';
+import { SOURCES, SPEEDS } from '../audio.ts';
 import { PROBLEMS, nameOf } from '../notices.ts';
 import type { SessionState } from '../session.ts';
-import { say } from '../texts.ts';
+import { SOURCE_NAMES, say } from '../texts.ts';
 import type { TextKey } from '../texts.ts';
 import { isToolShown } from '../tools.ts';
 import { useEditor } from './context.ts';
@@ -54,6 +53,10 @@ function SongRow() {
         <Icon name={SAVING[state().saving][1]} class="sm" />{t(SAVING[state().saving][0])}
       </span>
       <Status />
+      <Tool
+        name={t('editor.tags')} icon="tags" onClick={() => session.openWindow('tags')}
+        label={song().tags.length ? <span class="ellipsis uke-tags">{song().tags.join(', ')}</span> : undefined}
+      />
       <Show when={processAgain}>{run => <Tool name={t('editor.process_again')} icon="again" onClick={() => run()()} />}</Show>
       <Show when={isToolShown('duet', state().hidden, state())}><Singers /></Show>
       <span class="uke-gap" />
@@ -188,6 +191,8 @@ function ToolRow() {
             onClick={() => session.openWindow('notes')}
           />
         </Show>
+        <Show when={shown('backup')}><Tool name={t('editor.backups')} icon="backup" onClick={() => session.openWindow('backups')} /></Show>
+        <Tool name={t('editor.files')} icon="files" onClick={() => session.openWindow('files')} />
       </div>
     </div>
   );
@@ -208,22 +213,18 @@ function Time() {
   return <span class="uke-time" ref={el => (box = el)} />;
 }
 
-const SOURCES: readonly (readonly [Source, TextKey])[] = [
-  ['vocals', 'editor.source_vocals'], ['edited', 'editor.source_edited'], ['original', 'editor.source_original'],
-];
-
 function Sound() {
   const { session, state, t } = useEditor();
   return (
     <div class="uke-group">
       <div class="segments" role="group" aria-label={t('editor.source')} title={t('editor.source')}>
         <For each={SOURCES}>
-          {([source, name]) => (
+          {source => (
             <button
               type="button" class={{ 'uke-missing': !state().has.has(source) }} aria-pressed={state().source === source ? 'true' : 'false'}
               onClick={() => session.setSource(source)}
             >
-              {t(name)}
+              {t(SOURCE_NAMES[source])}
             </button>
           )}
         </For>
@@ -257,7 +258,7 @@ function Singers() {
   const duet = createMemo(() => isDuetChart(state().editor.chart.notes));
   const names = createMemo(() => namesOf(state().editor));
   return (
-    <Show when={duet()}>
+    <Show when={duet()} fallback={<Tool name={t('editor.duet_make')} icon="duet" onClick={() => session.openWindow('duet')} />}>
       <div class="uke-group">
         <span class="small muted">{t('editor.editing')}</span>
         <div class="segments" role="group" aria-label={t('editor.editing')}>
@@ -272,6 +273,7 @@ function Singers() {
             )}
           </For>
         </div>
+        <Tool name={t('editor.duet')} icon="duet" onClick={() => session.openWindow('duet')} />
       </div>
     </Show>
   );

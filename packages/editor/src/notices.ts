@@ -14,6 +14,9 @@ export function nameOf(names: SingerNames, singer: Singer): string | Message {
   return name === `Singer ${singer}` ? { key: 'editor.singer_n', args: [singer] } : name;
 }
 
+/** What was typed for the two; an empty field is the name a song has without one. */
+export const typedNames = (first: string, second: string): SingerNames => ({ p1: first.trim() || 'Singer 1', p2: second.trim() || 'Singer 2' });
+
 export function noticeText(notice: Notice, names: SingerNames): Message {
   switch (notice.code) {
     case 'singerBusy': return { key: 'editor.refused_singer_busy', args: [nameOf(names, notice.singer)] };
