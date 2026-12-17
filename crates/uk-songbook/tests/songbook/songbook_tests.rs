@@ -124,6 +124,23 @@ mod public_link {
         url().unwrap()
     }
 
+    /// The public link is chosen, but nothing listens and no program runs until the DJ starts the songbook.
+    #[tokio::test]
+    async fn a_new_install_starts_nothing_by_itself() {
+        let party = Party::new_install();
+        party.program("cloudflared", "cloudflared-links.sh");
+
+        party.songbook.auto_start().await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+
+        let status = party.songbook.status();
+        assert_eq!((false, false), (status.is_running, status.auto_start));
+        assert_eq!((true, PublicLink::Off), (status.is_public, status.link));
+        assert_eq!((4747, false), (status.port, status.pin_enabled));
+        assert_eq!(0, calls(&party).len(), "no cloudflared");
+        assert!(party.songbook.guest_url().is_none());
+    }
+
     #[tokio::test]
     async fn guests_come_through_the_link_and_the_dj_page_is_closed() {
         let party = public("cloudflared-links.sh").start().await;

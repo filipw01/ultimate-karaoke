@@ -34,12 +34,24 @@ impl Party {
     }
 
     pub fn with(change: impl FnOnce(&mut SongbookDocument)) -> Self {
+        Self::in_folder(|settings| {
+            // Port 0: the system picks one that is free.
+            let mut document = SongbookDocument { port: 0, pin: "1234".to_owned(), ..SongbookDocument::default() };
+            change(&mut document);
+            document.save(settings).unwrap();
+        })
+    }
+
+    /// As on a computer the app was never started on.
+    #[cfg(unix)]
+    pub fn new_install() -> Self {
+        Self::in_folder(|_| {})
+    }
+
+    fn in_folder(prepare: impl FnOnce(&JsonSettingsStore)) -> Self {
         let folder = TempDir::new().unwrap();
         let settings = JsonSettingsStore::new(folder.path());
-        // Port 0: the system picks one that is free.
-        let mut document = SongbookDocument { port: 0, pin: "1234".to_owned(), ..SongbookDocument::default() };
-        change(&mut document);
-        document.save(&settings).unwrap();
+        prepare(&settings);
 
         let app = Arc::new(FakeApp::new());
         let events = Arc::new(Mutex::new(Vec::new()));
