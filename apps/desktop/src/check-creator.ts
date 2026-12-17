@@ -262,6 +262,13 @@ async function editorPlaceholder() {
 async function engineDies(report: Record<string, unknown>) {
   await drop(beside("last-song"));
   await until("the last song is in the dialog", () => all("dialog .entry").length === 1);
+  // This time with settings of their own, for a file and for a link
+  fill(one("dialog input.wide"), "https://youtu.be/failVideo01", "a link that fails");
+  await until("the link is read", () => all("dialog .entry input").length === 2, 10_000);
+  fill(all("dialog .entry input")[1], "From a file", "its title");
+  one("dialog details > summary")!.click();
+  await choose("separate.engine", "RoFormer");
+  await choose("add.second_language", "Polish");
   click('[data-do="queue"]');
   await until("it is worked on", () => jobNamed("engine dies")?.state === "running", 10_000);
   await until("the engine dies in the middle", () => engine()?.state === "Failed", 20_000);
@@ -275,6 +282,18 @@ async function engineDies(report: Record<string, unknown>) {
   await until("the engine starts again", () => engine()?.state === "Ready", 30_000);
   await until("and finishes the song", () => jobNamed("engine dies")?.state === "done", 30_000);
   await until("which is in the library", () => !!jobNamed("engine dies")?.song, 10_000);
+  const [song, video] = [jobNamed("engine dies")!, jobNamed("From a file")!];
+  const settings = (step: string) => song.item.steps.find((s) => s.step === step)?.settings as Record<string, unknown>;
+  expect("it was made with its own settings", settings("separate").engine === "roformer" && settings("lyrics").language2 === "pl");
+
+  await until("the link failed again", () => jobNamed("From a file")?.reason === "download", 15_000);
+  click('[data-jobs="attention"] .entry button', "fix the download");
+  await until("the fix is open", () => !!one("dialog.fix"));
+  await drop(beside("new-songs/nameless.wav"));
+  await until("a dropped file takes the download's place", () => !!one("dialog.fix .entry"));
+  expect("everything after the download runs again", (await promised()).join() === STEPS.slice(1).join());
+  click('[data-do="retry"]');
+  await until("the song is made from the file", () => jobs().find((job) => job.item.id === video.item.id)?.state === "done", 30_000);
   report.messages = toasts().map((toast) => `${toast.title} ${toast.detail}`);
 }
 
@@ -296,7 +315,20 @@ async function oneRealSong(report: Record<string, unknown>) {
   await until("it is queued", () => jobs().length === 1, 60_000);
   const times: Record<string, number> = {};
   let pictured = "";
-  while (jobs()[0]?.state !== "done" && jobs()[0]?.state !== "attention" && engine()?.state !== "Failed") {
+  while (jobs()[0]?.state !== "done" && engine()?.state !== "Failed") {
+    if (jobs()[0]?.state === "attention") {
+      // Not every song is on LRCLIB. Then as a person would: let Whisper listen, once
+      if (report.fixed || jobs()[0]?.reason !== "no_lyrics") break;
+      report.fixed = jobs()[0]?.error;
+      click('[data-jobs="attention"] .entry button', "fix");
+      await until("the fix is open", () => !!one("dialog.fix"));
+      await choose("lyrics.source", "Whisper");
+      report.promised = await promised();
+      await picture("r3-fix");
+      click('[data-do="retry"]');
+      await until("it is queued again", () => !one("dialog.fix"), 10_000);
+      continue;
+    }
     const step = jobs()[0]?.step;
     if (step) times[step] ??= round((performance.now() - start) / 1000);
     if (step && step !== pictured) await picture(`r3-${(pictured = step)}`);

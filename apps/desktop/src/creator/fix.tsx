@@ -1,7 +1,7 @@
 import type { ProcessingStep, RetryRequest, StepSettingsChanges } from "@uk/engine-client";
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { attempt, tip } from "../app-state";
-import { type AudioFile, commands } from "../bindings";
+import { type AudioFile, commands, tauriEvents } from "../bindings";
 import { t } from "../texts";
 import { Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
@@ -29,6 +29,15 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const [preview, setPreview] = createSignal<Preview | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
   const close = () => setFixing(undefined);
+
+  // A file dropped here is the audio that could not be downloaded
+  onSettled(() => {
+    const drop = tauriEvents.dragDrop.listen(({ payload }) => {
+      if (only()?.reason !== "download") return;
+      void attempt(commands.findAudio(payload.paths)).then((files) => files?.[0] && setFile(files[0]));
+    });
+    return () => void drop.then((stop) => stop());
+  });
 
   const helps = createMemo(() => [...new Set(songs().flatMap(helpsFor))].filter((step) => WITH_SETTINGS.includes(step)));
   const others = createMemo(() => WITH_SETTINGS.filter((step) => !helps().includes(step)));
@@ -81,9 +90,13 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const queueAgain = async () => {
     setBusy(true);
     const audio = file();
-    const uploaded = !audio || (await attempt(commands.uploadMix(only()!.item.id, audio.path).then(() => true)));
+    const sessions = songs().map((job) => job.item.id);
+    const again = request();
     const own = new Map(nameless().map((job) => [job.item.id, named(job)] as const));
-    const taken = uploaded && (await retry(songs().map((job) => job.item.id), request(), own));
+    // The engine names a song after its new file: it keeps the names it had
+    if (audio && named(only()!).artist) own.set(sessions[0]!, named(only()!));
+    const uploaded = !audio || (await useFile(only()!, audio));
+    const taken = uploaded && (await retry(sessions, again, own));
     setBusy(false);
     if (taken) close();
   };
@@ -180,6 +193,12 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
     </Dialog>
   );
 }
+
+/** The file instead of the download. Out of the queue first: there the engine remembers that it still has to download. */
+const useFile = async (job: Job, audio: AudioFile) => {
+  if (!(await attempt(commands.uploadMix(job.item.id, audio.path).then(() => true)))) return false;
+  return (await ask((engine) => engine.removeQueuedSong(job.item.id))) !== undefined;
+};
 
 const reached = (job: Job, step: ProcessingStep) => job.item.steps.find((s) => s.step === step)?.state === "done";
 
