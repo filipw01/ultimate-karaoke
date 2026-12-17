@@ -634,7 +634,12 @@ measured against (see [O3](#11-decisions)).
   - for comparison, the old app (v5.0.4) carries the engine inside its installer: 489 MB on Windows (`.msi`
     only, with a 2 GB limit), 625 MB on Apple Silicon, 870 MB on Intel Macs (older torch, experimental), Linux
     switched off;
-  - first step: build today's engine as a package on Linux and run one golden song with it;
+  - built on Linux (2026-12-17, `creator/` `522f118`): 1.8 GB unpacked, 498 MB packed, answers after about 1 s;
+    one golden song through it is within the spread of live runs (same BPM, GAP and lines; 340 and 352 notes
+    against 345–356); Whisper and WhisperX work in it. The spec now leaves the build machine's libraries out,
+    so by its files it needs glibc 2.28; a start on an old system (Ubuntu 20.04) is not tried. ffmpeg is
+    inside, `ffprobe` is not and should be; yt-dlp and `qjs` are fetched after a yes; `~/.cache/numba` must be
+    writable;
   - open: whether Intel Macs get the engine at all; whether macOS lets an engine run that the app downloaded.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
       that points to the new app).
