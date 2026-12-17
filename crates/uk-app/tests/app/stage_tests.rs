@@ -1,9 +1,11 @@
 use std::sync::{Arc, Mutex};
 
 use uk_app::Sung;
+use uk_app::hearing::Hearing;
 use uk_app::ports::{Microphones, SongPlayer};
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
 use uk_app::stage::{Stage, StageEvent};
+use uk_audio::mics::MicPace;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
@@ -28,6 +30,10 @@ struct Band {
     broken: Mutex<Option<&'static str>>,
     /// What happens while it is rewound.
     meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Player 1 sings the chart, this much late, instead of one tone.
+    late_sec: Mutex<Option<f64>>,
+    /// Of the open microphones.
+    pace: Mutex<MicPace>,
 }
 
 impl Band {
@@ -91,9 +97,19 @@ impl Microphones for Band {
         self.say(format!("mics {player_ids:?}"));
     }
     fn read(&self, readings: &mut Vec<MicReading>) {
-        *readings = vec![MicReading { player_id: 1, midi_note: 60.0, level: 0.5 }];
+        let midi_note = self.late_sec.lock().unwrap().map_or(60.0, |late_sec| {
+            let beat = ((self.inner.position_sec() - late_sec) * 10.0).floor() as i32;
+            let tracks = parse_notes(CHART);
+            let note = tracks[0].all_notes().find(|n| (n.start_beat..n.end_beat()).contains(&beat));
+            note.map_or(-1.0, |n| f64::from(n.us_pitch) + 60.0)
+        });
+        *readings = vec![MicReading { player_id: 1, midi_note, level: 0.5 }];
+    }
+    fn pace(&self) -> MicPace {
+        *self.pace.lock().unwrap()
     }
     fn stop(&self) {
+        *self.pace.lock().unwrap() = MicPace::default();
         self.say("mics off");
     }
 }
@@ -123,6 +139,8 @@ fn setup() -> Setup {
         log: Mutex::default(),
         broken: Mutex::default(),
         meanwhile: Mutex::default(),
+        late_sec: Mutex::default(),
+        pace: Mutex::default(),
     });
     let sent: Arc<Mutex<Vec<GameMessage>>> = Arc::default();
     let events: Arc<Mutex<Vec<StageEvent>>> = Arc::default();
@@ -207,6 +225,31 @@ fn three_two_one_and_to_the_end() {
     let scores = scores(&setup.sent());
     assert!(scores.len() == 2 && scores[0] > 0 && scores[1] == 0, "{scores:?}");
     assert!(setup.notices().is_empty());
+}
+
+#[test]
+fn how_late_the_song_was_heard_is_known_until_the_next_one() {
+    let setup = setup();
+    assert_eq!(None, setup.stage.hearing());
+    *setup.band.late_sec.lock().unwrap() = Some(0.1);
+    setup.stage.play();
+    setup.pass(5.0);
+    let pace = MicPace { slips: 1, slipped_ms: 10.4, longest_gap_ms: 72.0 };
+    *setup.band.pace.lock().unwrap() = pace;
+    assert_eq!(pace, setup.stage.hearing().unwrap().mic, "while it runs");
+    setup.pass(13.0);
+    assert_eq!(PlaybackState::Score, setup.state());
+    let Hearing { tones, not_heard, median_ms, highest_ms, mic } = setup.stage.hearing().unwrap();
+    assert!(tones >= 2 && not_heard == 0, "{tones} heard, {not_heard} not");
+    assert!((100.0..120.0).contains(&median_ms) && highest_ms < 120.0, "{median_ms} {highest_ms}");
+    assert_eq!(pace, mic, "the microphones are closed by now");
+
+    setup.stage.home();
+    setup.stage.set_singers(vec![]);
+    assert!(setup.stage.hearing().is_some(), "until the next one starts");
+    setup.stage.play();
+    setup.pass(4.0);
+    assert_eq!(None, setup.stage.hearing(), "nobody sings");
 }
 
 #[test]

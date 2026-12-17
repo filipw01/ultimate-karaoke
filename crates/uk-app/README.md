@@ -93,6 +93,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |
 | First video frame, video gone | `stage.set_has_video` |
+| The soak and song checks, also after the song | `stage.hearing()`: how late the first singer's microphone hears the notes, and slips of the microphone streams. Only with a generated voice; the game does not use it |
 
 What is allowed when is `uk-core`'s `PlaybackState::can_…`; a call that is not allowed does
 nothing. For elapsed and remaining time `StageView::position` has a moment, the song's place at it and its timeline: between two

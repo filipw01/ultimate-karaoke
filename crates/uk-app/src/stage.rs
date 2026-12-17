@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
+use uk_audio::mics::MicPace;
 use uk_core::game::{LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
@@ -20,6 +21,7 @@ use uk_core::screens::{
 use uk_core::songs::Song;
 use uk_core::timing::SongTimeline;
 
+use crate::hearing::{Hearing, ToneLateness};
 use crate::ports::{Microphones, SongPlayer};
 use crate::{Answer, Listener, Notice, lock};
 
@@ -99,11 +101,20 @@ struct State {
     player: Option<Arc<dyn SongPlayer>>,
     singers: Vec<Singer>,
     readings: Vec<MicReading>,
+    heard: Option<Heard>,
     busy: bool,
     closed: bool,
     performances: PerformanceTracker,
     revision: u32,
     told: Option<StageView>,
+}
+
+/// For [`Stage::hearing`].
+struct Heard {
+    player_id: i32,
+    lateness: ToneLateness,
+    /// Once the song is over and its microphones are closed.
+    mic: Option<MicPace>,
 }
 
 impl Stage {
@@ -123,6 +134,7 @@ impl Stage {
             player: None,
             singers: vec![],
             readings: vec![],
+            heard: None,
             busy: false,
             closed: false,
             performances: PerformanceTracker::default(),
@@ -172,6 +184,14 @@ impl Stage {
             timeline,
         });
         StageView { position, ..state.view(reading) }
+    }
+
+    /// How late the first singer's microphone hears the song and how steady the microphones are, so far or of the last song.
+    /// `None` before the first one, and if nobody sings. For checks with a generated voice.
+    pub fn hearing(&self) -> Option<Hearing> {
+        let state = lock(&self.inner.state);
+        let heard = state.heard.as_ref()?;
+        Some(heard.lateness.result(heard.mic.unwrap_or_else(|| self.inner.mics.pace())))
     }
 
     // ── The game view ───────────────────────────────────────────────────
@@ -371,6 +391,9 @@ impl Stage {
                 return false;
             };
             player.seek(target_sec);
+            if let Some(heard) = &mut state.heard {
+                heard.lateness.skipped();
+            }
             state.say(StageEvent::Changed);
             true
         })
@@ -468,6 +491,7 @@ impl Inner {
         let mut readings = std::mem::take(&mut state.readings);
         self.mics.read(&mut readings);
         let reading = self.reading(state);
+        state.listen(reading, &readings);
         let next = state.screens.advance(reading, &readings);
         state.readings = readings;
         match next {
@@ -491,7 +515,9 @@ impl Inner {
         player.set_speed(state.screens.speed());
         player.play();
         let reading = self.reading(state);
-        if !state.screens.start(reading, player.length_sec()) {
+        let starts = state.screens.start(reading, player.length_sec());
+        state.heard = if starts { state.await_tones() } else { None };
+        if !starts {
             player.pause();
             self.mics.stop();
         }
@@ -509,6 +535,9 @@ impl Inner {
             state.send_messages();
             if let Some(player) = &state.player {
                 player.pause();
+            }
+            if let Some(heard) = &mut state.heard {
+                heard.mic = Some(self.mics.pace());
             }
             self.mics.stop();
         }
@@ -573,6 +602,21 @@ impl State {
     fn follow_speed(&self, speed: Option<f64>) {
         if let (Some(speed), Some(player)) = (speed, &self.player) {
             player.set_speed(speed);
+        }
+    }
+
+    fn await_tones(&self) -> Option<Heard> {
+        let session = self.screens.session()?;
+        let player_id = session.player_ids().next()?;
+        let (track, song) = (session.track_of(player_id)?, session.song());
+        Some(Heard { player_id, lateness: ToneLateness::new(track, song.bpm, song.gap_ms), mic: None })
+    }
+
+    /// With what the scorer gets.
+    fn listen(&mut self, reading: ClockReading, readings: &[MicReading]) {
+        if let Some(heard) = self.heard.as_mut().filter(|_| self.screens.state() == PlaybackState::Playing) {
+            let midi_note = readings.iter().find(|r| r.player_id == heard.player_id).map_or(-1.0, |r| r.midi_note);
+            heard.lateness.pass(reading.clock_sec, self.screens.speed(), midi_note);
         }
     }
 

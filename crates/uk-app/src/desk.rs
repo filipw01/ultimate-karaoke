@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::Duration;
 
-use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicSlot, PitchSample, offered_inputs};
+use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicPace, MicSlot, PitchSample, offered_inputs};
 use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
 use uk_audio::{AudioBackend, AudioError, AudioLine, InputAccess, OutputOptions};
 use uk_core::game::Difficulty;
@@ -542,6 +542,10 @@ impl Microphones for AudioDesk {
             let level = mic_activity::level(sample.level_rms, gate);
             MicReading { player_id: sample.player_id, midi_note: sample.midi_note, level }
         }));
+    }
+
+    fn pace(&self) -> MicPace {
+        self.inner.state().mics.as_ref().map(MicEngine::pace).unwrap_or_default()
     }
 
     fn stop(&self) {

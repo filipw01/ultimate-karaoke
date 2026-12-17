@@ -6,6 +6,7 @@
 //! - [`diagnostics`]: the log and its limits, what is never written into it, memory, freezes, crash reports.
 //! - [`stage`]: the song on stage from Play to the scores, over `uk-core`'s `GameScreens`.
 //! - [`editor_audio`]: the sound of the editor; its interface is `packages/editor/src/audio.ts`.
+//! - [`hearing`]: how late the microphones hear a generated voice, for the soak and song checks.
 //! - [`history`]: every song sung, the singing sessions, what the panels show of them.
 //! - [`ratings`]: what guests think of the songs, and which one they may rate now.
 //! - [`ports`]: what others put in: the player of the songs, the list of speakers.
@@ -16,6 +17,7 @@
 pub mod desk;
 pub mod diagnostics;
 pub mod editor_audio;
+pub mod hearing;
 pub mod history;
 mod notice;
 pub mod outputs;

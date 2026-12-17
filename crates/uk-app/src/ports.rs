@@ -1,5 +1,6 @@
 //! What the services here need from others.
 
+use uk_audio::mics::MicPace;
 use uk_core::playback::GameClock;
 use uk_core::players::PlayerConfig;
 use uk_core::screens::MicReading;
@@ -63,5 +64,9 @@ pub trait Microphones: Send + Sync {
     fn start(&self, player_ids: &[i32]);
     /// What the open ones hear now.
     fn read(&self, readings: &mut Vec<MicReading>);
+    /// How steady the open ones were since [`start`](Self::start), for checks.
+    fn pace(&self) -> MicPace {
+        MicPace::default()
+    }
     fn stop(&self);
 }
