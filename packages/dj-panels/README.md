@@ -13,6 +13,7 @@ Sound, microphones and time are the core's.
 | `GamePlayer` | `GamePlayerView`, and the players and the game's volume of the `AudioView` | `GamePlayerHost`, `GamePlayerWindow` |
 | `PreviewPlayer` | `PreviewView`, and the preview's volume and the DJ's microphone of the `AudioView` | `PreviewHost`, `PreviewWindow` |
 | `Songbook` | `SongbookView` | `SongbookHost` |
+| `Sessions`, `SessionSummary`, `ScoreCharts`, `SessionPill` | `SessionsView` | `SessionsHost` |
 
 `npm run demo -w @uk/dj-panels` writes `local/demo.html`: all of them with a core that only pretends, and buttons for what goes
 wrong.
@@ -87,6 +88,26 @@ A panel like the first three, titled `TITLES.songbook`. After every `SongbookNew
   or click closes it. The switch goes off before a song's countdown, with the songbook and when the last display closes.
 - Guests can open it when `qr` is there: then DJ's button in the sidebar is green (`window.songbook_active`).
 
+## Singing sessions
+
+`Sessions` is a panel, titled `TITLES.sessions`. `SessionSummary` and `ScoreCharts` go over the app's whole window, with the panel still
+open behind them; they bring their frame and close with Escape, ✕ or a press beside them. `SessionPill` is for the line under the
+library while a session is open. The app makes the [types](src/sessions-host.ts) from `uk_core::history` with the interface's "Player 1"
+for who has no name:
+
+| Part | From |
+|---|---|
+| `SessionsView.open`, `past` | The `SingingSession`s with the number of their `Performance`s, a new view after every change |
+| `SessionsView.singers` | The players with a microphone, `singer_name` |
+| `summaryOf` | `SessionSummary::of` the session's songs, with `counts_as_play()` and `heard()` of each, and `ScoreLines::of` the same songs |
+| `scoreLines` | `ScoreLines::of` all songs or one session's, with `evenings()`, `average()`, `best()`, `latest()` |
+
+- A summary and a chart are what was asked when they opened; a song that ends meanwhile is not in them. As in DJ.
+- `window.openSummary` is also called after the session ended, `endSession` says which one that was.
+- **Dates**: the texts hold .NET formats (`{0:d MMM yyyy, HH:mm}`, `{0:m\:ss}`) and get ms since 1970, or seconds. The app's `t` gives
+  them to `formatTime` of this package.
+- The lines are drawn by [score-chart.ts](src/score-chart.ts), with DJ's eight colours. Who is drawn keeps their colour.
+
 ## The Preview player
 
 It belongs at the top of the column beside the library, above the queue, and is always there. It brings its title, as high as
@@ -122,8 +143,10 @@ compares them).
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.
 - Why the songbook did not start is in its panel, not in a window over everything; a port is taken when it is finished, not with
   every digit.
+- The gold of a session's best score is darker in the light look: DJ's is hard to read there.
 - A fader sends only its newest value and waits for the answer before the next one.
 
 Measured in WebKitGTK, 1920 × 1080: five microphones with ten meters, 60 messages a second: 61 frames a second, 95 % within
 18 ms, the longest 19 ms. At rest nothing is drawn. The Game Player card with a song and four singers: 61 frames a second, the
 longest 18 ms. The Preview player with a song and the DJ's microphone: 62, the longest 17 ms.
+The score charts with 64 songs, the pointer moving over them: 62.

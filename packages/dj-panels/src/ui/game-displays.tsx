@@ -1,10 +1,11 @@
-import { For, Show, createSignal, onSettled } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import { SINGLE_SCREEN_MODES } from '../displays-host.ts';
 import type { DisplayPlayer, DisplayView, DisplaysHost, DisplaysView, SingleScreenMode } from '../displays-host.ts';
 import { MODE_NAMES, numberOf, stateOf, useOf, waitsForSongEnd } from '../displays.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.ts';
 import { Dropdown, IconButton, StartStop } from './controls.tsx';
+import { Dialog } from './dialog.tsx';
 import { Icon } from './icon.tsx';
 import { ScreensPicture } from './screens-picture.tsx';
 
@@ -62,25 +63,10 @@ function SingleScreen(props: { view: DisplaysView; host: DisplaysHost }) {
 
 function Explanation(props: { close: () => void }) {
   const { t } = usePage();
-  let dialog!: HTMLDialogElement;
-  let title!: HTMLHeadingElement;
-  onSettled(() => {
-    dialog.showModal();
-    // Else the close button would have the focus, with its ring
-    title.focus();
-    return () => dialog.close();
-  });
   return (
-    <dialog
-      class="ukd-explanation" aria-label={t('single.title')} ref={el => (dialog = el)}
-      onCancel={event => {
-        event.preventDefault();
-        props.close();
-      }}
-      onPointerDown={event => event.target === event.currentTarget && props.close()}
-    >
+    <Dialog class="ukd-explanation" name={t('single.title')} close={props.close}>
       <div class="ukd-head">
-        <h3 class="title ukd-grow" tabindex={-1} ref={el => (title = el)}>{t('single.multi_title')}</h3>
+        <h3 class="title ukd-grow" tabindex={-1}>{t('single.multi_title')}</h3>
         <IconButton icon="close" name={t('window.close')} onClick={() => props.close()} />
       </div>
       <p>{t('single.multi_text')}</p>
@@ -91,7 +77,7 @@ function Explanation(props: { close: () => void }) {
       </div>
       <p>{t('single.single_text')}</p>
       <ScreensPicture single={true} />
-    </dialog>
+    </Dialog>
   );
 }
 

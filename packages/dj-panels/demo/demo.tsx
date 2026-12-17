@@ -7,12 +7,14 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
 import '../src/style.css';
 import './demo.css';
-import { AudioInput, AudioOutput, FullScreenCode, GameDisplays, GamePlayer, PreviewPlayer, Songbook, TITLES } from '../src/index.ts';
+import { AudioInput, AudioOutput, FullScreenCode, GameDisplays, GamePlayer, PreviewPlayer, ScoreCharts, SessionPill, SessionSummary, Sessions, Songbook, TITLES } from '../src/index.ts';
 import type { Page, Place, TextKey } from '../src/index.ts';
 import { FakePreview } from './fake-preview.ts';
+import { FakeSessions } from './fake-sessions.ts';
 import { FakeSongbook } from './fake-songbook.ts';
 import { DUET, FakeStage, SONG } from './fake-stage.ts';
 import { FakeDesk, FakeDisplays } from './fakes.ts';
+import { fill } from './texts.ts';
 
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
 const codes = Object.keys(languages).map(path => path.slice(-7, -5));
@@ -21,7 +23,7 @@ const query = new URLSearchParams(location.search);
 const [language, setLanguage] = createSignal(query.get('lang') ?? 'en');
 const [said, setSaid] = createSignal('');
 const page: Page = {
-  t: (key, ...args) => languages[`../languages/${language()}.json`]![key]!.replace(/\{(\d)\}/g, (_, i) => String(args[i])),
+  t: (key, ...args) => fill(languages[`../languages/${language()}.json`]![key]!, args, language()),
   tip: text => text,
   failed: error => setSaid(`Refused: ${error instanceof Error ? error.message : String(error)}`),
 };
@@ -33,7 +35,7 @@ const screens = new FakeDisplays();
 const [displays, setDisplays] = createSignal(screens.view);
 screens.onView(view => setDisplays(() => view));
 setInterval(() => {
-  const calls = [desk, screens, stage, songbook, preview].flatMap(one => one.calls.splice(0));
+  const calls = [desk, screens, stage, songbook, preview, sessions].flatMap(one => one.calls.splice(0));
   if (calls.length) setSaid(calls.join(' · '));
 }, 100);
 const stage = new FakeStage(() => performance.now(), desk);
@@ -43,6 +45,11 @@ stage.onView(view => setPlayer(() => view));
 const songbook = new FakeSongbook();
 const [guests, setGuests] = createSignal(songbook.view);
 songbook.onView(view => setGuests(() => view));
+const sessions = new FakeSessions();
+const [party, setParty] = createSignal(sessions.view);
+sessions.onView(view => setParty(() => view));
+/** Over the window: a session's summary, or the charts. */
+const [over, setOver] = createSignal<number | 'charts' | null>(null);
 const preview = new FakePreview(() => performance.now(), desk);
 const [heard, setHeard] = createSignal(preview.view);
 preview.onView(view => setHeard(() => view));
@@ -60,6 +67,10 @@ const PANELS: readonly { id: string; title: TextKey; show: () => JSX.Element }[]
   { id: 'input', title: TITLES.audioInput, show: () => <AudioInput page={page} view={audio()} host={desk} /> },
   { id: 'displays', title: TITLES.gameDisplays, show: () => <GameDisplays page={page} view={displays()} players={audio().input.players} host={screens} /> },
   { id: 'songbook', title: TITLES.songbook, show: () => <Songbook page={page} view={guests()} host={songbook} /> },
+  {
+    id: 'sessions', title: TITLES.sessions,
+    show: () => <Sessions page={page} view={party()} host={sessions} window={{ openSummary: setOver, openCharts: () => setOver('charts') }} />,
+  },
 ];
 
 function Frame(props: { title: string; children: JSX.Element }) {
@@ -142,10 +153,22 @@ function Demo() {
         {act('The link is lost', () => songbook.setLink({ state: 'reconnecting' }))}
         {act('The link fails', () => songbook.setLink({ state: 'failed', reason: page.t('songbook.could_not_start') }))}
       </div>
+      <div class="choices">
+        {act('Sing a song', () => sessions.sing())}
+        {act('Sing 40 songs', () => sessions.sing(40))}
+        {act('A phone names player 2', () => sessions.setSingers(party().singers.map(one => (one.playerId === 2 ? { ...one, name: 'Robert' } : one))))}
+        {act('No microphones', () => sessions.setSingers([]))}
+        {act('Nothing was ever sung', () => sessions.forget())}
+        <Show when={party().open}>{open => <SessionPill page={page} session={open()} openPanel={() => setAsked('open the panel')} />}</Show>
+      </div>
       <p class="told muted small">{said()}{asked() && ` · The card asks: ${asked()}`}</p>
       <div class="panels">
         <For each={PANELS.filter(panel => (query.get('panel') ?? panel.id) === panel.id)}>{panel => <Frame title={page.t(panel.title)}>{panel.show()}</Frame>}</For>
       </div>
+      <Show when={over() === 'charts'}><ScoreCharts page={page} view={party()} host={sessions} close={() => setOver(null)} /></Show>
+      <Show when={[...party().past, ...(party().open ? [party().open!] : [])].find(session => session.id === over())}>
+        {session => <SessionSummary page={page} session={session()} host={sessions} close={() => setOver(null)} />}
+      </Show>
       <Show when={guests().isCodeFullScreen && guests().qr}>
         {qr => (
           <FullScreenCode
@@ -159,5 +182,5 @@ function Demo() {
   );
 }
 
-Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, setLanguage } });
+Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, sessions, setLanguage } });
 render(() => <Demo />, document.getElementById('app')!);

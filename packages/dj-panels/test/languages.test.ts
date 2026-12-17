@@ -15,7 +15,7 @@ describe('texts', () => {
     test(name, () => {
       const texts = read(name);
       assert.deepEqual(Object.keys(texts), Object.keys(en), 'the same keys in the same order');
-      const places = (text: string) => [...text.matchAll(/\{\d\}/g)].map(m => m[0]).sort().join();
+      const places = (text: string) => [...text.matchAll(/\{\d[^}]*\}/g)].map(m => m[0]).sort().join();
       assert.deepEqual(Object.keys(en).filter(key => places(texts[key]!) !== places(en[key]!)), [], 'the same places for values');
       const app = read(name, ofApp);
       assert.deepEqual(Object.keys(en).filter(key => app[key] !== undefined && app[key] !== texts[key]), [], 'where the app has the key, the same text');

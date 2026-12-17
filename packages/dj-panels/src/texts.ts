@@ -14,6 +14,7 @@ export const TITLES = {
   gamePlayer: 'window.game_player_transport_song',
   gameDisplays: 'window.game_displays',
   songbook: 'panel.Songbook',
+  sessions: 'panel.Sessions',
 } as const satisfies Readonly<Record<string, TextKey>>;
 
 /** What every panel gets from the app. */
