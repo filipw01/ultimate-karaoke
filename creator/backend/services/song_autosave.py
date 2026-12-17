@@ -1,6 +1,7 @@
 """Write game-ready song files without running media conversions on every chart edit."""
 
 import asyncio
+import hashlib
 import json
 import re
 import subprocess
@@ -106,6 +107,23 @@ def library_original(directory, session, key):
             and (directory / known["name"]).is_file():
         return known["name"]
     return None
+
+
+def library_state(session, settings=None):
+    """What the files in a library song's folder depend on. While it is what it was when the song was opened or last
+    saved, there is nothing to save: writing the chart again would still change it (encoding, line ends, the order of
+    its headers, headers the app doesn't know). `settings` count once the app has files of its own there."""
+    directory = Path(session["library_chart"]).parent
+    files = []
+    for key in [*(key for key, _ in _MEDIA.values()), "video_file"]:
+        path = session.get(key)
+        files.append(library_original(directory, session, key)
+                     or (source_signature(path) if path and Path(path).is_file() else None))
+    output = session.get("song_output")
+    content = (session.get("result") or {}).get("ultrastar_content") or ""
+    return [hashlib.sha256(content.encode()).hexdigest(), files, bool(session.get("song_video_excluded")),
+            session.get("song_video_url") or "", session.get("video_gap") or 0,
+            [settings["audio_format"], settings["video_height"], output.get("video")] if output and settings else None]
 
 
 def is_library_file(session, name):
@@ -246,6 +264,7 @@ class SongAutosave:
         job["dirty"] = True
         if retry_video:
             job.pop("failed_video", None)
+            job["asked"] = True
         if not job.get("writer"):
             job["writer"] = asyncio.create_task(self._save(session, job))
 
@@ -275,6 +294,9 @@ class SongAutosave:
                                   library_chart)
         if library_chart and "library_files" not in session:
             remember_library_media(session, directory, {})
+        asked = job.pop("asked", False)
+        if library_chart and not asked and session.get("library_state") == library_state(session, settings):
+            return
         if not output:
             output = session["song_output"] = {"directory": str(directory), "stem": stem}
             self.persist(session["id"])
@@ -320,6 +342,9 @@ class SongAutosave:
             job["video_status"] = "Preparing video…"
             job["video_job"] = (spec, cancelled)
             asyncio.create_task(self._video(session, job, directory, stem, settings, spec, cancelled))
+        if library_chart:   # with a video on its way there is more to save
+            session["library_state"] = None if job.get("video_job") else library_state(session, settings)
+            self.persist(session["id"])
 
     async def _video(self, session, job, directory, stem, settings, spec, cancelled):
         try:

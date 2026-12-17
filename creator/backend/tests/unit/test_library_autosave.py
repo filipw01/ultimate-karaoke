@@ -181,11 +181,62 @@ def test_the_queue_row_tells_where_the_song_came_from_and_that_saving_failed(ope
 
 def test_an_unexpected_error_while_saving_is_shown_too(opened, monkeypatch):
     monkeypatch.setattr(song_autosave, "write_chart", lambda *_: 1 / 0)
+    opened.session["result"]["ultrastar_content"] += "\n"
     opened.save()
     assert "division" in opened.session["autosave_error"]
 
 
 async def _save(main, session):
     main.song_autosave.schedule(session)
+    await _settle(main)
+
+
+async def _settle(main):
     while any(job.get("writer") or job.get("video_job") for job in main.song_autosave.jobs.values()):
         await asyncio.sleep(.01)
+
+
+@pytest.mark.parametrize("line_end", ["\n", "\r\n"])
+def test_the_old_editor_opening_a_library_song_writes_nothing(opened, line_end):
+    """It calls POST /api/song-output/{id} with an empty body when it opens a song."""
+    import main
+    messy = ("#TITLE:La nuit\n#ARTIST:Renée\n#MYOWN:kept by the owner\n#MP3:song.mp3\n#BPM:120,5\n#GAP:10,5\n\n"
+             ": 0 2 0 la\n: 2 1 0  nuit\n- 3 4\nE\nnotes of the owner after the end\n").replace("\n", line_end)
+    asyncio.run(main.delete_session_endpoint(opened.session["id"]))
+    opened.chart.write_bytes(messy.encode("cp1252"))
+    opened.open()
+    before = snapshot(opened.folder)
+
+    async def sync():
+        await main.sync_song_output(opened.session["id"], OpenRequest({}))
+        await _settle(main)
+    asyncio.run(sync())
+    assert snapshot(opened.folder) == before and not opened.jobs
+    main.sessions.clear()
+    main.load_sessions()   # opened again after a restart
+    opened.open()
+    asyncio.run(sync())
+    assert snapshot(opened.folder) == before and not opened.jobs
+    # A real change is written, and after it opening writes nothing again: not over the owner's own changes either.
+    opened.session["result"]["ultrastar_content"] = opened.session["result"]["ultrastar_content"].replace("nuit", "jour")
+    assert b"jour" in opened.save()["song.txt"]
+    opened.chart.write_bytes(opened.chart.read_bytes() + b"later by hand")
+    asyncio.run(sync())
+    assert opened.chart.read_bytes().endswith(b"later by hand")
+
+
+def test_choosing_a_video_for_an_unedited_library_song_is_a_change(opened):
+    import main
+
+    async def choose():
+        await main.sync_song_output(opened.session["id"], OpenRequest(
+            {"include_video": True, "video_url": "https://youtu.be/abcdefghijk", "video_gap": 1.5, "retry_video": True}))
+        await _settle(main)
+    asyncio.run(choose())
+    assert headers(opened.chart)["VIDEO"] == "song (2).mp4" and headers(opened.chart)["VIDEOGAP"] == "1.5"
+
+
+class OpenRequest(LibraryRequest):
+    def __init__(self, body):
+        super().__init__("")
+        self.body = body

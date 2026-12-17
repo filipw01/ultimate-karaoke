@@ -2067,7 +2067,7 @@ def _require_this_app(request: Request) -> None:
         raise HTTPException(status_code=415, detail="JSON expected")
 
 
-from services.song_autosave import SongAutosave, remember_library_media, read_settings as read_song_settings, write_settings as write_song_settings
+from services.song_autosave import SongAutosave, library_state, remember_library_media, read_settings as read_song_settings, write_settings as write_song_settings
 
 
 def _song_settings_path():
@@ -2251,6 +2251,7 @@ async def _open_library_chart(folder: str, chart: str) -> tuple[str, Optional[di
                 session["library_folder"] = str(Path(folder).expanduser().resolve())
                 remember_library_media(session, path.parent, media)
                 _update_txt_asset_headers(session)
+                session["library_state"] = library_state(session)
                 save_session(session_id)
             except Exception:
                 await delete_session_endpoint(session_id)
