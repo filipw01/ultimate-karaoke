@@ -12,6 +12,8 @@
 # HEAVY_NEED_GB  free memory that must be available before it starts (default: the limit plus 4)
 # HEAVY_NO_LOCK  1 = do not take the shared lock (only for jobs under 2 GB and one core)
 # HEAVY_WAIT_MIN how long to wait for room before giving up with exit code 75 (default 45)
+# HEAVY_NORMAL_PRIORITY  1 = the job runs at normal priority, still inside its memory limit. Only for a light
+#                job that measures timing (a soak run of the app), never for a build or a model run
 #
 # The job does not inherit the lock, so a process it leaves behind cannot keep the lock held. A script that is
 # itself running under this one may call it again for its steps: the inner call sees HEAVY_HELD, takes no lock
@@ -19,7 +21,7 @@
 set -uo pipefail
 
 if [ "$#" -eq 0 ]; then
-  sed -n '2,19p' "$0" >&2
+  sed -n '2,21p' "$0" >&2
   exit 64
 fi
 
@@ -53,9 +55,15 @@ while :; do
 done
 
 if systemd-run --user --scope --quiet --collect -- true 2>/dev/null; then
-  HEAVY_HELD=1 systemd-run --user --scope --quiet --collect --expand-environment=no \
-    -p "MemoryMax=$mem" -p MemorySwapMax=512M -p CPUWeight=20 -p IOWeight=20 \
-    -- nice -n 10 "$@" 9>&-
+  if [ "${HEAVY_NORMAL_PRIORITY:-0}" = "1" ]; then
+    HEAVY_HELD=1 systemd-run --user --scope --quiet --collect --expand-environment=no \
+      -p "MemoryMax=$mem" -p MemorySwapMax=512M \
+      -- "$@" 9>&-
+  else
+    HEAVY_HELD=1 systemd-run --user --scope --quiet --collect --expand-environment=no \
+      -p "MemoryMax=$mem" -p MemorySwapMax=512M -p CPUWeight=20 -p IOWeight=20 \
+      -- nice -n 10 "$@" 9>&-
+  fi
   code=$?
 else
   echo "heavy: no systemd scope here (a sandbox?), so no memory limit: run this command outside the sandbox." >&2
