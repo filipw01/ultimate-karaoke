@@ -215,6 +215,23 @@ def test_lyrics_only_and_empty_charts_are_drafts_that_keep_the_songs_tags(app, m
     assert song_tags(session["result"]["ultrastar_content"]) == {"tags": ["Christmas"], "draft": True}
 
 
+@pytest.mark.parametrize("names, expected", [
+    ({"artist": "Singer", "title": "Song", "year": "1999"}, ["#TITLE:Song", "#ARTIST:Singer", "#YEAR:1999"]),
+    ({"artist": "", "title": None}, ["#TITLE:Unknown", "#ARTIST:Unknown", "#YEAR:"]),
+    ({}, ["#TITLE:Unknown", "#ARTIST:Unknown", "#YEAR:"]),
+])
+def test_an_empty_chart_has_the_names_of_the_project(app, monkeypatch, names, expected):
+    _quiet_bpm_detection(monkeypatch)
+    session = app.sessions["s1"]
+    for key in ("artist", "title", "year"):
+        session.pop(key, None)
+    session.update(names)
+    answer = run(app.generate_empty("s1"))
+    lines = answer["ultrastar_preview"].split("\n")
+    assert [line for line in lines if line.startswith(("#TITLE", "#ARTIST", "#YEAR"))] == expected
+    assert session["result"]["ultrastar_content"] == answer["ultrastar_preview"]
+
+
 def test_generated_chart_is_a_draft_and_regenerating_keeps_the_songs_tags(app, monkeypatch, tmp_path):
     from services import (alignment_whisper, midi_export, note_pipeline, pitch_detection, syllable_alignment)
     _quiet_bpm_detection(monkeypatch)

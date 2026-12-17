@@ -5507,7 +5507,7 @@ async def generate_empty(session_id: str):
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    info = session.get("song_info") or {}
+    info = session.get("song_info") or {}   # nothing writes it any more: the names are the session's own fields
     vocal = session.get("vocal_audio") or session.get("original_audio")
     original = session.get("original_audio")
 
@@ -5532,14 +5532,14 @@ async def generate_empty(session_id: str):
     vocals_filename = os.path.splitext(os.path.basename(vocal or ""))[0] + ".mp3" if vocal else ""
 
     header = (
-        f"#TITLE:{info.get('title', 'Unknown')}\n"
-        f"#ARTIST:{info.get('artist', 'Unknown')}\n"
+        f"#TITLE:{session.get('title') or info.get('title') or 'Unknown'}\n"
+        f"#ARTIST:{session.get('artist') or info.get('artist') or 'Unknown'}\n"
         f"#LANGUAGE:{_language_header(session.get('language') or info.get('language', ''), session.get('language2'))}\n"
         f"#MP3:{mp3_filename}\n"
         f"#VOCALS:{vocals_filename}\n"
         f"#BPM:{float(bpm):.2f}".rstrip('0').rstrip('.') + "\n"
         f"#GAP:{gap_ms}\n"
-        f"#YEAR:{info.get('year', '')}\n"
+        f"#YEAR:{session.get('year') or info.get('year') or ''}\n"
     )
     # A draft until the user marks it done, like every chart the app makes; the song keeps its tags
     ultrastar_content = carry_tags(header + "E\n", (session.get("result") or {}).get("ultrastar_content"), draft=True)
