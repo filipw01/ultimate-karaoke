@@ -154,6 +154,16 @@ fn a_difficulty_of_their_own_or_that_of_all() {
 }
 
 #[test]
+fn a_singer_has_a_name_until_it_is_blank() {
+    let setup = setup();
+    setup.desk.set_singer_name(2, "  Ala   K. ").unwrap();
+    assert_eq!("Ala K.", setup.desk.view().input.players[1].name);
+    assert_eq!(Some("Ala K."), setup.saved()[1].singer_name.as_deref());
+    setup.desk.set_singer_name(2, " ").unwrap();
+    assert_eq!("Player 2", setup.desk.view().input.players[1].name);
+}
+
+#[test]
 fn a_shared_microphone_is_said_to_be_one_and_is_later() {
     let setup = setup();
     let before = setup.desk.view().input.players;
@@ -181,16 +191,6 @@ fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
 
     setup.room.is_had("SingStar", InputAccess::Direct);
     until("it is open", || setup.room.open().contains(&"SingStar".to_owned()));
-}
-
-#[test]
-fn a_singer_has_a_name_until_it_is_blank() {
-    let setup = setup();
-    setup.desk.set_singer_name(2, "  Ala   K. ").unwrap();
-    assert_eq!("Ala K.", setup.desk.view().input.players[1].name);
-    assert_eq!(Some("Ala K."), setup.saved()[1].singer_name.as_deref());
-    setup.desk.set_singer_name(2, " ").unwrap();
-    assert_eq!("Player 2", setup.desk.view().input.players[1].name);
 }
 
 #[test]
