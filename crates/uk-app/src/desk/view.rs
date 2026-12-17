@@ -1,9 +1,9 @@
 //! What the Audio Input and Audio Output panels show.
 
 use serde::{Deserialize, Serialize};
-use uk_audio::AudioBackend;
 use uk_audio::mics::offered_inputs;
 use uk_audio::monitor::LatencyResult;
+use uk_audio::{AudioBackend, InputAccess};
 use uk_core::game::Difficulty;
 use uk_core::localization::text;
 use uk_core::players::{self, MicBinding, MicChannelSide, PlayerConfig, input_gain_scale};
@@ -50,6 +50,8 @@ pub struct PlayerView {
     pub mic: Option<Mic>,
     /// Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say.
     pub mic_note: Option<String>,
+    /// `mic_note` says that nothing is heard from it, not only that it is shared.
+    pub mic_blocked: bool,
     /// This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not.
     pub mic_options: Vec<MicOption>,
     pub input_gain_db: f64,
@@ -233,6 +235,7 @@ impl State {
         };
         let own = |o: &MicOption| MicOption { used_by: user_of(&o.mic.clone().into()), ..o.clone() };
         let delay = self.mic_delay(backend, player);
+        let access = player.mic.as_ref().map(|mic| backend.input_access(&mic.device_id));
         PlayerView {
             id: player.id,
             name: player.name(),
@@ -240,7 +243,8 @@ impl State {
             active: player.active,
             difficulty: player.difficulty_or(self.difficulty),
             mic: player.mic.clone().map(Mic::from),
-            mic_note: player.mic.as_ref().and_then(|mic| backend.input_access(&mic.device_id).note()),
+            mic_blocked: access.as_ref().is_some_and(InputAccess::is_blocked),
+            mic_note: access.and_then(|a| a.note()),
             mic_options: with_chosen(options.iter().map(own).collect(), player.mic.as_ref()),
             input_gain_db: input_gain_scale::to_db(player.input_gain),
             gate_db: gate_db(player.threshold),

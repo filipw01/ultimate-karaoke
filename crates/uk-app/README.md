@@ -70,7 +70,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 
 | Command | Calls | |
 |---|---|---|
-| `audio_view()` | `desk.view()` | `PlayerView.mic_note` and `MicOption.note` say why a microphone is not simply there: shared through PipeWire (it works, 20 ms later, which is accounted for), in use by a program, cannot be opened |
+| `audio_view()` | `desk.view()` | `PlayerView.mic_note` and `MicOption.note` say why a microphone is not simply there: shared through PipeWire (it works, 20 ms later, which is accounted for), in use by a program, cannot be opened. `PlayerView.mic_blocked`: it is one of the latter two, nothing is heard |
 | `set_mic(player, mic \| null)` | `desk.set_mic` | Slow during a test. Refused if another player has it |
 | `set_difficulty(player, "Easy" \| "Medium" \| "Hard")` | `desk.set_difficulty` | Refused while a song runs |
 | `set_player_active`, `set_input_gain(player, db)`, `set_gate(player, db)`, `set_mix_gain(player, 0–31.6)`, `set_mix_muted` | `desk.set_active`, `set_input_gain_db`, `set_gate_db`, `set_mix_gain`, `set_mix_muted` | While a knob is dragged each call saves a small file. MIX is a factor, 1 is 100 %; above that the sum of the microphones has a limiter. `Meter.quiet` says when someone is scored but not heard, and which knob helps |

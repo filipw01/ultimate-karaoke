@@ -42,6 +42,11 @@ pub enum InputAccess {
 }
 
 impl InputAccess {
+    /// Nothing comes from it now, though it is plugged in.
+    pub fn is_blocked(&self) -> bool {
+        matches!(self, Self::InUse { .. } | Self::Refused)
+    }
+
     /// How much older the sound is when it arrives than from the device itself. Measured with PipeWire at our short cycle:
     /// 20.2 ms, the same beside a program with a long one (`PORTING.md`).
     pub fn later_ms(&self) -> f64 {

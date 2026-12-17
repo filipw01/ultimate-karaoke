@@ -172,6 +172,7 @@ fn a_shared_microphone_is_said_to_be_one_and_is_later() {
     let note = Some("Shared with other programs through PipeWire".to_owned());
     let now = setup.desk.view().input.players;
     assert_eq!((note.clone(), note), (now[1].mic_note.clone(), now[1].mic_options[0].note.clone()));
+    assert!(!now[1].mic_blocked, "it is heard");
     assert_eq!(None, now[2].mic_note, "they have none");
     assert_eq!(before[0].mic_delay_ms + 20.0, now[0].mic_delay_ms);
     assert_eq!(now[0].mic_delay_ms, setup.desk.mic_delay_ms(1), "the score knows it");
@@ -187,7 +188,8 @@ fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
     let detail =
         "Player 1 (SingStar, left), Player 2 (SingStar, right): In use by zoom. Close that program; the mic connects by itself.";
     assert_eq!(detail, notices[0].detail);
-    assert_eq!(Some("In use by zoom".to_owned()), setup.desk.view().input.players[0].mic_note);
+    let player = setup.desk.view().input.players.remove(0);
+    assert_eq!((Some("In use by zoom".to_owned()), true), (player.mic_note, player.mic_blocked));
 
     setup.room.is_had("SingStar", InputAccess::Direct);
     until("it is open", || setup.room.open().contains(&"SingStar".to_owned()));
