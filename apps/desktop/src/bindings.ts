@@ -403,8 +403,8 @@ export type AudioOutputView = AudioOutputView_Serialize | AudioOutputView_Deseri
 
 export type AudioOutputView_Deserialize = {
 	options: OutputOption[],
-	game: ChosenOutput,
-	preview: ChosenOutput,
+	game: ChosenOutput_Deserialize,
+	preview: ChosenOutput_Deserialize,
 	/**  "JBL Charge 5", or "System default · Speakers". */
 	gameName: string,
 	latencyMs: number,
@@ -415,8 +415,8 @@ export type AudioOutputView_Deserialize = {
 
 export type AudioOutputView_Serialize = {
 	options: OutputOption[],
-	game: ChosenOutput,
-	preview: ChosenOutput,
+	game: ChosenOutput_Serialize,
+	preview: ChosenOutput_Serialize,
 	/**  "JBL Charge 5", or "System default · Speakers". */
 	gameName: string,
 	latencyMs: number,
@@ -482,11 +482,28 @@ export type Choice<T> = {
 	count: number,
 };
 
-export type ChosenOutput = {
+export type ChosenOutput = ChosenOutput_Serialize | ChosenOutput_Deserialize;
+
+export type ChosenOutput_Deserialize = {
 	/**  Of one of the options, unless it is not there to choose now. */
 	key: string,
 	name: string,
 	gain: number,
+	/**  What plays: this key, the key of the output that stands in for it, or empty while nothing can be heard. */
+	playingKey: string,
+	/**  While another output stands in for the chosen one, or none does: why, for as long as it lasts. */
+	note?: string | null,
+};
+
+export type ChosenOutput_Serialize = {
+	/**  Of one of the options, unless it is not there to choose now. */
+	key: string,
+	name: string,
+	gain: number,
+	/**  What plays: this key, the key of the output that stands in for it, or empty while nothing can be heard. */
+	playingKey: string,
+	/**  While another output stands in for the chosen one, or none does: why, for as long as it lasts. */
+	note: string | null,
 };
 
 /**  A column of the song table, and what the songs can be sorted by. */
