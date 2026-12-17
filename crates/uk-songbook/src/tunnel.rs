@@ -98,7 +98,7 @@ impl fmt::Display for TunnelError {
             Self::NotStarted(e) => e.fmt(f),
             Self::Stopped => f.write_str(&text::get("tunnel.stopped", "cloudflared stopped before the link was ready.")),
             Self::NoLinkInTime => {
-                f.write_str(&text::get("tunnel.timeout", "Cloudflare did not hand out a link in time — is this Mac online?"))
+                f.write_str(&text::get("tunnel.timeout", "Cloudflare did not hand out a link in time — is this computer online?"))
             }
         }
     }

@@ -64,6 +64,7 @@ macOS only. **No test opens a real link.**
 | Requests closed, for a song that is gone | "Gone" | "Closed" | Follows from that |
 | The catalog for a new version | Built once per phone that asks meanwhile | Built once | Every phone asks within five seconds |
 | PIN and body both wrong | 400 | 401 | – |
+| "This Mac" in the texts | On every system | "This computer" | The app runs on Windows and Linux too |
 | A changed port while it runs | Shown in the addresses at once | Shown from the next start | The old one is still the right one |
 | `cloudflared` forwards to | `localhost` | `127.0.0.1` | The only address the server listens on |
 | Starting with the public link | Returns when the link is there or failed | Returns when the server runs; `PublicLink` tells the rest | – |

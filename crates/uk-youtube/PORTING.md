@@ -44,10 +44,12 @@ fails, `YouTubeErrors::show` says whether that is a dialog or a toast, and with 
 Kept from DJ, and worth knowing: the updated copy always wins over the one the app brings, also when a newer app brings a
 newer one. The check at start then offers the update.
 
+**The JavaScript runtime for yt-dlp is quickjs-ng, shipped as `qjs` next to yt-dlp** (decision D10 in the
+[plan](../../docs/plan.md)). `SidecarLocator::js_runtime` in `uk-store` looks for that name, in the app's own folder only. One
+real lookup on Linux with yt-dlp 2026.12.06 and quickjs-ng 0.18.0 gave the same formats as Node, about 2.5 s slower. The
+published files are called `qjs-linux-x86_64` and the like: packaging has to rename them.
+
 ## Open
 
 - The zip files GitHub publishes were not tried, because tests must not ask GitHub. The names and the layout are DJ's. One
   real update on each system has to be done by hand.
-- Whether the app ships a JavaScript runtime for yt-dlp. `SidecarLocator::js_runtime` looks for QuickJS (`qjs`). The media
-  thread tried one real lookup on Linux: yt-dlp 2026.12.06 works with quickjs-ng 0.18.0, which has ready builds for all
-  three systems. They are called `qjs-linux-x86_64` and the like and have to be renamed to `qjs`.
