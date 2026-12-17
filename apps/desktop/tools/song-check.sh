@@ -5,17 +5,17 @@
 #   tools/song-check.sh <program> <work folder> [more arguments for the program]
 # The work folder is emptied. Pictures of all screens, side by side, are in it. Environment: SONGS (a folder instead of the
 # made song), CHECK_PART, CLICK (as in displays-check.sh: closes the songbook's code with a click), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
-# video, and YouTube is asked for nothing but its streams).
+# video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end).
 set -u
 APP=$(realpath "$1") W=$2; shift 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 rm -rf "$W"; mkdir -p "$W/data/settings" "$W/check"; W=$(cd "$W" && pwd)
 if [ -n "${YOUTUBE:-}" ]; then
   SONGS=$W/songs; mkdir -p "$SONGS/Nobody - On YouTube" "$W/bin"
-  printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01;; *) cat "%s";; esac\n' "$(realpath "$YOUTUBE")" > "$W/bin/yt-dlp"
+  printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01;; *) echo lookup >> "%s"; cat "%s";; esac\n' "$W/lookups.log" "$(realpath "$YOUTUBE")" > "$W/bin/yt-dlp"
   chmod +x "$W/bin/yt-dlp"; PATH=$W/bin:$PATH
   id=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['id'])" "$YOUTUBE")
-  { printf '#ARTIST:Nobody\n#TITLE:On YouTube\n#VIDEO:v=%s\n#BPM:150\n#GAP:2000\n' "$id"
+  { printf '#ARTIST:Nobody\n#TITLE:On YouTube%s\n#VIDEO:v=%s\n#BPM:150\n#GAP:2000\n' "${TO_END:+, to its end}" "$id"
     for line in $(seq 0 50); do
       for note in 0 8 16 24; do echo ": $((line * 40 + note)) 6 $((note / 4)) la"; done
       echo "- $((line * 40 + 32))"
@@ -56,8 +56,9 @@ INSIDE
 chmod +x "$W/inside.sh"
 real=$XDG_RUNTIME_DIR
 ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_ARGS="--output-count 3" KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PIPEWIRE_RUNTIME_DIR=$real PULSE_SERVER=unix:$real/pulse/native \
-  timeout 260 "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
-  --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds 220 --check-sound "$@" > "$W/session.log" 2>&1
+  timeout $((${TO_END:+240} + 260)) "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
+  --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds $((${TO_END:+240} + 220)) --check-sound "$@" > "$W/session.log" 2>&1
+[ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
 echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"
 pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
 # The page cannot see what lies below it: the made video has much magenta, and the app none

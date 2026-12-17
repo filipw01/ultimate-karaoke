@@ -141,7 +141,11 @@ export async function songSteps(report: Record<string, unknown>) {
   const { timeline } = card()!.position!;
   // One from YouTube: minutes, and nobody sings
   const isLong = timeline.endSec - timeline.startSec > 60;
-  if (isLong) {
+  if (isLong && song.title.endsWith("to its end")) {
+    const left = timeline.endSec - card()!.position!.clockSec;
+    report.wholeSong = { seconds: round(timeline.endSec - timeline.startSec), ...(await measured(left - 5)) };
+    expect("it still plays shortly before its end", state() === "Playing");
+  } else if (isLong) {
     await sleep(3000);
     await commands.transport("Stop");
   }
