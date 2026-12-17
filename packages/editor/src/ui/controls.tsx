@@ -47,8 +47,8 @@ export function Slider(props: {
   );
 }
 
-/** A window over the editor. The browser keeps the keyboard inside; Escape and a press beside it close. */
-export function Dialog(props: { title: string; class?: string; close: () => void; children: JSX.Element }) {
+/** A window over the editor. The browser keeps the keyboard inside; Escape and a press beside it close, with `keep` only Escape. */
+export function Dialog(props: { title: string; class?: string; keep?: boolean; close: () => void; children: JSX.Element }) {
   const { t, focusCanvas } = useEditor();
   let dialog!: HTMLDialogElement;
   let title!: HTMLSpanElement;
@@ -70,7 +70,7 @@ export function Dialog(props: { title: string; class?: string; close: () => void
         event.preventDefault();
         props.close();
       }}
-      onPointerDown={event => event.target === event.currentTarget && props.close()}
+      onPointerDown={event => event.target === event.currentTarget && !props.keep && props.close()}
     >
       <div class="head">
         <span class="title ellipsis" tabindex={-1} ref={el => (title = el)}>{props.title}</span>

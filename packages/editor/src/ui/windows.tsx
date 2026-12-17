@@ -1,5 +1,5 @@
 /** The windows over the editor. */
-import { chartText, fixSpaces, namesOf } from '@uk/editor-model';
+import { chartText, fixSpaces, namesOf, noteCounts } from '@uk/editor-model';
 import type { WhoseNotes } from '@uk/editor-model';
 import { For, Match, Switch, createSignal, onSettled } from 'solid-js';
 import { HELP, LEGEND, keyLabel, lookOf } from '../help.ts';
@@ -37,7 +37,7 @@ function TextWindow() {
     setBusy(false);
   };
   return (
-    <Dialog title={t('editor.text')} class="uke-wide" close={() => session.openWindow(null)}>
+    <Dialog title={t('editor.text')} class="uke-wide" keep={text() !== before} close={() => session.openWindow(null)}>
       <p class="small muted">{t('editor.text_hint')}</p>
       <textarea
         ref={el => (field = el)} class="text uke-code" data-first spellcheck={false} aria-label={t('editor.text')} value={text()}
@@ -72,9 +72,12 @@ function SelectAllWindow() {
   const { session, state, t } = useEditor();
   const names = () => namesOf(state().editor);
   const active = () => state().editor.activeSinger;
+  const other = () => (active() === 1 ? 2 : 1);
+  const counts = () => noteCounts(state().editor);
   const choices = () => [
-    ['active', say(t, nameOf(names(), active()))], ['other', say(t, nameOf(names(), active() === 1 ? 2 : 1))], ['linked', t('editor.select_all_linked')],
-  ] as const satisfies readonly (readonly [keyof WhoseNotes, string])[];
+    ['active', say(t, nameOf(names(), active())), counts()[active()]], ['other', say(t, nameOf(names(), other())), counts()[other()]],
+    ['linked', t('editor.select_all_linked'), counts().both],
+  ] as const satisfies readonly (readonly [keyof WhoseNotes, string, number])[];
   const nothing = () => !Object.values(state().whose).includes(true);
   return (
     <Dialog title={t('editor.select_all')} close={() => session.openWindow(null)}>
@@ -86,7 +89,7 @@ function SelectAllWindow() {
               type="checkbox" checked={state().whose[choice()[0]]}
               onChange={event => session.setWhose({ ...state().whose, [choice()[0]]: event.currentTarget.checked })}
             />
-            {choice()[1]}
+            {choice()[1]} <span class="muted">{choice()[2]}</span>
           </label>
         )}
       </For>

@@ -38,6 +38,32 @@ test('every model and view row of PARITY.md has its command and its tests', () =
   }
 });
 
+test('every row says what the whole editor has; what is ticked names tests that exist', () => {
+  const all = read('../PARITY.md').split('\n').filter(line => line.startsWith('| ')).map(line => line.slice(1, -1).split('|').map(cell => cell.trim()))
+    .filter(cells => cells.length > 4 && cells[0] !== 'Feature');
+  assert.ok(all.length > 100);
+  for (const cells of all) {
+    assert.equal(cells.length, 6, cells[0]);
+    const [feature = '', , kind = '', , , state = ''] = cells;
+    assert.match(state, /^(✔|open: 4[dfg]|uk-audio|—)/, feature);
+    const named = inBackticks(state);
+    if (state.startsWith('✔') && !/model|view/.test(kind)) assert.ok(named.length || state.includes('demo'), `${feature}: a test of the editor`);
+    for (const name of named) {
+      const [, file, title = ''] = /^editor\/(\w+): (.+)$/.exec(name) ?? [];
+      assert.ok(read(`../../editor/test/${file}.test.ts`).replaceAll('\\\'', '\'').includes(`${title}'`), `${feature}: ${name}`);
+    }
+  }
+});
+
+test('nothing of the overview is missing', () => {
+  const overview = read('../../../creator/docs/features/overview.md').split(/^## /m);
+  const items = ['Piano Roll Editor', 'Playback & Audio', 'Loop & Navigation'].flatMap(title =>
+    [...overview.find(section => section.startsWith(title))!.matchAll(/^- \*\*(.+?)\*\*/gm)].map(m => m[1]!));
+  assert.ok(items.length > 30);
+  const parity = read('../PARITY.md');
+  assert.deepEqual(items.filter(item => !parity.includes(`| ${item} |`)), []);
+});
+
 test('every command is in PARITY.md', () => {
   const named = new Set(rows.flatMap(cells => inBackticks(cells[3]!)));
   const commands = ['edit', 'select', 'clipboard', 'duet', 'timing', 'history', 'markers', 'cleanup'].flatMap(file =>
