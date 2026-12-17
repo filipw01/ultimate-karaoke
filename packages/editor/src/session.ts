@@ -290,8 +290,8 @@ export class Session {
         case 'seek': this.seek(effect.ms, { scroll: false }); break;
         case 'scrub': this.#scrub(effect.ms); break;
         case 'scrubEnd': this.#scrub(null); break;
-        case 'tone': this.#send(this.#audio.tone(effect.pitch)); break;
-        case 'toneEnd': this.#send(this.#audio.tone(null)); break;
+        case 'tone': this.#sendTone(effect.pitch); break;
+        case 'toneEnd': this.#sendTone(null); break;
         case 'openMenu': this.#set({ menu: { target: effect.target, at: effect.at, typing: false } }); break;
       }
     }
@@ -484,7 +484,11 @@ export class Session {
 
   #playPitch(): void {
     const note = primaryNote(this.stage.editor);
-    if (note) this.#send(this.#audio.tone(note.pitch, Math.min(LONGEST_PITCH_MS, secondsOf(this.stage.editor, note) * 1000)));
+    if (note) this.#sendTone(note.pitch, Math.min(LONGEST_PITCH_MS, secondsOf(this.stage.editor, note) * 1000));
+  }
+
+  #sendTone(pitch: number | null, lengthMs?: number): void {
+    if (this.state.sound === 'ready') this.#send(this.#audio.tone(pitch, lengthMs));
   }
 
   setSource(source: Source): void {

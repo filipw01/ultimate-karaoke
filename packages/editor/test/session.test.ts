@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { setLoop } from '@uk/editor-model';
 import { SPEEDS } from '../src/audio.ts';
 import { settingKeys } from '../src/host.ts';
 import { chart, open, pointAt, settle, t } from './helpers.ts';
@@ -147,6 +148,26 @@ describe('playing', () => {
     assert.deepEqual(o.audio.plan, { tones: [], clicks: [] });
     o.key('ArrowUp');
     assert.equal(plans(), 3);
+  });
+
+  test('without sound a note is silent and nothing is complained about', async () => {
+    const o = await open(undefined, ({ audio }) => (audio.failure = 'no device'));
+    const before = o.audio.calls.length;
+    press(o, 14, 64);
+    o.session.run({ do: 'playPitch' });
+    await settle();
+    assert.equal(o.audio.calls.length, before);
+  });
+
+  test('a loop set behind the playhead takes playback to its start', async () => {
+    const o = await open();
+    o.session.seek(3000);
+    o.key('Space');
+    await o.pass(200);
+    o.session.change(editor => setLoop(editor, 0, 20));   // 1000 to 2000 ms
+    await o.pass(160);
+    const { playing, playheadMs } = o.session.playback;
+    assert.ok(playing && playheadMs > 1050 && playheadMs < 1200, `${playheadMs}`);
   });
 
   test('dragging the loop on the ruler sends it once it changes', async () => {

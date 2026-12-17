@@ -3,9 +3,15 @@
  * its own for what is heard. Moments of the song are in ms of the song, moments of the clock in ms of `performance.now()`:
  * the app turns the core's time into that once (spikes/s4-editor-audio/app/ui/playhead.js: the quickest of twenty pings).
  *
- * A call is refused by a rejected promise; its message is shown to the user.
+ * This file is the agreement between the page and the core; whoever changes it changes it here. For both sides:
+ *
+ * - Calls take effect in the order they are made, also when the page doesn't wait for one before the next.
+ * - A call is refused by a rejected promise; its message is shown to the user.
+ * - Nothing but `open` and `close` is called before `open` has resolved, or after it was refused.
+ * - The app's side in TypeScript turns the core's units into these: µs of its clock into ms of the page's, seconds of the song
+ *   into ms, `speed` 0 into `playing: false`. Long rows of numbers (peaks, pitches) come as bytes, not as JSON.
  */
-import type { Peaks } from '@uk/editor-view';
+import type { Peaks, PitchTrack } from '@uk/editor-view';
 
 /** What is heard: the song's vocals, the vocals with the cleanup ranges muted or sung again, or the full mix. */
 export type Source = 'vocals' | 'edited' | 'original';
@@ -21,9 +27,9 @@ export interface PlaybackMessage {
   readonly positionMs: number;
   /** 1 is as recorded. */
   readonly speed: number;
-  /** The loop the core plays in, so the page goes round at the right moment. */
+  /** The loop the core goes round in, so the page does so at the right moment. null also when it plays on behind the loop. */
   readonly loop: SongRange | null;
-  /** Counts the jumps. */
+  /** Counts the jumps: every one of those above, however short the way. Going round in the loop is none. */
   readonly jump: number;
   /** The last jump is heard at this moment; until then the message before it holds. */
   readonly jumpAtMs: number;
@@ -40,7 +46,7 @@ export interface AudioPlan {
   readonly clicks: readonly Click[];
 }
 
-/** A triangle wave. Notes of two singers may overlap. */
+/** A triangle wave. Notes of two singers may overlap. One that is under way when playback starts there sounds for its rest. */
 export interface NoteTone extends SongRange {
   /** MIDI number, 60 = C4. */
   readonly pitch: number;
@@ -52,26 +58,31 @@ export interface Click {
   readonly accent: boolean;
 }
 
-/** Loudness, 0 to 1 each. */
+/** Loudness, 0 to 1 each: what the samples are multiplied by; for tones and clicks how far they swing. */
 export interface Mix {
+  /** Changes without a gap while it plays. One that isn't loaded yet may take a moment; until then the one before is heard. */
   readonly source: Source;
+  /** 0 when the song is muted: tones and clicks stay. */
   readonly song: number;
   readonly tones: number;
   readonly clicks: number;
 }
 
 export interface EditorAudio {
-  /** Loads the song, paused at its start. `addresses`: the engine's, for the sources the song has. */
+  /** Loads the song, paused at its start. `addresses`: the engine's, for the sources the song has, at least one. `durationMs`: of
+   * the longest. One that can't be read is as if it weren't there, as long as another can. */
   open(song: { readonly sessionId: string; readonly addresses: Addresses }): Promise<{ readonly durationMs: number }>;
   close(): Promise<void>;
   /** Returns the function that ends it. */
   onMessage(listener: (message: PlaybackMessage) => void): () => void;
 
+  /** From where it stands; at the song's end from the start. It stops by itself at the end. */
   play(): Promise<void>;
   pause(): Promise<void>;
   /** Plays on from there if it was playing. */
   seek(ms: number): Promise<void>;
-  /** Playback enters the loop when it gets there and then goes round; it doesn't jump into it. */
+  /** From before the loop, playback enters it and then goes round; started behind it, it plays on to the song's end. If it is
+   * already behind the loop when this is called, it goes to the loop's start. */
   setLoop(loop: SongRange | null): Promise<void>;
   /** 0.25 to 1; the pitch stays. */
   setSpeed(speed: number): Promise<void>;
@@ -79,18 +90,67 @@ export interface EditorAudio {
   /** Replaces the one before, also while the song plays. */
   setPlan(plan: AudioPlan): Promise<void>;
 
-  /** The playhead is dragged: a grain of the song and the tones there sound again and again. null: it was let go; what
-   * played before plays on from there. */
+  /** The playhead is dragged: a grain of the song sounds again and again, and the plan's tones that cover this moment are held.
+   * null: it was let go; if it played before, it plays on from there. */
   scrub(ms: number | null): Promise<void>;
-  /** One pitch by itself: for `lengthMs`, or until the next call. null: silence. */
+  /** One pitch by itself, as loud as the mix's tones, also while the song is paused: for `lengthMs`, or until the next call. Another
+   * pitch takes its place without a click. null: silence. */
   tone(pitch: number | null, lengthMs?: number): Promise<void>;
 
   /** The waveform of a source. */
   peaks(source: Source): Promise<Peaks>;
-  /** The engine wrote this source anew (the edited vocals), or it is gone. */
+  /** The engine wrote this source anew (the edited vocals), or it is gone. Position, loop, speed, mix and plan stay; a short gap is
+   * fine. */
   reload(source: Source, address: string | null): Promise<void>;
 }
 
 export type Addresses = { readonly [S in Source]?: string };
 
 export const SPEEDS: readonly number[] = [0.25, 0.5, 0.75, 1];
+
+// ──── What is sung: a draft ────
+
+/**
+ * The vocals' pitch and the microphone, for the pitch line, the vocal trace, singing along and recording a passage again.
+ * The editor doesn't use it yet, so nothing has to be there; it says what the editor will ask for.
+ */
+export interface EditorVoices {
+  /** The pitch of a whole source as it is, for the thin line. */
+  pitchLine(source: Source): Promise<PitchTrack>;
+  /** The same in whole notes, smoothed, as a singer's bar would show it. */
+  vocalTrace(source: Source): Promise<PitchTrack>;
+
+  microphones(): Promise<readonly Microphone[]>;
+  /** Opens it, or another one in its place. It is open only while the editor uses it. */
+  openMicrophone(id: string, gain: number): Promise<void>;
+  setGain(gain: number): Promise<void>;
+  closeMicrophone(): Promise<void>;
+  /** About 30 a second while one is open. Returns the function that ends it. */
+  onMicrophone(listener: (message: MicrophoneMessage) => void): () => void;
+
+  /**
+   * Plays from `leadInMs` before the passage at full speed and records the passage. Before the song's start the lead-in is silence.
+   * Resolves at the passage's end with a WAV file of exactly its length, the microphone's and the output's delay taken out, or
+   * after `stopRecording` with what there is by then; null if it was thrown away.
+   */
+  record(passage: SongRange, leadInMs: number): Promise<Blob | null>;
+  stopRecording(options: { readonly keep: boolean }): Promise<void>;
+}
+
+export interface Microphone {
+  readonly id: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+}
+
+export interface MicrophoneMessage {
+  /** 0 to 1. */
+  readonly level: number;
+  readonly overloaded: boolean;
+  /** MIDI number with its fraction; null: nobody sings. */
+  readonly pitch: number | null;
+  /** What the singer heard of the song when they sang this: all delays are taken out. null while it doesn't play. */
+  readonly songMs: number | null;
+  /** It was unplugged; this is the last message. */
+  readonly lost: boolean;
+}

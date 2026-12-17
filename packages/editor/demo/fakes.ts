@@ -189,7 +189,10 @@ export class FakeAudio implements EditorAudio {
 
   async play(): Promise<void> {
     await this.#call('play');
-    this.#change(() => (this.#playing = true));
+    this.#change(() => {
+      this.#playing = true;
+      if (this.#position >= this.#options.durationMs) this.#position = 0;
+    });
   }
 
   async pause(): Promise<void> {
@@ -204,7 +207,10 @@ export class FakeAudio implements EditorAudio {
 
   async setLoop(loop: SongRange | null): Promise<void> {
     await this.#call(loop ? `loop ${Math.round(loop.startMs)}-${Math.round(loop.endMs)}` : 'loop off');
-    this.#change(() => (this.#loop = loop));
+    this.#change(() => {
+      this.#loop = loop;
+      if (loop && this.#playing && this.#position >= loop.endMs) this.#position = loop.startMs;
+    });
   }
 
   async setSpeed(speed: number): Promise<void> {
