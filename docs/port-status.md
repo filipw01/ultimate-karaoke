@@ -199,7 +199,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 
 ## `Media` → `crates/uk-media`
 
-The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
+The media thread's. 116 tests; DJ's 52 are among them, but the one for `StreamRetry` and the one for `FrameBuffer`, whose classes are gone.
 
 | C# | Here | State |
 |---|---|---|
@@ -208,7 +208,7 @@ The media thread's. 91 tests; DJ's 52 are among them, but the one for `StreamRet
 | `MediaPlan.cs` | `plan.rs` | ✔ |
 | `MediaGameClock.cs`, `ClockFollower.cs` | `clock.rs`, `follower.rs` | ✔ |
 | `FrameBuffer.cs`, `FrameBus.cs` | `frames.rs` | ✔ One pool that windows read without a copy |
-| `MpvPlayer.cs`, `MpvPlayerFactory.cs` | `mpv/player.rs`, `mpv/stream.rs`, `mpv/mod.rs` | ✔ |
+| `MpvPlayer.cs`, `MpvPlayerFactory.cs` | `mpv/player.rs`, `mpv/stream.rs`, `mpv/mod.rs`, `sound_position.rs` | ≠ A song whose video is also its sound (only YouTube, or only a local video) keeps time by the sound (`audio-pts`), on purpose (D20): DJ reads the picture's `time-pos`, 33 to 42 ms ahead of what is heard. A `#GAP` set by ear in DJ for such a song is about 35 ms late here. Songs with their own sound file are the same as in DJ |
 | `Native/CLocale.cs`, `LibMpv.cs`, `NativeLibraryLoader.cs` | `mpv/api.rs` | ✔ |
 | `OutputKinds.cs` | `outputs.rs` | ✔ PipeWire before PulseAudio, on purpose (spike S1) |
 | `PlaybackError.cs` | `playback_error.rs` | ✔ |
