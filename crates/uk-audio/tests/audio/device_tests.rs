@@ -83,6 +83,23 @@ fn devices_are_listed_once_with_one_default_per_direction() {
     assert_eq!(devices, backend.devices());
 }
 
+/// A microphone is watched during a song by what the kernel calls it, so PortAudio has to call it the same.
+#[test]
+#[cfg(target_os = "linux")]
+#[ignore = "needs microphones"]
+fn the_kernels_names_are_those_of_the_list() {
+    let read = |file: &str| std::fs::read_to_string(format!("/proc/asound/{file}")).unwrap();
+    let live = uk_audio::port_audio::capture_names(&read("cards"), &read("pcm"));
+    let devices = backend().devices();
+    let listed: std::collections::HashSet<String> = devices
+        .iter()
+        .filter(|d| d.max_input_channels > 0 && uk_audio::port_audio::hw_name(&d.name).is_some())
+        .map(|d| d.name.clone())
+        .collect();
+    println!("{live:#?}");
+    assert!(listed.is_subset(&live), "{listed:#?}");
+}
+
 /// DJ: `Linux_EverySinkOpens`.
 #[test]
 #[ignore = "needs sound hardware"]

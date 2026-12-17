@@ -17,6 +17,7 @@ hardware, silent or nearly so, half a minute in all:
 |---|---|
 | `IAudioBackend.cs` | `backend.rs`; callbacks also get the block's time |
 | `PortAudio/PortAudioBackend.cs` | `port_audio/backend.rs` (devices, opening), `stream.rs` (callback), `names.rs` (sinks, ids), `ffi.rs` (declarations; PortAudioSharp there) |
+| `PortAudio/AlsaCaptureCards.cs` (DJ's 0a3a20b) | `port_audio/capture_cards.rs`: which microphones the kernel has, read while streams are open |
 | `PortAudio/DeviceWatchdog.cs` | `port_audio/watchdog.rs` |
 | `Dsp/SampleRing.cs`, `Dsp/YinDetector.cs` | `dsp/sample_ring.rs`, `dsp/yin_detector.rs` |
 | `Mics/MicPipeline.cs` | `mics/mic_input.rs` (the callback's half), `mics/mic_pipeline.rs` (the analysis) |
@@ -35,11 +36,13 @@ hardware, silent or nearly so, half a minute in all:
 | `DeviceWatchdogTests.cs` (7) | `device_watchdog_tests.rs` | 7 | 0 |
 | `DspTests.cs` (13) | `dsp_tests.rs` | 13 | 0 |
 | `MonitorMixerTests.cs` (10) | `monitor_mixer_tests.rs` | 10 | 1 |
-| `SoundServerSinkTests.cs` (5) | `sound_server_sink_tests.rs` | 5 | 1 |
+| `SoundServerSinkTests.cs` (5) | `sound_server_sink_tests.rs` | 5 | 3 |
+| `AlsaCaptureCardsTests.cs` (3) | `capture_cards_tests.rs` | 3 | 3 |
+| `MicEngineTests.cs` (4) | `mic_engine_tests.rs`; its `MarkLost` is ours from the watch's side | 3 | 6 |
 | `SyncClicksTests.cs` (2) | `sync_clicks_tests.rs` | 2 | 0 |
-| `PortAudioBackendTests.cs` (2) | `device_tests.rs` (only when asked for) | 2 | 5 |
+| `PortAudioBackendTests.cs` (2) | `device_tests.rs` (only when asked for) | 2 | 7 |
 
-New, because there were none: `device_watch_tests`, `latency_test_tests`, `mic_engine_tests`, `mic_gate_tests`,
+New, because there were none: `device_watch_tests`, `latency_test_tests`, `mic_gate_tests`,
 `realtime_tests`, `recorder_tests`, `score_determinism_tests` (a recording scores the same every time and whatever the
 driver's block size) and everything in `editor/`.
 
@@ -53,7 +56,9 @@ driver's block size) and everything in `editor/`.
 | Level and "gated" for the meter | Of the last callback | Of the last complete 480 frames | The same quantity the gate cuts |
 | `MicPipeline` | One object, used by two threads | Two halves | Rust wants to know who owns what |
 | `MicEngine`, `MonitorMixer` | `Start`/`Stop` | `MicEngine::start` gives a running one, dropping it stops it | Nothing to forget |
-| Events of `MicEngine` | Two events; the engine cannot be stopped from one | One `on_event`; it can | The app stops everything when a mic is lost |
+| Events of `MicEngine` | Two events; the engine cannot be stopped from one | One `on_event`: analysed, lost, back | – |
+| A microphone that drops out | Opened again by the engine when the kernel has it | The same, once a second; until then its singer is silent in score and speakers. One that is away at the start is waited for too | – |
+| Two devices of one name | – | The second is "… (2)", and each keeps its id while the other is away. Two missing at once are not guessed | The same id for both would open one twice |
 | Device ids on Linux | ALSA's name with "(hw:4,0)" | Without it; `find` takes DJ's ids too | The number depends on the order of plugging in: a saved mic was gone after a restart |
 | Devices on Linux | All of the PortAudio that came with DJ (ALSA only) | ALSA's only | Fedora's PortAudio also lists PulseAudio's: everything twice, and two dongles of one model as one |
 | A name of the sound server's | Output only | Input too, for a source | A mic another program holds; tests without air |
@@ -85,7 +90,20 @@ drop-outs, and calibration did not hear its tone. So:
 - Without the call, every stream through the sound server gets at least 50 ms of buffer. The editor always has that. A
   hardware device opened directly ("(hw:…)") keeps its own short buffer.
 
-`the_monitor_runs_beside_a_program_with_a_long_cycle` in `device_tests.rs` checks it.
+- With our cycle an output gets at least two blocks of it (21 ms at 48 kHz). Measured with silent outputs: at 512 frames
+  one block was enough, at 1024 one block ran at 61 % of its speed with 46 underflows and two were fine, at 2048 two failed
+  and four were fine. Two is the lower limit at our cycle with one to spare. (DJ's d42387a makes its buffer longer instead.)
+- An output that ran below 90 % of its speed says so in the log when it closes (`LineStats::speed`).
+
+`the_monitor_runs_beside_a_program_with_a_long_cycle` and, with `PIPEWIRE_QUANTUM=512/48000`,
+`an_output_with_the_shortest_buffer_runs_at_full_speed` in `device_tests.rs` check it.
+
+## A microphone PipeWire holds
+
+PortAudio lists what it can open, so a microphone another program has open is not in the list, and its player's shows as not
+connected. PipeWire is such a program: where it never suspends its sources (`session.suspend-timeout-seconds` 0, as on the
+owner's computer), it keeps its default source open once anything has used it. `pactl list sources` and
+`/proc/asound/card*/pcm0c/sub0/status` (`owner_pid`) show it. The list has it again after PipeWire let go of it.
 
 ## Times
 
@@ -108,5 +126,6 @@ the game listens with, on the same grids as today.
 - **Windows and macOS**: the code for WASAPI (its devices only, inputs in exclusive mode and otherwise shared), for the
   output's block of 512 frames and for finding the library is DJ's, written over and not run. The watchdog exists for
   macOS; its tests use a driver that is made up.
-- Unplugging a real microphone, and two dongles of the same model at once.
+- A real receiver dropping out and coming back, and two dongles of one model without a serial number in their name. That the
+  kernel's names are those of PortAudio's list is checked (`the_kernels_names_are_those_of_the_list`).
 - How it sounds: the monitor, the time stretch, the tones.
