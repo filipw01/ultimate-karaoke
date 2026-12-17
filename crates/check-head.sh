@@ -40,7 +40,7 @@ app-page() {
   return $result
 }
 # Tauri wants a page to pack in; app-page has built the real one if it could.
-app() { mkdir -p "$tree/apps/desktop/dist" && cd "$tree/apps/desktop/src-tauri" && heavy 6G cargo test --locked --no-fail-fast -j 6; }
+app() { mkdir -p "$tree/apps/desktop/dist" && cd "$tree/apps/desktop/src-tauri" && heavy 8G cargo test --locked --no-fail-fast -j 6; }
 packages() {
   modules "$tree/packages" && cd "$tree/packages" || return
   local result=0
