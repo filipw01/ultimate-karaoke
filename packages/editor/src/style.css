@@ -365,6 +365,15 @@
   font-size: var(--text-sm);
 }
 
+.uk-editor .uke-panel > .uke-choice {
+  max-width: none;
+}
+
+/* While a part is recorded */
+.uke-top[inert] {
+  opacity: var(--disabled);
+}
+
 .uke-level {
   --now: 0;
   --peak: 0;
@@ -424,7 +433,7 @@
 }
 
 .uke-countdown {
-  top: 50%;
+  top: 28%;
   left: 50%;
   display: grid;
   place-content: center;

@@ -55,7 +55,7 @@ async function lookAround(session: Session, key: (keys: string) => boolean, pass
   session.menu();
   session.closeMenu();
   session.pointer.move(pointAt(session, 30, 60));
-  for (const keys of ['Tab', 'L', 'L', 'Mod+F', 'Escape', 'Mod+G', 'Escape', 'Mod+B', 'Escape', 'E', 'Escape', '9', '0', '.', 'Mod+C', 'Escape', 'Escape', 'ArrowRight']) key(keys);
+  for (const keys of ['Tab', 'L', 'L', 'Mod+F', 'Escape', 'Mod+G', 'Escape', 'Mod+B', 'Escape', 'E', 'Escape', '9', '0', '.', 'Mod+C', 'Escape', 'Escape', 'ArrowRight', 'M', 'Shift+M', 'V', 'Shift+V', 'V']) key(keys);
   for (const window of Object.keys(WINDOWS) as WindowName[]) {
     session.openWindow(window);
     await pass(40);
@@ -66,6 +66,8 @@ async function lookAround(session: Session, key: (keys: string) => boolean, pass
   session.regenerate.open({ startMs: 1000, endMs: 2000, of: 'loop' });
   session.regenerate.set({ words: 'something else' });
   session.regenerate.close();
+  session.voices.togglePitchLine();
+  session.voices.setTolerance(1);
   session.song.refuseUsdb();
   session.setSource('original');
   session.setSpeed(0.5);
