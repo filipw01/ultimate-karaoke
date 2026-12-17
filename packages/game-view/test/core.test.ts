@@ -39,11 +39,9 @@ describe('as in crates/', () => {
     assert.deepEqual(members<keyof NoteTrack>({ player: true, lines: true }), fields('uk-core/src/songs/song.rs', 'NoteTrack'));
     assert.deepEqual(members<keyof SongTimeline>({ startSec: true, endSec: true }), fields('uk-core/src/timing/song_timeline.rs', 'SongTimeline'));
   });
-  /** Of the second display and its window. The core still sends them, until it has no displays either. */
-  const GOING = ['number', 'codeFullScreen', 'windowHint', 'url'];
   test('the nine messages', () => {
     const player = ['playerId', 'name', 'color'];
-    const of = (name: string) => fields(MESSAGES, name).filter(field => !GOING.includes(field)).flatMap(field => (field === 'player' ? player : [field])).sort();
+    const of = (name: string) => fields(MESSAGES, name).flatMap(field => (field === 'player' ? player : [field])).sort();
     type Of<K extends GameMessage['type']> = Record<Exclude<keyof Extract<GameMessage, { type: K }>, 'type'>, true>;
     const messages: { [K in GameMessage['type']]: Of<K> } = {
       settings: { noteBarStyle: true, hideGridLines: true, reduceEffects: true },
