@@ -684,13 +684,16 @@ measured against (see [O3](#11-decisions)).
 | D8 | The code lives in a new repository, `~/Projekty/ultimate_karaoke` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
 | D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
+| D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
+| D11 | What a round is follows Ultrastar DJ's branch at `ff2053f` (lyrics hiding as a level, speed round 0.75×–1.5× as its own switch, skipping, difficulty per player). **Provisional** (overseer, 2026-12-17) until the owner answers O3; kept in commits that can be reverted. The rest of that branch is not ported |
+
 ### Open (none blocks Phase 0 or Phase 1)
 
 | # | Question | Proposal |
 |---|---|---|
 | O1 | How the new repository relates to the upstream projects (both sources are forks of `retotito`'s) | Talk to upstream once the gate has passed, with the spike results in hand |
 | O2 | Game view drawn by the web view over native video (this plan) or fully native (the sketch in the thread) | This plan's version, decided by S1 and S5 |
-| O3 | Which DJ commit the port is measured against; work in progress there (background music, songbook rework) | Fix it at the start of Phase 5; list later upstream changes and port them at the end of Phase 6 |
+| O3 | Which DJ state the port is measured against. Ported: `main` at `da8a41b` with its uncommitted changes. The branch `bb/combined-test-copy-of-sprints-40-47` (`ff2053f`) is 21 commits and about 14,800 lines ahead ([what it would bring](port-status.md#what-da8a41bff2053f-would-bring)) | `ff2053f`, ported feature by feature in the order of that table. **Waits for the owner** |
 | O4 | Is showing the model licences enough when the creating part ships next to an app used commercially? | Ask upstream, who chose the models; keep the engine optional either way |
 
 ## 12. First steps
