@@ -1,8 +1,9 @@
 /** The game on a canvas, as the core tells it. For a display's page and for the DJ's window in single-screen mode. */
 import { Channel } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import {
-  type GameMessage, type Picture, type Surroundings, blurPicture, codeClickAt, createPainter, createScreen, drawScreen, isMoving,
-  receive, warmUp,
+  type FrameCounts, type GameMessage, type Picture, type Surroundings, FrameMonitor, blurPicture, codeClickAt, createPainter,
+  createScreen, drawScreen, isMoving, receive, warmUp,
 } from "@uk/game-view";
 import { commands } from "../bindings";
 import { pictureOf } from "../library/picture";
@@ -28,6 +29,8 @@ export interface Game {
 }
 
 const NONE: Surroundings["pictures"] = { logo: null, cover: null, blurred: null, background: null };
+/** To the DJ's window after each song: how evenly this display drew it (`FrameCounts`). */
+export const DISPLAY_FRAMES = "display-frames";
 /** Of the frames drawn last. */
 const REMEMBERED = 1200;
 
@@ -37,6 +40,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number
   // Until the core tells more, which it never does in an app without sound
   receive(screen, { ...screen.display, type: "display", number });
   const frames: Game["frames"] = [];
+  const monitor = new FrameMonitor((counts: FrameCounts) => void emit(DISPLAY_FRAMES, counts));
   let pictures = NONE;
   let newest: PicturesMessage | undefined;
   let waits = 0;
@@ -47,14 +51,16 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number
     t, appName: "Ultimate Karaoke", pictures, showPlayhead: false,
   });
 
-  function draw() {
+  function draw(frameMs: number) {
     waits = 0;
     if (isStopped) return;
     const at = performance.now();
     drawScreen(painter, screen, around(), coreNowSec());
     frames.push({ at, cost: performance.now() - at });
     if (frames.length > REMEMBERED) frames.shift();
-    if (isMoving(screen, coreNowSec())) changed();
+    const goesOn = isMoving(screen, coreNowSec());
+    monitor.drawn(frameMs, goesOn);
+    if (goesOn) changed();
   }
   const changed = () => {
     waits ||= requestAnimationFrame(draw);
@@ -78,6 +84,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"], number
     const told = message as GameMessage | PicturesMessage;
     if (told.type === "pictures") return void load(told);
     receive(screen, told);
+    monitor.receive(told);
     // Everything the first second of singing needs, while there is time
     if (told.type === "stage" && told.state === "Preview") warmUp(painter, screen, around());
     changed();

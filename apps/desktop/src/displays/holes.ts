@@ -1,6 +1,6 @@
 /**
  * Where this window is open for a song's video: the core draws it below the page. The box of the Game Player card, the one
- * of the preview player, or the whole window while the game fills it.
+ * of the preview player, the one of the editor's window with the song's files, or the whole window while the game fills it.
  */
 import { type Hole, type VideoOf, commands } from "../bindings";
 
@@ -10,6 +10,8 @@ type Place = HTMLElement | undefined;
 const boxes: Record<VideoOf, Place | null> = { Preview: null, Game: null };
 /** The card's, while the game fills the window. */
 let card: HTMLElement | null = null;
+/** The editor's, which shows what the preview plays. */
+let inEditor: HTMLElement | null = null;
 let layerIsOpen = false;
 const told: Record<VideoOf, string> = { Preview: "null", Game: "null" };
 
@@ -19,6 +21,14 @@ export const gameVideoBox = (box: HTMLElement | null) => {
   if (!layerIsOpen) open("Game", box);
 };
 export const previewVideoBox = (box: HTMLElement | null) => open("Preview", box);
+
+/** For the editor: its window lies over the page. */
+export function editorVideoBox(box: HTMLElement | null) {
+  const was = inEditor;
+  inEditor = box;
+  // The preview player may have taken it back meanwhile
+  if (box || boxes.Preview === was) open("Preview", box);
+}
 
 /** The game fills the window, or no longer does. */
 export function openWindowForGame(isOpen: boolean) {
@@ -54,7 +64,7 @@ function look() {
         document.documentElement.toggleAttribute("data-sees-no-video", !seesVideo);
       });
     }
-    cut(card && !layerIsOpen ? placeOf(card) : null);
+    cut([layerIsOpen ? null : card, inEditor].filter((box) => box !== null).map(placeOf));
   });
 }
 
@@ -65,11 +75,10 @@ function placeOf(box: Place): Hole {
   return { x, y, width: Math.round(right) - x, height: Math.round(bottom) - y };
 }
 
-/** The card lies over the rest of the page, which has to be open below its box. */
-function cut(hole: Hole | null) {
+/** The card and the editor's window lie over the rest of the page, which has to be open below their boxes. */
+function cut(holes: Hole[]) {
   const ground = document.querySelector<HTMLElement>(".ground");
   if (!ground) return;
-  ground.style.clipPath = hole
-    ? `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${hole.x} ${hole.y}h${hole.width}v${hole.height}h${-hole.width}Z")`
-    : "";
+  const each = holes.map(({ x, y, width, height }) => `M${x} ${y}h${width}v${height}h${-width}Z`);
+  ground.style.clipPath = holes.length ? `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z ${each.join(" ")}")` : "";
 }
