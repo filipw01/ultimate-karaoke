@@ -176,6 +176,8 @@
   "songbook.allow_requests": "Przyjmuj zamówienia",
   "songbook.applies_next_start": "Obowiązuje od następnego uruchomienia",
   "songbook.could_not_start": "Nie udało się uruchomić śpiewnika",
+  "songbook.dj_page_address": "Strona DJ-a na telefon (zapyta o PIN):",
+  "songbook.dj_page_needs_pin": "Strona DJ-a na telefonie działa tylko z PIN-em.",
   "songbook.guests_must_enter_before": "Goście muszą go wpisać, zanim zobaczą bibliotekę",
   "songbook.guests_scan_qr_code": "Goście skanują kod QR na ekranie (albo otwierają adres), przeszukują bibliotekę i zamawiają piosenki. Zamówienia pojawiają się nad kolejką.",
   "songbook.new_pin": "Nowy PIN",

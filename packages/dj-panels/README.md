@@ -95,6 +95,8 @@ A panel like the first two, titled `TITLES.songbook`. After every `SongbookNews:
   the panel shows `status.error`.
 - **The code full screen**: while the switch is on (`setCodeFullScreen`) the app puts `<FullScreenCode page qr url pin close />` over its
   whole window, the game included; any key or click closes it. The switch goes off before a song's countdown and with the songbook.
+- **The phone's DJ page** (`/dj` behind each of `urls`) needs a PIN, so its addresses are there only while the songbook runs with one. It has no
+  code: the code is the guests' page.
 - Guests can open it when `qr` is there: then DJ's button in the sidebar is green (`window.songbook_active`).
 
 ## Singing sessions
@@ -150,6 +152,7 @@ compares them).
 - The Songbook panel says "this computer", not "this Mac".
 - The app has one window and one screen: the game fills it while a song runs, as in DJ's single-screen mode. There is no Game Displays panel,
   and the Game Player card has no buttons for the start view and "Get ready": they have keys, and phones.
+- The phone's DJ page works only with a PIN, and the panel says so; DJ's is open to the whole network while there is none.
 - The songbook has no public link: guests' phones are in the same Wi-Fi.
 - A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
 - Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.

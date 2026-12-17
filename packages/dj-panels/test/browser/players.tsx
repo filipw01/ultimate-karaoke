@@ -1,7 +1,8 @@
-/** The bar over the game, the Game Player card, the bar of the sync test or the Audio Input panel, with a stage whose time only goes on when the test says so. */
+/** The bar over the game, the Game Player card, the bar of the sync test, the Audio Input or the Songbook panel, with a stage whose time only goes on when the test says so. */
 import { render } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
 import { DUET, FakeStage, SONG } from '../../demo/fake-stage.ts';
+import { FakeSongbook } from '../../demo/fake-songbook.ts';
 import { FakeDesk } from '../../demo/fakes.ts';
 import { fill } from '../../demo/texts.ts';
 import type { GamePlayerHost } from '../../src/player-host.ts';
@@ -9,6 +10,7 @@ import type { Page, TextKey } from '../../src/texts.ts';
 import { AudioInput } from '../../src/ui/audio-input.tsx';
 import { GameBar } from '../../src/ui/game-bar.tsx';
 import { GamePlayer } from '../../src/ui/game-player.tsx';
+import { Songbook } from '../../src/ui/songbook.tsx';
 import { SyncTestBar } from '../../src/ui/sync-test-bar.tsx';
 
 declare global {
@@ -55,13 +57,18 @@ const input = () => <AudioInput page={page} view={audio()} host={desk} />;
 
 const sync = () => <Show when={audio().output.syncTestRuns}><SyncTestBar page={page} view={audio().output} host={desk} /></Show>;
 
+const book = new FakeSongbook(() => Promise.resolve());
+const [guests, setGuests] = createSignal(book.view);
+book.onView(next => setGuests(() => next));
+const songbook = () => <Songbook page={page} view={guests()} host={book} />;
+
 let takeAway = () => {};
 globalThis.test = {
-  stage, desk, SONG, DUET,
+  stage, desk, book, SONG, DUET,
   get listening() { return listening; },
-  show(what: 'bar' | 'card' | 'input' | 'sync' | null) {
+  show(what: 'bar' | 'card' | 'input' | 'sync' | 'songbook' | null) {
     takeAway();
-    takeAway = what ? render({ bar, card, input, sync }[what], document.getElementById('app')!) : () => {};
+    takeAway = what ? render({ bar, card, input, sync, songbook }[what], document.getElementById('app')!) : () => {};
   },
   /** Time goes by, a little at a time as in the app. */
   pass(seconds: number) {
@@ -71,6 +78,6 @@ globalThis.test = {
     }
   },
   /** What was called since the last time, also what went wrong. */
-  calls: () => [...stage.calls.splice(0), ...desk.calls.splice(0), ...said.splice(0)],
+  calls: () => [...stage.calls.splice(0), ...desk.calls.splice(0), ...book.calls.splice(0), ...said.splice(0)],
 };
 globalThis.ready = true;
