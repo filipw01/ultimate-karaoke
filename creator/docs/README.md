@@ -29,6 +29,7 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 - [YouTube import](features/youtube-import.md)
 - [USDB lookup](features/usdb-lookup.md): offering the song's chart from USDB
 - [Song tags and drafts](features/song-tags.md): tags such as Christmas, and the draft status, in `#TAGS`
+- [Projects from another data folder](features/session-import.md): importing the old app's projects
 - [Backup](features/backup.md)
 - [Cleanup sections](features/cleanup-sections.md)
 - [Segment-local regenerate](features/segment-regenerate.md)

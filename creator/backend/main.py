@@ -5087,6 +5087,54 @@ async def get_memory():
     return {"resident_mb": model_memory.resident_mb(), "loaded": model_memory.loaded(), "working": processing_queue.working}
 
 
+def _import_folder(folder) -> str:
+    from services import session_import
+    try:
+        return session_import.check_folder(str(folder or ""), _DATA_DIR)
+    except session_import.CannotImport as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/session-import/list")
+async def list_importable_sessions(request: Request):
+    """The projects in another data folder ({"folder"}), such as the old Creator Tool's. It is only read."""
+    _require_this_app(request)
+    from services import session_import
+    folder = _import_folder((await request.json()).get("folder"))
+    found = await asyncio.to_thread(session_import.listing, folder, sessions, song_tags)
+    return {"folder": folder, "sessions": found, "bytes": sum(row["bytes"] for row in found)}
+
+
+@app.post("/api/session-import")
+async def import_sessions(request: Request):
+    """Copy the projects `ids` from another data folder into this one. Without "dry_run": false it only says what it would
+    do. One that can't be copied doesn't stop the others."""
+    _require_this_app(request)
+    from services import session_import
+    body = await request.json()
+    folder, ids = _import_folder(body.get("folder")), body.get("ids")
+    if not isinstance(ids, list) or not all(isinstance(sid, str) for sid in ids):
+        raise HTTPException(status_code=400, detail="Send the ids of the projects to import.")
+    async with _importing:
+        plan = await asyncio.to_thread(session_import.plan, folder, _DATA_DIR, ids, sessions)
+        if body.get("dry_run") is not False:
+            return {**plan, "dry_run": True}
+        if not plan["enough_space"]:
+            raise HTTPException(status_code=409, detail="There isn't enough space on the disk for these projects.")
+        imported = []
+        for row in plan["import"]:
+            try:
+                sessions[row["id"]] = await asyncio.to_thread(session_import.copy, folder, _DATA_DIR, row["id"])
+                imported.append(row)
+            except (OSError, ValueError) as error:
+                log_step("IMPORT", f"{row['id']}: {type(error).__name__}: {error}")
+                plan["skipped"].append({"id": row["id"], "reason": "failed", "error": str(error)})
+    return {**plan, "import": imported, "bytes": sum(row["bytes"] for row in imported), "dry_run": False}
+
+
+_importing = asyncio.Lock()   # two requests for the same project would copy it twice
+
+
 @app.post("/api/memory/release")
 async def release_memory(request: Request):
     """Give the memory of the loaded models back, for when the queue is empty or somebody is about to sing. The next song
