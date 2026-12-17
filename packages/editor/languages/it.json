@@ -284,7 +284,7 @@
   "editor.problem_empty": "Una nota non ha sillaba",
   "editor.doubt_unsure": "Non è certo quando si canta questa riga: ascoltala",
   "editor.doubt_long": "Riga molto lunga ({0} sillabe): mancano le interruzioni di riga",
-  "editor.doubt_unsung": "{0} s di canto senza note: mancano parole?",
+  "editor.doubt_unsung": "Qui qualcuno canta per {0} s senza note",
   "editor.doubt_tempo": "Il tempo potrebbe essere la metà o il doppio: controllalo con il metronomo",
   "editor.doubt_lyrics": "Testo di un’altra canzone? Trovato: {0}",
   "editor.lyrics_match": "Testo da LRCLIB. Cercato: {0}. Trovato: {1}",

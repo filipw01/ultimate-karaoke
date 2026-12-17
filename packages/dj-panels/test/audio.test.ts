@@ -18,15 +18,11 @@ describe('the types are those of crates/uk-app', () => {
     const body = text.slice(from, text.indexOf('\n}', from));
     return [...body.matchAll(field)].map(m => camel(m[1]!));
   };
-  // `difficulty` is not in the core yet
-  const ahead: Record<string, string[]> = { PlayerView: ['difficulty'] };
   for (const name of ['AudioView', 'AudioInputView', 'PlayerView', 'Mic', 'MicOption', 'CalibrationView', 'AudioOutputView', 'ChosenOutput', 'DjMicView', 'Meter']) {
     test(name, () => {
       const here = fieldsOf(page, new RegExp(`interface ${name} \\{`), /^ {2}readonly (\w+)\??:/gm);
       const there = fieldsOf(rust, new RegExp(`pub struct ${name} \\{`), /^ {4}pub (\w+):/gm);
-      const extra = (ahead[name] ?? []).filter(field => !there.includes(field));
-      assert.deepEqual(here.filter(field => !extra.includes(field)), there.filter(field => here.includes(field)), 'the same order');
-      assert.deepEqual(there.filter(field => !here.includes(field)), []);
+      assert.deepEqual(here, there);
     });
   }
 });

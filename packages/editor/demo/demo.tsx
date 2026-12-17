@@ -31,12 +31,11 @@ const names = Object.keys(charts).map(path => path.split('/').at(-1)!.replace('.
 const engine = new FakeEngine(Object.fromEntries(names.map(name =>
   [name, songOf(longer(charts[`../../../fixtures/charts/${name}.txt`]!.replace('#BPM', '#TAGS:Draft\n#BPM'), 60, 40), SECONDS)])));
 
-// Every song: lyrics under another name, half the tempo, and lines that aren't sure, too long or not sung about
+// Every song: lyrics under another name, and lines that aren't sure, too long or not sung about
 engine.queued = draftWith({
   low_confidence: { syllables: 5, share: 0.1, lines: [{ line: 4, start_ms: 3500, syllables: 4, low: 3, confidence: 0.08 }] },
   lines: { count: 60, median: 4, longest: 4, long: [{ line: 7, start_ms: 5500, syllables: 3 }] },
   voice: { sung_sec: 90, without_note_sec: 8, notes_without_voice: 0, longest_gap: { start_ms: 123_000, end_ms: 130_500 } },
-  tempo: { song_bpm: 75, chart_bpm: 300, chart_factor: 1, refined: false, heard: [150, 75], halved: 1, doubled: 0 },
 }, {
   asked: { artist: 'Band', title: 'Song' }, found: { artist: 'Band (tribute)', title: 'Song', album: '', duration: 200, id: 1 }, same_artist: false, same_title: true,
 });

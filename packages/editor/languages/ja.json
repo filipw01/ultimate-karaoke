@@ -284,7 +284,7 @@
   "editor.problem_empty": "音節のない音符があります",
   "editor.doubt_unsure": "この行の歌うタイミングが不確かです：聞いて確認",
   "editor.doubt_long": "とても長い行（{0}音節）：改行が必要です",
-  "editor.doubt_unsung": "ノーツのない歌声が{0}秒：歌詞が抜けていませんか？",
+  "editor.doubt_unsung": "ここにノーツのない歌声が{0}秒あります",
   "editor.doubt_tempo": "テンポが半分か2倍かもしれません：メトロノームで確認",
   "editor.doubt_lyrics": "別の曲の歌詞かもしれません。見つかった曲：{0}",
   "editor.lyrics_match": "LRCLIBの歌詞。検索：{0}。見つかった曲：{1}",

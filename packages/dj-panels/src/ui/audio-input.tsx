@@ -123,11 +123,7 @@ function PlayerCard(props: {
         setInputGain={db => props.host.setInputGain(id(), db)} setGate={db => props.host.setGate(id(), db)} setMix={gain => props.host.setMixGain(id(), gain)}
         hears={hear => (heard = hear)}
       />
-      <Show when={props.host.setDifficulty && props.player.difficulty}>
-        {difficulty => (
-          <DifficultyOf value={difficulty()} isLocked={props.inSong} change={next => run(() => props.host.setDifficulty!(id(), next))} />
-        )}
-      </Show>
+      <DifficultyOf value={props.player.difficulty} isLocked={props.inSong} change={next => run(() => props.host.setDifficulty(id(), next))} />
       <div class="ukd-calibration">
         <div class="ukd-row">
           <span class="muted small ukd-grow" title={tip(t('audio_input.how_much_later_mic'))}>

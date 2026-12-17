@@ -284,7 +284,7 @@
   "editor.problem_empty": "Eine Note hat keine Silbe",
   "editor.doubt_unsure": "Unsicher, wann diese Zeile gesungen wird: bitte anhören",
   "editor.doubt_long": "Sehr lange Zeile ({0} Silben): Zeilenumbrüche fehlen",
-  "editor.doubt_unsung": "{0} s Gesang ohne Noten: Fehlen Wörter?",
+  "editor.doubt_unsung": "Hier singt jemand {0} s lang ohne Noten",
   "editor.doubt_tempo": "Das Tempo ist vielleicht halb oder doppelt so hoch: mit dem Metronom prüfen",
   "editor.doubt_lyrics": "Text eines anderen Songs? Gefunden: {0}",
   "editor.lyrics_match": "Text von LRCLIB. Gesucht: {0}. Gefunden: {1}",

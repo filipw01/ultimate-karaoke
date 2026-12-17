@@ -4,9 +4,9 @@ export type Doubt =
   | { readonly kind: 'unsure'; readonly line: number; readonly startMs: number }
   /** Nobody sings so long a line: line breaks are missing. */
   | { readonly kind: 'long'; readonly line: number; readonly startMs: number; readonly syllables: number }
-  /** Singing without notes: words are missing, or it is a backing voice. */
+  /** Singing without notes: words are missing, or it is one without words. */
   | { readonly kind: 'unsung'; readonly startMs: number; readonly endMs: number }
-  /** The song may be twice or half as fast as the draft says. `bpm`: the chart's. */
+  /** Not reported any more; goes when the app no longer names it. */
   | { readonly kind: 'tempo'; readonly bpm: number }
   /** LRCLIB had these lyrics under another name. */
   | { readonly kind: 'lyrics'; readonly artist: string; readonly title: string };

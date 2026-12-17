@@ -6,19 +6,15 @@ export type DoubtKind = Doubt['kind'];
 
 /** From this share of unsure syllables on, two of three such lines move when the song is made again; with any unsure syllable only one of four. */
 const UNSURE_SHARE = 0.4;
-/** Shorter ones are mostly backing voices and shouts. */
+/** Of twelve songs with a chart to compare, four had a longer one: words were missing in two, the others were sung without words. */
 const UNSUNG_MS = 5000;
-/** Of the beat trackers. */
-const OTHER_TEMPO_SHARE = 0.5;
 
-/** Those of the song first, then in song order. Nothing for a chart without `quality`. */
+/** Those of the song first, then in song order. Nothing for a chart without `quality`. A tempo that the engine halved or doubled is none: that
+ * is routine, and the grid is the same. */
 export function doubtsOf(quality: Quality | null | undefined, match?: LyricsMatch | null): Doubt[] {
   const song: Doubt[] = match && !(match.same_artist && match.same_title) ? [{ kind: 'lyrics', artist: match.found.artist, title: match.found.title }] : [];
   if (!quality) return song;
-  const { tempo, voice: { longest_gap: gap } } = quality;
-  if (tempo.heard?.length && (tempo.halved ?? 0) + (tempo.doubled ?? 0) >= OTHER_TEMPO_SHARE * tempo.heard.length) {
-    song.push({ kind: 'tempo', bpm: tempo.chart_bpm });
-  }
+  const { longest_gap: gap } = quality.voice;
   const long = new Set(quality.lines.long.map(({ line }) => line));
   const places: (Doubt & { readonly startMs: number })[] = [
     ...quality.lines.long.map(({ line, start_ms, syllables }) => ({ kind: 'long', line, startMs: start_ms, syllables }) as const),

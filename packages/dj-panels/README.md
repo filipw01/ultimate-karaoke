@@ -34,7 +34,6 @@ import { AudioOutput, TITLES } from '@uk/dj-panels';
 - **`host`**: one function per command of [uk-app's README](../../crates/uk-app/README.md). Each rejects with a text for the DJ.
 - **`onMeters`**: the core's `Meters` from a Tauri channel, 20 a second, only while the panel is open. They are drawn at
   once, past the reactive state.
-- **`setDifficulty`** can be left out until the core has a difficulty per player; then the choice is not shown.
 - **`playing`** of `AudioOutput` (what plays there now, at the top right of a card) can be left out.
 - **`DisplaysView`, `DisplaysHost`** ([displays-host.ts](src/displays-host.ts)) are for the app to fill: it has the windows.
   The rules are in `uk_core::displays`. Which screen a window goes to and whether it was fullscreen is remembered without the
@@ -49,8 +48,7 @@ The app puts the [`GamePlayerView`](src/player-host.ts) together, with a new `re
 
 | Part | From |
 |---|---|
-| `state`, `speed`, `speedRound`, `lyricsHiding`, `speedDrop`, `position`, `busy`, `canSkipToLyrics`, `anyDisplayOpen` | `stage.view()` |
-| `countdown` | Not in `stage.view()` yet |
+| `state`, `speed`, `speedRound`, `lyricsHiding`, `speedDrop`, `position`, `countdown`, `busy`, `canSkipToLyrics`, `anyDisplayOpen` | `stage.view()` |
 | `playButton`, `canPlay`, `canGetReady`, `canHome`, `canStop` | `uk_core::playback`. `canSkip`: while it plays or is paused |
 | `tracks`, `picture` | `playback.view()` (`has_separate_tracks`, the gains, `backdrop`) |
 | `song`, `loading`, `singers`, `duet`, `isSingleScreen` | The app's party and displays |

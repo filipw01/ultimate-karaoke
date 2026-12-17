@@ -36,12 +36,8 @@ test('a long line counts once, with the missing notes in song order', () => {
   ]);
 });
 
-test('a tempo counts when half of the trackers heard another one', () => {
-  const tempo = (heard: number[] | null, halved: number | null, doubled: number | null) =>
-    doubtsOf({ ...SURE, tempo: { ...SURE.tempo, heard, halved, doubled } });
-  assert.deepEqual(tempo([60, 61, 120], 0, 2), [{ kind: 'tempo', bpm: 480 }]);
-  assert.deepEqual(tempo([190, 60], 1, 1), [{ kind: 'tempo', bpm: 480 }]);
-  assert.deepEqual([tempo(null, null, null), tempo([], 0, 0)], [[], []]);
+test('a tempo that was halved or doubled is nothing to look at', () => {
+  assert.deepEqual(doubtsOf({ ...SURE, tempo: { ...SURE.tempo, heard: [190, 60], halved: 1, doubled: 1 } }), []);
 });
 
 test('a song of the queue: its write step and whose lyrics it has', () => {

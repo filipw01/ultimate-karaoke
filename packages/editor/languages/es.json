@@ -284,7 +284,7 @@
   "editor.problem_empty": "Una nota no tiene sílaba",
   "editor.doubt_unsure": "No es seguro cuándo se canta esta línea: escúchala",
   "editor.doubt_long": "Línea muy larga ({0} sílabas): faltan saltos de línea",
-  "editor.doubt_unsung": "{0} s de canto sin notas: ¿faltan palabras?",
+  "editor.doubt_unsung": "Aquí alguien canta {0} s sin notas",
   "editor.doubt_tempo": "El tempo puede ser la mitad o el doble: compruébalo con el metrónomo",
   "editor.doubt_lyrics": "¿Letra de otra canción? Encontrada: {0}",
   "editor.lyrics_match": "Letra de LRCLIB. Buscada: {0}. Encontrada: {1}",

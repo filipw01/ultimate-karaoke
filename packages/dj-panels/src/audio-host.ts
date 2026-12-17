@@ -31,6 +31,8 @@ export interface PlayerView {
   /** blue, red, green or yellow: `--player-…` of the app's tokens. */
   readonly color: string;
   readonly active: boolean;
+  /** How exactly their pitch must match: their own, or that of all. */
+  readonly difficulty: Difficulty;
   readonly mic: Mic | null;
   /** "No microphone" is not in it. A chosen one that is unplugged is. */
   readonly micOptions: readonly MicOption[];
@@ -45,8 +47,6 @@ export interface PlayerView {
   readonly calibrated: boolean;
   /** Their microphone is open. */
   readonly open: boolean;
-  /** How exactly this player's pitch must match. Not shown while the core has one difficulty for all. */
-  readonly difficulty?: Difficulty;
 }
 
 export interface Mic {
@@ -139,7 +139,8 @@ export interface AudioInputHost {
   setInputGain(playerId: number, db: number): Promise<void>;
   setGate(playerId: number, db: number): Promise<void>;
   setMixGain(playerId: number, gain: number): Promise<void>;
-  setDifficulty?(playerId: number, difficulty: Difficulty): Promise<void>;
+  /** Refused while a song runs. */
+  setDifficulty(playerId: number, difficulty: Difficulty): Promise<void>;
   /** Exactly these are open then. */
   testMics(playerIds: readonly number[]): Promise<void>;
   /** The panel is closed: also the DJ's microphone, if the panel switched it on. */

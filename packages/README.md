@@ -45,7 +45,7 @@ const { items } = await engine.getProcessingQueue();
 
 - The methods have the names and arguments of the Creator Tool's `services/api.js`.
 - A failed request throws an `EngineError` with `status` and `detail` (the engine's explanation, fit to show).
-- An engine started with `UCT_ASK_BEFORE_DOWNLOADS=1` refuses what needs something it doesn't have (409): the error's `downloads`
+- An engine started with `--ask-before-downloads` refuses what needs something it doesn't have (409): the error's `downloads`
   names it, with size and licence, and `streamDownload` fetches it. `@uk/editor` has the question for the user.
 - `doubtsOf(quality, match)` and `doubtsOfSong(item)` say what in a new draft is worth a look: one rule for the editor and the library.
 - An aborted call rejects with an `AbortError`. To stop the engine's work as well, call the `cancel…` method. Only for the
