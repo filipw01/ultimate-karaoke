@@ -1,9 +1,10 @@
 # The desktop app
 
 One window for the DJ and the Creator: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
-the page draws. What is built so far: the main window, the library, the Layout, Sources and Settings panels, 13
-languages, two themes, and the Creator up to the draft: adding songs, the processing queue, Fix and retry, and the
-engine's first-use downloads. Media, USDB, the singers' queue and the editor come later and say so.
+the page draws. What is built: the main window in 13 languages and two themes, the library, the DJ's bookkeeping
+(singing queue, players, guest requests, who sings, USDB, settings) and the Creator (adding songs, the processing queue,
+Fix and retry, downloads, the editor). Nothing is heard or shown on a display yet: "Play" only changes state, the device
+screens say that they come later, and guest requests are invented by the self-check until the songbook is wired.
 
 ## Run
 
@@ -21,11 +22,16 @@ Options of the program:
 | `--songs <folder>` | Add this song folder at the start (it is only read) |
 | `--engine-python <file>`, `--engine-folder <folder>` | Another Python or engine than `.venv` and `creator/backend` of this repository |
 | `--check <folder>` | The app drives itself, writes `check.json` and pictures to the folder and closes. Exit code 1: something was not as expected |
-| `--check-part creator` or `real` | With `--check`: the Creator with invented work, or one song with the real engine (see Test) |
+| `--check-part evening`, `creator`, `editor` or `real` | With `--check`: the DJ's evening, the Creator with invented work, the editor, or one song with the real engine (see Test) |
 | `--check-seconds <n>` | With `--check`: when it gives up, instead of 170 |
+| `--usdb-url <url>` | Another server than the real USDB site. Every check uses it: none may ask the real one |
+| `--ultrastar-dj <folder>` | Where Ultrastar DJ's documents are taken from at a first start, also with `--data-dir` |
+| `--engine-idle-seconds <n>` | Stop an engine without work after this time, instead of 180 |
+| `--memory-gb <n>` | Behave as a computer with this much memory |
 | `--export-bindings` | Write `src/bindings.ts` from the Rust commands (`npm run bindings`) |
 
-On a first start without `--data-dir`, the settings of Ultrastar DJ are taken over (they are only read).
+On a first start without `--data-dir`, the settings of Ultrastar DJ are taken over (they are only read). That includes
+the USDB login, and the app then signs in by itself: use `--data-dir` for anything that is a test.
 
 ## Test
 
@@ -48,6 +54,20 @@ UK_FAKE_SETUP=1 tools/nested.sh src-tauri/target/release/ultimate-karaoke --data
   --songs local/creator-songs/library --engine-folder tools/fake-engine --check local/check-creator --check-part creator
 ```
 
+The evening's check runs twice on one data folder, against an invented USDB (port 8033, password `sesame`). The first
+run adds players, queues songs, reorders, accepts a request and syncs; the second finds everything still there:
+
+```sh
+tools/evening-songs.py local/evening-songs
+python3 tools/fake-usdb/main.py &
+tools/nested.sh src-tauri/target/release/ultimate-karaoke --data-dir local/data-evening --songs local/evening-songs \
+  --engine-folder /nowhere --usdb-url http://127.0.0.1:8033 --check local/check-evening-1 --check-part evening \
+  --check-seconds 300
+# The same again without --songs, with --check local/check-evening-2; then stop the invented USDB
+```
+
+`--check-part editor` opens, changes and saves drafts with the real engine. Give it a copy of songs, never the originals.
+
 `--check-part real` needs the models: it queues the one file in `new-songs/` beside the `--songs` folder with the real
 engine and waits for its draft (several minutes and up to 8 GB of memory).
 
@@ -61,10 +81,15 @@ after three minutes (exit code 3).
 | `src-tauri/src/library_view.rs` | Rows, search, filter numbers: pure, over `uk-core` |
 | `src-tauri/src/desktop.rs` | The state of the app: library (`uk-store`), marks, settings |
 | `src-tauri/src/engine.rs` | The engine as the app uses it (`uk-engine`) |
+| `src-tauri/src/party.rs` | Queue, players, who sings and the round: state and its document |
+| `src-tauri/src/requests.rs` | Guest requests, until the songbook is wired |
+| `src-tauri/src/stage.rs`, `loading.rs` | What plays (state only so far); a queue entry on its way there |
+| `src-tauri/src/usdb.rs`, `usdb_commands.rs` | USDB over `uk-usdb`: login, sync, song texts on demand |
+| `src-tauri/src/mirrors.rs` | Types of the crates as the page gets them |
 | `src-tauri/src/commands.rs` | What the page can ask for |
 | `src/bindings.ts` | Generated; a test fails when it is out of date |
 | `src-tauri/src/creator.rs` | Audio files from the disk to the engine, and what the Creator remembers |
-| `src/library/`, `src/panels/`, `src/creator/` | The screens |
+| `src/library/`, `src/panels/`, `src/party/`, `src/creator/` | The screens |
 | `src/creator/jobs.ts` | The engine's queue as the table shows it: pure and tested |
 | `src/creator/state.ts` | Asks the queue, merges it with the library, and everything that can be done with it |
 | `src/check*.ts` | The self-checks |
@@ -82,10 +107,13 @@ were still waiting last time (`creator.json`). The queue is asked every 0.7 s wh
 A queue row belongs to the library song with its `song_path`, its `library_chart`, or its session (`.ultrastar-creator`
 in the song's folder); without one it is a pending row above the library's.
 
-**While somebody sings** the engine should leave the machine alone: whoever plays songs calls
-`desktop.engine.set_singing(app, true)` at the start and `false` at the end (`src-tauri/src/engine.rs`). The queue is
-then paused after the step that runs, and the engine gets low priority. A pause of the user's own stays. Nothing calls
-it yet except the self-check.
+**The engine does not stay without a reason.** Once loaded, its models keep their memory. So an engine with nothing
+waiting or running, not paused, not started by hand and with the page outside the Creator is stopped after three minutes
+(`IDLE` in `engine.rs`); entering the Creator starts it again.
+
+**While somebody sings** it leaves the machine alone. `stage.rs` calls `engine.set_singing(app, true)` at the start and
+`false` at the end. An idle engine is stopped at once; a working one is paused after the step that runs, gets low
+priority and gives back the memory it can. A pause of the user's own stays.
 
 ## How a search goes
 
