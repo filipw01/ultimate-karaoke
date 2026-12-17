@@ -4,11 +4,10 @@ use uk_app::Sung;
 use uk_app::ports::{Microphones, SongPlayer};
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
 use uk_app::stage::{Stage, StageEvent};
-use uk_core::displays::DisplayId::{self, Beamer1, Beamer2};
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
-use uk_core::screens::{GameMessage, MicReading, ScreenSettings};
+use uk_core::screens::{GameMessage, MicReading, ScreenSettings, SongbookCode};
 use uk_core::songs::Song;
 use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 
@@ -107,7 +106,7 @@ pub fn silent_stage() -> Arc<Stage> {
 struct Setup {
     stage: Arc<Stage>,
     band: Arc<Band>,
-    sent: Arc<Mutex<Vec<(DisplayId, GameMessage)>>>,
+    sent: Arc<Mutex<Vec<GameMessage>>>,
     events: Arc<Mutex<Vec<StageEvent>>>,
 }
 
@@ -125,18 +124,17 @@ fn setup() -> Setup {
         broken: Mutex::default(),
         meanwhile: Mutex::default(),
     });
-    let sent: Arc<Mutex<Vec<(DisplayId, GameMessage)>>> = Arc::default();
+    let sent: Arc<Mutex<Vec<GameMessage>>> = Arc::default();
     let events: Arc<Mutex<Vec<StageEvent>>> = Arc::default();
     let (to, heard) = (sent.clone(), events.clone());
     let stage = Stage::new(
         band.clone(),
         ScreenSettings::default(),
         move || clock.now_sec(),
-        Box::new(move |id, message| to.lock().unwrap().push((id, message.clone()))),
+        Box::new(move |message| to.lock().unwrap().push(message.clone())),
         move |event| heard.lock().unwrap().push(event),
     );
-    stage.set_assignments(vec![(Beamer1, vec![1, 2, 3])]);
-    stage.open_display(Beamer1);
+    stage.show();
     stage.load(song(), band.clone()).unwrap();
     stage.set_singers((1..=3).map(|player_id| Singer { player_id, voice: 0 }).collect());
     Setup { stage: Arc::new(stage), band, sent, events }
@@ -158,7 +156,7 @@ impl Setup {
         std::mem::take(&mut *self.band.log.lock().unwrap())
     }
 
-    fn sent(&self) -> Vec<(DisplayId, GameMessage)> {
+    fn sent(&self) -> Vec<GameMessage> {
         std::mem::take(&mut *self.sent.lock().unwrap())
     }
 
@@ -182,8 +180,8 @@ impl Setup {
     }
 }
 
-fn scores(sent: &[(DisplayId, GameMessage)]) -> Vec<i32> {
-    let score = sent.iter().find_map(|(_, m)| if let GameMessage::Score(s) = m { Some(s) } else { None });
+fn scores(sent: &[GameMessage]) -> Vec<i32> {
+    let score = sent.iter().find_map(|m| if let GameMessage::Score(s) = m { Some(s) } else { None });
     score.map(|s| s.rows.iter().map(|r| r.score).collect()).unwrap_or_default()
 }
 
@@ -195,7 +193,7 @@ fn three_two_one_and_to_the_end() {
     setup.stage.play();
     setup.pass(2.9);
     let countdowns: Vec<i32> =
-        setup.sent().iter().filter_map(|(_, m)| if let GameMessage::Stage(s) = m { Some(s.countdown) } else { None }).collect();
+        setup.sent().iter().filter_map(|m| if let GameMessage::Stage(s) = m { Some(s.countdown) } else { None }).collect();
     assert_eq!([3, 2, 1], countdowns[..]);
     assert!(setup.log().is_empty(), "nothing plays yet");
     setup.pass(0.2);
@@ -355,53 +353,56 @@ fn each_singer_is_judged_by_their_own_difficulty() {
     setup.sing();
     setup.stage.stop();
     let sent = setup.sent();
-    let score = sent.iter().find_map(|(_, m)| if let GameMessage::Score(s) = m { Some(s) } else { None }).unwrap();
+    let score = sent.iter().find_map(|m| if let GameMessage::Score(s) = m { Some(s) } else { None }).unwrap();
     assert_eq!(vec![Difficulty::Easy, Difficulty::Hard], score.rows.iter().map(|r| r.difficulty).collect::<Vec<_>>());
 }
 
+/// The page was loaded again.
 #[test]
-fn a_display_that_opens_late_gets_everything() {
+fn a_view_that_comes_late_gets_everything() {
     let setup = setup();
-    setup.stage.set_assignments(vec![(Beamer1, vec![1]), (Beamer2, vec![2])]);
     setup.sing();
-    setup.stage.open_display(Beamer2);
+    setup.stage.show();
     let sent = setup.sent();
-    let to_second: Vec<&GameMessage> = sent.iter().filter(|(id, _)| *id == Beamer2).map(|(_, m)| m).collect();
-    assert!(to_second.iter().any(|m| matches!(m, GameMessage::Song(s) if s.lanes.len() == 1 && s.timeline.is_some())));
-    assert!(to_second.iter().any(|m| matches!(m, GameMessage::Stage(s) if s.state == PlaybackState::Playing)));
-    assert!(to_second.iter().any(|m| matches!(m, GameMessage::Tick(_))));
+    assert!(sent.iter().any(|m| matches!(m, GameMessage::Song(s) if s.lanes.len() == 2 && s.timeline.is_some())));
+    assert!(sent.iter().any(|m| matches!(m, GameMessage::Stage(s) if s.state == PlaybackState::Playing)));
+    assert!(sent.iter().any(|m| matches!(m, GameMessage::Tick(_))));
+    assert_eq!(PlaybackState::Playing, setup.state());
 }
 
 #[test]
-fn closing_a_display_stops_the_song() {
+fn everyone_with_a_microphone_is_on_the_screen() {
     let setup = setup();
-    setup.stage.close_display(Beamer2);
-    setup.sing();
-    setup.notices();
-    setup.stage.close_display(Beamer1);
-    assert_eq!(PlaybackState::Score, setup.state());
-    assert_eq!(["Display 1 closed — song stopped"], setup.notices()[..]);
+    let on_screen = || {
+        let players = |m: &GameMessage| if let GameMessage::Display(d) = m { Some(d.players.clone()) } else { None };
+        setup.sent().iter().rev().find_map(players).unwrap().iter().map(|p| p.player_id).collect::<Vec<_>>()
+    };
+    assert_eq!([1, 2], on_screen()[..]);
+    setup.band.players.lock().unwrap()[3].mic = Some(MicBinding::new("mic 4", MicChannelSide::Mono));
+    setup.stage.players_changed();
+    assert_eq!([1, 2, 4], on_screen()[..]);
+}
+
+/// It is there before the game view, which comes up with "Get ready".
+#[test]
+fn the_songbooks_code_fills_the_window_until_the_countdown() {
+    let setup = setup();
+    setup.stage.set_songbook(SongbookCode::new("http://192.168.1.2:5055", None));
+    setup.stage.set_code_full_screen(true);
+    setup.stage.get_ready();
+    setup.stage.show();
+    assert!(setup.stage.view().code_full_screen);
     setup.stage.play();
-    assert_eq!(PlaybackState::Score, setup.state(), "no display, no song");
+    assert!(!setup.stage.view().code_full_screen, "never over the lyrics");
 }
 
 #[test]
-fn a_lost_speaker_or_screen_stops_and_rewinds() {
+fn a_lost_speaker_stops_and_rewinds() {
     let setup = setup();
     setup.sing();
     setup.stage.output_lost("JBL");
     assert_eq!(PlaybackState::Loaded, setup.state());
-    setup.sing();
-    setup.stage.screen_lost(Beamer2, "Epson");
-    assert_eq!(PlaybackState::Playing, setup.state(), "nobody sings there");
-    setup.stage.screen_lost(Beamer1, "Epson");
-    assert_eq!(PlaybackState::Loaded, setup.state());
-    let expected = [
-        "Game output disconnected — song stopped",
-        "Display 2: Epson disconnected",
-        "Display 1: Epson disconnected — song stopped",
-    ];
-    assert_eq!(expected, setup.notices()[..]);
+    assert_eq!(["Game output disconnected — song stopped"], setup.notices()[..]);
 }
 
 #[test]

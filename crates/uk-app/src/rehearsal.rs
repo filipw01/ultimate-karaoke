@@ -6,7 +6,6 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 use uk_audio::mics::{GATE_BLOCK, MicPipeline};
-use uk_core::displays::DisplayId;
 use uk_core::game::{Difficulty, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig, mic_activity};
@@ -216,15 +215,14 @@ impl OpenMic {
     }
 }
 
-/// What a display was told, and when.
+/// What the game view was told, and when.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Told {
     pub at_sec: f64,
-    pub display: DisplayId,
     pub message: GameMessage,
 }
 
-/// Sings `song` from its countdown to the scores, everyone on Display 1. `length_sec`: the song's, if it has no `#END`.
+/// Sings `song` from its countdown to the scores. `length_sec`: the song's, if it has no `#END`.
 pub fn sing(
     song: Song,
     length_sec: Option<f64>,
@@ -235,16 +233,14 @@ pub fn sing(
     let clock = VirtualClock::default();
     let told: Arc<Mutex<Vec<Told>>> = Arc::default();
     let (note, at) = (told.clone(), clock.clone());
-    let send = move |display, message: &GameMessage| {
-        lock(&note).push(Told { at_sec: at.now_sec(), display, message: message.clone() });
+    let send = move |message: &GameMessage| {
+        lock(&note).push(Told { at_sec: at.now_sec(), message: message.clone() });
     };
-    let ids = singers.iter().map(|s| s.player_id).collect();
     let mics = Arc::new(RecordedMics::new(clock.clone(), recordings, RECOGNITION_MS).with_difficulty(difficulty));
     let now = clock.clone();
     let settings = ScreenSettings::default();
     let stage = Stage::new(mics, settings, move || now.now_sec(), Box::new(send), |_| {});
-    stage.set_assignments(vec![(DisplayId::Beamer1, ids)]);
-    stage.open_display(DisplayId::Beamer1);
+    stage.show();
     stage.set_singers(singers);
     stage.load(song, Arc::new(SilentPlayer::new(clock.clone(), length_sec)))?;
     stage.play();

@@ -149,7 +149,7 @@ pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
         busy: stage.busy,
         shows_video: song.is_some() && displays::shows_video(app, displays::VideoOf::Game),
         play_button: state.play_button().into(),
-        can_play: is_there && state.play_button_enabled(stage.any_display_open),
+        can_play: is_there && state.play_button_enabled(true),
         can_stop: state.can_stop(),
         can_skip: state.can_skip(),
         can_skip_to_lyrics: stage.can_skip_to_lyrics,

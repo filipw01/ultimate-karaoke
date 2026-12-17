@@ -29,7 +29,7 @@ through everything but the devices, and says the same score every time.
            backend: Arc::new(PortAudioBackend::new()?),
            speakers,                       // `ports::Speakers`, by uk-media (not written yet)
            store: store.clone(),           // the settings folder
-           send: Box::new(move |display, message| { /* to that display's channel */ }),
+           send: Box::new(move |message| { /* to the page's game view */ }),
            fetch: fetch_from_engine(),
        },
        move |event| { /* see below */ },
@@ -79,30 +79,27 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | `refresh_devices()` | `desk.refresh_devices` | Plugging in is noticed by itself |
 | `calibrate(player)`, `stop_calibration()` | `desk.calibrate`, `stop_calibration` | `calibrate` is slow: ten seconds. The view has its progress |
 | `choose_output(channel, key)`, `set_volume(channel, 0–1)`, `set_latency(ms)` | `desk.choose_output`, `set_volume`, `set_latency_ms` | |
-| `start_sync_test()`, `stop_sync_test()` | the same | Also when that panel closes |
+| `start_sync_test()`, `stop_sync_test()` | the same | Refused while a song runs, and a song ends it. The flash is in the game view, so that has to be up while `sync_test_runs` |
 | `set_dj_mic(mic \| null)`, `…_gain(db)`, `…_gate(db)`, `…_volume(0–31.6)`, `toggle_dj_mic(by_test)` | `desk.set_dj_mic…`, `toggle_dj_mic` | The last one is slow |
 
 ## The stage
 
 | When | Call |
 |---|---|
-| A display's view is ready, also after a reload | `stage.open_display(id)` |
-| Its window closes | `stage.close_display(id)` |
-| Its screen was unplugged | `stage.screen_lost(id, name)` |
-| Who is on which display | `stage.set_assignments(vec![(Beamer1, ids), (Beamer2, ids)])`; players without a microphone may be in it |
+| The page's game view is ready, also after a reload | `stage.show()`: it is told everything once. Everyone with a microphone is in it |
 | Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
-| Single-screen mode, look, songbook | `set_single_screen`, `set_settings(app.screen_settings())`, `set_songbook` |
+| Look, songbook | `set_settings(app.screen_settings())`, `set_songbook` |
 | Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
 | The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |
 | First video frame, video gone | `stage.set_has_video` |
 
-What is allowed when is `uk-core`'s `PlaybackState::can_…` with the view's `any_display_open`; a call that is not allowed does
+What is allowed when is `uk-core`'s `PlaybackState::can_…`; a call that is not allowed does
 nothing. For elapsed and remaining time `StageView::position` has a moment, the song's place at it and its timeline: between two
 views the page goes on by itself with `speed` while `running`.
 
 `send` gets `uk-core`'s `GameMessage`s for `packages/game-view`, about 60 a second. It is called under the stage's lock: put
-them into the display's Tauri channel and return. Times in them are on the clock of `core_now_sec()`.
+them into the page's Tauri channel and return. Times in them are on the clock of `core_now_sec()`.
 
 `player` is a [`ports::SongPlayer`](src/ports.rs), `speakers` a `ports::Speakers`: both are for `uk-media` to fill.
 

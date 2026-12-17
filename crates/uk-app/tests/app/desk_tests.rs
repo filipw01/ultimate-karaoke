@@ -145,9 +145,9 @@ fn each_player_has_a_difficulty_easy_until_one_is_chosen() {
     assert_eq!([Difficulty::Easy, Difficulty::Hard, Difficulty::Easy, Difficulty::Easy], shown()[..]);
     assert_eq!((None, Some(Difficulty::Hard)), (setup.saved()[0].difficulty, setup.saved()[1].difficulty));
 
-    setup.desk.set_stage(true, true);
+    setup.desk.set_song_runs(true);
     assert!(setup.desk.set_difficulty(2, Difficulty::Easy).is_err());
-    setup.desk.set_stage(false, true);
+    setup.desk.set_song_runs(false);
     setup.desk.set_difficulty(2, Difficulty::Easy).unwrap();
     assert_eq!(Difficulty::Easy, shown()[1]);
 }
@@ -441,10 +441,8 @@ fn a_deaf_calibration_says_why_and_can_be_stopped() {
 }
 
 #[test]
-fn the_sync_test_needs_a_display_and_no_song() {
+fn the_sync_test_runs_until_a_song_does() {
     let setup = setup();
-    assert!(setup.desk.start_sync_test().unwrap_err().contains("display"));
-    setup.desk.set_stage(false, true);
     setup.desk.set_latency_ms(70.0).unwrap();
     setup.desk.start_sync_test().unwrap();
     let mut first = None;
@@ -462,10 +460,11 @@ fn the_sync_test_needs_a_display_and_no_song() {
     until("a click", || setup.room.loudness(500) > 0.05);
     setup.desk.choose_output(Channel::Game, "pipewire/JBL|0").unwrap();
     assert_eq!(["JBL"], setup.room.open()[..], "it moves with the output");
-    setup.desk.set_stage(true, true);
+    setup.desk.set_song_runs(true);
     assert!(setup.room.open().is_empty());
     assert_eq!(1, setup.take().iter().filter(|e| **e == DeskEvent::SyncTest(None)).count().min(1));
     assert!(setup.desk.view().output.sync_test_blocked.is_some());
+    assert!(setup.desk.start_sync_test().unwrap_err().contains("song"));
 }
 
 /// The same singer with GAIN far down: scored, and about 3 % of the voice on the speaker.
@@ -509,12 +508,12 @@ fn the_djs_microphone_is_heard_until_a_song_begins() {
     until("the DJ, louder than the microphone", || setup.room.loudness(50) > 0.3);
     setup.desk.stop_tests();
     assert!(setup.desk.view().dj_mic.on, "it was not switched on in the panel");
-    setup.desk.set_stage(true, true);
+    setup.desk.set_song_runs(true);
     assert!(!setup.desk.view().dj_mic.on && !setup.desk.view().dj_mic.can_turn_on);
     assert!(setup.room.open().is_empty());
     setup.desk.toggle_dj_mic(false);
     assert!(!setup.desk.view().dj_mic.on);
-    setup.desk.set_stage(false, true);
+    setup.desk.set_song_runs(false);
     assert!(!setup.desk.view().dj_mic.on, "it stays off");
     setup.desk.toggle_dj_mic(true);
     setup.desk.stop_tests();

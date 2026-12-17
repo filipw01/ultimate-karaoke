@@ -19,7 +19,7 @@ pub struct Parts {
     pub backend: Arc<dyn AudioBackend>,
     pub speakers: Arc<dyn Speakers>,
     pub store: JsonSettingsStore,
-    /// To a display's window.
+    /// To the page's game view.
     pub send: SendMessage,
     /// How the editor gets the engine's files.
     pub fetch: Fetch,
@@ -95,8 +95,7 @@ fn deliver(news: Receiver<News>, desk: Weak<AudioDesk>, stage: Weak<Stage>, mut 
                 News::Desk(DeskEvent::SyncTest(test)) => stage.set_sync_test(test),
                 News::Stage(StageEvent::Sung(sung)) => on_event(Event::Sung(sung)),
                 News::Stage(StageEvent::Changed) => {
-                    let view = stage.view();
-                    desk.set_stage(view.state.can_stop(), view.any_display_open);
+                    desk.set_song_runs(stage.view().state.can_stop());
                     on_event(Event::StageChanged);
                 }
             }

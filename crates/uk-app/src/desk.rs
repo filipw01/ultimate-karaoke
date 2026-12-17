@@ -123,7 +123,6 @@ struct State {
     dj_mic: DjMic,
     /// A song runs, counting down included: no test sync, no DJ microphone.
     song_runs: bool,
-    any_display_open: bool,
     revision: u32,
     events: Vec<DeskEvent>,
 }
@@ -174,7 +173,6 @@ impl AudioDesk {
             sync: None,
             dj_mic: DjMic::load(&store, &*backend),
             song_runs: false,
-            any_display_open: false,
             revision: 0,
             events: vec![],
         };
@@ -282,7 +280,7 @@ impl AudioDesk {
         self.inner.change(|state| state.update(&self.inner, player_id, |p| p.active = active))
     }
 
-    /// Who sings there: for the displays and the score history. Blank: "Player 1" again.
+    /// Who sings there: for the game and the score history. Blank: "Player 1" again.
     pub fn set_singer_name(&self, player_id: i32, name: &str) -> Answer<()> {
         self.inner.change(|state| state.update(&self.inner, player_id, |p| p.singer_name = PlayerConfig::clean_name(name)))
     }
@@ -444,7 +442,7 @@ impl AudioDesk {
         })
     }
 
-    /// Clicks on the game's output and flashes on every open display, to set the latency by.
+    /// Clicks on the game's output and flashes in the game view, to set the latency by.
     pub fn start_sync_test(&self) -> Answer<()> {
         self.inner.change(|state| {
             if let Some(why) = state.sync_blocker() {
@@ -460,17 +458,14 @@ impl AudioDesk {
 
     // ── What the stage tells ────────────────────────────────────────────
 
-    /// A song runs, from the countdown to its end, or a display is open. Test sync and the DJ's microphone depend on it.
-    pub fn set_stage(&self, song_runs: bool, any_display_open: bool) {
+    /// From the countdown to its end: no test sync then, and no DJ's microphone.
+    pub fn set_song_runs(&self, song_runs: bool) {
         self.inner.change(|state| {
-            if (state.song_runs, state.any_display_open) == (song_runs, any_display_open) {
+            if std::mem::replace(&mut state.song_runs, song_runs) == song_runs {
                 return;
             }
-            (state.song_runs, state.any_display_open) = (song_runs, any_display_open);
-            if state.sync_blocker().is_some() {
-                state.stop_sync();
-            }
             if song_runs {
+                state.stop_sync();
                 state.dj_mic.turn_off();
             }
             state.say(DeskEvent::Changed);
@@ -894,13 +889,7 @@ impl State {
 
     /// Why it cannot run now.
     fn sync_blocker(&self) -> Option<String> {
-        if self.song_runs {
-            Some(text::get("sync.not_while_song", "Not while a song is running"))
-        } else if !self.any_display_open {
-            Some(text::get("sync.open_display_first", "Open a display first: the test flashes on it"))
-        } else {
-            None
-        }
+        self.song_runs.then(|| text::get("sync.not_while_song", "Not while a song is running"))
     }
 
     fn start_sync(&mut self, inner: &Inner) -> Answer<()> {

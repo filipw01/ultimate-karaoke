@@ -23,10 +23,8 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_specta::Event;
 use uk_app::playback::LoadError;
-use uk_core::displays::DisplayId;
 use uk_core::localization::text;
 use uk_core::playback::{PlaybackState, keep_screens_awake};
-use uk_core::players::PlayerConfig;
 use uk_core::screens::GameMessage;
 use uk_core::songs::Song;
 use uk_store::DiskFiles;
@@ -117,11 +115,6 @@ pub fn start(app: &AppHandle, window: &WebviewWindow) {
     let (ask, asked) = channel();
     app.manage(Displays { asks: Mutex::new(ask), layer: Mutex::default(), page: Mutex::default(), pictures: Mutex::default() });
     pictures::attach(app, window);
-    if let Ok(sound) = sound(app) {
-        sound.show.stage.set_single_screen(true);
-        // Everyone; the stage leaves out who has no microphone
-        sound.show.stage.set_assignments(vec![(DisplayId::Beamer1, (1..=PlayerConfig::MAX_PLAYERS).collect())]);
-    }
     let director = Director {
         app: app.clone(),
         rules: Rules::default(),
@@ -230,7 +223,7 @@ impl Director {
         match ask {
             Ask::PageReady => {
                 if let Ok(sound) = sound(&self.app) {
-                    sound.show.stage.open_display(DisplayId::Beamer1);
+                    sound.show.stage.show();
                 }
             }
             Ask::Stage(state, has_code) => {

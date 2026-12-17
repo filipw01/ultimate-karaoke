@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
 use uk_app::{Event, Parts, Show};
-use uk_core::displays::DisplayId::Beamer1;
 use uk_core::game::Singer;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
@@ -28,14 +27,13 @@ fn a_song_goes_on_without_a_microphone_that_drops_out() {
         backend: room.clone(),
         speakers: Boxes::with(&["Built-in"]),
         store,
-        send: Box::new(|_, _| {}),
+        send: Box::new(|_| {}),
         fetch: Arc::new(|_, _| Err("no engine".into())),
     };
     let show = Show::start(parts, move |event| heard.lock().unwrap().push(event));
     let text = "#TITLE:T\n#ARTIST:A\n#MP3:a.mp3\n#BPM:120\n: 0 400 0 la\nE\n";
     let song = Song { notes: Some(parse_notes(text)), ..parse_song("/a.txt", "a", text).unwrap() };
-    show.stage.set_assignments(vec![(Beamer1, vec![1])]);
-    show.stage.open_display(Beamer1);
+    show.stage.show();
     show.stage.set_singers(vec![Singer { player_id: 1, voice: 0 }]);
     show.stage.load(song, Arc::new(SilentPlayer::new(VirtualClock::default(), Some(60.0)))).unwrap();
     show.stage.play();
@@ -53,7 +51,7 @@ fn a_song_goes_on_without_a_microphone_that_drops_out() {
     until("it is open again", || room.open().contains(&"SingStar".to_owned()));
     until("the DJ knows", || notices() == ["Microphone disconnected", "Microphone back"]);
     let view = show.stage.view();
-    assert_eq!((PlaybackState::Playing, true), (view.state, view.any_display_open));
+    assert_eq!(PlaybackState::Playing, view.state);
     assert!(show.desk.view().input.players[0].mic.is_some());
 }
 
@@ -67,15 +65,14 @@ fn the_sync_test_is_seen_with_no_song_loaded() {
         backend: Room::with(vec![speaker("Built-in")]),
         speakers: Boxes::with(&["Built-in"]),
         store: JsonSettingsStore::new(folder.path()),
-        send: Box::new(move |_, message| to.lock().unwrap().push(message.clone())),
+        send: Box::new(move |message| to.lock().unwrap().push(message.clone())),
         fetch: Arc::new(|_, _| Err("no engine".into())),
     };
     let show = Show::start(parts, |_| {});
-    show.stage.set_single_screen(true);
-    until("the desk knows the screen", || show.desk.view().output.sync_test_blocked.is_none());
+    assert_eq!(None, show.desk.view().output.sync_test_blocked);
     show.desk.set_latency_ms(120.0).unwrap();
     show.desk.start_sync_test().unwrap();
-    show.stage.open_display(Beamer1);
+    show.stage.show();
     let last = || {
         let told = told.lock().unwrap();
         told.iter().rev().find_map(|m| if let GameMessage::SyncTest(test) = m { Some(*test) } else { None })

@@ -9,12 +9,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use uk_core::displays::DisplayId;
+use uk_core::displays::DisplayId::Beamer1;
 use uk_core::game::{LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
-use uk_core::players::PlayerConfig;
 use uk_core::screens::{
     ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, SKIP_STEP_SEC, ScreenPlayer, ScreenSettings,
     SongbookCode, SyncTest,
@@ -25,7 +24,7 @@ use uk_core::timing::SongTimeline;
 use crate::ports::{Microphones, SongPlayer};
 use crate::{Answer, Listener, Notice, lock};
 
-/// How often the singing is judged and the displays hear of it.
+/// How often the singing is judged and the game view hears of it.
 pub const PASS: Duration = Duration::from_millis(16);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,14 +56,13 @@ pub struct StageView {
     pub speed_round: bool,
     /// 3, 2, 1 before the song, else 0.
     pub countdown: i32,
-    /// 3, 2, 1 before the speed round's speed drops back, else 0: the displays show it big.
+    /// 3, 2, 1 before the speed round's speed drops back, else 0: the game shows it big.
     pub speed_drop: i32,
     pub speed: f64,
     /// A long intro or break lies ahead: [`skip_to_lyrics`](Stage::skip_to_lyrics) has somewhere to go.
     pub can_skip_to_lyrics: bool,
-    /// The songbook's code fills the displays, or the DJ's window when there is none.
+    /// The songbook's code fills the window.
     pub code_full_screen: bool,
-    pub any_display_open: bool,
     /// The song is being rewound: Play has to wait.
     pub busy: bool,
     /// Of the song being sung, or the last one.
@@ -80,8 +78,8 @@ pub struct StagePosition {
     pub timeline: SongTimeline,
 }
 
-/// Where the singers' screens get their messages. It must return at once and not call the stage.
-pub type SendMessage = Box<dyn FnMut(DisplayId, &GameMessage) + Send>;
+/// Where the game view gets its messages. It must return at once and not call the stage.
+pub type SendMessage = Box<dyn FnMut(&GameMessage) + Send>;
 
 pub struct Stage {
     inner: Arc<Inner>,
@@ -100,9 +98,6 @@ struct State {
     send: SendMessage,
     events: Listener<StageEvent>,
     player: Option<Arc<dyn SongPlayer>>,
-    /// Who is on which display, open or not.
-    assigned: Vec<(DisplayId, Vec<i32>)>,
-    open: Vec<DisplayId>,
     singers: Vec<Singer>,
     readings: Vec<MicReading>,
     busy: bool,
@@ -122,13 +117,13 @@ impl Stage {
         send: SendMessage,
         events: impl Fn(StageEvent) + Send + 'static,
     ) -> Self {
+        let mut screens = GameScreens::new(settings);
+        screens.set_single_screen(true);
         let state = State {
-            screens: GameScreens::new(settings),
+            screens,
             send,
             events: Box::new(events),
             player: None,
-            assigned: vec![],
-            open: vec![],
             singers: vec![],
             readings: vec![],
             busy: false,
@@ -182,71 +177,14 @@ impl Stage {
         StageView { position, ..state.view(reading) }
     }
 
-    // ── Displays ────────────────────────────────────────────────────────
+    // ── The game view ───────────────────────────────────────────────────
 
-    /// The view in a display's window is ready, or loaded again: it is told everything once.
-    pub fn open_display(&self, id: DisplayId) {
+    /// The page's game view is ready, or loaded again: it is told everything once. Everyone with a microphone is in it.
+    pub fn show(&self) {
         self.inner.change(|inner, state| {
-            let players = state.players_on(id, &inner.mics.players());
-            state.screens.open_display(id, players);
-            if !state.open.contains(&id) {
-                state.open.push(id);
-            }
-        });
-    }
-
-    /// Its singers no longer see the notes, so a song that runs stops.
-    pub fn close_display(&self, id: DisplayId) {
-        self.inner.change(|inner, state| {
-            if !state.open.contains(&id) {
-                return;
-            }
-            let stopped = inner.stop(state);
-            state.open.retain(|open| *open != id);
-            state.screens.close_display(id);
-            if stopped {
-                let title = text::format("playback.display_closed", "Display {0} closed — song stopped", &[id.number().into()]);
-                let detail = text::get(
-                    "playback.display_closed_detail",
-                    "Open it again under Game Displays and press Play to sing the song again.",
-                );
-                state.tell(Notice::warning(title, detail));
-            }
-        });
-    }
-
-    /// The screen a display was on is gone. With singers on it the song stops and goes back to its start. `name`: the
-    /// screen's.
-    pub fn screen_lost(&self, id: DisplayId, name: &str) {
-        let title = text::format("playback.screen_lost", "Display {0}: {1} disconnected", &[id.number().into(), name.into()]);
-        let stopped = self.inner.change(|inner, state| {
-            let has_singers = state.assigned.iter().any(|(display, ids)| *display == id && !ids.is_empty());
-            let stopped = has_singers && inner.stop(state);
-            state.tell(if stopped {
-                let detail = text::get(
-                    "playback.screen_lost_stopped_detail",
-                    "Plug the screen back in and press Play, or move the singers to the other display.",
-                );
-                Notice::warning(text::format("playback.screen_lost_stopped", "{0} — song stopped", &[title.into()]), detail)
-            } else {
-                let detail = text::get(
-                    "playback.screen_lost_detail",
-                    "The display waits next to the DJ window and goes back when the screen is plugged in again.",
-                );
-                Notice::warning(title, detail)
-            });
-            stopped
-        });
-        if stopped {
-            self.home();
-        }
-    }
-
-    /// Who is on which display, open or not.
-    pub fn set_assignments(&self, assigned: Vec<(DisplayId, Vec<i32>)>) {
-        self.inner.change(|inner, state| {
-            state.assigned = assigned;
-            state.refresh_players(&*inner.mics);
+            let has_code = state.screens.code_full_screen();
+            state.screens.open_display(Beamer1, on_screen(&*inner.mics));
+            state.screens.set_code_full_screen(has_code);
         });
     }
 
@@ -264,11 +202,6 @@ impl Stage {
         self.inner.change(|inner, state| state.refresh_players(&*inner.mics));
     }
 
-    /// Display 1 opens with the song and closes after it.
-    pub fn set_single_screen(&self, single_screen: bool) {
-        self.inner.change(|_, state| state.screens.set_single_screen(single_screen));
-    }
-
     pub fn set_settings(&self, settings: ScreenSettings) {
         self.inner.change(|_, state| state.screens.set_settings(settings));
     }
@@ -278,7 +211,7 @@ impl Stage {
         self.inner.change(|_, state| state.screens.set_songbook(songbook));
     }
 
-    /// The songbook's code fills the displays. It goes by itself before the singing starts.
+    /// The songbook's code fills the window. It goes by itself before the singing starts.
     pub fn set_code_full_screen(&self, full_screen: bool) {
         self.inner.change(|_, state| state.screens.set_code_full_screen(full_screen));
     }
@@ -292,7 +225,7 @@ impl Stage {
         self.inner.change(|_, state| state.screens.set_sync_test(test));
     }
 
-    /// Whether a frame of the video is on the screens.
+    /// Whether a frame of the video is on the screen.
     pub fn set_has_video(&self, has_video: bool) {
         self.inner.change(|_, state| state.screens.set_has_video(has_video));
     }
@@ -317,7 +250,7 @@ impl Stage {
         })
     }
 
-    /// Another song starts to load, or none: the displays show their start view. Nothing happens while a song runs.
+    /// Another song starts to load, or none: the game shows its start view. Nothing happens while a song runs.
     pub fn unload(&self) {
         self.inner.change(|_, state| {
             if state.screens.unload() {
@@ -620,7 +553,6 @@ impl State {
             speed_drop: self.screens.speed_drop(),
             speed: self.screens.speed(),
             can_skip_to_lyrics: self.screens.lyrics_skip_target(reading).is_some(),
-            any_display_open: self.screens.any_display_open(),
             code_full_screen: self.screens.code_full_screen(),
             busy: self.busy,
             position: None,
@@ -637,8 +569,8 @@ impl State {
     }
 
     fn send_messages(&mut self) {
-        for (display, message) in self.screens.take_messages() {
-            (self.send)(display, &message);
+        for (_, message) in self.screens.take_messages() {
+            (self.send)(&message);
         }
     }
 
@@ -646,11 +578,6 @@ impl State {
         if let (Some(speed), Some(player)) = (speed, &self.player) {
             player.set_speed(speed);
         }
-    }
-
-    fn players_on(&self, id: DisplayId, players: &[PlayerConfig]) -> Vec<ScreenPlayer> {
-        let ids = self.assigned.iter().find(|(display, _)| *display == id).map_or(&[][..], |(_, ids)| ids);
-        ScreenPlayer::on_display(players, ids)
     }
 
     fn round_singers(&self, mics: &dyn Microphones) -> Vec<RoundSinger> {
@@ -668,12 +595,12 @@ impl State {
     }
 
     fn refresh_players(&mut self, mics: &dyn Microphones) {
-        let players = mics.players();
-        for id in self.open.clone() {
-            let on_display = self.players_on(id, &players);
-            self.screens.set_players(id, on_display);
-        }
+        self.screens.set_players(Beamer1, on_screen(mics));
         let singers = self.round_singers(mics);
         self.screens.set_singers(singers);
     }
+}
+
+fn on_screen(mics: &dyn Microphones) -> Vec<ScreenPlayer> {
+    mics.players().iter().filter(|p| p.mic.is_some()).map(ScreenPlayer::new).collect()
 }
