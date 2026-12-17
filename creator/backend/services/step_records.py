@@ -240,7 +240,8 @@ def lyrics_match(session: dict) -> Optional[dict]:
 
 
 def summary(session: dict) -> list:
-    """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?, "downloads"?}. State: "done",
+    """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?, "downloads"?,
+    "quality"?}. State: "done",
     "running", "failed", or "waiting" (not run yet, or to run again)."""
     records = session.get("steps") or {}
     rows = []
@@ -261,5 +262,7 @@ def summary(session: dict) -> list:
             row["log"] = record["log"]
         if state == "failed" and record.get("downloads"):
             row["downloads"] = record["downloads"]
+        if state == "done" and record.get("quality"):   # of a written chart (services/quality_notes.py)
+            row["quality"] = record["quality"]
         rows.append(row)
     return rows

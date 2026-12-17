@@ -108,13 +108,13 @@ def _detect_bpm_librosa(y, sr) -> list[float]:
     return candidates
 
 
-def detect_bpm(audio_path: str, original_audio_path: str = None) -> float:
+def detect_bpm(audio_path: str, original_audio_path: str = None, heard: list = None) -> float:
     """Detect BPM from audio using multi-method ensemble.
     
     Uses original audio (with instruments) when available, since
     drums/bass provide much better rhythmic cues than vocals alone.
     
-    Returns Ultrastar BPM (detected BPM × 2 for precision).
+    Returns Ultrastar BPM (detected BPM × 2 for precision). `heard`: a list that gets what each method said.
     """
     # Prefer original mix for beat detection (has drums/bass)
     detect_path = original_audio_path or audio_path
@@ -148,6 +148,9 @@ def detect_bpm(audio_path: str, original_audio_path: str = None) -> float:
     all_candidates = [(method, bpm) for method, bpm in all_candidates if np.isfinite(bpm) and bpm > 0]
     if not all_candidates:
         raise ValueError("No tempo was found in this audio. Is it silent, or a single tone?")
+
+    if heard is not None:
+        heard += [round(float(bpm), 2) for _, bpm in all_candidates]
 
     # ── Octave-normalize all candidates to 80–180 BPM ──
     normalized = []

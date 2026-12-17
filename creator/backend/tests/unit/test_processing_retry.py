@@ -49,7 +49,8 @@ class Studio:
         timings = [{"syllable": "Hel", "start": 1.0, "end": 1.4, "midi_note": 60, "line_index": 0}]
         for step, output in {
             "tempo": lambda *a: {"bpm": 120.0, "beat_phase_sec": 0.0, "audio_duration": 30.0},
-            "pitch": lambda *a: {"times": np.arange(3.0), "frequencies": np.full(3, 220.0), "method": "FCPE"},
+            "pitch": lambda *a: {"times": np.arange(3.0), "frequencies": np.full(3, 220.0), "method": "FCPE",
+                                 "midi_notes": np.full(3, 57.0), "confidences": np.ones(3)},
             "align": lambda *a, **k: {"timings": timings, "bpm": 600.0, "gap_ms": 1000,
                                       "engine": self.engine_used or k["engine"],
                                       "words": len(a[1].split())},
@@ -627,4 +628,29 @@ def test_the_row_says_which_song_lrclibs_lyrics_are_of(studio):
         studio.queue.retry(session, "lyrics", {"lyrics": {"source": "text", "text": "pas-ted"}}, replace_done=True)
         await studio.finish()
         assert studio.row()["state"] == "ready" and studio.row()["lyrics_match"] is None
+    asyncio.run(run())
+
+
+def test_a_finished_draft_says_how_sure_it_is(studio):
+    async def run():
+        session = studio.add()
+        await studio.finish()
+        rows = studio.row()["steps"]
+        assert "quality" not in rows["notes"]
+        assert rows["write"]["quality"] == session["steps"]["write"]["quality"]
+        assert rows["write"]["quality"]["syllables"] == 1
+        assert "quality" not in session["result"]
+        json.dumps(session["steps"]["write"])     # it is saved with the session
+    asyncio.run(run())
+
+
+def test_a_song_is_finished_without_the_quality_notes_when_they_fail(studio, monkeypatch):
+    from services import quality_notes
+    def broken(*args):
+        raise ZeroDivisionError("bug")
+    monkeypatch.setattr(quality_notes, "quality_notes", broken)
+    async def run():
+        studio.add()
+        await studio.finish()
+        assert studio.row()["state"] == "ready" and "quality" not in studio.row()["steps"]["write"]
     asyncio.run(run())

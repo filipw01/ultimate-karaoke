@@ -97,6 +97,35 @@ LRCLIB and without hyphenation (`services/chart_lyrics.py`): for a library song 
 marked done (no `Draft` tag) is only regenerated with `replace_done`. The new one is a draft again. A retry that fails
 leaves the old chart in place and the song under "Needs attention".
 
+### Quality notes
+
+After `write`, the step's record and its row in the queue have `quality`: what the engine knows about how sure the draft
+is (`services/quality_notes.py`). Numbers and line numbers only; the chart doesn't change, and what counts as "needs a
+look" is for the app. Lines count from 1 as in the chart: empty lines and `[RAP]` markers of the lyrics don't count.
+
+| Field | Says |
+|---|---|
+| `syllables`, `notes`, `game_notes` | sung syllables; notes with the held ones (`~`); notes whose pitch came from GAME |
+| `methods` | share of the syllables per alignment method (`ctc`, `whisperx`, `fallback_energy`, …) |
+| `low_confidence` | `syllables`, `share`, and `lines` with one the aligner was unsure about: `line`, `start_ms`, `syllables`, `low`, `confidence` (the lowest) |
+| `lines` | `count`, `median` and `longest` in syllables, `long`: lines far longer than the rest (over three times the median and over 16 syllables) or than any line anyone sings (over 24) |
+| `voice` | `sung_sec`; `without_note_sec`, singing that no note covers, and the `longest_gap` of it; `notes_without_voice`, notes where nobody sings |
+| `tempo` | `song_bpm`, `chart_bpm`; `chart_factor`, what the song's tempo was multiplied by for a finer grid (the chart plays the same); `refined`, whether the syllables corrected it; `heard`, what each beat tracker said, `halved` and `doubled` how many of them had to be to come between 80 and 180 |
+
+The limit of 24 syllables comes from 662 finished charts: 99 % of their 40,000 lines have up to 13, the longest 23.
+
+What the unsure lines are worth, on the twelve golden songs (577 lines, five live runs of each; 47 lines had a syllable
+that moved by more than 250 ms between the runs):
+
+| Lines marked | How many | Of them moved | Of the moved ones found |
+|---|---|---|---|
+| with any unsure syllable | 194 | 23 % | 94 % |
+| with a quarter of them unsure | 89 | 40 % | 77 % |
+| with 40 % of them unsure | 42 | 62 % | 55 % |
+
+Rap has an unsure syllable in nearly every line and hardly moves. A line that doesn't move can still be wrong, the same way
+in every run.
+
 ### The queue's API
 
 Changing requests need the app's own origin. Steps and settings that don't exist give 400, a song being processed or a

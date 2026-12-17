@@ -18,13 +18,15 @@ Progress = Callable[[int, int], None]
 
 
 def tempo(vocal_path: str, original_path: Optional[str]) -> dict:
-    """{"bpm", "audio_duration", "beat_phase_sec"}: the song's tempo, and where its beats fall in the audio."""
+    """{"bpm", "audio_duration", "beat_phase_sec", "heard"}: the song's tempo, where its beats fall in the audio, and what
+    each beat tracker said."""
     log_step("GENERATE", "Step 1/4: BPM detection")
     from services.bpm_detection import detect_beat_phase, detect_bpm, get_audio_duration
-    bpm = detect_bpm(vocal_path, original_audio_path=original_path)
+    heard: List[float] = []
+    bpm = detect_bpm(vocal_path, original_audio_path=original_path, heard=heard)
     audio_duration = get_audio_duration(vocal_path)
     return {"bpm": bpm, "audio_duration": audio_duration,
-            "beat_phase_sec": detect_beat_phase(original_path or vocal_path, bpm)}
+            "beat_phase_sec": detect_beat_phase(original_path or vocal_path, bpm), "heard": heard}
 
 
 def pitch(vocal_path: str, engine: Optional[str] = None) -> dict:

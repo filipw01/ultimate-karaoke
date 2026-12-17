@@ -4839,7 +4839,7 @@ def _generate(session_id: str, queued: bool = False):
     generation_start = time.time()
 
     from services.pipeline_steps import effective_settings
-    from services.step_records import StepRecords, digest, file_stamp
+    from services.step_records import StepRecords, digest, file_stamp, plain
     own_settings = session.get("step_settings") if queued else None
     settings = {step: effective_settings(step, own_settings) for step in ("tempo", "pitch", "align", "notes", "write")}
     records = StepRecords(session, _steps_dir(session_id), lambda: save_session(session_id),
@@ -4924,7 +4924,7 @@ def _generate(session_id: str, queued: bool = False):
         if queued and old_chart:   # nobody sees this one being replaced
             entry = _create_backup(SESSIONS_DIR, session_id, old_chart)
             log_step("BACKUP", f"Session {session_id}: the chart before regeneration is kept as {entry['filename']}")
-        with records.step("write", settings["write"], {}):
+        with records.step("write", settings["write"], {}) as record:
             written = steps.write(
                 syllable_timings, pitch_data, bpm=bpm, gap_ms=gap_ms, audio_duration=audio_duration,
                 game_found=noted["game_found"], artist=artist, title=title, language=language,
@@ -4943,6 +4943,11 @@ def _generate(session_id: str, queued: bool = False):
                 "syllable_timings": syllable_timings,
                 "pitch_data": pitch_data,
             })
+            try:
+                from services.quality_notes import quality_notes
+                record["quality"] = plain(quality_notes(syllable_timings, pitch_data, tempo, bpm, noted["game_found"]))
+            except Exception as error:   # the chart is there, these are only about it
+                log_step("GENERATE", f"No quality notes: {type(error).__name__}: {error}")
         txt_content, pitch_method, align_method = (written[k] for k in ("ultrastar_content", "pitch_method", "alignment_method"))
         _update_txt_asset_headers(session)
         save_session(session_id)
