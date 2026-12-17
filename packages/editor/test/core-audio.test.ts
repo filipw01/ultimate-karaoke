@@ -96,9 +96,9 @@ test('rows of numbers and the recording come as bytes', async () => {
     stepMs: 12, timesMs: new Float32Array([100, 112]), pitches: new Float32Array([60, 60.5]),
   });
   assert.equal((await audio.vocalTrace('vocals')).timesMs.length, 0);
-  const take = await audio.record({ startMs: 0, endMs: 10 }, 3000);
+  const take = await audio.record({ startMs: 0, endMs: 10 }, 3000, 1);
   assert.deepEqual([take?.type, take?.size], ['audio/wav', 4]);
-  assert.equal(await fakeCore({ answers: { editor_record: new ArrayBuffer(0) } }).audio.record({ startMs: 0, endMs: 10 }, 0), null);
+  assert.equal(await fakeCore({ answers: { editor_record: new ArrayBuffer(0) } }).audio.record({ startMs: 0, endMs: 10 }, 0, 1), null);
 });
 
 test('the microphone\'s messages go to their own listeners', async () => {
@@ -106,8 +106,19 @@ test('the microphone\'s messages go to their own listeners', async () => {
   const heard: unknown[] = [];
   core.audio.onMicrophone(message => heard.push(message));
   await core.audio.openMicrophone('usb:left', 1.5);
-  const message = { level: 0.2, overloaded: false, pitch: 60.2, songMs: 900, lost: false };
+  const message = { level: 0.2, overloaded: false, note: 60, pitch: 60.2, songMs: 900, lost: false };
   core.tell({ type: 'microphone', ...message });
   assert.deepEqual(heard, [message]);
   assert.deepEqual(core.seen(), [['editor_listen', { channel: 'channel' }], ['editor_open_microphone', { id: 'usb:left', gain: 1.5 }]]);
+});
+
+test('a recording is asked for with its lead-in and speed, and the take can be heard', async () => {
+  const core = fakeCore({ answers: { editor_record: floats(1) } });
+  const passage = { startMs: 100, endMs: 2100 };
+  await core.audio.record(passage, 4000, 0.5);
+  await core.audio.playTake(true);
+  await core.audio.stopRecording({ keep: false });
+  assert.deepEqual(core.seen(), [
+    ['editor_record', { passage, leadInMs: 4000, speed: 0.5 }], ['editor_play_take', { play: true }], ['editor_stop_recording', { keep: false }],
+  ]);
 });

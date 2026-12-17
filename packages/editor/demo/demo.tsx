@@ -8,7 +8,7 @@ import '../src/style.css';
 import './demo.css';
 import { Editor } from '../src/index.ts';
 import type { EditorHost, Translate } from '../src/index.ts';
-import { FakeAudio, FakeEngine, madeUpPeaks, memorySettings, songOf } from './fakes.ts';
+import { FakeAudio, FakeEngine, madeUpPeaks, madeUpPitches, madeUpVoice, memorySettings, songOf } from './fakes.ts';
 
 const charts = import.meta.glob<string>('../../../fixtures/charts/*.txt', { query: '?raw', import: 'default', eager: true });
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
@@ -43,7 +43,9 @@ const audioOf = (name: string): FakeAudio => {
   const audio = audios.get(name) ?? new FakeAudio({
     now: () => performance.now(), durationMs: SECONDS * 1000,
     peaks: source => madeUpPeaks(engine.songs[name]!, source === 'original' ? 0.2 : 0.01),
+    pitches: (_, whole) => madeUpPitches(engine.songs[name]!, whole), voice: madeUpVoice(engine.songs[name]!),
   });
+  if (!audios.has(name)) audio.mics.push({ id: 'right|USB mic', name: 'USB mic (right)', isDefault: false });
   audios.set(name, audio);
   return audio;
 };

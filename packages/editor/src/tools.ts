@@ -31,25 +31,30 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   { title: 'editor.duet', tools: [{ id: 'duet', name: 'editor.duet' }] },
 ];
 
-/** In the toolbar, but they do nothing until the app's microphone and pitch detection are there. */
-export const WAITS_FOR_AUDIO: ReadonlySet<EditorToolId> = new Set(['mic', 'vocal', 'pitch']);
-
 export interface ToolUse {
   readonly editor: EditorState;
   readonly metronome: boolean;
   readonly speed: number;
+  readonly singing: boolean;
+  readonly hasSung: boolean;
+  readonly tracing: boolean;
+  readonly traceShown: boolean;
+  readonly pitchLine: boolean;
 }
 
 export function isToolShown(id: EditorToolId, hidden: ReadonlySet<EditorToolId>, use: ToolUse): boolean {
   return !hidden.has(id) || isInUse(id, use);
 }
 
-function isInUse(id: EditorToolId, { editor, metronome, speed }: ToolUse): boolean {
+function isInUse(id: EditorToolId, { editor, metronome, speed, singing, hasSung, tracing, traceShown, pitchLine }: ToolUse): boolean {
   switch (id) {
     case 'loop': return editor.loop !== null;
     case 'metronome': return metronome;
     case 'speed': return speed !== 1;
     case 'start': return startPastFirstNote(editor);
+    case 'mic': return singing || hasSung;
+    case 'vocal': return tracing || traceShown;
+    case 'pitch': return pitchLine;
     case 'duet': return isDuetChart(editor.chart.notes);
     default: return false;
   }

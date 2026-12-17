@@ -220,10 +220,10 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('L');
     assert.equal(o.audio.calls.at(-1), 'loop off');
   }),
-  // Until the app has a microphone for the editor
-  'Tools & Modes | M': song(o => {
+  'Tools & Modes | M': song(async o => {
     o.key('M');
-    assert.equal(o.toast(), t('editor.later'));
+    await o.pass(40);
+    assert.deepEqual([o.session.state.singing, o.audio.openMic], [true, 'left|USB mic']);
   }),
   'Tools & Modes | 9': song(o => {
     o.key('9');
@@ -264,9 +264,10 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('L');
     assert.ok(o.session.state.editor.loop);
   }),
-  'During Playback | M': playing(o => {
+  'During Playback | M': playing(async o => {
     o.key('M');
-    assert.equal(o.toast(), t('editor.later'));
+    await o.pass(40);
+    assert.deepEqual([o.session.state.singing, o.session.state.playing], [true, true]);
   }),
   'During Playback | Escape': playing(o => {
     o.key('L');

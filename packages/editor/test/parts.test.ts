@@ -94,8 +94,8 @@ describe('menus', () => {
     const left = menuFor(editor, { on: 'cleanup', id: first!.id, ms: 1500 }, context);
     const right = menuFor(editor, { on: 'cleanup', id: second!.id, ms: 2500 }, context);
     assert.deepEqual([told(left), told(right)], [
-      ['Split here', 'Join with the next one', 'Make its words and notes again…', 'Delete'],
-      ['Split here', 'Join with the previous one', 'Make its words and notes again…', 'Delete'],
+      ['Split here', 'Join with the next one', 'Sing it again…', 'Make its words and notes again…', 'Delete'],
+      ['Split here', 'Join with the previous one', 'Sing it again…', 'Make its words and notes again…', 'Delete'],
     ]);
     assert.equal(doing(editor, right, 'Join with the previous one').chart.cleanup.length, 1);
     assert.equal(doing(editor, left, 'Split here').chart.cleanup.length, 3);
@@ -110,6 +110,7 @@ describe('menus', () => {
     assert.equal(told(menuFor(looped, { on: 'waveform', ms: 5000 }, context)).length, 2);
     const recorded = setRecorded(opened(LINES, [[1000, 2000]]), opened(LINES, [[1000, 2000]]).chart.cleanup[0]!.id, true);
     const menu = menuFor(recorded, { on: 'cleanup', id: recorded.chart.cleanup[0]!.id, ms: 1500 }, context);
+    assert.ok(told(menu).includes('Sing it once more…'));
     assert.equal(doing(recorded, menu, 'Delete the recording, keep it silent').chart.cleanup[0]!.recorded, false);
   });
 
@@ -133,7 +134,9 @@ test('every notice is a text', () => {
 });
 
 describe('the toolbar', () => {
-  const use = { editor: opened(), metronome: false, speed: 1 };
+  const use = {
+    editor: opened(), metronome: false, speed: 1, singing: false, hasSung: false, tracing: false, traceShown: false, pitchLine: false,
+  };
   const hidden = new Set(TOOL_GROUPS.flatMap(group => group.tools.map(tool => tool.id)));
   test('a hidden tool shows while it is in use', () => {
     assert.equal(isToolShown('loop', new Set(), use), true);
@@ -141,6 +144,10 @@ describe('the toolbar', () => {
     assert.equal(isToolShown('loop', hidden, { ...use, editor: toggleLoop(opened(), 0, { from: 0, to: 40 }) }), true);
     assert.equal(isToolShown('metronome', hidden, { ...use, metronome: true }), true);
     assert.equal(isToolShown('speed', hidden, { ...use, speed: 0.5 }), true);
+    assert.deepEqual((['mic', 'vocal', 'pitch'] as const).map(id => isToolShown(id, hidden, use)), [false, false, false]);
+    assert.equal(isToolShown('mic', hidden, { ...use, hasSung: true }), true);
+    assert.equal(isToolShown('vocal', hidden, { ...use, traceShown: true }), true);
+    assert.equal(isToolShown('pitch', hidden, { ...use, pitchLine: true }), true);
     assert.equal(isToolShown('duet', hidden, { ...use, editor: opened(DUET) }), true);
     assert.equal(isToolShown('txt', hidden, { ...use, editor: setStart(opened(), 0.5) }), false);
   });

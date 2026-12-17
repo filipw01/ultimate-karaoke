@@ -1,7 +1,7 @@
 import { DEFAULT_THEME } from '@uk/editor-view';
 import type { Theme } from '@uk/editor-view';
 import { Show, createSignal, onSettled, untrack } from 'solid-js';
-import type { EditorAudio } from '../audio.ts';
+import type { EditorSound } from '../audio.ts';
 import type { EditorEngine } from '../engine.ts';
 import type { Direction, EditorHost } from '../host.ts';
 import { errorText } from '../desk.ts';
@@ -19,7 +19,7 @@ export interface EditorProps {
   /** The engine's id of the song. Another one opens the other song; save the first before (`EditorHandle`). */
   readonly session: string;
   readonly engine: EditorEngine;
-  readonly audio: EditorAudio;
+  readonly audio: EditorSound;
   readonly host: EditorHost;
   readonly t: Translate;
   /** The language `t` answers in, as "de": for dates and the names of languages. Left out: the system's. */
@@ -141,6 +141,7 @@ function Open(props: EditorProps & { open: Session }) {
       {/* A tool pressed with the pointer gives the keyboard back, so Space plays and doesn't press it again */}
       <div
         class="uke-top"
+        inert={state().record?.phase === 'recording'}
         onClick={event => event.detail > 0 && event.target instanceof Element && event.target.closest('button') && !session.state.window
           && !session.state.find && focusCanvas()}
         onPointerUp={event => event.target instanceof HTMLInputElement && event.target.type === 'range' && focusCanvas()}

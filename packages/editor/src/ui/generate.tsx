@@ -13,13 +13,14 @@ import type { TextKey } from '../texts.ts';
 import { useEditor } from './context.ts';
 import { Tool } from './controls.tsx';
 
-function Panel(props: { title: string; range: string; close: () => void; children: JSX.Element }) {
-  const { t, focusCanvas } = useEditor();
+export function Panel(props: { title: string; range: string; close: () => void; children: JSX.Element }) {
+  const { session, t, focusCanvas } = useEditor();
   return (
     <section
       class="uke-panel uke-listen" aria-label={props.title}
       onKeyDown={event => {
-        if (event.key !== 'Escape') return;
+        // While a part is recorded it only ends that
+        if (event.key !== 'Escape' || session.record.recording) return;
         event.preventDefault();
         focusCanvas();
         props.close();

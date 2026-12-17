@@ -45,7 +45,7 @@ test('every row says what the whole editor has; what is ticked names tests that 
   for (const cells of all) {
     assert.equal(cells.length, 6, cells[0]);
     const [feature = '', , kind = '', , , state = ''] = cells;
-    assert.match(state, /^(✔|open: 4[dfg]|uk-audio|—)/, feature);
+    assert.match(state, /^(✔|open: |—)/, feature);
     const named = inBackticks(state);
     if (state.startsWith('✔') && !/model|view/.test(kind)) assert.ok(named.length || state.includes('demo'), `${feature}: a test of the editor`);
     for (const name of named) {

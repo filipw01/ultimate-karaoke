@@ -1,12 +1,12 @@
 /** An engine, a sound and an app that only pretend: for the tests and the demo page. */
 import { isNote, notesToUltrastar, tagsHeader } from '@uk/chart';
 import { openChart } from '@uk/editor-model';
-import type { Peaks } from '@uk/editor-view';
+import type { Peaks, PitchTrack } from '@uk/editor-view';
 import type {
   Backup, CleanupSegment, EditorData, EditorNote, HeaderEntry, SegmentGenerateRequest, SegmentPreviewRequest, SongAssets, SongOutput, SongOutputOptions,
   TagsAndDraft, UsdbChart, VibratoRequest, VocalEdit,
 } from '@uk/engine-client';
-import type { Addresses, AudioPlan, EditorAudio, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
+import type { Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
 import type { EditorEngine } from '../src/engine.ts';
 import type { SettingsStore } from '../src/host.ts';
 
@@ -118,7 +118,8 @@ export class FakeEngine implements EditorEngine {
   // ──── The edited vocals ────
 
   readonly editVocal = async (id: string, edit: VocalEdit): Promise<Answer<'editVocal'>> => {
-    const what = 'start_ms' in edit ? `${edit.op} ${Math.round(edit.start_ms)}-${Math.round(edit.end_ms)}` : edit.op;
+    const rate = 'playback_rate' in edit && edit.playback_rate !== 1 ? ` at ${edit.playback_rate}` : '';
+    const what = 'start_ms' in edit ? `${edit.op} ${Math.round(edit.start_ms)}-${Math.round(edit.end_ms)}${rate}` : edit.op;
     const song = await this.#answer(`vocal ${what}`, id);
     if (edit.op === 'create') song.edited = [];
     else if (edit.op === 'delete') song.edited = null;
@@ -137,6 +138,11 @@ export class FakeEngine implements EditorEngine {
   readonly previewSegment = async (id: string, { start_ms, end_ms, language, audio_source = 'vocals' }: SegmentPreviewRequest): Promise<Answer<'previewSegment'>> => {
     await this.#answer(`words ${Math.round(start_ms)}-${Math.round(end_ms)} ${language} ${audio_source}`, id);
     return { status: 'ok', lyrics_lines: this.heard, confidence: 0.87, engine: 'fake', source_type: '', audio_source };
+  };
+
+  readonly previewRecording = async (id: string, _recording: Blob, language = 'auto'): Promise<Answer<'previewRecording'>> => {
+    await this.#answer(`words of the recording ${language}`, id);
+    return { lyrics_lines: this.heard } as Answer<'previewRecording'>;
   };
 
   readonly hyphenateLyrics = async (lyrics: string, language = 'en'): Promise<Answer<'hyphenateLyrics'>> => {
@@ -262,15 +268,39 @@ export interface FakeAudioOptions {
   /** How far ahead its messages are, as with a real sound buffer. */
   readonly latencyMs?: number;
   readonly peaks?: (source: Source) => Peaks;
+  /** What somebody sings into the microphone while the song plays. */
+  readonly voice?: readonly VoiceSample[];
+  /** The vocals' pitch, raw and in whole notes. */
+  readonly pitches?: (source: Source, whole: boolean) => PitchTrack;
 }
 
+/** Ms of the song; the pitch as the game scores it and as it was sung, null: none; the level. */
+export type VoiceSample = readonly [ms: number, note: number | null, pitch: number | null, level: number];
+
+interface Recording {
+  readonly passage: SongRange;
+  /** What is set again afterwards. */
+  readonly loop: SongRange | null;
+  readonly speed: number;
+  readonly end: (take: Blob | null) => void;
+  readonly fail: (error: Error) => void;
+}
+
+const NO_PITCH: PitchTrack = { timesMs: [], pitches: [], stepMs: 25 };
+
 /** Plays nothing, but says what a core would say. `tick` has to be called about 20 times a second. */
-export class FakeAudio implements EditorAudio {
+export class FakeAudio implements EditorSound {
   readonly calls: string[] = [];
   mix: Mix | null = null;
   plan: AudioPlan | null = null;
   addresses: Addresses | null = null;
   failure: string | null = null;
+  /** What is plugged in. */
+  mics: Microphone[] = [{ id: 'left|USB mic', name: 'USB mic', isDefault: true }];
+  openMic: string | null = null;
+  gain = 1;
+  /** The next recording drops something. */
+  gaps = false;
 
   readonly #options: FakeAudioOptions;
   readonly #listeners = new Set<(message: PlaybackMessage) => void>();
@@ -281,6 +311,11 @@ export class FakeAudio implements EditorAudio {
   #loop: SongRange | null = null;
   #jump = 0;
   #jumpAt = 0;
+  readonly #micListeners = new Set<(message: MicrophoneMessage) => void>();
+  #sungUntil = 0;
+  #recording: Recording | null = null;
+  #take: Blob | null = null;
+  #listening: { readonly endsAt: number; readonly end: () => void } | null = null;
 
   constructor(options: FakeAudioOptions) {
     this.#options = options;
@@ -289,6 +324,7 @@ export class FakeAudio implements EditorAudio {
   async #call(text: string): Promise<void> {
     this.calls.push(text);
     if (this.failure) throw new Error(this.failure);
+    if (this.#recording && /^(play|pause|seek|loop|speed|scrub|tone|take|mic)/.test(text)) throw new Error('Not while a passage is being recorded');
   }
 
   #now(): number {
@@ -317,6 +353,9 @@ export class FakeAudio implements EditorAudio {
   }
 
   tick(): void {
+    this.#sing();
+    if (this.#listening && this.#options.now() >= this.#listening.endsAt) this.#listening.end();
+    if (this.#recording && this.#now() >= this.#recording.passage.endMs) return this.#finish(true);
     if (!this.#playing) return;
     if (this.#now() < this.#options.durationMs) return this.#say();
     this.#change(() => {
@@ -333,7 +372,9 @@ export class FakeAudio implements EditorAudio {
 
   async close(): Promise<void> {
     await this.#call('close');
+    this.#finish(false);
     this.#playing = false;
+    this.openMic = null;
   }
 
   onMessage(listener: (message: PlaybackMessage) => void): () => void {
@@ -343,6 +384,7 @@ export class FakeAudio implements EditorAudio {
 
   async play(): Promise<void> {
     await this.#call('play');
+    this.#listening?.end();
     this.#change(() => {
       this.#playing = true;
       if (this.#position >= this.#options.durationMs) this.#position = 0;
@@ -401,6 +443,116 @@ export class FakeAudio implements EditorAudio {
   async reload(source: Source): Promise<void> {
     await this.#call(`reload ${source}`);
   }
+
+  // ──── What is sung ────
+
+  async pitchLine(source: Source): Promise<PitchTrack> {
+    await this.#call(`line of ${source}`);
+    return this.#options.pitches?.(source, false) ?? NO_PITCH;
+  }
+
+  async vocalTrace(source: Source): Promise<PitchTrack> {
+    await this.#call(`trace of ${source}`);
+    return this.#options.pitches?.(source, true) ?? NO_PITCH;
+  }
+
+  async microphones(): Promise<readonly Microphone[]> {
+    return this.mics;
+  }
+
+  async openMicrophone(id: string, gain: number): Promise<void> {
+    await this.#call(`mic ${id} ${gain}`);
+    if (!this.mics.some(mic => mic.id === id)) throw new Error('The microphone is not there');
+    this.openMic = id;
+    this.gain = gain;
+    this.#sungUntil = this.#now();
+  }
+
+  async setGain(gain: number): Promise<void> {
+    this.gain = gain;
+    this.calls.push(`gain ${gain}`);
+  }
+
+  async closeMicrophone(): Promise<void> {
+    await this.#call('mic off');
+    this.openMic = null;
+  }
+
+  onMicrophone(listener: (message: MicrophoneMessage) => void): () => void {
+    this.#micListeners.add(listener);
+    return () => this.#micListeners.delete(listener);
+  }
+
+  #tell(message: Partial<MicrophoneMessage>): void {
+    const { level = 0 } = message;
+    const all = { note: null, pitch: null, songMs: null, lost: false, ...message, level: Math.min(1, level * this.gain), overloaded: level * this.gain >= 1 };
+    for (const listener of this.#micListeners) listener(all);
+  }
+
+  /** What was sung since the last time. */
+  #sing(): void {
+    const from = this.#sungUntil;
+    const to = this.#sungUntil = this.#now();
+    if (!this.openMic) return;
+    if (!this.#playing) return this.#tell({ level: 0.02 });
+    const parts = to >= from ? [[from, to]] : [[from, this.#loop?.endMs ?? from], [this.#loop?.startMs ?? to, to]];
+    for (const [start, end] of parts as [number, number][]) {
+      for (const [songMs, note, pitch, level] of this.#options.voice ?? []) {
+        if (songMs >= start && songMs < end) this.#tell(this.#recording ? { level, songMs } : { level, songMs, note, pitch });
+      }
+    }
+  }
+
+  unplug(id: string): void {
+    this.mics = this.mics.filter(mic => mic.id !== id);
+    if (this.openMic !== id) return;
+    this.openMic = null;
+    this.#finish(new Error('The microphone was unplugged'));
+    this.#tell({ lost: true });
+  }
+
+  async record(passage: SongRange, leadInMs: number, speed: number): Promise<Blob | null> {
+    await this.#call(`record ${Math.round(passage.startMs)}-${Math.round(passage.endMs)} after ${leadInMs} at ${speed}`);
+    if (this.#recording || !this.openMic) throw new Error(this.openMic ? 'Already recording' : 'No microphone is open');
+    this.#listening?.end();
+    const take = new Promise<Blob | null>((end, fail) => {
+      this.#recording = { passage, loop: this.#loop, speed: this.#speed, end, fail };
+    });
+    this.#change(() => {
+      [this.#playing, this.#loop, this.#speed, this.#position] = [true, null, speed, passage.startMs - leadInMs];
+    });
+    this.#sungUntil = this.#position;
+    return take;
+  }
+
+  #finish(how: boolean | Error): void {
+    const recording = this.#recording;
+    if (!recording) return;
+    const { passage, loop, speed } = recording;
+    const sungMs = Math.min(this.#now(), passage.endMs) - passage.startMs;
+    this.#recording = null;
+    this.#change(() => {
+      [this.#playing, this.#loop, this.#speed, this.#position] = [false, loop, speed, passage.endMs];
+    });
+    if (how instanceof Error) return recording.fail(how);
+    if (how && this.gaps) return recording.fail(new Error('The recording has gaps'));
+    if (how && sungMs > 0) this.#take = new Blob([`${Math.round(passage.startMs)}+${Math.round(sungMs)}`], { type: 'audio/wav' });
+    recording.end(how && sungMs > 0 ? this.#take : null);
+  }
+
+  async stopRecording({ keep }: { keep: boolean }): Promise<void> {
+    this.calls.push(`stop recording ${keep}`);
+    this.#finish(keep);
+  }
+
+  async playTake(play: boolean): Promise<void> {
+    await this.#call(`take ${play}`);
+    this.#listening?.end();
+    if (!play || !this.#take) return;
+    await new Promise<void>(done => {
+      this.#listening = { endsAt: this.#options.now() + 2000, end: () => (this.#listening = null, done()) };
+    });
+  }
 }
 
 const PEAKS_PER_SECOND = 750;
@@ -418,6 +570,43 @@ export function madeUpPeaks({ text, bpm, gapMs, seconds }: FakeSong, quiet = 0):
     }
   }
   return { values, perSecond: PEAKS_PER_SECOND };
+}
+
+const FRAME_MS = 1000 / 30;
+
+/** The vocals' pitch where the chart has notes, with a little life; whole, or as it was sung. */
+export function madeUpPitches({ text, bpm, gapMs, seconds }: FakeSong, whole: boolean, stepMs = 25): PitchTrack {
+  const { chart } = openChart({ ultrastar_content: text, bpm, gap_ms: gapMs, audio_duration: seconds });
+  const track = { timesMs: [] as number[], pitches: [] as number[], stepMs };
+  for (const note of chart.notes.filter(isNote).sort((a, b) => a.startBeat - b.startBeat)) {
+    const [from, to] = [note.startBeat, note.startBeat + note.duration * 0.92].map(beat => gapMs + beat * 15000 / bpm) as [number, number];
+    for (let ms = Math.max(from, (track.timesMs.at(-1) ?? -1) + 1); ms < to; ms += stepMs) {
+      track.timesMs.push(ms);
+      track.pitches.push(note.pitch + (whole ? 0 : Math.sin(ms / 28) * 0.25 - Math.exp((from - ms) / 60)));
+    }
+  }
+  return track;
+}
+
+/** Somebody who sings along: mostly right, every third note too high, every fifth one far off. */
+export function madeUpVoice(song: FakeSong): VoiceSample[] {
+  const { timesMs, pitches } = madeUpPitches(song, true, FRAME_MS);
+  const samples: VoiceSample[] = [];
+  let [note, last] = [0, -1];
+  let at = 0;
+  for (let ms = 0; ms < song.seconds * 1000; ms += FRAME_MS) {
+    while (at < timesMs.length && timesMs[at]! < ms) at++;
+    if (at >= timesMs.length || timesMs[at]! - ms > FRAME_MS) {
+      samples.push([ms, null, null, 0.03]);
+      last = -1;
+      continue;
+    }
+    if (pitches[at] !== last) note++;
+    last = pitches[at]!;
+    const sung = last + (note % 5 === 0 ? 5 : note % 3 === 0 ? 2 : 0);
+    samples.push([ms, sung, sung + Math.sin(ms / 40) * 0.3, 0.35 + 0.25 * Math.sin(ms / 170)]);
+  }
+  return samples;
 }
 
 // ──── The app ────

@@ -1,5 +1,6 @@
 import { FakeAudio, FakeEngine, memorySettings, songOf } from '../demo/fakes.ts';
 import { keyName } from '@uk/editor-model';
+import type { FakeAudioOptions } from '../demo/fakes.ts';
 import { beatToX, pitchToY } from '@uk/editor-view';
 import type { Press } from '@uk/editor-view';
 import en from '../languages/en.json' with { type: 'json' };
@@ -35,10 +36,13 @@ export interface Opened {
 /** Promises that are ready run. */
 export const settle = () => new Promise<void>(done => setImmediate(done));
 
-export async function open(text = chart(...LINES), prepare: (o: Pick<Opened, 'engine' | 'audio' | 'settings'>) => void = () => {}): Promise<Opened> {
+export async function open(
+  text = chart(...LINES), prepare: (o: Pick<Opened, 'engine' | 'audio' | 'settings'>) => void = () => {},
+  sound: Partial<FakeAudioOptions> = {},
+): Promise<Opened> {
   let now = 1000;
   const engine = new FakeEngine({ song: songOf(text, 60) });
-  const audio = new FakeAudio({ now: () => now, durationMs: 60_000 });
+  const audio = new FakeAudio({ now: () => now, durationMs: 60_000, ...sound });
   const settings = memorySettings();
   prepare({ engine, audio, settings });
   const session = await openSession({ id: 'song', engine, audio, host: { settings }, now: () => now });

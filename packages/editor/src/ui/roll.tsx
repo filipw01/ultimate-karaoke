@@ -8,6 +8,7 @@ import { ContextMenu } from './menu.tsx';
 import { RegeneratePanel, VibratoPanel } from './generate.tsx';
 import { UsdbOffer } from './song.tsx';
 import { DownbeatPanel } from './timing.tsx';
+import { RecordPanel, VoiceBadge } from './voices.tsx';
 import type { TextKey } from '../texts.ts';
 
 /** The piano roll, what lies over it, and the bar with the whole song. */
@@ -26,6 +27,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
             props.canvas(el);
           }}
           tabindex={0}
+          inert={state().record?.phase === 'recording'}
           aria-label={t('editor.piano_roll')}
         />
         <Show when={tip()}>
@@ -36,14 +38,16 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
           )}
         </Show>
         <Mode />
+        <VoiceBadge />
         <Show when={state().offered.length}><UsdbOffer /></Show>
         <Show when={state().downbeatPanel}><DownbeatPanel /></Show>
         <Show when={state().regenerate}>{now => <RegeneratePanel now={now()} />}</Show>
         <Show when={state().vibrato}>{now => <VibratoPanel now={now()} />}</Show>
+        <Show when={state().record}>{now => <RecordPanel now={now()} />}</Show>
         <Show when={state().find}><Find /></Show>
         <Show when={state().menu}><ContextMenu /></Show>
       </div>
-      <div class="uke-bar" title={t('editor.song_bar')}><canvas ref={el => (bar = el)} /></div>
+      <div class="uke-bar" inert={state().record?.phase === 'recording'} title={t('editor.song_bar')}><canvas ref={el => (bar = el)} /></div>
     </>
   );
 }

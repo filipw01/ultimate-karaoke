@@ -48,6 +48,13 @@ export function momentAt(clock: Clock, nowMs: number): Moment {
   return { playing: asked.playing, playheadMs: asked.positionMs ?? said.playheadMs };
 }
 
+/** The same as a number that is below zero before the song begins. */
+export function exactMs({ message, before }: Clock, nowMs: number): number {
+  const holds = before && message && nowMs < message.jumpAtMs ? before : message;
+  if (!holds) return 0;
+  return holds.playing && holds.positionMs < 0 ? holds.positionMs + (nowMs - holds.atMs) * holds.speed : positionAt(holds, nowMs);
+}
+
 /** Without what is answered by now, so it can't come back. */
 export const settled = (clock: Clock, nowMs: number): Clock =>
   (clock.asked && isAnswered(clock, nowMs) ? { ...clock, asked: null } : clock);

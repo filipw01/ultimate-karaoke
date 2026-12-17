@@ -22,7 +22,7 @@ export interface EditorHost {
 
 export type Direction = 'previous' | 'next';
 
-/** Small texts kept by the app, not by the engine: the toolbar's layout, when backups are made, and for each song the flags, the notes and the view. */
+/** Small texts kept by the app, not by the engine: the toolbar's layout, when backups are made, the microphone, and for each song the flags, the notes and the view. */
 export interface SettingsStore {
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
@@ -32,6 +32,7 @@ export interface SettingsStore {
 export const settingKeys = {
   hiddenTools: 'editor.tools.hidden',
   backups: 'editor.backups',
+  voices: 'editor.voices',
   flags: (session: string) => `editor.song.${session}.flags`,
   notes: (session: string) => `editor.song.${session}.notes`,
   view: (session: string) => `editor.song.${session}.view`,

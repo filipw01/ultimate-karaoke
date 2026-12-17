@@ -14,6 +14,7 @@ import { Slider, Tool } from './controls.tsx';
 import { Icon } from './icon.tsx';
 import type { IconName } from './icon.tsx';
 import { Timing } from './timing.tsx';
+import { VoiceTools } from './voices.tsx';
 
 /** Two rows: the song with what is done to it as a whole, and the sound with the tools. */
 export function Toolbar() {
@@ -132,11 +133,6 @@ function Problems() {
 function ToolRow() {
   const { session, state, t } = useEditor();
   const shown = (id: EditorToolId) => isToolShown(id, state().hidden, state());
-  const soon = (id: EditorToolId, key: TextKey, icon: IconName) => (
-    <Show when={shown(id)}>
-      <Tool name={`${t(key)}: ${t('editor.later')}`} icon={icon} disabled onClick={() => session.tell('editor.later')} />
-    </Show>
-  );
   return (
     <div class="uke-row uke-tools">
       <div class="uke-group">
@@ -177,11 +173,7 @@ function ToolRow() {
           <Tool name={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
         </Show>
       </div>
-      <div class="uke-group">
-        {soon('mic', 'editor.mic', 'mic')}
-        {soon('vocal', 'editor.vocal_trace', 'vocal')}
-        {soon('pitch', 'editor.pitch_line', 'pitch')}
-      </div>
+      <VoiceTools />
       <div class="uke-group">
         <Show when={shown('txt')}><Tool name={t('editor.text')} icon="text" onClick={() => session.openWindow('text')} /></Show>
         <Show when={shown('fix')}><Tool name={t('editor.fix_spaces')} icon="spaces" onClick={() => session.openWindow('fixSpaces')} /></Show>

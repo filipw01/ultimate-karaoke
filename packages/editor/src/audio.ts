@@ -109,11 +109,13 @@ export type Addresses = { readonly [S in Source]?: string };
 
 export const SPEEDS: readonly number[] = [0.25, 0.5, 0.75, 1];
 
-// ──── What is sung: a draft ────
+// ──── What is sung ────
 
 /**
  * The vocals' pitch and the microphone, for the pitch line, the vocal trace, singing along and recording a passage again.
- * The editor doesn't use it yet, so nothing has to be there; it says what the editor will ask for.
+ *
+ * The pitch that is compared with the notes is the one the game scores: found, smoothed and rounded by the core. The page only draws it on
+ * the notes as they are at that moment; it counts no points.
  */
 export interface EditorVoices {
   /** The pitch of a whole source as it is, for the thin line. */
@@ -121,8 +123,9 @@ export interface EditorVoices {
   /** The same in whole notes, smoothed, as a singer's bar would show it. */
   vocalTrace(source: Source): Promise<PitchTrack>;
 
+  /** The ones there are now; the page asks again before it offers them. */
   microphones(): Promise<readonly Microphone[]>;
-  /** Opens it, or another one in its place. It is open only while the editor uses it. */
+  /** Opens it, or another one in its place. It is open only while the editor uses it. `gain`: 0 to 2, 1 is as it comes. */
   openMicrophone(id: string, gain: number): Promise<void>;
   setGain(gain: number): Promise<void>;
   closeMicrophone(): Promise<void>;
@@ -130,12 +133,19 @@ export interface EditorVoices {
   onMicrophone(listener: (message: MicrophoneMessage) => void): () => void;
 
   /**
-   * Plays from `leadInMs` before the passage at full speed and records the passage. Before the song's start the lead-in is silence.
-   * Resolves at the passage's end with a WAV file of exactly its length, the microphone's and the output's delay taken out, or
-   * after `stopRecording` with what there is by then; null if it was thrown away.
+   * Plays from `leadInMs` of the song before the passage and records the passage, with the microphone that is open, at `speed` (as
+   * `setSpeed`; the one set before is there again afterwards). Before the song's start the lead-in is silence, and the playback
+   * messages count from below zero: `playing` with a negative `positionMs`, so the page can count down.
+   *
+   * Resolves at the passage's end with a WAV file of exactly its length divided by the speed, the microphone's and the output's delay
+   * taken out, or after `stopRecording` with what there is by then; null if it was thrown away. A take with gaps is refused. The
+   * song stands at the passage's end then. Meanwhile every other call that plays something is refused.
    */
-  record(passage: SongRange, leadInMs: number): Promise<Blob | null>;
+  record(passage: SongRange, leadInMs: number, speed: number): Promise<Blob | null>;
   stopRecording(options: { readonly keep: boolean }): Promise<void>;
+  /** The last take by itself, as it was sung, as loud as the mix's song: resolves when it was heard or stopped. false: stops it. The core
+   * keeps one take until the next recording or `close`. Playing the song stops it as well. */
+  playTake(play: boolean): Promise<void>;
 }
 
 export interface Microphone {
@@ -149,10 +159,15 @@ export interface MicrophoneMessage {
   /** 0 to 1. */
   readonly level: number;
   readonly overloaded: boolean;
-  /** MIDI number with its fraction; null: nobody sings. */
+  /** What the game would score: MIDI number, smoothed, whole but for a half between two notes; null: nobody sings. null also while a passage is recorded. */
+  readonly note: number | null;
+  /** The same as it was sung right then, with its fraction. */
   readonly pitch: number | null;
   /** What the singer heard of the song when they sang this: all delays are taken out. null while it doesn't play. */
   readonly songMs: number | null;
   /** It was unplugged; this is the last message. */
   readonly lost: boolean;
 }
+
+/** All the editor asks of the core. */
+export type EditorSound = EditorAudio & EditorVoices;

@@ -21,8 +21,8 @@ import type {
   Arranged, MenuTarget, Peaks, Playback, Point, Press, Reaction, Scene, Stage, Theme, Viewport, WheelTurn,
 } from '@uk/editor-view';
 import type { EditorData, TagsAndDraft } from '@uk/engine-client';
-import type { Addresses, EditorAudio, Source } from './audio.ts';
-import { STOPPED, ask, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
+import type { Addresses, EditorSound, Source } from './audio.ts';
+import { STOPPED, ask, exactMs, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
 import type { Clock } from './clock.ts';
 import { errorText } from './desk.ts';
 import type { Desk } from './desk.ts';
@@ -34,20 +34,25 @@ import type { EditorHost, SettingsStore } from './host.ts';
 import { languageCodes } from './languages.ts';
 import { menuFor, menuOfSelected } from './menus.ts';
 import type { Menu, MenuAction } from './menus.ts';
+import { MicrophoneUse } from './microphone.ts';
 import { noticeText } from './notices.ts';
 import { SILENT, makePlan } from './plan.ts';
+import { RecordTool } from './record.ts';
+import type { RecordState } from './record.ts';
 import { SongTool, readBackupRule } from './song.ts';
 import type { SongParts } from './song.ts';
 import type { Message, TextKey } from './texts.ts';
 import { EditedVocals } from './vocals.ts';
 import { chooseSource, readView } from './view-settings.ts';
 import type { ViewSettings } from './view-settings.ts';
+import { FIRST_VOICES, VoicesTool, readVoices } from './voices.ts';
+import type { VoiceSettings, VoicesState } from './voices.ts';
 
 export interface SessionOptions {
   /** The engine's id of the song. */
   readonly id: string;
   readonly engine: EditorEngine;
-  readonly audio: EditorAudio;
+  readonly audio: EditorSound;
   readonly host: Pick<EditorHost, 'settings' | 'knownTags'>;
   /** The clock of the audio's messages. */
   readonly now?: () => number;
@@ -74,7 +79,7 @@ export interface Find {
 
 type Sound = Omit<ViewSettings, 'playheadMs' | 'middleBeat' | 'source'>;
 
-export interface SessionState extends Sound, SongParts {
+export interface SessionState extends Sound, SongParts, VoicesState {
   /** Without what is being dragged right now. */
   readonly editor: EditorState;
   readonly playing: boolean;
@@ -96,6 +101,7 @@ export interface SessionState extends Sound, SongParts {
   readonly downbeatPanel: boolean;
   readonly regenerate: Regenerate | null;
   readonly vibrato: Vibrato | null;
+  readonly record: RecordState | null;
   readonly saving: 'saved' | 'unsaved' | 'saving' | 'failed';
   readonly toast: { readonly id: number; readonly message: Message } | null;
 }
@@ -130,12 +136,12 @@ const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
 export async function openSession(options: SessionOptions): Promise<Session> {
   const { id, engine, host: { settings } } = options;
   const read = (key: string) => settings.read(key).catch(() => null);
-  const [data, flags, sessionNotes, view, hidden, backups] = await Promise.all([
+  const [data, flags, sessionNotes, view, hidden, backups, voices] = await Promise.all([
     engine.getEditorData(id), read(settingKeys.flags(id)), read(settingKeys.notes(id)), read(settingKeys.view(id)), read(settingKeys.hiddenTools),
-    read(settingKeys.backups),
+    read(settingKeys.backups), read(settingKeys.voices),
   ]);
   return new Session(options, data, openChart(data, { flags, sessionNotes }), {
-    view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups),
+    view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups), voices: readVoices(voices),
   });
 }
 
@@ -147,11 +153,14 @@ export class Session {
   peaks: Peaks | null = null;
   readonly regenerate: RegenerateTool;
   readonly vibrato: VibratoTool;
+  readonly microphone: MicrophoneUse;
+  readonly voices: VoicesTool;
+  readonly record: RecordTool;
   readonly song: SongTool;
 
   readonly #id: string;
   readonly #engine: EditorEngine;
-  readonly #audio: EditorAudio;
+  readonly #audio: EditorSound;
   readonly #settings: SettingsStore;
   readonly #now: () => number;
   #vocals: EditedVocals;
@@ -169,6 +178,7 @@ export class Session {
   #sentLoop = '';
   #allPeaks = new Map<Source, Promise<Peaks>>();
   readonly #soundLoaded: Promise<void>;
+  #soundWritten: Promise<void> = Promise.resolve();
   #lastSpace = -Infinity;
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<boolean> | null = null;
@@ -176,7 +186,9 @@ export class Session {
 
   constructor(
     { id, engine, audio, host, now = () => performance.now() }: SessionOptions, data: EditorData, editor: EditorState,
-    { view, hidden, backupRule }: { view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule'] },
+    { view, hidden, backupRule, voices }: {
+      view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings;
+    },
   ) {
     this.#id = id;
     this.#engine = engine;
@@ -196,9 +208,9 @@ export class Session {
     this.state = {
       editor, playing: false, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
-      window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, menu: null, find: null,
+      window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, record: null, menu: null, find: null,
       whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null,
-      backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false,
+      backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false, ...FIRST_VOICES, ...voices,
     };
     this.#endMessages = audio.onMessage(message => {
       const jumped = message.jump !== this.#clock.message?.jump;
@@ -207,12 +219,16 @@ export class Session {
     });
     const desk: Desk = {
       id, engine, host, state: () => this.state, set: changes => this.#set(changes), tell: (key, ...args) => this.tell(key, ...args),
-      change: (edit, options) => this.change(edit, options), save: () => this.save(), reload: () => this.reload({ sound: false }),
+      change: (edit, options) => this.change(edit, options), seek: ms => this.seek(ms), hear: source => void this.#hear(source),
+      makeRoom: () => this.#makeRoom(), keepTake: take => this.#vocals.keep(take), save: () => this.save(), reload: () => this.reload({ sound: false }),
       setStatus: changes => this.setStatus(changes), closed: () => this.#closed,
     };
     this.regenerate = new RegenerateTool(desk);
     this.vibrato = new VibratoTool(desk);
     this.song = new SongTool(desk, now);
+    this.microphone = new MicrophoneUse(desk, audio, now);
+    this.voices = new VoicesTool(desk, audio, this.microphone, () => this.#stageChanged());
+    this.record = new RecordTool(desk, audio, this.microphone, this.regenerate);
     this.#soundLoaded = this.#loadSound();
     void this.song.lookUpUsdb();
   }
@@ -288,6 +304,7 @@ export class Session {
     if (left.chart || left.local) this.#scheduleSave(SAVE_AFTER_MS);
     if (left.chart && this.state.saving === 'saved') this.#set({ saving: 'unsaved' });
     this.#sendPlan();
+    this.record.check();
   }
 
   // ──── The pointer ────
@@ -295,7 +312,7 @@ export class Session {
   readonly pointer = {
     down: (press: Press): void => {
       this.closeMenu();
-      this.#react(pointerDown(this.stage, this.playback, press));
+      this.#react(pointerDown(this.stage, this.playback, press, this.voices.trace()));
     },
     move: (press: Press): void => this.#react(pointerMove(this.stage, press)),
     up: (press: Press): void => this.#react(pointerUp(this.stage, press)),
@@ -304,7 +321,7 @@ export class Session {
     twice: (press: Press): void => this.#put(doubleClick(this.stage, this.playback, press)),
     menu: (press: Press): void => {
       this.closeMenu();
-      this.#react(openMenu(this.stage, this.playback, press));
+      this.#react(openMenu(this.stage, this.playback, press, this.voices.trace()));
     },
     wheel: (turn: WheelTurn): void => {
       this.closeMenu();
@@ -396,8 +413,15 @@ export class Session {
     const matches = this.matches();
     return {
       ...this.stage, ...this.playback, theme, arranged: this.#arranged, peaks: this.peaks, edited: this.state.source === 'edited',
+      ...this.voices.scene(), recording: this.state.record && { id: this.state.record.id, running: this.record.recording },
       found: matches.length ? { ids: new Set(matches), current: matches[this.state.find!.index] ?? null } : null,
     };
+  }
+
+  /** While a passage is recorded: ms of the song until it begins, 0 once it has. */
+  get leadInMs(): number {
+    const { record } = this.state;
+    return record ? Math.max(0, record.passage.startMs - exactMs(this.#clock, this.#now())) : 0;
   }
 
   // ──── Sound ────
@@ -431,6 +455,7 @@ export class Session {
       this.#sendLoop();
       this.seek(this.playback.playheadMs, { scroll: false });
       await this.#showPeaks();
+      if (!this.#closed) this.voices.sourcesChanged();
     } catch (error) {
       if (this.#closed) return;
       this.#set({ sound: 'failed' });
@@ -454,6 +479,7 @@ export class Session {
     this.#set({ has, source: has.has(source) ? source : chooseSource(null, has) });
     if (this.state.source !== source) this.#sendMix();
     if (this.state.source !== source || sources.includes(source)) await this.#showPeaks();
+    if (!this.#closed) this.voices.sourcesChanged(...sources);
   }
 
   /** Without a waveform the editor still works. */
@@ -500,6 +526,7 @@ export class Session {
 
   togglePlayback(): void {
     const { editor } = this.stage;
+    if (this.record.recording) return this.record.stop(true);
     if (this.state.playing) {
       this.#clock = ask(this.#clock, this.#now(), { playing: false });
       this.#send(this.#audio.pause());
@@ -559,6 +586,12 @@ export class Session {
     void this.#showPeaks();
   }
 
+  /** As soon as what is being written is there. */
+  async #hear(source: Source): Promise<void> {
+    await this.#soundWritten;
+    if (!this.#closed && this.state.has.has(source)) this.setSource(source);
+  }
+
   setVolume(volume: number): void {
     this.#set({ volume, muted: false });
     this.#sendMix();
@@ -592,6 +625,12 @@ export class Session {
     if (press.isComposing || press.keyCode === 229) return false;
     const keys = keyName(press);
     const { window, menu, find, playing } = this.state;
+    if (this.record.recording) {
+      if (press.repeat || (focus === 'button' && keys !== 'Escape')) return false;
+      if (keys === 'Escape') this.record.stop(false);
+      else if (keys === 'Space' && !this.#isSamePress(press)) this.record.stop(true);
+      return true;
+    }
     if (window === 'tap') return this.#tapKey(keys, press, focus);
     if (window) return window === 'selectAll' && !(focus === 'button' && keys === 'Enter') && this.#keyAt('selectAll', keys);
     if (focus === 'find' || focus === 'menuText') return this.#keyAt(focus === 'find' ? 'find' : 'noteMenuText', keys);
@@ -604,6 +643,7 @@ export class Session {
       if (find) return this.closeFind(), true;
       if (this.state.regenerate) return this.regenerate.close(), true;
       if (this.state.vibrato) return this.vibrato.close(), true;
+      if (this.state.record) return this.record.close(), true;
     }
     const command = lookUpKey(this.stage.editor, keys, { playing });
     if (!command) return false;
@@ -655,7 +695,10 @@ export class Session {
         return this.seek(msAt(editor, beat));
       }
       case 'scroll': return this.#setView(scrollBy(view, command.pixels, scrollRange(editor)));
-      case 'toggleMic': case 'toggleMicTrail': case 'toggleVocalTrace': case 'toggleVocalTraceLines': return this.tell('editor.later');
+      case 'toggleMic': return void this.voices.toggleSinging();
+      case 'toggleMicTrail': return this.voices.toggleSung();
+      case 'toggleVocalTrace': return this.voices.toggleTrace();
+      case 'toggleVocalTraceLines': return this.voices.toggleTraceShown();
     }
   }
 
@@ -684,6 +727,7 @@ export class Session {
     else if ('edit' in action) this.change(action.edit, { show: true });
     else if ('regenerate' in action) this.regenerate.open(action.regenerate);
     else if ('vibrato' in action) this.vibrato.open(action.vibrato);
+    else if ('record' in action) this.record.open(action.record);
     else this.seek(action.seekMs);
   }
 
@@ -826,8 +870,21 @@ export class Session {
 
   toggleDownbeatPanel(): void {
     const downbeatPanel = !this.state.downbeatPanel;
-    this.#set({ downbeatPanel, ...(downbeatPanel && { regenerate: null, vibrato: null }) });
+    if (downbeatPanel) this.#closePanels();
+    this.#set({ downbeatPanel });
     if (!downbeatPanel) this.change(editor => (editor.pickMode === 'downbeat' ? change(editor, { pickMode: null }) : editor));
+  }
+
+  #closePanels(): void {
+    this.regenerate.close();
+    this.vibrato.close();
+    this.record.close();
+    if (this.state.downbeatPanel) this.toggleDownbeatPanel();
+  }
+
+  #makeRoom(): void {
+    this.#closePanels();
+    this.voices.stop();
   }
 
   // ──── Windows, the toolbar's layout ────
@@ -949,6 +1006,7 @@ export class Session {
       this.#set({ saving: 'saved' });
       this.regenerate.close();
       this.vibrato.close();
+      this.record.close();
       this.#vocals = new EditedVocals(this.#id, this.#engine, data, editor.chart.cleanup);
       if (sound) await this.#reloadSound('vocals', 'edited', 'original');
       return true;
@@ -1024,7 +1082,7 @@ export class Session {
       await this.#vocals.follow(cleanup);
     } finally {
       // Saving doesn't wait for the sound
-      void this.#reloadSound('edited');
+      this.#soundWritten = this.#reloadSound('edited');
     }
   }
 
@@ -1061,6 +1119,8 @@ export class Session {
     this.#closed = true;
     clearTimeout(this.#saveTimer);
     this.song.close();
+    this.record.close();
+    this.microphone.close();
     this.#endMessages();
     await this.#audio.close().catch(() => {});
     return true;

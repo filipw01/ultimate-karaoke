@@ -2,6 +2,7 @@ import again from '@material-symbols/svg-400/outlined/refresh.svg?raw';
 import align from '@material-symbols/svg-400/outlined/align_horizontal_center.svg?raw';
 import back from '@material-symbols/svg-400/outlined/arrow_back.svg?raw';
 import backup from '@material-symbols/svg-400/outlined/history.svg?raw';
+import clear from '@material-symbols/svg-400/outlined/ink_eraser.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
 import done from '@material-symbols/svg-400/outlined/check.svg?raw';
 import doneNext from '@material-symbols/svg-400/outlined/done_all.svg?raw';
@@ -14,6 +15,7 @@ import files from '@material-symbols/svg-400/outlined/folder_open.svg?raw';
 import follow from '@material-symbols/svg-400/outlined/keyboard_tab_rtl.svg?raw';
 import gap from '@material-symbols/svg-400/outlined/first_page.svg?raw';
 import goTo from '@material-symbols/svg-400/outlined/my_location.svg?raw';
+import hidden from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import keyboard from '@material-symbols/svg-400/outlined/keyboard.svg?raw';
 import left from '@material-symbols/svg-400/outlined/chevron_left.svg?raw';
 import loop from '@material-symbols/svg-400/outlined/repeat.svg?raw';
@@ -29,6 +31,7 @@ import remove from '@material-symbols/svg-400/outlined/delete.svg?raw';
 import right from '@material-symbols/svg-400/outlined/chevron_right.svg?raw';
 import saved from '@material-symbols/svg-400/outlined/check_circle.svg?raw';
 import search from '@material-symbols/svg-400/outlined/search.svg?raw';
+import shown from '@material-symbols/svg-400/outlined/visibility.svg?raw';
 import spaces from '@material-symbols/svg-400/outlined/space_bar.svg?raw';
 import start from '@material-symbols/svg-400/outlined/skip_previous.svg?raw';
 import sync from '@material-symbols/svg-400/outlined/sync.svg?raw';
@@ -47,9 +50,9 @@ import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  again, align, back, backup, close, done, doneNext, down, downbeat, draft, duet, error, files, follow, gap, goTo, keyboard, left, loop, metronome, mic, muted, notes,
+  again, align, back, backup, clear, close, done, doneNext, down, downbeat, draft, duet, error, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
   pause, pitch, play, redo, remove, right, saved, search,
-  spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
+  shown, spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
 };
 
 export type IconName = keyof typeof ICONS;

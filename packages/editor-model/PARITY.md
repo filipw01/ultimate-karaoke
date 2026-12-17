@@ -18,10 +18,10 @@ which does more than they say.
   exist. The functions are the model's, the view's or those of packages/chart.
 - **Editor** says whether the whole editor ([packages/editor](../editor)) has it, so the user can do it:
   `✔` with its tests (`editor/file: name` in `packages/editor/test/`) or, where there is only something to see, `demo`;
-  `✔` alone where the model's or the view's tests are all there is to test; `open` with the step of the plan;
-  `uk-audio` where it waits for the sound and the microphone of the Rust core; `—` not built on purpose. `Differs` and the
+  `✔` alone where the model's or the view's tests are all there is to test; `open` with what it waits for;
+  `—` not built on purpose. `Differs` and the
   reason where it is different on purpose. What only the core can do (that it is heard, in step with the playhead) is
-  ticked as asked for at the right moment and shown right; it has to be heard once the app has `EditorAudio`.
+  ticked as asked for at the right moment and shown right; it has to be heard once the app has `EditorSound`.
 
 ## Notes
 
@@ -37,14 +37,14 @@ which does more than they say.
 | Merge with the next or previous note: J, Shift+J, menu | 6140–6210 | model | `mergeNote` `mergePartner` | `edit: merging` | ✔ `editor/keys: J`, `editor/keys: Shift+J` |
 | Delete: Delete, Backspace, menu | 5949–5966, 7414–7460 | model | `deleteNotes` `deleteSelected` | `edit: deletes notes and line breaks; ids aren't used again` | ✔ `editor/keys: Delete / Backspace` |
 | New note: N under the mouse, menu on an empty place | 6100–6138, 7486 | model, view, app | `insertNote` `keyContext` `openMenu` | `edit: a new note: "word", four beats, selected`, `keymap: N puts a note under the mouse`, `view/gestures: what the keys need to know` | ✔ `editor/session: a press elsewhere closes it; its entries run commands` |
-| New note from the vocal trace: right-click on a frame | 4966–4991, 11029 | model, view, app | `noteFromTrace` `insertNote` `menuTargetAt` | `edit: from the vocal trace: the stretch with the pitch that was clicked`, `view/hit: the menu offers the note of the whole stretch` | uk-audio: the menu has the entry as soon as there is a trace |
+| New note from the vocal trace: right-click on a frame | 4966–4991, 11029 | model, view, app | `noteFromTrace` `insertNote` `menuTargetAt` | `edit: from the vocal trace: the stretch with the pitch that was clicked`, `view/hit: the menu offers the note of the whole stretch` | ✔ `editor/voices: a note is made from the trace where it is clicked`. Differs: a pause in the singing ends the stretch |
 | Type: normal, golden, rap, golden rap, freestyle | 6011–6058, menu 10890 | model | `setNoteType` `noteTypeOf` | `edit: type` | ✔ `editor/parts: of several notes` |
 | Each type's own look | 2938–3112 | view | `drawFrame`; `noteTypeOf` says which | `view/draw: each type in its colours, with its sign above`, `view/draw: the syllable, with a dot for a space at its end; none when it wouldn't fit`, `view/draw: selected, cut, hollow` | ✔ |
 | Text: in the menu, or E and type | 6457–6472, 10815–10830 | model, app | `setText` `endTyping` | `edit: text` | ✔ `editor/session: E: the menu at the note with the syllable to write; one undo step` |
 | "End of word" | 6212–6236, 10840 | model | `setWordEnd` | `edit: the end of a word` | ✔ `editor/session: E: the menu at the note with the syllable to write; one undo step` |
 | Fix: spaces before syllables go behind the one before | 6237–6267, 10401, 11242 | model, app | `fixSpaces` | `edit: Fix spaces` | ✔ demo: the window; the rest is the model's |
 | Play a note's pitch: P, Tab, menu | 6474–6504 | model, audio | `secondsOf` | `edit: a note's length in seconds` | ✔ `editor/keys: P`, `editor/keys: Tab` |
-| Drag pitch preview: hear the pitch while moving | 3855, 3883, 4295–4298, 4547–4586, 7245 | view, audio | `pointerDown` `pointerMove` (the effects `tone`, `toneEnd`) | `view/gestures: on a note selects it and sounds its pitch while held`, `view/gestures: on the vocal trace sounds its pitch` | uk-audio: asked for, the fake sound shows it |
+| Drag pitch preview: hear the pitch while moving | 3855, 3883, 4295–4298, 4547–4586, 7245 | view, audio | `pointerDown` `pointerMove` (the effects `tone`, `toneEnd`) | `view/gestures: on a note selects it and sounds its pitch while held`, `view/gestures: on the vocal trace sounds its pitch` | ✔ asked for at the right moment; to be heard with the app's sound |
 | Tooltip: why a note is red, what its red dot means | 2388–2412, 10487 | view, app | `chartProblems` (packages/chart) `tipAt` | `view/hit: why a note is red, and what its red dot means` | ✔ demo |
 | The selected note's data in the toolbar and panel | 10212, 10747 (`SelectionPanel.svelte`) | app | `selectedNotes` | | ✔ demo. Differs: a fixed place in the toolbar with the number of notes, "show" and "deselect", where the panel could be dragged and lay over notes |
 
@@ -85,7 +85,7 @@ which does more than they say.
 
 | Feature | Lines | Kind | Command | Tests | Editor |
 |---|---|---|---|---|---|
-| Make a duet, rename the singers, solo again | 1600–1626, 11250 (`DuetModal.svelte`) | model, app | `makeDuet` `renameSingers` `makeSolo` `noteCounts` | `duet: making and unmaking` | ✔ demo |
+| Make a duet, rename the singers, solo again | 1600–1626, 11250 (`DuetModal.svelte`) | model, app | `makeDuet` `renameSingers` `makeSolo` `noteCounts` | `duet: making and unmaking` | ✔ `editor/song: makes a duet of a song, both with every note; an empty name is the singer's number`, `editor/song: renames the singers and changes no note`, `editor/song: goes back to the singer who is kept, with what both sing` |
 | Switch the singer you edit: D, chips | 1669–1685, 7306, 10426 | model | `setActiveSinger` | `select: another singer: their notes and the linked ones stay selected` | ✔ `editor/keys: D` |
 | Only their notes can be clicked and changed | 1597, 3785, 4162 | model, view | `isEditable` `hitAt` | `select: in a duet only what the active singer sings`, `view/hit: the note drawn on top; in a duet only the active singer's` | ✔ `editor/keys: D` |
 | Move to the other singer, link, unlink, only one: menu | 1628–1649, 10867–10888 | model | `moveToSinger` `linkSingers` `unlinkSingers` `onlySinger` `singerActions` | `duet: whose a note is` | ✔ `editor/parts: singers in a duet` |
@@ -136,9 +136,9 @@ which does more than they say.
 | The edited vocals always fit the ranges: create, mute, restore, delete | 493–512, 716–762 | model, engine | `audioEdits` | `cleanup: the edits of the vocals` | ✔ `editor/song: the first part makes them, a moved one is heard and silenced where it has to be, the last one removes them`, `editor/song: if the engine can't write them the chart is saved all the same, and it is tried again`. Differs: sent with the save and not at every step |
 | Saved and loaded, old formats too | 620–670 | model | `readCleanup` `storedCleanup` | `cleanup: reading what the engine stored`, `files: cleanup ranges` | ✔ |
 | "Cleaned" audio made on save (older way) | 2035–2085 | engine | `generateCleanedAudio`; not needed when `audioEdits` is sent at once | | — not needed: the edited vocals are always up to date when the chart is saved. Sessions that have the older file play it: `editor/song: sessions from before: what was cut is heard from the older file, recordings leave the vocals as well` |
-| Record a range: arm, pre-roll, record, listen, use, retry, discard | 8646–8919, 10040–10165 | audio, app, engine | `editVocal` with `splice`, then `setRecorded` | | uk-audio |
-| Recording: microphone, level, gain, overload warning | 8229–8547, 10060–10095 | audio, app | | | uk-audio |
-| Recording: recognize the words, go on to the AI window | 8568–8645, 8920–8962, 10107–10140 | engine, app | `previewRecording` | | uk-audio |
+| Record a range: arm, pre-roll, record, listen, use, retry, discard | 8646–8919, 10040–10165 | audio, app, engine | `editVocal` with `splice`, then `setRecorded` | | ✔ `editor/record: from its menu: the part is looped to practise, the microphone is open`, `editor/record: four seconds before it the song begins, counting down; then the take is there with its words`, `editor/record: used: it takes the part's place in the edited vocals and is heard`, `editor/record: while it records, Space stops and keeps, Escape throws away, and every other key waits`. Differs: undo and redo silence the part and bring the recording back, for recordings of this session; a take that lost sound is refused |
+| Recording: microphone, level, gain, overload warning | 8229–8547, 10060–10095 | audio, app | | | ✔ `editor/record: a take with gaps is refused, a microphone pulled out ends it; then it can be sung again`, `editor/record: singing along and recording don't share the microphone` |
+| Recording: recognize the words, go on to the AI window | 8568–8645, 8920–8962, 10107–10140 | engine, app | `previewRecording` | | ✔ `editor/record: used with notes: the words are in the other panel, which listens to the recording`, `editor/record: words that aren't heard are no reason not to use it` |
 
 ## Regenerating a range, vibrato
 
@@ -164,7 +164,7 @@ which does more than they say.
 | Text view: the whole chart, edit, apply | 6316–6456, 11278 | model, app | `chartText` `applyChartText` | `files: as text`, `roundtrip: the shared charts` | ✔ `editor/session: becomes the chart, is saved at once and undone in one step` |
 | Title, artist, language and tags changed in the text are saved by the engine first | 6398–6452 | model, engine | `applyChartText` | `files: title, artist, language, tags` | ✔ `editor/session: title, artist, language and tags go to the engine before` |
 | Draft or done, tags | 10204 (`SongTags.svelte`) | model, app, engine | `setSong` | `files: title, artist, language, tags` | ✔ `editor/review: is the engine's at once, no edit and no undo step`, `editor/song: one or several, at once in the file; draft isn't one` |
-| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | ✔ `editor/song: video and pictures`, `editor/song: that it can't be written is told once`. Differs: no preview of a YouTube video (the page plays nothing) |
+| Song files: folder, artwork, video | 10204 (`SongFiles.svelte`) | app, engine | | | ✔ `editor/song: video and pictures`, `editor/song: that it can't be written is told once`. Open: the preview of a YouTube video; it comes with the native video layer (uk-video-layer), its place is in the window |
 | Backups: list, restore, one made on opening | 9930, 10410, 10577 (`BackupModal.svelte`) | app, engine | `openChart` after a restore | | ✔ `editor/song: the first before the first change is saved, the next ones after some minutes of changes`, `editor/song: one of now has the changes in it; restoring keeps what was there as another one`. Differs: the automatic one is made before the first save, not on opening |
 | USDB's chart offered in place of the generated one | 2101–2113, 10571 (`UsdbChartOffer.svelte`) | app, engine | `openChart` after it | | ✔ `editor/song: is offered on opening; taking it saves before and begins anew`, `editor/song: can be refused; without an answer nobody is told` |
 | Resume: zoom, scroll, playhead, volume, speed, source, switches | 1071–1112, 9800–9890 | app | `createViewport` (takes zoom and waveform height) | | ✔ `editor/session: again: as it was left` |
@@ -176,17 +176,17 @@ which does more than they say.
 | Play, pause: Space, button; not twice while held | 6574–6723, 6911 | audio | | | ✔ `editor/keys: Space once for each press, also where the web view delivers it twice` |
 | Seek: click, ←/→ ±5 s, Shift ±1 s while playing | 3721–3736, 3898, 6724–6807 | view, audio | `pointerDown` `showPlayhead` | `view/gestures: on an empty place, the ruler or with Alt anywhere moves the playhead; selected notes stay selected`, `view/gestures: while the song plays only moves the playhead`, `view/viewport: a jump off the screen brings it to a tenth of the width` | ✔ `editor/keys: ←`, `editor/keys: →` |
 | After stop and seek, the sound is where the playhead is (also in files over 10 MB) | 6724–6807 | audio | | | ✔ `editor/session: a click puts the playhead there, also while it plays` |
-| Drag the playhead: grains of sound and MIDI | 3691–3705, 3989–4012, 4450–4460, 9443–9498 | view, audio | `pointerDown` `pointerMove` (the effects `scrub`, `scrubEnd`) | `view/gestures: is dragged with its sound and let go, inside the song` | uk-audio: asked for, the fake sound shows it |
+| Drag the playhead: grains of sound and MIDI | 3691–3705, 3989–4012, 4450–4460, 9443–9498 | view, audio | `pointerDown` `pointerMove` (the effects `scrub`, `scrubEnd`) | `view/gestures: is dragged with its sound and let go, inside the song` | ✔ asked for at the right moment; to be heard with the app's sound |
 | Speed 0.25 to 1 with the pitch kept | 8081–8091, 10470 | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
 | Source: vocals, edited, full mix | 1112–1122, 6268–6315, 10478 | audio, app | | | ✔ `editor/session: a song without vocals plays the full mix` |
 | Volume, mute the vocals | 8216–8228, 10483 | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
 | MIDI tones: 9; in a duet of one singer or both | 8092–8148, 8200–8215, 10491–10501 | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
-| Microphone: M, level, gain, choice of device | 8229–8560, 8963–8978, 10223–10250 | audio, app | | | uk-audio: a place in the toolbar |
-| Your pitch on the notes, hits, tolerance ±1/2/3 | 3210–3273, 8979–9073 | audio, view | `drawFrame` | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's` | uk-audio |
-| Sung blocks: show (Shift+M), clear, export | 3275–3291, 9073–9083, 9388–9442, 10257–10265 | view, app | `drawFrame` draws the tracks it is given; clear and export are the app's | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's` | uk-audio |
-| Vocal trace: V; show (Shift+V), clear | 3144–3184, 3865–3889, 9084–9270, 10269–10300 | audio, view, app | `noteFromTrace` uses its frames `drawFrame` `tracedPitchAt` | `view/draw: the voice: hits on the note in any octave, misses where they were sung; what looks the same is one block`, `view/hit: what is sung on a note can be heard, not what is sung between them` | uk-audio: a place in the toolbar |
-| Pitch line of the whole song, kept by the engine | 3114–3142, 9273–9387, 10302 | audio or engine, view | `drawFrame` | `view/draw: the pitch line: what was sung, only on the screen` | uk-audio: a place in the toolbar |
-| "MIC" and "VOCAL" badge | 10536 | app | | | uk-audio |
+| Microphone: M, level, gain, choice of device | 8229–8560, 8963–8978, 10223–10250 | audio, app | | | ✔ `editor/voices: what belongs to the user is kept for all songs; what isn't ours is ignored`, `editor/voices: no microphone, one that doesn't open, one that is pulled out` |
+| Your pitch on the notes, hits, tolerance ±1/2/3 | 3210–3273, 8979–9073 | audio, view | `drawFrame` `sungBlocks` | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's`, `view/sung: what is sung on the notes` | ✔ `editor/voices: the same voice gives the same trail and the same result, and nothing in the song changes`. Differs: the pitch is the one the game would score, smoothed and whole, from the core |
+| Sung blocks: show (Shift+M), clear, export | 3275–3291, 9073–9083, 9388–9442, 10257–10265 | view, app | `drawFrame` draws the tracks it is given; clear and export are the app's | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's` | ✔ `editor/voices: the notes are hollow and the trail is drawn while it is on; switched off, the trail stays until it is cleared`, `editor/voices: what is sung again takes the place of what was there, also round after round in a loop`. Not built: the export of the trail, and the raw dots, which nothing switched on |
+| Vocal trace: V; show (Shift+V), clear | 3144–3184, 3865–3889, 9084–9270, 10269–10300 | audio, view, app | `noteFromTrace` uses its frames `drawFrame` `tracedPitchAt` | `view/draw: the voice: hits on the note in any octave, misses where they were sung; what looks the same is one block`, `view/hit: what is sung on a note can be heard, not what is sung between them` | ✔ `editor/voices: the trace is worked out once, drawn in the octave of the notes, and singing along ends it`, `editor/voices: from the edited vocals it goes back to the mix`. Differs: the whole song at once and not while it plays, so there is nothing to clear |
+| Pitch line of the whole song, kept by the engine | 3114–3142, 9273–9387, 10302 | audio or engine, view | `drawFrame` | `view/draw: the pitch line: what was sung, only on the screen` | ✔ `editor/voices: the pitch line stays on for the next song; what was sung again has its own`. Differs: the core works it out when it is needed, the engine doesn't keep it |
+| "MIC" and "VOCAL" badge | 10536 | app | | | ✔ demo |
 | Waveform: 750 peaks a second, height, on/off | 2430–2482, 9550–9620, 10183, 10543 | audio, view, app | `drawFrame` `notesTop` | `view/draw: the waveform: the loudest peak of each pixel, in between when zoomed in`, `view/viewport: the waveform takes its height from the notes; a note is 9 to 16 pixels high` | ✔ `editor/session: the first time: at GAP, a tenth of the width before it` |
 
 ## The view
@@ -235,6 +235,9 @@ Besides the rows above:
 - Not built, since nothing in the old editor calls it either: sending corrections (`saveCorrections`), the notes of the whole song in one go and
   the analysis of five seconds.
 - Every text is in the app's 13 languages; the old one has English only.
+- Singing along: Easy, Medium and Hard are ±3, ±2 and ±1 semitones as before. In the game the same names mean 2, 1 and 0.5. To be decided:
+  one meaning for both.
+- The singer's voice and one's own are never shown together, as before; Shift+V shows the trace without its tool being on.
 
 ## The documents, item by item
 
@@ -264,12 +267,12 @@ Besides the rows above:
 | Extra headers | ✔ |
 | Draft or done, and tags | ✔ |
 | Context menus | ✔ |
-| Sing-along mode | uk-audio |
-| Pitch tolerance / difficulty | uk-audio |
-| Pitch line | uk-audio |
-| Vocal trace | uk-audio |
-| Mic device selection | uk-audio |
-| Active mode badge | uk-audio |
+| Sing-along mode | ✔ |
+| Pitch tolerance / difficulty | ✔ |
+| Pitch line | ✔ |
+| Vocal trace | ✔ |
+| Mic device selection | ✔ |
+| Active mode badge | ✔ |
 | MIDI pitch playback | ✔ |
 | Vocal mute toggle | ✔ |
 | Audio scrub | ✔ |
@@ -279,11 +282,11 @@ Besides the rows above:
 | Smart cursors | ✔ |
 | Keyboard shortcuts | ✔ |
 | USDB lookup | ✔ |
-| Music video | ✔ without the preview, which would play in the page |
+| Music video | ✔ except its preview: open, with the native video layer |
 | Audio and artwork | ✔ |
 
-`shortcuts.md`: every row is ticked; `packages/editor/test/keys.test.ts` has a check for each one, in the document's words. Two of them
-do nothing yet but say so (M, uk-audio), and ← and → with nothing selected scroll instead of seeking, as in the component: the
+`shortcuts.md`: every row is ticked; `packages/editor/test/keys.test.ts` has a check for each one, in the document's words.
+Only ← and → with nothing selected scroll instead of seeking, as in the component: the
 document is wrong there. They seek while the song plays.
 
 Release checklist:

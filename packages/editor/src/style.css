@@ -338,6 +338,108 @@
   justify-content: center;
 }
 
+.uke-heard {
+  max-height: 120px;
+  overflow-y: auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-container-high);
+  white-space: pre-line;
+}
+
+/* ──── Voices ──── */
+
+.uke-busy {
+  animation: uke-busy 1s ease-in-out infinite alternate;
+}
+
+@keyframes uke-busy {
+  to {
+    opacity: var(--disabled);
+  }
+}
+
+.uk-editor .uke-choice {
+  max-width: 150px;
+  height: 30px;
+  font-size: var(--text-sm);
+}
+
+.uke-level {
+  --now: 0;
+  --peak: 0;
+  position: relative;
+  width: 64px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-container-high);
+}
+
+.uke-level i,
+.uke-level b {
+  position: absolute;
+  inset: 0;
+  background: var(--go);
+  transform: scaleX(var(--now));
+  transform-origin: left;
+}
+
+.uke-level b {
+  right: auto;
+  width: 2px;
+  background: var(--on-surface);
+  transform: none;
+  left: calc(var(--peak) * (100% - 2px));
+}
+
+.uke-level.uke-loud i {
+  background: var(--stop);
+}
+
+.uke-panel-row .uke-level {
+  flex: 1;
+}
+
+.uke-badge,
+.uke-countdown {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.uke-badge {
+  right: var(--space-3);
+  bottom: var(--space-3);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: #c2186b;
+  color: #ffffff;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.uke-badge.uke-mic {
+  background: var(--stop);
+}
+
+.uke-countdown {
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--surface-container-low) 63%, transparent 64%),
+    conic-gradient(var(--stop) calc(var(--left) * 1turn), var(--surface-container-high) 0);
+  font-size: 56px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  translate: -50% -50%;
+}
+
 .uke-panel select,
 .uke-offer select {
   min-width: 0;

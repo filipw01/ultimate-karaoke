@@ -1,0 +1,11 @@
+[package]
+name = "voice"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+uk-audio = { path = "../../../../crates/uk-audio" }
+uk-core = { path = "../../../../crates/uk-core" }

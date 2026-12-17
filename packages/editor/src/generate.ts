@@ -61,7 +61,13 @@ const ready = async (desk: Desk, source: Source): Promise<void> => {
 const told = (error: unknown): Message =>
   (error instanceof NotSaved ? { key: 'editor.not_saved' } : { key: 'editor.failed', args: [errorText(error)] });
 
-const lines = (text: string): string => text.split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+export const lines = (text: string): string => text.split('\n').map(line => line.trim()).filter(Boolean).join('\n');
+
+/** The words with a - between their syllables. */
+export async function divideWords({ engine }: Desk, words: string, language: string): Promise<string> {
+  const { lines: divided, hyphenated } = await engine.hyphenateLyrics(lines(words), language === 'auto' ? 'en' : language);
+  return lines(divided?.map(line => line.hyphenated).join('\n') || hyphenated || '') || lines(words);
+}
 
 export class RegenerateTool {
   readonly #desk: Desk;
@@ -72,14 +78,16 @@ export class RegenerateTool {
     this.#desk = desk;
   }
 
-  open(range: Passage): void {
+  /** `known`: words that are there already, and where they were heard. */
+  open(range: Passage, known: Partial<Pick<Regenerate, 'words' | 'hyphenated' | 'source'>> = {}): void {
     const { editor } = this.#desk.state();
     if (range.endMs <= range.startMs) return;
+    this.#desk.makeRoom();
     this.#run++;
     this.#desk.set({
-      downbeatPanel: false, vibrato: null, regenerate: {
+      regenerate: {
         range, language: languageCodes(editor.song.language)[0] ?? 'auto', source: bestSource(this.#desk), hyphenate: true, words: '',
-        hyphenated: false, confidence: null, doing: null, error: null,
+        hyphenated: false, confidence: null, doing: null, error: null, ...known,
       },
     });
     if (range.of === 'cleanup') this.#desk.change(before => loopRange(before, range));
@@ -117,11 +125,6 @@ export class RegenerateTool {
     put({ doing: null });
   }
 
-  async #divided(words: string, language: string): Promise<string> {
-    const { lines: divided, hyphenated } = await this.#desk.engine.hyphenateLyrics(lines(words), language === 'auto' ? 'en' : language);
-    return lines(divided?.map(line => line.hyphenated).join('\n') || hyphenated || '') || lines(words);
-  }
-
   recognize(): Promise<void> {
     return this.#do('words', async ({ range, language, source, hyphenate }, put) => {
       await ready(this.#desk, source);
@@ -132,14 +135,14 @@ export class RegenerateTool {
       put({ words, hyphenated: false, confidence: words ? confidence : null, ...(!words && { error: { key: 'editor.words_none' } }) });
       if (!words || !hyphenate || !put({ doing: 'hyphens' })) return;
       // Without it the words are still there
-      const divided = await this.#divided(words, language).catch(() => null);
+      const divided = await divideWords(this.#desk, words, language).catch(() => null);
       if (divided) put({ words: divided, hyphenated: true });
     });
   }
 
   hyphenateWords(): Promise<void> {
     return this.#do('hyphens', async ({ words, language }, put) => {
-      put({ words: await this.#divided(words, language), hyphenated: true });
+      put({ words: await divideWords(this.#desk, words, language), hyphenated: true });
     });
   }
 
@@ -147,7 +150,7 @@ export class RegenerateTool {
   generate(): Promise<void> {
     return this.#do('notes', async ({ range, language, source, words, hyphenated }, put) => {
       await ready(this.#desk, source);
-      const lyrics = hyphenated ? lines(words) : await this.#divided(words, language);
+      const lyrics = hyphenated ? lines(words) : await divideWords(this.#desk, words, language);
       if (!put({ words: lyrics, hyphenated: true })) return;
       const part = await this.#desk.engine.generateSegment(this.#desk.id, {
         start_ms: range.startMs, end_ms: range.endMs, lyrics, language, audio_source: source,
@@ -176,10 +179,10 @@ export class VibratoTool {
 
   open(noteId: number): void {
     if (!vibratoNote(this.#desk.state().editor, noteId)) return;
-    this.#run++;
     const sensitivity = this.#desk.state().vibrato?.sensitivity ?? 'balanced';
+    this.#desk.makeRoom();
+    this.#run++;
     this.#desk.set({
-      downbeatPanel: false, regenerate: null,
       vibrato: { noteId, source: bestSource(this.#desk), sensitivity, parts: [], doing: false, error: null },
     });
   }

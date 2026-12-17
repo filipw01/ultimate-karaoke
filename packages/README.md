@@ -138,14 +138,16 @@ What the app gives:
 - **`engine`** (`EditorEngine`, [src/engine.ts](editor/src/engine.ts)): the client of `packages/engine-client`, or an object with the calls
   named in `EDITOR_CALLS`. Who wraps them (to log, to wait for the engine) goes through that list. `getAudioUrl`, `getCoverUrl` and
   `getBgImageUrl` answer at once, the others with a promise.
-- **`audio`** (`EditorAudio`, explained in [src/audio.ts](editor/src/audio.ts)): loads the song's sources, plays, pauses, seeks, loops,
+- **`audio`** (`EditorSound`, explained in [src/audio.ts](editor/src/audio.ts)): loads the song's sources, plays, pauses, seeks, loops,
   changes the speed, mixes, scrubs, plays one pitch, gives the waveforms. Notes as tones and the metronome's clicks come as a
   plan, all at once, so the core plays them to the sample. Its messages say where the song is, with two times; the page
-  has no clock of its own.
+  has no clock of its own. For the voices (`EditorVoices` in the same file) it gives the pitch of the song's vocals, opens a
+  microphone and says what is sung into it, and records a passage. The pitch that comes is the one the game would score; the page
+  draws it on the notes and counts no points.
   With the Rust core it is ready-made, in [src/core-audio.ts](editor/src/core-audio.ts):
   `coreAudio({ invoke, channel: listener => Object.assign(new Channel(), { onmessage: listener }) })`, one for the whole app.
 - **`host`** (`EditorHost`, [src/host.ts](editor/src/host.ts)): `close` when the user leaves, and `settings`: small texts kept
-  by key (the tools' layout, how often backups are made; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
+  by key (the tools' layout, how often backups are made, the microphone; for each song its flags, notes and view). If it has them also `openSong` with `neighbours` (the song before and
   after in the library's filter, "done, next song") and `processAgain`; with
   `knownTags` the library's tags are suggested.
 - **`t`**: the app's, after it has merged `editor/languages/<code>.json` into its own files. Placeholders are `{0}`, `{1}`.
@@ -160,7 +162,9 @@ What the app gives:
 
 While the editor is open it listens for keys on the window, except when the app has a `dialog` of its own open.
 
-Inside: `session.ts` is the editor without a page (keys, playback, menus, saving), and has most tests. `ui/` draws it. The canvas reads
+Inside: `session.ts` is the editor without a page (keys, playback, menus, saving), and has most tests. `ui/` draws it. `voices.ts`, `microphone.ts` and
+`record.ts` are the tools that listen to somebody. The tests of singing along get the microphone's messages from `test/sung.json`, which `uk-audio`
+made from a made-up voice (`test/voice/`, its first lines say how). The canvas reads
 `session.stage` in an animation frame, only while something moves; everything else follows `session.state`.
 
 Measured in WebKitGTK at 1920 × 1080 with 360 notes: 60 frames a second while playing, scrolling and dragging, at most 2 ms of

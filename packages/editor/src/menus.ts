@@ -22,7 +22,9 @@ export type MenuAction =
   | { readonly seekMs: number }
   /** The panel for the notes of a passage, or the one for a note's vibrato. */
   | { readonly regenerate: Passage }
-  | { readonly vibrato: number };
+  | { readonly vibrato: number }
+  /** The panel to sing a silenced part again. */
+  | { readonly record: number };
 
 export interface MenuEntry {
   readonly text: Message;
@@ -185,7 +187,10 @@ function cleanupMenu(editor: EditorState, id: number, ms: number): Menu | null {
         !!previous && { text: { key: 'editor.cleanup_join_previous' }, action: join(previous.id) },
         pairs.some(r => r.id === id) && { text: { key: 'editor.cleanup_join_next' }, action: join(id) },
       ),
-      ...entries(regenerate({ startMs: range.startMs, endMs: range.endMs, of: 'cleanup' })),
+      ...entries(
+        { text: { key: range.recorded ? 'editor.record_again' : 'editor.record_open' }, action: { record: id } },
+        regenerate({ startMs: range.startMs, endMs: range.endMs, of: 'cleanup' }),
+      ),
       ...entries(
         range.recorded && { text: { key: 'editor.cleanup_empty' }, action: edit(e => setRecorded(e, id, false)) },
         { text: { key: 'editor.delete' }, keys: 'Delete', danger: true, action: edit(deleteSelected) },

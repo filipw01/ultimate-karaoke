@@ -7,7 +7,7 @@
  */
 import type { Peaks, PitchTrack } from '@uk/editor-view';
 import type {
-  Addresses, AudioPlan, EditorAudio, EditorVoices, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source,
+  Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source,
 } from './audio.ts';
 
 export interface Core {
@@ -34,7 +34,7 @@ type Command =
 const PINGS = 20;
 
 /** `now`: the page's clock. */
-export function coreAudio({ invoke, channel }: Core, now: () => number = () => performance.now()): EditorAudio & EditorVoices {
+export function coreAudio({ invoke, channel }: Core, now: () => number = () => performance.now()): EditorSound {
   const playback = new Set<(message: PlaybackMessage) => void>();
   const microphone = new Set<(message: MicrophoneMessage) => void>();
   /** The page's time minus the core's. */
@@ -122,10 +122,11 @@ export function coreAudio({ invoke, channel }: Core, now: () => number = () => p
     setGain: gain => invoke<void>('editor_set_gain', { gain }),
     closeMicrophone: () => invoke<void>('editor_close_microphone'),
     onMicrophone: listener => listenTo(microphone, listener),
-    record: async (passage, leadInMs) => {
-      const wav = await invoke<ArrayBuffer>('editor_record', { passage, leadInMs });
+    record: async (passage, leadInMs, speed) => {
+      const wav = await invoke<ArrayBuffer>('editor_record', { passage, leadInMs, speed });
       return wav.byteLength ? new Blob([wav], { type: 'audio/wav' }) : null;
     },
     stopRecording: ({ keep }) => invoke<void>('editor_stop_recording', { keep }),
+    playTake: play => invoke<void>('editor_play_take', { play }),
   };
 }

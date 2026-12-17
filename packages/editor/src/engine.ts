@@ -6,7 +6,7 @@ import type { EngineClient } from '@uk/engine-client';
 export const EDITOR_CALLS = [
   'getEditorData', 'saveEditorState', 'updateMetadata', 'setSongTags', 'getAudioUrl',
   'editVocal', 'restoreSegment',
-  'previewSegment', 'hyphenateLyrics', 'generateSegment', 'suggestVibrato',
+  'previewSegment', 'previewRecording', 'hyphenateLyrics', 'generateSegment', 'suggestVibrato',
   'listBackups', 'createBackup', 'restoreBackup', 'deleteBackup',
   'findUsdbCharts', 'useUsdbChart',
   'getSongOutput', 'syncSongOutput', 'searchYouTube',
