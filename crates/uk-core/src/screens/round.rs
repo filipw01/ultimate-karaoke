@@ -20,7 +20,7 @@ pub struct RoundSinger {
     pub voice: i32,
     /// [`latency_model::mic_delay`](crate::timing::latency_model::mic_delay).
     pub mic_delay_ms: f64,
-    /// [`PlayerConfig::difficulty_or`](crate::players::PlayerConfig::difficulty_or) the app-wide one.
+    /// [`PlayerConfig::difficulty`](crate::players::PlayerConfig::difficulty).
     pub difficulty: Difficulty,
 }
 

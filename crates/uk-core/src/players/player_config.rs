@@ -155,11 +155,6 @@ impl PlayerConfig {
         self.difficulty.unwrap_or_default()
     }
 
-    /// This player's difficulty, or `app_wide` while they have none of their own.
-    pub fn difficulty_or(&self, app_wide: Difficulty) -> Difficulty {
-        self.difficulty.unwrap_or(app_wide)
-    }
-
     /// The Game Player's mute is for the song only: in the Audio Input mic test the mic is always heard.
     pub fn muted_in_monitor(&self, during_song: bool) -> bool {
         during_song && self.mix_muted

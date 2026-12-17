@@ -33,7 +33,7 @@ fn app() {
     assert_document(
         "app",
         json!({
-            "lightTheme": true, "difficulty": "Hard", "lyricsOffsetMs": -20.5, "nowPlayingHidden": true, "hideTooltips": true,
+            "lightTheme": true, "lyricsOffsetMs": -20.5, "nowPlayingHidden": true, "hideTooltips": true,
             "noteBarStyle": "Black", "hideGridLines": true, "reduceEffects": true, "nowPlayingX": 10.5, "nowPlayingY": 20.0,
             "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "hidePlaysColumn": true, "showRatingsColumn": true,
             "showLikedColumn": true, "showAccuracyColumn": true, "disableBackgroundMusic": true,
@@ -43,7 +43,6 @@ fn app() {
         }),
         AppDocument {
             light_theme: true,
-            difficulty: Difficulty::Hard,
             lyrics_offset_ms: -20.5,
             now_playing_hidden: true,
             hide_tooltips: true,
@@ -83,7 +82,7 @@ fn the_columns_ultrastar_dj_may_not_know_are_kept_apart() {
 fn app_of_an_older_version_is_not_a_first_start() {
     let old: AppDocument = serde_json::from_value(json!({ "lightTheme": true, "difficulty": "Medium" })).unwrap();
 
-    assert_eq!(AppDocument { light_theme: true, difficulty: Difficulty::Medium, ..AppDocument::default() }, old);
+    assert_eq!(AppDocument { light_theme: true, ..AppDocument::default() }, old);
     assert_eq!((NoteBarStyle::White, false), (old.note_bar_style, old.show_broken_songs));
 }
 
@@ -91,7 +90,7 @@ fn app_of_an_older_version_is_not_a_first_start() {
 fn app_at_a_first_start() {
     let app = AppDocument::first_start();
 
-    assert_eq!((true, Difficulty::Easy, NoteBarStyle::Black), (app.light_theme, app.difficulty, app.note_bar_style));
+    assert_eq!((true, NoteBarStyle::Black), (app.light_theme, app.note_bar_style));
     assert_eq!((true, true, None), (app.show_broken_songs, app.now_playing_hidden, app.language));
 }
 
