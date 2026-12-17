@@ -48,7 +48,14 @@ async fn a_taken_port_is_told() {
     assert_eq!([SongbookEvent::Changed], party.events()[..]);
 
     drop(other);
-    party.songbook.start().await;
+    // A program that another test starts in this moment has the port too, until it has loaded.
+    for _ in 0..100 {
+        party.songbook.start().await;
+        if party.songbook.status().is_running {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
     assert_eq!((true, None), (party.songbook.status().is_running, party.songbook.status().error));
 }
 
@@ -124,9 +131,9 @@ mod public_link {
         url().unwrap()
     }
 
-    /// The public link is chosen, but nothing listens and no program runs until the DJ starts the songbook.
+    /// The owner's choice (D12): guests on the Wi-Fi find it at once, the internet does not.
     #[tokio::test]
-    async fn a_new_install_starts_nothing_by_itself() {
+    async fn a_new_install_starts_on_the_wifi_without_a_public_link() {
         let party = Party::new_install();
         party.program("cloudflared", "cloudflared-links.sh");
 
@@ -134,11 +141,16 @@ mod public_link {
         tokio::time::sleep(Duration::from_millis(300)).await;
 
         let status = party.songbook.status();
-        assert_eq!((false, false), (status.is_running, status.auto_start));
-        assert_eq!((true, PublicLink::Off), (status.is_public, status.link));
-        assert_eq!((4747, false), (status.port, status.pin_enabled));
+        assert_eq!((true, true), (status.is_running, status.auto_start), "{:?}", status.error);
+        assert_eq!((false, PublicLink::Off, false), (status.is_public, status.link, status.pin_enabled));
         assert_eq!(0, calls(&party).len(), "no cloudflared");
-        assert!(party.songbook.guest_url().is_none());
+        assert_eq!(StatusCode::OK, party.status_of("/api/state").await);
+        assert!(party.songbook.guest_url().is_none_or(|url| url.starts_with("http://")));
+
+        party.songbook.set_public(true).await;
+        link_after(&party, 1).await;
+        assert!(party.saved().public_link, "the DJ can still switch it on");
+        party.songbook.stop().await;
     }
 
     #[tokio::test]

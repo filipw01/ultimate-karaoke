@@ -42,10 +42,10 @@ impl Party {
         })
     }
 
-    /// As on a computer the app was never started on.
+    /// As on a computer the app was never started on, but for the port.
     #[cfg(unix)]
     pub fn new_install() -> Self {
-        Self::in_folder(|_| {})
+        Self::in_folder(|settings| SongbookDocument { port: 0, ..SongbookDocument::first_start() }.save(settings).unwrap())
     }
 
     fn in_folder(prepare: impl FnOnce(&JsonSettingsStore)) -> Self {

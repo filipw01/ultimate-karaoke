@@ -8,21 +8,7 @@ use serde::Serialize;
 const ENGLISH: &str = "en";
 
 /// The app's languages: the name of the file and the name in itself, so everyone finds theirs in the list.
-pub const LANGUAGES: [(&str, &str); 13] = [
-    (ENGLISH, "English"),
-    ("de", "Deutsch"),
-    ("fr", "Français"),
-    ("it", "Italiano"),
-    ("es", "Español"),
-    ("pt", "Português (Brasil)"),
-    ("pl", "Polski"),
-    ("zh", "中文（简体）"),
-    ("ja", "日本語"),
-    ("ko", "한국어"),
-    ("th", "ภาษาไทย"),
-    ("ru", "Русский"),
-    ("hi", "हिन्दी"),
-];
+pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("pl", "Polski")];
 
 /// What the pages use. The guests' own texts are there without their prefix too: the guests' page asks for "search", the
 /// DJ's for "guest.search".
@@ -84,7 +70,7 @@ impl PhoneTexts {
         Self { answers }
     }
 
-    /// The JSON for a phone. `accepted`: what it asks for ("de-CH,de,en;q=0.8"). The first that the app has, else English.
+    /// The JSON for a phone. `accepted`: what it asks for ("pl-PL,pl,en;q=0.8"). The first that the app has, else English.
     pub fn answer(&self, accepted: Option<&str>) -> Bytes {
         let asked = accepted.unwrap_or_default().split(',');
         let codes = asked.map(|l| l.split([';', '-']).next().unwrap_or_default().trim().to_ascii_lowercase());

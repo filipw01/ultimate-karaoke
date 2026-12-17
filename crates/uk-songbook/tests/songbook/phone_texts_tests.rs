@@ -9,27 +9,22 @@ use uk_songbook::LANGUAGES;
 use crate::party::{Party, languages};
 
 #[test]
-fn every_language_file_is_offered() {
-    let mut files: Vec<String> = fs::read_dir(languages())
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|e| e == "json"))
-        .map(|path| path.file_stem().unwrap().to_str().unwrap().to_owned())
-        .collect();
-    files.sort();
-    let mut offered = LANGUAGES.map(|(code, _)| code);
-    offered.sort_unstable();
-
-    assert_eq!(files, offered);
+fn english_and_polish_are_offered() {
+    assert_eq!([("en", "English"), ("pl", "Polski")], LANGUAGES);
+    for (code, _) in LANGUAGES {
+        assert!(languages().join(format!("{code}.json")).is_file(), "{code}");
+    }
 }
 
 #[tokio::test]
 async fn a_phone_gets_the_first_of_its_languages_the_app_has() {
     let party = Party::started().await;
     let cases = [
-        ("?lang=de", "de"),
-        ("?lang=de-CH,de,en", "de"),
+        ("?lang=pl", "pl"),
+        ("?lang=pl-PL,pl,en", "pl"),
         ("?lang=sv-SE,sv,PL;q=0.8,en;q=0.5", "pl"),
+        // Chosen when there were more languages; the phone remembers it.
+        ("?lang=de", "en"),
         ("?lang=sv", "en"),
         ("?lang=", "en"),
         ("", "en"),
@@ -44,30 +39,32 @@ async fn a_phone_gets_the_first_of_its_languages_the_app_has() {
 #[tokio::test]
 async fn guests_texts_come_with_and_without_their_prefix() {
     let party = Party::started().await;
-    let german: Value = serde_json::from_slice(&fs::read(languages().join("de.json")).unwrap()).unwrap();
+    let polish: Value = serde_json::from_slice(&fs::read(languages().join("pl.json")).unwrap()).unwrap();
 
-    let answer = party.json("/api/texts?lang=de").await;
+    let answer = party.json("/api/texts?lang=pl").await;
 
-    assert_eq!(german["guest.search"], answer["texts"]["search"]);
-    assert_eq!(german["dj.title"], answer["texts"]["dj.title"]);
-    assert_eq!(german["guest.search"], answer["texts"]["guest.search"], "the DJ page asks for it like this");
+    assert_eq!(polish["guest.search"], answer["texts"]["search"]);
+    assert_eq!(polish["dj.title"], answer["texts"]["dj.title"]);
+    assert_eq!(polish["guest.search"], answer["texts"]["guest.search"], "the DJ page asks for it like this");
     assert_eq!(Value::Null, answer["texts"]["settings.language"], "not for phones");
-    assert_eq!(serde_json::json!({ "code": "de", "name": "Deutsch" }), answer["languages"][1]);
+    assert_eq!(serde_json::json!({ "code": "pl", "name": "Polski" }), answer["languages"][1]);
 }
 
 #[test]
 fn a_missing_text_is_english_and_a_damaged_file_no_language() {
-    let folder = TempDir::new().unwrap();
-    fs::write(folder.path().join("en.json"), r#"{"guest.a": "A", "guest.b": "B", "guest.c": "C"}"#).unwrap();
-    fs::write(folder.path().join("de.json"), r#"{"guest.a": "Ä", "guest.b": " "}"#).unwrap();
-    fs::write(folder.path().join("fr.json"), "{").unwrap();
-    let texts = uk_songbook::PhoneTexts::read(folder.path());
+    let read = |polish: &str| {
+        let folder = TempDir::new().unwrap();
+        fs::write(folder.path().join("en.json"), r#"{"guest.a": "A", "guest.b": "B", "guest.c": "C"}"#).unwrap();
+        fs::write(folder.path().join("pl.json"), polish).unwrap();
+        let answer = uk_songbook::PhoneTexts::read(folder.path()).answer(Some("pl"));
+        serde_json::from_slice::<Value>(&answer).unwrap()
+    };
 
-    let german: Value = serde_json::from_slice(&texts.answer(Some("de"))).unwrap();
-    let french: Value = serde_json::from_slice(&texts.answer(Some("fr"))).unwrap();
+    let polish = read(r#"{"guest.a": "Ą", "guest.b": " "}"#);
+    assert_eq!(["Ą", "B", "C"], ["a", "b", "c"].map(|key| polish["texts"][key].as_str().unwrap()));
+    assert_eq!(2, polish["languages"].as_array().unwrap().len());
 
-    let texts = ["a", "b", "c"].map(|key| german["texts"][key].as_str().unwrap());
-    assert_eq!(["Ä", "B", "C"], texts);
-    assert_eq!("en", french["lang"]);
-    assert_eq!(2, french["languages"].as_array().unwrap().len());
+    let damaged = read("{");
+    assert_eq!("en", damaged["lang"]);
+    assert_eq!(1, damaged["languages"].as_array().unwrap().len());
 }

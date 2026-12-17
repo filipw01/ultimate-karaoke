@@ -57,13 +57,15 @@ All of DJ's are ported: `CloudflareTunnelTests` (1), `PhoneTrackTests` (5), `Pre
 sound need `ffmpeg` and are skipped without it. The rest is new, over real HTTP on a port the system picks. `pages_tests` reads every address, field, text and command out of the pages' JavaScript and checks the
 server has it. `cloudflared` and `ffmpeg` are shell scripts (`tests/songbook/programs/`), so those tests run on Linux and
 macOS only. **No test opens a real link.**
-`a_new_install_starts_nothing_by_itself`: the public link is chosen on a fresh install, but nothing listens and no
-`cloudflared` runs until the DJ starts the songbook.
+`a_new_install_starts_on_the_wifi_without_a_public_link`: it starts with the app, and no `cloudflared` runs until the DJ
+switches the public link on.
 
 ## Different on purpose
 
 | What | C# | Here | Why |
 |---|---|---|---|
+| A new install | Not started; public link chosen | Starts with the app; on the Wi-Fi only; PIN off in both | The owner's choice (D12) |
+| Languages of the phones | 13 | English and Polish; a phone that asks for another gets English | The owner's choice (D14) |
 | The library's version | Counts from 1 at each start | From the current time (`LibraryVersion`) | Phones keep `/api/library?v=1` for a year, so on the Wi-Fi they could show last week's library |
 | The DJ page's texts "guest.…" | Served only without "guest." | With and without | The page asks for `guest.title`, `guest.pin_ask`, `guest.pin_join` and `guest.search` as they are, and showed them in English |
 | Whether requests are open, library version, session, DJ page open | In the app's answers | Added by the songbook | It knows them; the app cannot get them wrong |
