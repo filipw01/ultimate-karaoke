@@ -132,11 +132,11 @@ async function steps(report: Record<string, unknown>) {
     await picture(`5-${name.toLowerCase()}`);
   }
   expect("the sources have their songs", sources().reduce((sum, s) => sum + s.songs, 0) >= (result()?.total ?? 0));
-  const dark = getComputedStyle(document.body).backgroundColor;
+  const dark = getComputedStyle(document.body).color;
   const asked = performance.now();
   await changeSettings({ lightTheme: true });
   report.themeMs = round(performance.now() - asked);
-  expect("the theme changes at once", getComputedStyle(document.body).backgroundColor !== dark);
+  expect("the theme changes at once", getComputedStyle(document.body).color !== dark);
   for (const code of ["pl", "de", "ja", "hi"]) {
     const start = performance.now();
     await chooseLanguage(code);

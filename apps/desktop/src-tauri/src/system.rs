@@ -47,7 +47,7 @@ fn back_up_to(settings: &Path, file: &Path) -> Answer<Backup> {
 pub async fn restore(app: AppHandle, title: String) -> Answer<bool> {
     away(app, move |app, desktop| {
         let window = app.get_webview_window("main").ok_or("no window")?;
-        let kind = text::get("settings.restore_file_type", "Ultrastar DJ backup");
+        let kind = text::get("settings.restore_file_type", "Ultimate Karaoke backup");
         let dialog = app.dialog().file().set_title(title).add_filter(kind, &["zip"]);
         let Some(file) = dialog.set_parent(&window).blocking_pick_file() else { return Ok(false) };
         let file = file.into_path().map_err(|e| e.to_string())?;
