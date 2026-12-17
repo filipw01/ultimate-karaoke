@@ -5,6 +5,7 @@ from typing import Optional
 
 import numpy as np
 import librosa
+from services.model_memory import Models
 from utils.logger import log_step
 
 # Settings
@@ -106,7 +107,7 @@ FCPE_MODEL_FILE = "fcpe.onnx"
 FCPE_MODEL_BYTES = 47_805_126
 FCPE_SAMPLE_RATE = 16_000
 FCPE_HOP = 160
-_fcpe_cache: dict = {}
+_fcpe_cache = Models("FCPE")
 
 
 # Downloaded from our copy (services/model_mirror); the original is named for credit and for older caches.
@@ -127,11 +128,11 @@ def download_fcpe_model() -> None:
 
 
 def _fcpe_session():
-    if "session" not in _fcpe_cache:
+    def load():
         import onnxruntime
         from services.model_mirror import fetch
-        _fcpe_cache["session"] = onnxruntime.InferenceSession(fetch(FCPE_MODEL), providers=["CPUExecutionProvider"])
-    return _fcpe_cache["session"]
+        return onnxruntime.InferenceSession(fetch(FCPE_MODEL), providers=["CPUExecutionProvider"])
+    return _fcpe_cache.load("session", load)
 
 
 def detect_pitches_fcpe(audio_path: str) -> dict:

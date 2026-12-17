@@ -54,6 +54,7 @@ class ProcessingQueue:
         self.publish = publish
         self.separate_with = separate_with   # (session id, engine): separation with another engine than Demucs
         self.lyrics_from = lyrics_from       # (session, source, settings) → text: lyrics not from LRCLIB
+        self.on_stop = None   # called when the worker stops, paused or with nothing left to do
         self.worker = None
         self.paused = False
 
@@ -66,7 +67,11 @@ class ProcessingQueue:
     def start(self):
         """Called on enqueue and after persisted sessions have been restored at startup."""
         if not self.paused and (self.worker is None or self.worker.done()):
-            self.worker = asyncio.create_task(self._drain())
+            self.worker = asyncio.create_task(self._work())
+
+    @property
+    def working(self):
+        return self.worker is not None and not self.worker.done()
 
     # ── pause ──
     def pause(self):
@@ -166,6 +171,11 @@ class ProcessingQueue:
         if error:
             item['error'] = error
         self.save(session['id'])
+
+    async def _work(self):
+        await self._drain()
+        if self.on_stop:
+            self.on_stop()
 
     async def _drain(self):
         while not self.paused:

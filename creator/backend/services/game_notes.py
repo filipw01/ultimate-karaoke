@@ -17,6 +17,8 @@ from typing import Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
+from services.model_memory import Models
+
 SAMPLE_RATE = 44100
 STEPS = 8                 # the segmenter's diffusion steps
 PAD_SEC = 0.2             # audio around a line
@@ -37,7 +39,7 @@ MODEL_FILES = {
     "bd2dur.onnx": (4_569, "6672d56b00f27a20e9bfaa92801c15e394bb520e49031d3ed2515b0a6cf27402"),
 }
 
-_sessions: Dict[str, dict] = {}
+_sessions = Models("GAME")
 
 
 def enabled() -> bool:
@@ -116,12 +118,11 @@ def apply(models_dir: str, vocal_path: str, syllable_timings: list, language: st
 
 
 def _load(folder: str) -> dict:
-    if folder not in _sessions:
+    def load():
         import onnxruntime as ort
-        _sessions[folder] = {name: ort.InferenceSession(os.path.join(folder, f"{name}.onnx"),
-                                                         providers=["CPUExecutionProvider"])
-                             for name in ("encoder", "segmenter", "estimator", "dur2bd", "bd2dur")}
-    return _sessions[folder]
+        return {name: ort.InferenceSession(os.path.join(folder, f"{name}.onnx"), providers=["CPUExecutionProvider"])
+                for name in ("encoder", "segmenter", "estimator", "dur2bd", "bd2dur")}
+    return _sessions.load(folder, load)
 
 
 def extract(folder: str, waveform: np.ndarray, known: Sequence[float], language: str = "en") -> List[tuple]:

@@ -18,6 +18,7 @@ def parse_options(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--data-dir", type=Path, default=None)
+    parser.add_argument("--unload-idle-minutes", type=float, default=0)   # 0: the models stay loaded
     return parser.parse_known_args(argv)[0]
 
 
@@ -29,6 +30,7 @@ def _is_server_start(argv0: str) -> bool:
 OPTIONS = parse_options(sys.argv[1:] if sys.argv and _is_server_start(sys.argv[0]) else [])
 BROWSER_MODE: bool = OPTIONS.browser
 PORT: int = OPTIONS.port
+UNLOAD_IDLE_MINUTES: float = OPTIONS.unload_idle_minutes
 DATA_DIR: Optional[Path] = OPTIONS.data_dir and OPTIONS.data_dir.expanduser().resolve()
 
 

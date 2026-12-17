@@ -22,6 +22,7 @@ from typing import Callable, List, Optional
 
 import numpy as np
 
+from services.model_memory import Models
 from services.alignment_whisper import _build_word_groups, parse_lyrics
 from utils.logger import log_step
 
@@ -475,17 +476,17 @@ def align_lyrics_to_emissions(lyrics_text: str, log_probs: np.ndarray, offset: f
 # ────────────────────────────────────────────────────────────
 # Models (slow part)
 # ────────────────────────────────────────────────────────────
-_model_cache: dict = {}
+_model_cache = Models("Aligner")
 
 
 def _load_model(device: str):
-    if device not in _model_cache:
+    def load():
         import torch
         from transformers import Wav2Vec2ForCTC
         log_step("CTC_ALIGN", f"Loading aligner {MODEL_ID}@{MODEL_REVISION[:8]} on {device}")
         model = Wav2Vec2ForCTC.from_pretrained(MODEL_ID, revision=MODEL_REVISION, torch_dtype=torch.float32)
-        _model_cache[device] = model.to(device).eval()
-    return _model_cache[device]
+        return model.to(device).eval()
+    return _model_cache.load(device, load)
 
 
 def is_model_downloaded() -> bool:
@@ -507,13 +508,13 @@ def _cache_key(audio_path: str, revision: str) -> str:
 
 
 def _sung_session():
-    if "sung" not in _model_cache:
+    def load():
         import onnxruntime
         from services.model_mirror import fetch
         path = fetch(SUNG_MODEL)
         log_step("CTC_ALIGN", f"Loading sung aligner (copy of {SUNG_MODEL_ID}) from {path}")
-        _model_cache["sung"] = onnxruntime.InferenceSession(path, providers=["CPUExecutionProvider"])
-    return _model_cache["sung"]
+        return onnxruntime.InferenceSession(path, providers=["CPUExecutionProvider"])
+    return _model_cache.load("sung", load)
 
 
 def compute_emissions(audio_path: str, device: str = "cpu", cache_dir: Optional[str] = None,

@@ -12,6 +12,8 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from services.model_memory import Models
+
 SAMPLE_RATE = 44100
 N_FFT = 2048
 HOP = 441
@@ -31,7 +33,7 @@ MODEL_FILE = os.path.join("mel-roformer-c1aba02", "mel-roformer.fp16.onnx")
 class Cancelled(Exception):
     pass
 
-_sessions: dict = {}
+_sessions = Models("RoFormer")
 _WINDOW = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(N_FFT) / N_FFT)).astype(np.float32)   # periodic Hann
 
 
@@ -61,10 +63,10 @@ def istft(spec: np.ndarray) -> np.ndarray:
 
 
 def _session(model_path: str):
-    if model_path not in _sessions:
+    def load():
         import onnxruntime as ort
-        _sessions[model_path] = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-    return _sessions[model_path]
+        return ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+    return _sessions.load(model_path, load)
 
 
 def run_chunk(model_path: str, left: np.ndarray, right: np.ndarray) -> tuple:

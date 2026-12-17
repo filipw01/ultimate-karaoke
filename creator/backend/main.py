@@ -75,7 +75,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import BROWSER_MODE, PORT, debug_dir as app_debug_dir, user_data_dir
+from utils.app_paths import BROWSER_MODE, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
+from services import model_memory
 from utils.error_handler import (
     global_exception_handler,
     service_exception_handler,
@@ -144,8 +145,8 @@ sessions: dict = {}
 
 # Shared model cache keyed by model name — prevents loading the same weights multiple times.
 # Used by segment preview, main transcription, and upload preview.
-_whisperx_model_cache: dict = {}  # model_name -> whisperx model
-_whisper_model_cache: dict = {}   # model_name -> whisper model
+_whisperx_model_cache = model_memory.Models("WhisperX")  # model_name -> whisperx model
+_whisper_model_cache = model_memory.Models("Whisper")   # model_name -> whisper model
 
 
 def save_session(session_id: str):
@@ -4926,6 +4927,42 @@ processing_queue = ProcessingQueue(sessions, save_session, extract_vocals, lyric
 @app.on_event("startup")
 async def resume_processing_queue():
     processing_queue.start()
+
+
+def _release_if_wanted():
+    """When the queue stops: what POST /api/memory/release asked for while it was working."""
+    if model_memory.wanted:
+        model_memory.wanted = False
+        asyncio.get_running_loop().run_in_executor(None, model_memory.release)
+
+
+processing_queue.on_stop = _release_if_wanted
+
+
+@app.on_event("startup")
+async def watch_idle_models():
+    if UNLOAD_IDLE_MINUTES > 0:
+        app.state.idle_models = asyncio.create_task(
+            model_memory.watch(UNLOAD_IDLE_MINUTES * 60, lambda: processing_queue.working))
+
+
+@app.get("/api/memory")
+async def get_memory():
+    """What the engine holds in memory (without Demucs, a process of its own; null where it can't be read), the models it
+    keeps loaded, and whether the queue is working."""
+    return {"resident_mb": model_memory.resident_mb(), "loaded": model_memory.loaded(), "working": processing_queue.working}
+
+
+@app.post("/api/memory/release")
+async def release_memory(request: Request):
+    """Give the memory of the loaded models back, for when the queue is empty or somebody is about to sing. The next song
+    loads them again. While the queue is working this waits until it stops ("waiting": true): pause it to make that the
+    end of the current step."""
+    _require_app_origin(request.headers.get("origin"))
+    if processing_queue.working:
+        model_memory.wanted = True
+        return {"waiting": True, "released": [], "resident_mb": {"before": model_memory.resident_mb(), "after": None}}
+    return {"waiting": False, **await asyncio.to_thread(model_memory.release)}
 
 
 @app.get("/api/processing-queue")
