@@ -2956,8 +2956,10 @@ dependencies = [
  "uk-audio",
  "uk-core",
  "uk-http",
+ "uk-media",
  "uk-songbook",
  "uk-store",
+ "uk-video-layer",
  "ureq",
 ]
 

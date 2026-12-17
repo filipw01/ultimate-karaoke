@@ -17,14 +17,20 @@ name = "app"
 path = "tests/app/main.rs"
 
 [[test]]
+name = "playback"
+path = "tests/playback/main.rs"
+
+[[test]]
 name = "songbook"
 path = "tests/songbook/main.rs"
 
 [dependencies]
 uk-audio = { path = "../uk-audio" }
 uk-core = { path = "../uk-core" }
+uk-media = { path = "../uk-media" }
 uk-songbook = { path = "../uk-songbook" }
 uk-store = { path = "../uk-store" }
+uk-video-layer = { path = "../uk-video-layer" }
 chrono = { version = "0.4.45", default-features = false, features = ["now"] }
 log = "0.4.35"
 serde = { version = "1.0.228", features = ["derive"] }
