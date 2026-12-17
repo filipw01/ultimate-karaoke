@@ -1,4 +1,4 @@
-//! The 13 language files (`languages/`), built into the app. The page gets the whole table of its language; the crates
+//! The 13 language files (`languages/`), built into the app together with the editor's own (`packages/editor/languages`). The page gets the whole table of its language; the crates
 //! below (song checks, drive messages) look texts up here.
 
 use std::collections::HashMap;
@@ -7,21 +7,34 @@ use serde::Serialize;
 use specta::Type;
 use uk_core::localization::{TextTable, text};
 
-/// Code, the language's own name, and its file. English first, then as in Ultrastar DJ.
-const LANGUAGES: [(&str, &str, &str); 13] = [
-    ("en", "English", include_str!("../../../../languages/en.json")),
-    ("de", "Deutsch", include_str!("../../../../languages/de.json")),
-    ("fr", "Français", include_str!("../../../../languages/fr.json")),
-    ("it", "Italiano", include_str!("../../../../languages/it.json")),
-    ("es", "Español", include_str!("../../../../languages/es.json")),
-    ("pt", "Português", include_str!("../../../../languages/pt.json")),
-    ("pl", "Polski", include_str!("../../../../languages/pl.json")),
-    ("zh", "中文", include_str!("../../../../languages/zh.json")),
-    ("ja", "日本語", include_str!("../../../../languages/ja.json")),
-    ("ko", "한국어", include_str!("../../../../languages/ko.json")),
-    ("th", "ไทย", include_str!("../../../../languages/th.json")),
-    ("ru", "Русский", include_str!("../../../../languages/ru.json")),
-    ("hi", "हिन्दी", include_str!("../../../../languages/hi.json")),
+macro_rules! language {
+    ($code:literal, $name:literal) => {
+        (
+            $code,
+            $name,
+            [
+                include_str!(concat!("../../../../languages/", $code, ".json")),
+                include_str!(concat!("../../../../packages/editor/languages/", $code, ".json")),
+            ],
+        )
+    };
+}
+
+/// Code, the language's own name, and its files: the app's and the editor's. English first, then as in Ultrastar DJ.
+const LANGUAGES: [(&str, &str, [&str; 2]); 13] = [
+    language!("en", "English"),
+    language!("de", "Deutsch"),
+    language!("fr", "Français"),
+    language!("it", "Italiano"),
+    language!("es", "Español"),
+    language!("pt", "Português"),
+    language!("pl", "Polski"),
+    language!("zh", "中文"),
+    language!("ja", "日本語"),
+    language!("ko", "한국어"),
+    language!("th", "ไทย"),
+    language!("ru", "Русский"),
+    language!("hi", "हिन्दी"),
 ];
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -61,8 +74,9 @@ pub fn speak(texts: &Texts) {
 }
 
 fn read(language: &str) -> HashMap<String, String> {
-    let json = LANGUAGES.iter().find(|(code, ..)| *code == language).map_or("{}", |(_, _, json)| json);
-    serde_json::from_str(json).expect("the language files are checked by the tests")
+    let files = LANGUAGES.iter().find(|(code, ..)| *code == language).map(|(_, _, files)| files);
+    let parsed = |json: &&str| serde_json::from_str::<HashMap<String, String>>(json).expect("the tests check the files");
+    files.into_iter().flatten().flat_map(parsed).collect()
 }
 
 #[cfg(test)]
@@ -101,7 +115,26 @@ mod tests {
         }
     }
 
-    const OURS: [&str; 10] = ["add.", "app.", "column.status", "creator.", "engine.", "fix.", "mode.", "set.", "setup.", "step."];
+    const OURS: [&str; 12] = [
+        "add.",
+        "app.",
+        "column.status",
+        "creator.",
+        "editor.",
+        "engine.",
+        "fix.",
+        "mode.",
+        "recorder.nothing",
+        "set.",
+        "setup.",
+        "step.",
+    ];
+
+    #[test]
+    fn the_editor_and_the_app_do_not_use_one_key_for_two_texts() {
+        let [app, editor] = LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
+        assert_eq!(read("en").len(), app.len() + editor.len());
+    }
 
     /// Texts this app added: in every language, so that none is forgotten.
     #[test]

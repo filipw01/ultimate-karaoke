@@ -2,7 +2,8 @@ import { For, Show, onSettled } from "solid-js";
 import { type PanelName, mode, notYet, panel, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
-import { edit, editing, setEditing, setSetupOpen, setupOpen } from "./creator/state";
+import { leaveForDj } from "./creator/editor";
+import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { Details } from "./library/details";
 import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
@@ -60,7 +61,7 @@ export function App() {
       </header>
       <div class="mode-bar">
         <div class="segments">
-          <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => setMode("dj")}>
+          <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => void leaveForDj()}>
             {t("mode.dj")}
           </button>
           <button type="button" aria-pressed={mode() === "creator" ? "true" : "false"} onClick={() => setMode("creator")}>
@@ -134,6 +135,8 @@ function focusNow(): Focus {
 function onKey(event: KeyboardEvent) {
   // A dialog has its own keys, Escape is one of them
   if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  // The editor has its own keys, unless a panel is open over it
+  if (coversTable() && editing()?.session && !setupOpen() && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
   if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
   event.preventDefault();
@@ -175,7 +178,7 @@ function run(action: Action) {
 function closeAll() {
   if (!menu() && !panel() && coversTable()) {
     if (setupOpen()) setSetupOpen(false);
-    else if (editing()) setEditing(undefined);
+    else if (editing()) closeSong();
   }
   setMenu(undefined);
   setPanel(undefined);

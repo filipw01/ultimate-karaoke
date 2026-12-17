@@ -1,16 +1,18 @@
 //! Backup and restore of the settings, what Ultrastar DJ has, and where the app keeps things.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use uk_core::localization::text;
 use uk_store::settings_backup;
 
 use crate::commands::{Answer, away, open};
+use crate::desktop::Desktop;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct Backup {
@@ -102,6 +104,25 @@ pub async fn open_todays_log(app: AppHandle) -> Answer<()> {
 fn todays_log(folder: &Path) -> Option<PathBuf> {
     let files = std::fs::read_dir(folder).ok()?.filter_map(|entry| Some(entry.ok()?.path()));
     files.filter(|file| file.extension().is_some_and(|ending| ending == "log")).max()
+}
+
+/// Somebody closed the window while the page has work to save: it saves, then calls `quit`.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, tauri_specta::Event)]
+pub struct QuitAsked;
+
+/// On: the window does not close before the page has saved.
+#[tauri::command]
+pub fn set_unsaved_work(desktop: State<Desktop>, on: bool) {
+    desktop.unsaved_work.store(on, Ordering::Relaxed);
+}
+
+/// True: the window stays for now, the page was asked to save. Only once: a page that does not answer keeps no window open.
+pub fn wait_for_the_page(app: &AppHandle) -> bool {
+    let asked = app.try_state::<Desktop>().is_some_and(|desktop| desktop.unsaved_work.swap(false, Ordering::Relaxed));
+    if asked {
+        crate::desktop::send(app, QuitAsked);
+    }
+    asked
 }
 
 #[tauri::command]

@@ -4437,6 +4437,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "uk-http"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+]
+
+[[package]]
 name = "uk-store"
 version = "0.1.0"
 dependencies = [
@@ -4457,12 +4465,11 @@ name = "uk-usdb"
 version = "0.1.0"
 dependencies = [
  "log",
- "reqwest",
- "rustls",
  "scraper",
  "tokio",
  "tokio-util",
  "uk-core",
+ "uk-http",
  "uk-store",
 ]
 
@@ -4473,7 +4480,6 @@ dependencies = [
  "cairo-rs",
  "chrono",
  "log",
- "reqwest",
  "serde",
  "serde_json",
  "specta",
@@ -4488,6 +4494,7 @@ dependencies = [
  "tokio",
  "uk-core",
  "uk-engine",
+ "uk-http",
  "uk-store",
  "uk-usdb",
  "ureq",

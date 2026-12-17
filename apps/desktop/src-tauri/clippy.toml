@@ -1,0 +1,7 @@
+# As crates/clippy.toml. Why: crates/README.md, "HTTPS clients".
+disallowed-methods = [
+    { path = "reqwest::Client::new", replacement = "uk_http::client", reason = "it panics without a TLS provider" },
+    { path = "reqwest::Client::builder", replacement = "uk_http::client", reason = "it panics without a TLS provider" },
+    { path = "reqwest::ClientBuilder::new", replacement = "uk_http::client", reason = "it panics without a TLS provider" },
+    { path = "reqwest::get", replacement = "uk_http::client", reason = "it panics without a TLS provider" },
+]

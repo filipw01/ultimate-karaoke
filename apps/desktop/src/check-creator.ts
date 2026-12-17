@@ -9,6 +9,7 @@ import { flush } from "solid-js";
 import { chooseLanguage, setMode, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
+import { editorSteps } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { STEPS } from "./creator/jobs";
 import { adding, editing, jobs, jobsOf, queue } from "./creator/state";
@@ -45,12 +46,13 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await until("entering the Creator starts the engine", () => engine()?.state === "Ready", 90_000);
   report.engineStartMs = round(performance.now() - start);
   if (part === "real") return await oneRealSong(report);
+  if (part === "editor") return await editorSteps(report);
 
   await firstUse();
   await addTwenty(report);
   await watch(report);
   await fixAll(report);
-  await editorPlaceholder();
+  await editorOpens();
   await engineDies(report);
 
   // --- The rest of the languages, on the fullest screens ---
@@ -246,17 +248,16 @@ async function fixAll(report: Record<string, unknown>) {
   click('[data-shown="all"]');
 }
 
-async function editorPlaceholder() {
+async function editorOpens() {
   rowNamed("Song that works")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-  await until("a draft opens in the engine", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 10_000);
+  await until("a draft opens in the editor", () => !!one(".uk-editor canvas"), 10_000);
   await picture("8-editor");
-  click('[data-do="back"]');
-  expect("and closes again", editing() === undefined);
+  click(".uke-toolbar button");
+  await until("and closes again", () => editing() === undefined && !one(".editor"), 10_000);
   rowNamed("Library 1")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-  await until("a song of another maker opens too", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 10_000);
-  press("Escape");
-  flush();
-  expect("Escape goes back to the table", !one(".editor"));
+  await until("a song of another maker opens too", () => !!one(".uk-editor canvas"), 10_000);
+  click(".uke-toolbar button");
+  await until("the table is back", () => !one(".editor"), 10_000);
 }
 
 async function engineDies(report: Record<string, unknown>) {
@@ -343,6 +344,6 @@ async function oneRealSong(report: Record<string, unknown>) {
   await picture("r4-ready");
   if (!jobs()[0]?.song) return;
   rowNamed(jobs()[0]!.song!.title)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-  await until("the draft opens", () => /\d+ lines/.test(one("[data-note]")?.textContent ?? ""), 30_000);
+  await until("the draft opens", () => !!one(".uk-editor canvas"), 30_000);
   await picture("r5-open");
 }

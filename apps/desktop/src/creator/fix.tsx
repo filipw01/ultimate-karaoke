@@ -48,7 +48,8 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const request = createMemo((): RetryRequest => {
     const url = linksIn(link())[0];
     const settings = url && !file() ? withSetting(changes(), "download", "url", url) : changes();
-    const from = file() ? "separate" : startOf(songs());
+    // With a file the engine goes on after the download
+    const from = file() ? undefined : startOf(songs());
     return { ...(from && { from_step: from }), ...(isEmpty(settings) ? {} : { settings }), ...(replaceDone() && { replace_done: true }) };
   });
 
@@ -93,9 +94,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
     const sessions = songs().map((job) => job.item.id);
     const again = request();
     const own = new Map(nameless().map((job) => [job.item.id, named(job)] as const));
-    // The engine names a song after its new file: it keeps the names it had
-    if (audio && named(only()!).artist) own.set(sessions[0]!, named(only()!));
-    const uploaded = !audio || (await useFile(only()!, audio));
+    const uploaded = !audio || (await attempt(commands.uploadMix(sessions[0]!, audio.path).then(() => true)));
     const taken = uploaded && (await retry(sessions, again, own));
     setBusy(false);
     if (taken) close();
@@ -193,12 +192,6 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
     </Dialog>
   );
 }
-
-/** The file instead of the download. Out of the queue first: there the engine remembers that it still has to download. */
-const useFile = async (job: Job, audio: AudioFile) => {
-  if (!(await attempt(commands.uploadMix(job.item.id, audio.path).then(() => true)))) return false;
-  return (await ask((engine) => engine.removeQueuedSong(job.item.id))) !== undefined;
-};
 
 const reached = (job: Job, step: ProcessingStep) => job.item.steps.find((s) => s.step === step)?.state === "done";
 

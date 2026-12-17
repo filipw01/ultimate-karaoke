@@ -1,7 +1,8 @@
-//! What Creator mode needs besides the engine itself: audio files from the disk, sent to the engine's queue, and what it
-//! remembers. Everything else the page asks the engine directly.
+//! What Creator mode needs besides the engine itself: audio files from the disk, sent to the engine's queue, what it
+//! remembers, and what the editor keeps with the app. Everything else the page asks the engine directly.
 
 use std::{
+    collections::BTreeMap,
     fs::File,
     io::{Cursor, Read},
     path::{Path, PathBuf},
@@ -41,6 +42,21 @@ impl Document for CreatorDocument {
     }
 }
 
+/// Small texts the editor keeps by key, in `editor.json`: its tools, and for each song the flags, the notes and the view.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct EditorDocument {
+    values: BTreeMap<String, String>,
+}
+
+impl Document for EditorDocument {
+    const NAME: &str = "editor";
+
+    fn first_start() -> Self {
+        Self::default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct AudioFile {
     pub path: String,
@@ -56,6 +72,47 @@ pub fn creator_document(desktop: State<Desktop>) -> CreatorDocument {
 #[tauri::command]
 pub fn save_creator_document(desktop: State<Desktop>, document: CreatorDocument) -> Answer<()> {
     told(document.save(&desktop.store))
+}
+
+#[tauri::command]
+pub fn editor_setting(desktop: State<Desktop>, key: String) -> Option<String> {
+    EditorDocument::load(&desktop.store).values.remove(&key)
+}
+
+/// Not `async`: such commands run one after another, so two changes cannot lose one another.
+#[tauri::command]
+pub fn save_editor_setting(desktop: State<Desktop>, key: String, value: String) -> Answer<()> {
+    let mut document = EditorDocument::load(&desktop.store);
+    if value.is_empty() {
+        document.values.remove(&key);
+    } else {
+        document.values.insert(key, value);
+    }
+    told(document.save(&desktop.store))
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum FileWanted {
+    Image,
+    Video,
+    Audio,
+}
+
+/// One file for the song that is open. Nothing: none was chosen.
+#[tauri::command]
+pub async fn choose_file(app: AppHandle, kind: FileWanted) -> Answer<Option<String>> {
+    away(app, move |app, _| {
+        let window = app.get_webview_window("main").ok_or("no window")?;
+        let (name, endings): (&str, &[&str]) = match kind {
+            FileWanted::Image => ("JPG, PNG, WebP", &["jpg", "jpeg", "png", "webp"]),
+            FileWanted::Video => ("Video", &["mp4", "webm", "mkv", "avi", "mov", "m4v", "mpg", "mpeg", "flv"]),
+            FileWanted::Audio => ("Audio", &AUDIO),
+        };
+        let chosen = app.dialog().file().set_parent(&window).add_filter(name, endings).blocking_pick_file();
+        chosen.map(|path| path.into_path().map(|p| p.display().to_string()).map_err(|e| e.to_string())).transpose()
+    })
+    .await?
 }
 
 /// The songs among what was dropped on the window: files as they are, folders with everything in them.
@@ -87,34 +144,38 @@ pub async fn choose_audio(app: AppHandle, title: String, folder: bool) -> Answer
 #[tauri::command]
 pub async fn upload_song(app: AppHandle, path: String, language: Option<String>) -> Answer<String> {
     away(app, move |_, desktop| {
-        let answer = upload(desktop, "upload", Path::new(&path), language.as_deref())?;
+        let fields = language.iter().map(|language| ("queue_language", language.as_str())).collect::<Vec<_>>();
+        let answer = upload(desktop, "upload", Path::new(&path), &fields)?;
         answer["session_id"].as_str().map(str::to_owned).ok_or_else(|| format!("the engine answered {answer}"))
     })
     .await?
 }
 
-/// Gives a song whose download failed its audio from a file.
+/// Gives a song whose download failed its audio from a file. It keeps its names, if it has some.
 #[tauri::command]
 pub async fn upload_mix(app: AppHandle, session: String, path: String) -> Answer<()> {
-    away(app, move |_, desktop| upload(desktop, &format!("upload-mix/{session}"), Path::new(&path), None).map(|_| ())).await?
+    away(app, move |_, desktop| {
+        upload(desktop, &format!("upload-mix/{session}"), Path::new(&path), &[("keep_names", "true")]).map(|_| ())
+    })
+    .await?
 }
 
-fn upload(desktop: &Desktop, endpoint: &str, path: &Path, language: Option<&str>) -> Answer<serde_json::Value> {
+fn upload(desktop: &Desktop, endpoint: &str, path: &Path, fields: &[(&str, &str)]) -> Answer<serde_json::Value> {
     let port = desktop.engine.status().port.ok_or("the song engine is not running")?;
-    send_file(&format!("http://127.0.0.1:{port}/api/{endpoint}"), path, language)
+    send_file(&format!("http://127.0.0.1:{port}/api/{endpoint}"), path, fields)
         .map_err(|e| format!("{}: {e}", path.file_name().unwrap_or_default().to_string_lossy()))
 }
 
 /// The form the engine's upload endpoints take. The file goes from the disk to the socket; it is never in memory whole.
-fn send_file(url: &str, path: &Path, language: Option<&str>) -> Answer<serde_json::Value> {
+fn send_file(url: &str, path: &Path, fields: &[(&str, &str)]) -> Answer<serde_json::Value> {
     let file = File::open(path).map_err(|e| e.to_string())?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
     let boundary = format!("uk-{:x}", SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default().as_nanos());
     let name =
         path.file_name().unwrap_or_default().to_string_lossy().replace('\\', "_").replace('"', "%22").replace(['\r', '\n'], " ");
     let mut head = String::new();
-    if let Some(language) = language {
-        head += &format!("--{boundary}\r\nContent-Disposition: form-data; name=\"queue_language\"\r\n\r\n{language}\r\n");
+    for (field, value) in fields {
+        head += &format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"\r\n\r\n{value}\r\n");
     }
     head += &format!(
         "--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"{name}\"\r\n\
@@ -209,7 +270,7 @@ mod tests {
         std::fs::write(&path, b"\0sound\xff").unwrap();
 
         let engine = Listener::start(vec![(200, r#"{"session_id": "ab12"}"#)]);
-        let answer = send_file(&engine.url("upload"), &path, Some("pl")).unwrap();
+        let answer = send_file(&engine.url("upload"), &path, &[("queue_language", "pl")]).unwrap();
         assert_eq!(answer["session_id"], "ab12");
         let request = &engine.requests()[0];
         assert!(request.starts_with("POST /api/upload "), "{request}");
@@ -224,6 +285,6 @@ mod tests {
         let path = folder.path().join("silent.mp4");
         std::fs::write(&path, b"x").unwrap();
         let engine = Listener::start(vec![(500, r#"{"error": "This file has no sound", "detail": "Use a file with sound"}"#)]);
-        assert_eq!(send_file(&engine.url("upload"), &path, None), Err("Use a file with sound".into()));
+        assert_eq!(send_file(&engine.url("upload"), &path, &[]), Err("Use a file with sound".into()));
     }
 }

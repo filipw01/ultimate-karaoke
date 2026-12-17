@@ -36,6 +36,12 @@ pub fn check_finish(app: AppHandle, check: State<Check>, failed: bool) {
     }
 }
 
+/// As if somebody closed the window.
+#[tauri::command]
+pub fn check_close(window: WebviewWindow, check: State<Check>) -> Result<(), String> {
+    if check.is_on() { window.close().map_err(|e| e.to_string()) } else { Ok(()) }
+}
+
 /// As if somebody began or ended a song: nothing in the app says so yet.
 #[tauri::command]
 pub async fn check_singing(app: AppHandle, on: bool) -> Result<(), String> {

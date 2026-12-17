@@ -3,7 +3,7 @@ import { For, Match, Show, Switch, createSignal, flush } from "solid-js";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { client } from "./engine";
-import { setSetupOpen } from "./state";
+import { editing, setSetupOpen } from "./state";
 
 type Part = { step: SetupStep; name: string; what: TextKey; size: number; licence: string; limited?: boolean };
 
@@ -30,14 +30,18 @@ export const missing = (): Part[] => {
   return now ? PARTS.filter((part) => !now[part.step]) : [];
 };
 
-/** Asks what is there. The first time something is missing the page opens by itself. */
+let offered = false;
+
+/** Asks what is there. If something is missing, the page opens by itself: once, and not over an open song. */
 export async function lookAtSetup(first: boolean) {
   const engine = client();
   if (!engine || downloading()) return;
   try {
     setStatus(await engine.checkSetupStatus());
     flush();
-    if (first && missing().length > 0) setSetupOpen(true);
+    if (!first || offered || missing().length === 0 || editing()) return;
+    offered = true;
+    setSetupOpen(true);
   } catch {
     // The engine is gone again; it says so itself
   }

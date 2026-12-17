@@ -5,11 +5,12 @@ import { chosenIds, result, songById } from "../library/state";
 import { number, type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { AddSongs, canRegenerate } from "./add";
+import { EditorPage, startQuitting } from "./editor";
 import { engine, ensureEngine } from "./engine";
 import { FixAndRetry } from "./fix";
 import type { Shown } from "./jobs";
 import { Setup, lookAtSetup } from "./setup";
-import { addOpen, chosenJobs, counts, editing, fixing, lookAtQueue, openAdd, setEditing, setFixing, setShown, setupOpen, shown } from "./state";
+import { addOpen, chosenJobs, counts, editing, fixing, lookAtQueue, openAdd, setFixing, setShown, setupOpen, shown } from "./state";
 
 const CHIPS: { shown: Shown; label: TextKey }[] = [
   { shown: "all", label: "creator.all" },
@@ -34,7 +35,8 @@ export function Creator() {
       if (mode() !== "creator" || document.querySelector("dialog[open]")) return;
       void attempt(commands.findAudio(payload.paths)).then((files) => files?.length && openAdd(files.map((file) => ({ kind: "file" as const, ...file }))));
     });
-    return () => void drop.then((stop) => stop());
+    const quit = startQuitting();
+    return () => void [drop, quit].forEach((listening) => listening.then((stop) => stop()));
   });
   return (
     <>
@@ -87,27 +89,8 @@ export const coversTable = () => mode() === "creator" && (setupOpen() || editing
 
 export function CreatorPage() {
   return (
-    <Show when={setupOpen()} fallback={<Show when={editing()}>{(open) => <Editor artist={open().song.artist} title={open().song.title} note={open().note} />}</Show>}>
+    <Show when={setupOpen()} fallback={<Show when={editing()}>{(open) => <EditorPage song={open().song} session={open().session} />}</Show>}>
       <Setup />
     </Show>
-  );
-}
-
-/** Where the editor will be. */
-function Editor(props: { artist: string; title: string; note: string }) {
-  return (
-    <div class="creator editor">
-      <section class="card">
-        <span class="title">{props.artist} – {props.title}</span>
-        <p>{t("creator.editor_later")}</p>
-        <p class="muted" data-note="">{props.note}</p>
-        <div>
-          <button type="button" class="button" data-do="back" onClick={() => setEditing(undefined)}>
-            <Icon name="back" class="md" />
-            {t("creator.back")}
-          </button>
-        </div>
-      </section>
-    </div>
   );
 }

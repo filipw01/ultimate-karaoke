@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, async_runtime};
 use tauri_specta::Event;
 use uk_core::localization::text;
 use uk_core::songs::{UsdbCatalog, UsdbCatalogEntry};
+use uk_http::reqwest::Client;
 use uk_store::{JsonSettingsStore, Library};
 use uk_usdb::{DownloadPace, HttpUsdbClient, TextsProgress, UsdbEvent, UsdbService, UsdbTextDownloader, UsdbTextStore};
 
@@ -235,13 +236,13 @@ fn on_usdb_event(app: &AppHandle, event: UsdbEvent) {
 // --- The internet ---
 
 struct Probe {
-    http: reqwest::Client,
+    http: Client,
     url: Option<String>,
 }
 
 impl Probe {
     fn new(site: &Site) -> Self {
-        let http = reqwest::Client::builder().timeout(PROBE_TIMEOUT).build().unwrap_or_default();
+        let http = uk_http::client().timeout(PROBE_TIMEOUT).build().unwrap_or_default();
         let url = match site {
             Site::Usdb => Some(PROBE.into()),
             Site::At(url) => Some(url.clone()),

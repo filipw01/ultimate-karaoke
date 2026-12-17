@@ -43,6 +43,8 @@ pub struct Desktop {
     pub stop_scan: AtomicBool,
     /// The app ends.
     pub closing: AtomicBool,
+    /// The page has work to save before the window closes.
+    pub unsaved_work: AtomicBool,
     document: Mutex<AppDocument>,
     marks: Mutex<SongMarks>,
     view: Mutex<LibraryView>,
@@ -177,6 +179,7 @@ impl Desktop {
             scanning: AtomicBool::new(false),
             stop_scan: AtomicBool::new(false),
             closing: AtomicBool::new(false),
+            unsaved_work: AtomicBool::new(false),
             store,
             library,
             engine,

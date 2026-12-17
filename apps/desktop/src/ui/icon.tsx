@@ -22,6 +22,7 @@ import songs from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import mic from "@material-symbols/svg-400/outlined/mic_external_on.svg?raw";
 import more from "@material-symbols/svg-400/outlined/more_vert.svg?raw";
 import movie from "@material-symbols/svg-400/outlined/movie.svg?raw";
+import noSound from "@material-symbols/svg-400/outlined/volume_off.svg?raw";
 import note from "@material-symbols/svg-400/outlined/music_note.svg?raw";
 import phone from "@material-symbols/svg-400/outlined/mobile.svg?raw";
 import play from "@material-symbols/svg-400/outlined/play_arrow.svg?raw";
@@ -42,7 +43,7 @@ import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
   add, addFolder, arrowDown, back, block, build, check, checkCircle, close, copy, edit, editNote, favourite, filterOff, folder, group, info, keyboard, mic, more, movie,
-  note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, songs, speaker, stop, table, tv, warning, youtube,
+  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, songs, speaker, stop, table, tv, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;

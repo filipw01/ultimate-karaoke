@@ -1,10 +1,11 @@
 import { createSignal } from "solid-js";
+import type editor from "@uk/editor/languages/en.json";
 import type en from "../../../languages/en.json";
 import type { Texts } from "./bindings";
 import { type TextArg, fill } from "./format.ts";
 
-/** A key of `languages/en.json`: a wrong one does not compile. */
-export type TextKey = keyof typeof en;
+/** A key of `languages/en.json` or of the editor's: a wrong one does not compile. */
+export type TextKey = keyof typeof en | keyof typeof editor;
 
 const [texts, setTexts] = createSignal<Texts | undefined>(undefined);
 export { setTexts };

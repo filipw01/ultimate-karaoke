@@ -36,7 +36,7 @@ export function selectedRow(): number {
   return rowOf(id);
 }
 
-function rowOf(id: string): number {
+export function rowOf(id: string): number {
   const waiting = pendingRows();
   const first = waiting.findIndex((song) => song.id === id);
   if (first >= 0) return first;

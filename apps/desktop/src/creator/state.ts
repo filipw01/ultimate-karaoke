@@ -5,7 +5,7 @@ import { createEffect, createMemo, createRoot, createSignal, flush } from "solid
 import { attempt, mode, say } from "../app-state";
 import { type CreatorDocument, type SongRow, commands } from "../bindings";
 import { latestOnly } from "../latest";
-import { changeQuery, chosenIds, query, rows, setPendingRows, sources } from "../library/state";
+import { changeQuery, chosenIds, query, rowCount, rowOf, rows, select, setPendingRows, songAt, sources } from "../library/state";
 import { t } from "../texts";
 import { ask, client } from "./engine";
 import { type Job, type Shown, indexSongs, isShown, jobOf, matches, pendingId, pendingRow, songOf, sortJobs } from "./jobs";
@@ -24,10 +24,11 @@ export type Added = { kind: "file"; path: string; name: string } | { kind: "link
 const [addOpen, openAdd] = createSignal<readonly Added[] | undefined>(undefined);
 /** "Fix and retry" for these sessions. */
 const [fixing, setFixing] = createSignal<readonly string[] | undefined>(undefined);
-/** The song that is open for editing. */
-const [editing, setEditing] = createSignal<{ song: SongRow; note: string } | undefined>(undefined);
+/** The song that is open for editing; `session` is the engine's, once it has opened it. */
+const [editing, setEditing] = createSignal<{ song: SongRow; session?: string } | undefined>(undefined);
 const [setupOpen, setSetupOpen] = createSignal(false);
-export { addOpen, editing, fixing, openAdd, setEditing, setFixing, setSetupOpen, setupOpen };
+export { addOpen, editing, fixing, openAdd, setFixing, setSetupOpen, setupOpen };
+export const closeSong = () => void setEditing(undefined);
 
 // --- Jobs ---
 
@@ -215,9 +216,31 @@ export async function edit(song: SongRow | undefined) {
   if (job && job.state !== "done") return void (job.state === "attention" ? setFixing([job.item.id]) : say("Info", t("creator.in_work", job.name)));
   const place = placeOf(song);
   if (!place) return void say("Info", t("creator.no_chart"));
-  setEditing({ song, note: t("creator.opening") });
+  setEditing({ song });
   const opened = await ask((engine) => engine.openLibraryChart(place.folder, place.chart));
   flush();
   if (editing()?.song.id !== song.id) return;
-  setEditing(opened ? { song, note: t("creator.opened", opened.line_count, opened.syllable_count) } : undefined);
+  setEditing(opened && { song, session: opened.session_id });
+}
+
+export type Direction = "previous" | "next";
+
+/** The next song up or down the list, as it is filtered now, that can be opened. */
+export function neighbour(direction: Direction): SongRow | undefined {
+  const step = direction === "next" ? 1 : -1;
+  const id = editing()?.song.id;
+  const start = id === undefined ? -1 : rowOf(id);
+  for (let row = start + step; start >= 0 && row >= 0 && row < rowCount(); row += step) {
+    const song = songAt(row);
+    const job = jobOfSong(song?.id);
+    if (song && (!job || job.state === "done") && placeOf(song)) return song;
+  }
+  return undefined;
+}
+
+export async function editNeighbour(direction: Direction) {
+  const song = neighbour(direction);
+  if (!song) return closeSong();
+  select(song.id);
+  await edit(song);
 }

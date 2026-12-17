@@ -345,3 +345,34 @@ details > .setting {
 .parts li > div > strong {
   display: inline;
 }
+
+/* The editor has no margin: every pixel is for the notes */
+.creator.editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+}
+
+.creator.editor > .uk-editor {
+  flex: 1;
+}
+
+.no-sound {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 4px var(--space-4);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.opening {
+  display: grid;
+  gap: var(--space-4);
+  place-content: center;
+  justify-items: center;
+  flex: 1;
+}

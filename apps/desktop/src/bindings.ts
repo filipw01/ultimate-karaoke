@@ -77,6 +77,8 @@ export const commands = {
 	/** With today's log chosen, if there is one. */
 	openLogFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_log_folder", undefined, options),
 	openTodaysLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_todays_log", undefined, options),
+	/** On: the window does not close before the page has saved. */
+	setUnsavedWork: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_unsaved_work", { on }, options),
 	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 	engineStatus: (options?: InvokeOptions) => __TAURI_INVOKE<EngineStatus_Serialize>("engine_status", undefined, options),
 	/** Returns when the engine answers or has failed; [`crate::engine::EngineChanged`] tells the rest. */
@@ -85,6 +87,11 @@ export const commands = {
 	openEngineLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_engine_log", undefined, options),
 	creatorDocument: (options?: InvokeOptions) => __TAURI_INVOKE<CreatorDocument_Serialize>("creator_document", undefined, options),
 	saveCreatorDocument: (document: CreatorDocument_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_creator_document", { document }, options),
+	editorSetting: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("editor_setting", { key }, options),
+	/** Not `async`: such commands run one after another, so two changes cannot lose one another. */
+	saveEditorSetting: (key: string, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_editor_setting", { key, value }, options),
+	/** One file for the song that is open. Nothing: none was chosen. */
+	chooseFile: (kind: FileWanted, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("choose_file", { kind }, options),
 	/** The songs among what was dropped on the window: files as they are, folders with everything in them. */
 	findAudio: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("find_audio", { paths }, options),
 	/** Asks for audio files, or for a folder of them. Nothing: none was chosen. */
@@ -94,12 +101,14 @@ export const commands = {
 	 * one it waits for `retry` with settings of its own.
 	 */
 	uploadSong: (path: string, language: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("upload_song", { path, language }, options),
-	/** Gives a song whose download failed its audio from a file. */
+	/** Gives a song whose download failed its audio from a file. It keeps its names, if it has some. */
 	uploadMix: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("upload_mix", { session, path }, options),
 	checkReport: (name: string, json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_report", { name, json }, options),
 	/** A picture of the page as it is now. Answers when the file is written. */
 	checkPicture: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_picture", { name }, options),
 	checkFinish: (failed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("check_finish", { failed }, options),
+	/** As if somebody closed the window. */
+	checkClose: (options?: InvokeOptions) => __TAURI_INVOKE<null>("check_close", undefined, options),
 	/** As if somebody began or ended a song: nothing in the app says so yet. */
 	checkSinging: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_singing", { on }, options),
 	/** As if a guest had asked on the songbook, which is not wired in yet. Only in a check. */
@@ -113,6 +122,7 @@ export const events = {
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	notice: makeEvent<Notice, Notice>("notice"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
+	quitAsked: makeEvent<QuitAsked, QuitAsked>("quit-asked"),
 	scanning: makeEvent<Scanning, Scanning>("scanning"),
 	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
 };
@@ -288,6 +298,8 @@ export type Failure = {
 export type FailuresChanged = null;
 
 export type FileKind = "Chart" | "Audio" | "Vocals" | "Instrumental" | "Video" | "Cover" | "Background";
+
+export type FileWanted = "image" | "video" | "audio";
 
 export type FilterChoices = {
 	ratings: Choice<RatingFilter>[],
@@ -514,6 +526,9 @@ export type QueueEntry_Serialize = {
 	/**  As it would be now. */
 	singers: Singer[],
 };
+
+/**  Somebody closed the window while the page has work to save: it saves, then calls `quit`. */
+export type QuitAsked = null;
 
 /**  What the rating filter offers. */
 export type RatingFilter = "Favourites" | "Duets" | "Broken" | "Blacklisted" | "Stars1" | "Stars2" | "Stars3" | "Stars4";

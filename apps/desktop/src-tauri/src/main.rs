@@ -86,6 +86,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             system::open_data_folder,
             system::open_log_folder,
             system::open_todays_log,
+            system::set_unsaved_work,
             system::quit,
             commands::engine_status,
             commands::start_engine,
@@ -93,6 +94,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::open_engine_log,
             creator::creator_document,
             creator::save_creator_document,
+            creator::editor_setting,
+            creator::save_editor_setting,
+            creator::choose_file,
             creator::find_audio,
             creator::choose_audio,
             creator::upload_song,
@@ -100,6 +104,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             check::check_report,
             check::check_picture,
             check::check_finish,
+            check::check_close,
             check::check_singing,
             stage::check_request,
         ])
@@ -111,6 +116,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             party::PartyChanged,
             loading::FailuresChanged,
             usdb::UsdbChanged,
+            system::QuitAsked,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
         .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())
@@ -191,7 +197,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .build(tauri::generate_context!())?
         .run(|app, event| match event {
-            RunEvent::WindowEvent { event: WindowEvent::CloseRequested { .. }, .. } => remember_window(app),
+            RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
+                remember_window(app);
+                if system::wait_for_the_page(app) {
+                    api.prevent_close();
+                }
+            }
             RunEvent::Exit => commands::stop_everything(app),
             _ => {}
         });

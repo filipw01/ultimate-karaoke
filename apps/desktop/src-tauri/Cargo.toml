@@ -23,12 +23,11 @@ tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-single-instance = "=2.5.5"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
-# Asks whether the internet is there, with the TLS that uk-usdb sets up.
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
 tokio = { version = "1.54.2", features = ["time"] }
 ureq = { version = "3.6.0", default-features = false, features = ["json"] }
 uk-core = { path = "../../../crates/uk-core" }
 uk-engine = { path = "../../../crates/uk-engine" }
+uk-http = { path = "../../../crates/uk-http" }
 uk-store = { path = "../../../crates/uk-store" }
 uk-usdb = { path = "../../../crates/uk-usdb" }
 
