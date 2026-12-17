@@ -1,6 +1,6 @@
 # What's new
 
-Newest first; About shows the part of the running version. One line for each point: the app shows every line as one.
+Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of the running version. One line for each point: the app shows every line as one.
 
 ## 0.1.0
 

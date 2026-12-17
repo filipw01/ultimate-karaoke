@@ -7,8 +7,8 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
-	/** What this version brought, from CHANGELOG.md. In English, as the notes of a release are. */
-	whatsNew: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", undefined, options),
+	/** What this version brought, from CHANGELOG.md or its Polish copy. */
+	whatsNew: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", { language }, options),
 	/** The page listens for [`AreYouThere`] from now on. */
 	watchPage: (options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_page", undefined, options),
 	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),

@@ -70,10 +70,11 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
     }
 }
 
-/// What this version brought, from CHANGELOG.md. In English, as the notes of a release are.
+/// What this version brought, from CHANGELOG.md or its Polish copy.
 #[tauri::command]
-pub fn whats_new() -> Vec<String> {
-    notes_of(include_str!("../../CHANGELOG.md"), env!("CARGO_PKG_VERSION"))
+pub fn whats_new(language: String) -> Vec<String> {
+    let changelog = if language == "pl" { include_str!("../../CHANGELOG.pl.md") } else { include_str!("../../CHANGELOG.md") };
+    notes_of(changelog, env!("CARGO_PKG_VERSION"))
 }
 
 /// The part under `## <version>`, up to the next version.
@@ -341,6 +342,9 @@ mod tests {
         assert_eq!(notes_of(changelog, "0.2.0"), ["New"]);
         assert_eq!(notes_of(changelog, "0.1.0"), ["First", "Second"]);
         assert!(notes_of(changelog, "0.1").is_empty());
-        assert!(!whats_new().is_empty(), "CHANGELOG.md has a part for this version");
+        let [english, polish] = ["en", "pl"].map(|language| whats_new(language.into()));
+        assert!(!english.is_empty(), "CHANGELOG.md has a part for this version");
+        assert_eq!(english.len(), polish.len(), "and so has CHANGELOG.pl.md");
+        assert_ne!(english, polish);
     }
 }

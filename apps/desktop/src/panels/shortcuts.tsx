@@ -43,7 +43,7 @@ const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
       [() => ctrl("S"), "shortcuts.game_home"],
       [() => ctrl("G"), "shortcuts.game_ready"],
       [() => ctrl("→"), "game_player.skip_forward"],
-      [() => ctrl(shift("→")), "game_player.skip_to_lyrics_tip"],
+      [() => ctrl(shift("→")), "game_player.skip_to_lyrics"],
       [() => `${ctrl("↑")}  ↓`, "shortcuts.game_volume"],
     ],
   },

@@ -391,6 +391,10 @@ textarea.text:focus {
   overflow-wrap: anywhere;
 }
 
+.toast .row-of-buttons {
+  margin-top: var(--space-2);
+}
+
 .toast.Warning > .icon {
   color: var(--error);
 }
