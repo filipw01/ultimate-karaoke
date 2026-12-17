@@ -81,7 +81,7 @@ The same 36 s of sound in five songs, 2026-12-17, quiet machine:
 | MP3 | 0.0 | 0.0 | 60, 61 | 61, 61, 69, 61 |
 | AAC | 4.8 | 4.0 | 67, 66 | 67, 66, 66, 66 |
 | YouTube (the same AAC) | **42.4** | **1.4** | 101, 102 | 74, 72, 56, 67 |
-| Only a local video (the same AAC in it) | **41.1** | **4.4** | not measured | 55, 56, 66, 56 |
+| Only a local video (the same AAC in it) | **41.1** | **4.4** | 98 to 112 (13 songs with a skip) | 55, 56, 66, 56; with a skip 62 to 72 |
 
 - *At the output:* where the song lies in a recording of the silent output, against where the clock put it; the median of eight
   starts each. This is the exact one. Start by start WAV and MP3 differ by at
@@ -92,3 +92,20 @@ The same 36 s of sound in five songs, 2026-12-17, quiet machine:
 - **Words and picture:** the picture is handed over within 0.4 ms of its own place in the sound (24 to 60 pictures a second). So the words
   led picture and sound by 33 to 42 ms before, and are level with both now. They do not trail the picture.
 - A song with a picture beside its own sound file is as it was.
+- **After a jump** of 10 s the sound lies within 12 ms of the clock (24 jumps, recorded at the output), and the clock never steps back.
+- A skip that lands before the middle of a beat can cost the note it cuts (1,100 points of the made song), as before; only the landing
+  moved by those 35 ms, so the same check can now land on the other side.
+
+## When the screen changes its mode
+
+Two songs lost every note from one moment on, with nothing in the app's log. Both times the kernel had just logged a change of the
+display's mode (`journalctl -k | grep "HDR SB"`: a screen that sleeps, wakes or is switched):
+
+| | Event | The song |
+|---|---|---|
+| Three hours (bf1d09a, before D20) | 14:32:45, one second after the song was asked for | 0 of 13,000 points |
+| D20's check, 10 minutes (3a6a161) | 18:07:15, before the skip | 11,600 of 18,100; 7 notes not heard; the clock slipped 22 ms |
+
+No other song of these runs and none of the 20- and 60-minute runs had such an event in it. The next song was right again each time.
+**Open:** what stops, the output or the microphone, and whether a real microphone is hit. HDMI and DisplayPort carry sound, so a screen
+that changes also changes the sound devices; that is the likely way, not a proven one. Look for this before looking for a fault in the code.
