@@ -27,6 +27,10 @@ export const COLUMNS: Record<ShownColumn, ColumnLook> = {
   Rating: { width: "70px", min: 70, sorts: true },
   Source: { width: "90px", min: 90, sorts: true },
   Media: { width: "60px", min: 60, sorts: false },
+  Plays: { width: "70px", min: 70, sorts: true },
+  Ratings: { width: "90px", min: 90, sorts: true },
+  Liked: { width: "70px", min: 70, sorts: true },
+  Accuracy: { width: "100px", min: 100, sorts: true },
 };
 
 const ORDER = Object.keys(COLUMNS) as ShownColumn[];
@@ -50,8 +54,8 @@ export const leastWidth = (columns: readonly ShownColumn[]) =>
 export const toggled = (chosen: readonly Column[], column: Column) =>
   chosen.includes(column) ? chosen.filter((c) => c !== column) : [...chosen, column];
 
-/** A click on a header: another column upwards, the same one turned round. */
+/** A click on a header: another column upwards, or the most played first; the same one turned round. */
 export const sortedBy = (now: { sortBy: Column; descending: boolean }, column: Column) => ({
   sortBy: column,
-  descending: now.sortBy === column && !now.descending,
+  descending: now.sortBy === column ? !now.descending : column === "Plays",
 });

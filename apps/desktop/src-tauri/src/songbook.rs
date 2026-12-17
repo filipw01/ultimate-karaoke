@@ -20,6 +20,7 @@ use uk_store::{Library, SidecarLocator};
 
 use crate::commands::Answer;
 use crate::desktop::{Desktop, lock, send, send_notice};
+use crate::displays;
 use crate::party::{LoadFrom, Voices, Who};
 use crate::sound::sound;
 use crate::stage::LoadAnswer;
@@ -135,6 +136,7 @@ impl PartyHost for GuestHost {
     }
 
     async fn run(&self, command: DjCommand) -> Result<(), DjRefused> {
+        displays::party_acted(&self.app);
         self.away(move |app, desktop| run(app, desktop, command)).await
     }
 

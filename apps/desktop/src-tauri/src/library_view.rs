@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use uk_core::history::PlayCounts;
 use uk_core::songs::value_list::{GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS, distinct};
-use uk_core::songs::{Song, SongFacets, SongIds, SongMarks, SongOrder, SongQuery, SongSort};
+use uk_core::songs::{RatingSummaries, Song, SongFacets, SongIds, SongMarks, SongOrder, SongQuery, SongSort};
 use uk_store::documents::LibraryColumn;
 
 /// A column of the song table, and what the songs can be sorted by.
@@ -25,10 +26,21 @@ pub enum Column {
     Rating,
     Source,
     Media,
+    Plays,
+    Ratings,
+    Liked,
+    Accuracy,
+}
+
+/// What the library shows and sorts by, of what was sung here.
+#[derive(Default)]
+pub struct Numbers {
+    pub plays: PlayCounts,
+    pub ratings: RatingSummaries,
 }
 
 impl Column {
-    const OPTIONAL: [(Self, LibraryColumn); 11] = [
+    const OPTIONAL: [(Self, LibraryColumn); 15] = [
         (Self::Artist, LibraryColumn::Artist),
         (Self::Year, LibraryColumn::Year),
         (Self::Language, LibraryColumn::Language),
@@ -40,6 +52,10 @@ impl Column {
         (Self::Rating, LibraryColumn::Rating),
         (Self::Source, LibraryColumn::Source),
         (Self::Media, LibraryColumn::Media),
+        (Self::Plays, LibraryColumn::Plays),
+        (Self::Ratings, LibraryColumn::Ratings),
+        (Self::Liked, LibraryColumn::Liked),
+        (Self::Accuracy, LibraryColumn::Accuracy),
     ];
 
     pub fn of(column: LibraryColumn) -> Self {
@@ -64,6 +80,10 @@ impl Column {
             Self::Bpm => SongSort::Bpm,
             Self::Rating => SongSort::Rating,
             Self::Source => SongSort::Source,
+            Self::Plays => SongSort::Plays,
+            Self::Ratings => SongSort::Ratings,
+            Self::Liked => SongSort::Liked,
+            Self::Accuracy => SongSort::Accuracy,
         }
     }
 }
@@ -246,7 +266,13 @@ impl LibraryView {
         SongRows { revision: self.revision, rows: self.songs.iter().map(SongRow::from).collect() }
     }
 
-    pub fn query(&mut self, query: LibraryQuery, rules: &MarkRules, source_label: impl Fn(&str) -> String) -> QueryResult {
+    pub fn query(
+        &mut self,
+        query: LibraryQuery,
+        rules: &MarkRules,
+        numbers: Numbers,
+        source_label: impl Fn(&str) -> String,
+    ) -> QueryResult {
         let hidden = rules.hidden();
         if self.values.as_ref().is_none_or(|v| v.hidden != hidden) {
             self.values = Some(Values::of(&self.songs, hidden.clone()));
@@ -281,7 +307,8 @@ impl LibraryView {
             broken_ids: rules.marks.broken_ids().clone(),
             blacklisted_ids: rules.marks.blacklisted_ids().clone(),
             hidden: left_out,
-            ..SongQuery::default()
+            play_counts: numbers.plays,
+            ratings: numbers.ratings,
         };
         // Found songs are references into `songs`: their position is their index.
         let songs = &self.songs;
@@ -399,7 +426,12 @@ mod tests {
 
     fn ask(view: &mut LibraryView, query: LibraryQuery) -> QueryResult {
         let marks = SongMarks::default();
-        view.query(query, &MarkRules { marks: &marks, show_broken: true, show_blacklisted: true }, str::to_owned)
+        view.query(
+            query,
+            &MarkRules { marks: &marks, show_broken: true, show_blacklisted: true },
+            Numbers::default(),
+            str::to_owned,
+        )
     }
 
     #[test]
@@ -453,7 +485,12 @@ mod tests {
         let mut marks = SongMarks::default();
         marks.set(&view.songs[1].clone(), |m| m.blacklisted = true);
         let mut ask = |show_blacklisted| {
-            view.query(everything(), &MarkRules { marks: &marks, show_broken: true, show_blacklisted }, str::to_owned)
+            view.query(
+                everything(),
+                &MarkRules { marks: &marks, show_broken: true, show_blacklisted },
+                Numbers::default(),
+                str::to_owned,
+            )
         };
         let without = ask(false);
         assert_eq!((without.order.len(), without.total), (2, 2));
@@ -482,5 +519,16 @@ mod tests {
             assert_eq!(Column::of(setting), column);
         }
         assert_eq!(Column::Title.optional(), None);
+    }
+
+    #[test]
+    fn sorts_by_how_often_a_song_was_sung() {
+        let mut view = library();
+        let marks = SongMarks::new(vec![]);
+        let rules = MarkRules { marks: &marks, show_broken: true, show_blacklisted: true };
+        let plays = Arc::new([("a::2".to_owned(), 3), ("a::1".to_owned(), 1)].into());
+        let query = LibraryQuery { sort_by: Column::Plays, descending: true, ..everything() };
+        let answer = view.query(query, &rules, Numbers { plays, ..Numbers::default() }, str::to_owned);
+        assert_eq!(answer.order, [1, 0, 2]);
     }
 }

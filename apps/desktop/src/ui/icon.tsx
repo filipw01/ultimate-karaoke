@@ -43,6 +43,7 @@ import down from "@material-symbols/svg-400/outlined/arrow_downward.svg?raw";
 import skipNext from "@material-symbols/svg-400/outlined/skip_next.svg?raw";
 import clearAll from "@material-symbols/svg-400/outlined/clear_all.svg?raw";
 import swap from "@material-symbols/svg-400/outlined/swap_horiz.svg?raw";
+import leaderboard from "@material-symbols/svg-400/outlined/leaderboard.svg?raw";
 import logout from "@material-symbols/svg-400/outlined/logout.svg?raw";
 import sync from "@material-symbols/svg-400/outlined/sync.svg?raw";
 import table from "@material-symbols/svg-400/outlined/table_chart.svg?raw";
@@ -52,7 +53,7 @@ import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  add, addFolder, arrowDown, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, logout, mic, minus, more, movie,
+  add, addFolder, arrowDown, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, mic, minus, more, movie,
   noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, tv, up, update, warning, youtube,
 };
 

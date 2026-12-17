@@ -10,6 +10,7 @@ import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
 import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById } from "./library/state";
 import { moved } from "./library/window";
+import { sessions } from "./party/sessions";
 import { PartyPanel } from "./party/panel";
 import { enqueue, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
@@ -19,6 +20,7 @@ import { DisplaysPanel } from "./panels/displays";
 import { LayoutPanel } from "./panels/layout";
 import { SettingsPanel } from "./panels/settings";
 import { Shortcuts } from "./panels/shortcuts";
+import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow, SongbookPanel } from "./panels/songbook";
 import { SourcesPanel } from "./panels/sources";
 import { type Action, type Focus, actionOf } from "./shortcuts";
@@ -29,16 +31,20 @@ import { type TextKey, t } from "./texts";
 import { Icon, type IconName } from "./ui/icon";
 import { Toasts } from "./ui/toasts";
 
-/** In the order of the keys 1 to 7. */
-const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName }[] = [
-  { icon: "table", label: "panel.Layout", panel: "Layout" },
-  { icon: "songs", label: "panel.Sources", panel: "Sources" },
-  { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput" },
-  { icon: "mic", label: "panel.AudioInput", panel: "AudioInput" },
-  { icon: "tv", label: "panel.Displays", panel: "Displays" },
-  { icon: "phone", label: "panel.Songbook", panel: "Songbook" },
-  { icon: "settings", label: "panel.Settings", panel: "Settings" },
+/** Those with a key: the sessions came later, and the keys stayed what they were. */
+const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName; key?: number }[] = [
+  { icon: "table", label: "panel.Layout", panel: "Layout", key: 1 },
+  { icon: "songs", label: "panel.Sources", panel: "Sources", key: 2 },
+  { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput", key: 3 },
+  { icon: "mic", label: "panel.AudioInput", panel: "AudioInput", key: 4 },
+  { icon: "tv", label: "panel.Displays", panel: "Displays", key: 5 },
+  { icon: "phone", label: "panel.Songbook", panel: "Songbook", key: 6 },
+  { icon: "leaderboard", label: "panel.Sessions", panel: "Sessions" },
+  { icon: "settings", label: "panel.Settings", panel: "Settings", key: 7 },
 ];
+
+const LIVE_TIPS: Partial<Record<PanelName, TextKey>> = { Songbook: "window.songbook_active", Sessions: "window.session_running" };
+const isLive = (panel: PanelName) => (panel === "Songbook" && isSongbookOpen()) || (panel === "Sessions" && !!sessions()?.open);
 
 export function App() {
   onSettled(() => {
@@ -59,13 +65,13 @@ export function App() {
             <Icon name="playCircle" />
           </button>
           <For each={SIDEBAR}>
-            {(item, index) => (
+            {(item) => (
               <button
                 type="button"
                 aria-label={t(item.label)}
                 aria-expanded={panel() === item.panel ? "true" : "false"}
-                class={{ live: item.panel === "Songbook" && isSongbookOpen() }}
-                title={tip(`${t(item.panel === "Songbook" && isSongbookOpen() ? "window.songbook_active" : item.label)} (${index() + 1})`)}
+                class={{ live: isLive(item.panel) }}
+                title={tip(`${t(isLive(item.panel) ? LIVE_TIPS[item.panel]! : item.label)}${item.key ? ` (${item.key})` : ""}`)}
                 onClick={() => togglePanel(item.panel)}
               >
                 <Icon name={item.icon} />
@@ -132,6 +138,9 @@ export function App() {
       <Show when={panel() === "Songbook"}>
         <SongbookPanel />
       </Show>
+      <Show when={panel() === "Sessions"}>
+        <SessionsPanel />
+      </Show>
       <Show when={panel() === "Settings"}>
         <SettingsPanel />
       </Show>
@@ -142,6 +151,7 @@ export function App() {
       <Show when={shortcutsOpen()}>
         <Shortcuts />
       </Show>
+      <ScoresOnWindow />
       <FailureOnWindow />
       <CodeOnWindow />
       <Toasts />
@@ -183,7 +193,7 @@ function run(action: Action) {
       (document.activeElement as HTMLElement | null)?.blur();
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
-      const item = SIDEBAR[action.number - 1];
+      const item = SIDEBAR.find(({ key }) => key === action.number);
       return void (item && togglePanel(item.panel));
     }
     case "preview":

@@ -13,14 +13,15 @@ use tauri_specta::Event;
 use uk_core::game::Singer;
 use uk_core::localization::text;
 use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
-use uk_store::documents::{AppDocument, Document, LibraryColumn, MarksDocument};
+use uk_store::documents::{AppDocument, Document, MarksDocument};
 use uk_store::{
     AppPaths, Database, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteLoadFailureStore, SqliteSongRepository,
     SqliteUsdbCatalog, import_ultrastar_dj, settings_backup,
 };
 
 use crate::engine::EngineControl;
-use crate::library_view::{Column, LibraryQuery, LibraryView, MarkRules, QueryResult, SongRows};
+use crate::history::Books;
+use crate::library_view::{Column, LibraryQuery, LibraryView, MarkRules, Numbers, QueryResult, SongRows};
 use crate::loading::Failures;
 use crate::mirrors::{Difficulty, NoteBarStyle};
 use crate::party::Party;
@@ -34,6 +35,7 @@ pub struct Desktop {
     pub library: Library,
     pub usdb: Arc<Usdb>,
     pub failures: Failures,
+    pub books: Books,
     pub party: Mutex<Party>,
     /// Whom the stage was told last.
     pub told_singers: Mutex<Vec<Singer>>,
@@ -92,12 +94,10 @@ pub struct Settings {
 
 impl Settings {
     fn of(document: &AppDocument) -> Self {
-        let stored = document.visible_columns.as_deref().unwrap_or(&LibraryColumn::DEFAULT_VISIBLE);
-        let tags = document.show_tags_column.then_some(LibraryColumn::Tags);
         Self {
             light_theme: document.light_theme,
             tooltips: !document.hide_tooltips,
-            columns: stored.iter().copied().chain(tags).map(Column::of).collect(),
+            columns: document.columns().into_iter().map(Column::of).collect(),
             show_broken: document.show_broken_songs,
             show_blacklisted: !document.hide_blacklisted_songs,
             difficulty: document.difficulty.into(),
@@ -110,11 +110,7 @@ impl Settings {
     fn write_to(&self, document: &mut AppDocument) {
         document.light_theme = self.light_theme;
         document.hide_tooltips = !self.tooltips;
-        // Ultrastar DJ keeps the Tags column apart (see the document).
-        let (tags, others): (Vec<LibraryColumn>, _) =
-            self.columns.iter().filter_map(|c| c.optional()).partition(|c| *c == LibraryColumn::Tags);
-        document.show_tags_column = !tags.is_empty();
-        document.visible_columns = Some(others);
+        document.set_columns(&self.columns.iter().filter_map(|c| c.optional()).collect::<Vec<_>>());
         document.show_broken_songs = self.show_broken;
         document.hide_blacklisted_songs = !self.show_blacklisted;
         document.difficulty = self.difficulty.into();
@@ -155,7 +151,7 @@ impl Desktop {
         site: Site,
         ultrastar_dj: Option<PathBuf>,
     ) -> Result<Self, StoreError> {
-        prepare_settings(&paths.settings, ultrastar_dj.as_deref());
+        let is_first_start = prepare_settings(&paths.settings, ultrastar_dj.as_deref());
         let store = JsonSettingsStore::new(&paths.settings);
         let database = Arc::new(Database::open(&paths.library_database())?);
         let catalog: Arc<dyn UsdbCatalog> = Arc::new(SqliteUsdbCatalog::new(database.clone()));
@@ -174,6 +170,7 @@ impl Desktop {
         usdb.set_favourites(marks.favourite_ids().iter().map(String::as_str));
         Ok(Self {
             usdb,
+            books: Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first_start))?,
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
             party: Mutex::new(open_party(&store, &library.songs())),
             told_singers: Mutex::default(),
@@ -239,7 +236,9 @@ impl Desktop {
         let mut view = self.view();
         let marks = lock(&self.marks);
         let rules = MarkRules { marks: &marks, show_broken: settings.show_broken, show_blacklisted: settings.show_blacklisted };
-        view.query(query, &rules, |id| self.library.source_label(id))
+        let numbers =
+            Numbers { plays: self.books.history.play_counts(&self.library.songs()), ratings: self.books.ratings.summaries() };
+        view.query(query, &rules, numbers, |id| self.library.source_label(id))
     }
 
     fn view(&self) -> MutexGuard<'_, LibraryView> {
@@ -293,8 +292,8 @@ impl Desktop {
 }
 
 /// Before anything reads the settings: a backup the DJ chose to restore comes first, and the first start of all takes over
-/// what Ultrastar DJ has. Neither may keep the app from starting.
-fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) {
+/// what Ultrastar DJ has. Neither may keep the app from starting. True: it is the first start.
+fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) -> bool {
     match settings_backup::apply_pending(folder) {
         Ok(0) => {}
         Ok(count) => log::info!("{count} settings documents restored from a backup"),
@@ -307,6 +306,7 @@ fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) {
             Err(e) => log::warn!("Ultrastar DJ's settings could not be taken over: {e}"),
         }
     }
+    is_first_start
 }
 
 /// Waits for whoever has it; a panic elsewhere must not end the party.
@@ -319,6 +319,7 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         LibraryEvent::Changed | LibraryEvent::ChartsChanged(_) => {
             if let Some(desktop) = app.try_state::<Desktop>() {
                 desktop.reattach_marks();
+                desktop.books.ratings.library_changed(&desktop.library.songs());
                 desktop.refresh_party(app);
             }
             library_changed(app);
@@ -410,6 +411,7 @@ impl Drop for ScanGuard<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uk_store::documents::LibraryColumn;
 
     #[test]
     fn the_first_start_takes_over_ultrastar_djs_settings() {
@@ -430,7 +432,8 @@ mod tests {
         let mut document = AppDocument { language: Some("pl".into()), reduce_effects: true, ..AppDocument::first_start() };
         let mut settings = Settings::of(&document);
         assert!(settings.light_theme && settings.tooltips && settings.show_broken && settings.show_blacklisted);
-        assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len());
+        // Plays is kept apart from the others
+        assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len() + 1);
 
         settings.light_theme = false;
         settings.columns = vec![Column::Artist, Column::Tags, Column::Bpm];
@@ -438,7 +441,6 @@ mod tests {
         assert_eq!((document.language.as_deref(), document.reduce_effects), (Some("pl"), true));
         assert_eq!(document.visible_columns, Some(vec![LibraryColumn::Artist, LibraryColumn::Bpm]));
         assert!(document.show_tags_column && !document.light_theme);
-        // Tags comes back last; the table has its own order.
-        assert_eq!(Settings::of(&document).columns, [Column::Artist, Column::Bpm, Column::Tags]);
+        assert_eq!(Settings::of(&document).columns, [Column::Artist, Column::Tags, Column::Bpm]);
     }
 }

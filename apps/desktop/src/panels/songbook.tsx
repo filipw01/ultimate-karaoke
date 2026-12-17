@@ -1,7 +1,7 @@
 import { FullScreenCode, Songbook, TITLES } from "@uk/dj-panels";
-import { Show, createEffect } from "solid-js";
+import { Show } from "solid-js";
 import { page } from "../app-state";
-import { isSinging } from "../party/state";
+import { displays } from "../displays/state";
 import { closeCode, isCodeFullScreen, songbook, songbookHost } from "../sound/songbook";
 import { t } from "../texts";
 import { Panel } from "./panel";
@@ -14,11 +14,11 @@ export function SongbookPanel() {
   );
 }
 
-/** For guests who look at this window: the code over all of it. It is over when a song begins. */
+/** Without a display the guests look at this window: the code over all of it. */
 export function CodeOnWindow() {
-  createEffect(isSinging, (singing) => void (singing && closeCode()));
+  const isHere = () => isCodeFullScreen() && !displays()?.displays.some((display) => display.isOpen);
   return (
-    <Show when={isCodeFullScreen() && songbook()}>
+    <Show when={isHere() && songbook()}>
       {(view) => (
         <FullScreenCode page={page} qr={view().qr!} url={view().url ?? ""} pin={view().status.pinEnabled ? view().status.pin : null} close={closeCode} />
       )}

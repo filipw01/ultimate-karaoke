@@ -12,6 +12,7 @@ mod details;
 mod displays;
 mod editor_sound;
 mod engine;
+mod history;
 mod library_view;
 mod loading;
 mod log_file;
@@ -172,10 +173,18 @@ fn specta_builder() -> Builder<tauri::Wry> {
             displays::set_display_fullscreen,
             displays::assign_player,
             displays::back_to_dj,
+            displays::show_songbook_code,
             displays::watch_game,
             displays::stop_watching_game,
             displays::set_video_hole,
             displays::video_stats,
+            history::song_numbers,
+            history::sessions,
+            history::start_session,
+            history::end_session,
+            history::set_singer_name,
+            history::session_summary,
+            history::score_lines,
             check::check_report,
             check::check_picture,
             check::check_finish,
@@ -199,6 +208,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             youtube::YtDlpChanged,
             youtube::SongFailed,
             system::QuitAsked,
+            history::SongNumbers,
+            history::SessionsChanged,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
         .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())

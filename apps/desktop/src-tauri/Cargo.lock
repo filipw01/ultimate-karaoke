@@ -4990,6 +4990,7 @@ dependencies = [
  "uk-youtube",
  "ureq",
  "webkit2gtk",
+ "zbus",
 ]
 
 [[package]]

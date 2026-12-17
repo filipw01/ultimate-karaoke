@@ -16,6 +16,8 @@
 .failure .body {
   padding: 0 var(--space-4) var(--space-4);
   overflow: auto;
+  /* Paths */
+  overflow-wrap: anywhere;
 }
 
 .failure pre {

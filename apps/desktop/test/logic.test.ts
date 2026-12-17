@@ -16,6 +16,7 @@ test("placeholders are filled as .NET does", () => {
   assert.equal(fill("{1} sur {0}", [2, "x"]), "x sur 2");
   assert.equal(fill("{0:F1} {0:0.#} {1:0.#} {0:0}", [2.53, 2]), "2.5 2.5 2 3");
   assert.equal(fill("{{0}} {3} {", ["a"]), "{0} {3} {");
+  assert.equal(fill(String.raw`{0:m\:ss}, {1:d MMM yyyy}`, [83.4, new Date(2026, 11, 10).getTime()]), "1:23, 10 Dec 2026");
 });
 
 /** Every form the language files use: a new one there must be taught to `fill`. */
@@ -23,11 +24,10 @@ test("no placeholder of the language files is unknown", () => {
   const folder = new URL("../../../languages/", import.meta.url);
   const forms = new Set<string>();
   for (const file of readdirSync(folder)) {
-    for (const [, form] of readFileSync(new URL(file, folder), "utf8").matchAll(/\{\d+:([^}]+)\}/g)) forms.add(form!);
+    const texts = Object.values<string>(JSON.parse(readFileSync(new URL(file, folder), "utf8")));
+    for (const [, form] of texts.join("\n").matchAll(/\{\d+:([^}]+)\}/g)) forms.add(form!);
   }
-  // The clock of the songbook's parts, which are not built yet
-  const later = [String.raw`m\\:ss`];
-  const unknown = [...forms].filter((form) => !later.includes(form) && fill(`{0:${form}}`, [1234.56]) === "1234.56");
+  const unknown = [...forms].filter((form) => fill(`{0:${form}}`, [1234.56]) === "1234.56");
   assert.deepEqual(unknown, []);
 });
 

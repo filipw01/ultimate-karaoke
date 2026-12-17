@@ -56,10 +56,6 @@
   border-color: var(--primary);
 }
 
-.stage {
-  padding: var(--space-3);
-}
-
 .song-lines {
   min-width: 0;
 }
@@ -81,22 +77,6 @@
 
 .guest.before {
   color: var(--on-surface-variant);
-}
-
-.transport {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.transport .button {
-  padding: 6px 12px;
-}
-
-.stage input[type="range"] {
-  flex: 0 1 170px;
-  min-width: 0;
-  accent-color: var(--primary);
 }
 
 .players,

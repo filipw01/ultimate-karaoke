@@ -6,15 +6,16 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
-use uk_app::Event;
 use uk_app::playback::{PlaybackEvent, Problem};
 use uk_app::ports::Microphones as _;
+use uk_app::{Event, Sung};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 
 use crate::audio::{AudioChanged, LevelMeters};
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::displays;
+use crate::history::{sung, tell_sessions};
 use crate::player::{PreviewChanged, preview_card, tell_card};
 use crate::sound::{Sound, sound};
 use crate::youtube::tell_failure;
@@ -31,6 +32,7 @@ enum News {
     Song,
     Preview,
     Displays,
+    Sung(Box<Sung>),
     Stopped(Box<(String, Problem)>),
 }
 
@@ -74,6 +76,7 @@ pub fn show(app: &AppHandle, event: Event) {
             displays::stage_changed(app);
             tell(app, News::Stage);
         }
+        Event::Sung(sung) => tell(app, News::Sung(sung)),
         Event::Notice(notice) => send_notice(app, notice),
     }
 }
@@ -152,10 +155,14 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
     };
     match news {
         News::Audio => send(app, AudioChanged(sound.show.desk.view())),
-        News::Players => change(&|party| party.set_players(sound.show.desk.players())),
+        News::Players => {
+            change(&|party| party.set_players(sound.show.desk.players()));
+            tell_sessions(app, desktop, sound);
+        }
         News::Displays => change(&|party| party.set_displays(displays::placed(app))),
         News::Stage => {
             let now = sound.show.stage.view().state;
+            desktop.books.ratings.stage_changed(now);
             if state.replace(now) != Some(now) {
                 // Tells the card as well
                 change(&|party| party.stage_is(now));
@@ -164,6 +171,7 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
             }
         }
         News::Song => tell_card(app, desktop),
+        News::Sung(song) => sung(app, desktop, sound, *song),
         News::Preview => send(app, PreviewChanged(preview_card(app, sound))),
         News::Stopped(stopped) => {
             let (title, problem) = *stopped;

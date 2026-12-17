@@ -6,8 +6,9 @@ import { enqueue, failures, load, party } from "../party/state";
 import { type TextKey, number, t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
+import { loadPreview } from "../sound/player";
 import { pictureOf } from "./picture";
-import { changeMark, markOf, openDetails, sourceLabel } from "./state";
+import { changeMark, markOf, numbers, openDetails, sourceLabel } from "./state";
 
 const FILE_LABELS: Record<FileKind, TextKey> = {
   Audio: "details.field_audio",
@@ -40,6 +41,8 @@ export function Details(props: { song: SongRow }) {
   const failure = () => failures().get(props.song.id);
   /** What loading said already is not said twice. */
   const problems = () => details()?.problems.filter((problem) => !failure()?.reason.includes(problem)) ?? [];
+  const rating = () => numbers().ratings[props.song.id];
+  const stars = (average: number | null | undefined) => average && t("details.stars_of_5", average);
   const songFields = (): Field[] => {
     const more = details();
     const voices = more?.voice1 && more.voice2 ? t("details.duet_names", more.voice1, more.voice2) : t(song().isDuet ? "details.duet" : "details.solo");
@@ -51,6 +54,9 @@ export function Details(props: { song: SongRow }) {
       ["details.field_edition", song().edition],
       ["details.field_creator", song().creator],
       ["details.field_tags", song().tags],
+      ["details.field_ratings", rating()?.count],
+      ["details.field_liked", stars(rating()?.liked)],
+      ["details.field_accuracy", stars(rating()?.accuracy)],
       ["BPM", song().bpm || undefined],
       ["details.field_comment", more?.comment],
       ["details.field_usdb_id", more?.usdbId],
@@ -220,7 +226,15 @@ export function Details(props: { song: SongRow }) {
             {t("details.open_youtube")}
           </button>
         </Show>
-        <button type="button" class="button" disabled title={tip(t("app.not_yet"))}>
+        <button
+          type="button"
+          class="button"
+          data-do="preview"
+          onClick={() => {
+            openDetails(undefined);
+            void loadPreview(props.song.id);
+          }}
+        >
           <Icon name="play" class="md" />
           {t("details.preview")}
         </button>

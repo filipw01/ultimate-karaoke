@@ -19,6 +19,7 @@ use uk_store::documents::{Document, PlayersDocument};
 use crate::check::Check;
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
+use crate::displays;
 use crate::loading::{Failure, FailuresChanged, resolve};
 use crate::party::{LoadFrom, Party, PartyChanged, Who};
 use crate::player::tell_card;
@@ -28,19 +29,23 @@ use crate::youtube::tell_failure;
 impl Desktop {
     /// Changes the party, saves what is kept over a restart, and tells the page and the engine.
     pub fn change_party<T>(&self, app: &AppHandle, change: impl FnOnce(&mut Party) -> Answer<T>) -> Answer<T> {
-        let (answer, news) = {
+        let (answer, news, is_other) = {
             let mut party = lock(&self.party);
             let kept = party.to_save();
             let answer = change(&mut party)?;
             let news = self.look_at(&mut party);
             // After the look: it drops the names of guests whose song is gone
             let now = party.to_save();
-            if now != kept {
+            let is_other = now != kept;
+            if is_other {
                 now.save(&self.store).map_err(|e| e.to_string())?;
             }
-            (answer, news)
+            (answer, news, is_other)
         };
         send(app, news);
+        if is_other {
+            displays::party_acted(app);
+        }
         self.tell_the_stage(app);
         self.leave_the_machine_to_the_singers(app);
         Ok(answer)

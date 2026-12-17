@@ -3,7 +3,7 @@
 
 import { createSignal, flush } from "solid-js";
 import { attempt, say, settings } from "../app-state";
-import { type LibraryQuery, type Mark, type QueryResult, type SongRow, type SongSource, commands, events } from "../bindings";
+import { type LibraryQuery, type Mark, type QueryResult, type SongNumbers_Serialize as SongNumbers, type SongRow, type SongSource, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
 import { NO_FILTERS } from "./filters";
 
@@ -11,6 +11,8 @@ const [rows, setRows] = createSignal<readonly SongRow[]>([]);
 const [result, setResult] = createSignal<QueryResult | undefined>(undefined);
 const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, creator: null, sortBy: "Artist", descending: false });
 const [marks, setMarks] = createSignal<ReadonlyMap<string, Mark>>(new Map());
+/** How often each song was sung, and the guests' stars. */
+const [numbers, setNumbers] = createSignal<SongNumbers>({ plays: {}, ratings: {} });
 const [sources, setSources] = createSignal<readonly SongSource[]>([]);
 const [selectedId, setSelectedId] = createSignal<string | undefined>(undefined);
 /** More chosen songs than that one: the Creator works on several at once. */
@@ -20,7 +22,7 @@ const [pendingRows, setPendingRows] = createSignal<readonly SongRow[]>([]);
 const [detailsId, openDetails] = createSignal<string | undefined>(undefined);
 const [menu, setMenu] = createSignal<{ song: SongRow; x: number; y: number } | undefined>(undefined);
 const [scanning, setScanning] = createSignal<{ songs: number; files: number } | undefined>(undefined);
-export { detailsId, marks, menu, openDetails, pendingRows, query, result, rows, scanning, selectedId, setMenu, setPendingRows, sources };
+export { detailsId, marks, menu, numbers, openDetails, pendingRows, query, result, rows, scanning, selectedId, setMenu, setPendingRows, sources };
 
 let revision = -1;
 
@@ -108,11 +110,23 @@ async function loadMarks() {
   setMarks(new Map((await commands.marks()).map((mark) => [mark.songId, mark])));
 }
 
+async function loadNumbers() {
+  setNumbers((await commands.songNumbers()) as SongNumbers);
+}
+
+/** Songs can be in another order now. */
+function numbersChanged(next: SongNumbers) {
+  setNumbers(next);
+  if (["Plays", "Ratings", "Liked", "Accuracy"].includes(query().sortBy)) void ask();
+}
+
 export async function startLibrary() {
-  await events.libraryChanged.listen(() => void attempt(Promise.all([loadMarks(), loadSources(), ask()])));
+  // A song that moved takes its numbers along
+  await events.libraryChanged.listen(() => void attempt(Promise.all([loadMarks(), loadSources(), loadNumbers(), ask()])));
+  await events.songNumbers.listen(({ payload }) => numbersChanged(payload as SongNumbers));
   await events.notice.listen(({ payload }) => say(payload.kind, payload.title, payload.detail));
   await events.scanning.listen(({ payload }) => setScanning(payload.done ? undefined : payload));
-  await attempt(Promise.all([loadMarks(), loadSources(), ask()]));
+  await attempt(Promise.all([loadMarks(), loadSources(), loadNumbers(), ask()]));
 }
 
 const NO_MARK = { favourite: false, broken: false, blacklisted: false, note: "" };

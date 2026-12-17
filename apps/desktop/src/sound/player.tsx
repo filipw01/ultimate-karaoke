@@ -1,6 +1,6 @@
 /** The Game Player card and the preview player, with what the app knows about their songs. */
 import { type GamePlayerHost, type GamePlayerView, type PreviewHost, type PreviewView, GamePlayer, PreviewPlayer } from "@uk/dj-panels";
-import { Show, createMemo, createSignal, flush } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, flush } from "solid-js";
 import { attempt, hostOf, page, setPanel } from "../app-state";
 import { type PlayerCard_Serialize as PlayerCard, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
 import { gameVideoBox, previewVideoBox } from "../displays/holes";
@@ -18,7 +18,7 @@ const [heard, setHeard] = createSignal<PreviewCard | undefined>(undefined);
 /** The card is on the window. */
 const [isOpen, setOpen] = createSignal(true);
 const [place, setPlace] = createSignal<{ x: number; y: number } | null>(null);
-export { card, isOpen as isPlayerOpen };
+export { card, heard, isOpen as isPlayerOpen };
 
 function show(next: PlayerCard) {
   if (next.revision < (card()?.revision ?? -1)) return;
@@ -102,7 +102,8 @@ export function turnVolume(of: "Game" | "Preview", up: boolean) {
   void attempt(commands.setVolume(of, Math.min(1, Math.max(0, Math.round(gain * 20 + (up ? 1 : -1)) / 20))));
 }
 
-function stageView(card: PlayerCard): GamePlayerView {
+/** The card's view, and the one of the bar over the game. */
+export function stageView(card: PlayerCard): GamePlayerView {
   const { song = null, guest = null, loading = null } = party().stage;
   const marked = song && markOf(song.id);
   const { duet, singers, ...rest } = card;
@@ -122,6 +123,8 @@ function stageView(card: PlayerCard): GamePlayerView {
 
 /** Once over the whole window. */
 export function PlayerOnWindow() {
+  // Whoever loads a song wants to see the card, also from a phone
+  createEffect(() => party().stage.loading?.title, (loading) => void (loading && !isOpen() && togglePlayer(true)));
   const view = createMemo(() => card() && stageView(card()!));
   return (
     <Show when={isOpen() && audio() && view()}>

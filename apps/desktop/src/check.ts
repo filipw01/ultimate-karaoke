@@ -22,6 +22,8 @@ export async function runCheck(part: string) {
   try {
     if (part === "library") await steps(report);
     else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
+    else if (part === "displays") await (await import("./displays/check")).displaysSteps(report);
+    else if (part === "song") await (await import("./displays/check-song")).songSteps(report);
     else await (await import("./check-creator")).creatorSteps(report, part);
   } catch (error) {
     problems.push(`stopped: ${error}`);

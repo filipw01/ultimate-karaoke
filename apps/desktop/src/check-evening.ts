@@ -10,7 +10,7 @@ import { all, click, expect, fill, one, picture, press, problems, round, scroll,
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
-import { card } from "./sound/player";
+import { card, heard } from "./sound/player";
 import { activePlayers, failures, isSinging, party, usdb } from "./party/state";
 import { language } from "./texts";
 
@@ -204,6 +204,9 @@ async function guests() {
 }
 
 async function onStage() {
+  // The check's only screen is also the DJ's: the game would fill this window
+  await commands.setSingleScreenMode("Off");
+  expect("at first the card is closed", !one(".ukd-player"));
   const first = queue()[0]!;
   click('[data-do="load-next"]');
   await until("the next song is on stage", () => stage().song?.id === first.song.id && stage().state === "Loaded");
@@ -246,6 +249,10 @@ async function onStage() {
   press("l");
   await until("a song without audio fails", () => failures().has(selectedId()!), 15_000);
   expect("the mark is in the table", !!one(".song-row.selected .main-cell .bad"));
+  await until("it is told why", () => !!one("dialog.failure")?.textContent.includes("song.wav"));
+  await picture("8-failure");
+  close();
+  await until("the failure is closed", () => !one("dialog"));
   press("i");
   await until("the details say why", () => !!one("dialog .body p.bad")?.textContent.startsWith("Could not be loaded on"));
   await picture("8-failed");
@@ -261,6 +268,28 @@ async function onStage() {
   await picture("8-blacklisted");
   click('[data-do="load-anyway"]');
   await until("and loads with a yes", () => stage().song?.id === song);
+
+  // The DJ listens to a song before the guests do
+  await find("Party song 34");
+  press("Enter");
+  await until("it plays in the DJ's headphones", () => !!one(".right-panel")?.textContent.includes("Party song 34") && heard()!.isPlaying, 15_000);
+  await picture("8-preview");
+  press(" ");
+  await until("Space pauses it", () => !heard()!.isPlaying);
+  await commands.closePreview();
+  await panels();
+}
+
+/** One picture of each panel that has sound, displays or guests to set. */
+async function panels() {
+  for (const [key, name] of [["3", "output"], ["4", "input"], ["5", "displays"], ["6", "songbook"]] as const) {
+    press(key);
+    flush();
+    await until(`the panel ${name} is there`, () => (one(".popover")?.textContent.length ?? 0) > 40);
+    await picture(`8-panel-${name}`);
+    press("Escape");
+    await until(`the panel ${name} closes`, () => !one(".popover"));
+  }
 }
 
 async function usdbSongs(report: Record<string, unknown>) {
@@ -314,16 +343,20 @@ async function usdbSongs(report: Record<string, unknown>) {
   await picture("10-usdb-details");
   click('dialog [data-do="enqueue"]');
   await until("it is queued", () => queue().at(-1)!.song.id === song);
-  click('dialog [data-do="load"]');
-  await until("it is loaded, and the details are closed", () => stage().song?.id === song && !one("dialog"));
+  close();
+  await until("the details are closed", () => !one("dialog"));
 
   // #100: no link to a video. #101: deleted there
   await find(songNumber(100));
   press("l");
-  await until("a song without video fails", () => failures().has(selectedId()!));
+  await until("a song without video fails", () => failures().has(selectedId()!) && !!one("dialog.failure"));
+  close();
+  await until("the failure is closed", () => !one("dialog"));
   await find(songNumber(101));
   press("l");
-  await until("a deleted song is told", () => !!one(".toasts")?.textContent.includes("no song text for #101"));
+  await until("a deleted song is told", () => !!one("dialog.failure")?.textContent.includes("no song text for #101"));
+  close();
+  await until("the failure is closed", () => !one("dialog"));
 
   // The texts of all favourites
   for (const number of [8, 9]) await changeMark(`usdb::${number}`, { favourite: true });

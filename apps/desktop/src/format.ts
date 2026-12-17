@@ -1,5 +1,8 @@
 /** Placeholders of the language files, as .NET writes them: `{0}`, `{0:N0}` (28,804), `{1:F1}`, `{0:0.#}`, `{0:d MMM, HH:mm}`. */
 
+// Not from the package's index, which brings its components along: the tests run without them
+import { formatTime } from "../../../packages/dj-panels/src/format.ts";
+
 export type TextArg = string | number;
 
 export function fill(template: string, args: readonly TextArg[], locale = "en"): string {
@@ -14,17 +17,13 @@ export function fill(template: string, args: readonly TextArg[], locale = "en"):
 }
 
 function formatNumber(value: number, format: string, locale: string): string {
+  const time = formatTime(value, format, locale);
+  if (time !== null) return time;
   const fixed = (min: number, max: number, useGrouping: boolean) =>
     value.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping, numberingSystem: "latn" });
   const digits = Number(format.slice(1) || 2);
   if (/^n\d*$/i.test(format)) return fixed(digits, digits, true);
   if (/^f\d*$/i.test(format)) return fixed(digits, digits, false);
-  // The only dates: when a song could not be loaded, in ms since 1970
-  if (format.endsWith("HH:mm")) {
-    const at = new Date(value);
-    const clock = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-    return format === "HH:mm" ? clock : `${at.getDate()} ${at.toLocaleString(locale, { month: "short" })}, ${clock}`;
-  }
   const pattern = /^0(?:\.(0*)(#*))?$/.exec(format);
   if (pattern) {
     const always = pattern[1]?.length ?? 0;

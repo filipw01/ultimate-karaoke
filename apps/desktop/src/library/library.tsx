@@ -1,5 +1,7 @@
 import { Match, Show, Switch, createSignal } from "solid-js";
-import { setShortcutsOpen, tip } from "../app-state";
+import { SessionPill } from "@uk/dj-panels";
+import { page, setPanel, setShortcutsOpen, tip } from "../app-state";
+import { sessions } from "../party/sessions";
 import { addFolder } from "../panels/sources";
 import { TextsProgress } from "../panels/usdb";
 import { number, t } from "../texts";
@@ -148,6 +150,7 @@ export function Library() {
         </span>
         <Show when={scanning()}>{(scan) => <span class="muted">{t("sources.scanning", scan().songs, scan().files)}</span>}</Show>
         <TextsProgress />
+        <Show when={sessions()?.open}>{(open) => <SessionPill page={page} session={open()} openPanel={() => setPanel("Sessions")} />}</Show>
         <button type="button" class="button plain" onClick={() => setShortcutsOpen(true)}>
           <Icon name="keyboard" class="md" />
           {t("shortcuts.button")}

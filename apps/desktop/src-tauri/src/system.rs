@@ -13,6 +13,7 @@ use uk_store::settings_backup;
 
 use crate::commands::{Answer, away, open};
 use crate::desktop::Desktop;
+use crate::history;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct Backup {
@@ -56,12 +57,13 @@ pub async fn restore(app: AppHandle, title: String) -> Answer<bool> {
     .await?
 }
 
-/// Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its USDB login stays there.
+/// Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its scores join these. Its USDB login stays there.
 #[tauri::command]
 pub async fn take_over_ultrastar_dj(app: AppHandle) -> Answer<()> {
     away(app, |_, desktop| {
         let dj = desktop.ultrastar_dj.as_ref().ok_or("Ultrastar DJ has no settings here")?;
-        stage_settings_of(dj, &desktop.paths.settings, &desktop.paths.cache)
+        stage_settings_of(dj, &desktop.paths.settings, &desktop.paths.cache)?;
+        history::take_over(desktop, dj)
     })
     .await?
 }

@@ -14,11 +14,7 @@ export function onLevels(listener: Listener): () => void {
   listeners.add(listener);
   if (listeners.size === 1) {
     const channel = new Channel<Levels_Serialize>();
-    channel.onmessage = (heard) => {
-      // Who sings unheard is not told yet
-      const levels: Levels = { ...heard, mics: heard.mics.map((mic) => ({ quiet: "None", ...mic })) };
-      listeners.forEach((listener) => listener(levels));
-    };
+    channel.onmessage = (levels) => listeners.forEach((listener) => listener(levels));
     void attempt(commands.listenToLevels(channel));
   }
   return () => {

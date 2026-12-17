@@ -2,16 +2,15 @@
 import type { SongbookHost } from "@uk/dj-panels";
 import { createSignal, flush } from "solid-js";
 import { attempt, hostOf } from "../app-state";
-import { isSinging } from "../party/state";
+import { displays } from "../displays/state";
 import { type SongbookChanged_Serialize as SongbookChanged, type SongbookSwitch, commands, events } from "../bindings";
 
 const [songbook, setSongbook] = createSignal<SongbookChanged | undefined>(undefined);
-const [wantsCode, setWantsCode] = createSignal(false);
 export { songbook };
 
-/** The code fills the DJ's window. It is over when a song begins, and nobody can open the songbook any more without one. */
-export const isCodeFullScreen = () => wantsCode() && !!songbook()?.qr && !isSinging();
-export const closeCode = () => void setWantsCode(false);
+/** The code fills the displays. The core closes it: at the countdown, with the songbook and with the last display. */
+export const isCodeFullScreen = () => !!displays()?.isCodeFullScreen && !!songbook()?.qr;
+export const closeCode = () => void attempt(commands.showSongbookCode(false));
 
 /** Guests can open it now: the sidebar's button is green. */
 export const isSongbookOpen = () => !!songbook()?.qr;
@@ -35,7 +34,6 @@ export const songbookHost = hostOf<SongbookHost>({
   regeneratePin: commands.newSongbookPin,
   setRequestsOpen: turn("Requests"),
   setAutoStart: turn("AutoStart"),
-  // On the displays once uk-app has the switch for them; until then on this window
-  setCodeFullScreen: async (on) => void setWantsCode(on),
+  setCodeFullScreen: commands.showSongbookCode,
   setPort: commands.setSongbookPort,
 });

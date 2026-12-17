@@ -1,11 +1,12 @@
 import { For, Show, onSettled } from "solid-js";
-import { attempt, mode, tip } from "../app-state";
+import { attempt, mode } from "../app-state";
 import { type SongRow, commands } from "../bindings";
 import { canRegenerate } from "../creator/add";
 import { edit, jobOfSong, openAdd, remove, setFixing } from "../creator/state";
 import { t } from "../texts";
 import { activePlayers, enqueue, load, playerName } from "../party/state";
 import { PlayerMark } from "../party/who";
+import { loadPreview } from "../sound/player";
 import { listKeys } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
 import { changeMark, markOf, openDetails, setMenu } from "./state";
@@ -37,7 +38,6 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
       type="button"
       role="menuitem"
       disabled={!act}
-      title={act ? undefined : tip(t("app.not_yet"))}
       onClick={() => {
         close();
         act?.();
@@ -57,7 +57,7 @@ export function SongMenu(props: { song: SongRow; x: number; y: number }) {
         when={mode() === "creator"}
         fallback={
           <>
-            {item("play", () => t("library.preview"), t("keys.enter"))}
+            {item("play", () => t("library.preview"), t("keys.enter"), () => void loadPreview(song()))}
             {item("queue", () => t("library.add_queue"), "Q", () => void enqueue(song()))}
             <Show when={activePlayers().length > 1}>
               <div class="for-one" role="group" aria-label={t("party.who_sings")}>

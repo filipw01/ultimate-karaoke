@@ -68,7 +68,7 @@ export const commands = {
 	backUp: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<Backup | null>("back_up", { title }, options),
 	/** Asks for a backup; it takes the place of the settings at the next start. False: the DJ chose none. */
 	restore: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("restore", { title }, options),
-	/** Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its USDB login stays there. */
+	/** Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its scores join these. Its USDB login stays there. */
 	takeOverUltrastarDj: (options?: InvokeOptions) => __TAURI_INVOKE<null>("take_over_ultrastar_dj", undefined, options),
 	openDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_data_folder", undefined, options),
 	/** With today's log chosen, if there is one. */
@@ -192,6 +192,11 @@ export const commands = {
 	/** Single-screen mode: enough of the scores. */
 	backToDj: (options?: InvokeOptions) => __TAURI_INVOKE<void>("back_to_dj", undefined, options),
 	/**
+	 * The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins, with the
+	 * songbook, and with the last display.
+	 */
+	showSongbookCode: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("show_songbook_code", { on }, options),
+	/**
 	 * A page that shows the game is ready, also after a reload: from now on it gets everything. In the DJ's window that is
 	 * Display 1.
 	 */
@@ -204,6 +209,18 @@ export const commands = {
 	 */
 	setVideoHole: (source: VideoOf, hole: Hole | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_video_hole", { source, hole }, options),
 	videoStats: (options?: InvokeOptions) => __TAURI_INVOKE<VideoStats[]>("video_stats", undefined, options),
+	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
+	/** None: the app runs without sound, so nobody sings. */
+	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
+	/** `name` as typed. Blank: the day it started is shown. */
+	startSession: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_session", { name }, options),
+	/** The one that ended. None: none was open any more. */
+	endSession: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("end_session", undefined, options),
+	/** Blank: "Player 1" again. */
+	setSingerName: (playerId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_singer_name", { playerId, name }, options),
+	sessionSummary: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<SessionSummaryView_Serialize>("session_summary", { sessionId }, options),
+	/** None: all songs ever sung. */
+	scoreLines: (sessionId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ScoreLinesView>("score_lines", { sessionId }, options),
 	checkReport: (name: string, json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_report", { name, json }, options),
 	/** A picture of the page as it is now. Answers when the file is written. */
 	checkPicture: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_picture", { name }, options),
@@ -229,7 +246,9 @@ export const events = {
 	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
 	quitAsked: makeEvent<QuitAsked, QuitAsked>("quit-asked"),
 	scanning: makeEvent<Scanning, Scanning>("scanning"),
+	sessionsChanged: makeEvent<SessionsChanged_Serialize, SessionsChanged_Deserialize>("sessions-changed"),
 	songFailed: makeEvent<SongFailed_Serialize, SongFailed_Deserialize>("song-failed"),
+	songNumbers: makeEvent<SongNumbers_Serialize, SongNumbers_Deserialize>("song-numbers"),
 	songbookChanged: makeEvent<SongbookChanged_Serialize, SongbookChanged_Deserialize>("songbook-changed"),
 	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
 	ytDlpChanged: makeEvent<YtDlpChanged_Serialize, YtDlpChanged_Deserialize>("yt-dlp-changed"),
@@ -408,6 +427,14 @@ export type Backup = {
 	file: string,
 };
 
+export type BestScore = {
+	displayName: string,
+	share: number,
+	score: number,
+	artist: string,
+	title: string,
+};
+
 export type CalibrationView = {
 	playerId: number,
 	running: boolean,
@@ -415,6 +442,12 @@ export type CalibrationView = {
 	text: string,
 	/**  What was measured so far, one per tone that was heard. */
 	trialsMs: number[],
+};
+
+export type ChartSong = {
+	artist: string,
+	title: string,
+	startedAtUtc: string,
 };
 
 /**  A filter entry and how many songs it would show with everything else that is set. */
@@ -431,7 +464,7 @@ export type ChosenOutput = {
 };
 
 /**  A column of the song table, and what the songs can be sorted by. */
-export type Column = "Title" | "Artist" | "Year" | "Language" | "Genre" | "Tags" | "Edition" | "Creator" | "Bpm" | "Rating" | "Source" | "Media";
+export type Column = "Title" | "Artist" | "Year" | "Language" | "Genre" | "Tags" | "Edition" | "Creator" | "Bpm" | "Rating" | "Source" | "Media" | "Plays" | "Ratings" | "Liked" | "Accuracy";
 
 /**  Kept for the next time, in `creator.json`. */
 export type CreatorDocument = CreatorDocument_Serialize | CreatorDocument_Deserialize;
@@ -505,6 +538,8 @@ export type DisplaysView_Deserialize = {
 	isSingleScreen: boolean,
 	/**  The game fills this window now. */
 	hasGameLayer: boolean,
+	/**  The songbook's code fills every open display, or the DJ's window when there is none. */
+	isCodeFullScreen: boolean,
 	displays: DisplayView_Deserialize[],
 };
 
@@ -518,6 +553,8 @@ export type DisplaysView_Serialize = {
 	isSingleScreen: boolean,
 	/**  The game fills this window now. */
 	hasGameLayer: boolean,
+	/**  The songbook's code fills every open display, or the DJ's window when there is none. */
+	isCodeFullScreen: boolean,
 	displays: DisplayView_Serialize[],
 };
 
@@ -532,6 +569,7 @@ export type DjMicView_Deserialize = {
 	micOptions: MicOption_Deserialize[],
 	inputGainDb: number,
 	gateDb: number,
+	/**  As a player's `mix_gain`. */
 	volume: number,
 	on: boolean,
 	/**  Opening it, which can take seconds. */
@@ -545,6 +583,7 @@ export type DjMicView_Serialize = {
 	micOptions: MicOption_Serialize[],
 	inputGainDb: number,
 	gateDb: number,
+	/**  As a player's `mix_gain`. */
 	volume: number,
 	on: boolean,
 	/**  Opening it, which can take seconds. */
@@ -675,6 +714,26 @@ export type Guest = {
 	fromBefore: boolean,
 };
 
+export type GuestRating = GuestRating_Serialize | GuestRating_Deserialize;
+
+export type GuestRating_Deserialize = {
+	/**  Phones that rated it. */
+	count: number,
+	/**  1 to 5 stars: how they liked the song. */
+	liked?: number | null,
+	/**  1 to 5 stars: how well its notes and lyrics fit. */
+	accuracy?: number | null,
+};
+
+export type GuestRating_Serialize = {
+	/**  Phones that rated it. */
+	count: number,
+	/**  1 to 5 stars: how they liked the song. */
+	liked: number | null,
+	/**  1 to 5 stars: how well its notes and lyrics fit. */
+	accuracy: number | null,
+};
+
 export type GuestRequest = GuestRequest_Serialize | GuestRequest_Deserialize;
 
 export type GuestRequest_Deserialize = {
@@ -796,6 +855,8 @@ export type Meter_Deserialize = {
 	/**  `None`: no note. */
 	midiNote?: number | null,
 	frequencyHz?: number | null,
+	/**  Scored, but almost silent in the room: which knob helps. Never for the DJ's. */
+	quiet: QuietMicHint,
 };
 
 /**  An open microphone now. */
@@ -809,6 +870,8 @@ export type Meter_Serialize = {
 	/**  `None`: no note. */
 	midiNote: number | null,
 	frequencyHz: number | null,
+	/**  Scored, but almost silent in the room: which knob helps. Never for the DJ's. */
+	quiet: QuietMicHint,
 };
 
 export type Mic = {
@@ -823,6 +886,8 @@ export type MicOption_Deserialize = {
 	label: string,
 	/**  The player who has it: it cannot be chosen. */
 	usedBy?: string | null,
+	/**  As the player's `mic_note`. */
+	note?: string | null,
 };
 
 export type MicOption_Serialize = {
@@ -830,6 +895,8 @@ export type MicOption_Serialize = {
 	label: string,
 	/**  The player who has it: it cannot be chosen. */
 	usedBy: string | null,
+	/**  As the player's `mic_note`. */
+	note: string | null,
 };
 
 export type Microphone = {
@@ -984,6 +1051,15 @@ export type PartySong_Serialize = {
 	isDuet: boolean,
 	/**  Why it cannot be loaded now. */
 	unavailable: string | null,
+};
+
+export type PersonLineView = {
+	personKey: string,
+	displayName: string,
+	points: ScorePointView[],
+	average: number,
+	best: number,
+	latest: number,
 };
 
 export type PlanClick = {
@@ -1141,10 +1217,13 @@ export type PlayerView_Deserialize = {
 	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
 	difficulty: PlayerDifficulty,
 	mic?: Mic | null,
+	/**  Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say. */
+	micNote?: string | null,
 	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
 	micOptions: MicOption_Deserialize[],
 	inputGainDb: number,
 	gateDb: number,
+	/**  MIX as a factor: 1 is 100 %, up to about 31.6 (`uk_core::players::mix_scale`). */
 	mixGain: number,
 	mixMuted: boolean,
 	/**  On the game's output. */
@@ -1164,10 +1243,13 @@ export type PlayerView_Serialize = {
 	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
 	difficulty: PlayerDifficulty,
 	mic: Mic | null,
+	/**  Why their microphone is not simply there: shared with other programs, or in use by one. `None`: nothing to say. */
+	micNote: string | null,
 	/**  This player's list: what others use says by whom. A chosen one that is unplugged is in it. "No microphone" is not. */
 	micOptions: MicOption_Serialize[],
 	inputGainDb: number,
 	gateDb: number,
+	/**  MIX as a factor: 1 is 100 %, up to about 31.6 (`uk_core::players::mix_scale`). */
 	mixGain: number,
 	mixMuted: boolean,
 	/**  On the game's output. */
@@ -1263,6 +1345,11 @@ export type QueueEntry_Serialize = {
 	singers: Singer[],
 };
 
+/**  `uk-core`'s for the page. */
+export type QuietMicHint = "None" | "RaiseMix" | 
+/**  MIX alone cannot make up for it. */
+"RaiseGain";
+
 /**  Somebody closed the window while the page has work to save: it saves, then calls `quit`. */
 export type QuitAsked = null;
 
@@ -1273,6 +1360,86 @@ export type Scanning = {
 	songs: number,
 	files: number,
 	done: boolean,
+};
+
+/**  [`ScoreLines`], with what its methods say. */
+export type ScoreLinesView = {
+	songs: ChartSong[],
+	people: PersonLineView[],
+	/**  The song index where each evening starts. */
+	evenings: number[],
+};
+
+export type ScorePointView = {
+	songIndex: number,
+	share: number,
+};
+
+/**  [`SessionSummary`], with the [`ScoreLines`] of the same songs. */
+export type SessionSummaryView = SessionSummaryView_Serialize | SessionSummaryView_Deserialize;
+
+/**  [`SessionSummary`], with the [`ScoreLines`] of the same songs. */
+export type SessionSummaryView_Deserialize = {
+	songs: SungSong_Deserialize[],
+	best?: BestScore | null,
+	singers: SingerStatsView_Deserialize[],
+	scores: ScoreLinesView,
+};
+
+/**  [`SessionSummary`], with the [`ScoreLines`] of the same songs. */
+export type SessionSummaryView_Serialize = {
+	songs: SungSong_Serialize[],
+	best: BestScore | null,
+	singers: SingerStatsView_Serialize[],
+	scores: ScoreLinesView,
+};
+
+export type SessionView = SessionView_Serialize | SessionView_Deserialize;
+
+export type SessionView_Deserialize = {
+	id: number,
+	/**  `None`: the day it started is shown. */
+	name?: string | null,
+	startedAtUtc: string,
+	/**  `None` while it is open. */
+	endedAtUtc?: string | null,
+	songs: number,
+};
+
+export type SessionView_Serialize = {
+	id: number,
+	/**  `None`: the day it started is shown. */
+	name: string | null,
+	startedAtUtc: string,
+	/**  `None` while it is open. */
+	endedAtUtc: string | null,
+	songs: number,
+};
+
+export type SessionsChanged = SessionsChanged_Serialize | SessionsChanged_Deserialize;
+
+export type SessionsChanged_Deserialize = SessionsView_Deserialize;
+
+export type SessionsChanged_Serialize = SessionsView_Serialize;
+
+export type SessionsView = SessionsView_Serialize | SessionsView_Deserialize;
+
+export type SessionsView_Deserialize = {
+	open?: SessionView_Deserialize | null,
+	/**  Ended ones, the latest first. */
+	past: SessionView_Deserialize[],
+	/**  Something was sung, in a session or not. */
+	hasScores: boolean,
+	singers: SingerSlot_Deserialize[],
+};
+
+export type SessionsView_Serialize = {
+	open: SessionView_Serialize | null,
+	/**  Ended ones, the latest first. */
+	past: SessionView_Serialize[],
+	/**  Something was sung, in a session or not. */
+	hasScores: boolean,
+	singers: SingerSlot_Serialize[],
 };
 
 /**  The settings the interface knows so far. The document has more; they stay as they are. */
@@ -1295,6 +1462,41 @@ export type Singer = {
 	playerId: number,
 	/**  0, 1, or −1 for both. */
 	voice: number,
+};
+
+/**  A player with a microphone: somebody could sing there. */
+export type SingerSlot = SingerSlot_Serialize | SingerSlot_Deserialize;
+
+/**  A player with a microphone: somebody could sing there. */
+export type SingerSlot_Deserialize = {
+	playerId: number,
+	color: string,
+	name?: string | null,
+};
+
+/**  A player with a microphone: somebody could sing there. */
+export type SingerSlot_Serialize = {
+	playerId: number,
+	color: string,
+	name: string | null,
+};
+
+export type SingerStatsView = SingerStatsView_Serialize | SingerStatsView_Deserialize;
+
+export type SingerStatsView_Deserialize = {
+	personKey: string,
+	displayName: string,
+	songs: number,
+	average?: number | null,
+	best?: number | null,
+};
+
+export type SingerStatsView_Serialize = {
+	personKey: string,
+	displayName: string,
+	songs: number,
+	average: number | null,
+	best: number | null,
 };
 
 /**  `uk-core`'s, for the page. */
@@ -1374,6 +1576,21 @@ export type SongFile = {
 	kind: FileKind,
 	name: string,
 	exists: boolean,
+};
+
+/**  How often each song was sung, and the guests' stars. Songs without any are left out. */
+export type SongNumbers = SongNumbers_Serialize | SongNumbers_Deserialize;
+
+/**  How often each song was sung, and the guests' stars. Songs without any are left out. */
+export type SongNumbers_Deserialize = {
+	plays: { [key in string]: number },
+	ratings: { [key in string]: GuestRating_Deserialize },
+};
+
+/**  How often each song was sung, and the guests' stars. Songs without any are left out. */
+export type SongNumbers_Serialize = {
+	plays: { [key in string]: number },
+	ratings: { [key in string]: GuestRating_Serialize },
 };
 
 export type SongRange = {
@@ -1568,6 +1785,49 @@ export type StageView_Serialize = {
 	who: Who_Serialize,
 	singers: Singer[],
 	canLoad: boolean,
+};
+
+/**  One of the singers who were heard. */
+export type SungScore = SungScore_Serialize | SungScore_Deserialize;
+
+/**  One of the singers who were heard. */
+export type SungScore_Deserialize = {
+	displayName: string,
+	share?: number | null,
+	/**  The session's best result is this one. */
+	isBest: boolean,
+};
+
+/**  One of the singers who were heard. */
+export type SungScore_Serialize = {
+	displayName: string,
+	share: number | null,
+	/**  The session's best result is this one. */
+	isBest: boolean,
+};
+
+export type SungSong = SungSong_Serialize | SungSong_Deserialize;
+
+export type SungSong_Deserialize = {
+	artist: string,
+	title: string,
+	startedAtUtc: string,
+	sungSec: number,
+	finished: boolean,
+	speed: number,
+	countsAsPlay: boolean,
+	singers: SungScore_Deserialize[],
+};
+
+export type SungSong_Serialize = {
+	artist: string,
+	title: string,
+	startedAtUtc: string,
+	sungSec: number,
+	finished: boolean,
+	speed: number,
+	countsAsPlay: boolean,
+	singers: SungScore_Serialize[],
 };
 
 /**  Every text in one language; a text without translation is there in English. */

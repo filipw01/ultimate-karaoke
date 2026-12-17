@@ -8,7 +8,7 @@ import { loadPreview } from "../sound/player";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
-import { changeQuery, isAvailable, isSelected, marks, query, rowCount, select, selectMore, selectedId, selectedRow, setMenu, songAt, sourceLabel } from "./state";
+import { changeQuery, isAvailable, isSelected, marks, numbers, query, rowCount, select, selectMore, selectedId, selectedRow, setMenu, songAt, sourceLabel } from "./state";
 import { ROW_HEIGHT, firstRow, rowOfSlot, scrollToShow, slotCount } from "./window";
 
 const HEAD_HEIGHT = 36;
@@ -27,6 +27,17 @@ export const COLUMN_LABELS: Record<ShownColumn, TextKey> = {
   Rating: "column.rating",
   Source: "column.source",
   Media: "library.media",
+  Plays: "column.plays",
+  Ratings: "column.ratings",
+  Liked: "column.liked",
+  Accuracy: "column.accuracy",
+};
+
+const COLUMN_TIPS: Partial<Record<ShownColumn, TextKey>> = {
+  Plays: "library.plays_tip",
+  Ratings: "library.ratings_tip",
+  Liked: "library.liked_tip",
+  Accuracy: "library.accuracy_tip",
 };
 
 /** The song table. A fixed set of row elements shows the rows of the window: nothing is created while scrolling. */
@@ -72,7 +83,7 @@ export function SongTable() {
           <For each={columns()}>
             {(column) => (
               <Show when={COLUMNS[column].sorts} fallback={<span class="label ellipsis">{t(COLUMN_LABELS[column])}</span>}>
-                <button type="button" class="label ellipsis" onClick={() => column !== "Status" && void changeQuery(sortedBy(query(), column))}>
+                <button type="button" class="label ellipsis" title={tip(COLUMN_TIPS[column] && t(COLUMN_TIPS[column]))} onClick={() => column !== "Status" && void changeQuery(sortedBy(query(), column))}>
                   {t(COLUMN_LABELS[column])}
                   {query().sortBy === column ? (query().descending ? " ▼" : " ▲") : ""}
                 </button>
@@ -161,6 +172,14 @@ function Cell(props: { column: ShownColumn; song: SongRow | undefined }) {
           </Show>
         </span>
       );
+    case "Plays":
+      return <span class="cell muted">{props.song && numbers().plays[props.song.id]}</span>;
+    case "Ratings":
+      return <span class="cell muted">{props.song && numbers().ratings[props.song.id]?.count}</span>;
+    case "Liked":
+      return <span class="cell muted">{props.song && numbers().ratings[props.song.id]?.liked?.toFixed(1)}</span>;
+    case "Accuracy":
+      return <span class="cell muted">{props.song && numbers().ratings[props.song.id]?.accuracy?.toFixed(1)}</span>;
     case "Artist":
       return <span class="cell">{props.song?.artist}</span>;
     case "Year":
