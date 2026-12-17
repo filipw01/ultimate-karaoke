@@ -4818,6 +4818,7 @@ dependencies = [
  "log",
  "serde",
  "specta",
+ "sysinfo",
  "tempfile",
  "tokio",
  "tokio-util",
