@@ -376,7 +376,7 @@ fn library_changed(app: &AppHandle) {
     }
 }
 
-pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail }: uk_app::Notice) {
+pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail, .. }: uk_app::Notice) {
     let kind = match kind {
         uk_app::NoticeKind::Info => NoticeKind::Info,
         uk_app::NoticeKind::Warning => NoticeKind::Warning,
