@@ -78,4 +78,5 @@ compares them).
 - A fader sends only its newest value and waits for the answer before the next one.
 
 Measured in WebKitGTK, 1920 × 1080: five microphones with ten meters, 60 messages a second: 61 frames a second, 95 % within
-18 ms, the longest 19 ms. At rest nothing is drawn.
+18 ms, the longest 19 ms. At rest nothing is drawn. The Game Player card with a song and four singers: 61 frames a second, the
+longest 18 ms.
