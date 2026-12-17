@@ -175,3 +175,14 @@ test("an audio file's bytes", async () => {
   const bytes = await engine.downloadAudio(engine.getAudioUrl('ab12', 'vocals'));
   assert.equal(Buffer.from(bytes).toString(), 'RIFF');
 });
+
+test('what is downloaded: all of it, or for one song', async () => {
+  const { baseUrl, received } = await fakeEngine({ 'GET /api/setup/downloads': { downloads: [] } });
+  const engine = createEngineClient({ baseUrl, log: null });
+  assert.deepEqual(await engine.getDownloads(), { downloads: [] });
+  await engine.getDownloads({ language: 'pl', language2: '', lyrics: 'whisper', model: 'fast', youtube: true });
+  await engine.getDownloads({ language: 'en', youtube: false });
+  assert.deepEqual(received.map(({ path }) => path.replace('/api/setup/downloads', '')), [
+    '', '?language=pl&lyrics=whisper&model=fast&youtube=true', '?language=en',
+  ]);
+});

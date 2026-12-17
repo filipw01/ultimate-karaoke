@@ -68,6 +68,12 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
         lost: { type: 'error', step: '', message: 'Connection lost' },
       }),
 
+    /** All the engine may download, or only what a song with these choices needs. Downloads nothing. */
+    getDownloads: (song?: T.SongChoices) => {
+      const query = new URLSearchParams(Object.entries(song ?? {}).filter(([, value]) => value).map(([name, value]) => [name, String(value)]));
+      return request<{ downloads: T.EngineDownload[] }>('GET', `/setup/downloads${query.size ? `?${query}` : ''}`, { silent: true });
+    },
+
     // ─── Sessions ──────────────────────────────────
     listSessions: () => request<T.Ok & { sessions: T.SessionRow[] }>('GET', '/sessions'),
 

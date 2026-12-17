@@ -44,6 +44,32 @@ export type SetupEvent =
   | { type: 'progress' | 'done' | 'error'; step: SetupStep | ''; message: string; percent?: number }
   | { type: 'complete' };
 
+/** Something the engine downloads once and keeps. */
+export interface EngineDownload {
+  id: string;
+  name: string;
+  used_for: string;
+  source: string;
+  bytes: number;
+  licence: string;
+  non_commercial: boolean;
+  /** The setup gets it; the others come with the first song that needs them. */
+  in_setup: boolean;
+  installed: boolean;
+}
+
+/** How a song is going to be made; what isn't given has its default. */
+export interface SongChoices {
+  language: string;
+  language2?: string;
+  separate?: SeparationEngine;
+  lyrics?: StepSettings['lyrics']['source'];
+  model?: StepSettings['lyrics']['model'];
+  align?: StepSettings['align']['engine'];
+  /** It comes from a link. */
+  youtube?: boolean;
+}
+
 // ─── Sessions ──────────────────────────────────
 
 /** "created", "uploaded", "extracting_vocals", "vocals_extracted", "extraction_failed", "lyrics_submitted",
