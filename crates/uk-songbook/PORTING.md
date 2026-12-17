@@ -23,7 +23,7 @@ music for guests, listening on the phone, `phone.js`).
 | App: the same, `GuestTexts` and the list of languages | `phone_texts.rs` |
 | App: the same, requests, names in the queue, `party.json` | `request_desk.rs` |
 | App: the same, `RunDjActionAsync`: what the page sends, and whether it is in range | `dj_command.rs` |
-| App: the same, what the commands do | The app, behind `SongbookBackend` |
+| App: the same, what guests and the DJ's phone get of the library and the queue, and whether the moment allows a command | `uk-app`, `songbook/`; it runs the commands that are left over through `PartyHost` |
 
 ## Routes
 
@@ -63,4 +63,5 @@ macOS only. **No test opens a real link.**
 | A changed port while it runs | Shown in the addresses at once | Shown from the next start | The old one is still the right one |
 | `cloudflared` forwards to | `localhost` | `127.0.0.1` | The only address the server listens on |
 | Starting with the public link | Returns when the link is there or failed | Returns when the server runs; `PublicLink` tells the rest | – |
+| A row of the queue on the DJ's phone | Named by its song | Named by its entry | A song may be queued twice |
 | Bridges of virtual machines and containers (Linux) | Count as Ethernet | Come last | They are not where the phones are |

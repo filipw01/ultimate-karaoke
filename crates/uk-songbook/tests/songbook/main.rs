@@ -1,6 +1,8 @@
 //! The songbook over real HTTP, on a free port of this computer. `fake_app.rs` is the app behind it.
 
 mod fake_app;
+// Some of it is for the tests with programs, which are scripts.
+#[cfg_attr(not(unix), allow(dead_code))]
 mod party;
 
 mod addresses_tests;

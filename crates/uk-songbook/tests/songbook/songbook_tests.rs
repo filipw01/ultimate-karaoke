@@ -1,7 +1,7 @@
 //! Not from C#: this half of `SongbookService` has no tests there.
 
 use uk_http::reqwest::StatusCode;
-use uk_songbook::{PublicLink, SongbookEvent};
+use uk_songbook::SongbookEvent;
 
 use crate::party::{Party, http_client};
 
@@ -93,6 +93,7 @@ async fn a_changed_port_waits_for_the_next_start() {
 mod public_link {
     use std::time::Duration;
 
+    use uk_songbook::PublicLink;
     use uk_store::SidecarLocator;
 
     use super::*;
