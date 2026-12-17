@@ -3,7 +3,7 @@
 One window for the DJ and the Creator: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
 the page draws. What is built: the main window in English and Polish and two themes, the library, the DJ's bookkeeping
 (singing queue, players, guest requests, who sings, USDB, settings) and the Creator (adding songs, the processing queue,
-Fix and retry, downloads, the editor), the game with its player card, microphones, outputs and displays, the preview, the
+Fix and retry, downloads, the editor), the game with its player card, microphones and outputs, the preview, the
 songbook for the guests' phones, singing sessions with their scores, and yt-dlp for YouTube songs.
 
 ## Run
@@ -102,7 +102,7 @@ after three minutes (exit code 3).
 | `src-tauri/src/player.rs`, `audio.rs`, `editor_sound.rs` | The player card and the preview; microphones and outputs; the editor's sound |
 | `src-tauri/src/stage.rs`, `loading.rs` | Changes of the party; a song on its way to the stage, and why it failed |
 | `src-tauri/src/songbook.rs`, `history.rs`, `youtube.rs` | The guests' phones; sessions, scores and ratings; yt-dlp |
-| `src-tauri/src/displays/` | The singers' windows and single-screen mode |
+| `src-tauri/src/displays/` | The game in the window: its video, notes and scores |
 | `src-tauri/src/usdb.rs`, `usdb_commands.rs` | USDB over `uk-usdb`: login, sync, song texts on demand |
 | `src-tauri/src/diagnostics.rs`, `src/fault.tsx` | The log's other half: faults of the core and the page ("Something went wrong"), a page that no longer answers, crash reports |
 | `src-tauri/src/mirrors.rs` | Types of the crates as the page gets them |
@@ -110,7 +110,7 @@ after three minutes (exit code 3).
 | `src/bindings.ts` | Generated; a test fails when it is out of date |
 | `src-tauri/src/creator.rs` | Audio files from the disk to the engine, and what the Creator remembers |
 | `src/library/`, `src/panels/`, `src/party/`, `src/creator/` | The screens |
-| `src/sound/`, `src/displays/` | What is heard and shown, as the panels of `@uk/dj-panels` need it |
+| `src/sound/`, `src/game/` | What is heard and shown, as the panels of `@uk/dj-panels` need it |
 | `src/creator/jobs.ts` | The engine's queue as the table shows it: pure and tested |
 | `src/creator/state.ts` | Asks the queue, merges it with the library, and everything that can be done with it |
 | `src/creator/panels.tsx` | What `@uk/creator-panels` (own files, YouTube results, LRCLIB, song format, USDB, storage) needs from the app, and where it is mounted |

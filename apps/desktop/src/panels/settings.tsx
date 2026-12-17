@@ -68,7 +68,7 @@ function Game() {
   const styles = () => (["White", "Black"] as const).map((value) => ({ value, label: t(`note_bar.${value}`) }));
   return (
     <section class="card">
-      <Setting name={t("settings.note_bar_style")} about={t("settings.background_note_bars_displays")}>
+      <Setting name={t("settings.note_bar_style")} about={t("settings.background_note_bars")}>
         <Dropdown width="120px" options={styles()} value={settings().noteBarStyle} change={(style) => void changeSettings({ noteBarStyle: style as NoteBarStyle })} />
       </Setting>
       <Setting name={t("settings.grid_lines")} about={t("settings.faint_lines_behind_notes")}>

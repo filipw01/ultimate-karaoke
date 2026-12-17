@@ -8,5 +8,5 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Songs are made in a queue: drop files or paste YouTube links, and they are in the library when they are ready.
 - A song that did not work says why, and goes on from the step that failed.
 - The note editor opens any song of the library and changes only what you edit.
-- Parties as in Ultrastar DJ: displays, microphones, the queue, the songbook on the guests' phones, USDB.
+- Parties as in Ultrastar DJ: the game, microphones, the queue, the songbook on the guests' phones, USDB.
 - Settings, marks and scores can be taken over from Ultrastar DJ, and projects from the Ultrastar Creator Tool.

@@ -121,7 +121,7 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: DjCommand) -> Result<
         DjCommand::SetMicMuted { player_id, .. } => {
             allow(player(player_id).is_some(), "game_player.mute_speakers", "Mute in the speakers")?;
         }
-        DjCommand::Play => allow(now.can_play, "game_player.play", "Play (countdown on the displays)")?,
+        DjCommand::Play => allow(now.can_play, "game_player.play", "Play (with a countdown)")?,
         DjCommand::Pause => allow(now.can_pause, "game_player.pause", "Pause")?,
         DjCommand::Resume => allow(now.can_resume, "game_player.resume", "Resume")?,
         DjCommand::Stop => allow(now.can_stop, "game_player.stop_show_scores", "Stop — show the scores")?,
