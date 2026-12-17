@@ -328,13 +328,13 @@ A number in brackets is the place in the list of missing ones, at the end.
 | Preview player | There | |
 | Background music: switch and title above the queue | Missing (1) | The core plays it and keeps the switch; only a phone can change it |
 | Queue, requests | There | More: players for each song |
-| Game Player card | There | Status line missing (11): "Get-ready screen on the displays", "Score screen — Play to sing it again…" |
+| Game Player card | There | No status line, as in DJ, which hides its own on purpose (`NowPlayingView.axaml`) |
 | Who sings (duet) | Different | One dialog for solo and duet, each click counts at once. The sections per display are gone |
 | Who sings: "Only one player is set up" | Different | It says that this player sings both voices |
 | Blacklisted song: load anyway? | There | |
 | Song cannot be played: reasons, details, copy | There | |
 | Toasts | There | None has a button (7) |
-| Toast "microphones not calibrated" with [Calibrate] | Missing (7) | The toast is there, the button is not |
+| Toast "microphones not calibrated" with [Calibrate] | Missing (7) | The core says when (`Notice::action`); the app wires the button |
 | Toast "The displays stuttered" with [Open Settings] | Different | The Game Displays panel offers the switch itself (`837a254`); the app has to wire it (7) |
 | Shortcuts overview | There | Missing (10): the groups "Display windows" and "Game in single-screen mode" |
 | Phone pages, guest and DJ | There | |
@@ -394,7 +394,7 @@ The app thread does 1 and the About part of 12.
 8. "Something went wrong" for an unexpected error (the core reports them: `log_faults`).
 9. The update notice with "What's new".
 10. Shortcuts overview: the keys of the display windows and of single-screen mode.
-11. The Game Player's status line.
+11. Taken off: the Game Player's status line, which DJ hides on purpose. The other numbers stay.
 12. About, and the macOS app menu.
 13. Crash reports of macOS in Settings (the core finds them: `crash_reports`).
 14. The displays icon in orange in single-screen mode.
