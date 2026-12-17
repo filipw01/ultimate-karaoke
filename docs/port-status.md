@@ -59,7 +59,7 @@ YouTube link.
 | Uncommitted in DJ | In this repository |
 |---|---|
 | `Core/Playback/PlaybackRules.cs` (`CanPlayBackgroundMusic`) and its test | ✔ with the changes |
-| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f`, but without the public link, and the DJ page says when it needs a PIN (D19) |
+| `Infrastructure/Songbook/songbook.html`, `songbook-dj.html`, `phone.js` (new) | ✔ byte for byte, by now as at `ff2053f`, but without the public link, and the DJ page says when it needs a PIN (D19), and both how long to wait after wrong ones |
 | `Infrastructure/Songbook/SongbookServer.cs`, `ISongbookBackend.cs`, `PhoneAudioSource.cs` (new) and its tests | ✔ with the changes |
 | `App/Services/SongbookService.cs` | ✔ with the changes |
 | `App/Services/AppSettingsService.cs` (`DisableBackgroundMusic`) | ✔ with both switches, the phones' and the DJ's |
@@ -182,7 +182,7 @@ All files are ported. Where a file went is in [its table](../crates/uk-core/PORT
 | `Songbook/CloudflareTunnel.cs` | – | ≠ The public link is not carried over (owner, 2026-12-17, D12) |
 | `Songbook/ISongbookBackend.cs` | `uk-songbook/backend.rs` | ✔ |
 | `Songbook/PhoneSongStreams.cs`, `PhoneTrack.cs`, `PreviewClipMaker.cs` | `uk-songbook/song_streams.rs`, `phone_track.rs`, `preview_clips.rs` | ✔ |
-| `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ Different on purpose: the DJ's page and its routes work only with a PIN (owner, 2026-12-17, D19); DJ opens them to the whole Wi-Fi when the PIN is off |
+| `Songbook/SongbookServer.cs` | `uk-songbook/server.rs`, `catalog.rs` | ✔ Different on purpose: the DJ's page and its routes work only with a PIN (owner, 2026-12-17, D19); DJ opens them to the whole Wi-Fi when the PIN is off. New: an address that sends wrong PINs has to wait (`wrong_pins.rs`) |
 | `Usdb/SqliteUsdbCatalog.cs` | `uk-store/usdb_catalog.rs` | ✔ |
 | `Usdb/UsdbClient.cs`, `UsdbHtml.cs` | `uk-usdb/client.rs`, `html.rs` | ✔ |
 | `YtDlpUpdater.cs` | `uk-youtube/updater.rs` | ✔ One real update on each system is still to be tried |

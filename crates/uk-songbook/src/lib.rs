@@ -17,6 +17,7 @@ mod request_desk;
 mod server;
 mod song_streams;
 mod songbook;
+mod wrong_pins;
 
 pub use addresses::local_addresses;
 pub use backend::{

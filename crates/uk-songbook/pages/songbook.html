@@ -201,7 +201,7 @@
     <h2>🎉 <span data-t="pin_title">Party PIN</span></h2>
     <p data-t="pin_ask">Ask the DJ for the 4-digit PIN.</p>
     <input class="pin" id="pinInput" type="tel" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="one-time-code">
-    <button class="btn" onclick="submitPin()" data-t="pin_join">Join the party</button>
+    <button id="pinJoin" class="btn" onclick="submitPin()" data-t="pin_join">Join the party</button>
     <div class="err" id="pinError"></div>
   </div>
 </div>
@@ -291,14 +291,15 @@
 
   async function verify() {
     var res = await api('/api/verify-pin');
-    if (res.status === 401) { document.getElementById('pinOverlay').classList.add('visible'); return false; }
+    if (res.status === 401 || res.status === 429) { showPinError(res); document.getElementById('pinOverlay').classList.add('visible'); return false; }
     document.getElementById('pinOverlay').classList.remove('visible');
     return true;
   }
   async function submitPin() {
+    if (document.getElementById('pinJoin').disabled) return;
     pin = document.getElementById('pinInput').value.trim();
     var res = await api('/api/verify-pin');
-    if (res.status === 401) { document.getElementById('pinError').textContent = t('pin_wrong'); return; }
+    if (res.status === 401 || res.status === 429) { showPinError(res); return; }
     sessionStorage.setItem('sb_pin', pin);
     document.getElementById('pinOverlay').classList.remove('visible');
     refreshState();
@@ -533,6 +534,7 @@
     if (!res || res.status >= 500) { if (++misses >= 2) setPaused(true); return; }
     misses = 0; setPaused(false);
     if (!res.ok) { if (res.status === 401) verify(); return; }
+    document.getElementById('pinOverlay').classList.remove('visible');
     var s = await res.json();
     showBackground(s);
     document.getElementById('djLink').hidden = false;

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 use tempfile::TempDir;
@@ -25,6 +25,8 @@ pub struct Party {
     pub songbook: Songbook<FakeApp>,
     /// How often it said that something is another one now.
     pub changes: Arc<AtomicUsize>,
+    /// How far its clock is ahead, in seconds.
+    pub later_sec: Arc<AtomicU64>,
     pub settings: JsonSettingsStore,
     pub folder: TempDir,
     pub http: reqwest::Client,
@@ -57,7 +59,9 @@ impl Party {
 
         let app = Arc::new(FakeApp::new());
         let changes = Arc::new(AtomicUsize::new(0));
-        let songbook = Songbook::new(
+        let later_sec = Arc::new(AtomicU64::new(0));
+        let (began, later) = (Instant::now(), later_sec.clone());
+        let songbook = Songbook::with_clock(
             app.clone(),
             PhoneTexts::read(&languages()),
             settings.clone(),
@@ -65,9 +69,10 @@ impl Party {
                 let changes = changes.clone();
                 move || _ = changes.fetch_add(1, Ordering::Relaxed)
             }),
+            move || began + Duration::from_secs(later.load(Ordering::Relaxed)),
         );
         let http = http_client();
-        Self { app, songbook, changes, settings, folder, http }
+        Self { app, songbook, changes, later_sec, settings, folder, http }
     }
 
     pub async fn started() -> Self {

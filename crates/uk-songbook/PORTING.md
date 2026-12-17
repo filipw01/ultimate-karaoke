@@ -15,8 +15,8 @@ here too.
 
 | C# | Rust (`src/`) |
 |---|---|
-| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte but for the public link in `songbook.html`, and in `songbook-dj.html` the Home button's text and what it says without a PIN |
-| `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog) |
+| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte but for the public link in `songbook.html`, in `songbook-dj.html` the Home button's text and what it says without a PIN, and in both and `phone.js` the waiting after wrong PINs |
+| `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog); `wrong_pins.rs` is new |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
 | `Songbook/CloudflareTunnel.cs` | Not carried over (owner, D12) |
 | `Songbook/PreviewClipMaker.cs` | `preview_clips.rs`: makes and keeps the clips |
@@ -50,7 +50,8 @@ here too.
 | `GET /api/dj/state?client=`, `POST /api/dj/action` | DJ | `no-store`; 409 with the reason |
 | `GET /api/dj/sessions`, `/api/dj/sessions/{id}` | DJ | `no-store`; the singing sessions, and one with its songs; 404 |
 
-The PIN comes as `?pin=` or in `X-Pin`; the first counts.
+The PIN comes as `?pin=` or in `X-Pin`; the first counts. Every route that asks for it can also answer 429 with
+`Retry-After` in seconds: this address sent too many wrong PINs.
 
 ## Tests
 
@@ -67,6 +68,7 @@ tests `ffmpeg` is a shell script (`tests/songbook/programs/`); they run on Linux
 | A new install | Not started; public link chosen | Starts with the app; PIN off in both | The owner's choice (D12) |
 | The public link (`cloudflared`) | Guests come over the internet instead of the Wi-Fi | Not carried over: no program, setting, text or address for it. `songbook.html` is without it too | The owner's choice (D12) |
 | The DJ's page while no PIN is set | Works for everybody on the Wi-Fi | Its routes answer 403, and the page says in the phone's language that it needs a PIN. It looks again every two seconds, so a PIN that is switched on or off counts at once | The owner's choice (D19) |
+| Wrong PINs | As many as one likes: all 10,000 in minutes | Four different ones per address are free. The fifth waits 30 s, each further one twice as long, up to 30 min; all 10,000 from one address take more than 200 days. While it waits, the right PIN gets 429 too. Forgotten after 6 h, after the right PIN, with a new PIN and with a restart; never on disk | D19: the PIN is what guards the DJ's page. A guest who mistypes twice notices nothing |
 | "Wrong PIN" on the DJ's page | Also before anything was typed | Only after a PIN was sent | It looked like a mistake of the DJ |
 | Languages of the phones | 13 | English and Polish; a phone that asks for another gets English | The owner's choice (D14) |
 | The library's version | Counts from 1 at each start | From the current time (`LibraryVersion`) | Phones keep `/api/library?v=1` for a year, so on the Wi-Fi they could show last week's library |

@@ -276,21 +276,22 @@
     var el = document.getElementById('toast'); el.textContent = message || ''; el.className = 'toast show' + (ok ? ' ok' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.className = 'toast'; }, 2600);
   }
-  // 401: the PIN is missing or wrong. 403: none is set in the app, so there is nothing to ask for.
-  function askPin(status) {
-    var none = status === 403;
+  // 403: no PIN is set in the app, so there is nothing to ask for.
+  function askPin(response) {
+    var none = response.status === 403;
     document.getElementById('pinNone').hidden = !none;
     ['pinHelp', 'pinInput', 'pinJoin'].forEach(function (id) { document.getElementById(id).hidden = none; });
-    document.getElementById('pinError').textContent = pin && !none ? t('guest.pin_wrong') : '';
+    showPinError(response);
     document.getElementById('pinOverlay').classList.add('visible');
   }
   async function verifyPin() {
     var r = await request('/api/dj/verify-pin');
     if (r.ok) { document.getElementById('pinOverlay').classList.remove('visible'); await refresh(); return true; }
-    askPin(r.status);
+    askPin(r);
     return false;
   }
   async function submitPin() {
+    if (document.getElementById('pinJoin').disabled) return;
     pin = document.getElementById('pinInput').value.trim();
     if (!/^\d{4}$/.test(pin)) { document.getElementById('pinError').textContent = t('guest.pin_wrong'); return; }
     if (await verifyPin()) sessionStorage.setItem('sb_pin', pin);
@@ -300,7 +301,7 @@
     try {
       var r = await request('/api/dj/state?client=' + client);
       if (r.status === 401) sessionStorage.removeItem('sb_pin');
-      if (r.status === 401 || r.status === 403) { askPin(r.status); return; }
+      if (r.status === 401 || r.status === 403) { askPin(r); return; }
       if (!r.ok) return;
       document.getElementById('pinOverlay').classList.remove('visible');
       state = await r.json(); stateAt = Date.now(); renderState();

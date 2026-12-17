@@ -108,6 +108,61 @@ async fn the_pin_guards_everything_but_the_pages_and_their_words() {
 }
 
 #[tokio::test]
+async fn after_five_wrong_pins_a_phone_waits_whatever_it_asks_for() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    let state = "/api/state?pin=";
+    // One count for the guests' routes and the DJ's, by `?pin=` and by header.
+    for path in ["/api/verify-pin?pin=1", "/api/dj/state?pin=2", "/api/audio?id=abba&pin=3", "/api/verify-pin?pin=1"] {
+        assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
+    }
+    let action = || party.post("/api/dj/action", &json!({ "action": "skip-forward" }));
+    assert_eq!(StatusCode::UNAUTHORIZED, action().header("X-Pin", "4").send().await.unwrap().status());
+
+    let fifth = party.get(&format!("{state}5")).await;
+    assert_eq!((StatusCode::TOO_MANY_REQUESTS, "30"), (fifth.status(), fifth.headers()["retry-after"].to_str().unwrap()));
+    party.later_sec.store(29, Ordering::Relaxed);
+    let right = party.get(&format!("{state}1234")).await;
+    assert_eq!((StatusCode::TOO_MANY_REQUESTS, "1"), (right.status(), right.headers()["retry-after"].to_str().unwrap()));
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, action().header("X-Pin", "1234").send().await.unwrap().status());
+    assert!(party.app.commands().is_empty());
+    for path in ["/", "/dj", "/phone.js", "/api/texts"] {
+        assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
+    }
+
+    party.later_sec.store(30, Ordering::Relaxed);
+    assert_eq!(StatusCode::OK, party.status_of(&format!("{state}1234")).await);
+}
+
+/// Only Linux and Windows have more than one address for themselves without being asked.
+#[cfg(not(target_os = "macos"))]
+#[tokio::test]
+async fn a_phone_at_another_address_is_not_held_up() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    for wrong in 0..5 {
+        party.status_of(&format!("/api/state?pin={wrong}")).await;
+    }
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, party.status_of("/api/state?pin=1234").await);
+
+    let other = uk_http::client().no_proxy().local_address(std::net::IpAddr::from([127, 0, 0, 2])).build().unwrap();
+    let answer = other.get(party.url("/api/state?pin=1234")).send().await.unwrap();
+    assert_eq!(StatusCode::OK, answer.status());
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, party.status_of("/api/state?pin=1234").await);
+}
+
+#[tokio::test]
+async fn a_new_pin_ends_the_waiting() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    for wrong in 0..5 {
+        party.status_of(&format!("/api/state?pin=wrong{wrong}")).await;
+    }
+    assert_eq!(StatusCode::TOO_MANY_REQUESTS, party.status_of("/api/state").await);
+
+    party.songbook.regenerate_pin();
+    let pin = party.songbook.status().pin;
+    assert_eq!(StatusCode::OK, party.status_of(&format!("/api/state?pin={pin}")).await);
+}
+
+#[tokio::test]
 async fn a_new_pin_counts_at_once() {
     let party = Party::started().await;
     party.songbook.set_pin_enabled(true);

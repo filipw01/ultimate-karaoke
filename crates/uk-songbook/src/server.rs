@@ -1,9 +1,9 @@
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request, State};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
@@ -19,6 +19,7 @@ use uk_core::songs::SongRating;
 use crate::dj_command::not_understood;
 use crate::ranges::send_file;
 use crate::songbook::Shared;
+use crate::wrong_pins::PinCheck;
 use crate::{
     BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, Preview,
     SongbookBackend, pages,
@@ -40,7 +41,7 @@ impl Server {
         let listener = TcpListener::bind(address).await?;
         let port = listener.local_addr()?.port();
         let stop = CancellationToken::new();
-        let routes = routes(Door { songbook, stopping: stop.clone() });
+        let routes = routes(Door { songbook, stopping: stop.clone() }).into_make_service_with_connect_info::<SocketAddr>();
         let server = axum::serve(listener, routes).with_graceful_shutdown(stop.clone().cancelled_owned());
         let task = tokio::spawn(async move {
             if let Err(e) = server.await {
@@ -111,17 +112,37 @@ fn script(code: &'static str) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], code)
 }
 
+/// Why a phone does not get what it asks for.
+enum Refused {
+    /// The PIN is missing or wrong.
+    Pin,
+    /// Too many wrong ones came from its address.
+    Wait(Duration),
+    /// There is no PIN that would open it.
+    Closed,
+}
+
+impl IntoResponse for Refused {
+    fn into_response(self) -> Response {
+        match self {
+            Self::Pin => StatusCode::UNAUTHORIZED.into_response(),
+            Self::Closed => StatusCode::FORBIDDEN.into_response(),
+            Self::Wait(wait) => {
+                let sec = wait.as_secs() + u64::from(wait.subsec_nanos() > 0);
+                (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, sec)]).into_response()
+            }
+        }
+    }
+}
+
 /// Proof that the phone sent the party PIN, or that none is needed.
 struct Guest;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
-    type Rejection = StatusCode;
+    type Rejection = Refused;
 
-    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, StatusCode> {
-        match door.songbook.pin() {
-            Some(pin) if !has_sent(parts, &pin) => Err(StatusCode::UNAUTHORIZED),
-            _ => Ok(Self),
-        }
+    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, Refused> {
+        check_pin(parts, door).unwrap_or(Ok(())).map(|()| Self)
     }
 }
 
@@ -130,18 +151,24 @@ impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
 struct Dj;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Dj {
-    type Rejection = StatusCode;
+    type Rejection = Refused;
 
-    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, StatusCode> {
-        let pin = door.songbook.pin().ok_or(StatusCode::FORBIDDEN)?;
-        if has_sent(parts, &pin) { Ok(Self) } else { Err(StatusCode::UNAUTHORIZED) }
+    async fn from_request_parts(parts: &mut Parts, door: &Door<B>) -> Result<Self, Refused> {
+        check_pin(parts, door).unwrap_or(Err(Refused::Closed)).map(|()| Self)
     }
 }
 
-fn has_sent(parts: &Parts, pin: &str) -> bool {
+/// `None`: no PIN is set.
+fn check_pin<B>(parts: &Parts, door: &Door<B>) -> Option<Result<(), Refused>> {
     let params = Query::<Params>::try_from_uri(&parts.uri).map(|query| query.0).unwrap_or_default();
     let sent = params.pin.or_else(|| Some(parts.headers.get("X-Pin")?.to_str().ok()?.to_owned()));
-    sent.is_some_and(|sent| sent.trim() == pin)
+    let address = parts.extensions.get::<ConnectInfo<SocketAddr>>();
+    let address = address.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |ConnectInfo(address)| address.ip());
+    Some(match door.songbook.check_pin(address, sent.as_deref())? {
+        PinCheck::Right => Ok(()),
+        PinCheck::Wrong => Err(Refused::Pin),
+        PinCheck::Wait(wait) => Err(Refused::Wait(wait)),
+    })
 }
 
 /// A JSON body. Other sites cannot send one from a guest's browser.

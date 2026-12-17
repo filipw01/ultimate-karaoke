@@ -1,5 +1,6 @@
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use serde::Serialize;
 use uk_core::localization::text;
@@ -10,6 +11,7 @@ use uk_store::documents::{Document, SongbookDocument, new_pin};
 use crate::catalog::CatalogCache;
 use crate::server::Server;
 use crate::song_streams::SongStreams;
+use crate::wrong_pins::{PinCheck, WrongPins};
 use crate::{PhoneTexts, SongbookBackend, local_addresses};
 
 /// [`Songbook::status`] or an address is another one. Called on whichever thread changed something, never while the songbook
@@ -47,6 +49,8 @@ pub(crate) struct Shared<B> {
     settings: JsonSettingsStore,
     on_changed: OnSongbookChanged,
     state: Mutex<State>,
+    wrong_pins: Mutex<WrongPins>,
+    now: Box<dyn Fn() -> Instant + Send + Sync>,
 }
 
 struct State {
@@ -58,6 +62,17 @@ struct State {
 
 impl<B: SongbookBackend> Songbook<B> {
     pub fn new(app: Arc<B>, texts: PhoneTexts, settings: JsonSettingsStore, on_changed: OnSongbookChanged) -> Self {
+        Self::with_clock(app, texts, settings, on_changed, Instant::now)
+    }
+
+    /// `now`: for how long a phone has to wait after wrong PINs.
+    pub fn with_clock(
+        app: Arc<B>,
+        texts: PhoneTexts,
+        settings: JsonSettingsStore,
+        on_changed: OnSongbookChanged,
+        now: impl Fn() -> Instant + Send + Sync + 'static,
+    ) -> Self {
         let document = SongbookDocument::load(&settings);
         let state = State { document, port: None, error: None };
         let shared = Shared {
@@ -69,6 +84,8 @@ impl<B: SongbookBackend> Songbook<B> {
             settings,
             on_changed,
             state: Mutex::new(state),
+            wrong_pins: Mutex::default(),
+            now: Box::new(now),
         };
         Self { shared: Arc::new(shared), running: tokio::sync::Mutex::default() }
     }
@@ -151,10 +168,12 @@ impl<B: SongbookBackend> Songbook<B> {
     /// Phones feel it at once.
     pub fn set_pin_enabled(&self, on: bool) {
         self.shared.change_document(|document| document.pin_enabled = on);
+        self.shared.wrong_pins().forget();
     }
 
     pub fn regenerate_pin(&self) {
         self.shared.change_document(|document| document.pin = new_pin());
+        self.shared.wrong_pins().forget();
     }
 
     /// Off: guests only browse.
@@ -188,8 +207,17 @@ impl<B> Shared<B> {
         });
     }
 
-    /// What phones must send. `None`: an open party.
-    pub fn pin(&self) -> Option<String> {
+    fn wrong_pins(&self) -> MutexGuard<'_, WrongPins> {
+        self.wrong_pins.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the phone at `address` sent the right PIN. `None`: an open party, where none is set.
+    pub fn check_pin(&self, address: IpAddr, sent: Option<&str>) -> Option<PinCheck> {
+        let pin = self.pin()?;
+        Some(self.wrong_pins().check(address, sent, &pin, (self.now)()))
+    }
+
+    fn pin(&self) -> Option<String> {
         let document = &self.state().document;
         document.pin_enabled.then(|| document.pin.trim().to_owned()).filter(|pin| !pin.is_empty())
     }

@@ -29,6 +29,29 @@ async function changeBackground(action) {
   }
 }
 
+// ── Why the PIN did not open the page. 401: missing or wrong. 429: too many wrong ones came from this phone, so it counts
+// down until it may try again. ──
+let pinTimer = null;
+function showPinError(response) {
+  const error = document.getElementById('pinError');
+  const join = document.getElementById('pinJoin');
+  const until = Date.now() + (response.status === 429 ? 1000 * Number(response.headers.get('Retry-After')) : 0);
+  const show = () => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    join.disabled = left > 0;
+    if (left > 0) {
+      const clock = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      error.textContent = t('pin_wait').replace('{0}', clock);
+    } else {
+      clearInterval(pinTimer);
+      error.textContent = response.status === 401 && pin ? t('pin_wrong') : '';
+    }
+  };
+  clearInterval(pinTimer);
+  pinTimer = setInterval(show, 500);
+  show();
+}
+
 // ── Listening on this phone. One sound at a time: a preview (the guest page's song dialog) or a whole song, also across
 // this phone's other songbook tabs. ──
 const otherTabs = window.BroadcastChannel ? new BroadcastChannel('usdj-sound') : null;
