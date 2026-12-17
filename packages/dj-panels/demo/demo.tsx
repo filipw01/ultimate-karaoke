@@ -14,6 +14,7 @@ import { FakeSessions } from './fake-sessions.ts';
 import { FakeSongbook } from './fake-songbook.ts';
 import { DUET, FakeStage, SONG } from './fake-stage.ts';
 import { FakeDesk, FakeDisplays } from './fakes.ts';
+import { Game } from './game.tsx';
 import { fill } from './texts.ts';
 
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
@@ -53,6 +54,7 @@ const [over, setOver] = createSignal<number | 'charts' | null>(null);
 const preview = new FakePreview(() => performance.now(), desk);
 const [heard, setHeard] = createSignal(preview.view);
 preview.onView(view => setHeard(() => view));
+const [withBar, setWithBar] = createSignal(true);
 const [asked, setAsked] = createSignal('');
 setInterval(() => {
   const now = performance.now();
@@ -114,6 +116,8 @@ function Preview() {
     </div>
   );
 }
+
+const Bar = () => <GameBar page={page} view={player()} volume={audio().output.game.gain} host={stage} backToDj={() => setAsked('back to the DJ window')} />;
 
 function Demo() {
   const act = (name: string, run: () => void) => <button type="button" class="button" onClick={run}>{name}</button>;
@@ -178,14 +182,13 @@ function Demo() {
       </Show>
       <Show when={(query.get('panel') ?? 'player') === 'player'}><Player /></Show>
       <Show when={query.get('panel') === 'bar'}>
-        <div class="game">
-          <GameBar page={page} view={player()} volume={audio().output.game.gain} host={stage} backToDj={() => setAsked('back to the DJ window')} />
-        </div>
+        <div class="game"><Bar /></div>
       </Show>
+      <Show when={query.get('panel') === 'game'}><Game view={player()}><Show when={withBar()}><Bar /></Show></Game></Show>
       <Show when={(query.get('panel') ?? 'preview') === 'preview'}><Preview /></Show>
     </div>
   );
 }
 
-Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, sessions, setLanguage } });
+Object.assign(globalThis, { demo: { desk, screens, stage, songbook, preview, sessions, setLanguage, setWithBar } });
 render(() => <Demo />, document.getElementById('app')!);

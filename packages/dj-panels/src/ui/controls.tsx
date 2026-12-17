@@ -29,13 +29,17 @@ function placeAt(box: HTMLElement, list: HTMLElement, longest: number): void {
   const { left, width, top, bottom } = box.getBoundingClientRect();
   const below = innerHeight - bottom - 12;
   const up = below < Math.min(list.scrollHeight, 260) && top > below;
+  const x = Math.max(8, Math.min(left, innerWidth - list.offsetWidth - 8));
   Object.assign(list.style, {
     minWidth: `${width}px`,
     maxHeight: `${Math.min(longest, up ? top - 12 : below)}px`,
     top: up ? 'auto' : `${bottom + 4}px`,
     bottom: up ? `${innerHeight - top + 4}px` : 'auto',
-    left: `${Math.max(8, Math.min(left, innerWidth - list.offsetWidth - 8))}px`,
+    left: `${x}px`,
   });
+  // Inside something with a `transform` it is placed from there, not from the window
+  const at = list.getBoundingClientRect();
+  list.style.translate = `${x - at.left}px ${up ? top - 4 - at.bottom : bottom + 4 - at.top}px`;
 }
 
 /** Closes what is open when something else is pressed, or when what is behind it moves: it would stay where it was. */

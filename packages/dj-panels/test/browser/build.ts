@@ -1,0 +1,41 @@
+/**
+ * node --conditions=browser --conditions=development test/browser/build.ts <page.tsx>: the page as one HTML text, on stdout. Without a bundler, as
+ * the demo of @uk/game-view: browsers load no modules from files, so each one is a data URL that an import map gives its name.
+ */
+import { readFileSync } from 'node:fs';
+import { createRequire, stripTypeScriptTypes } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { transform } = createRequire(import.meta.resolve('@solidjs/vite-plugin'))('@solidjs/compiler') as {
+  transform(code: string, options: { filename: string; dev: boolean; generate: 'dom' }): { code: string };
+};
+const packages = resolve(import.meta.dirname, '../../..');
+const styles = ['../apps/desktop/src/styles/tokens.css', '../apps/desktop/src/styles/controls.css', '../apps/desktop/src/styles/layout.css', 'dj-panels/src/style.css'];
+const read = (path: string) => readFileSync(resolve(packages, path), 'utf8');
+const modules: Record<string, string> = {};
+
+/** A module and everything it imports. Gives its name in the page: its path, with a word before it, as a data URL has no folder to start from. */
+function add(address: string): string {
+  const path = address.replace(/\?raw$/, '');
+  const name = `file${address}`;
+  if (name in modules) return name;
+  modules[name] = '';
+  const source = readFileSync(path, 'utf8');
+  let code = source;
+  if (address !== path) code = `export default ${JSON.stringify(source)}`;
+  else if (path.endsWith('.tsx')) code = stripTypeScriptTypes(transform(source, { filename: path, dev: true, generate: 'dom' }).code);
+  else if (path.endsWith('.ts')) code = stripTypeScriptTypes(source);
+  if (address === path) {
+    code = code.replace(/^((?:import|export)\b[^'";]*?from |import )(['"])([^'"]+)\2/gm, (_, before: string, _quote, target: string) =>
+      `${before}${JSON.stringify(add(target.startsWith('.') ? resolve(dirname(path), target) : fileURLToPath(import.meta.resolve(target.replace('?raw', ''))) + (target.endsWith('?raw') ? '?raw' : '')))}`);
+  }
+  modules[name] = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
+  return name;
+}
+
+const entry = add(resolve(process.argv[2]!));
+process.stdout.write(`<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><style>${styles.map(read).join('\n')}</style><div id="app"></div>
+<script>TEXTS = ${read('dj-panels/languages/en.json').replaceAll('</', '<\\/')}</script>
+<script type="importmap">${JSON.stringify({ imports: modules })}</script>
+<script type="module">import ${JSON.stringify(entry)}</script></html>`);

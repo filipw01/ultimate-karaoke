@@ -71,7 +71,6 @@ speed while a song runs or is paused, "Back to DJ window" on the score screen, n
 when it is there and the keys are the layer's under it.
 
 - Nothing in it keeps the focus, so that no button answers the release of the Space that paused, nor Escape.
-- Its speed menu is placed in the window: nothing around the bar may have a `transform` or a `filter`.
 
 ## MIX
 
@@ -160,3 +159,11 @@ Measured in WebKitGTK, 1920 × 1080: five microphones with ten meters, 60 messag
 18 ms, the longest 19 ms. At rest nothing is drawn. The Game Player card with a song and four singers: 61 frames a second, the
 longest 18 ms. The Preview player with a song and the DJ's microphone: 62, the longest 17 ms.
 The score charts with 64 songs, the pointer moving over them: 62.
+The bar over the running game of `@uk/game-view` with two singers (`?panel=game` of the demo): 60 with it and without it, also
+while it comes and goes; the longest 18 ms.
+
+## Tests in a browser
+
+`test/*.browser.test.ts` press the real components with a real mouse and keyboard, in a Chromium without a window: what has the
+focus shows only there. The page is built without a bundler (`test/browser/build.ts`). The Chromium is the one in `CHROMIUM` or one
+that Playwright has left in `~/.cache`; without any these tests are skipped and say so.
