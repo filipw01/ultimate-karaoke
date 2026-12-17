@@ -9,7 +9,7 @@ import { flush } from "solid-js";
 import { chooseLanguage, setMode, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
-import { editorSteps } from "./check-editor";
+import { editorSteps, everySong, importAll } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
@@ -59,6 +59,9 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   report.engineStartMs = round(performance.now() - start);
   if (part === "real") return await oneRealSong(report);
   if (part === "editor") return await editorSteps(report);
+  if (part === "download") return await oneDownload(report);
+  if (part === "editor-import") await importAll(beside("old-tool"), report);
+  if (part.startsWith("editor-")) return await everySong(report, part === "editor-edit");
 
   await firstUse();
   await addTwenty(report);
@@ -86,6 +89,38 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   click(".engine-card .state");
   click('[data-do="stop-engine"]');
   await until("the engine stops", () => engine()?.state === "Stopped");
+}
+
+/** The real engine and the network: a YouTube search asks for its tools, they come, and the search goes on. Once. */
+async function oneDownload(report: Record<string, unknown>) {
+  await sleep(2500);
+  if (one(".setup")) click('[data-do="later"]');
+  flush();
+  click('[data-do="add"]');
+  await until("the dialog for new songs opens", () => !!one("dialog.add-songs"));
+  fill(one("dialog input.wide"), "ABBA Chiquitita", "search");
+  click(all("dialog .setting .button").find((b) => b.textContent.includes("YouTube")), "Search YouTube");
+  await until("the engine asks before it downloads", () => !!one("dialog.offer"), 30_000);
+  report.asked = all("dialog.offer li").map((part) => part.textContent);
+  await picture("d1-asked");
+  await sleep(3000);
+  expect("nothing comes without a yes", wanted().length === 0 && !one("[data-fetching]"));
+  const start = performance.now();
+  click('[data-do="accept"]');
+  const seen = new Set<string>();
+  while (one("dialog.offer") && performance.now() - start < 180_000) {
+    const now = one("dialog.offer [data-fetching] .setting.small")?.textContent;
+    if (now && !seen.has(now) && seen.add(now).size === 4) await picture("d2-coming");
+    await sleep(100);
+  }
+  report.downloadMs = round(performance.now() - start);
+  report.progress = [...seen];
+  await until("the search goes on by itself", () => all(".hits.videos button").length > 0, 60_000);
+  report.searchMs = round(performance.now() - start);
+  report.got = [...got()];
+  report.found = all(".hits.videos button").length;
+  await picture("d3-found");
+  one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
 }
 
 /** Started with `--engine-idle-seconds 6`: an engine nobody needs is not left running with its gigabytes. */

@@ -68,6 +68,17 @@ tools/nested.sh src-tauri/target/release/ultimate-karaoke --data-dir local/data-
 
 `--check-part editor` opens, changes and saves drafts with the real engine. Give it a copy of songs, never the originals.
 
+Two checks protect a collection: nothing but the edit may change. Both work on copies, with the real engine and without its
+models, and both belong before a release and after every change to how songs are saved.
+
+- `tools/editor-check.sh` goes through the window with a few songs: open, look, leave; then one note up; then both again after
+  an import of the projects, and for a song that the engine made. It compares checksums and charts (`tools/chart-diff.py`).
+- `tools/every-chart.sh <songs> <work folder>` does the second part for every chart of a collection, without a window and with
+  the editor's own code. About 5 minutes for 666 songs. Run it without a network.
+
+`--check-part download` fetches yt-dlp and QuickJS (45 MB) with the real engine after the question, and searches YouTube once.
+Not for a loop.
+
 `--check-part real` needs the models: it queues the one file in `new-songs/` beside the `--songs` folder with the real
 engine and waits for its draft (several minutes and up to 8 GB of memory).
 

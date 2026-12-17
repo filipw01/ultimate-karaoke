@@ -1,5 +1,9 @@
 /**
- * `--check-part editor`: the editor with the real engine, on copies of songs. The first songs are opened and left without
+ * `--check-part editor-look` and `editor-edit`: with the real engine, on copies of songs, every song is opened and left
+ * without a change, or with one note a semitone higher. `editor-import`: the same look after the projects of `old-tool/`
+ * beside the songs were imported. Nothing but the edited note may differ on the disk: tools/editor-check.sh compares.
+ *
+ * `--check-part editor`: more of the editor around it. The first songs are opened and left without
  * a change; in the last one (a draft) a note is moved, by hand and again just before the window closes. What is on the disk
  * afterwards is compared by whoever started the check (checksums, and the chart's lines).
  */
@@ -9,11 +13,19 @@ import { mode, setMode } from "./app-state";
 import { type SongRow, commands } from "./bindings";
 import { all, click, expect, frame, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { leaveForDj } from "./creator/editor";
+import { lookAtFolder, setImportOpen } from "./creator/old-projects";
 import { editNeighbour, editing, neighbour } from "./creator/state";
 import { rowCount, rows, songAt } from "./library/state";
 
 const canvas = () => one<HTMLCanvasElement>(".uk-editor canvas");
-const rowOf = (song: SongRow) => all(".song-row").find((row) => row.style.display !== "none" && row.textContent.includes(song.title));
+const shownRows = () => all(".song-row").filter((row) => row.style.display !== "none");
+/** Two charts of one song have the same title: then the one that stands as far down as it does in the list. */
+function rowOf(song: SongRow) {
+  const songs = Array.from({ length: rowCount() }, (_, row) => songAt(row)!).filter(({ title }) => title === song.title);
+  const top = (row: HTMLElement) => row.getBoundingClientRect().top;
+  const found = shownRows().filter((row) => row.textContent.includes(song.title)).sort((a, b) => top(a) - top(b));
+  return found[songs.findIndex(({ id }) => id === song.id)];
+}
 
 async function openByDoubleClick(song: SongRow): Promise<number> {
   const start = performance.now();
@@ -21,6 +33,57 @@ async function openByDoubleClick(song: SongRow): Promise<number> {
   await until(`${song.title} opens in the editor`, () => !!canvas(), 30_000);
   await frame();
   return round(performance.now() - start);
+}
+
+async function putOffSetup() {
+  // No models here: the first use is offered, and put off
+  await sleep(2500);
+  if (one(".setup")) click('[data-do="later"]');
+  flush();
+}
+
+/** In every song the same: opened, looked at, left; with `edit`, one note goes up. */
+export async function everySong(report: Record<string, unknown>, edit: boolean) {
+  await putOffSetup();
+  const songs = Array.from({ length: rowCount() }, (_, row) => songAt(row)!);
+  const opened: Record<string, unknown>[] = [];
+  for (const song of songs) {
+    const openMs = await openByDoubleClick(song);
+    await sleep(1200);
+    if (edit) {
+      await chooseANote();
+      press("ArrowUp");
+      flush();
+      await sleep(200);
+    }
+    await picture(`${edit ? "edited" : "looked"}-${song.title}`);
+    opened.push({ song: `${song.artist} – ${song.title}`, session: editing()?.session, openMs });
+    await leave();
+    // Longer than the engine waits before it writes
+    await sleep(3000);
+  }
+  report.opened = opened;
+  expect("every chart has a session of its own", new Set(opened.map(({ session }) => session)).size === songs.length);
+  expect("every song was opened", songs.length > 0 && songs.length === rows().length);
+}
+
+/** All projects of an old data folder that can be copied. */
+export async function importAll(folder: string, report: Record<string, unknown>) {
+  await putOffSetup();
+  setImportOpen(true);
+  await until("the import opens", () => !!one("dialog.import"));
+  await lookAtFolder(folder);
+  await until("the projects are listed", () => all("dialog [data-project]").length > 0, 10_000);
+  const about = () => all("dialog [data-project]").map((row) => `${row.dataset.project}: ${row.textContent}`);
+  report.listed = about();
+  await sleep(1000);
+  await picture("1-import");
+  click('[data-do="import"]');
+  await until("they are copied", () => all("dialog.import input:not(:disabled)").length === 0 && !one("dialog.import .foot .small"), 60_000);
+  report.imported = about();
+  await picture("2-imported");
+  one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await sleep(4000);
 }
 
 async function leave() {
@@ -49,10 +112,7 @@ async function chooseANote() {
 }
 
 export async function editorSteps(report: Record<string, unknown>) {
-  // No models here: the first use is offered, and put off
-  await sleep(2500);
-  if (one(".setup")) press("Escape");
-  flush();
+  await putOffSetup();
   const songs = Array.from({ length: rowCount() }, (_, row) => songAt(row)!);
   const draft = songs.find((song) => song.isDraft)!;
   const openMs: Record<string, number> = {};
