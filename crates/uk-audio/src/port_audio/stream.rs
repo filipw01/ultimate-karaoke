@@ -5,7 +5,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize};
 use std::time::Instant;
 
 use super::backend::Shared;
@@ -141,6 +142,8 @@ impl AudioLine for Stream {
 
     fn stats(&self) -> LineStats {
         let c = &self.counters;
+        // First: the time read after it is then never older than these frames.
+        let frames = c.frames.load(Acquire);
         LineStats {
             callbacks: c.callbacks.load(Relaxed),
             input_underflows: c.input_underflows.load(Relaxed),
@@ -149,7 +152,7 @@ impl AudioLine for Stream {
             output_overflows: c.output_overflows.load(Relaxed),
             largest_block: c.largest_block.load(Relaxed),
             ran_sec: (f64::from_bits(c.last_us.load(Relaxed)) - f64::from_bits(c.first_us.load(Relaxed))) / 1e6,
-            frames: c.frames.load(Relaxed),
+            frames,
             longest_ms: c.longest_ns.load(Relaxed) as f64 / 1e6,
             failed: c.failed.load(Relaxed),
         }
@@ -210,13 +213,15 @@ unsafe extern "C" fn on_callback(
     let state = unsafe { &mut *user.cast::<State>() };
     let (frames, channels, counters) = (frames as usize, state.channels, &state.counters);
     let now = now_us().to_bits();
-    if counters.callbacks.fetch_add(1, Relaxed) == 0 {
+    let is_first = counters.callbacks.fetch_add(1, Relaxed) == 0;
+    if is_first {
         counters.first_us.store(now, Relaxed);
-    } else {
-        // Those of the first block were not yet asked for at that time.
-        counters.frames.fetch_add(frames as u64, Relaxed);
     }
     counters.last_us.store(now, Relaxed);
+    if !is_first {
+        // Those of the first block were not yet asked for at that time.
+        counters.frames.fetch_add(frames as u64, Release);
+    }
     counters.largest_block.fetch_max(frames, Relaxed);
     for (flag, counter) in [
         (ffi::INPUT_UNDERFLOW, &counters.input_underflows),

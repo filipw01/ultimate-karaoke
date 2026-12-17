@@ -3,6 +3,7 @@
 mod device_watch;
 mod mic_engine;
 mod mic_input;
+mod mic_pace;
 mod mic_pipeline;
 mod recorder;
 mod worker;
@@ -10,6 +11,7 @@ mod worker;
 pub use device_watch::{DeviceWatch, offered_inputs};
 pub use mic_engine::{MicEngine, MicEvent, MicSlot, input_callback};
 pub use mic_input::{GATE_BLOCK, MicInput};
+pub use mic_pace::{MicPace, StreamPace};
 pub use mic_pipeline::{ANALYSIS_WINDOW, MicPipeline, PitchSample};
 pub(crate) use mic_pipeline::{MIN_CLARITY, is_silent};
 pub use recorder::{Recorder, Take};

@@ -42,6 +42,8 @@ pub struct FakeBackend {
     pub access: Mutex<HashMap<String, InputAccess>>,
     /// Callbacks every stream says it had.
     pub callbacks: Arc<AtomicU64>,
+    /// The rest of what it says.
+    pub stats: Arc<Mutex<LineStats>>,
     pub refreshed: AtomicU32,
     pub opened: AtomicU32,
 }
@@ -60,7 +62,7 @@ impl FakeBackend {
         self.open_lines.fetch_add(1, SeqCst);
         self.opened.fetch_add(1, SeqCst);
         let (open, active, callbacks) = (self.open_lines.clone(), self.active.clone(), self.callbacks.clone());
-        Box::new(FakeLine { rate, channels, open, active, callbacks })
+        Box::new(FakeLine { rate, channels, open, active, callbacks, stats: self.stats.clone() })
     }
 
     fn check(&self, id: &str) -> Result<AudioDevice, AudioError> {
@@ -143,6 +145,7 @@ struct FakeLine {
     open: Arc<AtomicU32>,
     active: Arc<AtomicBool>,
     callbacks: Arc<AtomicU64>,
+    stats: Arc<Mutex<LineStats>>,
 }
 
 impl AudioLine for FakeLine {
@@ -159,7 +162,7 @@ impl AudioLine for FakeLine {
         0.0
     }
     fn stats(&self) -> LineStats {
-        LineStats { callbacks: self.callbacks.load(SeqCst), ..LineStats::default() }
+        LineStats { callbacks: self.callbacks.load(SeqCst), ..*self.stats.lock().unwrap() }
     }
 }
 

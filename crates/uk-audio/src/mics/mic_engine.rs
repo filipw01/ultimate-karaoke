@@ -5,8 +5,8 @@ use std::time::Duration;
 use uk_core::players::MicBinding;
 
 use super::worker::Worker;
-use super::{ANALYZE_PERIOD, MicInput, MicPipeline, PitchSample};
-use crate::{AudioBackend, AudioError, AudioLine, InputAccess, InputCallback, LineStats};
+use super::{ANALYZE_PERIOD, MicInput, MicPace, MicPipeline, PitchSample, StreamPace};
+use crate::{AudioBackend, AudioError, AudioLine, InputAccess, InputCallback, LineStats, clock};
 
 /// What to open for one player.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +38,7 @@ pub struct MicEngine {
     devices: Arc<Vec<Device>>,
     inputs: Vec<Arc<MicInput>>,
     not_responding: Vec<i32>,
+    pace: Arc<Mutex<MicPace>>,
 }
 
 struct Device {
@@ -159,14 +160,15 @@ impl MicEngine {
 
         let inputs: Vec<_> = devices.iter().flat_map(|d| d.inputs.iter().cloned()).collect();
         let devices = Arc::new(devices);
+        let pace = Arc::<Mutex<MicPace>>::default();
         let workers = (!devices.is_empty()).then(|| {
             log::info!("Mic engine started: {} players on {} devices", inputs.len(), devices.len());
             let (looked_at, looked_for) = (Arc::downgrade(&devices), Arc::downgrade(&devices));
-            let analysis = Worker::start("mic analysis", ANALYZE_PERIOD, analysis(looked_at, running, on_event));
+            let analysis = Worker::start("mic analysis", ANALYZE_PERIOD, analysis(looked_at, running, pace.clone(), on_event));
             let reconnecting = Worker::start("mic devices", look_period, move || look(&looked_for, &*backend));
             [analysis, reconnecting]
         });
-        Self { workers, devices, inputs, not_responding }
+        Self { workers, devices, inputs, not_responding, pace }
     }
 
     /// At least one mic is open or waited for.
@@ -198,6 +200,22 @@ impl MicEngine {
     pub fn stats(&self) -> Vec<(String, LineStats)> {
         self.devices.iter().filter_map(|d| Some((d.id.clone(), d.line().as_ref()?.stats()))).collect()
     }
+
+    /// How steady all its streams and the analysis were until now.
+    pub fn pace(&self) -> MicPace {
+        *self.pace.lock().unwrap()
+    }
+}
+
+impl Drop for MicEngine {
+    fn drop(&mut self) {
+        let MicPace { slips, slipped_ms, longest_gap_ms } = self.pace();
+        if slips > 0 {
+            log::warn!(
+                "Microphones fell behind {slips} times, {slipped_ms:.0} ms in all; longest time between two analyses {longest_gap_ms:.0} ms"
+            );
+        }
+    }
 }
 
 /// As far as the system can say; a device that is listed but gone does not open.
@@ -216,16 +234,28 @@ fn is_in_use(backend: &dyn AudioBackend, id: &str) -> bool {
 fn analysis(
     devices: Weak<Vec<Device>>,
     mut pipelines: Vec<Vec<MicPipeline>>,
+    pace: Arc<Mutex<MicPace>>,
     mut on_event: impl FnMut(MicEvent) + Send + 'static,
 ) -> impl FnMut() + Send + 'static {
     let mut told: Vec<bool> =
         devices.upgrade().iter().flat_map(|d| d.iter().map(|d| d.is_heard.load(SeqCst)).collect::<Vec<_>>()).collect();
+    let mut streams = vec![StreamPace::default(); pipelines.len()];
+    let mut analyzed_us: Option<f64> = None;
     move || {
+        let now_us = clock::now_us();
+        if let Some(before_us) = analyzed_us.replace(now_us) {
+            pace.lock().unwrap().waited((now_us - before_us) / 1e3);
+        }
         let Some(all) = devices.upgrade() else { return };
         let (mut samples, mut events) = (vec![], vec![]);
-        for ((device, pipelines), told) in all.iter().zip(&mut pipelines).zip(&mut told) {
-            if device.line().as_ref().is_some_and(|line| !line.is_active()) {
-                device.is_heard.store(false, SeqCst);
+        for (((device, pipelines), told), stream) in all.iter().zip(&mut pipelines).zip(&mut told).zip(&mut streams) {
+            if let Some(line) = &*device.line() {
+                if !line.is_active() {
+                    device.is_heard.store(false, SeqCst);
+                }
+                if let Some(ms) = stream.look(&line.stats(), line.sample_rate_hz()) {
+                    pace.lock().unwrap().slipped(ms);
+                }
             }
             let is_heard = device.is_heard.load(SeqCst);
             samples.extend(pipelines.iter_mut().map(|p| if is_heard { p.analyze() } else { p.silence() }));
