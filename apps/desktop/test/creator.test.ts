@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ProcessingStep, QueueItem } from "@uk/engine-client";
+import type { EngineDownload, ProcessingStep, QueueItem } from "@uk/engine-client";
 import type { SongRow } from "../src/bindings.ts";
 import {
-  STEPS, countSteps, helpsFor, indexSongs, isEmpty, isShown, jobOf, lacksText, linksIn, matches, nameOf, pendingRow, reasonOf, seconds, songOf,
+  STEPS, countSteps, helpsFor, indexSongs, isEmpty, isShown, isUsed, jobOf, lacksText, linksIn, lookAt, matches, nameOf, otherSong, pendingRow, reasonOf, seconds, songOf,
   sortJobs, withSetting, withWhisper,
 } from "../src/creator/jobs.ts";
 import { isSongLanguage, languageOptions } from "../src/creator/languages.ts";
@@ -19,6 +19,9 @@ function item({ failed, running, ...change }: Change = {}): QueueItem {
     song_path: null, autosave_error: null, library_chart: null, tags: [], draft: false, ...change,
   };
 }
+
+const part = (id: string): EngineDownload =>
+  ({ id, name: id, used_for: "", source: "", bytes: 1e6, licence: "MIT", non_commercial: false, in_setup: false, installed: false });
 
 const song = (change: Partial<SongRow>): SongRow => ({ ...pendingRow(jobOf(item(), true)), id: "src::x", creatorSession: null, ...change });
 
@@ -40,6 +43,54 @@ test("the step and its percentage", () => {
   assert.deepEqual(step({ state: "generating", running: "notes" }), ["notes", undefined]);
   assert.deepEqual(step({ state: "separating" }), ["separate", undefined]);
   assert.deepEqual(step({}), [undefined, undefined]);
+});
+
+test("a song that needs a download waits for it, or for a yes", () => {
+  const asks = { ...item({ state: "failed", failed: "separate", error: "To go on, …" }), downloads: [part("roformer")] };
+  const [unasked, coming] = [jobOf(asks, true), jobOf(asks, true, undefined, true)];
+  assert.deepEqual([unasked.state, unasked.reason, unasked.step], ["attention", "missing", "separate"]);
+  assert.deepEqual([coming.state, coming.reason], ["queued", "missing"]);
+  // Another choice for the step may do without it
+  assert.deepEqual(helpsFor(unasked), ["separate"]);
+  // Another failure is not cured by a download
+  assert.equal(jobOf(item({ state: "failed", failed: "separate" }), true, undefined, true).state, "attention");
+});
+
+test("only what the song uses is downloaded for it", () => {
+  const setup = ["demucs", "whisper-medium", "words-en", "aligner", "fcpe", "game"].map((id) => ({ ...part(id), in_setup: true }));
+  const used = (settings: Parameters<typeof isUsed>[1], language = "en") =>
+    [...setup, part("roformer")].filter((p) => isUsed(p, settings, [language])).map((p) => p.id);
+  assert.deepEqual(used({}), ["demucs", "aligner", "fcpe", "game", "roformer"]);
+  assert.deepEqual(used({ separate: { engine: "roformer" }, notes: { engine: "fcpe" }, pitch: { engine: "pyin" } }), ["aligner", "roformer"]);
+  const whisper = withWhisper({ lyrics: { source: "whisper" } }, undefined) as Parameters<typeof isUsed>[1];
+  assert.deepEqual(used(whisper), ["demucs", "whisper-medium", "aligner", "fcpe", "game", "roformer"]);
+  assert.deepEqual(used({ align: { engine: "legacy" } }), ["demucs", "whisper-medium", "words-en", "fcpe", "game", "roformer"]);
+  assert.deepEqual(used({ align: { engine: "legacy" } }, "pl"), ["demucs", "whisper-medium", "fcpe", "game", "roformer"]);
+});
+
+test("lyrics of another song are told", () => {
+  const found = { artist: "Queen", title: "Innuendo (Live)" };
+  const match = (same_artist: boolean, same_title: boolean) => ({ ...item({ state: "ready", draft: true }), lyrics_match: { found, same_artist, same_title } });
+  assert.equal(otherSong(match(true, false)), "Queen – Innuendo (Live)");
+  assert.equal(otherSong(match(true, true)), undefined);
+  assert.equal(otherSong(item()), undefined);
+  assert.deepEqual(helpsFor(jobOf(match(false, true), true)), ["lyrics"]);
+});
+
+test("a draft needs a look at lines the engine was unsure about, not at every unsure syllable", () => {
+  const made = (change: Change = {}, long: { line: number }[] = []) => {
+    const song = item({ state: "ready", draft: true, ...change });
+    const lines = [{ line: 7, syllables: 5, low: 2 }, { line: 3, syllables: 8, low: 1 }, { line: 2, syllables: 2, low: 2 }];
+    Object.assign(song.steps.at(-1)!, { quality: { low_confidence: { lines }, lines: { long } } });
+    return song;
+  };
+  assert.deepEqual(lookAt(made()), { song: undefined, lines: [2, 7] });
+  assert.deepEqual(lookAt(made({}, [{ line: 5 }, { line: 7 }])), { song: undefined, lines: [2, 5, 7] });
+  assert.equal(isShown(jobOf(made(), true), "look"), true);
+  // Somebody said it is done
+  assert.equal(lookAt(made({ draft: false })), undefined);
+  // Made before the engine kept this
+  assert.equal(lookAt(item({ state: "ready", draft: true })), undefined);
 });
 
 test("a chart that could not be written needs attention", () => {
@@ -136,9 +187,13 @@ test("languages have names in every language of the app", () => {
 
 test("Whisper's other settings go along when it is named again", () => {
   const own = { lyrics: { source: "whisper", model: "large-v3", passage_seconds: 12, language: "pl" } };
-  assert.deepEqual(withWhisper({ lyrics: { source: "whisper", passage_seconds: 8 } }, own), { lyrics: { model: "large-v3", source: "whisper", passage_seconds: 8 } });
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper", passage_seconds: 8 } }, own), { lyrics: { model: "large-v3", source: "whisper", passage_seconds: 8, word_times: false } });
   // Another source has no use for them, and without a source nothing starts over
   assert.deepEqual(withWhisper({ lyrics: { source: "chart" } }, own), { lyrics: { source: "chart" } });
   assert.deepEqual(withWhisper({ lyrics: { passage_seconds: 8 } }, own), { lyrics: { passage_seconds: 8 } });
-  assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, undefined), { lyrics: { source: "whisper" } });
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, undefined), { lyrics: { source: "whisper", word_times: false } });
+  // The alignment by Whisper's word times needs them
+  const byWords = { align: { engine: "legacy" } } as const;
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper" }, ...byWords }, undefined), { lyrics: { source: "whisper" }, ...byWords });
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, byWords), { lyrics: { source: "whisper" } });
 });

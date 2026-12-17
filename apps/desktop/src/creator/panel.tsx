@@ -6,10 +6,11 @@ import { select } from "../library/state";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
 import { engine } from "./engine";
-import { type Job, STEPS, pendingId } from "./jobs";
+import { Fetching } from "./fetching";
+import { type Job, STEPS, lookAt, pendingId } from "./jobs";
 import { adding, jobsOf, pause, queue, remove, setFixing, setSetupOpen } from "./state";
 import { missing } from "./setup";
-import { Progress, shortReason, stepText } from "./status";
+import { Progress, lookText, shortReason, stepText } from "./status";
 
 /** A longer list says how many more there are: the table has them all. What is ready needs the least room. */
 const MOST_ROWS: Record<Job["state"], number> = { running: 1, attention: 30, queued: 30, done: 5 };
@@ -19,7 +20,8 @@ export function ProcessingPanel() {
   const running = createMemo(() => jobsOf("running"));
   const queued = createMemo(() => jobsOf("queued"));
   const attention = createMemo(() => jobsOf("attention"));
-  const done = createMemo(() => jobsOf("done"));
+  // First those with something to look at
+  const done = createMemo(() => jobsOf("done").toSorted((a, b) => Number(!lookAt(a.item)) - Number(!lookAt(b.item))));
   return (
     <>
       <div class="setting">
@@ -34,6 +36,7 @@ export function ProcessingPanel() {
       <Show when={engine()?.makesRoom}>
         <p class="card small">{t("creator.makes_room")}</p>
       </Show>
+      <Fetching />
       <For each={running()} keyed={(job) => job.item.id} fallback={<p class="muted">{t(idleText(queued().length))}</p>}>
         {(job) => (
           <section class="card now">
@@ -86,8 +89,14 @@ function JobList(props: { label: string; jobs: readonly Job[]; kind: Job["state"
                 <Show when={props.kind === "attention"}>
                   <span class="small bad ellipsis" title={tip(job().error)}>{shortReason(job())}</span>
                 </Show>
+                <Show when={job().state === "queued" && job().reason === "missing"}>
+                  <span class="small muted ellipsis">{t("creator.waits_download")}</span>
+                </Show>
+                <Show when={lookAt(job().item)}>
+                  {(look) => <span class="small bad ellipsis" data-look="" title={tip(lookText(look()))}>{lookText(look())}</span>}
+                </Show>
               </span>
-              <Show when={props.kind === "attention"}>
+              <Show when={props.kind === "attention" || (props.kind === "done" && lookAt(job().item))}>
                 <button type="button" class="icon-button" title={tip(t("fix.title"))} aria-label={t("fix.title")} onClick={() => setFixing([job().item.id])}>
                   <Icon name="build" class="md" />
                 </button>

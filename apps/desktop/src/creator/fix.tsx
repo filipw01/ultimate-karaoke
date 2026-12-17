@@ -1,4 +1,4 @@
-import type { ProcessingStep, RetryRequest, StepSettingsChanges } from "@uk/engine-client";
+import type { EngineDownload, ProcessingStep, RetryRequest, StepSettingsChanges } from "@uk/engine-client";
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { attempt, tip } from "../app-state";
 import { type AudioFile, commands, tauriEvents } from "../bindings";
@@ -7,11 +7,12 @@ import { Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, client, reasonFor } from "./engine";
-import { type Job, STEPS, type StepValues, countSteps, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting, withWhisper } from "./jobs";
-import { Downloads } from "./downloads";
+import { type Job, STEPS, type StepValues, countSteps, helpsFor, isEmpty, lacksText, linksIn, lookAt, seconds, withSetting, withWhisper } from "./jobs";
+import { Downloads, sizeOf } from "./downloads";
+import { agree } from "./fetching";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Names, jobs, retry, setFixing } from "./state";
-import { reasonText, shortReason } from "./status";
+import { lookText, reasonText, shortReason } from "./status";
 
 const WITH_SETTINGS: readonly ProcessingStep[] = ["separate", "lyrics", "pitch", "align", "notes"];
 
@@ -29,6 +30,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const [replaceDone, setReplaceDone] = createSignal(false);
   const [preview, setPreview] = createSignal<Preview | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
+  const [toGet, setToGet] = createSignal<readonly EngineDownload[]>([]);
   const close = () => setFixing(undefined);
 
   // A file dropped here is the audio that could not be downloaded
@@ -49,8 +51,8 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const withCharts = () => songs().every((job) => job.item.library_chart || job.song?.chart);
   /** For the downloads: the song as it would be made now. */
   const merged = createMemo((): StepValues => {
-    const steps = [...WITH_SETTINGS] as ProcessingStep[];
-    return Object.fromEntries(steps.map((step) => [step, { ...own()?.[step], ...(changes() as StepValues)[step] }]));
+    const chosen = withWhisper(changes(), own()) as StepValues;
+    return Object.fromEntries(WITH_SETTINGS.map((step) => [step, { ...own()?.[step], ...chosen[step] }]));
   });
   const languages = createMemo(() =>
     songs().map((job): [string, string] => {
@@ -103,6 +105,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
 
   const queueAgain = async () => {
     setBusy(true);
+    agree(toGet());
     const audio = file();
     const sessions = songs().map((job) => job.item.id);
     const again = request();
@@ -173,7 +176,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
             </button>
           </div>
         </Show>
-        <Downloads languages={languages()} settings={merged()} link={!!link().trim() && !file()} />
+        <Downloads languages={languages()} settings={merged()} link={!!link().trim() && !file()} found={setToGet} />
         <details>
           <summary>{t("fix.other_settings")}</summary>
           <StepFields steps={others()} own={own()} changes={changes()} change={setChanges} withText={!!only()} withChart={withCharts()} />
@@ -200,7 +203,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
         <button type="button" class="button" onClick={close}>{t("window.cancel")}</button>
         <button type="button" class="button go" data-do="retry" disabled={!ready()} onClick={() => void queueAgain()}>
           <Icon name="refresh" class="md" />
-          {only() ? t("fix.queue_retry") : t("fix.queue_retry_n", songs().length)}
+          {toGet().length ? t("set.accept_queue", sizeOf(toGet())) : only() ? t("fix.queue_retry") : t("fix.queue_retry_n", songs().length)}
         </button>
       </div>
     </Dialog>
@@ -249,6 +252,9 @@ function One(props: { job: Job }) {
             <p class="muted small">{props.job.error}</p>
           </div>
         </div>
+      </Show>
+      <Show when={lookAt(props.job.item)}>
+        {(look) => <p class="bad small look">{lookText(look())}</p>}
       </Show>
       <ol class="steps">
         <For each={props.job.item.steps} keyed={(step) => step.step}>

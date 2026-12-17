@@ -22,7 +22,7 @@ sys.path.insert(0, str(BACKEND))
 import main as engine
 import numpy as np
 from fastapi.responses import StreamingResponse
-from services import generation_steps, vocal_separation
+from services import downloads, generation_steps, lyrics_search, vocal_separation
 from services.youtube import YouTubeError
 from utils.app_paths import PORT, user_data_dir
 
@@ -78,7 +78,10 @@ async def separate_with_roformer(session: dict, session_id: str, send):
 
 async def find_lyrics(session_id: str, artist: str, title: str) -> dict:
     await asyncio.sleep(STEP_SEC)
-    return {"found": False} if "fails at lyrics" in title else {"found": True, "text": LYRICS}
+    if "fails at lyrics" in title:
+        return {"found": False}
+    there = {"artist": artist, "track": f"{title} (Live)" if artist == "Invented 05" else title}
+    return {"found": True, "text": LYRICS, "match": lyrics_search.match_of(artist, title, there)}
 
 
 async def transcribe(session_id: str, *_, **__):
@@ -112,6 +115,10 @@ def align(vocal_path: str, lyrics: str, language: str, pitch_data: dict, bpm: fl
     texts = [s.get("syllable") or s.get("text") if isinstance(s, dict) else str(s) for s, _ in syllables]
     timings = [{"syllable": text, "start": 1 + i * 0.3, "end": 1.2 + i * 0.3, "confidence": 1.0, "is_rap": False,
                 "method": "ctc", "line_index": number} for i, (text, (_, number)) in enumerate(zip(texts, syllables))]
+    if session_of(vocal_path).get("artist") == "Invented 06":   # the second line is a guess, the third has one
+        third = next(t for t in timings if t["line_index"] == 2)
+        for timing in [t for t in timings if t["line_index"] == 1] + [third]:
+            timing["confidence"] = 0.2
     return {"timings": timings, "engine": engine or "ctc", "gap_ms": 1000, "bpm": 480.0}
 
 
@@ -134,12 +141,14 @@ class YouTube:
     VIDEO = "fakeVideo0{}"
 
     def inspect(self, vid: str) -> dict:
+        downloads.require(lambda: downloads.youtube_tools(engine.TOOLS_DIR))
         if vid.startswith("missing"):
             raise YouTubeError("This video isn't available.")
         return {"id": vid, "title": f"The Inventors - Video {vid[-2:]}", "channel": "The Inventors", "uploader": "The Inventors",
                 "duration": 20, "language": "en"}
 
     def search(self, query: str) -> list:
+        downloads.require(lambda: downloads.youtube_tools(engine.TOOLS_DIR))
         if "music video" in query:   # the autosave looks for a video to go with the song
             return []
         return [{"url": f"https://www.youtube.com/watch?v={self.VIDEO.format(i)}", "title": f"{query} {i}", "channel": "The Inventors",
@@ -182,6 +191,30 @@ async def setup_download():
     return StreamingResponse(events(), media_type="text/event-stream")
 
 
+# ── the other downloads: with UK_FAKE_SETUP none is there until it was "downloaded"; none comes from the network ──
+fetched = Path(user_data_dir(), "fake-downloads")
+real_entry = downloads._entry
+
+
+def entry(id: str, *args, **values) -> dict:
+    made = real_entry(id, *args, **values)
+    there = "UK_FAKE_SETUP" not in os.environ or (fetched / id).exists() or (made["in_setup"] and downloaded.exists())
+    return {**made, "installed": there}
+
+
+def how(id: str, *_):
+    total = downloads.find(id, "", engine.TOOLS_DIR)["bytes"]
+
+    def fetch(on_progress):
+        for part in range(8):
+            on_progress(total * part // 8, total)
+            time.sleep(STEP_SEC / 2)
+        fetched.mkdir(exist_ok=True)
+        (fetched / id).touch()
+    return fetch
+
+
+downloads._entry, downloads._how, downloads.POLL_SEC = entry, how, 0.1
 vocal_separation.DEMUCS_AVAILABLE = True
 vocal_separation.separate_vocals = separate
 for step in (tempo, pitch, align, notes, write):

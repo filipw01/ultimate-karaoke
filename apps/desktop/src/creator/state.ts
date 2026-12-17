@@ -1,6 +1,6 @@
 /** The Creator's state: the engine's queue, asked again and again while the engine runs, merged with the library. */
 
-import type { ProcessingStep, Queue, RetryRequest } from "@uk/engine-client";
+import type { ProcessingStep, Queue, QueueItem, RetryRequest } from "@uk/engine-client";
 import { createEffect, createMemo, createRoot, createSignal, flush } from "solid-js";
 import { attempt, mode, say } from "../app-state";
 import { type CreatorDocument, type SongRow, commands } from "../bindings";
@@ -8,7 +8,8 @@ import { latestOnly } from "../latest";
 import { changeQuery, chosenIds, query, rowCount, rowOf, rows, select, setPendingRows, songAt, sources } from "../library/state";
 import { t } from "../texts";
 import { ask, client } from "./engine";
-import { type Job, type Shown, indexSongs, isShown, jobOf, matches, pendingId, pendingRow, songOf, sortJobs } from "./jobs";
+import { got, wanted } from "./fetching";
+import { type Job, type Shown, indexSongs, isShown, jobOf, matches, missingFor, pendingId, pendingRow, songOf, sortJobs, withWhisper } from "./jobs";
 
 const [queue, setQueue] = createSignal<Queue>({ items: [], paused: false });
 const [shown, setShown] = createSignal<Shown>("all");
@@ -36,11 +37,12 @@ export const { jobs, jobOfSong, counts } = createRoot(() => {
   const inUse = createMemo(() => queue().items.length > 0);
   const index = createMemo(() => indexSongs(inUse() ? rows() : []));
   const jobs = createMemo(() =>
-    sortJobs(queue().items.map((item) => jobOf(item, client() !== undefined, songOf(item, index())))));
+    sortJobs(queue().items.map((item) => jobOf(item, client() !== undefined, songOf(item, index()), goesOn(item)))));
   const byRow = createMemo(() => new Map(jobs().map((job) => [job.song?.id ?? pendingId(job.item.id), job])));
   const counts = createMemo(() => ({
     queue: jobs().filter((job) => isShown(job, "queue")).length,
     attention: jobs().filter((job) => isShown(job, "attention")).length,
+    look: jobs().filter((job) => isShown(job, "look")).length,
   }));
 
   // The table: songs without a folder as rows of their own, the others through the library's filter. In DJ mode neither.
@@ -63,6 +65,39 @@ export const { jobs, jobOfSong, counts } = createRoot(() => {
 
 export const jobsOf = (state: Job["state"]) => jobs().filter((job) => job.state === state);
 
+// --- Songs that wait for a download ---
+
+/** Sessions that went on after these downloads. Asking for the same ones again, they need somebody. */
+const wentOn = new Set<string>();
+const needs = (item: QueueItem) => [item.id, ...missingFor(item).map((part) => part.id)].join(" ");
+
+/** Everything the song needs was said yes to. */
+function goesOn(item: QueueItem): boolean {
+  const parts = missingFor(item);
+  return parts.length > 0 && !wentOn.has(needs(item)) && parts.every((part) => got().has(part.id) || wanted().some((other) => other.id === part.id));
+}
+
+let going = false;
+
+/** Queues again what has all its downloads now; the engine goes on at the step that asked. */
+async function letThemGoOn() {
+  const engine = client();
+  const songs = queue().items.filter((item) => goesOn(item) && missingFor(item).every((part) => got().has(part.id)));
+  if (going || !engine || !songs.length) return;
+  going = true;
+  try {
+    await engine.retryQueuedSongs(songs.map((song) => song.id), {});
+    setQueue(await engine.getProcessingQueue());
+    flush();
+  } catch (error) {
+    // Then they stand under what needs attention
+    console.warn(error);
+  } finally {
+    for (const song of songs) wentOn.add(needs(song));
+    going = false;
+  }
+}
+
 // --- Asking ---
 
 const BUSY_MS = 700;
@@ -78,6 +113,7 @@ export const lookAtQueue = latestOnly(
     flush();
     const unfinished = next.items.some((item) => item.state !== "ready" && item.state !== "failed");
     if (unfinished !== remembered().unfinished) await remember({ unfinished });
+    await letThemGoOn();
   },
   () => {},
 );
@@ -153,7 +189,8 @@ export type Order =
 export type Wishes = { language: string; folder: string; settings: NonNullable<RetryRequest["settings"]>; replaceDone: boolean };
 
 /** Queues new songs one after another; a song that cannot be queued is told and does not stop the others. */
-export async function queueSongs(orders: readonly Order[], { language, folder, settings, replaceDone }: Wishes) {
+export async function queueSongs(orders: readonly Order[], { language, folder, settings: chosen, replaceDone }: Wishes) {
+  const settings = withWhisper(chosen, undefined);
   setAdding({ done: 0, of: orders.length });
   const plain = Object.keys(settings).length === 0;
   const settingsWithLanguage = { ...settings, lyrics: { ...settings.lyrics, language } };

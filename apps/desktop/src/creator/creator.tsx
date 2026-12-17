@@ -7,6 +7,7 @@ import { Icon } from "../ui/icon";
 import { AddSongs, canRegenerate } from "./add";
 import { EditorPage, startQuitting } from "./editor";
 import { engine, ensureEngine } from "./engine";
+import { DownloadOffer, wanted } from "./fetching";
 import { FixAndRetry } from "./fix";
 import type { Shown } from "./jobs";
 import { Setup, lookAtSetup } from "./setup";
@@ -17,16 +18,15 @@ const CHIPS: { shown: Shown; label: TextKey }[] = [
   { shown: "drafts", label: "library.filter_drafts" },
   { shown: "queue", label: "creator.in_queue" },
   { shown: "attention", label: "creator.needs_attention" },
+  { shown: "look", label: "creator.needs_a_look" },
 ];
 
 /** What is open over the window in Creator mode, and what goes on without being seen. */
 export function Creator() {
   // Entering the Creator starts the engine; whenever it is there, its queue and its parts are looked at
-  // The app stops an engine nobody needs, but not while the Creator is open
-  createEffect(mode, (now) => {
-    void attempt(commands.setEngineInUse(now === "creator"));
-    if (now === "creator") void ensureEngine();
-  });
+  createEffect(mode, (now) => void (now === "creator" && ensureEngine()));
+  // The app stops an engine nobody needs, but not while the Creator is open or something is downloaded
+  createEffect(() => mode() === "creator" || wanted().length > 0, (inUse) => void attempt(commands.setEngineInUse(inUse)));
   const ready = createMemo(() => engine()?.state === "Ready" || engine()?.state === "Busy");
   createEffect(() => [ready(), mode()] as const, ([ready, mode]) => {
     if (!ready) return;
@@ -46,6 +46,7 @@ export function Creator() {
     <>
       <Show when={addOpen()}><AddSongs /></Show>
       <Show when={fixing()}>{(sessions) => <FixAndRetry sessions={sessions()} />}</Show>
+      <DownloadOffer />
     </>
   );
 }
@@ -53,6 +54,7 @@ export function Creator() {
 /** Above the table: what is shown, and what is done with the chosen songs. */
 export function CreatorBar() {
   const count = (of: Shown) => (of === "drafts" ? (result()?.drafts ?? 0) : of === "all" ? undefined : counts()[of]);
+  const chips = createMemo(() => CHIPS.filter((chip) => chip.shown !== "look" || shown() === "look" || counts().look > 0));
   const failed = createMemo(() => chosenJobs().filter((job) => job.state === "attention"));
   const again = createMemo(() => chosenIds().map(songById).filter((song) => canRegenerate(song)));
   return (
@@ -62,7 +64,7 @@ export function CreatorBar() {
         {t("add.title")}
       </button>
       <div class="segments">
-        <For each={CHIPS} keyed={(chip) => chip.shown}>
+        <For each={chips()} keyed={(chip) => chip.shown}>
           {(chip) => (
             <button type="button" data-shown={chip().shown} aria-pressed={shown() === chip().shown ? "true" : "false"} onClick={() => setShown(chip().shown)}>
               {t(chip().label)}

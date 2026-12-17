@@ -5,6 +5,7 @@ import { createSignal, flush } from "solid-js";
 import { attempt, say } from "../app-state";
 import { type EngineStatus, commands, events } from "../bindings";
 import { t } from "../texts";
+import { Declined, withOffer } from "./fetching";
 
 const [engine, setEngine] = createSignal<EngineStatus | undefined>(undefined);
 export { engine };
@@ -52,6 +53,7 @@ export async function ensureEngine(): Promise<EngineClient | undefined> {
 /** In plain words: the engine's own explanation, or that it is gone. */
 export function reasonFor(error: unknown): string {
   if (error instanceof EngineError) return error.detail;
+  if (error instanceof Declined) return error.message;
   // What `fetch` throws when nobody answers
   return error instanceof TypeError ? t("creator.engine_gone") : String(error);
 }
@@ -61,8 +63,9 @@ export async function ask<T>(question: (engine: EngineClient) => Promise<T>): Pr
   const engine = await ensureEngine();
   if (!engine) return void say("Warning", t("creator.engine_gone"));
   try {
-    return await question(engine);
+    return await withOffer(engine, question);
   } catch (error) {
+    if (error instanceof Declined) return undefined;
     return void say("Warning", reasonFor(error));
   }
 }

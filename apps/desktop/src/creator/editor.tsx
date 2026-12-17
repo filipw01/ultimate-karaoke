@@ -1,5 +1,5 @@
 import { type EditorAudio, type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
-import type { EngineClient } from "@uk/engine-client";
+import type { EngineClient, EngineDownload } from "@uk/engine-client";
 import { Show, createEffect, createMemo, onSettled } from "solid-js";
 import { FakeAudio } from "../../../../packages/editor/demo/fakes.ts";
 import { info, say, setMode } from "../app-state";
@@ -8,6 +8,7 @@ import { result } from "../library/state";
 import { language, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { client, reasonFor } from "./engine";
+import { offer, withOffer } from "./fetching";
 import { type Direction, closeSong, editNeighbour, editing, jobOfSong, jobs, neighbour, openAdd, setFixing } from "./state";
 
 /** The open song's editor, once it has loaded. */
@@ -22,7 +23,7 @@ async function asked<T>(question: (engine: EngineClient) => T | Promise<T>): Pro
   const engine = client();
   if (!engine) throw new Error(t("creator.engine_gone"));
   try {
-    return await question(engine);
+    return await withOffer(engine, question);
   } catch (error) {
     throw new Error(reasonFor(error));
   }
@@ -30,10 +31,18 @@ async function asked<T>(question: (engine: EngineClient) => T | Promise<T>): Pro
 
 type Call = (...args: unknown[]) => unknown;
 
+/** A stream that stops for a download says which: the question for it comes over the editor, which tells the rest. */
+const heard = (arg: unknown) =>
+  typeof arg !== "function" ? arg : (...said: unknown[]) => {
+    const parts = (said[0] as { downloads?: readonly EngineDownload[] } | undefined)?.downloads;
+    if (parts?.length) void offer(parts);
+    return (arg as Call)(...said);
+  };
+
 /** The client, looked up for every call: the engine may have been started anew, on another port. Addresses come at once. */
 const engine = new Proxy({} as EditorEngine, {
   get: (_, name: keyof EditorEngine) => (...args: unknown[]) => {
-    const call = (engine: EngineClient) => (engine[name] as Call)(...args);
+    const call = (engine: EngineClient) => (engine[name] as Call)(...args.map(heard));
     if (name.endsWith("Url")) return client() ? call(client()!) : "";
     // A check never asks the real USDB
     if (name.includes("Usdb") && info()?.check) return Promise.reject(new Error("not in a check"));

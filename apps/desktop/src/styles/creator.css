@@ -134,7 +134,12 @@
   width: 780px;
 }
 
+.offer {
+  width: 520px;
+}
+
 .add-songs .body,
+.offer .body,
 .fix .body {
   display: grid;
   align-content: start;
@@ -145,6 +150,7 @@
 }
 
 .add-songs > .foot,
+.offer > .foot,
 .fix > .foot {
   display: flex;
   justify-content: flex-end;
@@ -377,7 +383,11 @@ details > .setting {
   flex: 1;
 }
 
-.downloads ul {
+.look {
+  white-space: pre-line;
+}
+
+.parts-to-get {
   margin: 4px 0 0;
   padding-left: 18px;
 }

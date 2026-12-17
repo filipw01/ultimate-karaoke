@@ -1,4 +1,4 @@
-import type { StepSettingsChanges, YouTubeVideo } from "@uk/engine-client";
+import type { EngineDownload, StepSettingsChanges, YouTubeVideo } from "@uk/engine-client";
 import { For, Match, Show, Switch, createMemo, createSignal, flush, onSettled } from "solid-js";
 import { attempt, tip } from "../app-state";
 import { type AudioFile, type SongRow, commands, tauriEvents } from "../bindings";
@@ -9,9 +9,10 @@ import { Dropdown, Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, ensureEngine, reasonFor } from "./engine";
-import { type StepValues, linksIn } from "./jobs";
+import { type StepValues, linksIn, withWhisper } from "./jobs";
 import { isSongLanguage } from "./languages";
-import { Downloads } from "./downloads";
+import { Downloads, sizeOf } from "./downloads";
+import { agree, withOffer } from "./fetching";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, remembered } from "./state";
 
@@ -37,6 +38,7 @@ export function AddSongs() {
   const [folder, setFolder] = createSignal(folders()[0]?.path ?? "");
   const [settings, setSettings] = createSignal<StepSettingsChanges>({});
   const [replaceDone, setReplaceDone] = createSignal(false);
+  const [toGet, setToGet] = createSignal<readonly EngineDownload[]>([]);
   const close = () => openAdd(undefined);
 
   const change = (id: number, change: object) => setEntries((all) => all.map((e) => (e.id === id ? ({ ...e, ...change } as Entry) : e)));
@@ -58,7 +60,7 @@ export function AddSongs() {
   async function readNames(id: number, url: string) {
     const engine = await ensureEngine();
     try {
-      const { artist, title } = await engine!.inspectYouTube(url);
+      const { artist, title } = await withOffer(engine!, (engine) => engine.inspectYouTube(url));
       change(id, { artist, title, state: "ready" });
     } catch (error) {
       change(id, { state: "failed", error: reasonFor(error) });
@@ -114,6 +116,7 @@ export function AddSongs() {
     const second = secondLanguage();
     const all = second && second !== songLanguage() ? { ...settings(), lyrics: { ...settings().lyrics, language2: second } } : settings();
     if (hasNew()) void rememberLanguage(songLanguage());
+    agree(toGet());
     void queueSongs(orders, { language: songLanguage(), folder: folder(), settings: all, replaceDone: replaceDone() });
     close();
   };
@@ -251,7 +254,8 @@ export function AddSongs() {
             <Toggle label={t("add.replace_done")} on={replaceDone()} change={setReplaceDone} />
           </div>
         </Show>
-        <Downloads languages={[[songLanguage(), secondLanguage()]]} settings={settings() as StepValues} link={entries().some((entry) => entry.kind === "link")} />
+        <Downloads languages={[[songLanguage(), secondLanguage()]]} settings={withWhisper(settings(), undefined) as StepValues} link={entries().some((entry) => entry.kind === "link")}
+          found={setToGet} />
         <details>
           <summary>{t("add.advanced")}</summary>
           <LanguageField label="add.second_language" value={secondLanguage()} change={setSecondLanguage} none />
@@ -261,7 +265,7 @@ export function AddSongs() {
       <div class="foot">
         <button type="button" class="button" onClick={close}>{t("window.cancel")}</button>
         <button type="button" class="button go" data-do="queue" disabled={!ready()} onClick={queueAll}>
-          {t("add.queue_n", entries().length)}
+          {toGet().length ? t("set.accept_queue", sizeOf(toGet())) : t("add.queue_n", entries().length)}
         </button>
       </div>
     </Dialog>

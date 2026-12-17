@@ -99,8 +99,7 @@ mod tests {
     fn a_missing_translation_shows_in_english() {
         let german = table("de").texts;
         assert_eq!(german["theme.Dark"], "Dunkel");
-        // Ultrastar DJ has this one in English only
-        assert_eq!(german["dj.playback_mode"], table("en").texts["dj.playback_mode"]);
+        assert!(table("en").texts.keys().all(|key| german.contains_key(key)));
     }
 
     /// What Ultrastar DJ's own test asks of its files.

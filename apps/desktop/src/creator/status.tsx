@@ -3,7 +3,7 @@ import { tip } from "../app-state";
 import type { SongRow } from "../bindings";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
-import type { Job } from "./jobs";
+import { type Job, type Look, lookAt } from "./jobs";
 import { jobOfSong } from "./state";
 
 /** "Lyrics · 40 %" */
@@ -14,6 +14,15 @@ export const stepText = (job: Job) =>
 export const reasonText = (job: Job) => t(`fix.reason_${job.reason ?? "other"}`);
 export const shortReason = (job: Job) =>
   job.reason === "other" && job.step ? `${t(`step.${job.step}`)}: ${job.error}` : reasonText(job);
+
+const MOST_LINES = 12;
+
+/** Said once, in this order. */
+export const lookText = ({ song, lines }: Look) =>
+  [
+    song && t("fix.other_lyrics", song),
+    lines.length > 0 && t("fix.look_lines", `${lines.slice(0, MOST_LINES).join(", ")}${lines.length > MOST_LINES ? " …" : ""}`),
+  ].filter(Boolean).join("\n");
 
 export function Progress(props: { job: Job }) {
   return (
@@ -40,18 +49,21 @@ export function StatusCell(props: { song: SongRow | undefined }) {
         </Match>
         <Match when={job()?.state === "queued"}>
           <Icon name="schedule" class="md" />
-          <span class="ellipsis">{t("creator.queued")}</span>
+          <span class="ellipsis">{t(job()!.reason === "missing" ? "creator.waits_download" : "creator.queued")}</span>
         </Match>
         <Match when={job()?.state === "attention"}>
           <Icon name="warning" class="md bad" />
           <span class="ellipsis" title={tip(shortReason(job()!))}>
-            {job()!.step ? t("creator.failed_at", t(`step.${job()!.step!}`)) : t("creator.needs_attention")}
+            {job()!.reason === "missing" ? reasonText(job()!) : job()!.step ? t("creator.failed_at", t(`step.${job()!.step!}`)) : t("creator.needs_attention")}
           </span>
         </Match>
         <Match when={props.song}>
           {(song) => (
             <Show when={song().chart}>
               <span class={{ draft: song().isDraft }}>{t(song().isDraft ? "creator.draft" : "creator.done")}</span>
+              <Show when={job() && lookAt(job()!.item)}>
+                {(look) => <span title={tip(lookText(look()))}><Icon name="warning" class="md bad" /></span>}
+              </Show>
             </Show>
           )}
         </Match>

@@ -121,3 +121,11 @@ The page has all songs as a plain array (`songs`). For every change of the searc
 `query_songs` once; Rust answers with the order as indexes into that array and the numbers for the filters. One question
 at a time, and the newest wins (`src/latest.ts`). A `revision` ties an order to its rows: when the library changes, the
 page fetches the rows again before it shows the new order.
+
+## Downloads
+
+The app starts the engine with `--ask-before-downloads`: it fetches nothing that nobody said yes to. Queueing songs is the
+yes to the list shown above the button (`src/creator/downloads.tsx`); anything else that needs a download, such as a
+YouTube search or a button of the editor, opens the question in `src/creator/fetching.tsx`. A song whose downloads are on
+their way waits and goes on by itself. The yes is not remembered over a restart: then the song stands under "Needs
+attention". `tools/fake-engine` with `UK_FAKE_SETUP=1` has none of the downloads at first and fetches them from nowhere.
