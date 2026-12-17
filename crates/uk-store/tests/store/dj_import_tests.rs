@@ -16,7 +16,7 @@ fn ultrastar_dj(folder: &Path) -> PathBuf {
     write(data.join("library.db"), "songs");
     write(
         data.join("settings/sources.json"),
-        r#"{"sources":[{"id":"abc","type":"LocalFolder","label":"Songs","path":"/music/Songs","enabled":true}],"usdbHidden":false}"#,
+        r#"{"sources":[{"id":"abc","type":"LocalFolder","label":"Songs","path":"/music/Songs","enabled":true,"later":1}],"usdbHidden":false,"never":null}"#,
     );
     write(data.join("settings/usdb.json"), r#"{"username":"dj","password":"secret","fullSyncDone":true}"#);
     write(data.join("settings/marks.json"), "{ half written");
@@ -41,7 +41,13 @@ fn documents_are_copied_and_ultrastar_djs_stay_as_they_are() {
 
     let import = import_ultrastar_dj(&data, &settings).unwrap();
 
-    assert_eq!(DjImport { imported: vec!["sources", "usdb"], kept: vec!["players"], unreadable: vec!["marks"] }, import);
+    let expected = DjImport {
+        imported: vec!["sources", "usdb"],
+        kept: vec!["players"],
+        unreadable: vec!["marks"],
+        unknown: vec!["sources.sources[0].later".into()],
+    };
+    assert_eq!(expected, import);
     assert_eq!(before, contents(&data));
     let store = JsonSettingsStore::new(&settings);
     assert_eq!("abc", SourcesDocument::load(&store).sources[0].id);

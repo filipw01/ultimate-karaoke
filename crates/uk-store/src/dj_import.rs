@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use serde_json::Value;
 use uk_core::players::DjMicConfig;
 use uk_core::queue::SavedParty;
 use uk_core::songs::StoreError;
@@ -19,6 +20,8 @@ pub struct DjImport {
     pub kept: Vec<&'static str>,
     /// Damaged there; the app begins with its defaults.
     pub unreadable: Vec<&'static str>,
+    /// Settings the app does not have, for example "players.players[3].singerName": they come from a newer Ultrastar DJ.
+    pub unknown: Vec<String>,
 }
 
 /// Copies Ultrastar DJ's settings documents into `settings_folder`, before the app loads its own. Documents that are
@@ -40,6 +43,10 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     copy::<DjMicConfig>(&from, settings_folder, &mut import)?;
     // The catalog is not here yet, so the first sync must fetch all of it.
     copy_changed(&from, settings_folder, &mut import, |usdb: UsdbDocument| UsdbDocument { full_sync_done: false, ..usdb })?;
+    if !import.unknown.is_empty() {
+        log::warn!("Ultrastar DJ's settings that are unknown here and stay behind: {}", import.unknown.join(", "));
+    }
+
     Ok(import)
 }
 
@@ -63,13 +70,19 @@ fn copy_changed<T: Document>(
         return Ok(());
     }
 
-    match read_document::<T>(&from.join(&file)) {
+    let read = || -> Result<Option<(Value, T)>, StoreError> {
+        let Some(there) = read_document::<Value>(&from.join(&file))? else { return Ok(None) };
+        let document = T::deserialize(&there)?;
+        Ok(Some((there, document)))
+    };
+    match read() {
         Ok(None) => {}
-        Ok(Some(document)) => {
-            let json = serde_json::to_vec_pretty(&change(document))?;
+        Ok(Some((there, document))) => {
+            let here = serde_json::to_value(change(document))?;
             fs::create_dir_all(to)?;
-            write_private(&target, &json)?;
+            write_private(&target, &serde_json::to_vec_pretty(&here)?)?;
             import.imported.push(T::NAME);
+            find_unknown(&there, &here, T::NAME, &mut import.unknown);
         }
         Err(e) => {
             log::warn!("Ultrastar DJ's settings document {} cannot be read: {e}", T::NAME);
@@ -78,4 +91,24 @@ fn copy_changed<T: Document>(
     }
 
     Ok(())
+}
+
+/// The names of what is set `there` and has no place `here`. Names only: one of the documents holds a password.
+fn find_unknown(there: &Value, here: &Value, path: &str, unknown: &mut Vec<String>) {
+    match (there, here) {
+        (Value::Object(there), Value::Object(here)) => {
+            for (name, value) in there.iter().filter(|(_, value)| !value.is_null()) {
+                let path = format!("{path}.{name}");
+                match here.get(name) {
+                    Some(here) => find_unknown(value, here, &path, unknown),
+                    None => unknown.push(path),
+                }
+            }
+        }
+        (Value::Array(there), Value::Array(here)) => {
+            let pairs = there.iter().zip(here).enumerate();
+            pairs.for_each(|(i, (there, here))| find_unknown(there, here, &format!("{path}[{i}]"), unknown));
+        }
+        _ => {}
+    }
 }

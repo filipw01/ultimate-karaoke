@@ -38,7 +38,8 @@ temporary database, prints times (`--nocapture`), and is skipped without it.
 | `UsdbTests.cs` (the 2 about storage) | `sqlite_usdb_catalog_tests.rs` | 2 | 1 |
 
 New, because there were none: `app_paths_tests`, `chart_file_tests`, `database_tests`, `dj_import_tests`,
-`documents_tests`, `json_settings_store_tests`, `library_tests`, `real_library_tests`, and the unit tests in
+`documents_tests`, `json_settings_store_tests`, `library_tests`, `real_library_tests`, `real_dj_data_tests` (a copy of a real
+data folder, when there is one), and the unit tests in
 `folder_watcher.rs`.
 
 ## Different on purpose
