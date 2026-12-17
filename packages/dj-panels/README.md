@@ -1,0 +1,54 @@
+# @uk/dj-panels
+
+> **Status:** Current · **Last updated:** 2026-12-17
+
+The DJ's device panels as Solid 2 components, after Ultrastar DJ. They keep nothing: they show the core's view and call it.
+Sound, microphones and time are the core's.
+
+| Component | Shows | Calls |
+|---|---|---|
+| `AudioOutput` | `AudioView.output` | `AudioOutputHost` |
+| `AudioInput` | `AudioView` | `AudioInputHost` |
+
+`npm run demo -w @uk/dj-panels` writes `local/demo.html`: all of them with a core that only pretends, and buttons for what goes
+wrong.
+
+## Mounting
+
+```tsx
+import '@uk/dj-panels/style.css';
+import { AudioOutput, TITLES } from '@uk/dj-panels';
+
+<Panel title={t(TITLES.audioOutput)}>
+  <AudioOutput page={{ t, tip, failed }} view={audio().output} host={host} />
+</Panel>
+```
+
+- A component is what is inside the panel; title, ✕ and scrolling are the app's. Mount it when the panel opens and take it away
+  when it closes: then it ends the mic tests, the calibration and the sync test.
+- **`page`**: the app's `t`, its `tip` (undefined when tooltips are off) and what it does with a failed command.
+- **`view`**: the last `AudioView` of `audio_view()` and `AudioChanged`; the app throws away one with an older `revision`. The
+  types are those of `crates/uk-app/src/desk/view.rs` (a test compares them).
+- **`host`**: one function per command of [uk-app's README](../../crates/uk-app/README.md). Each rejects with a text for the DJ.
+- **`onMeters`**: the core's `Meters` from a Tauri channel, 20 a second, only while the panel is open. They are drawn at
+  once, past the reactive state.
+- **`setDifficulty`** can be left out until the core has a difficulty per player; then the choice is not shown.
+- **`playing`** of `AudioOutput` (what plays there now, at the top right of a card) can be left out.
+
+## Looks
+
+The classes are the app's (`controls.css`), the own ones begin with `ukd-`. Colours of Ultrastar DJ that `tokens.css` does not
+have yet are at the top of `style.css`, each with the name under which the app can give it: `--meter-low`, `--meter-warn`,
+`--meter-clip`, `--single-screen`.
+
+Texts: `languages/*.json` has only DJ's keys and DJ's translations. Where the app has a key, the text is the same (a test
+compares them).
+
+## Different from Ultrastar DJ
+
+- A calibration says how it goes in its player's card, not at the end of the panel, and can be stopped.
+- Nothing can be tested or calibrated while a song runs; DJ refused it only after the press.
+- A fader sends only its newest value and waits for the answer before the next one.
+
+Measured in WebKitGTK, 1920 × 1080: five microphones with ten meters, 60 messages a second: 61 frames a second, 95 % within
+18 ms, the longest 19 ms. At rest nothing is drawn.

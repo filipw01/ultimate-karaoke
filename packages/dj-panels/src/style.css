@@ -1,0 +1,291 @@
+/* The DJ's panels. Colours, sizes and controls are the app's (tokens.css, controls.css); those it does not have yet are only here, with the
+   values of Ultrastar DJ's Tokens.axaml. */
+
+.ukd-panel {
+  --ukd-meter-low: var(--meter-low, #4ecb71);
+  --ukd-meter-warn: var(--meter-warn, #f7c84f);
+  --ukd-meter-clip: var(--meter-clip, #f75f5f);
+  --ukd-single-screen: var(--single-screen, light-dark(#e8710a, #ffa24c));
+
+  display: grid;
+  gap: var(--space-2);
+  /* A long device name must not widen the panel */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ukd-panel .card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ukd-panel h3 {
+  margin: 0;
+}
+
+.ukd-panel .card.ukd-mic {
+  padding: var(--space-3);
+}
+
+.ukd-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ukd-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.ukd-head,
+.ukd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ukd-row > span {
+  flex: none;
+}
+
+.ukd-row > .ukd-grow {
+  flex: 1;
+}
+
+.button.ukd-small {
+  gap: 4px;
+  padding: 5px 12px;
+  font-size: var(--text-sm);
+}
+
+.ukd-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+}
+
+.ukd-note {
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.ukd-ok {
+  color: var(--tertiary);
+}
+
+.ukd-missing {
+  color: var(--error);
+}
+
+.ukd-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 4px -4px 0;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.ukd-fold:hover {
+  background: var(--hover);
+}
+
+.ukd-calibration {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: 4px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.ukd-trials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ukd-trials span {
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface-container-high);
+}
+
+.ukd-difficulty {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.ukd-difficulty > :last-child {
+  grid-column: 2;
+}
+
+/* ──── Faders ──── */
+
+.ukd-faders {
+  display: grid;
+  grid-template-columns: minmax(52px, auto) minmax(0, 1fr) 60px;
+  gap: var(--space-1) 0;
+}
+
+.ukd-faders > .label {
+  align-self: start;
+  padding-right: var(--space-2);
+  line-height: 32px;
+}
+
+.ukd-value {
+  line-height: 32px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ukd-value small {
+  display: block;
+  margin-top: -8px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+/* 32 px for the knob; with a gate 14 more for its handle. The track is as long as the knob's way: its middle points at the level. */
+.ukd-fader {
+  height: 32px;
+  padding: 0 6px;
+}
+
+.ukd-fader.with-gate {
+  height: 46px;
+}
+
+.ukd-fader .track {
+  position: relative;
+  height: 32px;
+}
+
+.ukd-fader .line {
+  position: absolute;
+  inset: 14px -6px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--outline-variant);
+}
+
+.ukd-fader .line > div {
+  height: 100%;
+  background: var(--primary);
+}
+
+.ukd-fader .meter {
+  position: absolute;
+  inset: 11px 0;
+  contain: strict;
+  overflow: visible;
+}
+
+/* Thirty with 2 px between them; yellow from the 25th, red from the 28th. The colours change inside a gap. */
+.ukd-fader .segments-of {
+  --one: calc((100% + 2px) / 30);
+
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--ukd-meter-low) calc(80% + 0.6px), var(--ukd-meter-warn) 0 calc(90% + 0.8px), var(--ukd-meter-clip) 0);
+  mask: repeating-linear-gradient(to right, #000 0 calc(var(--one) - 2px), transparent 0 var(--one));
+}
+
+.ukd-fader .segments-of.dim {
+  opacity: 0.2;
+}
+
+/* As wide as the track, so that a percentage moves it along */
+.ukd-fader .peak {
+  position: absolute;
+  inset: -2px 0;
+  visibility: hidden;
+}
+
+.ukd-fader .peak::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 2px;
+  background: var(--on-surface);
+}
+
+.ukd-fader .below-gate {
+  position: absolute;
+  inset: 9px auto 9px 0;
+  background: var(--ukd-meter-clip);
+  opacity: 0.3;
+}
+
+.ukd-fader .knob {
+  position: absolute;
+  top: 2px;
+  width: 12px;
+  height: 28px;
+  margin-left: -6px;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--on-surface-variant) 0 0) center / 2px 10px no-repeat,
+    linear-gradient(var(--selected) 0 0),
+    var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Easier to take than it looks */
+.ukd-fader .knob::before,
+.ukd-fader .gate::before {
+  content: "";
+  position: absolute;
+  inset: -2px -4px;
+}
+
+.ukd-fader .knob:hover,
+.ukd-fader .knob.dragged {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5), 0 0 0 1.5px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.ukd-fader .knob.dragged {
+  scale: 1.1;
+  cursor: grabbing;
+}
+
+.ukd-fader .knob[aria-disabled] {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.ukd-fader .gate {
+  position: absolute;
+  top: 33px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+  background: var(--ukd-meter-clip);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.ukd-fader .gate::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  bottom: 9px;
+  width: 1px;
+  height: 12px;
+  background: var(--ukd-meter-clip);
+}
+
+.ukd-fader .gate:hover,
+.ukd-fader .gate.dragged {
+  scale: 1.3;
+}
