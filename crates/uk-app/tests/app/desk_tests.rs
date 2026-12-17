@@ -383,6 +383,10 @@ fn an_unplugged_game_speaker_stops_the_song() {
     let events = setup.take();
     assert!(events.contains(&DeskEvent::GameOutputLost("JBL".into())), "{events:?}");
     assert_eq!("pipewire/Built-in", setup.boxes.plays(Channel::Game).unwrap().mpv_device_id);
+    assert_eq!("pipewire/JBL", OutputsDocument::load(&setup.store()).game.mpv_device_id, "the DJ's choice is kept");
+    let game = setup.desk.view().output.game;
+    assert_eq!(("pipewire/JBL|0", "pipewire/Built-in|0"), (game.key.as_str(), game.playing_key.as_str()));
+    assert_eq!(Some("JBL is not connected: Built-in plays until it is back.".into()), game.note);
 }
 
 #[test]

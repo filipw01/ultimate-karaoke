@@ -42,9 +42,20 @@ pub struct News {
     pub devices_changed: bool,
 }
 
+/// Where a channel plays while its chosen output is not there. Never saved: the choice is the DJ's.
+#[derive(Debug, Clone, PartialEq)]
+enum StandIn {
+    /// No speaker a person could hear is connected: the channel is silent.
+    Nothing,
+    On(ChannelOutput),
+}
+
 #[derive(Debug)]
 pub struct Outputs {
+    /// The DJ's choices.
     document: OutputsDocument,
+    /// Game, preview.
+    stand_ins: [Option<StandIn>; 2],
     /// `None` until the first look: until then the choices are used as they are.
     present: Option<Vec<Speaker>>,
     /// Every speaker seen, by id: one that is unplugged keeps its name.
@@ -58,7 +69,7 @@ pub struct Outputs {
 impl Outputs {
     pub fn new(document: OutputsDocument) -> Self {
         let game_key = document.game.key();
-        Self { document, present: None, seen: HashMap::new(), default_id: None, game_key }
+        Self { document, stand_ins: [None, None], present: None, seen: HashMap::new(), default_id: None, game_key }
     }
 
     pub fn document(&self) -> &OutputsDocument {
@@ -79,41 +90,86 @@ impl Outputs {
         }
     }
 
-    /// What to play on: the choice, or the system's default if it is gone.
-    pub fn routed(&self, channel: Channel) -> ChannelOutput {
-        let chosen = self.of(channel);
-        if self.is_missing(chosen) { ChannelOutput { gain: chosen.gain, ..Default::default() } } else { chosen.clone() }
+    fn stand_in(&self, channel: Channel) -> Option<&StandIn> {
+        self.stand_ins[channel as usize].as_ref()
     }
 
-    fn is_missing(&self, output: &ChannelOutput) -> bool {
-        let ids = self.present.as_ref().map(|speakers| speakers.iter().map(|s| s.id.clone()).collect::<HashSet<_>>());
-        ids.is_some_and(|ids| output_presence::is_missing(&output.mpv_device_id, &ids))
+    /// What to play on: the choice, or what stands in for it, at the choice's volume.
+    pub fn routed(&self, channel: Channel) -> ChannelOutput {
+        let chosen = self.of(channel);
+        match self.stand_in(channel) {
+            None => chosen.clone(),
+            Some(StandIn::On(output)) => ChannelOutput { gain: chosen.gain, ..output.clone() },
+            Some(StandIn::Nothing) => ChannelOutput { gain: 0.0, ..Default::default() },
+        }
+    }
+
+    /// While the choice is not played: the key of what is (empty when nothing is), and a line that says why.
+    pub fn stand_in_note(&self, channel: Channel) -> Option<(String, String)> {
+        let chosen = self.name_of(self.of(channel));
+        let ids = self.present_ids();
+        let is_back = !output_presence::is_missing(&self.of(channel).mpv_device_id, &ids);
+        let note = match self.stand_in(channel)? {
+            StandIn::Nothing => (
+                String::new(),
+                text::format(
+                    "output.silent_note",
+                    "{0} is not connected, and no other speaker is: silent until one is.",
+                    &[chosen.into()],
+                ),
+            ),
+            StandIn::On(output) if is_back => (
+                output.key(),
+                text::format(
+                    "output.back_note",
+                    "{0} is back: choose it to play there again. Until then {1} plays.",
+                    &[chosen.into(), self.name_of(output).into()],
+                ),
+            ),
+            StandIn::On(output) => (
+                output.key(),
+                text::format(
+                    "output.stand_in_note",
+                    "{0} is not connected: {1} plays until it is back.",
+                    &[chosen.into(), self.name_of(output).into()],
+                ),
+            ),
+        };
+        Some(note)
+    }
+
+    fn present_ids(&self) -> HashSet<String> {
+        self.present.iter().flatten().map(|s| s.id.clone()).collect()
     }
 
     /// The outputs plugged in now. `system_default`: the speaker the system plays on, as different sources report it, best
     /// first.
     pub fn look(&mut self, speakers: Vec<Speaker>, system_default: [Option<String>; 2]) -> News {
         let mut news = News::default();
-        let speakers: Vec<Speaker> = speakers.into_iter().filter(|s| s.id != SYSTEM_DEFAULT && !is_hidden(&s.name)).collect();
+        let is_speaker = |s: &Speaker| s.id != SYSTEM_DEFAULT && !is_hidden(&s.name) && !is_placeholder(&s.id);
+        let speakers: Vec<Speaker> = speakers.into_iter().filter(is_speaker).collect();
         self.seen.extend(speakers.iter().map(|s| (s.id.clone(), s.clone())));
         let ids: HashSet<String> = speakers.iter().map(|s| s.id.clone()).collect();
         self.default_id = system_default.iter().flatten().find(|id| ids.contains(*id)).cloned();
         let before: Option<HashSet<String>> =
             self.present.replace(speakers).map(|speakers| speakers.into_iter().map(|s| s.id).collect());
+        let played = CHANNELS.map(|channel| self.routed(channel));
 
-        for channel in [Channel::Game, Channel::Preview] {
-            self.recognise(channel, &mut news);
+        for channel in CHANNELS {
+            self.recognise(channel);
         }
         if before.as_ref() != Some(&ids) {
             let mut told = vec![];
-            for channel in [Channel::Game, Channel::Preview] {
-                told.extend(self.replace_missing(channel, &ids, &system_default, before.is_some(), &mut news));
+            for channel in CHANNELS {
+                told.extend(self.follow(channel, &ids, &system_default, before.is_some(), &mut news));
             }
             if let Some(before) = &before {
                 self.tell_of_others(before, &ids, &told, &mut news);
             }
             news.devices_changed = true;
         }
+        news.route =
+            CHANNELS.into_iter().zip(played).filter(|(channel, was)| self.routed(*channel) != *was).map(|(c, _)| c).collect();
         // The first look only learns the name behind "System default": nothing changed for the DJ.
         news.game_moved = self.find_game_key() && before.is_some();
         news
@@ -121,7 +177,7 @@ impl Outputs {
 
     /// A choice learns its speaker's name; one saved under the other sound server's name gets today's id; "System default"
     /// becomes the speaker it stands for, so the list shows each speaker once.
-    fn recognise(&mut self, channel: Channel, news: &mut News) {
+    fn recognise(&mut self, channel: Channel) {
         let chosen = self.of(channel);
         let id = match chosen.mpv_device_id.as_str() {
             SYSTEM_DEFAULT => self.default_id.clone(),
@@ -132,19 +188,25 @@ impl Outputs {
         };
         let is_new = chosen.mpv_device_id != speaker.id;
         if is_new && chosen.mpv_device_id == SYSTEM_DEFAULT {
-            *self.of_mut(channel) = ChannelOutput { gain: chosen.gain, ..output_on(&speaker) };
+            let (old_key, pinned) = (chosen.key(), ChannelOutput { gain: chosen.gain, ..output_on(&speaker) });
+            if channel == Channel::Game {
+                // A LATENCY set before the speaker was known was set for it.
+                let latency = &mut self.document.latency_ms;
+                if let Some(ms) = latency.remove(&old_key) {
+                    latency.entry(pinned.key()).or_insert(ms);
+                }
+            }
+            *self.of_mut(channel) = pinned;
         } else if is_new || chosen.name.is_none() {
             let chosen = self.of_mut(channel);
             (chosen.mpv_device_id, chosen.name) = (speaker.id, Some(speaker.name));
         }
-        if is_new {
-            news.route.push(channel);
-        }
     }
 
-    /// Gone, or not plugged in at the start: the speaker the system plays on now, for good. The DJ chooses the old one
-    /// again when it is back. The id of the lost one.
-    fn replace_missing(
+    /// The output in use is gone, or the chosen one is not there (also at the start): the speaker the system plays on now
+    /// stands in, until the chosen one is chosen again. Not "System default", which the system turns into a speaker that
+    /// comes back. The choice is never overwritten. The id of the one that went, if the DJ is told.
+    fn follow(
         &mut self,
         channel: Channel,
         ids: &HashSet<String>,
@@ -153,36 +215,56 @@ impl Outputs {
         news: &mut News,
     ) -> Option<String> {
         let chosen = self.of(channel).clone();
-        if !output_presence::is_missing(&chosen.mpv_device_id, ids) {
+        let in_use = self.routed(channel);
+        let in_use_lost = output_presence::is_missing(&in_use.mpv_device_id, ids);
+        let chosen_is_there = !output_presence::is_missing(&chosen.mpv_device_id, ids);
+        let stand_in = match (chosen_is_there, self.stand_in(channel)) {
+            (true, None) => return None,
+            // Back while nothing could be heard, or what stood in is gone: there is nothing else to play on.
+            (true, Some(StandIn::Nothing)) => None,
+            (true, Some(StandIn::On(_))) if in_use_lost => None,
+            (true, Some(_)) => return None,
+            (false, Some(StandIn::On(_))) if !in_use_lost => return None,
+            (false, Some(StandIn::Nothing)) if ids.is_empty() => return None,
+            (false, _) => Some(self.stand_in_for(&chosen.mpv_device_id, ids, system_default)),
+        };
+        let detail = match &stand_in {
+            Some(StandIn::On(output)) => stands_in(&self.name_of(&chosen), &self.name_of(output)),
+            Some(StandIn::Nothing) => stands_in(&self.name_of(&chosen), &text::get("output.no_speaker", "no speaker")),
+            None => text::format(
+                "output.chosen_again_detail",
+                "{0} — {1} plays again.",
+                &[self.name_of(&in_use).into(), self.name_of(&chosen).into()],
+            ),
+        };
+        self.stand_ins[channel as usize] = stand_in;
+        if !in_use_lost && chosen_is_there {
             return None;
         }
-        let defaults = system_default.iter().map(Option::as_deref);
-        let id = output_presence::replacement(&chosen.mpv_device_id, ids, defaults);
-        let next = self.seen.get(id).filter(|_| id != SYSTEM_DEFAULT).map(output_on).unwrap_or_default();
-        let next = ChannelOutput { gain: chosen.gain, ..next };
-        let (lost, now) = (self.name_of(&chosen), self.name_of(&next));
-        log::warn!("{channel:?} output {} is not connected: {} from now on", chosen.mpv_device_id, next.mpv_device_id);
+        log::warn!("{channel:?} output {}: {detail}", in_use.mpv_device_id);
         news.notices.push(Notice::warning(
             text::format("output.not_connected", "{0} output not connected", &[label_of(channel).into()]),
-            text::format(
-                "output.not_connected_detail",
-                "{0} — {1} plays from now on. Choose it again under Audio Output when it is back.",
-                &[lost.as_str().into(), now.into()],
-            ),
+            detail,
         ));
-        *self.of_mut(channel) = next;
-        news.route.push(channel);
-        if channel == Channel::Game && was_there {
-            news.game_lost = Some(lost);
+        if channel == Channel::Game && was_there && in_use_lost {
+            news.game_lost = Some(self.name_of(&in_use));
         }
-        Some(chosen.mpv_device_id)
+        Some(in_use.mpv_device_id)
+    }
+
+    fn stand_in_for(&self, lost: &str, ids: &HashSet<String>, system_default: &[Option<String>; 2]) -> StandIn {
+        if ids.is_empty() {
+            return StandIn::Nothing;
+        }
+        let id = output_presence::replacement(lost, ids, system_default.iter().map(Option::as_deref));
+        StandIn::On(self.seen.get(id).filter(|_| id != SYSTEM_DEFAULT).map(output_on).unwrap_or_default())
     }
 
     /// A hint for every other speaker that came or went. `told`: those there is a warning about already.
     fn tell_of_others(&self, before: &HashSet<String>, now: &HashSet<String>, told: &[String], news: &mut News) {
-        let chosen = [&self.document.game.mpv_device_id, &self.document.preview.mpv_device_id];
+        let in_use = CHANNELS.map(|channel| self.routed(channel).mpv_device_id);
         let names = |a: &HashSet<String>, b: &HashSet<String>| {
-            let others = a.difference(b).filter(|id| !chosen.contains(id) && !told.contains(id));
+            let others = a.difference(b).filter(|id| !in_use.contains(id) && !told.contains(id));
             let mut names: Vec<String> = others.map(|id| self.seen.get(id).map_or(id, |s| &s.name).clone()).collect();
             names.sort();
             names
@@ -198,7 +280,7 @@ impl Outputs {
 
     /// True if the game plays somewhere else than before.
     fn find_game_key(&mut self) -> bool {
-        let game = &self.document.game;
+        let game = &self.routed(Channel::Game);
         let key = match &self.default_id {
             Some(id) if game.mpv_device_id == SYSTEM_DEFAULT => {
                 ChannelOutput { mpv_device_id: id.clone(), channel_offset: 0, ..game.clone() }.key()
@@ -222,9 +304,9 @@ impl Outputs {
 
     /// "JBL Charge 5", or "System default · Speakers".
     pub fn game_name(&self) -> String {
-        let id = self.game_id();
-        if self.document.game.mpv_device_id != SYSTEM_DEFAULT {
-            return self.seen.get(id).map_or_else(|| self.name_of(&self.document.game), |s| s.name.clone());
+        let (id, game) = (self.game_id(), self.routed(Channel::Game));
+        if game.mpv_device_id != SYSTEM_DEFAULT {
+            return self.seen.get(id).map_or_else(|| self.name_of(&game), |s| s.name.clone());
         }
         let system_default = text::get("output.system_default", "System default");
         self.seen.get(id).map_or(system_default.clone(), |s| format!("{system_default} · {}", s.name))
@@ -317,6 +399,7 @@ impl Outputs {
         let is_default = || (key == ChannelOutput::default().key()).then(ChannelOutput::default);
         let next = found.or_else(is_default)?;
         *self.of_mut(channel) = ChannelOutput { gain: self.of(channel).gain, ..next };
+        self.stand_ins[channel as usize] = None;
         let game_moved = self.find_game_key() && self.present.is_some();
         Some(News { route: vec![channel], game_moved, ..News::default() })
     }
@@ -324,6 +407,17 @@ impl Outputs {
     pub fn set_gain(&mut self, channel: Channel, gain: f64) {
         self.of_mut(channel).gain = gain.clamp(0.0, 1.0);
     }
+}
+
+fn stands_in(chosen: &str, now: &str) -> String {
+    text::format("output.stands_in_detail", "{0} — {1} plays until it is back.", &[chosen.into(), now.into()])
+}
+
+const CHANNELS: [Channel; 2] = [Channel::Game, Channel::Preview];
+
+/// The sound server's stand-in for "no speaker at all": nobody hears it.
+fn is_placeholder(id: &str) -> bool {
+    sink_of(id) == Some("auto_null")
 }
 
 fn label_of(channel: Channel) -> String {

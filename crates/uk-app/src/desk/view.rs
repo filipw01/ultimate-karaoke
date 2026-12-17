@@ -140,6 +140,10 @@ pub struct ChosenOutput {
     pub key: String,
     pub name: String,
     pub gain: f64,
+    /// What plays: this key, the key of the output that stands in for it, or empty while nothing can be heard.
+    pub playing_key: String,
+    /// While another output stands in for the chosen one, or none does: why, for as long as it lasts.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -205,7 +209,11 @@ impl State {
         options.retain(|o| self.present.contains(&o.mic.device_id));
         let chosen = |channel| {
             let output = self.outputs.of(channel);
-            ChosenOutput { key: output.key(), name: self.outputs.name_of(output), gain: output.gain }
+            let (playing_key, note) = match self.outputs.stand_in_note(channel) {
+                Some((key, note)) => (key, Some(note)),
+                None => (output.key(), None),
+            };
+            ChosenOutput { key: output.key(), name: self.outputs.name_of(output), gain: output.gain, playing_key, note }
         };
         AudioView {
             revision: self.revision,
