@@ -93,8 +93,10 @@
   padding: 6px 12px;
 }
 
-.transport .dropdown {
-  margin-left: auto;
+.stage input[type="range"] {
+  flex: 0 1 170px;
+  min-width: 0;
+  accent-color: var(--primary);
 }
 
 .players,

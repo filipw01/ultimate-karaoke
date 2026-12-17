@@ -144,7 +144,7 @@ export function matches(job: Job, search: string): boolean {
 
 // --- Settings of the steps ---
 
-export type Value = string | boolean;
+export type Value = string | number | boolean;
 export type StepValues = Partial<Record<ProcessingStep, Record<string, unknown>>>;
 
 export function withSetting(changes: StepSettingsChanges, step: ProcessingStep, name: string, value: Value | undefined): StepSettingsChanges {
@@ -156,6 +156,14 @@ export function withSetting(changes: StepSettingsChanges, step: ProcessingStep, 
 }
 
 export const isEmpty = (changes: StepSettingsChanges) => Object.values(changes).every((step) => !step || Object.keys(step).length === 0);
+
+/** A source that is named starts the other lyrics settings over: what the song has of Whisper's goes along with it. */
+export function withWhisper(changes: StepSettingsChanges, own: StepValues | undefined): StepSettingsChanges {
+  if (changes.lyrics?.source !== "whisper") return changes;
+  const { model, passage_seconds } = own?.lyrics ?? {};
+  const kept = Object.entries({ model, passage_seconds }).filter(([, value]) => value !== undefined && value !== null);
+  return { ...changes, lyrics: { ...Object.fromEntries(kept), ...changes.lyrics } };
+}
 
 /** Lyrics "from this text" without a text. */
 export const lacksText = (changes: StepSettingsChanges) => changes.lyrics?.source === "text" && !changes.lyrics.text?.trim();

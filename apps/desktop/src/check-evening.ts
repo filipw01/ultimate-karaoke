@@ -204,6 +204,11 @@ async function onStage() {
   click('[data-do="load-next"]');
   await until("the next song is on stage", () => stage().song?.id === first.song.id && stage().state === "Loaded");
   expect("and has left the queue", queue().length === 20 && queue()[0]!.id !== first.id);
+  const slider = one<HTMLInputElement>('[data-do="hide-lyrics"]')!;
+  fill(slider, "2", "hide lyrics");
+  await until("lyrics are hidden, and it says which", () => stage().lyricsHiding === "EveryThirdWord" && !!one(".stage")?.textContent.includes("every third word"));
+  click('.stage [role="switch"]', "speed round");
+  await until("a speed round", () => stage().speedRound);
   click('[data-do="play"]');
   await until("it plays", () => stage().state === "Playing" && isSinging());
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);

@@ -63,7 +63,7 @@ function download() {
   });
 }
 
-const size = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`);
+export const size = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${Math.round(mb)} MB`);
 
 /** First use: what is downloaded, how big it is, and under which licence. Nothing is loaded before the button. */
 export function Setup() {

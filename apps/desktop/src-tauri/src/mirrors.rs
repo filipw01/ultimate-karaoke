@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use uk_core::game::{Difficulty as CoreDifficulty, PlaybackMode as CorePlaybackMode};
+use uk_core::game::Difficulty as CoreDifficulty;
 use uk_core::playback::{PlayButton as CorePlayButton, PlaybackState as CorePlaybackState};
 use uk_core::songs::UsdbTextsMode as CoreTextsMode;
 use uk_store::documents::NoteBarStyle as CoreNoteBarStyle;
@@ -28,7 +28,19 @@ macro_rules! mirror {
 
 mirror!(Difficulty = CoreDifficulty { Easy, Medium, Hard });
 mirror!(NoteBarStyle = CoreNoteBarStyle { White, Black });
-mirror!(PlaybackMode = CorePlaybackMode { Normal, NoLyrics, FirstWord, WordBlackout, SpeedRound });
 mirror!(PlaybackState = CorePlaybackState { Idle, Loaded, Preview, Countdown, Playing, Paused, Score });
 mirror!(PlayButton = CorePlayButton { Play, Pause, Resume });
 mirror!(TextsMode = CoreTextsMode { Loaded, Favourites, All });
+
+/// How much of the lyrics the singers have to know by heart, from nothing to everything.
+// Not a mirror yet: nothing below is told while nothing is shown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum LyricsHiding {
+    #[default]
+    None,
+    LastWord,
+    EveryThirdWord,
+    EveryOtherWord,
+    AllButFirstWord,
+    All,
+}

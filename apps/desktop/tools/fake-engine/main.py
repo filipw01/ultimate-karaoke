@@ -81,7 +81,7 @@ async def find_lyrics(session_id: str, artist: str, title: str) -> dict:
     return {"found": False} if "fails at lyrics" in title else {"found": True, "text": LYRICS}
 
 
-async def transcribe(session_id: str, *_):
+async def transcribe(session_id: str, *_, **__):
     async def events():
         await asyncio.sleep(STEP_SEC)
         yield f"data: {json.dumps({'phase': 'done', 'message': '', 'text': LYRICS})}"

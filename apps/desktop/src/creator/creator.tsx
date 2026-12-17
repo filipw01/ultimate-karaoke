@@ -22,7 +22,11 @@ const CHIPS: { shown: Shown; label: TextKey }[] = [
 /** What is open over the window in Creator mode, and what goes on without being seen. */
 export function Creator() {
   // Entering the Creator starts the engine; whenever it is there, its queue and its parts are looked at
-  createEffect(mode, (now) => void (now === "creator" && ensureEngine()));
+  // The app stops an engine nobody needs, but not while the Creator is open
+  createEffect(mode, (now) => {
+    void attempt(commands.setEngineInUse(now === "creator"));
+    if (now === "creator") void ensureEngine();
+  });
   const ready = createMemo(() => engine()?.state === "Ready" || engine()?.state === "Busy");
   createEffect(() => [ready(), mode()] as const, ([ready, mode]) => {
     if (!ready) return;

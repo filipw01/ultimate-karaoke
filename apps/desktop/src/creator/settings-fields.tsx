@@ -1,13 +1,25 @@
 import type { HyphenatedLyrics, ProcessingStep, StepSettingsChanges } from "@uk/engine-client";
 import { For, Match, Show, Switch, createMemo, createSignal } from "solid-js";
+import { info } from "../app-state";
 import { type TextKey, language, t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { ask } from "./engine";
 import { type StepValues, type Value, withSetting } from "./jobs";
 import { languageOptions } from "./languages";
 
-type Choice = { value: string; label: string | TextKey };
-type Field = { step: ProcessingStep; name: string; label: TextKey; usual: Value; choices?: readonly Choice[]; note?: Partial<Record<string, TextKey>> };
+type Choice = { value: string; label: string | TextKey; args?: number[] };
+type Field = {
+  step: ProcessingStep;
+  name: string;
+  label: TextKey;
+  /** undefined: the engine knows, and is not told. */
+  usual: Value | undefined;
+  choices?: readonly Choice[];
+  isNumber?: boolean;
+  note?: Partial<Record<string, TextKey>>;
+  /** GB of memory the choice takes at its peak, measured by the engine's makers. */
+  memory?: Partial<Record<string, number>>;
+};
 
 /** What one song can have otherwise (plan, 6.2). Names of programs are the same in every language. */
 const FIELDS: readonly Field[] = [
@@ -15,6 +27,7 @@ const FIELDS: readonly Field[] = [
     step: "separate", name: "engine", label: "set.separation", usual: "demucs",
     choices: [{ value: "demucs", label: "Demucs" }, { value: "roformer", label: "Mel-Band RoFormer" }],
     note: { roformer: "set.roformer_note" },
+    memory: { roformer: 9.4 },
   },
   {
     step: "lyrics", name: "source", label: "set.lyrics", usual: "lrclib",
@@ -22,12 +35,23 @@ const FIELDS: readonly Field[] = [
       { value: "lrclib", label: "LRCLIB" },
       { value: "whisper", label: "set.lyrics_whisper" },
       { value: "youtube", label: "set.lyrics_youtube" },
+      { value: "chart", label: "set.lyrics_chart" },
       { value: "text", label: "set.lyrics_text" },
     ],
   },
   {
     step: "lyrics", name: "model", label: "set.whisper_model", usual: "balanced",
     choices: [{ value: "fast", label: "set.model_fast" }, { value: "balanced", label: "set.model_balanced" }, { value: "large-v3", label: "set.model_best" }],
+    memory: { "large-v3": 10.3 },
+  },
+  {
+    // What Whisper hears at once becomes a line
+    step: "lyrics", name: "passage_seconds", label: "set.passage", usual: undefined, isNumber: true,
+    choices: [
+      { value: "", label: "set.passage_usual" },
+      { value: "12", label: "set.passage_n", args: [12] },
+      { value: "8", label: "set.passage_n", args: [8] },
+    ],
   },
   { step: "pitch", name: "engine", label: "set.pitch", usual: "fcpe", choices: [{ value: "fcpe", label: "FCPE" }, { value: "pyin", label: "pYIN" }] },
   {
@@ -40,6 +64,9 @@ const FIELDS: readonly Field[] = [
   { step: "notes", name: "trim_consonants", label: "set.trim_consonants", usual: true },
 ];
 
+/** With less, such a choice can take the memory everything else needs. */
+const ENOUGH_GB = 16;
+
 const isKey = (label: string): label is TextKey => label.startsWith("set.");
 
 /** The settings of these steps. `own`: what the song has already; `changes` are over it. */
@@ -50,33 +77,44 @@ export function StepFields(props: {
   change: (changes: StepSettingsChanges) => void;
   /** Pasted lyrics are for one song. */
   withText: boolean;
+  /** The songs have charts whose lyrics can be used again. */
+  withChart?: boolean;
 }) {
   const value = (step: ProcessingStep, name: string) => (props.changes as StepValues)[step]?.[name] ?? props.own?.[step]?.[name];
   const fields = createMemo(() =>
-    props.steps.flatMap((step) => FIELDS.filter((f) => f.step === step)).filter((f) => f.name !== "model" || value("lyrics", "source") === "whisper"));
-  const set = (field: Pick<Field, "step" | "name">, next: Value) => props.change(withSetting(props.changes, field.step, field.name, next));
+    props.steps.flatMap((step) => FIELDS.filter((f) => f.step === step))
+      .filter((f) => (f.name !== "model" && f.name !== "passage_seconds") || value("lyrics", "source") === "whisper"));
+  const set = (field: Pick<Field, "step" | "name">, next: Value | undefined) => props.change(withSetting(props.changes, field.step, field.name, next));
   return (
     <For each={fields()} keyed={(field) => `${field.step}.${field.name}`}>
       {(item) => {
         const field = createMemo(item);
-        const now = () => value(field().step, field().name) ?? field().usual;
+        const now = () => value(field().step, field().name) ?? field().usual ?? "";
+        const choose = (next: string) => set(field(), !field().isNumber ? next : next ? Number(next) : undefined);
         const options = () =>
           (field().choices ?? [])
-            .filter((c) => props.withText || c.value !== "text")
+            .filter((c) => (props.withText || c.value !== "text") && (props.withChart || c.value !== "chart"))
             .map((c) => {
-              const label = isKey(c.label) ? t(c.label) : c.label;
+              const label = isKey(c.label) ? t(c.label, ...(c.args ?? [])) : c.label;
               return { value: c.value, label: c.value === field().usual ? t("set.usual", label) : label };
             });
         const note = () => field().note?.[String(now())];
+        const tooMuch = () => {
+          const total = info()?.memory_gb;
+          const needed = field().memory?.[String(now())];
+          // A computer sold with 16 GB has a little less to give
+          return total && needed && total < ENOUGH_GB * 0.92 ? t("set.much_memory", needed, total) : undefined;
+        };
         return (
           <>
             <div class="setting" data-setting={`${field().step}.${field().name}`}>
               <span>{t(field().label)}</span>
               <Show when={field().choices} fallback={<Toggle label={t(field().label)} on={now() === true} change={(on) => set(field(), on)} />}>
-                <Dropdown width="280px" options={options()} value={String(now())} change={(next) => set(field(), next)} />
+                <Dropdown width="280px" options={options()} value={String(now())} change={choose} />
               </Show>
             </div>
             <Show when={note()}>{(key) => <p class="muted small">{t(key())}</p>}</Show>
+            <Show when={tooMuch()}>{(text) => <p class="bad small" data-memory="">{text()}</p>}</Show>
             <Show when={field().step === "lyrics" && field().name === "source" && now() === "text" && props.withText}>
               <LyricsText
                 text={String(value("lyrics", "text") ?? "")}

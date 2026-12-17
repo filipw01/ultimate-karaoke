@@ -4,7 +4,7 @@ import type { ProcessingStep, QueueItem } from "@uk/engine-client";
 import type { SongRow } from "../src/bindings.ts";
 import {
   STEPS, countSteps, helpsFor, indexSongs, isEmpty, isShown, jobOf, lacksText, linksIn, matches, nameOf, pendingRow, reasonOf, seconds, songOf,
-  sortJobs, withSetting,
+  sortJobs, withSetting, withWhisper,
 } from "../src/creator/jobs.ts";
 import { isSongLanguage, languageOptions } from "../src/creator/languages.ts";
 
@@ -132,4 +132,13 @@ test("languages have names in every language of the app", () => {
   }
   assert.equal(languageOptions("en").find((o) => o.value === "jw")?.label, "Javanese");
   assert.ok(isSongLanguage("pl") && !isSongLanguage("xx"));
+});
+
+test("Whisper's other settings go along when it is named again", () => {
+  const own = { lyrics: { source: "whisper", model: "large-v3", passage_seconds: 12, language: "pl" } };
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper", passage_seconds: 8 } }, own), { lyrics: { model: "large-v3", source: "whisper", passage_seconds: 8 } });
+  // Another source has no use for them, and without a source nothing starts over
+  assert.deepEqual(withWhisper({ lyrics: { source: "chart" } }, own), { lyrics: { source: "chart" } });
+  assert.deepEqual(withWhisper({ lyrics: { passage_seconds: 8 } }, own), { lyrics: { passage_seconds: 8 } });
+  assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, undefined), { lyrics: { source: "whisper" } });
 });

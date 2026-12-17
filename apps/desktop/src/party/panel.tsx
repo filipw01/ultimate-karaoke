@@ -1,9 +1,9 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { attempt, tip } from "../app-state";
-import { type Guest, type PartySong, type PlaybackMode, type PlaybackState, type QueueEntry, type Singer, commands } from "../bindings";
+import { type Guest, type LyricsHiding, type PartySong, type PlaybackState, type QueueEntry, type Singer, commands } from "../bindings";
 import { select } from "../library/state";
 import { type TextKey, t } from "../texts";
-import { Dropdown } from "../ui/controls";
+import { Toggle } from "../ui/controls";
 import { Icon, type IconName } from "../ui/icon";
 import { placeAt } from "./singers";
 import { activePlayers, isSinging, load, loadNext, openWho, party } from "./state";
@@ -41,17 +41,18 @@ const STATES: Record<PlaybackState, TextKey> = {
   Score: "game_player.status_score",
 };
 
-const MODES: Record<PlaybackMode, TextKey> = {
-  Normal: "dj.mode_normal",
-  NoLyrics: "dj.mode_no_lyrics",
-  FirstWord: "dj.mode_first_word",
-  WordBlackout: "dj.mode_word_blackout",
-  SpeedRound: "dj.mode_speed_round",
-};
+/** In the order of the slider. */
+const HIDING: { hiding: LyricsHiding; about: TextKey }[] = [
+  { hiding: "None", about: "dj.hide_lyrics_0" },
+  { hiding: "LastWord", about: "dj.hide_lyrics_1" },
+  { hiding: "EveryThirdWord", about: "dj.hide_lyrics_2" },
+  { hiding: "EveryOtherWord", about: "dj.hide_lyrics_3" },
+  { hiding: "AllButFirstWord", about: "dj.hide_lyrics_4" },
+  { hiding: "All", about: "dj.hide_lyrics_5" },
+];
 
 function OnStage() {
   const stage = () => party().stage;
-  const modes = () => Object.entries(MODES).map(([value, key]) => ({ value, label: t(key) }));
   const press = () => void attempt(commands.transport(stage().playButton));
   const playTip = () => {
     if (stage().playButton === "Pause") return t("game_player.pause");
@@ -106,16 +107,39 @@ function OnStage() {
           disabled={!stage().canHome}
           act={() => void attempt(commands.transport("Home"))}
         />
-        <Dropdown
-          width="132px"
-          tip={t("dj.playback_mode")}
-          options={modes()}
-          value={stage().mode}
-          change={(mode) => void attempt(commands.setPlaybackMode(mode as PlaybackMode))}
-        />
       </div>
+      <Round />
       <p class="muted small">{t("party.nothing_heard_yet")}</p>
     </section>
+  );
+}
+
+/** How hard the round is: lyrics known by heart, and a song that changes its speed. */
+function Round() {
+  const stage = () => party().stage;
+  const step = () => HIDING.findIndex(({ hiding }) => hiding === stage().lyricsHiding);
+  const about = () => t(HIDING[step()]!.about);
+  return (
+    <>
+      <label class="setting">
+        <span class="small">{t("dj.hide_lyrics")}</span>
+        <input
+          type="range"
+          min={0}
+          max={HIDING.length - 1}
+          step={1}
+          value={step()}
+          aria-valuetext={about()}
+          data-do="hide-lyrics"
+          onInput={(event) => void attempt(commands.setLyricsHiding(HIDING[Number(event.currentTarget.value)]!.hiding))}
+        />
+      </label>
+      <span class="small muted">{about()}</span>
+      <div class="setting">
+        <span class="small">{t("dj.speed_round")}</span>
+        <Toggle label={t("dj.speed_round")} on={stage().speedRound} change={(on) => void attempt(commands.setSpeedRound(on))} />
+      </div>
+    </>
   );
 }
 

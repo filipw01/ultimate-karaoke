@@ -9,8 +9,9 @@ import { Dropdown, Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, ensureEngine, reasonFor } from "./engine";
-import { linksIn } from "./jobs";
+import { type StepValues, linksIn } from "./jobs";
 import { isSongLanguage } from "./languages";
+import { Downloads } from "./downloads";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, remembered } from "./state";
 
@@ -250,6 +251,7 @@ export function AddSongs() {
             <Toggle label={t("add.replace_done")} on={replaceDone()} change={setReplaceDone} />
           </div>
         </Show>
+        <Downloads languages={[[songLanguage(), secondLanguage()]]} settings={settings() as StepValues} link={entries().some((entry) => entry.kind === "link")} />
         <details>
           <summary>{t("add.advanced")}</summary>
           <LanguageField label="add.second_language" value={secondLanguage()} change={setSecondLanguage} none />

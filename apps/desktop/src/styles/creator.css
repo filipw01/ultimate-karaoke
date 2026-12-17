@@ -376,3 +376,8 @@ details > .setting {
   justify-items: center;
   flex: 1;
 }
+
+.downloads ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

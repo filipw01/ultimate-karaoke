@@ -7,7 +7,8 @@ import { Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, client, reasonFor } from "./engine";
-import { type Job, STEPS, type StepValues, countSteps, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting } from "./jobs";
+import { type Job, STEPS, type StepValues, countSteps, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting, withWhisper } from "./jobs";
+import { Downloads } from "./downloads";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Names, jobs, retry, setFixing } from "./state";
 import { reasonText, shortReason } from "./status";
@@ -45,9 +46,21 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const finished = createMemo(() => songs().some((job) => job.item.song_path && !job.item.draft));
   /** The song's own settings; for several songs they may differ, so none are shown. */
   const own = createMemo((): StepValues | undefined => only() && Object.fromEntries(only()!.item.steps.map((step) => [step.step, step.settings])));
+  const withCharts = () => songs().every((job) => job.item.library_chart || job.song?.chart);
+  /** For the downloads: the song as it would be made now. */
+  const merged = createMemo((): StepValues => {
+    const steps = [...WITH_SETTINGS] as ProcessingStep[];
+    return Object.fromEntries(steps.map((step) => [step, { ...own()?.[step], ...(changes() as StepValues)[step] }]));
+  });
+  const languages = createMemo(() =>
+    songs().map((job): [string, string] => {
+      const { language, language2 } = { ...job.item.steps.find((step) => step.step === "lyrics")?.settings, ...changes().lyrics } as Record<string, string>;
+      return [language ?? "en", language2 ?? ""];
+    }));
   const request = createMemo((): RetryRequest => {
     const url = linksIn(link())[0];
-    const settings = url && !file() ? withSetting(changes(), "download", "url", url) : changes();
+    const chosen = withWhisper(changes(), own());
+    const settings = url && !file() ? withSetting(chosen, "download", "url", url) : chosen;
     // With a file the engine goes on after the download
     const from = file() ? undefined : startOf(songs());
     return { ...(from && { from_step: from }), ...(isEmpty(settings) ? {} : { settings }), ...(replaceDone() && { replace_done: true }) };
@@ -146,7 +159,7 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
 
         <Show when={helps().length}>
           <span class="label">{t("fix.what_helps")}</span>
-          <StepFields steps={helps()} own={own()} changes={changes()} change={setChanges} withText={!!only()} />
+          <StepFields steps={helps()} own={own()} changes={changes()} change={setChanges} withText={!!only()} withChart={withCharts()} />
           <Show when={helps().includes("lyrics")}>
             <LanguageField label="details.field_language" value={String(changes().lyrics?.language ?? own()?.lyrics?.language ?? "en")}
               change={(code) => setChanges((now) => withSetting(now, "lyrics", "language", code))} />
@@ -160,9 +173,10 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
             </button>
           </div>
         </Show>
+        <Downloads languages={languages()} settings={merged()} link={!!link().trim() && !file()} />
         <details>
           <summary>{t("fix.other_settings")}</summary>
-          <StepFields steps={others()} own={own()} changes={changes()} change={setChanges} withText={!!only()} />
+          <StepFields steps={others()} own={own()} changes={changes()} change={setChanges} withText={!!only()} withChart={withCharts()} />
         </details>
         <Show when={finished()}>
           <div class="setting">

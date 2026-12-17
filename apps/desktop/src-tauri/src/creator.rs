@@ -91,30 +91,6 @@ pub fn save_editor_setting(desktop: State<Desktop>, key: String, value: String) 
     told(document.save(&desktop.store))
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Type)]
-#[serde(rename_all = "lowercase")]
-pub enum FileWanted {
-    Image,
-    Video,
-    Audio,
-}
-
-/// One file for the song that is open. Nothing: none was chosen.
-#[tauri::command]
-pub async fn choose_file(app: AppHandle, kind: FileWanted) -> Answer<Option<String>> {
-    away(app, move |app, _| {
-        let window = app.get_webview_window("main").ok_or("no window")?;
-        let (name, endings): (&str, &[&str]) = match kind {
-            FileWanted::Image => ("JPG, PNG, WebP", &["jpg", "jpeg", "png", "webp"]),
-            FileWanted::Video => ("Video", &["mp4", "webm", "mkv", "avi", "mov", "m4v", "mpg", "mpeg", "flv"]),
-            FileWanted::Audio => ("Audio", &AUDIO),
-        };
-        let chosen = app.dialog().file().set_parent(&window).add_filter(name, endings).blocking_pick_file();
-        chosen.map(|path| path.into_path().map(|p| p.display().to_string()).map_err(|e| e.to_string())).transpose()
-    })
-    .await?
-}
-
 /// The songs among what was dropped on the window: files as they are, folders with everything in them.
 #[tauri::command]
 pub async fn find_audio(app: AppHandle, paths: Vec<String>) -> Answer<Vec<AudioFile>> {

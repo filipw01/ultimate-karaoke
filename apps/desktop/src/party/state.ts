@@ -9,7 +9,7 @@ import { language, t } from "../texts";
 const [party, setParty] = createSignal<PartyChanged>({
   revision: -1, players: [], newSongsFor: [], queue: [], requests: [],
   stage: {
-    state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], mode: "Normal",
+    state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], lyricsHiding: "None", speedRound: false,
     canLoad: false, playButton: "Play", canPlay: false, canStop: false, canHome: false,
   },
 });

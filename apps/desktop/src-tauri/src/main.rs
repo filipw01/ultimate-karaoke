@@ -66,7 +66,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             stage::load_song,
             stage::cancel_loading,
             stage::transport,
-            stage::set_playback_mode,
+            stage::set_lyrics_hiding,
+            stage::set_speed_round,
             stage::load_failures,
             usdb_commands::usdb_state,
             usdb_commands::connect_usdb,
@@ -91,12 +92,12 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::engine_status,
             commands::start_engine,
             commands::stop_engine,
+            commands::set_engine_in_use,
             commands::open_engine_log,
             creator::creator_document,
             creator::save_creator_document,
             creator::editor_setting,
             creator::save_editor_setting,
-            creator::choose_file,
             creator::find_audio,
             creator::choose_audio,
             creator::upload_song,
@@ -216,7 +217,8 @@ fn open(
     ultrastar_dj: Option<PathBuf>,
     quiet: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let engine = EngineControl::new(&paths.data, option("--engine-python"), option("--engine-folder"));
+    let idle = option("--engine-idle-seconds").and_then(|s| s.to_str()?.parse().ok()).map(Duration::from_secs);
+    let engine = EngineControl::new(&paths.data, option("--engine-python"), option("--engine-folder"), idle);
     let desktop = Desktop::open(app, paths, engine, site, ultrastar_dj).map_err(|e| e.to_string())?;
     let placement = desktop.document().dj_window;
     let usdb = desktop.usdb.clone();

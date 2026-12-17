@@ -1,11 +1,11 @@
 import { type EditorAudio, type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
 import type { EngineClient } from "@uk/engine-client";
-import { Show, createEffect, onSettled } from "solid-js";
+import { Show, createEffect, createMemo, onSettled } from "solid-js";
 import { FakeAudio } from "../../../../packages/editor/demo/fakes.ts";
-import { attempt, info, say, setMode } from "../app-state";
-import { type FileWanted, type SongRow, commands, events } from "../bindings";
+import { info, say, setMode } from "../app-state";
+import { type SongRow, commands, events } from "../bindings";
 import { result } from "../library/state";
-import { t } from "../texts";
+import { language, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { client, reasonFor } from "./engine";
 import { type Direction, closeSong, editNeighbour, editing, jobOfSong, jobs, neighbour, openAdd, setFixing } from "./state";
@@ -56,7 +56,6 @@ const host = {
     if (job) setFixing([job.item.id]);
     else openAdd([{ kind: "song", song }]);
   },
-  pickFile: async (kind: FileWanted) => (await attempt(commands.chooseFile(kind))) ?? null,
   knownTags: async () => result()?.filters.tags.map((tag) => tag.value) ?? [],
   settings: {
     read: (key: string) => commands.editorSetting(key),
@@ -98,6 +97,8 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
     () => jobs().find((job) => job.item.id === props.session)?.state,
     (state, before) => void (state === "done" && before && before !== "done" && open?.reload()),
   );
+  // It may have been stopped while somebody sang. Once the song is open, it stays open whatever the engine does
+  const ready = createMemo<boolean>((before) => before || client() !== undefined);
   return (
     <div class="creator editor">
       <p class="no-sound muted small">
@@ -105,7 +106,7 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
         {t("creator.no_sound_yet")}
       </p>
       <Show
-        when={props.session}
+        when={ready() && props.session}
         fallback={(
           <div class="opening">
             <span class="title">{props.song.artist} – {props.song.title}</span>
@@ -117,7 +118,7 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
           </div>
         )}
       >
-        {(session) => <Editor session={session()} engine={engine} audio={audio} host={host} t={t} handle={setOpen} />}
+        {(session) => <Editor session={session()} engine={engine} audio={audio} host={host} t={t} language={language()} handle={setOpen} />}
       </Show>
     </div>
   );

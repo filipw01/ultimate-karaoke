@@ -1,6 +1,7 @@
 //! What the page can ask for. Everything that reads disks or waits runs away from the window's thread.
 
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -43,6 +44,8 @@ pub struct AppInfo {
     pub settings: Settings,
     /// Ultrastar DJ has settings here that can be taken over.
     pub has_ultrastar_dj: bool,
+    /// What the computer has, if it says so.
+    pub memory_gb: Option<f64>,
     /// The self-check runs (`--check`): the part it goes through.
     pub check: Option<String>,
 }
@@ -55,8 +58,20 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
         has_ultrastar_dj: desktop.ultrastar_dj.is_some(),
+        memory_gb: memory_gb(),
         check: check.is_on().then(|| check.part.clone().unwrap_or_else(|| "library".into())),
     }
+}
+
+/// `--memory-gb <n>`: as if it was another computer, for a check.
+fn memory_gb() -> Option<f64> {
+    static TOTAL: LazyLock<Option<f64>> = LazyLock::new(|| {
+        let memory = sysinfo::RefreshKind::nothing().with_memory(sysinfo::MemoryRefreshKind::nothing().with_ram());
+        crate::option("--memory-gb")
+            .and_then(|n| n.to_str()?.parse().ok())
+            .or_else(|| Some(sysinfo::System::new_with_specifics(memory).ok()?.total_memory() as f64 / f64::from(1 << 30)))
+    });
+    *TOTAL
 }
 
 /// The texts of the chosen language, or of the system's. From here on messages from below speak it as well.
@@ -262,6 +277,13 @@ pub async fn start_engine(app: AppHandle) -> Answer<()> {
 #[tauri::command]
 pub async fn stop_engine(app: AppHandle) -> Answer<()> {
     away(app, |app, desktop| desktop.engine.stop(app)).await
+}
+
+/// While the page is in the Creator, the engine is not stopped for being idle. Not `async`: it counts before the start that
+/// follows.
+#[tauri::command]
+pub fn set_engine_in_use(desktop: State<Desktop>, on: bool) {
+    desktop.engine.set_in_use(on);
 }
 
 #[tauri::command]

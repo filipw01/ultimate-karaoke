@@ -47,7 +47,9 @@ export const commands = {
 	cancelLoading: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_loading", undefined, options),
 	/** Only changes the state for now: the player comes with the media part. */
 	transport: (action: Transport, options?: InvokeOptions) => __TAURI_INVOKE<null>("transport", { action }, options),
-	setPlaybackMode: (mode: PlaybackMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_playback_mode", { mode }, options),
+	setLyricsHiding: (hiding: LyricsHiding, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_lyrics_hiding", { hiding }, options),
+	/** The song gets faster and slower by itself. */
+	setSpeedRound: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_speed_round", { on }, options),
 	loadFailures: (options?: InvokeOptions) => __TAURI_INVOKE<Failure[]>("load_failures", undefined, options),
 	usdbState: (options?: InvokeOptions) => __TAURI_INVOKE<UsdbState_Serialize>("usdb_state", undefined, options),
 	/** Logs in and fetches the song list; returns when that is over. The state tells how it goes. */
@@ -84,14 +86,17 @@ export const commands = {
 	/** Returns when the engine answers or has failed; [`crate::engine::EngineChanged`] tells the rest. */
 	startEngine: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_engine", undefined, options),
 	stopEngine: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_engine", undefined, options),
+	/**
+	 * While the page is in the Creator, the engine is not stopped for being idle. Not `async`: it counts before the start that
+	 * follows.
+	 */
+	setEngineInUse: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_engine_in_use", { on }, options),
 	openEngineLog: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_engine_log", undefined, options),
 	creatorDocument: (options?: InvokeOptions) => __TAURI_INVOKE<CreatorDocument_Serialize>("creator_document", undefined, options),
 	saveCreatorDocument: (document: CreatorDocument_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_creator_document", { document }, options),
 	editorSetting: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("editor_setting", { key }, options),
 	/** Not `async`: such commands run one after another, so two changes cannot lose one another. */
 	saveEditorSetting: (key: string, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_editor_setting", { key, value }, options),
-	/** One file for the song that is open. Nothing: none was chosen. */
-	chooseFile: (kind: FileWanted, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("choose_file", { kind }, options),
 	/** The songs among what was dropped on the window: files as they are, folders with everything in them. */
 	findAudio: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("find_audio", { paths }, options),
 	/** Asks for audio files, or for a folder of them. Nothing: none was chosen. */
@@ -174,6 +179,8 @@ export type AppInfo_Deserialize = {
 	settings: Settings,
 	/**  Ultrastar DJ has settings here that can be taken over. */
 	has_ultrastar_dj: boolean,
+	/**  What the computer has, if it says so. */
+	memory_gb?: number | null,
 	/**  The self-check runs (`--check`): the part it goes through. */
 	check?: string | null,
 };
@@ -186,6 +193,8 @@ export type AppInfo_Serialize = {
 	settings: Settings,
 	/**  Ultrastar DJ has settings here that can be taken over. */
 	has_ultrastar_dj: boolean,
+	/**  What the computer has, if it says so. */
+	memory_gb: number | null,
 	/**  The self-check runs (`--check`): the part it goes through. */
 	check: string | null,
 };
@@ -299,8 +308,6 @@ export type FailuresChanged = null;
 
 export type FileKind = "Chart" | "Audio" | "Vocals" | "Instrumental" | "Video" | "Cover" | "Background";
 
-export type FileWanted = "image" | "video" | "audio";
-
 export type FilterChoices = {
 	ratings: Choice<RatingFilter>[],
 	ratingTotal: number,
@@ -383,6 +390,9 @@ export type LoadFrom = ({ Library: string }) & { Queue?: never; Request?: never 
 ({ Queue: number }) & { Library?: never; Request?: never } | 
 /**  Is accepted once it is loaded. */
 ({ Request: string }) & { Library?: never; Queue?: never };
+
+/**  How much of the lyrics the singers have to know by heart, from nothing to everything. */
+export type LyricsHiding = "None" | "LastWord" | "EveryThirdWord" | "EveryOtherWord" | "AllButFirstWord" | "All";
 
 /**  What the DJ marked on one song. */
 export type Mark = {
@@ -483,8 +493,6 @@ export type PartySong_Serialize = {
 };
 
 export type PlayButton = "Play" | "Pause" | "Resume";
-
-export type PlaybackMode = "Normal" | "NoLyrics" | "FirstWord" | "WordBlackout" | "SpeedRound";
 
 export type PlaybackState = "Idle" | "Loaded" | "Preview" | "Countdown" | "Playing" | "Paused" | "Score";
 
@@ -717,7 +725,8 @@ export type StageView_Deserialize = {
 	guest?: Guest | null,
 	who: Who_Deserialize,
 	singers: Singer[],
-	mode: PlaybackMode,
+	lyricsHiding: LyricsHiding,
+	speedRound: boolean,
 	canLoad: boolean,
 	playButton: PlayButton,
 	canPlay: boolean,
@@ -733,7 +742,8 @@ export type StageView_Serialize = {
 	guest: Guest | null,
 	who: Who_Serialize,
 	singers: Singer[],
-	mode: PlaybackMode,
+	lyricsHiding: LyricsHiding,
+	speedRound: boolean,
 	canLoad: boolean,
 	playButton: PlayButton,
 	canPlay: boolean,

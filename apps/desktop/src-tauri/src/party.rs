@@ -19,7 +19,7 @@ use uk_core::songbook::{NewRequest, QueueView};
 use uk_core::songs::Song;
 use uk_store::documents::Document;
 
-use crate::mirrors::{self, PlayButton, PlaybackMode};
+use crate::mirrors::{self, LyricsHiding, PlayButton};
 use crate::requests::RequestDesk;
 
 /// No display is built yet, so none can be missing: as in Ultrastar DJ's single-screen mode, where it opens with the song.
@@ -154,7 +154,8 @@ pub struct StageView {
     pub guest: Option<Guest>,
     pub who: Who,
     pub singers: Vec<Singer>,
-    pub mode: PlaybackMode,
+    pub lyrics_hiding: LyricsHiding,
+    pub speed_round: bool,
     pub can_load: bool,
     pub play_button: PlayButton,
     pub can_play: bool,
@@ -195,7 +196,8 @@ struct Stage {
     state: PlaybackState,
     on: Option<OnStage>,
     loading: Option<Loading>,
-    mode: uk_core::game::PlaybackMode,
+    lyrics_hiding: LyricsHiding,
+    speed_round: bool,
     /// From Play on, whoever sings is fixed.
     singing: Option<Vec<Singer>>,
 }
@@ -464,8 +466,12 @@ impl Party {
         }
     }
 
-    pub fn set_mode(&mut self, mode: PlaybackMode) {
-        self.stage.mode = mode.into();
+    pub fn set_lyrics_hiding(&mut self, hiding: LyricsHiding) {
+        self.stage.lyrics_hiding = hiding;
+    }
+
+    pub fn set_speed_round(&mut self, on: bool) {
+        self.stage.speed_round = on;
     }
 
     /// Somebody sings, or is about to.
@@ -514,7 +520,7 @@ impl Party {
             let guest = Guest { name: request.guest, from_before: request.from_before };
             GuestRequest { id: request.id, song: look(&unknown), guest }
         };
-        let Stage { state, on, loading, mode, .. } = &self.stage;
+        let Stage { state, on, loading, .. } = &self.stage;
         let song = on.as_ref().map(|on| {
             // What it turned out to be, not what its title promised
             PartySong { is_duet: on.song.notes.as_ref().is_some_and(|voices| voices.len() > 1), ..look(&on.song) }
@@ -525,7 +531,8 @@ impl Party {
             loading: loading.as_ref().map(|loading| loading.title.clone()),
             who: on.as_ref().map(|on| on.who.clone()).unwrap_or_default(),
             singers: self.singers_on_stage(),
-            mode: (*mode).into(),
+            lyrics_hiding: self.stage.lyrics_hiding,
+            speed_round: self.stage.speed_round,
             can_load: !state.can_stop(),
             play_button: state.play_button().into(),
             can_play: song.is_some() && state.play_button_enabled(ANY_DISPLAY_OPEN),

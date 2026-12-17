@@ -2,9 +2,12 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
@@ -16,6 +19,11 @@ use uk_engine::{Config, Engine, Error, State};
 use crate::desktop::{Desktop, lock, send};
 
 const LOOK_EVERY: Duration = Duration::from_secs(2);
+
+/// An idle engine holds 4 to 10 GB after its first song and starts again in under a second: it is stopped when nobody has
+/// needed it for this long. `--engine-idle-seconds <n>` for a check.
+const IDLE: Duration = Duration::from_secs(180);
+const ASK_QUEUE_EVERY: Duration = Duration::from_secs(10);
 
 /// Measured: 0.25 s in the middle of a separation. The rest is for a slower computer.
 const STOP_PATIENCE: Duration = Duration::from_secs(8);
@@ -61,6 +69,9 @@ pub struct EngineControl {
     engine: Mutex<Option<Engine>>,
     status: Mutex<EngineStatus>,
     room: Mutex<Room>,
+    /// The page is in the Creator: its engine stays.
+    in_use: AtomicBool,
+    idle_after: Duration,
 }
 
 /// What the engine does while a song is sung.
@@ -74,7 +85,7 @@ struct Room {
 impl EngineControl {
     /// `python` and `folder` as given on the command line; without them, the ones of this source folder. An installed app
     /// will look beside itself.
-    pub fn new(data: &Path, python: Option<PathBuf>, folder: Option<PathBuf>) -> Self {
+    pub fn new(data: &Path, python: Option<PathBuf>, folder: Option<PathBuf>, idle_after: Option<Duration>) -> Self {
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let python = python
             .unwrap_or_else(|| repository.join(if cfg!(windows) { ".venv/Scripts/python.exe" } else { ".venv/bin/python" }));
@@ -92,7 +103,14 @@ impl EngineControl {
             Ok(_) => EngineStatus::default(),
             Err(error) => EngineStatus { state: EngineState::Failed, error: Some(error.clone()), ..EngineStatus::default() },
         };
-        Self { config, engine: Mutex::default(), status: Mutex::new(status), room: Mutex::default() }
+        Self {
+            config,
+            engine: Mutex::default(),
+            status: Mutex::new(status),
+            room: Mutex::default(),
+            in_use: AtomicBool::default(),
+            idle_after: idle_after.unwrap_or(IDLE),
+        }
     }
 
     pub fn status(&self) -> EngineStatus {
@@ -187,10 +205,20 @@ impl EngineControl {
     /// Until this engine ends or is stopped. Looks with a handle of its own, so that a busy engine holds nobody up.
     fn watch(&self, app: &AppHandle, pid: u32) {
         let Ok(config) = &self.config else { return };
+        let (mut idle_since, mut asked) = (None, Instant::now());
         loop {
             thread::sleep(LOOK_EVERY);
             if !self.is_running(pid) {
                 return;
+            }
+            if asked.elapsed() >= ASK_QUEUE_EVERY.min(self.idle_after) {
+                asked = Instant::now();
+                let since = self.is_idle().then(|| *idle_since.get_or_insert(asked));
+                idle_since = since;
+                if since.is_some_and(|since| since.elapsed() >= self.idle_after) {
+                    log::info!("Nobody needs the engine");
+                    return self.stop_idle(app);
+                }
             }
             let found = uk_engine::find(config).filter(|engine| engine.record.pid == pid);
             let state = found.map(|mut engine| (engine.state(), memory(&engine)));
@@ -218,9 +246,36 @@ impl EngineControl {
     /// that runs goes on at low priority. The one place for this: whoever plays songs calls it.
     pub fn set_singing(&self, app: &AppHandle, singing: bool) {
         let mut room = lock(&self.room);
-        if room.singing != singing {
-            room.singing = singing;
-            self.make_room(app, &mut room);
+        if room.singing == singing {
+            return;
+        }
+        room.singing = singing;
+        if singing && self.is_idle() {
+            // All its memory, and nothing to pause. Whoever needs it next starts it again
+            return self.stop_idle(app);
+        }
+        self.make_room(app, &mut room);
+    }
+
+    /// While the page is in the Creator, the engine is not stopped for being idle.
+    pub fn set_in_use(&self, on: bool) {
+        self.in_use.store(on, Ordering::Relaxed);
+    }
+
+    /// Nobody would miss it. An engine started by hand belongs to whoever started it; a paused queue would go on by itself
+    /// after a restart.
+    fn is_idle(&self) -> bool {
+        let status = self.status();
+        let Some(port) = status.port.filter(|_| status.state == EngineState::Ready && !status.by_hand) else { return false };
+        !self.in_use.load(Ordering::Relaxed) && queue_of(port).is_ok_and(|queue| queue.is_empty())
+    }
+
+    fn stop_idle(&self, app: &AppHandle) {
+        self.stop(app);
+        // Somebody came to the Creator meanwhile: their start found it still running
+        if self.in_use.load(Ordering::Relaxed) {
+            let app = app.clone();
+            thread::spawn(move || app.state::<Desktop>().engine.start(&app));
         }
     }
 
@@ -267,22 +322,48 @@ impl EngineControl {
     }
 }
 
-/// Pauses the queue for a song, or lets it go on if it was paused for one. A pause of the user's stays.
-fn pause_queue(port: u16, room: &mut Room) -> Result<(), ureq::Error> {
-    #[derive(Deserialize)]
-    struct Queue {
-        paused: bool,
+/// For each question about the queue.
+const PATIENCE: Option<Duration> = Some(Duration::from_secs(5));
+
+#[derive(Deserialize)]
+struct Queue {
+    items: Vec<QueueItem>,
+    paused: bool,
+}
+
+#[derive(Deserialize)]
+struct QueueItem {
+    state: String,
+}
+
+impl Queue {
+    /// Nothing is worked on and nothing waits. Songs that are done or failed stay in it, also over a restart.
+    fn is_empty(&self) -> bool {
+        !self.paused && self.items.iter().all(|item| item.state == "ready" || item.state == "failed")
     }
-    let url = |end: &str| format!("http://127.0.0.1:{port}/api/processing-queue{end}");
-    let patience = Some(Duration::from_secs(5));
+}
+
+fn queue_of(port: u16) -> Result<Queue, ureq::Error> {
+    let url = format!("http://127.0.0.1:{port}/api/processing-queue");
+    ureq::get(url).config().timeout_global(PATIENCE).build().call()?.body_mut().read_json()
+}
+
+fn post(port: u16, end: &str) -> Result<(), ureq::Error> {
+    let url = format!("http://127.0.0.1:{port}/api/{end}");
+    ureq::post(url).config().timeout_global(PATIENCE).build().send_empty().map(drop)
+}
+
+/// Pauses the queue for a song and has the models put away, or lets it go on if it was paused for one. A pause of the
+/// user's stays. The engine lets go of the models when the step that runs is over.
+fn pause_queue(port: u16, room: &mut Room) -> Result<(), ureq::Error> {
     if room.singing {
-        let queue: Queue = ureq::get(url("")).config().timeout_global(patience).build().call()?.body_mut().read_json()?;
-        if !queue.paused {
-            ureq::post(url("/pause")).config().timeout_global(patience).build().send_empty()?;
+        if !queue_of(port)?.paused {
+            post(port, "processing-queue/pause")?;
             room.paused_queue = true;
         }
+        post(port, "memory/release")?;
     } else if std::mem::take(&mut room.paused_queue) {
-        ureq::post(url("/resume")).config().timeout_global(patience).build().send_empty()?;
+        post(port, "processing-queue/resume")?;
     }
     Ok(())
 }
@@ -373,22 +454,37 @@ pub mod tests {
 
     #[test]
     fn the_queue_waits_while_somebody_sings() {
-        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": false}"#), (200, "{}"), (200, "{}")]);
+        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": false}"#), (200, "{}"), (200, "{}"), (200, "{}")]);
         let mut room = Room { singing: true, ..Room::default() };
         pause_queue(engine.port, &mut room).unwrap();
         room.singing = false;
         pause_queue(engine.port, &mut room).unwrap();
-        let queue = "/api/processing-queue";
-        assert_eq!(lines(&engine), [format!("GET {queue}"), format!("POST {queue}/pause"), format!("POST {queue}/resume")]);
+        let expected =
+            ["GET processing-queue", "POST processing-queue/pause", "POST memory/release", "POST processing-queue/resume"];
+        assert_eq!(lines(&engine), expected.map(|line| line.replace(' ', " /api/")));
     }
 
     #[test]
     fn a_pause_of_the_users_outlives_the_song() {
-        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": true}"#)]);
+        let engine = Listener::start(vec![(200, r#"{"items": [], "paused": true}"#), (200, "{}")]);
         let mut room = Room { singing: true, ..Room::default() };
         pause_queue(engine.port, &mut room).unwrap();
         room.singing = false;
         pause_queue(engine.port, &mut room).unwrap();
-        assert_eq!(lines(&engine), ["GET /api/processing-queue"]);
+        assert_eq!(lines(&engine), ["GET /api/processing-queue", "POST /api/memory/release"]);
+    }
+
+    #[test]
+    fn an_engine_with_work_or_a_pause_is_not_idle() {
+        let is_empty = |json: &str| serde_json::from_str::<Queue>(json).unwrap().is_empty();
+        assert!(is_empty(r#"{"items": [], "paused": false}"#));
+        assert!(is_empty(r#"{"items": [{"state": "ready"}, {"state": "failed"}], "paused": false}"#));
+        assert!(!is_empty(r#"{"items": [], "paused": true}"#));
+        for state in ["waiting", "downloading", "separating", "lyrics", "generating"] {
+            assert!(
+                !is_empty(&format!(r#"{{"items": [{{"state": "ready"}}, {{"state": "{state}"}}], "paused": false}}"#)),
+                "{state}"
+            );
+        }
     }
 }

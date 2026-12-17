@@ -31,6 +31,16 @@ async function choose(setting: string, label: string) {
   await sleep(30);
 }
 
+/** What a list offers, without choosing. */
+async function offered(setting: string): Promise<string[]> {
+  const list = `dialog [data-setting="${setting}"] .dropdown > button`;
+  click(list);
+  const texts = all('dialog .list [role="option"]').map((option) => option.textContent);
+  click(list);
+  await sleep(30);
+  return texts;
+}
+
 /** The steps the dialog says run again, when the engine has answered for what is set now. */
 async function promised(): Promise<string[]> {
   await sleep(500);
@@ -68,9 +78,34 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   click(all(".right-panel .small-button").find((b) => b.textContent === "Clear"), "Clear");
   await until("the finished songs leave the queue", () => queue().items.length === 0);
   expect("and stay in the library", rows().filter((song) => song.creatorSession).length >= 22);
+  await idle(report);
   click(".engine-card .state");
   click('[data-do="stop-engine"]');
   await until("the engine stops", () => engine()?.state === "Stopped");
+}
+
+/** Started with `--engine-idle-seconds 6`: an engine nobody needs is not left running with its gigabytes. */
+async function idle(report: Record<string, unknown>) {
+  await sleep(9000);
+  expect("in the Creator it stays", engine()?.state === "Ready");
+  setMode("dj");
+  flush();
+  const start = performance.now();
+  await until("on the DJ's side it is stopped", () => engine()?.state === "Stopped", 25_000);
+  report.idleStoppedMs = round(performance.now() - start);
+  const back = performance.now();
+  setMode("creator");
+  flush();
+  await until("the Creator starts it again", () => engine()?.state === "Ready", 20_000);
+  report.startedAgainMs = round(performance.now() - back);
+  setMode("dj");
+  flush();
+  await commands.checkSinging(true);
+  expect("singing begins: an idle engine is gone at once", engine()?.state === "Stopped");
+  await commands.checkSinging(false);
+  setMode("creator");
+  flush();
+  await until("and it comes again", () => engine()?.state === "Ready", 20_000);
 }
 
 /** The models that are missing, with their licences, before anything is loaded. */
@@ -173,7 +208,15 @@ type Fix = { name: string; from: string; set?: () => Promise<void> };
 async function fixAll(report: Record<string, unknown>) {
   const plans: Record<string, string[]> = {};
   const fixes: Fix[] = [
-    { name: "fails at separate", from: "separate", set: () => choose("separate.engine", "RoFormer") },
+    {
+      name: "fails at separate", from: "separate",
+      set: async () => {
+        expect("nothing is downloaded for it as it is", !one('dialog .downloads')?.textContent.includes("RoFormer"));
+        await choose("separate.engine", "RoFormer");
+        expect("with 8 GB it says how much that takes", !!one("dialog [data-memory]")?.textContent.includes("9.4 GB"));
+        await until("what it downloads is said first, with its licence", () => /RoFormer.*MB.*MIT/.test(one("dialog .downloads")?.textContent ?? ""), 5000);
+      },
+    },
     {
       name: "fails at lyrics", from: "lyrics",
       set: async () => {
@@ -185,7 +228,14 @@ async function fixAll(report: Record<string, unknown>) {
         await picture("6-lyrics");
       },
     },
-    { name: "fails at align", from: "align", set: () => choose("align.engine", "Loudness") },
+    {
+      name: "fails at align", from: "lyrics",
+      set: async () => {
+        expect("a new song has no chart to take the lyrics from", !(await offered("lyrics.source")).some((text) => text.includes("chart")));
+        await choose("lyrics.source", "Whisper");
+        await choose("lyrics.passage_seconds", "At most 8 s");
+      },
+    },
     { name: "fails at notes", from: "notes", set: () => choose("notes.engine", "FCPE") },
     { name: "fails at write", from: "write" },
     {
@@ -237,6 +287,8 @@ async function fixAll(report: Record<string, unknown>) {
 
   click('[data-shown="all"]');
   await until("every song gets ready", () => jobs().length > 0 && jobs().every((job) => job.state === "done"), 60_000);
+  const heard = jobNamed("fails at align")?.item.steps.find((step) => step.step === "lyrics")?.settings as Record<string, unknown> | undefined;
+  expect("Whisper's lines are short", heard?.source === "whisper" && heard.passage_seconds === 8);
   report.notReady = jobs().filter((job) => job.state !== "done").map((job) => `${job.name}: ${job.error}`);
   expect("the finished song was made again, as a draft", rows().find((song) => song.title === "Finished Again")?.isDraft === true);
   await until("every song is in the library by itself", () => jobs().every((job) => job.song) && pendingRows().length === 0, 15_000);

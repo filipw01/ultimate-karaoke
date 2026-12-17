@@ -17,7 +17,7 @@ use crate::check::Check;
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
 use crate::loading::{Failure, FailuresChanged, resolve};
-use crate::mirrors::PlaybackMode;
+use crate::mirrors::LyricsHiding;
 use crate::party::{LoadFrom, Party, PartyChanged, Transport, Who};
 
 impl Desktop {
@@ -190,8 +190,14 @@ pub async fn transport(app: AppHandle, action: Transport) -> Answer<()> {
 }
 
 #[tauri::command]
-pub async fn set_playback_mode(app: AppHandle, mode: PlaybackMode) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_mode(mode)))).await?
+pub async fn set_lyrics_hiding(app: AppHandle, hiding: LyricsHiding) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_lyrics_hiding(hiding)))).await?
+}
+
+/// The song gets faster and slower by itself.
+#[tauri::command]
+pub async fn set_speed_round(app: AppHandle, on: bool) -> Answer<()> {
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.set_speed_round(on)))).await?
 }
 
 #[tauri::command]
