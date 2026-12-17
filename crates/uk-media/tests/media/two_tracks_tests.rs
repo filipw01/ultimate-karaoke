@@ -187,9 +187,11 @@ struct Recorder {
 impl Recorder {
     fn start() -> Self {
         static MADE: AtomicU32 = AtomicU32::new(0);
+        // On the owner's server it would be the default output while the real ones are gone, and other programs would play into
+        // it, or be moved away when it goes.
+        assert!(std::env::var_os("UK_OWN_SOUND").is_some(), "run inside tools/own-sound.sh: it makes outputs");
         let sink = format!("uk_two_tracks_{}_{}", std::process::id(), MADE.fetch_add(1, Ordering::Relaxed));
-        // After every real output, so that nothing else goes there.
-        let of_sink = ["sink_properties=priority.session=1".into(), format!("sink_name={sink}"), format!("rate={RATE}")];
+        let of_sink = [format!("sink_name={sink}"), format!("rate={RATE}")];
         let made = Command::new("pactl").args(["load-module", "module-null-sink", "channels=2"]).args(of_sink).output().unwrap();
         assert!(made.status.success(), "no silent output: {}", String::from_utf8_lossy(&made.stderr));
         let module = String::from_utf8(made.stdout).unwrap().trim().to_owned();
@@ -253,7 +255,7 @@ fn distances_ms(sound: &[[f64; 2]]) -> Vec<f64> {
 
 /// Ten starts, and in each of them a jump and a pause.
 #[test]
-#[ignore = "for a silent output of PipeWire or PulseAudio, which it makes; with pactl and parec"]
+#[ignore = "inside tools/own-sound.sh: for a silent output, which it makes; with pactl and parec"]
 fn recorded_the_tracks_are_never_a_millisecond_apart() {
     let channel = game().expect("libmpv");
     let dir = tempfile::tempdir().unwrap();
@@ -284,7 +286,7 @@ fn recorded_the_tracks_are_never_a_millisecond_apart() {
 
 /// The instrumental's fader down and up again, beside vocals that stay: no gap, no click, and the clock does not notice.
 #[test]
-#[ignore = "for a silent output of PipeWire or PulseAudio, which it makes; with pactl and parec"]
+#[ignore = "inside tools/own-sound.sh: for a silent output, which it makes; with pactl and parec"]
 fn recorded_a_fader_moves_without_a_gap_or_a_click() {
     let channel = game().expect("libmpv");
     let dir = tempfile::tempdir().unwrap();
@@ -331,7 +333,7 @@ fn recorded_a_fader_moves_without_a_gap_or_a_click() {
 
 /// A speaker that is pulled out, and another one in its place.
 #[test]
-#[ignore = "for silent outputs of PipeWire or PulseAudio, which it makes; with pactl and parec"]
+#[ignore = "inside tools/own-sound.sh: for silent outputs, which it makes; with pactl and parec"]
 fn recorded_both_tracks_go_on_where_the_output_was_lost() {
     let channel = game().expect("libmpv");
     let dir = tempfile::tempdir().unwrap();

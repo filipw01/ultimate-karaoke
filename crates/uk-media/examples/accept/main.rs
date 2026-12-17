@@ -1,7 +1,7 @@
 //! Ultrastar DJ's seven acceptance items (`docs/02-media-engine.md`) through this crate, on virtual outputs: nothing is
-//! heard, no window opens, and it ends by itself. Linux with PipeWire or PulseAudio (`pactl`, `parec`) only.
+//! heard, no window opens, and it ends by itself. Linux with PipeWire (`pactl`, `parec`) only, on a sound server of its own:
 //!
-//!     cargo run --release -p uk-media --example accept -- [--media <folder>] [--youtube <id>] [--drift <seconds>]
+//!     tools/own-sound.sh cargo run --release -p uk-media --example accept -- [--media <folder>] [--youtube <id>] [--drift <seconds>]
 //!
 //! The folder holds `test_tone.mp3` (330 Hz on the left, another tone on the right), `test_720p30.mp4` and
 //! `yt_<id>.json`, yt-dlp's kept `-J` answer: the program never asks YouTube for a lookup itself. Without `--youtube`

@@ -45,6 +45,7 @@ pub struct Output {
 
 impl Output {
     pub fn new(name: &str, channels: usize) -> Self {
+        assert!(std::env::var_os("UK_OWN_SOUND").is_some(), "run inside tools/own-sound.sh: it makes outputs");
         let module = pactl(&[
             "load-module",
             "module-null-sink",

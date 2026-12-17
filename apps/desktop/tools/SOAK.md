@@ -109,5 +109,7 @@ Notes get lost from that moment on, tones come late (up to 540 ms), and nothing 
 | First check of D20 (4e9a7ba), 18:07:15 | The kernel logged a display change (`journalctl -k`, "HDR SB") in this song; the same cause is likely, not seen | 11,600 of 18,100; 7 notes not heard; the clock slipped 22 ms |
 | Three hours (bf1d09a, before D20), 14:32:45 | The same, one second after the song was asked for | 0 of 13,000 |
 
-Since then `song-check.sh` (and with it the soak check) makes a second silent output, `uk_rest`, that ranks before its own: what else
-plays goes there. Both rank after every real output.
+It works the other way too: the owner's programs were moved into the check's outputs and out again whenever one came or went, and
+WirePlumber moves a stream that plays on the default output to the next default when it changes. So `song-check.sh` (and with it
+the soak check) and `phones-check.sh` run on a sound server of their own, `tools/own-sound.sh` (see `tools/README.md`): nothing else
+plays there, and the owner's server never sees their outputs.

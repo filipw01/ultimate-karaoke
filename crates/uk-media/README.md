@@ -90,16 +90,18 @@ songs. When the page moves its hole: `picture.set_rect(…)`.
 pass without them.
 
 Whether vocals and instrumental stay together is also recorded, on a silent output that the tests make and take away
-(PipeWire or PulseAudio with `pactl` and `parec`, a minute):
+(PipeWire with `pactl` and `parec`, a minute). They make outputs, so they run on a sound server of their own
+([`tools/own-sound.sh`](../../tools/README.md)) and refuse to run without it:
 
 ```
-cargo test -p uk-media --test media -- recorded_ --ignored --test-threads=1
+../tools/own-sound.sh cargo test -p uk-media --test media -- recorded_ --ignored --test-threads=1
 ```
 
-Ultrastar DJ's seven acceptance items on virtual outputs (Linux, nothing is heard, 5 minutes, ends by itself):
+Ultrastar DJ's seven acceptance items on virtual outputs (Linux, nothing is heard, 5 minutes, ends by itself; inside
+`own-sound.sh` too):
 
 ```
-cargo run --release -p uk-media --example accept -- --media ../local/media --youtube <id> --drift 180
+../tools/own-sound.sh cargo run --release -p uk-media --example accept -- --media ../local/media --youtube <id> --drift 180
 ```
 
 It never asks YouTube for a lookup: `yt_<id>.json` in that folder is an answer of `yt-dlp -J`, valid for about six hours.

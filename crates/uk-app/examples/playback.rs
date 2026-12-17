@@ -5,8 +5,9 @@
 //! `cargo run -p uk-app --example playback -- <chart.txt> [--voice voice.wav] [--device <mpv's id>] [--rounds 3] [--late-ms 0]
 //! [--messages]`
 //!
-//! The song plays to its end each round, so choose a short one and a `--device` nobody listens to, for example a null sink
-//! (`pactl load-module module-null-sink sink_name=quiet`, then `--device pipewire/quiet`). The voice has to begin with the
+//! The song plays to its end each round, so choose a short one and a `--device` nobody listens to: inside
+//! `tools/own-sound.sh`, a null sink made there (`pactl load-module module-null-sink sink_name=quiet`, then
+//! `--device pipewire/quiet`). The voice has to begin with the
 //! song; without one the chart is sung by a generated voice, a little flat and as late as you say. A perfect one hides small
 //! differences.
 

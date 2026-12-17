@@ -1,15 +1,16 @@
 #!/bin/bash
 # One song from Load to the scores in the real app, and once more with the keys of the game: an invisible session with a
 # silent output, and a microphone that hears this output (the song is sung by a generated voice). Linux with
-# PipeWire only. No real output and no real microphone is used.
+# PipeWire only. No real output and no real microphone is used: it runs on a sound server of its own (tools/own-sound.sh).
 #   tools/song-check.sh <program> <work folder> [more arguments for the program]
 # The work folder is emptied. Pictures of the screen are in it. Environment: SONGS (a folder instead of the
 # made song), CHECK_PART, CLICK (a program that clicks at x,y in the session of $WAYLAND_DISPLAY: it closes the songbook's code), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
 # video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
-APP=$(realpath "$1") W=$2; shift 2
 HERE=$(cd "$(dirname "$0")" && pwd)
+[ -n "${UK_OWN_SOUND:-}" ] || exec "$HERE/../../../tools/own-sound.sh" "$0" "$@"
+APP=$(realpath "$1") W=$2; shift 2
 rm -rf "$W"; mkdir -p "$W/data/settings" "$W/check"; W=$(cd "$W" && pwd)
 if [ -n "${YOUTUBE:-}" ]; then
   SONGS=$W/songs; mkdir -p "$SONGS/Nobody - On YouTube" "$W/bin"
@@ -28,10 +29,8 @@ fi
 more=$((${TO_END:+240} + ${MORE_SECONDS:-0}))
 modules=()
 trap 'for module in "${modules[@]}"; do pactl unload-module "$module"; done' EXIT
-# With the screens off there may be no real output left, and everything else that plays moves to the silent one: the microphone
-# would hear it. So there is one more for the others. Both come after every real output.
-modules+=("$(pactl load-module module-null-sink sink_name=uk_rest sink_properties=priority.session=2)")
-modules=("$(pactl load-module module-null-sink sink_name=uk_check rate=48000 channels=2 sink_properties=priority.session=1)" "${modules[@]}")
+# On the server of its own nothing else plays, so the microphone hears only the song
+modules+=("$(pactl load-module module-null-sink sink_name=uk_check rate=48000 channels=2)")
 modules=("$(pactl load-module module-remap-source master=uk_check.monitor source_name=uk_check_mic source_properties=device.description=uk_check_mic)" "${modules[@]}")
 # For the audio layer a microphone is one of ALSA's: the real ones and those with a name of their own
 printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "uk_check_mic"\n hint { show on description "uk_check_mic" }\n}\n' > "$W/alsa.conf"
@@ -58,8 +57,7 @@ done
 wait $app; echo "$?" > "$W/exit"
 INSIDE
 chmod +x "$W/inside.sh"
-real=$XDG_RUNTIME_DIR
-ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 PIPEWIRE_RUNTIME_DIR=$real PULSE_SERVER=unix:$real/pulse/native \
+ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 \
   timeout $((more + 260)) "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
   --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds $((more + 220)) --check-sound "$@" > "$W/session.log" 2>&1
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
