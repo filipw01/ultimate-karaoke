@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use uk_audio::port_audio::{capture_names, hw_name, locate, number_twins};
+use uk_audio::port_audio::{capture_names, hw_name, locate};
 
 /// `/proc/asound` of the owner's computer: two wireless receivers, HDMI outputs, sound on the board.
 const CARDS: &str = " 0 [Mic121053668   ]: USB-Audio - Wireless Mic #121053668
@@ -79,6 +79,7 @@ fn two_of_the_same_name_are_not_guessed() {
 #[test]
 #[cfg(target_os = "linux")]
 fn a_twin_keeps_its_id_when_the_other_one_is_gone() {
+    use uk_audio::port_audio::number_twins;
     let names = |numbers: &[u32]| numbers.iter().map(|n| format!("Mic: USB Audio (hw:{n},0)")).collect::<Vec<_>>();
     assert_eq!(["Mic: USB Audio", "Mic: USB Audio (2)"], number_twins(&names(&[1, 2]), &[])[..]);
     let known = [("Mic: USB Audio", "Mic: USB Audio (hw:1,0)"), ("Mic: USB Audio (2)", "Mic: USB Audio (hw:2,0)")];
