@@ -12,3 +12,7 @@ unsafe_op_in_unsafe_fn = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Its audio callbacks have to keep up in debug builds too, and its tests take 6 s instead of 195 s.
+[profile.dev.package.uk-audio]
+opt-level = 3
