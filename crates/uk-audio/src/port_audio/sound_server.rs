@@ -19,18 +19,34 @@ pub struct Source {
     pub channels: usize,
 }
 
-/// Forbids PipeWire to give a stream of this process another device when the one it asked for is not there. Otherwise
-/// a microphone that is gone is replaced by the default one without a word, and the wrong singer is scored. Streams that
-/// ask for no device still follow the default. Such a stream waits in silence ("linger"): PipeWire would end it otherwise,
-/// and a PortAudio built with assertions (Fedora's) then ends the program.
+/// What every stream of this process asks PipeWire for: stay on the device it was opened on. `dont-reconnect`: the session
+/// manager never moves it. It otherwise moves a stream that was opened on the default output whenever another output
+/// becomes the default, while the app believes it plays on the one chosen (measured with WirePlumber 0.5: an HDMI screen
+/// that comes back took the song along). `dont-fallback`: a stream whose device is gone gets no other one; a microphone
+/// would be replaced by the default one without a word, and the wrong singer scored. `linger`: such a stream waits in
+/// silence, and plays again when its device is back. PipeWire would end it otherwise, mpv would stop the song, and a
+/// PortAudio built with assertions (Fedora's) would end the program. Where the sound goes meanwhile is the app's to
+/// decide: it looks at the speakers and moves the stream itself. A stream that asks for no device still falls back when
+/// its device goes, but no longer follows a new default.
+pub const STAY_ON_THE_DEVICE: &str = "{ node.dont-reconnect = true node.dont-fallback = true node.linger = true }";
+/// The settings of every PipeWire stream of the process: libmpv's, and also those of PipeWire's ALSA plugin.
+const STREAM_SETTINGS: &str = "PIPEWIRE_PROPS";
+
+/// Pins every stream of this process to its device, see [`STAY_ON_THE_DEVICE`]: PortAudio's through PipeWire's ALSA plugin
+/// and libmpv's. A variable that is set already is left as it is.
 ///
 /// # Safety
 /// Changes the environment: call it before there is another thread. [`use_short_pipewire_cycle`](super::use_short_pipewire_cycle)
 /// does it too.
 pub unsafe fn stay_on_the_chosen_device() {
-    if cfg!(target_os = "linux") && env::var_os(ALSA_PLUGIN_SETTINGS).is_none() {
-        // SAFETY: the caller's promise.
-        unsafe { env::set_var(ALSA_PLUGIN_SETTINGS, "{ node.dont-fallback = true node.linger = true }") };
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    for variable in [ALSA_PLUGIN_SETTINGS, STREAM_SETTINGS] {
+        if env::var_os(variable).is_none() {
+            // SAFETY: the caller's promise.
+            unsafe { env::set_var(variable, STAY_ON_THE_DEVICE) };
+        }
     }
 }
 

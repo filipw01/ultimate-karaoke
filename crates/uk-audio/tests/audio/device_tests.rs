@@ -347,3 +347,57 @@ fn an_output_with_the_shortest_buffer_runs_at_full_speed() {
     }
     assert!(slow.is_empty(), "{slow:#?}");
 }
+
+/// Makes outputs, so only on a sound server of its own: `tools/own-sound.sh cargo test -p uk-audio -- --ignored
+/// stays_on_the_output`. WirePlumber moves a stream opened on the default output to each new default (an HDMI screen
+/// switched on), while the app believes it plays on the one chosen. Pinned, it stays; it waits in silence while its
+/// output is gone, and plays there again when it is back.
+#[test]
+#[ignore = "needs tools/own-sound.sh"]
+fn a_stream_stays_on_the_output_it_was_opened_on() {
+    assert!(std::env::var_os("UK_OWN_SOUND").is_some(), "run inside tools/own-sound.sh: it makes outputs");
+    const CHOSEN: &str = "uk_pin_chosen";
+    const NEWCOMER: &str = "uk_pin_newcomer";
+    let make = |name: &str, priority: u32| {
+        let property = format!("sink_properties=priority.session={priority}");
+        let module = pactl(&["load-module", "module-null-sink", &format!("sink_name={name}"), "rate=48000", &property]);
+        thread::sleep(Duration::from_millis(1500));
+        module.expect("a silent output").trim().to_owned()
+    };
+    let remove = |module: &str| {
+        pactl(&["unload-module", module]);
+        thread::sleep(Duration::from_millis(1500));
+    };
+    // The sink each stream plays into, by name; none while it waits.
+    let streams_on = || {
+        let sinks = pactl(&["list", "short", "sinks"]).unwrap_or_default();
+        let name_of =
+            |index: &str| sinks.lines().find_map(|l| l.split_once('\t').filter(|(i, _)| *i == index)?.1.split('\t').next());
+        let inputs = pactl(&["list", "short", "sink-inputs"]).unwrap_or_default();
+        inputs.lines().map(|l| l.split('\t').nth(1).and_then(name_of).unwrap_or("none").to_owned()).collect::<Vec<_>>()
+    };
+    let default = || pactl(&["get-default-sink"]).unwrap_or_default().trim().to_owned();
+
+    let backend = backend();
+    let chosen = make(CHOSEN, 1000);
+    assert_eq!(CHOSEN, default());
+    let id = backend.sink_output_id(CHOSEN).expect("PipeWire's ALSA plugin");
+    let line = backend.open_output(&id, OutputOptions::default(), Box::new(|_, _, _, _| {})).unwrap();
+    thread::sleep(Duration::from_millis(1000));
+    assert_eq!(vec![CHOSEN.to_owned()], streams_on());
+
+    let newcomer = make(NEWCOMER, 2000);
+    assert_eq!(NEWCOMER, default());
+    assert_eq!(vec![CHOSEN.to_owned()], streams_on(), "not moved to the new default");
+
+    remove(&chosen);
+    assert!(!streams_on().contains(&NEWCOMER.to_owned()), "no fallback: {:?}", streams_on());
+    assert!(!line.stats().failed, "it waits");
+
+    let chosen = make(CHOSEN, 1000);
+    assert_eq!(vec![CHOSEN.to_owned()], streams_on(), "back on its output");
+    assert!(!line.stats().failed);
+    drop(line);
+    remove(&chosen);
+    remove(&newcomer);
+}

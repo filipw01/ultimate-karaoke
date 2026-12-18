@@ -1,7 +1,9 @@
 //! A microphone that another program has open: who, and the way to it through the sound server.
 
 use uk_audio::InputAccess;
-use uk_audio::port_audio::{Source, capture_channels, has_to_stay, is_sound_server, not_listed, owner_of, sources};
+use uk_audio::port_audio::{
+    STAY_ON_THE_DEVICE, Source, capture_channels, has_to_stay, is_sound_server, not_listed, owner_of, sources,
+};
 
 /// `LC_ALL=C pactl list sources` of the owner's computer, shortened: a wireless receiver, and what a speaker plays.
 const SOURCES: &str = r#"Source #9148
@@ -80,6 +82,8 @@ fn only_where_a_stream_stays_on_its_microphone() {
     assert!(!has_to_stay(None));
     assert!(!has_to_stay(Some("{ node.latency = 512/48000 }")));
     assert!(!has_to_stay(Some("{ node.dont-fallback = false node.linger = true }")));
+    assert!(has_to_stay(Some(STAY_ON_THE_DEVICE)), "what the app sets");
+    assert!(STAY_ON_THE_DEVICE.contains("node.dont-reconnect = true"), "not moved to another default");
 }
 
 #[test]
