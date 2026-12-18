@@ -1,0 +1,65 @@
+<style>
+:root{--b:#4da3ff;--r:#ff4d5e;--y:#ffd23f;--g:#3ddc97}
+.wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cap{width:100%;max-width:960px;margin-top:16px;line-height:1.45}
+.cap b{font-size:15px}.cap span{color:var(--muted-foreground)}
+.tv{width:100%;max-width:960px;aspect-ratio:16/9;container-type:inline-size;border-radius:var(--radius);overflow:hidden;position:relative;color:#fff;background:#0d0b1a;box-shadow:var(--shadow-md)}
+.s{position:absolute;inset:0;font-size:1.6cqw;box-sizing:border-box}
+.vid{background:linear-gradient(180deg,#0003 0,#0000 30%,#0000 55%,#000c 100%),radial-gradient(18% 26% at 22% 30%,#ffd9a0 0,transparent 70%),radial-gradient(14% 22% at 64% 22%,#ff9ad0 0,transparent 70%),radial-gradient(45% 60% at 30% 35%,#ff9a3c 0,transparent 70%),radial-gradient(50% 70% at 75% 30%,#c2185b 0,transparent 70%),radial-gradient(60% 60% at 55% 80%,#283593 0,transparent 70%),#1a1030}
+.blurbg{position:absolute;inset:-12%;background:radial-gradient(50% 60% at 25% 30%,#ff9a3c 0,transparent 70%),radial-gradient(50% 60% at 80% 35%,#ff3c7d 0,transparent 70%),radial-gradient(60% 60% at 55% 90%,#5a2a9a 0,transparent 70%),#2a1238;filter:blur(3em) saturate(1.15)}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,#0d0b1a55 0,#0d0b1a22 45%,#0d0b1ad0 100%)}
+.mb{display:inline-block;width:1em;height:1em;border-radius:50%;background:var(--c);flex:none}
+.mb.t{background:repeating-linear-gradient(135deg,var(--c) 0 .18em,#fff 0 .32em)}
+.lanes{position:absolute;left:2.2em;right:2.2em;top:4.5%;bottom:25%;display:flex;flex-direction:column;gap:1.6%}
+.lane{flex:1;position:relative;border-radius:.7em;background:#00000042}
+.lane .nm{position:absolute;left:.8em;top:.45em;font-size:.82em;font-weight:800;letter-spacing:.05em;display:flex;gap:.5em;align-items:center;text-shadow:0 0 .5em #000}
+.lane .pt{position:absolute;right:.9em;top:.35em;font-size:1.05em;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 0 .5em #000}
+.lane i{position:absolute;border-radius:9em;background:#ffffff3a}
+.lane .cur{position:absolute;top:6%;bottom:6%;left:40%;width:.14em;background:#fff;border-radius:9em;opacity:.9}
+.ly{position:absolute;left:2.2em;right:2.2em;bottom:3.1em;text-align:center}
+.ly .l1{font-size:2.15em;font-weight:800;line-height:1.15;text-shadow:0 .1em .5em #000c}
+.ly .l1 s{text-decoration:none;color:var(--y)}
+.ly .l2{font-size:1.25em;font-weight:600;opacity:.5;margin-top:.1em}
+.tl{position:absolute;left:1.2em;right:1.2em;bottom:.75em;display:flex;justify-content:space-between;font-size:.72em;opacity:.55;font-weight:600}
+.tb{position:absolute;left:0;right:0;bottom:0;height:.26em;background:#ffffff22}
+.tb i{display:block;height:100%;width:41%;background:#ffffffb0}
+.tagv{position:absolute;right:2.4em;bottom:6.6em;font-size:.6em;letter-spacing:.2em;opacity:.35;font-weight:700}
+</style>
+<div class="wrap">
+
+<div class="cap"><b>TV · Singing, four singers</b><br><span>No button of any kind while a song runs. The lanes fill the screen and share it: one singer gets one tall lane, four get four. Points sit in each lane. Lyrics are one smaller line with the next one under it. Time is a thin line glued to the bottom edge, with "left" in small type.</span></div>
+<div class="tv"><div class="s vid">
+  <div class="lanes">
+    <div class="lane" id="a1"><span class="nm" style="color:var(--b)"><span class="mb" style="--c:var(--b)"></span>ANIA</span><span class="pt">4 820</span></div>
+    <div class="lane" id="a2"><span class="nm" style="color:var(--r)"><span class="mb" style="--c:var(--r)"></span>MICHAŁ</span><span class="pt">4 310</span></div>
+    <div class="lane" id="a3"><span class="nm" style="color:var(--b)"><span class="mb t" style="--c:var(--b)"></span>OLA</span><span class="pt">3 960</span></div>
+    <div class="lane" id="a4"><span class="nm" style="color:var(--r)"><span class="mb t" style="--c:var(--r)"></span>KUBA</span><span class="pt">2 150</span></div>
+  </div>
+  <div class="ly"><div class="l1"><s>Sing it loud, the night</s> is ours</div><div class="l2">nobody leaves this sofa before dawn</div></div>
+  <div class="tl"><span>Dancing Queen · ABBA</span><span>2:17 left · then Houdini</span></div>
+  <div class="tb"><i></i></div>
+</div></div>
+
+<div class="cap"><b>TV · Two singers, and the video did not load</b><br><span>Only the cover's colours, slowly drifting. No square, no title card, no error. Two lanes take the room of four.</span></div>
+<div class="tv"><div class="blurbg"></div><div class="shade"></div><div class="s">
+  <div class="lanes">
+    <div class="lane" id="b1"><span class="nm" style="color:var(--b)"><span class="mb" style="--c:var(--b)"></span>ANIA</span><span class="pt">4 820</span></div>
+    <div class="lane" id="b2"><span class="nm" style="color:var(--r)"><span class="mb t" style="--c:var(--r)"></span>KUBA</span><span class="pt">2 150</span></div>
+  </div>
+  <div class="ly"><div class="l1"><s>Sing it loud, the night</s> is ours</div><div class="l2">nobody leaves this sofa before dawn</div></div>
+  <div class="tl"><span>Dancing Queen · ABBA</span><span>2:17 left · then Houdini</span></div>
+  <div class="tb"><i></i></div>
+</div></div>
+
+</div>
+<script>
+const N=[[2,6,4],[9,5,5],[15,8,2],[25,4,6],[30,7,5],[38,6,3],[46,9,1],[57,5,3],[63,7,5],[72,9,2],[83,6,4],[91,6,6]];
+function lane(id,c,tape,miss){const el=document.getElementById(id);let h='';
+const bg=tape?'repeating-linear-gradient(135deg,'+c+' 0 .26em,#ffffffd8 0 .42em)':c;
+N.forEach(([x,w,r],i)=>{const t=20+r*10;h+='<i style="left:'+x+'%;width:'+w+'%;top:'+t+'%;height:11%"></i>';
+if(x<40){const m=miss[i]||[1,0];const ww=Math.min(w*m[0],40-x);h+='<i style="left:'+x+'%;width:'+ww+'%;top:'+(t+m[1]*10)+'%;height:11%;background:'+bg+';box-shadow:0 0 .8em '+c+'"></i>'}});
+el.insertAdjacentHTML('beforeend',h+'<span class="cur"></span>')}
+lane('a1','#4da3ff',false,{2:[.8,0]});lane('a2','#ff4d5e',false,{1:[.7,1],4:[.6,0]});
+lane('a3','#4da3ff',true,{0:[.9,0],3:[.5,-1]});lane('a4','#ff4d5e',true,{1:[.4,2],2:[.5,-1],4:[.3,1],5:[0,0]});
+lane('b1','#4da3ff',false,{2:[.8,0]});lane('b2','#ff4d5e',true,{1:[.4,2],2:[.5,-1],4:[.3,1]});
+</script>

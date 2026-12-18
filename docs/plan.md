@@ -396,6 +396,7 @@ weeks, **XL** months. The two XL items are the editor and the DJ port.
 | 4 | The editor, opened from the library. Replaces the Svelte app | XL | new app |
 | 5 | Singing: players, mics, displays, game, scores, queue. Test singing from the editor | XL | new app |
 | 6 | Everything else DJ does: USDB, songbook, DJ mic, calibration, modes, updates, English and Polish | L | new app |
+| S | **The sofa interface**: a TV and the phones around it, in place of the DJ shell (D21). Built on what Phases 2–6 ported | L | new app |
 | 7 | One installer, migration, the old apps retired | M | new app |
 
 Phases 0 and 1 are independent of the stack decision. Phase 1 can run while the spikes of Phase 0 are built.
@@ -620,6 +621,59 @@ all texts in both languages, the update dialog with "What's new".
 The parity list is DJ's feature inventory (`docs/00-vision.md`) plus its roadmap up to the commit the port is
 measured against (see [O3](#11-decisions)).
 
+### Phase S: The sofa interface
+
+What is built is in [docs/ui](ui/README.md): the approved drawings and thirteen rules (D21–D24). This phase
+replaces what the user sees and how an evening is driven; it does not touch how a song is played, scored, stored
+or made. Order (owner, 2026-12-18): the TV's singing and between-songs screens, then the phones, then the
+settings, the Workshop's new look last.
+
+**What changes underneath**
+
+- **A microphone is a player slot.** `PlayerConfig` keeps its device, channel, gain, gate, mix, difficulty and
+  delays and gets `mic_name`, a chosen `color` (a palette of eight) and a `mark` (plain, striped, dotted, ring).
+  `singer_name` becomes "who holds it now". A `players` document written before loads unchanged.
+- **Singers of the evening** are a list of names in the party state, each with the phone that added it, if any.
+  A queue entry names its singers (and the duet voice of each) instead of slot numbers.
+- **The microphone plan** is a pure function in `uk-core`: the next song's singers, who holds what, which
+  microphones are connected → who takes which and who hands it over (the one they hold; else the one free the
+  longest; else one held by somebody who does not sing next). A second one applies what was heard: every singer
+  heard → ready; a voice in exactly one unexpected microphone before the start → the plan swaps.
+- **"Heard"** comes from the microphone pipeline while the between-songs screen is up: a voice above the gate
+  for a short time, per microphone.
+- **The screen messages** carry for each lane the singer's name, the microphone's name, colour and mark, and
+  the options "hide the notes" and "hide the points". Without a video the ground is the cover's colours.
+- **One phone page.** `/dj` leads to `/`. Its API offers what DJ's two pages offered together, by singer name,
+  plus naming a voice, Pass and Take, "Is this yours?", making a song, and the settings.
+- **Removed when its replacement works:** the "dj" and "creator" modes, the preview player with its output and
+  channel (the editor's video preview gets its own), the DJ microphone, the Game Player card, the game bar over
+  a running song, `packages/dj-panels` (what the settings window needs of it moves to a new `packages/sofa`).
+
+**Steps**, each ending with its checks rewritten and `crates/check-head.sh` passing:
+
+- [ ] **S1 Singing.** `game-view` in the new look: one to four lanes sharing a fixed area, name, badge and points
+      in the lane, colour and mark of the microphone, lyrics smaller, the time line at the bottom edge, nothing
+      else; the cover's colours when there is no video, and a video that comes late fades in.
+- [ ] **S2 Microphones and singers.** The model above; the start-of-evening and between-songs screens; the
+      pause screen; the result for up to four; the hidden row (Sing, Songs, Workshop, Settings).
+- [ ] **S3 The phone page.** Join with a name, songs, "who sings", queue, controls (sound and game),
+      microphones, tonight, making a song with its progress.
+- [ ] **S4 Settings.** The window on the TV and "Room" on the phone, every setting of today, sliders by rule 5.
+- [ ] **S5 Workshop.** Making songs and the editor behind the hidden row, in the new look, nothing lost
+      ([PARITY.md](../packages/editor-model/PARITY.md) stays the list).
+- [ ] **S6 Removal** of what served the DJ, with the documents of an existing installation still loading.
+
+**Done when:**
+
+1. A check drives a whole evening through the phone API only: four named microphones, four singers of whom two
+   have no phone, a queue with a duet, a microphone that changes hands, a song made from a phone. Before each
+   song the plan names who takes which microphone, and while a song runs the page has no control on it.
+2. Nothing of the DJ is left: no mode, no preview output, no DJ microphone, no `/api/dj` in the code, and the
+   settings documents of an installation from before load without losing a microphone's values.
+3. `crates/check-head.sh` passes and every text exists in English and Polish.
+
+The owner checks each step live before the next one counts as begun.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
@@ -722,6 +776,10 @@ measured against (see [O3](#11-decisions)).
 | D18 | **One window, one screen** (owner, 2026-12-17). The app never opens a window on a second screen: DJ's display windows, its Game Displays settings and the choice of single-screen mode are not carried over; the game shows in the one window while a song runs, as in DJ's single-screen mode. The display windows built in Phase 1 (S1 measured three windows from one decode) are removed; the video layer keeps the window, the preview rectangle and the editor's test singing |
 | D19 | **The phone's DJ page is open like the guests' page** (owner, 2026-12-17, replacing the same day's "needs a PIN"): anybody on the network may be the DJ; with the party PIN off it needs no PIN, with it on it asks for the same PIN, as in DJ. No separate DJ PIN for now. Kept from the withdrawn rule: the waiting time after wrong PINs |
 | D20 | **A song whose video is also its sound keeps time by the sound** (overseer, 2026-12-17; measured in [SOAK.md](../apps/desktop/tools/SOAK.md)). With a picture, mpv's `time-pos` is the frame about to be shown, 33–42 ms ahead of what is heard, so lyrics and scoring ran that much early on YouTube-only and video-only songs. The clock reads the sound's position (`audio-pts`) there. Deliberately different from DJ, which has the offset; songs with their own sound file are unchanged |
+| D21 | **The interface is a TV and the phones around it** (owner, 2026-12-18, approved screen by screen): the drawings and rules in [docs/ui](ui/README.md). It replaces the shell ported from DJ: no DJ and Creator modes, no preview player and no second sound output, no DJ microphone, no Game Player card. Playback, scoring, the library, the engine and the editor's logic stay. Built in [Phase S](#phase-s-the-sofa-interface) |
+| D22 | **Microphones have an identity, singers are names** (owner, 2026-12-18). DJ's four player slots become the microphones: each keeps its device, gain, gate, mix and delays and gets a name, a colour and a mark the household chooses. Who holds one changes during an evening. The queue names the singers, the app says before each song who takes which microphone, and points belong to the name. A singer needs no phone; without a name they sing as the microphone |
+| D23 | **Every phone may do everything** (owner, 2026-12-18; D19 carried further): one phone page instead of a guests' page and a DJ's page. Queue, playback, volumes, speed, blind mode, naming voices, making a song and the settings are open to whoever is on the network, behind the party PIN if one is set |
+| D24 | **Blind mode** (owner, 2026-12-18): hiding the words stays DJ's slider in six steps; hiding the notes and hiding the points until the end are new switches. Scoring is not changed by any of them |
 
 ### Open (none blocks Phase 0 or Phase 1)
 

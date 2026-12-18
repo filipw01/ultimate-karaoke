@@ -1,0 +1,131 @@
+<style>
+:root{--b:#4da3ff;--r:#ff4d5e;--y:#ffd23f;--g:#3ddc97}
+.wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cap{width:100%;max-width:960px;margin-top:16px;line-height:1.45}
+.cap b{font-size:15px}.cap span{color:var(--muted-foreground)}
+.tv{width:100%;max-width:960px;aspect-ratio:16/9;container-type:inline-size;border-radius:var(--radius);overflow:hidden;position:relative;color:#fff;background:#0d0b1a;box-shadow:var(--shadow-md)}
+.s{position:absolute;inset:0;font-size:1.5cqw;padding:2.2em 2.8em;box-sizing:border-box}
+.bg1{background:radial-gradient(50% 70% at 0 0,#3a1d6e 0,transparent 70%),radial-gradient(50% 70% at 100% 100%,#0e4a6b 0,transparent 70%),#0d0b1a}
+.vid2{background:linear-gradient(90deg,#0d0b1af2 0,#0d0b1acc 45%,#0d0b1a66 100%),radial-gradient(40% 60% at 80% 30%,#7b5cff 0,transparent 70%),radial-gradient(40% 60% at 65% 80%,#2ec5ff 0,transparent 70%),#141026}
+.mb{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;background:var(--c);flex:none}
+.mb.t{background:repeating-linear-gradient(135deg,var(--c) 0 .2em,#fff 0 .36em)}
+.k{opacity:.6;font-size:.78em;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+h2{margin:.1em 0 0;font-size:2.6em;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.sub{font-size:1.15em;opacity:.7;margin-top:.3em;max-width:36em;line-height:1.35}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:1em;margin-top:1.5em}
+.mc{border-radius:1.2em;padding:1em 1.1em;background:#ffffff10;border:.13em solid var(--c);min-height:13.5em;position:relative;display:flex;flex-direction:column}
+.mc.off{border-color:#ffffff22;opacity:.55}
+.mc .mn{display:flex;gap:.5em;align-items:center;font-weight:700;font-size:.95em}
+.mc .who{font-size:1.7em;font-weight:800;margin-top:.5em;line-height:1.1}
+.mc .st{opacity:.7;font-size:.9em;margin-top:.25em;line-height:1.3}
+.mc .lvl{display:flex;gap:.2em;align-items:flex-end;height:1.6em;margin-top:auto}
+.mc .lvl i{width:.3em;border-radius:9em;background:var(--c)}
+.tagp{position:absolute;right:.9em;top:.9em;font-size:.7em;font-weight:800;padding:.2em .6em;border-radius:9em;background:#ffffff22}
+.ft{position:absolute;left:2.8em;right:2.8em;bottom:2em;display:flex;align-items:center;gap:1.2em}
+.chip{display:inline-flex;align-items:center;gap:.6em;padding:.4em 1em;border-radius:9em;background:#ffffff1c;font-weight:700}
+.chip.w{background:#fff;color:#0d0b1a}
+.gear{margin-left:auto;width:1.9em;height:1.9em;border-radius:50%;background:#ffffff1a;display:grid;place-items:center;font-size:.9em;opacity:.7}
+.qr{display:flex;gap:.7em;align-items:center;font-size:.85em}
+.qr svg{width:4.2em;height:4.2em;background:#fff;border-radius:.4em;padding:.25em;box-sizing:border-box}
+.hand{display:flex;gap:1.1em;margin-top:1.4em;width:70%}
+.hc{flex:1;border-radius:1.2em;padding:1em 1.2em;background:#ffffff12;border:.13em solid var(--c);position:relative}
+.hc .who{font-size:1.8em;font-weight:800}
+.hc .take{display:flex;align-items:center;gap:.6em;font-size:1.15em;font-weight:700;margin-top:.4em}
+.hc .take .mb{width:1.6em;height:1.6em}
+.hc .from{opacity:.65;margin-top:.3em}
+.side{position:absolute;right:2.8em;top:2.2em;width:23%}
+.q{padding:.5em 0;border-bottom:.08em solid #ffffff1c}
+.q b{display:block}.q span{opacity:.6;font-size:.86em;display:flex;gap:.4em;align-items:center}
+.grid{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;width:100%;max-width:960px}
+.col{width:244px}
+.pc{line-height:1.4;margin-bottom:8px;min-height:74px}
+.pc b{font-size:14px;display:block}.pc span{color:var(--muted-foreground);font-size:12.5px}
+.ph{width:244px;height:470px;border-radius:30px;background:#100e1f;color:#fff;padding:18px 16px 16px;box-sizing:border-box;font-size:13px;box-shadow:var(--shadow-md);border:1px solid #2b2842;display:flex;flex-direction:column}
+.ph .h{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:4px 0;line-height:1.1}
+.ph .m{opacity:.6;font-size:12px;line-height:1.35}
+.ph .lbl{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;opacity:.5;margin:12px 0 5px;font-weight:700}
+.ph .btn{border-radius:14px;padding:12px;text-align:center;font-weight:800;font-size:14px;background:#fff;color:#100e1f;margin-top:8px}
+.ph .btn.g{background:#ffffff18;color:#fff}
+.ph .in{border-radius:12px;background:#ffffff14;padding:10px 12px;margin:6px 0;font-size:14px}
+.pp{display:flex;flex-wrap:wrap;gap:6px}
+.pp span{padding:7px 11px;border-radius:99px;background:#ffffff14;font-weight:700;font-size:12.5px}
+.pp span.on{background:#fff;color:#100e1f}
+.pp span small{opacity:.55;font-weight:500}
+.mr{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #ffffff12}
+.mr .mb{width:24px;height:24px}
+.mr .mb.t{background:repeating-linear-gradient(135deg,var(--c) 0 5px,#fff 0 9px)}
+.mr b{display:block}.mr small{opacity:.55;font-size:11.5px}
+.mr .x{margin-left:auto;font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:99px;background:#ffffff18}
+</style>
+<div class="wrap">
+
+<div class="cap"><b>TV · Start of the evening: pick up a microphone</b><br><span>A singer is just a name; a phone is optional. Pick one up and say something, and you are in. With no name you sing as the microphone ("Red, taped"). Anyone with a phone can type your name for you. One phone in the room is enough to choose songs; with none, the keyboard does it.</span></div>
+<div class="tv"><div class="s bg1">
+  <div class="k">Tonight's singers</div>
+  <h2>Pick up a microphone and say something</h2>
+  <div class="sub">That is all. Scan the code if you also want to choose songs.</div>
+  <div class="four">
+    <div class="mc" style="--c:var(--b)"><span class="tagp">phone</span><div class="mn"><span class="mb" style="--c:var(--b)"></span>Blue</div><div class="who">Ania</div><div class="st">joined from a phone</div><div class="lvl"><i style="height:30%"></i><i style="height:60%"></i><i style="height:40%"></i></div></div>
+    <div class="mc" style="--c:var(--r)"><div class="mn"><span class="mb" style="--c:var(--r)"></span>Red</div><div class="who">Tomek</div><div class="st">no phone · Ania typed the name</div><div class="lvl"><i style="height:20%"></i><i style="height:30%"></i><i style="height:20%"></i></div></div>
+    <div class="mc" style="--c:var(--r)"><div class="mn"><span class="mb t" style="--c:var(--r)"></span>Red, taped</div><div class="who" style="opacity:.75">Red, taped</div><div class="st">someone is talking · no name yet, and that is fine</div><div class="lvl"><i style="height:50%"></i><i style="height:100%"></i><i style="height:70%"></i><i style="height:90%"></i><i style="height:40%"></i></div></div>
+    <div class="mc off"><div class="mn"><span class="mb t" style="--c:var(--b)"></span>Blue, taped</div><div class="who" style="font-size:1.2em;opacity:.7">on the table</div><div class="st">free for the next singer</div></div>
+  </div>
+  <div class="ft">
+    <div class="qr"><svg id="qr1" viewBox="0 0 21 21"></svg><div><b>Choose songs</b><br>karaoke.local:4747</div></div>
+    <span class="chip">Kuba and Ola have phones, no microphone yet</span>
+    <span class="gear">⚙</span>
+  </div>
+</div></div>
+
+<div class="cap"><b>TV · Between songs, with a singer who has no phone</b><br><span>The TV names the microphone for each singer. Saying something into it is the confirmation, so nobody needs a phone for it. A wrong microphone is not an error: the TV follows the voice and shows the change. The small ⚙ lives here and on the pause screen, never over a running song.</span></div>
+<div class="tv"><div class="s vid2">
+  <div class="k">Up next</div>
+  <h2 style="font-size:3em">Houdini</h2>
+  <div class="sub" style="margin-top:.1em">Dua Lipa · duet · added by Ola for Ola and Tomek</div>
+  <div class="hand">
+    <div class="hc" style="--c:var(--b)"><span class="tagp">phone</span><div class="who">Ola</div><div class="take"><span class="mb" style="--c:var(--b)"></span>takes Blue</div><div class="from">from Ania · heard ✓</div></div>
+    <div class="hc" style="--c:var(--r)"><div class="who">Tomek</div><div class="take"><span class="mb" style="--c:var(--r)"></span>keeps Red</div><div class="from">say something to start…</div></div>
+  </div>
+  <div class="sub" style="font-size:1em;margin-top:1.2em">Picked up another one? Talk into it. If only one unexpected microphone hears a voice, the TV swaps the plan by itself.</div>
+  <div class="ft"><span class="chip w">Starts when Tomek is heard</span><span style="opacity:.6">or Start on any phone · or Enter</span><span class="gear">⚙</span></div>
+  <div class="side">
+    <div class="k" style="margin-bottom:.3em">Then</div>
+    <div class="q"><b>Szklana pogoda</b><span>Ania <span class="mb" style="--c:var(--b)"></span></span></div>
+    <div class="q"><b>Roxanne</b><span>Red, taped <span class="mb t" style="--c:var(--r)"></span> Kuba <span class="mb t" style="--c:var(--b)"></span></span></div>
+    <div class="q" style="border:0"><b>Changes</b><span>Tomek <span class="mb" style="--c:var(--r)"></span></span></div>
+  </div>
+</div></div>
+
+<div class="grid" style="margin-top:16px">
+<div class="col"><div class="pc"><b>Phone · Who sings this?</b><span>One phone can add songs for the whole sofa. People without a phone are in the same list.</span></div>
+<div class="ph">
+  <div class="m">Houdini · Dua Lipa · duet</div>
+  <div class="h">Who sings?</div>
+  <div class="lbl">Voice 1</div>
+  <div class="pp"><span class="on">Me (Ola)</span><span>Ania</span><span>Kuba</span><span>Tomek <small>no phone</small></span></div>
+  <div class="lbl">Voice 2</div>
+  <div class="pp"><span>Ania</span><span>Kuba</span><span class="on">Tomek <small>no phone</small></span><span>Red, taped <small>no name</small></span><span>+ someone else</span></div>
+  <div class="m" style="margin-top:10px">"Someone else" asks only for a name. Whoever picks up a microphone can also be chosen at the TV, when the song starts.</div>
+  <div class="btn" style="margin-top:auto">Add to the queue</div>
+</div></div>
+
+<div class="col"><div class="pc"><b>Phone · Name a voice</b><span>From "Microphones". Optional: it only makes the scores and the queue nicer to read.</span></div>
+<div class="ph">
+  <div class="h">Microphones</div>
+  <div class="mr"><span class="mb" style="--c:var(--b)"></span><div><b>Blue</b><small>Ania</small></div><span class="x">Pass</span></div>
+  <div class="mr"><span class="mb" style="--c:var(--r)"></span><div><b>Red</b><small>Tomek · no phone</small></div><span class="x">Rename</span></div>
+  <div class="mr" style="border:0"><span class="mb t" style="--c:var(--r)"></span><div><b>Red, taped</b><small>someone is talking</small></div></div>
+  <div class="lbl">Who is that?</div>
+  <div class="in">Babcia Zosia</div>
+  <div class="pp"><span>It's me</span><span>Kuba</span><span>Ola</span></div>
+  <div class="btn" style="margin-top:auto">Save the name</div>
+  <div class="btn g">Leave it as "Red, taped"</div>
+</div></div>
+</div>
+
+</div>
+<script>
+(function(){let s=7,h='';const f=(x,y)=>(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);
+for(let y=0;y<21;y++)for(let x=0;x<21;x++){let on;if(f(x,y)){const a=x>13?x-14:x,b=y>13?y-14:y;on=a==0||a==6||b==0||b==6||(a>1&&a<5&&b>1&&b<5)}else{s=(s*1103515245+12345)&0x7fffffff;on=(s>>8)%2}
+if(on)h+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#0d0b1a"/>'}document.getElementById('qr1').innerHTML=h})();
+</script>

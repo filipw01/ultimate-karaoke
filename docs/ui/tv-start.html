@@ -1,0 +1,111 @@
+<style>
+:root{--b:#4da3ff;--p:#ff5c8a;--y:#ffd23f;--g:#3ddc97}
+.wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cap{width:100%;max-width:960px;margin-top:16px;line-height:1.45}
+.cap b{font-size:15px}.cap span{color:var(--muted-foreground)}
+.tv{width:100%;max-width:960px;aspect-ratio:16/9;container-type:inline-size;border-radius:var(--radius);overflow:hidden;position:relative;color:#fff;background:#0d0b1a;box-shadow:var(--shadow-md)}
+.s{position:absolute;inset:0;font-size:1.6cqw;padding:3.4em 3.8em;box-sizing:border-box}
+.bg1{background:radial-gradient(60% 80% at 12% 8%,#4a1f8a 0,transparent 62%),radial-gradient(55% 75% at 92% 95%,#0b5a7e 0,transparent 60%),#0d0b1a}
+.bg2{background:radial-gradient(70% 90% at 85% 0%,#7a1f5a 0,transparent 60%),radial-gradient(50% 70% at 0% 100%,#1f3a8a 0,transparent 60%),#0d0b1a}
+.kick{letter-spacing:.22em;font-size:.8em;font-weight:700;opacity:.65}
+h1{font-size:5.2em;line-height:1;margin:.18em 0 .22em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:3.2em;line-height:1.05;margin:.1em 0 .2em;font-weight:800;letter-spacing:-.02em}
+.sub{font-size:1.35em;opacity:.8;margin:0}
+.who{display:inline-flex;align-items:center;gap:.5em;padding:.35em .95em .35em .4em;border-radius:9em;background:#ffffff18;font-weight:600;margin-right:.5em}
+.dot{width:1.7em;height:1.7em;border-radius:50%;display:grid;place-items:center;font-size:.85em;font-weight:800;color:#0d0b1a}
+.lbl{display:block;font-size:.8em;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-bottom:.7em}
+.foot{position:absolute;left:3.8em;right:3.8em;bottom:2.2em;display:flex;justify-content:space-between;font-size:.95em;opacity:.6}
+.join{display:grid;grid-template-columns:1.25fr .75fr;gap:3em;align-items:center;height:100%;padding-bottom:2.5em;box-sizing:border-box}
+.qr{border-radius:1.4em;overflow:hidden;box-shadow:0 1.5em 4em #0008}
+.mics{display:grid;grid-template-columns:1fr 1fr;gap:1.6em;margin-top:2em}
+.mic{border-radius:1.4em;padding:1.6em 1.8em;background:#ffffff12;border:.18em solid transparent}
+.mic .n{font-size:1.9em;font-weight:800}
+.meter{height:1.1em;border-radius:9em;background:#ffffff1c;margin:1.1em 0 1em;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:9em}
+.mic p{margin:0;font-size:1.1em;opacity:.85}
+.up{display:grid;grid-template-columns:1.45fr 1fr;gap:3em;height:100%}
+.cover{width:11em;height:11em;border-radius:1.2em;display:grid;place-items:center;font-size:1.25em;font-weight:800;text-align:center;line-height:1.1;box-shadow:0 1em 3em #0007;flex:none}
+.row{display:flex;gap:2em;align-items:center}
+.sing{display:flex;gap:1em;margin:1.6em 0 1.4em}
+.sing .c{border-radius:1em;padding:.8em 1.1em;background:#ffffff12;border-left:.4em solid;min-width:9em}
+.sing .c b{font-size:1.35em;display:block}.sing .c span{opacity:.7;font-size:.95em}
+.go{display:inline-flex;align-items:center;gap:.8em;font-size:1.25em;font-weight:700;padding:.7em 1.3em;border-radius:9em;background:#fff;color:#0d0b1a}
+.ring{width:1.7em;height:1.7em;border-radius:50%;border:.22em solid #0d0b1a;border-right-color:transparent;display:grid;place-items:center;font-size:.8em}
+.q{background:#00000038;border-radius:1.4em;padding:1.5em 1.6em;display:flex;flex-direction:column}
+.q .it{display:flex;gap:.9em;align-items:center;padding:.6em 0;border-bottom:.08em solid #ffffff1a}
+.q .it:last-of-type{border:0}
+.th{width:3em;height:3em;border-radius:.6em;flex:none}
+.q .t{font-weight:700;font-size:1.1em;line-height:1.15}.q .a{opacity:.6;font-size:.9em}
+.q .by{margin-left:auto;font-size:.85em;font-weight:700;white-space:nowrap}
+.add{margin-top:auto;display:flex;gap:1em;align-items:center;padding-top:1em}
+.add .qr{width:5.2em;border-radius:.6em;box-shadow:none;flex:none}
+</style>
+<div class="wrap">
+
+<div class="cap"><b>TV 1 · Nobody is singing yet</b><br><span>What the TV shows when the app starts. The whole point of the screen is getting phones in. Background music plays quietly.</span></div>
+<div class="tv"><div class="s bg1"><div class="join">
+  <div>
+    <div class="kick">ULTIMATE KARAOKE</div>
+    <h1>Scan to sing</h1>
+    <p class="sub">or open <b>192.168.1.20:4747</b> on your phone · same Wi-Fi, no app to install</p>
+    <div style="margin-top:2.6em"><span class="lbl">On the sofa</span>
+      <span class="who"><span class="dot" style="background:var(--b)">A</span>Ania</span>
+      <span class="who"><span class="dot" style="background:var(--p)">K</span>Kuba</span>
+      <span class="who"><span class="dot" style="background:var(--y)">O</span>Ola</span>
+    </div>
+  </div>
+  <div class="qr"></div>
+</div>
+<div class="foot"><span>♪ The Ting Tings – That's Not My Name</span><span>666 songs ready</span></div>
+</div></div>
+
+<div class="cap"><b>TV 2 · Pick up a microphone</b><br><span>Replaces the players and microphone panels. A microphone lights up when someone talks into it; that person taps "This is mine" on their phone. Shown the first time, and whenever a singer has no microphone.</span></div>
+<div class="tv"><div class="s bg2">
+  <div class="kick">MICROPHONES</div>
+  <h2>Say something into yours</h2>
+  <p class="sub">The one you are holding lights up. Then tap <b>This is mine</b> on your phone.</p>
+  <div class="mics">
+    <div class="mic" style="border-color:var(--b)"><div class="n" style="color:var(--b)">Blue microphone</div>
+      <div class="meter"><i style="width:22%;background:var(--b)"></i></div>
+      <p><span class="who"><span class="dot" style="background:var(--b)">A</span>Ania</span> has it</p></div>
+    <div class="mic" style="border-color:var(--p);background:#ff5c8a2e"><div class="n" style="color:var(--p)">Pink microphone</div>
+      <div class="meter"><i style="width:78%;background:var(--p)"></i></div>
+      <p><b>Hearing you…</b> whose is it? Tap on your phone.</p></div>
+  </div>
+  <div class="foot"><span>Lyrics late or early on this TV? Phone → Room → Fix the timing</span><span>2 microphones connected</span></div>
+</div></div>
+
+<div class="cap"><b>TV 3 · Between songs</b><br><span>Who is up, with which microphone, and what comes after. Any phone can start it sooner, skip it or reorder. No one has to walk to the computer.</span></div>
+<div class="tv"><div class="s bg1"><div class="up">
+  <div>
+    <div class="kick">UP NEXT</div>
+    <div class="row" style="margin-top:1.2em">
+      <div class="cover" style="background:linear-gradient(135deg,#ff9a3c,#ff3c7d)">DANCING<br>QUEEN</div>
+      <div><h2>Dancing Queen</h2><p class="sub">ABBA · 3:51</p></div>
+    </div>
+    <div class="sing">
+      <div class="c" style="border-color:var(--b)"><b>Ania</b><span>blue microphone · medium</span></div>
+      <div class="c" style="border-color:var(--p)"><b>Kuba</b><span>pink microphone · easy</span></div>
+    </div>
+    <span class="go"><span class="ring">8</span>Starts by itself · or press Start on a phone</span>
+  </div>
+  <div class="q">
+    <span class="lbl">Then</span>
+    <div class="it"><div class="th" style="background:linear-gradient(135deg,#7b5cff,#2ec5ff)"></div><div><div class="t">Houdini</div><div class="a">Dua Lipa</div></div><div class="by" style="color:var(--y)">Ola</div></div>
+    <div class="it"><div class="th" style="background:linear-gradient(135deg,#ff3c3c,#7a1f1f)"></div><div><div class="t">Roxanne</div><div class="a">The Police</div></div><div class="by" style="color:var(--p)">Kuba</div></div>
+    <div class="it"><div class="th" style="background:linear-gradient(135deg,#3ddc97,#0b5a7e)"></div><div><div class="t">Szklana pogoda</div><div class="a">Lombard</div></div><div class="by" style="color:var(--b)">Ania + Ola</div></div>
+    <div class="it"><div class="th" style="background:linear-gradient(135deg,#ffd23f,#ff7a3c)"></div><div><div class="t">Espresso Macchiato</div><div class="a">Tommy Cash</div></div><div class="by" style="color:var(--g)">Michał</div></div>
+    <div class="add"><div class="qr"></div><div><b style="font-size:1.1em">Add yours</b><div class="a" style="opacity:.6">scan, pick a song, done</div></div></div>
+  </div>
+</div></div></div>
+
+</div>
+<script>
+function qr(el){const n=25;let r='',s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const f=(x,y)=>{for(const[a,b]of[[0,0],[n-7,0],[0,n-7]]){const dx=x-a,dy=y-b;
+if(dx>=0&&dx<7&&dy>=0&&dy<7)return(dx==0||dx==6||dy==0||dy==6||(dx>1&&dx<5&&dy>1&&dy<5))?1:0;
+if(dx>=-1&&dx<8&&dy>=-1&&dy<8)return 0}return rnd()>.5?1:0};
+for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(f(x,y))r+='<rect x="'+x+'" y="'+y+'" width="1.03" height="1.03"/>';
+el.innerHTML='<svg viewBox="-2 -2 '+(n+4)+' '+(n+4)+'" style="width:100%;display:block"><rect x="-2" y="-2" width="'+(n+4)+'" height="'+(n+4)+'" fill="#fff"/><g fill="#0d0b1a">'+r+'</g></svg>'}
+document.querySelectorAll('.qr').forEach(qr)
+</script>

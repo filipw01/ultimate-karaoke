@@ -1,0 +1,158 @@
+<style>
+:root{--b:#4da3ff;--r:#ff4d5e;--y:#ffd23f;--g:#3ddc97}
+.wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cap{width:100%;max-width:960px;margin-top:16px;line-height:1.45}
+.cap b{font-size:15px}.cap span{color:var(--muted-foreground)}
+.tv{width:100%;max-width:960px;aspect-ratio:16/9;container-type:inline-size;border-radius:var(--radius);overflow:hidden;position:relative;color:#fff;background:#0d0b1a;box-shadow:var(--shadow-md)}
+.s{position:absolute;inset:0;font-size:1.6cqw;padding:2.4em 3em;box-sizing:border-box}
+.vid2{background:linear-gradient(90deg,#0d0b1af2 0,#0d0b1acc 45%,#0d0b1a66 100%),radial-gradient(40% 60% at 80% 30%,#7b5cff 0,transparent 70%),radial-gradient(40% 60% at 65% 80%,#2ec5ff 0,transparent 70%),#141026}
+.work{background:radial-gradient(60% 80% at 100% 0,#2a1d55 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#10314a 0,transparent 70%),#0d0b1a}
+.chip{display:inline-flex;align-items:center;gap:.6em;padding:.4em 1em;border-radius:9em;background:#ffffff1c;font-weight:700}
+.mb{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;background:var(--c);flex:none}
+.mb.t{background:repeating-linear-gradient(135deg,var(--c) 0 .2em,#fff 0 .36em)}
+.k{opacity:.6;font-size:.8em;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+h2{margin:.1em 0 0;font-size:3.4em;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.sub{font-size:1.4em;opacity:.7;margin-top:.2em}
+.hand{display:flex;gap:1.2em;margin-top:1.6em}
+.hc{flex:1;border-radius:1.3em;padding:1.1em 1.3em;background:#ffffff12;border:.14em solid var(--c);position:relative}
+.hc .who{font-size:2em;font-weight:800}
+.hc .take{display:flex;align-items:center;gap:.6em;font-size:1.25em;font-weight:700;margin-top:.5em}
+.hc .take .mb{width:1.7em;height:1.7em}
+.hc .from{opacity:.65;margin-top:.3em}
+.hc .lvl{display:flex;gap:.2em;align-items:flex-end;height:1.5em;position:absolute;right:1.2em;top:1.2em}
+.hc .lvl i{width:.3em;border-radius:9em;background:var(--c)}
+.tip{margin-top:1.3em;font-size:1.05em;opacity:.75;max-width:36em;line-height:1.4}
+.side{position:absolute;right:3em;top:2.4em;bottom:2.4em;width:23%;display:flex;flex-direction:column}
+.q{padding:.55em 0;border-bottom:.08em solid #ffffff1c}
+.q b{display:block}.q span{opacity:.6;font-size:.88em;display:flex;gap:.45em;align-items:center}
+.qr{margin-top:auto;display:flex;gap:.8em;align-items:center;font-size:.9em;opacity:.85}
+.qr svg{width:5em;height:5em;background:#fff;border-radius:.5em;padding:.3em;box-sizing:border-box}
+.cnt{position:absolute;left:3em;bottom:2.4em;display:flex;gap:1em;align-items:center;font-size:1.05em}
+.menu{position:absolute;left:3em;top:2.2em;display:flex;gap:.4em;font-weight:700;font-size:.95em}
+.menu span{padding:.4em 1em;border-radius:9em;opacity:.55}
+.menu span.on{background:#fff;color:#0d0b1a;opacity:1}
+.wk{position:absolute;inset:6em 3em 2.4em;display:grid;grid-template-columns:1.25fr 1fr;gap:1.4em}
+.card{border-radius:1.2em;background:#ffffff0f;padding:1.1em 1.3em;overflow:hidden}
+.card h4{margin:0 0 .5em;font-size:1.25em;font-weight:800}
+.job{display:grid;grid-template-columns:2.6em 1fr auto;gap:.9em;align-items:center;padding:.55em 0;border-top:.08em solid #ffffff14}
+.job .th{width:2.6em;height:2.6em;border-radius:.6em}
+.job b{display:block}.job small{opacity:.6;font-size:.82em}
+.steps{display:flex;gap:.25em;margin-top:.35em}
+.steps i{height:.3em;flex:1;border-radius:9em;background:#ffffff22}
+.steps i.d{background:var(--g)}.steps i.n{background:linear-gradient(90deg,var(--y) 60%,#ffffff22 60%)}
+.tag{padding:.25em .7em;border-radius:9em;font-size:.8em;font-weight:800;background:#ffffff1c}
+.tag.g{background:var(--g);color:#06281b}.tag.y{background:var(--y);color:#3a2c00}
+.row2{display:flex;justify-content:space-between;align-items:center;padding:.5em 0;border-top:.08em solid #ffffff14}
+.row2 span{opacity:.6}
+.ed{position:absolute;inset:5.4em 3em 2.2em;display:grid;grid-template-columns:1fr 21%;grid-template-rows:auto 1fr auto;gap:.8em}
+.tools{grid-column:1/3;display:flex;gap:.4em;align-items:center;font-size:.74em;white-space:nowrap}
+.tools span{padding:.38em .8em;border-radius:.6em;background:#ffffff14;font-weight:700}
+.tools span.on{background:#fff;color:#0d0b1a}
+.tools em{flex:1}
+.roll{border-radius:1em;background:#00000050;position:relative;overflow:hidden}
+.roll .wave{position:absolute;left:0;right:0;bottom:0;height:18%;display:flex;align-items:center;gap:.12em;padding:0 .4em;opacity:.5}
+.roll .wave i{flex:1;background:#8f86c9;border-radius:9em}
+.roll .gl{position:absolute;left:0;right:0;height:.06em;background:#ffffff12}
+.roll .bl{position:absolute;top:0;bottom:18%;width:.06em;background:#ffffff14}
+.roll .n{position:absolute;height:6.5%;border-radius:9em;background:var(--b);display:flex;align-items:center;padding:0 .5em;font-size:.78em;font-weight:800;color:#06213d;white-space:nowrap;box-sizing:border-box}
+.roll .n.gold{background:var(--y);color:#3a2c00}
+.roll .n.sel{outline:.18em solid #fff;outline-offset:.12em}
+.roll .n.low{background:repeating-linear-gradient(135deg,#4da3ff 0 .3em,#4da3ff88 0 .6em)}
+.roll .ph{position:absolute;top:0;bottom:0;left:38%;width:.16em;background:#fff}
+.pv{border-radius:1em;background:linear-gradient(135deg,#ff9a3c,#c2185b 60%,#283593);aspect-ratio:16/9;display:grid;place-items:center;font-size:.7em;letter-spacing:.15em;font-weight:700;opacity:.9}
+.adv{display:flex;flex-direction:column;gap:.6em;font-size:.82em}
+.adv .card{padding:.7em .9em;border-radius:.9em}
+.adv .card div{display:flex;justify-content:space-between;padding:.16em 0}
+.adv .card div span{opacity:.6}
+.foot{grid-column:1/3;display:flex;gap:1em;align-items:center;font-size:.88em}
+.foot .p{flex:1;height:.35em;border-radius:9em;background:#ffffff22;position:relative}
+.foot .p i{position:absolute;left:0;top:0;bottom:0;width:38%;background:#fff;border-radius:9em}
+.pri{padding:.45em 1.1em;border-radius:9em;background:#fff;color:#0d0b1a;font-weight:800}
+</style>
+<div class="wrap">
+
+<div class="cap"><b>TV · Between songs: who takes which microphone</b><span><br>More singers than microphones is the normal case. The app picks a microphone for each next singer (the one they already hold, otherwise the one that is free) and says who hands it over. The next song's video already plays behind, silent.</span></div>
+<div class="tv"><div class="s vid2">
+  <div class="k">Up next · starts when both are ready</div>
+  <h2>Houdini</h2>
+  <div class="sub">Dua Lipa · duet</div>
+  <div class="hand" style="width:70%">
+    <div class="hc" style="--c:var(--b)">
+      <div class="lvl"><i style="height:40%"></i><i style="height:90%"></i><i style="height:60%"></i><i style="height:30%"></i></div>
+      <div class="who">Ola</div>
+      <div class="take"><span class="mb" style="--c:var(--b)"></span>takes Blue</div>
+      <div class="from">Ania hands it over · ready ✓</div>
+    </div>
+    <div class="hc" style="--c:var(--r)">
+      <div class="who">Kuba</div>
+      <div class="take"><span class="mb t" style="--c:var(--r)"></span>takes Red, taped</div>
+      <div class="from">Michał hands it over · say something…</div>
+    </div>
+  </div>
+  <div class="tip">Holding a different one? Just talk into it. The TV sees which microphone hears you and asks on your phone: "Is this yours?"</div>
+  <div class="cnt"><span class="chip">Starts when Kuba says something</span><span style="opacity:.6">or press Start on any phone</span></div>
+  <div class="side">
+    <div class="k" style="margin-bottom:.4em">Then</div>
+    <div class="q"><b>Szklana pogoda</b><span>Ania <span class="mb" style="--c:var(--b)"></span></span></div>
+    <div class="q"><b>Roxanne</b><span>Michał <span class="mb" style="--c:var(--r)"></span> Ola <span class="mb t" style="--c:var(--b)"></span></span></div>
+    <div class="q"><b>Changes</b><span>Kuba <span class="mb" style="--c:var(--r)"></span></span></div>
+    <div class="q" style="border:0"><b style="opacity:.7">Bohemian Rhapsody</b><span>being made · 3 min left</span></div>
+    <div class="qr"><svg id="qr" viewBox="0 0 21 21"></svg><div><b>Join in</b><br>karaoke.local:4747</div></div>
+  </div>
+</div></div>
+
+<div class="cap"><b>TV · Workshop: making songs (the Creator, in the same window)</b><span><br>Hidden behind the keyboard: press Tab (or the small ☰ in the corner) and the top row appears. The same look as the party screens, the same engine and every option as today. Songs started from phones show up here too.</span></div>
+<div class="tv"><div class="s work">
+  <div class="menu"><span>Sing</span><span>Songs</span><span class="on">Workshop</span><span>Settings</span></div>
+  <div class="wk">
+    <div class="card">
+      <h4>Being made</h4>
+      <div class="job" style="border:0"><div class="th" style="background:linear-gradient(135deg,#ffd23f,#ff3c7d)"></div><div><b>Bohemian Rhapsody · Queen</b><small>Finding the notes · started by Kuba's phone</small><div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i></div></div><span class="tag y">3 min</span></div>
+      <div class="job"><div class="th" style="background:linear-gradient(135deg,#3ddc97,#0b5a7e)"></div><div><b>Jolka, Jolka pamiętasz · Budka Suflera</b><small>Waiting · next in line</small><div class="steps"><i></i><i></i><i></i><i></i><i></i></div></div><span class="tag">waits</span></div>
+      <h4 style="margin-top:1em">Ready to look at</h4>
+      <div class="job" style="border:0"><div class="th" style="background:linear-gradient(135deg,#7b5cff,#2ec5ff)"></div><div><b>Houdini · Dua Lipa</b><small>Detector was unsure about 14 notes</small></div><span class="pri">Open editor</span></div>
+      <div class="job"><div class="th" style="background:linear-gradient(135deg,#ff3c3c,#7a1f1f)"></div><div><b>Roxanne · The Police</b><small>Looks good · sung 3 times</small></div><span class="tag g">ready</span></div>
+      <div class="job"><div class="th" style="background:#ffffff14;display:grid;place-items:center;font-size:1.3em">+</div><div><b>Make a new song</b><small>YouTube link, a file, or a song from USDB</small></div><span></span></div>
+    </div>
+    <div class="card">
+      <h4>How songs are made</h4>
+      <div class="row2"><b>Steps</b><span>Download · Split voice · Words · Notes · Check</span></div>
+      <div class="row2"><b>Voice separation</b><span>Model for singing ›</span></div>
+      <div class="row2"><b>Words</b><span>LRCLIB, then listening ›</span></div>
+      <div class="row2"><b>Language of the song</b><span>Guess ›</span></div>
+      <div class="row2"><b>Duet</b><span>Find two voices ›</span></div>
+      <div class="row2"><b>Run on</b><span>Graphics card ›</span></div>
+      <div class="row2"><b>Start from a step</b><span>Redo only notes ›</span></div>
+      <div class="row2"><b>Log of the engine</b><span>Show ›</span></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="cap"><b>TV · Workshop: the note editor, in the singing look</b><span><br>The same notes the singers see, now movable. Every tool of today's editor stays; the rare ones sit under "More". "Sing it" starts the song from the playhead with a microphone, to check by ear.</span></div>
+<div class="tv"><div class="s work">
+  <div class="menu"><span>Sing</span><span>Songs</span><span class="on">Workshop</span><span>Settings</span><span style="opacity:.9">› Houdini · Dua Lipa</span></div>
+  <div class="ed">
+    <div class="tools"><span class="on">Select</span><span>Draw</span><span>Split</span><span>Join</span><span>Golden</span><span>Freestyle</span><span>Rap</span><span>± semitone</span><span>Shift by one beat</span><span>Line break</span><span>Voice 1 | 2</span><em></em><span>Undo</span><span>Redo</span><span>More ▾</span></div>
+    <div class="roll" id="roll"></div>
+    <div class="adv">
+      <div class="pv">VIDEO</div>
+      <div class="card"><div><b>Selected note</b></div><div><span>Word</span>Hou·</div><div><span>Pitch</span>A4</div><div><span>Start, length</span>412, 3</div><div><span>Certainty</span>0.41</div></div>
+      <div class="card"><div><b>Song</b></div><div><span>BPM</span>117.0</div><div><span>GAP</span>8 420 ms</div><div><span>Video gap</span>0.12 s</div><div><span>Unsure notes</span>14 ›</div></div>
+    </div>
+    <div class="foot"><span>▶</span><span>0:41</span><div class="p"><i></i></div><span>3:05</span><span class="chip" style="font-size:.95em">0.5× 0.75× 1×</span><span class="chip" style="font-size:.95em">Voice only</span><span class="pri">🎤 Sing it</span><span class="pri" style="background:var(--g)">Save</span></div>
+  </div>
+</div></div>
+
+</div>
+<script>
+(function(){let s=7,h='';const f=(x,y)=>(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);
+for(let y=0;y<21;y++)for(let x=0;x<21;x++){let on;if(f(x,y)){const a=x>13?x-14:x,b=y>13?y-14:y;on=a==0||a==6||b==0||b==6||(a>1&&a<5&&b>1&&b<5)}else{s=(s*1103515245+12345)&0x7fffffff;on=(s>>8)%2}
+if(on)h+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#0d0b1a"/>'}document.getElementById('qr').innerHTML=h})();
+(function(){const el=document.getElementById('roll');let h='';
+for(let i=1;i<10;i++)h+='<span class="gl" style="top:'+(i*8.2)+'%"></span>';
+for(let i=1;i<16;i++)h+='<span class="bl" style="left:'+(i*6.25)+'%;'+(i%4==0?'background:#ffffff30':'')+'"></span>';
+const N=[[2,7,5,'I',''],[10,5,4,'come',''],[16,5,4,'and',''],[22,9,2,'I',''],[32,5,3,'go','low'],[39,8,1,'Hou·','sel'],[48,5,2,'di·',''],[54,9,3,'ni','gold'],[66,5,5,'tell',''],[72,5,4,'me','low'],[78,6,6,'all',''],[86,10,4,'the ways','']];
+N.forEach(([x,w,r,t,c])=>{h+='<span class="n '+c+'" style="left:'+x+'%;width:'+w+'%;top:'+(10+r*9.5)+'%">'+t+'</span>'});
+h+='<span class="ph"></span><div class="wave">';let s=3;for(let i=0;i<110;i++){s=(s*1103515245+12345)&0x7fffffff;h+='<i style="height:'+(15+(s>>8)%80)+'%"></i>'}
+el.innerHTML=h+'</div>'})();
+</script>

@@ -1,0 +1,165 @@
+<style>
+:root{--b:#4da3ff;--p:#ff5c8a;--y:#ffd23f;--g:#3ddc97}
+.wrap{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cap{width:100%;max-width:1100px;margin-top:16px;line-height:1.45}
+.cap b{font-size:15px}.cap span{color:var(--muted-foreground)}
+.tv{width:100%;max-width:1100px;aspect-ratio:16/9.6;container-type:inline-size;border-radius:var(--radius);overflow:hidden;position:relative;color:#fff;background:radial-gradient(60% 80% at 100% 0,#24194a 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#0e2a40 0,transparent 70%),#0d0b1a;box-shadow:var(--shadow-md)}
+.e{position:absolute;inset:0;font-size:.92cqw;padding:1.1em 1.3em;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:.5em}
+.top{display:flex;align-items:center;gap:.6em;white-space:nowrap}
+.top .ti{font-size:1.3em;font-weight:800}
+.top em{flex:1}
+.b{padding:.28em .65em;border-radius:.45em;background:#ffffff16;font-weight:700;white-space:nowrap;display:inline-flex;gap:.4em;align-items:center}
+.b.on{background:#fff;color:#0d0b1a}
+.b.g{background:var(--g);color:#06281b}
+.b.y{background:var(--y);color:#3a2c00}
+.b.q{background:transparent;opacity:.6;padding-left:.2em;padding-right:.2em}
+.b small{opacity:.6;font-weight:600}
+.v{font-variant-numeric:tabular-nums;background:#00000055;border:.07em solid #ffffff22;border-radius:.4em;padding:.2em .5em;font-weight:700}
+.tools{display:grid;grid-template-columns:minmax(0,1fr);gap:.3em}
+.grp{display:flex;gap:.35em;align-items:center;flex-wrap:nowrap;background:#ffffff0a;border-radius:.6em;padding:.28em .45em;white-space:nowrap;overflow:hidden}
+.grp>u{text-decoration:none;font-size:.7em;letter-spacing:.1em;text-transform:uppercase;opacity:.45;font-weight:800;width:10.5em;flex:none}
+.grp>em{flex:1}
+.seg{display:inline-flex;border-radius:.45em;background:#00000055;border:.07em solid #ffffff22;overflow:hidden;font-weight:700}
+.seg span{padding:.22em .55em}.seg span.on{background:#fff;color:#0d0b1a}
+.songbar{height:2em;border-radius:.5em;background:#00000055;position:relative;overflow:hidden}
+.songbar i{position:absolute;top:28%;height:44%;border-radius:.2em;background:#4da3ff99}
+.songbar i.p{background:#ff5c8a99}
+.songbar u{position:absolute;top:8%;width:.45em;height:.45em;border-radius:50%;background:var(--y)}
+.songbar .vp{position:absolute;top:0;bottom:0;border:.12em solid #fff;border-radius:.4em;background:#ffffff14}
+.songbar .mk{position:absolute;top:0;bottom:0;width:.1em;background:var(--g)}
+.songbar .mk b{position:absolute;top:.1em;left:.3em;font-size:.62em;color:var(--g)}
+.main{display:grid;grid-template-columns:1fr 17.5%;gap:.6em;min-height:0}
+.roll{border-radius:.7em;background:#00000060;position:relative;overflow:hidden}
+.ruler{position:absolute;left:3.6%;right:0;top:0;height:5.5%;background:#ffffff0c;font-size:.72em}
+.ruler span{position:absolute;top:22%;opacity:.6;font-weight:700}
+.ruler b{position:absolute;bottom:-18%;width:.7em;height:.7em;background:var(--g);transform:translateX(-50%) rotate(45deg)}
+.keys{position:absolute;left:0;top:5.5%;bottom:25%;width:3.6%;font-size:.66em;opacity:.55}
+.keys span{position:absolute;right:.4em;transform:translateY(-50%)}
+.gl{position:absolute;left:3.6%;right:0;height:.05em;background:#ffffff10}
+.bl{position:absolute;top:5.5%;bottom:25%;width:.05em;background:#ffffff12}
+.n{position:absolute;border-radius:.5em;background:var(--b);display:flex;align-items:center;padding:0 .4em;font-size:.8em;font-weight:800;color:#06213d;white-space:nowrap;box-sizing:border-box;overflow:hidden}
+.n.p{background:var(--p);color:#3d0618}
+.n.bo{background:linear-gradient(180deg,var(--b) 50%,var(--p) 50%);color:#fff;text-shadow:0 0 .3em #000}
+.n.gold{box-shadow:0 0 0 .14em var(--y),0 0 .9em var(--y)}
+.n.free{background:transparent;border:.1em dashed #ffffffa0;color:#fff}
+.n.rap{border-radius:.12em}
+.n.sel{outline:.16em solid #fff;outline-offset:.1em}
+.n.unsure{background:repeating-linear-gradient(135deg,var(--b) 0 .3em,#4da3ff80 0 .6em)}
+.brk{position:absolute;top:5.5%;bottom:25%;width:.1em;background:#ffffff55}
+.brk b{position:absolute;top:.2em;left:.3em;font-size:.62em;opacity:.7;white-space:nowrap}
+.loop{position:absolute;top:0;bottom:0;background:#ffd23f14;border-left:.1em solid var(--y);border-right:.1em solid var(--y)}
+.flag{position:absolute;top:6.5%;font-size:.7em;font-weight:800;background:var(--y);color:#3a2c00;border-radius:.3em;padding:.1em .4em;white-space:nowrap}
+.playh{position:absolute;top:0;bottom:0;width:.12em;background:#fff}
+.lyr{position:absolute;left:3.6%;right:0;bottom:17%;height:8%;background:#ffffff0a;display:flex;align-items:center;font-size:.86em;font-weight:600}
+.lyr span{position:absolute;white-space:nowrap}
+.lyr span b{color:var(--y)}
+.wav{position:absolute;left:3.6%;right:0;bottom:0;height:17%;display:flex;align-items:center;gap:.08em}
+.wav i{flex:1;background:#8f86c9;border-radius:9em;opacity:.6}
+.sil{position:absolute;bottom:0;height:17%;background:repeating-linear-gradient(135deg,#ff4d5e30 0 .3em,transparent 0 .6em);border-left:.1em solid #ff4d5e;border-right:.1em solid #ff4d5e}
+.sil b{position:absolute;top:.15em;left:.3em;font-size:.62em;color:#ff9aa5}
+.wl{position:absolute;left:.3em;bottom:6.5%;font-size:.62em;opacity:.55;width:3%;line-height:1.1}
+.ctx{position:absolute;border-radius:.6em;background:#221e3d;box-shadow:0 .8em 2.4em #000c;border:.07em solid #ffffff22;padding:.3em;font-size:.82em;font-weight:600;width:14.5em;z-index:3}
+.ctx div{padding:.24em .6em;border-radius:.35em;display:flex;justify-content:space-between}
+.ctx div.on{background:#ffffff1c}
+.ctx div small{opacity:.5}
+.ctx hr{border:0;border-top:.07em solid #ffffff1c;margin:.2em 0}
+.side{display:flex;flex-direction:column;gap:.5em;min-height:0;font-size:.9em}
+.pv{border-radius:.6em;background:linear-gradient(135deg,#7b5cff,#2ec5ff 70%,#0b5a7e);aspect-ratio:16/9;position:relative;flex:none}
+.pv span{position:absolute;left:.5em;bottom:.4em;font-size:.8em;font-weight:700;text-shadow:0 0 .4em #000}
+.card{border-radius:.6em;background:#ffffff0c;padding:.5em .7em}
+.card h6{margin:0 0 .3em;font-size:.78em;letter-spacing:.09em;text-transform:uppercase;opacity:.5;font-weight:800;display:flex;justify-content:space-between}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.16em .6em}
+.kv span:nth-child(odd){opacity:.55}
+.kv span:nth-child(even){text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.pl div{padding:.2em .35em;border-radius:.3em;line-height:1.25}
+.pl div.on{background:#ffd23f22;outline:.07em solid var(--y)}
+.pl small{opacity:.5}
+.btns{display:flex;flex-wrap:wrap;gap:.3em;margin-top:.35em}
+.stat{display:flex;gap:1.3em;font-size:.82em;opacity:.6;white-space:nowrap}
+.stat em{flex:1}
+</style>
+<div class="wrap">
+
+<div class="cap"><b>TV · Workshop: the note editor, complete</b><br><span>Everything today's editor does, in the party colours and at desk size. The four tool groups keep their names (Voice, Timing, Text and files, Playback). A note's menu is open to show what a right-click offers. Two singers of a duet are blue and pink; a note for both is half and half.</span></div>
+<div class="tv"><div class="e">
+
+  <div class="top">
+    <span class="b">‹ Workshop</span>
+    <span class="ti">Houdini</span><span style="opacity:.6">Dua Lipa</span>
+    <span class="b y">Draft</span>
+    <span class="b q">‹ Previous song</span><span class="b q">Next song ›</span>
+    <em></em>
+    <span class="b">Worth a look: 14</span><span class="b">Next problem ›</span>
+    <span class="b">Undo</span><span class="b">Redo</span>
+    <span style="opacity:.55">Saved</span><span class="b">Save</span><span class="b g">Done, next song</span>
+  </div>
+
+  <div class="tools">
+    <div class="grp"><u>Voice</u><span class="b on">🎤 Sing along</span><span class="b on">Vocal trace</span><span class="b on">Pitch line</span><span class="b">Show what was sung</span><span class="b">Clear</span><span class="b">Export</span><span class="seg"><span>Easy</span><span class="on">Medium</span><span>Hard</span></span><span class="b">Duet: names, back to one singer</span><span>Editing:</span><span class="seg"><span class="on" style="background:var(--b)">Ola</span><span style="color:var(--p)">Tomek</span></span><span class="b">Select all notes of Ola</span></div>
+    <div class="grp"><u>Timing</u><span>BPM</span><span class="v">468.00</span><span class="b">Tap the BPM</span><span>GAP</span><span class="v">8 420 ms</span><span class="b">START <small>not set</small></span><span class="b">END <small>3:02</small></span><span class="b">Metronome</span><span class="b">Downbeat · 4/4</span><span class="b">Clicks ½ ×2</span><span class="b">Jump to GAP</span><span class="b">Remove START</span><span class="b">Drag a diamond: where a bar begins</span></div>
+    <div class="grp"><u>Text and files</u><span class="b">Edit as text</span><span class="b">Find in the lyrics</span><span class="b">Fix spaces</span><span class="b">Tags <small>Party, Duet</small></span><span class="b">Session notes</span><span class="b">Backups <small>6</small></span><span class="b">Song files</span><span class="b">Cover</span><span class="b">Background</span><span class="b">Video <small>offset 0.12 s</small></span><span class="b">USDB has a chart</span><span class="b">Process again</span></div>
+    <div class="grp"><u>Playback</u><span class="b">⏮</span><span class="b">⏮ GAP</span><span class="b on">▶ Play</span><span class="b on">Loop</span><span class="seg"><span>0.5×</span><span class="on">0.75×</span><span>1×</span></span><span class="seg"><span class="on">Vocals</span><span>Edited</span><span>Original</span></span><span class="b">Note tones: both</span><span class="seg"><span class="on">Page</span><span>Scroll</span></span><span class="b">Volume <small>80</small></span><span class="b">Mute</span><span class="b">Zoom <small>100 %</small></span><span class="b">Waveform height</span><em></em><span class="b q">Shortcuts</span><span class="b q">Choose the tools</span></div>
+  </div>
+
+  <div class="songbar" id="sb"></div>
+
+  <div class="main">
+    <div class="roll" id="roll"></div>
+    <div class="side">
+      <div class="pv"><span>Video · 0:41 · same picture as the game</span></div>
+      <div class="card"><h6>Selected note <span>1 of 412</span></h6>
+        <div class="kv"><span>Syllable</span><span>Hou</span><span>End of a word</span><span>no</span><span>Pitch</span><span>A4 · 57</span><span>Beat, length</span><span>412, 3</span><span>Kind</span><span>Normal ▾</span><span>Singer</span><span>Ola ▾</span><span>Engine was</span><span style="color:var(--y)">41 % sure</span></div>
+      </div>
+      <div class="card"><h6>Loop 0:38 – 0:46</h6>
+        <div class="btns"><span class="b">Play this part</span><span class="b">Sing it again…</span><span class="b">Words and notes again…</span><span class="b">Silence a part here</span><span class="b">Recognize the words</span></div>
+      </div>
+      <div class="card pl" style="flex:1;min-height:0;overflow:hidden"><h6>Worth a look <span>3 / 14</span></h6>
+        <div>0:22 <small>Very long line (19 syllables): it needs line breaks</small></div>
+        <div>0:31 <small>Notes overlap</small></div>
+        <div class="on">0:41 <small>Not sure when this line is sung: listen to it</small></div>
+        <div>1:07 <small>Somebody sings here for 4 s without notes</small></div>
+        <div>1:30 <small>A note has no syllable</small></div>
+        <div class="btns"><span class="b">This place is fine</span><span class="b">All are fine</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat"><span>Beat 412, A4</span><span>Selected notes: 1</span><span>Copied notes: 4 · click where they go</span><em></em><span>Microphone: Blue · what it hears ▂▅▃</span><span>Last backup 4 min ago</span></div>
+</div></div>
+
+</div>
+<script>
+(function(){
+// whole-song bar
+let h='',s=11;const R=()=>{s=(s*1103515245+12345)&0x7fffffff;return (s>>8)%100};
+let x=4;while(x<93){const w=2+R()%5;h+='<i class="'+(R()<35?'p':'')+'" style="left:'+x+'%;width:'+w+'%"></i>';if(R()<22)h+='<u style="left:'+(x+w/2)+'%"></u>';x+=w+1+R()%3}
+h+='<span class="mk" style="left:3.6%"><b>GAP</b></span><span class="mk" style="left:95%"><b>END</b></span><span class="vp" style="left:19%;width:8%"></span>';
+document.getElementById('sb').innerHTML=h;
+// piano roll
+const el=document.getElementById('roll');h='';
+const X=v=>3.6+v*0.964, top0=5.5, rows=14, rh=(75-5.5)/rows;
+const names=['D5','C5','B4','A4','G4','F4','E4','D4','C4','B3','A3','G3','F3','E3'];
+h+='<div class="ruler">';for(let i=0;i<8;i++)h+='<span style="left:'+(i*12.5+.4)+'%">'+(103+i)+'</span>'+(i?'<b style="left:'+(i*12.5)+'%"></b>':'');h+='</div><div class="keys">';
+names.forEach((n,i)=>{h+='<span style="top:'+((i+.5)/rows*100)+'%">'+n+'</span>'});h+='</div>';
+for(let i=0;i<=rows;i++)h+='<span class="gl" style="top:'+(top0+i*rh)+'%"></span>';
+for(let i=0;i<=32;i++)h+='<span class="bl" style="left:'+X(i*3.125)+'%;'+(i%4==0?'background:#ffffff2e':'')+'"></span>';
+h+='<span class="loop" style="left:'+X(31)+'%;width:'+(27*.964)+'%"></span>';
+const N=[[1,5,7,'I',''],[7,4,6,'come',''],[12,4,6,'and',''],[17,7,4,'I',''],[25,4,5,'go','unsure'],
+[33,6,3,'Hou','sel'],[40,4,4,'di',''],[45,8,5,'ni','gold'],[55,3,8,'(ah)','free'],
+[60,4,9,'tell','p'],[65,4,8,'me','p'],[70,5,10,'all','p'],[76,7,8,'the ways','p'],[85,5,6,'you','bo'],[91,7,5,'need me','bo'],
+[60,3,2,'catch','rap'],[64,3,2,'me','rap']];
+N.forEach(([x,w,r,t,c])=>{h+='<span class="n '+c+'" style="left:'+X(x)+'%;width:'+(w*.964)+'%;top:'+(top0+r*rh+.5)+'%;height:'+(rh-1)+'%">'+t+'</span>'});
+h+='<span class="brk" style="left:'+X(31)+'%"><b>line break</b></span><span class="brk" style="left:'+X(58.5)+'%"><b>line break · both singers</b></span>';
+h+='<span class="flag" style="left:'+X(33)+'%">! not sure when this line is sung</span>';
+// vocal trace + sung trail
+let pts='',pts2='';const tr=[[1,7.4],[6,7.6],[7,6.4],[11,6.6],[12,6.3],[16,6.5],[17,4.6],[24,4.3],[25,5.9],[29,5.2],[33,3.6],[36,3.2],[39,3.5],[40,4.5],[44,4.4],[45,5.2],[47,5.6],[49,5.2],[51,5.6],[53,5.3],[55,8.4],[58,8.6]];
+tr.forEach(([x,r])=>{pts+=X(x)+','+(top0+r*rh+rh/2)+' '});
+[[33,4.4],[35,3.8],[37,3.5],[39,3.7],[40,4.7],[43,4.5]].forEach(([x,r])=>{pts2+=X(x)+','+(top0+r*rh+rh/2)+' '});
+h+='<svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="#ffffffb0" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-dasharray="1 0"/><polyline points="'+pts2+'" fill="none" stroke="#3ddc97" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>';
+h+='<span class="playh" style="left:'+X(41.5)+'%"></span>';
+h+='<div class="lyr"><span style="left:1%">I come and I go</span><span style="left:32%"><b>Hou·di</b>·ni (ah)</span><span style="left:59%">tell me all the ways you need me</span></div>';
+h+='<div class="wav">';for(let i=0;i<220;i++){const q=(i>120&&i<140)?6:14+R()*.8;h+='<i style="height:'+q+'%"></i>'}h+='</div>';
+h+='<span class="sil" style="left:'+X(55)+'%;width:'+(9*.964)+'%"><b>silenced</b></span><span class="wl">Vocals</span>';
+h+='<div class="ctx" style="left:'+X(40.5)+'%;top:21%"><div class="on">Play its pitch<small>P</small></div><div>Split<small>S</small></div><div>Split by vibrato…</div><div>Join with the previous</div><div>Join with the next<small>J</small></div><hr><div>Syllable…<small>Enter</small></div><div>End of a word</div><div>Kind of note<small>Normal ▸</small></div><hr><div>Give to Tomek</div><div>Also for Tomek<small>sung by both</small></div><hr><div>Add a line break</div><div>Add a flag</div><div>Cut · Copy · Delete</div></div>';
+el.innerHTML=h})();
+</script>

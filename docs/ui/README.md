@@ -1,0 +1,73 @@
+# The interface: a TV and the phones around it
+
+Approved by the owner on 2026-12-18, screen by screen. This folder is what the interface is built from: the
+drawings are HTML files (open them in a browser), and the rules below say what the drawings cannot.
+
+The app is for a few friends on a sofa in front of a TV. Phones drive it. There is no DJ, no DJ microphone, no
+DJ headphones and no second screen.
+
+## Drawings
+
+| File | Screens | State |
+|---|---|---|
+| `tv-singing.html` | Singing with four singers; two singers when the video did not load | current |
+| `tv-microphones.html` | Start of the evening; between songs; phone "Who sings this?"; phone "Name a voice" | current |
+| `tv-result.html` | "TV 5 · The result" | current. Its "TV 4 · Singing" is replaced by `tv-singing.html` |
+| `tv-settings.html` | Settings: Microphones; Sound and timing | current, and the pattern for every other settings page |
+| `tv-workshop.html` | "Workshop: making songs" | current. Its first screen is replaced by `tv-microphones.html`, its last by `tv-editor.html` |
+| `tv-editor.html` | The note editor | current |
+| `phones-controls.html` | Controls (sound, game), Microphones, "Is this yours?", Set up a microphone, Make a song, While it is made, Room | current |
+| `phones-basics.html` | Join, Songs, "I'll sing this", Queue, My turn, Tonight | current, with two changes: Join asks for a name only (no colour), and "Remote" is replaced by Controls |
+| `tv-start.html` | "TV 1 · Nobody is singing yet" (the code to scan) | current. Its other two screens are replaced by `tv-microphones.html` |
+
+The names, songs, numbers and lyric lines in the drawings are invented. Colours, proportions and wording are meant.
+
+## Rules
+
+1. **One window, on the TV.** Its states: start of the evening, between songs, singing, the result, paused. A row
+   "Sing · Songs · Workshop · Settings" is hidden until Tab is pressed (or the small ☰ in a corner is clicked).
+2. **Singing.** The song's video fills the screen. One to four lanes are stacked in a fixed area and share it:
+   one singer has one tall lane, four have four. A lane shows the singer's name, the microphone's badge and the
+   points, and is drawn in the microphone's colour and mark. Lyrics are one line with the next line under it,
+   smaller than the lanes. Time is a thin line along the bottom edge over the full width, with the time left in
+   small type above it. Nothing else is on the screen while a song runs: no button of any kind.
+3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
+   title card, no error. A video that arrives late fades in.
+4. **Settings.** The ⚙ is small and is shown between songs and on the pause screen, never over a running song
+   (Esc, or Pause on a phone, pauses). It opens a window that covers almost the whole screen, in desk-size type,
+   with the pages listed on the left. Every setting the app has is there. The same pages open on a phone under
+   "Room".
+5. **Sliders in the settings.** Every number is set with a slider that has a small − at its start and a small +
+   at its end for single steps. The value is shown in small type beside the slider, or above it where room is tight. Values are
+   not typed.
+6. **Microphones have an identity** that a household sets up once: a name, a colour, a mark (plain, striped,
+   dotted, ring) for microphones that look alike, and the device with its channel. Nothing about it is specific
+   to the owner's set.
+7. **Singers are names.** A phone is optional for a singer. Whoever picks up a microphone and is heard is in;
+   with no name they sing as the microphone ("Red, taped"). Anyone with a phone can name a voice or add a singer
+   who has no phone. Points belong to the singer, whichever microphone they hold.
+8. **Who takes which microphone.** Before each song the TV says it for every singer: the one they hold already,
+   otherwise a free one, and who hands it over. Being heard in it is the confirmation. The song starts when every
+   singer was heard, or with Start on any phone, or Enter. Before the start, a voice in exactly one unexpected
+   microphone swaps the plan, and the TV shows the swap; the singer's phone, if any, asks "Is this yours?".
+   During a song a microphone changes hands only with Pass or Take on a phone.
+9. **Phones are the main way to drive it, and every phone may do everything** (plan, D19): choose songs for
+   oneself and for others, the queue, pause, restart, skip, the volumes (music, original singer, our voices,
+   everything), speed, speed round, blind mode, duet voices, naming voices, making a song, the settings.
+   One phone in the room is enough; with none, the keyboard does it.
+10. **Blind mode.** "Hide the words" stays the slider it is today, in its six steps from "none" to "all"
+    (`LyricsHiding`). New beside it are two switches: "hide the notes" (the song is scored as usual) and "hide the
+    points" (shown only at the end).
+11. **Workshop.** Making songs and the note editor are in the same window, behind the hidden row, in the same
+    look, in desk-size type, with every feature they have today. A song started from a phone shows up there;
+    when it is ready the TV says so between songs and it joins the queue.
+12. **One sound output.** The preview player, its output and everything else that served a DJ are gone.
+13. **English and Polish** for every text, as everywhere.
+
+## Not drawn yet
+
+- A duet whose two voices have different words at the same time: one lyric line is not enough.
+- The editor's dialogs (tap the BPM, backups, song files, sing it again, split by vibrato, make a duet), the
+  result of a song with four singers, the pause screen, the Songs page on the TV, and the settings pages other
+  than the two drawn. They follow the drawn ones.
+- Two people who never give a name and share one microphone during an evening share its points.
