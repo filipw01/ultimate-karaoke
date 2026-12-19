@@ -99,6 +99,8 @@ impl Running {
         titles(&self.library.songs()).into_iter().map(str::to_owned).collect()
     }
 
+    /// For the tests of file names in another case, which run on Linux only.
+    #[cfg(target_os = "linux")]
     fn sound_of_abba(&self) -> PathBuf {
         self.library.songs()[0].audio_path.as_deref().unwrap().into()
     }
