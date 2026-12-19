@@ -357,7 +357,7 @@ def unnamed_voice(page, check, singles, pictures, lang):
     mark = ".striped" if check.strict else ""
     target = "#voices .chips button .mb" + mark
     page.until("a voice with its badge", shown("#songSheet") + " && " + shown(target))
-    page.js(f"document.querySelector({json.dumps(target)}).parentElement.click()")
+    page.js(f"document.querySelector({json.dumps(target)}).parentElement.closest('button:not(.on)')?.click()")
     page.until("the voice chosen", shown("#voices .chips button.on .mb" + mark))
     fits(page, "who sings, a voice")
     page.picture(os.path.join(pictures, f"5b-who-sings-a-voice-{lang}.png"))

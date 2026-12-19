@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
-use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig};
+use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig, Who};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
@@ -442,12 +442,17 @@ impl SongbookBackend for FakeApp {
 
     async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
         let mut party = self.party.lock().unwrap();
-        let kept = change.clone().apply(&mut party.singers, &mics())?;
-        if let SingerChange::Rename { old, .. } = change {
+        let old = match &change {
+            SingerChange::Join { client_id, .. } => party.singers.of_phone_own(client_id).map(|s| s.name.clone()),
+            SingerChange::Rename { old, .. } => Some(old.clone()),
+            _ => None,
+        };
+        let kept = change.apply(&mut party.singers, &mics())?;
+        if let Some(old) = old.map(Who::Name) {
             for (_, singers, _) in &mut party.added {
                 for singer in singers {
-                    if singer.who.is(&uk_core::players::Who::Name(old.clone())) {
-                        singer.who = uk_core::players::Who::Name(kept.clone());
+                    if singer.who.is(&old) {
+                        singer.who = Who::Name(kept.clone());
                     }
                 }
             }
