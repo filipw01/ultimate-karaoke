@@ -10,17 +10,13 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::AppHandle;
 use tauri_specta::Event;
-use uk_app::playback::{LoadError, Preview, PreviewView, Problem};
-use uk_core::localization::text;
+use uk_app::playback::{Preview, PreviewView};
 
-use crate::commands::{Answer, away, told};
+use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
 use crate::game;
-use crate::loading::{FailuresChanged, resolve};
 use crate::mirrors::{LyricsHiding, PlayButton, PlaybackState};
 use crate::sound::{Sound, sound};
-use crate::stage::{LoadAnswer, mark};
-use crate::youtube::tell_failure;
 
 /// The page adds the song's title, marks and picture, which it has from the party and the library.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -257,67 +253,11 @@ pub async fn agree_to_singers(app: AppHandle) -> Answer<()> {
     away(app, |app, desktop| desktop.change_party(app, |party| Ok(party.agree()))).await?
 }
 
-/// Where the DJ has put the card. Ultrastar DJ keeps the same.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
-pub struct PlayerPlace {
-    pub hidden: bool,
-    /// None: never moved.
-    pub x: Option<f64>,
-    pub y: Option<f64>,
-}
-
-#[tauri::command]
-pub async fn player_place(app: AppHandle) -> Answer<PlayerPlace> {
-    away(app, |_, desktop| {
-        let document = desktop.document();
-        PlayerPlace { hidden: document.now_playing_hidden, x: document.now_playing_x, y: document.now_playing_y }
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn keep_player_place(app: AppHandle, place: PlayerPlace) -> Answer<()> {
-    away(app, move |_, desktop| {
-        told(desktop.change_document(|document| {
-            document.now_playing_hidden = place.hidden;
-            document.now_playing_x = place.x;
-            document.now_playing_y = place.y;
-        }))
-    })
-    .await?
-}
-
 // --- The preview ---
 
 #[tauri::command]
 pub async fn preview(app: AppHandle) -> Answer<Option<PreviewCard>> {
     away(app, |app, _| sound(app).ok().map(|sound| preview_card(app, &sound))).await
-}
-
-/// Into the DJ's headphones. Waits for the song, as [`crate::stage::load_song`].
-#[tauri::command]
-pub async fn load_preview(app: AppHandle, song_id: String) -> Answer<LoadAnswer> {
-    away(app, move |app, desktop| {
-        let sound = sound(app)?;
-        let song = desktop.song(&song_id).ok_or("this song is no longer in the library")?;
-        let loaded =
-            sound.playback.preview().load(&song, || resolve(&song, &desktop.library, &desktop.usdb).map_err(Problem::from));
-        Ok(match loaded {
-            Ok(()) => {
-                if desktop.failures.loaded(&song) {
-                    send(app, FailuresChanged);
-                }
-                LoadAnswer::Loaded
-            }
-            Err(LoadError::Cancelled) => LoadAnswer::Cancelled,
-            Err(LoadError::Failed(problem)) => {
-                mark(app, desktop, &song, &problem);
-                tell_failure(app, &text::get("preview.cannot_preview", "Song cannot be previewed"), &problem);
-                LoadAnswer::Failed(problem.reasons.join("\n"))
-            }
-        })
-    })
-    .await?
 }
 
 async fn in_preview(app: AppHandle, call: impl FnOnce(&Preview) + Send + 'static) -> Answer<()> {

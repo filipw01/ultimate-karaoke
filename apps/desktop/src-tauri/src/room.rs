@@ -74,10 +74,16 @@ pub async fn room_settings(app: AppHandle, request_json: String) -> Answer<Strin
         };
         let desk=&s.show.desk;
         match request {
-            Request::Change{page:Page::Microphones,id,value:Value::On(manual)} if id=="manual"=>{
+            Request::Change {page,id,value:Value::On(on)}
+                if matches!((page,id.as_str()), (Page::Microphones,"manual"|"ask") | (Page::Sound,"hold")) => {
                 let mut defaults=lock(&desktop.party).defaults.clone();
-                defaults.manual_start=manual;
-                save(app,desktop,defaults)?;
+                match id.as_str() {
+                    "manual" => defaults.manual_start = on,
+                    "ask" => defaults.ask_new_mic = on,
+                    _ => defaults.hold_picture = on,
+                }
+                save(app, desktop, defaults)?;
+                if id == "hold" { s.show.stage.hold_picture(on); }
             }
             Request::Change{page:Page::Microphones,id,value:Value::Step(v)} if id=="heard" || id=="copy"=>{
                 let slot=i32::try_from(v).map_err(|e|e.to_string())?;

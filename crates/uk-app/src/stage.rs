@@ -31,6 +31,8 @@ use crate::{Answer, Listener, Notice, lock};
 pub struct GameDefaults {
     pub difficulty: Difficulty,
     pub manual_start: bool,
+    pub ask_new_mic: bool,
+    pub hold_picture: bool,
     pub voices: f64,
     pub music: f64,
     pub vocals: f64,
@@ -38,7 +40,16 @@ pub struct GameDefaults {
 }
 impl Default for GameDefaults {
     fn default() -> Self {
-        Self { difficulty: Difficulty::default(), manual_start: false, voices: 1., music: 1., vocals: 1., between: 0.5 }
+        Self {
+            difficulty: Difficulty::default(),
+            manual_start: false,
+            ask_new_mic: false,
+            hold_picture: true,
+            voices: 1.,
+            music: 1.,
+            vocals: 1.,
+            between: 0.5,
+        }
     }
 }
 
@@ -133,6 +144,7 @@ struct State {
     revision: u32,
     told: Option<StageView>,
     hidden: Hidden,
+    hold_picture: bool,
     keep: bool,
     loaded_once: bool,
 }
@@ -167,6 +179,7 @@ impl Stage {
         let state = State {
             screens: GameScreens::new(settings),
             hidden: Hidden::default(),
+            hold_picture: true,
             keep: false,
             loaded_once: false,
             send,
@@ -479,6 +492,11 @@ impl Stage {
         lock(&self.inner.state).hidden
     }
 
+    /// Delay the TV lyrics and lanes by the speaker latency, without moving the audio clock.
+    pub fn hold_picture(&self, on: bool) {
+        lock(&self.inner.state).hold_picture = on;
+    }
+
     pub fn keep(&self) -> bool {
         lock(&self.inner.state).keep
     }
@@ -637,7 +655,7 @@ impl Inner {
             at_core_sec: (self.now_sec)(),
             clock_sec: player.map_or(0.0, |p| p.position_sec()),
             running: player.is_some_and(|p| p.is_running()),
-            output_latency_ms: self.mics.output_latency_ms(),
+            output_latency_ms: if state.hold_picture { self.mics.output_latency_ms() } else { 0. },
         }
     }
 

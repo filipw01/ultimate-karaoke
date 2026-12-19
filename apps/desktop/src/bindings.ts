@@ -144,10 +144,6 @@ export const commands = {
 	setOutputLatency: (ms: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_output_latency", { ms }, options),
 	startSyncTest: (options?: InvokeOptions) => __TAURI_INVOKE<null>("start_sync_test", undefined, options),
 	stopSyncTest: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_sync_test", undefined, options),
-	setDjMic: (mic: Mic | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_dj_mic", { mic }, options),
-	turnDjMicKnob: (knob: DjMicKnob, to: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("turn_dj_mic_knob", { knob, to }, options),
-	/** `by_test`: the panel switched it on, and it goes off when the panel closes. */
-	toggleDjMic: (byTest: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_dj_mic", { byTest }, options),
 	/** 20 messages a second while something is heard, until [`stop_levels`]. The page asks while it shows a meter. */
 	listenToLevels: (channel: Channel<Levels_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<void>("listen_to_levels", { channel }, options),
 	stopLevels: (options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_levels", undefined, options),
@@ -416,7 +412,6 @@ export type AudioOutputView = AudioOutputView_Serialize | AudioOutputView_Deseri
 export type AudioOutputView_Deserialize = {
 	options: OutputOption[],
 	game: ChosenOutput_Deserialize,
-	preview: ChosenOutput_Deserialize,
 	/**  "JBL Charge 5", or "System default · Speakers". */
 	gameName: string,
 	latencyMs: number,
@@ -428,7 +423,6 @@ export type AudioOutputView_Deserialize = {
 export type AudioOutputView_Serialize = {
 	options: OutputOption[],
 	game: ChosenOutput_Serialize,
-	preview: ChosenOutput_Serialize,
 	/**  "JBL Charge 5", or "System default · Speakers". */
 	gameName: string,
 	latencyMs: number,
@@ -449,7 +443,6 @@ export type AudioView_Deserialize = {
 	revision: number,
 	input: AudioInputView_Deserialize,
 	output: AudioOutputView_Deserialize,
-	djMic: DjMicView_Deserialize,
 };
 
 export type AudioView_Serialize = {
@@ -457,7 +450,6 @@ export type AudioView_Serialize = {
 	revision: number,
 	input: AudioInputView_Serialize,
 	output: AudioOutputView_Serialize,
-	djMic: DjMicView_Serialize,
 };
 
 export type Backup = {
@@ -548,40 +540,6 @@ export type CreatorFilter =
 { Songs: string[] };
 
 export type Difficulty = "Easy" | "Medium" | "Hard";
-
-export type DjMicKnob = "InputGainDb" | "GateDb" | 
-/**  0 to 1. */
-"Volume";
-
-export type DjMicView = DjMicView_Serialize | DjMicView_Deserialize;
-
-export type DjMicView_Deserialize = {
-	mic?: Mic | null,
-	micOptions: MicOption_Deserialize[],
-	inputGainDb: number,
-	gateDb: number,
-	/**  As a player's `mix_gain`. */
-	volume: number,
-	on: boolean,
-	/**  Opening it, which can take seconds. */
-	connecting: boolean,
-	/**  A microphone is chosen and no song runs. */
-	canTurnOn: boolean,
-};
-
-export type DjMicView_Serialize = {
-	mic: Mic | null,
-	micOptions: MicOption_Serialize[],
-	inputGainDb: number,
-	gateDb: number,
-	/**  As a player's `mix_gain`. */
-	volume: number,
-	on: boolean,
-	/**  Opening it, which can take seconds. */
-	connecting: boolean,
-	/**  A microphone is chosen and no song runs. */
-	canTurnOn: boolean,
-};
 
 export type Duet = Duet_Serialize | Duet_Deserialize;
 
@@ -862,16 +820,14 @@ export type Levels = Levels_Serialize | Levels_Deserialize;
 /**  What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes. */
 export type Levels_Deserialize = {
 	song: number,
-	preview: number,
-	/**  The open microphones; 0 is the DJ's. */
+	/**  The open microphones. */
 	mics: Meter_Deserialize[],
 };
 
 /**  What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes. */
 export type Levels_Serialize = {
 	song: number,
-	preview: number,
-	/**  The open microphones; 0 is the DJ's. */
+	/**  The open microphones. */
 	mics: Meter_Serialize[],
 };
 
@@ -945,7 +901,6 @@ export type Meter = Meter_Serialize | Meter_Deserialize;
 
 /**  An open microphone now. */
 export type Meter_Deserialize = {
-	/**  0: the DJ's. */
 	playerId: number,
 	/**  After the gain, before the gate: 0–1 (RMS). */
 	level: number,
@@ -960,7 +915,6 @@ export type Meter_Deserialize = {
 
 /**  An open microphone now. */
 export type Meter_Serialize = {
-	/**  0: the DJ's. */
 	playerId: number,
 	/**  After the gain, before the gate: 0–1 (RMS). */
 	level: number,
@@ -1147,7 +1101,7 @@ export type Opened = {
 	durationMs: number,
 };
 
-export type OutputChannel = "Game" | "Preview";
+export type OutputChannel = "Game";
 
 /**  An output to choose: a device, or a pair of channels of one with several. */
 export type OutputOption = {
@@ -1282,6 +1236,7 @@ export type Player = {
 	difficulty: Difficulty,
 	id: number,
 	color: string,
+	mark: string,
 	active: boolean,
 };
 
