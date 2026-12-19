@@ -101,7 +101,7 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   const { info, score } = song.lanes[index]!;
   const box = layout.boxes[index]!;
   const { unit, labelSize, badgeSize } = layout;
-  ctx.fillStyle = shades.laneBox;
+  ctx.fillStyle = screen.stage.hasVideo ? shades.videoLane : shades.laneBox;
   ctx.beginPath();
   ctx.roundRect(box.x, box.y, box.width, box.height, layout.boxRadius);
   ctx.fill();
@@ -188,7 +188,7 @@ function drawBar(view: View, note: Note, sung: SungNote, bar: Rect): void {
     if (!plain) drawGlow(painter, which, bar.x, bar.y, bar.width);
   };
   /** The border flares up and settles. */
-  const flare = ({ borders, glows }: Painter['flares']['normal'], sinceSec: number) => {
+  const flare = ({ borders, glows }: Painter['flares']['golden'], sinceSec: number) => {
     const step = flareStep(flareShare(sinceSec));
     glow(glows[step]!);
     outline(borders[step]!, 2);

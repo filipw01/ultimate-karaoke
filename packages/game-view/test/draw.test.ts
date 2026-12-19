@@ -37,6 +37,11 @@ describe('bars', () => {
     receive(s, tickAt(1.9, { running: false }));
     return frame(s, nowSec);
   };
+  test('video has a stronger backing for white targets', () => {
+    const s = playing(phrase(note(0, 20)), tickAt(0.1));
+    receive(s, stageOf('Playing', { hasVideo: true }));
+    assert.equal(frame(s, 1).in('rgba(0, 0, 0, 0.55)').length, 1);
+  });
   test('unsung pills have no outline or glow, regardless of legacy style', () => {
     for (const noteBarStyle of ['Black', 'White'] as const) {
       const ctx = bars('Normal', false, { noteBarStyle, reduceEffects: false });

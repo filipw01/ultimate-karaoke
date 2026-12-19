@@ -50,12 +50,12 @@ export interface PlayerPaint {
 
 /** See-through versions of the theme's colours. */
 const shadesOf = (theme: GameTheme) => ({
-  goldenBar: withAlpha(theme.golden, 0.2), goldenBorder: withAlpha(theme.golden, 0.85), goldenSung: withAlpha(theme.goldenSung, 0.85),
+  goldenBar: withAlpha(theme.golden, 0.2), goldenBorder: withAlpha(theme.golden, 0.85),
   rapBar: withAlpha(theme.rap, 0.12), rapBorder: withAlpha(theme.rap, 0.85),
   freestyleBar: withAlpha(theme.freestyle, 0.12), freestyleBorder: withAlpha(theme.freestyle, 0.85),
   perfectGlow: withAlpha(theme.goldenSung, 0.3), greatGlow: withAlpha(theme.text, 0.2),
   nextLine: withAlpha(theme.text, 0.6), timeTrack: withAlpha(theme.text, 0.13), timePlayed: withAlpha(theme.text, 0.69),
-  timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)',
+  timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)', videoLane: 'rgba(0, 0, 0, 0.55)',
 });
 
 /** A picture that is loaded. */
@@ -69,7 +69,7 @@ export interface Painter {
   readonly createCanvas: () => HTMLCanvasElement;
   readonly shades: ReturnType<typeof shadesOf>;
   readonly players: Readonly<Record<PlayerColor, PlayerPaint>>;
-  readonly flares: { readonly normal: FlarePaint; readonly golden: FlarePaint; readonly rap: FlarePaint };
+  readonly flares: { readonly golden: FlarePaint; readonly rap: FlarePaint };
   readonly goldenGlow: Glow;
   readonly stars: { readonly white: Star; readonly golden: Star; readonly tip: Star };
   /** The size of the bars the glows were made for. */
@@ -113,7 +113,7 @@ export function createPainter(
     ctx, theme, createCanvas, glows, shades: shadesOf(theme),
     players: Object.fromEntries(PLAYER_COLORS.map(color => [color, paintOf(players[color])])) as Record<PlayerColor, PlayerPaint>,
     flares: {
-      normal: flareOf(FLARES.normal, '#ffffff'), golden: flareOf(FLARES.golden, theme.goldenSung), rap: flareOf(FLARES.rap, theme.rap),
+      golden: flareOf(FLARES.golden, theme.goldenSung), rap: flareOf(FLARES.rap, theme.rap),
     },
     goldenGlow: glowOf(theme.golden, 0.45, 8),
     stars: {
