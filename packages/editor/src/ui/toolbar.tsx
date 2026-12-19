@@ -16,7 +16,7 @@ import type { IconName } from './icon.tsx';
 import { Timing } from './timing.tsx';
 import { VoiceTools } from './voices.tsx';
 
-/** Two rows: the song with what is done to it as a whole, and the sound with the tools. */
+/** The song header and one row per tool group. */
 export function Toolbar() {
   return (
     <div class="uke-toolbar">
@@ -31,7 +31,7 @@ const SAVING: Readonly<Record<SessionState['saving'], readonly [TextKey, IconNam
 };
 
 function SongRow() {
-  const { session, state, t, leave, neighbours, processAgain } = useEditor();
+  const { session, state, t, leave, neighbours } = useEditor();
   const song = createMemo(() => state().editor.song);
   const history = createMemo(() => state().editor.history);
   const selected = createMemo(() => {
@@ -54,12 +54,6 @@ function SongRow() {
         <Icon name={SAVING[state().saving][1]} class="sm" />{t(SAVING[state().saving][0])}
       </span>
       <Status />
-      <Tool
-        name={t('editor.tags')} icon="tags" onClick={() => session.openWindow('tags')}
-        label={song().tags.length ? <span class="ellipsis uke-tags">{song().tags.join(', ')}</span> : undefined}
-      />
-      <Show when={processAgain}>{run => <Tool name={t('editor.process_again')} icon="again" onClick={() => run()()} />}</Show>
-      <Show when={isToolShown('duet', state().hidden, state())}><Singers /></Show>
       <span class="uke-gap" />
       <Show when={selected()}>
         <span class="uke-chip small">
@@ -69,16 +63,9 @@ function SongRow() {
         </span>
       </Show>
       <Problems />
-      <Slider name={t('editor.zoom')} icon="zoom" {...ZOOM_SLIDER} value={state().zoom} onInput={value => session.zoomTo(value)} />
-      <Slider
-        name={t('editor.waveform')} icon="waveform" min={WAVEFORM.min - WAVEFORM.step} max={WAVEFORM.max} step={WAVEFORM.step}
-        value={state().waveform || WAVEFORM.min - WAVEFORM.step} onInput={value => session.setWaveform(value < WAVEFORM.min ? 0 : value)}
-      />
-      <Tool name={t('editor.undo')} icon="undo" keys="Mod+Z" disabled={!history().undo.length} onClick={() => session.run({ do: 'undo' })} />
-      <Tool name={t('editor.redo')} icon="redo" keys="Mod+Shift+Z" disabled={!history().redo.length} onClick={() => session.run({ do: 'redo' })} />
-      <Tool name={t('editor.find')} icon="search" keys="Mod+F" onClick={() => session.openFind()} />
-      <Tool name={t('editor.help')} icon="keyboard" onClick={() => session.openWindow('help')} />
-      <Tool name={t('editor.layout')} icon="tune" onClick={() => session.openWindow('layout')} />
+      <Tool name={t('editor.save')} label={t('editor.save')} onClick={() => session.run({ do: 'save' })} />
+      <Tool name={t('editor.undo')} label={<span class="uke-caption">{t('editor.undo')}</span>} icon="undo" keys="Mod+Z" disabled={!history().undo.length} onClick={() => session.run({ do: 'undo' })} />
+      <Tool name={t('editor.redo')} label={<span class="uke-caption">{t('editor.redo')}</span>} icon="redo" keys="Mod+Shift+Z" disabled={!history().redo.length} onClick={() => session.run({ do: 'redo' })} />
     </div>
   );
 }
@@ -148,10 +135,50 @@ function Problems() {
 }
 
 function ToolRow() {
-  const { session, state, t } = useEditor();
+  const { session, state, t, processAgain } = useEditor();
+  const song = createMemo(() => state().editor.song);
   const shown = (id: EditorToolId) => isToolShown(id, state().hidden, state());
   return (
+    <>
+    <div class="uke-row uke-tools uke-voice">
+      <b>{t('editor.tools_pitch')}</b>
+      <VoiceTools />
+    </div>
     <div class="uke-row uke-tools">
+      <b>{t('editor.tools_timing')}</b>
+      <Timing />
+      <div class="uke-group">
+        <Tones />
+        <Show when={shown('metronome')}>
+          <Tool name={t('editor.metronome')} label={<span class="uke-caption">{t('editor.metronome')}</span>} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
+          <Tool name={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
+        </Show>
+      </div>
+    </div>
+    <div class="uke-row uke-tools uke-files">
+      <b>{t('editor.tools_files')}</b>
+      <Tool name={t('editor.find')} label={<span class="uke-caption">{t('editor.find')}</span>} icon="search" keys="Mod+F" onClick={() => session.openFind()} />
+      <Tool
+        name={t('editor.tags')} icon="tags" onClick={() => session.openWindow('tags')}
+        label={song().tags.length ? <span class="ellipsis uke-tags">{song().tags.join(', ')}</span> : undefined}
+      />
+      <Show when={processAgain}>{run => <Tool name={t('editor.process_again')} icon="again" onClick={() => run()()} />}</Show>
+      <Show when={isToolShown('duet', state().hidden, state())}><Singers /></Show>
+      <div class="uke-group">
+        <Show when={shown('txt')}><Tool name={t('editor.text')} label={<span class="uke-caption">{t('editor.text')}</span>} icon="text" onClick={() => session.openWindow('text')} /></Show>
+        <Show when={shown('fix')}><Tool name={t('editor.fix_spaces')} label={<span class="uke-caption">{t('editor.fix_spaces')}</span>} icon="spaces" onClick={() => session.openWindow('fixSpaces')} /></Show>
+        <Show when={shown('notes')}>
+          <Tool
+            name={t('editor.notes')} label={<span class="uke-caption">{t('editor.notes')}</span>} icon="notes" class={state().editor.sessionNotes.trim() ? 'uke-has' : ''}
+            onClick={() => session.openWindow('notes')}
+          />
+        </Show>
+        <Show when={shown('backup')}><Tool name={t('editor.backups')} label={<span class="uke-caption">{t('editor.backups')}</span>} icon="backup" onClick={() => session.openWindow('backups')} /></Show>
+        <Tool name={t('editor.files')} label={<span class="uke-caption">{t('editor.files')}</span>} icon="files" onClick={() => session.openWindow('files')} />
+      </div>
+    </div>
+    <div class="uke-row uke-tools uke-playback">
+      <b>{t('editor.tools_playback')}</b>
       <div class="uke-group">
         <Show when={shown('jump0')}><Tool name={t('editor.jump_start')} icon="start" onClick={() => session.seek(0)} /></Show>
         <Show when={shown('jumpGap')}>
@@ -182,28 +209,15 @@ function ToolRow() {
         </div>
       </Show>
       <Sound />
-      <Timing />
-      <div class="uke-group">
-        <Tones />
-        <Show when={shown('metronome')}>
-          <Tool name={t('editor.metronome')} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
-          <Tool name={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
-        </Show>
-      </div>
-      <VoiceTools />
-      <div class="uke-group">
-        <Show when={shown('txt')}><Tool name={t('editor.text')} icon="text" onClick={() => session.openWindow('text')} /></Show>
-        <Show when={shown('fix')}><Tool name={t('editor.fix_spaces')} icon="spaces" onClick={() => session.openWindow('fixSpaces')} /></Show>
-        <Show when={shown('notes')}>
-          <Tool
-            name={t('editor.notes')} icon="notes" class={state().editor.sessionNotes.trim() ? 'uke-has' : ''}
-            onClick={() => session.openWindow('notes')}
-          />
-        </Show>
-        <Show when={shown('backup')}><Tool name={t('editor.backups')} icon="backup" onClick={() => session.openWindow('backups')} /></Show>
-        <Tool name={t('editor.files')} icon="files" onClick={() => session.openWindow('files')} />
-      </div>
+      <Slider name={t('editor.zoom')} icon="zoom" {...ZOOM_SLIDER} value={state().zoom} onInput={value => session.zoomTo(value)} />
+      <Slider
+        name={t('editor.waveform')} icon="waveform" min={WAVEFORM.min - WAVEFORM.step} max={WAVEFORM.max} step={WAVEFORM.step}
+        value={state().waveform || WAVEFORM.min - WAVEFORM.step} onInput={value => session.setWaveform(value < WAVEFORM.min ? 0 : value)}
+      />
+      <Tool name={t('editor.help')} label={<span class="uke-caption">{t('editor.help')}</span>} icon="keyboard" onClick={() => session.openWindow('help')} />
+      <Tool name={t('editor.layout')} label={<span class="uke-caption">{t('editor.layout')}</span>} icon="tune" onClick={() => session.openWindow('layout')} />
     </div>
+    </>
   );
 }
 

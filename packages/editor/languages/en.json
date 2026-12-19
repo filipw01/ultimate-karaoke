@@ -1,4 +1,9 @@
 {
+  "editor.yes": "Yes",
+  "editor.no": "No",
+  "editor.note_pitch": "Pitch",
+  "editor.beat_length": "Beat, length",
+  "editor.confidence": "Confidence",
   "editor.loading": "Opening the song…",
   "editor.load_failed": "The song can't be opened: {0}",
   "editor.try_again": "Try again",

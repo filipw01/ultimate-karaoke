@@ -83,6 +83,8 @@ const videoPreview: FakeVideoPreview['start'] = (...args) => {
 
 function Demo() {
   const wanted = new URLSearchParams(location.search);
+  document.documentElement.dataset['theme'] = wanted.get('theme') === 'light' ? 'light' : 'dark';
+  document.documentElement.classList.toggle('desk', wanted.has('desk'));
   const [song, setSong] = createSignal(wanted.get('song') ?? 'note-types');
   const [language, setLanguage] = createSignal(wanted.get('language') ?? 'en');
   const [open, setOpen] = createSignal(true);

@@ -19,7 +19,7 @@ export function Timing() {
   return (
     <div class="uke-group">
       <Bpm />
-      <Show when={shown('tap')}><Tool name={t('editor.tap')} icon="tap" onClick={() => session.openTapper()} /></Show>
+      <Show when={shown('tap')}><Tool name={t('editor.tap')} label={<span class="uke-caption">{t('editor.tap')}</span>} icon="tap" onClick={() => session.openTapper()} /></Show>
       <Place mode="gap" label="GAP" hint={'editor.gap_set'} keys="Mod+G" value={`${chart().gapMs} ms`} />
       <Show when={shown('start')}>
         <Place

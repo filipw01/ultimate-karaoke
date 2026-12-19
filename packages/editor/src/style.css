@@ -903,3 +903,115 @@ html:not([data-sees-no-video]) .uke-video.open {
   box-shadow: none;
   translate: none;
 }
+
+/* Workshop. The roll and whole-song bar retain their own canvas coordinates. */
+.uk-editor {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 18%;
+  grid-template-rows: auto 2em minmax(0,1fr);
+  box-sizing: border-box;
+  min-width: 0;
+  gap: .55em;
+  padding: 1em 1.3em;
+  color: light-dark(#211d35,#fff);
+  background: radial-gradient(60% 90% at 100% 0,light-dark(#ddd4ff,#24194a),transparent 70%),
+    radial-gradient(50% 70% at 0 100%,light-dark(#c6eaff,#10314a),transparent 70%),light-dark(#f4f3fc,#0d0b1a);
+  font: 400 clamp(12px,.92vw,19px)/1.3 system-ui,sans-serif;
+  --surface-container-low: light-dark(#fff,#19162e);
+  --surface-container: light-dark(#ebe9fa,#26213d);
+  --surface-container-high: light-dark(#211b4612,#ffffff12);
+  --outline-variant: light-dark(#241b4924,#ffffff20);
+  --selected: light-dark(#cfd8ff,#57458b);
+  --primary: light-dark(#334fc1,#93caff);
+  --uke-card: light-dark(#fff9,#ffffff0d);
+  --uke-key: light-dark(#2219400e,#ffffff12);
+  --uke-ink: light-dark(white,#16122c);
+  --uke-solid: light-dark(#241b49,white);
+}
+.uke-waiting { grid-area: 1 / 1 / -1 / -1; }
+.uke-top { grid-area: 1 / 1 / 2 / -1; min-width: 0; }
+.uke-bar { grid-area: 2 / 1 / 3 / -1; height: auto; border: 0; border-radius: .5em; overflow: hidden; }
+.uke-roll { grid-area: 3 / 1; border-radius: .75em; }
+.uke-toolbar {
+  background: none;
+  border: none;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: .28em;
+  --text-sm: .94em;
+  --text-xs: .85em;
+}
+.uke-toolbar .uke-row {
+  min-height: 0;
+  gap: .4em;
+  padding: .25em .48em;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.uke-toolbar .uke-tools { background: var(--uke-card); border: none; border-radius: .65em; }
+.uke-tools > b {
+  width: 10.6em;
+  flex: none;
+  font-size: .73em;
+  letter-spacing: .075em;
+  opacity: .64;
+  text-transform: uppercase;
+}
+.uke-tools .uke-group { gap: .34em; }
+.uke-tools .uke-group:empty, .uke-voice:not(:has(button)) { display: none; }
+.uke-toolbar .uke-tool, .uke-inspector button {
+  background: var(--uke-key);
+  color: inherit;
+  font-weight: 650;
+  border-radius: .48em;
+  min-width: 2em;
+  height: 2em;
+  padding: .2em .5em;
+}
+.uke-toolbar .uke-tool:hover, .uke-inspector button:hover { background: var(--hover); }
+.uke-toolbar .uke-tool[aria-pressed=true], .uke-toolbar .uke-play,
+.uk-editor .uke-toolbar .segments button[aria-pressed=true] {
+  background: var(--uke-solid);
+  color: var(--uke-ink);
+}
+.uke-toolbar .uke-tool .icon, .uke-toolbar .uke-slider .icon { width: 1.12em; height: 1.12em; }
+.uke-toolbar .uke-song { min-width: 4em; font-weight: 800; font-size: 1.22em; }
+.uke-toolbar .uke-chip { padding-left: .5em; gap: .25em; }
+.uke-toolbar .uke-draft { background: #ffd23f; color: #382600; padding: .25em .55em; border-radius: .4em; }
+.uke-toolbar .uke-chip .uke-tool:has(.icon) { background: transparent; }
+.uke-toolbar .uke-look .uke-tool:first-child { color: var(--uke-doubt); }
+.uke-toolbar .uke-look.wrong .uke-tool:first-child { color: var(--error); }
+.uke-toolbar .uke-chip .uke-tool:hover { background: var(--hover); }
+.uke-toolbar .uke-slider input { width: 5.2em; }
+.uke-toolbar .uke-time { min-width: 0; white-space: nowrap; padding: 0 .25em; }
+.uk-editor .uke-toolbar .segments { padding: .12em; display: inline-flex; flex: none; background: light-dark(#211a4312,#07061766); }
+.uk-editor .uke-toolbar .segments button { padding: .2em .55em; height: 1.95em; }
+.uk-editor .uke-toolbar .uke-number, .uk-editor .uke-toolbar .uke-choice { height: 2em; }
+.uke-toolbar .uke-play { width: 2.8em; }
+.uke-inspector {
+  grid-area: 3 / 2;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .55em;
+  font-size: .92em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.uke-inspector section { background: var(--uke-card); padding: .7em; border-radius: .65em; }
+.uke-inspector h3 { margin: 0 0 .55em; font-size: .82em; text-transform: uppercase; opacity: .7; letter-spacing: .075em; }
+.uke-inspector dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .24em; margin: 0; }
+.uke-inspector dt { opacity: .68; }
+.uke-inspector dd { margin: 0; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.uke-inspector button { font-size: .94em; height: auto; padding: .45em .65em; margin-top: .35em; }
+.uke-issues { flex: 1; min-height: 9em; display: flex; flex-direction: column; }
+.uke-issues > div { flex: 1; overflow: auto; }
+.uke-issues p { padding: .32em; margin: 0; }
+.uke-issues time { opacity: .6; margin-right: .55em; font-variant-numeric: tabular-nums; }
+.uke-issues .current { border-radius: .45em; background: #ffd23f22; box-shadow: inset 0 0 0 1px var(--uke-doubt); }
+.uk-editor .uke-menu { max-height: calc(100% - 16px); overflow-y: auto; }
+@media (max-width: 1499px) {
+  .uke-toolbar .uke-playback .uke-caption, .uke-toolbar .uke-files:has(.segments) .uke-caption,
+  .uke-toolbar .uke-voice:has(.uke-choice) .uke-caption { display: none; }
+}

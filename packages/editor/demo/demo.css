@@ -24,3 +24,6 @@
   display: grid;
   place-content: center;
 }
+
+.desk .demo { display: none; }
+.desk #app { grid-template-rows: minmax(0,1fr); }

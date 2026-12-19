@@ -1,4 +1,9 @@
 {
+  "editor.yes": "Tak",
+  "editor.no": "Nie",
+  "editor.note_pitch": "Wysokość",
+  "editor.beat_length": "Pozycja, długość",
+  "editor.confidence": "Pewność",
   "editor.loading": "Otwieranie piosenki…",
   "editor.load_failed": "Nie można otworzyć piosenki: {0}",
   "editor.try_again": "Spróbuj ponownie",

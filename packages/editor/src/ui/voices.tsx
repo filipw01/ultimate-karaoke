@@ -23,7 +23,7 @@ export function VoiceTools() {
     <div class="uke-group">
       <Show when={isToolShown('mic', state().hidden, state())}>
         <Tool
-          name={t('editor.mic')} icon="mic" keys="M" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
+          name={t('editor.mic')} label={<span class="uke-caption">{t('editor.mic')}</span>} icon="mic" keys="M" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
           onClick={() => void tool.toggleSinging()}
         />
         <Show when={state().singing}>
@@ -48,7 +48,7 @@ export function VoiceTools() {
       </Show>
       <Show when={isToolShown('vocal', state().hidden, state())}>
         <Tool
-          name={t('editor.vocal_trace')} icon="vocal" keys="V" on={state().tracing} class={state().traceLoading ? 'uke-busy' : ''}
+          name={t('editor.vocal_trace')} label={<span class="uke-caption">{t('editor.vocal_trace')}</span>} icon="vocal" keys="V" on={state().tracing} class={state().traceLoading ? 'uke-busy' : ''}
           onClick={() => tool.toggleTrace()}
         />
         <Show when={state().tracing || state().traceShown}>
@@ -60,7 +60,7 @@ export function VoiceTools() {
       </Show>
       <Show when={isToolShown('pitch', state().hidden, state())}>
         <Tool
-          name={t('editor.pitch_line')} icon="pitch" on={state().pitchLine} class={state().lineLoading ? 'uke-busy' : ''}
+          name={t('editor.pitch_line')} label={<span class="uke-caption">{t('editor.pitch_line')}</span>} icon="pitch" on={state().pitchLine} class={state().lineLoading ? 'uke-busy' : ''}
           onClick={() => tool.togglePitchLine()}
         />
       </Show>
