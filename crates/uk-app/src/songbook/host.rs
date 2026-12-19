@@ -127,12 +127,12 @@ pub trait PartyHost: Send + Sync + 'static {
         HashMap::new()
     }
 
-    /// Hidden notes and points as the game shows them.
+    /// Hidden notes and points as the game shows them, and the volume of the whole output.
     fn game_switches(&self) -> GameSwitches {
         GameSwitches::default()
     }
 
-    /// Restart, SkipSong, HideNotes and HidePoints; the others are the songbook's ("later", or as a [`DjCommand`]).
+    /// Restart, SkipSong, HideNotes, HidePoints and SetVolume (the app's whole output); the others are the songbook's ("later", or as a [`DjCommand`]).
     fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), DjRefused>> + Send {
         let _ = command;
         async { Err(DjRefused::later()) }
