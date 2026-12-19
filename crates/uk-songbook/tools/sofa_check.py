@@ -22,9 +22,16 @@ import time
 WIDTH, HEIGHT = 360, 740
 # Each language joins with its own names: they are all on one evening.
 RUNS = [
-    ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called"}),
-    ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię"}),
+    ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called",
+            "songs": "Songs", "voice2": "Voice 2"}),
+    ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię",
+            "songs": "Piosenki", "voice2": "Głos 2"}),
 ]
+
+
+def queue(page):
+    """The queue as the TV has it: song ids."""
+    return page.js("fetch('/api/state').then(r => r.json()).then(s => s.queue.map(q => q.id))")
 
 
 def browser():
@@ -124,7 +131,7 @@ def shown(selector):
 
 
 def text(selector):
-    return f"document.querySelector({json.dumps(selector)}).innerText"
+    return f"document.querySelector({json.dumps(selector)}).textContent"
 
 
 def type_into(page, selector, value):
@@ -151,6 +158,8 @@ def run(page, base, lang, words, pictures):
 
     type_into(page, "#joinName", "  " + words["me"] + " ")
     tap(page, "#joinSend")
+    page.until("the songs, the home screen", shown("#songsView"))
+    tap(page, "nav.tabs button[data-tab=homeView]")
     page.until("the singers", shown("#homeView") + f" && {text('#singers')}.includes({json.dumps(words['me_label'])})")
 
     tap(page, "button.add")
@@ -171,6 +180,37 @@ def run(page, base, lang, words, pictures):
     page.picture(os.path.join(pictures, f"3-taken-{lang}.png"))
     tap(page, "#sheet .row .btn:last-child")
 
+    # Songs: search, then "I'll sing this" for me, next.
+    tap(page, "nav.tabs button[data-tab=songsView]")
+    page.until("the songs", shown("#songsView") + f" && {text('nav.tabs')}.includes({json.dumps(words['songs'])})"
+               " && document.querySelectorAll('#songs .song').length === 4")
+    fits(page, "songs")
+    page.picture(os.path.join(pictures, f"4-songs-{lang}.png"))
+    type_into(page, "#search", "quen")
+    page.until("Queen found", "document.querySelectorAll('#songs .song').length === 1")
+    tap(page, "#songs .song")
+    page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
+    before = len(queue(page))
+    tap(page, "#singNext")
+    page.until("the song added", f"!{shown('#songSheet')}")
+    added = queue(page)
+    assert len(added) == before + 1 and added[-1] == "queen", added
+
+    # A duet: me in voice 1, the one without a phone in voice 2.
+    type_into(page, "#search", "pytaj")
+    page.until("the duet found", "document.querySelectorAll('#songs .song').length === 1")
+    tap(page, "#songs .song")
+    page.until("two voices", f"{text('#voices')}.includes({json.dumps(words['voice2'])})")
+    page.js("[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button')"
+            f".forEach(b => {{ if (b.textContent === {json.dumps(words['other'])}) b.click(); }})")
+    page.until(f"{words['other']} in voice 2",
+               "[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button.on').length === 1")
+    fits(page, "who sings")
+    page.picture(os.path.join(pictures, f"5-who-sings-{lang}.png"))
+    tap(page, "#singLater")
+    page.until("the duet added", f"!{shown('#songSheet')}")
+    assert queue(page)[-1] == "duet"
+
 
 def main():
     base, pictures = sys.argv[1].rstrip("/"), sys.argv[2]
@@ -179,13 +219,13 @@ def main():
         print("no headless browser here: set SOFA_BROWSER", file=sys.stderr)
         return 2
     os.makedirs(pictures, exist_ok=True)
-    with tempfile.TemporaryDirectory() as profile:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         page = Browser(program, profile)
         try:
             page.open_page()
             for lang, words in RUNS:
                 run(page, base, lang, words, pictures)
-                print(f"{lang}: joined, added somebody without a phone, a taken name refused")
+                print(f"{lang}: joined, added somebody without a phone, a taken name refused, added a song and a duet")
         finally:
             page.close()
     return 0

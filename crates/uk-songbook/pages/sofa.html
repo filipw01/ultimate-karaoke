@@ -40,8 +40,26 @@
   .sheet > div { background:#1b1830; width:100%; max-width:520px; margin:0 auto; border-radius:22px 22px 0 0; padding:20px 18px calc(env(safe-area-inset-bottom) + 18px); }
   .sheet h2 { margin:0 0 2px; font-size:20px; }
   .row { display:flex; gap:10px; } .row .btn { flex:1; }
-  .toast { position:fixed; left:18px; right:18px; bottom:calc(env(safe-area-inset-bottom) + 20px); background:#2a2645; border-radius:14px; padding:14px; text-align:center;
-           font-weight:600; opacity:0; transform:translateY(10px); transition:.2s; pointer-events:none; z-index:30; }
+  /* Tabs at the bottom, as in the drawings. */
+  nav.tabs { position:sticky; bottom:0; display:flex; background:var(--bg); border-top:1px solid var(--line); padding:6px 6px calc(env(safe-area-inset-bottom) + 6px); }
+  nav.tabs button { flex:1; border:none; background:none; padding:10px 0; font-weight:700; font-size:13px; opacity:.45; }
+  nav.tabs button.on { opacity:1; }
+  .search { width:100%; border:none; border-radius:14px; background:var(--soft); color:var(--text); padding:13px 14px; font-size:16px; outline:none; margin:6px 0 8px; font-family:inherit; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .chips button { border:none; padding:8px 13px; border-radius:99px; background:var(--soft); font-size:14px; font-weight:600; }
+  .chips button.on { background:#fff; color:var(--bg); }
+  .song { display:flex; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); width:100%; background:none; border-left:0; border-right:0; border-top:0; text-align:left; }
+  .song .meta { flex:1; min-width:0; }
+  .song .t { font-weight:700; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .song .a { color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plus { width:32px; height:32px; border-radius:50%; background:var(--soft2); display:grid; place-items:center; font-size:19px; flex:none; }
+  .tag { font-size:11px; font-weight:700; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:1px 7px; margin-left:6px; vertical-align:2px; }
+  .sheet .st { font-size:21px; font-weight:800; line-height:1.15; margin:0; }
+  .sheet .sa { color:var(--muted); margin:2px 0 6px; }
+  .inline { display:flex; gap:8px; align-items:center; } .inline input { margin:6px 0; } .inline .btn { width:auto; margin:0; padding:13px 16px; }
+  /* At the top: the sheets and the tabs are at the bottom. */
+  .toast { position:fixed; left:18px; right:18px; top:calc(env(safe-area-inset-top) + 12px); background:#2a2645; border-radius:14px; padding:14px; text-align:center;
+           font-weight:600; opacity:0; transform:translateY(-10px); transition:.2s; pointer-events:none; z-index:30; box-shadow:0 8px 28px #0008; }
   .toast.show { opacity:1; transform:none; }
 </style>
 </head>
@@ -72,6 +90,18 @@
     <div class="m" style="margin-top:12px" data-t="sofa.join_hint">A name is all it takes. Nobody needs an account, and singing works without a phone too.</div>
   </section>
 
+  <!-- Songs: the library, searched on the phone. -->
+  <section id="songsView" hidden>
+    <input class="search" id="search" type="search" autocomplete="off" oninput="showSongs(true)">
+    <div class="chips" id="filters">
+      <button class="on" data-filter="" onclick="pickFilter(this)" data-t="sofa.all">All</button>
+      <button data-filter="duets" onclick="pickFilter(this)" data-t="sofa.duets">Duets</button>
+    </div>
+    <div id="songs"></div>
+    <div class="empty" id="noSongs" data-t="sofa.no_songs" hidden>No song is called like that.</div>
+    <button class="btn g" id="moreSongs" onclick="shownSongs += 100; showSongs(false)" data-t="sofa.more" hidden>More</button>
+  </section>
+
   <!-- Tonight's singers. -->
   <section id="homeView" hidden>
     <h1 data-t="sofa.tonight">Tonight</h1>
@@ -82,6 +112,27 @@
     <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
   </section>
 </main>
+
+<nav class="tabs" id="tabs" hidden>
+  <button data-tab="songsView" onclick="openTab('songsView')" data-t="sofa.tab_songs">Songs</button>
+  <button data-tab="homeView" onclick="openTab('homeView')" data-t="sofa.tab_tonight">Tonight</button>
+</nav>
+
+<!-- "I'll sing this": who sings, and where in the queue. -->
+<div class="sheet" id="songSheet" hidden onclick="if (event.target === this) closeSong()">
+  <div>
+    <p class="st" id="songTitle"></p>
+    <p class="sa" id="songArtist"></p>
+    <div id="voices"></div>
+    <div class="inline" id="someoneRow" hidden>
+      <input type="text" id="someoneName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') addSomeone()">
+      <button class="btn" onclick="addSomeone()" data-t="sofa.add">Add</button>
+    </div>
+    <div class="err" id="songError"></div>
+    <button class="btn" id="singNext" onclick="addSong(true)" data-t="sofa.sing_next">Sing it next</button>
+    <button class="btn g" id="singLater" onclick="addSong(false)" data-t="sofa.sing_later">Add to the end of the queue</button>
+  </div>
+</div>
 
 <div class="sheet" id="sheet" hidden onclick="if (event.target === this) closeSheet()">
   <div>
@@ -97,6 +148,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="/songbook-search.js"></script>
 <script>
   'use strict';
   // The phone's random id: which singer is this phone. Never shown, not tied to the name.
@@ -141,6 +193,7 @@
     localStorage.setItem('sofa_lang', code);
     await loadTexts();
     show();
+    showSongs(false);
   }
 
   // ── Talking to the TV. Every call carries the PIN; 401 and 429 open the PIN view. ──
@@ -199,7 +252,18 @@
   }
 
   function showOnly(view) {
-    for (const id of ['pinView', 'joinView', 'homeView']) document.getElementById(id).hidden = id !== view;
+    for (const id of ['pinView', 'joinView', 'songsView', 'homeView']) document.getElementById(id).hidden = id !== view;
+    document.getElementById('tabs').hidden = !TABS.includes(view);
+    for (const button of document.querySelectorAll('nav.tabs button')) button.classList.toggle('on', button.dataset.tab === view);
+  }
+
+  const TABS = ['songsView', 'homeView'];
+  let tab = sessionStorage.getItem('sofa_tab') || 'songsView';
+  function openTab(view) {
+    tab = view;
+    sessionStorage.setItem('sofa_tab', view);
+    showOnly(view);
+    window.scrollTo(0, 0);
   }
 
   function show() {
@@ -208,7 +272,9 @@
       if (document.getElementById('joinView').hidden) showOnly('joinView');
       return;
     }
-    showOnly('homeView');
+    if (!TABS.some(view => !document.getElementById(view).hidden)) showOnly(tab);
+    if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
+    if (!document.getElementById('songSheet').hidden) showVoices();
     const list = document.getElementById('singers');
     list.replaceChildren(...state.singers.map(singer => {
       const row = document.createElement('button');
@@ -285,6 +351,153 @@
 
   function removeSheet() {
     return changeSheet({ action:'remove', name:editing.name }, editing.name);
+  }
+
+  // ── Songs: the catalog comes once per library version; search and filter run here. A song is
+  // [id, title, artist, year, languages, genres, stars, usdb, youtube, duet]. ──
+  let library = null, libraryVersion = null, loadingLibrary = false, shownSongs = 100, filter = '';
+  async function loadLibrary(version) {
+    if (loadingLibrary) return;
+    loadingLibrary = true;
+    try {
+      const answer = await call('/api/library?v=' + version);
+      if (!answer.ok) return;
+      const found = await answer.json();
+      SongSearch.index(found.songs);
+      library = found.songs;
+      libraryVersion = version;
+      showSongs(false);
+    } finally {
+      loadingLibrary = false;
+    }
+  }
+
+  function pickFilter(button) {
+    filter = button.dataset.filter;
+    for (const other of document.querySelectorAll('#filters button')) other.classList.toggle('on', other === button);
+    showSongs(true);
+  }
+
+  function showSongs(fromTop) {
+    if (!library) return;
+    if (fromTop) shownSongs = 100;
+    document.getElementById('search').placeholder = t('sofa.search', library.length);
+    let found = SongSearch.find(library, document.getElementById('search').value, 'all');
+    if (filter === 'duets') found = found.filter(song => song[9]);
+    document.getElementById('songs').replaceChildren(...found.slice(0, shownSongs).map(song => {
+      const row = document.createElement('button');
+      row.className = 'song';
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const title = document.createElement('div');
+      title.className = 't';
+      title.textContent = song[1];
+      if (song[9]) {
+        const duet = document.createElement('span');
+        duet.className = 'tag';
+        duet.textContent = t('sofa.duet');
+        title.append(duet);
+      }
+      const artist = document.createElement('div');
+      artist.className = 'a';
+      artist.textContent = song[2];
+      meta.append(title, artist);
+      const plus = document.createElement('span');
+      plus.className = 'plus';
+      plus.textContent = '+';
+      row.append(meta, plus);
+      row.onclick = () => openSong(song);
+      return row;
+    }));
+    document.getElementById('noSongs').hidden = found.length > 0;
+    document.getElementById('moreSongs').hidden = found.length <= shownSongs;
+  }
+
+  // ── Who sings: names of tonight, one or more, at most four; in a duet each in a voice. ──
+  const MOST = 4;
+  let song = null, chosen = [];
+  function openSong(picked) {
+    song = picked;
+    chosen = state.me ? [{ name:state.me, voice:picked[9] ? 0 : null }] : [];
+    document.getElementById('songTitle').textContent = picked[1];
+    document.getElementById('songArtist').textContent = picked[2] + (picked[9] ? ' · ' + t('sofa.duet') : '');
+    document.getElementById('songError').textContent = '';
+    document.getElementById('someoneRow').hidden = true;
+    showVoices();
+    document.getElementById('songSheet').hidden = false;
+  }
+
+  function closeSong() {
+    document.getElementById('songSheet').hidden = true;
+    song = null;
+  }
+
+  function showVoices() {
+    const voices = song[9] ? [0, 1] : [null];
+    const box = document.getElementById('voices');
+    box.replaceChildren(...voices.flatMap(voice => {
+      const label = document.createElement('div');
+      label.className = 'lbl';
+      label.textContent = voice === null ? t('sofa.who_sings') : t('sofa.voice', voice + 1);
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      for (const singer of state.singers) {
+        const chip = document.createElement('button');
+        const at = chosen.findIndex(c => c.name === singer.name);
+        chip.className = at >= 0 && chosen[at].voice === voice ? 'on' : '';
+        chip.textContent = singer.name === state.me ? t('sofa.me', singer.name) : singer.name;
+        chip.onclick = () => choose(singer.name, voice);
+        chips.append(chip);
+      }
+      if (voice === voices[voices.length - 1]) {
+        const someone = document.createElement('button');
+        someone.textContent = t('sofa.add_someone');
+        someone.onclick = () => { document.getElementById('someoneRow').hidden = false; document.getElementById('someoneName').focus(); };
+        chips.append(someone);
+      }
+      return [label, chips];
+    }));
+    const nobody = chosen.length === 0;
+    document.getElementById('singNext').disabled = document.getElementById('singLater').disabled = nobody;
+  }
+
+  function choose(name, voice) {
+    const at = chosen.findIndex(c => c.name === name);
+    if (at >= 0 && chosen[at].voice === voice) chosen.splice(at, 1);
+    else if (at >= 0) chosen[at].voice = voice;
+    else if (chosen.length >= MOST) { document.getElementById('songError').textContent = t('sofa.most_singers', MOST); return; }
+    else chosen.push({ name, voice });
+    document.getElementById('songError').textContent = '';
+    showVoices();
+  }
+
+  async function addSomeone() {
+    const name = document.getElementById('someoneName').value;
+    try {
+      const answer = await call('/api/singers', { action:'add', name });
+      if (!answer.ok) { document.getElementById('songError').textContent = await refusal(answer, name.trim()); return; }
+      const kept = (await answer.json()).name;
+      document.getElementById('someoneName').value = '';
+      document.getElementById('someoneRow').hidden = true;
+      await refresh();
+      if (song) choose(kept, song[9] ? (chosen.some(c => c.voice === 0) ? 1 : 0) : null);
+    } catch {
+      document.getElementById('songError').textContent = t('sofa.offline');
+    }
+  }
+
+  async function addSong(next) {
+    const singers = chosen.map(c => (c.voice === null ? { name:c.name } : { name:c.name, voice:c.voice }));
+    try {
+      const answer = await call('/api/queue', { action:'add', songId:song[0], singers, next, client });
+      if (answer.ok) { toast(t(next ? 'sofa.added_next' : 'sofa.added', song[1])); closeSong(); refresh(); return; }
+      let code = 'gone';
+      if (answer.status !== 404) { try { code = (await answer.json()).message; } catch { code = 'later'; } }
+      const [kind, value] = String(code).split('|');
+      document.getElementById('songError').textContent = t('sofa.queue_' + kind, value);
+    } catch {
+      document.getElementById('songError').textContent = t('sofa.offline');
+    }
   }
 
   (async () => {

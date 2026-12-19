@@ -11,7 +11,7 @@ use uk_core::songs::Song;
 
 use uk_core::players::EveningSingers;
 
-use crate::{DjCommand, PhoneAudio, SingerChange, SingerRefused};
+use crate::{DjCommand, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused};
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
 pub trait SongbookBackend: Send + Sync + 'static {
@@ -75,6 +75,14 @@ pub trait SongbookBackend: Send + Sync + 'static {
         async move {
             drop(change);
             Err(SingerRefused::Later)
+        }
+    }
+
+    /// Adds a song to the queue with its singers, as [`QueueAdd::checked`] has them; nobody has to accept it.
+    fn add_to_queue(&self, add: QueueAdd) -> impl Future<Output = Result<(), QueueRefused>> + Send {
+        async move {
+            drop(add);
+            Err(QueueRefused::Later)
         }
     }
 }

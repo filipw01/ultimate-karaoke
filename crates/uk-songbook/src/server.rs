@@ -22,8 +22,9 @@ use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
     BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, PhoneSinger,
-    Preview, SingerChange, SingerRefused, SongbookBackend, pages,
+    Preview, QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
 };
+use uk_core::players::{NextSinger, Who};
 
 /// Phones get this long to finish what they ask for when the songbook stops.
 const TIME_TO_STOP: Duration = Duration::from_secs(5);
@@ -91,6 +92,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
         .route("/api/singers", post(singers))
+        .route("/api/queue", post(queue))
         .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
@@ -406,6 +408,59 @@ async fn background<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, S
     };
     door.songbook.app.change_background(action).await;
     StatusCode::NO_CONTENT
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueueChange {
+    action: String,
+    #[serde(default)]
+    song_id: String,
+    #[serde(default)]
+    singers: Vec<SentSinger>,
+    #[serde(default)]
+    next: bool,
+    #[serde(default)]
+    client: String,
+}
+
+/// A name of tonight's singers, or a microphone (1–4) for its unnamed voice; in a duet with its voice.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SentSinger {
+    name: Option<String>,
+    mic: Option<i32>,
+    voice: Option<usize>,
+}
+
+impl SentSinger {
+    fn singer(self) -> Option<NextSinger> {
+        let who = match (self.name, self.mic) {
+            (Some(name), None) if !name.is_empty() && name.len() <= 200 => Who::Name(name),
+            (None, Some(mic)) => Who::Voice(mic),
+            _ => return None,
+        };
+        Some(NextSinger { who, voice: self.voice })
+    }
+}
+
+/// The queue. 404: the song is gone; 409 with a code the page words: "unknown_singer|Ania", "unknown_mic|3", "singers".
+async fn queue<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<QueueChange>) -> Response {
+    let QueueChange { action, song_id, singers, next, client } = sent;
+    let singers: Option<Vec<NextSinger>> = singers.into_iter().map(SentSinger::singer).collect();
+    let (Some(singers), "add") = (singers, action.as_str()) else { return StatusCode::BAD_REQUEST.into_response() };
+    if song_id.is_empty() || !is_client(&client) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+
+    match door.songbook.app.add_to_queue(QueueAdd { song_id, singers, next, client_id: client }).await {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(QueueRefused::UnknownSong) => StatusCode::NOT_FOUND.into_response(),
+        Err(refused @ QueueRefused::Later) => {
+            (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "message": refused.to_string() }))).into_response()
+        }
+        Err(refused) => (StatusCode::CONFLICT, Json(serde_json::json!({ "message": refused.to_string() }))).into_response(),
+    }
 }
 
 #[derive(Serialize)]

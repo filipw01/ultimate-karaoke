@@ -13,6 +13,7 @@ mod phone_texts;
 mod phone_track;
 mod preview_clips;
 mod process;
+mod queue_add;
 mod ranges;
 mod request_desk;
 mod server;
@@ -32,6 +33,7 @@ pub use evening::{PhoneSinger, SingerChange, SingerRefused};
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
+pub use queue_add::{MOST_SINGERS, QueueAdd, QueueRefused};
 pub use request_desk::{DeskRequest, RequestDesk, Requester};
 pub use songbook::{OnSongbookChanged, Songbook, SongbookStatus};
 

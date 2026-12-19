@@ -5,14 +5,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
-use uk_core::players::{EveningSingers, PlayerConfig};
+use uk_core::players::{EveningSingers, NextSinger, PlayerConfig};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
     BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState,
     LibraryVersion, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
-    Preview, RatingCard, RequestDesk, SingerChange, SingerRefused, SongbookBackend,
+    Preview, QueueAdd, QueueRefused, RatingCard, RequestDesk, SingerChange, SingerRefused, SongbookBackend,
 };
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
@@ -40,6 +40,8 @@ pub struct Party {
     /// The answer to the next commands.
     pub refuses: Option<String>,
     pub singers: EveningSingers,
+    /// What phones added to the queue, with the singers as checked.
+    pub added: Vec<(String, Vec<NextSinger>, bool)>,
 }
 
 /// Microphone 1 is called "Red, taped"; the others have no name.
@@ -241,6 +243,15 @@ impl SongbookBackend for FakeApp {
 
     async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
         change.apply(&mut self.party.lock().unwrap().singers, &mics())
+    }
+
+    async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {
+        let song = self.find(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
+        let mut party = self.party.lock().unwrap();
+        let singers = add.checked(song.is_duet, &party.singers, &mics())?;
+        party.added.push((song.id.clone(), singers, add.next));
+        party.queue.add(song);
+        Ok(())
     }
 }
 

@@ -14,6 +14,7 @@ mod phone_texts_tests;
 mod phone_track_tests;
 mod preview_clips_tests;
 mod preview_endpoint_tests;
+mod queue_tests;
 mod rating_tests;
 mod request_desk_tests;
 mod server_tests;

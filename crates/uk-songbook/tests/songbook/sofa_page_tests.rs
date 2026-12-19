@@ -36,12 +36,15 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     let party = evening().await;
     assert_eq!(StatusCode::OK, party.status_of("/sofa").await);
 
-    let asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
+    let mut asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
+    asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
 
-    assert_eq!(BTreeSet::from(["/api/singers", "/api/state", "/api/texts", "/api/verify-pin"].map(str::to_owned)), asked);
+    let expected =
+        ["/api/library", "/api/queue", "/api/singers", "/api/state", "/api/texts", "/api/verify-pin", "/songbook-search.js"];
+    assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     for path in asked {
-        let status = if path == "/api/singers" {
-            party.sent("/api/singers?pin=1234", json!({})).await
+        let status = if ["/api/singers", "/api/queue"].contains(&path.as_str()) {
+            party.sent(&format!("{path}?pin=1234"), json!({})).await
         } else {
             party.status_of(&format!("{path}?pin=1234")).await
         };
@@ -57,6 +60,14 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::SOFA), &state));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bsinger\.(\w+)", pages::SOFA), &state["singers"][1]));
     assert_eq!(json!("Ania"), state["me"]);
+
+    let catalog = party.unpacked("/api/library?v=1").await;
+    let row = catalog["songs"][0].as_array().unwrap().len();
+    for column in all(r"\bsong\[(\d+)\]", pages::SOFA) {
+        assert!(column.parse::<usize>().unwrap() < row, "column {column}");
+    }
+    let duet = catalog["songs"].as_array().unwrap().iter().find(|song| song[0] == "duet").unwrap();
+    assert_eq!(json!(1), duet[9], "the page reads a duet from column 9");
 }
 
 #[tokio::test]
@@ -79,6 +90,9 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.extend(all(r"\bt\('([\w.]+)'", pages::SOFA));
     // Put together from a code.
     keys.remove("sofa.refused_");
+    keys.remove("sofa.queue_");
+    keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));
+    keys.extend(["sofa.added", "sofa.added_next"].map(str::to_owned));
     let codes = [NameRefused::Empty, NameRefused::Taken, NameRefused::MicName].map(SingerRefused::Name);
     let codes = codes.into_iter().chain([SingerRefused::Unknown, SingerRefused::Later]);
     keys.extend(codes.map(|code| format!("sofa.refused_{code}")));
