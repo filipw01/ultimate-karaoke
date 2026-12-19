@@ -9,7 +9,7 @@ use uk_app::{Notice, NoticeAction, NoticeKind};
 use uk_audio::InputAccess;
 use uk_audio::monitor::LatencyTest;
 use uk_core::game::Difficulty;
-use uk_core::players::{DjMicConfig, MicBinding, MicChannelSide, PlayerConfig};
+use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::settings::SettingsStore;
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{Document, OutputsDocument, PlayersDocument};
@@ -85,8 +85,8 @@ fn a_microphone_saved_by_ultrastar_dj_is_recognised() {
     player.mic = Some(MicBinding::new("SingStar (hw:3,0)", MicChannelSide::Right));
     let setup = setup_with(vec![player, PlayerConfig::new(2), PlayerConfig::new(3), PlayerConfig::new(4)], |room, store| {
         room.also_called("SingStar", "SingStar (hw:3,0)");
-        let dj = DjMicConfig { mic: Some(MicBinding::new("SingStar (hw:3,0)", MicChannelSide::Left)), ..Default::default() };
-        store.save("dj-mic", &dj).unwrap();
+        let legacy = serde_json::json!({"mic": MicBinding::new("SingStar (hw:3,0)", MicChannelSide::Left)});
+        store.save("dj-mic", &legacy).unwrap();
     });
     assert_eq!(sing_star(Side::Right), setup.desk.view().input.players[0].mic);
     assert_eq!(Some(MicBinding::new("SingStar", MicChannelSide::Right)), setup.saved()[0].mic);

@@ -351,7 +351,7 @@ fn open(
     let idle = option("--engine-idle-seconds").and_then(|s| s.to_str()?.parse().ok()).map(Duration::from_secs);
     let engine = EngineControl::new(&paths.data, option("--engine-python"), option("--engine-folder"), idle);
     let desktop = Desktop::open(app, paths, engine, site, ultrastar_dj).map_err(|e| e.to_string())?;
-    let placement = desktop.document().dj_window;
+    let placement = desktop.document().main_window;
     let usdb = desktop.usdb.clone();
     app.manage(desktop);
     usdb.start(app);
@@ -400,10 +400,10 @@ fn open(
 
 fn remember_window(app: &AppHandle) {
     let (Some(window), Some(desktop)) = (app.get_webview_window("main"), app.try_state::<Desktop>()) else { return };
-    let before = desktop.document().dj_window;
+    let before = desktop.document().main_window;
     match placement::read(&window, before.as_ref()) {
         Ok(place) => {
-            if let Err(e) = desktop.change_document(|document| document.dj_window = Some(place)) {
+            if let Err(e) = desktop.change_document(|document| document.main_window = Some(place)) {
                 log::warn!("The window's place could not be saved: {e}");
             }
         }
