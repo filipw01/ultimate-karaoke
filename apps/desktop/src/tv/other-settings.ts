@@ -104,7 +104,7 @@ export function otherSettings(){
    phones:{host:songbookHost,get view(){return {...songbook()!,isCodeFullScreen:isCodeFullScreen()}}},
    video:{host:{changeSettings},get view(){return settings()}},
    language:{host:{chooseLanguage,changeSettings},get view(){return {language:language()==="pl"?"pl" as const:"en" as const,tooltips:settings().tooltips}}},
-   songs:{host:songs,get view(){return {...settings(),sources:sources().flatMap(s=>s.path?[{...s,path:s.path}]:[]),scanning:scanning()??null}}},
+   songs:{host:songs,get view(){return {...settings(),columns:settings().columns.filter(c=>c!=="Title"),sources:sources().flatMap(s=>s.path?[{...s,path:s.path}]:[]),scanning:scanning()??null}}},
    shortcuts:{groups:GROUPS}
  };
 }

@@ -29,7 +29,7 @@ export async function roomSteps() {
         slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
         await until("TV delay changed", () => audio()!.output.latencyMs > before);
       }
-      expect(name + " is visible", !!document.querySelector(".uks-pane h1,.uks-pane h2"));
+      expect(name + " is visible", !!document.querySelector(".uks-pane .uks-head h3"));
       await picture(language + "-" + name);
     }
     press("Escape");
