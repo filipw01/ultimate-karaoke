@@ -59,7 +59,10 @@ async fn every_phone_sees_who_sang_how_much_and_the_latest_song_first() {
     assert_eq!(singers, tonight["singers"]);
     let titles: Vec<&Value> = tonight["songs"].as_array().unwrap().iter().map(|song| &song["title"]).collect();
     assert_eq!(vec!["Roxanne", "Africa", "Waterloo"], titles);
-    assert_eq!(json!({ "playerId": 2, "name": null, "share": 0.2, "score": 2000 }), tonight["songs"][1]["singers"][1]);
+    assert_eq!(
+        json!({ "playerId": 2, "voice": 0, "name": null, "share": 0.2, "score": 2000 }),
+        tonight["songs"][1]["singers"][1]
+    );
     assert_eq!(7, tonight["session"]["id"]);
 }
 

@@ -133,6 +133,8 @@ pub struct Lane {
     pub player: ScreenPlayer,
     /// Index into the message's `voices`.
     pub voice: usize,
+    /// Full chart description. Solo and merged lanes have no single duet part.
+    pub voice_name: Option<String>,
     pub mic_delay_ms: f64,
 }
 

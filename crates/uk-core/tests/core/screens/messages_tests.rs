@@ -53,7 +53,7 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                 gap_ms: 1000.0,
                 timeline: Some(SongTimeline { start_sec: 0.0, end_sec: 5.0 }),
                 voices: vec![track],
-                lanes: vec![Lane { player: anna(), voice: 0, mic_delay_ms: 140.0 }],
+                lanes: vec![Lane { player: anna(), voice: 0, voice_name: None, mic_delay_ms: 140.0 }],
                 hide_notes: true,
                 hide_points: true,
                 next_title: Some("Next".into()),
@@ -114,7 +114,7 @@ fn members(interface: &str) -> BTreeSet<String> {
     let mut members: BTreeSet<String> = body
         .lines()
         .filter_map(|line| line.strip_prefix("  readonly "))
-        .map(|line| line.split(':').next().unwrap().to_owned())
+        .map(|line| line.split(':').next().unwrap().trim_end_matches('?').to_owned())
         .collect();
     if body.lines().next().unwrap().contains("extends ScreenPlayer") {
         members.extend(self::members("ScreenPlayer"));

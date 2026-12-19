@@ -675,7 +675,8 @@ impl GameScreens {
 
             // Outside the song's voices: the nearest one, as `GameSession` does.
             let voice = if both { tracks.len() } else { usize::try_from(singer.voice).unwrap_or(0).min(tracks.len() - 1) };
-            lanes.push(Lane { player: singer.player.clone(), voice, mic_delay_ms: singer.mic_delay_ms });
+            let voice_name = if tracks.len() > 1 { song.voice_name(voice).map(str::to_owned) } else { None };
+            lanes.push(Lane { player: singer.player.clone(), voice, voice_name, mic_delay_ms: singer.mic_delay_ms });
         }
 
         Some(GameMessage::Song(SongMessage {

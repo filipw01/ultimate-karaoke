@@ -459,13 +459,16 @@ fn a_single_singer_of_a_duet_gets_both_voices_as_one_more_track() {
 
 #[test]
 fn duet_singers_point_to_their_voice() {
-    let mut party = Party::loaded(duet(), vec![singer(1, 1), singer(2, 0)]);
+    let chart = Song { voice1: Some("Freddie Mercury".into()), voice2: Some("David Bowie, the lower voice".into()), ..duet() };
+    let mut party = Party::loaded(chart, vec![singer(1, 1), singer(2, 0)]);
     party.begin();
 
     let song = only!(party.told(), Song).remove(0);
 
     assert_eq!(vec![(1, 1), (2, 0)], song.lanes.iter().map(|l| (l.player.player_id, l.voice)).collect::<Vec<_>>());
     assert_eq!(2, song.voices.len());
+    assert_eq!(Some("David Bowie, the lower voice"), song.lanes[0].voice_name.as_deref());
+    assert_eq!(Some("Freddie Mercury"), song.lanes[1].voice_name.as_deref());
 }
 
 #[test]
