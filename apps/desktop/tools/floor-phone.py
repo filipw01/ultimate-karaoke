@@ -1,6 +1,7 @@
 """A phone on the private floor check. The TV signals when to join and when to speak."""
 import gzip
 import json
+import os
 import subprocess
 import sys
 import time
@@ -25,6 +26,9 @@ def wait(step):
         time.sleep(0.1)
     sys.exit(f"TV did not signal {step}")
 
+
+if not os.environ.get("UK_OWN_SOUND"):
+    sys.exit("Run the floor check under tools/own-sound.sh")
 
 folder = Path(sys.argv[1])
 wait("join")
