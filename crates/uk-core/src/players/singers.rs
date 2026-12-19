@@ -12,7 +12,8 @@ use crate::casing::eq_ignore_case;
 pub struct EveningSinger {
     /// As [`PlayerConfig::clean_name`] keeps it.
     pub name: String,
-    /// The phone that added the name; `None`: typed for somebody without a phone, or at the keyboard.
+    /// The singer's own phone, which joined with this name; `None`: named by somebody else for somebody without a phone,
+    /// or at the keyboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
 }
@@ -42,7 +43,7 @@ impl EveningSingers {
         self.0.iter().find(|singer| eq_ignore_case(&singer.name, name))
     }
 
-    /// The names a phone added, its own among them.
+    /// The names of a phone: the one it joined with.
     pub fn of_phone<'a>(&'a self, client_id: &'a str) -> impl Iterator<Item = &'a EveningSinger> {
         self.0.iter().filter(move |singer| singer.client_id.as_deref() == Some(client_id))
     }
@@ -75,6 +76,19 @@ impl EveningSingers {
         let name = self.check_name(name, mics, None, None)?;
         self.0.push(EveningSinger { name: name.clone(), client_id: client_id.map(str::to_owned) });
         Ok(name)
+    }
+
+    /// The singer of a phone: the one it joined with. A phone that names others adds them without a phone.
+    pub fn of_phone_own(&self, client_id: &str) -> Option<&EveningSinger> {
+        self.0.iter().find(|singer| singer.client_id.as_deref() == Some(client_id))
+    }
+
+    /// A phone joins with a name, or changes the name it joined with. The name as kept.
+    pub fn join(&mut self, name: &str, client_id: &str, mics: &[PlayerConfig]) -> Result<String, NameRefused> {
+        match self.of_phone_own(client_id).map(|own| own.name.clone()) {
+            Some(own) => Ok(self.rename(&own, name, mics)?.unwrap_or_default()),
+            None => self.add(name, Some(client_id), mics),
+        }
     }
 
     /// The new name as kept; `Ok(None)`: nobody had the old one.

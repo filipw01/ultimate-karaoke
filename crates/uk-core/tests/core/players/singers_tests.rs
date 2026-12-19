@@ -75,3 +75,27 @@ fn a_removed_singer_frees_the_name() {
     assert!(!singers.remove("anna"));
     assert_eq!(Ok("Anna".into()), singers.add("Anna", None, &mics()));
 }
+
+#[test]
+fn a_phone_joins_once_and_a_second_name_renames_it() {
+    let mut singers = evening(&["Bob"]);
+
+    assert_eq!(Ok("Anna".into()), singers.join(" Anna ", "phone-1", &mics()));
+    assert_eq!(Ok("Ania".into()), singers.join("Ania", "phone-1", &mics()));
+    assert_eq!(Err(NameRefused::Taken), singers.join("bob", "phone-1", &mics()));
+    assert_eq!(Ok("Ola".into()), singers.join("Ola", "phone-2", &mics()));
+
+    let all: Vec<(&str, Option<&str>)> = singers.all().iter().map(|s| (s.name.as_str(), s.client_id.as_deref())).collect();
+    assert_eq!(vec![("Bob", None), ("Ania", Some("phone-1")), ("Ola", Some("phone-2"))], all);
+    assert_eq!(Some("Ania"), singers.of_phone_own("phone-1").map(|s| s.name.as_str()));
+    assert_eq!(None, singers.of_phone_own("phone-3"));
+}
+
+#[test]
+fn a_phone_may_keep_its_name_in_another_case() {
+    let mut singers = evening(&[]);
+    singers.join("anna", "phone-1", &mics()).unwrap();
+
+    assert_eq!(Ok("Anna".into()), singers.join("Anna", "phone-1", &mics()));
+    assert_eq!(1, singers.all().len());
+}
