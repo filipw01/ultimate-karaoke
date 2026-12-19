@@ -674,6 +674,21 @@ settings, the Workshop's new look last.
 
 The owner checks each step live before the next one counts as begun.
 
+**State on 2026-12-19, after the owner's first test by hand** (trial app on the build of 8538bb6): the start
+screen is good; everything behind the row, the ⚙ and the QR code still showed the old interface, and two of
+four microphones were not open. The owner: no stop until the whole app is in the new design. Therefore:
+
+- S1 to S5 exist in the packages and on the phone server; what is missing is their place in the app. Order for
+  the app: microphones, the settings window, the Workshop, the Songs page, the removal (S6), then the evening
+  check, "keep" and making a song from a phone.
+- **A microphone that has a device is on whenever its device is connected.** `active` of an old players
+  document is read and ignored; "off tonight" and "forget" are the only ways out. The plan and the start screen
+  name only microphones that are open.
+- **The Songs page on the TV** (never drawn) is built in `packages/sofa` in the look of the Workshop: the whole
+  library of today and tonight's queue, without the DJ's parts.
+- S6 is released: "/" serves the new phone page first, so the QR code leads to it.
+- The notes to sing are soft pills; the white or black bar style is gone (rule 2 in [docs/ui](ui/README.md)).
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
