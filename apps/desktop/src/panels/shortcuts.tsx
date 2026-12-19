@@ -8,6 +8,13 @@ export const shift = (key: string) => `${t("keys.shift")}+${key}`;
 
 const GROUPS: { title: TextKey; keys: [() => string, TextKey][] }[] = [
   {
+    title: "shortcuts.group_tv",
+    keys: [
+      [() => "Tab", "shortcuts.tv_row"],
+      [() => t("keys.enter"), "shortcuts.tv_start"],
+    ],
+  },
+  {
     title: "shortcuts.group_search",
     keys: [
       [() => `/  ${ctrl("F")}`, "shortcuts.search"],

@@ -4,14 +4,14 @@ import { setPanel, tip } from "../app-state";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
 
-/** A panel beside the sidebar. One at a time; it closes with ✕, Escape, its button, or a press outside. */
+/** A panel beside the settings' list. One at a time; it closes with ✕, Escape, its button, or a press outside. */
 export function Panel(props: { title: string; children: JSX.Element }) {
   let box!: HTMLElement;
   onSettled(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target as Element;
-      // The sidebar's buttons open and close by themselves; a dialog from the panel is in front of it
-      if (!box.contains(target) && !target.closest(".sidebar, dialog, .toasts")) setPanel(undefined);
+      // The settings' buttons open and close by themselves; a dialog from the panel is in front of it
+      if (!box.contains(target) && !target.closest(".settings-tiles, dialog, .toasts")) setPanel(undefined);
     };
     window.addEventListener("pointerdown", outside);
     return () => window.removeEventListener("pointerdown", outside);

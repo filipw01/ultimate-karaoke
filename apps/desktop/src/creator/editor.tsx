@@ -1,7 +1,7 @@
 import { type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
 import { type EngineClient, EngineError } from "@uk/engine-client";
 import { Show, createEffect, createMemo } from "solid-js";
-import { info, say, setMode } from "../app-state";
+import { type View, info, say, setView } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
 import { videoPreview } from "../game/video-preview";
 import { result } from "../library/state";
@@ -108,10 +108,15 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
   );
 }
 
-/** To the DJ's side. The song stays open in the Creator. */
-export async function leaveForDj() {
-  if (!open || (await open.save())) setMode("dj");
+/**
+ * Out of the Workshop. To Songs the table changes its mode, which closes the editor, so the song is saved first, and stays
+ * open in the Workshop. The TV and the settings lie over it: the editor stays as it is.
+ */
+export async function leaveWorkshop(to: View) {
+  if (to !== "songs" || !open || (await open.save())) setView(to);
 }
+
+export const leaveForDj = () => leaveWorkshop("songs");
 
 const WRITING_MS = 20_000;
 

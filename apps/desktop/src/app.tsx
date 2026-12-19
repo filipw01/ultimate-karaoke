@@ -1,8 +1,7 @@
-import { For, Show, createEffect, onSettled } from "solid-js";
-import { type PanelName, aboutOpen, attempt, mode, panel, say, setMode, setPanel, setShortcutsOpen, shortcutsOpen, tip, togglePanel } from "./app-state";
+import { Show, createEffect, onSettled } from "solid-js";
+import { aboutOpen, attempt, leaveSettings, mode, panel, rowOpen, say, setPanel, setRowOpen, setShortcutsOpen, setView, shortcutsOpen, togglePanel, view } from "./app-state";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
-import { leaveForDj } from "./creator/editor";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
@@ -10,9 +9,8 @@ import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
 import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById, whyUnavailable } from "./library/state";
 import { moved } from "./library/window";
-import { sessions } from "./party/sessions";
 import { PartyPanel } from "./party/panel";
-import { enqueue, isSinging, load } from "./party/state";
+import { enqueue, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { AudioInputPanel } from "./panels/audio-input";
 import { AudioOutputPanel } from "./panels/audio-output";
@@ -27,77 +25,31 @@ import { CodeOnWindow, SongbookPanel } from "./panels/songbook";
 import { SourcesPanel } from "./panels/sources";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
-import { PlayerOnWindow, PreviewAtTop, isPlayerOpen, loadPreview, playOrPause, playerHost, previewHost, togglePlayer, turnVolume } from "./sound/player";
-import { isSongbookOpen } from "./sound/songbook";
-import { type TextKey, t } from "./texts";
-import { Icon, type IconName } from "./ui/icon";
+import { PlayerOnWindow, PreviewAtTop, loadPreview, playOrPause, playerHost, previewHost, togglePlayer, turnVolume } from "./sound/player";
+import { gameLayer } from "./game/state";
+import { startNext } from "./tv/next";
+import { Row } from "./tv/row";
+import { PANELS, SettingsPage, isLocked } from "./tv/settings-page";
+import { Tv } from "./tv/tv";
 import { Toasts } from "./ui/toasts";
-
-/** The keys are those of Ultrastar DJ; 5 was its displays, and the sessions have none. */
-const SIDEBAR: { icon: IconName; label: TextKey; panel: PanelName; key?: number }[] = [
-  { icon: "table", label: "panel.Layout", panel: "Layout", key: 1 },
-  { icon: "songs", label: "panel.Sources", panel: "Sources", key: 2 },
-  { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput", key: 3 },
-  { icon: "mic", label: "panel.AudioInput", panel: "AudioInput", key: 4 },
-  { icon: "phone", label: "panel.Songbook", panel: "Songbook", key: 6 },
-  { icon: "leaderboard", label: "panel.Sessions", panel: "Sessions" },
-  { icon: "settings", label: "panel.Settings", panel: "Settings", key: 7 },
-];
-
-const LIVE_TIPS: Partial<Record<PanelName, TextKey>> = { Songbook: "window.songbook_active", Sessions: "window.session_running" };
-const isLive = (panel: PanelName) => (panel === "Songbook" && isSongbookOpen()) || (panel === "Sessions" && !!sessions()?.open);
-/** Sound and microphones aren't changed under a song that is sung. */
-const isLocked = (panel: PanelName | undefined) => isSinging() && (panel === "AudioOutput" || panel === "AudioInput");
 
 export function App() {
   createEffect(() => isLocked(panel()), (locked) => void (locked && setPanel(undefined)));
+  // A song that starts, from here or from a phone, is followed by the TV: after it comes what comes next. The settings
+  // lie over the game only when they are opened from the pause screen, after this.
+  createEffect(() => !!gameLayer()?.isUp, (up) => void (up && view() !== "sing" && setView("sing")));
   onSettled(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
     <div class="app">
-      <div class="ground">
-        <nav class="sidebar">
-          <button
-            type="button"
-            aria-label={t("shortcuts.game_player")}
-            aria-pressed={isPlayerOpen() ? "true" : "false"}
-            title={tip(`${t("shortcuts.game_player")} (G)`)}
-            onClick={() => togglePlayer()}
-          >
-            <Icon name="playCircle" />
-          </button>
-          <For each={SIDEBAR}>
-            {(item) => (
-              <button
-                type="button"
-                aria-label={t(item.label)}
-                aria-expanded={panel() === item.panel ? "true" : "false"}
-                class={{ live: isLive(item.panel) }}
-                title={tip(`${t(isLive(item.panel) ? LIVE_TIPS[item.panel]! : item.label)}${item.key ? ` (${item.key})` : ""}`)}
-                disabled={isLocked(item.panel)}
-                onClick={() => togglePanel(item.panel)}
-              >
-                <Icon name={item.icon} />
-              </button>
-            )}
-          </For>
-        </nav>
-
+      {/* Songs and the Workshop. It stays while the TV or the settings are in front, so the editor keeps what it has */}
+      <div class="ground" style={{ display: view() === "songs" || view() === "workshop" ? "" : "none" }}>
         <header class="top-bar">
           <LibraryBar />
         </header>
-        <div class="mode-bar">
-          <div class="segments">
-            <button type="button" aria-pressed={mode() === "dj" ? "true" : "false"} onClick={() => void leaveForDj()}>
-              {t("mode.dj")}
-            </button>
-            <button type="button" aria-pressed={mode() === "creator" ? "true" : "false"} onClick={() => setMode("creator")}>
-              {t("mode.creator")}
-            </button>
-          </div>
-        </div>
+        <div class="corner-bar" />
 
         <main class="main">
           <Show when={mode() === "creator" && !coversTable()}>
@@ -119,9 +71,18 @@ export function App() {
           </Show>
         </aside>
       </div>
+      <Show when={view() === "sing"}>
+        <Tv />
+      </Show>
+      <Show when={view() === "settings"}>
+        <SettingsPage />
+      </Show>
 
       <Creator />
-      <PlayerOnWindow />
+      {/* The card of today's player, for Songs only: never over the TV */}
+      <Show when={view() === "songs"}>
+        <PlayerOnWindow />
+      </Show>
       <WhoSings />
       <ConfirmLoad />
 
@@ -162,6 +123,7 @@ export function App() {
       <FirstLanguage />
       <CodeOnWindow />
       <Toasts />
+      <Row />
       <GameLayer />
     </div>
   );
@@ -177,12 +139,49 @@ function focusNow(): Focus {
 function onKey(event: KeyboardEvent) {
   // A dialog has its own keys, Escape is one of them
   if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  const inEditor = view() === "workshop" && coversTable() && !!editing()?.session && !setupOpen();
+  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey && !inEditor && takesTab()) {
+    event.preventDefault();
+    return setRowOpen(true);
+  }
+  if (event.key === "Escape" && rowOpen()) return setRowOpen(false);
+  if (view() === "sing") return tvKey(event);
+  if (view() === "settings") return settingsKey(event);
   // The editor has its own keys, unless a panel is open over it
-  if (coversTable() && editing()?.session && !setupOpen() && !(event.key === "Escape" && (panel() || menu()))) return;
+  if (inEditor && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
   if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
   if (mode() === "creator" && action.do.startsWith("preview") && action.do !== "preview") return;
   event.preventDefault();
+  run(action);
+}
+
+/** Tab shows the row, except where it moves between a panel's fields. */
+function takesTab() {
+  const focused = document.activeElement;
+  return !panel() && !menu() && !focused?.closest(".popover, .ukd-player, .view-row");
+}
+
+/** On the TV: Enter starts the next song. The game's keys with Ctrl, the panels by number, ? the shortcuts. */
+const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "home", "getReady", "skipForward", "skipToLyrics", "volume"];
+
+function tvKey(event: KeyboardEvent) {
+  if (event.key === "Enter" && !event.repeat && focusNow() !== "button" && !panel()) {
+    event.preventDefault();
+    return void startNext();
+  }
+  const action = actionOf(event, focusNow());
+  if (!action || !ON_TV.includes(action.do) || (action.do === "volume" && action.of !== "Game")) return;
+  event.preventDefault();
+  run(action);
+}
+
+/** In the settings: Esc closes the open panel, then goes back. */
+function settingsKey(event: KeyboardEvent) {
+  const action = actionOf(event, focusNow());
+  if (!action || !["shortcuts", "close", "panel"].includes(action.do)) return;
+  event.preventDefault();
+  if (action.do === "close" && !panel() && !menu()) return leaveSettings();
   run(action);
 }
 
@@ -200,7 +199,7 @@ function run(action: Action) {
       (document.activeElement as HTMLElement | null)?.blur();
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
-      const item = SIDEBAR.find(({ key }) => key === action.number);
+      const item = PANELS.find(({ key }) => key === action.number);
       return void (item && !isLocked(item.panel) && togglePanel(item.panel));
     }
     case "preview":

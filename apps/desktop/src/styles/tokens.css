@@ -27,7 +27,8 @@
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.6);
   --disabled: 0.4;
 
-  --sidebar-width: 56px;
+  /* No sidebar: the row and the settings took its place */
+  --sidebar-width: 0px;
   --top-bar-height: 57px;
   --right-panel-width: 340px;
   --popover-width: 432px;

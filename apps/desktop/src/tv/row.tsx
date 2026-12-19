@@ -1,0 +1,89 @@
+/**
+ * The row "Sing · Songs · Workshop · Settings" (docs/ui, rule 1): hidden until Tab is pressed or the small ☰ in the corner
+ * is clicked. Choosing closes it, Esc and a click elsewhere too.
+ */
+import { For, Show, createEffect, onSettled } from "solid-js";
+import { type View, rowOpen, setRowOpen, setView, tip, view } from "../app-state";
+import { leaveWorkshop } from "../creator/editor";
+import { gameLayer } from "../game/state";
+import { type TextKey, t } from "../texts";
+import { Icon } from "../ui/icon";
+
+const VIEWS: { view: View; label: TextKey }[] = [
+  { view: "sing", label: "tv.row_sing" },
+  { view: "songs", label: "tv.row_songs" },
+  { view: "workshop", label: "tv.row_workshop" },
+  { view: "settings", label: "tv.row_settings" },
+];
+
+/** From the Workshop the editor saves first where it has to. */
+export const go = (to: View) => {
+  setRowOpen(false);
+  if (view() === "workshop") void leaveWorkshop(to);
+  else setView(to);
+};
+
+/** Never while the game is in front: it has its own keys. */
+const hidden = () => !!gameLayer()?.isUp;
+
+export function Row() {
+  let row!: HTMLElement;
+  createEffect(
+    () => rowOpen() && !hidden(),
+    (open) => {
+      if (!open) return;
+      // Its own choice has the focus, so arrows and Enter work at once
+      queueMicrotask(() => row?.querySelector<HTMLElement>('[aria-current="page"]')?.focus());
+    },
+  );
+  onSettled(() => {
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Element;
+      if (rowOpen() && !row?.contains(target) && !target.closest(".row-button")) setRowOpen(false);
+    };
+    window.addEventListener("pointerdown", outside);
+    return () => window.removeEventListener("pointerdown", outside);
+  });
+  const step = (event: KeyboardEvent) => {
+    const buttons = [...row.querySelectorAll<HTMLElement>("button")];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const by = event.key === "ArrowRight" || (event.key === "Tab" && !event.shiftKey) ? 1 : event.key === "ArrowLeft" || event.key === "Tab" ? -1 : 0;
+    if (by) {
+      event.preventDefault();
+      event.stopPropagation();
+      buttons[(at + by + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "Enter") {
+      // Also when the key does not come from a keyboard
+      event.preventDefault();
+      event.stopPropagation();
+      (document.activeElement as HTMLElement | null)?.click();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      setRowOpen(false);
+    }
+  };
+  return (
+    <>
+      <Show when={!hidden()}>
+        <button
+          type="button" class="row-button" aria-label={t("tv.row_open")} title={tip(t("tv.row_open"))} aria-expanded={rowOpen() ? "true" : "false"}
+          onClick={() => setRowOpen(!rowOpen())}
+        >
+          <Icon name="menu" />
+        </button>
+      </Show>
+      <Show when={rowOpen() && !hidden()}>
+        <nav class="view-row" ref={(element) => (row = element)} onKeyDown={step}>
+          <For each={VIEWS}>
+            {(item) => (
+              <button type="button" data-view={item.view} aria-current={view() === item.view ? "page" : undefined} onClick={() => go(item.view)}>
+                {t(item.label)}
+              </button>
+            )}
+          </For>
+        </nav>
+      </Show>
+    </>
+  );
+}

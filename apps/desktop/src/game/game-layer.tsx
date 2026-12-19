@@ -1,20 +1,21 @@
 /**
- * The game fills the window for each song, from "Get ready" until back to the DJ, and while the sync test flashes. Its keys
- * and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
+ * The game fills the window for each song, from "Get ready" until the scores have been seen, and while the sync test
+ * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
+ * Over a running song there is nothing (docs/ui, rule 2); Esc pauses, and the pause screen has the buttons.
  */
-import { GameBar, SyncTestBar } from "@uk/dj-panels";
-import { Show, createMemo, createSignal, onSettled } from "solid-js";
-import { attempt, page } from "../app-state";
+import { SyncTestBar } from "@uk/dj-panels";
+import { Show, onSettled } from "solid-js";
+import { attempt, page, view } from "../app-state";
 import { commands } from "../bindings";
 import { audio, outputHost } from "../sound/audio";
-import { card, playerHost, stageView, turnVolume } from "../sound/player";
+import { card, playerHost, turnVolume } from "../sound/player";
 import { isCodeFullScreen } from "../sound/songbook";
 import { type TextKey, t } from "../texts";
+import { PauseScreen, resume } from "../tv/pause";
 import { showGame } from "./game";
 import { openWindowForGame } from "./holes";
 import { gameLayer } from "./state";
 
-const BAR_STAYS_MS = 3000;
 /** Of the sync test's fader and button. */
 const TEST_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", " "];
 
@@ -33,33 +34,21 @@ const state = () => card()?.state;
 const isSong = () => state() === "Playing" || state() === "Paused";
 const backToDj = () => void attempt(commands.backToDj());
 
-/** Off it goes: a song to its scores, the scores to the DJ. Before the first note there are no scores. */
+/** A running song pauses, a paused one goes on, the scores give way to what comes next. Before the first note it stops. */
 function escape() {
   if (state() === "Score") backToDj();
+  else if (state() === "Playing") void attempt(playerHost.pause());
+  else if (state() === "Paused") resume();
   else if (state() === "Preview") void attempt(playerHost.home());
-  else if (card()?.canStop || state() === "Countdown") void attempt(playerHost.stop());
+  else if (state() === "Countdown") void attempt(playerHost.stop());
 }
 
 function Game() {
   let layer!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
-  const [barIsWanted, setBarWanted] = createSignal(false);
-  const view = createMemo(() => card() && stageView(card()!));
-  let still = 0;
-
-  function moved() {
-    setBarWanted(true);
-    clearTimeout(still);
-    still = setTimeout(function rest() {
-      // Not while the DJ is about to press a button
-      if (layer.querySelector("button:hover, .ukd-fader:hover")) still = setTimeout(rest, BAR_STAYS_MS);
-      else setBarWanted(false);
-    }, BAR_STAYS_MS);
-  }
-
   function onKey(event: KeyboardEvent) {
-    // The songbook's code over the window has had it already, or a dialog has its own
-    if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]")) return;
+    // The songbook's code over the window has had it already, or a dialog has its own, or the settings lie over it
+    if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]") || view() === "settings") return;
     // Ctrl and the rest do what they do elsewhere
     if (event.ctrlKey || event.metaKey) return;
     if (isSyncTest() && TEST_KEYS.includes(event.key)) return;
@@ -68,13 +57,21 @@ function Game() {
     if (event.type === "keyup") return;
     if (isSyncTest()) return void (event.key === "Escape" && attempt(commands.stopSyncTest()));
     if (event.key === "Escape" && !event.repeat) escape();
+    if (event.key === "Enter" && !event.repeat && state() === "Score") backToDj();
+    // The pause screen's buttons take Tab and Enter
+    if (state() === "Paused" && (event.key === "Tab" || event.key === "Enter")) return void pauseKey(event);
     if (!isSong()) return;
     if (event.key === " " && !event.repeat) void attempt(state() === "Playing" ? playerHost.pause() : playerHost.resume());
-    else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnVolume("Game", event.key === "ArrowUp"), moved();
-    else if (event.key === "ArrowRight" && !event.repeat) {
-      void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
-      moved();
-    }
+    else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnVolume("Game", event.key === "ArrowUp");
+    else if (event.key === "ArrowRight" && !event.repeat) void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
+  }
+
+  /** Tab moves between the pause screen's buttons, Enter presses the one that has the focus. */
+  function pauseKey(event: KeyboardEvent) {
+    const buttons = [...layer.querySelectorAll<HTMLButtonElement>(".tv-pause button")];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Enter") return void (buttons[Math.max(at, 0)]?.click());
+    buttons[(at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
   }
 
   function click(event: MouseEvent) {
@@ -94,15 +91,14 @@ function Game() {
     return () => {
       game?.stop();
       openWindowForGame(false);
-      clearTimeout(still);
       for (const type of ["keydown", "keyup"] as const) window.removeEventListener(type, onKey, true);
       void commands.stopWatchingGame();
     };
   });
   return (
     <div
-      class={["game-layer", { "hides-pointer": !barIsWanted() && state() !== "Score" && !isSyncTest() }]}
-      ref={(element) => (layer = element)} onPointerMove={moved} onClick={click}
+      class={["game-layer", { "hides-pointer": state() !== "Score" && state() !== "Paused" && !isSyncTest() }]}
+      ref={(element) => (layer = element)} onClick={click}
     >
       <canvas ref={(element) => (canvas = element)} />
       <Show when={isSyncTest() && audio()}>
@@ -112,14 +108,8 @@ function Game() {
           </div>
         )}
       </Show>
-      <Show when={!isSyncTest() && (barIsWanted() || state() === "Score")}>
-        <Show when={view()}>
-          {(view) => (
-            <div class="game-bar" onClick={(event) => event.stopPropagation()}>
-              <GameBar page={page} view={view()} volume={audio()?.output.game.gain ?? 1} host={playerHost} backToDj={backToDj} />
-            </div>
-          )}
-        </Show>
+      <Show when={!isSyncTest() && state() === "Paused"}>
+        <PauseScreen />
       </Show>
     </div>
   );

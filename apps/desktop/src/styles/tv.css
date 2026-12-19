@@ -1,0 +1,507 @@
+/* The TV (docs/ui: tv-start.html, tv-microphones.html). Sizes follow the window, as the drawings follow their 16:9 box:
+   1em is 1.5 % of the width. Dark in both looks: it is a TV. */
+
+.tv {
+  --tv-ink: #fff;
+  --tv-night: #0d0b1a;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--tv-ink);
+  background: var(--tv-night);
+  font-size: clamp(12px, 1.5vw, 40px);
+}
+
+.tv-kicker {
+  margin: 0;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.tv h1 {
+  margin: 0.15em 0 0;
+  font-size: 3.6em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.tv-lead {
+  max-width: 36em;
+  margin: 0.4em 0 0;
+  font-size: 1.15em;
+  line-height: 1.35;
+  opacity: 0.75;
+}
+
+/* --- Nobody is singing yet --- */
+
+.tv-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 1fr auto / 1fr auto;
+  align-items: center;
+  gap: 2em;
+  padding: 4em 4.5em 2.5em;
+  background:
+    radial-gradient(60% 80% at 12% 8%, #4a1f8a 0, transparent 62%),
+    radial-gradient(55% 75% at 92% 95%, #0b5a7e 0, transparent 60%),
+    var(--tv-night);
+}
+
+.tv-start h1 {
+  font-size: 5em;
+}
+
+.tv-sofa-title {
+  margin-top: 2.2em;
+}
+
+.tv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+  margin-top: 0.7em;
+}
+
+.tv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.9em 0.35em 0.4em;
+  border-radius: 9em;
+  background: #ffffff1c;
+  font-weight: 700;
+}
+
+.tv-dot {
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+}
+
+.tv-code {
+  /* Square pixels stay square */
+  image-rendering: pixelated;
+  width: 17em;
+  height: 17em;
+  padding: 1em;
+  border-radius: 1.2em;
+  background: #fff;
+}
+
+.tv-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85em;
+  opacity: 0.65;
+}
+
+/* --- Between songs --- */
+
+.tv-between {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 23em;
+  gap: 3em;
+  padding: 3.3em 4.5em;
+  background:
+    radial-gradient(50% 70% at 0 0, #3a1d6e 0, transparent 70%),
+    radial-gradient(50% 70% at 100% 100%, #0e4a6b 0, transparent 70%),
+    var(--tv-night);
+}
+
+/* The next song's video will be below the page here; until then the ground shows */
+.tv-video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.tv-next,
+.tv-then {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.tv-song {
+  display: flex;
+  align-items: center;
+  gap: 1.8em;
+  margin-top: 0.9em;
+}
+
+.tv-cover {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 12em;
+  height: 12em;
+  overflow: hidden;
+  padding: 1em;
+  border-radius: 1.2em;
+  background: linear-gradient(135deg, #ff9a3c, #ff3c7d);
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.tv-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-title {
+  font-size: 3.2em;
+}
+
+.tv-singers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+  margin-top: 1.6em;
+}
+
+.tv-singer {
+  display: grid;
+  min-width: 10em;
+  padding: 0.7em 1.2em;
+  border-left: 0.3em solid var(--singer);
+  border-radius: 0.9em;
+  background: #ffffff12;
+}
+
+.tv-singer strong {
+  font-size: 1.4em;
+}
+
+.tv-singer small {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.tv-start-pill {
+  display: inline-block;
+  margin: 1.8em 0 0;
+  padding: 0.7em 1.6em;
+  border-radius: 9em;
+  background: #fff;
+  color: var(--tv-night);
+  font-size: 1.15em;
+  font-weight: 800;
+}
+
+.tv-start-pill[data-starting="true"] {
+  background: #ffffff2a;
+  color: #fff;
+}
+
+.tv-then {
+  align-self: start;
+  display: grid;
+  gap: 0.8em;
+  padding: 1.4em;
+  border-radius: 1.2em;
+  background: #0d0b1acc;
+}
+
+.tv-then ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-then li {
+  display: grid;
+  grid-template-columns: 2.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.6em 0;
+  border-bottom: 0.08em solid #ffffff1c;
+}
+
+.tv-thumb {
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 0.5em;
+  background: linear-gradient(135deg, #7b5cff, #2ec5ff);
+  object-fit: cover;
+}
+
+.tv-then-song {
+  display: grid;
+  min-width: 0;
+}
+
+.tv-then-song strong,
+.tv-then-song small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tv-then-song small,
+.tv-add small {
+  opacity: 0.6;
+}
+
+.tv-then-who {
+  display: grid;
+  justify-items: end;
+  font-size: 0.8em;
+  font-weight: 800;
+}
+
+.tv-add {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-top: 0.4em;
+}
+
+.tv-add span {
+  display: grid;
+}
+
+.tv-code-small {
+  image-rendering: pixelated;
+  width: 4.6em;
+  height: 4.6em;
+  padding: 0.3em;
+  border-radius: 0.4em;
+  background: #fff;
+}
+
+/* --- The small ⚙: between songs and on the pause screen, never over a running song --- */
+
+.tv-gear {
+  position: absolute;
+  right: 2em;
+  bottom: 1.6em;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: #fff;
+  opacity: 0.7;
+}
+
+.tv-gear:hover,
+.tv-gear:focus-visible {
+  opacity: 1;
+}
+
+.tv-gear .icon {
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+}
+
+/* --- Paused --- */
+
+.tv-pause {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.4em;
+  padding: 2em;
+  background: #0d0b1ad9;
+  color: #fff;
+  font-size: clamp(12px, 1.5vw, 40px);
+  text-align: center;
+}
+
+.tv-pause h1 {
+  margin: 0.1em 0 0;
+  font-size: 3em;
+  font-weight: 800;
+}
+
+.tv-pause-buttons {
+  display: flex;
+  gap: 1em;
+  margin-top: 1.8em;
+}
+
+.tv-big {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.7em 1.5em;
+  border-radius: 9em;
+  background: #ffffff1c;
+  color: #fff;
+  font-size: 1.2em;
+  font-weight: 800;
+}
+
+.tv-big:first-child,
+.tv-big:focus-visible {
+  background: #fff;
+  color: #0d0b1a;
+}
+
+.tv-big .icon {
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+/* --- The hidden row and its ☰ --- */
+
+.row-button {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface-container-high, #ffffff1a);
+  color: var(--on-surface-variant);
+  opacity: 0.7;
+}
+
+.row-button:hover,
+.row-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.view-row {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 999px;
+  background: var(--surface-container-low);
+  box-shadow: var(--shadow-overlay);
+  transform: translateX(-50%);
+}
+
+.view-row button {
+  padding: 10px 22px;
+  border-radius: 999px;
+  color: var(--on-surface);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.view-row button:hover {
+  background: var(--hover);
+}
+
+.view-row button[aria-current="page"] {
+  background: var(--selected);
+}
+
+.view-row button:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+/* --- Settings, for now today's panels --- */
+
+.settings-page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: 32px 48px;
+  background: var(--background);
+  color: var(--on-surface);
+}
+
+.settings-page header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-page h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.settings-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  max-width: 980px;
+}
+
+.settings-tiles button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  font-size: 16px;
+  text-align: left;
+}
+
+.settings-tiles button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.settings-tiles button[aria-expanded="true"] {
+  background: var(--selected);
+}
+
+.settings-tiles button.live .icon {
+  color: var(--go);
+}
+
+.settings-tiles button span {
+  flex: 1;
+}
+
+.settings-tiles kbd {
+  color: var(--on-surface-variant);
+  font-size: 13px;
+}
+
+/* The panels open beside the list, over the page */
+.app:has(> .settings-page) .popover {
+  left: 360px;
+}
+
+/* From the pause screen the settings lie over the game, which hides all else */
+.app:has(> .game-layer) > .settings-page,
+.app:has(> .game-layer) > .settings-page *,
+.app:has(> .game-layer):has(> .settings-page) > .popover,
+.app:has(> .game-layer):has(> .settings-page) > .popover * {
+  visibility: visible !important;
+}
+
+.app:has(> .game-layer) > .settings-page,
+.app:has(> .game-layer):has(> .settings-page) > .popover {
+  z-index: 110;
+}

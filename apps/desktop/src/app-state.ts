@@ -4,7 +4,10 @@ import { createSignal } from "solid-js";
 import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindings";
 import { setTexts, t } from "./texts";
 
+/** What the table is for: choosing songs to sing, or the Workshop's. Stays while the TV or the settings are in front. */
 export type Mode = "dj" | "creator";
+/** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
+export type View = "sing" | "songs" | "workshop" | "settings";
 export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Songbook" | "Sessions" | "Settings";
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
@@ -12,11 +15,29 @@ const [settings, setSettings] = createSignal<Settings>({
   lightTheme: false, tooltips: true, columns: [], showBroken: true, showBlacklisted: true,
   noteBarStyle: "White", gridLines: true, reduceEffects: false,
 });
-const [mode, setMode] = createSignal<Mode>("dj");
+const [mode, setModeNow] = createSignal<Mode>("dj");
+const [view, setViewNow] = createSignal<View>("sing");
+/** The row "Sing · Songs · Workshop · Settings", hidden until Tab or the ☰. */
+const [rowOpen, setRowOpen] = createSignal(false);
+/** Where the settings were opened from: Esc goes back there. */
+let beforeSettings: View = "sing";
 const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);
 const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
 const [aboutOpen, setAboutOpen] = createSignal(false);
-export { aboutOpen, info, mode, panel, setAboutOpen, setMode, setPanel, setShortcutsOpen, settings, shortcutsOpen };
+export { aboutOpen, info, mode, panel, rowOpen, setAboutOpen, setPanel, setRowOpen, setShortcutsOpen, settings, shortcutsOpen, view };
+
+export function setView(next: View) {
+  if (next === "settings" && view() !== "settings") beforeSettings = view();
+  if (next === "songs") setModeNow("dj");
+  if (next === "workshop") setModeNow("creator");
+  setViewNow(next);
+  setRowOpen(false);
+}
+
+export const leaveSettings = () => setView(beforeSettings === "settings" ? "sing" : beforeSettings);
+
+/** Songs or the Workshop, by the table's mode. */
+export const setMode = (next: Mode) => setView(next === "creator" ? "workshop" : "songs");
 
 export const togglePanel = (name: PanelName) => setPanel((now) => (now === name ? undefined : name));
 

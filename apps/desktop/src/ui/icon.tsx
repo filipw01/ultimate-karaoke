@@ -22,6 +22,7 @@ import title from "@material-symbols/svg-400/outlined/title.svg?raw";
 import back from "@material-symbols/svg-400/outlined/arrow_back.svg?raw";
 import songs from "@material-symbols/svg-400/outlined/library_music.svg?raw";
 import mic from "@material-symbols/svg-400/outlined/mic_external_on.svg?raw";
+import menu from "@material-symbols/svg-400/outlined/menu.svg?raw";
 import more from "@material-symbols/svg-400/outlined/more_vert.svg?raw";
 import movie from "@material-symbols/svg-400/outlined/movie.svg?raw";
 import noSound from "@material-symbols/svg-400/outlined/volume_off.svg?raw";
@@ -31,6 +32,7 @@ import play from "@material-symbols/svg-400/outlined/play_arrow.svg?raw";
 import playCircle from "@material-symbols/svg-400/outlined/play_circle.svg?raw";
 import queue from "@material-symbols/svg-400/outlined/queue_music.svg?raw";
 import refresh from "@material-symbols/svg-400/outlined/refresh.svg?raw";
+import restart from "@material-symbols/svg-400/outlined/restart_alt.svg?raw";
 import report from "@material-symbols/svg-400/outlined/report.svg?raw";
 import schedule from "@material-symbols/svg-400/outlined/schedule.svg?raw";
 import search from "@material-symbols/svg-400/outlined/search.svg?raw";
@@ -54,8 +56,8 @@ import warning from "@material-symbols/svg-400/outlined/warning.svg?raw";
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  add, addFolder, arrowDown, artist, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, mic, minus, more, movie,
-  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, title, up, update, warning, youtube,
+  add, addFolder, arrowDown, artist, back, block, build, check, checkCircle, clearAll, close, copy, down, edit, editNote, favourite, filterOff, folder, group, home, info, keyboard, leaderboard, logout, menu, mic, minus, more, movie,
+  noSound, note, pause, phone, play, playCircle, queue, refresh, remove, report, restart, schedule, search, settings, skipNext, songs, speaker, stop, swap, sync, table, title, up, update, warning, youtube,
 };
 
 export type IconName = keyof typeof ICONS;
