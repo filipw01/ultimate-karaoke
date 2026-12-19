@@ -4,6 +4,11 @@ use uk_core::players::{MicColor, MicMark};
 use uk_songbook::room::{self, Page, Section, Value};
 
 impl AudioDesk {
+    /// Linux hides virtual devices from the picker. A configured virtual input is still usable.
+    pub fn connected_input(&self, id: &str) -> bool {
+        self.inner.backend.find(id).is_some_and(|d| d.is_input())
+    }
+
     pub fn heard_id(&self) -> Option<i32> {
         self.inner.state().heard_id
     }

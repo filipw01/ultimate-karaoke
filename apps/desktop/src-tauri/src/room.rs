@@ -65,9 +65,14 @@ pub fn request(app: &AppHandle, desktop: &Desktop, request: Request) -> Result<V
 #[tauri::command]
 pub async fn room_settings(app: AppHandle, request_json: String) -> Answer<String> {
     away(app,move|app,desktop|{
-        let s=sound(app)?;
-        let desk=&s.show.desk;
         let request:Request=serde_json::from_str(&request_json).map_err(|e|e.to_string())?;
+        let Ok(s)=sound(app) else {
+            if matches!(request,Request::Read){
+                return Ok(serde_json::json!({"players":[],"heard":null,"defaults":lock(&desktop.party).defaults.clone(),"between":false,"notes":false,"points":false,"speed":false,"hiding":0}).to_string());
+            }
+            return Err(uk_core::localization::text::get("sofa.room_failed","Could not apply this setting."));
+        };
+        let desk=&s.show.desk;
         match request {
             Request::Change{page:Page::Microphones,id,value:Value::On(manual)} if id=="manual"=>{
                 let mut defaults=lock(&desktop.party).defaults.clone();
@@ -80,7 +85,7 @@ pub async fn room_settings(app: AppHandle, request_json: String) -> Answer<Strin
             }
             other=>{request_inner(app,desktop,other)?;}
         }
-        let players:Vec<_>=desk.floor_players().into_iter().map(|p|serde_json::json!({"id":p.id,"name":p.mic_label(),"color":p.mic_color().key(),"mark":format!("{:?}",p.mark).to_lowercase()})).collect();
+        let players:Vec<_>=desk.floor_players().into_iter().map(|p|serde_json::json!({"id":p.id,"connected":p.mic.as_ref().is_some_and(|m|desk.connected_input(&m.device_id)),"name":p.mic_label(),"color":p.mic_color().key(),"mark":format!("{:?}",p.mark).to_lowercase()})).collect();
         let defaults=lock(&desktop.party).defaults.clone();
         let stage=s.show.stage.view();
         let hidden=s.show.stage.hidden();

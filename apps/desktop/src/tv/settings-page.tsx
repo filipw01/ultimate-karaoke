@@ -14,7 +14,7 @@ export const isLocked=(name:PanelName|undefined)=>isSinging()&&(name==="AudioInp
 const HIDING:LyricsHiding[]=["None","LastWord","EveryThirdWord","EveryOtherWord","AllButFirstWord","All"];
 const keys:Record<VolumeKey,string>={master:"vol_all",music:"vol_music",vocals:"vol_original",voices:"vol_voices",between:"room_between"};
 interface State {
- players:{id:number;name:string;color:MicColor;mark:MicMark}[];
+ players:{id:number;connected:boolean;name:string;color:MicColor;mark:MicMark}[];
  heard:number|null;
  defaults:{difficulty:Difficulty;manualStart:boolean;voices:number;music:number;vocals:number;between:number};
  between:boolean;notes:boolean;points:boolean;speed:boolean;hiding:number;
@@ -30,11 +30,13 @@ export function RoomWindow(){
  const edit=(page:string,id:string,value:unknown)=>read({action:"change",page,id,value});
  const mic=(id:number,key:string,value:unknown)=>edit("microphones",id+"."+key,value);
  const setVolume=(key:VolumeKey,v:number)=>edit("sound",keys[key],Math.round(100*v));
- createEffect(()=>[audio()?.revision,party().revision],()=>{if(audio())void attempt(read())});
+ createEffect(()=>[audio()?.revision,party().revision],()=>{void attempt(read())});
  const other=otherSettings();
  const get=()=>state()!;
  const microphones=():MicrophonesView=>{
-   const {revision,input,output}=audio()!;
+   const current=audio();
+   if(!current)return {revision:0,mics:[],devices:[],outputName:"",status:noSound()??"",calibration:null,heardId:null,inSong:true,defaultDifficulty:get().defaults.difficulty,voicesVolume:0,startWhen:"StartPressed",askNewMic:false};
+   const {revision,input,output}=current;
    const {defaults,players,heard}=get();
    // An unplugged choice is appended only to its own slot's options.
    const live=input.players[0]?.micOptions.filter(o=>input.players.every(p=>p.micOptions.some(m=>m.mic.deviceId===o.mic.deviceId&&m.mic.side===o.mic.side)))??[];
@@ -42,12 +44,12 @@ export function RoomWindow(){
    const mics=input.players.map(p=>{
      const slot=players.find(s=>s.id===p.id)!;
      const deviceLabel=p.mic?.deviceId??"";
-     return {...p,micName:slot.name,color:slot.color,mark:slot.mark,offTonight:!p.active,deviceLabel,connected:live.some(o=>o.mic.deviceId===deviceLabel)};
+     return {...p,micName:slot.name,color:slot.color,mark:slot.mark,offTonight:!p.active,deviceLabel,connected:slot.connected||p.open};
    });
    return {...input,revision,mics,devices,outputName:output.gameName,heardId:heard,defaultDifficulty:defaults.difficulty,voicesVolume:defaults.voices,startWhen:defaults.manualStart?"StartPressed":"AllHeard",askNewMic:false};
  };
  const micHost:MicrophonesHost={
-   ...inputHost,setMicName:(id,v)=>mic(id,"room_mic_name",v),setColor:(id,v)=>mic(id,"room_color",v),setMark:(id,v)=>mic(id,"room_mark",v),
+   ...inputHost,stopTests:async()=>{if(audio())await inputHost.stopTests()},setMicName:(id,v)=>mic(id,"room_mic_name",v),setColor:(id,v)=>mic(id,"room_color",v),setMark:(id,v)=>mic(id,"room_mark",v),
    setHeard:id=>edit("microphones","heard",id??0),setMicDelay:(id,v)=>mic(id,"room_delay",v),
    setOffTonight:(id,v)=>mic(id,"room_mics_off_tonight",v),forget:id=>mic(id,"room_mics_forget",null),
    setDefaultDifficulty:v=>edit("microphones","room_default",v),setVoicesVolume:v=>setVolume("voices",v),
@@ -55,7 +57,9 @@ export function RoomWindow(){
    async calibrateAll(){for(const p of microphones().mics)if(p.connected&&!p.offTonight)await inputHost.calibrate(p.id)}
  };
  const output=():SoundView=>{
-   const {output,input,revision}=audio()!;
+   const current=audio();
+   if(!current)return {revision:0,options:[],output:{key:"",name:"",gain:0,playingKey:"",note:noSound()??null},channels:null,latencyMs:0,syncTestRuns:false,syncTestBlocked:noSound()??"",holdPicture:false,volumes:{master:0,music:0,vocals:0,voices:0,between:0},micDelays:{calibrated:0,estimated:0}};
+   const {output,input,revision}=current;
    const {defaults:d,between}=get();
    const chosen=input.players.filter(p=>p.mic);
    const calibrated=chosen.filter(p=>p.calibrated).length;
@@ -70,7 +74,7 @@ export function RoomWindow(){
    setHideNotes:v=>edit("game","hide_notes",v),setHidePoints:v=>edit("game","hide_points",v),setSpeedRound:v=>edit("game","speed_round",v),
    setLyricsHiding:v=>edit("game","hide_words",HIDING.indexOf(v)),changeSettings,setNewSongsFor:c.setNewSongsFor
  });
- return <Show when={!!state()&&!!audio()} fallback={<button onClick={leaveSettings}>{noSound()||page.t("tv.back")}</button>}>
+ return <Show when={!!state()} fallback={<button onClick={leaveSettings}>{noSound()||page.t("tv.back")}</button>}>
    <SettingsWindow page={page} host={{close:leaveSettings}} {...other}
      microphones={{host:micHost,get view(){return microphones()}}}
      sound={{host:soundHost,get view(){return output()}}}

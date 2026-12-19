@@ -451,3 +451,10 @@ textarea.text:focus {
   color: var(--on-surface);
   font-weight: 600;
 }
+
+/* The room stays dark even when the Workshop uses its light theme. */
+.uks-window .dropdown > button,
+.uks-window .dropdown .list {
+  background: #312e46;
+  color: #fff;
+}

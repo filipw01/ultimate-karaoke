@@ -17,6 +17,11 @@ export async function roomSteps() {
       click(nav()[i], name);
       await until(name, () => nav()[i]?.getAttribute("aria-current") === "page");
       if (name === "microphones") {
+        const test = (key: "mics.test"|"mics.test_stop") => all(".uks-pane button").find(b => b.textContent === t(key));
+        click(test("mics.test"), "listen to one microphone");
+        await until("one microphone is heard", () => !!test("mics.test_stop"));
+        click(test("mics.test_stop"), "stop listening");
+        await until("all meters silent", () => !!test("mics.test"));
         const input = document.querySelector<HTMLInputElement>(".uks-input")!;
         const label = language === "en" ? "Sky" : "Niebo";
         input.value = label;
