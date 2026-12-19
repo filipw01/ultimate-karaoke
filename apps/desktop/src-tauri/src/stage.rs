@@ -203,7 +203,15 @@ impl Desktop {
         if !confirmed && self.is_blacklisted(&song.id) {
             return Ok(LoadAnswer::Blacklisted(song.title));
         }
-        let ticket = self.change_party(app, |party| party.begin_loading(&song))?;
+        let ticket = self.change_party(app, |party| {
+            if let LoadFrom::Queue(id) = from
+                && party.use_preload(*id)
+            {
+                return Ok(None);
+            }
+            party.begin_loading(&song).map(Some)
+        })?;
+        let Some(ticket) = ticket else { return Ok(LoadAnswer::Loaded) };
         let mut full = None;
         let loaded = sound.playback.load(&song, || {
             let song = resolve(&song, &self.library, &self.usdb)?;

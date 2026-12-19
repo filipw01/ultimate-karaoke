@@ -627,6 +627,19 @@ impl Party {
         .ok_or_else(gone)
     }
 
+    /// A phone can choose the entry already waiting on the TV. Reloading it would briefly
+    /// take Play away between the phone seeing the song and sending its start command.
+    pub fn use_preload(&mut self, id: u32) -> bool {
+        let Some(at) = self.at(id) else { return false };
+        let Some(on) = self.stage.on.as_mut().filter(|on| on.ahead && on.key == id) else { return false };
+        let entry = self.queue.remove(at);
+        on.ahead = false;
+        on.named = entry.named;
+        on.who = entry.who;
+        self.follow_floor();
+        true
+    }
+
     /// Reordering, replacing or deleting the next song also invalidates its automatic preload.
     pub fn discard_stale_preload(&mut self) -> bool {
         let first = self.queue.first().map(|entry| entry.id);
@@ -1045,6 +1058,24 @@ mod tests {
         assert!(state.requests.is_empty());
         assert_eq!(state.queue[0].guest, Some(Guest { name: "Guest".into(), from_before: false }));
         assert_eq!(ask(&mut party, "1").unwrap_err(), "queued|1");
+    }
+
+    #[test]
+    fn sing_now_keeps_the_loaded_entry_playable_and_consumes_it_once() {
+        let mut party = party();
+        join(&mut party, "Ola");
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        party.enqueue(song("1"), None);
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(id)));
+        party.stage_is(PlaybackState::Loaded);
+        assert!(!party.use_preload(party.queue[1].id));
+        assert!(party.use_preload(id));
+        assert!(!party.use_preload(id));
+        assert!(!party.discard_stale_preload());
+        assert_eq!(party.stage.state, PlaybackState::Loaded);
+        assert_eq!(party.stage.on.as_ref().unwrap().named, [named("Ola")]);
+        assert_eq!(party.queue.len(), 1);
     }
 
     #[test]
