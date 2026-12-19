@@ -430,7 +430,7 @@
     }
     if (!TABS.some(view => !document.getElementById(view).hidden)) showOnly(tab);
     if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
-    if (!document.getElementById('songSheet').hidden) showVoices();
+    if (!document.getElementById('songSheet').hidden && !document.activeElement.matches('.level')) showVoices();
     const list = document.getElementById('singers');
     list.replaceChildren(...state.singers.map(singer => {
       const row = document.createElement('button');
