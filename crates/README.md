@@ -27,7 +27,8 @@ need the bytes as they were sent.
 
 Everybody works in one checkout, so a test run there also sees what others have not committed. `check-head.sh` exports HEAD
 into `local/head/tree` and builds and tests all of it there: the crates, the packages (types and tests), the app's page, the
-app, the engine's unit tests and the Creator's page. Each step goes through `tools/heavy.sh` by itself, with a
+app, the engine's unit tests, the Creator's page and, last and alone, the load tests (`#[ignore]`d tests that measure
+shares of the machine, such as `uk-engine`'s `background_gives_way_and_comes_back`). Each step goes through `tools/heavy.sh` by itself, with a
 memory limit of its own, so the script needs none around it: start it outside the command sandbox, in the background. It tells
 the most memory each step had. Exit code 75 is "no room for this step" and says nothing about HEAD.
 Cargo runs with `--locked`: a forgotten `Cargo.lock` fails.
