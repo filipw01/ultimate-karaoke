@@ -1086,7 +1086,7 @@
   "usdb.n_updated": " (zaktualizowano: {0:N0})",
   "usdb.no_text": "USDB nie zwrócił tekstu dla #{0} (piosenka usunięta lub brak logowania)",
   "usdb.not_connected": "Brak połączenia z USDB — połącz w Źródłach piosenek",
-  "usdb.offline_error": "Offline — {0}",
+  "usdb.offline_error": "Bez internetu — {0}",
   "usdb.offline_no_internet": "Offline — brak połączenia z internetem",
   "usdb.offline_toast": "USDB jest offline",
   "usdb.offline_toast_detail": "Piosenki z USDB są wyszarzone, dopóki nie będzie połączenia. ",
