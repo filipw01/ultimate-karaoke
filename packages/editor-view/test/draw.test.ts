@@ -20,7 +20,7 @@ function draw(stage: Stage, scene: Partial<Scene> = {}): FakeContext {
 const drawn = (editor: EditorState, scene: Partial<Scene> = {}, view: Partial<Viewport> = {}) => draw(stageOf(editor, view), scene);
 
 /** The notes' fills: x, top, width, height. */
-const bodies = (canvas: FakeContext, height = 13) => canvas.painted.filter(p => p.call === 'fillRect' && p.args[3] === height);
+const bodies = (canvas: FakeContext, height = 13) => canvas.painted.filter(p => p.call === 'fill' && p.args[3] === height);
 /** The x of upright lines in a colour. */
 const uprights = (canvas: FakeContext, color: string) =>
   canvas.in(color).filter(p => p.call === 'stroke').flatMap(p => p.path.filter((_, i) => i % 2 === 0).map(([x]) => x));
@@ -28,16 +28,17 @@ const uprights = (canvas: FakeContext, color: string) =>
 describe('notes', () => {
   test('only those on the screen, each where it belongs', () => {
     const canvas = drawn(song);
-    assert.deepEqual(bodies(canvas).map(p => p.args),
+    assert.deepEqual(bodies(canvas).map(p => p.args.slice(0, 4)),
       [[100, yOf(60)], [140, yOf(62)], [300, yOf(64)], [400, yOf(64)], [500, yOf(64)]].map(([x, y]) => [x, y! - 6.5, 40, 13]));
     assert.deepEqual(bodies(drawn(song, {}, { scrollX: 2500 })).map(p => p.args[0]), [500]);
   });
 
   test('each type in its colours, with its sign above', () => {
     const canvas = drawn(song);
+    assert.deepEqual(bodies(canvas).map(p => p.args[4]), [6, 6, 1, 1, 6]);
     const { golden, rap, goldenRap, freestyle } = theme.notes;
     assert.deepEqual(bodies(canvas).map(p => p.color), [theme.singers[1], golden.fill, rap.fill, goldenRap.fill, freestyle.fill]);
-    const borders = canvas.painted.filter(p => p.call === 'strokeRect').map(p => p.color);
+    const borders = canvas.painted.filter(p => p.call === 'stroke' && p.args.length === 5).map(p => p.color);
     assert.deepEqual(borders, [theme.singers[1], golden.border, rap.border, goldenRap.border, freestyle.border]);
     assert.deepEqual(canvas.texts().filter(text => /^[★RGF]$/.test(text)), ['★', 'R', 'G', 'F']);
   });
@@ -92,7 +93,7 @@ describe('a duet', () => {
   test('the other singer\'s notes lie below, paler and with a dashed border', () => {
     const canvas = drawn(duet);
     assert.deepEqual(bodies(canvas).map(p => [p.args[0], p.color]), [[120, singers[2]], [100, singers[1]], [200, singers[1]]]);
-    const borders = canvas.painted.filter(p => p.call === 'strokeRect');
+    const borders = canvas.painted.filter(p => p.call === 'stroke' && p.args.length === 5);
     assert.deepEqual(borders.map(p => [p.color, p.alpha, p.dash.length]),
       [[singers[2], theme.otherSinger, 2], [singers[1], 1, 0], [singers[1], 1, 0], [singers[2], 1, 0]]);
     const second = bodies(drawn(setActiveSinger(duet, 2))).map(p => [p.args[0], p.color]);
@@ -231,7 +232,7 @@ describe('sound', () => {
     assert.equal(drawn(cleaned, { recording: { id, running: false } }).in(theme.cleanup.armed).length, 1);
     const hidden = drawn(cleaned, { peaks: { values: [1, 1, 1], perSecond: 1 } }, { waveform: 0 });
     assert.deepEqual([theme.cleanup.muted, theme.waveform.background, theme.waveform.vocals].map(color => hidden.in(color)
-      .filter(p => p.alpha !== 0.27).filter(p => p.call !== 'strokeRect').length), [0, 0, 0]);
+      .filter(p => p.alpha !== theme.fill.normal).filter(p => p.call !== 'strokeRect').length), [0, 0, 0]);
   });
 
   const track = (frames: [beat: number, pitch: number][]): PitchTrack =>

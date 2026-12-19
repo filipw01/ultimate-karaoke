@@ -1,5 +1,4 @@
-/** Colours and fonts. The default has today's values; the app makes its own from its design tokens. */
-import { SINGER_COLORS } from '@uk/chart';
+/** Colours and fonts. The Workshop uses the dark palette unless light mode is selected. */
 import type { Singer } from '@uk/chart';
 import type { NoteType } from '@uk/editor-model';
 
@@ -92,17 +91,17 @@ export interface Theme {
 }
 
 export const DEFAULT_THEME: Theme = {
-  background: '#0d1117', text: '#ffffff', textWordEnd: '#cccccc',
+  background: '#0e0c1c', text: '#ffffff', textWordEnd: '#cccccc',
   fonts: {
-    syllable: '10px sans-serif', mark: 'bold 15px sans-serif', markSmall: 'bold 13px sans-serif',
+    syllable: '700 11px system-ui', mark: 'bold 15px sans-serif', markSmall: 'bold 13px sans-serif',
     label: '10px monospace', marker: 'bold 11px monospace', small: '9px monospace', loop: 'bold 9px monospace',
   },
-  rows: { line: '#1a1a2e', octave: '#333333', label: '#555555' },
+  rows: { line: '#211e34', octave: '#383452', label: '#918ba9' },
   grid: {
     measure: '#7070cc', beat: '#404078', half: '#30305a', single: '#252545', measureClicked: '#a0a0ff', beatClicked: '#8888ee',
   },
-  ruler: { background: '#12121e', line: '#333333', tick: '#555555', label: '#888888' },
-  waveform: { background: '#0a0a18', line: '#333333', vocals: '#4fc3f7', edited: '#68d4b0', opacity: 0.35 },
+  ruler: { background: '#19162d', line: '#383452', tick: '#918ba9', label: '#d3cfe8' },
+  waveform: { background: '#151229', line: '#383452', vocals: '#a698ed', edited: '#68d4b0', opacity: 0.66 },
   cleanup: {
     muted: 'rgba(255, 107, 107, 0.4)', mutedSelected: 'rgba(255, 107, 107, 0.52)', mutedEdge: '#ff6b6b',
     recorded: 'rgba(100, 220, 100, 0.22)', recordedSelected: 'rgba(100, 220, 100, 0.38)', recordedEdge: '#80e080',
@@ -110,21 +109,21 @@ export const DEFAULT_THEME: Theme = {
   },
   notes: {
     normal: { fill: null, border: null, mark: '' },
-    golden: { fill: '#ffd700', border: '#4fc3f7', mark: '#ffd700' },
-    rap: { fill: '#ff9800', border: '#4fc3f7', mark: '#ff9800' },
-    goldenRap: { fill: '#ff9800', border: '#ffd700', mark: '#ffd700' },
+    golden: { fill: '#4da3ff', border: '#ffd23f', mark: '#ffd23f' },
+    rap: { fill: '#4da3ff', border: '#4da3ff', mark: '#ff9800' },
+    goldenRap: { fill: '#4da3ff', border: '#ffd23f', mark: '#ffd23f' },
     freestyle: { fill: '#b39ddb', border: '#ce93d8', mark: '#ce93d8' },
   },
-  singers: SINGER_COLORS,
-  fill: { normal: 0.27, selected: 0.53, cut: 0.13, hollow: 0.07, hollowSelected: 0.2 },
+  singers: { 1: '#4da3ff', 2: '#ff5c8a' },
+  fill: { normal: 0.93, selected: 1, cut: 0.13, hollow: 0.07, hollowSelected: 0.2 },
   cutBorder: 0.4, otherSinger: 0.4,
-  selection: '#ffe082', problem: '#ff1744', doubt: '#ffab40', found: '#ffcc00', foundCurrent: '#ff9500', joined: '#ef5350',
+  selection: '#ffffff', problem: '#ff1744', doubt: '#ffab40', found: '#ffcc00', foundCurrent: '#ff9500', joined: '#ef5350',
   lineBreak: '#ef5350', lineBreakSelected: '#ff3b30',
-  gap: '#ffd700', start: '#2dd4bf', startWrong: '#ff5252', end: '#ff6b35',
+  gap: '#42e5ad', start: '#2dd4bf', startWrong: '#ff5252', end: '#ff6b35',
   downbeat: { line: '#7dd3fc', marker: '#6d5ff0', border: '#9b8ef8', active: '#a78bfa', activeBorder: '#c4b5fd' },
   flag: '#4ade80', flagSelected: '#22c55e',
-  loop: { line: '#42a5f5', area: 0.13, ruler: 0.27 },
-  playhead: { playing: '#ff5252', paused: '#ff8a80' },
+  loop: { line: '#ffcb47', area: 0.13, ruler: 0.27 },
+  playhead: { playing: '#ffffff', paused: '#f5efff' },
   paste: '#69f0ae', box: { line: '#42a5f5', area: 0.09 },
   pitchLine: 'rgba(0, 220, 255, 0.55)', recordedPitchLine: 'rgba(80, 240, 120, 0.7)',
   voice: {
@@ -136,4 +135,23 @@ export const DEFAULT_THEME: Theme = {
     miss: 'rgba(229, 57, 53, 0.55)',
   },
   micDots: 'rgba(255, 200, 50, 0.4)',
+};
+
+export const LIGHT_THEME: Theme = {
+  ...DEFAULT_THEME,
+  background: '#faf9ff', text: '#18132d', textWordEnd: '#312b48',
+  rows: { line: '#e7e4f2', octave: '#c4bfd9', label: '#544f69' },
+  grid: { measure: '#928aad', beat: '#c2bbdb', half: '#dfdbef', single: '#ece8f8', measureClicked: '#5442ac', beatClicked: '#786ba6' },
+  ruler: { background: '#ebe8f6', line: '#afa9c5', tick: '#756e90', label: '#302b48' },
+  waveform: { background: '#f0effb', line: '#d3cde5', vocals: '#6753b3', edited: '#15775e', opacity: .73 },
+  selection: '#261550', playhead: { playing: '#171329', paused: '#362a68' },
+  gap: '#855300', start: '#066f5c', end: '#a32e14', doubt: '#995300', flag: '#086844',
+  loop: { line: '#905000', area: .08, ruler: .2 },
+  notes: {
+    ...DEFAULT_THEME.notes,
+    golden: { fill: '#4da3ff', border: '#b46700', mark: '#885000' },
+    goldenRap: { fill: '#4da3ff', border: '#b46700', mark: '#885000' },
+    rap: { fill: '#4da3ff', border: '#2372bc', mark: '#8a4100' },
+    freestyle: { fill: '#b39ddb', border: '#754ea1', mark: '#5d327c' },
+  },
 };

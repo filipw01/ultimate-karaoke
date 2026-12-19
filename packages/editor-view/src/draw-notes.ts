@@ -61,23 +61,27 @@ function drawNote(ctx: Context, scene: Scene, { type, label, problem, other: oth
   const colors = theme.notes[type];
   const singer = arranged.duet && note.singer != null && !isLinked(note) ? note.singer as Singer
     : arranged.duet ? editor.activeSinger : 1;
-  ctx.fillStyle = colors.fill ?? theme.singers[singer];
+  const radius = type === 'rap' || type === 'goldenRap' ? 1 : Math.min(height / 2, 6);
+  const gold = type === 'golden' || type === 'goldenRap';
+  ctx.fillStyle = arranged.duet && type !== 'freestyle' ? theme.singers[singer] : colors.fill ?? theme.singers[singer];
   ctx.globalAlpha = opacity * (hollow ? (selected ? fill.hollowSelected : fill.hollow)
     : selected ? fill.selected : cut ? fill.cut : fill.normal);
-  ctx.fillRect(x, top, width, height);
+  ctx.beginPath();
+  ctx.roundRect(x, top, width, height, radius);
+  ctx.fill();
 
   ctx.globalAlpha = opacity;
   if (selected) {
     drawFrame(ctx, x, top, width, height, 1, theme.selection, 1.5, 3);
   } else {
     if (cut) ctx.globalAlpha = opacity * theme.cutBorder;
-    if (othersNote) ctx.setLineDash(OTHER_DASH);
-    drawFrame(ctx, x, top, width, height, 0, colors.border ?? theme.singers[singer], 1);
-    if (othersNote) ctx.setLineDash(NO_DASH);
+    if (othersNote || type === 'freestyle') ctx.setLineDash(OTHER_DASH);
+    drawFrame(ctx, x, top, width, height, 0, arranged.duet && !gold && type !== 'freestyle' ? theme.singers[singer] : colors.border ?? theme.singers[singer], gold ? 2 : 1, radius);
+    if (othersNote || type === 'freestyle') ctx.setLineDash(NO_DASH);
     ctx.globalAlpha = opacity;
   }
   // Sung by both: a second border in the other singer's colour
-  if (arranged.duet && isLinked(note)) drawFrame(ctx, x, top, width, height, 3, theme.singers[other(editor.activeSinger)], 1.5);
+  if (arranged.duet && isLinked(note)) drawFrame(ctx, x, top, width, height, 3, theme.singers[other(editor.activeSinger)], 1.5, radius);
   if (found?.ids.has(note.id)) {
     const current = found.current === note.id;
     drawFrame(ctx, x, top, width, height, 1, current ? theme.foundCurrent : theme.found, current ? 3 : 2);
@@ -89,7 +93,10 @@ function drawNote(ctx: Context, scene: Scene, { type, label, problem, other: oth
   }
   const endsWord = note.syllable.endsWith(' ');
   if (label && view.zoom > 1 && width > 10) {
-    drawText(ctx, label, x + 2, top + height / 2 + 3, theme.fonts.syllable, endsWord ? theme.textWordEnd : theme.text);
+    ctx.font = theme.fonts.syllable;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = hollow || cut ? (endsWord ? theme.textWordEnd : theme.text) : '#10142b';
+    ctx.fillText(label, x + 3, top + height / 2 + 3.5, width - 6);
   }
   if (problem) drawFrame(ctx, x, top, width, height, 1, theme.problem, 2);
   if (!endsWord) {

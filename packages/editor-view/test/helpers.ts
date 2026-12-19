@@ -75,15 +75,19 @@ export class FakeContext {
   #point = (x: number, y: number) => void this.#path.push([x, y]);
 
   setLineDash(dash: number[]) { this.#dash = dash; }
-  beginPath() { this.#path = []; }
+  beginPath() { this.#path = []; this.#rounded = []; }
   closePath() {}
   moveTo = this.#point;
   lineTo = this.#point;
   arc = this.#point;
   rect = (x: number, y: number, width: number, height: number) => void this.#path.push([x, y], [x + width, y + height]);
-  roundRect = this.rect;
-  fill() { this.#paint('fill', [], this.#path); }
-  stroke() { this.#paint('stroke', [], this.#path); }
+  #rounded: number[] = [];
+  roundRect = (x: number, y: number, w: number, h: number, radius: number) => {
+    this.#rounded = [x, y, w, h, radius];
+    this.rect(x, y, w, h);
+  };
+  fill() { this.#paint('fill', this.#rounded, this.#path); }
+  stroke() { this.#paint('stroke', this.#rounded, this.#path); }
   fillRect(...args: number[]) { this.#paint('fillRect', args); }
   strokeRect(...args: number[]) { this.#paint('strokeRect', args); }
   fillText(...args: (number | string)[]) { this.#paint('fillText', args); }
