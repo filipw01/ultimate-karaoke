@@ -24,8 +24,8 @@ const near = (got: number[] | undefined, expected: number[]) => assert.deepEqual
 describe('where things are', () => {
   test('bars: large for one or two singers, smaller for more', () => {
     const [two, four] = [gameLayout(1920, 1080, 2), gameLayout(1920, 1080, 4)];
-    assert.deepEqual([two.rows, two.barHeight, two.barRadius], [16, 40, 8]);
-    assert.deepEqual([four.rows, four.barRadius], [12, 4]);
+    assert.deepEqual([two.rows, two.barHeight, two.barRadius], [16, 40, 20]);
+    assert.deepEqual([four.rows, four.barRadius], [12, four.barHeight / 2]);
     assert.ok(four.barHeight > four.rowHeight && four.barHeight <= 28);
   });
 });
@@ -37,13 +37,13 @@ describe('bars', () => {
     receive(s, tickAt(1.9, { running: false }));
     return frame(s, nowSec);
   };
-  test('black and white, with a border in the player\'s colour', () => {
-    const black = bars('Normal');
-    near(black.in('rgba(0, 0, 0, 0.45)')[0]!.rects[0], [x(0), black.in('rgba(0, 0, 0, 0.45)')[0]!.rects[0]![1]!, lane!.width / 2, layout.barHeight]);
-    assert.equal(black.in(mix(BLUE, 0.55, '#ffffff', 140 / 255)).length, 2);
-    const white = bars('Normal', false, { noteBarStyle: 'White' });
-    assert.equal(white.in('rgba(255, 255, 255, 0.18)').length, 2);
-    assert.equal(white.in(mix(BLUE, 0.55, '#ffffff', 89 / 255)).length, 2);
+  test('unsung pills have no outline or glow, regardless of legacy style', () => {
+    for (const noteBarStyle of ['Black', 'White'] as const) {
+      const ctx = bars('Normal', false, { noteBarStyle, reduceEffects: false });
+      assert.equal(ctx.in('#ffffff3a').length, 2);
+      assert.equal(ctx.images().length, 0);
+      assert.equal(ctx.in(mix(BLUE, 0.55, '#ffffff', 140 / 255)).length, 0);
+    }
   });
   test('the fill grows inside the bar up to what the microphone has told', () => {
     const s = screenAfter(settings(), songOf(phrase(note(0, 20)), [laneOf(1, 0, 200)]), stageOf('Playing'));
@@ -52,7 +52,7 @@ describe('bars', () => {
     receive(s, tickAt(1.05, { beats: right(0, 9) }));
     const [fill] = frame(s, 1.05).in(withAlpha(BLUE, 0.85));
     near(fill!.args as number[], [x(0), fill!.args[1] as number, x(8.5) - x(0), layout.barHeight]);
-    assert.deepEqual(fill!.clip, frame(s, 1.05).in('rgba(0, 0, 0, 0.45)')[0]!.rects[0]);
+    assert.deepEqual(fill!.clip, frame(s, 1.05).in('#ffffff3a')[0]!.rects[0]);
     // 20 ms later without a message: it glides on, to the end of the beat at most.
     near([(frame(s, 1.07).in(withAlpha(BLUE, 0.85))[0]!.args[2] as number)], [x(8.7) - x(0)]);
     near([(frame(s, 1.3).in(withAlpha(BLUE, 0.85))[0]!.args[2] as number)], [x(9) - x(0)]);
@@ -61,13 +61,13 @@ describe('bars', () => {
     const s = playing(phrase(note(0, 20, 0)), tickAt(0.1), tickAt(1, { beats: [0, 0, 0, 5, 0, 1, 0, 5], running: false }));
     const ctx = frame(s, 1);
     const [wrong] = ctx.in(withAlpha(BLUE, 0.5));
-    const bar = ctx.in('rgba(0, 0, 0, 0.45)')[0]!.rects[0]!;
+    const bar = ctx.in('#ffffff3a')[0]!.rects[0]!;
     near(wrong!.rects[0], [x(0), bar[1]! - 5 * layout.rowHeight, x(2) - x(0), layout.barHeight]);
     assert.equal(ctx.in(withAlpha(BLUE, 0.85)).length, 0);
   });
-  test('golden: gold, also its fill; half right: a golden border', () => {
+  test('golden: gold, microphone fill; half right: a golden border', () => {
     const ctx = bars('Golden', true);
-    assert.ok(ctx.in(withAlpha(DEFAULT_THEME.golden, 0.2)).length && ctx.in(withAlpha(DEFAULT_THEME.goldenSung, 0.85)).length);
+    assert.ok(ctx.in(withAlpha(DEFAULT_THEME.golden, 0.2)).length && ctx.in(withAlpha(BLUE, 0.85)).length);
     assert.equal(ctx.in(withAlpha(DEFAULT_THEME.goldenSung, 0.9)).length, 1);
   });
   test('rap: dashes, then a whole border, never filled', () => {
@@ -90,10 +90,10 @@ describe('bars', () => {
     assert.equal(after.in(withAlpha(BLUE, 0.85)).length, 0);
     assert.equal(after.text('F')[0]!.color, DEFAULT_THEME.freestyle);
   });
-  test('no dashes are left behind', () => assert.deepEqual(bars('Rap').in(mix(BLUE, 0.55, '#ffffff', 140 / 255)).map(p => p.dash), [[]]));
+  test('no dashes are left behind', () => assert.deepEqual(bars('Rap').in('#ffffff3a').map(p => p.dash), [[]]));
   test('every type shows its glow, and none with reduced effects', () => {
     for (const type of ['Normal', 'Golden', 'Rap', 'RapGolden', 'Freestyle'] as const) {
-      assert.ok(bars(type, true, { reduceEffects: false }).images().length > 3, type);
+      assert.ok(bars(type, true, { reduceEffects: false }).images().length > 0, type);
       assert.equal(bars(type, true).images().length, 0, type);
     }
   });
@@ -110,7 +110,7 @@ describe('bars', () => {
 
 describe('a lane', () => {
   test('is empty until three seconds before its phrase', () => {
-    const at = (sec: number) => frame(playing([track(line(note(100, 10)))], tickAt(sec, { running: false })), sec).in('rgba(0, 0, 0, 0.45)').length;
+    const at = (sec: number) => frame(playing([track(line(note(100, 10)))], tickAt(sec, { running: false })), sec).in('#ffffff3a').length;
     assert.deepEqual([6.9, 7.1].map(at), [0, 1]);
   });
   test('rates a phrase in the app\'s language, also after the last one', () => {

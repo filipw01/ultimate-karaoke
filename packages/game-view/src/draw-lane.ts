@@ -13,7 +13,6 @@ import { segmentEnd } from './sung.ts';
 import type { SungLane, SungNote } from './sung.ts';
 import { msToBeats } from './timing.ts';
 
-const BAR_FILL = { White: 'rgba(255, 255, 255, 0.18)', Black: 'rgba(0, 0, 0, 0.45)' };
 const STAVE = 'rgba(255, 255, 255, 0.133)';
 const UNDER_DASHES = 'rgba(0, 0, 0, 0.4)';
 const SHADE = 'rgba(0, 0, 0, 0.6)';
@@ -131,6 +130,12 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
   if (isFilled(note) && sung.segments.some(s => s.correct)) {
     const golden = note.type === 'Golden';
     const { color, mark } = lane.info;
+    // The halo follows only the sung interval and extends outside the clip.
+    if (!plain) for (const segment of sung.segments) {
+      if (!segment.correct) continue;
+      const x = beatX(view, segment.from);
+      drawGlow(painter, view.paint.glow, x, bar.y, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x));
+    }
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(bar.x, bar.y, bar.width, bar.height, layout.barRadius);
@@ -143,8 +148,8 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
         ctx.fillRect(x, bar.y + inset, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x), bar.height - 2 * inset);
       }
     };
-    fill(golden ? painter.shades.goldenSung : markFill(painter, color, mark), 0);
-    if (!golden && mark === 'ring') fill(RING_HOLE, ringInset(bar.height));
+    fill(markFill(painter, color, mark), 0);
+    if (mark === 'ring') fill(RING_HOLE, ringInset(bar.height));
     ctx.restore();
     if (golden && !plain) drawSparkles(view, note, sung, bar);
   }
@@ -215,10 +220,7 @@ function drawBar(view: View, note: Note, sung: SungNote, bar: Rect): void {
       } else dashed(shades.freestyleBorder);
       break;
     case 'Normal':
-      glow(paint.glow);
-      shape(BAR_FILL[screen.settings.noteBarStyle]);
-      outline(paint.border[screen.settings.noteBarStyle], 2);
-      if (sung.correctSinceSec !== null) flare(painter.flares.normal, sec - sung.correctSinceSec);
+      shape('#ffffff3a');
   }
 }
 

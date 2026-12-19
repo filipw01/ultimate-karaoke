@@ -15,7 +15,7 @@ const body = (path: string, head: string) => {
 };
 const variants = (path: string, name: string) => [...body(path, `enum ${name}`).matchAll(/^\s*(\w+),/gm)].map(m => m[1]!).sort();
 const fields = (path: string, name: string) =>
-  [...body(path, `struct ${name}`).matchAll(/(?:rename = "(\w+)"\)\]\s*)?pub (\w+):/g)]
+  [...body(path, `struct ${name}`).replace(/#\[serde\(skip\)\]\s*pub .*$/gm, "").matchAll(/(?:rename = "(\w+)"\)\]\s*)?pub (\w+):/g)]
     .map(m => m[1] ?? m[2]!.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())).sort();
 const MESSAGES = 'uk-core/src/screens/messages.rs';
 /** The singing screen's fields (Phase S1), until the core sends them: left out here while the Rust sources lack them. */

@@ -83,7 +83,7 @@ const value = (selector: string) => find<HTMLSelectElement>(selector).value;
 const checked = (selector: string) => find<HTMLInputElement>(selector).checked;
 const load = () => core.load(value('#song'), Number(value('#players')), value('#mics'));
 const settings = () => send({
-  type: 'settings', noteBarStyle: checked('#white') ? 'White' : 'Black', hideGridLines: !checked('#lines'), reduceEffects: checked('#reduce'),
+  type: 'settings', noteBarStyle: 'Black', hideGridLines: !checked('#lines'), reduceEffects: checked('#reduce'),
 });
 const on = (selector: string, event: string, act: () => void) => find(selector).addEventListener(event, act);
 
@@ -98,7 +98,7 @@ on('#idle', 'click', () => core.go('Idle'));
 on('#hiding', 'change', () => core.setHiding(value('#hiding') as LyricsHiding));
 on('#drop', 'click', core.dropSpeed);
 on('#speed', 'change', () => core.setSpeed(Number(value('#speed'))));
-for (const box of ['#white', '#lines', '#reduce']) on(box, 'change', settings);
+for (const box of ['#lines', '#reduce']) on(box, 'change', settings);
 on('#video-on', 'change', () => core.setVideo(checked('#video-on')));
 on('#playhead', 'change', () => {
   showPlayhead = checked('#playhead');

@@ -152,7 +152,7 @@ There are four places today:
 | Lyrics hiding | GP Rules; phone | memory only | Game | Party rule; also on the pause screen |
 | Speed round | GP; phone | memory only | Game | |
 | Song speed | GP menu; phone | memory only, back to 1× with each song | Game: no control | It is for one song: on the pause screen and the phone, not in settings |
-| Note bar style (white/black) | SP Game card | `app.note_bar_style` | Game | The drawing's soft bars may replace it (the bars question) |
+| Note bar style (white/black) | SP Game card | `app.note_bar_style` | **Retired** | Translucent pills ignore noteBarStyle. The message field stays until S6. |
 | Grid lines | SP | `app.hide_grid_lines` | Game | |
 | Hide notes, hide points (blind mode) | not in the interface | memory only (core) | Game | **New** controls needed; core and game-view have it |
 | New songs are for (which players) | `party/panel.tsx` | `party.json` | Game | |

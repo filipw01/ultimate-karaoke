@@ -40,7 +40,6 @@ export interface PlayerPaint {
   readonly light: boolean;
   readonly sung: string;
   readonly wrong: string;
-  readonly border: { readonly White: string; readonly Black: string };
   readonly glow: Glow;
   readonly freestyleBorder: string;
   readonly freestyleGlow: Glow;
@@ -106,7 +105,6 @@ export function createPainter(
   };
   const paintOf = (color: string): PlayerPaint => ({
     color, light: isLight(color), sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
-    border: { White: mix(color, 0.55, '#ffffff', 89 / 255), Black: mix(color, 0.55, '#ffffff', 140 / 255) },
     glow: glowOf(color, 0.3, 7), freestyleBorder: mix(color, 0.9, '#ffffff', 1), freestyleGlow: glowOf(color, 0.5, 16),
     textGlow: withAlpha(color, 0.35), star: starOf(withAlpha(color, 0.85), STAR_WHITE), showerStar: starOf(color, STAR_WHITE),
   });

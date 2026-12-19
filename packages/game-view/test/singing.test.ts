@@ -151,8 +151,8 @@ describe('blind mode', () => {
   test('hide the notes: no notes to sing, but what was sung, and the points', () => {
     const shown = both({});
     const hidden = both({ hideNotes: true });
-    assert.ok(shown.in('rgba(0, 0, 0, 0.45)').length);
-    assert.equal(hidden.in('rgba(0, 0, 0, 0.45)').length, 0, 'no bars');
+    assert.ok(shown.in('#ffffff3a').length);
+    assert.equal(hidden.in('#ffffff3a').length, 0, 'no bars');
     assert.ok(!hidden.texts().includes('one'), 'no syllables in the bars');
     assert.deepEqual(hidden.in(withAlpha(BLUE, 0.85)).map(p => p.args), shown.in(withAlpha(BLUE, 0.85)).map(p => p.args));
     assert.ok(hidden.text('4\u202f820').length);

@@ -85,10 +85,11 @@ export function gameLayout(width: number, height: number, players: number): Game
   const rows = rowCount(players);
   const notesHeight = Math.max(0, boxHeight - head - foot);
   const few = players <= 2;
+  const barHeight = Math.max((notesHeight / rows) * 0.8, Math.min(few ? 40 : 28, notesHeight * 0.16));
   return {
     width, height, unit, lineSize, nextSize, timeSize, labelSize, pointsSize: 1.05 * unit, badgeSize: labelSize,
     boxes, boxRadius: 0.7 * unit, lanes, rows, rowHeight: notesHeight / rows,
-    barHeight: Math.max((notesHeight / rows) * 0.8, Math.min(few ? 40 : 28, notesHeight * 0.16)), barRadius: few ? 8 : 4,
+    barHeight: barHeight, barRadius: barHeight / 2,
     lyrics, progress,
     timeTop: height - 0.75 * timeSize - timeSize * 1.21, timeSide: 1.2 * timeSize,
   };
