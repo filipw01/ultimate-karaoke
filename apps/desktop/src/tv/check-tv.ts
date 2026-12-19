@@ -29,7 +29,7 @@ async function queueSong(title: string) {
   press("/");
   await type(title);
   press("ArrowDown");
-  await until(`"${title}" has hits`, () => document.activeElement?.matches(".catalog") && selectedId() === songAt(0)?.id);
+  await until(`"${title}" has hits`, () => !!document.activeElement?.matches(".catalog") && selectedId() === songAt(0)?.id);
   for (let i = 0; i < 20 && songAt(selectedRow())?.title !== title; i++) press("ArrowDown"), flush();
   const before = party().queue.length;
   press("q");
