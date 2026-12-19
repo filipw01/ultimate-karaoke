@@ -184,8 +184,7 @@ fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
     setup.desk.start(&[1, 2]);
     let notices = setup.notices();
     assert_eq!(["Microphone taken"], notices.iter().map(|n| n.title.as_str()).collect::<Vec<_>>()[..]);
-    let detail =
-        "Player 1 (SingStar, left), Player 2 (SingStar, right): In use by zoom. Close that program; the mic connects by itself.";
+    let detail = "Player 1 (SingStar, left), Player 2 (SingStar, right): In use by zoom. Close that program; the mic connects by itself.";
     assert_eq!(detail, notices[0].detail);
     let player = setup.desk.view().input.players.remove(0);
     assert_eq!((Some("In use by zoom".to_owned()), true), (player.mic_note, player.mic_blocked));
@@ -610,4 +609,29 @@ fn old_two_player_limit_does_not_close_channels_after_a_test() {
     });
     assert!(desk.floor_players()[2..].iter().all(|p| !p.active && p.mic.is_some()));
     assert!(!setup.saved()[2].active);
+}
+
+#[test]
+fn testing_is_silent_until_a_tested_microphone_is_chosen() {
+    let setup = setup();
+    setup.desk.testing(&[1, 2], true);
+    assert_eq!(["SingStar"], setup.room.open()[..]);
+    assert!(setup.desk.set_heard(Some(3)).is_err());
+    setup.desk.set_heard(Some(2)).unwrap();
+    assert_eq!(["Built-in", "SingStar"], setup.room.open()[..]);
+    setup.desk.testing(&[1], true);
+    assert_eq!(None, setup.desk.heard_id());
+    assert_eq!(["SingStar"], setup.room.open()[..]);
+}
+
+#[test]
+fn room_and_tv_edit_the_same_mic() {
+    use uk_songbook::room::Value;
+    let setup = setup();
+    setup.desk.change_mic_setting("1.room_mark", Value::Text("ring".into())).unwrap();
+    setup.desk.change_mic_setting("1.room_mic_name", Value::Text(" Mic A ".into())).unwrap();
+    setup.desk.change_mic_setting("1.room_delay", Value::Step(130)).unwrap();
+    assert_eq!(setup.saved()[0].mic_name.as_deref(), Some("Mic A"));
+    assert_eq!(setup.saved()[0].mark, uk_core::players::MicMark::Ring);
+    assert_eq!(setup.desk.view().input.players[0].mic_delay_ms, 130.);
 }

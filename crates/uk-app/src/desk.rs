@@ -4,6 +4,7 @@
 //! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
 
 mod dj_mic;
+mod room;
 mod view;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -127,6 +128,9 @@ struct State {
     in_song: bool,
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
+    audition: bool,
+    heard_id: Option<i32>,
+    voices_gain: f64,
     off_tonight: BTreeSet<i32>,
     open_slots: Vec<i32>,
     /// The app wants every usable microphone open between songs, to hear who holds one (D22).
@@ -186,6 +190,9 @@ impl AudioDesk {
             engine: 0,
             in_song: false,
             tested: BTreeSet::new(),
+            audition: false,
+            heard_id: None,
+            voices_gain: 1.,
             off_tonight: BTreeSet::new(),
             open_slots: vec![],
             listening: false,
@@ -358,11 +365,17 @@ impl AudioDesk {
     /// Opens exactly these players' microphones to try them out; they are heard on the game's output. None: closes them.
     /// Refused while a song runs.
     pub fn test_mics(&self, player_ids: &[i32]) {
+        self.testing(player_ids, false);
+    }
+
+    pub fn testing(&self, player_ids: &[i32], audition: bool) {
         self.inner.change(|state| {
             if state.in_song || state.calibration.as_ref().is_some_and(|c| c.running) {
                 return;
             }
             state.tested = player_ids.iter().copied().collect();
+            state.audition = audition;
+            state.heard_id = state.heard_id.filter(|id| audition && state.tested.contains(id));
             state.apply_tests(&self.inner);
         });
     }
@@ -810,11 +823,17 @@ impl State {
             };
             input.set_input_gain(player.input_gain);
             input.set_threshold(player.threshold);
-            self.monitor.set_gain(player.id, player.mix());
-            self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
+            self.monitor.set_gain(player.id, player.mix() * self.voices_gain);
+            if self.in_song || !self.audition {
+                self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
+            }
         }
         lock(&inner.heard).thresholds = self.players.iter().map(|p| (p.id, p.threshold)).collect();
-        self.monitor.open_if_audible();
+        if self.audition && !self.in_song {
+            self.monitor.audition(self.heard_id);
+        } else {
+            self.monitor.open_if_audible();
+        }
     }
 
     /// Lets the open microphones be heard where the song is.
@@ -827,7 +846,7 @@ impl State {
         };
         self.monitor.start(&output, offset, mics.inputs());
         self.apply_mix(inner);
-        if !self.monitor.is_running() {
+        if !self.monitor.is_running() && (!self.audition || self.heard_id.is_some()) {
             self.status = text::get("audio_input.cannot_open_monitor", "Could not open the monitor output (see log)");
         }
     }

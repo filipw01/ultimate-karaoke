@@ -104,6 +104,16 @@ impl MonitorMixer {
         self.each(player_id, |c| c.muted.store(muted, Relaxed));
     }
 
+    /// Audition one input without closing the others or interrupting their meters.
+    pub fn audition(&mut self, heard: Option<i32>) {
+        if let Some(target) = &self.target {
+            for mic in &target.mics {
+                mic.controls.muted.store(Some(mic.input.player_id()) != heard, Relaxed);
+            }
+        }
+        self.open_if_audible();
+    }
+
     fn each(&self, player_id: i32, set: impl Fn(&Controls)) {
         let mics = self.target.iter().flat_map(|t| &t.mics);
         mics.filter(|m| m.input.player_id() == player_id).for_each(|m| set(&m.controls));
