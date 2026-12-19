@@ -11,7 +11,7 @@ import {
   type GameHost,
 } from "../../../../packages/sofa/src/index";
 import "../../../../packages/sofa/src/style.css";
-import { attempt, hostOf, changeSettings, leaveSettings, page, settings, type PanelName } from "../app-state";
+import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, settings, type PanelName } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party, isSinging } from "../party/state";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
@@ -209,6 +209,7 @@ export function RoomWindow() {
   return (
     <Show when={!!state()} fallback={<button onClick={leaveSettings}>{noSound() || page.t("tv.back")}</button>}>
       <SettingsWindow
+        start={settingsStart()}
         page={page}
         host={{ close: leaveSettings }}
         {...other}

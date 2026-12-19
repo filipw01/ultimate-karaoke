@@ -8,9 +8,8 @@ import {
   rowOpen,
   setPanel,
   setRowOpen,
-  setShortcutsOpen,
+  openSettings,
   setView,
-  shortcutsOpen,
   view,
 } from "./app-state";
 import { commands } from "./bindings";
@@ -43,7 +42,6 @@ import { LayoutPanel } from "./panels/layout";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
-import { Shortcuts } from "./panels/shortcuts";
 import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
 import { SourcesPanel } from "./panels/sources";
@@ -166,9 +164,6 @@ export function App() {
         {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
       </Show>
       <Show when={songById(detailsId())}>{(song) => <Details song={song()} />}</Show>
-      <Show when={shortcutsOpen()}>
-        <Shortcuts />
-      </Show>
       <Show when={aboutOpen()}>
         <About />
       </Show>
@@ -255,7 +250,8 @@ function run(action: Action) {
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
       const item = PANELS.find(({ key }) => key === action.number);
-      return void (item && !isLocked(item.panel) && setView("settings"));
+      if (!item || isLocked(item.panel)) return;
+      return openSettings(action.number === 2 ? "songs" : action.number === 3 ? "sound" : action.number === 6 ? "phones" : "microphones");
     }
     case "edit":
       return void edit(songAt(selectedRow()));
@@ -264,7 +260,7 @@ function run(action: Action) {
     case "favourite":
       return void (song && changeMark(song, { favourite: !markOf(song).favourite }));
     case "shortcuts":
-      return void setShortcutsOpen(true);
+      return void openSettings("shortcuts");
     case "close":
       return closeAll();
     case "play":

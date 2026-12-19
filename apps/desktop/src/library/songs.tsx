@@ -1,6 +1,6 @@
 /** The library and queue share their queries, rows and edits with the Workshop and phones. */
 import { Songs, type SongsHost } from "../../../../packages/sofa/src/index";
-import { page, settings, setView, setPanel, setShortcutsOpen } from "../app-state";
+import { page, settings, setView, setPanel, openSettings } from "../app-state";
 import { commands } from "../bindings";
 import { edit } from "../creator/state";
 import { activePlayers, enqueue, failures, party } from "../party/state";
@@ -66,7 +66,7 @@ const host: SongsHost = {
   clearQueue: commands.clearQueue,
   acceptRequest: commands.acceptRequest,
   dismissRequest: commands.dismissRequest,
-  shortcuts: () => setShortcutsOpen(true),
+  shortcuts: () => openSettings("shortcuts"),
   get session() {
     return { label: t("panel.Sessions"), open: () => setPanel("Sessions") };
   },

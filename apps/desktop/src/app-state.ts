@@ -26,7 +26,12 @@ const [rowOpen, setRowOpen] = createSignal(false);
 /** Where the settings were opened from: Esc goes back there. */
 let beforeSettings: View = "sing";
 const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);
-const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
+import type { SettingsPage } from "../../../packages/sofa/src/settings-host";
+let firstPage: SettingsPage = "microphones";
+export const settingsStart = () => firstPage;
+export function openSettings(start: SettingsPage) {
+  setView("settings", start);
+}
 const [aboutOpen, setAboutOpen] = createSignal(false);
 export {
   aboutOpen,
@@ -37,13 +42,12 @@ export {
   setAboutOpen,
   setPanel,
   setRowOpen,
-  setShortcutsOpen,
   settings,
-  shortcutsOpen,
   view,
 };
 
-export function setView(next: View) {
+export function setView(next: View, start: SettingsPage = "microphones") {
+  firstPage = start;
   if (next === "settings" && view() !== "settings") beforeSettings = view();
   if (next === "songs") setWorkshop(false);
   if (next === "workshop") setWorkshop(true);
