@@ -1393,6 +1393,7 @@
   "tv.lane_no_mic": "nie ma już wolnego mikrofonu",
   "tv.lane_takes": "bierze: {0}",
   "tv.lane_takes_from": "bierze: {0}, od: {1}",
+  "tv.sings_part": "śpiewa {0}",
   "tv.lane_voice": "głos {0}",
   "tv.loading": "Wczytywanie…",
   "tv.mic_free": "wolny",

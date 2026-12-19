@@ -214,6 +214,7 @@ impl PartyHost for GuestHost {
                 },
             );
         PhoneControls {
+            voice_names: party.voice_names(),
             playback: state,
             title: song.map(|song| song.title.clone()),
             artist: song.map(|song| song.artist.clone()),

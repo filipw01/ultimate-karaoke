@@ -146,6 +146,7 @@ pub struct PartySong {
     pub title: String,
     pub artist: String,
     pub is_duet: bool,
+    pub voice_names: [Option<String>; 2],
     /// Why it cannot be loaded now.
     pub unavailable: Option<String>,
 }
@@ -421,8 +422,14 @@ impl Party {
 
     // --- The microphones as phones see them ---
 
+    pub fn voice_names(&self) -> [Option<String>; 2] {
+        let song = self.on_stage().or_else(|| self.queue.first().map(|entry| &entry.song));
+        std::array::from_fn(|i| song.and_then(|s| s.voice_name(i)).map(str::to_owned))
+    }
+
     pub fn microphones(&self) -> MicsNow {
         MicsNow {
+            voice_names: self.voice_names(),
             players: self.players.clone(),
             now: self.floor.mics().to_vec(),
             next: self.floor.check().cloned(),
@@ -797,6 +804,7 @@ impl Party {
                 title: shown.title.clone(),
                 artist: shown.artist.clone(),
                 is_duet: shown.is_duet,
+                voice_names: std::array::from_fn(|i| shown.voice_name(i).map(str::to_owned)),
                 unavailable: known.map_or_else(|| Some(gone()), |(_, why)| why.clone()),
             }
         };
@@ -842,7 +850,7 @@ impl Party {
                 .collect(),
             new_songs_for: if self.new_songs_for.is_empty() {
                 self.evening
-                    .default_singers(self.players.len())
+                    .default_singers(1)
                     .iter()
                     .filter_map(|s| {
                         self.floor.mics().iter().find(|m| m.holder.as_ref().is_some_and(|h| h.is(&s.who))).map(|m| m.mic)
@@ -861,6 +869,10 @@ impl Party {
 
     fn floor_view(&self) -> FloorView {
         let mut view = self.floor.view();
+        let names = self.voice_names();
+        for lane in &mut view.lanes {
+            lane.voice_name = lane.voice.and_then(|i| names.get(i as usize).cloned().flatten());
+        }
         view.may_start &= !self.defaults.manual_start;
         // An automatic start would erase the phone's swap question before it could answer.
         // Manual Start remains available, and a singer without a phone never has to confirm.

@@ -1393,6 +1393,7 @@
   "tv.lane_no_mic": "no microphone left",
   "tv.lane_takes": "takes {0}",
   "tv.lane_takes_from": "takes {0} from {1}",
+  "tv.sings_part": "sings {0}",
   "tv.lane_voice": "voice {0}",
   "tv.loading": "Loading…",
   "tv.mic_free": "free",

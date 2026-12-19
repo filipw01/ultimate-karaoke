@@ -149,12 +149,14 @@ impl History {
         let session = state.sessions.iter().find(|session| session.id == session_id)?;
         let SessionSummary { songs, best, singers } = SessionSummary::of(state.songs_of(session_id));
         let score = |s: &SingerResult| PhoneSingerScore {
+            voice: s.voice,
             player_id: s.player_id,
             name: s.name.clone(),
             share: s.share(),
             score: s.score,
         };
         let song = |p: &Performance| PhoneSessionSong {
+            song_id: p.song_id.clone(),
             title: p.title.clone(),
             artist: p.artist.clone(),
             started_at: utc(p.started_at_utc),

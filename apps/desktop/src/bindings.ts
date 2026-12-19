@@ -160,11 +160,7 @@ export const commands = {
 	setTrackGains: (vocals: number, instrumental: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_track_gains", { vocals, instrumental }, options),
 	/** The DJ has seen who sings which voice. */
 	agreeToSingers: (options?: InvokeOptions) => __TAURI_INVOKE<null>("agree_to_singers", undefined, options),
-	playerPlace: (options?: InvokeOptions) => __TAURI_INVOKE<PlayerPlace_Serialize>("player_place", undefined, options),
-	keepPlayerPlace: (place: PlayerPlace_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_player_place", { place }, options),
 	preview: (options?: InvokeOptions) => __TAURI_INVOKE<PreviewCard_Serialize | null>("preview", undefined, options),
-	/** Into the DJ's headphones. Waits for the song, as [`crate::stage::load_song`]. */
-	loadPreview: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("load_preview", { songId }, options),
 	togglePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_preview", undefined, options),
 	seekPreview: (sec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("seek_preview", { sec }, options),
 	closePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_preview", undefined, options),
@@ -1308,25 +1304,6 @@ export type PlayerDifficulty = "Easy" | "Medium" | "Hard";
 export type PlayerKnob = "InputGainDb" | "GateDb" | 
 /**  0 to 1. */
 "MixGain";
-
-/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
-export type PlayerPlace = PlayerPlace_Serialize | PlayerPlace_Deserialize;
-
-/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
-export type PlayerPlace_Deserialize = {
-	hidden: boolean,
-	/**  None: never moved. */
-	x?: number | null,
-	y?: number | null,
-};
-
-/**  Where the DJ has put the card. Ultrastar DJ keeps the same. */
-export type PlayerPlace_Serialize = {
-	hidden: boolean,
-	/**  None: never moved. */
-	x: number | null,
-	y: number | null,
-};
 
 export type PlayerView = PlayerView_Serialize | PlayerView_Deserialize;
 

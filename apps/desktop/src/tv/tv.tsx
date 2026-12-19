@@ -98,6 +98,11 @@ function Sofa() {
 }
 
 /** The four microphones: who holds which, and which one hears a voice now. */
+function Badge(props: { mic: number }) {
+  const mark = () => party().players.find(player => player.id === props.mic)?.mark ?? "plain";
+  return <span aria-hidden="true" class={`uks-badge mark-${mark()}`} style={{ "--c": playerColor(props.mic) }} />;
+}
+
 function Mics() {
   return (
     <Show when={party().floor.mics.some((mic) => mic.usable)}>
@@ -106,7 +111,7 @@ function Mics() {
         <For each={party().floor.mics.filter(mic => mic.usable)}>
           {(mic) => (
             <span class="tv-mic" data-usable={mic.usable ? "true" : "false"} data-speaking={mic.speaking ? "true" : "false"} style={{ "--singer": playerColor(mic.mic) }}>
-              <strong>{mic.label}</strong>
+              <strong><Badge mic={mic.mic} /> {mic.label}</strong>
               <small>{mic.holder ? whoName(mic.holder) : t("tv.mic_free")}</small>
             </span>
           )}
@@ -211,8 +216,8 @@ function Lane(props: { take: FloorTake; duet: boolean }) {
   return (
     <div class="tv-singer" data-heard={props.take.heard ? "true" : "false"} style={{ "--singer": mic() != null ? playerColor(mic()!) : "#ffffff55" }}>
       <strong>
-        {whoName(props.take.who)}
-        <Show when={props.duet && props.take.voice != null}> · {t("tv.lane_voice", (props.take.voice ?? 0) + 1)}</Show>
+        <Show when={mic()}>{at => <Badge mic={at()} />}</Show> {whoName(props.take.who)}
+        <Show when={props.duet && props.take.voice != null}> · {props.take.voiceName ? t("tv.sings_part", props.take.voiceName) : t("tv.lane_voice", (props.take.voice ?? 0) + 1)}</Show>
       </strong>
       <small>{props.take.heard ? t("tv.lane_heard") : what()}</small>
       <Show when={mic()}>{(at) => <small class="tv-difficulty">{singerDifficulty(at())}</small>}</Show>

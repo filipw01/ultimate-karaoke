@@ -346,6 +346,7 @@ pub struct FloorTake {
     pub who: FloorWho,
     /// 0 or 1 in a duet.
     pub voice: Option<u32>,
+    pub voice_name: Option<String>,
     /// `None`: no microphone left for them.
     pub mic: Option<i32>,
     /// Who hands it over.
@@ -360,6 +361,7 @@ impl From<&uk_core::players::MicTake> for FloorTake {
     fn from(take: &uk_core::players::MicTake) -> Self {
         Self {
             who: take.singer.who.clone().into(),
+            voice_name: None,
             voice: take.singer.voice.map(|voice| voice as u32),
             mic: take.mic,
             from: take.from.clone().map(Into::into),
