@@ -38,6 +38,26 @@ let clock = game.clock();                          // Arc<dyn GameClock>: 0 is w
 - Everything but `load` and `unload` returns at once.
 - A picture or an instrumental that fails does not stop the song; the log says so. An error of the song itself comes as
   `PlayerEvent::Error`; show `PlaybackError::explain(&raw)`.
+- `load` is ready when the sound is. It waits at most 1.5 s more for a picture of its own; a slower one joins the song
+  when it comes, also a running one.
+
+The picture, for the page:
+
+```rust
+game.on_picture(move |state| tell_page(state));    // once per song, on the channel's thread
+game.picture();                                    // the same, asked
+game.set_picture_ahead(true);                      // between songs: the loaded song's picture moves, silent
+game.play();                                       // back to the song's first frame; sound and clock as without it
+```
+
+- `PictureState::Shown`: the first frame is out, so the picture lies behind the page now: fade it in. A local video is
+  shown some 60 ms after its load began (the owner's 455 videos: median 59 ms, at most 219 ms), before the song starts.
+- `PictureState::None`: the song will have no picture (it has none, or its file cannot be opened). Stop waiting and show
+  the cover's colours.
+- `PictureState::Waiting`: no song, or its picture is still on its way.
+- Ahead of the start, a picture of its own (cases 2 and 3: a sound file with a video or a YouTube picture) plays from
+  where the song begins and after `AHEAD_LOOP_SEC` (60 s) from there again. A picture that comes with the sound (cases 4
+  and 6) stands on its first frame: moving it would move the song's clock. `seek` before the start ends it too.
 
 Outputs:
 

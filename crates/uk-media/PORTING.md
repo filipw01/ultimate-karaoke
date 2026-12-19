@@ -56,6 +56,8 @@ a frame stays readable while the buffer is made anew; here the same is checked o
 | The song fails to load | The picture's load goes on | Ended too | Same |
 | mp3 without picture, background and cover | Background `Cover` | `None` | There is no cover to show |
 | Vocals and instrumental as separate files | Two players; the follower keeps the second within 50 ms of the first | One player for both (`LoadOptions::second_audio`): mpv joins the files, and a filter of ours holds a volume for each and mixes them | Two players begin 11 to 64 ms apart and stay so, and each file holds some of the other's sound: with both faders up it was heard twice. Now they are in step to the sample. A fader is heard after some 0.2 s (mpv's sound buffer) instead of at once, but without a click |
+| The picture while the song loads | The load waits for it | The load waits 1.5 s more at most; a later picture joins the song. `PictureState` says when it is shown, or that there is none | The sofa screen (D21) fades a late video in and shows the cover's colours without one, instead of keeping the song waiting |
+| Before a song starts | The picture stands | `set_picture_ahead`: the song's own picture plays silent; `play` takes it back to the song's first frame | The between-songs screen shows the next song moving (D21). The sound's player and the clock are not touched |
 | The level of such a song | The vocals', before the faders | The mix's, after the faders | It is what is heard, before the volume |
 | Frames | A buffer made anew for each size | 8 fixed slots of 1280×720 in one shared file | The Wayland compositor reads them where they are |
 | Channel | `async` | `load` and `unload` block | No async runtime in this crate |
