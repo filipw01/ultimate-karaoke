@@ -9,7 +9,7 @@ use uk_core::players::{MicCheck, NameRefused, NextSinger, Who, plan_mics};
 use uk_http::reqwest::StatusCode;
 use uk_songbook::{MicRefused, SingerRefused, pages};
 
-use crate::party::{CLIENT, Party};
+use crate::party::{CLIENT, Party, languages};
 
 fn all(pattern: &str, page: &str) -> BTreeSet<String> {
     let found: BTreeSet<String> = Regex::new(pattern).unwrap().captures_iter(page).map(|c| c[1].to_owned()).collect();
@@ -249,15 +249,35 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.extend((0..=5).flat_map(|step| [format!("sofa.hide_{step}"), format!("sofa.hide_{step}_about")]));
     let playback = ["idle", "loaded", "preview", "countdown", "playing", "paused", "score"];
     keys.extend(playback.map(|state| format!("sofa.playback_{state}")));
-    keys.extend(["sofa.pause", "sofa.resume", "sofa.play"].map(str::to_owned));
+    // Including alternatives inside a conditional, such as play/pause and added/added_next.
+    keys.extend(all(r"'(sofa\.\w*[a-z0-9])'", pages::SOFA));
     keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));
-    keys.extend(["sofa.added", "sofa.added_next"].map(str::to_owned));
     let codes = [NameRefused::Empty, NameRefused::Taken, NameRefused::MicName].map(SingerRefused::Name);
     let codes = codes.into_iter().chain([SingerRefused::Unknown, SingerRefused::Later]);
     keys.extend(codes.map(|code| format!("sofa.refused_{code}")));
     keys.extend([MicRefused::Named, MicRefused::NoSwap, MicRefused::Later].map(|code| format!("sofa.mic_{code}")));
 
+    // A refusal from the desktop backend is already a complete text key.
+    keys.insert("sofa.no_song_runs".into());
+    let read = party.post("/api/room", &json!({"action":"read"})).send().await.unwrap().json::<Value>().await.unwrap();
+    for section in read.as_array().unwrap() {
+        for row in section["rows"].as_array().unwrap() {
+            keys.insert(row["label"].as_str().unwrap().into());
+            if let Some(choices) = row["choices"].as_array() {
+                keys.extend(choices.iter().filter_map(|choice| choice["key"].as_str().map(str::to_owned)));
+            }
+        }
+    }
+
     for lang in ["en", "pl"] {
+        // Check the sources too: /api/texts falls back to English for a missing Polish translation.
+        let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
+        let unused: Vec<_> =
+            source.as_object().unwrap().keys().filter(|key| key.starts_with("sofa.") && !keys.contains(*key)).collect();
+        assert!(unused.is_empty(), "{lang} unused: {unused:?}");
+        for key in &keys {
+            assert!(source[key].as_str().is_some_and(|text| !text.trim().is_empty()), "{lang} missing: {key}");
+        }
         let answer = party.json(&format!("/api/texts?lang={lang}")).await;
         assert_eq!(lang, answer["lang"]);
         let texts = answer["texts"].as_object().unwrap();

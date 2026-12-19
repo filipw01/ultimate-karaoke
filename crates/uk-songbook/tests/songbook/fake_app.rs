@@ -532,7 +532,7 @@ fn room_fixture() -> Vec<uk_songbook::room::Section> {
         },
         {
             let mut sound = uk_songbook::room::sound(120, false, [80, 70, 30, 50, 0]);
-            sound.rows.extend(uk_songbook::room::output("HDMI", &["HDMI".into()], None));
+            sound.rows.extend(uk_songbook::room::output("HDMI", &["HDMI".into()], Some(("1–2", &["1–2".into(), "3–4".into()]))));
             sound
         },
         uk_songbook::room::game(LyricsHiding::EveryOtherWord, false, GameSwitches::default()),
