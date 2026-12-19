@@ -325,3 +325,20 @@
 /* dj-panels' dropdown, in the window's type */
 .uks-window .dropdown > button { font: inherit; font-weight: 600; }
 .uks-window .dropdown .list { font-size: 1em; }
+
+.uks-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 1em;
+  padding: .48em 0;
+  overflow-wrap: anywhere;
+}
+.uks-line + .uks-line { border-top: 1px solid #ffffff0f; }
+.uks-line small { display: block; opacity: .63; }
+.uks-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+.uks-actions > .uks-slider { flex: 1; }
+.uks-actions button[aria-pressed=true] { background: white; color: #17142b; }
+.uks-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: 2em; }
+.uks-columns .uks-line { grid-template-columns: 1fr auto; }
+.uks-columns .uks-line:nth-child(-n+3) { border-top: none; }

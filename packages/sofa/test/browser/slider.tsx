@@ -1,3 +1,4 @@
+import { fakeRoom } from '../../demo/room.ts';
 /** Sliders of each kind, and the settings window with a core that answers at once. */
 import { render } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
@@ -26,6 +27,7 @@ const input = (name: string) => (value: number) => {
 };
 
 const core = new FakeSettings(() => Promise.resolve());
+const room = fakeRoom(core.calls);
 const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);
@@ -41,7 +43,7 @@ render(() => (
       <div id="off" style={{ display: 'flex' }}><Slider name="Off" scale={LATENCY} value={values()['off']!} onInput={input('off')} disabled /></div>
     </div>
     <Show when={windowOpen()}>
-      <SettingsWindow page={page} host={core} start={windowOpen()!} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
+      <SettingsWindow {...room} page={page} host={core} start={windowOpen()!} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
     </Show>
   </Sofa>
 ), document.getElementById('app')!);
@@ -53,6 +55,6 @@ globalThis.test = {
   calls: () => core.calls.splice(0),
   said: () => said.splice(0),
   open: (start: SettingsPage | null) => setWindowOpen(start),
-  core,
+  core, room,
 };
 globalThis.ready = true;

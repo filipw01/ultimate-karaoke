@@ -145,3 +145,50 @@ export interface SettingsWindowHost {
   /** Close, or Esc. */
   close(): void;
 }
+
+import type { LyricsHiding } from '@uk/dj-panels/src/player-host.ts';
+import type { SongbookView, SongbookHost } from '@uk/dj-panels/src/songbook-host.ts';
+
+export interface Panel<V, H> { readonly view: V; readonly host: H }
+export interface GameView {
+  lyricsHiding: LyricsHiding;
+  hideNotes: boolean;
+  hidePoints: boolean;
+  speedRound: boolean;
+  gridLines: boolean;
+  players: readonly { id: number; name: string }[];
+  newSongsFor: readonly number[];
+}
+export interface GameHost {
+  setLyricsHiding(value: LyricsHiding): Promise<void>;
+  setHideNotes(on: boolean): Promise<void>;
+  setHidePoints(on: boolean): Promise<void>;
+  setSpeedRound(on: boolean): Promise<void>;
+  changeSettings(change: { gridLines: boolean }): Promise<void>;
+  setNewSongsFor(ids: number[]): Promise<void>;
+}
+export interface VideoView { reduceEffects: boolean; lightTheme: boolean }
+export interface VideoHost { changeSettings(change: Partial<VideoView>): Promise<void> }
+export type PhonesView = SongbookView;
+export type PhonesHost = SongbookHost;
+export const COLUMNS = ['Artist','Year','Language','Genre','Tags','Edition','Creator','Bpm','Rating','Source','Media','Plays','Ratings','Liked','Accuracy'] as const;
+export type Column = typeof COLUMNS[number];
+export interface LibrarySettings { columns: readonly Column[]; showBrokenSongs: boolean; showBlacklistedSongs: boolean }
+export interface SongsView extends LibrarySettings {
+  sources: readonly { id: string; path: string; enabled: boolean; available: boolean; songs: number }[];
+  scanning: { songs: number; files: number } | null;
+}
+export interface SongsHost {
+  changeSettings(change: Partial<LibrarySettings>): Promise<void>;
+  addSource(): Promise<void>;
+  setSourceEnabled(id: string, enabled: boolean): Promise<void>;
+  openSourceFolder(id: string): Promise<void>;
+  removeSource(id: string): Promise<void>;
+  rescanSource(id: string): Promise<void>;
+}
+export interface RoomPanels {
+  game: Panel<GameView, GameHost>;
+  video: Panel<VideoView, VideoHost>;
+  phones: Panel<PhonesView, PhonesHost>;
+  songs: Panel<SongsView, SongsHost>;
+}

@@ -1,3 +1,5 @@
+import type { RoomPanels } from '../settings-host.ts';
+import { Game, Video, Songs, Phones } from './room.tsx';
 /** The settings window (docs/ui rules 4 and 5): almost the whole screen over a dimmed ground, its pages listed on the left. Esc or Close closes it. */
 import { For, Match, Switch, createSignal, onSettled, untrack } from 'solid-js';
 import { PAGE_NAMES } from '../names.ts';
@@ -10,7 +12,7 @@ import { PageHead, WindowContext } from './page-head.tsx';
 import type { Window } from './page-head.tsx';
 import { Sound } from './sound.tsx';
 
-export interface SettingsWindowProps {
+export interface SettingsWindowProps extends RoomPanels {
   readonly page: Page;
   readonly host: SettingsWindowHost;
   readonly microphones: { readonly view: MicrophonesView; readonly host: MicrophonesHost };
@@ -60,6 +62,10 @@ function Frame(props: SettingsWindowProps) {
             <Switch fallback={<Later page={shown()} />}>
               <Match when={shown() === 'microphones'}><Microphones view={props.microphones.view} host={props.microphones.host} /></Match>
               <Match when={shown() === 'sound'}><Sound view={props.sound.view} host={props.sound.host} /></Match>
+              <Match when={shown() === 'game'}><Game view={props.game.view} host={props.game.host} /></Match>
+              <Match when={shown() === 'video'}><Video view={props.video.view} host={props.video.host} /></Match>
+              <Match when={shown() === 'songs'}><Songs view={props.songs.view} host={props.songs.host} /></Match>
+              <Match when={shown() === 'phones'}><Phones view={props.phones.view} host={props.phones.host} /></Match>
             </Switch>
           </main>
         </div>

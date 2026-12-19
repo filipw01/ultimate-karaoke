@@ -122,7 +122,7 @@ describe('in a browser', { skip }, () => {
       await page.click('.uks-window nav button:nth-of-type(2)');
       assert.equal(await text('.uks-head h3'), 'Sound and timing');
       await page.click('.uks-window nav button:nth-of-type(3)');
-      assert.match(await text('.uks-pane'), /later step/);
+      assert.equal(await text('.uks-head h3'), 'Game');
       await page.click('.uks-window nav button:nth-of-type(1)');
       assert.equal(await text('.uks-head h3'), 'Microphones');
     });
@@ -132,5 +132,34 @@ describe('in a browser', { skip }, () => {
       await page.js('new Promise(done => setTimeout(done, 20))');
       assert.deepEqual((await page.js<string[]>('test.calls()')).filter(call => !call.startsWith('testMics')), ['setInputGain 1 6.5']);
     });
+  });
+  async function visit(name: string) {
+    await page.js('test.open(null)');
+    await page.js('test.open("' + name + '")');
+    await page.js('document.querySelector(".uks-pane").scrollTop = 0');
+  }
+  test('Game changes the hiding step and the notes switch', async () => {
+    await visit('game');
+    await page.click('.uks-pane .uks-step:last-of-type');
+    await page.click('.uks-pane [role=switch]');
+    assert.equal(await page.js('test.room.game.view.lyricsHiding'), 'LastWord');
+    assert.equal(await page.js('test.room.game.view.hideNotes'), true);
+  });
+  test('Phones locks the port until stopped', async () => {
+    await visit('phones');
+    assert.deepEqual(await disabled('.uks-pane'), [true,true]);
+    await page.click('.uks-pane [role=switch]');
+    await page.click('.uks-pane .uks-step:last-of-type');
+    assert.equal(await page.js('test.room.phones.view.status.port'), 8081);
+  });
+  test('Video switches the light theme', async () => {
+    await visit('video');
+    await page.click('.uks-line:last-child [role=switch]');
+    assert.equal(await page.js('test.room.video.view.lightTheme'), true);
+  });
+  test('Songs disables rescan for disabled folders', async () => {
+    await visit('songs');
+    await page.click('.uks-pane [role=switch]');
+    assert.equal(await page.js('document.querySelector(".uks-actions button:nth-child(3)").disabled'), true);
   });
 });

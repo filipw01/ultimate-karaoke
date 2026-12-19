@@ -4,7 +4,7 @@ The settings window of the sofa design: `docs/ui/tv-settings.html`, rules 4 and 
 
 - The window covers almost the whole screen over a dimmed ground.
 - Its pages are listed on the left. Close and Esc close it.
-- Two pages are built: **Microphones** and **Sound and timing**. The other nine show a line saying they come later. Their settings stay where they are today; the table below says on which page each one goes.
+- Microphones, Sound and timing, Game, Phones, Video and effects, and Songs and folders are built.
 
 It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views it is given and calls the host.
 
@@ -48,10 +48,11 @@ There is one control for every value: `Slider` in `src/ui/slider.tsx`. Its arith
 
 ## Host interfaces (`src/settings-host.ts`)
 
-They are close to dj-panels' `AudioInputHost` and `AudioOutputHost`: the same commands where they exist. There are three:
+They are close to dj-panels' `AudioInputHost` and `AudioOutputHost`: the same commands where they exist. The window takes these interfaces:
 
 - `MicrophonesHost` with `MicrophonesView`
 - `SoundHost` with `SoundView`
+- `RoomPanels` groups view and host pairs for the other pages. Phones reuses the Songbook contract.
 - `SettingsWindowHost`, which has only `close()`
 
 ### Taken over from today
@@ -66,8 +67,8 @@ These have the same meaning and arguments as today:
 ### Changed
 
 - **`chooseOutput(key)`** has no channel: there is only one output.
-- **`setDifficulty(difficulty)`** sets one difficulty for every microphone. Today each player has their own.
-- **`setVolume(which, gain)`** covers all six volumes.
+- **`setDefaultDifficulty(difficulty)`** applies until a singer chooses.
+- **`setVolume(which, gain)`** covers all five volumes.
 
 ### New: nothing underneath yet
 
@@ -83,12 +84,10 @@ The app thread builds these, or the overseer decides against them.
 | `setHeard(id \| null)` | `heardId` | "Test in the speakers". While the page is open every microphone is tested so its meter moves, but only this one is heard. Today a tested microphone is heard through its MIX. |
 | `copyLoudness(fromId)` | | GAIN and GATE of one microphone for all |
 | `setVoicesVolume(gain)` | `voicesVolume`, `volumes.voices` | All microphones together, over each one's MIX |
-| `setStartWhen`, `setMicGone`, `setAskNewMic` | `startWhen`, `micGone`, `askNewMic` | **New switches of the drawing** |
+| `setStartWhen`, `setAskNewMic` | `startWhen`, `askNewMic` | **New switches of the drawing** |
 | `chooseChannels(key)` | `channels` | Today the channel pair is part of the output's key (`device\|offset`); the drawing shows it as its own list |
-| `setOutputGone`, `setOutputBack` | `outputGone`, `outputBack` | **New switches of the drawing** |
-| `setPhoneVolumes`, `setPhoneVolumesLast` | `phoneVolumes`, `phoneVolumesLast` | **New switches of the drawing** |
 | `setHoldPicture(on)` | `holdPicture` | "Lyrics ahead of the music? Hold the picture back" |
-| `setVolume('between' \| 'oneTrack' \| 'voices', …)` | `volumes`, `oneTrackSongs` | Today music between songs is only on or off; the other two do not exist |
+| `setVolume('between' \| 'voices', …)` | `volumes` | Today music between songs is only on or off; voices is new |
 
 The view also has these new fields:
 
@@ -117,14 +116,14 @@ There are four places today:
 | GATE | AI fader | `PlayerConfig.threshold` | Microphones | Built (table, with the gate as a tick on the meter) |
 | MIX | AI; GP; phone DJ page | `PlayerConfig.mix_gain` + `mix_boost` | Microphones | Built (table) |
 | Mute a microphone during a song | GP; phone DJ page | `PlayerConfig.mix_muted` | Microphones: no control | It is a live control, not a setting. It belongs on the pause screen and the phone (S5); here MIX at 0 % does the same |
-| Difficulty | AI, per player; phone DJ page | `PlayerConfig.difficulty` | Microphones, All microphones | Built as one for all, as drawn. **Decide:** one for all, or keep it per microphone |
+| Difficulty | AI, per player; phone DJ page | `PlayerConfig.difficulty` | Microphones, All microphones | Default for singers who have not chosen |
 | Delay calibration | AI Calibrate | `PlayerConfig.calibrations` (per output) | Microphones | Built (Calibrate, Calibrate all, the slider, the card's line) |
 | Players tonight (1–4) | `party/panel.tsx` −/+ | `PlayerConfig.active` | Microphones | Becomes "Off for tonight" on each microphone |
 | Name, colour, mark of a microphone | not in the interface | `PlayerConfig.mic_name`, `color`, `mark` | Microphones | Built (card). Needs commands. |
 | Singer's name on a microphone | Sessions panel; phones | `PlayerConfig.singer_name` | Phones (the queue) | Who sings, not how the microphone is set up: S2/S3 already do it on the phone |
 | DJ microphone: device, gain, gate, volume, on/off | AI DJ card; PP | `dj-mic` → `DjMicConfig` | **Drop** | Only for the DJ's announcements |
 | New: start a song when everyone was heard | | | Microphones | **New**, control built |
-| New: a microphone goes away (song goes on or pauses) | | | Microphones | **New**, control built |
+| New: a microphone goes away (song goes on or pauses) | | | Microphones | Deferred, unmounted in `later.tsx` |
 | New: ask on the TV to name a new microphone | | | Microphones | **New**, control built |
 | New: voices in the speakers (all microphones) | | | Microphones and Sound | **New**, one value on both pages |
 | New: copy GAIN and GATE to all | | | Microphones | **New**, button built |
@@ -137,13 +136,13 @@ There are four places today:
 | Preview output (DJ headphones) | AO Preview card | `outputs.preview` | **Drop** | Only for the DJ |
 | Game volume | GP; game bar; phone; volume key | `outputs.game.gain` | Sound and timing: "Everything" | Built |
 | Preview volume | PP | `outputs.preview.gain` | **Drop** | Only for the DJ |
-| LATENCY (per output) | AO; sync test bar | `outputs.latency_ms` | Sound and timing | Built with the drawing's scale, 0–400 ms. **Today it goes to 800 ms**; decide whether 400 is enough |
-| Vocals and instrumental gains | GP; phone | memory only, kept for the following songs | Sound and timing: "Original singer", "Music" | Built. **Decide** whether they are kept across restarts |
-| Music between songs | `party/panel.tsx` toggle; phones | `app.disable_background_music` | Sound and timing: "Music between songs" | Built as a volume; 0 % would be off. Today it is on/off only |
-| New: songs without separate tracks | | | Sound and timing | **New**, volume built |
-| New: if the output goes away / when it is back | | | Sound and timing | **New**, controls built. Today another output stands in by itself, and the DJ chooses the first one again |
+| LATENCY (per output) | AO; sync test bar | `outputs.latency_ms` | Sound and timing | Built with the bent scale, 0–800 ms |
+| Vocals and instrumental gains | GP; phone | memory only, kept for the following songs | Sound and timing: "Original singer", "Music" | Saved starting volumes |
+| Music between songs | `party/panel.tsx` toggle; phones | `app.disable_background_music` | Sound and timing: "Music between songs" | Volume, 0 % is off |
+| New: songs without separate tracks | | | Sound and timing | Deferred, unmounted in `later.tsx` |
+| New: if the output goes away / when it is back | | | Sound and timing | Deferred, unmounted in `later.tsx` |
 | New: hold the picture back by LATENCY | | | Sound and timing | **New**, switch built |
-| New: volumes from a phone, and how long they last | | | Sound and timing | **New**, controls built. Today any phone with the PIN may change the game volume |
+| New: volumes from a phone, and how long they last | | | Sound and timing | Deferred, unmounted in `later.tsx` |
 
 ### Game
 
@@ -154,7 +153,7 @@ There are four places today:
 | Song speed | GP menu; phone | memory only, back to 1× with each song | Game: no control | It is for one song: on the pause screen and the phone, not in settings |
 | Note bar style (white/black) | SP Game card | `app.note_bar_style` | **Retired** | Translucent pills ignore noteBarStyle. The message field stays until S6. |
 | Grid lines | SP | `app.hide_grid_lines` | Game | |
-| Hide notes, hide points (blind mode) | not in the interface | memory only (core) | Game | **New** controls needed; core and game-view have it |
+| Hide notes, hide points (blind mode) | not in the interface | memory only (core) | Game | Built |
 | New songs are for (which players) | `party/panel.tsx` | `party.json` | Game | |
 
 ### Video and effects
@@ -162,7 +161,7 @@ There are four places today:
 | Setting | Where today | Stored in | Page | Note |
 |---|---|---|---|---|
 | Reduce effects | SP | `app.reduce_effects` | Video and effects | |
-| Light or dark theme | SP | `app.light_theme` | Video and effects, or **Drop** | The TV is dark. It only serves the DJ window; it goes if that window goes in S6 |
+| Light or dark theme | SP | `app.light_theme` | Video and effects | Workshop and Songs |
 
 ### Songs and folders
 
@@ -172,7 +171,7 @@ There are four places today:
 | A folder on or off | `panels/sources.tsx` | `SongSource.enabled` | Songs and folders | |
 | Show broken songs | `panels/layout.tsx` | `app.show_broken_songs` | Songs and folders | |
 | Show blacklisted songs | `panels/layout.tsx` | `app.hide_blacklisted_songs` | Songs and folders | |
-| Library columns | `panels/layout.tsx` | `app.visible_columns` and the `show_*_column` fields | **Drop** | The columns of the DJ's library table. The phone and TV lists have none |
+| Library columns | `panels/layout.tsx` | `app.visible_columns` and the `show_*_column` fields | Songs and folders | All 15 optional columns |
 | Marks of a song (favourite, broken, blacklisted, note) | song menu and details; GP | `marks` | none | Data of a song, not a setting: they stay on the song |
 
 ### YouTube and USDB
@@ -246,14 +245,6 @@ There are four places today:
 | Engine choices by environment variable (`ULTRASTAR_*`, model caches) | environment | For developers, not the room |
 | Old fields moved on start (`lyrics_offset_ms`, `app.difficulty`, `calibrated_total_ms`, `calibration_output_key`), `creator.unfinished` | documents | Internal |
 
-### What I would drop because it only served the DJ
-
-- the preview output and its volume
-- the DJ microphone (device, GAIN, GATE, volume, on/off)
-- the Game Player card's place
-- the library's columns
-- the light theme, if the DJ window goes in S6
-
 ## Decided by the overseer (2026-12-19)
 
 1. Difficulty stays each singer's own (D13), chosen on the phone. The row under "All microphones" is the default for a singer who has not chosen: `defaultDifficulty`, `setDefaultDifficulty`.
@@ -262,10 +253,10 @@ There are four places today:
 4. Music between songs is a volume; 0 % is off.
 5. `setHeard` stays; the app and audio threads build it.
 6. Of the new switches only "Start a song when" is built underneath. Off the pages, code kept in `src/ui/later.tsx` (mounted nowhere): "A microphone goes away", "If it goes away", "When it is back", "Volumes from a phone", "Songs without separate tracks".
-7. Dropped as DJ-only: the preview output and its volume, the DJ microphone, the Game Player card's place. The library columns stay (Songs and folders). The light theme: undecided here, see the handoff note.
+7. Dropped as DJ-only: the preview output and its volume, the DJ microphone, the Game Player card's place. The library columns stay (Songs and folders). The light theme stays for Workshop and Songs.
 8. `npm test` starts no browser; browser tests are `npm run test:browser` (`test/browser/*.test.ts`), run through `tools/heavy.sh`.
 
-The tables above still show the earlier state for rows 1–7; where they differ, this list wins.
+
 
 ## What is not checked
 

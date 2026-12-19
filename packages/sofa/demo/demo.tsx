@@ -1,3 +1,4 @@
+import { fakeRoom } from './room.ts';
 /**
  * The settings window over a TV picture, with a core that only pretends. Nothing is heard.
  * `?page=sound` opens on that page, `?lang=pl` in Polish, `?still` keeps the meters at the drawing's moment, `?calls` shows what the window asked.
@@ -29,6 +30,7 @@ const page: Page = {
 };
 
 const core = new FakeSettings();
+const room = fakeRoom(core.calls);
 const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);
@@ -45,7 +47,7 @@ render(() => (
   <>
     <div class="demo-tv"><p>Houdini</p></div>
     <Show when={open()} fallback={<button type="button" class="demo-open" onClick={() => setOpen(true)}>⚙</button>}>
-      <SettingsWindow page={page} host={host} start={start as SettingsPage} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
+      <SettingsWindow {...room} page={page} host={host} start={start as SettingsPage} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
     </Show>
     <Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show>
   </>
