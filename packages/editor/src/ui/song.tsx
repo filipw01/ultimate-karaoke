@@ -232,23 +232,24 @@ export function BackupsWindow() {
 
 const titleOf = ({ artist, title }: UsdbChart) => `${artist} – ${title}`;
 
-/** Over the roll, until it is answered. */
+/** In the inspector, until it is answered. */
 export function UsdbOffer() {
   const { session, state, t } = useEditor();
   const about = (chart: UsdbChart) => [
     titleOf(chart), chart.edition, chart.language, chart.golden_notes && t('editor.usdb_golden'), t('editor.usdb_views', chart.views), chart.creator,
   ].filter(Boolean).join(' · ');
   return (
-    <div class="uke-mode uke-offer" role="status">
+    <section class="uke-offer" role="status">
       <span class="small muted">{t('editor.usdb_found')}</span>
-      <Show when={state().offered.length > 1} fallback={<b class="ellipsis">{state().offered[0] && about(state().offered[0]!)}</b>}>
+      <Show when={state().offered.length > 1} fallback={<b>{state().offered[0] && about(state().offered[0]!)}</b>}>
         <select aria-label={t('editor.usdb_chart')} value={String(state().chosen?.id)} onChange={event => session.song.choose(Number(event.currentTarget.value))}>
           <For each={state().offered}>{chart => <option value={String(chart.id)}>{about(chart)}</option>}</For>
         </select>
       </Show>
+      <Show when={state().offered.length > 1 && state().chosen}>{chart => <span>{about(chart())}</span>}</Show>
       <button type="button" class="button" onClick={() => session.openWindow('usdb')}>{t('editor.usdb_use')}</button>
       <button type="button" class="button plain" onClick={() => session.song.refuseUsdb()}>{t('editor.usdb_keep')}</button>
-    </div>
+    </section>
   );
 }
 

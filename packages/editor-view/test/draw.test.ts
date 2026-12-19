@@ -4,7 +4,7 @@ import {
   addFlag, cut, insertNote, moveNotes, pickDownbeat, setActiveSinger, setDoubts, setEnd, setLoop, setSong, setStart, toggleAlign, togglePick,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
-import { DEFAULT_THEME as theme, arrange, arrangedFor, drawFrame, pointerDown, pointerMove } from '../src/index.ts';
+import { DEFAULT_THEME as theme, WORKSHOP_SIZES, hitAt, menuTargetAt, notesBottom, arrange, arrangedFor, drawFrame, pointerDown, pointerMove } from '../src/index.ts';
 import type { PitchTrack, Scene, Stage, Viewport } from '../src/index.ts';
 import { FakeContext, at, open, paused, playing, sceneOf, select, stageOf, yOf } from './helpers.ts';
 
@@ -288,4 +288,15 @@ describe('a frame', () => {
     assert.deepEqual([song, select(song, 0), setLoop(song, 0, 20)].map(s => arrangedFor(arranged, s)), [true, true, true]);
     assert.equal(arrangedFor(arranged, insertNote(song, { beat: 0, pitch: 60 })), false);
   });
+});
+
+test('Workshop ruler, lyrics and waveform use the same positions for drawing and editing', () => {
+  const stage = stageOf(song, { height: 400, waveform: 60, sizes: WORKSHOP_SIZES });
+  const canvas = draw(stage);
+  assert.equal(hitAt(stage, paused, { x: 120, y: 25 }).on, 'ruler');
+  assert.equal(menuTargetAt(stage, { x: 120, y: 370 }).on, 'waveform');
+  assert.notEqual(menuTargetAt(stage, { x: 120, y: 50 }).on, 'waveform');
+  assert.equal(notesBottom(stage.view), 316);
+  assert.ok(canvas.painted.some(p => p.call === 'fillText' && p.args[0] === 'a' && p.args[2] === 332));
+  assert.ok(canvas.in(theme.waveform.background).some(p => p.args[1] === 340));
 });

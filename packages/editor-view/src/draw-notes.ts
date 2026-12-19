@@ -5,7 +5,7 @@ import type { NoteType } from '@uk/editor-model';
 import { isLinked } from './scene.ts';
 import type { ArrangedItem, Scene } from './scene.ts';
 import { NO_DASH, drawDiamond, drawText, drawUpright } from './shapes.ts';
-import { beatToX, noteHeight, notesTop, pitchToY, rulerTop, xToBeat } from './viewport.ts';
+import { beatToX, noteHeight, notesTop, pitchToY, notesBottom, guideBottom, xToBeat } from './viewport.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -36,7 +36,7 @@ function drawBreak(ctx: Context, scene: Scene, item: ArrangedItem, line: ChartBr
   const color = arranged.duet && line.singer != null && !isLinked(line) ? theme.singers[line.singer as Singer]
     : selected ? theme.lineBreakSelected : theme.lineBreak;
   const top = notesTop(view);
-  const bottom = rulerTop(view);
+  const bottom = notesBottom(view);
   const size = selected ? 8 : 6;
   const middle = (top + bottom) / 2;
   if (item.other) ctx.globalAlpha = theme.otherSinger;
@@ -141,5 +141,5 @@ export function drawPaste(ctx: Context, scene: Scene): void {
     if (view.zoom > 1 && width > 10) drawText(ctx, syllable.trim(), x + 2, top + height / 2 + 3, theme.fonts.syllable, theme.text);
   }
   ctx.globalAlpha = 1;
-  drawUpright(ctx, beatToX(view, from), 0, rulerTop(view), theme.paste, 2, PASTE_DASH);
+  drawUpright(ctx, beatToX(view, from), 0, guideBottom(view), theme.paste, 2, PASTE_DASH);
 }

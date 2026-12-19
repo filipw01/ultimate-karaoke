@@ -11,7 +11,7 @@ import type { Scene } from './scene.ts';
 import { NO_DASH, drawDiamond, drawLevel, drawText, drawTriangle, drawUpright } from './shapes.ts';
 import { markersShown, playheadBeat, shownDownbeat } from './stage.ts';
 import {
-  beatToX, formatTime, notesTop, pitchName, pitchToY, rulerStep, rulerTop, stepOf, xToBeat,
+  beatToX, formatTime, guideBottom, notesBottom, notesTop, pitchName, pitchToY, rulerStep, rulerTop, stepOf, xToBeat,
 } from './viewport.ts';
 
 type Context = CanvasRenderingContext2D;
@@ -36,6 +36,7 @@ export function drawFrame(ctx: Context, scene: Scene): void {
   drawCleanup(ctx, scene);
   drawRows(ctx, scene);
   drawGrid(ctx, scene);
+  drawLyrics(ctx, scene);
   drawPlaces(ctx, scene);
   drawPick(ctx, scene);
   drawDownbeat(ctx, scene);
@@ -83,7 +84,7 @@ function drawBeats(ctx: Context, scene: Scene, step: number, stronger: number, c
   const { view } = scene;
   const first = shownDownbeat(scene);
   const top = notesTop(view);
-  const bottom = rulerTop(view);
+  const bottom = notesBottom(view);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.beginPath();
@@ -114,7 +115,7 @@ function drawPlaces(ctx: Context, scene: Scene): void {
 function drawPlace(ctx: Context, scene: Scene, beat: number, label: string, color: string): void {
   const x = beatToX(scene.view, beat);
   if (!onScreen(scene, x)) return;
-  drawUpright(ctx, x, 0, rulerTop(scene.view), color, 2, PLACE_DASH);
+  drawUpright(ctx, x, 0, guideBottom(scene.view), color, 2, PLACE_DASH);
   if (label) drawText(ctx, label, x, 12, scene.theme.fonts.marker, color, 'center');
 }
 
@@ -134,8 +135,8 @@ function drawPick(ctx: Context, scene: Scene): void {
     : picked(editor, view, pointer.x) ? theme.start : theme.startWrong;
   const value = pickMode === 'downbeat' ? '' : pickMode === 'start' ? ` ${(ms / 1000).toFixed(2)}s` : ` ${ms}ms`;
   ctx.globalAlpha = 0.85;
-  if (pickMode === 'downbeat') drawUpright(ctx, x, 0, rulerTop(view), color, 2, PICK_DASH);
-  else drawUpright(ctx, x, 0, rulerTop(view), color, 2.5);
+  if (pickMode === 'downbeat') drawUpright(ctx, x, 0, guideBottom(view), color, 2, PICK_DASH);
+  else drawUpright(ctx, x, 0, guideBottom(view), color, 2.5);
   ctx.globalAlpha = 1;
   drawText(ctx, PICK_LABELS[pickMode] + value, x, 12, theme.fonts.marker, color, 'center');
 }
@@ -146,7 +147,7 @@ function drawDownbeat(ctx: Context, scene: Scene): void {
   const first = shownDownbeat(scene);
   const x = beatToX(view, first);
   if (editor.chart.metronome.anchorBeat !== null && onScreen(scene, x)) {
-    drawUpright(ctx, x, 0, rulerTop(view), downbeat.line, 2, GUIDE_DASH);
+    drawUpright(ctx, x, 0, guideBottom(view), downbeat.line, 2, GUIDE_DASH);
   }
   if (!markersShown(scene, scene)) return;
   const active = gesture ? gesture.kind === 'downbeat' : pointer !== null && hitAt(scene, scene, pointer).on === 'downbeat';
@@ -171,9 +172,32 @@ function drawDoubts(ctx: Context, { view, arranged, theme }: Scene): void {
     const width = Math.min(view.width, Math.max(beatToX(view, beat) + DOUBT_PX, beatToX(view, endBeat))) - from;
     if (width <= 0) continue;
     ctx.globalAlpha = 0.06;
-    ctx.fillRect(from, top, width, rulerTop(view) - top);
+    ctx.fillRect(from, top, width, notesBottom(view) - top);
     ctx.globalAlpha = 1;
     ctx.fillRect(from, top, width, DOUBT_PX);
+  }
+}
+
+/** One syllable per note of the active voice, aligned to its start beat. */
+function drawLyrics(ctx: Context, scene: Scene): void {
+  const { view, arranged: { sung }, theme } = scene;
+  const height = view.sizes.workshopLyrics;
+  if (!height) return;
+  const top = notesBottom(view);
+  ctx.fillStyle = theme.ruler.background;
+  ctx.fillRect(0, top, view.width, height);
+  ctx.font = theme.fonts.label;
+  ctx.textAlign = 'left';
+  const beat = playheadBeat(scene, scene);
+  for (let i = 0; i < sung.length; i++) {
+    const note = sung[i]!;
+    const x = beatToX(view, note.startBeat);
+    if (x > view.width) break;
+    const end = note.startBeat + note.duration;
+    const width = (Math.min(end, sung[i + 1]?.startBeat ?? end) - note.startBeat) * view.zoom;
+    if (width < 8 || x + width < 0) continue;
+    ctx.fillStyle = beat >= note.startBeat && beat < end ? theme.playhead.playing : theme.ruler.label;
+    ctx.fillText(note.syllable, x + 2, top + height / 2 + 4, width - 4);
   }
 }
 
@@ -199,12 +223,12 @@ function drawLoop(ctx: Context, { editor: { loop }, view, theme }: Scene): void 
   const left = beatToX(view, loop.startBeat);
   const right = beatToX(view, loop.endBeat);
   if (right < 0 || left > view.width) return;
-  const bottom = rulerTop(view);
+  const bottom = guideBottom(view);
   ctx.fillStyle = color;
   ctx.globalAlpha = area;
   ctx.fillRect(left, 0, right - left, bottom);
   ctx.globalAlpha = ruler;
-  ctx.fillRect(left, bottom, right - left, view.sizes.ruler);
+  ctx.fillRect(left, rulerTop(view), right - left, view.sizes.ruler);
   ctx.globalAlpha = 1;
   drawUpright(ctx, left, 0, bottom, color, 2);
   drawUpright(ctx, right, 0, bottom, color, 2);
@@ -215,7 +239,7 @@ function drawLoop(ctx: Context, { editor: { loop }, view, theme }: Scene): void 
   drawTriangle(ctx, right, 0, right - size, size, right, size * 2, color);
   drawTriangle(ctx, left, height, left + size, height - size, left, height - size * 2, color);
   drawTriangle(ctx, right, height, right - size, height - size, right, height - size * 2, color);
-  drawText(ctx, 'LOOP', (left + right) / 2, bottom + 16, theme.fonts.loop, color, 'center');
+  drawText(ctx, 'LOOP', (left + right) / 2, view.sizes.workshopLyrics ? 12 : bottom + 16, theme.fonts.loop, color, 'center');
 }
 
 /** While the song doesn't play, with handles to drag it. */
@@ -223,7 +247,7 @@ function drawPlayhead(ctx: Context, scene: Scene): void {
   const { view, playing, theme: { playhead } } = scene;
   const x = beatToX(view, playheadBeat(scene, scene));
   if (x < -8 || x > view.width + 8) return;
-  drawUpright(ctx, x, 0, rulerTop(view), playing ? playhead.playing : playhead.paused, 2);
+  drawUpright(ctx, x, 0, guideBottom(view), playing ? playhead.playing : playhead.paused, 2);
   if (playing) return;
   drawTriangle(ctx, x - 7, 0, x + 7, 0, x, 10.5, playhead.paused);
   drawTriangle(ctx, x - 7, view.height, x + 7, view.height, x, view.height - 10.5, playhead.paused);
@@ -247,7 +271,7 @@ function drawBox(ctx: Context, { view, gesture, pointer, theme: { box } }: Scene
 
 function drawFlags(ctx: Context, { editor: { flags, selection }, view, theme }: Scene): void {
   const top = notesTop(view);
-  const bottom = rulerTop(view);
+  const bottom = notesBottom(view);
   for (const { id, beat } of flags) {
     const x = beatToX(view, beat);
     if (x < -10 || x > view.width + 10) continue;

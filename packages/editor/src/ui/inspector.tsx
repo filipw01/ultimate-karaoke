@@ -1,9 +1,10 @@
 import { For, Show, createMemo } from 'solid-js';
-import { loopMs, msAt, namesOf, noteTypeOf, primaryNote, problemsOf } from '@uk/editor-model';
+import { loopMs, msAt, namesOf, noteTypeOf, primaryNote, problemsOf, selectedBreak } from '@uk/editor-model';
 import { formatTime, pitchName } from '@uk/editor-view';
 import { NOTE_TYPES } from '../menus.ts';
 import { PROBLEMS, doubtText, nameOf } from '../notices.ts';
 import { say } from '../texts.ts';
+import { UsdbOffer } from './song.tsx';
 import { useEditor } from './context.ts';
 
 /** Read the note without opening its menu. Editing remains in the roll and its menus. */
@@ -20,9 +21,10 @@ export function Inspector() {
   return (
     <aside class="uke-inspector" inert={state().record?.phase === 'recording'}
       onClick={e => e.detail > 0 && e.target instanceof Element && e.target.closest('button') && focusCanvas()}>
+      <Show when={state().offered.length}><UsdbOffer /></Show>
       <section>
         <h3>{t('editor.legend_selected')}</h3>
-        <Show when={note()} fallback={<span class="muted">{t('editor.help_select_one')}</span>}>
+        <Show when={note()} fallback={<span class="muted">{selectedBreak(editor()) ? t('editor.break_at', selectedBreak(editor())!.startBeat) : t('editor.help_select_one')}</span>}>
           {n => <dl>
             <dt>{t('editor.syllable')}</dt><dd>{n().syllable}</dd>
             <dt>{t('editor.word_end')}</dt><dd>{t(n().syllable.endsWith(' ') ? 'editor.yes' : 'editor.no')}</dd>

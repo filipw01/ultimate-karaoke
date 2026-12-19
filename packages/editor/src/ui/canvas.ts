@@ -1,7 +1,7 @@
 /** The two canvases: the piano roll and the bar with the whole song. Draws only when something changed or moves. */
 import { problemsOf } from '@uk/editor-model';
 import { scrollRange } from '@uk/editor-model';
-import { barHandle, barMarks, barPlace, cursorOf, drawFrame, playheadBeat, pressOf, tipAt } from '@uk/editor-view';
+import { WORKSHOP_SIZES, barHandle, barMarks, barPlace, cursorOf, drawFrame, playheadBeat, pressOf, tipAt } from '@uk/editor-view';
 import type { BarMarks, NoteTip, Press, Theme } from '@uk/editor-view';
 import type { Session } from '../session.ts';
 
@@ -60,7 +60,7 @@ export function runCanvas({ session, canvas, bar, theme, onFrame, onTip }: Canva
       const { width, height } = element.parentElement!.getBoundingClientRect();
       element.width = Math.round(width * ratio);
       element.height = Math.round(height * ratio);
-      if (element === canvas) session.resize(width, height);
+      if (element === canvas) session.resize(width, height, WORKSHOP_SIZES);
     }
   }
 

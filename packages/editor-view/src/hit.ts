@@ -8,7 +8,7 @@ import type { CleanupRange, DoubtPlace, EditorState, Flag } from '@uk/editor-mod
 import { markersShown, playheadBeat, shownDownbeat } from './stage.ts';
 import type { Playback, Stage } from './stage.ts';
 import type { PitchTrack } from './tracks.ts';
-import { beatToX, noteHeight, notesTop, pitchToY, rulerTop, stepOf, xToBeat, yToPitch } from './viewport.ts';
+import { beatToX, noteHeight, waveTop, waveHeight, pitchToY, rulerTop, stepOf, xToBeat, yToPitch } from './viewport.ts';
 import type { Point, Viewport } from './viewport.ts';
 
 /** How near is near enough, in pixels. */
@@ -43,7 +43,7 @@ export function hitAt(stage: Stage, playback: Playback, point: Point, adding = f
   if (loop && near(loop.startBeat, REACH.loop)) return { on: 'loop', edge: 'start' };
   if (loop && near(loop.endBeat, REACH.loop)) return { on: 'loop', edge: 'end' };
   if (!playback.playing && playback.playheadMs > 0 && near(playheadBeat(stage, playback), REACH.playhead)) return { on: 'playhead' };
-  if (y >= rulerTop(view)) return { on: 'ruler' };
+  if (y >= rulerTop(view) && y < rulerTop(view) + view.sizes.ruler) return { on: 'ruler' };
   if (playback.playing) return { on: 'empty' };
 
   if (!adding) {
@@ -68,7 +68,7 @@ function nearestDownbeat(stage: Stage, x: number): number {
 }
 
 function cleanupAt(editor: EditorState, view: Viewport, { x, y }: Point): Extract<Hit, { on: 'cleanup' }> | null {
-  if (!view.waveform || y > notesTop(view)) return null;
+  if (!view.waveform || y < waveTop(view) || y > waveTop(view) + waveHeight(view)) return null;
   for (const range of editor.chart.cleanup.toReversed()) {
     const left = beatToX(view, beatAt(editor, range.startMs));
     const right = beatToX(view, beatAt(editor, range.endMs));
@@ -192,7 +192,7 @@ export function menuTargetAt(stage: Stage, point: Point, trace: PitchTrack | nul
   const { editor, view } = stage;
   const beat = xToBeat(view, point.x);
   if (editor.clipboard) return { on: 'paste', beat: Math.round(beat) };
-  if (view.waveform && point.y < notesTop(view)) {
+  if (view.waveform && point.y >= waveTop(view) && point.y < waveTop(view) + waveHeight(view)) {
     const ms = msAt(editor, beat);
     const cleanup = cleanupAt(editor, view, point);
     return cleanup ? { on: 'cleanup', id: cleanup.range.id, ms } : { on: 'waveform', ms };

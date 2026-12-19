@@ -1,6 +1,6 @@
 /**
- * Where things are on the canvas, in CSS pixels. Beats go to the right, pitches up. From the top: the strip of the downbeat
- * markers, the waveform, the notes, the ruler.
+ * Where things are on the canvas, in CSS pixels. Beats go to the right, pitches up. The Workshop puts the ruler above the notes
+ * and lines the lyrics and waveform up underneath them.
  */
 import { beatAt, clamp, endOf, gridStep, msAt, pitchRange, scrollRange, selectedNotes } from '@uk/editor-model';
 import type { EditorState, Loop } from '@uk/editor-model';
@@ -21,6 +21,8 @@ export interface Sizes {
   /** The strip at the top with the downbeat markers; it is always there. */
   readonly markers: number;
   readonly ruler: number;
+  /** Height of the lyric strip in the Workshop layout. */
+  readonly workshopLyrics?: number;
   /** Free above the highest and below the lowest pitch. */
   readonly margin: number;
   readonly note: { readonly min: number; readonly max: number };
@@ -41,6 +43,7 @@ export interface Viewport {
 }
 
 export const DEFAULT_SIZES: Sizes = { markers: 14, ruler: 22, margin: 20, note: { min: 9, max: 16 } };
+export const WORKSHOP_SIZES: Sizes = { ...DEFAULT_SIZES, workshopLyrics: 24 };
 export const ZOOM = { min: 0.5, max: 100, start: 20 } as const;
 /** The zoom slider covers less, so it can be set finely. */
 export const ZOOM_SLIDER = { min: 5, max: 60, step: 0.5 } as const;
@@ -69,14 +72,22 @@ export const stepOf = (editor: EditorState, view: Viewport): number => gridStep(
 // ──── Pitches and y ────
 
 /** The top of the notes. */
-export const notesTop = (view: Viewport): number => view.sizes.markers + view.waveform;
+export const notesTop = (view: Viewport): number =>
+  view.sizes.markers + (view.sizes.workshopLyrics ? view.sizes.ruler : view.waveform);
 /** The bottom of the notes, the top of the ruler. */
-export const rulerTop = (view: Viewport): number => view.height - view.sizes.ruler;
+export const rulerTop = (view: Viewport): number =>
+  view.sizes.workshopLyrics ? view.sizes.markers : view.height - view.sizes.ruler;
+
+export const waveTop = (view: Viewport): number => view.sizes.workshopLyrics ? view.height - view.waveform : 0;
+export const waveHeight = (view: Viewport): number => view.sizes.workshopLyrics ? view.waveform : notesTop(view);
+export const notesBottom = (view: Viewport): number =>
+  view.sizes.workshopLyrics ? waveTop(view) - view.sizes.workshopLyrics : rulerTop(view);
+export const guideBottom = (view: Viewport): number => view.sizes.workshopLyrics ? view.height : rulerTop(view);
 
 /** A semitone's height. */
 export function rowHeight(view: Viewport): number {
   const { min, max } = view.pitches;
-  return (rulerTop(view) - notesTop(view) - 2 * view.sizes.margin) / (max - min);
+  return (notesBottom(view) - notesTop(view) - 2 * view.sizes.margin) / (max - min);
 }
 
 /** The middle of a pitch's row. */

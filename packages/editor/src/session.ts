@@ -367,11 +367,11 @@ export class Session {
 
   // ──── The view ────
 
-  resize(width: number, height: number): void {
+  resize(width: number, height: number, sizes = this.stage.view.sizes): void {
     const { view, editor } = this.stage;
-    if (width === view.width && height === view.height && !this.#startAt) return;
+    if (width === view.width && height === view.height && sizes === view.sizes && !this.#startAt) return;
     const range = scrollRange(editor);
-    let next: Viewport = { ...view, width, height };
+    let next: Viewport = { ...view, width, height, sizes };
     if (this.#startAt) {
       const { middleBeat: middle } = this.#startAt;
       next = middle === null ? scrollTo(next, playheadBeat(this.stage, this.playback) * next.zoom - width * 0.1, range) : centerOn(next, middle, range);

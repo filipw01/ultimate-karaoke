@@ -6,7 +6,6 @@ import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
 import { ContextMenu } from './menu.tsx';
 import { RegeneratePanel, VibratoPanel } from './generate.tsx';
-import { UsdbOffer } from './song.tsx';
 import { DownbeatPanel } from './timing.tsx';
 import { RecordPanel, VoiceBadge } from './voices.tsx';
 import { say } from '../texts.ts';
@@ -43,7 +42,6 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         </Show>
         <Mode />
         <VoiceBadge />
-        <Show when={state().offered.length}><UsdbOffer /></Show>
         <Show when={state().downbeatPanel}><DownbeatPanel /></Show>
         <Show when={state().regenerate}>{now => <RegeneratePanel now={now()} />}</Show>
         <Show when={state().vibrato}>{now => <VibratoPanel now={now()} />}</Show>

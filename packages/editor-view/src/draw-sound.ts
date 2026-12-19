@@ -6,7 +6,7 @@ import type { SungColors } from './theme.ts';
 import { firstFrom, peakBetween } from './tracks.ts';
 import type { PitchTrack } from './tracks.ts';
 import { sungBlocks } from './sung.ts';
-import { beatToX, noteHeight, notesTop, pitchToY, rulerTop, xToBeat } from './viewport.ts';
+import { beatToX, noteHeight, notesTop, pitchToY, notesBottom, waveTop, waveHeight, xToBeat } from './viewport.ts';
 
 type Context = CanvasRenderingContext2D;
 
@@ -16,27 +16,29 @@ const msToX = (scene: Scene, ms: number): number => beatToX(scene.view, beatAt(s
 export function drawWaveform(ctx: Context, scene: Scene): void {
   const { view, theme: { waveform: colors }, peaks, edited } = scene;
   if (!view.waveform) return;
-  const height = notesTop(view);
+  const top = waveTop(view);
+  const height = waveHeight(view);
   ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, view.width, height);
+  ctx.fillRect(0, top, view.width, height);
   if (peaks?.values.length) {
     ctx.fillStyle = edited ? colors.edited : colors.vocals;
     ctx.globalAlpha = colors.opacity;
     ctx.beginPath();
     for (let x = 0; x < view.width; x++) {
       const half = peakBetween(peaks, msOfX(scene, x - 0.5) / 1000, msOfX(scene, x + 0.5) / 1000) * height / 2;
-      if (half > 0) ctx.rect(x, height / 2 - half, 1, half * 2);
+      if (half > 0) ctx.rect(x, top + height / 2 - half, 1, half * 2);
     }
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  drawLevel(ctx, height, view.width, colors.line, 1);
+  drawLevel(ctx, top || height, view.width, colors.line, 1);
 }
 
 export function drawCleanup(ctx: Context, scene: Scene): void {
   const { editor, view, theme: { cleanup: colors }, recording } = scene;
   if (!view.waveform) return;
-  const height = notesTop(view);
+  const top = waveTop(view);
+  const height = waveHeight(view);
   const { selection } = editor;
   for (const range of editor.chart.cleanup) {
     const left = msToX(scene, range.startMs);
@@ -46,10 +48,10 @@ export function drawCleanup(ctx: Context, scene: Scene): void {
     ctx.fillStyle = recording?.id === range.id ? (recording.running ? colors.recording : colors.armed)
       : range.recorded ? (selected ? colors.recordedSelected : colors.recorded)
         : selected ? colors.mutedSelected : colors.muted;
-    ctx.fillRect(left, 0, right - left, height);
+    ctx.fillRect(left, top, right - left, height);
     ctx.fillStyle = range.recorded ? colors.recordedEdge : colors.mutedEdge;
-    ctx.fillRect(left - 1, 0, 2, height);
-    ctx.fillRect(right - 1, 0, 2, height);
+    ctx.fillRect(left - 1, top, 2, height);
+    ctx.fillRect(right - 1, top, 2, height);
   }
 }
 
@@ -61,7 +63,7 @@ export function drawPitchLine(ctx: Context, scene: Scene, { timesMs, pitches }: 
   ctx.fillStyle = color;
   for (let i = firstFrom(timesMs, msOfX(scene, -2)); i < timesMs.length && timesMs[i]! <= last; i++) {
     const y = pitchToY(view, pitches[i]!);
-    if (y >= notesTop(view) && y <= rulerTop(view)) ctx.fillRect(msToX(scene, timesMs[i]!), y - height / 2, 2, height);
+    if (y >= notesTop(view) && y <= notesBottom(view)) ctx.fillRect(msToX(scene, timesMs[i]!), y - height / 2, 2, height);
   }
 }
 
@@ -72,7 +74,7 @@ export function drawDots(ctx: Context, scene: Scene, { timesMs, pitches }: Pitch
   ctx.beginPath();
   for (let i = firstFrom(timesMs, msOfX(scene, -2)); i < timesMs.length && timesMs[i]! <= last; i++) {
     const y = pitchToY(view, pitches[i]!);
-    if (!(y >= notesTop(view) && y <= rulerTop(view))) continue;
+    if (!(y >= notesTop(view) && y <= notesBottom(view))) continue;
     const x = msToX(scene, timesMs[i]!);
     ctx.moveTo(x + 1.5, y);
     ctx.arc(x, y, 1.5, 0, Math.PI * 2);
@@ -89,7 +91,7 @@ export function drawSung(
   const shown = { fromMs: msOfX(scene, 0), toMs: msOfX(scene, view.width) };
   for (const { pitch, fromMs, toMs, hit } of sungBlocks(editor, sung, track, { tolerance, between, ...shown })) {
     const y = pitchToY(view, pitch);
-    if (y < notesTop(view) || y > rulerTop(view)) continue;
+    if (y < notesTop(view) || y > notesBottom(view)) continue;
     const x = msToX(scene, fromMs);
     ctx.fillStyle = colors[hit ?? 'miss'];
     ctx.fillRect(x, y - height / 2, Math.max(2, msToX(scene, toMs) - x), height);
