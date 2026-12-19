@@ -106,7 +106,12 @@ if [ -e "$SONGS/Nobody - Twenty seconds" ]; then
     ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
 import sys
 data = sys.stdin.buffer.read()
-count = sum(r > 90 and g < 50 and b > 90 and abs(r - b) < 30 and r > 2 * g + 40 for r, g, b in zip(data[0::3], data[1::3], data[2::3]))
+pixels = zip(data[0::3], data[1::3], data[2::3])
+if sys.argv[1] == "2-between":
+    # The TV shades the picture with 70–95% navy. Look for the resulting dark magenta band.
+    count = sum(50 < r < 90 and g < 16 and 60 < b < 105 and 4 < b-r < 18 for r,g,b in pixels)
+else:
+    count = sum(r > 90 and g < 50 and b > 90 and abs(r - b) < 30 and r > 2 * g + 40 for r,g,b in pixels)
 print(f"{sys.argv[1]}: {count} pixels of the video in the window")
 sys.exit(count < 2000)' "$step" || { echo "NO VIDEO in $step"; echo 1 > "$W/exit"; }
   done

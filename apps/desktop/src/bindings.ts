@@ -43,7 +43,6 @@ export const commands = {
 	removeSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_source", { sourceId }, options),
 	openSourceFolder: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_source_folder", { sourceId }, options),
 	party: (options?: InvokeOptions) => __TAURI_INVOKE<PartyChanged_Serialize>("party", undefined, options),
-	setPlayerActive: (playerId: number, active: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_player_active", { playerId, active }, options),
 	/** Who sings the songs queued from now on. Empty: everyone who is set up. */
 	setNewSongsFor: (players: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_new_songs_for", { players }, options),
 	/** `players`: null: whoever new songs are for. */
@@ -148,7 +147,7 @@ export const commands = {
 	listenToLevels: (channel: Channel<Levels_Serialize>, options?: InvokeOptions) => __TAURI_INVOKE<void>("listen_to_levels", { channel }, options),
 	stopLevels: (options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_levels", undefined, options),
 	/** None: the app runs without sound. */
-	playerCard: (options?: InvokeOptions) => __TAURI_INVOKE<PlayerCard_Serialize | null>("player_card", undefined, options),
+	transportState: (options?: InvokeOptions) => __TAURI_INVOKE<TransportState_Serialize | null>("transport_state", undefined, options),
 	transport: (action: Transport, options?: InvokeOptions) => __TAURI_INVOKE<null>("transport", { action }, options),
 	/** On the song's clock. Only ahead. */
 	skipTo: (clockSec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("skip_to", { clockSec }, options),
@@ -195,7 +194,7 @@ export const commands = {
 	updateYtDlp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("update_yt_dlp", undefined, options),
 	gameLayer: (options?: InvokeOptions) => __TAURI_INVOKE<GameLayer>("game_layer", undefined, options),
 	/** Enough of the scores. */
-	backToDj: (options?: InvokeOptions) => __TAURI_INVOKE<void>("back_to_dj", undefined, options),
+	backToTv: (options?: InvokeOptions) => __TAURI_INVOKE<void>("back_to_tv", undefined, options),
 	/**
 	 * The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the
 	 * songbook.
@@ -265,7 +264,6 @@ export const events = {
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
 	phoneAsked: makeEvent<PhoneAsked, PhoneAsked>("phone-asked"),
 	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
-	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
 	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
 	quitAsked: makeEvent<QuitAsked, QuitAsked>("quit-asked"),
 	scanning: makeEvent<Scanning, Scanning>("scanning"),
@@ -273,6 +271,7 @@ export const events = {
 	songFailed: makeEvent<SongFailed_Serialize, SongFailed_Deserialize>("song-failed"),
 	songNumbers: makeEvent<SongNumbers_Serialize, SongNumbers_Deserialize>("song-numbers"),
 	songbookChanged: makeEvent<SongbookChanged_Serialize, SongbookChanged_Deserialize>("songbook-changed"),
+	transportStateChanged: makeEvent<TransportStateChanged_Serialize, TransportStateChanged_Deserialize>("transport-state-changed"),
 	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
 	ytDlpChanged: makeEvent<YtDlpChanged_Serialize, YtDlpChanged_Deserialize>("yt-dlp-changed"),
 };
@@ -536,24 +535,6 @@ export type CreatorFilter =
 { Songs: string[] };
 
 export type Difficulty = "Easy" | "Medium" | "Hard";
-
-export type Duet = Duet_Serialize | Duet_Deserialize;
-
-export type Duet_Deserialize = {
-	canAssign: boolean,
-	/**  Nobody said yes to these singers yet. */
-	unconfirmed: boolean,
-	voice1?: string | null,
-	voice2?: string | null,
-};
-
-export type Duet_Serialize = {
-	canAssign: boolean,
-	/**  Nobody said yes to these singers yet. */
-	unconfirmed: boolean,
-	voice1: string | null,
-	voice2: string | null,
-};
 
 /**  What takes effect at once. In the page's order. */
 export type EditorCommand = EditorCommand_Serialize | EditorCommand_Deserialize;
@@ -1240,67 +1221,6 @@ export type Player = {
 	active: boolean,
 };
 
-/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
-export type PlayerCard = PlayerCard_Serialize | PlayerCard_Deserialize;
-
-export type PlayerCardChanged = PlayerCardChanged_Serialize | PlayerCardChanged_Deserialize;
-
-export type PlayerCardChanged_Deserialize = PlayerCard_Deserialize;
-
-export type PlayerCardChanged_Serialize = PlayerCard_Serialize;
-
-/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
-export type PlayerCard_Deserialize = {
-	/**  Higher is newer. */
-	revision: number,
-	state: PlaybackState,
-	/**  A song that ran to its end is loaded again before it can be played. */
-	busy: boolean,
-	/**  The video has a picture now. */
-	showsVideo: boolean,
-	playButton: PlayButton,
-	canPlay: boolean,
-	canStop: boolean,
-	canSkip: boolean,
-	canSkipToLyrics: boolean,
-	/**  3, 2, 1, else 0. */
-	countdown: number,
-	speedDrop: number,
-	position?: Position | null,
-	speed: number,
-	speedRound: boolean,
-	lyricsHiding: LyricsHiding,
-	tracks?: Tracks | null,
-	singers: StageSinger_Deserialize[],
-	duet?: Duet_Deserialize | null,
-};
-
-/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
-export type PlayerCard_Serialize = {
-	/**  Higher is newer. */
-	revision: number,
-	state: PlaybackState,
-	/**  A song that ran to its end is loaded again before it can be played. */
-	busy: boolean,
-	/**  The video has a picture now. */
-	showsVideo: boolean,
-	playButton: PlayButton,
-	canPlay: boolean,
-	canStop: boolean,
-	canSkip: boolean,
-	canSkipToLyrics: boolean,
-	/**  3, 2, 1, else 0. */
-	countdown: number,
-	speedDrop: number,
-	position: Position | null,
-	speed: number,
-	speedRound: boolean,
-	lyricsHiding: LyricsHiding,
-	tracks: Tracks | null,
-	singers: StageSinger_Serialize[],
-	duet: Duet_Serialize | null,
-};
-
 /**  `uk-core`'s [`Difficulty`] for the page. Its own name, because the app has a `Difficulty` for its commands. */
 export type PlayerDifficulty = "Easy" | "Medium" | "Hard";
 
@@ -1374,10 +1294,10 @@ export type Position = {
 	timeline: Timeline,
 };
 
-/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+/**  The editor video. Between two messages the position goes on by itself while it plays. */
 export type PreviewCard = PreviewCard_Serialize | PreviewCard_Deserialize;
 
-/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+/**  The editor video. Between two messages the position goes on by itself while it plays. */
 export type PreviewCard_Deserialize = {
 	/**  Also while it loads. */
 	song?: PreviewSong | null,
@@ -1391,7 +1311,7 @@ export type PreviewCard_Deserialize = {
 	lengthSec: number,
 };
 
-/**  The song in the DJ's headphones. Between two messages the position goes on by itself while it plays. */
+/**  The editor video. Between two messages the position goes on by itself while it plays. */
 export type PreviewCard_Serialize = {
 	/**  Also while it loads. */
 	song: PreviewSong | null,
@@ -1869,24 +1789,10 @@ export type SongbookSwitch = "Running" | "Pin" | "Requests" | "AutoStart";
 /**  What is heard: the song's vocals, the vocals with the cleanup, or the full mix. */
 export type Source = "vocals" | "edited" | "original";
 
-export type StageSinger = StageSinger_Serialize | StageSinger_Deserialize;
-
-export type StageSinger_Deserialize = {
-	playerId: number,
-	/**  −1: both. None: not a duet. */
-	voice?: number | null,
-};
-
-export type StageSinger_Serialize = {
-	playerId: number,
-	/**  −1: both. None: not a duet. */
-	voice: number | null,
-};
-
-/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::TransportState`]. */
 export type StageView = StageView_Serialize | StageView_Deserialize;
 
-/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::TransportState`]. */
 export type StageView_Deserialize = {
 	state: PlaybackState,
 	song?: PartySong_Deserialize | null,
@@ -1897,7 +1803,7 @@ export type StageView_Deserialize = {
 	canLoad: boolean,
 };
 
-/**  What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`]. */
+/**  What the queue's side needs of the stage. The rest is in [`crate::player::TransportState`]. */
 export type StageView_Serialize = {
 	state: PlaybackState,
 	song: PartySong_Serialize | null,
@@ -1985,13 +1891,36 @@ export type Timeline = {
 	endSec: number,
 };
 
-/**  0 to 1 each. */
-export type Tracks = {
-	vocals: number,
-	instrumental: number,
+export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
+
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type TransportState = TransportState_Serialize | TransportState_Deserialize;
+
+export type TransportStateChanged = TransportStateChanged_Serialize | TransportStateChanged_Deserialize;
+
+export type TransportStateChanged_Deserialize = TransportState_Deserialize;
+
+export type TransportStateChanged_Serialize = TransportState_Serialize;
+
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type TransportState_Deserialize = {
+	/**  Higher is newer. */
+	revision: number,
+	state: PlaybackState,
+	playButton: PlayButton,
+	canPlay: boolean,
+	position?: Position | null,
 };
 
-export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
+/**  The page adds the song's title, marks and picture, which it has from the party and the library. */
+export type TransportState_Serialize = {
+	/**  Higher is newer. */
+	revision: number,
+	state: PlaybackState,
+	playButton: PlayButton,
+	canPlay: boolean,
+	position: Position | null,
+};
 
 /**  What a phone asked of the song that runs, done as the pause screen does it. */
 export type TvAction = "Settings" | 
