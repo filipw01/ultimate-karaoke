@@ -6,7 +6,7 @@ The settings window of the sofa design: `docs/ui/tv-settings.html`, rules 4 and 
 - Its pages are listed on the left. Close and Esc close it.
 - All eleven pages are built. Making songs includes a Visible tools tab.
 
-It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views it is given and calls the host.
+Sessions, score charts and the full-screen phone code also live here. The window keeps nothing: it shows the views it is given and calls the host.
 
 - The audio host types, meter and note calculations, slider scales and pending setting values live here. The dropdown and command helper are shared with Songbook and Sessions.
 

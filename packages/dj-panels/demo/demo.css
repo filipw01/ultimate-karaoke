@@ -1,7 +1,0 @@
-body { overflow: auto; }
-.demo { display: grid; gap: 16px; padding: 16px; justify-items: start; }
-.demo .choices { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.demo .panels { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.demo .frame { width: var(--popover-width); border: 1px solid var(--outline-variant); border-radius: var(--radius-md); background: var(--surface-container-low); }
-.demo .frame > .body { display: grid; gap: 8px; padding: 0 12px 12px; }
-.demo .told { min-height: 20px; }

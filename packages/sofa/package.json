@@ -14,9 +14,6 @@
     "test:browser": "node --test \"test/browser/*.test.ts\"",
     "demo": "vite build --config demo/vite.config.ts"
   },
-  "dependencies": {
-    "@uk/dj-panels": "0.1.0"
-  },
   "peerDependencies": {
     "@solidjs/web": "2.0.5",
     "solid-js": "2.0.5"

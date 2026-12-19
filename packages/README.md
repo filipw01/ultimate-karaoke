@@ -1,6 +1,6 @@
 # Packages
 
-TypeScript for the app's interface, without a framework except `@uk/editor`, `@uk/dj-panels` and `@uk/creator-panels` (Solid 2). One npm workspace:
+TypeScript for the app's interface, without a framework except `@uk/editor`, `@uk/sofa` and `@uk/creator-panels` (Solid 2). One npm workspace:
 
 ```sh
 npm install
@@ -16,7 +16,7 @@ npm test        # Node's test runner
 | `@uk/editor-view` | The editor's canvas (piano roll) without a framework: where things are, what is under the pointer, what a drag does, drawing a frame. No clock, no audio |
 | `@uk/editor` | The whole editor as one Solid component: toolbar, piano roll, menus, windows, saving. The app gives it the engine, the sound and a few answers |
 | `@uk/game-view` | The singers' screen: start view, "get ready", countdown, lanes and lyrics, scores. The Rust core computes, this draws. No clock, no audio |
-| [`@uk/dj-panels`](dj-panels/README.md) | The DJ's panels for outputs, microphones and the game player (Solid 2). They show the Rust core's view and call it. No audio |
+| [`@uk/sofa`](sofa/README.md) | Settings, Songs, sessions, score charts and the guest code (Solid 2) |
 | [`@uk/creator-panels`](creator-panels/README.md) | The Creator's windows outside the editor (Solid 2): a song from own files, YouTube results with a preview, LRCLIB's versions, storage, the engine's settings. No audio |
 
 The packages export their TypeScript source, so there is no build output to keep up to date. Vite reads it directly; the
