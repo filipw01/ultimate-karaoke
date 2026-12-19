@@ -106,21 +106,6 @@ export function goldenSparkles(bar: Box, fromX: number, toX: number, sec: number
 export const tipAlpha = (sec: number): number => 0.6 + 0.4 * Math.abs(Math.sin(sec * 23));
 export const tipRadius = (barHeight: number): number => Math.min(10, Math.max(4, barHeight * 0.22)) * 1.5;
 
-export const SHOWER_SEC = 5;
-
-/** The winner's stars on the score screen. */
-export function starShower(width: number, height: number, sinceSec: number, put: PutStar): void {
-  if (!(sinceSec >= 0 && sinceSec < SHOWER_SEC)) return;
-  const fade = Math.min(1, sinceSec / 0.8, SHOWER_SEC - sinceSec);
-  const size = Math.min(16, Math.max(6, height * 0.012));
-  for (let i = 0; i < 60; i++) {
-    const drift = 18 * (0.5 + scatter(i * 5 + 2)) * sinceSec;
-    const y = (((scatter(i * 7 + 3) * height - drift) % height) + height) % height;
-    const alpha = fade * twinkle(sinceSec * (0.6 + 0.6 * scatter(i * 13 + 5)), scatter(i * 17 + 6));
-    put(scatter(i * 3 + 1) * width, y, size * (0.5 + scatter(i * 11 + 4)), alpha);
-  }
-}
-
 // ──── Mic meter ────
 
 export const METER_BARS = 5;

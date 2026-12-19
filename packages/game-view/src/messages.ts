@@ -131,7 +131,17 @@ export interface ScoreRow extends ScreenPlayer {
   readonly score: number;
   /** The most this player could have had until the end or the stop. */
   readonly possibleScore: number;
-  /** `podium::places`: 1 to 3, or 0 for no trophy. */
+  readonly notesHitPercent?: number | null;
+  readonly goldenHit?: number;
+  readonly goldenTotal?: number;
+  /** One-based line number. Ratings are in 0..8. */
+  readonly bestLine?: number | null;
+  readonly bestLineRating?: number | null;
+  readonly rating?: number | null;
+  /** 0 or 1 for a duet part, -1 for both, null for a solo. */
+  readonly voice?: number | null;
+  readonly voiceName?: string | null;
+  /** The best singers share place 1. */
   readonly place: number;
   /** What this player sang on. */
   readonly difficulty: Difficulty;
@@ -139,10 +149,27 @@ export interface ScoreRow extends ScreenPlayer {
   readonly trend: ScoreTrend | null;
 }
 
+export interface Standing {
+  readonly name: string;
+  readonly color: PlayerColor;
+  readonly mark: MicMark;
+  readonly score: number;
+}
+
+export interface NextSong {
+  readonly title: string;
+  readonly artist: string;
+  readonly singers: readonly string[];
+}
+
 /** Before the state becomes `Score`. All players of the song, by number. */
 export interface ScoreMessage {
   readonly type: 'score';
-  /** When the bars start to grow. */
+  readonly tonight?: readonly Standing[];
+  readonly next?: NextSong | null;
+  /** Refreshed by the app. A new message does not restart the count-up. */
+  readonly nextInSec?: number | null;
+  /** When the scores start to count up. */
   readonly atCoreSec: number;
   readonly rows: readonly ScoreRow[];
   /** Elapsed time of an early stop; `null`: sung through. */

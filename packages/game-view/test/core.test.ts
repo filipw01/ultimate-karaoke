@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { DIFFICULTIES, MIC_MARKS, PLAYER_COLORS, START_SPEED } from '../src/core.ts';
 import type { LyricLine, Note, NoteBarStyle, NoteTrack, NoteType, LyricsHiding, PlaybackState, SongTimeline, StageLayer } from '../src/index.ts';
-import type { GameMessage, LaneInfo, ScoreMessage, ScoreRow, ScoreTrend, SongbookCode, ScreenPlayer } from '../src/index.ts';
+import type { GameMessage, LaneInfo, Standing, NextSong, ScoreMessage, ScoreRow, ScoreTrend, SongbookCode, ScreenPlayer } from '../src/index.ts';
 import { frame, laneOf, line, note, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
 const source = (path: string) => readFileSync(new URL(`../../../crates/${path}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
@@ -54,7 +54,7 @@ describe('as in crates/', () => {
       stage: { state: true, countdown: true, speedDrop: true, hasVideo: true },
       tick: { atCoreSec: true, displaySec: true, clockSec: true, speed: true, running: true, scores: true, levels: true, beats: true },
       phrase: { lane: true, atSec: true, rating: true, full: true },
-      score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true },
+      score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true, tonight: true, next: true, nextInSec: true },
       syncTest: { running: true, firstClickCoreSec: true, latencyMs: true },
     };
     const sent = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, of(struct!)]);
@@ -63,8 +63,10 @@ describe('as in crates/', () => {
     const screenPlayer = { playerId: true, name: true, micName: true, color: true, mark: true } as const;
     assert.deepEqual(members<keyof ScreenPlayer>(screenPlayer), of('ScreenPlayer'));
     assert.deepEqual(members<keyof LaneInfo>({ ...screenPlayer, voice: true, voiceName: true, micDelayMs: true }), of('Lane'));
-    const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, trend: true });
+    const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, trend: true, rating: true, notesHitPercent: true, goldenHit: true, goldenTotal: true, bestLine: true, bestLineRating: true, voice: true, voiceName: true });
     assert.deepEqual(row, of('ScoreRow'));
+    assert.deepEqual(members<keyof Standing>({ name: true, color: true, mark: true, score: true }), of('Standing'));
+    assert.deepEqual(members<keyof NextSong>({ title: true, artist: true, singers: true }), of('NextSong'));
     assert.deepEqual(members<keyof ScoreTrend>({ shares: true, endsWithThisSong: true }), fields('uk-core/src/history/score_trend.rs', 'ScoreTrend'));
     assert.deepEqual(members<keyof SongbookCode>({ qr: true, pin: true }), of('SongbookCode'));
   });
@@ -81,8 +83,8 @@ describe('as in crates/', () => {
   });
 });
 
-test('every text is one of Ultrastar DJ\'s', () => {
-  const texts = JSON.parse(readFileSync(new URL('../demo/texts.en.json', import.meta.url), 'utf8')) as Record<string, string>;
+test('every TV text exists in English and Polish', () => {
+  const read = (file: string) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as Record<string, string>;
   const asked = new Set<string>();
   const t = (key: string) => (asked.add(key), key);
   const display: GameMessage = { type: 'display', players: [], songbook: { qr: [[true]], pin: '1' } };
@@ -99,5 +101,15 @@ test('every text is one of Ultrastar DJ\'s', () => {
     frame(screenAfter(song, stageOf('Playing'), tickAt(1), { type: 'phrase', lane: 0, atSec: 0.9, rating, full: false }), 1, { t });
   }
   frame(screenAfter({ type: 'syncTest', running: true, firstClickCoreSec: null, latencyMs: 0 }), 0, { t });
-  assert.deepEqual([...asked].sort(), Object.keys(texts).sort());
+  for (let rating = 0; rating <= 8; rating++) {
+    frame(screenAfter(song, { ...score, tonight: [{ name: 'A', color: 'blue', mark: 'plain', score: 2 }],
+      next: { title: 'Next', artist: '', singers: [] }, nextInSec: 5,
+      rows: [{ ...score.rows[0]!, rating, bestLine: 1, bestLineRating: rating, goldenTotal: 2, goldenHit: 1 }] }, stageOf('Score')), 9, { t });
+  }
+  for (const lang of ['en', 'pl']) {
+    const results = read('../languages/' + lang + '.json');
+    const texts = { ...read('../../../languages/' + lang + '.json'), ...results };
+    assert.deepEqual([...asked].filter(key => !texts[key]), []);
+    assert.deepEqual(Object.keys(results).filter(key => !asked.has(key)), []);
+  }
 });

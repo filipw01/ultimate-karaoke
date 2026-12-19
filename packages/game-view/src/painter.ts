@@ -45,7 +45,6 @@ export interface PlayerPaint {
   readonly freestyleGlow: Glow;
   readonly textGlow: string;
   readonly star: Star;
-  readonly showerStar: Star;
 }
 
 /** See-through versions of the theme's colours. */
@@ -106,7 +105,7 @@ export function createPainter(
   const paintOf = (color: string): PlayerPaint => ({
     color, light: isLight(color), sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
     glow: glowOf(color, 0.3, 7), freestyleBorder: mix(color, 0.9, '#ffffff', 1), freestyleGlow: glowOf(color, 0.5, 16),
-    textGlow: withAlpha(color, 0.35), star: starOf(withAlpha(color, 0.85), STAR_WHITE), showerStar: starOf(color, STAR_WHITE),
+    textGlow: withAlpha(color, 0.35), star: starOf(withAlpha(color, 0.85), STAR_WHITE),
   });
   const { players } = theme;
   return {
@@ -129,7 +128,7 @@ export const flareStep = (share: number): number => Math.round(share * FLARE_STE
 
 // ──── Text ────
 
-export type Weight = 600 | 700;
+export type Weight = 600 | 700 | 800;
 export const fontOf = (painter: Painter, size: number, weight: Weight): string => `${weight} ${size}px ${painter.theme.fontFamily}`;
 
 /** Inter's measures, in text sizes: from the top of a line to its baseline, and to the next line. */
@@ -272,7 +271,7 @@ export function drawGlow(painter: Painter, glow: Glow, x: number, y: number, wid
 export function makeImages(painter: Painter): void {
   for (const glow of painter.glows) if (glow.alpha > 0 && glow.blur > 0) glow.image ??= makeGlow(painter, glow);
   const { stars, players } = painter;
-  for (const star of [...Object.values(stars), ...Object.values(players).flatMap(p => [p.star, p.showerStar])]) star.image ??= makeStar(painter, star);
+  for (const star of [...Object.values(stars), ...Object.values(players).map(p => p.star)]) star.image ??= makeStar(painter, star);
 }
 
 // ──── Stars ────

@@ -6,8 +6,8 @@ import { createFakeCore } from './fake-core.ts';
 declare global {
   /** Put in by build.ts. */
   var FIXTURES: Record<string, string>;
-  /** Ultrastar DJ's English texts for these screens. */
-  var TEXTS: Record<string, string>;
+  /** English and Polish texts for these screens. */
+  var TEXTS: Record<string, Record<string, string>>;
   /** For driving the page from outside. */
   var demo: unknown;
 }
@@ -23,10 +23,16 @@ function madeUpCover(): Picture {
   const cover = document.createElement('canvas');
   cover.width = cover.height = 500;
   const ctx = cover.getContext('2d')!;
-  for (let i = 0; i < 25; i++) {
-    ctx.fillStyle = `hsl(${i * 47}, 60%, ${30 + (i % 5) * 8}%)`;
-    ctx.fillRect((i % 5) * 100, Math.floor(i / 5) * 100, 100, 100);
+  ctx.fillStyle = '#1a1030';
+  ctx.fillRect(0, 0, 500, 500);
+  for (const [x, y, color] of [[110, 178, '#ff9a3c'], [428, 208, '#c2185b'], [225, 370, '#283593']] as const) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 205);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, color + '00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 500, 500);
   }
+  ctx.globalAlpha = 0.18;
   ctx.fillStyle = '#fff';
   ctx.font = '700 200px sans-serif';
   ctx.textAlign = 'center';
@@ -38,7 +44,7 @@ const pictures = { logo: cover, cover, blurred: blurPicture(painter, cover), bac
 
 const around = (): Surroundings => ({
   width: canvas.clientWidth, height: canvas.clientHeight, scale: devicePixelRatio, pictures, showPlayhead, appName: 'Ultimate Karaoke',
-  t: key => TEXTS[key] ?? `⟦${key}⟧`,
+  t: key => TEXTS[value('#lang')]![key] ?? `⟦${key}⟧`,
 });
 
 function send(message: GameMessage) {
@@ -87,6 +93,8 @@ const settings = () => send({
 });
 const on = (selector: string, event: string, act: () => void) => find(selector).addEventListener(event, act);
 
+on('#lang', 'change', () => { changed = true; });
+on('#result', 'click', core.finish);
 on('#song', 'change', load);
 on('#players', 'change', load);
 on('#mics', 'change', load);

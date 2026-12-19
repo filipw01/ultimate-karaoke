@@ -222,7 +222,7 @@ describe('the other screens', () => {
     assert.ok(ctx.texts().includes('<display.songbook>'));
   });
   test('the countdown, and nothing at its end', () => {
-    assert.deepEqual(frame(screenAfter(display, song, stageOf('Countdown', { countdown: 3 }))).texts(), ['3']);
+    assert.deepEqual(frame(screenAfter(display, song, stageOf('Countdown', { countdown: 3 }))).texts(), ['3', 'Nine Lives · The Test Cats']);
     assert.deepEqual(frame(screenAfter(display, song, stageOf('Countdown'))).texts(), []);
   });
   test('paused: over the game, which stands still', () => {
@@ -254,52 +254,64 @@ describe('the other screens', () => {
     type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65, skippedNotes: true, countsAsPlay: true,
     rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy', trend: null }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard', trend: null }],
   };
-  test('the scores count up, then the trophies and the stars', () => {
-    const s = screenAfter(song, score, stageOf('Score'));
+  test('points count up even in blind mode, followed by crowns for every winner and no stars', () => {
+    const s = screenAfter({ ...song, hidePoints: true }, score, stageOf('Score'));
     const at = (sec: number) => frame(s, sec);
-    assert.ok(at(10).texts().filter(t => t === '0 %').length === 2);
-    assert.deepEqual(at(12).texts().slice(1), [
-      '<display.stopped_at>  ·  <display.sung_at_speed>  ·  <display.skipped_not_counted>',
-      'Ann', '<difficulty.Easy>', '80 %', '8000', 'Bo', '<difficulty.Hard>', '10 %', '1000',
-    ]);
-    const trophies = (sec: number) => [0, 1].map(i => at(sec).in(DEFAULT_THEME.trophies[i]!).some(p => p.call === 'fill'));
-    assert.deepEqual([11, 12.2, 13].map(trophies), [[false, false], [false, true], [true, true]]);
-    assert.equal(at(12).images().length, 0);
-    assert.ok(at(14).images().length > 10);
-    receive(s, settings());
+    assert.equal(at(10).text('0 %').length, 2);
+    for (const text of ['<display.stopped_at> · <display.sung_at_speed> · <display.skipped_not_counted>',
+      'Ann', '<difficulty.Easy>', '80 %', '8 000', 'Bo', '<difficulty.Hard>', '10 %', '1 000'])
+      assert.ok(at(13).texts().includes(text), text);
+    const crowns = (sec: number) => at(sec).in(DEFAULT_THEME.golden).filter(p => p.call === 'fill').length;
+    assert.deepEqual([crowns(11), crowns(13)], [0, 1]);
     assert.equal(at(14).images().length, 0);
+    receive(s, { ...score, rows: score.rows.map(row => ({ ...row, place: 1 })) });
+    assert.equal(crowns(13), 2);
+    receive(s, { ...score, rows: score.rows.map(row => ({ ...row, place: 0 })) });
+    assert.equal(crowns(13), 0);
+  });
+  test('duet details, tonight, and a refreshed next song without restarting the scores', () => {
+    const msg: ScoreMessage = { ...score, countsAsPlay: false, nextInSec: 12,
+      tonight: [{ name: 'Ola', score: 41000, color: 'green', mark: 'ring' }],
+      next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola', 'Jan'] },
+      rows: [{ ...score.rows[0]!, voice: 0, voiceName: 'David Bowie', rating: 7, notesHitPercent: 86,
+        goldenHit: 6, goldenTotal: 7, bestLine: 14, bestLineRating: 8 }] };
+    const s = screenAfter(song, msg, stageOf('Score'));
+    const read = () => frame(s, 15, { t: key => ({
+      'result.seconds': 'in {0} s', 'result.next': 'Next: {0}', 'result.of': '{0} of {1}', 'result.line': 'line {0}',
+    } as Record<string, string>)[key] ?? key }).texts();
+    for (const text of ['display.trend_not_counted', 'David Bowie', '86 %', '6 of 7', 'line 14 · result.line8', 'result.rank7',
+      'RESULT.TONIGHT', 'Ola', '41 000', 'Next: Houdini · Dua Lipa · Ola, Jan', 'in 12 s'])
+      assert.ok(read().some(s => s.includes(text)), text);
+    receive(s, { ...msg, nextInSec: 5 });
+    assert.ok(read().includes('in 5 s') && read().includes('8 000'));
+    receive(s, { ...msg, next: null, nextInSec: null });
+    assert.ok(!read().some(s => s.includes('Next:')));
   });
   test('sung to the end at normal speed: no note', () => {
     const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null, skippedNotes: false }, stageOf('Score'));
-    assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['Nine Lives', 'Ann']);
+    assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['NINE LIVES · THE TEST CATS', 'Ann']);
   });
-  test('each singer\'s last songs under their bar, this one ringed', () => {
+  test('each singer\'s last songs inside their card, this one ringed', () => {
     const [ann, bo] = score.rows;
     const s = screenAfter(song, {
       ...score, rows: [{ ...ann!, trend: { shares: [0.5, 0.7, 0.6, 0.8], endsWithThisSong: true } }, { ...bo!, trend: { shares: [0.1], endsWithThisSong: true } }],
     }, stageOf('Score'));
-    assert.ok(!frame(s, 12.4).texts().includes('<display.trend_title>'), 'it would tell who won');
+    assert.ok(!frame(s, 11.4).texts().includes('<display.trend_title>'), 'it would tell who won');
     const ctx = frame(s, 14);
-    assert.deepEqual(ctx.texts().slice(6, 11), ['<display.trend_title>', '50 %', '70 %', '60 %', '80 %']);
+    assert.deepEqual(ctx.texts().slice(ctx.texts().indexOf('<display.trend_title>'), ctx.texts().indexOf('<display.trend_title>') + 5), ['<display.trend_title>', '50 %', '70 %', '60 %', '80 %']);
     assert.equal(ctx.texts().filter(t => t.startsWith('<display.trend_first')).length, 1);
-    const tops = ['50 %', '70 %', '60 %'].map(t => ctx.text(t)[0]!.args[2] as number);
-    assert.ok(tops[1]! < tops[2]! && tops[2]! < tops[0]!);
-    assert.equal(ctx.painted.filter(p => p.call === 'fill' && p.rects[0]?.[2] === 30).length, 1);
+    assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.rects[0]?.[2] === 14).length, 1);
     assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.width === 5).length, 1);
   });
   test('four graphs get smaller together instead of leaving the screen', () => {
     const trend = { shares: Array.from({ length: 10 }, (_, i) => i / 10), endsWithThisSong: true };
     const rows = [1, 2, 3, 4].map(playerId => ({ ...score.rows[0]!, playerId, place: 0, trend }));
-    const scales: number[] = [];
     const ctx = new FakeContext();
-    ctx.setTransform = ((scale: number) => void scales.push(scale)) as never;
     const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, fakeCanvas);
     drawScreen(painter, screenAfter(song, { ...score, rows }, stageOf('Score')), { ...around, width: 1280, height: 720 }, 30);
-    const smallest = Math.min(...scales);
-    assert.ok(smallest < 0.8 && smallest > 0.5, `${smallest}`);
+    assert.equal(ctx.text('90 %').length, 4);
     const lowest = Math.max(...ctx.painted.filter(p => p.call === 'fillText').map(p => p.args[2] as number));
-    assert.ok(lowest * smallest < 720 - 40 && lowest * smallest > 500);
-    assert.equal(scales.at(-1), 1);
+    assert.ok(lowest * (720 / 1080) < 720 - 40 && lowest * (720 / 1080) > 500);
   });
   test('what is on the songbook\'s code, for a click', () => {
     const s = screenAfter(display);
@@ -311,7 +323,7 @@ describe('the other screens', () => {
   });
   test('the sync test covers all and flashes with the click', () => {
     const s = screenAfter(display, { type: 'syncTest', running: true, firstClickCoreSec: 100, latencyMs: 200 });
-    const flashes = (sec: number) => frame(s, sec).painted.some(p => p.call === 'fill' && p.color === DEFAULT_THEME.text && p.rects[0]?.[2] === 2 * 1080 * 0.22);
+    const flashes = (sec: number) => frame(s, sec).painted.some(p => p.call === 'fill' && p.color === DEFAULT_THEME.text && p.rects[0]?.[2] === 2 * 720 * 0.22);
     assert.deepEqual([100.1, 100.25, 100.4, 101.25].map(flashes), [false, true, false, true]);
   });
   test('the code: whole device pixels, and white around it as it came', () => {
@@ -319,8 +331,8 @@ describe('the other screens', () => {
     const s = screenAfter({ ...display, songbook: { qr, pin: null } });
     const modules = frame(s, 0, { scale: 1.5 }).in('#000000').find(p => p.rects.length > 100)!.rects;
     assert.equal(modules.length, 545);
-    for (const value of modules.flat()) assert.ok(Math.abs(value * 1.5 - Math.round(value * 1.5)) < 1e-6);
-    assert.equal(modules[0]![2]! * 1.5, 10);
+    for (const value of modules.flat()) assert.ok(Math.abs(value * 2.25 - Math.round(value * 2.25)) < 1e-6);
+    assert.equal(modules[0]![2]! * 2.25, 16);
   });
 });
 

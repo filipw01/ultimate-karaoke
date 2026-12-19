@@ -95,7 +95,7 @@ const rowTop = ({ area, layout }: View, row: number): number => area.y + row * l
 export const pointsText = (points: number): string => `${Math.round(points)}`.replace(/\B(?=(\d{3})+$)/g, '\u202f');
 
 /** Canvas maxWidth squeezes glyphs. Shorten labels at a character boundary instead. */
-function fit(painter: Painter, text: string, size: number, weight: 600 | 700, room: number): string {
+export function fit(painter: Painter, text: string, size: number, weight: 600 | 700 | 800, room: number): string {
   if (widthOf(painter, text, size, weight) <= room) return text;
   const chars = Array.from(text);
   let lo = 0, hi = chars.length;

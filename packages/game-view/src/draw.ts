@@ -1,10 +1,11 @@
 /** One frame of the game. */
+import { drawScores } from './draw-result.ts';
 import { stageLayer } from './core.ts';
 import { drawLane, makeRatings } from './draw-lane.ts';
 import type { Moment } from './draw-lane.ts';
 import { drawStrip } from './draw-lyrics.ts';
 import {
-  codeBox, drawCountdown, drawCovering, drawGetReady, drawPaused, drawScores, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
+  codeBox, drawCountdown, drawCovering, drawGetReady, drawPaused, drawBackdrop, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { drawGround, groundOf } from './ground.ts';
@@ -44,11 +45,11 @@ const PICTURE_ALPHA = 0.55;
 /** A video that arrives late fades in for this long. */
 const VIDEO_FADE_SEC = 0.5;
 /** The screens without a lane are laid out for at least this size, and get smaller on a smaller one. */
-const STAGE_WIDTH = 1200;
+const STAGE_WIDTH = 1280;
 const STAGE_HEIGHT = 720;
 
 function stageArea({ width, height, scale }: Pick<Surroundings, 'width' | 'height' | 'scale'>): Area {
-  const fit = Math.min(1, width / STAGE_WIDTH, height / STAGE_HEIGHT);
+  const fit = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT);
   return { width: width / fit, height: height / fit, scale: scale * fit };
 }
 
@@ -56,7 +57,7 @@ const showsCode = ({ stage: { state } }: GameScreen): boolean => state === 'Idle
 
 /** Whether a point of the canvas is on the songbook's code. A click there opens it over the whole window, which is the app's. */
 export function isCodeAt(screen: GameScreen, width: number, height: number, x: number, y: number): boolean {
-  if (!screen.display.songbook || !showsCode(screen)) return false;
+  if (screen.syncTest || !screen.display.songbook || !showsCode(screen)) return false;
   const area = stageArea({ width, height, scale: 1 });
   const box = codeBox(screen, area);
   const [boxX, boxY] = [x / area.scale - box.x, y / area.scale - box.y];
@@ -88,23 +89,27 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
   } else {
     screen.videoSinceSec = null;
     screen.showsGround = false;
-    ctx.fillStyle = painter.theme.background;
-    ctx.fillRect(0, 0, width, height);
-    const picture = layer === 'BlurredPicture' ? pictures.blurred : layer === 'Picture' ? pictures.cover : null;
-    if (picture) drawCovering(ctx, picture, around, PICTURE_ALPHA);
+    drawBackdrop(ctx, around);
+    const picture = layer === 'None' ? null : pictures.background ?? pictures.blurred ?? pictures.cover;
+    if (picture) {
+      drawCovering(ctx, picture, around, PICTURE_ALPHA);
+      ctx.fillStyle = state === 'Score' ? '#09051f85' : '#09051f56';
+      ctx.fillRect(0, 0, width, height);
+    }
   }
   if (state === 'Playing' || state === 'Paused') drawGame(painter, screen, around, nowCoreSec);
 
   ctx.setTransform(area.scale, 0, 0, area.scale, 0, 0);
+  if (screen.syncTest) return drawSyncTest(painter, screen, area, nowCoreSec, t);
+  const free = screen.display.songbook ? { ...area, width: codeBox(screen, area).x } : area;
   switch (state) {
-    case 'Idle': case 'Loaded': drawStart(painter, screen, area, around.appName, pictures.logo); break;
-    case 'Preview': drawGetReady(painter, screen, area, t); break;
-    case 'Countdown': if (countdown > 0) drawCountdown(painter, countdown, area); break;
+    case 'Idle': case 'Loaded': drawStart(painter, screen, free, around.appName, pictures.logo); break;
+    case 'Preview': drawGetReady(painter, screen, free, t); break;
+    case 'Countdown': if (countdown > 0) drawCountdown(painter, screen, area); break;
     case 'Paused': if (around.showPaused !== false) drawPaused(painter, area, t); break;
     case 'Score': drawScores(painter, screen, area, nowCoreSec, t); break;
     case 'Playing': if (speedDrop > 0) drawSpeedDrop(painter, speedDrop, area, t); break;
   }
-  drawSyncTest(painter, screen, area, nowCoreSec, t);
   if (showsCode(screen)) drawSongbook(painter, screen, area, t);
 }
 

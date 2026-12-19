@@ -28,8 +28,11 @@ function add(path: string): string {
 add(resolve(here, 'demo.ts'));
 const charts = ['note-types', 'duet-p1-p2'];
 const fixtures = Object.fromEntries(charts.map(name => [name, readFileSync(resolve(root, `../../fixtures/charts/${name}.txt`), 'utf8')]));
-/** The language file has them all; these are the ones the screens use. */
-const texts = JSON.parse(readFileSync(resolve(here, 'texts.en.json'), 'utf8'));
+const texts = Object.fromEntries(['en','pl'].map(lang => {
+  const rootTexts = JSON.parse(readFileSync(resolve(root, '../../languages/' + lang + '.json'), 'utf8'));
+  const common = Object.fromEntries(Object.entries(rootTexts).filter(([key]) => /^(display\.|book\.voice$|difficulty\.|rating\.)/.test(key)));
+  return [lang, { ...common, ...JSON.parse(readFileSync(resolve(root, 'languages/' + lang + '.json'), 'utf8')) }];
+}));
 const page = readFileSync(resolve(here, 'index.html'), 'utf8')
   .replace('/* modules */', () => JSON.stringify({ imports: modules }))
   .replace('<script type="module">', () => `<script>FIXTURES = ${JSON.stringify(fixtures)}; TEXTS = ${JSON.stringify(texts)};</script>\n<script type="module">`);

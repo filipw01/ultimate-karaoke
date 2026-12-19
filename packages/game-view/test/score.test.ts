@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { FLARES, burst, flareAt, flareShare, goldenSparkles, moveMeter, noteStars, ratingAt, scatter, shimmer, starShower, twinkle } from '../src/effects.ts';
+import { FLARES, burst, flareAt, flareShare, goldenSparkles, moveMeter, noteStars, ratingAt, scatter, shimmer, twinkle } from '../src/effects.ts';
 import type { ScoreMessage } from '../src/index.ts';
 import {
-  countedScore, isDip, percentText, revealOrder, scoreSettledSec, scoreShare, showerSinceSec, trendAlpha, trendHeights, trendOf, trophyAlpha, winnerOf,
+  countedScore, isDip, percentText, SCORE_SETTLED_SEC, scoreShare, trendAlpha, trendHeights, trendOf,
 } from '../src/score.ts';
 
 const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => ({
@@ -12,12 +12,6 @@ const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => 
 });
 
 describe('the score screen', () => {
-  // As in podium_tests.
-  test('bronze first, gold last, and only places somebody has', () => {
-    assert.deepEqual(revealOrder([1, 2, 3, 0]), [3, 2, 1]);
-    assert.deepEqual(revealOrder([1, 1, 3]), [3, 1]);
-    assert.deepEqual(revealOrder([0, 0]), []);
-  });
   test('the score counts up in 1.8 seconds, fast at first', () => {
     const [row] = scoreOf([8000, 1]).rows;
     assert.deepEqual([-1, 0, 0.9, 1.8, 9].map(s => countedScore(row!, s)), [0, 0, 7000, 8000, 8000]);
@@ -28,28 +22,9 @@ describe('the score screen', () => {
     assert.equal(scoreShare({ ...row, possibleScore: 0 }, 0), 0);
     assert.deepEqual([0.75, 0.125, 1].map(percentText), ['75 %', '12 %', '100 %']);
   });
-  test('trophies come after the count, 0.7 seconds apart', () => {
-    const score = scoreOf([9100, 1], [7000, 2], [5000, 3], [1200, 0]);
-    const at = (sec: number) => score.rows.map(row => Number(trophyAlpha(score, row, sec).toFixed(2)));
-    assert.deepEqual(at(1.79), [0, 0, 0, 0]);
-    assert.deepEqual(at(2), [0, 0, 0.5, 0]);
-    assert.deepEqual(at(2.7), [0, 0.5, 1, 0]);
-    assert.deepEqual(at(9), [1, 1, 1, 0]);
-    assert.equal(showerSinceSec(score, 4).toFixed(1), '0.8', 'the stars start with gold');
-    assert.equal(scoreSettledSec(score).toFixed(1), '8.2');
-  });
-  test('two winners share gold, and it comes second', () => {
-    const score = scoreOf([8000, 1], [6000, 3], [8000, 1]);
-    assert.deepEqual(score.rows.map(row => trophyAlpha(score, row, 2.3)), [0, 1, 0]);
-    assert.deepEqual(score.rows.map(row => trophyAlpha(score, row, 3)), [1, 1, 1]);
-    assert.equal(winnerOf(score)?.playerId, 1);
-  });
-  test('the graphs come with the last trophy, or right after the count', () => {
-    const at = (score: ScoreMessage) => [1.79, 2, 2.2, 2.7, 3.1].map(sec => Number(trendAlpha(score, sec).toFixed(2)));
-    assert.deepEqual(at(scoreOf([9100, 1], [7000, 2])), [0, 0, 0, 0.5, 1]);
-    assert.deepEqual(at(scoreOf([9100, 1])), [0, 0.5, 1, 1, 1]);
-    assert.deepEqual(at(scoreOf([0, 0])), [0, 0.5, 1, 1, 1]);
-    assert.ok(scoreSettledSec(scoreOf([0, 0])) > 2.2);
+  test('the graphs and crown fade in after the count', () => {
+    assert.deepEqual([1.79, 2, 2.2].map(sec => Number(trendAlpha(sec).toFixed(2))), [0, 0.5, 1]);
+    assert.ok(SCORE_SETTLED_SEC > 2.2);
   });
   test('what stands under the bar', () => {
     const under = (shares: number[], endsWithThisSong: boolean, countsAsPlay = true) => {
@@ -77,7 +52,6 @@ describe('the score screen', () => {
     assert.deepEqual(dips(0.5, 0.8, 0.3, 0.3, 0.9, 0.1), [true, false, false, false, false, true]);
     assert.deepEqual(dips(0.5), [false]);
   });
-  test('no winner without points', () => assert.equal(winnerOf(scoreOf([0, 0])), null));
 });
 
 describe('effects', () => {
@@ -137,12 +111,6 @@ describe('effects', () => {
     const lane = { x: 0, y: 0, width: 1000, height: 300 };
     assert.ok(stars(put => burst(lane, 0.2, put)).length > 30);
     for (const sec of [-0.1, 0.7, NaN]) assert.equal(stars(put => burst(lane, sec, put)).length, 0);
-  });
-  test('the winner\'s stars stay on the screen and fade in and out', () => {
-    const peak = (sec: number) => Math.max(0, ...stars(put => starShower(800, 600, sec, put)).map(s => s[3]!));
-    assert.ok(peak(0.05) < 0.1 && peak(2.5) > 0.8 && peak(4.95) < 0.06);
-    assert.equal(peak(5), 0);
-    for (let sec = 0; sec < 5; sec += 0.5) assert.ok(stars(put => starShower(800, 600, sec, put)).every(s => s[1]! >= 0 && s[1]! < 600));
   });
   test('the meter jumps up and falls slowly', () => {
     const bars = [0, 0, 0, 0, 0];

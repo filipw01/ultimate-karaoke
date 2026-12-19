@@ -8,7 +8,7 @@ import type {
   DisplayMessage, GameMessage, ScoreMessage, SettingsMessage, SongMessage, StageMessage, SyncTestMessage, TickMessage,
 } from './messages.ts';
 import type { PlayerColor } from './core.ts';
-import { scoreSettledSec } from './score.ts';
+import { SCORE_SETTLED_SEC } from './score.ts';
 import { createLane, singBeat } from './sung.ts';
 import type { SungLane } from './sung.ts';
 
@@ -112,5 +112,5 @@ export function isMoving(screen: GameScreen, nowCoreSec: number): boolean {
   if (screen.syncTest) return true;
   const { state } = screen.stage;
   if (state === 'Playing' || state === 'Paused') return true;
-  return state === 'Score' && screen.score !== null && nowCoreSec - screen.score.atCoreSec < scoreSettledSec(screen.score);
+  return state === 'Score' && screen.score !== null && nowCoreSec - screen.score.atCoreSec < SCORE_SETTLED_SEC;
 }

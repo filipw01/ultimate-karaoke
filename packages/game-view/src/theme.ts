@@ -17,8 +17,6 @@ export interface GameTheme {
   readonly goldenSung: Hex;
   readonly rap: Hex;
   readonly freestyle: Hex;
-  /** First, second and third place. */
-  readonly trophies: readonly [gold: Hex, silver: Hex, bronze: Hex];
 }
 
 export const DEFAULT_THEME: GameTheme = {
@@ -34,7 +32,6 @@ export const DEFAULT_THEME: GameTheme = {
   goldenSung: '#ffd700',
   rap: '#e040fb',
   freestyle: '#2dd4bf',
-  trophies: ['#ffd700', '#c9d1d9', '#cd7f32'],
 };
 
 const channels = (color: Hex): [number, number, number] => {

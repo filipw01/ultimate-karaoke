@@ -1,7 +1,7 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
 import { chartHeaders, isNote, parseUltrastar, singerNames } from '@uk/chart';
 import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
-import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, ScoreRow, ScreenPlayer } from '../src/index.ts';
+import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, ScoreRow, ScoreMessage, ScreenPlayer } from '../src/index.ts';
 
 type Mic = Omit<ScreenPlayer, 'playerId'>;
 /** As in docs/ui/tv-singing.html: two pairs of microphones that look alike; and the other colours and marks. */
@@ -85,6 +85,7 @@ export interface FakeCore {
   dropSpeed(): void;
   setSpeed(speed: number): void;
   setVideo(on: boolean): void;
+  finish(): void;
   jumpTo(sec: number): void;
 }
 
@@ -160,21 +161,34 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     }
   };
 
+  let result: ScoreMessage | undefined;
   const score = () => {
     const stopped = songSec < endSec - 0.1;
-    // The demo's songs are stopped after a few seconds: the core's rule is half of the song.
-    const countsAsPlay = songSec > 8;
+    const countsAsPlay = songSec >= endSec / 2;
     const rows = singers.map((s): Omit<ScoreRow, 'place'> => {
       const all = s.track.lines.flatMap(l => l.notes);
       const possibleScore = Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all));
       const shares = [...pastShares(s.lane.playerId), ...(countsAsPlay ? [possibleScore ? Math.min(1, scoreOf(s) / possibleScore) : 0] : [])];
-      return { ...s.lane, score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore, trend: { shares, endsWithThisSong: countsAsPlay } };
+      const notes = all.filter(n => isScorable(n) && endBeatOf(n) <= s.told);
+      const gold = notes.filter(n => n.type === 'Golden' || n.type === 'RapGolden');
+      const hit = (n: Note) => scoreOf(s, [n]) >= 5000;
+      const best = s.track.lines.map((l, i) => ({ line: i + 1, end: endBeat(l), score: scoreOf(s, [...l.notes]) }))
+        .filter(l => l.end <= s.told && Number.isFinite(l.score)).sort((a, b) => b.score - a.score)[0];
+      return { ...s.lane, voice: voices.length > 1 ? s.lane.voice : null,
+        notesHitPercent: notes.length ? Math.round(notes.filter(hit).length / notes.length * 100) : null,
+        goldenTotal: gold.length, goldenHit: gold.filter(hit).length,
+        rating: possibleScore ? Math.round(Math.min(1, scoreOf(s) / possibleScore) * 8) : null,
+        bestLine: best?.line ?? null, bestLineRating: best ? Math.round(best.score / 1250) : null,
+        score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore, trend: { shares, endsWithThisSong: countsAsPlay } };
     });
     const place = (points: number) => (points > 0 ? 1 + rows.filter(r => r.score > points).length : 0);
-    send({
+    result = {
+      tonight: MICS.drawing!.map((mic, i) => ({ ...mic, score: [25310, 19870, 15540, 8200][i]! })),
+      next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola'] }, nextInSec: 15,
       type: 'score', atCoreSec: now, speed, skippedNotes: hasJumped, countsAsPlay, stoppedAtSec: stopped ? songSec : null,
       rows: rows.map(r => ({ ...r, place: place(r.score) > 3 ? 0 : place(r.score) })),
-    });
+    };
+    send(result);
   };
 
   const go = (next: PlaybackState) => {
@@ -198,6 +212,10 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     run(nowSec) {
       const passed = Math.min(0.1, nowSec - now);
       now = nowSec;
+      if (state === 'Score' && result) {
+        const nextInSec = Math.max(0, 15 - Math.floor(now - sinceSec));
+        if (nextInSec !== result.nextInSec) send(result = { ...result, nextInSec });
+      }
       if (state === 'Preview' && now - sinceSec > 4) go('Countdown');
       else if (state === 'Countdown') {
         const left = 3 - Math.floor(now - sinceSec);
@@ -255,6 +273,12 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     setVideo(on) {
       hasVideo = on;
       stage();
+    },
+    finish() {
+      go('Playing');
+      songSec = endSec;
+      tick();
+      go('Score');
     },
     jumpTo(sec) {
       hasJumped = true;
