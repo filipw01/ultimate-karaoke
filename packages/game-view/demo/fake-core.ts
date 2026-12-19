@@ -1,5 +1,5 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
-import { isNote, parseUltrastar } from '@uk/chart';
+import { chartHeaders, isNote, parseUltrastar, singerNames } from '@uk/chart';
 import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
 import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, ScoreRow, ScreenPlayer } from '../src/index.ts';
 
@@ -222,10 +222,13 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     },
     load(name, players, mics = 'drawing') {
       title = name === 'note-types' ? 'All Five Kinds' : 'Two Of Us Cats';
+      const { p1, p2 } = singerNames(chartHeaders(fixtures[name]!));
       voices = longSong(fixtures[name]!, name === 'note-types');
       singers = MICS[mics]!.slice(0, players).map((mic, i) => {
         const voice = i % voices.length;
-        return { lane: { playerId: i + 1, ...mic, voice, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
+        const part = voice === 0 ? p1 : p2;
+        const voiceName = voices.length > 1 && part !== `Singer ${voice + 1}` ? part : null;
+        return { lane: { playerId: i + 1, ...mic, voice, voiceName, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
       });
       endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
       songSec = 0;

@@ -6,7 +6,7 @@ import { PITCH_SETTLE_MS, LEAD_IN_SEC, activeLine, pitchToRow, roundHalfEven, sh
 import type { LanePage, NoteBox } from './lane.ts';
 import type { GameLayout, Rect } from './layout.ts';
 import { RING_HOLE, drawBadge, markFill, ringInset } from './marks.ts';
-import { LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
+import { BASELINE, LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
 import type { Painter, PlayerPaint } from './painter.ts';
 import type { GameScreen } from './screen.ts';
 import { segmentEnd } from './sung.ts';
@@ -43,7 +43,7 @@ export function drawLane(
   const line = activeLine(lane.track, moment.beat, extend, msToBeats(bpm, LEAD_IN_SEC * 1000));
   const area = layout.lanes[index]!;
   const paint = painter.players[lane.info.color];
-  drawHead(painter, screen, layout, index);
+  drawHead(painter, screen, layout, index, t);
   if (line) drawPhrase(painter, screen, layout, index, moment, line, sungBeat, showPlayhead);
   // Also in an empty lane, after the last phrase or in a long pause. Ultrastar DJ cuts the word off there.
   drawRating(painter, screen, area, lane, paint, moment.sec, t);
@@ -94,8 +94,21 @@ const rowTop = ({ area, layout }: View, row: number): number => area.y + row * l
 /** "4 820": groups of three, apart by a narrow space, as in the drawing. */
 export const pointsText = (points: number): string => `${Math.round(points)}`.replace(/\B(?=(\d{3})+$)/g, '\u202f');
 
+/** Canvas maxWidth squeezes glyphs. Shorten labels at a character boundary instead. */
+function fit(painter: Painter, text: string, size: number, weight: 600 | 700, room: number): string {
+  if (widthOf(painter, text, size, weight) <= room) return text;
+  const chars = Array.from(text);
+  let lo = 0, hi = chars.length;
+  while (lo + 1 < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (widthOf(painter, chars.slice(0, mid).join('') + '…', size, weight) <= room) lo = mid;
+    else hi = mid;
+  }
+  return chars.slice(0, lo).join('') + '…';
+}
+
 /** The lane's ground, the badge and the name at its top left, the points at its top right. */
-function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, index: number): void {
+function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, index: number, t: (key: string) => string): void {
   const { ctx, shades, theme } = painter;
   const song = screen.song!;
   const { info, score } = song.lanes[index]!;
@@ -111,7 +124,19 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   const level = meter.reduce((sum, value) => sum + value, 0) / Math.max(1, meter.length);
   drawBadge(painter, box.x + 0.8 * unit + badgeSize / 2, top + (labelSize * LINE_HEIGHT) / 2, badgeSize, info.color, info.mark, level);
   const name = (info.name || info.micName).toLocaleUpperCase();
-  drawText(painter, name, box.x + 0.8 * unit + badgeSize * 1.5, top, labelSize, 700, painter.players[info.color].color);
+  const x = box.x + 0.8 * unit + badgeSize * 1.5;
+  const duet = song.info.voices.length > 1 && (info.voice === 0 || info.voice === 1);
+  const scoreRoom = !duet || song.info.hidePoints ? 0 : widthOf(painter, pointsText(score), layout.pointsSize, 700) + unit;
+  const room = box.x + box.width - 0.9 * unit - x - scoreRoom;
+  const singer = duet ? fit(painter, name, labelSize, 700, room * 0.5) : name;
+  drawText(painter, singer, x, top, labelSize, 700, painter.players[info.color].color);
+  if (duet) {
+    const voice = info.voiceName?.trim() || t('book.voice').replace('{0}', String(info.voice + 1));
+    const size = labelSize * 0.82;
+    const offset = widthOf(painter, singer, labelSize, 700) + 0.65 * unit;
+    drawText(painter, fit(painter, voice, size, 600, room - offset), x + offset,
+      top + (labelSize - size) * BASELINE, size, 600, theme.text);
+  }
   if (!song.info.hidePoints) {
     drawText(painter, pointsText(score), box.x + box.width - 0.9 * unit, box.y + 0.35 * unit, layout.pointsSize, 700, theme.text, 'right');
   }

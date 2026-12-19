@@ -385,3 +385,17 @@ test('the previous rating can outlast the phrase, but its fill stays on the old 
   receive(s, tickAt(9.5, { beats: right(72, 75) }));
   assert.equal(frame(s, 9.5).in(withAlpha(BLUE, 0.85)).length, 1);
 });
+
+test('duet headers use chart descriptions or a localized fallback, leaving solos and merged voices alone', () => {
+  const voice = track(line(note(0, 20)));
+  const draw = (count: number, lanes: LaneInfo[]) => frame(screenAfter(settings(), songOf(Array(count).fill(voice), lanes),
+    stageOf('Playing'), tickAt(1)), 1, { t: key => key === 'book.voice' ? 'Głos {0}' : key });
+  const first = laneOf(1, 0, 0, { voiceName: 'Freddie Mercury' });
+  const ctx = draw(2, [first, laneOf(2, 1, 0, { voiceName: ' ' })]);
+  assert.ok(ctx.texts().includes('Freddie Mercury'));
+  assert.ok(ctx.texts().includes('Głos 2'));
+  assert.ok(!draw(1, [first]).texts().includes('Freddie Mercury'));
+  assert.ok(!draw(3, [laneOf(1, 2)]).texts().includes('Głos 3'));
+  const long = draw(2, [laneOf(1, 0, 0, { name: 'A'.repeat(500), voiceName: 'B'.repeat(500) })]);
+  assert.equal(long.texts().filter(s => /^[AB]+…$/.test(s)).length, 2);
+});

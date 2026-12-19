@@ -62,7 +62,7 @@ describe('as in crates/', () => {
 
     const screenPlayer = { playerId: true, name: true, micName: true, color: true, mark: true } as const;
     assert.deepEqual(members<keyof ScreenPlayer>(screenPlayer), of('ScreenPlayer'));
-    assert.deepEqual(members<keyof LaneInfo>({ ...screenPlayer, voice: true, micDelayMs: true }), of('Lane'));
+    assert.deepEqual(members<keyof LaneInfo>({ ...screenPlayer, voice: true, voiceName: true, micDelayMs: true }), of('Lane'));
     const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, trend: true });
     assert.deepEqual(row, of('ScoreRow'));
     assert.deepEqual(members<keyof ScoreTrend>({ shares: true, endsWithThisSong: true }), fields('uk-core/src/history/score_trend.rs', 'ScoreTrend'));
@@ -87,6 +87,7 @@ test('every text is one of Ultrastar DJ\'s', () => {
   const t = (key: string) => (asked.add(key), key);
   const display: GameMessage = { type: 'display', players: [], songbook: { qr: [[true]], pin: '1' } };
   const song = songOf([track(line(note(0, 20)))], [laneOf(1)], { nextTitle: 'Next' });
+  frame(screenAfter({ ...song, voices: [...song.voices, ...song.voices] }, stageOf('Playing'), tickAt(1)), 1, { t });
   const score: ScoreMessage = {
     type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5, countsAsPlay: true,
     rows: DIFFICULTIES.map((difficulty, i) => ({ playerId: i, name: '', micName: '', color: 'blue', mark: 'plain', score: 0, possibleScore: 0, place: 0, difficulty, trend: { shares: [0.5, 0.6].slice(i), endsWithThisSong: true } })),

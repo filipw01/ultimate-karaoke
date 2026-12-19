@@ -56,6 +56,8 @@ export interface StageMessage {
 export interface LaneInfo extends ScreenPlayer {
   /** Index into `voices`. */
   readonly voice: number;
+  /** Chart name of this duet part. No single name for a merged lane. */
+  readonly voiceName?: string | null;
   readonly micDelayMs: number;
 }
 
