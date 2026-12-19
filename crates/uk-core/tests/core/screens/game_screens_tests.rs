@@ -7,6 +7,7 @@ use crate::assert_close;
 use uk_core::game::{Difficulty, LyricsHiding, NoNotes, duet_voices::BOTH_VOICES};
 use uk_core::history::{Performance, ScoreTrend};
 use uk_core::playback::PlaybackState;
+use uk_core::players::{MicMark, PlayerConfig};
 use uk_core::screens::*;
 use uk_core::songs::{LyricLine, Note, NoteTrack, NoteType, Song};
 
@@ -39,7 +40,13 @@ fn duet() -> Song {
 }
 
 fn player(player_id: i32) -> ScreenPlayer {
-    ScreenPlayer { player_id, name: format!("P{player_id}"), color: "blue".into() }
+    ScreenPlayer {
+        player_id,
+        name: format!("P{player_id}"),
+        mic_name: format!("Microphone {player_id}"),
+        color: "blue".into(),
+        mark: MicMark::Plain,
+    }
 }
 
 fn singer(player_id: i32, voice: i32) -> RoundSinger {
@@ -478,6 +485,39 @@ fn settings_video_and_songbook_are_told_when_they_change() {
 
     party.screens.set_sync_test(None);
     assert!(!only!(party.told(), SyncTest)[0].running);
+}
+
+/// Not from C#: blind mode (D24) and the next song are in the song message, sent again once when they change.
+#[test]
+fn blind_mode_and_the_next_song_are_told_with_the_song() {
+    let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
+    party.told();
+    for _ in 0..2 {
+        party.screens.set_hide_notes(true);
+        party.screens.set_hide_points(true);
+        party.screens.set_next_title(Some("Dancing Queen".into()));
+    }
+
+    let song = only!(party.told(), Song).pop().unwrap();
+    assert_eq!((true, true, Some("Dancing Queen")), (song.hide_notes, song.hide_points, song.next_title.as_deref()));
+    assert!(party.screens.hides_notes() && party.screens.hides_points());
+
+    party.screens.set_next_title(None);
+    assert_eq!(None, only!(party.told(), Song)[0].next_title);
+}
+
+#[test]
+fn a_lane_shows_who_holds_the_microphone_else_the_microphone() {
+    let mic = PlayerConfig { mic_name: Some("Red, taped".into()), mark: MicMark::Dotted, ..PlayerConfig::new(2) };
+
+    let unnamed = ScreenPlayer::new(&mic);
+    let held = ScreenPlayer::new(&PlayerConfig { singer_name: Some("Anna".into()), ..mic });
+
+    assert_eq!(
+        ("Red, taped", "Red, taped", "red", MicMark::Dotted),
+        (&*unnamed.name, &*unnamed.mic_name, &*unnamed.color, unnamed.mark)
+    );
+    assert_eq!(("Anna", "Red, taped"), (&*held.name, &*held.mic_name));
 }
 
 // ── The end and the scores ──────────────────────────────────────────────

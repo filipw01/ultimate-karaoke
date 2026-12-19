@@ -10,7 +10,7 @@ use super::qr_modules;
 use crate::game::{Difficulty, LyricsHiding};
 use crate::history::ScoreTrend;
 use crate::playback::PlaybackState;
-use crate::players::PlayerConfig;
+use crate::players::{MicMark, PlayerConfig};
 use crate::songs::NoteTrack;
 use crate::timing::SongTimeline;
 
@@ -33,14 +33,24 @@ pub enum GameMessage {
 #[serde(rename_all = "camelCase")]
 pub struct ScreenPlayer {
     pub player_id: i32,
+    /// Who sings: the one who holds the microphone, else the microphone's name ([`PlayerConfig::screen_name`]).
     pub name: String,
-    /// One of [`PlayerConfig::COLORS`].
+    /// The microphone's name, "Microphone 1" … when it has none ([`PlayerConfig::mic_label`]).
+    pub mic_name: String,
+    /// A [`MicColor`](crate::players::MicColor) key.
     pub color: String,
+    pub mark: MicMark,
 }
 
 impl ScreenPlayer {
     pub fn new(player: &PlayerConfig) -> Self {
-        Self { player_id: player.id, name: player.name(), color: player.color.clone() }
+        Self {
+            player_id: player.id,
+            name: player.screen_name(),
+            mic_name: player.mic_label(),
+            color: player.mic_color().key().to_owned(),
+            mark: player.mark,
+        }
     }
 }
 
@@ -100,6 +110,12 @@ pub struct SongMessage {
     pub voices: Vec<NoteTrack>,
     /// Who sings, top to bottom. Empty: lyrics without notes.
     pub lanes: Vec<Lane>,
+    /// Blind mode (D24): the notes are not drawn; the song is scored as usual.
+    pub hide_notes: bool,
+    /// Blind mode (D24): the points are shown only at the end.
+    pub hide_points: bool,
+    /// The title of the next song in the queue, for "then …"; `None`: none.
+    pub next_title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

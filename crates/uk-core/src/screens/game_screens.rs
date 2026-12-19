@@ -72,6 +72,9 @@ pub struct GameScreens {
     sync_test: Option<SyncTest>,
     has_video: bool,
     lyrics_hiding: LyricsHiding,
+    hide_notes: bool,
+    hide_points: bool,
+    next_title: Option<String>,
     speed_round: bool,
     /// 3, 2, 1 before the speed round's speed drops, else 0.
     speed_drop: i32,
@@ -129,6 +132,14 @@ impl GameScreens {
 
     pub fn lyrics_hiding(&self) -> LyricsHiding {
         self.lyrics_hiding
+    }
+
+    pub fn hides_notes(&self) -> bool {
+        self.hide_notes
+    }
+
+    pub fn hides_points(&self) -> bool {
+        self.hide_points
     }
 
     pub fn is_speed_round(&self) -> bool {
@@ -425,6 +436,29 @@ impl GameScreens {
         self.messages.push(self.lyrics_message());
     }
 
+    /// Blind mode (D24), a party rule like [`set_lyrics_hiding`](Self::set_lyrics_hiding): the notes are not drawn.
+    /// Scoring does not change.
+    pub fn set_hide_notes(&mut self, hide: bool) {
+        if std::mem::replace(&mut self.hide_notes, hide) != hide {
+            self.send_song();
+        }
+    }
+
+    /// Blind mode (D24): the points are shown only at the end. Scoring does not change.
+    pub fn set_hide_points(&mut self, hide: bool) {
+        if std::mem::replace(&mut self.hide_points, hide) != hide {
+            self.send_song();
+        }
+    }
+
+    /// The title of the next song in the queue; `None`: the queue is empty.
+    pub fn set_next_title(&mut self, title: Option<String>) {
+        if self.next_title != title {
+            self.next_title = title;
+            self.send_song();
+        }
+    }
+
     /// The [`speed_round`], a party rule: kept from song to song, with any [`LyricsHiding`]. Nobody else sets the speed
     /// meanwhile. The new speed, if it changed: on, the round's at this point of the song (its slow start before the
     /// song); off, 1.
@@ -657,6 +691,9 @@ impl GameScreens {
             timeline: self.in_song().map(|r| r.timeline),
             voices,
             lanes,
+            hide_notes: self.hide_notes,
+            hide_points: self.hide_points,
+            next_title: self.next_title.clone(),
         }))
     }
 

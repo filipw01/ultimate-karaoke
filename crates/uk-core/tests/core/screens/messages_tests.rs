@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::history::ScoreTrend;
 use uk_core::playback::PlaybackState;
+use uk_core::players::MicMark;
 use uk_core::screens::*;
 use uk_core::songs::{LyricLine, Note, NoteTrack, NoteType};
 use uk_core::timing::SongTimeline;
@@ -13,7 +14,13 @@ use uk_core::timing::SongTimeline;
 const VIEW_TYPES: &str = include_str!("../../../../../packages/game-view/src/messages.ts");
 
 fn anna() -> ScreenPlayer {
-    ScreenPlayer { player_id: 1, name: "Anna".into(), color: "blue".into() }
+    ScreenPlayer {
+        player_id: 1,
+        name: "Anna".into(),
+        mic_name: "Microphone 1".into(),
+        color: "blue".into(),
+        mark: MicMark::Striped,
+    }
 }
 
 /// One message of each type, with everything filled in.
@@ -45,6 +52,9 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                 timeline: Some(SongTimeline { start_sec: 0.0, end_sec: 5.0 }),
                 voices: vec![track],
                 lanes: vec![Lane { player: anna(), voice: 0, mic_delay_ms: 140.0 }],
+                hide_notes: true,
+                hide_points: true,
+                next_title: Some("Next".into()),
             }),
         ),
         ("LyricsMessage", GameMessage::Lyrics(LyricsMessage { hiding: LyricsHiding::LastWord })),
