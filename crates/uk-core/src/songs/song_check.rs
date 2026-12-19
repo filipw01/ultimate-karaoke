@@ -13,7 +13,7 @@ pub fn problems(song: &Song, tracks: Option<&[NoteTrack]>, files: &impl FileExis
 
     let referenced = [
         (text::get("check.audio_file", "Audio file"), song.vocals_path.as_deref().or(song.audio_path.as_deref())),
-        (text::get("dj.instrumental", "Instrumental"), song.instrumental_path.as_deref()),
+        (text::get("transport.instrumental", "Instrumental"), song.instrumental_path.as_deref()),
         (text::get("check.video_file", "Video file"), song.video_path.as_deref()),
         (text::get("check.cover", "Cover"), song.cover_path.as_deref()),
         (text::get("check.background", "Background"), song.background_path.as_deref()),

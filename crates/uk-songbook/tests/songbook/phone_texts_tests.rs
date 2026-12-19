@@ -44,8 +44,9 @@ async fn guests_texts_come_with_and_without_their_prefix() {
     let answer = party.json("/api/texts?lang=pl").await;
 
     assert_eq!(polish["guest.search"], answer["texts"]["search"]);
-    assert_eq!(polish["dj.title"], answer["texts"]["dj.title"]);
-    assert_eq!(polish["guest.search"], answer["texts"]["guest.search"], "the DJ page asks for it like this");
+    assert!(polish["transport.speed_round_controls_speed"].is_string());
+    assert_eq!(polish["transport.speed_round_controls_speed"], answer["texts"]["transport.speed_round_controls_speed"]);
+    assert_eq!(polish["guest.search"], answer["texts"]["guest.search"]);
     assert_eq!(Value::Null, answer["texts"]["settings.language"], "not for phones");
     assert_eq!(serde_json::json!({ "code": "pl", "name": "Polski" }), answer["languages"][1]);
 }

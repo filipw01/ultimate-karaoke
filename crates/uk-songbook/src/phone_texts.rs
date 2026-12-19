@@ -10,11 +10,10 @@ const ENGLISH: &str = "en";
 /// The app's languages: the name of the file and the name in itself, so everyone finds theirs in the list.
 pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("pl", "Polski")];
 
-/// What the pages use. The guests' own texts are there without their prefix too: the guests' page asks for "search", the
-/// DJ's for "guest.search".
+/// Keep the unprefixed guest keys for older clients alongside the current phone texts.
 const PREFIXES: [&str; 12] = [
     "guest.",
-    "dj.",
+    "transport.",
     "difficulty.",
     "duet.",
     "game_player.",
