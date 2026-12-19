@@ -74,48 +74,6 @@ function listKeys(event: KeyboardEvent & { currentTarget: HTMLElement }, close: 
   event.preventDefault();
 }
 
-/** A button that opens a menu or a few settings. */
-export function Popup(props: { name: string; label: JSX.Element; class?: string; role: 'menu' | 'dialog'; children: (close: () => void) => JSX.Element }) {
-  const { tip } = usePage();
-  const [open, setOpen] = createSignal(false);
-  let box!: HTMLDivElement;
-  let button!: HTMLButtonElement;
-  const close = () => {
-    setOpen(false);
-    button.focus({ preventScroll: true });
-  };
-  const show = () => {
-    setOpen(true);
-    flush();
-    const menu = box.querySelector<HTMLElement>('.menu')!;
-    placeAt(box, menu, 480);
-    (menu.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? menu.querySelector<HTMLElement>('button:not(:disabled), input'))?.focus();
-  };
-  closeElsewhere(() => box, () => setOpen(false));
-  return (
-    <div class="ukd-popup" ref={el => (box = el)}>
-      <button
-        type="button" class={['icon-button', props.class]} title={tip(props.name)} aria-label={props.name} aria-haspopup={props.role} aria-expanded={open() ? 'true' : 'false'}
-        ref={el => (button = el)} onClick={() => (open() ? close() : show())}
-      >
-        {props.label}
-      </button>
-      <Show when={open()}>
-        <div
-          class="menu" role={props.role} aria-label={props.name}
-          onKeyDown={event => {
-            if (props.role === 'menu') return listKeys(event, close);
-            event.stopPropagation();
-            if (event.key === 'Escape') close();
-          }}
-        >
-          {props.children(close)}
-        </div>
-      </Show>
-    </div>
-  );
-}
-
 /** Green starts it, red ends it. A disabled one still says why when the mouse is on it. */
 export function StartStop(props: {
   on: boolean; start: JSX.Element; stop: JSX.Element; icon: IconName; stopIcon?: IconName; tip?: string | undefined; disabled?: boolean; large?: boolean; onClick: () => void;

@@ -1,14 +1,13 @@
 /**
- * What the settings window shows and asks for. Close to dj-panels' `AudioInputHost` and `AudioOutputHost`, which the app has today:
- * the same commands where they exist, and a few new ones that the drawing (docs/ui/tv-settings.html) has. The README says which are new.
+ * What the settings window shows and asks for.
  *
  * - The window keeps nothing: it shows the views and calls the host.
  * - A command that fails rejects with a text for the user.
  * - A view with a lower `revision` than the last one is thrown away by the app before it gets here.
  */
 import type { ShortcutGroup } from './shortcuts.ts';
-import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from '@uk/dj-panels/src/audio-host.ts';
-import type { LyricsHiding } from '@uk/dj-panels/src/player-host.ts';
+import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from './audio-host.ts';
+import type { LyricsHiding } from './audio-host.ts';
 import type { SongbookView, SongbookHost } from '@uk/dj-panels/src/songbook-host.ts';
 
 /** As `uk_core::players::MicColor` and `MicMark`, and @uk/game-view. */
@@ -114,7 +113,7 @@ export type VolumeKey = (typeof VOLUMES)[number];
 
 export interface SoundView {
   readonly revision: number;
-  /** One output: no preview, no DJ headphones. */
+  /** The single playback output. */
   readonly options: readonly OutputOption[];
   readonly output: ChosenOutput;
   /** Pairs of channels of a device with more than two; null: it has two. */

@@ -135,11 +135,6 @@ function Address(props: { view: SongbookView; host: SongbookHost }) {
           </>
         )}
       </Show>
-      {/* Anybody may be the DJ. No code for it: the one above is for guests */}
-      <div>
-        <p class="muted small">{t(props.view.status.pinEnabled ? 'songbook.dj_page_address_pin' : 'songbook.dj_page_address')}</p>
-        <p class="ukd-address small">{props.view.urls.map(url => `${url}/dj`).join('\n')}</p>
-      </div>
     </section>
   );
 }

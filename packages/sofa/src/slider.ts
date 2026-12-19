@@ -2,9 +2,9 @@
  * The one slider of the settings (docs/ui rule 5): − at its start and + at its end for single steps, drag the knob, or the keys. Nothing is
  * typed. A scale says where a value is on the track, what one step is, and how it is written.
  */
-import { placeOf, stepped, valueAt } from '@uk/dj-panels/src/fader.ts';
-import type { FaderRange } from '@uk/dj-panels/src/fader.ts';
-import { knobOfMix, mixOfKnob, mixText } from '@uk/dj-panels/src/mix.ts';
+import { placeOf, stepped, valueAt } from './fader.ts';
+import type { FaderRange } from './fader.ts';
+import { knobOfMix, mixOfKnob, mixText } from './mix.ts';
 
 export interface Scale {
   readonly min: number;
@@ -34,7 +34,7 @@ export function linear(range: FaderRange, text: (value: number) => string): Scal
 /** Page Up and Page Down: so many steps. */
 export const PAGE_STEPS = 10;
 
-/** The value after this key; null: it is none of the slider's. As dj-panels' fader, and Page Up and Down for larger steps. */
+/** The value after this key; null: it is none of the slider's. Page Up and Down for larger steps. */
 export function valueAfterKey(scale: Scale, value: number, key: string): number | null {
   switch (key) {
     case 'ArrowLeft': case 'ArrowDown': return scale.next(value, -1);
@@ -94,10 +94,10 @@ export const LATENCY = bent({ min: 0, max: 800, reset: 0, step: 5 }, [[0, 0], [1
 /** A volume: 0 to 100 %, in whole per cent. */
 export const VOLUME = linear({ min: 0, max: 1, reset: 0.8, step: 0.01 }, share => `${Math.round(share * 100)} %`);
 
-/** What a volume makes of the sound: the players' volumes are cubic, so 50 % is −18 dB (dj-panels' `amplitudeOfVolume`). */
+/** What a volume makes of the sound: the players' volumes are cubic, so 50 % is −18 dB. */
 export const volumeDb = (share: number): string => (share <= 0 ? '−∞ dB' : `${signed(60 * Math.log10(share), 1)} dB`);
 
-/** MIX steps by 1 % up to 100 %, then by half a dB up to +30 dB. The track is that of dj-panels' MIX knob: 100 % at 60 %. */
+/** MIX steps by 1 % up to 100 %, then by half a dB up to +30 dB. On the track, 100 % at 60 %. */
 const PERCENT_NOTCHES = 100;
 const DB_NOTCHES = 60;
 const notchOf = (mix: number): number => (mix <= 1 ? Math.round(Math.max(0, mix) * 100) : PERCENT_NOTCHES + Math.round(40 * Math.log10(mix)));

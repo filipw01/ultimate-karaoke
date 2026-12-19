@@ -8,8 +8,7 @@ The settings window of the sofa design: `docs/ui/tv-settings.html`, rules 4 and 
 
 It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views it is given and calls the host.
 
-- What it takes from dj-panels rather than writing again: the audio host types, `createSetting`/`useRun` (a value on its way to the core), the dropdown, the meter scale, the note text, the fader's range arithmetic, and the MIX knob's scale.
-- dj-panels stays as it is until S6.
+- The audio host types, meter and note calculations, slider scales and pending setting values live here. The dropdown and command helper are shared with Songbook and Sessions.
 
 ## Run it
 
@@ -33,7 +32,7 @@ There is one control for every value: `Slider` in `src/ui/slider.tsx`. Its arith
 
 - **Steps:** a small − at its start and a small + at its end take single steps. They are off at the limits, and they take no focus.
 - **Value:** written in small type beside it, or above it where room is tight (`valueAt="above"`, as in the table). Nothing is typed.
-- **Pointer, as dj-panels' fader:** only the knob moves, and it stays where it was taken. A double click puts it back to the setting's reset value.
+- **Pointer** only the knob moves, and it stays where it was taken. A double click puts it back to the setting's reset value.
 - **Keys:** the arrows take one step, Page Up and Page Down take ten, and Home and End go to the ends.
 - **Scales:** each setting has its own steps and unit. All of them are in `src/slider.ts`.
 
@@ -48,14 +47,14 @@ There is one control for every value: `Slider` in `src/ui/slider.tsx`. Its arith
 
 ## Host interfaces (`src/settings-host.ts`)
 
-They are close to dj-panels' `AudioInputHost` and `AudioOutputHost`: the same commands where they exist. The window takes these interfaces:
+The window takes these interfaces:
 
 - `MicrophonesHost` with `MicrophonesView`
 - `SoundHost` with `SoundView`
 - `RoomPanels` groups view and host pairs for the other pages. Phones reuses the Songbook contract.
 - `SettingsWindowHost`, which has only `close()`
 
-The host supplies localized choices and status messages, opens the existing native pickers, model download and storage dialogs (including delete confirmation), and handles import, backup and restart actions. The demo uses in-memory responses and records external actions under `?calls`. It never contacts a service. The Shortcuts view takes the enabled groups from the host. The demo shows the current desktop list, including bindings to retire in S6.
+The host supplies localized choices and status messages, opens the existing native pickers, model download and storage dialogs (including delete confirmation), and handles import, backup and restart actions. The demo uses in-memory responses and records external actions under `?calls`. It never contacts a service. The Shortcuts view takes the enabled groups from the host. The demo lists the current groups without the retired players.
 
 ### Taken over from today
 
@@ -102,7 +101,7 @@ The view also has these new fields:
 
 There are four places today:
 
-- the DJ panels in `packages/dj-panels` (**AI** Audio Input, **AO** Audio Output, **GP** Game Player card, **PP** Preview Player, **SB** Songbook)
+- the former DJ panels (**AI** Audio Input, **AO** Audio Output, **GP** Game Player card, **PP** Preview Player, **SB** Songbook)
 - the app's panels in `apps/desktop/src` (**SP** `panels/settings.tsx`, plus `panels/layout.tsx`, `panels/sources.tsx`, `panels/usdb.tsx`, `panels/youtube.tsx`, `party/panel.tsx`)
 - the Creator's settings and dialogs (`packages/creator-panels`, `apps/desktop/src/creator`)
 - the editor (`packages/editor`)

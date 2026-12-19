@@ -1,5 +1,5 @@
 /** The keys of what has a name on screen. Written out, so that each key is found in the code. */
-import type { Difficulty } from '@uk/dj-panels/src/audio-host.ts';
+import type { Difficulty } from './audio-host.ts';
 import type { MicColor, MicMark, SettingsPage, StartWhen, VolumeKey } from './settings-host.ts';
 import type { MicGone, OutputBack, OutputGone, PhoneVolumesLast } from './ui/later.tsx';
 import type { TextKey } from './texts.ts';

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Drag, Sending, placeOf, stepped, valueAfterKey, valueAt } from '../src/fader.ts';
-import { GATE, INPUT_GAIN } from '../src/microphone.ts';
-import { VOLUME } from '../src/player.ts';
-import { LATENCY } from '../src/output.ts';
+const INPUT_GAIN = { min: -40, max: 20, reset: -2, step: 0.5 };
+const GATE = { min: -70, max: -20, reset: -50, step: 1 };
+const VOLUME = { min: 0, max: 1, reset: 0.8, step: 0.01 };
+const LATENCY = { min: 0, max: 800, reset: 0, step: 5 };
 
 const settle = () => new Promise<void>(done => setImmediate(done));
 

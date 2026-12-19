@@ -48,9 +48,9 @@ test('interface language and song language are independent', async () => {
   assert.equal(language.view.language, 'pl');
   assert.equal(making.view.language, 'en');
 });
-test('all seven current shortcut groups have text and bindings', () => {
+test('all six current shortcut groups have text and bindings', () => {
   const keys = shortcuts(k => k);
-  assert.equal(GROUPS.length, 7);
+  assert.equal(GROUPS.length, 6);
   for (const group of GROUPS) assert.ok(keys[group].every(([key, text]) => key && text));
 });
 test('restore needs a restart, backing up does not', async () => {

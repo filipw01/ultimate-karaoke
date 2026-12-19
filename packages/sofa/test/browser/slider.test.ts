@@ -188,7 +188,7 @@ describe('in a browser', { skip }, () => {
   });
   test('Shortcuts lists the current bindings read-only', async () => {
     await visit('shortcuts');
-    assert.equal(await page.js('document.querySelectorAll(".uks-shortcuts kbd").length'), 31);
+    assert.equal(await page.js('document.querySelectorAll(".uks-shortcuts kbd").length'), 24);
     assert.equal(await text('.uks-shortcuts kbd'), 'Tab');
   });
   test('Log offers restart after restoring', async () => {

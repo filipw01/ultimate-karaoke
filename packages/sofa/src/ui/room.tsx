@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js';
-import { LYRICS_HIDING } from '@uk/dj-panels/src/player-host.ts';
+import { LYRICS_HIDING } from '../audio-host.ts';
 import { useRun } from '@uk/dj-panels/src/ui/context.ts';
 import { COLUMNS } from '../settings-host.ts';
 import type { RoomPanels } from '../settings-host.ts';

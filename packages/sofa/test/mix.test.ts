@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { valueAfterKey } from '../src/fader.ts';
-import { MAX_DB, MIX_KNOB, UNITY_KNOB, knobOfMix, mixOfKnob, mixText, quietText } from '../src/mix.ts';
+import { MAX_DB, MIX_KNOB, UNITY_KNOB, knobOfMix, mixOfKnob, mixText } from '../src/mix.ts';
 
 // As MixScaleTests of Ultrastar DJ.
 describe('the MIX knob', () => {
@@ -52,7 +52,4 @@ describe('the MIX knob', () => {
     assert.deepEqual([constant('MAX_DB'), constant('UNITY_KNOB')], [MAX_DB, UNITY_KNOB]);
   });
 
-  test('which knob to raise', () => {
-    assert.deepEqual((['None', 'RaiseMix', 'RaiseGain', undefined] as const).map(quietText), [null, 'audio_input.too_quiet_mix', 'audio_input.too_quiet_gain', null]);
-  });
 });

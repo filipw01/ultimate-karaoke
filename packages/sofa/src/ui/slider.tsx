@@ -1,4 +1,4 @@
-/** The one slider of the settings (docs/ui rule 5). Only the knob moves with the pointer, as dj-panels' fader: a stray press on the track must not jump a level. */
+/** The one slider of the settings (docs/ui rule 5). Only the knob moves with the pointer, so a stray press on the track must not jump a level. */
 import { For, Show, createSignal } from 'solid-js';
 import { canStep, dragFrom, valueAfterKey } from '../slider.ts';
 import type { Scale, ValuePlace } from '../slider.ts';

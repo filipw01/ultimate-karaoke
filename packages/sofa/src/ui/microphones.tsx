@@ -1,11 +1,12 @@
 /** The page Microphones, as drawn (docs/ui/tv-settings.html): the table, the chosen microphone's card, and what is the same for all. */
 import { For, Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js';
-import { MICROPHONE, fractionOf, fractionOfDb } from '@uk/dj-panels/src/meter.ts';
-import { NO_NOTE, noteText } from '@uk/dj-panels/src/microphone.ts';
-import { createSetting, useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { MICROPHONE, fractionOf, fractionOfDb } from '../meter.ts';
+import { NO_NOTE, noteText } from '../microphone.ts';
+import { createSetting } from './context.tsx';
+import { useRun } from '@uk/dj-panels/src/ui/context.ts';
 import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
-import { DIFFICULTIES } from '@uk/dj-panels';
-import type { Meter, Mic } from '@uk/dj-panels';
+import { DIFFICULTIES } from '../audio-host.ts';
+import type { Meter, Mic } from '../audio-host.ts';
 import { DIFFICULTY_NAMES, SIDE_NAMES, START_NAMES } from '../names.ts';
 import type { MicView, MicrophonesHost, MicrophonesView } from '../settings-host.ts';
 import { GATE, INPUT_GAIN, MIC_DELAY, MIX, VOLUME } from '../slider.ts';

@@ -7,5 +7,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "demo/*.tsx", "demo/fakes.ts", "demo/fake-stage.ts", "test/browser/*.tsx"]
+  "include": ["src", "demo/*.tsx", "test/browser/*.tsx"]
 }

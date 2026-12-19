@@ -1,6 +1,7 @@
-import { speedText } from './player.ts';
 import type { PersonLine, SessionView, SungSong } from './sessions-host.ts';
 import type { Translate } from './texts.ts';
+
+const speedText = (speed: number): string => `${Number(speed.toFixed(2))}×`;
 
 /** Of a session and of a singer: `SingingSession::MAX_NAME_LENGTH`, `PlayerConfig::MAX_NAME_LENGTH`. */
 export const MAX_SESSION_NAME = 40;
@@ -14,7 +15,7 @@ export function cleanName(typed: string, longest: number): string | null {
 }
 
 /**
- * What the field shows when the core has another name, for example from a phone's DJ page. Not while that is what the field already says: "Anna "
+ * What the field shows when the core has another name, for example from a phone. Not while that is what the field already says: "Anna "
  * is kept as "Anna", and writing that back would swallow the space just typed.
  */
 export const adopted = (typed: string, kept: string | null): string => (cleanName(typed, MAX_SINGER_NAME) === kept ? typed : kept ?? '');

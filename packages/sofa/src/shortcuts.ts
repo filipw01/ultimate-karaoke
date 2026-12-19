@@ -16,17 +16,9 @@ export function shortcuts(t: Translate) {
     ],
     'shortcuts.group_song': [
       ['↑  ↓', 'shortcuts.song_move'],
-      [t('keys.enter'), 'shortcuts.song_preview'],
-      ['L', 'shortcuts.song_game'],
-      ['Q', 'shortcuts.song_queue'],
+      [`${t('keys.enter')}  Q`, 'shortcuts.song_queue'],
       ['I', 'shortcuts.song_details'],
       ['H', 'shortcuts.song_favourite'],
-    ],
-    'shortcuts.group_preview': [
-      [t('keys.space'), 'shortcuts.preview_play'],
-      [shift('Q'), 'shortcuts.preview_queue'],
-      [shift('L'), 'shortcuts.preview_game'],
-      [`${shift('↑')}  ↓`, 'shortcuts.preview_volume'],
     ],
     'shortcuts.group_game': [
       [ctrl('P'), 'shortcuts.game_play'],
@@ -38,7 +30,6 @@ export function shortcuts(t: Translate) {
       [`${ctrl('↑')}  ↓`, 'shortcuts.game_volume'],
     ],
     'shortcuts.group_panels': [
-      ['G', 'shortcuts.game_player'],
       ['1 – 4  6  7', 'shortcuts.panels'],
       ['Esc', 'shortcuts.close'],
       ['?', 'shortcuts.overview'],

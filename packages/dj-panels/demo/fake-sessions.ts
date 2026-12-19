@@ -136,7 +136,7 @@ export class FakeSessions implements SessionsHost {
     this.#tell();
   }
 
-  /** Microphones came or went, or a phone's DJ page named somebody. */
+  /** Microphones came or went, or a phone named somebody. */
   setSingers(singers: readonly SingerSlot[]): void {
     this.#singers = singers;
     this.#tell();

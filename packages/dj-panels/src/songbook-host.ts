@@ -13,7 +13,7 @@ export interface SongbookStatus {
   readonly autoStart: boolean;
   /** Guests may ask for songs, not only browse. */
   readonly requestsOpen: boolean;
-  /** Why the last start failed, for the DJ. */
+  /** Why the last start failed. */
   readonly error: string | null;
 }
 

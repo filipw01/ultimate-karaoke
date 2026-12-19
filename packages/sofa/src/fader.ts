@@ -50,7 +50,7 @@ const PATIENCE_MS = 1000;
 
 /**
  * A value on its way to the core. While it is dragged only the newest is sent, after the one before has arrived; until the core's view has
- * it, the fader shows what the DJ set and not what the view still says.
+ * it, the fader shows what the user set and not what the view still says.
  */
 export class Sending<T> {
   readonly #send: (value: T) => Promise<void>;

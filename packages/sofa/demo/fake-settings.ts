@@ -1,5 +1,5 @@
 /** A core that only pretends, set up as the drawing (docs/ui/tv-settings.html): it answers after a moment, changes its views, and "hears" made-up singers. */
-import type { Difficulty, Meter, Mic, MicOption } from '@uk/dj-panels/src/audio-host.ts';
+import type { Difficulty, Meter, Mic, MicOption } from '../src/audio-host.ts';
 import type {
   MicColor, MicDevice, MicMark, MicView, MicrophonesHost, MicrophonesView, SettingsWindowHost, SoundHost, SoundView, StartWhen, VolumeKey,
 } from '../src/settings-host.ts';

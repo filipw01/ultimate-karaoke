@@ -2,9 +2,7 @@
  * The MIX knob: how loud a microphone is on the speakers, nothing else. As `uk_core::players::mix_scale`: up to 100 % it is linear over the
  * first 60 % of its way; above, it makes the voice louder in dB, for microphones whose gain is turned far down. It snaps to 100 %.
  */
-import type { QuietMicHint } from './audio-host.ts';
 import type { FaderRange } from './fader.ts';
-import type { TextKey } from './texts.ts';
 
 export const MAX_DB = 30;
 /** Where the knob is at 100 %. */
@@ -27,7 +25,3 @@ export const knobOfMix = (mix: number): number =>
 
 /** "80 %", above 100 % "+12 dB". */
 export const mixText = (mix: number): string => (mix <= 1 ? `${Math.round(mix * 100)} %` : `+${Math.round(20 * Math.log10(mix))} dB`);
-
-/** The game hears this microphone, but nobody else does: which knob to raise. */
-export const quietText = (hint: QuietMicHint | undefined): TextKey | null =>
-  (hint === 'RaiseMix' ? 'audio_input.too_quiet_mix' : hint === 'RaiseGain' ? 'audio_input.too_quiet_gain' : null);

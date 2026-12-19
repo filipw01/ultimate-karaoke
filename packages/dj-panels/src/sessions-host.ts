@@ -110,7 +110,7 @@ export interface SessionSummaryView {
 export interface SessionsHost {
   /** As typed: the core cleans it. Blank is no name. */
   startSession(name: string): Promise<void>;
-  /** The id of the one that ended. null: none was open (a phone's DJ page ended it first). */
+  /** The id of the one that ended. null: none was open (a phone ended it first). */
   endSession(): Promise<number | null>;
   /** With every letter. Blank is no name: the player is "Player 1" again. */
   setSingerName(playerId: number, name: string): Promise<void>;

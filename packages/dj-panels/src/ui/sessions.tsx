@@ -10,7 +10,7 @@ export interface SessionsProps {
   readonly page: Page;
   readonly view: SessionsView;
   readonly host: SessionsHost;
-  /** What goes over the DJ's window, with this panel still open behind it. */
+  /** What goes over the window, with this panel still open behind it. */
   readonly window: {
     /** `SessionSummary` of this one. */
     readonly openSummary: (sessionId: number) => void;

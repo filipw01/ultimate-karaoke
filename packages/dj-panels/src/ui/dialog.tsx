@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { onSettled } from 'solid-js';
 
-/** Over the DJ's window. Escape and a press beside it close it. */
+/** Over the window. Escape and a press beside it close it. */
 export function Dialog(props: { class: string; name: string; close: () => void; children: JSX.Element }) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {

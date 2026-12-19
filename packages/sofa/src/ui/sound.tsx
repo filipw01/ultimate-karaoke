@@ -1,7 +1,8 @@
-/** The page Sound and timing, as drawn: one output and its channels, how late it plays, and the volumes. No preview output, no DJ microphone. */
+/** The page Sound and timing, as drawn: one output and its channels, how late it plays, and the volumes. */
 import { For, Show, onSettled } from 'solid-js';
-import { outputChoices } from '@uk/dj-panels/src/output.ts';
-import { createSetting, useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { outputChoices } from '../output.ts';
+import { createSetting } from './context.tsx';
+import { useRun } from '@uk/dj-panels/src/ui/context.ts';
 import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
 import { VOLUME_NAMES } from '../names.ts';
 import { VOLUMES } from '../settings-host.ts';
