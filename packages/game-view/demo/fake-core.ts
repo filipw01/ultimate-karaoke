@@ -1,9 +1,20 @@
 /** Plays the Rust core: a song from a fixture, singers who hit most notes, and the messages of `src/messages.ts`. No sound. */
 import { isNote, parseUltrastar } from '@uk/chart';
 import { DIFFICULTIES, endBeat, endBeatOf, isRap, isScorable } from '../src/core.ts';
-import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, PlayerColor, ScoreRow } from '../src/index.ts';
+import type { GameMessage, LaneInfo, LyricLine, Note, NoteTrack, NoteType, LyricsHiding, PlaybackState, ScoreRow, ScreenPlayer } from '../src/index.ts';
 
-const COLORS: readonly PlayerColor[] = ['blue', 'red', 'green', 'yellow'];
+type Mic = Omit<ScreenPlayer, 'playerId'>;
+/** As in docs/ui/tv-singing.html: two pairs of microphones that look alike; and the other colours and marks. */
+const MICS: Readonly<Record<string, readonly Mic[]>> = {
+  drawing: [
+    { name: 'Ania', micName: 'Blue', color: 'blue', mark: 'plain' }, { name: 'Michał', micName: 'Red', color: 'red', mark: 'plain' },
+    { name: 'Ola', micName: 'Blue, taped', color: 'blue', mark: 'striped' }, { name: 'Red, taped', micName: 'Red, taped', color: 'red', mark: 'striped' },
+  ],
+  others: [
+    { name: 'Zosia', micName: 'Violet', color: 'violet', mark: 'dotted' }, { name: 'Jan', micName: 'Orange', color: 'orange', mark: 'ring' },
+    { name: 'Ewa', micName: 'White', color: 'white', mark: 'plain' }, { name: 'Pink, dotted', micName: 'Pink, dotted', color: 'pink', mark: 'dotted' },
+  ],
+};
 const TICK_SEC = 1 / 20;
 const MIC_DELAYS_MS = [140, 220, 90, 340];
 
@@ -64,7 +75,9 @@ export interface FakeCore {
   readonly state: PlaybackState;
   /** Moves the time on and sends what is due. */
   run(nowSec: number): void;
-  load(song: string, players: number): void;
+  load(song: string, players: number, mics?: string): void;
+  /** Blind mode: sent with the song again, as the core does. */
+  setBlind(hideNotes: boolean, hidePoints: boolean): void;
   go(state: PlaybackState): void;
   pause(): void;
   setHiding(hiding: LyricsHiding): void;
@@ -94,16 +107,19 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   let count = 0;
   let dropAtSec = 0;
   let speedDrop = 0;
+  let blind = { hideNotes: false, hidePoints: false };
 
   const beatAt = (sec: number) => (sec - gapMs / 1000) / beatSec;
   const stage = () => send({ type: 'stage', state, countdown: count, speedDrop, hasVideo: hasVideo && (state === 'Playing' || state === 'Paused') });
   const scoreOf = ({ track, right }: Singer, notes = track.lines.flatMap(l => l.notes), all = pointsOf(notes)) =>
     Math.round((10_000 * notes.reduce((sum, n) => sum + points(n) * Array.from({ length: n.lengthBeats }, (_, i) => right.has(n.startBeat + i)).filter(Boolean).length, 0)) / all);
 
+  /** What was sung is told again with the next tick. */
   const song = () => {
     singers = singers.map(s => ({ ...s, right: new Set(), told: -Infinity, phrase: 0 }));
     send({
       type: 'song', title, artist: 'The Test Cats', bpm, gapMs, timeline: { startSec: 0, endSec }, voices, lanes: singers.map(s => s.lane),
+      ...blind, nextTitle: 'Houdini',
     });
   };
 
@@ -204,12 +220,12 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
         }
       }
     },
-    load(name, players) {
+    load(name, players, mics = 'drawing') {
       title = name === 'note-types' ? 'All Five Kinds' : 'Two Of Us Cats';
       voices = longSong(fixtures[name]!, name === 'note-types');
-      singers = COLORS.slice(0, players).map((color, i) => {
+      singers = MICS[mics]!.slice(0, players).map((mic, i) => {
         const voice = i % voices.length;
-        return { lane: { playerId: i + 1, name: `Player ${i + 1}`, color, voice, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
+        return { lane: { playerId: i + 1, ...mic, voice, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
       });
       endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
       songSec = 0;
@@ -221,6 +237,11 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     go,
     pause: () => (state === 'Playing' ? go('Paused') : state === 'Paused' ? go('Playing') : undefined),
     setHiding: hiding => send({ type: 'lyrics', hiding }),
+    setBlind(hideNotes, hidePoints) {
+      blind = { hideNotes, hidePoints };
+      song();
+      if (state === 'Playing' || state === 'Paused') tick();
+    },
     dropSpeed() {
       if (state === 'Playing') dropAtSec = now + 3;
     },

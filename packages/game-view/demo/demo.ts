@@ -81,7 +81,7 @@ new ResizeObserver(() => {
 
 const value = (selector: string) => find<HTMLSelectElement>(selector).value;
 const checked = (selector: string) => find<HTMLInputElement>(selector).checked;
-const load = () => core.load(value('#song'), Number(value('#players')));
+const load = () => core.load(value('#song'), Number(value('#players')), value('#mics'));
 const settings = () => send({
   type: 'settings', noteBarStyle: checked('#white') ? 'White' : 'Black', hideGridLines: !checked('#lines'), reduceEffects: checked('#reduce'),
 });
@@ -89,6 +89,8 @@ const on = (selector: string, event: string, act: () => void) => find(selector).
 
 on('#song', 'change', load);
 on('#players', 'change', load);
+on('#mics', 'change', load);
+for (const box of ['#hide-notes', '#hide-points']) on(box, 'change', () => core.setBlind(checked('#hide-notes'), checked('#hide-points')));
 on('#ready', 'click', () => core.go('Preview'));
 on('#pause', 'click', core.pause);
 on('#stop', 'click', () => core.go('Score'));
