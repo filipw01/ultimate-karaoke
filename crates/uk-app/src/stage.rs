@@ -478,7 +478,7 @@ impl Inner {
     fn sung(&self, state: &mut State) -> Option<Sung> {
         let started_at_utc = state.performances.next(state.screens.state(), Utc::now())?;
         // The names are the round's, from when the song began (core, 64842e6)
-        let performance = state.screens.performance(started_at_utc, None, |_| None)?;
+        let performance = state.screens.performance(started_at_utc, None)?;
         let song = Song { notes: None, ..state.screens.session()?.song().clone() };
         Some(Sung { song, performance })
     }
