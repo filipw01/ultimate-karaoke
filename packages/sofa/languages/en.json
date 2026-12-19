@@ -383,7 +383,7 @@
   "library.liked_tip": "Guests' average on their phones: how did they like it? (1–5 stars)",
   "library.load_failed_tip": "Could not be loaded on {0:d MMM, HH:mm}: {1}\nThe mark goes away once it loads again or the song changes.",
   "library.no_songs_yet_add": "No songs yet — add a folder under Song Sources",
-  "library.plays_tip": "How often the song was sung in the Game Player, at least half way through. Click to sort: most played first.",
+  "book.plays_tip": "Counts songs sung at least halfway through. Click to show the most played first.",
   "library.ratings_tip": "How many phones rated the song after it was sung through — one rating per phone, rating again replaces it",
   "library.search_artist": "Search artist",
   "library.search_in_all": "All",

@@ -14,7 +14,7 @@ export interface Desk extends Props { open: (modal?: Modal) => void; run: (actio
 const names = { ...labels, Title: 'column.title' } as const;
 const hints = { All: 'library.search_title_artist', Artist: 'library.search_artist', Title: 'library.search_title' } as const;
 const tips: Partial<Record<Field, TextKey>> = {
-  Rating: 'library.popularity_usdb_100_499', Plays: 'library.plays_tip', Ratings: 'library.ratings_tip',
+  Rating: 'library.popularity_usdb_100_499', Plays: 'book.plays_tip', Ratings: 'library.ratings_tip',
   Liked: 'library.liked_tip', Accuracy: 'library.accuracy_tip',
 };
 
