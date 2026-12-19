@@ -199,6 +199,8 @@ struct GuestAnswer<'a> {
     session: &'a str,
     /// Tonight's singers, in the order they came.
     singers: Vec<PhoneSinger>,
+    solo_defaults: Vec<PhoneNamed>,
+    duet_defaults: Vec<PhoneNamed>,
     difficulty: uk_core::game::Difficulty,
     /// The name this phone joined with.
     me: Option<String>,
@@ -229,6 +231,8 @@ async fn guest_state<B: SongbookBackend>(
         session: &songbook.session,
         difficulty: songbook.app.difficulty(),
         singers: PhoneSinger::all(&evening),
+        solo_defaults: evening.default_singers(1).iter().map(PhoneNamed::from).collect(),
+        duet_defaults: evening.default_singers(2).iter().map(PhoneNamed::from).collect(),
         ask_mine: me.as_deref().and_then(|me| mics.ask_mine(me)),
         me,
         mics: mics.phone_mics(),

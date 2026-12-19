@@ -97,3 +97,18 @@ async fn what_is_not_a_song_with_singers_is_a_bad_request() {
         assert_eq!(StatusCode::BAD_REQUEST, party.sent("/api/queue", body.clone()).await, "{body}");
     }
 }
+
+#[tokio::test]
+async fn an_unassigned_entry_uses_the_last_performance_until_somebody_sings_again() {
+    let party = evening().await;
+    let last = [name("Tomek", Some(1)), name("Ania", Some(0))];
+    party.app.party.lock().unwrap().singers.remember_sung(&last);
+    assert_eq!(StatusCode::OK, add(&party, "queen", json!([{"name":"Ania"}]), false).await.0);
+    assert_eq!(StatusCode::OK, add(&party, "duet", json!([]), false).await.0);
+    let request = json!({"action":"add", "songId":"abba", "client":CLIENT});
+    assert_eq!(StatusCode::OK, party.sent("/api/queue", request).await);
+    let added = &party.app.party.lock().unwrap().added;
+    assert_eq!(added[0].1, [name("Ania", None)]);
+    assert_eq!(added[1].1, last);
+    assert_eq!(added[2].1, [name("Tomek", None)]);
+}

@@ -13,7 +13,7 @@ pub const MOST_SINGERS: usize = PlayerConfig::MAX_PLAYERS as usize;
 pub struct QueueAdd {
     pub song_id: String,
     /// In the order they were chosen. A name of tonight's singers, or a microphone's unnamed voice; in a duet each with
-    /// its voice, 0 or 1.
+    /// its voice, 0 or 1. Empty asks for the last sung lineup.
     pub singers: Vec<NextSinger>,
     /// Sing it next; otherwise at the end.
     pub next: bool,
@@ -57,14 +57,21 @@ impl QueueAdd {
         evening: &EveningSingers,
         mics: &[PlayerConfig],
     ) -> Result<Vec<NextSinger>, QueueRefused> {
-        let count_fits = (1..=MOST_SINGERS).contains(&self.singers.len());
-        let voices_fit = self.singers.iter().all(|s| if is_duet { matches!(s.voice, Some(0 | 1)) } else { s.voice.is_none() });
-        let twice = self.singers.iter().enumerate().any(|(i, s)| self.singers[..i].iter().any(|before| before.who.is(&s.who)));
+        let defaults;
+        let singers = if self.singers.is_empty() {
+            defaults = evening.default_singers(if is_duet { 2 } else { 1 });
+            &defaults
+        } else {
+            &self.singers
+        };
+        let count_fits = (1..=MOST_SINGERS).contains(&singers.len());
+        let voices_fit = singers.iter().all(|s| if is_duet { matches!(s.voice, Some(0 | 1)) } else { s.voice.is_none() });
+        let twice = singers.iter().enumerate().any(|(i, s)| singers[..i].iter().any(|before| before.who.is(&s.who)));
         if !count_fits || !voices_fit || twice {
             return Err(QueueRefused::Singers);
         }
 
-        self.singers
+        singers
             .iter()
             .map(|singer| {
                 let who = match &singer.who {

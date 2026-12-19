@@ -217,6 +217,7 @@ def run(page, check, lang, words, pictures):
     singles, duets = check.songs()
     pick_song(page, singles[0])
     page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
+    choose_only_me(page, words, False)
     for value in ("Hard", ""):
         page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""")
         page.until("level saved", f"(state.singers.find(person => person.name === state.me).difficulty || '') === {json.dumps(value)} && !document.querySelector('.level').disabled")
@@ -230,6 +231,7 @@ def run(page, check, lang, words, pictures):
     pick_song(page, duets[0])
     second = f'#voices button[data-voice="1"][data-singer="{words["other"]}"]'
     page.until("two voices", shown(second))
+    choose_only_me(page, words, True)
     tap(page, second)
     page.until("second singer selected", shown(second + ".on"))
     fits(page, "who sings")
@@ -247,7 +249,33 @@ def run(page, check, lang, words, pictures):
     else:
         check.skip("microphone actions and voice", "need three active microphones between songs")
     queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, slots)
+    if check.strict:
+        last_sung(page, words, pictures, lang, singles[0], duets[0])
     scores(page, words, pictures, lang, check)
+
+
+def choose_only_me(page, words, duet):
+    # The second phone inherits the first phone's last performance.
+    page.js("document.querySelectorAll('#voices button.on').forEach(() => document.querySelector('#voices button.on').click())")
+    voice = '[data-voice="0"]' if duet else ''
+    tap(page, f'#voices button[data-singer="{words["me"]}"]{voice}')
+
+
+def last_sung(page, words, pictures, lang, solo, duet):
+    tap(page, "nav.tabs button[data-tab=songsView]")
+    page.js("refresh()")
+    pick_song(page, duet)
+    first = f'#voices button[data-singer="{words["heard"]}"][data-voice="0"]'
+    second = f'#voices button[data-singer="{words["other"]}"][data-voice="1"]'
+    page.until("both singers in their previous parts", shown(first + ".on") + " && " + shown(second + ".on"))
+    fits(page, "last duet")
+    page.picture(os.path.join(pictures, f"14-last-duet-{lang}.png"))
+    tap(page, second)
+    assert page.js("document.querySelectorAll('#voices button.on').length") == 1
+    page.js("closeSong()")
+    pick_song(page, solo)
+    assert page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)") == [words["heard"]]
+    page.js("closeSong()")
 
 
 def room(page, pictures, lang):

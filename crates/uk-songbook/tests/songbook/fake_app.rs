@@ -74,6 +74,8 @@ pub struct Party {
 impl Party {
     fn start_planned(&mut self, automatic: bool) {
         let check = self.mics.next.take().expect("cannot start twice");
+        let sung: Vec<_> = check.plan.takes.iter().filter(|t| t.mic.is_some()).map(|t| t.singer.clone()).collect();
+        self.singers.remember_sung(&sung);
         self.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
         if automatic {
             self.auto_started += 1;
@@ -282,7 +284,7 @@ impl SongbookBackend for FakeApp {
                     party.queue.remove(song_id);
                 }
                 if party.simulate_tv {
-                    let (_, people, _) = party.added.iter().find(|(id, _, _)| id == song_id).unwrap();
+                    let (_, people, _) = party.added.iter().rev().find(|(id, _, _)| id == song_id).unwrap();
                     let plan = uk_core::players::plan_mics(people, &party.mics.now);
                     let auto = party.auto_solos && people.len() == 1;
                     party.mics.next = Some(uk_core::players::MicCheck::new(plan));
@@ -439,7 +441,18 @@ impl SongbookBackend for FakeApp {
     }
 
     async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
-        change.apply(&mut self.party.lock().unwrap().singers, &mics())
+        let mut party = self.party.lock().unwrap();
+        let kept = change.clone().apply(&mut party.singers, &mics())?;
+        if let SingerChange::Rename { old, .. } = change {
+            for (_, singers, _) in &mut party.added {
+                for singer in singers {
+                    if singer.who.is(&uk_core::players::Who::Name(old.clone())) {
+                        singer.who = uk_core::players::Who::Name(kept.clone());
+                    }
+                }
+            }
+        }
+        Ok(kept)
     }
 
     async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {

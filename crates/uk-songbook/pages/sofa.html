@@ -759,7 +759,11 @@
   let song = null, chosen = [];
   function openSong(picked) {
     song = picked;
-    chosen = state.me ? [{ name:state.me, voice:picked[9] ? 0 : null }] : [];
+    const defaults = picked[9] ? state.duetDefaults : state.soloDefaults;
+    chosen = defaults.filter(one => one.name ? state.singers.some(s => s.name === one.name)
+      : state.mics.some(m => m.mic === one.mic && m.usable && m.unnamedVoice))
+      .map(one => ({ ...one, voice:one.voice ?? null }));
+    if (!chosen.length && state.me) chosen.push({ name:state.me, voice:picked[9] ? 0 : null });
     document.getElementById('songTitle').textContent = picked[1];
     document.getElementById('songArtist').textContent = picked[2] + (picked[9] ? ' · ' + t('sofa.duet') : '');
     document.getElementById('songError').textContent = '';
