@@ -216,6 +216,9 @@ pub struct PhraseMessage {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScoreMessage {
+    pub tonight: Vec<Standing>,
+    pub next: Option<NextSong>,
+    pub next_in_sec: Option<u32>,
     /// When the bars start to grow.
     pub at_core_sec: f64,
     /// All players of the song, by number.
@@ -239,6 +242,16 @@ pub struct ScoreRow {
     pub score: i32,
     /// The most this player could have had until the end or the stop, without what was skipped.
     pub possible_score: i32,
+    pub notes_hit_percent: Option<u32>,
+    pub golden_hit: usize,
+    pub golden_total: usize,
+    pub best_line: Option<usize>,
+    pub best_line_rating: Option<i32>,
+    /// 0..8, localized by the view. None when no points were possible.
+    pub rating: Option<i32>,
+    /// Solo: None. Duet: 0 or 1, or -1 for a merged track.
+    pub voice: Option<i32>,
+    pub voice_name: Option<String>,
     /// [`podium::places`](crate::game::podium::places).
     pub place: usize,
     /// `None` until the song is recorded: then the message comes again with it.
@@ -252,4 +265,49 @@ pub struct SyncTestMessage {
     /// `None`: no click yet.
     pub first_click_core_sec: Option<f64>,
     pub latency_ms: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NextSong {
+    pub title: String,
+    pub artist: String,
+    pub singers: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Standing {
+    pub name: String,
+    pub color: String,
+    pub mark: MicMark,
+    pub score: i64,
+}
+
+impl Standing {
+    /// Open session, oldest first. Points follow the singer, the colour and mark follow their latest microphone.
+    pub fn ranked<'a>(
+        performances: impl IntoIterator<Item = &'a crate::history::Performance>,
+        players: &[PlayerConfig],
+    ) -> Vec<Self> {
+        let mut rows: Vec<Self> = Vec::new();
+        let mut indices = std::collections::HashMap::new();
+        for result in performances.into_iter().flat_map(|song| song.heard()) {
+            let mic = players.iter().find(|p| p.id == result.player_id);
+            let name = match (&result.name, &result.mic_name, mic) {
+                (None, None, Some(mic)) => mic.mic_label(),
+                _ => result.display_name(),
+            };
+            let index = *indices.entry(result.person_key()).or_insert_with(|| {
+                rows.push(Self { name: String::new(), color: String::new(), mark: MicMark::Plain, score: 0 });
+                rows.len() - 1
+            });
+            let row = &mut rows[index];
+            row.name = name;
+            row.score += i64::from(result.score);
+            row.color =
+                mic.map_or_else(|| PlayerConfig::new(result.player_id).mic_color(), PlayerConfig::mic_color).key().to_owned();
+            row.mark = mic.map_or(MicMark::Plain, |p| p.mark);
+        }
+        rows.sort_by_key(|row| std::cmp::Reverse(row.score));
+        rows
+    }
 }

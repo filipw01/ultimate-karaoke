@@ -166,15 +166,39 @@ impl Round {
         let mut singers: Vec<(usize, &RoundSinger)> = self.singers.iter().enumerate().collect();
         singers.sort_by_key(|(_, s)| s.player.player_id);
         let scores: Vec<i32> = singers.iter().map(|&(i, _)| self.score_of(i)).collect();
-        let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((_, singer), place), &score)| ScoreRow {
-            player: singer.player.clone(),
-            difficulty: singer.difficulty,
-            score,
-            possible_score: possible(singer.player.player_id),
-            place,
-            trend: None,
+        let song = self.session.song();
+        let duet = song.notes.as_ref().is_some_and(|tracks| tracks.len() > 1);
+        let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((_, singer), place), &score)| {
+            let id = singer.player.player_id;
+            let possible_score = possible(id);
+            let notes = self
+                .session
+                .scorer(id)
+                .zip(self.session.sung_beat_at(position_sec, id))
+                .map(|(scorer, beat)| scorer.result_until(beat))
+                .unwrap_or_default();
+            let voice = duet.then_some(singer.voice);
+            ScoreRow {
+                voice,
+                voice_name: voice.and_then(|i| song.voice_name(usize::try_from(i).ok()?).map(str::to_owned)),
+                rating: (possible_score > 0).then(|| phrase_rating::rate(f64::from(score) / f64::from(possible_score))),
+                notes_hit_percent: notes.notes_hit_percent,
+                golden_hit: notes.golden_hit,
+                golden_total: notes.golden_total,
+                best_line: notes.best_line,
+                best_line_rating: notes.best_line_rating,
+                player: singer.player.clone(),
+                difficulty: singer.difficulty,
+                score,
+                possible_score,
+                place,
+                trend: None,
+            }
         });
         ScoreMessage {
+            tonight: Vec::new(),
+            next: None,
+            next_in_sec: None,
             at_core_sec,
             rows: rows.collect(),
             stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),

@@ -85,3 +85,19 @@ fn of_only_stopped_songs_no_best_singers_without_average_last() {
 fn of_no_songs_empty() {
     assert_eq!(SessionSummary::default(), SessionSummary::of(&[]));
 }
+
+#[test]
+fn tonight_follows_the_singer_across_mics_and_keeps_unnamed_voices_separate() {
+    use uk_core::players::{MicMark, PlayerConfig};
+    use uk_core::screens::Standing;
+    let songs = [
+        song(1, "First", 200.0, &[singer(1, Some("Ola"), 4000, 9000), singer(2, None, 5000, 9000)]),
+        song(2, "Second", 30.0, &[singer(2, Some("OLA"), 2000, 3000), singer(1, None, 900, 3000), singer(3, None, 0, 3000)]),
+    ];
+    let red = PlayerConfig { mic_name: Some("Red".into()), mark: MicMark::Striped, ..PlayerConfig::new(2) };
+    let rows = Standing::ranked(&songs, &[red]);
+    assert_eq!(rows.len(), 3);
+    assert_eq!((rows[0].name.as_str(), rows[0].score, rows[0].mark), ("OLA", 6000, MicMark::Striped));
+    assert_eq!((rows[1].name.as_str(), rows[1].score), ("Red", 5000));
+    assert_eq!(rows[2].score, 900);
+}

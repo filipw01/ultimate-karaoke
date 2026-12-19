@@ -2,8 +2,8 @@ use chrono::{DateTime, Utc};
 
 use super::round::Round;
 use super::{
-    DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, PhraseMessage, RoundSinger, ScoreMessage, ScreenPlayer,
-    ScreenSettings, SongMessage, SongbookCode, StageMessage, SyncTestMessage, TickMessage,
+    DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, NextSong, PhraseMessage, RoundSinger, ScoreMessage,
+    ScreenPlayer, ScreenSettings, SongMessage, SongbookCode, StageMessage, Standing, SyncTestMessage, TickMessage,
 };
 use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
 use crate::history::{Performance, ScoreTrend};
@@ -75,6 +75,8 @@ pub struct GameScreens {
     hide_notes: bool,
     hide_points: bool,
     next_title: Option<String>,
+    next_song: Option<NextSong>,
+    tonight: Vec<Standing>,
     speed_round: bool,
     /// 3, 2, 1 before the speed round's speed drops, else 0.
     speed_drop: i32,
@@ -386,6 +388,9 @@ impl GameScreens {
             }
 
             let nobody = ScoreMessage {
+                tonight: Vec::new(),
+                next: None,
+                next_in_sec: None,
                 at_core_sec: reading.at_core_sec,
                 rows: Vec::new(),
                 stopped_at_sec: None,
@@ -393,7 +398,9 @@ impl GameScreens {
                 speed: self.speed.0,
                 counts_as_play: false,
             };
-            let score = self.round.as_ref().map_or(nobody, |r| r.score(reading.at_core_sec, position_sec, reading.clock_sec));
+            let mut score = self.round.as_ref().map_or(nobody, |r| r.score(reading.at_core_sec, position_sec, reading.clock_sec));
+            score.tonight.clone_from(&self.tonight);
+            score.next.clone_from(&self.next_song);
             self.messages.push(GameMessage::Score(score.clone()));
             self.score = Some(score);
             self.send_stage()
@@ -443,6 +450,34 @@ impl GameScreens {
     pub fn set_hide_points(&mut self, hide: bool) {
         if std::mem::replace(&mut self.hide_points, hide) != hide {
             self.send_song();
+        }
+    }
+
+    /// The app supplies the open session again after recording the song.
+    pub fn set_tonight(&mut self, tonight: Vec<Standing>) {
+        if self.tonight == tonight {
+            return;
+        }
+        self.tonight = tonight;
+        if let Some(score) = &mut self.score {
+            score.tonight.clone_from(&self.tonight);
+            self.messages.push(GameMessage::Score(score.clone()));
+        }
+    }
+
+    /// The queue and auto-advance timer live in the app. Emit only changes, preserving the original score time.
+    pub fn set_next(&mut self, next: Option<NextSong>, seconds: Option<u32>) {
+        if self.next_song != next {
+            self.set_next_title(next.as_ref().map(|song| song.title.clone()));
+            self.next_song = next;
+        }
+        if let Some(score) = &mut self.score {
+            let seconds = self.next_song.as_ref().and(seconds);
+            if score.next != self.next_song || score.next_in_sec != seconds {
+                score.next.clone_from(&self.next_song);
+                score.next_in_sec = seconds;
+                self.messages.push(GameMessage::Score(score.clone()));
+            }
         }
     }
 

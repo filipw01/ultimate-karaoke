@@ -8,8 +8,8 @@ mod round;
 
 pub use game_screens::{ClockReading, GameScreens, NextStep, SKIP_STEP_SEC, SyncTest};
 pub use messages::{
-    DisplayMessage, GameMessage, Lane, LyricsMessage, NoteBarStyle, PhraseMessage, ScoreMessage, ScoreRow, ScreenPlayer,
-    ScreenSettings, SongMessage, SongbookCode, StageMessage, SungBeat, SyncTestMessage, TickMessage,
+    DisplayMessage, GameMessage, Lane, LyricsMessage, NextSong, NoteBarStyle, PhraseMessage, ScoreMessage, ScoreRow,
+    ScreenPlayer, ScreenSettings, SongMessage, SongbookCode, StageMessage, Standing, SungBeat, SyncTestMessage, TickMessage,
 };
 pub use qr_code::qr_modules;
 pub use round::{MicReading, RoundSinger};

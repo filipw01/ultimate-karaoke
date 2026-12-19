@@ -966,3 +966,46 @@ fn skipping_to_the_lyrics_goes_three_seconds_before_them() {
     assert!(!only!(party.told(), Score)[0].skipped_notes);
     assert_eq!(None, party.screens.lyrics_skip_target(ClockReading::default()));
 }
+
+#[test]
+fn a_result_keeps_each_singers_part_and_rates_their_own_track() {
+    let chart = Song { voice1: Some("Freddie Mercury".into()), voice2: Some("David Bowie".into()), ..duet() };
+    let mut party = Party::playing(chart, vec![singer(1, 1), singer(2, 0)]);
+    party.sung[1] = C4;
+    party.sing_until(2.5);
+    party.screens.stop(party.reading());
+    let score = only!(party.told(), Score).remove(0);
+    let late = &score.rows[0];
+    assert_eq!((late.voice, late.voice_name.as_deref()), (Some(1), Some("David Bowie")));
+    assert_eq!((late.notes_hit_percent, late.best_line, late.rating), (None, None, None));
+    let first = &score.rows[1];
+    assert_eq!((first.voice, first.voice_name.as_deref()), (Some(0), Some("Freddie Mercury")));
+    assert_eq!(
+        (first.notes_hit_percent, first.best_line, first.best_line_rating, first.rating),
+        (Some(100), Some(1), Some(8), Some(8))
+    );
+}
+
+#[test]
+fn updated_standings_and_next_seconds_keep_the_same_result_and_do_not_repeat() {
+    let mut party = stopped_at(4.5, false);
+    let mut expected = only!(party.told(), Score).remove(0);
+    assert!(expected.rows[0].voice.is_none());
+    let next = NextSong { title: "Houdini".into(), artist: "Dua Lipa".into(), singers: vec!["Ola".into()] };
+    let tonight = vec![Standing { name: "Anna".into(), color: "blue".into(), mark: MicMark::Ring, score: 12345 }];
+    party.screens.set_tonight(tonight.clone());
+    expected.tonight = tonight.clone();
+    assert_eq!(party.told(), [GameMessage::Score(expected.clone())]);
+    for left in [12, 11] {
+        party.screens.set_next(Some(next.clone()), Some(left));
+        expected.next = Some(next.clone());
+        expected.next_in_sec = Some(left);
+        assert_eq!(only!(party.told(), Score), [expected.clone()]);
+        party.screens.set_tonight(tonight.clone());
+        party.screens.set_next(Some(next.clone()), Some(left));
+        assert!(party.told().is_empty());
+    }
+    party.screens.set_next(None, Some(10));
+    let cleared = only!(party.told(), Score).remove(0);
+    assert_eq!((cleared.next, cleared.next_in_sec), (None, None));
+}

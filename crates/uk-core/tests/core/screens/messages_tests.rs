@@ -84,12 +84,23 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
         (
             "ScoreMessage",
             GameMessage::Score(ScoreMessage {
+                tonight: vec![Standing { name: "Anna".into(), color: "blue".into(), mark: MicMark::Plain, score: 5000 }],
+                next: Some(NextSong { title: "Next".into(), artist: "Band".into(), singers: vec!["Anna".into()] }),
+                next_in_sec: Some(12),
                 at_core_sec: 900.0,
                 rows: vec![ScoreRow {
                     player: anna(),
                     difficulty: Difficulty::Easy,
                     score: 5000,
                     possible_score: 6000,
+                    notes_hit_percent: Some(86),
+                    golden_hit: 6,
+                    golden_total: 7,
+                    best_line: Some(14),
+                    best_line_rating: Some(8),
+                    rating: Some(7),
+                    voice: None,
+                    voice_name: None,
                     place: 1,
                     trend: Some(ScoreTrend { shares: vec![0.4, 0.6], ends_with_this_song: true }),
                 }],
@@ -136,6 +147,8 @@ fn every_message_has_the_fields_the_view_knows() {
     let json = |i: usize| serde_json::to_value(&one_of_each()[i].1).unwrap();
     assert_eq!(members("ScreenPlayer"), keys(&json(1)["players"][0]));
     assert_eq!(members("LaneInfo"), keys(&json(2)["lanes"][0]));
+    assert_eq!(members("Standing"), keys(&json(7)["tonight"][0]));
+    assert_eq!(members("NextSong"), keys(&json(7)["next"]));
     assert_eq!(members("ScoreRow"), keys(&json(7)["rows"][0]));
     assert_eq!(members("ScoreTrend"), keys(&json(7)["rows"][0]["trend"]));
     assert_eq!(members("SongbookCode"), keys(&json(1)["songbook"]));
