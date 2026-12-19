@@ -23,6 +23,8 @@ struct Cable {
     process: Child,
     speaker: String,
     mic: String,
+    /// The speaker as the sound server names it.
+    speaker_name: String,
 }
 
 impl Cable {
@@ -30,15 +32,34 @@ impl Cable {
     const MIC: &str = "uk_audio_test_mic";
 
     fn new(backend: &PortAudioBackend) -> Self {
+        Self::named(backend, "")
+    }
+
+    /// One of several, told apart by `name`.
+    fn named(backend: &PortAudioBackend, name: &str) -> Self {
         assert_own_sound();
+        let (speaker, mic) = (format!("{}{name}", Self::SPEAKER), format!("{}{name}", Self::MIC));
         let process = Process::new("pw-loopback")
-            .arg(format!("--capture-props=media.class=Audio/Sink node.name={}", Self::SPEAKER))
-            .arg(format!("--playback-props=media.class=Audio/Source node.name={}", Self::MIC))
+            .arg(format!("--capture-props=media.class=Audio/Sink node.name={speaker}"))
+            .arg(format!("--playback-props=media.class=Audio/Source node.name={mic}"))
             .spawn()
             .expect("PipeWire's pw-loopback");
         thread::sleep(Duration::from_millis(500));
         let id = |name| backend.sink_output_id(name).expect("PipeWire's ALSA plugin");
-        Self { process, speaker: id(Self::SPEAKER), mic: id(Self::MIC) }
+        Self { process, speaker: id(&speaker), mic: id(&mic), speaker_name: speaker }
+    }
+
+    /// Plays a recording of `voice_tests::material` into the speaker, so the mic hears it.
+    fn play(&self, material: &str) -> Child {
+        let dir = std::env::var_os("UK_VOICE_MATERIAL")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../local/audio/voice"));
+        Process::new("pw-play")
+            .args(["--target", &self.speaker_name, "--format=f32", "--rate=48000", "--channels=1", "--raw"])
+            .arg(dir.join(format!("{material}.f32")))
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("pw-play")
     }
 }
 
@@ -409,4 +430,108 @@ fn on_own_sound_a_stream_stays_on_the_output_it_was_opened_on() {
     drop(line);
     remove(&chosen);
     remove(&newcomer);
+}
+
+/// CPU time of this process so far, in seconds (`/proc/self/stat`, at the usual 100 ticks a second).
+fn cpu_sec() -> f64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+    let fields: Vec<&str> = stat.rsplit_once(')').unwrap().1.split_whitespace().collect();
+    (fields[11].parse::<f64>().unwrap() + fields[12].parse::<f64>().unwrap()) / 100.0
+}
+
+/// The engine's chain for each of these microphones, opened straight: the engine waits for microphones the system lists
+/// as cards, and these are the sound server's. Analysed 30 times a second, as the engine's thread does.
+struct OpenMics {
+    _lines: Vec<Box<dyn AudioLine>>,
+    pipelines: Vec<uk_audio::mics::MicPipeline>,
+}
+
+impl OpenMics {
+    fn new(backend: &PortAudioBackend, cables: &[&Cable]) -> Self {
+        let (mut lines, mut pipelines) = (vec![], vec![]);
+        for (cable, player_id) in cables.iter().zip(1..) {
+            let pipeline = uk_audio::mics::MicPipeline::new(player_id, Mono, 48000.0);
+            pipeline.input().set_threshold(0.003);
+            let callback = uk_audio::mics::input_callback(vec![pipeline.input().clone()]);
+            lines.push(backend.open_input(&cable.mic, 2, callback).expect("a virtual microphone"));
+            pipelines.push(pipeline);
+        }
+        Self { _lines: lines, pipelines }
+    }
+
+    /// What `voices` says within `seconds`, with the loudest level and the voiced ticks of each microphone.
+    fn listen(&mut self, voices: &mut uk_audio::mics::Voices, seconds: f64) -> Vec<uk_audio::mics::VoiceEvent> {
+        let (mut heard, mut levels) = (vec![], vec![(0.0f64, 0usize); self.pipelines.len()]);
+        for _ in 0..(seconds * 30.0) as usize {
+            thread::sleep(Duration::from_millis(33));
+            let samples: Vec<_> = self.pipelines.iter_mut().map(|p| p.analyze()).collect();
+            for (s, (loudest, voiced)) in samples.iter().zip(&mut levels) {
+                *loudest = s.level_rms.max(*loudest);
+                *voiced += usize::from(s.clarity >= uk_audio::mics::VOICED_CLARITY && s.frequency_hz > 0.0);
+            }
+            heard.extend(voices.push(&samples));
+        }
+        println!("loudest level and voiced ticks: {levels:?}");
+        heard
+    }
+}
+
+/// Two virtual microphones hear one talker: the held one close, the other as one lying a metre away
+/// (`local/audio/voice/make.py`). Then the other way round.
+#[test]
+#[ignore = "needs tools/own-sound.sh and the material of local/audio/voice/make.py"]
+fn on_own_sound_two_microphones_tell_the_held_one_from_the_one_on_the_table() {
+    use uk_audio::mics::{VoiceEvent, Voices};
+    let backend = backend();
+    let (one, two) = (Cable::named(&backend, "_1"), Cable::named(&backend, "_2"));
+    let mut mics = OpenMics::new(&backend, &[&one, &two]);
+    let mut voices = Voices::new();
+    let heard = |events: &[VoiceEvent], player: i32| {
+        events.iter().copied().find(|e| matches!(e, VoiceEvent::Heard { player_id, .. } if *player_id == player))
+    };
+
+    let quiet = mics.listen(&mut voices, 3.0);
+    assert!(quiet.is_empty(), "{quiet:?}");
+    for (held, lying, close, far, recording) in [(1, 2, &one, &two, "speech_pl"), (2, 1, &two, &one, "singing")] {
+        voices.reset();
+        let (mut a, mut b) = (close.play(recording), far.play(&format!("{recording}_table")));
+        let events = mics.listen(&mut voices, if recording == "singing" { 17.0 } else { 11.0 });
+        let _ = (a.wait(), b.wait());
+        println!("{recording} into {held}: {events:?}");
+        let first = heard(&events, held).expect("the held one is heard");
+        assert!(first.is_clearly_loudest(), "{first:?}");
+        if let Some(on_the_table) = heard(&events, lying) {
+            assert!(!on_the_table.is_clearly_loudest(), "{on_the_table:?}");
+        }
+    }
+    for noise in ["cough", "bump", "room"] {
+        voices.reset();
+        let mut a = one.play(noise);
+        let events = mics.listen(&mut voices, if noise == "room" { 8.0 } else { 3.0 });
+        let _ = a.wait();
+        assert!(events.is_empty(), "{noise}: {events:?}");
+    }
+}
+
+/// What four open microphones cost while nobody sings: the streams, the analysis and the voices, nothing played.
+#[test]
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_four_open_microphones_cost() {
+    let backend = backend();
+    let cables: Vec<Cable> = (1..=4).map(|n| Cable::named(&backend, &format!("_{n}"))).collect();
+    let idle = cpu_sec();
+    thread::sleep(Duration::from_secs(5));
+    let idle = (cpu_sec() - idle) / 5.0;
+    let mut mics = OpenMics::new(&backend, &cables.iter().collect::<Vec<_>>());
+    let mut voices = uk_audio::mics::Voices::new();
+    mics.listen(&mut voices, 1.0);
+    let open = cpu_sec();
+    mics.listen(&mut voices, 10.0);
+    let open = (cpu_sec() - open) / 10.0;
+    println!("four microphones open: {:.1} % of one core (before: {:.1} %)", open * 100.0, idle * 100.0);
+    for line in &mics._lines {
+        let stats = line.stats();
+        assert!(stats.callbacks > 100 && !stats.failed, "{stats:?}");
+    }
+    assert_eq!(0, realtime::allocations());
 }

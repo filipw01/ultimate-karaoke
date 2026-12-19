@@ -258,3 +258,44 @@ fn an_engine_stopped_while_it_waits_opens_nothing_later() {
 fn wait_back(events: &Receiver<MicEvent>) -> Option<MicEvent> {
     (0..60).find_map(|_| events.recv_timeout(WAIT).ok().filter(|e| !matches!(e, MicEvent::Analyzed(_))))
 }
+
+/// Between songs the microphones stay open to hear who holds which. A receiver that drops out is quiet, not heard; back,
+/// it is heard again as soon as somebody talks into it.
+#[test]
+fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
+    use uk_audio::mics::{VoiceEvent, Voices};
+    let backend = Arc::new(FakeBackend::new(dongles()));
+    backend.plugged_in(&["dongle 1", "dongle 2"]);
+    let (_engine, events) = start(&backend, &[slot(1, "dongle 1", Left), slot(2, "dongle 2", Left)]);
+    let mut voices = Voices::new();
+    let mut until = |wanted: VoiceEvent, what: &str| {
+        let mut devices = vec![];
+        for _ in 0..200 {
+            match events.recv_timeout(WAIT).unwrap() {
+                MicEvent::Analyzed(samples) => {
+                    for event in voices.push(&samples) {
+                        let same = matches!((event, wanted), (VoiceEvent::Heard { player_id: a, .. }, VoiceEvent::Heard { player_id: b, .. }) if a == b);
+                        if event == wanted || same {
+                            return (event, devices);
+                        }
+                    }
+                }
+                other => devices.push(other),
+            }
+        }
+        panic!("{what}: never; but {devices:?}");
+    };
+    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None };
+    sing(&backend, "dongle 1");
+    let (first, _) = until(heard, "heard");
+    assert!(first.is_clearly_loudest(), "{first:?}");
+
+    backend.plugged_in(&["dongle 2"]);
+    let (_, devices) = until(VoiceEvent::Quiet { player_id: 1 }, "quiet while away");
+    assert_eq!([MicEvent::DeviceLost("dongle 1".into())], devices[..]);
+
+    backend.plugged_in(&["dongle 1", "dongle 2"]);
+    sing(&backend, "dongle 1");
+    let (_, devices) = until(heard, "heard again");
+    assert_eq!([MicEvent::DeviceBack("dongle 1".into())], devices[..]);
+}
