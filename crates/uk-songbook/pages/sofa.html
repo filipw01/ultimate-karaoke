@@ -487,6 +487,8 @@
       how.className = 'a';
       how.textContent = singer.hasPhone ? '' : t('sofa.no_phone');
       row.append(name, how);
+      row.dataset.singer = singer.name;
+      row.dataset.phone = singer.hasPhone;
       row.onclick = () => openSheet(singer);
       return row;
     }));
@@ -514,6 +516,9 @@
   function showMics() {
     const rows = (state.mics || []).map(mic => {
       const row = document.createElement('div');
+      row.dataset.slot = mic.mic;
+      row.dataset.holder = mic.holder || '';
+      row.dataset.unnamed = mic.unnamedVoice;
       row.className = 'mr' + (mic.usable ? '' : ' off');
       const who = document.createElement('div');
       who.className = 'who';
@@ -559,6 +564,7 @@
     const people = state.singers.filter(singer => singer.name !== mic.holder).map(singer => {
       const chip = document.createElement('button');
       chip.textContent = singer.name === state.me ? (naming ? t('sofa.its_me') : t('sofa.me', singer.name)) : singer.name;
+      chip.dataset.singer = singer.name;
       chip.onclick = () => naming ? nameVoice(singer.name) : micCommand({ action:'pass', mic:mic.mic, to:{ name:singer.name } });
       return chip;
     });
@@ -648,7 +654,8 @@
     const isMe = !!singer && singer.name === state.me;
     document.getElementById('sheetTitle').textContent = !singer ? t('sofa.add_someone_title') : isMe ? t('sofa.change_my_name') : singer.name;
     document.getElementById('sheetName').value = singer ? singer.name : '';
-    document.getElementById('sheetError').textContent = '';
+    el('sheetError').dataset.code = '';
+    el('sheetError').textContent = '';
     document.getElementById('sheetRemove').hidden = !singer || isMe;
     document.getElementById('sheet').hidden = false;
     document.getElementById('sheetName').focus();
@@ -662,7 +669,12 @@
   async function changeSheet(body, name) {
     try {
       const answer = await call('/api/singers', body);
-      if (!answer.ok) { document.getElementById('sheetError').textContent = await refusal(answer, name); return; }
+      if (!answer.ok) {
+        const {message} = await answer.json();
+        el('sheetError').dataset.code = message;
+        el('sheetError').textContent = t('sofa.refused_' + message, name);
+        return;
+      }
       closeSheet();
       await refresh();
     } catch {
@@ -781,6 +793,8 @@
           small.textContent = ' ' + t('sofa.no_name');
           chip.append(badge(micOf(one.mic)), micName(micOf(one.mic)), small);
         } else chip.textContent = one.name === state.me ? t('sofa.me', one.name) : one.name;
+        if (one.name) chip.dataset.singer = one.name;
+        if (voice !== null) chip.dataset.voice = voice;
         chip.onclick = () => choose(one, voice);
         chips.append(chip);
       }
@@ -874,12 +888,13 @@
     if (roomBusy) return;
     roomBusy = true;
     el('roomBody').inert = true;
+    el('roomError').dataset.code = '';
     el('roomError').textContent = '';
     try {
       const answer = await call('/api/room', body);
       const data = await answer.json();
       if (answer.ok) roomSections = data;
-      else el('roomError').textContent = t('sofa.room_' + (data.code || 'failed'));
+      else showRefusal('room', data.code);
     } catch { el('roomError').textContent = t('sofa.offline'); }
     finally {
       roomBusy = false;
@@ -997,6 +1012,11 @@
   }
 
   const el = id => document.getElementById(id);
+  function showRefusal(feature, code = 'failed') {
+    const error = el(feature + 'Error');
+    error.dataset.code = code;
+    error.textContent = t(`sofa.${feature}_${code}`);
+  }
   let source = null;
   let jobId = sessionStorage.getItem('sofa_job');
   let makingRequest = false;
@@ -1004,6 +1024,7 @@
   async function make(body, receive) {
     if (makingRequest) return;
     makingRequest = true;
+    el('makeError').dataset.code = '';
     el('makeError').textContent = '';
     el('makeFind').disabled = el('makeStart').disabled = el('makeStop').disabled = true;
     try {
@@ -1012,7 +1033,7 @@
       if (answer.ok) receive(data);
       else {
         if (data.code === 'gone') rememberJob(null);
-        el('makeError').textContent = t('sofa.make_' + (data.code || 'failed'));
+        showRefusal('make', data.code);
       }
     } catch { el('makeError').textContent = t('sofa.offline'); }
     finally {
@@ -1071,6 +1092,7 @@
     const current = steps.indexOf(job.step);
     rememberJob(current < 0 ? null : job.id);
     const progress = el('makeProgress');
+    progress.dataset.step = job.step;
     progress.replaceChildren(job.title);
     if (!jobId) {
       progress.append(' · ' + t('sofa.make_' + job.step));
@@ -1228,6 +1250,7 @@
       artist.textContent = queued.artist + (queued.available ? '' : ' · ' + t('sofa.unavailable'));
       const who = document.createElement('div');
       who.className = 'who';
+      if (c.singers[queued.id]?.some(one => one.voice !== undefined)) row.dataset.duet = 'true';
       who.replaceChildren(...whoSings(c.singers[queued.id]));
       meta.append(title, artist, who);
       row.append(meta);
@@ -1328,6 +1351,7 @@
       const chip = document.createElement('button');
       chip.textContent = speed.toLocaleString(document.documentElement.lang) + '×';
       chip.className = speed === c.speed ? 'on' : '';
+      chip.dataset.speed = speed;
       chip.onclick = () => control({ action:'speed', value:speed });
       return chip;
     }));

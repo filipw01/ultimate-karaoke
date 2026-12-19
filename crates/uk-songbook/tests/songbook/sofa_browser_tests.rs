@@ -79,7 +79,12 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/sofa_check.py");
     let (url, out) = (party.url(""), pictures.clone());
 
-    party.app.party.lock().unwrap().tonight = Some(evening());
+    {
+        let mut p = party.app.party.lock().unwrap();
+        p.tonight = Some(evening());
+        p.simulate_tv = true;
+        p.auto_solos = true;
+    }
     let listening = tokio::spawn(listen(Arc::clone(&party.app)));
     let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg("--strict").arg(url).arg(out).output())
         .await
@@ -97,6 +102,13 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     }
     assert!(ran.status.success(), "{said}");
     assert!(pictures.join("2-singers-pl.png").exists());
+    let p = party.app.party.lock().unwrap();
+    // English declines the swap and starts automatically on load. Polish confirms and
+    // starts before the phone even opens Queue. Only the two duets need Start.
+    assert_eq!(p.auto_started, 2);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)).count(), 2);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::LoadQueued { .. })).count(), 3);
+    assert_eq!(p.games.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::SkipSong)).count(), 4);
 }
 
 #[tokio::test]

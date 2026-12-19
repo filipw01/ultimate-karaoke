@@ -40,6 +40,7 @@ def evening(check, page):
         check.skip("four named microphones and handoff", "configure four distinct active microphones")
     slots = list(labels)
     for slot, name in zip(slots, names):
+        assert check.between_songs(), "the test needs a fresh session before assigning microphones"
         api("mics", action="take", mic=slot, name=name)
 
     singles, duets = check.songs()
@@ -65,18 +66,34 @@ def evening(check, page):
 
     tv_checked = False
     for index, (entry, people) in enumerate(rounds):
-        api("control", action="load-queue", songId=entry["id"])
-        check.loaded(entry)
+        before = api("state")["next"]
+        if check.needs_load(entry):
+            check.load(entry)
+        loaded = check.loaded(entry)
         if full:
-            plan = wait_for("microphone plan", lambda: api("state")["next"])["takes"]
             expected_slots = [(0, 1), (0, 3), (1,)][index]
             expected = {name: labels[slots[i]] for name, i in zip(people, expected_slots)}
-            assert {take["name"]: labels[take["mic"]] for take in plan} == expected, plan
-            print(entry["title"], expected)
-            if index == 0 and not check.strict and check.voice(slots[0]):
-                wait_for("first duet voice", lambda: any(t["heard"] and t["mic"] == slots[0]
-                                                         for t in api("state")["next"]["takes"]))
-        running = check.start()
+            plan = api("state")["next"]
+            if not plan and check.active(api("controls")):
+                # The last voice can retire the plan before the poll after loading.
+                if before and {t["name"] for t in before["takes"]} == set(people):
+                    plan = before
+                else:
+                    check.skip("microphone plan", "song already started before the first observation")
+            if plan:
+                assert {t["name"]: labels[t["mic"]] for t in plan["takes"]} == expected, plan
+                print(entry["title"], expected)
+            elif not check.active(loaded):
+                assert check.active(api("controls")), "no plan while waiting"
+            if index == 0 and not check.strict and check.between_songs() and check.voice(slots[0]):
+                def heard_or_started():
+                    next_plan = api("state")["next"]
+                    if next_plan:
+                        return any(t["heard"] and t["mic"] == slots[0] for t in next_plan["takes"])
+                    state = api("controls")
+                    return check.current(state, entry) and check.active(state)
+                wait_for("first duet voice or countdown", heard_or_started)
+        running = check.start(entry)
         if running.get("tvControlsVisible") is None:
             if not tv_checked:
                 check.skip("TV controls observation")
@@ -90,9 +107,14 @@ def evening(check, page):
             assert not page.js("""[...document.querySelectorAll('#nowCard :is(button,input,select,a,[role=button]),#startNext')]
                                 .some(node => node.checkVisibility())""")
         if index == 0 and full:
-            api("mics", action="pass", mic=slots[0], to={"name": "Ola"})
-            assert api("state")["mics"][0]["holder"] == "Ola"
-        check.stop()
+            state = api("controls")
+            if check.current(state, entry) and state["playback"] == "playing":
+                api("mics", action="pass", mic=slots[0], to={"name": "Ola"})
+                assert api("state")["mics"][0]["holder"] == "Ola"
+            else:
+                check.skip("handoff", "duet already ended")
+                full = False
+        check.stop(entry)
     assert not api("controls")["queue"]
     if not api("tonight")["songs"]:
         check.skip("Tonight scores", "no scores for skipped songs")

@@ -38,6 +38,10 @@ pub struct Party {
     pub settings: Vec<uk_songbook::room::Section>,
     pub tv_settings: bool,
     pub simulate_tv: bool,
+    pub auto_solos: bool,
+    pub auto_started: usize,
+    /// Deterministic countdown for one observation, then playing.
+    pub countdown: bool,
     /// The desktop during S3. Queue ids differ from song ids, loading removes the entry,
     /// and Room and Workshop still answer Later.
     pub live_check: bool,
@@ -69,6 +73,16 @@ pub struct Party {
 }
 
 impl Party {
+    fn start_planned(&mut self, automatic: bool) {
+        let check = self.mics.next.take().expect("cannot start twice");
+        self.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
+        if automatic {
+            self.auto_started += 1;
+            self.countdown = true;
+            self.queue.remove(self.on_stage.as_ref().unwrap());
+        }
+    }
+
     pub fn new() -> Self {
         let now = (1..=4).map(|mic| MicNow { mic, usable: mic <= 3, holder: None, idle_since: 0 }).collect();
         Self { mics: MicsNow { players: mics(), now, ..MicsNow::default() }, ..Self::default() }
@@ -200,7 +214,8 @@ impl SongbookBackend for FakeApp {
     }
 
     async fn dj_state(&self, _client_id: Option<&str>) -> DjState {
-        let party = self.party.lock().unwrap();
+        let mut party = self.party.lock().unwrap();
+        let counting = std::mem::take(&mut party.countdown);
         let row = |id: &str, song: &Song| DjSong {
             id: id.to_owned(),
             title: song.title.clone(),
@@ -227,7 +242,15 @@ impl SongbookBackend for FakeApp {
                 .is_some_and(|song| if party.live_check { song.has_instrumental() } else { song.is_duet }),
             vocals_gain: 0.35,
             instrumental_gain: 0.8,
-            playback: if party.mics.singing.is_empty() { PlaybackState::Countdown } else { PlaybackState::Playing },
+            playback: if counting || !party.simulate_tv {
+                PlaybackState::Countdown
+            } else if !party.mics.singing.is_empty() {
+                PlaybackState::Playing
+            } else if on_stage.is_some() {
+                PlaybackState::Loaded
+            } else {
+                PlaybackState::Idle
+            },
             lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
             time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
             speed: party.speed.unwrap_or(1.0),
@@ -280,12 +303,15 @@ impl SongbookBackend for FakeApp {
                 if party.simulate_tv {
                     let (_, people, _) = party.added.iter().find(|(id, _, _)| id == song_id).unwrap();
                     let plan = uk_core::players::plan_mics(people, &party.mics.now);
+                    let auto = party.auto_solos && people.len() == 1;
                     party.mics.next = Some(uk_core::players::MicCheck::new(plan));
+                    if auto {
+                        party.start_planned(true)
+                    }
                 }
             }
             DjCommand::Play if party.simulate_tv => {
-                let check = party.mics.next.take().unwrap();
-                party.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
+                party.start_planned(false);
             }
 
             DjCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
@@ -473,7 +499,14 @@ impl SongbookBackend for FakeApp {
     async fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
         let party = &mut *self.party.lock().unwrap();
         party.clock += 1;
-        command.apply(&mut party.singers, &mut party.mics, party.clock)
+        let confirmed = matches!(command, MicCommand::Mine { .. });
+        command.apply(&mut party.singers, &mut party.mics, party.clock)?;
+        if confirmed && party.auto_solos && party.mics.next.as_ref().is_some_and(|plan| plan.may_start()) {
+            party.on_stage =
+                party.added.iter().rev().find(|(_, singers, next)| *next && singers.len() == 1).map(|(id, _, _)| id.clone());
+            party.start_planned(true);
+        }
+        Ok(())
     }
 }
 

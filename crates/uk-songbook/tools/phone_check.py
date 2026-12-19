@@ -39,6 +39,10 @@ def wait_for(description, probe, seconds=15):
     raise AssertionError(f"timed out waiting for {description}")
 
 
+class Rejected(AssertionError):
+    """An action conflicted with the current state."""
+
+
 class Later(Exception):
     """The backend explicitly declined an unimplemented feature."""
 
@@ -74,6 +78,8 @@ class Check:
                 refusal = json.loads(raw)
                 if refusal.get("code", refusal.get("message")) == "later":
                     raise Later(path) from error
+                if error.code == 409:
+                    raise Rejected(f"{path}: {refusal}") from error
             raise AssertionError(f"{path} {body.get('action')}: HTTP {error.code} {raw!r}") from error
 
     def voice(self, slot):
@@ -116,24 +122,71 @@ class Check:
                 assert row["songId"] == song[0], row
         return row
 
+    @staticmethod
+    def current(state, entry):
+        # /controls exposes artist and title on stage, and entry ids only in the queue.
+        return (state["title"], state["artist"]) == (entry["title"], entry["artist"])
+
+    @staticmethod
+    def active(state):
+        return state["playback"] in ("countdown", "playing")
+
+    def needs_load(self, entry):
+        state = self.api("controls")
+        if self.active(state):
+            assert self.current(state, entry), ("another song is running", state["title"], entry)
+            return False
+        # A load in progress can remove the queue row before the title appears.
+        return any(row["id"] == entry["id"] for row in state["queue"])
+
+    def load(self, entry):
+        try:
+            self.api("control", action="load-queue", songId=entry["id"])
+        except Rejected:
+            if self.needs_load(entry):
+                raise
+
     def loaded(self, entry):
         def probe():
             state = self.api("controls")
-            if (state["title"], state["artist"]) != (entry["title"], entry["artist"]):
-                return None
-            if self.strict or state["canPlay"]:
+            if self.current(state, entry) and (self.active(state) or
+                    (state["canPlay"] and state["playback"] in ("loaded", "preview"))):
                 return state
-        return wait_for("ready to start " + entry["title"], probe)
+        return wait_for("ready or running " + entry["title"], probe)
 
-    def start(self):
-        self.api("control", action="play")
+    def start(self, entry):
+        # Re-read after the microphone check. Heard can trigger the countdown at any time.
+        state = self.loaded(entry)
+        if not self.active(state):
+            try:
+                self.api("control", action="play")
+            except Rejected:
+                # The TV may have started between GET and POST. Only accept that exact race.
+                state = self.api("controls")
+                if not (self.current(state, entry) and self.active(state)):
+                    raise
+
         def playing():
             state = self.api("controls")
-            if state["playback"] == "playing":
-                return state
-        return wait_for("playing after phone Start", playing)
+            assert self.current(state, entry), ("stage changed before playback", entry, state["title"])
+            return state if state["playback"] == "playing" else None
+        return wait_for("playing " + entry["title"], playing)
 
-    def stop(self):
-        self.api("control", action="skip-song")
-        if not self.strict:
-            wait_for("ready for another song", lambda: self.api("controls")["canLoad"])
+    def stop(self, entry):
+        state = self.api("controls")
+        if not self.current(state, entry) or not self.active(state):
+            return
+        try:
+            self.api("control", action="skip-song")
+        except Rejected:
+            state = self.api("controls")
+            if self.current(state, entry) and self.active(state):
+                raise
+        def ended():
+            state = self.api("controls")
+            return not self.current(state, entry) or state["canLoad"]
+        wait_for("end of " + entry["title"], ended)
+
+    def between_songs(self):
+        state = self.api("controls")
+        return not self.active(state) and state["playback"] != "paused"
