@@ -13,7 +13,7 @@ import {
 } from "../bindings";
 import { view } from "../app-state";
 import { gameLayer } from "../game/state";
-import { loadNext, party, playerColor } from "../party/state";
+import { load, loadNext, party, playerColor } from "../party/state";
 import { audio } from "../sound/audio";
 import { card, playOrPause } from "../sound/player";
 import { type TextKey, t } from "../texts";
@@ -121,7 +121,7 @@ createRoot(() =>
     (first) => {
       if (first === null || first === triedEntry) return;
       triedEntry = first;
-      void loadNext();
+      void load({ Ahead: first });
     },
   ),
 );
