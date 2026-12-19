@@ -143,6 +143,17 @@ fn parse_song_resolves_sibling_paths_and_filters_video_extensions() {
     assert_eq!(Some(19.5), song.video_gap_sec);
 }
 
+/// Not from C#: DJ dropped these.
+#[test]
+fn a_divx_video_is_a_video_too() {
+    let folder = Path::new("songs").join("A - B");
+    let in_folder = |file: &str| folder.join(file).to_string_lossy().into_owned();
+
+    let song = parse_song(&in_folder("a.txt"), "s", "#TITLE:t\n#ARTIST:a\n#MP3:a.mp3\n#VIDEO:clip.DivX\n").unwrap();
+
+    assert_eq!(Some(in_folder("clip.DivX")), song.video_path);
+}
+
 #[test]
 fn parse_song_missing_title_returns_null() {
     assert_eq!(None, parse_song("/x.txt", "s", "#ARTIST:only\n"));

@@ -103,7 +103,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Songs/SongSearchTests.cs` | `songs/song_search_tests.rs` | 10 | 35 | 10 | 2 |
 | `Songs/SongValidatorTests.cs` | `songs/song_validator_tests.rs` | 9 |  | 9 |  |
 | `Songs/SourceAvailabilityTests.cs` | `songs/source_availability_tests.rs` | 3 |  | 3 |  |
-| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 17 | 13 | 17 | 1 |
+| `Songs/UltraStarParserTests.cs` | `songs/ultra_star_parser_tests.rs` | 17 | 13 | 17 | 2 |
 | `Songs/UsdbTextFilesTests.cs` | `songs/usdb_text_files_tests.rs` | 8 | 6 | 8 |  |
 | `Songs/ValueListTests.cs` | `songs/value_list_tests.rs` | 6 | 14 | 6 |  |
 | `Timing/LatencyModelTests.cs` | `timing/latency_model_tests.rs` | 8 | 10 | 8 |  |
@@ -138,6 +138,7 @@ by two review agents that had not written the port; what they found is fixed or 
 | Folder of a song with a doubled slash (`/a//b`) | Collapsed in the paths of its media files | Kept | The same file |
 | USDB file name cut inside an emoji | Half the character stays | Cut before it | A valid name; files are found by their id |
 | `SongMarks::all` | In the order of marking | By song id | The same order in every file written |
+| `#VIDEO` named `.divx` | Dropped: not in `UltraStarParser`'s list of video extensions | A video | AVI files under their codec's name; two of the owner's charts name one (media thread, 2026-12-19) |
 
 ### Same results, other form
 
