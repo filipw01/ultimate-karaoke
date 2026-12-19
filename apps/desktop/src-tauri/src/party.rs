@@ -369,7 +369,7 @@ impl Party {
         let old = match &change {
             SingerChange::Join { client_id, .. } => self.evening.of_phone_own(client_id).map(|own| own.name.clone()),
             SingerChange::Rename { old, .. } => kept(old),
-            SingerChange::Add { .. } | SingerChange::Remove { .. } => None,
+            SingerChange::Add { .. } | SingerChange::Difficulty { .. } | SingerChange::Remove { .. } => None,
         };
         let is_removal = matches!(change, SingerChange::Remove { .. });
         let name = change.apply(&mut self.evening, &self.players)?;
@@ -1098,6 +1098,20 @@ mod tests {
         let lanes: Vec<_> = floor.lanes.iter().map(|take| (take.who.clone(), take.mic, take.voice, take.heard)).collect();
         assert_eq!(lanes, [(FloorWho::Name("Ola".into()), Some(2), Some(0), false), (FloorWho::Voice(1), Some(1), Some(1), true)]);
         assert_eq!(party.lane_names(), [(2, Some("Ola".into())), (1, None)]);
+    }
+
+    #[test]
+    fn changing_difficulty_keeps_the_microphone_and_queue_entry() {
+        let mut party = party();
+        give_microphones(&mut party);
+        join(&mut party, "Ola");
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        party.mic_command(MicCommand::Take { mic: 2, who: Holder::Name("Ola".into()) }).unwrap();
+        let difficulty = Some(uk_core::game::Difficulty::Hard);
+        party.change_singers(SingerChange::Difficulty { name: "ola".into(), difficulty }).unwrap();
+        assert_eq!(party.evening().find("Ola").unwrap().difficulty, difficulty);
+        assert_eq!(party.queue[0].named, [named("Ola")]);
+        assert_eq!(party.microphones().now[1].holder, Some(Holder::Name("Ola".into())));
     }
 
     #[test]
