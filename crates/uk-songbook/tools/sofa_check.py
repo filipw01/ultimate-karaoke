@@ -264,6 +264,7 @@ def scores(page, words, pictures, lang):
     """Tonight's scores; one of my songs again."""
     tap(page, "nav.tabs button[data-tab=homeView]")
     page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .it').length === 4"
+               " && document.querySelector('#scores .it.me') !== null"
                f" && {text('#scores .it.me')}.includes({json.dumps(words['heard'])})"
                " && document.querySelector('#scores .mb.striped') !== null"
                " && document.querySelectorAll('#mySongs .it').length === 2")

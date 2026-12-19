@@ -462,7 +462,7 @@
     showOnly(view);
     window.scrollTo(0, 0);
     if (view === 'queueView' || view === 'controlsView') refreshControls();
-    if (view === 'homeView') refreshTonight();
+    if (view === 'homeView') { showTonight(); refreshTonight(); }
     if (view === 'roomView') readRoom();
   }
 
