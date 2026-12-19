@@ -48,12 +48,12 @@ impl Rules {
 
     pub fn pass(&mut self, now: Instant) {
         if self.return_at.is_some_and(|at| at <= now) {
-            self.back_to_dj();
+            self.back_to_tv();
         }
     }
 
     /// The DJ has seen enough of the scores, or their time is over. Never from under the singers.
-    pub fn back_to_dj(&mut self) {
+    pub fn back_to_tv(&mut self) {
         use PlaybackState::{Countdown, Paused, Playing, Preview};
         if !matches!(self.state, Preview | Countdown | Playing | Paused) {
             self.is_up = false;
@@ -73,7 +73,7 @@ mod tests {
         assert!(rules.state_changed(PlaybackState::Countdown, now) && rules.is_up());
         assert!(!rules.state_changed(PlaybackState::Countdown, now), "no news");
         assert!(!rules.state_changed(PlaybackState::Playing, now));
-        rules.back_to_dj();
+        rules.back_to_tv();
         assert!(rules.is_up(), "not from under the singers");
 
         rules.state_changed(PlaybackState::Score, now);
@@ -99,7 +99,7 @@ mod tests {
         let (mut rules, now) = (Rules::default(), Instant::now());
         rules.state_changed(PlaybackState::Countdown, now);
         rules.state_changed(PlaybackState::Score, now);
-        rules.back_to_dj();
+        rules.back_to_tv();
         assert!(!rules.is_up());
         rules.state_changed(PlaybackState::Preview, now);
         rules.state_changed(PlaybackState::Loaded, now);

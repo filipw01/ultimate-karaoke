@@ -99,9 +99,9 @@ async function sing(number: number, song: SongRow, way: (typeof WAYS)[number], m
   await commands.transport("Play");
   await until("it plays", () => state() === "Playing", 15_000);
   await sleep(2000);
-  const before = (await commands.playerCard())?.position;
+  const before = (await commands.transportState())?.position;
   await sleep(15_000);
-  const after = (await commands.playerCard())?.position;
+  const after = (await commands.transportState())?.position;
   if (before?.running && after?.running) {
     sung.driftMs = round((after.clockSec - before.clockSec - (after.atCoreSec - before.atCoreSec)) * 1000);
   }

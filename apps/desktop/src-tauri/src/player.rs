@@ -1,5 +1,4 @@
-//! The Game Player card and the preview: what they show, put together from the stage, the playback and the party, and the
-//! buttons. What is allowed when is `uk-core`'s.
+//! TV transport and the editor’s native video.
 
 // One line for each command, most of which answer nothing
 #![allow(clippy::unit_arg)]
@@ -21,29 +20,13 @@ use crate::sound::{Sound, sound};
 /// The page adds the song's title, marks and picture, which it has from the party and the library.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct PlayerCard {
+pub struct TransportState {
     /// Higher is newer.
     pub revision: u32,
     pub state: PlaybackState,
-    /// A song that ran to its end is loaded again before it can be played.
-    pub busy: bool,
-    /// The video has a picture now.
-    pub shows_video: bool,
     pub play_button: PlayButton,
     pub can_play: bool,
-    pub can_stop: bool,
-    pub can_skip: bool,
-    pub can_skip_to_lyrics: bool,
-    /// 3, 2, 1, else 0.
-    pub countdown: i32,
-    pub speed_drop: i32,
     pub position: Option<Position>,
-    pub speed: f64,
-    pub speed_round: bool,
-    pub lyrics_hiding: LyricsHiding,
-    pub tracks: Option<Tracks>,
-    pub singers: Vec<StageSinger>,
-    pub duet: Option<Duet>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
@@ -62,35 +45,10 @@ pub struct Timeline {
     pub end_sec: f64,
 }
 
-/// 0 to 1 each.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
-pub struct Tracks {
-    pub vocals: f64,
-    pub instrumental: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct StageSinger {
-    pub player_id: i32,
-    /// −1: both. None: not a duet.
-    pub voice: Option<i32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Duet {
-    pub can_assign: bool,
-    /// Nobody said yes to these singers yet.
-    pub unconfirmed: bool,
-    pub voice1: Option<String>,
-    pub voice2: Option<String>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
-pub struct PlayerCardChanged(pub PlayerCard);
+pub struct TransportStateChanged(pub TransportState);
 
-/// The song in the DJ's headphones. Between two messages the position goes on by itself while it plays.
+/// The editor video. Between two messages the position goes on by itself while it plays.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewCard {
@@ -126,61 +84,38 @@ pub fn preview_card(app: &AppHandle, sound: &Sound) -> PreviewCard {
 
 static REVISION: AtomicU32 = AtomicU32::new(0);
 
-pub fn card(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> PlayerCard {
+pub fn card(desktop: &Desktop, sound: &Sound) -> TransportState {
     // Before the look: a newer look always has the higher number
     let revision = REVISION.fetch_add(1, Ordering::Relaxed) + 1;
-    let (stage, playback) = (sound.show.stage.view(), sound.playback.view());
+    let stage = sound.show.stage.view();
     let party = lock(&desktop.party);
     let state = stage.state;
-    let duet = party.is_duet_open();
-    let singers =
-        party.placed().into_iter().map(|singer| StageSinger { player_id: singer.player_id, voice: duet.map(|_| singer.voice) });
     let song = party.on_stage();
     let is_there = song.is_some() && !stage.busy;
-    PlayerCard {
+    TransportState {
         revision,
         state: state.into(),
-        busy: stage.busy,
-        shows_video: song.is_some() && game::shows_video(app, game::VideoOf::Game),
         play_button: state.play_button().into(),
         can_play: is_there && state.play_button_enabled(),
-        can_stop: state.can_stop(),
-        can_skip: state.can_skip(),
-        can_skip_to_lyrics: stage.can_skip_to_lyrics,
-        countdown: stage.countdown,
-        speed_drop: stage.speed_drop,
         position: stage.position.map(|at| Position {
             at_core_sec: at.at_core_sec,
             clock_sec: at.clock_sec,
             running: at.running,
             timeline: Timeline { start_sec: at.timeline.start_sec, end_sec: at.timeline.end_sec },
         }),
-        speed: stage.speed,
-        speed_round: stage.speed_round,
-        lyrics_hiding: stage.lyrics_hiding.into(),
-        tracks: playback
-            .has_separate_tracks
-            .then_some(Tracks { vocals: playback.vocals_gain, instrumental: playback.instrumental_gain }),
-        singers: singers.collect(),
-        duet: duet.map(|unconfirmed| Duet {
-            can_assign: !state.can_stop(),
-            unconfirmed,
-            voice1: song.and_then(|song| song.voice1.clone()),
-            voice2: song.and_then(|song| song.voice2.clone()),
-        }),
     }
 }
 
 pub fn tell_card(app: &AppHandle, desktop: &Desktop) {
     if let Ok(sound) = sound(app) {
-        send(app, PlayerCardChanged(card(app, desktop, &sound)));
+        send(app, TransportStateChanged(card(desktop, &sound)));
     }
 }
 
 /// None: the app runs without sound.
 #[tauri::command]
-pub async fn player_card(app: AppHandle) -> Answer<Option<PlayerCard>> {
-    away(app, |app, desktop| sound(app).ok().map(|sound| card(app, desktop, &sound))).await
+pub async fn transport_state(app: AppHandle) -> Answer<Option<TransportState>> {
+    away(app, |app, desktop| sound(app).ok().map(|sound| card(desktop, &sound))).await
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, Type)]

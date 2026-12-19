@@ -64,12 +64,12 @@ fn it_plays_between_the_songs_only() {
 }
 
 #[test]
-fn the_headphones_and_the_desk_have_it_stop() {
+fn the_editor_and_the_desk_have_it_stop() {
     let setup = setup(&["one"]);
     setup.wait_for_music();
 
     let preview = setup.party.playback.preview();
-    preview.load(&song("heard"), || Ok(song("heard"))).unwrap();
+    preview.load_video("abcdefghijk", &crate::preview_tests::youtube_that_says("?"), false).unwrap();
     setup.wait_for_silence();
     preview.toggle();
     setup.wait_for_music();

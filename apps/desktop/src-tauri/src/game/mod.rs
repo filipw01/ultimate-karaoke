@@ -80,7 +80,7 @@ enum Ask {
     PageReady,
     Stage(PlaybackState, bool),
     PartyActed,
-    BackToDj,
+    BackToTv,
     End,
 }
 
@@ -236,7 +236,7 @@ impl Director {
                 }
             }
             Ask::PartyActed => self.party_acted_at = Instant::now(),
-            Ask::BackToDj => self.rules.back_to_dj(),
+            Ask::BackToTv => self.rules.back_to_tv(),
             Ask::End => {}
         }
     }
@@ -280,8 +280,8 @@ pub fn game_layer(game: State<Game>) -> GameLayer {
 
 /// Enough of the scores.
 #[tauri::command]
-pub fn back_to_dj(game: State<Game>) {
-    game.ask(Ask::BackToDj);
+pub fn back_to_tv(game: State<Game>) {
+    game.ask(Ask::BackToTv);
 }
 
 /// The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the

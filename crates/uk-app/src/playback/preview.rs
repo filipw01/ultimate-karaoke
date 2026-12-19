@@ -12,15 +12,15 @@ use super::loader::{Loader, Place};
 use super::{LoadError, Media, Problem, Screen, ScreenPass};
 use crate::{core_now_sec, lock};
 
-/// The picture is small in the DJ's window.
+/// The editor shows a small picture.
 const MAX_HEIGHT: u32 = 360;
 
-// Videos that are no songs yet: at most 20 new lookups an hour, beside the phones' 40 and the DJ's own songs. YouTube bore
+// Videos that are no songs yet: at most 20 new lookups an hour, beside the phones' 40 and stage playback. YouTube bore
 // about 110 an hour in a test of three hours.
 const LOOKUPS_AT_ONCE: u32 = 10;
 const LOOKUP_EVERY: TimeDelta = TimeDelta::minutes(3);
 
-/// The song in the DJ's headphones.
+/// Native video in the editor’s Song files dialog.
 pub struct Preview {
     loader: Loader,
     allowance: Mutex<LookupAllowance>,
@@ -45,11 +45,6 @@ impl Preview {
     pub(super) fn new(media: &Media, changed: impl Fn() + Send + Sync + 'static) -> Self {
         let allowance = Mutex::new(LookupAllowance::new(LOOKUPS_AT_ONCE, LOOKUP_EVERY));
         Self { loader: Loader::new(media.editor.clone()), allowance, changed: Box::new(changed) }
-    }
-
-    /// Loads a song and plays it. `song`: the row of the library, shown while it loads. Waits for `resolve` and the player.
-    pub fn load(&self, song: &Song, resolve: impl FnOnce() -> Result<Song, Problem>) -> Result<(), LoadError> {
-        self.loader.load(self, Some(song.clone()), resolve)
     }
 
     /// Plays a YouTube video that is no song yet: the editor shows it before it is chosen. A new lookup is refused when there
@@ -101,10 +96,6 @@ impl Preview {
     }
 
     /// 0–1, before the volume. For a meter.
-    pub fn level_rms(&self) -> f64 {
-        self.loader.channel.level_rms()
-    }
-
     pub fn song(&self) -> Option<Song> {
         self.loader.song()
     }
@@ -134,9 +125,7 @@ impl Preview {
 impl Place for Preview {
     /// The whole song, also what `#START` and `#END` cut off: the DJ looks for a place in it.
     fn plan(&self, song: &Song) -> Result<MediaPlan, MediaError> {
-        let sound = [&song.audio_path, &song.vocals_path, &song.instrumental_path];
-        let audio_path = sound.into_iter().flatten().find(|path| !path.is_empty()).map(Into::into);
-        resolve(&SongMedia { audio_path, start_sec: None, end_sec: None, ..SongMedia::of(song) }, MAX_HEIGHT)
+        resolve(&SongMedia::of(song), MAX_HEIGHT)
     }
 
     fn ready(&self, _: &Song, _: u64) -> Result<(), Problem> {

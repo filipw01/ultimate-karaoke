@@ -54,12 +54,11 @@ fn a_window_sees_the_pictures_of_every_song_until_it_closes() {
 #[test]
 fn the_previews_picture_is_its_own() {
     let party = party();
-    let film = Song { video_path: Some("/songs/one.mp4".into()), ..song("one") };
     let (hall, booth) = (Window::default(), Window::default());
     let _hall = party.playback.show_on(hall.clone());
     let _booth = party.playback.preview().show_on(booth.clone());
 
-    party.playback.preview().load(&film, || Ok(film.clone())).unwrap();
+    party.playback.preview().load_video("abcdefghijk", &crate::preview_tests::youtube_that_says("?"), false).unwrap();
     booth.saw();
     party.factory.player("editor-picture").shows_a_frame();
 

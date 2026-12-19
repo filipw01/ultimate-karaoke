@@ -180,7 +180,7 @@ pub struct Loading {
     pub artist: String,
 }
 
-/// What the queue's side needs of the stage. The rest is in [`crate::player::PlayerCard`].
+/// What the queue's side needs of the stage. The rest is in [`crate::player::TransportState`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StageView {
@@ -320,14 +320,6 @@ impl Party {
     /// Who is there to sing. On the stage they also need a microphone: [`placed`](Self::placed).
     fn available(&self) -> Vec<i32> {
         self.players.iter().filter(|player| player.active).map(|player| player.id).collect()
-    }
-
-    /// Whether the desk may be told so.
-    pub fn may_set_active(&self, player_id: i32, active: bool) -> Result<(), Refused> {
-        if !active && self.available() == [player_id] {
-            return Err(text::get("window.pick_least_one_singer", "Pick at least one singer"));
-        }
-        Ok(())
     }
 
     pub fn set_new_songs_for(&mut self, players: Vec<i32>) {
@@ -940,7 +932,6 @@ mod tests {
     }
 
     fn set_active(party: &mut Party, id: i32, active: bool) {
-        party.may_set_active(id, active).unwrap();
         let at = party.players.iter().position(|player| player.id == id).unwrap();
         change_player(party, at, |player| player.active = active);
     }
@@ -989,7 +980,8 @@ mod tests {
 
         set_active(&mut party, 3, false);
         set_active(&mut party, 1, false);
-        assert!(party.may_set_active(2, false).is_err(), "somebody has to sing");
+        set_active(&mut party, 2, false);
+        assert!(party.available().is_empty());
     }
 
     #[test]

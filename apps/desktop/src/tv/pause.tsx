@@ -20,7 +20,7 @@ createRoot(() =>
     (next) => {
       if (!next) return;
       setAfterStop(undefined);
-      void attempt(next === "back" ? commands.backToDj() : playerHost.play());
+      void attempt(next === "back" ? commands.backToTv() : playerHost.play());
     },
   ),
 );

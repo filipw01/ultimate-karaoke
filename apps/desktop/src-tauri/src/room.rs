@@ -64,39 +64,68 @@ pub fn request(app: &AppHandle, desktop: &Desktop, request: Request) -> Result<V
 
 #[tauri::command]
 pub async fn room_settings(app: AppHandle, request_json: String) -> Answer<String> {
-    away(app,move|app,desktop|{
-        let request:Request=serde_json::from_str(&request_json).map_err(|e|e.to_string())?;
-        let Ok(s)=sound(app) else {
-            if matches!(request,Request::Read){
-                return Ok(serde_json::json!({"players":[],"heard":null,"defaults":lock(&desktop.party).defaults.clone(),"between":false,"notes":false,"points":false,"speed":false,"hiding":0}).to_string());
+    away(app, move |app, desktop| {
+        let request: Request = serde_json::from_str(&request_json).map_err(|e| e.to_string())?;
+        let Ok(s) = sound(app) else {
+            if matches!(request, Request::Read) {
+                return Ok(serde_json::json!({
+                    "players": [], "heard": null, "defaults": lock(&desktop.party).defaults.clone(),
+                    "between": false, "notes": false, "points": false, "speed": false, "hiding": 0
+                })
+                .to_string());
             }
-            return Err(uk_core::localization::text::get("sofa.room_failed","Could not apply this setting."));
+            return Err(uk_core::localization::text::get("sofa.room_failed", "Could not apply this setting."));
         };
-        let desk=&s.show.desk;
+        let desk = &s.show.desk;
         match request {
-            Request::Change {page,id,value:Value::On(on)}
-                if matches!((page,id.as_str()), (Page::Microphones,"manual"|"ask") | (Page::Sound,"hold")) => {
-                let mut defaults=lock(&desktop.party).defaults.clone();
+            Request::Change { page, id, value: Value::On(on) }
+                if matches!((page, id.as_str()), (Page::Microphones, "manual" | "ask") | (Page::Sound, "hold")) =>
+            {
+                let mut defaults = lock(&desktop.party).defaults.clone();
                 match id.as_str() {
                     "manual" => defaults.manual_start = on,
                     "ask" => defaults.ask_new_mic = on,
                     _ => defaults.hold_picture = on,
                 }
                 save(app, desktop, defaults)?;
-                if id == "hold" { s.show.stage.hold_picture(on); }
+                if id == "hold" {
+                    s.show.stage.hold_picture(on);
+                }
             }
-            Request::Change{page:Page::Microphones,id,value:Value::Step(v)} if id=="heard" || id=="copy"=>{
-                let slot=i32::try_from(v).map_err(|e|e.to_string())?;
-                if id=="heard"{desk.set_heard((slot!=0).then_some(slot))?}else{desk.copy_loudness(slot)?}
+            Request::Change { page: Page::Microphones, id, value: Value::Step(v) } if id == "heard" || id == "copy" => {
+                let slot = i32::try_from(v).map_err(|e| e.to_string())?;
+                if id == "heard" {
+                    desk.set_heard((slot != 0).then_some(slot))?;
+                } else {
+                    desk.copy_loudness(slot)?;
+                }
             }
-            other=>{request_inner(app,desktop,other)?;}
+            other => request_inner(app, desktop, other)?,
         }
-        let players:Vec<_>=desk.floor_players().into_iter().map(|p|serde_json::json!({"id":p.id,"connected":p.mic.as_ref().is_some_and(|m|desk.connected_input(&m.device_id)),"name":p.mic_label(),"color":p.mic_color().key(),"mark":format!("{:?}",p.mark).to_lowercase()})).collect();
-        let defaults=lock(&desktop.party).defaults.clone();
-        let stage=s.show.stage.view();
-        let hidden=s.show.stage.hidden();
-        Ok(serde_json::json!({"players":players,"heard":desk.heard_id(),"defaults":defaults,"between":s.music.view().is_enabled,"notes":hidden.notes,"points":hidden.points,"speed":stage.speed_round,"hiding":stage.lyrics_hiding.step()}).to_string())
-    }).await?
+        let players: Vec<_> = desk
+            .floor_players()
+            .into_iter()
+            .map(|p| {
+                serde_json::json!({
+                    "id": p.id,
+                    "connected": p.mic.as_ref().is_some_and(|m| desk.connected_input(&m.device_id)),
+                    "name": p.mic_label(),
+                    "color": p.mic_color().key(),
+                    "mark": p.mark,
+                })
+            })
+            .collect();
+        let defaults = lock(&desktop.party).defaults.clone();
+        let stage = s.show.stage.view();
+        let hidden = s.show.stage.hidden();
+        Ok(serde_json::json!({
+            "players": players, "heard": desk.heard_id(), "defaults": defaults,
+            "between": s.music.view().is_enabled, "notes": hidden.notes, "points": hidden.points,
+            "speed": stage.speed_round, "hiding": stage.lyrics_hiding.step()
+        })
+        .to_string())
+    })
+    .await?
 }
 
 fn request_inner(app: &AppHandle, desktop: &Desktop, req: Request) -> Answer<()> {

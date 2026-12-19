@@ -303,7 +303,7 @@ fn unloading_leaves_nothing() {
 fn closing_leaves_no_player_in_any_state() {
     for step in 0..4 {
         let party = party();
-        party.playback.preview().load(&song("heard"), || Ok(song("heard"))).unwrap();
+        party.playback.preview().load_video("abcdefghijk", &crate::preview_tests::youtube_that_says("?"), false).unwrap();
         party.load(&song("one"));
         match step {
             0 => {}

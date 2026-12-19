@@ -130,16 +130,6 @@ pub async fn party(app: AppHandle) -> Answer<PartyChanged> {
     away(app, |_, desktop| desktop.look_at(&mut lock(&desktop.party))).await
 }
 
-#[tauri::command]
-pub async fn set_player_active(app: AppHandle, player_id: i32, active: bool) -> Answer<()> {
-    away(app, move |app, desktop| {
-        lock(&desktop.party).may_set_active(player_id, active)?;
-        // The party hears of it from the desk
-        sound(app)?.show.desk.set_active(player_id, active)
-    })
-    .await?
-}
-
 /// Who sings the songs queued from now on. Empty: everyone who is set up.
 #[tauri::command]
 pub async fn set_new_songs_for(app: AppHandle, players: Vec<i32>) -> Answer<()> {

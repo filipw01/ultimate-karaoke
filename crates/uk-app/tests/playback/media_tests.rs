@@ -12,7 +12,7 @@ fn a_list_with_nothing_but_the_systems_choice_could_not_be_read() {
 fn songs_play_where_and_as_loud_as_they_are_told() {
     let party = party();
     party.load(&song("one"));
-    party.playback.preview().load(&song("two"), || Ok(song("two"))).unwrap();
+    party.playback.preview().load_video("abcdefghijk", &crate::preview_tests::youtube_that_says("?"), false).unwrap();
     let output = |device: &str, offset: i32, gain: f64| ChannelOutput {
         mpv_device_id: device.into(),
         device_channels: 4,

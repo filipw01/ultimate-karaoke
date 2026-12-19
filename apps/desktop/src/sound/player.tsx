@@ -1,26 +1,26 @@
 /** TV transport and the Workshop's native video. */
 import { createSignal, flush } from "solid-js";
 import { attempt } from "../app-state";
-import { type PlayerCard_Serialize as PlayerCard, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
+import { type TransportState_Serialize as TransportState, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
 import { audio } from "./audio";
 import { compareClocks } from "./clock";
 
-const [card, setCard] = createSignal<PlayerCard | undefined>(undefined);
+const [card, setCard] = createSignal<TransportState | undefined>(undefined);
 const [heard, setHeard] = createSignal<PreviewCard | undefined>(undefined);
 /** The card is on the window. */
 export { card, heard };
 
-function show(next: PlayerCard) {
+function show(next: TransportState) {
   if (next.revision < (card()?.revision ?? -1)) return;
   setCard(next);
   flush();
 }
 
 export async function startPlayers() {
-  await events.playerCardChanged.listen(({ payload }) => show(payload as PlayerCard));
+  await events.transportStateChanged.listen(({ payload }) => show(payload as TransportState));
   await events.previewChanged.listen(({ payload }) => void setHeard(payload as PreviewCard));
   await attempt(compareClocks());
-  const now = await attempt(commands.playerCard());
+  const now = await attempt(commands.transportState());
   if (now) show(now);
   setHeard((await attempt(commands.preview())) ?? undefined);
 }

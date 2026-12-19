@@ -31,11 +31,11 @@ export function GameLayer() {
 
 const state = () => card()?.state;
 const isSong = () => state() === "Playing" || state() === "Paused";
-const backToDj = () => void attempt(commands.backToDj());
+const backToTv = () => void attempt(commands.backToTv());
 
 /** A running song pauses, a paused one goes on, the scores give way to what comes next. Before the first note it stops. */
 function escape() {
-  if (state() === "Score") backToDj();
+  if (state() === "Score") backToTv();
   else if (state() === "Playing") void attempt(playerHost.pause());
   else if (state() === "Paused") resume();
   else if (state() === "Preview") void attempt(playerHost.home());
@@ -56,7 +56,7 @@ function Game() {
     if (event.type === "keyup") return;
     if (isSyncTest()) return void (event.key === "Escape" && attempt(commands.stopSyncTest()));
     if (event.key === "Escape" && !event.repeat) escape();
-    if (event.key === "Enter" && !event.repeat && state() === "Score") backToDj();
+    if (event.key === "Enter" && !event.repeat && state() === "Score") backToTv();
     // The pause screen's buttons take Tab and Enter
     if (state() === "Paused" && (event.key === "Tab" || event.key === "Enter")) return void pauseKey(event);
     if (!isSong()) return;
@@ -77,7 +77,7 @@ function Game() {
   function click(event: MouseEvent) {
     if (isSyncTest()) return;
     if (game?.isCodeAt(event.clientX, event.clientY)) void attempt(commands.showSongbookCode(true));
-    else if (state() === "Score") backToDj();
+    else if (state() === "Score") backToTv();
   }
 
   let game: ReturnType<typeof showGame> | undefined;
