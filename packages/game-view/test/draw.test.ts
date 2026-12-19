@@ -363,3 +363,25 @@ test('warming up draws every line and makes the pictures a frame then reuses', (
   drawScreen(painter, s, { ...around, scale: 2 }, 0);
   assert.ok(made > before, 'another screen needs other glows');
 });
+
+test('the previous rating can outlast the phrase, but its fill stays on the old notes', () => {
+  // The floor check at 9.233 s. Its third phrase starts at beat 72 (9.2 s).
+  const voice = track(
+    line(note(36, 6, 7), note(44, 6, 5), note(52, 6, 4), note(60, 6, 2)),
+    line(note(72, 8), note(84, 8, 4), note(96, 8, 7), note(108, 8, 12)),
+  );
+  const lanes = [1, 2, 3, 4].map(id => laneOf(id));
+  const s = screenAfter(settings(), songOf([voice], lanes, { gapMs: 2000 }), stageOf('Playing'),
+    tickAt(8.6, { beats: right(60, 66), scores: [6800] }));
+  assert.ok(frame(s, 8.6).in(withAlpha(BLUE, 0.85)).length);
+  receive(s, { type: 'phrase', lane: 0, atSec: 8.7, rating: 8, full: true });
+  receive(s, tickAt(9.233));
+  const asked: string[] = [];
+  const before = frame(s, 9.233, { t: key => (asked.push(key), key) });
+  assert.ok(asked.includes('rating.perfect'));
+  assert.ok(before.text('6\u202f800').length);
+  assert.equal(before.in('#ffffff3a').length, 16);
+  assert.equal(before.in(withAlpha(BLUE, 0.85)).length, 0);
+  receive(s, tickAt(9.5, { beats: right(72, 75) }));
+  assert.equal(frame(s, 9.5).in(withAlpha(BLUE, 0.85)).length, 1);
+});
