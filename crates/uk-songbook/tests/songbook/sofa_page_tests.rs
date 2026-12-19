@@ -62,6 +62,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/singers",
         "/api/state",
         "/api/texts",
+        "/api/tonight",
         "/api/verify-pin",
         "/songbook-search.js",
     ];
@@ -101,6 +102,15 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bplayer\.(\w+)", pages::SOFA), &controls["players"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bqueued\.(\w+)", pages::SOFA), &controls["queue"][0]));
     assert_eq!(json!([{ "name": "Ania" }]), controls["singers"]["queen"]);
+
+    let tonight = party.json("/api/tonight?pin=1234").await;
+    assert_eq!(Vec::<String>::new(), missing(all(r"\btonight\.(\w+)", pages::SOFA), &tonight));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\branked\.(\w+)", pages::SOFA), &tonight["singers"][0]));
+    let sung = &tonight["songs"][0];
+    let mut read = all(r"[\s(!]song\.(\w+)", pages::SOFA);
+    read.remove("singers");
+    assert_eq!(Vec::<String>::new(), missing(read, sung));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bone\.(share|score|playerId)\b", pages::SOFA), &sung["singers"][0]));
     assert_eq!(json!("Ania"), state["me"]);
 
     let catalog = party.unpacked("/api/library?v=1").await;
@@ -113,7 +123,7 @@ async fn the_page_gets_every_field_it_reads() {
 }
 
 /// What the page sends under Queue and Controls, with a body as it sends it.
-const CONTROLS: [(&str, &str); 24] = [
+const CONTROLS: [(&str, &str); 23] = [
     ("load-next", "{}"),
     ("load-queue", r#"{ "songId": "queen" }"#),
     ("move-up", r#"{ "songId": "queen" }"#),
@@ -129,7 +139,6 @@ const CONTROLS: [(&str, &str); 24] = [
     ("instrumental-gain", r#"{ "value": 0.5 }"#),
     ("vocals-gain", r#"{ "value": 0.5 }"#),
     ("mic-mix", r#"{ "playerId": 1, "value": 0.5 }"#),
-    ("gain", r#"{ "value": 0.5 }"#),
     ("speed", r#"{ "value": 1.25 }"#),
     ("lyrics-hiding", r#"{ "value": 4 }"#),
     ("duet-voices", r#"{ "voice1PlayerIds": [1], "voice2PlayerIds": [] }"#),

@@ -8,11 +8,46 @@ use std::time::Duration;
 
 use uk_core::players::{MicCheck, MicNow, NextSinger, Who, plan_mics};
 
+use uk_songbook::{PhoneSession, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore};
+
 use crate::fake_app::FakeApp;
 use crate::party::Party;
 
 /// The names the script renames itself to last: the TV then hears them in another microphone than planned.
 const HEARD_ELSEWHERE: [&str; 2] = ["Ewa", "Iga"];
+
+/// Waterloo by Ewa and the unnamed voice of microphone 1, Africa by Iga and Tomek, the duet by both: the names the script
+/// ends with, so that each run finds what it sang.
+fn evening() -> PhoneSessionSummary {
+    let score = |player_id, name: Option<&str>, score| PhoneSingerScore {
+        player_id,
+        name: name.map(str::to_owned),
+        share: Some(f64::from(score) / 9000.0),
+        score,
+    };
+    let sung = |title: &str, artist: &str, singers| PhoneSessionSong {
+        title: title.to_owned(),
+        artist: artist.to_owned(),
+        started_at: "2026-12-19T20:00:00Z".to_owned(),
+        finished: true,
+        counted: true,
+        sung_sec: 180.0,
+        speed: 1.0,
+        singers,
+    };
+    PhoneSessionSummary {
+        session: PhoneSession { id: 3, name: None, started_at: "2026-12-19T19:55:00Z".to_owned(), ended_at: None, songs: 3 },
+        songs: vec![
+            sung("Waterloo", "ABBA", vec![score(2, Some("Ewa"), 6400), score(1, None, 3100)]),
+            sung("Africa", "Toto", vec![score(1, Some("Iga"), 7200), score(2, Some("Tomek"), 5000)]),
+            sung("Nie pytaj nas <b>\"'&", "Łona & Webber", vec![score(1, Some("Ewa"), 4100), score(2, Some("Iga"), 3900)]),
+        ],
+        best: None,
+        best_title: None,
+        best_artist: None,
+        singers: Vec::new(),
+    }
+}
 
 /// Stands in for the TV listening before the next song: once one of [`HEARD_ELSEWHERE`] is tonight's singer, plans the
 /// next song for them and hears their voice in another microphone.
@@ -44,6 +79,7 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/sofa_check.py");
     let (url, out) = (party.url(""), pictures.clone());
 
+    party.app.party.lock().unwrap().tonight = Some(evening());
     let listening = tokio::spawn(listen(Arc::clone(&party.app)));
     let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg(url).arg(out).output()).await.unwrap();
     listening.abort();

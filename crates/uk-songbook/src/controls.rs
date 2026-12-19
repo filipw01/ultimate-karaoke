@@ -20,7 +20,7 @@ pub enum GameCommand {
     HidePoints(bool),
     /// Speed, speed round and hiding stay for the next songs instead of going back with each.
     Keep(bool),
-    /// "Everything": all the app plays, music and voices, 0–1.
+    /// "Everything": the app's output volume, songs, the music between them and the voices, 0–1.
     SetVolume(f64),
 }
 
@@ -31,7 +31,7 @@ pub struct GameSwitches {
     pub notes_hidden: bool,
     pub points_hidden: bool,
     pub keep: bool,
-    /// 0–1.
+    /// The app's output volume, 0–1.
     pub volume: f64,
 }
 

@@ -24,7 +24,7 @@ use crate::wrong_pins::PinCheck;
 use crate::{
     AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRefusal,
     GuestState, MicCommand, MicRefused, PhoneAudio, PhoneMic, PhoneNamed, PhonePlan, PhoneSession, PhoneSinger, Preview,
-    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
+    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, TonightScores, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -97,6 +97,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/queue", post(queue))
         .route("/api/mics", post(mics))
         .route("/api/controls", get(controls))
+        .route("/api/tonight", get(tonight))
         .route("/api/control", post(control))
         .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
@@ -591,6 +592,11 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Que
     let singers = app.queue_singers().await.into_iter().map(|(id, singers)| (id, singers.iter().map(PhoneNamed::from).collect()));
     let answer = ControlsAnswer { state, library_version, switches: app.game_switches().await, singers: singers.collect() };
     ([NEVER_KEPT], Json(answer))
+}
+
+/// Tonight's scores: who sang how much, and every song with its points.
+async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
+    ([NEVER_KEPT], Json(TonightScores::of(door.songbook.app.tonight().await)))
 }
 
 /// What a phone taps under Queue and Controls: the DJ page's actions (`/api/dj/action`) but "requests", and "restart",

@@ -109,6 +109,14 @@ pub trait SongbookBackend: Send + Sync + 'static {
         async { HashMap::new() }
     }
 
+    /// The evening's session: the open one. `None` before its first song.
+    fn tonight(&self) -> impl Future<Output = Option<PhoneSessionSummary>> + Send {
+        async {
+            let open = self.sessions().await.into_iter().find(|session| session.ended_at.is_none())?;
+            self.session_summary(open.id).await
+        }
+    }
+
     fn game_switches(&self) -> impl Future<Output = GameSwitches> + Send {
         async { GameSwitches::default() }
     }

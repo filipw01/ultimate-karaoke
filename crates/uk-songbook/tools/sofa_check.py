@@ -25,11 +25,11 @@ RUNS = [
     ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called",
             "songs": "Songs", "voice2": "Voice 2", "voice": "Kasia", "free": "on the table", "nameless": "without a name", "heard": "Ewa",
             "ask": "in your hand", "answer": "not_mine",
-            "voice1": "Voice 1", "move_up": "Move up", "sing_now": "Sing it now", "all_hidden": "Every word"}),
+            "voice1": "Voice 1", "move_up": "Move up", "sing_now": "Sing it now", "me_again": "Ewa (me)", "all_hidden": "Every word"}),
     ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię",
             "songs": "Piosenki", "voice2": "Głos 2", "voice": "Kuba", "free": "na stole", "nameless": "bez imienia", "heard": "Iga",
             "ask": "w ręce", "answer": "mine",
-            "voice1": "Głos 1", "move_up": "Wyżej", "sing_now": "Śpiewamy teraz", "all_hidden": "Wszystkie słowa"}),
+            "voice1": "Głos 1", "move_up": "Wyżej", "sing_now": "Śpiewamy teraz", "me_again": "Iga (ja)", "all_hidden": "Wszystkie słowa"}),
 ]
 
 
@@ -216,6 +216,22 @@ def run(page, base, lang, words, pictures):
     assert queue(page)[-1] == "duet"
     microphones(page, words, pictures, lang)
     queue_and_controls(page, words, pictures, lang)
+    scores(page, words, pictures, lang)
+
+
+def scores(page, words, pictures, lang):
+    """Tonight's scores; one of my songs again."""
+    tap(page, "nav.tabs button[data-tab=homeView]")
+    page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .it').length === 4"
+               f" && {text('#scores .it.me')}.includes({json.dumps(words['heard'])})"
+               " && document.querySelector('#scores .mb.striped') !== null"
+               " && document.querySelectorAll('#mySongs .it').length === 2")
+    fits(page, "tonight")
+    page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
+    page.js("[...document.querySelectorAll('#mySongs .it')].find(row => row.querySelector('.x')).querySelector('.x').click()")
+    page.until("the song again", shown("#songSheet") + f" && {text('#songSheet')}.includes({json.dumps(words['me_again'])})")
+    tap(page, "#songSheet")
+    page.js("closeSong()")
 
 
 def controls(page):
@@ -250,8 +266,8 @@ def queue_and_controls(page, words, pictures, lang):
     order = "[...document.querySelectorAll('#queued .song')].map(row => row.dataset.id).join()"
     page.until("the song moved up", f"!{shown('#queueSheet')} && " + (f"{order} === {json.dumps(','.join(expected))}"
                if expected else f"{order} !== {json.dumps(','.join(before))}"))
-    # A song with one track: one Music slider; the duet has music and singer apart: two.
-    for song, tracks, sliders in [("queen", "one-track", 3), ("duet", "two-tracks", 4)]:
+    # A song with one track: our voices and everything; the duet adds music and the original singer.
+    for song, tracks, sliders in [("queen", "one-track", 2), ("duet", "two-tracks", 4)]:
         tap(page, "nav.tabs button[data-tab=queueView]")
         page.until("the queue again", shown("#queueView"))
         tap(page, f"#queued .song[data-id={song}]")

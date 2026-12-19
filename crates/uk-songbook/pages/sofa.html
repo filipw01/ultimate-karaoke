@@ -73,6 +73,8 @@
   .mr.off { opacity:.55; }
   .x { margin-left:auto; flex:none; border:none; font-size:13px; font-weight:800; padding:8px 13px; border-radius:99px; background:var(--soft2); }
   .x.w { background:#fff; color:var(--bg); }
+  .it .score { font-weight:800; font-variant-numeric:tabular-nums; flex:none; }
+  .it .meta { flex:1; min-width:0; } .it .meta .t { display:block; } .it .meta small { color:var(--muted); font-size:13px; }
   .plan { margin-top:10px; padding:12px 14px; border-radius:14px; background:var(--soft); font-weight:600; }
   .chips button small { opacity:.6; font-weight:500; }
   /* "Is this yours?": over everything, until answered. */
@@ -202,6 +204,13 @@
   <!-- Tonight's singers. -->
   <section id="homeView" hidden>
     <h1 data-t="sofa.tonight">Tonight</h1>
+    <div class="lbl" data-t="sofa.scores">Scores tonight</div>
+    <div id="scores"></div>
+    <div class="empty" id="noScores" data-t="sofa.no_scores">Scores show up after the first song.</div>
+    <div id="mySongsBox" hidden>
+      <div class="lbl" data-t="sofa.my_songs">What I sang</div>
+      <div id="mySongs"></div>
+    </div>
     <div class="lbl" data-t="sofa.mics">Microphones</div>
     <div id="mics"></div>
     <div class="plan" id="myPlan" hidden></div>
@@ -408,6 +417,7 @@
     showOnly(view);
     window.scrollTo(0, 0);
     if (view === 'queueView' || view === 'controlsView') refreshControls();
+    if (view === 'homeView') refreshTonight();
   }
 
   function show() {
@@ -781,6 +791,70 @@
     }
   }
 
+  // ── Tonight: who sang how much, and what I sang, to sing it again. ──
+  let tonight = null;
+  async function refreshTonight() {
+    try {
+      const answer = await call('/api/tonight');
+      if (!answer.ok) return;
+      tonight = await answer.json();
+      showTonight();
+    } catch {
+      toast(t('sofa.offline'));
+    }
+  }
+
+  function number(value) { return Number(value).toLocaleString(document.documentElement.lang); }
+
+  // A singer of a score: their name, or the microphone that sang without one.
+  function scorer(one) {
+    const mic = one.name ? null : micOf(one.mic || one.playerId);
+    return one.name ? [one.name === state.me ? t('sofa.me', one.name) : one.name]
+      : [badge(mic), mic ? micName(mic) : t('sofa.mic_n', one.mic || one.playerId)];
+  }
+
+  function showTonight() {
+    if (!tonight || !state) return;
+    document.getElementById('scores').replaceChildren(...tonight.singers.map(ranked => {
+      const row = document.createElement('div');
+      row.className = 'it' + (ranked.name && ranked.name === state.me ? ' me' : '');
+      const name = document.createElement('span');
+      name.className = 't';
+      name.append(...scorer(ranked));
+      const score = document.createElement('span');
+      score.className = 'score';
+      score.textContent = number(ranked.score);
+      row.append(name, score);
+      return row;
+    }));
+    document.getElementById('noScores').hidden = tonight.singers.length > 0;
+    const mySung = tonight.songs.flatMap(song => song.singers.filter(one => one.name === state.me).map(one => ({ song, one })));
+    document.getElementById('mySongsBox').hidden = !mySung.length;
+    document.getElementById('mySongs').replaceChildren(...mySung.map(({ song, one }) => {
+      const row = document.createElement('div');
+      row.className = 'it';
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const title = document.createElement('span');
+      title.className = 't';
+      title.textContent = song.title;
+      const small = document.createElement('small');
+      const share = one.share === null ? '–' : Math.round(one.share * 100);
+      small.textContent = song.artist + ' · ' + t('sofa.song_points', number(one.score), share);
+      meta.append(title, small);
+      row.append(meta);
+      const again = library && library.find(found => found[1] === song.title && found[2] === song.artist);
+      if (again) {
+        const button = document.createElement('button');
+        button.className = 'x';
+        button.textContent = t('sofa.again');
+        button.onclick = () => openSong(again);
+        row.append(button);
+      }
+      return row;
+    }));
+  }
+
   // ── Queue and controls: asked for every two seconds while one of them is open. ──
   let controls = null;
   async function refreshControls() {
@@ -939,12 +1013,11 @@
       const voices = singing.length ? singing : c.players;
       const knob = voices.length ? voices[0].mixKnob : 0.5;
       const volumes = [];
-      // Music and the original singer apart when the song has them apart; else one Music for the song.
+      // Music and the original singer only for a song that has them apart; a song with one track is as loud as
+      // "Everything" (the app's output) makes it, against "Our voices".
       if (c.hasTrackMix) {
         volumes.push(slider('sofa.vol_music', c.instrumentalGain, value => control({ action:'instrumental-gain', value })));
         volumes.push(slider('sofa.vol_original', c.vocalsGain, value => control({ action:'vocals-gain', value })));
-      } else {
-        volumes.push(slider('sofa.vol_music', c.gameGain, value => control({ action:'gain', value })));
       }
       volumes.push(slider('sofa.vol_voices', knob, async value => {
         for (const player of voices) await control({ action:'mic-mix', playerId:player.id, value });
@@ -998,8 +1071,13 @@
     await loadTexts();
     await refresh();
     if (TABS.slice(1, 3).includes(tab)) refreshControls();
+    if (tab === 'homeView') refreshTonight();
     setInterval(refresh, 3000);
-    setInterval(() => { if (['queueView', 'controlsView'].includes(tab) && !document.getElementById('tabs').hidden) refreshControls(); }, 2000);
+    setInterval(() => {
+      if (document.getElementById('tabs').hidden) return;
+      if (['queueView', 'controlsView'].includes(tab)) refreshControls();
+      if (tab === 'homeView') refreshTonight();
+    }, 2000);
   })();
 </script>
 </body>

@@ -55,6 +55,8 @@ pub struct Party {
     pub hiding: Option<LyricsHiding>,
     /// Loaded from the queue; the duet has its music and its singer apart, the others one track.
     pub on_stage: Option<String>,
+    /// Tonight's session as a test sets it; `None`: the one of [`FakeApp::session_summary`].
+    pub tonight: Option<PhoneSessionSummary>,
 }
 
 impl Party {
@@ -249,6 +251,14 @@ impl SongbookBackend for FakeApp {
     async fn queue_singers(&self) -> HashMap<String, Vec<NextSinger>> {
         let party = self.party.lock().unwrap();
         party.added.iter().map(|(id, singers, _)| (id.clone(), singers.clone())).collect()
+    }
+
+    async fn tonight(&self) -> Option<PhoneSessionSummary> {
+        let set = self.party.lock().unwrap().tonight.clone();
+        if set.is_some() {
+            return set;
+        }
+        self.session_summary(session().id).await
     }
 
     async fn game_switches(&self) -> GameSwitches {
