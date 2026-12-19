@@ -16,7 +16,6 @@ import { ConfirmLoad, WhoSings } from "./party/who";
 import { AudioInputPanel } from "./panels/audio-input";
 import { AudioOutputPanel } from "./panels/audio-output";
 import { LayoutPanel } from "./panels/layout";
-import { SettingsPanel } from "./panels/settings";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
@@ -30,11 +29,12 @@ import { PlayerOnWindow, PreviewAtTop, loadPreview, playOrPause, playerHost, pre
 import { gameLayer } from "./game/state";
 import { startNext } from "./tv/next";
 import { Row } from "./tv/row";
-import { PANELS, SettingsPage, isLocked } from "./tv/settings-page";
+import { PANELS, RoomWindow, isLocked } from "./tv/settings-page";
 import { Tv } from "./tv/tv";
 import { Toasts } from "./ui/toasts";
 
 export function App() {
+  createEffect(() => panel() === "Settings", open => {if(open){setPanel(undefined);setView("settings")}});
   createEffect(() => isLocked(panel()), (locked) => void (locked && setPanel(undefined)));
   // A song that starts, from here or from a phone, is followed by the TV: after it comes what comes next. The settings
   // lie over the game only when they are opened from the pause screen, after this.
@@ -88,7 +88,7 @@ export function App() {
         <Tv />
       </Show>
       <Show when={view() === "settings"}>
-        <SettingsPage />
+        <RoomWindow />
       </Show>
 
       <Creator />
@@ -115,9 +115,7 @@ export function App() {
       <Show when={panel() === "Sessions"}>
         <SessionsPanel />
       </Show>
-      <Show when={panel() === "Settings"}>
-        <SettingsPanel />
-      </Show>
+
       <Show when={menu()} keyed>
         {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
       </Show>
@@ -149,7 +147,7 @@ function focusNow(): Focus {
 /** All shortcuts are here, on the window: never on the toolkit's side, which sees keys a text field needs. */
 function onKey(event: KeyboardEvent) {
   // A dialog has its own keys, Escape is one of them
-  if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+  if (event.defaultPrevented || document.querySelector("dialog[open],.uks-window")) return;
   const inEditor = view() === "workshop" && coversTable() && !!editing()?.session && !setupOpen();
   if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey && !inEditor && takesTab()) {
     event.preventDefault();

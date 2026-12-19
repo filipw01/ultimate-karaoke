@@ -1,64 +1,79 @@
-/**
- * Settings, from the hidden row, from the ⚙ between songs and from the pause screen. For now it opens today's panels; the
- * settings window of step S4 takes its place (docs/ui, rule 4).
- */
-import { For } from "solid-js";
-import { type PanelName, leaveSettings, panel, setShortcutsOpen, tip, togglePanel } from "../app-state";
-import { sessions } from "../party/sessions";
-import { isSinging } from "../party/state";
-import { isSongbookOpen } from "../sound/songbook";
-import { type TextKey, t } from "../texts";
-import { Icon, type IconName } from "../ui/icon";
+import {createSignal,createEffect,Show} from "solid-js";
+import {SettingsWindow,type MicColor,type MicMark,type MicrophonesHost,type MicrophonesView,type SoundHost,type SoundView,type VolumeKey,type GameHost} from "../../../../packages/sofa/src/index";
+import "../../../../packages/sofa/src/style.css";
+import {attempt,hostOf,changeSettings,leaveSettings,page,settings,type PanelName} from "../app-state";
+import {commands as c,type Difficulty,type LyricsHiding} from "../bindings";
+import {party,isSinging} from "../party/state";
+import {audio,inputHost,outputHost,noSound} from "../sound/audio";
+import {otherSettings,unavailable} from "./other-settings";
 
-/** The keys are those of Ultrastar DJ; 5 was its displays, and the sessions have none. */
-export const PANELS: { icon: IconName; label: TextKey; panel: PanelName; key?: number }[] = [
-  { icon: "table", label: "panel.Layout", panel: "Layout", key: 1 },
-  { icon: "songs", label: "panel.Sources", panel: "Sources", key: 2 },
-  { icon: "speaker", label: "panel.AudioOutput", panel: "AudioOutput", key: 3 },
-  { icon: "mic", label: "panel.AudioInput", panel: "AudioInput", key: 4 },
-  { icon: "phone", label: "panel.Songbook", panel: "Songbook", key: 6 },
-  { icon: "leaderboard", label: "panel.Sessions", panel: "Sessions" },
-  { icon: "settings", label: "panel.Settings", panel: "Settings", key: 7 },
+export const PANELS: {panel:PanelName;key:number}[] = [
+ {panel:"Layout",key:1},{panel:"Sources",key:2},{panel:"AudioOutput",key:3},{panel:"AudioInput",key:4},{panel:"Songbook",key:6},{panel:"Settings",key:7}
 ];
-
-const LIVE_TIPS: Partial<Record<PanelName, TextKey>> = { Songbook: "window.songbook_active", Sessions: "window.session_running" };
-const isLive = (name: PanelName) => (name === "Songbook" && isSongbookOpen()) || (name === "Sessions" && !!sessions()?.open);
-/** Sound and microphones aren't changed under a song that is sung. */
-export const isLocked = (name: PanelName | undefined) => isSinging() && (name === "AudioOutput" || name === "AudioInput");
-
-export function SettingsPage() {
-  return (
-    <section class="settings-page" aria-label={t("tv.row_settings")}>
-      <header>
-        <button type="button" class="icon-button" data-do="leave-settings" aria-label={t("tv.back")} title={tip(t("tv.back"))} onClick={leaveSettings}>
-          <Icon name="back" />
-        </button>
-        <h1>{t("tv.row_settings")}</h1>
-      </header>
-      <div class="settings-tiles">
-        <For each={PANELS}>
-          {(item) => (
-            <button
-              type="button"
-              aria-label={t(item.label)}
-              aria-expanded={panel() === item.panel ? "true" : "false"}
-              class={{ live: isLive(item.panel) }}
-              title={tip(isLive(item.panel) ? t(LIVE_TIPS[item.panel]!) : undefined)}
-              disabled={isLocked(item.panel)}
-              onClick={() => togglePanel(item.panel)}
-            >
-              <Icon name={item.icon} />
-              <span>{t(item.label)}</span>
-              {item.key ? <kbd>{item.key}</kbd> : null}
-            </button>
-          )}
-        </For>
-        <button type="button" aria-label={t("shortcuts.title")} onClick={() => setShortcutsOpen(true)}>
-          <Icon name="keyboard" />
-          <span>{t("shortcuts.title")}</span>
-          <kbd>?</kbd>
-        </button>
-      </div>
-    </section>
-  );
+export const isLocked=(name:PanelName|undefined)=>isSinging()&&(name==="AudioInput"||name==="AudioOutput");
+const HIDING:LyricsHiding[]=["None","LastWord","EveryThirdWord","EveryOtherWord","AllButFirstWord","All"];
+const keys:Record<VolumeKey,string>={master:"vol_all",music:"vol_music",vocals:"vol_original",voices:"vol_voices",between:"room_between"};
+interface State {
+ players:{id:number;name:string;color:MicColor;mark:MicMark}[];
+ heard:number|null;
+ defaults:{difficulty:Difficulty;manualStart:boolean;voices:number;music:number;vocals:number;between:number};
+ between:boolean;notes:boolean;points:boolean;speed:boolean;hiding:number;
+}
+export function RoomWindow(){
+ const [state,show]=createSignal<State>();
+ let revision=0;
+ const read=async(request:object={action:"read"})=>{
+   const n=++revision;
+   const data=await c.roomSettings(JSON.stringify(request));
+   if(n===revision)show(JSON.parse(data) as State);
+ };
+ const edit=(page:string,id:string,value:unknown)=>read({action:"change",page,id,value});
+ const mic=(id:number,key:string,value:unknown)=>edit("microphones",id+"."+key,value);
+ const setVolume=(key:VolumeKey,v:number)=>edit("sound",keys[key],Math.round(100*v));
+ createEffect(()=>[audio()?.revision,party().revision],()=>{if(audio())void attempt(read())});
+ const other=otherSettings();
+ const get=()=>state()!;
+ const microphones=():MicrophonesView=>{
+   const {revision,input,output}=audio()!;
+   const {defaults,players,heard}=get();
+   // An unplugged choice is appended only to its own slot's options.
+   const live=input.players[0]?.micOptions.filter(o=>input.players.every(p=>p.micOptions.some(m=>m.mic.deviceId===o.mic.deviceId&&m.mic.side===o.mic.side)))??[];
+   const devices=Array.from(new Set(input.players.flatMap(p=>p.micOptions.map(o=>o.mic.deviceId)))).map(deviceId=>({deviceId,label:deviceId,stereo:live.some(o=>o.mic.deviceId===deviceId&&o.mic.side==="Left")}));
+   const mics=input.players.map(p=>{
+     const slot=players.find(s=>s.id===p.id)!;
+     const deviceLabel=p.mic?.deviceId??"";
+     return {...p,micName:slot.name,color:slot.color,mark:slot.mark,offTonight:!p.active,deviceLabel,connected:live.some(o=>o.mic.deviceId===deviceLabel)};
+   });
+   return {...input,revision,mics,devices,outputName:output.gameName,heardId:heard,defaultDifficulty:defaults.difficulty,voicesVolume:defaults.voices,startWhen:defaults.manualStart?"StartPressed":"AllHeard",askNewMic:false};
+ };
+ const micHost:MicrophonesHost={
+   ...inputHost,setMicName:(id,v)=>mic(id,"room_mic_name",v),setColor:(id,v)=>mic(id,"room_color",v),setMark:(id,v)=>mic(id,"room_mark",v),
+   setHeard:id=>edit("microphones","heard",id??0),setMicDelay:(id,v)=>mic(id,"room_delay",v),
+   setOffTonight:(id,v)=>mic(id,"room_mics_off_tonight",v),forget:id=>mic(id,"room_mics_forget",null),
+   setDefaultDifficulty:v=>edit("microphones","room_default",v),setVoicesVolume:v=>setVolume("voices",v),
+   setStartWhen:v=>edit("microphones","manual",v==="StartPressed"),setAskNewMic:unavailable,copyLoudness:id=>edit("microphones","copy",id),
+   async calibrateAll(){for(const p of microphones().mics)if(p.connected&&!p.offTonight)await inputHost.calibrate(p.id)}
+ };
+ const output=():SoundView=>{
+   const {output,input,revision}=audio()!;
+   const {defaults:d,between}=get();
+   const chosen=input.players.filter(p=>p.mic);
+   const calibrated=chosen.filter(p=>p.calibrated).length;
+   const device=(key:string)=>key.slice(0,key.lastIndexOf("|"));
+   const options=output.options.filter(o=>device(o.key)===device(output.game.key));
+   return {...output,revision,output:output.game,channels:options.length>1?{options,key:output.game.key}:null,holdPicture:false,
+     volumes:{master:output.game.gain,music:d.music,vocals:d.vocals,voices:d.voices,between:between?d.between:0},micDelays:{calibrated,estimated:chosen.length-calibrated}};
+ };
+ const choose=(key:string)=>edit("sound","room_sound_output",key);
+ const soundHost:SoundHost={...outputHost,chooseOutput:choose,chooseChannels:choose,setVolume,setHoldPicture:unavailable};
+ const game=hostOf<GameHost>({
+   setHideNotes:v=>edit("game","hide_notes",v),setHidePoints:v=>edit("game","hide_points",v),setSpeedRound:v=>edit("game","speed_round",v),
+   setLyricsHiding:v=>edit("game","hide_words",HIDING.indexOf(v)),changeSettings,setNewSongsFor:c.setNewSongsFor
+ });
+ return <Show when={!!state()&&!!audio()} fallback={<button onClick={leaveSettings}>{noSound()||page.t("tv.back")}</button>}>
+   <SettingsWindow page={page} host={{close:leaveSettings}} {...other}
+     microphones={{host:micHost,get view(){return microphones()}}}
+     sound={{host:soundHost,get view(){return output()}}}
+     game={{host:game,get view(){const s=get();return {lyricsHiding:HIDING[s.hiding]!,hideNotes:s.notes,hidePoints:s.points,speedRound:s.speed,gridLines:settings().gridLines,players:s.players,newSongsFor:party().newSongsFor}}}}/>
+ </Show>
 }

@@ -36,7 +36,7 @@ const host: CreatorHost = {
 const [startOpen, setStartOpen] = createSignal(false);
 export { setStartOpen };
 
-const [storageOpen, setStorageOpen] = createSignal(false);
+export const [storageOpen, setStorageOpen] = createSignal(false);
 
 /** What is open over the window. */
 export function CreatorWindows() {

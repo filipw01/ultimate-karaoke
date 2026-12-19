@@ -126,6 +126,7 @@ export const commands = {
 	/** The clock all times of the messages are on. The page asks some twenty times and takes the quickest answer. */
 	coreNowMs: (options?: InvokeOptions) => __TAURI_INVOKE<number>("core_now_ms", undefined, options),
 	audioView: (options?: InvokeOptions) => __TAURI_INVOKE<AudioView_Serialize>("audio_view", undefined, options),
+	roomSettings: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("room_settings", { requestJson }, options),
 	setMic: (playerId: number, mic: Mic | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_mic", { playerId, mic }, options),
 	setPlayerDifficulty: (playerId: number, difficulty: Difficulty, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_player_difficulty", { playerId, difficulty }, options),
 	turnPlayerKnob: (playerId: number, knob: PlayerKnob, to: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("turn_player_knob", { playerId, knob, to }, options),
@@ -2057,7 +2058,7 @@ export type Tracks = {
 export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
 
 /**  What a phone asked of the song that runs, done as the pause screen does it. */
-export type TvAction = 
+export type TvAction = "Settings" | 
 /**  From its first note. */
 "Restart" | 
 /**  Its scores are not shown; the TV goes on with what comes next. */
