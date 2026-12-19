@@ -1,0 +1,80 @@
+/** The settings window (docs/ui rules 4 and 5): almost the whole screen over a dimmed ground, its pages listed on the left. Esc or Close closes it. */
+import { For, Match, Switch, createSignal, onSettled } from 'solid-js';
+import { PAGE_NAMES } from '../names.ts';
+import { PAGES } from '../settings-host.ts';
+import type { MicrophonesHost, MicrophonesView, SettingsPage, SettingsWindowHost, SoundHost, SoundView } from '../settings-host.ts';
+import type { Page } from '../texts.ts';
+import { Sofa, usePage } from './context.tsx';
+import { Microphones } from './microphones.tsx';
+import { PageHead, WindowContext } from './page-head.tsx';
+import type { Window } from './page-head.tsx';
+import { Sound } from './sound.tsx';
+
+export interface SettingsWindowProps {
+  readonly page: Page;
+  readonly host: SettingsWindowHost;
+  readonly microphones: { readonly view: MicrophonesView; readonly host: MicrophonesHost };
+  readonly sound: { readonly view: SoundView; readonly host: SoundHost };
+  /** The page it opens on. */
+  readonly start?: SettingsPage;
+}
+
+export function SettingsWindow(props: SettingsWindowProps) {
+  return (
+    <Sofa page={props.page}>
+      <Frame {...props} />
+    </Sofa>
+  );
+}
+
+function Frame(props: SettingsWindowProps) {
+  const { t } = usePage();
+  const [shown, show] = createSignal<SettingsPage>(props.start ?? 'microphones');
+  const settings: Window = { close: () => props.host.close(), open: page => show(page) };
+  let box!: HTMLDivElement;
+  onSettled(() => {
+    box.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus({ preventScroll: true });
+    // What has a use for Escape (an open list, a name being typed) keeps it from here
+    const keys = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      props.host.close();
+    };
+    window.addEventListener('keydown', keys);
+    return () => window.removeEventListener('keydown', keys);
+  });
+
+  return (
+    <WindowContext value={settings}>
+      <div class="uks-ground">
+        <div class="uks-window" role="dialog" aria-modal="true" aria-label={t('settings.title')} ref={el => (box = el)}>
+          <nav aria-label={t('settings.title')}>
+            <h2>{t('settings.title')}</h2>
+            <For each={PAGES}>
+              {page => (
+                <button type="button" aria-current={shown() === page ? 'page' : undefined} onClick={() => show(page)}>{t(PAGE_NAMES[page])}</button>
+              )}
+            </For>
+          </nav>
+          <main class="uks-pane">
+            <Switch fallback={<Later page={shown()} />}>
+              <Match when={shown() === 'microphones'}><Microphones view={props.microphones.view} host={props.microphones.host} /></Match>
+              <Match when={shown() === 'sound'}><Sound view={props.sound.view} host={props.sound.host} /></Match>
+            </Switch>
+          </main>
+        </div>
+      </div>
+    </WindowContext>
+  );
+}
+
+/** A page that is not built yet: its settings are where they are today (README). */
+function Later(props: { page: SettingsPage }) {
+  const { t } = usePage();
+  return (
+    <>
+      <PageHead title={t(PAGE_NAMES[props.page])} />
+      <p class="uks-note">{t('settings.later')}</p>
+    </>
+  );
+}

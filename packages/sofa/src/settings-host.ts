@@ -6,7 +6,7 @@
  * - A command that fails rejects with a text for the user.
  * - A view with a lower `revision` than the last one is thrown away by the app before it gets here.
  */
-import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from '@uk/dj-panels';
+import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from '@uk/dj-panels/src/audio-host.ts';
 
 /** As `uk_core::players::MicColor` and `MicMark`, and @uk/game-view. */
 export const MIC_COLORS = ['blue', 'red', 'yellow', 'green', 'violet', 'orange', 'white', 'pink'] as const;
@@ -35,15 +35,28 @@ export interface MicView extends Omit<PlayerView, 'color' | 'name'> {
   readonly offTonight: boolean;
 }
 
+/** An input device: its name, and whether it has a left and a right channel. */
+export interface MicDevice {
+  readonly deviceId: string;
+  readonly label: string;
+  readonly stereo: boolean;
+}
+
 export type StartWhen = 'AllHeard' | 'StartPressed';
 export type MicGone = 'GoOn' | 'Pause';
 
 export interface MicrophonesView {
   readonly revision: number;
   readonly mics: readonly MicView[];
+  /** All input devices there are now, and the chosen ones that are not. */
+  readonly devices: readonly MicDevice[];
+  /** The output the delays are for: "HDMI 4 (TV)". */
+  readonly outputName: string;
   /** What is wrong with a test; usually empty. */
   readonly status: string;
   readonly calibration: CalibrationView | null;
+  /** Heard in the speakers now (`setHeard`). */
+  readonly heardId: number | null;
   /** A song runs: no test and no calibration now. */
   readonly inSong: boolean;
   /** Of all microphones; null while they differ. */
@@ -65,6 +78,8 @@ export interface MicrophonesHost {
   testMics(playerIds: readonly number[]): Promise<void>;
   /** The page is closed. */
   stopTests(): Promise<void>;
+  /** New: which tested microphone is heard in the speakers, by its MIX; null: none, the others only show their meter. */
+  setHeard(playerId: number | null): Promise<void>;
   refreshDevices(): Promise<void>;
   /** About ten seconds; how it goes is in the view. */
   calibrate(playerId: number): Promise<void>;

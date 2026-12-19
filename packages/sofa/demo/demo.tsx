@@ -1,0 +1,52 @@
+/**
+ * The settings window over a TV picture, with a core that only pretends. Nothing is heard.
+ * `?page=sound` opens on that page, `?lang=pl` in Polish, `?still` keeps the meters at the drawing's moment, `?calls` shows what the window asked.
+ */
+import { render } from '@solidjs/web';
+import { Show, createSignal } from 'solid-js';
+import '../../../apps/desktop/src/styles/tokens.css';
+import '../../../apps/desktop/src/styles/controls.css';
+import '../../dj-panels/src/style.css';
+import '../src/style.css';
+import './demo.css';
+import { fill } from '../../dj-panels/demo/texts.ts';
+import { PAGES, SettingsWindow } from '../src/index.ts';
+import type { Page, SettingsPage, TextKey } from '../src/index.ts';
+import { FakeSettings } from './fake-settings.ts';
+
+const languages = import.meta.glob<Record<TextKey, string>>('../languages/*.json', { import: 'default', eager: true });
+const query = new URLSearchParams(location.search);
+const language = query.get('lang') === 'pl' ? 'pl' : 'en';
+document.documentElement.lang = language;
+const start = PAGES.find(page => page === query.get('page')) ?? 'microphones';
+const still = query.has('still');
+
+const [said, setSaid] = createSignal('');
+const page: Page = {
+  t: (key, ...args) => fill(languages[`../languages/${language}.json`]![key], args, language),
+  tip: text => text,
+  failed: error => setSaid(`Refused: ${error instanceof Error ? error.message : String(error)}`),
+};
+
+const core = new FakeSettings();
+const [mics, setMics] = createSignal(core.micsView);
+core.onMics(view => setMics(() => view));
+const [sound, setSound] = createSignal(core.soundView);
+core.onSound(view => setSound(() => view));
+const [open, setOpen] = createSignal(true);
+const host = { close: () => setOpen(false) };
+setInterval(() => {
+  core.hear(performance.now(), still);
+  const calls = core.calls.splice(0);
+  if (calls.length) setSaid(calls.join(' · '));
+}, 50);
+
+render(() => (
+  <>
+    <div class="demo-tv"><p>Houdini</p></div>
+    <Show when={open()} fallback={<button type="button" class="demo-open" onClick={() => setOpen(true)}>⚙</button>}>
+      <SettingsWindow page={page} host={host} start={start as SettingsPage} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
+    </Show>
+    <Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show>
+  </>
+), document.getElementById('app')!);
