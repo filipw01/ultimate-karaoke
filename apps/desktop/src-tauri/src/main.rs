@@ -22,8 +22,8 @@ mod on_news;
 mod party;
 mod placement;
 mod player;
-mod songbook;
 mod room;
+mod songbook;
 mod sound;
 mod stage;
 mod system;
@@ -360,7 +360,7 @@ fn open(
     on_news::start(app);
     sound::start(app, !quiet || std::env::args().any(|word| word == "--check-sound"));
 
-    let size = if quiet && std::env::args().any(|arg| arg=="--check-compact") { (1280.,720.) } else { placement::SIZE };
+    let size = if quiet && std::env::args().any(|arg| arg == "--check-compact") { (1280., 720.) } else { placement::SIZE };
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Ultimate Karaoke")
         .inner_size(size.0, size.1)

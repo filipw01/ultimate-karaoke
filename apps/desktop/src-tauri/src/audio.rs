@@ -70,7 +70,7 @@ pub async fn set_mix_muted(app: AppHandle, player_id: i32, muted: bool) -> Answe
 /// Exactly these are open then.
 #[tauri::command]
 pub async fn test_mics(app: AppHandle, players: Vec<i32>) -> Answer<()> {
-    desk(app, move |desk| desk.testing(&players,true)).await
+    desk(app, move |desk| desk.testing(&players, true)).await
 }
 
 #[tauri::command]
