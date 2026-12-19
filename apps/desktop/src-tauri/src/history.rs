@@ -92,7 +92,7 @@ impl Desktop {
 pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
     let Sung { song, performance } = sung;
     desktop.books.ratings.song_sung(&song, performance.finished);
-    if let Some(notice) = desktop.books.history.record(performance, &sound.show.stage) {
+    if let Some(notice) = desktop.books.history.record_tonight(performance, &sound.show.stage) {
         send_notice(app, notice);
     }
     send(app, desktop.numbers());

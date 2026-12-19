@@ -58,6 +58,22 @@ fn song(title: &str) -> Song {
 }
 
 #[test]
+fn the_first_voice_opens_tonight_without_a_manual_session() {
+    let folder = tempfile::tempdir().unwrap();
+    let (history, stage) = (open(&folder), silent_stage());
+    history.record_tonight(sung("Silent", 0, vec![]), &stage);
+    assert!(history.open_session().is_none());
+    history.record_tonight(sung("First", 1, vec![singer(1, Some("Ala"), 5000)]), &stage);
+    assert_eq!(history.open_session().unwrap().songs, 1);
+    assert_eq!(history.standings(&[])[0].name, "Ala");
+    history.end_session().unwrap();
+    history.start_session("Friday").unwrap();
+    history.record_tonight(sung("Second", 2, vec![singer(1, Some("Jan"), 100)]), &stage);
+    assert_eq!(history.open_session().unwrap().name.as_deref(), Some("Friday"));
+    assert_eq!(history.standings(&[])[0].name, "Jan");
+}
+
+#[test]
 fn songs_go_into_the_session_that_is_open() {
     let folder = tempfile::tempdir().unwrap();
     let (history, stage) = (open(&folder), silent_stage());

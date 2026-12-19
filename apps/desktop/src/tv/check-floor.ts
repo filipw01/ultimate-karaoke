@@ -20,7 +20,6 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
     () => all(".tv-mic .mark-striped").length === 1 && all(".tv-mic")[0]!.textContent.includes("Sky"),
   );
   await picture("mics");
-  await commands.startSession("Friday");
   await commands.setSongbookPort(18975);
   await commands.switchSongbook("Pin", false);
   await commands.switchSongbook("Running", true);

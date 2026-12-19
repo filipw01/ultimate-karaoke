@@ -67,6 +67,15 @@ impl History {
         Ok(Self { store: Box::new(store), state: Mutex::new(state) })
     }
 
+    /// The first performance with a voice opens Tonight. Keep an existing named session.
+    pub fn record_tonight(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
+        let start = if sung.heard().next().is_some() { self.start_session("") } else { Ok(()) };
+        let failed = self.record(sung, stage);
+        failed.or_else(|| {
+            start.err().map(|message| Notice::warning(text::get("session.start_failed", "Could not start the session"), message))
+        })
+    }
+
     /// The song whose score screen just opened ([`Event::Sung`](crate::Event::Sung)). Its singers get their graphs on the
     /// `stage`. A notice if it could not be saved: then it is kept until the app closes.
     pub fn record(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
