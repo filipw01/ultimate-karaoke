@@ -190,6 +190,16 @@ pub struct Song {
 }
 
 impl Song {
+    /// The full part description from the chart. The view localizes unnamed parts.
+    pub fn voice_name(&self, voice: usize) -> Option<&str> {
+        match voice {
+            0 => self.voice1.as_deref(),
+            1 => self.voice2.as_deref(),
+            _ => None,
+        }
+        .filter(|name| !name.trim().is_empty())
+    }
+
     /// The reserved `tags` entry of an automatically generated chart (any case).
     pub const DRAFT_TAG: &str = "Draft";
 

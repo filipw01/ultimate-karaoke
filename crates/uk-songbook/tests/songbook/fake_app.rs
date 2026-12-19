@@ -328,10 +328,11 @@ impl SongbookBackend for FakeApp {
         if set.is_some() {
             return set;
         }
-        let score = || PhoneSingerScore { player_id: 1, name: Some("Anna".to_owned()), share: Some(0.75), score: 7500 };
+        let score = || PhoneSingerScore { voice: 0, player_id: 1, name: Some("Anna".to_owned()), share: Some(0.75), score: 7500 };
         Some(PhoneSessionSummary {
             session: session(),
             songs: vec![PhoneSessionSong {
+                song_id: "abba".into(),
                 title: "Waterloo".to_owned(),
                 artist: "ABBA".to_owned(),
                 started_at: "2026-12-17T20:05:00Z".to_owned(),

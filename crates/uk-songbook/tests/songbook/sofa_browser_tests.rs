@@ -20,12 +20,19 @@ const HEARD_ELSEWHERE: [&str; 2] = ["Ewa", "Iga"];
 /// ends with, so that each run finds what it sang.
 fn evening() -> PhoneSessionSummary {
     let score = |player_id, name: Option<&str>, score| PhoneSingerScore {
+        voice: player_id - 1,
         player_id,
         name: name.map(str::to_owned),
         share: Some(f64::from(score) / 9000.0),
         score,
     };
     let sung = |title: &str, artist: &str, singers| PhoneSessionSong {
+        song_id: match title {
+            "Waterloo" => "abba",
+            "Africa" => "toto",
+            _ => "duet",
+        }
+        .into(),
         title: title.to_owned(),
         artist: artist.to_owned(),
         started_at: "2026-12-19T20:00:00Z".to_owned(),

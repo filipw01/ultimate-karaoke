@@ -8,12 +8,14 @@ use crate::party::Party;
 
 fn sung(title: &str, singers: &[(i32, Option<&str>, i32)]) -> PhoneSessionSong {
     let singers = singers.iter().map(|&(player_id, name, score)| PhoneSingerScore {
+        voice: 0,
         player_id,
         name: name.map(str::to_owned),
         share: Some(f64::from(score) / 10_000.0),
         score,
     });
     PhoneSessionSong {
+        song_id: title.to_owned(),
         title: title.to_owned(),
         artist: "Artist".to_owned(),
         started_at: "2026-12-19T20:00:00Z".to_owned(),

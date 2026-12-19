@@ -307,6 +307,7 @@ pub struct PhoneSession {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhoneSingerScore {
+    pub voice: i32,
     pub player_id: i32,
     /// `None`: "Player 1".
     pub name: Option<String>,
@@ -318,6 +319,7 @@ pub struct PhoneSingerScore {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhoneSessionSong {
+    pub song_id: String,
     pub title: String,
     pub artist: String,
     pub started_at: String,
@@ -368,6 +370,7 @@ pub struct PhoneTime {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhoneControls {
+    pub voice_names: [Option<String>; 2],
     #[serde(serialize_with = "in_lower_case")]
     pub playback: PlaybackState,
     pub title: Option<String>,

@@ -9,6 +9,7 @@ use uk_core::players::{EveningSingers, MicCheck, MicMark, MicNow, NameRefused, P
 /// What the app knows about its microphones now.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MicsNow {
+    pub voice_names: [Option<String>; 2],
     /// The four slots as set up: name, colour, mark.
     pub players: Vec<PlayerConfig>,
     /// Who holds which, which are connected and switched on.
