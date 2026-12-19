@@ -47,6 +47,7 @@ packages() {
   heavy 4G npm run build --workspaces || result=$?
   did_not_run $result && return $result
   heavy 4G npm test --workspaces || result=$?
+  heavy 4G npm run test:browser --workspaces --if-present || result=$?
   return $result
 }
 # The engine's own Python (see AGENTS.md); it must not write its byte code into the real folder.
