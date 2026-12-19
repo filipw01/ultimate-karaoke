@@ -20,6 +20,8 @@ export async function floorSteps(report: Record<string, unknown>) {
   report.plan = plan;
   const pairs = [["Anna", "Blue"], ["Bob", "Red"], ["Ola", "Green"], ["Jan", "Gold"]] as const;
   for (const [name, mic] of pairs) expect(`${name} takes ${mic}`, plan.some(row => row.includes(name) && row.includes(mic)));
+  expect("Bob chose Hard", plan.some(row => row.includes("Bob") && row.includes("Hard")));
+  expect("the others use the house default", plan.filter(row => row.includes("Medium")).length === 3);
   await picture("plan");
   await commands.checkReport("speak", "{}");
   await until("Anna is heard in Blue", () => all('.tv-singer[data-heard="true"]').some(row => row.textContent.includes("Anna")));

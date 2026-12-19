@@ -94,6 +94,10 @@ pub trait PartyHost: Send + Sync + 'static {
         async { None }
     }
 
+    fn difficulty(&self) -> uk_core::game::Difficulty {
+        Default::default()
+    }
+
     /// Tonight's singers (D22), in the order they came. The app keeps one list for its run; the TV shows it too.
     fn evening(&self) -> EveningSingers {
         EveningSingers::default()

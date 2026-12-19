@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use uk_audio::mics::MicPace;
-use uk_core::game::{LyricsHiding, Singer};
+use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
@@ -24,6 +24,21 @@ use uk_core::timing::SongTimeline;
 use crate::hearing::{Hearing, ToneLateness};
 use crate::ports::{Microphones, SongPlayer};
 use crate::{Answer, Listener, Notice, lock};
+
+/// The household's fallback for unnamed voices and singers without their own choice.
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct GameDefaults {
+    pub difficulty: Difficulty,
+}
+
+impl uk_store::documents::Document for GameDefaults {
+    const NAME: &'static str = "game-defaults";
+
+    fn first_start() -> Self {
+        Self::default()
+    }
+}
 
 /// How often the singing is judged and the game view hears of it.
 pub const PASS: Duration = Duration::from_millis(16);
@@ -99,7 +114,7 @@ struct State {
     send: SendMessage,
     events: Listener<StageEvent>,
     player: Option<Arc<dyn SongPlayer>>,
-    singers: Vec<Singer>,
+    singers: Vec<(Singer, Option<Difficulty>)>,
     readings: Vec<MicReading>,
     heard: Option<Heard>,
     busy: bool,
@@ -218,6 +233,15 @@ impl Stage {
     /// Who sings the song on stage, and which voice (`uk-core`'s `duet_voices::singers`). Those without a microphone are
     /// left out. A song that runs goes on with those who started it.
     pub fn set_singers(&self, singers: Vec<Singer>) {
+        self.assign(singers.into_iter().map(|singer| (singer, None)).collect());
+    }
+
+    /// The evening's lineup carries each singer's own level, independent of the microphone.
+    pub fn set_lineup(&self, singers: Vec<(Singer, Difficulty)>) {
+        self.assign(singers.into_iter().map(|(singer, level)| (singer, Some(level))).collect());
+    }
+
+    fn assign(&self, singers: Vec<(Singer, Option<Difficulty>)>) {
         self.inner.change(|inner, state| {
             state.singers = singers;
             state.refresh_players(&*inner.mics);
@@ -652,13 +676,13 @@ impl State {
 
     fn round_singers(&self, mics: &dyn Microphones) -> Vec<RoundSinger> {
         let players = mics.players();
-        let with_mic = |singer: &Singer| {
+        let with_mic = |(singer, level): &(Singer, Option<Difficulty>)| {
             let player = players.iter().find(|p| p.id == singer.player_id && p.mic.is_some())?;
             Some(RoundSinger {
                 player: ScreenPlayer::new(player),
                 voice: singer.voice,
                 mic_delay_ms: mics.mic_delay_ms(player.id),
-                difficulty: player.difficulty(),
+                difficulty: level.unwrap_or_else(|| player.difficulty()),
             })
         };
         self.singers.iter().filter_map(with_mic).collect()

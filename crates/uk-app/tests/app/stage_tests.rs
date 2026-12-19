@@ -32,6 +32,7 @@ struct Band {
     meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// Player 1 sings the chart, this much late, instead of one tone.
     late_sec: Mutex<Option<f64>>,
+    shared_pitch: Mutex<Option<f64>>,
     /// Of the open microphones.
     pace: Mutex<MicPace>,
 }
@@ -97,6 +98,10 @@ impl Microphones for Band {
         self.say(format!("mics {player_ids:?}"));
     }
     fn read(&self, readings: &mut Vec<MicReading>) {
+        if let Some(midi_note) = *self.shared_pitch.lock().unwrap() {
+            *readings = (1..=2).map(|player_id| MicReading { player_id, midi_note, level: 0.5 }).collect();
+            return;
+        }
         let midi_note = self.late_sec.lock().unwrap().map_or(60.0, |late_sec| {
             let beat = ((self.inner.position_sec() - late_sec) * 10.0).floor() as i32;
             let tracks = parse_notes(CHART);
@@ -140,6 +145,7 @@ fn setup() -> Setup {
         broken: Mutex::default(),
         meanwhile: Mutex::default(),
         late_sec: Mutex::default(),
+        shared_pitch: Mutex::default(),
         pace: Mutex::default(),
     });
     let sent: Arc<Mutex<Vec<GameMessage>>> = Arc::default();
@@ -412,6 +418,25 @@ fn each_singer_is_judged_by_their_own_difficulty() {
     let sent = setup.sent();
     let score = sent.iter().find_map(|m| if let GameMessage::Score(s) = m { Some(s) } else { None }).unwrap();
     assert_eq!(vec![Difficulty::Easy, Difficulty::Hard], score.rows.iter().map(|r| r.difficulty).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_same_pitch_scores_differently_for_two_singers_in_one_song() {
+    let setup = setup();
+    *setup.band.shared_pitch.lock().unwrap() = Some(61.0);
+    setup.band.players.lock().unwrap()[0].difficulty = Some(Difficulty::Hard);
+    let singer = |player_id| Singer { player_id, voice: 0 };
+    setup.stage.set_lineup(vec![(singer(1), Difficulty::Easy), (singer(2), Difficulty::Hard)]);
+    setup.stage.players_changed();
+    setup.sing();
+    setup.stage.set_lineup(vec![(singer(1), Difficulty::Hard), (singer(2), Difficulty::Easy)]);
+    setup.pass(14.0);
+    let sent = setup.sent();
+    let score = sent.iter().find_map(|m| if let GameMessage::Score(s) = m { Some(s) } else { None }).unwrap();
+    let row = |id| score.rows.iter().find(|r| r.player.player_id == id).unwrap();
+    assert_eq!((row(1).difficulty, row(2).difficulty), (Difficulty::Easy, Difficulty::Hard));
+    assert!(row(1).score > 0);
+    assert_eq!(row(2).score, 0);
 }
 
 /// The page was loaded again.

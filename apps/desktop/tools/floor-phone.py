@@ -33,7 +33,10 @@ for index, name in enumerate(names):
         api("singers", action="join", client=f"telephone{index}", name=name)
     else:
         api("singers", action="add", name=name)
-version = api("state")["libraryVersion"]
+state = api("state")
+assert state["difficulty"] == "Medium", state["difficulty"]
+api("singers", action="difficulty", name="Bob", difficulty="Hard")
+version = state["libraryVersion"]
 song, = api(f"library?v={version}")["songs"]
 api("queue", action="add", songId=song[0], singers=[{"name": name} for name in names], client="telephone0")
 wait("speak")

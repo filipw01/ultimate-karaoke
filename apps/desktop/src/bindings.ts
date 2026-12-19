@@ -1277,6 +1277,7 @@ export type PlaybackMessage_Serialize = {
 export type PlaybackState = "Idle" | "Loaded" | "Preview" | "Countdown" | "Playing" | "Paused" | "Score";
 
 export type Player = {
+	difficulty: Difficulty,
 	id: number,
 	color: string,
 	active: boolean,

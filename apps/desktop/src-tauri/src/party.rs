@@ -14,6 +14,7 @@ use tauri_specta::Event;
 use uk_app::floor::{Floor, FloorView, FloorWho};
 use uk_app::songbook::{PartyView, QueueRow};
 use uk_audio::mics::VoiceEvent;
+use uk_core::game::Difficulty;
 use uk_core::game::duet_voices::{DuetChoice, singers};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
@@ -97,6 +98,7 @@ impl Who {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
+    pub difficulty: mirrors::Difficulty,
     pub id: i32,
     pub color: String,
     pub active: bool,
@@ -236,6 +238,7 @@ struct Stage {
 
 #[derive(Default)]
 pub struct Party {
+    pub defaults: uk_app::stage::GameDefaults,
     players: Vec<PlayerConfig>,
     new_songs_for: Vec<i32>,
     queue: Vec<Entry>,
@@ -690,6 +693,20 @@ impl Party {
         Ok(())
     }
 
+    /// One lookup for both the between-songs label and the stage's scorer.
+    fn lane_difficulty(&self, mic: i32) -> Difficulty {
+        let default = self.defaults.difficulty;
+        let take = self.floor.plan().and_then(|plan| plan.takes.iter().find(|take| take.mic == Some(mic)));
+        take.map_or(default, |take| self.evening.difficulty_of(&take.singer.who, default))
+    }
+
+    pub fn lineup(&self) -> Vec<(uk_core::game::Singer, Difficulty)> {
+        self.placed()
+            .into_iter()
+            .map(|Singer { player_id, voice }| (uk_core::game::Singer { player_id, voice }, self.lane_difficulty(player_id)))
+            .collect()
+    }
+
     /// Who really sings the song on stage: the plan's singers with a microphone, each on the microphone's lane. Alone in a
     /// duet: both voices.
     pub fn placed(&self) -> Vec<Singer> {
@@ -786,7 +803,16 @@ impl Party {
         };
         PartyChanged {
             revision: self.revision,
-            players: self.players.iter().map(|p| Player { id: p.id, color: p.color.clone(), active: p.active }).collect(),
+            players: self
+                .players
+                .iter()
+                .map(|p| Player {
+                    difficulty: self.lane_difficulty(p.id).into(),
+                    id: p.id,
+                    color: p.color.clone(),
+                    active: p.active,
+                })
+                .collect(),
             new_songs_for: self.new_songs_for.clone(),
             queue: queue.collect(),
             requests: self.desk.waiting().into_iter().map(request).collect(),
@@ -1188,6 +1214,28 @@ mod tests {
             [(FloorWho::Name("Ola".into()), Some(2), Some(0), false), (FloorWho::Voice(1), Some(1), Some(1), true)]
         );
         assert_eq!(party.lane_names(), [(2, Some("Ola".into())), (1, None)]);
+    }
+
+    #[test]
+    fn levels_follow_the_singers_and_fall_back_to_the_household_setting() {
+        let mut party = party();
+        give_microphones(&mut party);
+        party.defaults.difficulty = Difficulty::Medium;
+        join(&mut party, "Ola");
+        join(&mut party, "Ben");
+        let hard = SingerChange::Difficulty { name: "Ben".into(), difficulty: Some(Difficulty::Hard) };
+        party.change_singers(hard).unwrap();
+        party.mic_command(MicCommand::Take { mic: 1, who: Holder::Name("Ben".into()) }).unwrap();
+        add(&mut party, "1", vec![named("Ola"), named("Ben")], false).unwrap();
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(id)));
+        let levels: Vec<_> = party.lineup().into_iter().map(|(s, level)| (s.player_id, level)).collect();
+        assert_eq!(levels, [(2, Difficulty::Medium), (1, Difficulty::Hard)]);
+        assert_eq!(look(&mut party).players[0].difficulty, mirrors::Difficulty::Hard);
+        party.change_singers(SingerChange::Difficulty { name: "Ben".into(), difficulty: None }).unwrap();
+        assert_eq!(party.lane_difficulty(1), Difficulty::Medium);
+        assert!(load(&mut party, LoadFrom::Library("2".into())));
+        assert!(party.lineup().iter().all(|(_, d)| *d == Difficulty::Medium));
     }
 
     #[test]

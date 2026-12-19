@@ -10,7 +10,6 @@ use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, State};
 use uk_app::playback::{LoadError, Problem};
-use uk_core::game::Singer;
 use uk_core::localization::text;
 use uk_core::songbook::NewRequest;
 use uk_core::songs::Song;
@@ -58,9 +57,14 @@ impl Desktop {
     /// Who sings, for the stage and the player card, and under which names.
     fn tell_the_stage(&self, app: &AppHandle) {
         let Ok(sound) = sound(app) else { return };
-        let (placed, names) = {
+        let (singers, names) = {
             let party = lock(&self.party);
-            (party.placed(), if party.is_singing() { Vec::new() } else { party.lane_names() })
+            // The countdown fixes names, voices and difficulty for the whole round.
+            if party.is_singing() {
+                drop(party);
+                return tell_card(app, self);
+            }
+            (party.lineup(), party.lane_names())
         };
         // Before the song starts: whose points they are. A name typed in the settings stays for an unnamed voice.
         let mut named = lock(&self.named_lanes);
@@ -78,12 +82,10 @@ impl Desktop {
             }
         }
         drop(named);
-        let singers = placed.into_iter().map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
-        let singers: Vec<Singer> = singers.collect();
         let mut told = lock(&self.told_singers);
         if *told != singers {
             told.clone_from(&singers);
-            sound.show.stage.set_singers(singers);
+            sound.show.stage.set_lineup(singers);
         }
         drop(told);
         tell_card(app, self);
@@ -289,5 +291,7 @@ pub async fn check_request(app: AppHandle, check: State<'_, Check>, song_id: Str
 pub fn open_party(store: &uk_store::JsonSettingsStore, songs: &[Song]) -> Party {
     let by_id: HashMap<&str, &Song> = songs.iter().map(|song| (song.id.as_str(), song)).collect();
     let players = PlayersDocument::load(store).players;
-    Party::restore(Document::load(store), players, |id| by_id.get(id).copied().cloned())
+    let mut party = Party::restore(Document::load(store), players, |id| by_id.get(id).copied().cloned());
+    party.defaults = Document::load(store);
+    party
 }

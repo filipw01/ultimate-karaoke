@@ -90,6 +90,10 @@ impl PartyHost for GuestHost {
         answer.expect("the party was asked")
     }
 
+    fn difficulty(&self) -> uk_core::game::Difficulty {
+        lock(&self.desktop().party).defaults.difficulty
+    }
+
     fn evening(&self) -> EveningSingers {
         lock(&self.desktop().party).evening().clone()
     }

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
-use uk_core::game::Singer;
+use uk_core::game::{Difficulty, Singer};
 use uk_core::localization::text;
 use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
 use uk_store::documents::{AppDocument, Document, MarksDocument};
@@ -38,7 +38,7 @@ pub struct Desktop {
     pub books: Books,
     pub party: Mutex<Party>,
     /// Whom the stage was told last.
-    pub told_singers: Mutex<Vec<Singer>>,
+    pub told_singers: Mutex<Vec<(Singer, Difficulty)>>,
     /// The microphones a plan gave a singer's name: an unnamed voice there later sings as the microphone again.
     pub named_lanes: Mutex<std::collections::HashSet<i32>>,
     /// What the engine was told last.

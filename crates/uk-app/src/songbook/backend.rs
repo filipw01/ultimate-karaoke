@@ -152,6 +152,10 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.history().summary_on_phone(id)
     }
 
+    fn difficulty(&self) -> uk_core::game::Difficulty {
+        self.host.difficulty()
+    }
+
     async fn evening(&self) -> EveningSingers {
         self.host.evening()
     }

@@ -61,7 +61,7 @@ export function singerName(playerId: number) {
 }
 
 export function singerDifficulty(playerId: number) {
-  const player = audio()?.input.players.find(({ id }) => id === playerId);
+  const player = party().players.find(({ id }) => id === playerId);
   return player ? t(`difficulty.${player.difficulty}` as TextKey) : "";
 }
 

@@ -42,6 +42,7 @@ echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsCl
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
 if [ "${CHECK_PART:-}" = floor ]; then
   source "$HERE/four-mics.sh"
+  echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
   (python3 "$HERE/floor-phone.py" "$W/check" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
   phone=$!
 fi
