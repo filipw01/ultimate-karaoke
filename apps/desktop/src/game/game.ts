@@ -48,7 +48,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
 
   const around = (): Surroundings => ({
     width: canvas.clientWidth, height: canvas.clientHeight, scale: devicePixelRatio,
-    t, appName: "Ultimate Karaoke", pictures, showPlayhead: false,
+    t, appName: "Ultimate Karaoke", pictures, showPlayhead: false, showPaused: false,
   });
 
   function draw(frameMs: number) {
