@@ -1233,6 +1233,7 @@ export type PlayerView = PlayerView_Serialize | PlayerView_Deserialize;
 
 export type PlayerView_Deserialize = {
 	id: number,
+	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
 	/**  Colour key: blue, red, green, yellow. */
 	color: string,
@@ -1261,6 +1262,7 @@ export type PlayerView_Deserialize = {
 
 export type PlayerView_Serialize = {
 	id: number,
+	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
 	/**  Colour key: blue, red, green, yellow. */
 	color: string,
