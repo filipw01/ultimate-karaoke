@@ -95,6 +95,7 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # video, over 6000 with it)
 case ${CHECK_PART:-song} in
   song) steps="1-preview 2-between 5-playing 6-card 6-dragged 7-nothing-over-it";;
+  floor) steps="lanes";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac

@@ -26,10 +26,15 @@ export async function floorSteps(report: Record<string, unknown>) {
   await picture("heard");
   press("Enter");
   await until("four lanes playing", () => party().stage.state === "Playing" && shownGame?.screen.song?.lanes.length === 4, 20_000);
-  await sleep(3000);
+  await sleep(9000); // Let the virtual ALSA device warning clear before the picture.
+  const scores = shownGame?.screen.song?.lanes.map(lane => lane.score) ?? [];
+  report.scores = scores;
+  expect("only Blue scored from the generated voice", (scores[0] ?? 0) > 0 && scores.slice(1).every(score => score === 0));
   const lanes = shownGame?.screen.song?.lanes.map(({ info }) => [info.name, info.micName]) ?? [];
   report.lanes = lanes;
   for (const [name, mic] of pairs) expect(`${name} sings with ${mic}`, lanes.some(([n, m]) => n === name && m === mic));
   expect("no controls over the song", overTheSong().length === 0);
   await picture("lanes");
+  await commands.checkReport("step-lanes", "{}");
+  await sleep(900);
 }
