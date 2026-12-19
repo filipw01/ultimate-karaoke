@@ -1,7 +1,7 @@
 /** The Creator's windows as the app will mount them, with an engine that only pretends. `?window=storage&lang=pl&theme=light` opens one at once. */
 import { render } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
-import { For, Show, createSignal } from 'solid-js';
+import { Show, createSignal } from 'solid-js';
 import '../../../apps/desktop/src/styles/tokens.css';
 import '../../../apps/desktop/src/styles/controls.css';
 import '../../../apps/desktop/src/styles/layout.css';
@@ -9,10 +9,13 @@ import '../../editor/src/style.css';
 import '../src/style.css';
 import './demo.css';
 import { FakeVideoPreview } from '../../editor/demo/fakes.ts';
-import { LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, YouTubeSearch } from '../src/index.ts';
-import type { Page } from '../src/index.ts';
+import { Workshop, LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, YouTubeSearch } from '../src/index.ts';
+import type { Page, WorkshopGroup, WorkshopJob } from '../src/index.ts';
 import { fillDisk, lyricsOf } from './disk.ts';
 import { FakeEngine, VIDEOS, hostOf } from './fakes.ts';
+
+import en from '../../../languages/en.json';
+import pl from '../../../languages/pl.json';
 
 const own = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
 const ofEditor = import.meta.glob<Record<string, string>>('../../editor/languages/{en,pl}.json', { import: 'default', eager: true });
@@ -63,18 +66,65 @@ const WINDOWS: Record<string, () => JSX.Element> = {
   storage: () => <Storage page={page} host={host} open="library" deleted={tell('deleted')} close={close} />,
 };
 
+document.documentElement.lang = language;
+const app = language === 'pl' ? pl : en;
+const t = (key: keyof typeof en, n = 0) => app[key].replace('{0}', String(n));
+const [paused, pause] = createSignal(false);
+const [running, start] = createSignal(true);
+const [removed, remove] = createSignal<string[]>([]);
+const action = (label: string, run: () => void, primary = false) => ({ label, run, primary });
+const open = (name: string) => () => setShown(name);
+function job(id: string, name: string, detail: string, more: Partial<WorkshopJob>): WorkshopJob {
+  return { id, name, detail, select: tell('select ' + id), actions: [], ...more };
+}
+function groups(): WorkshopGroup[] {
+  const take = (id: string) => action(t('creator.remove'), () => remove(all => [...all, id]));
+  const jobs: WorkshopGroup[] = [
+    { kind: 'running', title: t('creator.now'), actions: [
+      action(t(paused() ? 'creator.continue' : 'creator.pause'), () => pause(!paused())),
+    ], jobs: [
+      job('1', 'Bohemian Rhapsody · Queen', t('step.notes') + ' · 7 / 8', {
+        tag: !running() ? t('creator.waits_for_engine') : paused() ? t('creator.paused') : '60 %',
+        progress: { step: 6, count: 8, percent: 60 },
+      }),
+    ] },
+    { kind: 'queued', title: t('creator.waiting_n', 1), actions: [], jobs: [
+      job('2', 'Jolka, Jolka pamiętasz · Budka Suflera', t('creator.waits_download'), {
+        actions: [take('2')], progress: { step: 0, count: 8, percent: null },
+      }),
+    ] },
+    { kind: 'attention', title: t('creator.needs_attention_n', 1), actions: [], jobs: [
+      job('3', 'Roxanne · The Police', t('step.lyrics'), { actions: [action(t('fix.title'), open('lyrics')), take('3')] }),
+    ] },
+    { kind: 'done', title: t('creator.ready_n', 1), actions: [
+      { ...action(t('creator.clear'), () => remove(all => [...all, '4'])), tip: t('creator.clear_tip') },
+    ], jobs: [
+      job('4', 'Houdini · Dua Lipa', t('creator.done'), { actions: [action(t('creator.edit'), tell('edit'), true), take('4')] }),
+    ] },
+  ];
+  return jobs.filter(group => !removed().includes(group.jobs[0]!.id));
+}
+
 render(() => (
-  <>
-    <div class="demo-picture" />
-    <div class="demo">
-      <div class="choices">
-        <For each={Object.keys(WINDOWS)}>{name => <button type="button" class="button" onClick={() => setShown(name)}>{name}</button>}</For>
+  <Workshop title={t('tv.row_workshop')} groups={groups()} add={[
+    action(page.t('create.start'), open('start'), true), action(page.t('create.lyrics'), open('lyrics')),
+  ]} settings={<>
+    <h2>{t('add.title')}</h2>
+    <YouTubeSearch page={page} host={host} words="Band Song" choose={found => tell('choose')(found.url)} />
+    <details open><summary>{page.t('create.format')}</summary><SongFormat page={page} host={host} /></details>
+    <details><summary>{page.t('create.usdb')}</summary>
+      <UsdbAccount page={page} host={host} ofApp={{ username: 'singer', use: () => engine.setUsdbAccount('singer', 'secret') }} />
+    </details>
+    <details open><summary>{t('engine.title')} · {t(running() ? 'engine.state_Busy' : 'engine.state_Stopped')}</summary>
+      <div class="ukc-actions">
+        <button type="button" class="button" onClick={() => start(!running())}>{t(running() ? 'songbook.stop' : 'songbook.start')}</button>
+        <button type="button" class="button" onClick={tell('setup')}>{t('setup.open')}</button>
+        <button type="button" class="button" onClick={tell('log')}>{t('engine.log')}</button>
+        <button type="button" class="button" onClick={open('storage')}>{page.t('create.storage')}</button>
       </div>
-      <p class="told small">{said()}</p>
-      <div class="right"><YouTubeSearch page={page} host={host} words="Band Song" choose={found => tell('choose')(found.url)} /></div>
-      <div class="right"><SongFormat page={page} host={host} /></div>
-      <div class="right"><UsdbAccount page={page} host={host} ofApp={{ username: 'singer', use: () => engine.setUsdbAccount('singer', 'secret') }} /></div>
-      <Show when={shown()} keyed>{name => WINDOWS[name]?.()}</Show>
-    </div>
-  </>
+    </details>
+    <Show when={query.has('calls')}><p class="small">{said()}</p></Show>
+  </>}>
+    <Show when={shown()} keyed>{name => WINDOWS[name]?.()}</Show>
+  </Workshop>
 ), document.getElementById('app')!);

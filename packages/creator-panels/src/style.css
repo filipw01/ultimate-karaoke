@@ -311,3 +311,121 @@ dialog.ukc-preview {
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+/* Workshop and its windows. Use the same light/dark switch as the editor. */
+.ukc-workshop, .ukc-dialog, .ukc-search {
+  --surface-container-low: light-dark(#fff, #19162e);
+  --surface-container: light-dark(#ebe9fa, #26213d);
+  --outline-variant: light-dark(#20194924, #ffffff20);
+  --primary: light-dark(#334fc1, #93caff);
+  --go: light-dark(#08704e, #3ddc97);
+  --radius-sm: .55em;
+  --radius-md: .9em;
+}
+.ukc-workshop {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.1em 1.4em;
+  padding: 2em 3em;
+  font: 400 clamp(13px,1.06vw,21px)/1.35 system-ui,sans-serif;
+  color: light-dark(#19162e, white);
+  background: radial-gradient(60% 80% at 100% 0,light-dark(#ddd4ff,#2a1d55),transparent 70%),
+    radial-gradient(50% 70% at 0 100%,light-dark(#c6eaff,#10314a),transparent 70%),light-dark(#f4f3fc,#0d0b1a);
+}
+.ukc-workshop h1 { grid-column: 1 / -1; margin: 0; font-size: 1.45em; font-weight: 800; }
+.ukc-workshop h2 { margin: 0; font-size: 1.17em; font-weight: 800; }
+.ukc-workshop > aside, .ukc-queue {
+  padding: 1.15em 1.3em;
+  border-radius: 1.2em;
+  background: light-dark(#ffffffc9,#ffffff0f);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ukc-workshop header, .ukc-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45em;
+}
+.ukc-workshop header { justify-content: space-between; padding-bottom: .4em; }
+.ukc-queue > * + *, .ukc-workshop > aside > * + * { margin-top: 1.05em; }
+.ukc-workshop > aside > details { border-top: 1px solid var(--outline-variant); padding-top: .75em; }
+.ukc-workshop summary { cursor: pointer; font-weight: 700; }
+.ukc-workshop summary + * { margin-top: .8em; }
+.ukc-job {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding-block: .7em;
+  border-top: 1px solid var(--outline-variant);
+}
+.ukc-job .ukc-actions { max-width: 46%; justify-content: end; }
+.ukc-actions:empty { display: none; }
+.ukc-select-job {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 2.65em minmax(0,1fr);
+  align-items: center;
+  gap: .08em .8em;
+  text-align: start;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.ukc-select-job::before {
+  content: '';
+  grid-row: 1 / span 3;
+  height: 2.65em;
+  border-radius: .65em;
+  background: linear-gradient(135deg,#ffd23f,#ff3c7d);
+}
+[data-jobs=queued] .ukc-select-job::before { background: linear-gradient(135deg,#3ddc97,#0b5a7e); }
+[data-jobs=done] .ukc-select-job::before { background: linear-gradient(135deg,#7b5cff,#2ec5ff); }
+[data-jobs=attention] .ukc-select-job::before { background: linear-gradient(135deg,#ff5353,#7a1f1f); }
+.ukc-select-job bdi { font-weight: 750; }
+.ukc-select-job:hover bdi { text-decoration: underline; }
+.ukc-select-job small { opacity: .73; }
+.ukc-steps { display: flex; gap: .22em; margin-top: .3em; }
+.ukc-steps i { flex: 1; background: var(--outline-variant); height: .34em; border-radius: 1em; }
+.ukc-steps .complete { background: var(--go); }
+.ukc-steps .current { background: linear-gradient(90deg,light-dark(#a76100,#ffd23f) var(--percent),var(--outline-variant) var(--percent)); }
+.ukc-job strong { background: var(--outline-variant); font-size: .82em; border-radius: 3em; padding: .3em .7em; }
+[data-jobs=running] strong { background: #ffd23f; color: #382600; }
+[data-jobs=done] strong { background: #3ddc97; color: #042819; }
+.ukc-dialog:not(.ukc-preview) {
+  border-radius: 1.15em;
+  background: var(--surface-container-low);
+  font: 400 clamp(13px,1.06vw,18px)/1.35 system-ui,sans-serif;
+  --text-xs: .86em;
+  --text-base: 1em;
+  --text-xl: 1.2em;
+}
+.ukc-dialog.ukc-start { width: min(52em,90vw); }
+.ukc-dialog::backdrop { background: #09071caa; }
+.ukc-dialog .ukc-slot, .ukc-dialog .ukc-words, .ukc-dialog details {
+  background: light-dark(#26215109,#ffffff09);
+  border-radius: .8em;
+  padding: .65em .8em;
+}
+:is(.ukc-workshop,.ukc-dialog) .button {
+  background: light-dark(#211c4510,#ffffff14);
+  border-radius: .65em;
+  color: inherit;
+  font-size: .9em;
+  font-weight: 650;
+  height: auto;
+  min-height: 2.15em;
+  padding: .4em .8em;
+  white-space: normal;
+}
+:is(.ukc-workshop,.ukc-dialog) .button:hover:not(:disabled) { background: light-dark(#211c4522,#ffffff26); }
+:is(.ukc-workshop,.ukc-dialog) .button:is(.on,.go):not(:disabled) { color: light-dark(#fff,#17142b); background: light-dark(#25203f,#fff); }
+:is(.ukc-workshop,.ukc-dialog) .button.stop { color: var(--error); }

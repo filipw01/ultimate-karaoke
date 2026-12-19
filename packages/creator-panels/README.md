@@ -73,3 +73,9 @@ it, and nothing has to be done for it.
 
 `npm test`: the steps with a stand-in engine, and the windows in a headless Chromium (`CHROMIUM` gives its path; without one they
 are skipped). The engine's own side (what a deletion removes, what USDB answers) is tested in `creator/backend`.
+
+## Workshop (S5)
+
+Mount `Workshop` in the space below the app's hidden navigation. Supply localized `WorkshopGroup` entries for running, queued, attention and done. Use the existing job ids, selection handler, per-job commands and group actions (pause/continue, fix all, clear). The progress step is zero-based. The view renders as many segments as the job has steps. Use each group's `notice` for idle, deferred or downloading states and file progress.
+
+The left footer takes the host's add actions. Put engine controls, setup, status, settings and search in `settings` on the right. Keep the existing app dialogs for Add, Fix, downloads and imports in the host. Pass open windows as children. The demo shows the package dialogs via `?window=start`, `lyrics` or `storage`; `?calls` shows calls made to the fake host.

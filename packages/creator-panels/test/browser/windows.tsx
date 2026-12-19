@@ -5,7 +5,7 @@ import { FakeVideoPreview } from '../../../editor/demo/fakes.ts';
 import { fillDisk, lyricsOf } from '../../demo/disk.ts';
 import { DOWNLOAD, FakeEngine, VIDEOS, hostOf } from '../../demo/fakes.ts';
 import type { Page } from '../../src/index.ts';
-import { LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, YouTubeSearch } from '../../src/index.ts';
+import { Workshop, LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, YouTubeSearch } from '../../src/index.ts';
 
 declare global {
   var TEXTS: Readonly<Record<string, string>>;
@@ -27,6 +27,10 @@ const close = () => {
   queueMicrotask(() => takeAway());
 };
 const WINDOWS: Record<string, (options: Record<string, unknown>) => JSX.Element> = {
+  workshop: () => <Workshop title="Workshop" settings={<span>Engine</span>} add={[{ label: 'Add', run: tell('add') }]}
+    groups={[{ kind: 'running', title: 'Now', actions: [{ label: 'Pause', run: tell('pause') }], jobs: [
+      { id: 'song', name: 'Song', detail: 'Notes', actions: [], select: tell('select'), progress: { step: 2, count: 5, percent: 40 } },
+    ] }]} />,
   start: options => <StartSong page={page} host={host()} opened={tell('opened')} queued={tell('queued')} close={close} {...options} />,
   youtube: ({ withPreview, ...options }) => <YouTubeSearch page={page} host={host(withPreview !== false)} choose={found => tell('choose')(found.url)} {...options} />,
   lyrics: ({ refuses, ...options }) => (
