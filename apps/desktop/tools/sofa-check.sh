@@ -10,8 +10,27 @@ work=$(realpath "$2")
 mkdir -p "$work/data/settings"
 "$here/evening-songs.py" "$work/songs" --sofa
 echo '{"port":18976,"autoStart":false,"pinEnabled":false}' > "$work/data/settings/songbook.json"
+W=$work
+modules=()
+trap 'for module in "${modules[@]}"; do pactl unload-module "$module" || true; done' EXIT
+modules+=("$(pactl load-module module-null-sink sink_name=uk_check rate=48000 channels=2)")
+modules=("$(pactl load-module module-remap-source master=uk_check.monitor source_name=uk_check_mic source_properties=device.description=uk_check_mic)" "${modules[@]}")
+# For the audio layer a microphone is one of ALSA's: the real ones and those with a name of their own
+printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "uk_check_mic"\n hint { show on description "uk_check_mic" }\n}\n' > "$W/alsa.conf"
+source "$here/four-mics.sh"
+export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$work/alsa.conf
+export SOFA_VOICE_COMMAND="bash '$here/sofa-voice.sh' '$work/voice.wav'"
+# Keep the application's output separate from all four microphone signals.
+pactl load-module module-null-sink sink_name=uk_room rate=48000 channels=2 >/dev/null
+out='{"mpvDeviceId":"pipewire/uk_room","deviceChannels":2,"channelOffset":0,"gain":0,"name":"uk_room"}'
+echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$work/data/settings/outputs.json"
+mkdir "$work/bin"
+printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$work/bin/yt-dlp"
+chmod +x "$work/bin/yt-dlp"
+export PATH="$work/bin:$PATH" UK_FAKE_SETUP=1
+[[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 base=http://127.0.0.1:18976
-timeout 250 "$here/nested.sh" "$app" --data-dir "$work/data" --songs "$work/songs" --engine-folder /nowhere \
+timeout 250 "$here/nested.sh" "$app" --data-dir "$work/data" --songs "$work/songs" --engine-folder "$here/fake-engine" --engine-python "$root/.venv/bin/python" \
   --usdb-url http://127.0.0.1:9 --check "$work/check" --check-part sofa --check-sound --check-seconds 230 > "$work/app.log" 2>&1 &
 session=$!
 for _ in {1..450}; do
@@ -21,7 +40,11 @@ for _ in {1..450}; do
 done
 [ -f "$work/check/ready.json" ] || { tail "$work/app.log"; wait "$session"; exit 1; }
 result=0
-timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
+if [ "${3:-}" = evening ]; then
+  timeout 170 python3 "$root/crates/uk-songbook/tools/evening.py" "$base" || result=$?
+else
+  timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
+fi
 curl -fsS --max-time 5 -H 'Content-Type: application/json' -d '{"action":"add","name":"Check finished"}' "$base/api/singers" >/dev/null
 wait "$session"
 cat "$work/check/check.json"
