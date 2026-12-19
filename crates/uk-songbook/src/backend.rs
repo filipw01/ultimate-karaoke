@@ -77,6 +77,11 @@ pub trait SongbookBackend: Send + Sync + 'static {
         async { Err(crate::making::Refused::Later) }
     }
 
+    /// Last observation from the TV renderer. None if it cannot report its controls.
+    fn tv_controls_visible(&self) -> Option<bool> {
+        None
+    }
+
     /// Default for singers without a choice and unnamed voices.
     fn difficulty(&self) -> Difficulty {
         Default::default()

@@ -579,6 +579,7 @@ async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Se
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ControlsAnswer {
+    tv_controls_visible: Option<bool>,
     #[serde(flatten)]
     state: DjState,
     library_version: u64,
@@ -595,7 +596,13 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Que
     let client = params.client.filter(|client| is_client(client));
     let state = app.dj_state(client.as_deref()).await;
     let singers = app.queue_singers().await.into_iter().map(|(id, singers)| (id, singers.iter().map(PhoneNamed::from).collect()));
-    let answer = ControlsAnswer { state, library_version, switches: app.game_switches().await, singers: singers.collect() };
+    let answer = ControlsAnswer {
+        tv_controls_visible: app.tv_controls_visible(),
+        state,
+        library_version,
+        switches: app.game_switches().await,
+        singers: singers.collect(),
+    };
     ([NEVER_KEPT], Json(answer))
 }
 

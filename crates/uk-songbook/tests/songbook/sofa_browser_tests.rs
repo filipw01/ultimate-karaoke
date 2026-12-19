@@ -96,3 +96,23 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     assert!(ran.status.success(), "{said}");
     assert!(pictures.join("2-singers-pl.png").exists());
 }
+
+#[tokio::test]
+async fn evening_through_phones_only() {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        p.simulate_tv = true;
+        for (i, name) in ["Blue", "Red", "White", "Gold"].into_iter().enumerate() {
+            p.mics.players[i].mic_name = Some(name.to_owned());
+            p.mics.now[i].usable = true;
+        }
+    }
+    let url = party.url("");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/evening.py");
+    let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg("-B").arg(script).arg(url).output())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+}

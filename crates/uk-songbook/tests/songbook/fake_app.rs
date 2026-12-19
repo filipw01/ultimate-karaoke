@@ -35,6 +35,7 @@ pub struct FakeApp {
 #[derive(Default)]
 pub struct Party {
     pub queue: Playlist,
+    pub simulate_tv: bool,
     pub job: Option<(Job, String, bool)>,
     pub desk: RequestDesk,
     pub loaded: Option<String>,
@@ -187,6 +188,11 @@ impl SongbookBackend for FakeApp {
         self.party.lock().unwrap().background.push(action);
     }
 
+    fn tv_controls_visible(&self) -> Option<bool> {
+        let party = self.party.lock().unwrap();
+        party.simulate_tv.then_some(party.mics.singing.is_empty())
+    }
+
     async fn dj_state(&self, _client_id: Option<&str>) -> DjState {
         let party = self.party.lock().unwrap();
         let row = |id: &str, song: &Song| DjSong {
@@ -201,14 +207,17 @@ impl SongbookBackend for FakeApp {
             song_id: Some(r.song_id.clone()),
             ..row(&r.id, &self.find(&r.song_id).unwrap())
         });
-        let on_stage = party.on_stage.as_deref().and_then(|id| self.find(id));
+        let on_stage = party
+            .on_stage
+            .as_deref()
+            .and_then(|id| party.queue.items().iter().find(|row| row.id == id).cloned().or_else(|| self.find(id)));
         DjState {
             title: on_stage.as_ref().map(|song| song.title.clone()),
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
             has_track_mix: on_stage.as_ref().is_some_and(|song| song.is_duet),
             vocals_gain: 0.35,
             instrumental_gain: 0.8,
-            playback: PlaybackState::Countdown,
+            playback: if party.mics.singing.is_empty() { PlaybackState::Countdown } else { PlaybackState::Playing },
             lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
             time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
             speed: party.speed.unwrap_or(1.0),
@@ -242,7 +251,19 @@ impl SongbookBackend for FakeApp {
             DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
             DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
             DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
-            DjCommand::LoadQueued { song_id, .. } => party.on_stage = Some(song_id.clone()),
+            DjCommand::LoadQueued { song_id, .. } => {
+                party.on_stage = Some(song_id.clone());
+                if party.simulate_tv {
+                    let (_, people, _) = party.added.iter().find(|(id, _, _)| id == song_id).unwrap();
+                    let plan = uk_core::players::plan_mics(people, &party.mics.now);
+                    party.mics.next = Some(uk_core::players::MicCheck::new(plan));
+                }
+            }
+            DjCommand::Play if party.simulate_tv => {
+                let check = party.mics.next.take().unwrap();
+                party.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
+            }
+
             DjCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
             _ => {}
         }
@@ -270,6 +291,12 @@ impl SongbookBackend for FakeApp {
     async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
         let party = &mut *self.party.lock().unwrap();
         match command {
+            GameCommand::SkipSong if party.simulate_tv => {
+                party.mics.singing.clear();
+                if let Some(id) = party.on_stage.take() {
+                    party.queue.remove(&id);
+                }
+            }
             GameCommand::HideNotes(on) => party.switches.notes_hidden = on,
             GameCommand::HidePoints(on) => party.switches.points_hidden = on,
             GameCommand::Keep(on) => party.switches.keep = on,
