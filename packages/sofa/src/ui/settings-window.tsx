@@ -1,5 +1,5 @@
 /** The settings window (docs/ui rules 4 and 5): almost the whole screen over a dimmed ground, its pages listed on the left. Esc or Close closes it. */
-import { For, Match, Switch, createSignal, onSettled } from 'solid-js';
+import { For, Match, Switch, createSignal, onSettled, untrack } from 'solid-js';
 import { PAGE_NAMES } from '../names.ts';
 import { PAGES } from '../settings-host.ts';
 import type { MicrophonesHost, MicrophonesView, SettingsPage, SettingsWindowHost, SoundHost, SoundView } from '../settings-host.ts';
@@ -29,7 +29,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
 
 function Frame(props: SettingsWindowProps) {
   const { t } = usePage();
-  const [shown, show] = createSignal<SettingsPage>(props.start ?? 'microphones');
+  const [shown, show] = createSignal<SettingsPage>(untrack(() => props.start) ?? 'microphones');
   const settings: Window = { close: () => props.host.close(), open: page => show(page) };
   let box!: HTMLDivElement;
   onSettled(() => {

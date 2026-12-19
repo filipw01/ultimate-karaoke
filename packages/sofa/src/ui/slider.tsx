@@ -1,5 +1,5 @@
 /** The one slider of the settings (docs/ui rule 5). Only the knob moves with the pointer, as dj-panels' fader: a stray press on the track must not jump a level. */
-import { For, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import { canStep, dragFrom, valueAfterKey } from '../slider.ts';
 import type { Scale, ValuePlace } from '../slider.ts';
 import { usePage } from './context.tsx';
@@ -18,8 +18,8 @@ export interface SliderProps {
   readonly warn?: boolean;
   readonly disabled?: boolean;
   readonly tip?: string;
-  /** Written under the track at their values: "cable ~15". */
-  readonly marks?: readonly { readonly value: number; readonly label: string }[];
+  /** Written under the track from its start to its end, evenly as in the drawing: "0", "cable ~15", … "400 ms". */
+  readonly marks?: readonly string[];
 }
 
 export function Slider(props: SliderProps) {
@@ -37,7 +37,8 @@ export function Slider(props: SliderProps) {
   const step = (direction: -1 | 1) => (
     <button
       type="button" class="uks-step" tabindex="-1" aria-label={t(direction < 0 ? 'slider.less' : 'slider.more', props.name)}
-      disabled={!!props.disabled || !canStep(props.scale, props.value, direction)} onClick={() => input(props.scale.next(props.value, direction))}
+      disabled={!!props.disabled || !canStep(props.scale, props.value, direction)} onMouseDown={event => event.preventDefault()}
+      onClick={() => input(props.scale.next(props.value, direction))}
     >
       {direction < 0 ? '−' : '+'}
     </button>
@@ -48,9 +49,9 @@ export function Slider(props: SliderProps) {
       <output class={['uks-value', { warn: !!props.warn }]} aria-hidden="true">{text()}</output>
       {step(-1)}
       <div class="uks-track" ref={el => (track = el)}>
-        <For each={props.marks ?? []}>
-          {mark => <span class="uks-mark" style={{ left: `${props.scale.place(mark.value) * 100}%` }} aria-hidden="true">{mark.label}</span>}
-        </For>
+        <Show when={props.marks}>
+          {marks => <div class="uks-marks" aria-hidden="true"><For each={marks()}>{mark => <span>{mark}</span>}</For></div>}
+        </Show>
         <div class="uks-fill" style={{ width: `${props.scale.place(props.value) * 100}%` }} />
         <div
           class={['uks-knob', { dragged: drag() !== null }]}

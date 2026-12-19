@@ -104,8 +104,10 @@
 .uks-grow { flex: 1; min-width: 0; }
 
 .uks-line { display: flex; align-items: center; gap: 0.6em; min-width: 0; margin: 0; }
-.uks-line .dropdown { flex: 1; min-width: 0; }
-.uks-line .uks-narrow { flex: 0 0 7em; }
+.uks-line.wrap { flex-wrap: wrap; row-gap: 0.4em; }
+.uks-line .dropdown { flex: 1; min-width: 8em; }
+.uks-keep { white-space: nowrap; }
+.uks-line .uks-narrow { flex: 0 0 5.5em; }
 .uks-line .uks-narrow .dropdown { width: 100%; }
 
 /* ── The slider ── */
@@ -187,17 +189,18 @@
 .uks-knob.dragged { cursor: grabbing; box-shadow: 0 0 0 0.25em #ffffff33; }
 .uks-slider.disabled .uks-knob { cursor: default; }
 
-.uks-mark {
+.uks-marks {
   position: absolute;
   top: 0.9em;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6em;
   font-size: 0.72em;
   opacity: 0.45;
   white-space: nowrap;
 }
-
-.uks-mark:first-child { transform: none; }
-.uks-mark:nth-last-child(3) { transform: translateX(-100%); }
 
 /* ── Parts ── */
 
@@ -211,11 +214,10 @@
   font-weight: 700;
 }
 
-.uks-two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.8em; }
-.uks-two.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.uks-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8em; }
 
 .uks-fields { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0.45em 0.8em; align-items: center; }
-.uks-fields.wide { grid-template-columns: 11em minmax(0, 1fr); }
+.uks-fields.wide { grid-template-columns: 10em minmax(0, 1fr); }
 .uks-fields > span:nth-child(odd):not(.uks-slider) { opacity: 0.6; }
 
 .uks-input {
@@ -311,7 +313,7 @@
 .uks-name button { all: unset; cursor: pointer; min-width: 0; }
 .uks-name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uks-name small { display: block; opacity: 0.55; font-size: 0.82em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uks-name small.warn { opacity: 1; }
+.uks-name small.warn { opacity: 1; white-space: normal; }
 
 .uks-level { flex: 1; height: 0.6em; border-radius: 9em; background: #ffffff14; position: relative; overflow: hidden; }
 .uks-level i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 9em; background: var(--uks-go); }
@@ -323,7 +325,7 @@
 
 /* ── Sound and timing ── */
 
-.uks-volume { display: grid; grid-template-columns: 13em minmax(0, 1fr) auto; gap: 0.9em; align-items: center; padding: 0.42em 0; border-top: 0.07em solid var(--uks-line); }
+.uks-volume { display: grid; grid-template-columns: 21em minmax(0, 1fr) auto; gap: 0.9em; align-items: center; padding: 0.3em 0; border-top: 0.07em solid var(--uks-line); }
 .uks-volumes h4 + .uks-volume { border: 0; }
 .uks-volume small { opacity: 0.5; font-size: 0.82em; display: block; font-weight: 400; }
 .uks-db { opacity: 0.5; width: 4.4em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

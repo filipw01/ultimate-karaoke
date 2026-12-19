@@ -4,6 +4,7 @@ import { Show, createSignal } from 'solid-js';
 import { fill } from '../../../dj-panels/demo/texts.ts';
 import { FakeSettings } from '../../demo/fake-settings.ts';
 import { INPUT_GAIN, LATENCY, MIX } from '../../src/slider.ts';
+import type { SettingsPage } from '../../src/settings-host.ts';
 import type { Page, TextKey } from '../../src/texts.ts';
 import { Sofa } from '../../src/ui/context.tsx';
 import { SettingsWindow } from '../../src/ui/settings-window.tsx';
@@ -29,7 +30,7 @@ const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);
 core.onSound(view => setSound(() => view));
-const [windowOpen, setWindowOpen] = createSignal(false);
+const [windowOpen, setWindowOpen] = createSignal<SettingsPage | null>(null);
 
 render(() => (
   <Sofa page={page}>
@@ -40,7 +41,7 @@ render(() => (
       <div id="off" style={{ display: 'flex' }}><Slider name="Off" scale={LATENCY} value={values()['off']!} onInput={input('off')} disabled /></div>
     </div>
     <Show when={windowOpen()}>
-      <SettingsWindow page={page} host={core} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
+      <SettingsWindow page={page} host={core} start={windowOpen()!} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
     </Show>
   </Sofa>
 ), document.getElementById('app')!);
@@ -51,7 +52,7 @@ globalThis.test = {
   inputs: () => inputs.splice(0),
   calls: () => core.calls.splice(0),
   said: () => said.splice(0),
-  open: (on: boolean) => setWindowOpen(on),
+  open: (start: SettingsPage | null) => setWindowOpen(start),
   core,
 };
 globalThis.ready = true;

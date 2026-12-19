@@ -6,8 +6,8 @@ import type {
 } from '../src/settings-host.ts';
 
 const DEVICES: readonly MicDevice[] = [
-  { deviceId: 'usb-a', label: 'USB receiver A', stereo: true },
-  { deviceId: 'usb-b', label: 'USB receiver B', stereo: true },
+  { deviceId: 'usb-a', label: 'Receiver A', stereo: true },
+  { deviceId: 'usb-b', label: 'Receiver B', stereo: true },
   { deviceId: 'webcam', label: 'Webcam microphone', stereo: false },
 ];
 const OUTPUTS = [

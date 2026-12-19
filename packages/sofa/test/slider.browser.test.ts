@@ -26,7 +26,7 @@ describe('in a browser', { skip }, () => {
 
   describe('the slider', () => {
     beforeEach(async () => {
-      await page.js('test.open(false)');
+      await page.js('test.open(null)');
       for (const [name, value] of [['beside', -2], ['above', -2], ['mix', 1], ['off', 100]] as const) await set(name, value);
       await inputs();
     });
@@ -103,7 +103,7 @@ describe('in a browser', { skip }, () => {
 
   describe('the window', () => {
     beforeEach(async () => {
-      await page.js('test.open(true)');
+      await page.js('test.open("microphones")');
       await page.js('new Promise(done => setTimeout(done, 50))');
       await page.js('test.calls()');
     });

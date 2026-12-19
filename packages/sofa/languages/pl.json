@@ -43,7 +43,7 @@
   "mics.column.mix": "W głośnikach · MIX",
   "mics.column.delay": "Opóźnienie",
   "mics.hears_tip": "Nuta, którą teraz słyszy; „poniżej progu” to cisza dla oceny i głośników",
-  "mics.gated": "poniżej progu",
+  "mics.gated": "cisza",
   "mics.no_device": "Bez urządzenia",
   "mics.not_connected": "{0} · niepodłączony",
   "mics.gain_of": "Głośność: {0}",

@@ -27,7 +27,7 @@ export function Sound(props: SoundProps) {
   return (
     <>
       <PageHead title={t('settings.page.sound')} description={t('sound.summary', props.view.output.name)} />
-      <div class="uks-two even">
+      <div class="uks-two">
         <Box title={t('sound.where')}>
           <div class="uks-fields">
             <span>{t('sound.output')}</span>
@@ -62,10 +62,7 @@ export function Sound(props: SoundProps) {
           <div class="uks-line">
             <Slider
               name={t('sound.latency')} scale={LATENCY} value={latency.value()} onInput={latency.set}
-              marks={[
-                { value: 0, label: '0' }, { value: 15, label: t('sound.scale.cable') }, { value: 100, label: t('sound.scale.tv') },
-                { value: 225, label: t('sound.scale.bluetooth') }, { value: 400, label: LATENCY.text(400) },
-              ]}
+              marks={['0', t('sound.scale.cable'), t('sound.scale.tv'), t('sound.scale.bluetooth'), LATENCY.text(LATENCY.max)]}
             />
             <Button
               kind={props.view.syncTestRuns ? 'yellow' : undefined} disabled={!props.view.syncTestRuns && props.view.syncTestBlocked !== null} tip={props.view.syncTestBlocked ?? undefined}
@@ -75,8 +72,8 @@ export function Sound(props: SoundProps) {
             </Button>
           </div>
           <p class="uks-note">{t('sound.sync_note')}</p>
-          <p class="uks-line">
-            {t('sound.hold_picture')}
+          <p class="uks-line wrap">
+            <span class="uks-keep">{t('sound.hold_picture')}</span>
             <Toggle name={t('sound.hold_picture')} on={props.view.holdPicture} change={on => run(() => props.host.setHoldPicture(on))} />
             <span class="uks-dim">{t('sound.hold_picture_note')}</span>
           </p>
@@ -85,7 +82,7 @@ export function Sound(props: SoundProps) {
       <Box title={t('sound.volume')} class="uks-volumes">
         <For each={VOLUMES}>{key => <VolumeRow which={key} view={props.view} host={props.host} />}</For>
       </Box>
-      <div class="uks-two even">
+      <div class="uks-two">
         <Box title={t('sound.phones')}>
           <div class="uks-fields wide">
             <span>{t('sound.phones.anyone')}</span>

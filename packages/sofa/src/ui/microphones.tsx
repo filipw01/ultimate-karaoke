@@ -1,5 +1,5 @@
 /** The page Microphones, as drawn (docs/ui/tv-settings.html): the table, the chosen microphone's card, and what is the same for all. */
-import { For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js';
 import { MICROPHONE, fractionOf, fractionOfDb } from '@uk/dj-panels/src/meter.ts';
 import { NO_NOTE, noteText } from '@uk/dj-panels/src/microphone.ts';
 import { createSetting, useRun } from '@uk/dj-panels/src/ui/context.ts';
@@ -34,10 +34,10 @@ export function Microphones(props: MicrophonesProps) {
   const isCalibrating = () => !!props.view.calibration?.running;
 
   const rows = new Map<number, ShowMeter>();
-  /** Which are tested: told again only when it changes. */
-  const tested = () => (props.view.inSong ? '' : mics().filter(mic => mic.mic && mic.connected && !mic.offTonight).map(mic => mic.id).join());
+  /** Which are tested, told again only when it changes; none while a song runs, when the core refuses tests. */
+  const tested = createMemo(() => (props.view.inSong ? null : mics().filter(mic => mic.mic && mic.connected && !mic.offTonight).map(mic => mic.id).join()));
   createEffect(tested, ids => {
-    if (!props.view.inSong) run(() => props.host.testMics(ids ? ids.split(',').map(Number) : []));
+    if (ids !== null) run(() => untrack(() => props.host).testMics(ids ? ids.split(',').map(Number) : []));
   });
   onSettled(() => {
     const stop = props.host.onMeters(meters => {
@@ -106,7 +106,7 @@ function MicRow(props: { mic: MicView; host: MicrophonesHost; view: MicrophonesV
     const width = meter ? `${(fractionOf(MICROPHONE, meter.level) * 100).toFixed(1)}%` : '0%';
     if (fill.style.width !== width) fill.style.width = width;
     fill.classList.toggle('gated', !!meter?.gated);
-    const text = !meter ? NO_NOTE : meter.gated ? t('mics.gated') : noteText(meter);
+    const text = !meter ? NO_NOTE : meter.gated ? t('mics.gated') : noteText({ midiNote: meter.midiNote, frequencyHz: null });
     if (note.textContent !== text) note.textContent = text;
     note.classList.toggle('quiet', !meter || meter.gated || meter.midiNote === null);
   };
@@ -230,7 +230,7 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
             : t('mics.delay_estimated', props.view.outputName))}
         </span>
         <span>{t('mics.try')}</span>
-        <span class="uks-line">
+        <span class="uks-line wrap">
           <Button
             disabled={props.view.inSong || !props.mic.mic || !props.mic.connected || props.mic.offTonight}
             onClick={() => run(() => props.host.setHeard(heard() ? null : id()))}
