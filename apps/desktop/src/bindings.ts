@@ -246,6 +246,7 @@ export const commands = {
 	checkSinging: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_singing", { on }, options),
 	/** As if a guest had asked on the songbook, which is not wired in yet. Only in a check. */
 	checkRequest: (songId: string, guest: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_request", { songId, guest }, options),
+	pictureAhead: (ahead: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Picture>("picture_ahead", { ahead }, options),
 };
 
 /** Events */
@@ -260,6 +261,7 @@ export const events = {
 	musicChanged: makeEvent<MusicChanged_Serialize, MusicChanged_Deserialize>("music-changed"),
 	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
 	notice: makeEvent<Notice, Notice>("notice"),
+	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
 	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
 	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
@@ -709,6 +711,10 @@ export type GameLayer = {
 
 export type GameLayerChanged = GameLayer;
 
+export type Picture = "Waiting" | "Shown" | "None";
+
+export type PictureChanged = Picture;
+
 export type Guest = {
 	name: string,
 	/**  From before a restart: no phone follows the song any more. */
@@ -1023,9 +1029,7 @@ export type Notice = {
 	kind: NoticeKind,
 	title: string,
 	detail: string,
-	/**
-	 *  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2).
-	 */
+	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
 	duringSong: boolean,
 };
 

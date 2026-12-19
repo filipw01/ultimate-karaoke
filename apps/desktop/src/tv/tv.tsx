@@ -9,6 +9,7 @@ import { music, party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
+import { picture, waitsWithPicture } from "./picture";
 import { type Next, isStart, later, singerDifficulty, singerName, startsWhenLoaded, upNext } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
@@ -103,8 +104,8 @@ function Sofa() {
 
 function Between() {
   return (
-    <section class="tv-between">
-      {/* The next song's video comes here, below the page */}
+    <section class="tv-between" data-picture={waitsWithPicture() ? picture() : "None"}>
+      {/* The TV's ground, over the next song's picture below the page until its first frame is out */}
       <div class="tv-video" />
       <div class="tv-next">
         <p class="tv-kicker">{t("tv.up_next")}</p>

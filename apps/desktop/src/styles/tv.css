@@ -112,18 +112,38 @@
   grid-template-columns: 1fr 23em;
   gap: 3em;
   padding: 3.3em 4.5em;
-  background:
-    radial-gradient(50% 70% at 0 0, #3a1d6e 0, transparent 70%),
-    radial-gradient(50% 70% at 100% 100%, #0e4a6b 0, transparent 70%),
-    var(--tv-night);
 }
 
-/* The next song's video will be below the page here; until then the ground shows */
+/* The next song's picture lies below the page: the TV is open for it, and its own ground lies over it until the first
+   frame is out (tv/picture.ts) */
+.tv:has(> .tv-between) {
+  background: none;
+}
+
 .tv-video {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  background:
+    radial-gradient(50% 70% at 0 0, #3a1d6e 0, transparent 70%),
+    radial-gradient(50% 70% at 100% 100%, #0e4a6b 0, transparent 70%),
+    var(--tv-night);
+  transition: opacity 0.5s;
+}
+
+/* Over the picture the words need a shade, as in the drawing */
+.tv-between::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #0d0b1af2 0, #0d0b1acc 45%, #0d0b1a66 100%);
+}
+
+.tv-between[data-picture="Shown"] .tv-video {
+  opacity: 0;
 }
 
 .tv-next,

@@ -4,6 +4,8 @@
  */
 import { createEffect, createRoot, createSignal } from "solid-js";
 import type { PartySong_Deserialize as PartySong, QueueEntry_Deserialize as QueueEntry, Singer } from "../bindings";
+import { view } from "../app-state";
+import { gameLayer } from "../game/state";
 import { loadNext, party } from "../party/state";
 import { audio } from "../sound/audio";
 import { card, playOrPause } from "../sound/player";
@@ -73,3 +75,25 @@ export async function startNext() {
   if (!queue[0]) return;
   if ((await loadNext()) === "Loaded") setStartsWhenLoaded(true);
 }
+
+/**
+ * Between songs the first of the queue is loaded by itself, so its picture runs behind the TV and it starts at once with
+ * Enter, a phone or, later, the singers' voices. Only on the TV, with nothing on the stage; an entry that did not load is not
+ * tried again.
+ */
+let triedEntry: number | null = null;
+
+createRoot(() =>
+  createEffect(
+    () => {
+      const { stage, queue } = party();
+      const idle = stage.state === "Idle" && !stage.song && !stage.loading && stage.canLoad && !gameLayer()?.isUp;
+      return view() === "sing" && idle ? (queue[0]?.id ?? null) : null;
+    },
+    (first) => {
+      if (first === null || first === triedEntry) return;
+      triedEntry = first;
+      void loadNext();
+    },
+  ),
+);

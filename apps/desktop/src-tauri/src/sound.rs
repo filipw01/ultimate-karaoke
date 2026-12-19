@@ -73,6 +73,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
     let players = MpvPlayerFactory::new(&folders, youtube.clone()).map_err(|e| e.to_string())?;
     log::info!("mpv {}", players.version());
     let media = Media::new(Arc::new(players));
+    crate::tv::tell_pictures(app, &media.game);
 
     let parts = Parts {
         backend,

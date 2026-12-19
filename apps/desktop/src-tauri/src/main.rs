@@ -26,6 +26,7 @@ mod sound;
 mod stage;
 mod system;
 mod texts;
+mod tv;
 mod usdb;
 mod usdb_commands;
 mod youtube;
@@ -201,6 +202,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             check::check_close,
             check::check_singing,
             stage::check_request,
+            tv::picture_ahead,
         ])
         .events(collect_events![
             desktop::LibraryChanged,
@@ -224,6 +226,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             diagnostics::AreYouThere,
             history::SongNumbers,
             history::SessionsChanged,
+            tv::PictureChanged,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
         .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())
