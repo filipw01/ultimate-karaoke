@@ -398,6 +398,7 @@
   // ── The PIN (D23). ──
   let pinTimer = null;
   function askPin(answer) {
+    for (const sheet of document.querySelectorAll(".sheet")) sheet.hidden = true;
     showOnly('pinView');
     const until = Date.now() + (answer.status === 429 ? 1000 * Number(answer.headers.get('Retry-After')) : 0);
     const error = document.getElementById('pinError');
@@ -873,6 +874,7 @@
 
   function openMake() {
     el('makeSheet').hidden = false;
+    rememberJob(jobId);
     if (jobId) checkJob();
     else el('makeQuery').value ||= el('search').value;
   }

@@ -35,7 +35,7 @@ pub struct FakeApp {
 #[derive(Default)]
 pub struct Party {
     pub queue: Playlist,
-    pub job: Option<(Job, String)>,
+    pub job: Option<(Job, String, bool)>,
     pub desk: RequestDesk,
     pub loaded: Option<String>,
     pub commands: Vec<DjCommand>,
@@ -318,18 +318,18 @@ impl SongbookBackend for FakeApp {
             Make::Search { .. } => {
                 Ok(Made::Videos(vec![Video { source: "fixture".into(), title: "Home Song".into(), duration_sec: 210 }]))
             }
-            Make::Start { source, client, .. } => {
+            Make::Start { source, client, words } => {
                 if source != "fixture" {
                     return Err(Refused::Gone);
                 }
                 let name = party.singers.of_phone_own(&client).ok_or(Refused::Gone)?.name.clone();
                 let job = Job { id: "one".into(), title: "Home Song".into(), step: Step::Notes, remaining_sec: Some(180) };
-                party.job = Some((job.clone(), name));
+                party.job = Some((job.clone(), name, words.is_none()));
                 Ok(Made::Job(job))
             }
             Make::Status { id } | Make::Stop { id } => {
-                let (job, name) = party.job.as_mut().filter(|(j, _)| j.id == id).ok_or(Refused::Gone)?;
-                if job.step != Step::Notes {
+                let (job, name, ready) = party.job.as_mut().filter(|(j, _)| j.id == id).ok_or(Refused::Gone)?;
+                if job.step != Step::Notes || (!stop && !*ready) {
                     return Ok(Made::Job(job.clone()));
                 }
                 job.remaining_sec = None;
