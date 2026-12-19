@@ -47,8 +47,6 @@ pub struct Speaker {
 pub enum Channel {
     /// The singers' speakers. The background music goes there too.
     Game,
-    /// The DJ's headphones.
-    Preview,
 }
 
 /// What the stage needs of the microphones: the [`AudioDesk`](crate::desk::AudioDesk), or

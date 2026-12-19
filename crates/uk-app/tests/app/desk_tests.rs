@@ -90,7 +90,7 @@ fn a_microphone_saved_by_ultrastar_dj_is_recognised() {
     });
     assert_eq!(sing_star(Side::Right), setup.desk.view().input.players[0].mic);
     assert_eq!(Some(MicBinding::new("SingStar", MicChannelSide::Right)), setup.saved()[0].mic);
-    assert_eq!(sing_star(Side::Left), setup.desk.view().dj_mic.mic);
+    assert!(setup.room.open().is_empty(), "old announcement input is ignored");
 }
 
 #[test]
@@ -495,46 +495,6 @@ fn a_microphone_that_is_scored_and_not_heard_is_told() {
     setup.desk.set_mix_gain(1, 10.0).unwrap();
     until("loud enough", || hint(&setup) == Some(QuietMicHint::None));
     until("the voice on the speaker", || setup.room.loudness(50) > 0.05);
-}
-
-#[test]
-fn the_djs_microphone_is_heard_until_a_song_begins() {
-    let setup = setup();
-    setup.room.sing("Headset", tone);
-    setup.desk.toggle_dj_mic(false);
-    assert!(!setup.desk.view().dj_mic.on, "none is chosen");
-    setup.desk.set_dj_mic(Some(Mic { device_id: "Headset".into(), side: Side::Mono })).unwrap();
-    setup.desk.set_dj_mic_volume(0.5).unwrap();
-    setup.desk.toggle_dj_mic(false);
-    assert!(setup.desk.view().dj_mic.on);
-    until("the DJ", || setup.room.loudness(50) > 0.03);
-    setup.desk.set_dj_mic_volume(2.0).unwrap();
-    assert_eq!(2.0, setup.desk.view().dj_mic.volume);
-    until("the DJ, louder than the microphone", || setup.room.loudness(50) > 0.3);
-    setup.desk.stop_tests();
-    assert!(setup.desk.view().dj_mic.on, "it was not switched on in the panel");
-    setup.desk.set_song_runs(true);
-    assert!(!setup.desk.view().dj_mic.on && !setup.desk.view().dj_mic.can_turn_on);
-    assert!(setup.room.open().is_empty());
-    setup.desk.toggle_dj_mic(false);
-    assert!(!setup.desk.view().dj_mic.on);
-    setup.desk.set_song_runs(false);
-    assert!(!setup.desk.view().dj_mic.on, "it stays off");
-    setup.desk.toggle_dj_mic(true);
-    setup.desk.stop_tests();
-    assert!(!setup.desk.view().dj_mic.on, "a test ends with the panel");
-
-    setup.desk.toggle_dj_mic(false);
-    setup.take();
-    setup.room.unplug("Headset");
-    let mut notices = vec![];
-    until("it is noticed", || {
-        setup.desk.pump();
-        notices.extend(setup.notices());
-        !notices.is_empty()
-    });
-    assert_eq!("DJ mic (Headset)", notices[0].detail);
-    assert!(!setup.desk.view().dj_mic.on);
 }
 
 #[test]

@@ -30,7 +30,7 @@ macro_rules! mirror {
 mirror!(Difficulty = CoreDifficulty { Easy, Medium, Hard });
 mirror!(LyricsHiding = CoreLyricsHiding { None, LastWord, EveryThirdWord, EveryOtherWord, AllButFirstWord, All });
 mirror!(NoteBarStyle = CoreNoteBarStyle { White, Black });
-mirror!(OutputChannel = CoreChannel { Game, Preview });
+mirror!(OutputChannel = CoreChannel { Game });
 mirror!(PlaybackState = CorePlaybackState { Idle, Loaded, Preview, Countdown, Playing, Paused, Score });
 mirror!(PlayButton = CorePlayButton { Play, Pause, Resume });
 mirror!(SearchScope = CoreSearchScope { All, Artist, Title });

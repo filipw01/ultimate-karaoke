@@ -42,14 +42,6 @@ pub enum PlayerKnob {
     MixGain,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Type)]
-pub enum DjMicKnob {
-    InputGainDb,
-    GateDb,
-    /// 0 to 1.
-    Volume,
-}
-
 #[tauri::command]
 pub async fn set_mic(app: AppHandle, player_id: i32, mic: Option<Mic>) -> Answer<()> {
     desk(app, move |desk| desk.set_mic(player_id, mic)).await?
@@ -133,35 +125,13 @@ pub async fn stop_sync_test(app: AppHandle) -> Answer<()> {
     desk(app, AudioDesk::stop_sync_test).await
 }
 
-#[tauri::command]
-pub async fn set_dj_mic(app: AppHandle, mic: Option<Mic>) -> Answer<()> {
-    desk(app, move |desk| desk.set_dj_mic(mic)).await?
-}
-
-#[tauri::command]
-pub async fn turn_dj_mic_knob(app: AppHandle, knob: DjMicKnob, to: f64) -> Answer<()> {
-    desk(app, move |desk| match knob {
-        DjMicKnob::InputGainDb => desk.set_dj_mic_gain_db(to),
-        DjMicKnob::GateDb => desk.set_dj_mic_gate_db(to),
-        DjMicKnob::Volume => desk.set_dj_mic_volume(to),
-    })
-    .await?
-}
-
-/// `by_test`: the panel switched it on, and it goes off when the panel closes.
-#[tauri::command]
-pub async fn toggle_dj_mic(app: AppHandle, by_test: bool) -> Answer<()> {
-    desk(app, move |desk| desk.toggle_dj_mic(by_test)).await
-}
-
 // --- Levels ---
 
 /// What is heard and sung now, for the meters: 0 to 1 each (RMS), before the volumes.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Type)]
 pub struct Levels {
     pub song: f64,
-    pub preview: f64,
-    /// The open microphones; 0 is the DJ's.
+    /// The open microphones.
     pub mics: Vec<Meter>,
 }
 
@@ -218,7 +188,7 @@ pub fn listen_to_levels(app: AppHandle, meters: State<LevelMeters>, channel: Pag
 }
 
 fn read(sound: &Sound, mics: Vec<Meter>) -> Levels {
-    Levels { song: sound.playback.level_rms(), preview: sound.playback.preview().level_rms(), mics }
+    Levels { song: sound.playback.level_rms(), mics }
 }
 
 #[tauri::command]

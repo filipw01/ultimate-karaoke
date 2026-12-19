@@ -14,7 +14,7 @@ const MUSIC_OF_GAME: f64 = 0.5;
 /// list of speakers.
 pub struct Media {
     pub game: Arc<MediaChannel>,
-    pub preview: Arc<MediaChannel>,
+    pub editor: Arc<MediaChannel>,
     /// Between the songs, on the game's speakers.
     pub music: Arc<MediaChannel>,
     pub(super) news: Sender<News>,
@@ -46,7 +46,7 @@ impl Media {
         };
         Arc::new(Self {
             game: channel(ChannelKind::Game),
-            preview: channel(ChannelKind::Preview),
+            editor: channel(ChannelKind::Editor),
             music: channel(ChannelKind::Background),
             received: Mutex::new(Some(received)),
             between: Mutex::new(MUSIC_OF_GAME),
@@ -79,9 +79,9 @@ impl Speakers for Media {
         match channel {
             Channel::Game => {
                 play_on(&self.game, output.gain);
+                play_on(&self.editor, output.gain);
                 play_on(&self.music, output.gain * *lock(&self.between));
             }
-            Channel::Preview => play_on(&self.preview, output.gain),
         }
     }
 }

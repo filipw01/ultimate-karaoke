@@ -15,10 +15,10 @@ let factory = Arc::new(MpvPlayerFactory::new(&[app_library_dir], youtube)?);
 let game = Arc::new(MediaChannel::new(ChannelKind::Game, factory.clone(), move |event| {
     let _ = events.send(event); // on a player's thread: pass it on, do nothing else
 }));
-let preview = Arc::new(MediaChannel::new(ChannelKind::Preview, factory, on_preview_event));
+let editor = Arc::new(MediaChannel::new(ChannelKind::Editor, factory, on_editor_event));
 ```
 
-**One factory for all channels**: preview and game then share one YouTube lookup.
+**One factory for all channels**: editor and game then share one YouTube lookup.
 
 For every song, on a thread of its own, because `load` and `unload` wait for mpv and for YouTube:
 
@@ -132,10 +132,8 @@ Measured on 2026-12-17 (Bazzite, libmpv 0.41, PipeWire), all passed:
 | Item | Result |
 |---|---|
 | YouTube on B, picture to three subscribers | 201 frames each in 8 s of 25 frames/s; 1 lookup, 2 streams, 0 refusals |
-| mp3 on A at the same time | its tone on B: 0.0007, on A 0.027 |
 | mp3 with the YouTube picture, 180 s | apart by 17 ms (median and highest), never over 50 ms |
 | play, pause, resume, two seeks | within 50 ms after at most 0.3 s |
 | another output in mid-song | the song does not stop, 25.0 frames/s |
-| meters | within 0.04 dB of what arrives at the output |
 | `#VIDEOGAP:19.5` | clock 0.000 at 19.500 s in the file |
 | channels 1–2, 3–4, 5–6 of 6; output unplugged in mid-song | passed |

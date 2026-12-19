@@ -1,4 +1,4 @@
-//! Where the game and the preview are heard, how loud, and how late: Ultrastar DJ's `OutputsService`. The device names
+//! Where the game is heard, how loud, and how late: Ultrastar DJ's `OutputsService`. The device names
 //! come from the program that plays (libmpv), the channel counts from PortAudio; they are joined by name.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -54,8 +54,8 @@ enum StandIn {
 pub struct Outputs {
     /// The DJ's choices.
     document: OutputsDocument,
-    /// Game, preview.
-    stand_ins: [Option<StandIn>; 2],
+    /// The selected output.
+    stand_ins: [Option<StandIn>; 1],
     /// `None` until the first look: until then the choices are used as they are.
     present: Option<Vec<Speaker>>,
     /// Every speaker seen, by id: one that is unplugged keeps its name.
@@ -69,7 +69,7 @@ pub struct Outputs {
 impl Outputs {
     pub fn new(document: OutputsDocument) -> Self {
         let game_key = document.game.key();
-        Self { document, stand_ins: [None, None], present: None, seen: HashMap::new(), default_id: None, game_key }
+        Self { document, stand_ins: [None], present: None, seen: HashMap::new(), default_id: None, game_key }
     }
 
     pub fn document(&self) -> &OutputsDocument {
@@ -79,14 +79,12 @@ impl Outputs {
     pub fn of(&self, channel: Channel) -> &ChannelOutput {
         match channel {
             Channel::Game => &self.document.game,
-            Channel::Preview => &self.document.preview,
         }
     }
 
     fn of_mut(&mut self, channel: Channel) -> &mut ChannelOutput {
         match channel {
             Channel::Game => &mut self.document.game,
-            Channel::Preview => &mut self.document.preview,
         }
     }
 
@@ -370,7 +368,7 @@ impl Outputs {
         let system_default =
             || OutputOption { key: ChannelOutput::default().key(), label: text::get("output.system_default", "System default") };
         let mut options = vec![];
-        let chosen = [Channel::Game, Channel::Preview].map(|c| self.of(c).mpv_device_id.as_str());
+        let chosen = [Channel::Game].map(|c| self.of(c).mpv_device_id.as_str());
         if self.default_id.is_none() || chosen.contains(&SYSTEM_DEFAULT) {
             options.push(system_default());
         }
@@ -414,7 +412,7 @@ fn stands_in(chosen: &str, now: &str) -> String {
     text::format("output.stands_in_detail", "{0} — {1} plays until it is back.", &[chosen.into(), now.into()])
 }
 
-const CHANNELS: [Channel; 2] = [Channel::Game, Channel::Preview];
+const CHANNELS: [Channel; 1] = [Channel::Game];
 
 /// The sound server's stand-in for "no speaker at all": nobody hears it.
 fn is_placeholder(id: &str) -> bool {
@@ -424,7 +422,6 @@ fn is_placeholder(id: &str) -> bool {
 fn label_of(channel: Channel) -> String {
     match channel {
         Channel::Game => text::get("output.game", "Game"),
-        Channel::Preview => text::get("output.preview", "Preview"),
     }
 }
 

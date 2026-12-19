@@ -20,7 +20,6 @@ pub struct AudioView {
     pub revision: u32,
     pub input: AudioInputView,
     pub output: AudioOutputView,
-    pub dj_mic: DjMicView,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -123,7 +122,6 @@ pub struct CalibrationView {
 pub struct AudioOutputView {
     pub options: Vec<OutputOption>,
     pub game: ChosenOutput,
-    pub preview: ChosenOutput,
     /// "JBL Charge 5", or "System default · Speakers".
     pub game_name: String,
     pub latency_ms: f64,
@@ -146,29 +144,11 @@ pub struct ChosenOutput {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "specta", derive(specta::Type))]
-#[serde(rename_all = "camelCase")]
-pub struct DjMicView {
-    pub mic: Option<Mic>,
-    pub mic_options: Vec<MicOption>,
-    pub input_gain_db: f64,
-    pub gate_db: f64,
-    /// As a player's `mix_gain`.
-    pub volume: f64,
-    pub on: bool,
-    /// Opening it, which can take seconds.
-    pub connecting: bool,
-    /// A microphone is chosen and no song runs.
-    pub can_turn_on: bool,
-}
-
 /// An open microphone now.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct Meter {
-    /// 0: the DJ's.
     pub player_id: i32,
     /// After the gain, before the gate: 0–1 (RMS).
     pub level: f64,
@@ -226,13 +206,11 @@ impl State {
             output: AudioOutputView {
                 options: self.outputs.options(backend),
                 game: chosen(Channel::Game),
-                preview: chosen(Channel::Preview),
                 game_name: self.outputs.game_name(),
                 latency_ms: self.outputs.game_latency_ms(),
                 sync_test_runs: self.sync.is_some(),
                 sync_test_blocked: self.sync_blocker(),
             },
-            dj_mic: self.dj_mic.view(options, !self.song_runs),
         }
     }
 

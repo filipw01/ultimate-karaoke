@@ -93,7 +93,7 @@ impl Playback {
             for news in received {
                 match news {
                     News::Player(ChannelKind::Game, event) => heard.game_event(event),
-                    News::Player(ChannelKind::Preview, event) => heard.preview_event(&event),
+                    News::Player(ChannelKind::Editor, event) => heard.preview_event(&event),
                     // The music looks for itself.
                     News::Player(ChannelKind::Background, _) => {}
                     News::HasVideo(has_video) => heard.stage.set_has_video(has_video),
@@ -114,6 +114,7 @@ impl Playback {
     /// Puts a song on stage, ready to play. A load that still runs ends; a song that is being sung is in the way. `song`: the
     /// row of the library. Waits for `resolve` (the song with its notes, checked) and for the player.
     pub fn load(&self, song: &Song, resolve: impl FnOnce() -> Result<Song, Problem>) -> Result<(), LoadError> {
+        self.preview.close();
         self.inner.loader.load(&*self.inner, Some(song.clone()), resolve)
     }
 

@@ -44,7 +44,7 @@ pub struct PreviewView {
 impl Preview {
     pub(super) fn new(media: &Media, changed: impl Fn() + Send + Sync + 'static) -> Self {
         let allowance = Mutex::new(LookupAllowance::new(LOOKUPS_AT_ONCE, LOOKUP_EVERY));
-        Self { loader: Loader::new(media.preview.clone()), allowance, changed: Box::new(changed) }
+        Self { loader: Loader::new(media.editor.clone()), allowance, changed: Box::new(changed) }
     }
 
     /// Loads a song and plays it. `song`: the row of the library, shown while it loads. Waits for `resolve` and the player.

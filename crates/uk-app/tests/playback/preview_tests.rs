@@ -16,8 +16,8 @@ fn it_plays_the_whole_song_at_once_and_not_for_the_singers() {
 
     preview.load(&cut, || Ok(cut.clone())).unwrap();
 
-    assert_eq!(party.factory.names(), ["preview-audio"]);
-    let player = party.factory.player("preview-audio").get();
+    assert_eq!(party.factory.names(), ["editor-audio"]);
+    let player = party.factory.player("editor-audio").get();
     assert_eq!((player.state, player.options.start_sec, player.options.end_sec), (MediaState::Playing, 0.0, None));
     let view = preview.view();
     assert_eq!((view.song_id, view.is_loading, view.is_playing, view.length_sec), (Some(cut.id), false, true, 180.0));
@@ -51,7 +51,7 @@ fn only_stems_are_heard_too() {
 
     party.playback.preview().load(&stems, || Ok(stems.clone())).unwrap();
 
-    assert_eq!(party.factory.player("preview-audio").get().source, "voc");
+    assert_eq!(party.factory.player("editor-audio").get().source, "voc");
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn a_video_that_is_no_song_yet_plays_from_youtube() {
     preview.load_video("abcdefghijk", &youtube_that_says("?"), false).unwrap();
 
     assert_eq!((preview.view().song_id.as_deref(), preview.view().is_playing), (Some("youtube::abcdefghijk"), true));
-    assert!(party.factory.player("preview-audio").get().source.contains("abcdefghijk"));
+    assert!(party.factory.player("editor-audio").get().source.contains("abcdefghijk"));
 }
 
 #[test]

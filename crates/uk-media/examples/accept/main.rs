@@ -104,7 +104,7 @@ fn main() {
             }
         })
     };
-    let (game, preview) = (channel(ChannelKind::Game), channel(ChannelKind::Preview));
+    let game = channel(ChannelKind::Game);
     let (a, b, multi) = (Output::new("uk_media_a", 2), Output::new("uk_media_b", 2), Output::new("uk_media_multi", 6));
     let (ear_a, ear_b, ear_multi) = (Ear::on(&a), Ear::on(&b), Ear::on(&multi));
     let mut results = Results(0, 0);
@@ -141,30 +141,20 @@ fn main() {
     });
     let shown = || windows.each_ref().map(|w| w.load(SeqCst));
     game.set_routing(&b.mpv_id(), 2, 0);
-    preview.set_routing(&a.mpv_id(), 2, 0);
     let before = reader::stats();
     let took_ms = load(&game, &film);
-    load(&preview, &tone);
     game.play();
-    preview.play();
     game.seek(40.0); // where the test material is not silent
     sleep(3.0);
     ear_a.clear();
     ear_b.clear();
-    let (frames, start) = (shown(), Instant::now());
-    let (mut game_levels, mut preview_levels) = (vec![], vec![]);
-    while start.elapsed() < Duration::from_secs(8) {
-        game_levels.push(game.level_rms());
-        preview_levels.push(preview.level_rms());
-        sleep(0.05);
-    }
-    let (on_a, on_b) = (ear_a.rms(), ear_b.rms());
+    let frames = shown();
+    sleep(8.0);
+    let on_b=ear_b.rms();
     let in_each: Vec<u32> = shown().iter().zip(frames).map(|(now, then)| now - then).collect();
-    let (tone_a, tone_b) = (ear_a.tone(0, 330.0), ear_b.tone(0, 330.0));
-    let apart = both(&on_a) > 0.01 && both(&on_b) > 0.005 && tone_b < tone_a / 20.0;
     results.add(
         &format!("1 {name} on B, picture in three windows"),
-        apart && in_each.iter().all(|n| *n > 180 && *n == in_each[0]),
+        both(&on_b)>0.005 && in_each.iter().all(|n| *n > 180 && *n == in_each[0]),
         format!("loaded in {took_ms} ms, B {:.4}, frames {in_each:?} in 8 s", both(&on_b)),
     );
     if args.youtube.is_some() {
@@ -176,20 +166,7 @@ fn main() {
             format!("{} lookup, {streams} streams, {refusals} refusals", youtube.lookup_count()),
         );
     }
-    results.add("2 an mp3 on A at the same time", apart, format!("A {:.4}, its tone on B {tone_b:.5}", both(&on_a)));
-
-    // 6: the meters against what the outputs played.
-    let decibels = |meter: &[f64], ear: &[f64]| 20.0 * (rms(meter) / both(ear)).log10();
-    let off = (decibels(&preview_levels, &on_a), decibels(&game_levels, &on_b));
-    let moves = |levels: &[f64]| levels.iter().copied().fold(0.0, f64::max) > 1.2 * levels.iter().copied().fold(1.0, f64::min);
-    results.add(
-        "6 meters move with the music on both",
-        off.0.abs() < 1.5 && off.1.abs() < 1.5 && moves(&preview_levels) && moves(&game_levels),
-        format!("off by {:.2} dB on A and {:.2} dB on B", off.0, off.1),
-    );
-
-    // 5: the game moves to A in mid-song.
-    preview.unload();
+    // Move to the other output in mid-song.
     let (frames, at, start) = (shown()[0], game.position_sec(), Instant::now());
     game.set_routing(&a.mpv_id(), 2, 0);
     let call_ms = start.elapsed().as_millis();
@@ -210,11 +187,12 @@ fn main() {
         ),
     );
 
+    game.unload();
     // The pairs of an output with six channels.
     for offset in [0, 2, 4] {
-        preview.set_routing(&multi.mpv_id(), 6, offset);
-        load(&preview, &tone);
-        preview.play();
+        game.set_routing(&multi.mpv_id(), 6, offset);
+        load(&game, &tone);
+        game.play();
         sleep(1.0);
         ear_multi.clear();
         sleep(1.0);
@@ -227,7 +205,7 @@ fn main() {
             format!("{:?}", on.iter().map(|l| (l * 1e4).round() / 1e4).collect::<Vec<_>>()),
         );
     }
-    preview.unload();
+    game.unload();
 
     // 7: `#VIDEOGAP`, the video is the audio.
     load(&game, &SongMedia { video_path: Some(video.clone()), video_gap_sec: 19.5, ..Default::default() });

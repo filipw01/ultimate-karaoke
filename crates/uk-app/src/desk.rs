@@ -1,9 +1,8 @@
 //! The microphones and the outputs: Ultrastar DJ's `PlayersService`, `AudioInputService`, `SyncTestService`,
-//! `DjMicService`, and the logic of its Audio Input panel.
+//! and the microphone settings.
 //!
 //! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
 
-mod dj_mic;
 mod room;
 mod view;
 
@@ -30,9 +29,8 @@ use crate::outputs::{News, Outputs};
 use crate::ports::{Channel, Microphones, Speakers};
 use crate::{Answer, Listener, Notice, NoticeAction, lock};
 
-use dj_mic::DjMic;
 pub use view::{
-    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, DjMicView, Meter, Mic, MicOption, PlayerView,
+    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, Meter, Mic, MicOption, PlayerView,
     QuietMicHint, Side,
 };
 
@@ -67,10 +65,6 @@ enum Inbox {
     MicChanged {
         engine: u64,
         change: DeviceChange,
-    },
-    DjMicLost {
-        engine: u64,
-        device_id: String,
     },
     InputsChanged(DeviceChange),
     Voice {
@@ -144,7 +138,6 @@ struct State {
     status: String,
     calibration: Option<CalibrationView>,
     sync: Option<RunningSync>,
-    dj_mic: DjMic,
     /// A song runs, counting down included: no test sync, no DJ microphone.
     song_runs: bool,
     revision: u32,
@@ -202,7 +195,6 @@ impl AudioDesk {
             status: String::new(),
             calibration: None,
             sync: None,
-            dj_mic: DjMic::load(&store, &*backend),
             song_runs: false,
             revision: 0,
             events: vec![],
@@ -219,9 +211,7 @@ impl AudioDesk {
             voices: Arc::default(),
             stop_calibration: AtomicBool::new(false),
         };
-        for channel in [Channel::Game, Channel::Preview] {
-            inner.route(channel);
-        }
+        inner.route(Channel::Game);
         Self { inner: Arc::new(inner), inbox: Arc::new(Mutex::new(inbox)) }
     }
 
@@ -380,6 +370,8 @@ impl AudioDesk {
         });
     }
 
+    pub fn stop_tests(&self) { self.test_mics(&[]); }
+
     /// Reads the device list again. Plugging in is noticed by itself; this does it now.
     pub fn refresh_devices(&self) -> Answer<()> {
         if !self.inner.backend.refresh_devices() {
@@ -416,7 +408,6 @@ impl AudioDesk {
             let output = state.outputs.game_device(&*inner.backend).ok_or_else(output_missing)?;
             state.close_mics(inner);
             state.stop_sync();
-            state.dj_mic.turn_off();
             state.calibration = Some(CalibrationView::started(&player));
             state.say(DeskEvent::Changed);
             Ok((player, output, state.outputs.game_key().to_owned()))
@@ -512,7 +503,7 @@ impl AudioDesk {
 
     // ── What the stage tells ────────────────────────────────────────────
 
-    /// From the countdown to its end: no test sync then, and no DJ's microphone.
+    /// From the countdown to its end: no sync test then.
     pub fn set_song_runs(&self, song_runs: bool) {
         self.inner.change(|state| {
             if std::mem::replace(&mut state.song_runs, song_runs) == song_runs {
@@ -520,7 +511,6 @@ impl AudioDesk {
             }
             if song_runs {
                 state.stop_sync();
-                state.dj_mic.turn_off();
             }
             state.listen_again(&self.inner);
             state.say(DeskEvent::Changed);
@@ -609,7 +599,6 @@ impl Microphones for AudioDesk {
         self.inner.change(|state| {
             state.tested.clear();
             state.stop_sync();
-            state.dj_mic.turn_off();
             state.close_mics(&self.inner);
             state.in_song = true;
             if !player_ids.is_empty() {
@@ -683,7 +672,7 @@ impl Inner {
 
     fn period(&self) -> Duration {
         let state = self.state();
-        let busy = state.mics.is_some() || state.sync.is_some() || state.dj_mic.is_on();
+        let busy = state.mics.is_some() || state.sync.is_some();
         if busy { METER_PERIOD } else { Duration::from_secs(3600) }
     }
 
@@ -697,7 +686,6 @@ impl Inner {
                 }
                 state.inputs_changed(&change);
             }
-            Inbox::DjMicLost { engine, device_id } => state.dj_mic_lost(engine, &device_id),
             Inbox::Voice { engine, event } if engine == state.engine => state.say(DeskEvent::Voice(event)),
             Inbox::MicChanged { .. } | Inbox::Voice { .. } => {}
         });
@@ -1000,7 +988,6 @@ impl State {
             self.say(DeskEvent::GameOutputLost(name));
         }
         if news.game_moved {
-            self.dj_mic.turn_off();
             self.warn_uncalibrated();
             if !self.in_song && self.mics.is_some() && self.listened.is_empty() {
                 self.start_monitor(inner);
@@ -1170,3 +1157,30 @@ pub(crate) fn not_responding_detail(who: &str) -> String {
         &[who.into()],
     )
 }
+
+impl State {
+    fn meters(&mut self, heard: &[PitchSample]) -> Vec<Meter> {
+        let now_sec = uk_audio::clock::now_us() / 1e6;
+        let (players, quiet, in_song) = (&self.players, &mut self.quiet, self.in_song);
+        let mut quiet_of = |input: &uk_audio::mics::MicInput| {
+            let player = players.iter().find(|p| p.id == input.player_id())?;
+            let watch = quiet.entry(player.id).or_default();
+            let muted = player.muted_in_monitor(in_song);
+            Some(watch.update(now_sec, input.level_rms(), input.is_gated(), player.mix(), muted))
+        };
+        let singers = self.mics.iter().flat_map(|mics| mics.inputs());
+        let meters = singers.map(|input| {
+            let note = heard.iter().find(|s| s.player_id == input.player_id() && s.midi_note >= 0.0);
+            Meter {
+                player_id: input.player_id(),
+                level: input.level_rms(),
+                gated: input.is_gated(),
+                midi_note: note.map(|s| s.midi_note),
+                frequency_hz: note.map(|s| s.frequency_hz),
+                quiet: quiet_of(input).unwrap_or_default().into(),
+            }
+        });
+        meters.collect()
+    }
+}
+

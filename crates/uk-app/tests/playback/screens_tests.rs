@@ -61,7 +61,7 @@ fn the_previews_picture_is_its_own() {
 
     party.playback.preview().load(&film, || Ok(film.clone())).unwrap();
     booth.saw();
-    party.factory.player("preview-picture").shows_a_frame();
+    party.factory.player("editor-picture").shows_a_frame();
 
     assert_eq!((hall.saw(), booth.saw()), (vec![], vec!["frame"]));
 }

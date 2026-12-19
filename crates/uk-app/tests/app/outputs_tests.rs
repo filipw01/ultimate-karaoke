@@ -1,5 +1,5 @@
 use uk_app::outputs::{News, Outputs};
-use uk_app::ports::Channel::{Game, Preview};
+use uk_app::ports::Channel::Game;
 use uk_core::players::PlayerConfig;
 use uk_core::timing::OutputKind;
 use uk_store::documents::{ChannelOutput, OutputsDocument};
@@ -22,7 +22,7 @@ fn system_default_becomes_the_speaker_it_stands_for() {
     assert_eq!("pipewire/JBL", outputs.of(Game).mpv_device_id);
     assert_eq!("JBL", outputs.game_name());
     assert_eq!("pipewire/JBL|0", outputs.game_key());
-    assert_eq!(vec![Game, Preview], news.route);
+    assert_eq!(vec![Game], news.route);
     assert!(news.notices.is_empty() && !news.game_moved, "nothing changed for the DJ: {news:?}");
 }
 
@@ -95,10 +95,10 @@ fn the_sound_servers_placeholder_is_no_speaker() {
     outputs.look(vec![a_box("HDMI")], default_is("HDMI"));
     let news = outputs.look(vec![a_box("auto_null")], default_is("auto_null"));
     assert_eq!("HDMI — no speaker plays until it is back.", news.notices[0].detail);
-    assert_eq!(vec![Game, Preview], news.route);
+    assert_eq!(vec![Game], news.route);
     let silent = outputs.routed(Game);
     assert_eq!((ChannelOutput::SYSTEM_DEFAULT, 0.0), (silent.mpv_device_id.as_str(), silent.gain), "nothing is heard");
-    let (key, note) = outputs.stand_in_note(Preview).unwrap();
+    let (key, note) = outputs.stand_in_note(Game).unwrap();
     assert_eq!(("", "HDMI is not connected, and no other speaker is: silent until one is."), (key.as_str(), note.as_str()));
     let room = Room::with(vec![]);
     assert!(outputs.options(&*room).iter().all(|o| !o.key.contains("auto_null")), "it is not offered either");

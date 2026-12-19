@@ -97,7 +97,7 @@ fn headers_from_the_chosen_format() {
     assert!(pick(&info, false, true, 720).unwrap().audio.unwrap().headers.is_empty());
 }
 
-// ── One lookup per song, shared by preview, game and repeats ────────────────
+// ── One lookup per song, shared by editor, game and repeats ────────────────
 
 struct FakeYtDlp {
     runs: AtomicU32,
@@ -171,7 +171,7 @@ fn expired_or_forgotten_is_looked_up_again() {
 }
 
 #[test]
-fn preview_and_game_at_the_same_time_share_one_lookup() {
+fn editor_and_game_at_the_same_time_share_one_lookup() {
     let (yt, resolver) = fake(None);
     let gate = yt.gate.lock().unwrap();
     std::thread::scope(|scope| {

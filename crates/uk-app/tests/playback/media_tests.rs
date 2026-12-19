@@ -22,11 +22,10 @@ fn songs_play_where_and_as_loud_as_they_are_told() {
     };
 
     party.media.route(Channel::Game, &output("hall", 0, 0.8));
-    party.media.route(Channel::Preview, &output("booth", 2, 0.5));
 
-    let (game, preview) = (party.factory.player("game-audio").get(), party.factory.player("preview-audio").get());
+    let (game, preview) = (party.factory.player("game-audio").get(), party.factory.player("editor-audio").get());
     assert_eq!((game.device.as_str(), game.routing, game.volume), ("hall", (4, 0), 0.8));
-    assert_eq!((preview.device.as_str(), preview.routing, preview.volume), ("booth", (4, 2), 0.5));
+    assert_eq!((preview.device.as_str(), preview.routing, preview.volume), ("hall", (4, 0), 0.8));
     // The music between the songs: the same speakers, quieter.
     assert_eq!((party.media.music.device().as_str(), party.media.music.gain()), ("hall", 0.4));
 }

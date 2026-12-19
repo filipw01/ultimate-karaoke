@@ -18,7 +18,7 @@ use crate::types::{Cancel, MediaError, MediaState, OutputDevice};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChannelKind {
     Game,
-    Preview,
+    Editor,
     Background,
 }
 
@@ -26,7 +26,7 @@ impl fmt::Display for ChannelKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Game => "game",
-            Self::Preview => "preview",
+            Self::Editor => "editor",
             Self::Background => "background",
         })
     }

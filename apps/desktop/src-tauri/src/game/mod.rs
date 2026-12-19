@@ -146,7 +146,7 @@ pub fn shows_video(app: &AppHandle, source: VideoOf) -> bool {
     sound(app).is_ok_and(|sound| {
         let channel = match source {
             VideoOf::Game => &sound.media.game,
-            VideoOf::Preview => &sound.media.preview,
+            VideoOf::Preview => &sound.media.editor,
         };
         channel.frames().latest().is_some()
     })
