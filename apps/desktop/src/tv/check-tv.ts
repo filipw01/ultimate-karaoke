@@ -4,6 +4,7 @@
  */
 import { flush } from "solid-js";
 import { chooseLanguage, view } from "../app-state";
+import { commands } from "../bindings";
 import { expect, one, overTheSong, picture, press, type, until } from "../check-tools";
 import { SEARCH_ID } from "../library/library";
 import { rows, scanning, selectedId, songAt, selectedRow } from "../library/state";
@@ -12,6 +13,8 @@ import { card } from "../sound/player";
 import { startsWhenLoaded } from "./next";
 
 const stage = () => party().stage;
+/** Neither the owner's app (8001), nor the trial app (4747), nor the phones check. */
+const PORT = 18974;
 const isGameUp = () => !!one(".game-layer canvas");
 
 /** Tab, then the arrows to the view, then Enter. */
@@ -40,6 +43,11 @@ export async function tvSteps(report: Record<string, unknown>) {
   await chooseLanguage("en");
   await until("the app starts on the TV", () => view() === "sing" && !!one(".tv-start"));
   expect("it says how many songs there are", !!one(".tv-start")?.textContent.includes("songs ready"));
+  // The phone page is on, as it is from the start of the app (D12); a port of the check's own
+  await commands.setSongbookPort(PORT);
+  await commands.switchSongbook("Running", true);
+  await until("the start screen has the code and the address", () =>
+    !!one(".tv-start .tv-code") && !!one(".tv-start")?.textContent.includes(`:${PORT}`), 20_000);
   await picture("1-start");
 
   press("Tab");
@@ -90,6 +98,7 @@ export async function tvSteps(report: Record<string, unknown>) {
   expect("Tab moves to Skip", (document.activeElement as HTMLElement | null)?.dataset.do === "skip");
   press("Enter");
   await until("skipped, without its result: the start screen again", () => !isGameUp() && !!one(".tv-start"), 15_000);
+  expect("the start screen has the code again", !!one(".tv-start .tv-code"));
   await picture("8-start-again");
 
   await viaRow("workshop");
