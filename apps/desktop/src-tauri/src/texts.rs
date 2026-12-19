@@ -74,20 +74,7 @@ pub fn speak(texts: &Texts) {
 fn read(language: &str) -> HashMap<String, String> {
     let files = LANGUAGES.iter().find(|(code, ..)| *code == language).map(|(_, _, files)| files);
     let parsed = |json: &&str| serde_json::from_str::<HashMap<String, String>>(json).expect("the tests check the files");
-    let mut texts: HashMap<_, _> = files.into_iter().flatten().flat_map(parsed).collect();
-    // The shared panels still use the former names. Keep their source dictionaries identical.
-    for (old, new) in [
-        ("room.service", "tv.phone_service"),
-        ("room.port", "tv.phone_port"),
-        ("queue.requested_songbook", "tv.requested"),
-        ("queue.requested_before_restart", "tv.before_restart"),
-        ("session.none_open", "tv.history"),
-    ] {
-        if let Some(value) = texts.get(new).cloned() {
-            texts.insert(old.into(), value);
-        }
-    }
-    texts
+    files.into_iter().flatten().flat_map(parsed).collect()
 }
 
 #[cfg(test)]
@@ -108,7 +95,7 @@ mod tests {
     #[test]
     fn a_missing_translation_shows_in_english() {
         let polish = table("pl").texts;
-        assert_eq!(polish["theme.Dark"], "Ciemny");
+        assert_eq!(polish["tv.mics"], "Mikrofony");
         assert!(table("en").texts.keys().all(|key| polish.contains_key(key)));
     }
 

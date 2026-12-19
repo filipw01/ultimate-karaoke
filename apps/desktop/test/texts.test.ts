@@ -34,3 +34,14 @@ test("in Polish no noun stands behind a number that changes: it would need three
     Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>).filter(([, text]) => nouns.test(text)).map(([key]) => key));
   assert.deepEqual(wrong, []);
 });
+
+import { usedTexts } from "./used-texts.ts";
+
+test("every app text has a reader in the desktop, a crate, a package or the phone page", () => {
+  // The phone's own test checks its sofa.* keys including generated Room labels.
+  const used = usedTexts();
+  for (const lang of ["en", "pl"]) {
+    const unused = keys(`languages/${lang}.json`).filter((key) => !key.startsWith("sofa.") && !used.has(key));
+    assert.deepEqual(unused, []);
+  }
+});

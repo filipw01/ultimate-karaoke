@@ -147,7 +147,7 @@ export function WhoSings() {
                 void after?.();
               }}
             >
-              {t(whoOf()!.after ? "game_player.play" : "window.close")}
+              {t(whoOf()!.after ? "transport.play" : "window.close")}
             </button>
           </div>
         </Dialog>

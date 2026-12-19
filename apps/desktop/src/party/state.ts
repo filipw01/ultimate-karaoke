@@ -65,7 +65,7 @@ export const enqueue = (songId: string, players?: number[]) => attempt(commands.
 /** Puts a song on stage. */
 /** Loads a song for the singers; the answer comes when it is loaded, or why not. */
 export async function load(from: LoadFrom, confirmed = false) {
-  if (!party().stage.canLoad) return void say("Info", t("game_player.load_blocked"));
+  if (!party().stage.canLoad) return void say("Info", t("transport.load_blocked"));
   const answer = await attempt(commands.loadSong(from, confirmed));
   // Why a song failed comes as an event
   if (typeof answer === "object" && answer.Blacklisted !== undefined) setToConfirm({ title: answer.Blacklisted, from });

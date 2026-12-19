@@ -272,7 +272,7 @@ pub enum LoadFrom {
 pub type Refused = String;
 
 pub fn gone() -> Refused {
-    text::get("guest.gone", "This song is no longer available")
+    text::get("transport.gone", "This song is no longer available")
 }
 
 impl Party {
@@ -679,7 +679,7 @@ impl Party {
     /// The old song leaves the stage. The ticket is for [`loaded`](Self::loaded): a later load makes it worthless.
     pub fn begin_loading(&mut self, song: &Song) -> Result<u32, Refused> {
         if self.is_singing() {
-            return Err(text::get("game_player.load_blocked", "A song is playing — stop it (⏹) to load another one"));
+            return Err(text::get("transport.load_blocked", "A song is playing — stop it (⏹) to load another one"));
         }
         self.stage.on = None;
         let ticket = self.next_id();

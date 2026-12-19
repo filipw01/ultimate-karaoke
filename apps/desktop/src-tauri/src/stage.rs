@@ -232,7 +232,7 @@ impl Desktop {
             Err(LoadError::Failed(problem)) => {
                 mark(app, self, &song, &problem);
                 if was_wanted {
-                    tell_failure(app, &text::get("game_player.cannot_load", "Song cannot be loaded"), &problem);
+                    tell_failure(app, &text::get("transport.cannot_load", "Song cannot be loaded"), &problem);
                     LoadAnswer::Failed(problem.reasons.join("\n"))
                 } else {
                     LoadAnswer::Cancelled

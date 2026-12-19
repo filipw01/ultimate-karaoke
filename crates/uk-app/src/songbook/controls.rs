@@ -32,7 +32,7 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
     let now = backend.host.controls();
     let singing = now.playback.can_stop();
     let offered = |song_id: &str| backend.playable(song_id).map(drop).ok_or_else(song_gone);
-    let a_load = || allow(now.can_load, "game_player.load_blocked", "A song is playing — stop it (⏹) to load another one");
+    let a_load = || allow(now.can_load, "transport.load_blocked", "A song is playing — stop it (⏹) to load another one");
     let player = |id: &i32| now.players.iter().find(|player| player.id == *id);
 
     match &command {
@@ -77,11 +77,11 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
         GameCommand::SetVocalsGain(_) => allow(now.has_track_mix, "transport.vocals", "Vocals")?,
         GameCommand::SetInstrumentalGain(_) => allow(now.has_track_mix, "transport.instrumental", "Instrumental")?,
         GameCommand::SetMicGain { player_id, .. } => {
-            allow(player(player_id).is_some(), "game_player.mix_knob", "Mix knob")?;
+            allow(player(player_id).is_some(), "transport.mix_knob", "Mix knob")?;
         }
-        GameCommand::Play => allow(now.can_play, "game_player.play", "Play (with a countdown)")?,
-        GameCommand::Pause => allow(now.can_pause, "game_player.pause", "Pause")?,
-        GameCommand::Resume => allow(now.can_resume, "game_player.resume", "Resume")?,
+        GameCommand::Play => allow(now.can_play, "transport.play", "Play (with a countdown)")?,
+        GameCommand::Pause => allow(now.can_pause, "transport.pause", "Pause")?,
+        GameCommand::Resume => allow(now.can_resume, "transport.resume", "Resume")?,
         GameCommand::SeekTo(_) => skip(now.time.is_some())?,
         GameCommand::SkipToLyrics => skip(now.time.is_some_and(|time| time.can_skip_to_lyrics))?,
         GameCommand::Restart
@@ -99,7 +99,7 @@ fn allow(is_allowed: bool, key: &str, english: &str) -> Result<(), PhoneRefused>
 }
 
 fn skip(is_allowed: bool) -> Result<(), PhoneRefused> {
-    allow(is_allowed, "game_player.skip_not_now", "Nothing to skip right now")
+    allow(is_allowed, "transport.skip_not_now", "Nothing to skip right now")
 }
 
 fn refused(key: &str, english: &str) -> PhoneRefused {
@@ -107,10 +107,10 @@ fn refused(key: &str, english: &str) -> PhoneRefused {
 }
 
 fn song_gone() -> PhoneRefused {
-    refused("guest.gone", "This song is no longer available")
+    refused("transport.gone", "This song is no longer available")
 }
 
 fn players_changed(is_allowed: bool) -> Result<(), PhoneRefused> {
     let english = "The players changed — assign the voices again";
-    allow(is_allowed, "game_player.players_changed_assign_voices", english)
+    allow(is_allowed, "transport.players_changed_assign_voices", english)
 }
