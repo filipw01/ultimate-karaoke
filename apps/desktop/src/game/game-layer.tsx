@@ -1,5 +1,5 @@
 /**
- * The game fills the window for each song, from "Get ready" until the scores have been seen, and while the sync test
+ * The game fills the window for each song, from the countdown until the scores have been seen, and while the sync test
  * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
  * Over a running song there is nothing (docs/ui, rule 2); Esc pauses, and the pause screen has the buttons.
  */
@@ -38,7 +38,6 @@ function escape() {
   if (state() === "Score") backToTv();
   else if (state() === "Playing") void attempt(playerHost.pause());
   else if (state() === "Paused") resume();
-  else if (state() === "Preview") void attempt(playerHost.home());
   else if (state() === "Countdown") void attempt(playerHost.stop());
 }
 

@@ -216,8 +216,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
         const nextInSec = Math.max(0, 15 - Math.floor(now - sinceSec));
         if (nextInSec !== result.nextInSec) send(result = { ...result, nextInSec });
       }
-      if (state === 'Preview' && now - sinceSec > 4) go('Countdown');
-      else if (state === 'Countdown') {
+      if (state === 'Countdown') {
         const left = 3 - Math.floor(now - sinceSec);
         if (left <= 0) go('Playing');
         else if (left !== count) {

@@ -1,5 +1,5 @@
-//! Which Game Player transport action is allowed in which state. Four buttons: Home (to the start view, song stays
-//! loaded), Get ready, Play/Pause, Stop (score screen).
+//! Which Game Player transport action is allowed in which state. Three buttons: Home (to the start view, song stays
+//! loaded), Play/Pause, Stop (score screen).
 
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
@@ -21,16 +21,12 @@ impl PlaybackState {
 
     /// Back to the start view. Never while a song runs — that is Stop's job.
     pub fn can_home(self) -> bool {
-        matches!(self, Self::Preview | Self::Score)
-    }
-
-    pub fn can_get_ready(self) -> bool {
-        matches!(self, Self::Loaded | Self::Score)
+        self == Self::Score
     }
 
     /// Starts the countdown; from the score screen it replays the same song from the beginning.
     pub fn can_play(self) -> bool {
-        matches!(self, Self::Loaded | Self::Preview | Self::Score)
+        matches!(self, Self::Loaded | Self::Score)
     }
 
     pub fn can_pause(self) -> bool {

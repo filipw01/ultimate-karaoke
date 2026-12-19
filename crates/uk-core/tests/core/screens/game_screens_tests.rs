@@ -434,7 +434,6 @@ fn a_running_song_keeps_its_lanes() {
 #[test]
 fn who_sings_is_told_before_the_song() {
     let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
-    party.screens.get_ready();
     party.told();
 
     party.screens.set_players(vec![player(1), player(2)]);
@@ -652,7 +651,6 @@ fn with_code(mut party: Party) -> Party {
 fn the_code_goes_from_the_whole_screen_before_the_singing_starts() {
     let mut party = with_code(Party::loaded(solo(), vec![singer(1, 0)]));
 
-    assert!(party.screens.get_ready());
     assert!(party.screens.code_full_screen());
     assert!(party.screens.play(party.core_sec));
 

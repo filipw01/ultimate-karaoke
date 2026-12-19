@@ -140,17 +140,6 @@ export function drawStart(p: Painter, screen: GameScreen, area: Area, appName: s
   ], 18, area);
 }
 
-export function drawGetReady(p: Painter, screen: GameScreen, area: Area, t: Translate): void {
-  const { display, song } = screen;
-  const players = song?.info.lanes.length ? song.info.lanes : display.players;
-  stack([
-    { height: 40, draw: y => drawText(p, area, t('display.get_ready'), area.width / 2, y, 27, 800, 1, 'center', '#ffd23f') },
-    title(p, area, song?.info.title ?? '', 80),
-    title(p, area, song?.info.artist ?? '', 38),
-    ...(players.length ? [chipsItem(p, area, players)] : []),
-  ], 12, area);
-}
-
 function dial(p: Painter, area: Area, count: number, y: number, radius: number) {
   const { ctx } = p;
   const x = area.width / 2;

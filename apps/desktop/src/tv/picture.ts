@@ -21,7 +21,7 @@ export async function startPictures() {
 export const waitsWithPicture = () => view() === "sing" && party().stage.state === "Loaded" && !!party().stage.song;
 
 /** A song begins: the game layer takes the window over, and gives it back after the song. */
-const starts = () => ["Preview", "Countdown", "Playing", "Paused"].includes(party().stage.state) || !!gameLayer()?.isUp;
+const starts = () => ["Countdown", "Playing", "Paused"].includes(party().stage.state) || !!gameLayer()?.isUp;
 
 createRoot(() =>
   createEffect(waitsWithPicture, (waits) => {

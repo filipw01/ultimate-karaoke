@@ -247,7 +247,7 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.remove("sofa.playback_");
     keys.extend(all(r"slider\('([\w.]+)'", pages::SOFA));
     keys.extend((0..=5).flat_map(|step| [format!("sofa.hide_{step}"), format!("sofa.hide_{step}_about")]));
-    let playback = ["idle", "loaded", "preview", "countdown", "playing", "paused", "score"];
+    let playback = ["idle", "loaded", "countdown", "playing", "paused", "score"];
     keys.extend(playback.map(|state| format!("sofa.playback_{state}")));
     // Including alternatives inside a conditional, such as play/pause and added/added_next.
     keys.extend(all(r"'(sofa\.\w*[a-z0-9])'", pages::SOFA));

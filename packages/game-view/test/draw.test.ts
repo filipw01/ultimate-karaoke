@@ -216,11 +216,6 @@ describe('the other screens', () => {
     assert.equal(ctx.in(RED).length, 1);
     assert.deepEqual(ctx.painted[0]!.args, [0, 0, 1920, 1080]);
   });
-  test('"get ready"', () => {
-    const ctx = frame(screenAfter(display, song, stageOf('Preview')));
-    assert.deepEqual(ctx.texts().slice(0, 3), ['<display.get_ready>', 'Nine Lives', 'The Test Cats']);
-    assert.ok(ctx.texts().includes('<display.songbook>'));
-  });
   test('the countdown, and nothing at its end', () => {
     assert.deepEqual(frame(screenAfter(display, song, stageOf('Countdown', { countdown: 3 }))).texts(), ['3', 'Nine Lives · The Test Cats']);
     assert.deepEqual(frame(screenAfter(display, song, stageOf('Countdown'))).texts(), []);

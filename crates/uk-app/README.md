@@ -90,7 +90,7 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | Who sings, which voice | `stage.set_singers(duet_voices::singers(…))` |
 | Look, songbook | `set_settings(app.screen_settings())`, `set_songbook` |
 | Loading starts / the media are ready | `stage.unload()` / `stage.load(song, player)`, then `set_singers` |
-| The buttons | `home`, `get_ready`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home`, `get_ready` and `play` are slow after a song whose file has to be loaded again |
+| The buttons | `home`, `play`, `pause`, `resume`, `stop`, `skip_forward`, `skip_to_lyrics`, `skip_to(sec)`, `set_lyrics_hiding`, `set_speed_round`, `set_speed`. The skips are true if it went somewhere: only ahead, only in a song. `home` and `play` are slow after a song whose file has to be loaded again |
 | The player says its file ended, or it broke off | `stage.ended()` |
 | First video frame, video gone | `stage.set_has_video` |
 | The soak and song checks, also after the song | `stage.hearing()`: how late the first singer's microphone hears the notes, and slips of the microphone streams. Only with a generated voice; the game does not use it |

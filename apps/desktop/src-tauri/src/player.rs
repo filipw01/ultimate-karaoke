@@ -121,7 +121,6 @@ pub async fn transport_state(app: AppHandle) -> Answer<Option<TransportState>> {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize, Type)]
 pub enum Transport {
     Home,
-    GetReady,
     Play,
     Pause,
     Resume,
@@ -137,7 +136,6 @@ pub async fn transport(app: AppHandle, action: Transport) -> Answer<()> {
         let stage = &sound.show.stage;
         match action {
             Transport::Home => stage.home(),
-            Transport::GetReady => stage.get_ready(),
             Transport::Play => stage.play(),
             Transport::Pause => stage.pause(),
             Transport::Resume => stage.resume(),

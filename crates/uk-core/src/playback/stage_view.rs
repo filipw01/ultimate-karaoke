@@ -25,7 +25,7 @@ impl StageLayer {
     pub fn on_beamer(state: PlaybackState, has_video: bool) -> Self {
         match state {
             PlaybackState::Idle | PlaybackState::Loaded => Self::None,
-            PlaybackState::Preview | PlaybackState::Score => Self::BlurredPicture,
+            PlaybackState::Score => Self::BlurredPicture,
             // The media only starts at "go": until then the picture, then the video takes over.
             PlaybackState::Countdown => Self::Picture,
             PlaybackState::Playing | PlaybackState::Paused => Self::while_running(has_video),

@@ -8,8 +8,6 @@ pub enum PlaybackState {
     Idle,
     /// Song loaded and media ready; the game view shows its start view.
     Loaded,
-    /// "Get ready" title screen.
-    Preview,
     /// 3-2-1 running; media not started.
     Countdown,
     Playing,
@@ -27,7 +25,6 @@ pub enum PlaybackEvent {
     /// must not be possible until `SongLoaded`), or loading failed or was cancelled.
     SongUnloaded,
     Home,
-    GetReady,
     Play,
     /// The 3-2-1 is over.
     CountdownDone,
@@ -43,8 +40,8 @@ pub enum PlaybackEvent {
 impl PlaybackState {
     /// The state after `event`, or `None` when the event is not allowed now and changes nothing.
     ///
-    /// Left to the caller, because it takes time or needs more than the state: from `Score`, `Home`, `GetReady` and
-    /// `Play` first rewind the song (the event follows when that worked, so a failure stays in `Score`), and while such
+    /// Left to the caller, because it takes time or needs more than the state: from `Score`, `Home` and `Play`
+    /// first rewind the song (the event follows when that worked, so a failure stays in `Score`), and while such
     /// a rewind or a load runs, Play is refused.
     pub fn after(self, event: PlaybackEvent) -> Option<Self> {
         use PlaybackEvent::*;
@@ -52,7 +49,6 @@ impl PlaybackState {
             SongLoaded => (!self.can_stop(), Self::Loaded),
             SongUnloaded => (!self.can_stop(), Self::Idle),
             Home => (self.can_home(), Self::Loaded),
-            GetReady => (self.can_get_ready(), Self::Preview),
             Play => (self.can_play(), Self::Countdown),
             CountdownDone => (self == Self::Countdown, Self::Playing),
             CountdownCancelled => (self == Self::Countdown, Self::Loaded),

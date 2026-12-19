@@ -30,7 +30,7 @@ export interface SongTimeline {
   readonly endSec: number;
 }
 
-export type PlaybackState = 'Idle' | 'Loaded' | 'Preview' | 'Countdown' | 'Playing' | 'Paused' | 'Score';
+export type PlaybackState = 'Idle' | 'Loaded' | 'Countdown' | 'Playing' | 'Paused' | 'Score';
 /** How much of the lyrics the singers see. Each step hides at least as many words as the one before. */
 export type LyricsHiding = 'None' | 'LastWord' | 'EveryThirdWord' | 'EveryOtherWord' | 'AllButFirstWord' | 'All';
 /** What a speed round falls back to. */
@@ -68,7 +68,7 @@ export function endBeat(line: LyricLine): number {
 export function stageLayer(state: PlaybackState, hasVideo: boolean): StageLayer {
   switch (state) {
     case 'Idle': case 'Loaded': return 'None';
-    case 'Preview': case 'Score': return 'BlurredPicture';
+    case 'Score': return 'BlurredPicture';
     case 'Countdown': return 'Picture';
     case 'Playing': case 'Paused': return hasVideo ? 'Video' : 'Backdrop';
   }

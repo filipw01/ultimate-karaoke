@@ -11,7 +11,7 @@ pub struct RatingRound {
 }
 
 /// When phones may rate: from a song sung through (its score screen) until the next song starts (its countdown). Loading
-/// the next song or its "Get ready" screen leaves the round open: guests rate while the next singers get ready. A song
+/// the next song leaves the round open: guests rate while the next singers get ready. A song
 /// broken off in the middle opens none.
 #[derive(Debug, Default)]
 pub struct RatingRounds {

@@ -54,8 +54,6 @@ test('a phrase fills the width of its lane', () => {
 test('the background of every state, as in stage_view_tests', () => {
   assert.equal(stageLayer('Idle', false), 'None');
   assert.equal(stageLayer('Loaded', true), 'None');
-  assert.equal(stageLayer('Preview', true), 'BlurredPicture');
-  assert.equal(stageLayer('Preview', false), 'BlurredPicture');
   assert.equal(stageLayer('Countdown', true), 'Picture');
   assert.equal(stageLayer('Playing', true), 'Video');
   assert.equal(stageLayer('Paused', true), 'Video');

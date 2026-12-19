@@ -181,7 +181,7 @@ One `GameScreens` behind a lock. After every call send what `take_messages` give
 | The page's game view is ready (also after a reload) | `tell_everything`: during the scores they come again too |
 | Players, microphones, names | `set_players` with everyone who has a microphone, `set_singers` with `duet_voices::singers` and `latency_model::mic_delay` |
 | Song loading starts / is ready | `unload`, then `load`, and set the player to `speed()` |
-| Home, Get ready, Play from `Score` | Rewind the media first, then `home`, `get_ready`, `play` |
+| Home, Play from `Score` | Rewind the media first, then `home`, `play` |
 | Every 16 ms during countdown and song | `advance` with the clock and, per player, the pitch and `mic_activity::level` |
 | → `StartSong` | `set_singers` again (delays are fresh), start microphones and media at `speed()`, then `start` |
 | → `SetSpeed(x)`, or `Some(x)` from `set_speed` / `set_speed_round` | Set the player's speed |

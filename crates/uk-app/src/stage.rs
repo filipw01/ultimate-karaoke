@@ -361,10 +361,6 @@ impl Stage {
         self.rewind_then(|state, _| state.screens.home());
     }
 
-    pub fn get_ready(&self) {
-        self.rewind_then(|state, _| state.screens.get_ready());
-    }
-
     /// Three, two, one. After a song: the same once more.
     pub fn play(&self) {
         self.rewind_then(|state, now_sec| state.screens.play(now_sec));

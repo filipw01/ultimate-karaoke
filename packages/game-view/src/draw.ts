@@ -5,7 +5,7 @@ import { drawLane, makeRatings } from './draw-lane.ts';
 import type { Moment } from './draw-lane.ts';
 import { drawStrip } from './draw-lyrics.ts';
 import {
-  codeBox, drawCountdown, drawCovering, drawGetReady, drawPaused, drawBackdrop, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
+  codeBox, drawCountdown, drawCovering, drawPaused, drawBackdrop, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { drawGround, groundOf } from './ground.ts';
@@ -53,7 +53,7 @@ function stageArea({ width, height, scale }: Pick<Surroundings, 'width' | 'heigh
   return { width: width / fit, height: height / fit, scale: scale * fit };
 }
 
-const showsCode = ({ stage: { state } }: GameScreen): boolean => state === 'Idle' || state === 'Loaded' || state === 'Preview';
+const showsCode = ({ stage: { state } }: GameScreen): boolean => state === 'Idle' || state === 'Loaded';
 
 /** Whether a point of the canvas is on the songbook's code. A click there opens it over the whole window, which is the app's. */
 export function isCodeAt(screen: GameScreen, width: number, height: number, x: number, y: number): boolean {
@@ -104,7 +104,6 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
   const free = screen.display.songbook ? { ...area, width: codeBox(screen, area).x } : area;
   switch (state) {
     case 'Idle': case 'Loaded': drawStart(painter, screen, free, around.appName, pictures.logo); break;
-    case 'Preview': drawGetReady(painter, screen, free, t); break;
     case 'Countdown': if (countdown > 0) drawCountdown(painter, screen, area); break;
     case 'Paused': if (around.showPaused !== false) drawPaused(painter, area, t); break;
     case 'Score': drawScores(painter, screen, area, nowCoreSec, t); break;

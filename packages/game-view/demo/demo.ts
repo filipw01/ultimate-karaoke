@@ -50,7 +50,7 @@ const around = (): Surroundings => ({
 function send(message: GameMessage) {
   receive(screen, message);
   changed = true;
-  if (message.type === 'stage' && message.state === 'Preview') warmUp(painter, screen, around());
+  if (message.type === 'song') warmUp(painter, screen, around());
 }
 
 const core = createFakeCore(FIXTURES, send);
@@ -99,7 +99,7 @@ on('#song', 'change', load);
 on('#players', 'change', load);
 on('#mics', 'change', load);
 for (const box of ['#hide-notes', '#hide-points']) on(box, 'change', () => core.setBlind(checked('#hide-notes'), checked('#hide-points')));
-on('#ready', 'click', () => core.go('Preview'));
+on('#ready', 'click', () => core.go('Countdown'));
 on('#pause', 'click', core.pause);
 on('#stop', 'click', () => core.go('Score'));
 on('#idle', 'click', () => core.go('Idle'));

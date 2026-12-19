@@ -490,13 +490,12 @@ fn everyone_with_a_microphone_is_on_the_screen() {
     assert_eq!([1, 2, 4], on_screen()[..]);
 }
 
-/// It is there before the game view, which comes up with "Get ready".
+/// It is there before the game view, which comes up with the countdown.
 #[test]
 fn the_songbooks_code_fills_the_window_until_the_countdown() {
     let setup = setup();
     setup.stage.set_songbook(SongbookCode::new("http://192.168.1.2:5055", None));
     setup.stage.set_code_full_screen(true);
-    setup.stage.get_ready();
     setup.stage.show();
     assert!(setup.stage.view().code_full_screen);
     setup.stage.play();

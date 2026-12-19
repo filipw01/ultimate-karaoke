@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use uk_core::playback::PlaybackState::{self, Countdown, Idle, Loaded, Playing, Preview, Score};
+use uk_core::playback::PlaybackState::{self, Countdown, Idle, Loaded, Playing, Score};
 use uk_core::songbook::RatingRounds;
 use uk_core::songs::Song;
 
@@ -42,8 +42,8 @@ fn follow_stopped_in_the_middle_opens_none() {
 
 #[test]
 fn follow_between_songs_round_stays_open() {
-    // The song was taken off the stage, the next one loaded, its "Get ready" screen: guests rate while the singers get ready.
-    for state in [Idle, Loaded, Preview] {
+    // The song was taken off the stage, the next one loaded: guests rate while the singers get ready.
+    for state in [Idle, Loaded] {
         let mut rounds = sung_through();
         assert!(!follow(&mut rounds, state, false, Some(&song(2))));
         assert!(rounds.accepts("usdb::1"), "{state:?}");

@@ -290,10 +290,6 @@ impl GameScreens {
         self.go(PlaybackEvent::Home) && self.send_stage()
     }
 
-    pub fn get_ready(&mut self) -> bool {
-        self.go(PlaybackEvent::GetReady) && self.send_stage()
-    }
-
     /// Starts the 3-2-1. When it is over, [`advance`](Self::advance) asks for the song. In the speed round
     /// [`speed`](Self::speed) is its slow start again.
     pub fn play(&mut self, at_core_sec: f64) -> bool {

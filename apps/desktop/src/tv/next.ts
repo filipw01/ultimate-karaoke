@@ -23,7 +23,7 @@ export type Next = { song: PartySong; singers: readonly Singer[]; lanes: readonl
 /** The song on stage while it waits for its start, else the first of the queue. */
 export function upNext(): Next | undefined {
   const { stage, queue, floor } = party();
-  if (stage.song && (stage.state === "Loaded" || stage.state === "Preview")) {
+  if (stage.song && stage.state === "Loaded") {
     return { song: stage.song, singers: stage.singers, lanes: floor.lanes, entry: null };
   }
   const first = queue[0];
@@ -95,7 +95,7 @@ createRoot(() =>
 export async function startNext() {
   const { stage, queue } = party();
   if (stage.loading) return void setStartsWhenLoaded(true);
-  if ((stage.song && stage.state === "Loaded") || stage.state === "Preview") return playOrPause();
+  if (stage.song && stage.state === "Loaded") return playOrPause();
   if (!queue[0]) return;
   if ((await loadNext()) === "Loaded") setStartsWhenLoaded(true);
 }

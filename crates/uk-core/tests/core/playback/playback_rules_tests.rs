@@ -13,7 +13,7 @@ fn assert_rule(rule: impl Fn(PlaybackState) -> bool, rows: &[(PlaybackState, boo
 fn background_music_only_between_songs() {
     assert_rule(
         PlaybackState::can_play_background_music,
-        &[(Idle, true), (Loaded, true), (Score, true), (Preview, false), (Countdown, false), (Playing, false), (Paused, false)],
+        &[(Idle, true), (Loaded, true), (Score, true), (Countdown, false), (Playing, false), (Paused, false)],
     );
 }
 
@@ -22,7 +22,6 @@ fn can_home() {
     assert_rule(
         PlaybackState::can_home,
         &[
-            (Preview, true),
             (Score, true),
             (Loaded, false), // already the home view
             (Idle, false),
@@ -39,7 +38,6 @@ fn can_play() {
         PlaybackState::can_play,
         &[
             (Loaded, true),
-            (Preview, true),
             (Score, true), // replay the same song after Stop
             (Idle, false),
             (Countdown, false),
@@ -47,11 +45,6 @@ fn can_play() {
             (Paused, false),
         ],
     );
-}
-
-#[test]
-fn can_get_ready() {
-    assert_rule(PlaybackState::can_get_ready, &[(Loaded, true), (Score, true), (Preview, false), (Playing, false)]);
 }
 
 #[test]
@@ -63,7 +56,6 @@ fn can_stop() {
 fn play_button_for() {
     for (state, expected) in [
         (Loaded, PlayButton::Play),
-        (Preview, PlayButton::Play),
         (Score, PlayButton::Play),
         (Countdown, PlayButton::Play), // not pause yet: the song has not started
         (Playing, PlayButton::Pause),
@@ -87,13 +79,12 @@ fn play_button_enabled() {
 #[test]
 fn transitions_are_those_of_the_diagram() {
     use uk_core::playback::PlaybackEvent::{self, *};
-    const STATES: [PlaybackState; 7] = [Idle, Loaded, Preview, Countdown, Playing, Paused, Score];
+    const STATES: [PlaybackState; 6] = [Idle, Loaded, Countdown, Playing, Paused, Score];
     const ARROWS: &[(PlaybackEvent, PlaybackState, &[PlaybackState])] = &[
-        (SongLoaded, Loaded, &[Idle, Loaded, Preview, Score]),
-        (SongUnloaded, Idle, &[Idle, Loaded, Preview, Score]),
-        (Home, Loaded, &[Preview, Score]),
-        (GetReady, Preview, &[Loaded, Score]),
-        (Play, Countdown, &[Loaded, Preview, Score]),
+        (SongLoaded, Loaded, &[Idle, Loaded, Score]),
+        (SongUnloaded, Idle, &[Idle, Loaded, Score]),
+        (Home, Loaded, &[Score]),
+        (Play, Countdown, &[Loaded, Score]),
         (CountdownDone, Playing, &[Countdown]),
         (CountdownCancelled, Loaded, &[Countdown]),
         (Pause, Paused, &[Playing]),
@@ -117,7 +108,6 @@ fn can_skip() {
             (Paused, true),
             (Countdown, false), // nothing plays yet
             (Loaded, false),
-            (Preview, false),
             (Score, false),
             (Idle, false),
         ],
@@ -168,7 +158,7 @@ fn keep_screens_awake_song_running_however_long() {
 
 #[test]
 fn keep_screens_awake_between_songs_while_the_game_is_up() {
-    for state in [Idle, Loaded, Preview, Score] {
+    for state in [Idle, Loaded, Score] {
         assert!(keep_screens_awake(state, true, TimeDelta::hours(5)), "{state:?}");
     }
 }

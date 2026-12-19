@@ -107,8 +107,8 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     if (told.type === "pictures") return void load(told);
     receive(screen, told);
     monitor.receive(told);
-    // Everything the first second of singing needs, while there is time
-    if (told.type === "stage" && told.state === "Preview") warmUp(painter, screen, around());
+    // Everything the first second of singing needs, while the song waits for its start
+    if (told.type === "song") warmUp(painter, screen, around());
     changed();
   };
 

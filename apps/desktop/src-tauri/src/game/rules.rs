@@ -38,12 +38,12 @@ impl Rules {
         }
         self.return_at = None;
         match state {
-            PlaybackState::Preview | PlaybackState::Countdown => self.is_up = true,
+            PlaybackState::Countdown => self.is_up = true,
             PlaybackState::Score if self.is_up => self.return_at = Some(now + SCORES_IN_FRONT),
             PlaybackState::Idle | PlaybackState::Loaded => self.is_up = false,
             _ => {}
         }
-        matches!(state, PlaybackState::Preview | PlaybackState::Countdown)
+        state == PlaybackState::Countdown
     }
 
     pub fn pass(&mut self, now: Instant) {
@@ -54,8 +54,8 @@ impl Rules {
 
     /// The host has seen enough of the scores, or their time is over. Never from under the singers.
     pub fn back_to_tv(&mut self) {
-        use PlaybackState::{Countdown, Paused, Playing, Preview};
-        if !matches!(self.state, Preview | Countdown | Playing | Paused) {
+        use PlaybackState::{Countdown, Paused, Playing};
+        if !matches!(self.state, Countdown | Playing | Paused) {
             self.is_up = false;
             self.return_at = None;
         }
@@ -86,7 +86,7 @@ mod tests {
     #[test]
     fn played_again_from_the_scores_it_stays() {
         let (mut rules, now) = (Rules::default(), Instant::now());
-        for state in [PlaybackState::Preview, PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Score] {
+        for state in [PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Score] {
             rules.state_changed(state, now);
         }
         rules.state_changed(PlaybackState::Countdown, now);
@@ -101,7 +101,6 @@ mod tests {
         rules.state_changed(PlaybackState::Score, now);
         rules.back_to_tv();
         assert!(!rules.is_up());
-        rules.state_changed(PlaybackState::Preview, now);
         rules.state_changed(PlaybackState::Loaded, now);
         assert!(!rules.is_up());
     }

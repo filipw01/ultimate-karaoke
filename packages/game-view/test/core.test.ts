@@ -30,7 +30,7 @@ describe('as in crates/', () => {
     assert.deepEqual(members<LyricsHiding>({ None: true, LastWord: true, EveryThirdWord: true, EveryOtherWord: true, AllButFirstWord: true, All: true }),
       variants('uk-core/src/game/lyrics_hiding.rs', 'LyricsHiding'));
     assert.deepEqual([...DIFFICULTIES].sort(), variants('uk-core/src/game/difficulty.rs', 'Difficulty'));
-    assert.deepEqual(members<PlaybackState>({ Idle: true, Loaded: true, Preview: true, Countdown: true, Playing: true, Paused: true, Score: true }),
+    assert.deepEqual(members<PlaybackState>({ Idle: true, Loaded: true, Countdown: true, Playing: true, Paused: true, Score: true }),
       variants('uk-core/src/playback/playback_state.rs', 'PlaybackState'));
     assert.deepEqual(members<StageLayer>({ None: true, BlurredPicture: true, Picture: true, Backdrop: true, Video: true }),
       variants('uk-core/src/playback/stage_view.rs', 'StageLayer'));
@@ -94,7 +94,7 @@ test('every TV text exists in English and Polish', () => {
     type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5, countsAsPlay: true,
     rows: DIFFICULTIES.map((difficulty, i) => ({ playerId: i, name: '', micName: '', color: 'blue', mark: 'plain', score: 0, possibleScore: 0, place: 0, difficulty, trend: { shares: [0.5, 0.6].slice(i), endsWithThisSong: true } })),
   };
-  for (const state of ['Idle', 'Preview', 'Paused', 'Score'] as const) frame(screenAfter(display, song, score, tickAt(1), stageOf(state)), 9, { t });
+  for (const state of ['Idle', 'Paused', 'Score'] as const) frame(screenAfter(display, song, score, tickAt(1), stageOf(state)), 9, { t });
   frame(screenAfter(song, { ...score, countsAsPlay: false }, stageOf('Score')), 9, { t });
   frame(screenAfter(song, stageOf('Playing', { speedDrop: 3 }), tickAt(1)), 1, { t });
   for (const rating of [6, 7, 8]) {

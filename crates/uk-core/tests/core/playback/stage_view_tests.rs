@@ -5,9 +5,7 @@ use uk_core::playback::StageLayer;
 fn beamer() {
     for (state, has_video, expected) in [
         (Idle, false, StageLayer::None),
-        (Loaded, true, StageLayer::None), // start view
-        (Preview, true, StageLayer::BlurredPicture),
-        (Preview, false, StageLayer::BlurredPicture),
+        (Loaded, true, StageLayer::None),       // start view
         (Countdown, true, StageLayer::Picture), // video only starts at "go"
         (Playing, true, StageLayer::Video),     // cases 2, 3, 4, 6
         (Paused, true, StageLayer::Video),
@@ -23,7 +21,6 @@ fn game_player_box() {
     for (state, has_video, expected) in [
         (Idle, false, StageLayer::None),
         (Loaded, true, StageLayer::Picture),
-        (Preview, true, StageLayer::Picture),
         (Countdown, true, StageLayer::Picture),
         (Playing, true, StageLayer::Video),
         (Playing, false, StageLayer::Backdrop),

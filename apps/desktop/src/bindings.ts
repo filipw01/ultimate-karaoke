@@ -1207,7 +1207,7 @@ export type PlaybackMessage_Serialize = {
 	jumpAtMs: number,
 };
 
-export type PlaybackState = "Idle" | "Loaded" | "Preview" | "Countdown" | "Playing" | "Paused" | "Score";
+export type PlaybackState = "Idle" | "Loaded" | "Countdown" | "Playing" | "Paused" | "Score";
 
 export type Player = {
 	difficulty: Difficulty,
@@ -1889,7 +1889,7 @@ export type Timeline = {
 	endSec: number,
 };
 
-export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
+export type Transport = "Home" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
 
 /**  The page adds the song's title, marks and picture, which it has from the party and the library. */
 export type TransportState = TransportState_Serialize | TransportState_Deserialize;
