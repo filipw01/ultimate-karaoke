@@ -215,6 +215,8 @@ struct Entry {
 }
 
 struct OnStage {
+    /// Only a TV preload follows changes at the head of the queue.
+    ahead: bool,
     /// The plan's name for it: the queue entry's id, else the load's.
     key: u32,
     /// With its notes.
@@ -589,12 +591,19 @@ impl Party {
         .ok_or_else(gone)
     }
 
+    /// Reordering, replacing or deleting the next song also invalidates its automatic preload.
+    pub fn discard_stale_preload(&mut self) -> bool {
+        let first = self.queue.first().map(|entry| entry.id);
+        self.stage.on.take_if(|on| on.ahead && Some(on.key) != first).is_some()
+    }
+
     /// The stage told its state.
     pub fn stage_is(&mut self, state: PlaybackState) {
         let (was, is) = (self.stage.state.can_stop(), state.can_stop());
         self.stage.state = state;
         if !was && is {
-            if let Some(on) = &self.stage.on {
+            if let Some(on) = &mut self.stage.on {
+                on.ahead = false;
                 self.queue.retain(|entry| entry.id != on.key);
             }
             self.floor.start();
@@ -632,8 +641,9 @@ impl Party {
         let was_chosen = who.voices.is_some();
         let entry = match from {
             LoadFrom::Ahead(id) => {
-                let Some(first) = self.queue.first().filter(|first| first.id == *id) else { return false };
-                Some((first.id, first.named.clone()))
+                // Keep the key even if removed while loading, so discard_stale_preload unloads it.
+                let first = self.queue.first().filter(|entry| entry.id == *id);
+                Some((*id, first.map(|entry| entry.named.clone()).unwrap_or_default()))
             }
             LoadFrom::Queue(id) => self.at(*id).map(|at| {
                 let entry = self.queue.remove(at);
@@ -642,7 +652,7 @@ impl Party {
             _ => None,
         };
         let (key, named) = entry.unwrap_or((ticket, Vec::new()));
-        self.stage.on = Some(OnStage { key, song, who, named, agreed: None });
+        self.stage.on = Some(OnStage { ahead: matches!(from, LoadFrom::Ahead(_)), key, song, who, named, agreed: None });
         self.follow_floor();
         if was_chosen {
             self.agree();
@@ -968,6 +978,21 @@ mod tests {
         assert!(party.wanted(&LoadFrom::Queue(id), find).is_ok());
         party.stage_is(PlaybackState::Countdown);
         assert!(party.queue.is_empty());
+    }
+
+    #[test]
+    fn moving_another_song_to_the_front_cancels_only_automatic_preloads() {
+        let mut party = party();
+        party.enqueue(song("1"), None);
+        party.enqueue(song("2"), None);
+        let (one, two) = (party.queue[0].id, party.queue[1].id);
+        assert!(load(&mut party, LoadFrom::Ahead(one)));
+        assert!(!party.discard_stale_preload());
+        party.move_to(two, 0);
+        assert!(party.discard_stale_preload());
+        assert_eq!(ids(&party), ["2", "1"]);
+        assert!(load(&mut party, LoadFrom::Queue(one)));
+        assert!(!party.discard_stale_preload());
     }
 
     #[test]

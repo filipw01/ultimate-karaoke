@@ -115,7 +115,8 @@ createRoot(() =>
   createEffect(
     () => {
       const { stage, queue } = party();
-      const idle = stage.state === "Idle" && !stage.song && !stage.loading && stage.canLoad && !gameLayer()?.isUp;
+      const finished = stage.state === "Score" || (stage.state === "Idle" && !stage.song);
+      const idle = finished && !stage.loading && stage.canLoad && !gameLayer()?.isUp;
       return view() === "sing" && idle ? (queue[0]?.id ?? null) : null;
     },
     (first) => {

@@ -29,10 +29,11 @@ use crate::youtube::tell_failure;
 impl Desktop {
     /// Changes the party, saves what is kept over a restart, and tells the page and the engine.
     pub fn change_party<T>(&self, app: &AppHandle, change: impl FnOnce(&mut Party) -> Answer<T>) -> Answer<T> {
-        let (answer, news, is_other) = {
+        let (answer, news, is_other, unload) = {
             let mut party = lock(&self.party);
             let kept = party.to_save();
             let answer = change(&mut party)?;
+            let unload = party.discard_stale_preload();
             let news = self.look_at(&mut party);
             // After the look: it drops the names of guests whose song is gone
             let now = party.to_save();
@@ -40,8 +41,11 @@ impl Desktop {
             if is_other {
                 now.save(&self.store).map_err(|e| e.to_string())?;
             }
-            (answer, news, is_other)
+            (answer, news, is_other, unload)
         };
+        if unload {
+            sound(app)?.playback.unload().map_err(|e| e.reasons.join("\n"))?;
+        }
         send(app, news);
         if is_other {
             game::party_acted(app);
