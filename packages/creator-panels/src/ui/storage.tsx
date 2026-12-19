@@ -118,7 +118,7 @@ function Stored(props: StorageProps) {
   }));
 
   return (
-    <Dialog title={t('create.storage')} class="ukc-wide" close={() => props.close()}>
+    <Dialog title={t('create.storage')} class="ukc-wide ukc-storage" close={() => props.close()}>
       <Problem text={problem()} />
       <Show when={told()}>{text => <p class="small" role="status">{text()}</p>}</Show>
       <Show

@@ -429,3 +429,30 @@ dialog.ukc-preview {
 :is(.ukc-workshop,.ukc-dialog) .button:hover:not(:disabled) { background: light-dark(#211c4522,#ffffff26); }
 :is(.ukc-workshop,.ukc-dialog) .button:is(.on,.go):not(:disabled) { color: light-dark(#fff,#17142b); background: light-dark(#25203f,#fff); }
 :is(.ukc-workshop,.ukc-dialog) .button.stop { color: var(--error); }
+
+/* Keep long project lists scrollable while the cleanup and folder actions stay in sight. */
+@media (min-width: 1080px) {
+  .ukc-dialog.ukc-storage {
+    width: 94vw;
+    max-height: 94vh;
+    --space-3: .65em;
+    --space-2: .4em;
+    --space-1: .2em;
+  }
+  .ukc-storage .ukc-body {
+    grid-template-columns: minmax(0,1.1fr) repeat(2,minmax(0,1fr));
+    align-items: start;
+  }
+  .ukc-storage .ukc-body > :not(.card) { grid-column: 1 / -1; }
+  .ukc-storage .card { min-width: 0; padding: .8em; gap: .45em; }
+  .ukc-storage .card:first-of-type, .ukc-storage .card:has([data-of=models]) {
+    grid-row: span 3;
+    max-height: 80vh;
+    overflow: auto;
+  }
+  .ukc-storage .ukc-select { width: auto; min-width: 0; }
+  .ukc-storage .ukc-stored > li { padding-block: .35em; }
+  .ukc-storage details { padding: .3em .5em; }
+  .ukc-storage .ukc-row { min-width: 0; }
+  .ukc-storage .ukc-two { overflow-wrap: anywhere; }
+}
