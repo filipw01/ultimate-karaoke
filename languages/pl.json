@@ -361,7 +361,7 @@
   "game_player.both_voices": "Oba głosy",
   "game_player.cannot_load": "Nie można wczytać piosenki",
   "game_player.choose_who_sings_which": "Wybierz, kto śpiewa który głos",
-  "game_player.close_reopen_sidebar": "Zamknij (G otwiera go znowu; otwiera się sam, gdy piosenka się wczytuje)",
+  "game_player.close_reopen_sidebar": "Zamknij (otwórz ponownie z paska bocznego)",
   "game_player.drag_move": "Przeciągnij, aby przesunąć",
   "game_player.duet": "Duet",
   "game_player.favourite": "Ulubiona",
