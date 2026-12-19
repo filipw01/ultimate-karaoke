@@ -81,7 +81,9 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
 
     party.app.party.lock().unwrap().tonight = Some(evening());
     let listening = tokio::spawn(listen(Arc::clone(&party.app)));
-    let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg(url).arg(out).output()).await.unwrap();
+    let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg("--strict").arg(url).arg(out).output())
+        .await
+        .unwrap();
     listening.abort();
 
     let Ok(ran) = ran else {
@@ -110,9 +112,10 @@ async fn evening_through_phones_only() {
     }
     let url = party.url("");
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/evening.py");
-    let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg("-B").arg(script).arg(url).output())
-        .await
-        .unwrap()
-        .unwrap();
+    let ran =
+        tokio::task::spawn_blocking(move || Command::new("python3").arg("-B").arg(script).arg("--strict").arg(url).output())
+            .await
+            .unwrap()
+            .unwrap();
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
 }

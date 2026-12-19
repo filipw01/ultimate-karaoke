@@ -10,12 +10,15 @@ of each step go to the folder. Exit code 0: all went as expected; 2: no browser 
 The browser: $SOFA_BROWSER, else Playwright's headless shell in ~/.cache/ms-playwright.
 """
 
+import sys
+sys.dont_write_bytecode = True
+from phone_check import Check, arguments
+
 import base64
 import glob
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -33,9 +36,14 @@ RUNS = [
 ]
 
 
-def queue(page):
-    """The queue as the TV has it: song ids."""
-    return page.js("fetch('/api/state').then(r => r.json()).then(s => s.queue.map(q => q.id))")
+def pick_song(page, song):
+    type_into(page, "#search", song[1])
+    index = page.js("SongSearch.find(library, document.querySelector('#search').value, 'all')"
+                    + f".findIndex(row => row[0] === {json.dumps(song[0])})")
+    assert index >= 0, song
+    while page.js("document.querySelectorAll('#songs .song').length") <= index:
+        tap(page, "#moreSongs")
+    tap(page, f"#songs .song:nth-child({index + 1})")
 
 
 def browser():
@@ -152,7 +160,8 @@ def fits(page, step):
     assert wide <= WIDTH, f"{step}: {wide} px wide on a {WIDTH} px screen"
 
 
-def run(page, base, lang, words, pictures):
+def run(page, check, lang, words, pictures):
+    base = check.base
     page.go(base + "/sofa")
     page.js(f"localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sofa_lang', '{lang}')")
     page.go(base + "/sofa")
@@ -187,10 +196,52 @@ def run(page, base, lang, words, pictures):
     # Songs: search, then "I'll sing this" for me, next.
     tap(page, "nav.tabs button[data-tab=songsView]")
     page.until("the songs", shown("#songsView") + f" && {text('nav.tabs')}.includes({json.dumps(words['songs'])})"
-               " && document.querySelectorAll('#songs .song').length === 4")
+               " && document.querySelectorAll('#songs .song').length > 0")
     fits(page, "songs")
     page.picture(os.path.join(pictures, f"4-songs-{lang}.png"))
+    room(page, check, pictures, lang)
+    tap(page, "nav.tabs button[data-tab=songsView]")
+    make_song(page, check)
+    tap(page, "#makeSheet > div > button:last-child")
+    singles, duets = check.songs()
+    pick_song(page, singles[0])
+    page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
+    for value in ("Hard", ""):
+        page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""".replace("const levelBox", "var levelBox"))
+        page.until("level saved", f"(state.singers.find(person => person.name === state.me).difficulty || '') === {json.dumps(value)} && !document.querySelector('.level').disabled")
+    before = check.queue()
+    tap(page, "#singNext")
+    page.until("the song added", f"!{shown('#songSheet')}")
+    solo = check.added(before, singles[0])
+
+    # A duet: me in voice 1, the one without a phone in voice 2.
+    before = check.queue()
+    pick_song(page, duets[0])
+    page.until("two voices", f"{text('#voices')}.includes({json.dumps(words['voice2'])})")
+    page.js("[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button')"
+            f".forEach(b => {{ if (b.textContent === {json.dumps(words['other'])}) b.click(); }})")
+    page.until(f"{words['other']} in voice 2",
+               "[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button.on').length === 1")
+    fits(page, "who sings")
+    page.picture(os.path.join(pictures, f"5-who-sings-{lang}.png"))
+    tap(page, "#singLater")
+    page.until("the duet added", f"!{shown('#songSheet')}")
+    duet = check.added(before, duets[0])
+    slots = [m["mic"] for m in check.api("state")["mics"] if m["usable"]]
+    if len(slots) >= 3:
+        microphones(page, words, pictures, lang, check, slots)
+    else:
+        check.skip("microphone actions and voice", "need three active microphones")
+    queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, slots)
+    scores(page, words, pictures, lang, check)
+
+
+def room(page, check, pictures, lang):
     tap(page, "#roomOpen")
+    page.until("Room reply", "!roomBusy")
+    if page.js("el('roomError').textContent === t('sofa.room_later')"):
+        check.skip("Room")
+        return
     page.until("all settings pages", "document.querySelectorAll('#roomBody [data-page]').length === 11")
     fits(page, "room")
     page.picture(os.path.join(pictures, f"13-room-{lang}.png"))
@@ -205,19 +256,27 @@ def run(page, base, lang, words, pictures):
     page.until("sound settings", "document.querySelector('[data-page=sound]') !== null")
     tap(page, "[data-page=sound]")
     fits(page, "sound")
+    initial = page.js("Number(document.querySelector('#roomBody input[type=range]').value)")
     tap(page, "#roomBody .step:last-child")
-    page.until("one step higher", "document.querySelector('#roomBody input').value === '25'")
+    page.until("one step higher", f"!roomBusy && document.querySelector('#roomBody input[type=range]').value === '{initial+1}'")
     tap(page, "#roomBody .step:first-child")
-    page.until("one step lower", "document.querySelector('#roomBody input').value === '24'")
+    page.until("one step lower", f"!roomBusy && document.querySelector('#roomBody input[type=range]').value === '{initial}'")
     tap(page, "#roomBody > button")
     page.until("back to room", "document.querySelector('[data-page=game]') !== null")
     tap(page, "[data-page=game]")
+    was_on = page.js("document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === 'true'")
     tap(page, "#roomBody .card button")
-    page.until("toggle saved", "document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === '" + ("true" if lang == "en" else "false") + "'")
-    tap(page, "nav.tabs button[data-tab=songsView]")
+    page.until("toggle saved", "document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === '" + ("true" if not was_on else "false") + "'")
+
+
+def make_song(page, check):
     tap(page, "#makeLink")
     type_into(page, "#makeQuery", "Home Song")
     tap(page, "#makeFind")
+    page.until("search reply", "!makingRequest", seconds=30)
+    if page.js("el('makeError').textContent === t('sofa.make_later')"):
+        check.skip("making a song")
+        return
     page.until("video found", shown("#makeOptions"))
     tap(page, "#makeOptions .chips button:last-child")
     type_into(page, "#makeWords", "A test line")
@@ -227,42 +286,22 @@ def run(page, base, lang, words, pictures):
     fits(page, "making")
     tap(page, "#makeStop")
     page.until("stopped", "!"+shown("#makeStop")+" && document.querySelector('#makeProgress').textContent.includes(t('sofa.make_stopped'))")
-    tap(page, "#makeSheet > div > button:last-child")
-    type_into(page, "#search", "quen")
-    page.until("Queen found", "document.querySelectorAll('#songs .song').length === 1")
-    tap(page, "#songs .song")
-    page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
-    for value in ("Hard", ""):
-        page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""".replace("const levelBox", "var levelBox"))
-        page.until("level saved", f"(state.singers.find(person => person.name === state.me).difficulty || '') === {json.dumps(value)} && !document.querySelector('.level').disabled")
-    before = len(queue(page))
-    tap(page, "#singNext")
-    page.until("the song added", f"!{shown('#songSheet')}")
-    added = queue(page)
-    assert len(added) == before + 1 and added[-1] == "queen", added
-
-    # A duet: me in voice 1, the one without a phone in voice 2.
-    type_into(page, "#search", "pytaj")
-    page.until("the duet found", "document.querySelectorAll('#songs .song').length === 1")
-    tap(page, "#songs .song")
-    page.until("two voices", f"{text('#voices')}.includes({json.dumps(words['voice2'])})")
-    page.js("[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button')"
-            f".forEach(b => {{ if (b.textContent === {json.dumps(words['other'])}) b.click(); }})")
-    page.until(f"{words['other']} in voice 2",
-               "[...document.querySelectorAll('#voices .chips')][1].querySelectorAll('button.on').length === 1")
-    fits(page, "who sings")
-    page.picture(os.path.join(pictures, f"5-who-sings-{lang}.png"))
-    tap(page, "#singLater")
-    page.until("the duet added", f"!{shown('#songSheet')}")
-    assert queue(page)[-1] == "duet"
-    microphones(page, words, pictures, lang)
-    queue_and_controls(page, words, pictures, lang)
-    scores(page, words, pictures, lang)
 
 
-def scores(page, words, pictures, lang):
+def scores(page, words, pictures, lang, check):
     """Tonight's scores; one of my songs again."""
     tap(page, "nav.tabs button[data-tab=homeView]")
+    if not check.strict:
+        page.js("refreshTonight()")
+        fits(page, "tonight")
+        page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
+        if not page.js("document.querySelector('#mySongs .x') !== null"):
+            check.skip("sing again", "no matching scored song after skipping")
+            return
+        tap(page, "#mySongs .x")
+        page.until("the song again", shown("#songSheet"))
+        page.js("closeSong()")
+        return
     page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .it').length === 4"
                " && document.querySelector('#scores .it.me') !== null"
                f" && {text('#scores .it.me')}.includes({json.dumps(words['heard'])})"
@@ -276,30 +315,34 @@ def scores(page, words, pictures, lang):
     page.js("closeSong()")
 
 
-def controls(page):
-    return page.js("fetch('/api/controls').then(r => r.json())")
-
-
-def queue_and_controls(page, words, pictures, lang):
-    """A song for an unnamed voice, the queue with its singers, a song moved up; then sound and game controls."""
+def unnamed_voice(page, check, singles, pictures, lang):
     tap(page, "nav.tabs button[data-tab=songsView]")
-    type_into(page, "#search", "waterloo")
-    page.until("Waterloo found", "document.querySelectorAll('#songs .song').length === 1")
-    tap(page, "#songs .song")
-    page.until("a voice with its badge", shown("#songSheet") + " && document.querySelector('#voices .chips button .mb.striped') !== null")
-    page.js("document.querySelector('#voices .chips button .mb.striped').parentElement.click()")
-    page.until("the voice chosen", "document.querySelector('#voices .chips button.on .mb.striped') !== null")
+    pick_song(page, singles[1])
+    mark = ".striped" if check.strict else ""
+    target = "#voices .chips button .mb" + mark
+    page.until("a voice with its badge", shown("#songSheet") + " && " + shown(target))
+    page.js(f"document.querySelector({json.dumps(target)}).parentElement.click()")
+    page.until("the voice chosen", shown("#voices .chips button.on .mb" + mark))
     fits(page, "who sings, a voice")
     page.picture(os.path.join(pictures, f"5b-who-sings-a-voice-{lang}.png"))
     tap(page, "#singLater")
-    page.until("Waterloo added", f"!{shown('#songSheet')}")
+    page.until("unnamed voice added", f"!{shown('#songSheet')}")
+
+
+def queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, slots):
+    with_voice = len(slots) >= 3 and len(singles) > 1
+    if with_voice:
+        unnamed_voice(page, check, singles, pictures, lang)
+    elif len(slots) >= 3:
+        check.skip("unnamed voice", "need another solo")
     tap(page, "nav.tabs button[data-tab=queueView]")
-    page.until("the queue", shown("#queueView") + " && document.querySelectorAll('#queued .song').length >= 3"
-               f" && {text('#queued')}.includes({json.dumps(words['voice1'])})"
-               " && document.querySelector('#queued .who .mb.striped') !== null")
+    page.until("the queue", shown("#queueView") + f" && document.querySelectorAll('#queued .song').length >= {3 if with_voice else 2}"
+               + f" && {text('#queued')}.includes({json.dumps(words['voice1'])})")
+    if with_voice:
+        page.until("unnamed badge", shown("#queued .who .mb" + (".striped" if check.strict else "")))
     fits(page, "queue")
     page.picture(os.path.join(pictures, f"9-queue-{lang}.png"))
-    before = [song["id"] for song in controls(page)["queue"]]
+    before = [entry["id"] for entry in check.queue()]
     tap(page, "#queued .song:nth-child(2)")
     page.until("the song's sheet", shown("#queueSheet"))
     page.js(f"[...document.querySelectorAll('#queueSheet button')].find(b => b.textContent === {json.dumps(words['move_up'])}).click()")
@@ -308,20 +351,54 @@ def queue_and_controls(page, words, pictures, lang):
     order = "[...document.querySelectorAll('#queued .song')].map(row => row.dataset.id).join()"
     page.until("the song moved up", f"!{shown('#queueSheet')} && " + (f"{order} === {json.dumps(','.join(expected))}"
                if expected else f"{order} !== {json.dumps(','.join(before))}"))
-    # A song with one track: our voices and everything; the duet adds music and the original singer.
-    for song, tracks, sliders in [("queen", "one-track", 2), ("duet", "two-tracks", 4)]:
+    seen = set()
+    for entry in (solo, duet):
         tap(page, "nav.tabs button[data-tab=queueView]")
         page.until("the queue again", shown("#queueView"))
-        tap(page, f"#queued .song[data-id={song}]")
+        page.js("[...document.querySelectorAll('#queued .song')].find(row => row.dataset.id === "
+                + json.dumps(entry["id"]) + ").click()")
         page.until("the song's sheet", shown("#queueSheet"))
         page.js(f"[...document.querySelectorAll('#queueSheet button')].find(b => b.textContent === {json.dumps(words['sing_now'])}).click()")
+        loaded = check.loaded(entry)
         tap(page, "nav.tabs button[data-tab=controlsView]")
-        title = next(s["title"] for s in controls(page)["queue"] if s["id"] == song)
-        page.until(f"the sound of {song}", shown("#soundPart") + " && " + shown("#seek")
-                   + f" && document.querySelectorAll('#volumes input[type=range]').length === {sliders}"
-                   + f" && {text('#ctlTitle')}.startsWith({json.dumps(title)})")
-        fits(page, "sound")
-        page.picture(os.path.join(pictures, f"10-sound-{tracks}-{lang}.png"))
+        if not check.strict:
+            check.start()
+        page.js("refreshControls()")
+        sound(page, loaded, seen, pictures, lang)
+        if entry is duet:
+            game(page, words, pictures, lang)
+        if not check.strict:
+            check.stop()
+
+    # Vocal parts and separate audio tracks are independent. Probe other local tracks if necessary.
+    if not check.strict and len(seen) < 2:
+        for row in singles[1:] + check.songs()[1][1:]:
+            check.api("control", action="load", songId=row[0])
+            loaded = check.loaded({"title": row[1]})
+            if loaded["hasTrackMix"] not in seen:
+                check.start()
+                page.js("refreshControls()")
+                sound(page, loaded, seen, pictures, lang)
+                check.stop()
+                break
+    if len(seen) != 2:
+        check.skip("volume layout", "no separate stems" if True not in seen else "no single-track song")
+
+
+def sound(page, loaded, seen, pictures, lang):
+    separate = loaded["hasTrackMix"]
+    seen.add(separate)
+    sliders = 4 if separate else 2
+    tracks = "two-tracks" if separate else "one-track"
+    title = loaded["title"]
+    page.until(f"the sound of {title}", shown("#soundPart") + " && " + shown("#seek")
+               + f" && document.querySelectorAll('#volumes input[type=range]').length === {sliders}"
+               + f" && {text('#ctlTitle')}.startsWith({json.dumps(title)})")
+    fits(page, "sound")
+    page.picture(os.path.join(pictures, f"10-sound-{tracks}-{lang}.png"))
+
+
+def game(page, words, pictures, lang):
     tap(page, "#parts button[data-part=gamePart]")
     page.until("the game", shown("#gamePart"))
     page.js("[...document.querySelectorAll('#speeds button')].find(b => b.textContent.startsWith('1') && b.textContent.includes('25')).click()")
@@ -344,37 +421,47 @@ def mic_row(mic):
     return f"[...document.querySelectorAll('#mics .mr')][{mic - 1}]"
 
 
-def microphones(page, words, pictures, lang):
+def microphones(page, words, pictures, lang, check, slots):
     """Take a free microphone, name the voice in another, pass mine on, and answer "Is this yours?"."""
     me, other = words["me"], words["other"]
-    # As the TV would see it: somebody without a name picked up 3, and 2 lies on the table (whoever had it took 1).
-    for mic, to in [(3, 3), (2, 1), (1, 1)]:
-        page.js("fetch('/api/mics', { method:'POST', headers:{ 'Content-Type':'application/json' },"
-                f" body:JSON.stringify({{ action:'pass', mic:{mic}, to:{{ mic:{to} }} }}) }}).then(r => r.status)")
+    first, second, third = slots[:3]
+    for mic, to in [(third, third), (second, first), (first, first)]:
+        check.api("mics", action="pass", mic=mic, to={"mic": to})
+    page.js("refresh()")
     tap(page, "nav.tabs button[data-tab=homeView]")
-    page.until("a free microphone and a voice", f"{mic_row(2)}.textContent.includes({json.dumps(words['free'])})"
-               f" && {mic_row(3)}.textContent.includes({json.dumps(words['nameless'])})")
-    tap(page, '#mics button[data-mic="2"]')
-    page.until("I hold microphone 2", f"{mic_row(2)}.textContent.includes({json.dumps(words['me_label'])})")
+    page.until("a free microphone and a voice", f"{mic_row(second)}.textContent.includes({json.dumps(words['free'])})"
+               f" && {mic_row(third)}.textContent.includes({json.dumps(words['nameless'])})")
+    tap(page, f'#mics button[data-mic="{second}"]')
+    page.until("I hold microphone 2", f"{mic_row(second)}.textContent.includes({json.dumps(words['me_label'])})")
     fits(page, "microphones")
     page.picture(os.path.join(pictures, f"6-mics-{lang}.png"))
-    tap(page, '#mics button[data-mic="3"]')
+    tap(page, f'#mics button[data-mic="{third}"]')
     page.until("who is that", shown("#micSheet") + " && " + shown("#micName"))
     type_into(page, "#micName", words["voice"])
     fits(page, "name a voice")
     page.picture(os.path.join(pictures, f"7-name-a-voice-{lang}.png"))
     tap(page, "#micSave")
-    page.until("the voice has a name", f"!{shown('#micSheet')} && {mic_row(3)}.textContent.includes({json.dumps(words['voice'])})"
+    page.until("the voice has a name", f"!{shown('#micSheet')} && {mic_row(third)}.textContent.includes({json.dumps(words['voice'])})"
                f" && {text('#singers')}.includes({json.dumps(words['voice'])})")
-    tap(page, '#mics button[data-mic="2"]')
+    tap(page, f'#mics button[data-mic="{second}"]')
     page.until("pass to", shown("#micSheet") + " && !" + shown("#micName"))
     page.js(f"[...document.querySelectorAll('#micPeople button')].find(b => b.textContent === {json.dumps(other)}).click()")
-    page.until(f"{other} holds microphone 2", f"!{shown('#micSheet')} && {mic_row(2)}.textContent.includes({json.dumps(other)})")
+    page.until(f"{other} holds microphone 2", f"!{shown('#micSheet')} && {mic_row(second)}.textContent.includes({json.dumps(other)})")
     # Rename me; the TV then hears me in another microphone than it planned.
     page.js(f"[...document.querySelectorAll('#singers .it')].find(b => b.textContent.startsWith({json.dumps(me)})).click()")
     page.until("my name", shown("#sheet"))
     type_into(page, "#sheetName", words["heard"])
     tap(page, "#sheetSave")
+    page.until("name changed", "state.me === " + json.dumps(words["heard"]))
+    if not check.strict:
+        if not check.voice_command:
+            check.skip("Is this yours?", "no SOFA_VOICE_COMMAND")
+            return
+        plan = check.api("state")["next"]
+        if not plan or len(plan["takes"]) != 1 or plan["takes"][0]["name"] != words["heard"]:
+            check.skip("Is this yours?", "no solo plan for this phone")
+            return
+        check.voice(next(slot for slot in slots if slot != plan["takes"][0]["mic"]))
     page.until("is this yours", shown("#mine") + f" && {text('#mineTitle')}.includes({json.dumps(words['ask'])})", seconds=15)
     fits(page, "is this yours")
     page.picture(os.path.join(pictures, f"8-is-this-yours-{lang}.png"))
@@ -385,7 +472,8 @@ def microphones(page, words, pictures, lang):
 
 
 def main():
-    base, pictures = sys.argv[1].rstrip("/"), sys.argv[2]
+    args = arguments(pictures=True)
+    check, pictures = Check(args), args.pictures
     program = browser()
     if not program:
         print("no headless browser here: set SOFA_BROWSER", file=sys.stderr)
@@ -396,11 +484,11 @@ def main():
         try:
             page.open_page()
             for lang, words in RUNS:
-                run(page, base, lang, words, pictures)
-                print(f"{lang}: joined, added somebody without a phone, a taken name refused, added a song and a duet,"
-                      " took, named and passed microphones, answered \"Is this yours?\", moved a queued song, set speed and hiding")
+                run(page, check, lang, words, pictures)
+                print(f"{lang}: phone checks completed")
         finally:
             page.close()
+            check.report()
     return 0
 
 
