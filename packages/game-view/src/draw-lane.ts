@@ -158,6 +158,14 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
   if (box.label && bar.width > box.labelWidth + 6) {
     const middle = bar.x + bar.width / 2;
     const top = bar.y + (bar.height - SYLLABLE_SIZE * LINE_HEIGHT) / 2;
+    if (lane.info.mark !== 'plain' && sung.segments.some(segment => segment.correct || note.type === 'Freestyle')) {
+      // Keep the white stripes and dots out of the letters, even halfway through a syllable.
+      const height = SYLLABLE_SIZE * LINE_HEIGHT;
+      ctx.fillStyle = 'rgba(9, 8, 24, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(middle - box.labelWidth / 2 - 3, top, box.labelWidth + 6, height, 4);
+      ctx.fill();
+    }
     drawText(painter, box.label, middle, top + 1, SYLLABLE_SIZE, 600, SHADE, 'center');
     drawText(painter, box.label, middle, top, SYLLABLE_SIZE, 600, painter.theme.text, 'center');
   }

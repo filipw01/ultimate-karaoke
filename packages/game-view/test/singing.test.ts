@@ -122,6 +122,11 @@ describe('a microphone\'s mark is on its badge and on what it sang', () => {
     assert.equal(outer!.color, withAlpha(BLUE, 0.85));
     assert.ok((inner!.args[3] as number) < (outer!.args[3] as number) && inner!.color !== outer!.color);
   });
+  test('a sung pattern gets a dark patch behind its syllable only', () => {
+    for (const mark of ['plain', 'striped', 'dotted', 'ring'] as const) {
+      assert.equal(sungFills(mark).ctx.in('rgba(9, 8, 24, 0.88)').length, mark === 'plain' ? 0 : 1);
+    }
+  });
   test('the four marks differ without colour: by white, or by a hole', () => {
     const looks = (['plain', 'striped', 'dotted', 'ring'] as const).map(mark => {
       const { fills } = sungFills(mark);
