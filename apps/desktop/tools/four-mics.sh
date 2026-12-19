@@ -10,7 +10,7 @@ cat "$W"/mic*.conf >> "$W/alsa.conf"
 python3 - > "$W/data/settings/players.json" <<'PYTHON'
 import json
 print(json.dumps({"players": [
-    dict(id=i, active=True, micName=name, color=color, mixMuted=True,
+    dict(id=i, active=i <= 2, micName=name, color=color, mixMuted=True,
          mic=dict(deviceId="uk_check_mic" + (str(i) if i > 1 else ""), channel="Mono"))
     for i, (name, color) in enumerate(zip(["Blue", "Red", "Green", "Gold"], ["blue", "red", "green", "yellow"]), 1)
 ]}))

@@ -128,7 +128,7 @@ fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
     assert_eq!((2.1135, 0.46, true), (saved[0].input_gain, saved[0].mix_gain, saved[0].mix_muted));
     assert!((saved[0].threshold - 10f64.powf(-45.0 / 20.0)).abs() < 1e-12);
     assert_eq!((1.0, 10.0), (saved[1].mix_gain, saved[1].mix_boost), "DJ before c2d43ac plays 100 %");
-    assert!(saved[2].active);
+    assert!(!saved[2].active, "tonight does not rewrite legacy flags");
     let view = setup.desk.view();
     assert_eq!((0.46, 10.0), (view.input.players[0].mix_gain, view.input.players[1].mix_gain));
     assert!((view.input.players[0].input_gain_db - 6.5).abs() < 0.001);
@@ -268,7 +268,7 @@ fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_bac
     assert!(gone[0].during_song, "it changes the singing now: also told while a song runs");
     assert!(setup.saved()[..2].iter().all(|p| p.mic.is_some()));
     let player = &setup.desk.view().input.players[0];
-    assert!(player.open && player.mic.is_some());
+    assert!(!player.open && player.mic.is_some());
     assert_eq!(Some("SingStar — Left (not connected)"), player.mic_options.last().map(|o| o.label.as_str()));
 
     setup.room.plug_in_again("SingStar");
@@ -550,7 +550,7 @@ fn between_songs_every_usable_microphone_listens_for_voices_without_the_monitor(
     setup.room.sing("Headset", tone);
     assert!(setup.room.open().is_empty(), "nothing until the app wants it");
     setup.desk.set_listening(true);
-    assert_eq!(setup.desk.usable_mics(), [1, 2], "switched on and connected");
+    assert_eq!(setup.desk.usable_mics(), [1, 2, 3], "old active flag is ignored");
     assert_eq!(["Headset", "SingStar"], setup.room.open()[..], "no output: nobody hears themselves between songs");
     let mut voices = vec![];
     until("a voice held in the headset", || {
@@ -575,7 +575,39 @@ fn between_songs_every_usable_microphone_listens_for_voices_without_the_monitor(
     assert_eq!(["Headset", "SingStar"], setup.room.open()[..]);
 
     setup.desk.set_active(1, false).unwrap();
+    setup.desk.set_active(3, false).unwrap();
     assert_eq!(["Headset"], setup.room.open()[..]);
     setup.desk.set_listening(false);
     assert!(setup.room.open().is_empty());
+}
+
+#[test]
+fn old_two_player_limit_does_not_close_channels_after_a_test() {
+    let players = (1..=4)
+        .map(|id| {
+            let device = if id <= 2 { "SingStar" } else { "Wireless" };
+            let side = if id % 2 == 1 { MicChannelSide::Left } else { MicChannelSide::Right };
+            PlayerConfig { mic: Some(MicBinding::new(device, side)), active: id <= 2, ..PlayerConfig::new(id) }
+        })
+        .collect();
+    let setup = setup_with(players, |room, _| room.plug_in(mic("Wireless", 2)));
+    let desk = &setup.desk;
+    desk.set_listening(true);
+    desk.test_mics(&[1, 2, 3, 4]);
+    desk.stop_tests();
+    assert_eq!(desk.usable_mics(), [1, 2, 3, 4]);
+    let planned = || {
+        let mut floor = uk_app::floor::Floor::default();
+        floor.set_usable(&desk.usable_mics());
+        floor.prepare(1, vec![], 1);
+        floor.view().lanes.into_iter().filter_map(|take| take.mic).collect::<Vec<_>>()
+    };
+    assert_eq!(planned(), [1, 2, 3, 4]);
+    setup.room.unplug("Wireless");
+    until("the unplugged receiver leaves the plan", || {
+        desk.pump();
+        planned() == [1, 2]
+    });
+    assert!(desk.floor_players()[2..].iter().all(|p| !p.active && p.mic.is_some()));
+    assert!(!setup.saved()[2].active);
 }

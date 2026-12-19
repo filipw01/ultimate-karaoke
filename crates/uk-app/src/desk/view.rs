@@ -248,7 +248,7 @@ impl State {
             id: player.id,
             name: player.name(),
             color: player.color.clone(),
-            active: player.active,
+            active: !self.off_tonight.contains(&player.id),
             difficulty: player.difficulty(),
             mic: player.mic.clone().map(Mic::from),
             mic_blocked: access.as_ref().is_some_and(InputAccess::is_blocked),
@@ -261,7 +261,7 @@ impl State {
             mix_muted: player.mix_muted,
             mic_delay_ms: delay.ms,
             calibrated: delay.calibrated,
-            open: self.mics.as_ref().is_some_and(|mics| mics.input(player.id).is_some()),
+            open: self.is_open(player.id),
         }
     }
 }

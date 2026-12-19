@@ -290,7 +290,9 @@ pub async fn check_request(app: AppHandle, check: State<'_, Check>, song_id: Str
 /// As the last run left it.
 pub fn open_party(store: &uk_store::JsonSettingsStore, songs: &[Song]) -> Party {
     let by_id: HashMap<&str, &Song> = songs.iter().map(|song| (song.id.as_str(), song)).collect();
-    let players = PlayersDocument::load(store).players;
+    let mut players = PlayersDocument::load(store).players;
+    // Wait for the desk to report open streams before offering a microphone.
+    players.iter_mut().for_each(|p| p.active = false);
     let mut party = Party::restore(Document::load(store), players, |id| by_id.get(id).copied().cloned());
     party.defaults = Document::load(store);
     party

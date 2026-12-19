@@ -127,6 +127,8 @@ struct State {
     in_song: bool,
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
+    off_tonight: BTreeSet<i32>,
+    open_slots: Vec<i32>,
     /// The app wants every usable microphone open between songs, to hear who holds one (D22).
     listening: bool,
     /// The players whose microphones are open for that; empty: the open ones (if any) are a song's or a test's.
@@ -184,6 +186,8 @@ impl AudioDesk {
             engine: 0,
             in_song: false,
             tested: BTreeSet::new(),
+            off_tonight: BTreeSet::new(),
+            open_slots: vec![],
             listening: false,
             listened: Vec::new(),
             monitor: MonitorMixer::new(backend.clone()),
@@ -290,6 +294,10 @@ impl AudioDesk {
                 return Err(text::format("audio_input.used_by", "{0} — used by {1}", &[device.into(), user.name().into()]));
             }
             state.update(&self.inner, player_id, |p| p.mic = mic)?;
+            // The slot number can stay the same while the device or channel changes.
+            if !state.listened.is_empty() {
+                state.close_mics(&self.inner);
+            }
             if !state.tested.is_empty() {
                 state.apply_tests(&self.inner);
             }
@@ -300,7 +308,14 @@ impl AudioDesk {
 
     pub fn set_active(&self, player_id: i32, active: bool) -> Answer<()> {
         self.inner.change(|state| {
-            state.update(&self.inner, player_id, |p| p.active = active)?;
+            state.player(player_id)?;
+            if active {
+                state.off_tonight.remove(&player_id);
+            } else {
+                state.off_tonight.insert(player_id);
+            }
+            state.say(DeskEvent::Changed);
+            state.say(DeskEvent::PlayersChanged);
             state.listen_again(&self.inner);
             Ok(())
         })
@@ -516,9 +531,19 @@ impl AudioDesk {
         lock(&self.inner.voices).voices.reset();
     }
 
-    /// The players who are switched on and have a microphone.
+    /// The party gets actual open slots. The stored DJ player count has no bearing on the evening.
+    pub fn floor_players(&self) -> Vec<PlayerConfig> {
+        let state = self.inner.state();
+        let mut players = state.players.clone();
+        for player in &mut players {
+            player.active = state.open_slots.contains(&player.id);
+        }
+        players
+    }
+
+    /// Live slots, excluding receivers the engine is still waiting for.
     pub fn usable_mics(&self) -> Vec<i32> {
-        self.inner.state().usable()
+        self.inner.state().open_slots.clone()
     }
 
     // ── For the editor ──────────────────────────────────────────────────
@@ -616,6 +641,15 @@ impl Inner {
         let events = lock(&self.events);
         let mut state = self.state();
         let answer = change(&mut state);
+        // Keep the plan through countdown and playback, when only the selected inputs are opened.
+        if !state.song_runs && !state.in_song {
+            let open: Vec<_> = state.players.iter().filter(|p| state.is_open(p.id)).map(|p| p.id).collect();
+            if state.open_slots != open {
+                state.open_slots = open;
+                state.say(DeskEvent::PlayersChanged);
+                state.say(DeskEvent::Changed);
+            }
+        }
         self.output_latency_ms.store(state.outputs.game_latency_ms().to_bits(), Relaxed);
         let mut said: Vec<DeskEvent> = vec![];
         for event in state.events.drain(..) {
@@ -817,8 +851,12 @@ impl State {
 
     /// Switched on and with a microphone. One that seems away is tried all the same: not every device is offered by
     /// name, and a wireless one comes back by itself.
+    fn is_open(&self, id: i32) -> bool {
+        !self.off_tonight.contains(&id) && self.mics.as_ref().is_some_and(|engine| engine.is_open(id))
+    }
+
     fn usable(&self) -> Vec<i32> {
-        self.players.iter().filter(|p| p.active && p.mic.is_some()).map(|p| p.id).collect()
+        self.players.iter().filter(|p| !self.off_tonight.contains(&p.id) && p.mic.is_some()).map(|p| p.id).collect()
     }
 
     /// Opens the usable microphones to listen between songs, or closes them, as the moment wants. Nothing while the

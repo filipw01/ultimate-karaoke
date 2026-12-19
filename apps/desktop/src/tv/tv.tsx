@@ -102,11 +102,11 @@ function Mics() {
     <Show when={party().floor.mics.some((mic) => mic.usable)}>
       <p class="tv-kicker tv-sofa-title">{t("tv.mics")}</p>
       <div class="tv-mics">
-        <For each={party().floor.mics}>
+        <For each={party().floor.mics.filter(mic => mic.usable)}>
           {(mic) => (
             <span class="tv-mic" data-usable={mic.usable ? "true" : "false"} data-speaking={mic.speaking ? "true" : "false"} style={{ "--singer": playerColor(mic.mic) }}>
               <strong>{mic.label}</strong>
-              <small>{!mic.usable ? t("tv.mic_off") : mic.holder ? whoName(mic.holder) : t("tv.mic_free")}</small>
+              <small>{mic.holder ? whoName(mic.holder) : t("tv.mic_free")}</small>
             </span>
           )}
         </For>

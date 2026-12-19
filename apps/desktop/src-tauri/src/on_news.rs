@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 use uk_app::playback::{PlaybackEvent, Problem};
-use uk_app::ports::Microphones as _;
 use uk_app::{Event, Sung};
 use uk_audio::mics::VoiceEvent;
 use uk_core::localization::text;
@@ -153,7 +152,7 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
     match news {
         News::Audio => send(app, AudioChanged(sound.show.desk.view())),
         News::Players => {
-            change(&|party| party.set_players(sound.show.desk.players()));
+            change(&|party| party.set_players(sound.show.desk.floor_players()));
             tell_sessions(app, desktop, sound);
         }
         News::Stage => {

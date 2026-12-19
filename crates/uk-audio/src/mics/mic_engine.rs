@@ -191,6 +191,11 @@ impl MicEngine {
         &self.not_responding
     }
 
+    /// A slot can still have a pipeline while its receiver is unplugged.
+    pub fn is_open(&self, player_id: i32) -> bool {
+        self.devices.iter().any(|d| d.is_heard.load(SeqCst) && d.inputs.iter().any(|i| i.player_id() == player_id))
+    }
+
     /// Devices that are away or in use.
     pub fn waiting(&self) -> Vec<String> {
         self.devices.iter().filter(|d| !d.is_heard.load(SeqCst)).map(|d| d.id.clone()).collect()
