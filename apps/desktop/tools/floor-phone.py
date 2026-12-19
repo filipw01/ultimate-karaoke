@@ -34,6 +34,8 @@ for index, name in enumerate(names):
     else:
         api("singers", action="add", name=name)
 state = api("state")
+mic = state["mics"][0]
+assert (mic["name"], mic["color"], mic["mark"]) == ("Sky", "violet", "striped"), mic
 assert state["difficulty"] == "Medium", state["difficulty"]
 api("singers", action="difficulty", name="Bob", difficulty="Hard")
 version = state["libraryVersion"]

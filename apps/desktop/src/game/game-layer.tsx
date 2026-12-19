@@ -62,14 +62,15 @@ function Game() {
     if (!isSong()) return;
     if (event.key === " " && !event.repeat) void attempt(state() === "Playing" ? playerHost.pause() : playerHost.resume());
     else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnVolume("Game", event.key === "ArrowUp");
-    else if (event.key === "ArrowRight" && !event.repeat) void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
+    else if (event.key === "ArrowRight" && !event.repeat)
+      void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
   }
 
   /** Tab moves between the pause screen's buttons, Enter presses the one that has the focus. */
   function pauseKey(event: KeyboardEvent) {
     const buttons = [...layer.querySelectorAll<HTMLButtonElement>(".tv-pause button")];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === "Enter") return void (buttons[Math.max(at, 0)]?.click());
+    if (event.key === "Enter") return void buttons[Math.max(at, 0)]?.click();
     buttons[(at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
   }
 
@@ -97,17 +98,27 @@ function Game() {
   return (
     <div
       class={["game-layer", { "hides-pointer": state() !== "Score" && state() !== "Paused" && !isSyncTest() }]}
-      ref={(element) => (layer = element)} onClick={click}
+      ref={(element) => (layer = element)}
+      onClick={click}
     >
       <canvas ref={(element) => (canvas = element)} />
       <Show when={isSyncTest() && audio()}>
         {(audio) => (
           <div class="game-bar">
-            <label>{t("sound.latency")} {audio().output.latencyMs} ms
-              <input type="range" min="0" max="800" value={audio().output.latencyMs}
-                onInput={e => void attempt(outputHost.setLatency(e.currentTarget.valueAsNumber))} />
+            <label>
+              {t("sound.latency")} {audio().output.latencyMs} ms
+              <input
+                ref={(field) => queueMicrotask(() => field.focus())}
+                type="range"
+                min="0"
+                max="800"
+                value={audio().output.latencyMs}
+                onInput={(e) => void attempt(outputHost.setLatency(e.currentTarget.valueAsNumber))}
+              />
             </label>
-            <button type="button" onClick={() => void attempt(outputHost.stopSyncTest())}>{t("sound.stop_sync")}</button>
+            <button type="button" onClick={() => void attempt(outputHost.stopSyncTest())}>
+              {t("sound.stop_sync")}
+            </button>
           </div>
         )}
       </Show>

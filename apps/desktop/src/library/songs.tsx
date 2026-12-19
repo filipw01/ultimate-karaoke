@@ -54,7 +54,11 @@ const host: SongsHost = {
   party,
   activePlayers,
   playerName: micLabel,
-  enqueue,
+  enqueue(song, ids) {
+    const chosen = party().newSongsFor;
+    const defaults = ids?.length === chosen.length && ids.every((id, i) => id === chosen[i]);
+    return enqueue(song, defaults ? undefined : ids);
+  },
   setNewSongsFor: commands.setNewSongsFor,
   setWhoSings: commands.setWhoSings,
   moveInQueue: commands.moveInQueue,

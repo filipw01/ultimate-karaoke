@@ -1,7 +1,8 @@
 /** CHECK_PART=room, in the private four-receiver house. */
-import { PAGES } from "../../../../packages/sofa/src/settings-host";
+import { MIC_COLORS, MIC_MARKS, PAGES } from "../../../../packages/sofa/src/settings-host";
 import { chooseLanguage, view } from "../app-state";
 import { all, checkThemes, click, expect, picture, press, until } from "../check-tools";
+import { party } from "../party/state";
 import { audio } from "../sound/audio";
 import { t } from "../texts";
 
@@ -39,13 +40,11 @@ export async function roomSteps() {
         await until("one microphone is heard", () => !!test("mics.test_stop"));
         click(test("mics.test_stop"), "stop listening");
         await until("all meters silent", () => !!test("mics.test"));
-        const input = document.querySelector<HTMLInputElement>(".uks-input")!;
-        const label = language === "en" ? "Sky" : "Niebo";
-        input.value = label;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        await until("saved microphone name", () => all(".uks-name").some((e) => e.textContent.includes(label)));
+        await changeBadge(language === "en" ? "Sky" : "Niebo", language === "en" ? "violet" : "orange");
+        await switchSetting("mics.ask_name");
       }
       if (name === "sound") {
+        await switchSetting("sound.hold_picture");
         const before = audio()!.output.latencyMs;
         const slider = all('[role="slider"]').find((el) => el.getAttribute("aria-label") === t("sound.latency"))!;
         slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -56,5 +55,26 @@ export async function roomSteps() {
     }
     press("Escape");
     await until("back to Sing", () => view() === "sing");
+  }
+}
+
+async function switchSetting(key: "mics.ask_name" | "sound.hold_picture") {
+  const button = () => all('[role="switch"]').find((el) => el.ariaLabel === t(key));
+  const before = button()?.getAttribute("aria-checked");
+  click(button(), key);
+  await until(key, () => button()?.getAttribute("aria-checked") === String(before !== "true"));
+}
+
+export async function changeBadge(label: string, color: "violet" | "orange") {
+  const input = document.querySelector<HTMLInputElement>(".uks-fields input.uks-input")!;
+  input.value = label;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("saved microphone name", () => party().floor.mics[0]?.label === label);
+  const choices = () => all(".uks-swatches");
+  click(choices()[0]?.querySelectorAll("button")[MIC_COLORS.indexOf(color)], "colour");
+  await until("saved colour", () => party().players[0]?.color === color);
+  for (const mark of ["plain", "striped"] as const) {
+    click(choices()[1]?.querySelectorAll("button")[MIC_MARKS.indexOf(mark)], mark);
+    await until("saved mark", () => party().players[0]?.mark === mark);
   }
 }

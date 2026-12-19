@@ -58,8 +58,7 @@ export async function videoPreviewSteps(report: Record<string, unknown>, address
   await onlyTheStandIn();
   await until("a song is there", () => rows().length > 0 && !scanning(), 30_000);
   await until("the sound is there", () => audio() !== undefined, 20_000);
-  if (!audio()!.output.preview.key.includes("uk_check")) throw new Error(`the preview plays on ${audio()!.output.preview.key}`);
-  await commands.loadPreview(rows()[0]!.id);
+  if (!audio()!.output.game.key.includes("uk_check")) throw new Error(`the preview plays on ${audio()!.output.game.key}`);
   await chooseLanguage("en");
   setView("workshop");
   await sleep(300);
@@ -71,7 +70,7 @@ export async function videoPreviewSteps(report: Record<string, unknown>, address
   if (one(".uke-dialog .toggle")!.ariaChecked !== "true") click(".uke-dialog .toggle");
 
   report.firstMs = await play(address);
-  expect("the DJ's preview gave the player to the video", heard()?.song?.id.startsWith("youtube::") === true);
+  expect("the editor opened its video", heard()?.song?.id.startsWith("youtube::") === true);
   await until("the page is open below it", () => ground().includes("evenodd"), 1000);
   const [before] = (await commands.videoStats()).filter(({ source }) => source === "Preview");
   await sleep(3000);

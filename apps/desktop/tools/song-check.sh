@@ -39,7 +39,7 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
-if [ "${CHECK_PART:-}" = room ]; then
+if [[ ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
   source "$HERE/four-mics.sh"
   mkdir -p "$W/bin"
   printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$W/bin/yt-dlp"
@@ -49,7 +49,14 @@ if [ "${CHECK_PART:-}" = room ]; then
 fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
 if [ "${CHECK_PART:-}" = floor ]; then
-  source "$HERE/four-mics.sh"
+  python3 - "$W/songs/Nobody - Twenty seconds/song.txt" <<'DUET'
+from pathlib import Path
+import sys
+chart = Path(sys.argv[1])
+headers, notes = chart.read_text().split(": ", 1)
+notes = ": " + notes.removesuffix("E\n")
+chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + notes + "E\n")
+DUET
   echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
   (python3 "$HERE/floor-phone.py" "$W/check" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
   phone=$!
@@ -89,7 +96,7 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # lane and the between-songs shade it is dimmed, so a dark magenta counts too (on 2026-12-19: 0 pixels without the
 # video, over 6000 with it)
 case ${CHECK_PART:-song} in
-  song) steps="1-preview 2-between 5-playing 6-card 6-dragged 7-nothing-over-it";;
+  song) steps="2-between 5-playing 7-nothing-over-it";;
   floor) steps="lanes";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
@@ -107,4 +114,12 @@ fi
 if [ -n "${CLICK:-}" ]; then
   grep -q '"codeClosedByClick": *true' "$W/check/check.json" && echo "a click closes the songbook's code" || { echo "THE CLICK did not close the code"; echo 1 > "$W/exit"; }
 fi
-[ "$(cat "$W/exit" 2>/dev/null)" = 0 ]
+[ "$(cat "$W/exit" 2>/dev/null)" = 0 ] || exit 1
+
+if [[ ${CHECK_PART:-} = floor ]]; then
+  [[ $(cat "$W/exit") = 0 ]] || exit 1
+  mkdir "$W/restart"
+  ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf timeout 80 "$HERE/nested.sh" "$APP" \
+    --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 --check "$W/restart" \
+    --check-part restart-floor --check-seconds 65 --check-sound "$@" > "$W/restart.log" 2>&1 || exit 1
+fi

@@ -26,6 +26,7 @@ export async function runCheck(part: string) {
     else if (part === "sofa") await (await import("./check-phones")).sofaSteps();
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "room") await (await import("./tv/check-room")).roomSteps();
+    else if (part === "restart-floor") await (await import("./tv/check-floor")).restartFloor();
     else if (part === "floor") await (await import("./tv/check-floor")).floorSteps(report);
     else if (part === "song") await (await import("./game/check-song")).songSteps(report);
     else if (part === "video-preview") await (await import("./game/check-video-preview")).videoPreviewSteps(report, "https://youtu.be/abcdefghijk");

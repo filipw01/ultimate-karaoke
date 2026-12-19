@@ -7,7 +7,7 @@ import { commands } from "../bindings";
 import { expect, frame, overTheSong, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
-import { card, loadPreview } from "../sound/player";
+import { card } from "../sound/player";
 import { isCodeFullScreen, songbook } from "../sound/songbook";
 import { gameReport, scores } from "./check-game";
 
@@ -38,27 +38,6 @@ async function measured(seconds: number) {
   };
 }
 
-/** In circles over the library, as a hand would: the video has to stay in its place in the card. */
-function dragCard() {
-  const head = document.querySelector<HTMLElement>(".ukd-player-head")!;
-  // No real pointer is down
-  head.setPointerCapture = () => {};
-  const box = head.getBoundingClientRect();
-  const [x, y] = [box.left + 40, box.top + 10];
-  const tell = (type: string, clientX: number, clientY: number) =>
-    head.dispatchEvent(new PointerEvent(type, { clientX, clientY, bubbles: true, button: type === "pointerdown" ? 0 : -1 }));
-  tell("pointerdown", x, y);
-  let next = requestAnimationFrame(function move(now) {
-    tell("pointermove", x - 200 + 200 * Math.cos(now / 500), y + 120 + 120 * Math.sin(now / 500));
-    next = requestAnimationFrame(move);
-  });
-  return () => {
-    cancelAnimationFrame(next);
-    tell("pointermove", x, y);
-    tell("lostpointercapture", x, y);
-  };
-}
-
 const state = () => card()?.state;
 const isGameUp = () => !!document.querySelector(".game-layer canvas");
 
@@ -74,18 +53,6 @@ export async function songSteps(report: Record<string, unknown>) {
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
   await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
-  // The preview and the card are on the Songs page
-  setView("songs");
-
-  // --- The preview ---
-  await loadPreview(song.id);
-  await until("the preview shows its video", () => !!document.querySelector(".right-panel .ukd-video"), 15_000);
-  await sleep(500);
-  report.preview = await measured(3);
-  await shot("1-preview");
-  await commands.closePreview();
-
-  // --- On stage, with the DJ's page ---
   const start = performance.now();
   report.load = await commands.loadSong({ Library: song.id }, true);
   report.loadMs = round(performance.now() - start);
@@ -140,8 +107,7 @@ export async function songSteps(report: Record<string, unknown>) {
   await shot("4-countdown");
   await until("it plays", () => state() === "Playing");
   await sleep(2500);
-  const behind = [...document.querySelectorAll(".ground *, .ukd-player, .ukd-player *")];
-  expect("nothing of the DJ's page is seen behind the game", behind.length > 0 && behind.every((it) => getComputedStyle(it).visibility === "hidden"));
+  expect("no controls during play", overTheSong().length === 0);
   await shot("5-playing");
   report.playing = await measured(5);
   await commands.transport("Pause");
@@ -169,15 +135,6 @@ export async function songSteps(report: Record<string, unknown>) {
   if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
   await until("the TV comes back by itself", () => !isGameUp() && view() === "sing", 12_000);
   report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);
-  setView("songs");
-  await until("the card shows the last picture", () => !!document.querySelector(".ukd-player .ukd-video"));
-  await sleep(500);
-  await shot("6-card");
-  const stopDragging = dragCard();
-  report.dragging = await measured(3);
-  await shot("6-dragged");
-  stopDragging();
-
   // --- Once more, with the game's own keys ---
   await commands.transport("Play");
   await until("the game fills the window again", isGameUp);

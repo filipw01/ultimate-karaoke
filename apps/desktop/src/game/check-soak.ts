@@ -5,11 +5,11 @@
  */
 import { listen } from "@tauri-apps/api/event";
 import { type SongHearing, type SongRow, commands, events } from "../bindings";
-import { setView, setPanel } from "../app-state";
+import { setView } from "../app-state";
 import { expect, frame, problems, round, sleep, summary, until } from "../check-tools";
 import { changeQuery, openDetails, rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
-import { card, heard, loadPreview } from "../sound/player";
+import { card } from "../sound/player";
 import { gameReport, scores } from "./check-game";
 import { GAME_FRAMES } from "./game";
 
@@ -38,7 +38,6 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   await commands.setMic(1, { deviceId: "uk_check_mic", side: "Mono" });
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
-  // The preview's picture is on the Songs page; the TV comes by itself with each song
   setView("songs");
 
   const start = performance.now();
@@ -74,21 +73,10 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
 
 /** Nothing plays. */
 async function between(number: number, next: SongRow) {
-  if (number % 2 === 0) {
-    await loadPreview(next.id);
-    await until("the preview plays", () => !!heard()?.isPlaying, 15_000);
-    await sleep(4000);
-    await commands.seekPreview((heard()?.lengthSec ?? 0) / 2);
-    await sleep(3000);
-    expect("the preview went on after the jump", !!heard()?.isPlaying);
-    await commands.togglePreview();
-    await until("the preview pauses", () => !heard()?.isPlaying);
-    await commands.closePreview();
-  }
-  setPanel(number % 2 ? "Settings" : "AudioOutput");
+  setView(number % 2 ? "settings" : "songs");
   await changeQuery({ search: "no" });
   await sleep(700);
-  setPanel(undefined);
+  setView("songs");
   openDetails(next.id);
   await sleep(700);
   openDetails(undefined);
