@@ -3,7 +3,6 @@
  * today's players; the microphone plan of step S2 takes their place.
  */
 import { createEffect, createRoot, createSignal } from "solid-js";
-import { attempt } from "../app-state";
 import type { PartySong_Deserialize as PartySong, QueueEntry_Deserialize as QueueEntry, Singer } from "../bindings";
 import { loadNext, party } from "../party/state";
 import { audio } from "../sound/audio";
@@ -36,27 +35,29 @@ export function singerDifficulty(playerId: number) {
   return player ? t(`difficulty.${player.difficulty}` as TextKey) : "";
 }
 
-/** Enter was pressed while the next song still loads: it starts as soon as it can. */
-const [startsWhenLoaded, setWanted] = createSignal(false);
+/**
+ * Enter was pressed and the song is on its way: it starts as soon as the player has it. The stage's state comes from the
+ * player after the load has ended, so "loading is over and the state is not Loaded yet" is not a failure: a load that
+ * failed leaves no song on the stage.
+ */
+const [startsWhenLoaded, setStartsWhenLoaded] = createSignal(false);
 export { startsWhenLoaded };
-/** The load has begun since Enter: when it is over without a song, nothing starts. */
-let seenLoading = false;
-const setStartsWhenLoaded = (wanted: boolean) => {
-  seenLoading = wanted && !!party().stage.loading;
-  setWanted(wanted);
-};
 
 createRoot(() =>
   createEffect(
-    () => [startsWhenLoaded(), party().stage.state, !!party().stage.loading, !!card()?.canPlay] as const,
-    ([wanted, state, loading, canPlay]) => {
-      if (!wanted) return;
-      if (loading) return void (seenLoading = true);
+    () => {
+      const { stage } = party();
+      return [startsWhenLoaded(), stage.state, !!stage.loading, !!stage.song, !!card()?.canPlay] as const;
+    },
+    ([wanted, state, loading, hasSong, canPlay]) => {
+      if (!wanted || loading) return;
+      // It did not load: why has been told
+      if (!hasSong) return void setStartsWhenLoaded(false);
       if (state === "Loaded" && canPlay) {
         setStartsWhenLoaded(false);
         playOrPause();
-      } else if (seenLoading) {
-        // It did not load: why has been told
+      } else if (state !== "Idle" && state !== "Loaded") {
+        // It was started, or stopped, some other way
         setStartsWhenLoaded(false);
       }
     },
@@ -66,11 +67,9 @@ createRoot(() =>
 
 /** Enter on the TV: the loaded song starts, else the first of the queue is loaded and then starts. */
 export async function startNext() {
-  const { stage } = party();
-  if (stage.loading) return setStartsWhenLoaded(true);
-  if (stage.song && stage.state === "Loaded") return playOrPause();
-  if (stage.state === "Preview") return playOrPause();
-  if (!party().queue[0]) return;
-  setStartsWhenLoaded(true);
-  await attempt(Promise.resolve(loadNext()));
+  const { stage, queue } = party();
+  if (stage.loading) return void setStartsWhenLoaded(true);
+  if ((stage.song && stage.state === "Loaded") || stage.state === "Preview") return playOrPause();
+  if (!queue[0]) return;
+  if ((await loadNext()) === "Loaded") setStartsWhenLoaded(true);
 }
