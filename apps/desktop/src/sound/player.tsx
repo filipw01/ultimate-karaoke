@@ -1,7 +1,7 @@
 /** The Game Player card and the preview player, with what the app knows about their songs. */
 import { type GamePlayerHost, type GamePlayerView, type PreviewHost, type PreviewView, GamePlayer, PreviewPlayer } from "@uk/dj-panels";
 import { Show, createEffect, createMemo, createSignal, flush } from "solid-js";
-import { attempt, hostOf, page } from "../app-state";
+import { attempt, hostOf, page, view as appView } from "../app-state";
 import { type PlayerCard_Serialize as PlayerCard, type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
 import { gameVideoBox, previewVideoBox } from "../game/holes";
 import { changeMark, markOf } from "../library/state";
@@ -124,6 +124,10 @@ export function stageView(card: PlayerCard): GamePlayerView {
 
 /** Once over the whole window. */
 export function PlayerOnWindow() {
+  // Seen under Songs only; elsewhere the video has no hole below the card
+  const isSeen = () => appView() === "songs";
+  let videoBox: HTMLElement | null = null;
+  createEffect(isSeen, (seen) => void (videoBox && gameVideoBox(seen ? videoBox : null)), { defer: true });
   // Whoever loads a song wants to see the card, also from a phone
   createEffect(() => party().stage.loading?.title, (loading) => void (loading && !isOpen() && togglePlayer(true)));
   const view = createMemo(() => card() && stageView(card()!));
@@ -145,9 +149,8 @@ export function PlayerOnWindow() {
               keep();
             },
             videoBox: (box) => {
-              gameVideoBox(box);
-              // The card takes its place after it is made: the video's hole is measured again once it is laid out
-              if (box) requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))));
+              videoBox = box;
+              gameVideoBox(isSeen() ? box : null);
             },
             keys: {
               play: ctrl("P"), stop: ctrl("E"), skipForward: ctrl("→"), skipToLyrics: ctrl(shift("→")), volume: `${ctrl("↑")} ↓`,

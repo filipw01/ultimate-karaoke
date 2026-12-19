@@ -43,7 +43,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
-    <div class="app">
+    <div class="app" data-view={view()}>
       {/* Songs and the Workshop. It stays while the TV or the settings are in front, so the editor keeps what it has */}
       <div class="ground" style={{ display: view() === "songs" || view() === "workshop" ? "" : "none" }}>
         <header class="top-bar">
@@ -79,10 +79,8 @@ export function App() {
       </Show>
 
       <Creator />
-      {/* The card of today's player, for Songs only: never over the TV */}
-      <Show when={view() === "songs"}>
-        <PlayerOnWindow />
-      </Show>
+      {/* The card of today's player. It stays, with its place, but is seen under Songs only: never over the TV */}
+      <PlayerOnWindow />
       <WhoSings />
       <ConfirmLoad />
 

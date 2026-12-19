@@ -506,3 +506,8 @@
 .app:has(> .game-layer):has(> .settings-page) > .popover {
   z-index: 110;
 }
+
+/* Today's player card stays mounted with its place, and is seen under Songs only */
+.app:not([data-view="songs"]) > .ukd-player {
+  visibility: hidden !important;
+}
