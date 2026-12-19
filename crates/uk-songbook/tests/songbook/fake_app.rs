@@ -50,6 +50,9 @@ pub struct Party {
     /// What the controls did that the DJ page could not.
     pub games: Vec<GameCommand>,
     pub switches: GameSwitches,
+    /// As the controls set them; `None`: 1× and every other word.
+    pub speed: Option<f64>,
+    pub hiding: Option<LyricsHiding>,
 }
 
 impl Party {
@@ -189,9 +192,9 @@ impl SongbookBackend for FakeApp {
         });
         DjState {
             playback: PlaybackState::Countdown,
-            lyrics_hiding: LyricsHiding::EveryOtherWord,
+            lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
             time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
-            speed: 1.0,
+            speed: party.speed.unwrap_or(1.0),
             game_gain: 0.8,
             queue: party.queue.items().iter().map(|s| row(&s.id, s)).collect(),
             requests: requests.collect(),
@@ -221,6 +224,8 @@ impl SongbookBackend for FakeApp {
             DjCommand::RemoveFromQueue { song_id } => _ = party.queue.remove(song_id),
             DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
             DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
+            DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
+            DjCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
             _ => {}
         }
         party.commands.push(command);

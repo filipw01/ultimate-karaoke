@@ -54,6 +54,8 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
 
     let expected = [
+        "/api/control",
+        "/api/controls",
         "/api/library",
         "/api/mics",
         "/api/queue",
@@ -65,8 +67,9 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     for path in asked {
-        let status = if ["/api/singers", "/api/queue", "/api/mics"].contains(&path.as_str()) {
-            party.sent(&format!("{path}?pin=1234"), json!({})).await
+        let status = if ["/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
+            let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
+            if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
         } else {
             party.status_of(&format!("{path}?pin=1234")).await
         };
@@ -86,6 +89,18 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bmine\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bask\.(\w+)", pages::SOFA), &state["askMine"]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bnext\.(\w+)", pages::SOFA), &state["next"]));
+
+    let queen = json!({ "action": "add", "songId": "queen", "singers": [{ "name": "Ania" }], "client": CLIENT });
+    assert_eq!(StatusCode::OK, party.sent("/api/queue?pin=1234", queen).await);
+    let controls = party.json(&format!("/api/controls?pin=1234&client={CLIENT}")).await;
+    let mut read = all(r"\bc\.(\w+)", pages::SOFA);
+    read.extend(all(r"[\s(!]controls\.(\w+)", pages::SOFA));
+    assert_eq!(Vec::<String>::new(), missing(read, &controls));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bswitches\.(\w+)", pages::SOFA), &controls["switches"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\btime\.(\w+)", pages::SOFA), &controls["time"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bplayer\.(\w+)", pages::SOFA), &controls["players"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bqueued\.(\w+)", pages::SOFA), &controls["queue"][0]));
+    assert_eq!(json!([{ "name": "Ania" }]), controls["singers"]["queen"]);
     assert_eq!(json!("Ania"), state["me"]);
 
     let catalog = party.unpacked("/api/library?v=1").await;
@@ -97,13 +112,58 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(json!(1), duet[9], "the page reads a duet from column 9");
 }
 
+/// What the page sends under Queue and Controls, with a body as it sends it.
+const CONTROLS: [(&str, &str); 23] = [
+    ("load-next", "{}"),
+    ("load-queue", r#"{ "songId": "queen" }"#),
+    ("move-up", r#"{ "songId": "queen" }"#),
+    ("move-down", r#"{ "songId": "queen" }"#),
+    ("remove-queue", r#"{ "songId": "queen" }"#),
+    ("play", "{}"),
+    ("pause", "{}"),
+    ("resume", "{}"),
+    ("restart", "{}"),
+    ("skip-song", "{}"),
+    ("skip-lyrics", "{}"),
+    ("seek-to", r#"{ "value": 42 }"#),
+    ("instrumental-gain", r#"{ "value": 0.5 }"#),
+    ("vocals-gain", r#"{ "value": 0.5 }"#),
+    ("mic-mix", r#"{ "playerId": 1, "value": 0.5 }"#),
+    ("gain", r#"{ "value": 0.5 }"#),
+    ("speed", r#"{ "value": 1.25 }"#),
+    ("lyrics-hiding", r#"{ "value": 4 }"#),
+    ("duet-voices", r#"{ "voice1PlayerIds": [1], "voice2PlayerIds": [] }"#),
+    ("speed-round", r#"{ "enabled": true }"#),
+    ("hide-notes", r#"{ "enabled": true }"#),
+    ("hide-points", r#"{ "enabled": true }"#),
+    ("keep", r#"{ "enabled": true }"#),
+];
+
+#[tokio::test]
+async fn every_control_the_page_sends_is_understood() {
+    let party = evening().await;
+
+    for (action, body) in CONTROLS {
+        let mut body: Value = serde_json::from_str(body).unwrap();
+        body["action"] = json!(action);
+        assert_eq!(StatusCode::OK, party.sent("/api/control?pin=1234", body).await, "{action}");
+    }
+}
+
 #[tokio::test]
 async fn every_action_the_page_sends_is_understood() {
     let party = evening().await;
-    let mut actions = all(r"action:'(\w+)'", pages::SOFA);
+    let mut actions = all(r"action:'([\w-]+)'", pages::SOFA);
     actions.extend(all(r"answerMine\('(\w+)'\)", pages::SOFA));
-    let expected = ["add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"];
-    assert_eq!(BTreeSet::from(expected.map(str::to_owned)), actions);
+    actions.extend(all(r"queuedDo\('([\w-]+)'\)", pages::SOFA));
+    actions.extend(all(r"flip\(this, '([\w-]+)'\)", pages::SOFA));
+    actions.extend(all(r"action:c\.canPause \? '(\w+)'", pages::SOFA));
+    actions.extend(all(r"c\.canResume \? '(\w+)' : '(?:\w+)'", pages::SOFA));
+    actions.extend(all(r"c\.canResume \? '(?:\w+)' : '(\w+)'", pages::SOFA));
+    let mut expected =
+        BTreeSet::from(["add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned));
+    expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
+    assert_eq!(expected, actions);
 
     // In this order: Zosia comes, Ania becomes Anna, Tomek becomes Tomasz and goes.
     for (action, name) in [("add", "Zosia"), ("join", "Anna"), ("rename", "Tomek"), ("remove", "Tomasz")] {
@@ -136,6 +196,13 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.remove("sofa.refused_");
     keys.remove("sofa.queue_");
     keys.remove("sofa.mic_");
+    keys.remove("sofa.hide_");
+    keys.remove("sofa.playback_");
+    keys.extend(all(r"slider\('([\w.]+)'", pages::SOFA));
+    keys.extend((0..=5).flat_map(|step| [format!("sofa.hide_{step}"), format!("sofa.hide_{step}_about")]));
+    let playback = ["idle", "loaded", "preview", "countdown", "playing", "paused", "score"];
+    keys.extend(playback.map(|state| format!("sofa.playback_{state}")));
+    keys.extend(["sofa.pause", "sofa.resume", "sofa.play"].map(str::to_owned));
     keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));
     keys.extend(["sofa.added", "sofa.added_next"].map(str::to_owned));
     let codes = [NameRefused::Empty, NameRefused::Taken, NameRefused::MicName].map(SingerRefused::Name);

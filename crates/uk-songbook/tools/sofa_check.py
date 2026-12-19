@@ -24,10 +24,12 @@ WIDTH, HEIGHT = 360, 740
 RUNS = [
     ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called",
             "songs": "Songs", "voice2": "Voice 2", "voice": "Kasia", "free": "on the table", "nameless": "without a name", "heard": "Ewa",
-            "ask": "in your hand", "answer": "not_mine"}),
+            "ask": "in your hand", "answer": "not_mine",
+            "voice1": "Voice 1", "move_up": "Move up", "all_hidden": "Every word"}),
     ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię",
             "songs": "Piosenki", "voice2": "Głos 2", "voice": "Kuba", "free": "na stole", "nameless": "bez imienia", "heard": "Iga",
-            "ask": "w ręce", "answer": "mine"}),
+            "ask": "w ręce", "answer": "mine",
+            "voice1": "Głos 1", "move_up": "Wyżej", "all_hidden": "Wszystkie słowa"}),
 ]
 
 
@@ -213,6 +215,48 @@ def run(page, base, lang, words, pictures):
     page.until("the duet added", f"!{shown('#songSheet')}")
     assert queue(page)[-1] == "duet"
     microphones(page, words, pictures, lang)
+    queue_and_controls(page, words, pictures, lang)
+
+
+def controls(page):
+    return page.js("fetch('/api/controls').then(r => r.json())")
+
+
+def queue_and_controls(page, words, pictures, lang):
+    """The queue with its singers, a song moved up; then sound and game controls."""
+    tap(page, "nav.tabs button[data-tab=queueView]")
+    page.until("the queue", shown("#queueView") + " && document.querySelectorAll('#queued .song').length >= 2"
+               f" && {text('#queued')}.includes({json.dumps(words['voice1'])})")
+    fits(page, "queue")
+    page.picture(os.path.join(pictures, f"9-queue-{lang}.png"))
+    before = [song["id"] for song in controls(page)["queue"]]
+    tap(page, "#queued .song:nth-child(2)")
+    page.until("the song's sheet", shown("#queueSheet"))
+    page.js(f"[...document.querySelectorAll('#queueSheet button')].find(b => b.textContent === {json.dumps(words['move_up'])}).click()")
+    # The stand-in app keys its queue by song id, so a song queued twice moves as its first copy.
+    expected = [before[1], before[0]] + before[2:] if len(set(before)) == len(before) else None
+    order = "[...document.querySelectorAll('#queued .song')].map(row => row.dataset.id).join()"
+    page.until("the song moved up", f"!{shown('#queueSheet')} && " + (f"{order} === {json.dumps(','.join(expected))}"
+               if expected else f"{order} !== {json.dumps(','.join(before))}"))
+    tap(page, "nav.tabs button[data-tab=controlsView]")
+    page.until("the sound", shown("#soundPart") + " && " + shown("#seek")
+               + " && document.querySelectorAll('#volumes input[type=range]').length === 2")
+    fits(page, "sound")
+    page.picture(os.path.join(pictures, f"10-sound-{lang}.png"))
+    tap(page, "#parts button[data-part=gamePart]")
+    page.until("the game", shown("#gamePart"))
+    page.js("[...document.querySelectorAll('#speeds button')].find(b => b.textContent.startsWith('1') && b.textContent.includes('25')).click()")
+    page.until("speed 1.25", "document.querySelector('#speeds button.on').textContent.includes('25')")
+    tap(page, "#hiding button[data-step='5']")
+    page.until("every word hidden", "document.querySelector('#hiding button.on').dataset.step === '5'"
+               f" && {text('#hidingAbout')}.includes({json.dumps(words['all_hidden'])})")
+    tap(page, "#hideNotes")
+    page.until("the notes hidden", "document.querySelector('#hideNotes').getAttribute('aria-pressed') === 'true'")
+    fits(page, "game")
+    page.picture(os.path.join(pictures, f"11-game-{lang}.png"))
+    tap(page, "#hideNotes")
+    page.until("the notes back", "document.querySelector('#hideNotes').getAttribute('aria-pressed') === 'false'")
+    tap(page, "#parts button[data-part=soundPart]")
 
 
 def mic_row(mic):
@@ -273,7 +317,7 @@ def main():
             for lang, words in RUNS:
                 run(page, base, lang, words, pictures)
                 print(f"{lang}: joined, added somebody without a phone, a taken name refused, added a song and a duet,"
-                      " took, named and passed microphones, answered \"Is this yours?\"")
+                      " took, named and passed microphones, answered \"Is this yours?\", moved a queued song, set speed and hiding")
         finally:
             page.close()
     return 0

@@ -80,6 +80,27 @@
   .mine > div { max-width:520px; width:100%; margin:auto auto 0; }
   .mine h1 { font-size:28px; margin:12px 0; display:flex; gap:12px; align-items:center; }
   .mine .mb { width:40px; height:40px; }
+  /* Queue and controls (docs/ui/phones-controls.html). */
+  .card { padding:14px; border-radius:16px; background:var(--soft); margin:6px 0 10px; }
+  .card .t { font-weight:800; font-size:18px; line-height:1.2; }
+  .song.off { opacity:.5; }
+  .song .who { color:var(--muted); font-size:13px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .transport { display:flex; justify-content:center; gap:18px; margin:14px 0 6px; }
+  .transport button { width:58px; height:58px; border-radius:50%; border:none; background:var(--soft2); font-size:22px; }
+  .transport button.big { width:72px; height:72px; background:#fff; color:var(--bg); font-size:26px; }
+  .transport button:disabled { opacity:.35; }
+  input[type=range] { width:100%; accent-color:#fff; margin:6px 0; }
+  .times { display:flex; justify-content:space-between; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  .slider { padding:6px 0; }
+  .slider .top { display:flex; justify-content:space-between; font-weight:700; }
+  .slider .top span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .sw { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .sw > div { flex:1; } .sw b { display:block; } .sw small { color:var(--muted); font-size:13px; }
+  .sw button.toggle { width:52px; height:30px; border-radius:99px; border:none; background:var(--soft2); position:relative; flex:none; }
+  .sw button.toggle::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff8; transition:.15s; }
+  .sw button.toggle[aria-pressed=true] { background:#fff; }
+  .sw button.toggle[aria-pressed=true]::after { left:25px; background:var(--bg); }
+  .sw .x { font-size:18px; padding:6px 14px; }
 </style>
 </head>
 <body>
@@ -121,6 +142,55 @@
     <button class="btn g" id="moreSongs" onclick="shownSongs += 100; showSongs(false)" data-t="sofa.more" hidden>More</button>
   </section>
 
+  <!-- The queue: anybody moves, removes or starts a song. -->
+  <section id="queueView" hidden>
+    <h1 data-t="sofa.queue">Queue</h1>
+    <div class="card" id="nowCard" hidden><div class="m" id="nowState"></div><div class="t" id="nowTitle"></div></div>
+    <button class="btn" id="startNext" onclick="control({ action:'load-next' })" data-t="sofa.start_next" hidden>Start the next song</button>
+    <div id="queued"></div>
+    <div class="empty" id="noQueue" data-t="sofa.queue_empty" hidden>The queue is empty. Pick a song under Songs.</div>
+  </section>
+
+  <!-- Controls: sound and game, for every phone. -->
+  <section id="controlsView" hidden>
+    <div class="chips" id="parts">
+      <button class="on" data-part="soundPart" onclick="pickPart(this)" data-t="sofa.sound">Sound</button>
+      <button data-part="gamePart" onclick="pickPart(this)" data-t="sofa.game">Game</button>
+    </div>
+    <div class="card"><div class="m" id="ctlState"></div><div class="t" id="ctlTitle"></div></div>
+    <div id="soundPart">
+      <div class="transport">
+        <button id="restart" onclick="control({ action:'restart' })" data-ta="sofa.restart">↺</button>
+        <button class="big" id="playPause" onclick="playPause()"></button>
+        <button id="skipSong" onclick="control({ action:'skip-song' })" data-ta="sofa.skip_song">⏭</button>
+      </div>
+      <div id="timeRow">
+        <input type="range" id="seek" step="1" onchange="control({ action:'seek-to', value:Number(this.value) })" data-ta="sofa.seek">
+        <div class="times"><span id="pos"></span><span id="end"></span></div>
+      </div>
+      <button class="btn g" id="skipIntro" onclick="control({ action:'skip-lyrics' })" data-t="sofa.skip_intro" hidden>Skip the intro</button>
+      <div class="lbl" data-t="sofa.volume">Volume</div>
+      <div id="volumes"></div>
+    </div>
+    <div id="gamePart" hidden>
+      <div class="lbl" data-t="sofa.speed">Speed</div>
+      <div class="chips" id="speeds"></div>
+      <div class="sw"><div><b data-t="sofa.speed_round">Speed round</b><small data-t="sofa.speed_round_hint">Three ramps, 0.75× to 1.5×</small></div>
+        <button class="toggle" id="speedRound" onclick="flip(this, 'speed-round')" data-ta="sofa.speed_round"></button></div>
+      <div class="lbl" data-t="sofa.hide_words">Hide the words</div>
+      <div class="chips" id="hiding"></div>
+      <div class="m" id="hidingAbout"></div>
+      <div class="sw"><div><b data-t="sofa.hide_notes">Hide the notes</b><small data-t="sofa.hide_notes_hint">Words only, still scored</small></div>
+        <button class="toggle" id="hideNotes" onclick="flip(this, 'hide-notes')" data-ta="sofa.hide_notes"></button></div>
+      <div class="sw"><div><b data-t="sofa.hide_points">Hide the points</b><small data-t="sofa.hide_points_hint">Shown only at the end</small></div>
+        <button class="toggle" id="hidePoints" onclick="flip(this, 'hide-points')" data-ta="sofa.hide_points"></button></div>
+      <div class="sw" id="duetRow"><div><b data-t="sofa.duet_voices">Duet voices</b><small id="duetLine"></small></div>
+        <button class="x" onclick="swapVoices()" data-ta="sofa.swap_voices">⇄</button></div>
+      <div class="sw"><div><b data-t="sofa.keep">Keep for the next songs</b><small data-t="sofa.keep_hint">Otherwise speed and hiding go back with every new song.</small></div>
+        <button class="toggle" id="keep" onclick="flip(this, 'keep')" data-ta="sofa.keep"></button></div>
+    </div>
+  </section>
+
   <!-- Tonight's singers. -->
   <section id="homeView" hidden>
     <h1 data-t="sofa.tonight">Tonight</h1>
@@ -138,6 +208,8 @@
 
 <nav class="tabs" id="tabs" hidden>
   <button data-tab="songsView" onclick="openTab('songsView')" data-t="sofa.tab_songs">Songs</button>
+  <button data-tab="queueView" onclick="openTab('queueView')" data-t="sofa.tab_queue">Queue</button>
+  <button data-tab="controlsView" onclick="openTab('controlsView')" data-t="sofa.tab_controls">Controls</button>
   <button data-tab="homeView" onclick="openTab('homeView')" data-t="sofa.tab_tonight">Tonight</button>
 </nav>
 
@@ -169,6 +241,21 @@
     </div>
   </div>
 </div>
+<!-- One queued song: start it, move it, take it out. -->
+<div class="sheet" id="queueSheet" hidden onclick="if (event.target === this) closeQueued()">
+  <div>
+    <p class="st" id="queuedTitle"></p>
+    <p class="sa" id="queuedWho"></p>
+    <button class="btn" onclick="queuedDo('load-queue')" data-t="sofa.sing_now">Sing it now</button>
+    <div class="row">
+      <button class="btn g" onclick="queuedDo('move-up')" data-t="sofa.move_up">Move up</button>
+      <button class="btn g" onclick="queuedDo('move-down')" data-t="sofa.move_down">Move down</button>
+    </div>
+    <button class="btn g" onclick="queuedDo('remove-queue')" data-t="sofa.remove_queue">Remove from the queue</button>
+    <button class="btn g" onclick="closeQueued()" data-t="sofa.cancel">Cancel</button>
+  </div>
+</div>
+
 <!-- Pass a microphone, or name the voice that holds it. -->
 <div class="sheet" id="micSheet" hidden onclick="if (event.target === this) closeMic()">
   <div>
@@ -300,18 +387,19 @@
   }
 
   function showOnly(view) {
-    for (const id of ['pinView', 'joinView', 'songsView', 'homeView']) document.getElementById(id).hidden = id !== view;
+    for (const id of ['pinView', 'joinView', 'songsView', 'queueView', 'controlsView', 'homeView']) document.getElementById(id).hidden = id !== view;
     document.getElementById('tabs').hidden = !TABS.includes(view);
     for (const button of document.querySelectorAll('nav.tabs button')) button.classList.toggle('on', button.dataset.tab === view);
   }
 
-  const TABS = ['songsView', 'homeView'];
+  const TABS = ['songsView', 'queueView', 'controlsView', 'homeView'];
   let tab = sessionStorage.getItem('sofa_tab') || 'songsView';
   function openTab(view) {
     tab = view;
     sessionStorage.setItem('sofa_tab', view);
     showOnly(view);
     window.scrollTo(0, 0);
+    if (view === 'queueView' || view === 'controlsView') refreshControls();
   }
 
   function show() {
@@ -615,7 +703,7 @@
         .concat((state.mics || []).filter(mic => mic.usable && mic.unnamedVoice).map(mic => ({ mic:mic.mic })));
       for (const one of who) {
         const chip = document.createElement('button');
-        const at = chosen.findIndex(c => same(c, one));
+        const at = chosen.findIndex(pick => same(pick, one));
         chip.className = at >= 0 && chosen[at].voice === voice ? 'on' : '';
         if (one.mic) {
           const small = document.createElement('small');
@@ -640,7 +728,7 @@
   function same(a, b) { return a.mic ? a.mic === b.mic : a.name === b.name; }
 
   function choose(one, voice) {
-    const at = chosen.findIndex(c => same(c, one));
+    const at = chosen.findIndex(pick => same(pick, one));
     if (at >= 0 && chosen[at].voice === voice) chosen.splice(at, 1);
     else if (at >= 0) chosen[at].voice = voice;
     else if (chosen.length >= MOST) { document.getElementById('songError').textContent = t('sofa.most_singers', MOST); return; }
@@ -658,14 +746,14 @@
       document.getElementById('someoneName').value = '';
       document.getElementById('someoneRow').hidden = true;
       await refresh();
-      if (song) choose({ name:kept }, song[9] ? (chosen.some(c => c.voice === 0) ? 1 : 0) : null);
+      if (song) choose({ name:kept }, song[9] ? (chosen.some(pick => pick.voice === 0) ? 1 : 0) : null);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
     }
   }
 
   async function addSong(next) {
-    const singers = chosen.map(c => Object.assign(c.mic ? { mic:c.mic } : { name:c.name }, c.voice === null ? {} : { voice:c.voice }));
+    const singers = chosen.map(pick => Object.assign(pick.mic ? { mic:pick.mic } : { name:pick.name }, pick.voice === null ? {} : { voice:pick.voice }));
     try {
       const answer = await call('/api/queue', { action:'add', songId:song[0], singers, next, client });
       if (answer.ok) { toast(t(next ? 'sofa.added_next' : 'sofa.added', song[1])); closeSong(); refresh(); return; }
@@ -678,10 +766,217 @@
     }
   }
 
+  // ── Queue and controls: asked for every two seconds while one of them is open. ──
+  let controls = null;
+  async function refreshControls() {
+    try {
+      const answer = await call('/api/controls?client=' + client);
+      if (!answer.ok) return;
+      controls = await answer.json();
+      showQueue();
+      showControls();
+    } catch {
+      toast(t('sofa.offline'));
+    }
+  }
+
+  async function control(body) {
+    try {
+      const answer = await call('/api/control', body);
+      if (!answer.ok && answer.status !== 401 && answer.status !== 429) {
+        let message = 'later';
+        try { message = (await answer.json()).message || 'later'; } catch { /* later */ }
+        toast(message === 'later' ? t('sofa.control_later') : message);
+      }
+    } catch {
+      toast(t('sofa.offline'));
+    }
+    await refreshControls();
+  }
+
+  function clock(sec) {
+    const whole = Math.max(0, Math.floor(sec));
+    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+  }
+
+  function nowLines(stateEl, titleEl) {
+    const c = controls;
+    document.getElementById(stateEl).textContent = t('sofa.playback_' + c.playback);
+    document.getElementById(titleEl).textContent = c.title ? c.title + (c.artist ? ' · ' + c.artist : '') : t('sofa.nothing_plays');
+  }
+
+  function whoSings(singers) {
+    if (!singers || !singers.length) return t('sofa.anybody');
+    return singers.map(one => {
+      const who = one.name || (micOf(one.mic) ? micName(micOf(one.mic)) : t('sofa.mic_n', one.mic));
+      return one.voice === undefined ? who : t('sofa.voice', one.voice + 1) + ': ' + who;
+    }).join(' · ');
+  }
+
+  function showQueue() {
+    const c = controls;
+    document.getElementById('nowCard').hidden = c.playback === 'idle';
+    nowLines('nowState', 'nowTitle');
+    document.getElementById('startNext').hidden = !(c.canLoad && c.queue.length && c.playback === 'idle');
+    document.getElementById('queued').replaceChildren(...c.queue.map(queued => {
+      const row = document.createElement('button');
+      row.className = 'song' + (queued.available ? '' : ' off');
+      row.dataset.id = queued.id;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const title = document.createElement('div');
+      title.className = 't';
+      title.textContent = queued.title;
+      if (queued.isNext) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = t('sofa.next_up');
+        title.append(tag);
+      }
+      const artist = document.createElement('div');
+      artist.className = 'a';
+      artist.textContent = queued.artist + (queued.available ? '' : ' · ' + t('sofa.unavailable'));
+      const who = document.createElement('div');
+      who.className = 'who';
+      who.textContent = whoSings(c.singers[queued.id]);
+      meta.append(title, artist, who);
+      row.append(meta);
+      row.onclick = () => openQueued(queued);
+      return row;
+    }));
+    document.getElementById('noQueue').hidden = c.queue.length > 0;
+  }
+
+  let queuedOpen = null;
+  function openQueued(queued) {
+    queuedOpen = queued;
+    document.getElementById('queuedTitle').textContent = queued.title;
+    document.getElementById('queuedWho').textContent = queued.artist + ' · ' + whoSings(controls.singers[queued.id]);
+    document.getElementById('queueSheet').hidden = false;
+  }
+
+  function closeQueued() {
+    document.getElementById('queueSheet').hidden = true;
+    queuedOpen = null;
+  }
+
+  function queuedDo(action) {
+    const id = queuedOpen.id;
+    closeQueued();
+    return control({ action, songId:id });
+  }
+
+  function pickPart(button) {
+    for (const other of document.querySelectorAll('#parts button')) {
+      other.classList.toggle('on', other === button);
+      document.getElementById(other.dataset.part).hidden = other !== button;
+    }
+  }
+
+  // A slider the finger is on keeps its place until it lets go.
+  const held = new Set();
+  function slider(key, value, action, extra) {
+    const box = document.createElement('div');
+    box.className = 'slider';
+    const top = document.createElement('div');
+    top.className = 'top';
+    const name = document.createElement('span');
+    name.textContent = t(key);
+    const number = document.createElement('span');
+    number.textContent = Math.round(value * 100);
+    top.append(name, number);
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = 0; input.max = 100; input.value = Math.round(value * 100);
+    input.dataset.key = key;
+    input.setAttribute('aria-label', t(key));
+    input.onpointerdown = () => held.add(key);
+    input.oninput = () => { number.textContent = input.value; };
+    input.onchange = async () => { held.delete(key); await action(Number(input.value) / 100); };
+    box.append(top, input);
+    return box;
+  }
+
+  function showControls() {
+    const c = controls;
+    nowLines('ctlState', 'ctlTitle');
+    const play = document.getElementById('playPause');
+    play.textContent = c.canPause ? '❚❚' : '▶';
+    play.setAttribute('aria-label', t(c.canPause ? 'sofa.pause' : c.canResume ? 'sofa.resume' : 'sofa.play'));
+    play.disabled = !(c.canPause || c.canResume || c.canPlay);
+    document.getElementById('restart').disabled = document.getElementById('skipSong').disabled = c.playback === 'idle';
+    const time = c.time;
+    document.getElementById('timeRow').hidden = !time;
+    document.getElementById('skipIntro').hidden = !(time && time.canSkipToLyrics);
+    if (time) {
+      const seek = document.getElementById('seek');
+      seek.min = Math.floor(time.startSec); seek.max = Math.ceil(time.endSec);
+      if (document.activeElement !== seek) seek.value = time.positionSec;
+      document.getElementById('pos').textContent = clock(time.positionSec);
+      document.getElementById('end').textContent = clock(time.endSec);
+    }
+    if (!held.size) {
+      const singing = c.players.filter(player => player.selected);
+      const voices = singing.length ? singing : c.players;
+      const knob = voices.length ? voices[0].mixKnob : 0.5;
+      const volumes = [];
+      if (c.hasTrackMix) {
+        volumes.push(slider('sofa.vol_music', c.instrumentalGain, value => control({ action:'instrumental-gain', value })));
+        volumes.push(slider('sofa.vol_original', c.vocalsGain, value => control({ action:'vocals-gain', value })));
+      }
+      volumes.push(slider('sofa.vol_voices', knob, async value => {
+        for (const player of voices) await control({ action:'mic-mix', playerId:player.id, value });
+      }));
+      volumes.push(slider('sofa.vol_all', c.gameGain, value => control({ action:'gain', value })));
+      document.getElementById('volumes').replaceChildren(...volumes);
+    }
+    const speeds = [0.75, 1, 1.25, 1.5];
+    if (!speeds.includes(c.speed)) speeds.push(c.speed);
+    document.getElementById('speeds').replaceChildren(...speeds.sort((a, b) => a - b).map(speed => {
+      const chip = document.createElement('button');
+      chip.textContent = speed.toLocaleString(document.documentElement.lang) + '×';
+      chip.className = speed === c.speed ? 'on' : '';
+      chip.onclick = () => control({ action:'speed', value:speed });
+      return chip;
+    }));
+    document.getElementById('hiding').replaceChildren(...[0, 1, 2, 3, 4, 5].map(step => {
+      const chip = document.createElement('button');
+      chip.textContent = t('sofa.hide_' + step);
+      chip.className = step === c.lyricsHiding ? 'on' : '';
+      chip.dataset.step = step;
+      chip.onclick = () => control({ action:'lyrics-hiding', value:step });
+      return chip;
+    }));
+    document.getElementById('hidingAbout').textContent = t('sofa.hide_' + c.lyricsHiding + '_about');
+    document.getElementById('speedRound').setAttribute('aria-pressed', c.isSpeedRound);
+    document.getElementById('hideNotes').setAttribute('aria-pressed', c.switches.notesHidden);
+    document.getElementById('hidePoints').setAttribute('aria-pressed', c.switches.pointsHidden);
+    document.getElementById('keep').setAttribute('aria-pressed', c.switches.keep);
+    const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.name).join(', ') || '–';
+    document.getElementById('duetRow').hidden = !c.isDuet;
+    document.getElementById('duetLine').textContent = t('sofa.duet_line', names(0), names(1));
+  }
+
+  function playPause() {
+    const c = controls;
+    return control({ action:c.canPause ? 'pause' : c.canResume ? 'resume' : 'play' });
+  }
+
+  function flip(button, action) {
+    return control({ action, enabled:button.getAttribute('aria-pressed') !== 'true' });
+  }
+
+  function swapVoices() {
+    const ids = voice => controls.players.filter(player => player.selected && player.voice === voice).map(player => player.id);
+    return control({ action:'duet-voices', voice1PlayerIds:ids(1), voice2PlayerIds:ids(0) });
+  }
+
   (async () => {
     await loadTexts();
     await refresh();
+    if (TABS.slice(1, 3).includes(tab)) refreshControls();
     setInterval(refresh, 3000);
+    setInterval(() => { if (['queueView', 'controlsView'].includes(tab) && !document.getElementById('tabs').hidden) refreshControls(); }, 2000);
   })();
 </script>
 </body>
