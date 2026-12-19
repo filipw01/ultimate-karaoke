@@ -25,7 +25,7 @@ mod types;
 mod windows;
 pub mod youtube;
 
-pub use channel::{ChannelKind, MediaChannel};
+pub use channel::{AHEAD_LOOP_SEC, ChannelKind, MediaChannel, PictureState};
 pub use clock::{ClockInput, MediaGameClock};
 pub use follower::{ClockFollower, Correction, FollowRule, Moment};
 pub use frames::{Frame, FrameBus, FrameEvent, FrameSource, MAX_HEIGHT, MAX_WIDTH, Subscription, target_size};

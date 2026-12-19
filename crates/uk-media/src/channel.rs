@@ -1,13 +1,15 @@
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{self, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 use uk_core::playback::GameClock;
 
 use crate::clock::MediaGameClock;
 use crate::follower::ClockFollower;
-use crate::frames::FrameBus;
+use crate::frames::{FrameBus, FrameEvent, Subscription};
 use crate::lock;
 use crate::plan::MediaPlan;
 use crate::player::{MediaPlayer, PlayerEvent, PlayerEvents, PlayerFactory};
@@ -31,6 +33,32 @@ impl fmt::Display for ChannelKind {
 }
 
 type Clock = Arc<dyn GameClock + Send + Sync>;
+type PictureTell = Arc<dyn Fn(PictureState) + Send + Sync>;
+
+/// How long a load waits for its picture once the sound is ready. A local video is ready by then; a slower one joins the
+/// song when it is, also a running one.
+const PICTURE_WAIT: Duration = Duration::from_millis(1500);
+/// Before the song starts, its picture plays this long from where the song begins, and then begins again.
+pub const AHEAD_LOOP_SEC: f64 = 60.0;
+const AHEAD_PERIOD: Duration = Duration::from_millis(200);
+
+/// Whether the song has a picture to show: what the page needs to fade it in, or to stop waiting for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PictureState {
+    /// No song, or its picture is on its way.
+    #[default]
+    Waiting,
+    /// The song's first frame is out: the picture is behind the page from now on.
+    Shown,
+    /// The song will have no picture: it has none, or it could not be opened.
+    None,
+}
+
+/// What the channel's own thread passes on, one after the other.
+enum Told {
+    Player(PlayerEvent),
+    Picture(PictureState),
+}
 
 /// One output path: the game's speakers, the DJ's headphones or the background music. It owns the players of its song,
 /// the output device, the volume, the level, the [`FrameBus`] of its video and the song's clock. It lives as long as
@@ -46,13 +74,24 @@ pub struct MediaChannel {
     gate: Mutex<()>,
     /// The running load's switch.
     loading: Mutex<Cancel>,
-    song: Mutex<Song>,
+    parts: Parts,
     settings: Mutex<Settings>,
     /// Asked for the device list, and nothing else. Never the song's player, which may be ending just then; and kept,
     /// because a new mpv every few seconds made slow computers stutter.
     probe: Mutex<Option<Arc<dyn MediaPlayer>>>,
-    events: Mutex<Sender<(u64, PlayerEvent)>>,
+    picture_tell: Arc<Mutex<Option<PictureTell>>>,
+    /// Tells [`PictureState::Shown`]. Holds no part of the bus, which holds it.
+    _first_frames: Subscription,
+}
+
+/// What a picture that loads after its song needs of the channel.
+#[derive(Clone)]
+struct Parts {
+    song: Arc<Mutex<Song>>,
     song_number: Arc<AtomicU64>,
+    /// The song's number and its picture's state.
+    picture: Arc<Mutex<(u64, PictureState)>>,
+    events: Sender<(u64, Told)>,
 }
 
 /// The players of the current song, with what belongs to them.
@@ -63,12 +102,116 @@ struct Song {
     /// Also the instrumental's, when it is a file of its own.
     audio: Option<Arc<dyn MediaPlayer>>,
     visual: Option<Follower>,
+    /// The picture is to run ahead of the song's start.
+    ahead: bool,
+    /// `play` was called once: the picture follows the clock from now on.
+    started: bool,
 }
 
 struct Follower {
-    // First, so that it ends before its player does.
+    // First, so that they end before their player does.
     follow: Option<ClockFollower>,
+    ahead: Option<AheadLoop>,
+    /// Its load has finished.
+    ready: bool,
     player: Arc<dyn MediaPlayer>,
+}
+
+impl Song {
+    /// Gives the separate picture its job: ahead of the song while it waits for its start, else with its clock. The sound's
+    /// player is never touched here.
+    fn arrange(&mut self) {
+        let (Some(plan), Some(clock), Some(visual)) = (&self.plan, &self.clock, &mut self.visual) else { return };
+        if !visual.ready {
+            return;
+        }
+        let origin_sec = plan.visual.as_ref().map_or(0.0, |v| v.options.start_sec);
+        if self.ahead && !self.started {
+            if visual.ahead.is_none() {
+                visual.follow = None;
+                visual.ahead = Some(AheadLoop::start(visual.player.clone(), origin_sec));
+            }
+        } else if visual.follow.is_none() {
+            // Back to the frame the song begins with, where it was loaded.
+            if visual.ahead.take().is_some() {
+                visual.player.pause();
+                visual.player.seek(origin_sec);
+            }
+            visual.follow = Some(ClockFollower::start(visual.player.clone(), clock.clone(), plan.video_gap_sec));
+        }
+    }
+}
+
+/// Plays a silent picture from `origin_sec`, and from there again after [`AHEAD_LOOP_SEC`] or before its end.
+struct AheadLoop {
+    /// Dropping it ends the thread at once.
+    stop: Option<mpsc::Sender<()>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl AheadLoop {
+    fn start(player: Arc<dyn MediaPlayer>, origin_sec: f64) -> Self {
+        player.set_speed(1.0);
+        player.play();
+        let (stop, stopped) = mpsc::channel::<()>();
+        let thread = std::thread::Builder::new()
+            .name(format!("ahead:{}", player.name()))
+            .spawn(move || {
+                while stopped.recv_timeout(AHEAD_PERIOD) == Err(mpsc::RecvTimeoutError::Timeout) {
+                    let end_sec = player.duration_sec().map_or(f64::MAX, |d| d - 1.0);
+                    if player.position_sec() > (origin_sec + AHEAD_LOOP_SEC).min(end_sec) {
+                        player.seek(origin_sec);
+                    }
+                }
+            })
+            .expect("a thread can be started");
+        Self { stop: Some(stop), thread: Some(thread) }
+    }
+}
+
+impl Drop for AheadLoop {
+    fn drop(&mut self) {
+        drop(self.stop.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Parts {
+    /// A new song's picture is on its way.
+    fn begin(&self, number: u64) {
+        *lock(&self.picture) = (number, PictureState::Waiting);
+    }
+
+    /// Only the first word on a song's picture counts.
+    fn tell(&self, number: u64, state: PictureState) {
+        let mut picture = lock(&self.picture);
+        if *picture == (number, PictureState::Waiting) && state != PictureState::Waiting {
+            picture.1 = state;
+            let _ = self.events.send((number, Told::Picture(state)));
+        }
+    }
+
+    fn picture_loaded(&self, number: u64, result: Result<(), MediaError>, frames: &FrameBus) {
+        let mut song = lock(&self.song);
+        if self.song_number.load(Ordering::SeqCst) != number {
+            return;
+        }
+        if result.is_err() {
+            let gone = song.visual.take();
+            drop(song);
+            frames.set_source(None);
+            // It ends after the lock is free: that takes mpv a moment.
+            drop(gone);
+            self.tell(number, PictureState::None);
+            return;
+        }
+        if let Some(visual) = &mut song.visual {
+            visual.ready = true;
+        }
+        song.arrange();
+    }
 }
 
 struct Settings {
@@ -83,20 +226,39 @@ struct Settings {
 impl MediaChannel {
     /// `on_event` runs on a thread of the channel's own, one event after the other, and only for the current song.
     pub fn new(kind: ChannelKind, factory: Arc<dyn PlayerFactory>, on_event: impl Fn(PlayerEvent) + Send + 'static) -> Self {
-        let (events, received) = channel::<(u64, PlayerEvent)>();
+        let (events, received) = channel::<(u64, Told)>();
         let song_number = Arc::new(AtomicU64::new(0));
         let current = song_number.clone();
+        let picture_tell: Arc<Mutex<Option<PictureTell>>> = Arc::default();
+        let tell_picture = picture_tell.clone();
         // Ends with the channel and its players, the senders.
         std::thread::Builder::new()
             .name(format!("{kind}-events"))
             .spawn(move || {
-                for (song, event) in received {
-                    if song == current.load(Ordering::SeqCst) {
-                        on_event(event);
+                for (song, told) in received {
+                    if song != current.load(Ordering::SeqCst) {
+                        continue;
+                    }
+                    match told {
+                        Told::Player(event) => on_event(event),
+                        Told::Picture(state) => {
+                            let tell = lock(&tell_picture).clone();
+                            if let Some(tell) = tell {
+                                tell(state);
+                            }
+                        }
                     }
                 }
             })
             .expect("a thread can be started");
+        let parts = Parts { song: Arc::default(), song_number, picture: Arc::default(), events };
+        let frames = FrameBus::new();
+        let first = parts.clone();
+        let first_frames = frames.subscribe(move |event| {
+            if let FrameEvent::Frame(_) = event {
+                first.tell(first.song_number.load(Ordering::SeqCst), PictureState::Shown);
+            }
+        });
         let settings = Settings {
             device: OutputDevice::system_default().id,
             device_channels: 2,
@@ -108,15 +270,38 @@ impl MediaChannel {
         Self {
             kind,
             factory,
-            frames: FrameBus::new(),
+            frames,
             gate: Mutex::default(),
             loading: Mutex::default(),
-            song: Mutex::default(),
+            parts,
             settings: Mutex::new(settings),
             probe: Mutex::default(),
-            events: Mutex::new(events),
-            song_number,
+            picture_tell,
+            _first_frames: first_frames,
         }
+    }
+
+    /// Hears [`PictureState::Shown`] and [`PictureState::None`] of each song, once, on the channel's own thread, after the
+    /// events of its players that came before. Replaces the one before.
+    pub fn on_picture(&self, tell: impl Fn(PictureState) + Send + Sync + 'static) {
+        *lock(&self.picture_tell) = Some(Arc::new(tell));
+    }
+
+    /// The loaded song's picture: shown, none, or still waited for.
+    pub fn picture(&self) -> PictureState {
+        let picture = *lock(&self.parts.picture);
+        if picture.0 == self.parts.song_number.load(Ordering::SeqCst) { picture.1 } else { PictureState::Waiting }
+    }
+
+    /// While the song waits for its start, its picture plays from where the song begins, silent, and after
+    /// [`AHEAD_LOOP_SEC`] from there again. [`MediaChannel::play`] takes it back to that frame and starts sound and picture
+    /// together; the sound's player and the clock are not touched by any of it. Only a picture of its own (a song with a
+    /// sound file and a video or YouTube picture) moves; one that comes with the sound stays on its first frame. For the
+    /// song that is loaded; a picture still on its way starts when it is there.
+    pub fn set_picture_ahead(&self, ahead: bool) {
+        let mut song = self.lock_song();
+        song.ahead = ahead;
+        song.arrange();
     }
 
     pub fn kind(&self) -> ChannelKind {
@@ -147,9 +332,10 @@ impl MediaChannel {
     }
 
     fn load_players(&self, plan: &MediaPlan, cancel: &Cancel) -> Result<(), MediaError> {
-        let number = self.song_number.load(Ordering::SeqCst);
-        let events = lock(&self.events).clone();
-        let passed_on: PlayerEvents = Arc::new(move |event| drop(events.send((number, event))));
+        let number = self.parts.song_number.load(Ordering::SeqCst);
+        self.parts.begin(number);
+        let events = self.parts.events.clone();
+        let passed_on: PlayerEvents = Arc::new(move |event| drop(events.send((number, Told::Player(event)))));
         // Nobody waits for the picture's events: its failures come back from `load` or end up in the log.
         let kind = self.kind;
         let unheard: PlayerEvents = Arc::new(move |event| {
@@ -175,46 +361,53 @@ impl MediaChannel {
             let mut settings = lock(&self.settings);
             settings.vocals_gain = plan.vocals_gain;
             settings.instrumental_gain = plan.instrumental_gain;
-            let mut song = lock(&self.song);
+            let mut song = self.lock_song();
             *song = Song {
                 plan: Some(plan.clone()),
-                clock: Some(clock.clone()),
+                clock: Some(clock),
                 audio: Some(audio.clone()),
-                visual: visual.as_ref().map(|p| Follower { follow: None, player: p.clone() }),
+                visual: visual.as_ref().map(|p| Follower { follow: None, ahead: None, ready: false, player: p.clone() }),
+                ahead: false,
+                started: false,
             };
             apply_output(&settings, &song);
             apply_volumes(&settings, &song);
         }
+        // From the start of the load: the first frame, decoded while the song loads, is the one shown before it starts.
+        if plan.audio_role_has_video() || visual.is_some() {
+            self.frames.set_source(Some(&source));
+        } else {
+            self.parts.tell(number, PictureState::None);
+        }
 
-        // Both at once. When the song itself fails, the picture need not go on.
+        // Both at once. When the song itself fails, the picture need not go on. When the sound is ready the song is,
+        // also if its picture comes later.
         let picture_too = cancel.child();
-        let (sound, shown) = std::thread::scope(|scope| {
-            let shown = scope.spawn(|| {
-                let (player, role) = visual.as_ref().zip(plan.visual.as_ref())?;
-                Some(player.load(&role.source, &role.options, &picture_too))
-            });
-            let sound = audio.load(&plan.audio.source, &plan.audio.options, cancel);
-            if sound.is_err() {
-                picture_too.cancel();
-            }
-            (sound, shown.join().expect("a player's load does not panic"))
-        });
-
-        // The song's own player stays after a failure, so that the state says so; a picture that failed goes. It
-        // ends after the lock is free: that takes mpv a moment.
-        let failed = sound.is_err() || matches!(shown, Some(Err(_)));
-        let gone = if failed { self.lock_song().visual.take() } else { None };
-        drop(gone);
+        let (loaded, picture_loaded) = mpsc::channel::<()>();
+        if let Some((player, role)) = visual.clone().zip(plan.visual.clone()) {
+            let (parts, frames, cancel) = (self.parts.clone(), self.frames.clone(), picture_too.clone());
+            let load = move || {
+                let result = player.load(&role.source, &role.options, &cancel);
+                drop(player);
+                parts.picture_loaded(number, result, &frames);
+                drop(loaded);
+            };
+            let started = std::thread::Builder::new().name(format!("{}-picture-load", self.kind)).spawn(load);
+            started.map_err(|e| MediaError::new(format!("no thread: {e}")))?;
+        }
+        let sound = audio.load(&plan.audio.source, &plan.audio.options, cancel);
+        if sound.is_err() {
+            // The song's own player stays after a failure, so that the state says so; its picture goes. It ends after
+            // the lock is free: that takes mpv a moment.
+            picture_too.cancel();
+            let gone = self.lock_song().visual.take();
+            self.frames.set_source(None);
+            drop(gone);
+        } else {
+            let _ = picture_loaded.recv_timeout(PICTURE_WAIT);
+        }
         sound?;
         cancel.check()?;
-
-        let mut song = self.lock_song();
-        if plan.audio_role_has_video() || song.visual.is_some() {
-            self.frames.set_source(Some(&source));
-        }
-        if let Some(picture) = &mut song.visual {
-            picture.follow = Some(ClockFollower::start(picture.player.clone(), clock, plan.video_gap_sec));
-        }
         Ok(())
     }
 
@@ -227,22 +420,29 @@ impl MediaChannel {
 
     fn unload_now(&self) {
         // First: nothing of the old song is told from here on.
-        self.song_number.fetch_add(1, Ordering::SeqCst);
+        self.parts.song_number.fetch_add(1, Ordering::SeqCst);
         self.frames.set_source(None);
         let song = std::mem::take(&mut *self.lock_song());
         drop(song);
     }
 
     fn lock_song(&self) -> MutexGuard<'_, Song> {
-        lock(&self.song)
+        lock(&self.parts.song)
     }
 
     fn audio(&self) -> Option<Arc<dyn MediaPlayer>> {
         self.lock_song().audio.clone()
     }
 
+    /// Starts the song. A picture that ran ahead is back on the song's first frame first.
     pub fn play(&self) {
-        if let Some(audio) = self.audio() {
+        let audio = {
+            let mut song = self.lock_song();
+            song.started = true;
+            song.arrange();
+            song.audio.clone()
+        };
+        if let Some(audio) = audio {
             audio.play();
         }
     }
@@ -255,7 +455,11 @@ impl MediaChannel {
 
     /// In game time.
     pub fn seek(&self, game_time_sec: f64) {
-        let song = self.lock_song();
+        let mut song = self.lock_song();
+        if song.ahead {
+            song.ahead = false;
+            song.arrange();
+        }
         let Some(plan) = &song.plan else { return };
         let to = [(song.audio.as_ref(), plan.audio_origin_sec()), (song.visual.as_ref().map(|f| &f.player), plan.video_gap_sec)];
         for (player, offset_sec) in to {

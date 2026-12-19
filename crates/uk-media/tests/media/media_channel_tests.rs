@@ -3,17 +3,19 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use uk_media::{
-    Cancel, ChannelKind, FrameSource, LoadOptions, MediaChannel, MediaError, MediaPlan, MediaPlayer, MediaSource, MediaState,
-    OutputDevice, PlayerEvent, PlayerEvents, PlayerFactory, SongMedia, resolve,
+    AHEAD_LOOP_SEC, Cancel, ChannelKind, FrameSource, LoadOptions, MediaChannel, MediaError, MediaPlan, MediaPlayer, MediaSource,
+    MediaState, OutputDevice, PictureState, PlayerEvent, PlayerEvents, PlayerFactory, SongMedia, resolve,
 };
 
 use crate::wait_until;
 
-/// Remembers what it was told. A file whose name has "broken" in it fails, "slow" never gets ready.
+/// Remembers what it was told. A file whose name has "broken" in it fails, "slow" never gets ready, "late" is ready after
+/// three seconds. With a picture it shows its first frame when it is ready.
 struct FakePlayer {
     name: String,
     events: PlayerEvents,
     state: Mutex<State>,
+    picture: Option<FrameSource>,
 }
 
 #[derive(Clone)]
@@ -27,6 +29,7 @@ struct State {
     device: String,
     routing: (u32, u32),
     position: f64,
+    seeks: Vec<f64>,
 }
 
 impl FakePlayer {
@@ -61,11 +64,15 @@ impl MediaPlayer for FakePlayer {
             self.enter(MediaState::Error);
             return Err(MediaError::Failed(format!("{name} is broken")));
         }
-        while name.contains("slow") {
+        let began = Instant::now();
+        while name.contains("slow") || (name.contains("late") && began.elapsed() < Duration::from_secs(3)) {
             if cancel.is_cancelled() {
                 return Err(MediaError::Cancelled);
             }
             std::thread::sleep(Duration::from_millis(2));
+        }
+        if let Some(picture) = &self.picture {
+            picture.publish(picture.acquire(4, 4).expect("a free slot"));
         }
         self.enter(MediaState::Ready);
         Ok(())
@@ -79,7 +86,10 @@ impl MediaPlayer for FakePlayer {
     }
     fn unload(&self) {}
     fn seek(&self, position_sec: f64) {
-        self.set(|s| s.position = position_sec);
+        self.set(|s| {
+            s.position = position_sec;
+            s.seeks.push(position_sec);
+        });
     }
     fn position_sec(&self) -> f64 {
         self.get().position
@@ -142,7 +152,7 @@ impl FakeFactory {
 }
 
 impl PlayerFactory for FakeFactory {
-    fn create(&self, name: &str, _: Option<FrameSource>, events: PlayerEvents) -> Result<Arc<dyn MediaPlayer>, MediaError> {
+    fn create(&self, name: &str, picture: Option<FrameSource>, events: PlayerEvents) -> Result<Arc<dyn MediaPlayer>, MediaError> {
         let state = State {
             state: MediaState::Idle,
             volume: 0.0,
@@ -153,8 +163,9 @@ impl PlayerFactory for FakeFactory {
             device: "auto".into(),
             routing: (2, 0),
             position: 0.0,
+            seeks: vec![],
         };
-        let player = Arc::new(FakePlayer { name: name.into(), events, state: Mutex::new(state) });
+        let player = Arc::new(FakePlayer { name: name.into(), events, state: Mutex::new(state), picture });
         self.0.lock().unwrap().push(player.clone());
         Ok(player)
     }
@@ -344,4 +355,111 @@ fn the_device_list_keeps_one_player_and_never_asks_the_songs() {
     }
     let names: Vec<_> = factory.players().iter().map(|p| p.name.clone()).collect();
     assert_eq!(names, ["game-audio", "game-probe"]);
+}
+
+fn pictures_told(channel: &MediaChannel) -> Arc<Mutex<Vec<PictureState>>> {
+    let told: Arc<Mutex<Vec<PictureState>>> = Arc::default();
+    let tell = told.clone();
+    channel.on_picture(move |state| tell.lock().unwrap().push(state));
+    told
+}
+
+#[test]
+fn the_first_frame_is_told_before_the_song_starts() {
+    let (factory, channel, _) = game();
+    let told = pictures_told(&channel);
+    channel.load(plan(with_video("/songs/video.mp4")), &Cancel::default()).unwrap();
+
+    wait_until("shown is told", || *told.lock().unwrap() == [PictureState::Shown]);
+    assert_eq!(channel.picture(), PictureState::Shown);
+    assert_eq!(factory.player("game-audio").state(), MediaState::Ready, "nothing played for it");
+}
+
+#[test]
+fn a_song_without_a_picture_says_so_at_once() {
+    for song in [mp3("/songs/a.mp3"), with_video("/songs/broken.mp4")] {
+        let (_, channel, _) = game();
+        let told = pictures_told(&channel);
+        channel.load(plan(song), &Cancel::default()).unwrap();
+
+        assert_eq!(channel.picture(), PictureState::None);
+        wait_until("none is told", || *told.lock().unwrap() == [PictureState::None]);
+    }
+}
+
+#[test]
+fn a_late_picture_does_not_hold_the_song_and_joins_it_when_it_comes() {
+    let (factory, channel, _) = game();
+    let told = pictures_told(&channel);
+    let began = Instant::now();
+    channel.load(plan(with_video("/songs/late.mp4")), &Cancel::default()).unwrap();
+
+    assert!(began.elapsed() < Duration::from_millis(2500), "the song waited {:?} for its picture", began.elapsed());
+    assert_eq!(channel.picture(), PictureState::Waiting);
+    channel.play();
+    let picture = factory.player("game-picture");
+    wait_until("the picture comes and plays with the song", || picture.state() == MediaState::Playing);
+    assert_eq!(*told.lock().unwrap(), [PictureState::Shown]);
+}
+
+#[test]
+fn another_song_ends_a_late_picture_and_hears_nothing_of_it() {
+    let (factory, channel, _) = game();
+    let told = pictures_told(&channel);
+    channel.load(plan(with_video("/songs/late.mp4")), &Cancel::default()).unwrap();
+    let late = factory.player("game-picture");
+    channel.load(plan(mp3("/songs/b.mp3")), &Cancel::default()).unwrap();
+
+    // Held by the factory and here only: the channel let it go when its load ended.
+    wait_until("the late picture's load ends", || Arc::strong_count(&late) == 2);
+    assert_eq!(*told.lock().unwrap(), [PictureState::None]);
+    assert!(!channel.frames().has_source());
+}
+
+#[test]
+fn the_picture_runs_ahead_silently_and_the_song_starts_from_its_beginning() {
+    let (factory, channel, _) = game();
+    channel.load(plan(with_video("/songs/video.mp4")), &Cancel::default()).unwrap();
+    let (audio, picture) = (factory.player("game-audio"), factory.player("game-picture"));
+
+    channel.set_picture_ahead(true);
+    assert_eq!(picture.state(), MediaState::Playing);
+    assert!(picture.get().muted);
+    picture.set(|s| s.position = 20.0);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!((audio.state(), channel.clock().unwrap().is_running()), (MediaState::Ready, false));
+
+    channel.play();
+
+    assert_eq!(picture.get().seeks, [3.0], "back to where the song begins");
+    assert_eq!(audio.state(), MediaState::Playing);
+    assert!(audio.get().seeks.is_empty(), "the sound is not touched");
+    wait_until("the picture follows the song again", || picture.state() == MediaState::Playing);
+}
+
+#[test]
+fn ahead_the_picture_begins_again_after_a_minute() {
+    let (factory, channel, _) = game();
+    channel.load(plan(with_video("/songs/video.mp4")), &Cancel::default()).unwrap();
+    let picture = factory.player("game-picture");
+    channel.set_picture_ahead(true);
+
+    picture.set(|s| s.position = 3.0 + AHEAD_LOOP_SEC + 0.5);
+
+    wait_until("from the beginning again", || picture.position_sec() == 3.0);
+    channel.set_picture_ahead(false);
+    assert_eq!(picture.state(), MediaState::Paused);
+}
+
+#[test]
+fn a_picture_that_comes_with_the_sound_does_not_run_ahead() {
+    let (factory, channel, _) = game();
+    let song = SongMedia { video_path: Some("/songs/video.mp4".into()), ..Default::default() };
+    channel.load(plan(song), &Cancel::default()).unwrap();
+
+    channel.set_picture_ahead(true);
+
+    let audio = factory.player("game-audio");
+    assert_eq!((audio.state(), factory.players().len()), (MediaState::Ready, 1));
+    assert_eq!(channel.picture(), PictureState::Shown, "its first frame stands");
 }
