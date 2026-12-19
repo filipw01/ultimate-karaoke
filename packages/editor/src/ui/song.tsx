@@ -77,6 +77,7 @@ export function DuetWindow() {
             apply();
           }}
         >
+          <p class="small">{t('editor.voice_description')}</p>
           <div class="uke-two">{field(1, first, setFirst)}{field(2, second, setSecond)}</div>
           <div class="uke-actions">
             <Show when={duet} fallback={<button type="button" class="button plain" onClick={close}>{t('editor.cancel')}</button>}>

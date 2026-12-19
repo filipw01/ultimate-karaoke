@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isBreak, notesToUltrastar, tagsHeader } from '@uk/chart';
-import { applyChartText, chartText, gridOf, openChart, saveRequest, undo } from '../src/index.ts';
+import { applyChartText, chartText, gridOf, namesOf, openChart, renameSingers, saveRequest, undo } from '../src/index.ts';
 import type { EditorState } from '../src/index.ts';
 import { freeze } from './helpers.ts';
 
@@ -89,4 +89,15 @@ test('a folder of songs', { skip: songs ? false : 'set UK_SONGS to a folder' }, 
   });
   console.log(`${charts.length} charts`);
   assert.deepEqual(different, []);
+});
+
+test('renamed duet descriptions replace legacy headers and survive a save and reopen', () => {
+  const song = load('#TITLE:Pair\n#ARTIST:Demo\n#BPM:300\n#DUETSINGERP1:Anna\n#DUETSINGERP2:Ben\nP1\n: 0 4 0 La\nP2\n: 6 4 2 La\nE');
+  assert.deepEqual(namesOf(song), { p1: 'Anna', p2: 'Ben' });
+  const changed = { p1: 'Freddie Mercury', p2: 'David Bowie, the lower voice' };
+  const saved = savedText(renameSingers(song, changed));
+  assert.match(saved, /^#P1:Freddie Mercury$/m);
+  assert.match(saved, /^#P2:David Bowie, the lower voice$/m);
+  assert.doesNotMatch(saved, /#DUETSINGER/);
+  assert.deepEqual(namesOf(load(saved)), changed);
 });

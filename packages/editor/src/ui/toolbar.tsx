@@ -270,22 +270,22 @@ function Singers() {
   const duet = createMemo(() => isDuetChart(state().editor.chart.notes));
   const names = createMemo(() => namesOf(state().editor));
   return (
-    <Show when={duet()} fallback={<Tool name={t('editor.duet_make')} icon="duet" onClick={() => session.openWindow('duet')} />}>
+    <Show when={duet()} fallback={<Tool name={t('editor.duet_make')} label={t('editor.duet_make')} icon="duet" onClick={() => session.openWindow('duet')} />}>
       <div class="uke-group">
         <span class="small muted">{t('editor.editing')}</span>
-        <div class="segments" role="group" aria-label={t('editor.editing')}>
+        <div class="segments uke-switch-voice" role="group" aria-label={t('editor.editing')}>
           <For each={BOTH_SINGERS}>
             {singer => (
               <button
                 type="button" title={say(t, { key: 'editor.edit_singer', args: [nameOf(names(), singer)] })} aria-pressed={state().editor.activeSinger === singer ? 'true' : 'false'}
                 onClick={() => session.change(editor => setActiveSinger(editor, singer))}
               >
-                <span class="uke-dot" style={{ background: theme().singers[singer] }} />{say(t, nameOf(names(), singer))}
+                <span class="uke-dot" style={{ background: theme().singers[singer] }} /><span class="ellipsis">{say(t, nameOf(names(), singer))}</span>
               </button>
             )}
           </For>
         </div>
-        <Tool name={t('editor.duet')} icon="duet" onClick={() => session.openWindow('duet')} />
+        <Tool class="uke-name-voices" name={t('editor.voice_names')} label={t('editor.voice_names')} icon="duet" onClick={() => session.openWindow('duet')} />
       </div>
     </Show>
   );

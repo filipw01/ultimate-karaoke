@@ -154,6 +154,8 @@
   "editor.follow_page": "Strona",
   "editor.follow_steady": "Przewijanie",
   "editor.speed": "Prędkość",
+  "editor.voice_names": "Edytuj nazwy głosów",
+  "editor.voice_description": "Wpisz nazwę lub opis każdego głosu, np. „David Bowie, niższy głos”.",
   "editor.duet": "Duet",
   "editor.duet_make": "Zrób duet",
   "editor.duet_hint": "Na początku wszystkie nuty śpiewają oboje. Potem zaznacz nuty i w ich menu oddaj je jednemu głosowi.",

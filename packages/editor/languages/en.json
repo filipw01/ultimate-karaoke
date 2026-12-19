@@ -154,6 +154,8 @@
   "editor.follow_page": "Page",
   "editor.follow_steady": "Scroll",
   "editor.speed": "Speed",
+  "editor.voice_names": "Edit voice names",
+  "editor.voice_description": "Enter a name or description for each voice, such as “David Bowie, the lower voice”.",
   "editor.duet": "Duet",
   "editor.duet_make": "Make a duet",
   "editor.duet_hint": "Every note starts as sung by both. Then select notes and give them to one singer in their menu.",
