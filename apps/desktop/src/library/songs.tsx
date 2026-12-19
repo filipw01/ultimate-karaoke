@@ -53,7 +53,7 @@ const host: SongsHost = {
   },
   party,
   activePlayers,
-  playerName: micLabel,
+  playerName: (id) => party().floor.mics.find((mic) => mic.mic === id)?.holder?.name ?? micLabel(id),
   enqueue(song, ids) {
     const chosen = party().newSongsFor;
     const defaults = ids?.length === chosen.length && ids.every((id, i) => id === chosen[i]);
@@ -74,7 +74,7 @@ const host: SongsHost = {
 
 export function SongLibrary() {
   return (
-    <section style={{ height: "100dvh" }}>
+    <section class="songs-frame">
       <Songs page={page} host={host} />
     </section>
   );

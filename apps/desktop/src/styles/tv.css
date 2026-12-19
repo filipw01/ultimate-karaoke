@@ -500,7 +500,7 @@
 .app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
   --notice-height: 64px;
 
-  > :is(.uks-songs, .workshop-frame, .ground) {
+  > :is(.songs-frame, .workshop-frame, .ground) {
     height: calc(100dvh - var(--notice-height));
   }
 
@@ -522,3 +522,5 @@
     box-shadow: none;
   }
 }
+
+.songs-frame { height: 100dvh; }

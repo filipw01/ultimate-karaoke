@@ -102,6 +102,8 @@ export async function restartFloor() {
   click(".row-button");
   click('.view-row [data-view="songs"]');
   await until("singers remembered", () => all(".uks-songs aside .book-players [aria-pressed=true]").length === 4);
+  const selected = all(".uks-songs aside .book-players [aria-pressed=true]").map((button) => button.textContent);
+  expect("the chosen singers are named", selected.join() === "Anna,Bob,Ola,Jan");
   await picture("chosen");
   press("q");
   await until("confirm singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
