@@ -230,7 +230,7 @@
   "display.speed_drop": "Powrót do {0}",
   "display.stopped_at": "Zatrzymano na {0:m\\:ss} — procent punktów możliwych do tego momentu",
   "display.sung_at_speed": "Śpiewane w tempie {0}",
-  "display.test_sync_move_latency": "Test synchronizacji — przesuwaj OPÓŹNIENIE, aż błysk i kliknięcie się zgrają",
+  "display.test_sync_move_latency": "Test synchronizacji — przesuwaj „Jak późno gra ten telewizor”, aż błysk i kliknięcie się spotkają",
   "display.then_song": "potem {0}",
   "display.time_left": "zostało {0}",
   "display.trend_first": "Twój wykres zacznie się od następnej piosenki",

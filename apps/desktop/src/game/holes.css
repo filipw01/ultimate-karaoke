@@ -68,6 +68,33 @@ html[data-sees-no-video] .ukd-video {
   pointer-events: none;
 }
 
-.game-bar > * {
+/* In the sofa's look: a dark card with the fader, its number and one white button */
+.game-bar-card {
   pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 18px 14px 24px;
+  border-radius: 20px;
+  background: #14112ae6;
+  box-shadow: 0 12px 40px #0008;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.game-bar-card label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.game-bar-card strong {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-bar-card input[type="range"] {
+  width: 300px;
+  accent-color: #ffd23f;
 }

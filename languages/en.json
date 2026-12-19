@@ -230,7 +230,7 @@
   "display.speed_drop": "Back to {0}",
   "display.stopped_at": "Stopped at {0:m\\:ss} — percentages of the points possible until then",
   "display.sung_at_speed": "Sung at {0}",
-  "display.test_sync_move_latency": "Test sync — move LATENCY until flash and click happen together",
+  "display.test_sync_move_latency": "Test sync — move “How late this TV plays” until the flash and the click meet",
   "display.then_song": "then {0}",
   "display.time_left": "{0} left",
   "display.trend_first": "Your graph starts with the next song",

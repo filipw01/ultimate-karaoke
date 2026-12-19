@@ -107,20 +107,23 @@ function Game() {
       <Show when={isSyncTest() && audio()}>
         {(audio) => (
           <div class="game-bar">
-            <label>
-              {t("sound.latency")} {audio().output.latencyMs} ms
-              <input
-                ref={(field) => queueMicrotask(() => field.focus())}
-                type="range"
-                min="0"
-                max="800"
-                value={audio().output.latencyMs}
-                onInput={(e) => void attempt(outputHost.setLatency(e.currentTarget.valueAsNumber))}
-              />
-            </label>
-            <button type="button" onClick={() => void attempt(outputHost.stopSyncTest())}>
-              {t("sound.stop_sync")}
-            </button>
+            <div class="game-bar-card">
+              <label>
+                <span>{t("sound.latency")}</span>
+                <strong>{audio().output.latencyMs} ms</strong>
+                <input
+                  ref={(field) => queueMicrotask(() => field.focus())}
+                  type="range"
+                  min="0"
+                  max="800"
+                  value={audio().output.latencyMs}
+                  onInput={(e) => void attempt(outputHost.setLatency(e.currentTarget.valueAsNumber))}
+                />
+              </label>
+              <button type="button" class="uks-button white" onClick={() => void attempt(outputHost.stopSyncTest())}>
+                {t("sound.stop_sync")}
+              </button>
+            </div>
           </div>
         )}
       </Show>
