@@ -42,6 +42,7 @@ pub struct Party {
     pub on_stage: Option<Song>,
     pub playback: PlaybackState,
     pub controls: PhoneControls,
+    pub loading: bool,
     pub marks: Marks,
     pub background: Background,
     /// What the app was asked to do.
@@ -68,6 +69,7 @@ impl Party {
             on_stage: None,
             playback: PlaybackState::Idle,
             controls,
+            loading: false,
             marks: Marks::default(),
             background: Background::default(),
             ran: Vec::new(),
@@ -149,6 +151,8 @@ impl PartyHost for Host {
     fn change_requests<T>(&self, change: impl FnOnce(&mut RequestDesk, QueueView) -> T) -> T {
         self.party(|party| party.changed(change))
     }
+
+    fn stage_loading(&self) -> bool { self.party(|p|p.loading) }
 
     fn controls(&self) -> PhoneControls {
         self.party(|party| PhoneControls { playback: party.playback, ..party.controls.clone() })

@@ -297,7 +297,7 @@ impl<H: PartyHost> PhoneSounds<H> {
         if !youtube.has_answer(video) {
             let why_not = if youtube.is_paused() {
                 Some("YouTube pauses lookups")
-            } else if self.host.controls().can_cancel_load {
+            } else if self.host.stage_loading() {
                 Some("a song is being loaded for the stage")
             } else if !lock(&self.allowance).try_take(Utc::now()) {
                 Some("the phones' lookups are used up for the moment")

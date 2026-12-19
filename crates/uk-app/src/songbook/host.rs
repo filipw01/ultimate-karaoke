@@ -64,6 +64,8 @@ pub trait PartyHost: Send + Sync + 'static {
 
     /// The current phone controls. The backend adds the queue.
     fn controls(&self) -> PhoneControls;
+    /// Stage lookups take precedence over a phone listening to a song.
+    fn stage_loading(&self) -> bool;
 
     /// Called after checking the song, queue and playback state. LoadNext has become LoadQueued.
     fn run(&self, command: GameCommand) -> impl Future<Output = Result<(), PhoneRefused>> + Send;

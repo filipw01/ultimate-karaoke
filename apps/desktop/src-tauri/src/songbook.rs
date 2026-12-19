@@ -189,6 +189,8 @@ impl PartyHost for GuestHost {
         answer
     }
 
+    fn stage_loading(&self) -> bool { sound(&self.app).is_ok_and(|s| s.playback.view().is_loading) }
+
     fn controls(&self) -> PhoneControls {
         let desktop = self.desktop();
         let Ok(sound) = sound(&self.app) else { return PhoneControls::default() };

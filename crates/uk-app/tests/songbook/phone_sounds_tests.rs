@@ -107,15 +107,15 @@ async fn files_outside_the_songs_folder_are_never_sent() {
 #[tokio::test]
 async fn a_song_for_the_stage_goes_first_to_youtube() {
     let app = app().await;
-    app.host.party(|party| party.controls.can_cancel_load = true);
+    app.host.party(|party| party.loading = true);
     assert_eq!(StatusCode::SERVICE_UNAVAILABLE, app.preview_of(USDB).await);
     assert_eq!(StatusCode::SERVICE_UNAVAILABLE, app.sound_of(USDB).await);
     assert_eq!(0, app.host.youtube.lookup_count());
 
-    app.host.party(|party| party.controls.can_cancel_load = false);
+    app.host.party(|party| party.loading = false);
     assert_eq!(StatusCode::OK, app.preview_of(USDB).await);
 
-    app.host.party(|party| party.controls.can_cancel_load = true);
+    app.host.party(|party| party.loading = true);
     assert_eq!(StatusCode::OK, app.sound_of(USDB).await, "its address is known already");
 }
 
