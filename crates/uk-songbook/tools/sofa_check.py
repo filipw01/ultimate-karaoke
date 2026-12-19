@@ -161,9 +161,9 @@ def fits(page, step):
 
 def run(page, check, lang, words, pictures):
     base = check.base
-    page.go(base + "/sofa")
+    page.go(base + "/")
     page.js(f"localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sofa_lang', '{lang}')")
-    page.go(base + "/sofa")
+    page.go(base + "/")
     page.until("the join view", shown("#joinView") + f" && document.documentElement.lang === '{lang}'")
     fits(page, "join")
     page.picture(os.path.join(pictures, f"1-join-{lang}.png"))

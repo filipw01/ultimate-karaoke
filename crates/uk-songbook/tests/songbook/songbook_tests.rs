@@ -105,6 +105,6 @@ async fn a_new_install_starts_with_the_app_without_a_pin() {
     let status = party.songbook.status();
     assert_eq!((true, true, false), (status.is_running, status.auto_start, status.pin_enabled), "{:?}", status.error);
     assert_eq!(StatusCode::OK, party.status_of("/api/state").await);
-    assert_eq!(StatusCode::OK, party.status_of("/dj").await);
+    assert_eq!(StatusCode::OK, party.status_of("/").await);
     assert!(party.songbook.guest_url().is_none_or(|url| url.starts_with("http://")), "on the Wi-Fi only");
 }

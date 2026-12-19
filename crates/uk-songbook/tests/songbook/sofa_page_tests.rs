@@ -48,7 +48,7 @@ fn microphones_in_use(party: &Party) {
 #[tokio::test]
 async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     let party = evening().await;
-    assert_eq!(StatusCode::OK, party.status_of("/sofa").await);
+    assert_eq!(StatusCode::OK, party.status_of("/").await);
 
     let mut asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));

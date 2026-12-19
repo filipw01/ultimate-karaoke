@@ -59,9 +59,9 @@ def evening(check, page):
         check.skip("making a song")
 
     if page:
-        page.go(check.base + "/sofa")
+        page.go(check.base + "/")
         page.js("localStorage.setItem('sofa_client','telephone0');sessionStorage.setItem('sofa_tab','queueView')")
-        page.go(check.base + "/sofa")
+        page.go(check.base + "/")
         page.until("queue", shown("#queueView"))
 
     tv_checked = False

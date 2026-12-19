@@ -18,8 +18,7 @@ async fn an_open_party_needs_no_pin() {
     let party = Party::started().await;
     for path in [
         "/",
-        "/dj",
-        "/phone.js",
+        "/sofa",
         "/songbook-search.js",
         "/api/texts",
         "/api/verify-pin",
@@ -42,7 +41,7 @@ async fn without_a_pin_anybody_is_the_dj() {
             }
         });
         let party = party.start().await;
-        for path in ["/dj", "/api/dj/verify-pin", "/api/dj/state", "/api/dj/sessions", "/api/dj/sessions/3"] {
+        for path in ["/sofa", "/api/dj/verify-pin", "/api/dj/state", "/api/dj/sessions", "/api/dj/sessions/3"] {
             for query in ["", "?pin=", "?pin=9999"] {
                 assert_eq!(StatusCode::OK, party.status_of(&format!("{path}{query}")).await, "{path}{query}");
             }
@@ -66,9 +65,8 @@ async fn a_pin_that_is_switched_counts_at_once_on_the_djs_phone() {
 async fn pages_come_as_they_are() {
     let party = Party::started().await;
     for (path, kind, page) in [
-        ("/", "text/html; charset=utf-8", uk_songbook::pages::GUESTS),
-        ("/dj", "text/html; charset=utf-8", uk_songbook::pages::DJ),
-        ("/phone.js", "text/javascript; charset=utf-8", uk_songbook::pages::SCRIPT),
+        ("/", "text/html; charset=utf-8", uk_songbook::pages::SOFA),
+        ("/sofa", "text/html; charset=utf-8", uk_songbook::pages::SOFA),
         ("/songbook-search.js", "text/javascript; charset=utf-8", uk_songbook::pages::SEARCH),
     ] {
         let response = party.get(path).await;
@@ -80,7 +78,7 @@ async fn pages_come_as_they_are() {
 #[tokio::test]
 async fn the_pin_guards_everything_but_the_pages_and_their_words() {
     let party = Party::with(|document| document.pin_enabled = true).start().await;
-    for path in ["/", "/dj", "/phone.js", "/songbook-search.js", "/api/texts"] {
+    for path in ["/", "/sofa", "/songbook-search.js", "/api/texts"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
 
@@ -129,7 +127,7 @@ async fn after_five_wrong_pins_a_phone_waits_whatever_it_asks_for() {
     assert_eq!((StatusCode::TOO_MANY_REQUESTS, "1"), (right.status(), right.headers()["retry-after"].to_str().unwrap()));
     assert_eq!(StatusCode::TOO_MANY_REQUESTS, action().header("X-Pin", "1234").send().await.unwrap().status());
     assert!(party.app.commands().is_empty());
-    for path in ["/", "/dj", "/phone.js", "/api/texts"] {
+    for path in ["/", "/sofa", "/api/texts"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
 

@@ -77,10 +77,8 @@ impl<B> Clone for Door<B> {
 
 fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
-        .route("/", get(async || Html(pages::GUESTS)))
-        .route("/dj", get(async || Html(pages::DJ)))
+        .route("/", get(async || Html(pages::SOFA)))
         .route("/sofa", get(async || Html(pages::SOFA)))
-        .route("/phone.js", get(async || script(pages::SCRIPT)))
         .route("/songbook-search.js", get(async || script(pages::SEARCH)))
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))

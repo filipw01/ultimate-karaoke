@@ -15,7 +15,7 @@ here too.
 
 | C# | Rust (`src/`) |
 |---|---|
-| `Songbook/songbook.html`, `songbook-dj.html`, `phone.js`, `songbook-search.js` | `pages/`, byte for byte but for the public link in `songbook.html`, in `songbook-dj.html` the Home button's text, and in both and `phone.js` the waiting after wrong PINs |
+| Phone page | `pages/sofa.html` at `/` and `/sofa`, with `songbook-search.js` |
 | `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog); `wrong_pins.rs` is new |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
 | `Songbook/CloudflareTunnel.cs` | Not carried over (owner, D12) |
@@ -32,7 +32,7 @@ here too.
 
 | Route | PIN | Answer |
 |---|---|---|
-| `GET /`, `/phone.js`, `/songbook-search.js` | No | The page |
+| `GET /`, `/sofa`, `/songbook-search.js` | No | The page |
 | `GET /dj` | No | The page |
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |

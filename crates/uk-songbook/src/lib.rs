@@ -1,5 +1,4 @@
-//! The songbook, ported from Ultrastar DJ (see `PORTING.md`): guests open it on their phones, search the library and
-//! ask for songs; the DJ opens the same address with `/dj` and runs the party from the phone.
+//! The phone page for choosing songs, sharing microphones and controlling the evening.
 //!
 //! [`Songbook`] is what the app starts and stops: the web server and its settings. The app answers for
 //! the library, the queue and playback through [`SongbookBackend`], and keeps the guests' requests in a [`RequestDesk`].
@@ -47,13 +46,7 @@ pub use tonight::{TonightScores, TonightSinger};
 
 /// The pages as they are served, for checks against the server.
 pub mod pages {
-    pub const GUESTS: &str = include_str!("../pages/songbook.html");
-    pub const DJ: &str = include_str!("../pages/songbook-dj.html");
-    /// The one page of the sofa (Phase S), served at `/sofa` while it grows; it takes `/` when it does what the others
-    /// do.
     pub const SOFA: &str = include_str!("../pages/sofa.html");
-    /// Used by both.
-    pub const SCRIPT: &str = include_str!("../pages/phone.js");
-    /// Both pages' search: the rules of `uk_core::songs::SongSearch`.
+    /// Search: the rules of `uk_core::songs::SongSearch`.
     pub const SEARCH: &str = include_str!("../pages/songbook-search.js");
 }
