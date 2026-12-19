@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
@@ -21,9 +22,9 @@ use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, MicCommand, MicRefused,
-    PhoneAudio, PhoneMic, PhonePlan, PhoneSession, PhoneSinger, Preview, QueueAdd, QueueRefused, SingerChange, SingerRefused,
-    SongbookBackend, pages,
+    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GameCommand, GameSwitches, GuestRefusal, GuestState,
+    MicCommand, MicRefused, PhoneAudio, PhoneMic, PhoneNamed, PhonePlan, PhoneSession, PhoneSinger, Preview, QueueAdd,
+    QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -95,6 +96,8 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/singers", post(singers))
         .route("/api/queue", post(queue))
         .route("/api/mics", post(mics))
+        .route("/api/controls", get(controls))
+        .route("/api/control", post(control))
         .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
@@ -558,6 +561,60 @@ async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Se
         Some(open) => open.map(|open| door.songbook.set_requests_open(open)).ok_or_else(not_understood),
         None => match DjCommand::try_from(sent) {
             Ok(command) => door.songbook.app.dj_command(command).await,
+            Err(refused) => Err(refused),
+        },
+    };
+    match done {
+        Ok(()) => Json(DjResult { ok: true, message: None }).into_response(),
+        Err(refused) => (StatusCode::CONFLICT, Json(DjResult { ok: false, message: Some(refused.0) })).into_response(),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ControlsAnswer {
+    #[serde(flatten)]
+    state: DjState,
+    library_version: u64,
+    switches: GameSwitches,
+    /// By the queued song's id; a song nobody named is missing.
+    singers: HashMap<String, Vec<PhoneNamed>>,
+}
+
+/// The queue and the controls, for every phone (rule 9): what the DJ page had, the singers of each queued song, and the
+/// switches it did not have.
+async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Query(params): Query<Params>) -> impl IntoResponse {
+    let app = &door.songbook.app;
+    let library_version = app.library_version();
+    let client = params.client.filter(|client| is_client(client));
+    let state = app.dj_state(client.as_deref()).await;
+    let singers = app.queue_singers().await.into_iter().map(|(id, singers)| (id, singers.iter().map(PhoneNamed::from).collect()));
+    let answer = ControlsAnswer { state, library_version, switches: app.game_switches().await, singers: singers.collect() };
+    ([NEVER_KEPT], Json(answer))
+}
+
+/// What a phone taps under Queue and Controls: the DJ page's actions (`/api/dj/action`) but "requests", and "restart",
+/// "skip-song", "seek-to" {value}, "hide-notes", "hide-points", "keep" {enabled}. 409 with the message to show; "later":
+/// the app does not do it yet.
+async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
+    let action = sent.action.as_deref().unwrap_or_default().trim().to_ascii_lowercase();
+    let switch = |to: fn(bool) -> GameCommand| sent.enabled.map(to).ok_or_else(not_understood);
+    let game = match action.as_str() {
+        "restart" => Some(Ok(GameCommand::Restart)),
+        "skip-song" => Some(Ok(GameCommand::SkipSong)),
+        "seek-to" => Some(sent.value.filter(|sec| sec.is_finite()).map(GameCommand::SeekTo).ok_or_else(not_understood)),
+        "hide-notes" => Some(switch(GameCommand::HideNotes)),
+        "hide-points" => Some(switch(GameCommand::HidePoints)),
+        "keep" => Some(switch(GameCommand::Keep)),
+        "requests" => Some(Err(not_understood())),
+        _ => None,
+    };
+    let app = &door.songbook.app;
+    let done = match game {
+        Some(Ok(command)) => app.game_command(command).await,
+        Some(Err(refused)) => Err(refused),
+        None => match DjCommand::try_from(sent) {
+            Ok(command) => app.dj_command(command).await,
             Err(refused) => Err(refused),
         },
     };

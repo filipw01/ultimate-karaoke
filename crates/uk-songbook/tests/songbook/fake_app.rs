@@ -10,10 +10,10 @@ use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong,
-    PhoneSessionSummary, PhoneSingerScore, Preview, QueueAdd, QueueRefused, RatingCard, RequestDesk, SingerChange, SingerRefused,
-    SongbookBackend,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GameCommand, GameSwitches, GuestRating,
+    GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession,
+    PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, Preview, QueueAdd, QueueRefused, RatingCard,
+    RequestDesk, SingerChange, SingerRefused, SongbookBackend,
 };
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
@@ -47,6 +47,9 @@ pub struct Party {
     pub mics: MicsNow,
     /// The clock of who put a microphone down when.
     pub clock: u64,
+    /// What the controls did that the DJ page could not.
+    pub games: Vec<GameCommand>,
+    pub switches: GameSwitches,
 }
 
 impl Party {
@@ -214,7 +217,34 @@ impl SongbookBackend for FakeApp {
             return Err(DjRefused(reason));
         }
 
+        match &command {
+            DjCommand::RemoveFromQueue { song_id } => _ = party.queue.remove(song_id),
+            DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
+            DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
+            _ => {}
+        }
         party.commands.push(command);
+        Ok(())
+    }
+
+    async fn queue_singers(&self) -> HashMap<String, Vec<NextSinger>> {
+        let party = self.party.lock().unwrap();
+        party.added.iter().map(|(id, singers, _)| (id.clone(), singers.clone())).collect()
+    }
+
+    async fn game_switches(&self) -> GameSwitches {
+        self.party.lock().unwrap().switches
+    }
+
+    async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
+        let party = &mut *self.party.lock().unwrap();
+        match command {
+            GameCommand::HideNotes(on) => party.switches.notes_hidden = on,
+            GameCommand::HidePoints(on) => party.switches.points_hidden = on,
+            GameCommand::Keep(on) => party.switches.keep = on,
+            _ => {}
+        }
+        party.games.push(command);
         Ok(())
     }
 

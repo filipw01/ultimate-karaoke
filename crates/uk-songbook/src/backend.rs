@@ -9,9 +9,12 @@ use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
 
-use uk_core::players::EveningSingers;
+use uk_core::players::{EveningSingers, NextSinger};
 
-use crate::{DjCommand, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused};
+use crate::{
+    DjCommand, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange,
+    SingerRefused,
+};
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
 pub trait SongbookBackend: Send + Sync + 'static {
@@ -96,6 +99,28 @@ pub trait SongbookBackend: Send + Sync + 'static {
         async move {
             drop(command);
             Err(MicRefused::Later)
+        }
+    }
+
+    /// The singers of each queued song by its id in the queue ([`DjSong::id`]); a song nobody named is missing: whoever
+    /// holds a microphone sings it.
+    fn queue_singers(&self) -> impl Future<Output = HashMap<String, Vec<NextSinger>>> + Send {
+        async { HashMap::new() }
+    }
+
+    fn game_switches(&self) -> impl Future<Output = GameSwitches> + Send {
+        async { GameSwitches::default() }
+    }
+
+    /// Until the app has its own: seeking as [`DjCommand::SkipTo`], skipping a song as [`DjCommand::Stop`], the rest
+    /// refused with "later".
+    fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), DjRefused>> + Send {
+        async move {
+            match command {
+                GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
+                GameCommand::SkipSong => self.dj_command(DjCommand::Stop).await,
+                _ => Err(DjRefused(DjRefused::LATER.to_owned())),
+            }
         }
     }
 }
@@ -395,3 +420,8 @@ fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> 
 /// Why a tap on the DJ's phone did nothing, in the app's language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DjRefused(pub String);
+
+impl DjRefused {
+    /// The message for what the app does not do yet: the sofa page words it.
+    pub const LATER: &str = "later";
+}

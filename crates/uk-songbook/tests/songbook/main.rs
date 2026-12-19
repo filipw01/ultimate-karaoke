@@ -8,6 +8,7 @@ mod sounds;
 
 mod addresses_tests;
 mod audio_endpoint_tests;
+mod controls_tests;
 mod dj_command_tests;
 mod mics_tests;
 mod pages_tests;

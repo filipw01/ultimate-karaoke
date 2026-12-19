@@ -7,6 +7,7 @@
 mod addresses;
 mod backend;
 mod catalog;
+mod controls;
 mod dj_command;
 mod evening;
 mod mics;
@@ -29,6 +30,7 @@ pub use backend::{
     SongbookBackend,
 };
 pub use catalog::LibraryVersion;
+pub use controls::{GameCommand, GameSwitches, PhoneNamed};
 pub use dj_command::{DjAction, DjCommand};
 pub use evening::{PhoneSinger, SingerChange, SingerRefused};
 pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, PhoneMic, PhonePlan, PhoneTake};
