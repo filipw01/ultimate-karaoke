@@ -138,12 +138,6 @@ impl History {
         SessionSummaryView::of(&songs)
     }
 
-    /// For the DJ's phone: the latest first.
-    pub(crate) fn on_phone(&self) -> Vec<PhoneSession> {
-        let state = lock(&self.state);
-        state.sessions.iter().rev().map(|session| state.phone_view_of(session)).collect()
-    }
-
     pub(crate) fn open_on_phone(&self) -> Option<PhoneSession> {
         let state = lock(&self.state);
         state.open().map(|session| state.phone_view_of(session))

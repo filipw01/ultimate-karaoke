@@ -70,13 +70,13 @@ async fn a_phone_follows_its_request() {
     let waterloo = |status: &str| ("Waterloo".to_owned(), status.to_owned());
     assert_eq!(waterloo("waiting"), mine().await);
 
-    app.dj(json!({ "action": "accept-request", "requestId": "1" })).await.unwrap();
+    app.accept("1");
     assert_eq!(waterloo("queue|2"), mine().await);
-    app.dj(json!({ "action": "load-next" })).await.unwrap();
+    app.control(json!({ "action": "load-next" })).await.unwrap();
     assert_eq!(waterloo("upnext"), mine().await);
-    app.dj(json!({ "action": "load-next" })).await.unwrap();
+    app.control(json!({ "action": "load-next" })).await.unwrap();
     assert_eq!(waterloo("onstage_now"), mine().await);
-    app.dj(json!({ "action": "load", "songId": "queen" })).await.unwrap();
+    app.control(json!({ "action": "load", "songId": "queen" })).await.unwrap();
     assert_eq!(waterloo("sung"), mine().await);
 }
 
@@ -89,7 +89,7 @@ async fn a_guest_may_change_their_mind_until_the_dj_decides() {
     assert!(app.state().await["mine"].as_array().unwrap().is_empty());
 
     app.ask_for("abba", "Anna").await;
-    app.dj(json!({ "action": "accept-request", "requestId": "2" })).await.unwrap();
+    app.accept("2");
     assert_eq!(StatusCode::CONFLICT, app.cancel("2").await);
 }
 
@@ -107,7 +107,8 @@ async fn guests_see_who_sings_and_the_next_five() {
     assert_eq!([("abba", "songs"), ("toto", "songs"), ("toto", "songs"), (USDB, "USDB"), ("abba", "songs")], shown[..]);
     assert_eq!("onstage", state["taken"]["queen"]);
 
-    for (playback, is_sung) in [(PlaybackState::Countdown, true), (PlaybackState::Paused, true), (PlaybackState::Score, false)] {
+    for (playback, is_sung) in [(PlaybackState::Countdown, true), (PlaybackState::Paused, true), (PlaybackState::Score, false)]
+    {
         app.host.party(|party| party.playback = playback);
         assert_eq!(is_sung, app.state().await["nowPlaying"]["id"] == "queen", "{playback:?}");
     }
@@ -136,8 +137,6 @@ async fn guests_rate_the_song_just_sung() {
     assert_eq!(StatusCode::CONFLICT, rate("toto").await);
 
     assert_eq!(json!(5), app.state().await["rating"]["liked"]);
-    assert_eq!(json!(5), app.json(&format!("/api/dj/state?client={CLIENT}")).await["rating"]["liked"]);
-    assert_eq!(json!(null), app.json("/api/dj/state").await["rating"]["liked"], "nobody's stars");
     assert_eq!(json!({ "count": 1, "liked": 5.0 }), app.json("/api/rating?id=abba").await);
     assert_eq!(json!({ "count": 0, "liked": null }), app.json("/api/rating?id=toto").await);
     assert_eq!(1, app.host.party(|party| party.rated), "the library shows it");

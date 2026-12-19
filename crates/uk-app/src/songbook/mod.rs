@@ -5,7 +5,7 @@
 //! the library or the marks change.
 
 mod backend;
-mod dj;
+mod controls;
 mod host;
 mod offer;
 mod phone_sounds;

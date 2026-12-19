@@ -1,4 +1,4 @@
-//! The guests' songbook and the DJ's phone: what they see of the library, the queue and the stage, and what a tap does. The
+//! The phone page: what they see of the library, the queue and the stage, and what a tap does. The
 //! server, its settings and which tap counts when are `uk-songbook`'s and `uk-app`'s.
 
 // One line for each command, most of which answer nothing
@@ -13,23 +13,22 @@ use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use uk_app::history::History;
 use uk_app::playback::MusicView;
-use uk_app::ports::{Channel, Microphones as _};
+use uk_app::ports::Channel;
 use uk_app::ratings::Ratings;
 use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService};
-use uk_core::songbook::QueueView;
-use uk_media::youtube::YouTubeResolver;
 use uk_core::players::EveningSingers;
+use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
+use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
-    RequestDesk, SingerChange, SingerRefused,
+    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneLane, PhoneRefused,
+    PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
 
 use crate::commands::Answer;
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::game;
-use crate::history::tell_sessions;
 use crate::party::{LoadFrom, Voices, Who};
 use crate::sound::{set_music, sound};
 use crate::stage::LoadAnswer;
@@ -47,8 +46,8 @@ impl GuestHost {
     async fn away<T: Send + 'static>(
         &self,
         work: impl FnOnce(&AppHandle, &Desktop) -> Answer<T> + Send + 'static,
-    ) -> Result<T, DjRefused> {
-        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(DjRefused::said)
+    ) -> Result<T, PhoneRefused> {
+        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(PhoneRefused::said)
     }
 }
 
@@ -94,8 +93,13 @@ impl PartyHost for GuestHost {
         *lock(&self.desktop().tv_controls)
     }
 
-    async fn room(&self,request:uk_songbook::room::Request)->Result<Vec<uk_songbook::room::Section>,uk_songbook::room::Refused>{
-        crate::commands::away(self.app.clone(),move|app,desktop|crate::room::request(app,desktop,request)).await.map_err(|_|uk_songbook::room::Refused::Failed)?
+    async fn room(
+        &self,
+        request: uk_songbook::room::Request,
+    ) -> Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused> {
+        crate::commands::away(self.app.clone(), move |app, desktop| crate::room::request(app, desktop, request))
+            .await
+            .map_err(|_| uk_songbook::room::Refused::Failed)?
     }
 
     fn difficulty(&self) -> uk_core::game::Difficulty {
@@ -144,23 +148,26 @@ impl PartyHost for GuestHost {
 
     /// Hiding is the game's. Restart and skip the page does, as its pause screen does: stop, then play again or go back to
     /// the TV.
-    async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
-        let stage = || sound(&self.app).map(|sound| sound.show.stage.clone()).map_err(DjRefused::said);
+    async fn run(&self, command: GameCommand) -> Result<(), PhoneRefused> {
+        let stage = || sound(&self.app).map(|sound| sound.show.stage.clone()).map_err(PhoneRefused::said);
         let action = match command {
             GameCommand::Keep(on) => return Ok(stage()?.set_keep(on)),
             GameCommand::HideNotes(hide) => return Ok(stage()?.set_hide_notes(hide)),
             GameCommand::HidePoints(hide) => return Ok(stage()?.set_hide_points(hide)),
             GameCommand::SetVolume(volume) => {
-                let desk = sound(&self.app).map(|sound| sound.show.desk.clone()).map_err(DjRefused::said)?;
-                return desk.set_volume(Channel::Game, volume.clamp(0.0, 1.0)).map_err(DjRefused::said);
+                let desk = sound(&self.app).map(|sound| sound.show.desk.clone()).map_err(PhoneRefused::said)?;
+                return desk.set_volume(Channel::Game, volume.clamp(0.0, 1.0)).map_err(PhoneRefused::said);
             }
             GameCommand::Restart => crate::tv::TvAction::Restart,
             GameCommand::SkipSong => crate::tv::TvAction::Skip,
-            _ => return Err(DjRefused::later()),
+            other => {
+                game::party_acted(&self.app);
+                return self.away(move |app, desktop| run(app, desktop, other)).await;
+            }
         };
         let runs = sound(&self.app).is_ok_and(|sound| sound.show.stage.view().state.can_stop());
         if !runs {
-            return Err(DjRefused::new("sofa.no_song_runs", "No song is running."));
+            return Err(PhoneRefused::new("sofa.no_song_runs", "No song is running."));
         }
         send(&self.app, crate::tv::PhoneAsked(action));
         Ok(())
@@ -182,9 +189,9 @@ impl PartyHost for GuestHost {
         answer
     }
 
-    fn controls(&self) -> DjState {
+    fn controls(&self) -> PhoneControls {
         let desktop = self.desktop();
-        let Ok(sound) = sound(&self.app) else { return DjState::default() };
+        let Ok(sound) = sound(&self.app) else { return PhoneControls::default() };
         let (stage, playback, audio) = (sound.show.stage.view(), sound.playback.view(), sound.show.desk.view());
         let party = lock(&desktop.party);
         let state = stage.state;
@@ -193,26 +200,25 @@ impl PartyHost for GuestHost {
         let singers = party.next_singers();
         let is_duet = party.is_duet_open().is_some();
         let voice = |id: i32| singers.iter().find(|s| s.player_id == id).map(|s| s.voice.max(0)).unwrap_or(-2);
-        let configured = sound.show.desk.players();
-        let singer_name = |id: i32| configured.iter().find(|player| player.id == id)?.singer_name.clone();
-        let players = audio.input.players.iter().filter(|player| player.active && player.mic.is_some()).map(|player| DjPlayer {
-            id: player.id,
-            name: player.name.clone(),
-            selected: singers.iter().any(|s| s.player_id == player.id),
-            mix_gain: player.mix_gain,
-            muted: player.mix_muted,
-            voice: is_duet.then(|| voice(player.id)),
-            difficulty: player.difficulty,
-            singer_name: singer_name(player.id),
-        });
-        DjState {
+        let configured = sound.show.desk.floor_players();
+        let players =
+            audio.input.players.iter().filter(|player| player.open || singers.iter().any(|s| s.player_id == player.id)).map(
+                |player| PhoneLane {
+                    id: player.id,
+                    name: configured.iter().find(|p| p.id == player.id).map_or_else(|| player.name.clone(), |p| p.mic_label()),
+                    selected: singers.iter().any(|s| s.player_id == player.id),
+                    mix_gain: player.mix_gain,
+                    voice: is_duet.then(|| voice(player.id)),
+                },
+            );
+        PhoneControls {
             playback: state,
             title: song.map(|song| song.title.clone()),
             artist: song.map(|song| song.artist.clone()),
             is_duet,
             lyrics_hiding: stage.lyrics_hiding,
             is_speed_round: stage.speed_round,
-            time: stage.position.filter(|_| state.can_skip()).map(|at| DjTime {
+            time: stage.position.filter(|_| state.can_skip()).map(|at| PhoneTime {
                 position_sec: at.clock_sec,
                 start_sec: at.timeline.start_sec,
                 end_sec: at.timeline.end_sec,
@@ -226,22 +232,11 @@ impl PartyHost for GuestHost {
             can_play: is_there && state.can_play(),
             can_pause: state.can_pause(),
             can_resume: state.can_resume(),
-            can_stop: state.can_stop(),
-            can_home: state.can_home(),
-            can_preview: is_there && state.can_get_ready(),
-            can_cancel_load: playback.is_loading,
-            can_manage_song_setup: !playback.is_loading && !state.can_stop(),
             speed: stage.speed,
-            game_gain: audio.output.game.gain,
             players: players.collect(),
-            // The queue, the requests and the music are filled in by whoever asks
-            ..DjState::default()
+            // The backend adds the queue
+            ..PhoneControls::default()
         }
-    }
-
-    async fn run(&self, command: DjCommand) -> Result<(), DjRefused> {
-        game::party_acted(&self.app);
-        self.away(move |app, desktop| run(app, desktop, command)).await
     }
 
     fn background(&self) -> Background {
@@ -282,7 +277,7 @@ impl PartyHost for GuestHost {
 }
 
 /// What the DJ tapped. The moment has been checked.
-fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
+fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
     let sound = sound(app)?;
     let (stage, desk) = (&sound.show.stage, &sound.show.desk);
     let load = |from, confirmed| match desktop.load(app, &from, confirmed)? {
@@ -290,74 +285,48 @@ fn run(app: &AppHandle, desktop: &Desktop, command: DjCommand) -> Answer<()> {
         LoadAnswer::Failed(why) | LoadAnswer::Blacklisted(why) => Err(why),
     };
     match command {
-        DjCommand::Load { song_id } => load(LoadFrom::Library(song_id), false),
-        DjCommand::LoadQueued { song_id, confirm_blacklisted } => load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted),
-        DjCommand::LoadRequest { request_id } => load(LoadFrom::Request(request_id), false),
-        DjCommand::Queue { song_id } => {
-            let song = desktop.song(&song_id).ok_or_else(crate::party::gone)?;
-            desktop.change_party(app, |party| Ok(party.enqueue(song, None)))
+        GameCommand::Load { song_id } => load(LoadFrom::Library(song_id), false),
+        GameCommand::LoadQueued { song_id, confirm_blacklisted } => {
+            load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted)
         }
-        DjCommand::AcceptRequest { request_id } => {
-            desktop.change_party(app, |party| party.accept(&request_id, |id| desktop.song(id)))
-        }
-        DjCommand::RemoveFromQueue { song_id } => {
+        GameCommand::RemoveFromQueue { song_id } => {
             let id = entry(&song_id)?;
             desktop.change_party(app, |party| Ok(party.remove(id)))
         }
-        DjCommand::MoveUp { song_id } => {
+        GameCommand::MoveUp { song_id } => {
             let id = entry(&song_id)?;
             desktop.change_party(app, |party| Ok(party.move_by(id, -1)))
         }
-        DjCommand::MoveDown { song_id } => {
+        GameCommand::MoveDown { song_id } => {
             let id = entry(&song_id)?;
             desktop.change_party(app, |party| Ok(party.move_by(id, 1)))
         }
-        DjCommand::ClearQueue => desktop.change_party(app, |party| Ok(party.clear())),
-        DjCommand::SetPlayers(players) => desktop.change_party(app, |party| party.set_next_singers(players)),
-        DjCommand::SetDuetVoices(choice) => {
+        GameCommand::SetDuetVoices(choice) => {
             let voices = Voices { voice1: choice.voice1_player_ids, voice2: choice.voice2_player_ids };
             desktop.change_party(app, |party| party.set_who(None, Who { players: Vec::new(), voices: Some(voices) }))
         }
-        DjCommand::SetSpeed(speed) => Ok(stage.set_speed(speed)),
-        DjCommand::SetLyricsHiding(hiding) => Ok(stage.set_lyrics_hiding(hiding)),
-        DjCommand::SetSpeedRound(on) => Ok(stage.set_speed_round(on)),
-        DjCommand::SetGameGain(gain) => desk.set_volume(Channel::Game, gain),
-        DjCommand::SetVocalsGain(gain) => Ok(sound.playback.set_track_gains(gain, sound.playback.view().instrumental_gain)),
-        DjCommand::SetInstrumentalGain(gain) => Ok(sound.playback.set_track_gains(sound.playback.view().vocals_gain, gain)),
-        DjCommand::SetMicGain { player_id, gain } => desk.set_mix_gain(player_id, gain),
-        DjCommand::SetMicMuted { player_id, muted } => desk.set_mix_muted(player_id, muted),
-        DjCommand::SetDifficulty { player_id, difficulty } => desk.set_difficulty(player_id, difficulty),
-        DjCommand::Play => {
+        GameCommand::SetSpeed(speed) => Ok(stage.set_speed(speed)),
+        GameCommand::SetLyricsHiding(hiding) => Ok(stage.set_lyrics_hiding(hiding)),
+        GameCommand::SetSpeedRound(on) => Ok(stage.set_speed_round(on)),
+        GameCommand::SetVocalsGain(gain) => Ok(sound.playback.set_track_gains(gain, sound.playback.view().instrumental_gain)),
+        GameCommand::SetInstrumentalGain(gain) => Ok(sound.playback.set_track_gains(sound.playback.view().vocals_gain, gain)),
+        GameCommand::SetMicGain { player_id, gain } => desk.set_mix_gain(player_id, gain),
+        GameCommand::Play => {
             // The phone shows who sings what beside the button
             desktop.change_party(app, |party| Ok(party.agree()))?;
             Ok(stage.play())
         }
-        DjCommand::Pause => Ok(stage.pause()),
-        DjCommand::Resume => Ok(stage.resume()),
-        DjCommand::Stop => Ok(stage.stop()),
-        DjCommand::SkipForward => Ok(_ = stage.skip_forward()),
-        DjCommand::SkipToLyrics => Ok(_ = stage.skip_to_lyrics()),
-        DjCommand::SkipTo(sec) => Ok(_ = stage.skip_to(sec)),
-        DjCommand::CancelLoad => {
-            sound.playback.cancel_load();
-            desktop.change_party(app, |party| Ok(party.cancel_loading()))
-        }
-        DjCommand::Home => Ok(stage.home()),
-        DjCommand::Preview => Ok(stage.get_ready()),
-        DjCommand::StartSession { name } => {
-            desktop.books.history.start_session(&name)?;
-            Ok(tell_sessions(app, desktop, &sound))
-        }
-        DjCommand::EndSession => {
-            desktop.books.history.end_session()?;
-            Ok(tell_sessions(app, desktop, &sound))
-        }
-        DjCommand::SetSingerName { player_id, name } => {
-            desk.set_singer_name(player_id, &name)?;
-            Ok(tell_sessions(app, desktop, &sound))
-        }
-        // Settled before they get here
-        DjCommand::LoadNext { .. } | DjCommand::DismissRequest { .. } => Ok(()),
+        GameCommand::Pause => Ok(stage.pause()),
+        GameCommand::Resume => Ok(stage.resume()),
+        GameCommand::SkipToLyrics => Ok(_ = stage.skip_to_lyrics()),
+        GameCommand::SeekTo(sec) => Ok(_ = stage.skip_to(sec)),
+        GameCommand::LoadNext { .. }
+        | GameCommand::Restart
+        | GameCommand::SkipSong
+        | GameCommand::HideNotes(_)
+        | GameCommand::HidePoints(_)
+        | GameCommand::SetVolume(_)
+        | GameCommand::Keep(_) => Err(crate::party::gone()),
     }
 }
 

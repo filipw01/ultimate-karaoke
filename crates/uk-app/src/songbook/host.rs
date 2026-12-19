@@ -9,7 +9,7 @@ use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, QueueAdd,
+    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneRefused, QueueAdd,
     QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::Library;
@@ -62,16 +62,11 @@ pub trait PartyHost: Send + Sync + 'static {
     /// tell its windows.
     fn change_requests<T>(&self, change: impl FnOnce(&mut RequestDesk, QueueView) -> T) -> T;
 
-    /// The knobs and buttons for the DJ's phone. `queue`, `requests` and the background music are filled in later.
-    fn controls(&self) -> DjState;
+    /// The current phone controls. The backend adds the queue.
+    fn controls(&self) -> PhoneControls;
 
-    /// Runs what the DJ tapped. Checked before: the song is offered or its source connected, a blacklisted one is
-    /// confirmed, [`controls`](Self::controls) allows the button, the players are there. The app may still refuse.
-    ///
-    /// `song_id` is [`QueueRow::entry_id`] in the commands for the queue. Two commands never arrive: instead of
-    /// `LoadNext` comes `LoadQueued`, and `DismissRequest` goes through [`change_requests`](Self::change_requests).
-    /// Loading ends when the song is on stage or failed; only then a song leaves the queue or its request is accepted.
-    fn run(&self, command: DjCommand) -> impl Future<Output = Result<(), DjRefused>> + Send;
+    /// Called after checking the song, queue and playback state. LoadNext has become LoadQueued.
+    fn run(&self, command: GameCommand) -> impl Future<Output = Result<(), PhoneRefused>> + Send;
 
     /// The room's background music.
     fn background(&self) -> Background {
@@ -145,12 +140,6 @@ pub trait PartyHost: Send + Sync + 'static {
     /// Hidden notes and points as the game shows them, and the volume of the whole output.
     fn game_switches(&self) -> GameSwitches {
         GameSwitches::default()
-    }
-
-    /// Restart, SkipSong, HideNotes, HidePoints and SetVolume (the app's whole output); the others are the songbook's ("later", or as a [`DjCommand`]).
-    fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), DjRefused>> + Send {
-        let _ = command;
-        async { Err(DjRefused::later()) }
     }
 
     /// The one the songs on stage are looked up with, so that a video is looked up once for all. `None`: YouTube songs do

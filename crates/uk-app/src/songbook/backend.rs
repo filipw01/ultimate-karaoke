@@ -8,15 +8,15 @@ use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong,
-    GuestState, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSummary, Preview, QueueAdd,
-    QueueRefused, RatingCard, SingerChange, SingerRefused, SongbookBackend,
+    BackgroundAction, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState, MicCommand, MicRefused,
+    MicsNow, PhoneAudio, PhoneControls, PhoneRefused, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard,
+    SingerChange, SingerRefused, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
 use super::offer::Offer;
 use super::phone_sounds::PhoneSounds;
-use super::{OnNews, SongbookNews, dj};
+use super::{OnNews, SongbookNews, controls};
 use crate::Notice;
 
 /// How many songs of the queue guests see.
@@ -133,23 +133,13 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.change_background(action);
     }
 
-    async fn dj_state(&self, client_id: Option<&str>) -> DjState {
-        dj::state(self, client_id)
+    async fn controls(&self) -> PhoneControls {
+        controls::state(self)
     }
 
-    async fn dj_command(&self, command: DjCommand) -> Result<(), DjRefused> {
-        match dj::settle(self, command)? {
-            Some(command) => self.host.run(command).await,
-            None => Ok(()),
-        }
-    }
-
-    async fn sessions(&self) -> Vec<PhoneSession> {
-        self.host.history().on_phone()
-    }
-
-    async fn session_summary(&self, id: i64) -> Option<PhoneSessionSummary> {
-        self.host.history().summary_on_phone(id)
+    async fn tonight(&self) -> Option<PhoneSessionSummary> {
+        let history = self.host.history();
+        history.summary_on_phone(history.open_on_phone()?.id)
     }
 
     fn tv_controls_visible(&self) -> Option<bool> {
@@ -191,17 +181,8 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.game_switches()
     }
 
-    /// Restart and skip as the TV's pause screen does them, hiding by the game; seeking as the DJ's skip.
-    async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
-        match command {
-            GameCommand::Restart
-            | GameCommand::Keep(_)
-            | GameCommand::SkipSong
-            | GameCommand::HideNotes(_)
-            | GameCommand::HidePoints(_)
-            | GameCommand::SetVolume(_) => self.host.game_command(command).await,
-            GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
-        }
+    async fn game_command(&self, command: GameCommand) -> Result<(), PhoneRefused> {
+        self.host.run(controls::settle(self, command)?).await
     }
 
     /// Only songs guests are offered.

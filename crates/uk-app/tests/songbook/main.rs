@@ -4,7 +4,7 @@
 // Some of it is for the tests with programs, which are scripts.
 #[cfg_attr(not(unix), allow(dead_code))]
 mod app;
-mod dj_tests;
+mod control_tests;
 mod guest_tests;
 #[cfg(unix)]
 mod phone_sounds_tests;

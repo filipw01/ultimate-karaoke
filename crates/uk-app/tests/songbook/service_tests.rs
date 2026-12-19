@@ -63,7 +63,7 @@ async fn neither_the_pin_nor_who_asks_is_logged() {
 
     let app = App::with(|document| (document.pin_enabled, document.pin) = (true, "geheim-4711".to_owned()));
     app.service.songbook().start().await;
-    for path in ["/api/library?v=1", "/api/state?client=phone-of-ala", "/api/dj/state", "/api/audio?id=none"] {
+    for path in ["/api/library?v=1", "/api/state?client=phone-of-ala", "/api/controls", "/api/audio?id=none"] {
         let and = if path.contains('?') { '&' } else { '?' };
         app.get(&format!("{path}{and}pin=geheim-4711")).await;
         app.get(&format!("{path}{and}pin=geheim-wrong")).await;

@@ -8,13 +8,12 @@ use tempfile::TempDir;
 use uk_app::history::History;
 use uk_app::ratings::Ratings;
 use uk_app::songbook::{Background, Marks, PartyHost, PartyView, QueueRow, SongLibrary, SongbookNews, SongbookService};
-use uk_core::game::Difficulty;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::{Song, SongRepository, SongSource, UsdbCatalog, UsdbCatalogEntry};
 use uk_http::reqwest::{self, StatusCode};
 use uk_media::youtube::{YouTubeResolver, YtDlpAnswer};
-use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, RequestDesk};
+use uk_songbook::{BackgroundAction, GameCommand, PhoneControls, PhoneLane, PhoneRefused, RequestDesk};
 use uk_store::documents::{Document, SongbookDocument, SourcesDocument};
 use uk_store::{
     Database, JsonSettingsStore, Library, LibraryTiming, SidecarLocator, SqliteSingingHistoryStore, SqliteSongRatingStore,
@@ -42,11 +41,11 @@ pub struct Party {
     pub desk: RequestDesk,
     pub on_stage: Option<Song>,
     pub playback: PlaybackState,
-    pub controls: DjState,
+    pub controls: PhoneControls,
     pub marks: Marks,
     pub background: Background,
     /// What the app was asked to do.
-    pub ran: Vec<DjCommand>,
+    pub ran: Vec<GameCommand>,
     /// Its answer to the next commands.
     pub refuses: Option<String>,
     pub saved: usize,
@@ -56,18 +55,13 @@ pub struct Party {
 
 impl Party {
     fn new() -> Self {
-        let player = |id, selected| DjPlayer {
-            id,
-            name: String::new(),
-            selected,
-            mix_gain: 1.0,
-            muted: false,
-            voice: None,
-            difficulty: Difficulty::Easy,
-            singer_name: None,
+        let player = |id, selected| PhoneLane { id, name: String::new(), selected, mix_gain: 1.0, voice: None };
+        let controls = PhoneControls {
+            can_load: true,
+            speed: 1.0,
+            players: vec![player(1, true), player(2, false)],
+            ..PhoneControls::default()
         };
-        let controls =
-            DjState { can_load: true, speed: 1.0, players: vec![player(1, true), player(2, false)], ..DjState::default() };
         Self {
             queue: Vec::new(),
             desk: RequestDesk::default(),
@@ -118,7 +112,7 @@ impl Host {
         ids.iter().for_each(|id| self.party(|party| party.enqueue(self.song(id))));
     }
 
-    pub fn ran(&self) -> Vec<DjCommand> {
+    pub fn ran(&self) -> Vec<GameCommand> {
         self.party(|party| std::mem::take(&mut party.ran))
     }
 
@@ -156,34 +150,25 @@ impl PartyHost for Host {
         self.party(|party| party.changed(change))
     }
 
-    fn controls(&self) -> DjState {
-        self.party(|party| DjState { playback: party.playback, ..party.controls.clone() })
+    fn controls(&self) -> PhoneControls {
+        self.party(|party| PhoneControls { playback: party.playback, ..party.controls.clone() })
     }
 
-    async fn run(&self, command: DjCommand) -> Result<(), DjRefused> {
+    async fn run(&self, command: GameCommand) -> Result<(), PhoneRefused> {
         self.party(|party| {
             if let Some(reason) = party.refuses.clone() {
-                return Err(DjRefused::said(reason));
+                return Err(PhoneRefused::said(reason));
             }
 
             party.ran.push(command.clone());
             match command {
-                DjCommand::Load { song_id } => party.load(self.song(&song_id)),
-                DjCommand::Queue { song_id } => party.enqueue(self.song(&song_id)),
-                DjCommand::LoadQueued { song_id: id, .. } => {
+                GameCommand::Load { song_id } => party.load(self.song(&song_id)),
+                GameCommand::LoadQueued { song_id: id, .. } => {
                     let at = party.queue.iter().position(|(entry, _)| entry.to_string() == id).unwrap();
                     let (_, song) = party.queue.remove(at);
                     party.load(song);
                 }
-                DjCommand::AcceptRequest { request_id } => {
-                    let song_id = party.desk.accept(&request_id).unwrap();
-                    party.enqueue(self.song(&song_id));
-                }
-                DjCommand::LoadRequest { request_id } => {
-                    let song_id = party.desk.accept(&request_id).unwrap();
-                    party.load(self.song(&song_id));
-                }
-                DjCommand::RemoveFromQueue { song_id: id } => party.queue.retain(|(entry, _)| entry.to_string() != id),
+                GameCommand::RemoveFromQueue { song_id: id } => party.queue.retain(|(entry, _)| entry.to_string() != id),
                 _ => {}
             }
             party.changed(|_, _| ());
@@ -358,9 +343,15 @@ impl App {
         self.post("/api/background", &json!({ "action": action })).await.0
     }
 
-    /// The DJ taps. `Err`: what the phone then says.
-    pub async fn dj(&self, action: Value) -> Result<(), String> {
-        let (status, answer) = self.post("/api/dj/action", &action).await;
+    pub fn accept(&self, id: &str) {
+        self.host.party(|party| {
+            let song_id = party.desk.accept(id).unwrap();
+            party.enqueue(self.host.song(&song_id));
+            party.changed(|_, _| ());
+        });
+    }
+    pub async fn control(&self, action: Value) -> Result<(), String> {
+        let (status, answer) = self.post("/api/control", &action).await;
         match status {
             StatusCode::OK => Ok(()),
             _ => Err(answer["message"].as_str().unwrap_or_default().to_owned()),
