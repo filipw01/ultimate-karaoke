@@ -465,11 +465,15 @@ fn room_fixture() -> Vec<uk_songbook::room::Section> {
             page: Page::Microphones,
             rows: mics()
                 .iter()
-                .flat_map(|m| uk_songbook::room::microphone(m, 40))
+                .flat_map(|m| uk_songbook::room::microphone(m, 40, &["USB".into()], false, false))
                 .chain([uk_songbook::room::default_difficulty(Difficulty::Easy)])
                 .collect(),
         },
-        uk_songbook::room::sound(120, false, [80, 70, 30, 50, 0]),
+        {
+            let mut sound = uk_songbook::room::sound(120, false, [80, 70, 30, 50, 0]);
+            sound.rows.extend(uk_songbook::room::output("HDMI", &["HDMI".into()], None));
+            sound
+        },
         uk_songbook::room::game(LyricsHiding::EveryOtherWord, false, GameSwitches::default()),
         section(Page::Video, "room_effects", Switch { value: false }),
         section(Page::Songs, "room_rescan", Button { confirm: false }),

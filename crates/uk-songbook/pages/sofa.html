@@ -388,6 +388,7 @@
     await loadTexts();
     show();
     showSongs(false);
+    if (tab === 'roomView') drawRoom();
   }
 
   // ── Talking to the TV. Every call carries the PIN; 401 and 429 open the PIN view. ──
@@ -912,6 +913,7 @@
       return;
     }
     body.append(roomButton('‹  ' + t('sofa.room_' + section.page), readRoom, 'it'));
+    const groups = new Map();
     for (const row of section.rows) {
       const box = document.createElement('div');
       box.className = 'card';
@@ -971,7 +973,26 @@
         box.append(button);
       } else box.append(title + ' · ' + row.text);
       if (row.disabled) for (const node of box.querySelectorAll('button,input,select')) node.disabled = true;
-      body.append(box);
+      if (!slot) { body.append(box); continue; }
+      const number = slot[1];
+      if (!groups.has(number)) {
+        const group = document.createElement('details');
+        group.open = el('roomBody').dataset.slot === number;
+        const summary = document.createElement('summary');
+        const mic = micOf(Number(number));
+        summary.className = 'mr';
+        if (mic) summary.append(badge(mic), micName(mic));
+        else summary.append(t('sofa.mic_n',number));
+        summary.append('  ›');
+        group.append(summary);
+        group.ontoggle = () => {
+          if (group.open) el('roomBody').dataset.slot = number;
+          else if (el('roomBody').dataset.slot === number) delete el('roomBody').dataset.slot;
+        };
+        groups.set(number,group);
+        body.append(group);
+      }
+      groups.get(number).append(box);
     }
   }
 
@@ -1346,8 +1367,7 @@
   (async () => {
     await loadTexts();
     await refresh();
-    if (TABS.slice(1, 3).includes(tab)) refreshControls();
-    if (tab === 'homeView') refreshTonight();
+
     setInterval(refresh, 3000);
     setInterval(() => {
       if (document.getElementById('tabs').hidden) return;

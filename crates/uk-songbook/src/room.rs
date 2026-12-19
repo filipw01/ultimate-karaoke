@@ -126,15 +126,36 @@ fn select(value: String, keys: impl Iterator<Item = String>, prefix: &str) -> Co
     Control::Select { value, choices: keys.map(|value| Choice { key: Some(format!("{prefix}{value}")), value }).collect() }
 }
 
-/// Standard S4 microphone rows. Add device/channel choices and test actions from the live device list.
+/// Device ids are their stable names. Include a missing selection so reopening Room cannot silently change it.
+fn device(id: &str, current: &str, devices: &[String]) -> Row {
+    let mut choices = Vec::new();
+    if id == "room_mics_device" {
+        choices.push(Choice { value: String::new(), key: Some("sofa.room_mics_no_device".into()) });
+    }
+    for value in devices.iter().map(String::as_str).chain([current]) {
+        if !value.is_empty() && !choices.iter().any(|entry| entry.value == value) {
+            choices.push(Choice { value: value.to_owned(), key: None });
+        }
+    }
+    setting(id, Control::Select { value: current.to_owned(), choices })
+}
+
+/// Standard S4 microphone rows. The host checks device availability and channel conflicts again on save.
 /// Ids start with the slot and a dot. Gain steps are half dB from -40, gate whole dB from -70.
 /// MIX steps 0..=100 are percentages, then half dB above unity.
-pub fn microphone(player: &PlayerConfig, delay_ms: usize) -> Vec<Row> {
+pub fn microphone(player: &PlayerConfig, delay_ms: usize, devices: &[String], off_tonight: bool, in_song: bool) -> Vec<Row> {
     let gain = ((input_gain_scale::to_db(player.input_gain) + 40.) * 2.).round() as usize;
     let gate = (20. * player.threshold.log10() + 70.).round() as usize;
     let mix = player.mix();
     let mix_step = if mix <= 1. { (100. * mix).round() as usize } else { 100 + (40. * mix.log10()).round() as usize };
     let mark = |m: MicMark| format!("{m:?}").to_lowercase();
+    let current = player.mic.as_ref();
+    let side = current.map(|binding| format!("{:?}", binding.channel).to_lowercase()).unwrap_or_default();
+    let mut channel =
+        setting("room_mics_side", select(side, ["left", "right", "mono"].into_iter().map(str::to_owned), "sofa.room_side_"));
+    channel.disabled = current.is_none();
+    let mut calibrate = setting("room_mics_calibrate", Control::Button { confirm: false });
+    calibrate.disabled = in_song || current.is_none();
     let mut rows = vec![
         setting("room_mic_name", Control::Text { value: player.mic_name.clone().unwrap_or_default() }),
         setting(
@@ -142,6 +163,8 @@ pub fn microphone(player: &PlayerConfig, delay_ms: usize) -> Vec<Row> {
             select(player.mic_color().key().into(), MicColor::ALL.into_iter().map(|c| c.key().to_owned()), "sofa.room_color_"),
         ),
         setting("room_mark", select(mark(player.mark), MicMark::ALL.into_iter().map(mark), "sofa.room_mark_")),
+        device("room_mics_device", current.map_or("", |binding| binding.device_id.as_str()), devices),
+        channel,
         setting("room_gain", slider(gain, (-80..=40).map(|i| format!("{:+.1} dB", i as f64 / 2.)))),
         setting("room_gate", slider(gate, (-70..=-20).map(|i| format!("{i} dB")))),
         setting(
@@ -149,6 +172,9 @@ pub fn microphone(player: &PlayerConfig, delay_ms: usize) -> Vec<Row> {
             slider(mix_step, (0..=100).map(|i| format!("{i} %")).chain((1..=60).map(|i| format!("+{:.1} dB", i as f64 / 2.)))),
         ),
         setting("room_delay", slider(delay_ms, (0..=500).map(|i| format!("{i} ms")))),
+        calibrate,
+        setting("room_mics_off_tonight", Control::Switch { value: off_tonight }),
+        setting("room_mics_forget", Control::Button { confirm: true }),
     ];
     for row in &mut rows {
         row.id = format!("{}.{}", player.id, row.id)
@@ -173,6 +199,16 @@ pub fn game(hiding: LyricsHiding, speed_round: bool, switches: crate::GameSwitch
             setting("speed_round", Control::Switch { value: speed_round }),
         ],
     }
+}
+
+/// Selected output and optional channel pair for a multichannel device.
+pub fn output(selected: &str, outputs: &[String], channels: Option<(&str, &[String])>) -> Vec<Row> {
+    let mut rows = vec![device("room_sound_output", selected, outputs)];
+    if let Some((pair, options)) = channels {
+        rows.push(device("room_sound_channels", pair, options));
+    }
+    rows.push(setting("room_mics_refresh", Control::Button { confirm: false }));
+    rows
 }
 
 /// Volumes are slider positions in percent, in TV order.
