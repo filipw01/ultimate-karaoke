@@ -19,8 +19,6 @@ export async function startSessions() {
 }
 
 export const sessionsHost = hostOf<SessionsHost>({
-  startSession: commands.startSession,
-  endSession: commands.endSession,
   setSingerName: commands.setSingerName,
   summaryOf: commands.sessionSummary,
   scoreLines: commands.scoreLines,

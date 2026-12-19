@@ -15,7 +15,7 @@ use uk_core::playback::PlaybackState;
 use crate::audio::{AudioChanged, LevelMeters};
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::game;
-use crate::history::{sung, tell_sessions};
+use crate::history::{song_starts, sung, tell_sessions};
 use crate::player::{PreviewChanged, preview_card, tell_card};
 use crate::sound::{MusicChanged, Sound, sound};
 use crate::youtube::tell_failure;
@@ -158,7 +158,14 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
         News::Stage => {
             let now = sound.show.stage.view().state;
             desktop.books.ratings.stage_changed(now);
-            if state.replace(now) != Some(now) {
+            let was = state.replace(now);
+            let singing = |s: Option<PlaybackState>| {
+                matches!(s, Some(PlaybackState::Countdown | PlaybackState::Playing | PlaybackState::Paused))
+            };
+            if singing(Some(now)) && !singing(was) {
+                song_starts(app, desktop, sound);
+            }
+            if was != Some(now) {
                 // Tells the card as well
                 change(&|party| party.stage_is(now));
             } else {

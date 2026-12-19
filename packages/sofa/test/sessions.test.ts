@@ -217,20 +217,24 @@ describe('the chart', () => {
 });
 
 describe('sessions that pretend', () => {
-  test('a session from its start to its summary', async () => {
-    const fake = new FakeSessions(() => new Date('2026-12-17T20:00:00Z'));
+  test('an evening opens with its first song and ends after six hours without one', async () => {
+    let now = new Date('2026-12-17T20:00:00Z');
+    const fake = new FakeSessions(() => now);
     let told = 0;
     fake.onView(() => told++);
-    assert.equal(await fake.endSession(), null);
-    await fake.startSession('  Anna\'s   party ');
-    assert.equal(fake.view.open!.name, 'Anna\'s party');
-    fake.sing(5);
-    assert.equal(fake.view.open!.songs, 5);
-    const ended = await fake.endSession();
     assert.equal(fake.view.open, null);
-    assert.equal(fake.view.past[0]!.id, ended);
-    assert.equal((await fake.summaryOf(ended!)).songs.length, 5);
-    assert.equal(told, 4);
+    fake.sing(5);
+    const tonight = fake.view.open!;
+    assert.deepEqual([tonight.name, tonight.songs], [null, 5]);
+    now = new Date('2026-12-18T01:30:00Z'); // past midnight, 5 h after the last song ended
+    fake.sing();
+    assert.deepEqual([fake.view.open!.id, fake.view.open!.songs], [tonight.id, 6]);
+    now = new Date('2026-12-18T08:00:00Z');
+    fake.sing();
+    assert.notEqual(fake.view.open!.id, tonight.id);
+    assert.equal(fake.view.past[0]!.id, tonight.id);
+    assert.equal((await fake.summaryOf(tonight.id)).songs.length, 6);
+    assert.equal(told, 3);
   });
 
   test('one that was stopped early is listed but never the best', () => {

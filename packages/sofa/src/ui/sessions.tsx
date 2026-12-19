@@ -1,9 +1,8 @@
 import { For, Show } from 'solid-js';
-import { MAX_SESSION_NAME, sessionName } from '../sessions.ts';
+import { sessionName } from '../sessions.ts';
 import type { SessionView, SessionsHost, SessionsView } from '../sessions-host.ts';
 import type { Page } from '../texts.ts';
-import { PageContext, usePage, useRun } from './context.tsx';
-import { StartStop } from './controls.tsx';
+import { PageContext, usePage } from './context.tsx';
 import { Icon } from './icon.tsx';
 
 export interface SessionsProps {
@@ -43,8 +42,8 @@ function Panel(props: SessionsProps) {
 
       <section class="card">
         <span class="label">{t('session.title')}</span>
-        <Show when={props.view.open} fallback={<Start host={props.host} />}>
-          {session => <Open session={session()} host={props.host} openSummary={props.window.openSummary} />}
+        <Show when={props.view.open} fallback={<Start />}>
+          {session => <Open session={session()} openSummary={props.window.openSummary} />}
         </Show>
       </section>
 
@@ -68,40 +67,15 @@ function Panel(props: SessionsProps) {
   );
 }
 
-function Start(props: { host: SessionsHost }) {
+/** None is open: the next song opens one. */
+function Start() {
   const { t } = usePage();
-  const run = useRun();
-  let input!: HTMLInputElement;
-  const start = () => run(async () => {
-    await props.host.startSession(input.value);
-    input.value = '';
-  });
-  return (
-    <>
-      <p class="muted small">{t('session.none_open')}</p>
-      <div class="ukd-row">
-        <input
-          class="text ukd-grow" maxlength={MAX_SESSION_NAME} placeholder={t('session.name_placeholder')} aria-label={t('session.name_placeholder')} autocomplete="off"
-          ref={el => (input = el)}
-          onKeyDown={event => {
-            event.stopPropagation();
-            // Not the Enter that ends a word in Japanese, Chinese or Korean
-            if (event.key === 'Enter' && !event.isComposing) start();
-          }}
-        />
-        <StartStop on={false} icon="play" start={t('session.start')} stop={t('session.end')} large={true} onClick={start} />
-      </div>
-    </>
-  );
+  return <p class="muted small">{t('session.none_open')}</p>;
 }
 
-function Open(props: { session: SessionView; host: SessionsHost; openSummary: (sessionId: number) => void }) {
+/** It ends by itself after six hours without a song. */
+function Open(props: { session: SessionView; openSummary: (sessionId: number) => void }) {
   const { t, tip } = usePage();
-  const run = useRun();
-  const end = () => run(async () => {
-    const ended = await props.host.endSession();
-    if (ended !== null) props.openSummary(ended);
-  });
   return (
     <>
       <div class="ukd-head">
@@ -116,7 +90,6 @@ function Open(props: { session: SessionView; host: SessionsHost; openSummary: (s
           <Icon name="trophy" class="md" />
           {t('session.summary')}
         </button>
-        <StartStop on={true} icon="play" stopIcon="stop" start={t('session.start')} stop={t('session.end')} tip={t('session.end_tip')} large={true} onClick={end} />
       </div>
     </>
   );

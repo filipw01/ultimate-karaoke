@@ -220,10 +220,6 @@ export const commands = {
 	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
 	/** None: the app runs without sound, so nobody sings. */
 	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
-	/** `name` as typed. Blank: the day it started is shown. */
-	startSession: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_session", { name }, options),
-	/** The one that ended. None: none was open any more. */
-	endSession: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("end_session", undefined, options),
 	/** Blank: "Player 1" again. */
 	setSingerName: (playerId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_singer_name", { playerId, name }, options),
 	sessionSummary: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<SessionSummaryView_Serialize>("session_summary", { sessionId }, options),

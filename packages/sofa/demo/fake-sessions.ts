@@ -1,6 +1,9 @@
 /** A history that only pretends: three evenings, and a party that runs. The sums are the core's (crates/uk-core/src/history), only shorter. */
 import type { PersonLine, ScoreLines, SessionSummaryView, SessionView, SessionsHost, SessionsView, SingerSlot, SingerStats } from '../src/sessions-host.ts';
-import { MAX_SESSION_NAME, MAX_SINGER_NAME, cleanName } from '../src/sessions.ts';
+import { MAX_SINGER_NAME, cleanName } from '../src/sessions.ts';
+
+/** `SingingSession::EVENING_IDLE`. */
+const EVENING_IDLE_MS = 6 * 3600 * 1000;
 
 export interface Sung {
   readonly artist: string;
@@ -122,10 +125,23 @@ export class FakeSessions implements SessionsHost {
     if (refuses) throw new Error(refuses);
   }
 
-  /** A song ended. */
+  /** Songs ended, as the core takes them: an evening nobody sang in for six hours ends at its last song, and the
+   * first song opens the next. */
   sing(count = 1): void {
+    const now = this.#now();
+    const open = this.view.open;
+    const ends = (song: Sung) => Date.parse(song.startedAtUtc) + song.sungSec * 1000;
+    const last = open && Math.max(Date.parse(open.startedAtUtc), ...this.#of(open.id).map(ends));
+    if (open && now.getTime() - last! >= EVENING_IDLE_MS) {
+      const endedAtUtc = new Date(last!).toISOString();
+      this.#sessions = this.#sessions.map(session => (session.id === open.id ? { ...session, endedAtUtc } : session));
+    }
+    if (!this.view.open) {
+      const id = Math.max(0, ...this.#sessions.map(session => session.id)) + 1;
+      this.#sessions = [...this.#sessions, { id, name: null, startedAtUtc: now.toISOString(), endedAtUtc: null }];
+    }
     const names = this.#singers.map(singer => singer.name ?? `Player ${singer.playerId}`);
-    this.history = [...this.history, ...evening(this.#now().toISOString(), count, names, this.view.open?.id ?? null)];
+    this.history = [...this.history, ...evening(now.toISOString(), count, names, this.view.open!.id)];
     this.#tell();
   }
 
@@ -141,21 +157,6 @@ export class FakeSessions implements SessionsHost {
     this.#singers = singers;
     this.#tell();
   }
-
-  startSession = async (name: string) => {
-    this.#refuse();
-    const id = Math.max(0, ...this.#sessions.map(session => session.id)) + 1;
-    this.#sessions = [...this.#sessions, { id, name: cleanName(name, MAX_SESSION_NAME), startedAtUtc: this.#now().toISOString(), endedAtUtc: null }];
-    this.#tell(`startSession "${name}"`);
-  };
-
-  endSession = async () => {
-    this.#refuse();
-    const { open } = this.view;
-    this.#sessions = this.#sessions.map(session => (session.id === open?.id ? { ...session, endedAtUtc: this.#now().toISOString() } : session));
-    this.#tell('endSession');
-    return open?.id ?? null;
-  };
 
   setSingerName = async (playerId: number, name: string) => {
     this.#refuse();

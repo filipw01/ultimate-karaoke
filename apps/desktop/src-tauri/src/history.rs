@@ -99,6 +99,15 @@ pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
     tell_sessions(app, desktop, sound);
 }
 
+/// A song starts: an evening nobody sang in for six hours is over, and the song opens the next.
+pub fn song_starts(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
+    match desktop.books.history.end_idle_evening(chrono::Utc::now()) {
+        Ok(true) => tell_sessions(app, desktop, sound),
+        Ok(false) => {}
+        Err(e) => log::warn!("The last evening could not be ended: {e}"),
+    }
+}
+
 /// A session began or ended, or somebody has another name or microphone.
 pub fn tell_sessions(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
     let players = sound.show.desk.players();
@@ -118,18 +127,6 @@ pub async fn song_numbers(app: AppHandle) -> Answer<SongNumbers> {
 #[tauri::command]
 pub async fn sessions(app: AppHandle) -> Answer<Option<SessionsView>> {
     away(app, |app, desktop| sound(app).ok().map(|sound| desktop.books.history.view(&sound.show.desk.players()))).await
-}
-
-/// `name` as typed. Blank: the day it started is shown.
-#[tauri::command]
-pub async fn start_session(app: AppHandle, name: String) -> Answer<()> {
-    change(app, move |desktop, _| desktop.books.history.start_session(&name)).await
-}
-
-/// The one that ended. None: none was open any more.
-#[tauri::command]
-pub async fn end_session(app: AppHandle) -> Answer<Option<i32>> {
-    change(app, |desktop, _| desktop.books.history.end_session()).await
 }
 
 /// Blank: "Player 1" again.

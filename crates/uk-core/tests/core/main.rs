@@ -21,6 +21,7 @@ mod history {
     mod score_lines_tests;
     mod score_trend_tests;
     mod session_summary_tests;
+    mod singing_session_tests;
 
     /// As a version recorded it that did not keep who sang.
     fn singer(player_id: i32, name: Option<&str>, score: i32, possible_score: i32) -> SingerResult {

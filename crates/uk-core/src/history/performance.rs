@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::casing::case_key;
@@ -139,6 +139,11 @@ impl Performance {
     /// stopped after a few seconds stays in its session's list, but a lucky first phrase is never a best score.
     pub fn counts_as_play(&self) -> bool {
         self.finished || self.sung_sec * 2.0 >= self.length_sec
+    }
+
+    /// About when it ended: its start and the time sung (pauses not counted).
+    pub fn ended_at_utc(&self) -> DateTime<Utc> {
+        self.started_at_utc + TimeDelta::milliseconds((self.sung_sec.max(0.0) * 1000.0) as i64)
     }
 
     /// The players who really sang.

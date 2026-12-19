@@ -72,3 +72,13 @@ fn evenings_start_after_a_pause_of_six_hours_a_party_past_midnight_stays_one() {
     assert_eq!(vec![0, 2], lines.evenings());
     assert!(ScoreLines::of(&[]).evenings().is_empty());
 }
+
+#[test]
+fn evenings_follow_the_sessions_and_old_hand_made_ones_keep_their_bounds() {
+    let sung =
+        |hours, session| Performance { session_id: session, ..song(hours, "t", 200.0, &[singer(1, Some("Anna"), 5000, 10000)]) };
+    // A hand-made session with a long pause inside stays one evening; the next session is another, however close
+    let lines = ScoreLines::of(&[sung(0.0, Some(1)), sung(8.0, Some(1)), sung(8.5, Some(2)), sung(9.0, None), sung(30.0, None)]);
+
+    assert_eq!(vec![0, 2, 4], lines.evenings());
+}

@@ -54,7 +54,8 @@ pub struct ScoreLines {
 }
 
 impl ScoreLines {
-    /// A pause this long between two songs starts a new evening on the x axis; a party past midnight stays one.
+    /// Without sessions, a pause this long between two songs starts a new evening on the x axis; a party past midnight
+    /// stays one. [`SingingSession::EVENING_IDLE`](super::SingingSession::EVENING_IDLE) is the same rule for sessions.
     pub const EVENING_BREAK: TimeDelta = TimeDelta::hours(6);
 
     pub fn of<'a>(history: impl IntoIterator<Item = &'a Performance>) -> Self {
@@ -62,11 +63,17 @@ impl ScoreLines {
         Self { songs: songs.into_iter().cloned().collect(), people }
     }
 
-    /// The song index where each evening starts: 0, then every song after a pause of
-    /// [`EVENING_BREAK`](Self::EVENING_BREAK) or more.
+    /// The song index where each evening starts: 0, then every song of another session than the one before. Songs
+    /// sung outside any session start one after a pause of [`EVENING_BREAK`](Self::EVENING_BREAK) or more.
     pub fn evenings(&self) -> Vec<usize> {
-        let starts =
-            |&i: &usize| i == 0 || self.songs[i].started_at_utc - self.songs[i - 1].started_at_utc >= Self::EVENING_BREAK;
+        let starts = |&i: &usize| {
+            let (before, song) = (&self.songs[i.saturating_sub(1)], &self.songs[i]);
+            i == 0
+                || match (before.session_id, song.session_id) {
+                    (Some(was), Some(is)) => was != is,
+                    _ => song.started_at_utc - before.started_at_utc >= Self::EVENING_BREAK,
+                }
+        };
         (0..self.songs.len()).filter(starts).collect()
     }
 }

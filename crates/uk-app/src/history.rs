@@ -1,4 +1,4 @@
-//! The score history: every song sung is recorded when its score screen opens, into the session open at that moment. Ported
+//! The score history: every song sung is recorded when its score screen opens, into the evening open at that moment. Ported
 //! from Ultrastar DJ's `SingingHistoryService.cs`; what can be read from the history is `uk-core`'s.
 
 use std::sync::{Arc, Mutex};
@@ -62,18 +62,48 @@ impl State {
 }
 
 impl History {
+    /// An evening left open when nothing was sung for [`SingingSession::EVENING_IDLE`] ends here.
     pub fn open(store: impl SingingHistoryStore + 'static) -> Result<Self, StoreError> {
-        let state = State { performances: store.performances()?, sessions: store.sessions()?, counted: None };
-        Ok(Self { store: Box::new(store), state: Mutex::new(state) })
+        Self::open_at(store, Utc::now())
     }
 
-    /// The first performance with a voice opens Tonight. Keep an existing named session.
+    /// [`open`](Self::open) as at `now`.
+    pub fn open_at(store: impl SingingHistoryStore + 'static, now: DateTime<Utc>) -> Result<Self, StoreError> {
+        let state = State { performances: store.performances()?, sessions: store.sessions()?, counted: None };
+        let history = Self { store: Box::new(store), state: Mutex::new(state) };
+        if let Err(e) = history.end_idle_evening(now) {
+            log::warn!("The last evening could not be ended: {e}");
+        }
+        Ok(history)
+    }
+
+    /// The first performance with a voice opens an evening: Tonight. One that started after
+    /// [`SingingSession::EVENING_IDLE`] without a song opens the next.
     pub fn record_tonight(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
-        let start = if sung.heard().next().is_some() { self.start_session("") } else { Ok(()) };
+        let start = self.end_idle_evening(sung.started_at_utc).map(|_| ());
+        let start =
+            start.and_then(|()| if sung.heard().next().is_some() { self.open_evening(sung.started_at_utc) } else { Ok(()) });
         let failed = self.record(sung, stage);
         failed.or_else(|| {
             start.err().map(|message| Notice::warning(text::get("session.start_failed", "Could not start the session"), message))
         })
+    }
+
+    /// When a song starts, and when the app starts: the open evening ends if nothing was sung for
+    /// [`SingingSession::EVENING_IDLE`] before `now`, at the end of its last song. `true`: one ended.
+    pub fn end_idle_evening(&self, now: DateTime<Utc>) -> Answer<bool> {
+        let mut state = lock(&self.state);
+        let Some(open) = state.open() else { return Ok(false) };
+        let last = open.last_sung(state.songs_of(open.id));
+        if !open.is_over_at(last, now) {
+            return Ok(false);
+        }
+        let id = open.id;
+        self.store.end_session(id, last).map_err(|e| e.to_string())?;
+        if let Some(open) = state.sessions.iter_mut().find(|s| s.id == id) {
+            open.ended_at_utc = Some(last);
+        }
+        Ok(true)
     }
 
     /// The song whose score screen just opened ([`Event::Sung`](crate::Event::Sung)). Its singers get their graphs on the
@@ -101,25 +131,14 @@ impl History {
         failed
     }
 
-    /// `name`: as typed; blank: shown as its day. While one is open nothing happens.
-    pub fn start_session(&self, name: &str) -> Answer<()> {
+    /// Without a name: it is shown as its day. While one is open nothing happens.
+    fn open_evening(&self, at: DateTime<Utc>) -> Answer<()> {
         let mut state = lock(&self.state);
         if state.open().is_none() {
-            let name = SingingSession::clean_name(name);
-            let started = self.store.start_session(name.as_deref(), Utc::now()).map_err(|e| e.to_string())?;
+            let started = self.store.start_session(None, at).map_err(|e| e.to_string())?;
             state.sessions.push(started);
         }
         Ok(())
-    }
-
-    /// The id of the one that ended; `None`: none was open.
-    pub fn end_session(&self) -> Answer<Option<i32>> {
-        let mut state = lock(&self.state);
-        let Some(open) = state.sessions.iter_mut().rev().find(|s| s.is_open()) else { return Ok(None) };
-        let now = Utc::now();
-        self.store.end_session(open.id, now).map_err(|e| e.to_string())?;
-        open.ended_at_utc = Some(now);
-        Ok(Some(open.id as i32))
     }
 
     /// The session songs go into now.
