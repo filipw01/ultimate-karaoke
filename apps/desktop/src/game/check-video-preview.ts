@@ -37,7 +37,25 @@ async function play(address: string, seconds = 60) {
   return round(performance.now() - start);
 }
 
+/**
+ * Only YouTube's stand-in on this computer (tools/youtube-stand-in.py, which says so in its version) may be asked: the real
+ * YouTube is asked only with the owner's word (overseer, 2026-12-19, after a check asked it for an invented video).
+ */
+const STAND_IN = /\+stand-in$/;
+
+async function onlyTheStandIn() {
+  let version: string | null | undefined;
+  for (let tries = 0; !version && tries < 100; tries++) {
+    version = (await commands.ytDlp()).version;
+    if (!version) await sleep(200);
+  }
+  if (!version || !STAND_IN.test(version)) {
+    throw new Error(`refused: yt-dlp ${version ?? "is missing"} is not the stand-in of tools/youtube-stand-in.py, and the real YouTube is asked only with the owner's word`);
+  }
+}
+
 export async function videoPreviewSteps(report: Record<string, unknown>, address: string) {
+  await onlyTheStandIn();
   await until("a song is there", () => rows().length > 0 && !scanning(), 30_000);
   await until("the sound is there", () => audio() !== undefined, 20_000);
   if (!audio()!.output.preview.key.includes("uk_check")) throw new Error(`the preview plays on ${audio()!.output.preview.key}`);
