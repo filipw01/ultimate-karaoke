@@ -24,6 +24,7 @@ export async function runCheck(part: string) {
     else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "phones") await (await import("./check-phones")).phoneSteps(report);
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
+    else if (part === "floor") await (await import("./tv/check-floor")).floorSteps(report);
     else if (part === "song") await (await import("./game/check-song")).songSteps(report);
     else if (part === "video-preview") await (await import("./game/check-video-preview")).videoPreviewSteps(report, "https://youtu.be/abcdefghijk");
     else if (part.startsWith("soak-")) await (await import("./game/check-soak")).soakSteps(report, Number(part.slice(5)));

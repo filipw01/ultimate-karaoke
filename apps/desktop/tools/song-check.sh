@@ -39,6 +39,27 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
+# CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
+if [ "${CHECK_PART:-}" = floor ]; then
+  for i in 2 3 4; do
+    modules+=("$(pactl load-module module-null-sink sink_name=uk_check$i rate=48000 channels=2)")
+    modules=("$(pactl load-module module-remap-source master=uk_check$i.monitor source_name=uk_check_mic$i)" "${modules[@]}")
+    sed "s/uk_check_mic/uk_check_mic$i/g" "$W/alsa.conf" > "$W/mic$i.conf"
+  done
+  cat "$W"/mic*.conf >> "$W/alsa.conf"
+  python3 - > "$W/data/settings/players.json" <<'PYTHON'
+import json
+print(json.dumps({"players": [
+    dict(id=i, active=True, micName=name, color=color, mixMuted=True,
+         mic=dict(deviceId="uk_check_mic" + (str(i) if i > 1 else ""), channel="Mono"))
+    for i, (name, color) in enumerate(zip(["Blue", "Red", "Green", "Gold"], ["blue", "red", "green", "yellow"]), 1)
+]}))
+PYTHON
+  ffmpeg -loglevel error -f lavfi -i sine=frequency=220:duration=2 -ar 48000 "$W/voice.wav" || exit 1
+  (python3 "$HERE/floor-phone.py" "$W/check" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
+  phone=$!
+fi
+
 cat > "$W/inside.sh" <<'INSIDE'
 #!/bin/bash
 # In the session: <here> <work folder> <program and its arguments>. A picture for every report "step-…"
@@ -61,6 +82,7 @@ ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMI
   timeout $((more + 260)) "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
   --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds $((more + 220)) --check-sound "$@" > "$W/session.log" 2>&1
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
+if [ -n "${phone:-}" ]; then wait "$phone" || { cat "$W/phone.log"; exit 1; }; fi
 echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"
 pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
 # How late the tones came (SOAK.md says what is normal)

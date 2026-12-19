@@ -1,0 +1,35 @@
+"""A phone on the private floor check. The TV signals when to join and when to speak."""
+import json
+import sys
+import time
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+
+def api(path, **body):
+    data = json.dumps(body).encode() if body else None
+    request = Request("http://127.0.0.1:18975/api/" + path, data, {"Content-Type": "application/json"})
+    with urlopen(request, timeout=5) as response:
+        return json.loads(response.read() or b"null")
+
+
+def wait(step):
+    for _ in range(300):
+        if (folder / f"{step}.json").exists():
+            return
+        time.sleep(0.1)
+    sys.exit(f"TV did not signal {step}")
+
+
+folder = Path(sys.argv[1])
+wait("join")
+names = ["Anna", "Bob", "Ola", "Jan"]
+for index, name in enumerate(names):
+    if index < 2:
+        api("singers", action="join", client=f"telephone{index}", name=name)
+    else:
+        api("singers", action="add", name=name)
+version = api("state")["libraryVersion"]
+song, = api(f"library?v={version}")["songs"]
+api("queue", action="add", songId=song[0], singers=[{"name": name} for name in names], client="telephone0")
+wait("speak")

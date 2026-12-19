@@ -1,0 +1,35 @@
+/** CHECK_PART=floor tools/song-check.sh. The phone waits for the TV before speaking into Blue. */
+import { chooseLanguage } from "../app-state";
+import { commands } from "../bindings";
+import { all, expect, overTheSong, picture, press, sleep, until } from "../check-tools";
+import { shownGame } from "../game/game";
+import { rows, scanning } from "../library/state";
+import { party } from "../party/state";
+
+export async function floorSteps(report: Record<string, unknown>) {
+  await until("the generated song is indexed", () => rows().length === 1 && !scanning());
+  await chooseLanguage("en");
+  await until("four usable microphones", () => all('.tv-mic[data-usable="true"]').length === 4);
+  await picture("mics");
+  await commands.setSongbookPort(18975);
+  await commands.switchSongbook("Pin", false);
+  await commands.switchSongbook("Running", true);
+  await commands.checkReport("join", "{}");
+  await until("four assignments before the song", () => party().stage.state === "Loaded" && all(".tv-singer").length === 4);
+  const plan = all(".tv-singer").map(row => row.textContent);
+  report.plan = plan;
+  const pairs = [["Anna", "Blue"], ["Bob", "Red"], ["Ola", "Green"], ["Jan", "Gold"]] as const;
+  for (const [name, mic] of pairs) expect(`${name} takes ${mic}`, plan.some(row => row.includes(name) && row.includes(mic)));
+  await picture("plan");
+  await commands.checkReport("speak", "{}");
+  await until("Anna is heard in Blue", () => all('.tv-singer[data-heard="true"]').some(row => row.textContent.includes("Anna")));
+  await picture("heard");
+  press("Enter");
+  await until("four lanes playing", () => party().stage.state === "Playing" && shownGame?.screen.song?.lanes.length === 4, 20_000);
+  await sleep(3000);
+  const lanes = shownGame?.screen.song?.lanes.map(({ info }) => [info.name, info.micName]) ?? [];
+  report.lanes = lanes;
+  for (const [name, mic] of pairs) expect(`${name} sings with ${mic}`, lanes.some(([n, m]) => n === name && m === mic));
+  expect("no controls over the song", overTheSong().length === 0);
+  await picture("lanes");
+}
