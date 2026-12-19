@@ -69,6 +69,11 @@ fn own_sound(songs: &[Song]) {
     for (song, check) in &checked {
         let chart = song.txt_path.as_deref().unwrap();
         let named = parse_song(chart, &song.source_id, &read_chart(Path::new(chart)).unwrap()).unwrap();
+        if song.is_duet {
+            let parts = [song.voice_name(0), song.voice_name(1)];
+            assert_eq!(parts, [named.voice_name(0), named.voice_name(1)], "{}", song.title);
+            println!("Duet {}: {parts:?}", song.title);
+        }
         if named.audio_path != song.audio_path {
             println!("In another case: valid {}, {:?}", check.is_valid(), check.song.audio_path);
         }
