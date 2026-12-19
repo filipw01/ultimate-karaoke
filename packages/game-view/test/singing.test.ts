@@ -5,6 +5,7 @@ import { createPainter, drawScreen, receive } from '../src/index.ts';
 import type { GameMessage, LaneInfo, MicMark, Picture, SettingsMessage, SongMessage } from '../src/index.ts';
 import { pointsText } from '../src/draw-lane.ts';
 import { gameLayout } from '../src/layout.ts';
+import { COVER_SHADE, groundTone } from '../src/ground.ts';
 import { DEFAULT_THEME, withAlpha } from '../src/theme.ts';
 import {
   FakeContext, around, contextOf, fakeCanvas, frame, isGradient, isPattern, laneOf, line, note, right, screenAfter, songOf, stageOf, tickAt, track,
@@ -262,7 +263,7 @@ describe('the ground without a video', () => {
     drawScreen(painter, s, { ...around, pictures }, 2);
     assert.equal(made.length, count);
   });
-  test('no picture at all: a quiet gradient from the singers\' colours', () => {
+  test('no picture at all: the night of the start screen, with its purple and teal glows', () => {
     const made: HTMLCanvasElement[] = [];
     const ctx = new FakeContext();
     const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, () => {
@@ -273,9 +274,32 @@ describe('the ground without a video', () => {
     const s = screenAfter(songOf(phrase, [laneOf(1), laneOf(2, 0, 0, { color: 'pink' })]), stageOf('Playing'), tickAt(1, { running: false }));
     receive(s, stageOf('Playing', { hasVideo: false }));
     drawScreen(painter, s, around, 1);
-    const stops = made.flatMap(c => contextOf(c).painted).filter(p => isGradient(p.color)).flatMap(p => (p.color as unknown as { stops: [number, string][] }).stops.map(([, c]) => c));
-    assert.ok(stops.some(c => c.startsWith(withAlpha(BLUE, 0).slice(0, 16))) && stops.some(c => c.startsWith(withAlpha(DEFAULT_THEME.players.pink, 0).slice(0, 16))));
+    const painted = made.flatMap(c => contextOf(c).painted);
+    const stops = painted.filter(p => isGradient(p.color)).flatMap(p => (p.color as unknown as { stops: [number, string][] }).stops.map(([, c]) => c));
+    assert.deepEqual([...new Set(stops)].sort(), ['#0b5a7e', '#0b5a7e00', '#4a1f8a', '#4a1f8a00']);
+    assert.ok(painted.some(p => p.color === 'rgb(13, 11, 26)'), 'on the night');
     assert.ok(ctx.images().some(p => (p.args[3] as number) > 1920));
+    assert.ok(!ctx.painted.some(p => p.color === 'rgba(13, 11, 26, 0.7)'), 'the night needs no shade');
+  });
+  test('a cover is shaded with the night as the between-songs page shades its picture', () => {
+    const ctx = draw({ cover: picture() });
+    const after = ctx.painted.slice(ctx.painted.findIndex(p => p.call === 'drawImage' && (p.args[3] as number) > 1920));
+    assert.ok(after.some(p => p.call === 'fillRect' && p.color === 'rgba(13, 11, 26, 0.7)'));
+  });
+  test('the colours chosen: a white or a grey cover comes out dark enough for white words and pale pills', () => {
+    const luminance = (rgb: readonly number[]) => {
+      const [r, g, b] = rgb.map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const againstWhite = (rgb: readonly number[]) => 1.05 / (luminance(rgb) + 0.05);
+    assert.deepEqual(groundTone(null), [13, 11, 26], 'no cover: the night');
+    const white = groundTone([255, 255, 255]);
+    const grey = groundTone([128, 128, 128]);
+    assert.deepEqual(white, [86, 84, 95]);
+    assert.deepEqual(grey, [48, 46, 57]);
+    for (const tone of [white, grey, groundTone(null)]) assert.ok(againstWhite(tone) >= 7, `white words on ${tone}: ${againstWhite(tone).toFixed(1)}`);
+    assert.ok(luminance(grey) < luminance(white) && luminance(groundTone(null)) < luminance(grey));
+    assert.equal(COVER_SHADE, 0.7);
   });
   test('no square cover and no title', () => {
     const ctx = draw({ cover: picture() });

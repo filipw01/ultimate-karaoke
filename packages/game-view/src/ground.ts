@@ -1,20 +1,32 @@
 /**
- * The ground while a song runs without a video: the cover's colours (else the background picture's), much blurred,
- * slowly drifting; without any picture a quiet gradient from the singers' colours. No square, no title.
+ * The ground while a song runs without a video (docs/ui rule 3): the cover's colours (else the background picture's),
+ * much blurred, slowly drifting, under the shade of the between-songs page; without any picture the night of the start
+ * screen. No square, no title.
  */
 import type { Painter, Picture } from './painter.ts';
 import type { GameScreen } from './screen.ts';
-import { withAlpha } from './theme.ts';
 
 export interface GroundPictures { readonly cover: Picture | null; readonly background: Picture | null }
 
 /** Made this small and large again: WebKit's canvas has no blur filter. */
 const SMALLEST = 24;
 const LARGEST = 384;
-/** Over the colours, so that the lanes and the lyrics stay readable. */
-const CALM = 'rgba(13, 11, 26, 0.3)';
-/** Where the singers' colours glow in the gradient, in shares of its size. */
-const SPOTS = [[0.25, 0.3], [0.8, 0.35], [0.55, 0.9], [0.15, 0.85]] as const;
+type Rgb = readonly [number, number, number];
+/** The start screen's night (tv.css `--tv-night`) and its two glows, where they stand in shares of the screen. */
+export const NIGHT: Rgb = [13, 11, 26];
+const NIGHT_GLOWS = [[0.12, 0.08, '#4a1f8a'], [0.92, 0.95, '#0b5a7e']] as const;
+/**
+ * The night laid over a cover, as the between-songs page shades its picture (`#0d0b1ab3` at its lightest): white
+ * words and the pale pills stay readable also on a white cover.
+ */
+export const COVER_SHADE = 0.7;
+const SHADE = `rgba(${NIGHT.join(', ')}, ${COVER_SHADE})`;
+
+/** What a cover of this average colour comes to under the shade; without a cover: the night. */
+export function groundTone(cover: Rgb | null): Rgb {
+  if (!cover) return NIGHT;
+  return cover.map((c, i) => Math.round(c * (1 - COVER_SHADE) + NIGHT[i]! * COVER_SHADE)) as unknown as Rgb;
+}
 
 /** Softened once, then drawn many times. */
 function soften(painter: Painter, { image, width, height }: Picture): Picture {
@@ -37,28 +49,27 @@ function soften(painter: Painter, { image, width, height }: Picture): Picture {
   return { image: canvas, width: canvas.width, height: canvas.height };
 }
 
-/** The singers' colours on the dark of the drawing; the lead-in colour when nobody sings. */
-function colorsPicture(painter: Painter, colors: readonly string[]): Picture {
+/** The start screen's ground: its two glows on the night. */
+function nightPicture(painter: Painter): Picture {
   const canvas = painter.createCanvas();
   const [width, height] = [160, 90];
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#0d0b1a';
+  ctx.fillStyle = `rgb(${NIGHT.join(', ')})`;
   ctx.fillRect(0, 0, width, height);
-  colors.slice(0, SPOTS.length).forEach((color, i) => {
-    const [x, y] = [SPOTS[i]![0] * width, SPOTS[i]![1] * height];
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, width * 0.6);
-    glow.addColorStop(0, withAlpha(color, 0.5));
-    glow.addColorStop(1, withAlpha(color, 0));
+  for (const [x, y, color] of NIGHT_GLOWS) {
+    const glow = ctx.createRadialGradient(x * width, y * height, 0, x * width, y * height, width * 0.7);
+    glow.addColorStop(0, color);
+    glow.addColorStop(1, `${color}00`);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
-  });
+  }
   return { image: canvas, width, height };
 }
 
 /** The soft picture for this song. Made on its first use: call it on "get ready" too. */
-export function groundOf(painter: Painter, screen: GameScreen, { cover, background }: GroundPictures): Picture {
+export function groundOf(painter: Painter, _screen: GameScreen, { cover, background }: GroundPictures): Picture {
   const picture = cover ?? background;
   if (picture) {
     const made = painter.grounds.get(picture.image as object);
@@ -67,13 +78,10 @@ export function groundOf(painter: Painter, screen: GameScreen, { cover, backgrou
     painter.grounds.set(picture.image as object, soft);
     return soft;
   }
-  const colors = [...new Set(screen.song?.lanes.map(lane => painter.players[lane.info.color].color) ?? [])];
-  if (!colors.length) colors.push(painter.theme.leadIn);
-  const key = colors.join();
-  let made = painter.colorGrounds.get(key);
+  let made = painter.colorGrounds.get('night');
   if (!made) {
-    made = soften(painter, colorsPicture(painter, colors));
-    painter.colorGrounds.set(key, made);
+    made = soften(painter, nightPicture(painter));
+    painter.colorGrounds.set('night', made);
   }
   return made;
 }
@@ -92,7 +100,9 @@ export function drawGround(
   ctx.fillStyle = painter.theme.background;
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(image, (width - drawnWidth) / 2 + turn(47) * width * 0.06, (height - drawnHeight) / 2 + turn(53) * height * 0.06, drawnWidth, drawnHeight);
-  ctx.fillStyle = CALM;
-  ctx.fillRect(0, 0, width, height);
+  if (pictures.cover ?? pictures.background) {
+    ctx.fillStyle = SHADE;
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.globalAlpha = 1;
 }

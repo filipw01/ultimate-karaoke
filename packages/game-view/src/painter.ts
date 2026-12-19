@@ -81,7 +81,7 @@ export interface Painter {
   readonly words: Map<string, HTMLCanvasElement>;
   /** The fills of the microphones' marks, by colour and mark, for the bars' size. */
   readonly marks: Map<string, CanvasPattern>;
-  /** The soft grounds without a video: of a picture, or of the singers' colours. */
+  /** The soft grounds without a video: of a picture, or the night of the start screen. */
   readonly grounds: WeakMap<object, Picture>;
   readonly colorGrounds: Map<string, Picture>;
 }
