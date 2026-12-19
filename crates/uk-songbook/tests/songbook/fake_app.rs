@@ -328,7 +328,7 @@ impl SongbookBackend for FakeApp {
                 Ok(Made::Job(job))
             }
             Make::Status { id } | Make::Stop { id } => {
-                let (job, name, ready) = party.job.as_mut().filter(|(j, _)| j.id == id).ok_or(Refused::Gone)?;
+                let (job, name, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
                 if job.step != Step::Notes || (!stop && !*ready) {
                     return Ok(Made::Job(job.clone()));
                 }
