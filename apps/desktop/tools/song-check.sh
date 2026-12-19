@@ -5,7 +5,8 @@
 #   tools/song-check.sh <program> <work folder> [more arguments for the program]
 # The work folder is emptied. Pictures of the screen are in it. Environment: SONGS (a folder instead of the
 # made song), CHECK_PART, CLICK (a program that clicks at x,y in the session of $WAYLAND_DISPLAY: it closes the songbook's code), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
-# video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end).
+# video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end),
+# CHECK_ALSO=pl (every picture also in Polish, as pl-<name>.png).
 # NO_VIDEO (the made song without its video: the singing screen shows its ground, and no video is looked for).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
@@ -86,7 +87,7 @@ INSIDE
 chmod +x "$W/inside.sh"
 ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 \
   timeout $((more + 260)) "$HERE/nested.sh" "$W/inside.sh" "$HERE" "$W" "$APP" --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 \
-  --check "$W/check" --check-part "${CHECK_PART:-song}" --check-seconds $((more + 220)) --check-sound "$@" > "$W/session.log" 2>&1
+  --check "$W/check" --check-part "${CHECK_PART:-song}${CHECK_ALSO:++$CHECK_ALSO}" --check-seconds $((more + 220)) --check-sound "$@" > "$W/session.log" 2>&1
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
 if [ -n "${phone:-}" ]; then wait "$phone" || { cat "$W/phone.log"; exit 1; }; fi
 echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"

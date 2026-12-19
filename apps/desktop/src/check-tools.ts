@@ -1,8 +1,8 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
-import { changeSettings, settings, toasts, words } from "./app-state";
-import { t } from "./texts";
+import { changeSettings, chooseLanguage, settings, toasts, words } from "./app-state";
+import { language, t } from "./texts";
 import { commands } from "./bindings";
 import { changeQuery, result } from "./library/state";
 
@@ -65,10 +65,24 @@ export function fill(field: HTMLElement | null | undefined, text: string, what: 
   flush();
 }
 
+/** `--check-part tv+pl`: every picture also in that language, as `pl-<name>`. */
+let alsoIn: string | undefined;
+export const pictureAlsoIn = (code: string | undefined) => void (alsoIn = code);
+
 export async function picture(name: string) {
   await painted();
   await sleep(150);
   await commands.checkPicture(name);
+  if (!alsoIn || language() === alsoIn) return;
+  const back = language();
+  await chooseLanguage(alsoIn);
+  flush();
+  await painted();
+  await sleep(150);
+  await commands.checkPicture(`${alsoIn}-${name}`);
+  await chooseLanguage(back);
+  flush();
+  await painted();
 }
 
 /** Scrolls by `step` px a frame, to the end and back, and looks at what is on screen after every step. */

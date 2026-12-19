@@ -1,13 +1,16 @@
 /**
  * `--check <folder>`: drives the interface as a person would, measures, takes pictures and closes the app. Every step
  * that does not come out as expected is written down; the app then ends with code 1. `--check-part creator`: the Creator
- * with invented work (check-creator.ts); `--check-part evening`: the host's side (check-evening.ts).
+ * with invented work (check-creator.ts); `--check-part evening`: the host's side (check-evening.ts). `tv+pl`: each
+ * picture also in Polish.
  */
 
 import { commands } from "./bindings";
-import { problems } from "./check-tools";
+import { pictureAlsoIn, problems } from "./check-tools";
 
-export async function runCheck(part: string) {
+export async function runCheck(asked: string) {
+  const [part = "", also] = asked.split("+");
+  pictureAlsoIn(also);
   const report: Record<string, unknown> = {};
   window.addEventListener("error", (event) => problems.push(`error in the page: ${event.message}`));
   window.addEventListener("unhandledrejection", (event) => problems.push(`error in the page: ${event.reason}`));
