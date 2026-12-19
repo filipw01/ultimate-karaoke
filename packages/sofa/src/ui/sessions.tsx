@@ -1,6 +1,6 @@
-import { For, Show, createEffect } from 'solid-js';
-import { MAX_SESSION_NAME, MAX_SINGER_NAME, adopted, sessionName } from '../sessions.ts';
-import type { SessionView, SessionsHost, SessionsView, SingerSlot } from '../sessions-host.ts';
+import { For, Show } from 'solid-js';
+import { MAX_SESSION_NAME, sessionName } from '../sessions.ts';
+import type { SessionView, SessionsHost, SessionsView } from '../sessions-host.ts';
 import type { Page } from '../texts.ts';
 import { PageContext, usePage, useRun } from './context.tsx';
 import { StartStop } from './controls.tsx';
@@ -19,7 +19,7 @@ export interface SessionsProps {
   };
 }
 
-/** The party's session, who sings at which microphone, and what is kept of earlier sessions. */
+/** The party's session and what is kept of earlier sessions. Who sings at which microphone is set in Settings › Microphones and on the phones. */
 export function Sessions(props: SessionsProps) {
   return (
     <PageContext value={props.page}>
@@ -46,14 +46,6 @@ function Panel(props: SessionsProps) {
         <Show when={props.view.open} fallback={<Start host={props.host} />}>
           {session => <Open session={session()} host={props.host} openSummary={props.window.openSummary} />}
         </Show>
-      </section>
-
-      <section class="card">
-        <span class="label">{t('session.singers')}</span>
-        <p class="muted small">{t('session.singers_hint')}</p>
-        <For each={props.view.singers} keyed={singer => singer.playerId} fallback={<p class="muted ukd-artist">{t('session.no_singers')}</p>}>
-          {singer => <Singer singer={singer()} host={props.host} />}
-        </For>
       </section>
 
       <section class="card">
@@ -127,32 +119,6 @@ function Open(props: { session: SessionView; host: SessionsHost; openSummary: (s
         <StartStop on={true} icon="play" stopIcon="stop" start={t('session.start')} stop={t('session.end')} tip={t('session.end_tip')} large={true} onClick={end} />
       </div>
     </>
-  );
-}
-
-/** Kept with every letter, so nobody can forget to confirm a name before the song starts. */
-function Singer(props: { singer: SingerSlot; host: SessionsHost }) {
-  const { t } = usePage();
-  const run = useRun();
-  let input!: HTMLInputElement;
-  createEffect(() => props.singer.name, name => {
-    const shown = adopted(input.value, name);
-    // Also the same text moves the cursor to the end
-    if (shown !== input.value) input.value = shown;
-  });
-  const fallback = () => t('player.name', props.singer.playerId);
-  return (
-    <label class="ukd-row">
-      <i class="ukd-dot" style={{ background: `var(--player-${props.singer.color})` }} />
-      <input
-        class="text ukd-grow" maxlength={MAX_SINGER_NAME} placeholder={fallback()} aria-label={fallback()} autocomplete="off" spellcheck={false} ref={el => (input = el)}
-        onInput={event => {
-          const name = event.currentTarget.value;
-          run(() => props.host.setSingerName(props.singer.playerId, name));
-        }}
-        onKeyDown={event => event.stopPropagation()}
-      />
-    </label>
   );
 }
 

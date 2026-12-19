@@ -28,6 +28,8 @@ export async function roomSteps() {
     setPanel("Sessions");
     await until("singing sessions", () => panel() === "Sessions" && !!document.querySelector("section.popover"));
     await picture(language + "-sessions");
+    // Who sings at which microphone is set with the microphones and on the phones, not here as "Player 1" (D22)
+    expect("only the session's name is typed in the singing sessions panel", document.querySelectorAll("section.popover input").length <= 1);
     setPanel(undefined);
     press("q");
     await until("choose singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
