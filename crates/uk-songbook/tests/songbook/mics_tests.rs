@@ -124,7 +124,7 @@ async fn naming_a_voice_as_somebody_of_tonight_takes_their_spelling_and_renames_
     let state = state(&party).await;
     assert_eq!("Tomek", state["mics"][2]["holder"]);
     assert_eq!(
-        json!({ "name": "Tomek", "voiceOf": null, "mic": 3, "from": null, "keeps": true, "heard": false }),
+        json!({ "name": "Tomek", "voiceOf": null, "voice": null, "voiceName": null, "mic": 3, "from": null, "keeps": true, "heard": false }),
         state["next"]["takes"][0]
     );
     assert_eq!(2, state["singers"].as_array().unwrap().len(), "nobody new");

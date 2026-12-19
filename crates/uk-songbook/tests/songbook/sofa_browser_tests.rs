@@ -151,6 +151,8 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
             song.id = format!("private / {i}");
             song.title = format!("Local song {i}");
             song.usdb_id = None;
+            song.voice1 = None;
+            song.voice2 = None;
             if i == 3 {
                 song.instrumental_path = Some("backing.ogg".to_owned());
             }

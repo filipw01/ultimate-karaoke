@@ -149,9 +149,7 @@ pub struct PhoneTake {
     /// `None`: a microphone's unnamed voice, `voice_of`.
     pub name: Option<String>,
     pub voice_of: Option<i32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub voice_name: Option<String>,
     /// The microphone to sing into; `None`: there is none left.
     pub mic: Option<i32>,

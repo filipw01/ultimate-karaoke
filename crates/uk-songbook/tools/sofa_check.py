@@ -234,6 +234,15 @@ def run(page, check, lang, words, pictures):
     choose_only_me(page, words, True)
     tap(page, second)
     page.until("second singer selected", shown(second + ".on"))
+    descriptions = duets[0][8] or [None, None]
+    expected = [name or page.js(f"t('sofa.voice', {i + 1})") for i, name in enumerate(descriptions)]
+    assert page.js("Array.from(document.querySelectorAll('#voices .lbl'), b => b.textContent)") == expected
+    if check.strict:
+        assert all(descriptions)
+        assert page.js("Array.from(document.querySelectorAll('#voices .mr .part'), b => b.textContent)") == [
+            page.js(f"t('sofa.duet_line', {json.dumps(name)}, {json.dumps(part)})")
+            for name, part in zip([words["me"], words["other"]], expected)]
+        assert page.js("Array.from(document.querySelectorAll('#voices .lbl')).some(b => b.scrollWidth > b.clientWidth && getComputedStyle(b).textOverflow === 'ellipsis')")
     fits(page, "who sings")
     page.picture(os.path.join(pictures, f"5-who-sings-{lang}.png"))
     tap(page, "#singLater")
@@ -343,6 +352,7 @@ def scores(page, words, pictures, lang, check):
                f" && state.me === {json.dumps(words['heard'])}"
                " && document.querySelector('#scores .mb.striped') !== null"
                " && document.querySelectorAll('#mySongs .it').length === 2")
+    assert page.js("document.querySelector('#mySongs .part')?.textContent") == check.songs()[1][0][8][0 if lang == "en" else 1]
     fits(page, "tonight")
     page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
     page.js("[...document.querySelectorAll('#mySongs .it')].find(row => row.querySelector('.x')).querySelector('.x').click()")
@@ -392,6 +402,9 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
     page.until("the queue", shown("#queueView") + " && " + shown("#queued .song[data-duet=true]"))
     if with_voice:
         page.until("unnamed badge", shown("#queued .who .mb" + (".striped" if check.strict else "")))
+    if check.strict:
+        lines = page.js("Array.from(document.querySelectorAll('#queued .song[data-duet=true] .who .part'), b => b.textContent)")
+        assert len(lines) == 2 and all(part in line for part, line in zip(duets[0][8], lines)), lines
     fits(page, "queue")
     page.picture(os.path.join(pictures, f"9-queue-{lang}.png"))
     seen = set()
@@ -408,12 +421,21 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
                     page.js("closeQueued()")
             elif check.needs_load(entry):
                 raise AssertionError(f"queue entry missing from the page: {entry}")
+        if entry is duet and check.strict:
+            check.loaded(entry)
+            tap(page, "nav.tabs button[data-tab=homeView]")
+            page.js("refresh()")
+            page.until("my named part in the plan", shown("#myPlan .part"))
+            assert duets[0][8][0] in page.js("el('myPlan').textContent")
         running = check.start(entry)
         tap(page, "nav.tabs button[data-tab=controlsView]")
         page.js("refreshControls()")
         sound(page, running, seen, pictures, lang)
         if entry is duet:
             game(page, pictures, lang)
+            if check.strict:
+                lines = page.js("Array.from(document.querySelectorAll('#duetLine .part'), b => b.textContent)")
+                assert len(lines) == 2 and all(part in line for part, line in zip(duets[0][8], lines)), lines
         check.stop(entry)
 
     # Vocal parts and separate audio tracks are independent. Probe other local tracks if necessary.

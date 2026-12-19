@@ -1055,7 +1055,7 @@
   "sofa.control_later": "The TV cannot do this yet.",
   "sofa.default_level": "Default ({0})",
   "sofa.duet": "duet",
-  "sofa.duet_line": "{0}: voice 1 · {1}: voice 2",
+  "sofa.duet_line": "{0} sings {1}",
   "sofa.duet_voices": "Duet voices",
   "sofa.duets": "Duets",
   "sofa.game": "Game",

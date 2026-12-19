@@ -101,7 +101,9 @@
   .slider .top { display:flex; justify-content:space-between; font-weight:700; }
   .slider .top span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
   .sw { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
-  .sw > div { flex:1; } .sw b { display:block; } .sw small { color:var(--muted); font-size:13px; }
+  .part { display:block; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lbl.part { letter-spacing:normal; text-transform:none; font-size:15px; }
+  .sw > div { flex:1; min-width:0; } .sw b { display:block; } .sw small { color:var(--muted); font-size:13px; }
   .sw button.toggle { width:52px; height:30px; border-radius:99px; border:none; background:var(--soft2); position:relative; flex:none; }
   .sw button.toggle::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff8; transition:.15s; }
   .sw button.toggle[aria-pressed=true] { background:#fff; }
@@ -548,6 +550,7 @@
       const label = mine.mic ? micName(micOf(mine.mic)) : '';
       plan.textContent = !mine.mic ? t('sofa.next_none') : mine.keeps ? t('sofa.next_keep', label)
         : mine.from ? t('sofa.next_take', label, mine.from) : t('sofa.next_table', label);
+      if (mine.voice != null) plan.append(partLine(t('sofa.duet_line', mine.name, mine.voiceName || t('sofa.voice', mine.voice + 1))));
     }
     showMine();
     if (!document.getElementById('micSheet').hidden && micOpen) openMic(micOf(micOpen.mic.mic), micOpen.what, true);
@@ -694,7 +697,19 @@
   }
 
   // ── Songs: the catalog comes once per library version; search and filter run here. A song is
-  // [id, title, artist, year, languages, genres, stars, usdb, youtube, duet]. ──
+  // [id, title, artist, year, languages, genres, stars, usdb, part names, duet]. ──
+  let charts = new Map();
+  function partName(names, voice) {
+    return names?.[voice] || t('sofa.voice', voice + 1);
+  }
+
+  function partLine(text) {
+    const line = document.createElement('span');
+    line.className = 'part';
+    line.title = line.textContent = text;
+    return line;
+  }
+
   let library = null, libraryVersion = null, loadingLibrary = false, shownSongs = 100, filter = '';
   async function loadLibrary(version) {
     if (loadingLibrary) return;
@@ -705,7 +720,10 @@
       const found = await answer.json();
       SongSearch.index(found.songs);
       library = found.songs;
+      charts = new Map(library.map(row => [row[0], row]));
       libraryVersion = version;
+      if (controls) showQueue();
+      showTonight();
       showSongs(false);
     } finally {
       loadingLibrary = false;
@@ -783,8 +801,8 @@
     const box = document.getElementById('voices');
     box.replaceChildren(...voices.flatMap(voice => {
       const label = document.createElement('div');
-      label.className = 'lbl';
-      label.textContent = voice === null ? t('sofa.who_sings') : t('sofa.voice', voice + 1);
+      label.className = voice === null ? 'lbl' : 'lbl part';
+      label.title = label.textContent = voice === null ? t('sofa.who_sings') : partName(song[8], voice);
       const chips = document.createElement('div');
       chips.className = 'chips';
       const who = state.singers.map(singer => ({ name:singer.name }))
@@ -816,7 +834,11 @@
       if (!person) continue;
       const label = document.createElement('label');
       label.className = 'mr';
-      label.append(person.name + ' · ' + t('difficulty.title'));
+      const caption = document.createElement('span');
+      caption.className = 'who';
+      if (pick.voice !== null) caption.append(partLine(t('sofa.duet_line', person.name, partName(song[8], pick.voice))));
+      caption.append((pick.voice === null ? person.name + ' · ' : '') + t('difficulty.title'));
+      label.append(caption);
       const level = document.createElement('select');
       level.className = 'level';
       level.add(new Option(t('sofa.default_level', t('difficulty.' + state.difficulty)), ''));
@@ -1167,7 +1189,11 @@
       small.textContent = song.artist + ' · ' + t('sofa.song_points', number(one.score), share);
       meta.append(title, small);
       row.append(meta);
-      const again = library && library.find(found => found[1] === song.title && found[2] === song.artist);
+      const again = charts.get(song.songId) || library?.find(found => found[1] === song.title && found[2] === song.artist);
+      if (again?.[9]) {
+        const parts = one.voice === -1 ? [0, 1] : [one.voice];
+        for (const voice of parts) meta.append(partLine(partName(again[8], voice)));
+      }
       if (again) {
         const button = document.createElement('button');
         button.className = 'x';
@@ -1220,13 +1246,18 @@
   }
 
   // Who sings a queued song: text, and the badge of each unnamed voice's microphone.
-  function whoSings(singers) {
+  function whoSings(singers, songId) {
     if (!singers || !singers.length) return [t('sofa.anybody')];
     return singers.flatMap((one, i) => {
       const mic = one.mic && micOf(one.mic);
       const who = one.name || (mic ? micName(mic) : t('sofa.mic_n', one.mic));
-      const said = (i ? ' · ' : '') + (one.voice === undefined ? '' : t('sofa.voice', one.voice + 1) + ': ');
-      return mic ? [said, badge(mic), who] : [said + who];
+      if (one.voice != null) {
+        const line = partLine(t('sofa.duet_line', who, partName(charts.get(songId)?.[8], one.voice)));
+        if (mic) line.prepend(badge(mic));
+        return [line];
+      }
+      const separator = i ? ' · ' : '';
+      return mic ? [separator, badge(mic), who] : [separator + who];
     });
   }
 
@@ -1256,7 +1287,7 @@
       const who = document.createElement('div');
       who.className = 'who';
       if (c.singers[queued.id]?.some(one => one.voice !== undefined)) row.dataset.duet = 'true';
-      who.replaceChildren(...whoSings(c.singers[queued.id]));
+      who.replaceChildren(...whoSings(c.singers[queued.id], queued.songId));
       meta.append(title, artist, who);
       row.append(meta);
       row.onclick = () => openQueued(queued);
@@ -1269,7 +1300,7 @@
   function openQueued(queued) {
     queuedOpen = queued;
     document.getElementById('queuedTitle').textContent = queued.title;
-    document.getElementById('queuedWho').replaceChildren(queued.artist + ' · ', ...whoSings(controls.singers[queued.id]));
+    document.getElementById('queuedWho').replaceChildren(queued.artist + ' · ', ...whoSings(controls.singers[queued.id], queued.songId));
     document.getElementById('queueSheet').hidden = false;
   }
 
@@ -1370,7 +1401,8 @@
     document.getElementById('keep').setAttribute('aria-pressed', c.switches.keep);
     const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.name).join(', ') || '–';
     document.getElementById('duetRow').hidden = !c.isDuet;
-    document.getElementById('duetLine').textContent = t('sofa.duet_line', names(0), names(1));
+    document.getElementById('duetLine').replaceChildren(...[0, 1].map(voice =>
+      partLine(t('sofa.duet_line', names(voice), partName(c.voiceNames, voice)))));
   }
 
   // The step's name beside the slider, what it does under it.

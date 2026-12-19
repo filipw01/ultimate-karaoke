@@ -288,6 +288,8 @@ impl SongbookBackend for FakeApp {
                     party.queue.remove(song_id);
                 }
                 if party.simulate_tv {
+                    let chart = party.on_stage.as_deref().and_then(|id| self.find(id));
+                    party.mics.voice_names = std::array::from_fn(|i| chart.as_ref()?.voice_name(i).map(str::to_owned));
                     let (_, people, _) = party.added.iter().rev().find(|(id, _, _)| id == song_id).unwrap();
                     let plan = uk_core::players::plan_mics(people, &party.mics.now);
                     let auto = party.auto_solos && people.len() == 1;

@@ -165,7 +165,7 @@ fn upgraded_library_is_rescanned() {
     drop(world.start_with_two_songs());
     let database = rusqlite::Connection::open(world.dir.path().join("library.db")).unwrap();
     database
-        .execute_batch("UPDATE songs SET tags = NULL; ALTER TABLE songs DROP COLUMN creator_session; PRAGMA user_version = 5;")
+        .execute_batch("UPDATE songs SET tags = NULL; ALTER TABLE songs DROP COLUMN creator_session; ALTER TABLE songs DROP COLUMN voice1; ALTER TABLE songs DROP COLUMN voice2; PRAGMA user_version = 5;")
         .unwrap();
     drop(database);
     write(world.path("Abba/.ultrastar-creator"), "0123456789ab");
@@ -184,7 +184,7 @@ fn a_library_from_before_names_in_another_case_finds_the_files() {
     drop(world.start_with_two_songs());
     let database = rusqlite::Connection::open(world.dir.path().join("library.db")).unwrap();
     database
-        .execute_batch("UPDATE songs SET audio_path = replace(audio_path, 'A.MP3', 'a.mp3'); PRAGMA user_version = 6;")
+        .execute_batch("UPDATE songs SET audio_path = replace(audio_path, 'A.MP3', 'a.mp3'); ALTER TABLE songs DROP COLUMN voice1; ALTER TABLE songs DROP COLUMN voice2; PRAGMA user_version = 6;")
         .unwrap();
     drop(database);
 
