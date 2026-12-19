@@ -17,7 +17,8 @@ test("the texts of the packages are in the languages", () => {
   const sources = globSync("packages/{game-view,sofa,editor,creator-panels}/src/**/*.{ts,tsx}", { cwd: ROOT });
   const asked = sources.flatMap((path) => [...read(path).matchAll(/["']([a-z_]+)\.([a-z0-9_]+)["']/g)].filter(([, group]) => groups.has(group!)).map(([text]) => text.slice(1, -1)));
   assert.ok(asked.length > 100);
-  assert.deepEqual(missing(asked), []);
+  const expanded = asked.flatMap((key) => key === "result.rank" ? Array.from({ length: 9 }, (_, i) => key + i) : key);
+  assert.deepEqual(missing(expanded), []);
 });
 
 test("the texts of the crates are in the languages", () => {

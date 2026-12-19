@@ -28,6 +28,8 @@ def wait(step):
 folder = Path(sys.argv[1])
 wait("join")
 names = ["Anna", "Bob", "Ola", "Jan"]
+if sys.argv[2:] == ["duo"]:
+    names = names[:2]
 for index, name in enumerate(names):
     if index < 2:
         api("singers", action="join", client=f"telephone{index}", name=name)

@@ -39,7 +39,7 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
-if [[ ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
+if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
   source "$HERE/four-mics.sh"
   mkdir -p "$W/bin"
   printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$W/bin/yt-dlp"
@@ -48,7 +48,7 @@ if [[ ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
   [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
-if [ "${CHECK_PART:-}" = floor ]; then
+if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo ]]; then
   python3 - "$W/songs/Nobody - Twenty seconds/song.txt" <<'DUET'
 from pathlib import Path
 import sys
@@ -58,7 +58,7 @@ notes = ": " + notes.removesuffix("E\n")
 chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + notes + "E\n")
 DUET
   echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
-  (python3 "$HERE/floor-phone.py" "$W/check" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
+  (python3 "$HERE/floor-phone.py" "$W/check" "$CHECK_PART" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
   phone=$!
 fi
 
@@ -97,7 +97,7 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # video, over 6000 with it)
 case ${CHECK_PART:-song} in
   song) steps="2-between 5-playing 7-nothing-over-it";;
-  floor) steps="lanes";;
+  floor|duo) steps="lanes";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac

@@ -7,7 +7,7 @@ import { shownGame } from "../game/game";
 import { rows, scanning } from "../library/state";
 import { party } from "../party/state";
 
-export async function floorSteps(report: Record<string, unknown>) {
+export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) {
   await until("the generated song is indexed", () => rows().length === 1 && !scanning());
   await chooseLanguage("en");
   await until("four usable microphones", () => all('.tv-mic[data-usable="true"]').length === 4);
@@ -20,19 +20,22 @@ export async function floorSteps(report: Record<string, unknown>) {
     () => all(".tv-mic .mark-striped").length === 1 && all(".tv-mic")[0]!.textContent.includes("Sky"),
   );
   await picture("mics");
+  await commands.startSession("Friday");
   await commands.setSongbookPort(18975);
   await commands.switchSongbook("Pin", false);
   await commands.switchSongbook("Running", true);
   await commands.checkReport("join", "{}");
-  await until("four assignments before the song", () => party().stage.state === "Loaded" && all(".tv-singer").length === 4);
+  await until("assignments before the song", () => party().stage.state === "Loaded" && all(".tv-singer").length === count);
   const plan = all(".tv-singer").map((row) => row.textContent);
   report.plan = plan;
-  const pairs = [
-    ["Anna", "Sky"],
-    ["Bob", "Red"],
-    ["Ola", "Green"],
-    ["Jan", "Gold"],
-  ] as const;
+  const pairs = (
+    [
+      ["Anna", "Sky"],
+      ["Bob", "Red"],
+      ["Ola", "Green"],
+      ["Jan", "Gold"],
+    ] as const
+  ).slice(0, count);
   for (const [name, mic] of pairs)
     expect(
       `${name} takes ${mic}`,
@@ -42,7 +45,7 @@ export async function floorSteps(report: Record<string, unknown>) {
     "Bob chose Hard",
     plan.some((row) => row.includes("Bob") && row.includes("Hard")),
   );
-  expect("the others use the house default", plan.filter((row) => row.includes("Medium")).length === 3);
+  expect("the others use the house default", plan.filter((row) => row.includes("Medium")).length === count - 1);
   expect("striped in the plan", all(".tv-singer .mark-striped").length === 1);
   expect(
     "duet names",
@@ -54,12 +57,13 @@ export async function floorSteps(report: Record<string, unknown>) {
     all('.tv-singer[data-heard="true"]').some((row) => row.textContent.includes("Anna")),
   );
   await picture("heard");
+  if (count === 2) await chooseLanguage("pl");
   press("Enter");
-  await until(
-    "four lanes playing",
-    () => party().stage.state === "Playing" && shownGame?.screen.song?.lanes.length === 4,
-    20_000,
-  );
+  await until("countdown", () => party().stage.state === "Countdown");
+  await sleep(600);
+  await picture("countdown");
+  await until("lanes playing", () => party().stage.state === "Playing" && shownGame?.screen.song?.lanes.length === count, 20_000);
+  await commands.enqueue(rows()[0]!.id, null);
   await sleep(9000); // Let the virtual ALSA device warning clear before the picture.
   const scores = shownGame?.screen.song?.lanes.map((lane) => lane.score) ?? [];
   report.scores = scores;
@@ -78,10 +82,18 @@ export async function floorSteps(report: Record<string, unknown>) {
   await commands.checkReport("step-lanes", "{}");
   await until("duet scores", () => party().stage.state === "Score", 35000);
   await until("named parts in scores", () =>
-    ["Freddie Mercury", "David Bowie"].every((part) => shownGame?.screen.score?.rows.some((row) => row.name.includes(part))),
+    ["Freddie Mercury", "David Bowie"].every((part) => shownGame?.screen.score?.rows.some((row) => row.voiceName === part)),
   );
-  await sleep(1800);
+  const result = () => shownGame?.screen.score;
+  await until("next and standings", () => !!result()?.nextInSec && result()?.tonight?.[0]?.name === "Anna");
+  const seconds = result()!.nextInSec!;
+  await sleep(4500);
+  expect("timer advances", result()!.nextInSec! < seconds);
+  expect("actual next singers", result()?.next?.singers?.join() === pairs.map(([name]) => name).join());
+  expect("scored rows", result()?.rows.length === count && result()?.rows[0]?.notesHitPercent != null);
+  report.result = result();
   await picture("scores");
+  await commands.clearQueue();
 }
 
 export async function restartFloor() {

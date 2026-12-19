@@ -124,6 +124,8 @@ export async function checkThemes(page: string, selector: string) {
     await painted();
     const menu = one(".row-button")!;
     const content = one(selector)!;
+    const status = one(".toasts:has(.toast)");
+    if (status) expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
     expect(page + " has its own menu space", menu.getBoundingClientRect().left >= content.getBoundingClientRect().right);
     expect(page + " menu is visible", menu.offsetWidth > 0 && getComputedStyle(menu).opacity === "1");
     expect(page + " has the chosen theme", document.documentElement.dataset.theme === (lightTheme ? "light" : "dark"));
