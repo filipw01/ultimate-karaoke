@@ -4,7 +4,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Query, Request, State};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
@@ -17,14 +17,13 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 use uk_core::songs::SongRating;
 
-use crate::dj_command::not_understood;
 use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRefusal,
-    GuestState, MicCommand, MicRefused, PhoneAudio, PhoneMic, PhoneNamed, PhonePlan, PhoneSession, PhoneSinger, Preview,
-    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, TonightScores, pages,
+    AskMine, BackgroundAction, ClipInput, ControlAction, GameCommand, GameSwitches, GuestRefusal, GuestState, MicCommand,
+    MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview, QueueAdd,
+    QueueRefused, SingerChange, SingerRefused, SongbookBackend, TonightScores, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -99,11 +98,6 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/controls", get(controls))
         .route("/api/tonight", get(tonight))
         .route("/api/control", post(control))
-        .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
-        .route("/api/dj/state", get(dj_state))
-        .route("/api/dj/action", post(dj_action))
-        .route("/api/dj/sessions", get(sessions))
-        .route("/api/dj/sessions/{id}", get(session_summary))
         .with_state(door)
 }
 
@@ -518,82 +512,24 @@ async fn mics<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(se
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DjAnswer {
-    #[serde(flatten)]
-    state: DjState,
-    library_version: u64,
-    requests_open: bool,
-}
-
-async fn dj_state<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Query(params): Query<Params>) -> impl IntoResponse {
-    let library_version = door.songbook.app.library_version();
-    let client = params.client.filter(|client| is_client(client));
-    let state = door.songbook.app.dj_state(client.as_deref()).await;
-    ([NEVER_KEPT], Json(DjAnswer { state, library_version, requests_open: door.songbook.requests_open() }))
-}
-
 const NEVER_KEPT: (header::HeaderName, &str) = (header::CACHE_CONTROL, "no-store");
-
-#[derive(Serialize)]
-struct Sessions {
-    sessions: Vec<PhoneSession>,
-}
-
-async fn sessions<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
-    ([NEVER_KEPT], Json(Sessions { sessions: door.songbook.app.sessions().await }))
-}
-
-async fn session_summary<B: SongbookBackend>(
-    State(door): State<Door<B>>,
-    _: Guest,
-    Path(id): Path<String>,
-) -> Result<impl IntoResponse, StatusCode> {
-    let id = id.parse().map_err(|_| StatusCode::NOT_FOUND)?;
-    let summary = door.songbook.app.session_summary(id).await.ok_or(StatusCode::NOT_FOUND)?;
-    Ok(([NEVER_KEPT], Json(summary)))
-}
-
-#[derive(Serialize)]
-struct DjResult {
-    ok: bool,
-    message: Option<String>,
-}
-
-async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
-    let done = match sent.requests_open() {
-        Some(open) => open.map(|open| door.songbook.set_requests_open(open)).ok_or_else(not_understood),
-        None => match DjCommand::try_from(sent) {
-            Ok(command) => door.songbook.app.dj_command(command).await,
-            Err(refused) => Err(refused),
-        },
-    };
-    match done {
-        Ok(()) => Json(DjResult { ok: true, message: None }).into_response(),
-        Err(refused) => (StatusCode::CONFLICT, Json(DjResult { ok: false, message: Some(refused.message) })).into_response(),
-    }
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ControlsAnswer {
     tv_controls_visible: Option<bool>,
     #[serde(flatten)]
-    state: DjState,
+    state: PhoneControls,
     library_version: u64,
     switches: GameSwitches,
     /// By the queued song's id; a song nobody named is missing.
     singers: HashMap<String, Vec<PhoneNamed>>,
 }
 
-/// The queue and the controls, for every phone (rule 9): what the DJ page had, the singers of each queued song, and the
-/// switches it did not have.
-async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Query(params): Query<Params>) -> impl IntoResponse {
+async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
     let app = &door.songbook.app;
     let library_version = app.library_version();
-    let client = params.client.filter(|client| is_client(client));
-    let state = app.dj_state(client.as_deref()).await;
+    let state = app.controls().await;
     let singers = app.queue_singers().await.into_iter().map(|(id, singers)| (id, singers.iter().map(PhoneNamed::from).collect()));
     let answer = ControlsAnswer {
         tv_controls_visible: app.tv_controls_visible(),
@@ -634,37 +570,14 @@ async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> i
     ([NEVER_KEPT], Json(TonightScores::of(door.songbook.app.tonight().await)))
 }
 
-/// What a phone taps under Queue and Controls: the DJ page's actions (`/api/dj/action`) but "requests", and "restart",
-/// "skip-song", "seek-to" {value}, "hide-notes", "hide-points", "keep" {enabled}, "volume" {value 0–1}. 409 with the message to show; "later":
-/// the app does not do it yet.
-async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
-    let action = sent.action.as_deref().unwrap_or_default().trim().to_ascii_lowercase();
-    let switch = |to: fn(bool) -> GameCommand| sent.enabled.map(to).ok_or_else(not_understood);
-    let game = match action.as_str() {
-        "restart" => Some(Ok(GameCommand::Restart)),
-        "skip-song" => Some(Ok(GameCommand::SkipSong)),
-        "seek-to" => Some(sent.value.filter(|sec| sec.is_finite()).map(GameCommand::SeekTo).ok_or_else(not_understood)),
-        "hide-notes" => Some(switch(GameCommand::HideNotes)),
-        "hide-points" => Some(switch(GameCommand::HidePoints)),
-        "keep" => Some(switch(GameCommand::Keep)),
-        "volume" => {
-            Some(sent.value.filter(|volume| (0.0..=1.0).contains(volume)).map(GameCommand::SetVolume).ok_or_else(not_understood))
-        }
-        "requests" => Some(Err(not_understood())),
-        _ => None,
-    };
-    let app = &door.songbook.app;
-    let done = match game {
-        Some(Ok(command)) => app.game_command(command).await,
-        Some(Err(refused)) => Err(refused),
-        None => match DjCommand::try_from(sent) {
-            Ok(command) => app.dj_command(command).await,
-            Err(refused) => Err(refused),
-        },
+async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<ControlAction>) -> Response {
+    let done = match GameCommand::try_from(sent) {
+        Ok(command) => door.songbook.app.game_command(command).await,
+        Err(refused) => Err(refused),
     };
     match done {
-        Ok(()) => Json(DjResult { ok: true, message: None }).into_response(),
-        Err(DjRefused { code, message }) => {
+        Ok(()) => Json(serde_json::json!({"ok": true, "message": null})).into_response(),
+        Err(PhoneRefused { code, message }) => {
             (StatusCode::CONFLICT, Json(serde_json::json!({ "ok": false, "code": code, "message": message }))).into_response()
         }
     }

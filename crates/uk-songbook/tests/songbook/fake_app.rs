@@ -11,10 +11,10 @@ use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::making::{Job, Made, Make, Refused, Step, Video};
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GameCommand, GameSwitches, GuestRating,
-    GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession,
-    PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, Preview, QueueAdd, QueueRefused, RatingCard,
-    RequestDesk, SingerChange, SingerRefused, SongbookBackend,
+    BackgroundAction, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand,
+    MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneLane, PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong,
+    PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueAdd, QueueRefused, QueueSong, RatingCard, RequestDesk,
+    SingerChange, SingerRefused, SongbookBackend,
 };
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
@@ -50,7 +50,7 @@ pub struct Party {
     pub job: Option<(Job, String, bool)>,
     pub desk: RequestDesk,
     pub loaded: Option<String>,
-    pub commands: Vec<DjCommand>,
+    pub commands: Vec<GameCommand>,
     pub background: Vec<BackgroundAction>,
     /// The answer to the next commands.
     pub refuses: Option<String>,
@@ -61,15 +61,13 @@ pub struct Party {
     pub mics: MicsNow,
     /// The clock of who put a microphone down when.
     pub clock: u64,
-    /// What the controls did that the DJ page could not.
-    pub games: Vec<GameCommand>,
     pub switches: GameSwitches,
     /// As the controls set them; `None`: 1× and every other word.
     pub speed: Option<f64>,
     pub hiding: Option<LyricsHiding>,
     /// Loaded from the queue; the duet has its music and its singer apart, the others one track.
     pub on_stage: Option<String>,
-    /// Tonight's session as a test sets it; `None`: the one of [`FakeApp::session_summary`].
+    /// Tonight's session as a test sets it; `None`: the sample session.
     pub tonight: Option<PhoneSessionSummary>,
 }
 
@@ -139,7 +137,7 @@ impl FakeApp {
         self.songs.iter().find(|s| s.id == id).cloned()
     }
 
-    pub fn commands(&self) -> Vec<DjCommand> {
+    pub fn commands(&self) -> Vec<GameCommand> {
         self.party.lock().unwrap().commands.clone()
     }
 }
@@ -214,26 +212,21 @@ impl SongbookBackend for FakeApp {
         (party.simulate_tv && !party.live_check).then_some(party.mics.singing.is_empty())
     }
 
-    async fn dj_state(&self, _client_id: Option<&str>) -> DjState {
+    async fn controls(&self) -> PhoneControls {
         let mut party = self.party.lock().unwrap();
         let counting = std::mem::take(&mut party.countdown);
-        let row = |id: &str, song: &Song| DjSong {
+        let row = |id: &str, song: &Song| QueueSong {
             id: id.to_owned(),
             title: song.title.clone(),
             artist: song.artist.clone(),
             available: true,
-            ..DjSong::default()
+            ..QueueSong::default()
         };
-        let requests = party.desk.waiting().into_iter().map(|r| DjSong {
-            guest: Some(r.guest),
-            song_id: Some(r.song_id.clone()),
-            ..row(&r.id, &self.find(&r.song_id).unwrap())
-        });
         let on_stage = party
             .on_stage
             .as_deref()
             .and_then(|id| party.queue.items().iter().find(|row| row.id == id).cloned().or_else(|| self.find(id)));
-        DjState {
+        PhoneControls {
             title: on_stage.as_ref().map(|song| song.title.clone()),
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
             can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
@@ -253,49 +246,36 @@ impl SongbookBackend for FakeApp {
                 PlaybackState::Idle
             },
             lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
-            time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
+            time: Some(PhoneTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
             speed: party.speed.unwrap_or(1.0),
-            game_gain: 0.8,
             queue: party
                 .queue
                 .items()
                 .iter()
-                .map(|s| DjSong { song_id: party.queued_ids.get(&s.id).cloned(), ..row(&s.id, s) })
+                .map(|s| QueueSong { song_id: party.queued_ids.get(&s.id).cloned(), ..row(&s.id, s) })
                 .collect(),
-            requests: requests.collect(),
-            players: vec![DjPlayer {
-                id: 1,
-                name: "Anna".to_owned(),
-                selected: true,
-                mix_gain: 0.5,
-                muted: false,
-                voice: Some(-2),
-                difficulty: Difficulty::Easy,
-                singer_name: Some("Anna".to_owned()),
-            }],
-            session: Some(session()),
-            rating: Some(card()),
-            ..DjState::default()
+            players: vec![PhoneLane { id: 1, name: "Anna".to_owned(), selected: true, mix_gain: 0.5, voice: Some(-2) }],
+            ..PhoneControls::default()
         }
     }
 
-    async fn dj_command(&self, command: DjCommand) -> Result<(), DjRefused> {
+    async fn game_command(&self, command: GameCommand) -> Result<(), PhoneRefused> {
         let mut party = self.party.lock().unwrap();
         if let Some(reason) = party.refuses.clone() {
-            return Err(DjRefused::said(reason));
+            return Err(PhoneRefused::said(reason));
         }
 
         match &command {
-            DjCommand::RemoveFromQueue { song_id } => _ = party.queue.remove(song_id),
-            DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
-            DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
-            DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
-            DjCommand::Load { song_id } if party.live_check => {
+            GameCommand::RemoveFromQueue { song_id } => _ = party.queue.remove(song_id),
+            GameCommand::MoveUp { song_id } => party.queue.move_up(song_id),
+            GameCommand::MoveDown { song_id } => party.queue.move_down(song_id),
+            GameCommand::SetSpeed(speed) => party.speed = Some(*speed),
+            GameCommand::Load { song_id } if party.live_check => {
                 party.on_stage = Some(song_id.clone());
                 let people = [NextSinger { who: uk_core::players::Who::Voice(1), voice: None }];
                 party.mics.next = Some(uk_core::players::MicCheck::new(uk_core::players::plan_mics(&people, &party.mics.now)));
             }
-            DjCommand::LoadQueued { song_id, .. } => {
+            GameCommand::LoadQueued { song_id, .. } => {
                 party.on_stage = Some(song_id.clone());
                 if party.live_check {
                     party.on_stage = party.queued_ids.get(song_id).cloned();
@@ -311,11 +291,21 @@ impl SongbookBackend for FakeApp {
                     }
                 }
             }
-            DjCommand::Play if party.simulate_tv => {
+            GameCommand::Play if party.simulate_tv => {
                 party.start_planned(false);
             }
 
-            DjCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
+            GameCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
+            GameCommand::SkipSong if party.simulate_tv => {
+                party.mics.singing.clear();
+                if let Some(id) = party.on_stage.take() {
+                    party.queue.remove(&id);
+                }
+            }
+            GameCommand::HideNotes(on) => party.switches.notes_hidden = *on,
+            GameCommand::HidePoints(on) => party.switches.points_hidden = *on,
+            GameCommand::Keep(on) => party.switches.keep = *on,
+            GameCommand::SetVolume(volume) => party.switches.volume = *volume,
             _ => {}
         }
         party.commands.push(command);
@@ -327,44 +317,17 @@ impl SongbookBackend for FakeApp {
         party.added.iter().map(|(id, singers, _)| (id.clone(), singers.clone())).collect()
     }
 
+    async fn game_switches(&self) -> GameSwitches {
+        self.party.lock().unwrap().switches
+    }
+
     async fn tonight(&self) -> Option<PhoneSessionSummary> {
         let set = self.party.lock().unwrap().tonight.clone();
         if set.is_some() {
             return set;
         }
-        self.session_summary(session().id).await
-    }
-
-    async fn game_switches(&self) -> GameSwitches {
-        self.party.lock().unwrap().switches
-    }
-
-    async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
-        let party = &mut *self.party.lock().unwrap();
-        match command {
-            GameCommand::SkipSong if party.simulate_tv => {
-                party.mics.singing.clear();
-                if let Some(id) = party.on_stage.take() {
-                    party.queue.remove(&id);
-                }
-            }
-            GameCommand::HideNotes(on) => party.switches.notes_hidden = on,
-            GameCommand::HidePoints(on) => party.switches.points_hidden = on,
-            GameCommand::Keep(on) => party.switches.keep = on,
-            GameCommand::SetVolume(volume) => party.switches.volume = volume,
-            _ => {}
-        }
-        party.games.push(command);
-        Ok(())
-    }
-
-    async fn sessions(&self) -> Vec<PhoneSession> {
-        vec![session()]
-    }
-
-    async fn session_summary(&self, id: i64) -> Option<PhoneSessionSummary> {
         let score = || PhoneSingerScore { player_id: 1, name: Some("Anna".to_owned()), share: Some(0.75), score: 7500 };
-        (id == session().id).then(|| PhoneSessionSummary {
+        Some(PhoneSessionSummary {
             session: session(),
             songs: vec![PhoneSessionSong {
                 title: "Waterloo".to_owned(),

@@ -13,8 +13,7 @@ use uk_core::songs::Song;
 use uk_core::players::{EveningSingers, NextSinger};
 
 use crate::{
-    DjCommand, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange,
-    SingerRefused,
+    GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused,
 };
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
@@ -57,17 +56,7 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// The room's background music, which guests may switch and skip too.
     fn change_background(&self, action: BackgroundAction) -> impl Future<Output = ()> + Send;
 
-    /// `client_id`: the DJ's phone rates songs too.
-    fn dj_state(&self, client_id: Option<&str>) -> impl Future<Output = DjState> + Send;
-
-    /// Runs what the DJ tapped on the phone. Values are in range; whether the moment allows it is for the app to say.
-    fn dj_command(&self, command: DjCommand) -> impl Future<Output = Result<(), DjRefused>> + Send;
-
-    /// Every singing session, the latest first.
-    fn sessions(&self) -> impl Future<Output = Vec<PhoneSession>> + Send;
-
-    /// `None`: there is no such session.
-    fn session_summary(&self, id: i64) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
+    fn controls(&self) -> impl Future<Output = PhoneControls> + Send;
 
     /// Start returns a job immediately. Resolve the client to a singer and queue on completion.
     fn make(
@@ -129,35 +118,21 @@ pub trait SongbookBackend: Send + Sync + 'static {
         }
     }
 
-    /// The singers of each queued song by its id in the queue ([`DjSong::id`]); a song nobody named is missing: whoever
+    /// The singers of each queued song by its id in the queue ([`QueueSong::id`]); a song nobody named is missing: whoever
     /// holds a microphone sings it.
     fn queue_singers(&self) -> impl Future<Output = HashMap<String, Vec<NextSinger>>> + Send {
         async { HashMap::new() }
     }
 
     /// The evening's session: the open one. `None` before its first song.
-    fn tonight(&self) -> impl Future<Output = Option<PhoneSessionSummary>> + Send {
-        async {
-            let open = self.sessions().await.into_iter().find(|session| session.ended_at.is_none())?;
-            self.session_summary(open.id).await
-        }
-    }
+    fn tonight(&self) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
 
     fn game_switches(&self) -> impl Future<Output = GameSwitches> + Send {
         async { GameSwitches::default() }
     }
 
-    /// Until the app has its own: seeking as [`DjCommand::SkipTo`], skipping a song as [`DjCommand::Stop`], the rest
-    /// refused with "later".
-    fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), DjRefused>> + Send {
-        async move {
-            match command {
-                GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
-                GameCommand::SkipSong => self.dj_command(DjCommand::Stop).await,
-                _ => Err(DjRefused::later()),
-            }
-        }
-    }
+    /// The phone supplied valid values. The app decides whether the command is allowed now.
+    fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), PhoneRefused>> + Send;
 }
 
 /// A song's clip for a phone.
@@ -240,7 +215,7 @@ pub struct MyRequest {
 }
 
 /// What guests' phones ask for every five seconds. The songbook adds what it knows itself: the library's version, whether
-/// requests are taken, the session, and whether the DJ page is open.
+/// requests are taken, and the session.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GuestState {
@@ -286,16 +261,13 @@ impl fmt::Display for GuestRefusal {
     }
 }
 
-/// A row of the DJ phone's queue or requests.
+/// A queued song, identified by its entry even if the song occurs twice.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DjSong {
-    /// The song's id in the queue, the request's id among the requests.
+pub struct QueueSong {
     pub id: String,
     pub title: String,
     pub artist: String,
-    /// Who asked for it.
-    pub guest: Option<String>,
     pub available: bool,
     pub blacklisted: bool,
     pub is_next: bool,
@@ -306,7 +278,7 @@ pub struct DjSong {
 /// A singer who could take part, and whether they do in the next song.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DjPlayer {
+pub struct PhoneLane {
     pub id: i32,
     pub name: String,
     pub selected: bool,
@@ -314,13 +286,8 @@ pub struct DjPlayer {
     /// ([`mix_scale`](uk_core::players::mix_scale)).
     #[serde(rename = "mixKnob", serialize_with = "as_knob")]
     pub mix_gain: f64,
-    pub muted: bool,
     /// In a duet: 0 (also for both voices) or 1. −2: none.
     pub voice: Option<i32>,
-    /// What counts for them: their own, or the app-wide one.
-    pub difficulty: Difficulty,
-    /// The name the DJ gave them. `None`: the phone says "Player 1" in its own language.
-    pub singer_name: Option<String>,
 }
 
 /// A singing session. Times in UTC, as RFC 3339.
@@ -385,11 +352,10 @@ pub struct PhoneSessionSummary {
     pub singers: Vec<PhoneSessionSinger>,
 }
 
-/// Where the running song is, for the DJ phone's elapsed and remaining and its forward-only slider (game time). The phone
-/// moves the time on between its polls.
+/// Playback position and seek range in game time.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DjTime {
+pub struct PhoneTime {
     pub position_sec: f64,
     pub start_sec: f64,
     pub end_sec: f64,
@@ -398,10 +364,10 @@ pub struct DjTime {
     pub can_skip_to_lyrics: bool,
 }
 
-/// What the DJ's phone asks for every two seconds. The songbook adds the library's version and whether requests are taken.
+/// Playback, lanes and queue shared by all phones.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DjState {
+pub struct PhoneControls {
     #[serde(serialize_with = "in_lower_case")]
     pub playback: PlaybackState,
     pub title: Option<String>,
@@ -413,7 +379,7 @@ pub struct DjState {
     /// Goes with any step of `lyrics_hiding`.
     pub is_speed_round: bool,
     /// `None` unless a song plays or is paused: then it can be skipped ahead.
-    pub time: Option<DjTime>,
+    pub time: Option<PhoneTime>,
     /// The song has vocals and instrumental apart.
     pub has_track_mix: bool,
     pub vocals_gain: f64,
@@ -422,22 +388,9 @@ pub struct DjState {
     pub can_play: bool,
     pub can_pause: bool,
     pub can_resume: bool,
-    pub can_stop: bool,
-    pub can_home: bool,
-    pub can_preview: bool,
-    pub can_cancel_load: bool,
-    /// Singers and their voices can be changed: nothing loads and nobody sings.
-    pub can_manage_song_setup: bool,
     pub speed: f64,
-    pub game_gain: f64,
-    pub queue: Vec<DjSong>,
-    pub requests: Vec<DjSong>,
-    pub players: Vec<DjPlayer>,
-    /// The one that is open.
-    pub session: Option<PhoneSession>,
-    pub rating: Option<RatingCard>,
-    pub background_track: Option<String>,
-    pub background_enabled: bool,
+    pub queue: Vec<QueueSong>,
+    pub players: Vec<PhoneLane>,
 }
 
 fn as_knob<S: serde::Serializer>(gain: &f64, serializer: S) -> Result<S::Ok, S::Error> {
@@ -454,15 +407,15 @@ fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> 
 
 /// Why a tap on a phone did nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DjRefused {
+pub struct PhoneRefused {
     /// What the sofa page words in the phone's language: a text key ("game_player.skip_not_now"), [`Self::LATER`], or
     /// free text that it shows as it is.
     pub code: String,
-    /// In the app's language, for the DJ page.
+    /// Fallback in the app's language.
     pub message: String,
 }
 
-impl DjRefused {
+impl PhoneRefused {
     /// The code for what the app does not do yet.
     pub const LATER: &str = "later";
 

@@ -9,7 +9,7 @@ mod sounds;
 mod addresses_tests;
 mod audio_endpoint_tests;
 mod controls_tests;
-mod dj_command_tests;
+mod game_command_tests;
 mod mics_tests;
 mod phone_texts_tests;
 mod phone_track_tests;

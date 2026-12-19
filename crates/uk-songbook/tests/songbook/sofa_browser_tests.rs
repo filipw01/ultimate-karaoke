@@ -106,9 +106,9 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     // English declines the swap and starts automatically on load. Polish confirms and
     // starts before the phone even opens Queue. Only the two duets need Start.
     assert_eq!(p.auto_started, 2);
-    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)).count(), 2);
-    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::LoadQueued { .. })).count(), 3);
-    assert_eq!(p.games.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::SkipSong)).count(), 4);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)).count(), 2);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::LoadQueued { .. })).count(), 3);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::SkipSong)).count(), 4);
 }
 
 #[tokio::test]
@@ -133,7 +133,7 @@ async fn evening_through_phones_only() {
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
     let p = party.app.party.lock().unwrap();
     assert_eq!(p.auto_started, 1);
-    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)).count(), 2);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)).count(), 2);
 }
 
 #[tokio::test]
@@ -184,7 +184,7 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
             assert!(party.folder.path().join("live/10-sound-two-tracks-pl.png").is_file());
             assert!(said.contains("Room: not built in the app yet") && said.contains("pl: phone checks completed"), "{said}");
         }
-        assert!(party.app.commands().iter().any(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)));
+        assert!(party.app.commands().iter().any(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)));
     }
 }
 

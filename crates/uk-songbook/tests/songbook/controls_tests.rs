@@ -1,10 +1,7 @@
-//! Not from C#: the queue and the controls for every phone (step S3, rule 9): what the DJ page could, the singers of each
-//! queued song, and restart, skip, seeking back, hiding the notes and the points, keeping.
-
 use serde_json::{Value, json};
 use uk_core::players::{NextSinger, Who};
 use uk_http::reqwest::StatusCode;
-use uk_songbook::{DjCommand, GameCommand, GameSwitches};
+use uk_songbook::{GameCommand, GameSwitches};
 
 use crate::party::{CLIENT, Party};
 
@@ -62,7 +59,7 @@ async fn anybody_moves_and_removes_queued_songs() {
 }
 
 #[tokio::test]
-async fn the_commands_of_the_dj_page_run_for_every_phone() {
+async fn playback_controls_run_for_every_phone() {
     let party = evening().await;
 
     for body in [
@@ -77,13 +74,13 @@ async fn the_commands_of_the_dj_page_run_for_every_phone() {
     }
 
     let commands = party.app.party.lock().unwrap().commands.clone();
-    assert_eq!(DjCommand::Pause, commands[0]);
-    assert_eq!(DjCommand::SetSpeed(1.25), commands[1]);
+    assert_eq!(GameCommand::Pause, commands[0]);
+    assert_eq!(GameCommand::SetSpeed(1.25), commands[1]);
     assert_eq!(6, commands.len());
 }
 
 #[tokio::test]
-async fn what_the_dj_page_could_not_do_goes_to_the_game() {
+async fn switches_volume_and_navigation_go_to_the_game() {
     let party = evening().await;
 
     for body in [
@@ -98,7 +95,7 @@ async fn what_the_dj_page_could_not_do_goes_to_the_game() {
         assert_eq!(StatusCode::OK, control(&party, body.clone()).await.0, "{body}");
     }
 
-    let games = party.app.party.lock().unwrap().games.clone();
+    let games = party.app.party.lock().unwrap().commands.clone();
     assert_eq!(GameCommand::SeekTo(3.5), games[2]);
     assert_eq!(GameCommand::Restart, games[0]);
     let switches = party.json("/api/controls").await["switches"].clone();
@@ -117,7 +114,7 @@ async fn a_refusal_comes_back_with_its_message() {
 }
 
 #[tokio::test]
-async fn what_is_not_a_control_is_refused_and_the_dj_switch_for_requests_is_not_one() {
+async fn invalid_controls_and_the_old_request_switch_are_refused() {
     let party = evening().await;
 
     for body in [

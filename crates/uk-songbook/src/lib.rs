@@ -7,8 +7,8 @@ mod addresses;
 mod backend;
 mod catalog;
 mod controls;
-mod dj_command;
 mod evening;
+mod game_command;
 pub mod making;
 mod mics;
 mod phone_texts;
@@ -27,14 +27,14 @@ mod wrong_pins;
 
 pub use addresses::local_addresses;
 pub use backend::{
-    BackgroundAction, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest,
-    PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, Preview, RatingCard,
-    SongbookBackend,
+    BackgroundAction, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest, PhoneControls, PhoneLane, PhoneRefused,
+    PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueSong,
+    RatingCard, SongbookBackend,
 };
 pub use catalog::LibraryVersion;
-pub use controls::{GameCommand, GameSwitches, PhoneNamed};
-pub use dj_command::{DjAction, DjCommand};
+pub use controls::{GameSwitches, PhoneNamed};
 pub use evening::{PhoneSinger, SingerChange, SingerRefused};
+pub use game_command::{ControlAction, GameCommand};
 pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, PhoneMic, PhonePlan, PhoneTake};
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};

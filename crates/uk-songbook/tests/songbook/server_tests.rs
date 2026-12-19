@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 
 use serde_json::{Value, json};
 use uk_http::reqwest::{StatusCode, header};
-use uk_songbook::{BackgroundAction, DjCommand};
+use uk_songbook::{BackgroundAction, GameCommand};
 
 use crate::fake_app::song;
 use crate::party::{CLIENT, Party, http_client};
@@ -16,16 +16,7 @@ fn asking(song_id: &str, guest: &str) -> Value {
 #[tokio::test]
 async fn an_open_party_needs_no_pin() {
     let party = Party::started().await;
-    for path in [
-        "/",
-        "/sofa",
-        "/songbook-search.js",
-        "/api/texts",
-        "/api/verify-pin",
-        "/api/dj/verify-pin",
-        "/api/state",
-        "/api/library",
-    ] {
+    for path in ["/", "/sofa", "/songbook-search.js", "/api/texts", "/api/verify-pin", "/api/state", "/api/library"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
     assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/songs").await);
@@ -33,7 +24,7 @@ async fn an_open_party_needs_no_pin() {
 
 /// The owner's choice (D19), as in Ultrastar DJ: anybody on the network may be the DJ.
 #[tokio::test]
-async fn without_a_pin_anybody_is_the_dj() {
+async fn without_a_pin_anybody_can_control_playback() {
     for blank in [false, true] {
         let party = Party::with(|document| {
             if blank {
@@ -41,23 +32,23 @@ async fn without_a_pin_anybody_is_the_dj() {
             }
         });
         let party = party.start().await;
-        for path in ["/sofa", "/api/dj/verify-pin", "/api/dj/state", "/api/dj/sessions", "/api/dj/sessions/3"] {
+        for path in ["/", "/sofa", "/api/verify-pin", "/api/controls", "/api/tonight"] {
             for query in ["", "?pin=", "?pin=9999"] {
                 assert_eq!(StatusCode::OK, party.status_of(&format!("{path}{query}")).await, "{path}{query}");
             }
         }
-        assert_eq!(StatusCode::OK, party.sent("/api/dj/action", json!({ "action": "skip-forward" })).await);
+        assert_eq!(StatusCode::OK, party.sent("/api/control", json!({ "action": "pause" })).await);
         assert_eq!(1, party.app.commands().len());
     }
 }
 
 #[tokio::test]
-async fn a_pin_that_is_switched_counts_at_once_on_the_djs_phone() {
+async fn a_pin_that_is_switched_counts_at_once_on_the_phone() {
     let party = Party::started().await;
     for (enabled, without) in [(true, StatusCode::UNAUTHORIZED), (false, StatusCode::OK)] {
         party.songbook.set_pin_enabled(enabled);
-        assert_eq!(without, party.status_of("/api/dj/state").await);
-        assert_eq!(StatusCode::OK, party.status_of("/api/dj/state?pin=1234").await);
+        assert_eq!(without, party.status_of("/api/controls").await);
+        assert_eq!(StatusCode::OK, party.status_of("/api/controls?pin=1234").await);
     }
 }
 
@@ -82,15 +73,7 @@ async fn the_pin_guards_everything_but_the_pages_and_their_words() {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
 
-    let guarded = [
-        "/api/verify-pin",
-        "/api/library",
-        "/api/state",
-        "/api/dj/verify-pin",
-        "/api/dj/state",
-        "/api/dj/sessions",
-        "/api/dj/sessions/3",
-    ];
+    let guarded = ["/api/verify-pin", "/api/library", "/api/state", "/api/controls", "/api/tonight"];
     for path in guarded {
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(&format!("{path}?pin=9999")).await, "{path}");
@@ -100,7 +83,7 @@ async fn the_pin_guards_everything_but_the_pages_and_their_words() {
     for path in ["/api/audio?id=abba", "/api/preview?id=abba", "/api/rating?id=abba"] {
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
     }
-    for path in ["/api/rate", "/api/request", "/api/cancel", "/api/background", "/api/dj/action"] {
+    for path in ["/api/rate", "/api/request", "/api/cancel", "/api/background", "/api/control"] {
         assert_eq!(StatusCode::UNAUTHORIZED, party.sent(path, json!({ "action": "skip" })).await, "{path}");
     }
     assert!(party.app.party.lock().unwrap().background.is_empty());
@@ -113,11 +96,11 @@ async fn the_pin_guards_everything_but_the_pages_and_their_words() {
 async fn after_five_wrong_pins_a_phone_waits_whatever_it_asks_for() {
     let party = Party::with(|document| document.pin_enabled = true).start().await;
     let state = "/api/state?pin=";
-    // One count for the guests' routes and the DJ's, by `?pin=` and by header.
-    for path in ["/api/verify-pin?pin=1", "/api/dj/state?pin=2", "/api/audio?id=abba&pin=3", "/api/verify-pin?pin=1"] {
+    // One count for the guests' routes and the controls, by `?pin=` and by header.
+    for path in ["/api/verify-pin?pin=1", "/api/controls?pin=2", "/api/audio?id=abba&pin=3", "/api/verify-pin?pin=1"] {
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
     }
-    let action = || party.post("/api/dj/action", &json!({ "action": "skip-forward" }));
+    let action = || party.post("/api/control", &json!({ "action": "pause" }));
     assert_eq!(StatusCode::UNAUTHORIZED, action().header("X-Pin", "4").send().await.unwrap().status());
 
     let fifth = party.get(&format!("{state}5")).await;
@@ -217,7 +200,7 @@ async fn the_catalog_is_built_once_per_version() {
 }
 
 #[tokio::test]
-async fn a_request_reaches_the_dj_and_comes_back_as_mine() {
+async fn a_request_reaches_the_desk_and_comes_back_as_mine() {
     let party = Party::started().await;
 
     assert_eq!(StatusCode::OK, party.sent("/api/request", asking("abba", "  Anna ")).await);
@@ -227,7 +210,7 @@ async fn a_request_reaches_the_dj_and_comes_back_as_mine() {
         json!([{ "id": "1", "songId": "abba", "title": "Waterloo", "artist": "ABBA", "status": "waiting", "canCancel": true }]);
     assert_eq!(mine, state["mine"]);
     assert_eq!(json!([]), party.json("/api/state?client=somebodyelse").await["mine"]);
-    assert_eq!("Anna", party.json("/api/dj/state").await["requests"][0]["guest"]);
+    assert_eq!("Anna", party.app.party.lock().unwrap().desk.waiting()[0].guest);
 
     let cancel = |client: &str| party.sent("/api/cancel", json!({ "id": "1", "client": client }));
     assert_eq!(StatusCode::CONFLICT, cancel("somebodyelse").await);
@@ -302,58 +285,38 @@ async fn guests_switch_the_background_music() {
 }
 
 #[tokio::test]
-async fn the_dj_page_runs_commands_and_hears_why_not() {
+async fn the_phone_runs_commands_and_hears_why_not() {
     let party = Party::started().await;
     let load = json!({ "action": "load", "songId": "abba" });
     let answer = async |body: &Value| {
-        let response = party.post("/api/dj/action", body).send().await.unwrap();
+        let response = party.post("/api/control", body).send().await.unwrap();
         (response.status(), response.json::<Value>().await.unwrap())
     };
 
     assert_eq!((StatusCode::OK, json!({ "ok": true, "message": null })), answer(&load).await);
-    assert_eq!([DjCommand::Load { song_id: "abba".to_owned() }], party.app.commands()[..]);
+    assert_eq!([GameCommand::Load { song_id: "abba".to_owned() }], party.app.commands()[..]);
 
     party.app.party.lock().unwrap().refuses = Some("A song is playing".to_owned());
-    let refused = json!({ "ok": false, "message": "A song is playing" });
+    let refused = json!({ "ok": false, "code": "A song is playing", "message": "A song is playing" });
     assert_eq!((StatusCode::CONFLICT, refused), answer(&load).await);
-    assert_eq!(StatusCode::CONFLICT, answer(&json!({ "action": "gain", "value": 3 })).await.0);
+    assert_eq!(StatusCode::CONFLICT, answer(&json!({ "action": "volume", "value": 3 })).await.0);
     assert_eq!(StatusCode::CONFLICT, answer(&json!({ "action": "requests" })).await.0);
 }
 
 #[tokio::test]
-async fn the_dj_page_switches_requests_for_good() {
+async fn the_phone_state_is_never_kept() {
     let party = Party::started().await;
-    assert_eq!(StatusCode::OK, party.sent("/api/dj/action", json!({ "action": "requests", "open": false })).await);
-
-    assert_eq!(false, party.json("/api/dj/state").await["requestsOpen"]);
-    assert!(party.saved().requests_closed);
-    assert!(party.app.commands().is_empty());
-}
-
-#[tokio::test]
-async fn the_djs_state_is_never_kept() {
-    let party = Party::started().await;
-    for path in ["/api/dj/state", "/api/dj/sessions", "/api/dj/sessions/3"] {
+    for path in ["/api/controls", "/api/tonight"] {
         assert_eq!("no-store", party.get(path).await.headers()[header::CACHE_CONTROL], "{path}");
     }
 }
 
 #[tokio::test]
-async fn the_dj_looks_at_the_sessions() {
-    let party = Party::started().await;
-    let session = json!({ "id": 3, "name": "Birthday", "startedAt": "2026-12-17T20:00:00Z", "endedAt": null, "songs": 1 });
-    assert_eq!(json!({ "sessions": [session] }), party.json("/api/dj/sessions").await);
-    assert_eq!(session, party.json("/api/dj/sessions/3").await["session"]);
-    assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/dj/sessions/4").await);
-    assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/dj/sessions/last").await);
-}
-
-#[tokio::test]
 async fn the_mix_knob_stands_where_its_gain_is() {
     let party = Party::started().await;
-    let player = &party.json("/api/dj/state").await["players"][0];
+    let player = &party.json("/api/controls").await["players"][0];
     assert_eq!(uk_core::players::mix_scale::to_knob(0.5), player["mixKnob"].as_f64().unwrap());
-    assert_eq!("Anna", player["singerName"]);
+    assert_eq!("Anna", player["name"]);
 }
 
 #[tokio::test]

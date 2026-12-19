@@ -1,30 +1,7 @@
-//! The controls every phone has (rule 9 of `docs/ui`, step S3): today's DJ commands, and what the DJ page did not have:
-//! starting a song again, skipping it, seeking back, hiding the notes and the points, and keeping the switches for the
-//! next songs.
-
 use serde::Serialize;
 use uk_core::players::{NextSinger, Who};
 
-/// What the DJ commands do not cover.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum GameCommand {
-    /// The song that runs, from its start.
-    Restart,
-    /// The song that runs ends; the next one comes.
-    SkipSong,
-    /// To this game time, back as well as forward.
-    SeekTo(f64),
-    /// Only the words, still scored.
-    HideNotes(bool),
-    /// Shown at the end only.
-    HidePoints(bool),
-    /// Speed, speed round and hiding stay for the next songs instead of going back with each.
-    Keep(bool),
-    /// "Everything": the app's output volume, songs, the music between them and the voices, 0–1.
-    SetVolume(f64),
-}
-
-/// The switches of [`GameCommand`] as they are.
+/// The switches of [`crate::GameCommand`] as they are.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSwitches {
