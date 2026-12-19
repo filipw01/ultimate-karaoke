@@ -67,6 +67,9 @@ fn main() {
             Ok((state, at)) => (state, Some(at.duration_since(began).as_secs_f64() * 1000.0)),
             Err(_) => (PictureState::Waiting, None),
         };
+        if let Err(error) = &loaded {
+            eprintln!("song failed ({error}): {}", chart.display());
+        }
         let picture = if loaded.is_err() { "song failed".to_owned() } else { format!("{picture:?}") };
         let first_ms = at.filter(|_| picture == "Shown");
         let before = first_ms.is_some_and(|ms| ms <= load_ms);
