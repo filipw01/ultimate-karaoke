@@ -38,9 +38,10 @@ pub fn request(app: &AppHandle, desktop: &Desktop, request: Request) -> Result<V
                 return self::request(app, desktop, Request::OpenTv);
             }
             let next = room(&defaults).change(page, &id, value)?;
-            if matches!(id.as_str(), "room_default" | "vol_music" | "vol_original" | "vol_voices" | "room_between") {
+            if matches!(id.as_str(), "room_hold" | "room_default" | "vol_music" | "vol_original" | "vol_voices" | "room_between") {
                 save(app, desktop, next.clone()).map_err(|_| Refused::Failed)?;
                 match id.as_str() {
+                    "room_hold" => s.show.stage.hold_picture(next.hold_picture),
                     "vol_music" | "vol_original" => s.playback.starting_gains(next.vocals, next.music),
                     "vol_voices" => s.show.desk.voices_gain(next.voices),
                     "room_between" => {
@@ -78,19 +79,14 @@ pub async fn room_settings(app: AppHandle, request_json: String) -> Answer<Strin
         };
         let desk = &s.show.desk;
         match request {
-            Request::Change { page, id, value: Value::On(on) }
-                if matches!((page, id.as_str()), (Page::Microphones, "manual" | "ask") | (Page::Sound, "hold")) =>
-            {
+            Request::Change { page: Page::Microphones, id, value: Value::On(on) } if id == "manual" || id == "ask" => {
                 let mut defaults = lock(&desktop.party).defaults.clone();
-                match id.as_str() {
-                    "manual" => defaults.manual_start = on,
-                    "ask" => defaults.ask_new_mic = on,
-                    _ => defaults.hold_picture = on,
+                if id == "manual" {
+                    defaults.manual_start = on;
+                } else {
+                    defaults.ask_new_mic = on;
                 }
                 save(app, desktop, defaults)?;
-                if id == "hold" {
-                    s.show.stage.hold_picture(on);
-                }
             }
             Request::Change { page: Page::Microphones, id, value: Value::Step(v) } if id == "heard" || id == "copy" => {
                 let slot = i32::try_from(v).map_err(|e| e.to_string())?;

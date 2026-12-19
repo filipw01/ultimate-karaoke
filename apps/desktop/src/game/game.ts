@@ -2,8 +2,19 @@
 import { Channel } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import {
-  type FrameCounts, type GameMessage, type Picture, type Surroundings, FrameMonitor, blurPicture, createPainter,
-  createScreen, drawScreen, isCodeAt, isMoving, receive, warmUp,
+  type FrameCounts,
+  type GameMessage,
+  type Picture,
+  type Surroundings,
+  FrameMonitor,
+  blurPicture,
+  createPainter,
+  createScreen,
+  drawScreen,
+  isCodeAt,
+  isMoving,
+  receive,
+  warmUp,
 } from "@uk/game-view";
 import { commands } from "../bindings";
 import { pictureOf } from "../library/picture";
@@ -47,8 +58,14 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
   let isStopped = false;
 
   const around = (): Surroundings => ({
-    width: canvas.clientWidth, height: canvas.clientHeight, scale: devicePixelRatio,
-    t, appName: "Ultimate Karaoke", pictures, showPlayhead: false, showPaused: false,
+    width: canvas.clientWidth,
+    height: canvas.clientHeight,
+    scale: devicePixelRatio,
+    t,
+    appName: "Ultimate Karaoke",
+    pictures,
+    showPlayhead: false,
+    showPaused: false,
   });
 
   function draw(frameMs: number) {
@@ -75,7 +92,12 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     const background = message.hasBackground ? `${pictureOf("stage/background")}?${encodeURIComponent(songId ?? "")}` : null;
     const [first, second] = await Promise.all([songId && pictureOf(songId), background].map(loaded));
     if (newest !== message) return;
-    pictures = { logo: null, cover: first ?? null, blurred: first ? blurPicture(painter, first) : null, background: second ?? null };
+    pictures = {
+      logo: null,
+      cover: first ?? null,
+      blurred: first ? blurPicture(painter, first) : null,
+      background: second ?? null,
+    };
     changed();
   }
 
@@ -83,7 +105,16 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
   channel.onmessage = (message) => {
     const told = message as GameMessage | PicturesMessage;
     if (told.type === "pictures") return void load(told);
-    receive(screen, told);
+    // Only the TV label includes the part. History and the next lineup keep the singer's actual name.
+    if (told.type === "score") {
+      const rows = told.rows.map((row) => {
+        const part = screen.song?.lanes.find((lane) => lane.info.playerId === row.playerId)?.info.voiceName;
+        return part ? { ...row, name: [row.name || row.micName, part].join(" · ") } : row;
+      });
+      receive(screen, { ...told, rows });
+    } else {
+      receive(screen, told);
+    }
     monitor.receive(told);
     // Everything the first second of singing needs, while there is time
     if (told.type === "stage" && told.state === "Preview") warmUp(painter, screen, around());
@@ -97,10 +128,12 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
   });
   resized.observe(canvas);
   // Nothing may be measured with another font
-  void Promise.all([compareClocks(), ...[400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`))])
-    .then(() => {
-      if (!isStopped) void commands.watchGame(channel);
-    });
+  void Promise.all([
+    compareClocks(),
+    ...[400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)),
+  ]).then(() => {
+    if (!isStopped) void commands.watchGame(channel);
+  });
 
   return (shownGame = {
     frames,

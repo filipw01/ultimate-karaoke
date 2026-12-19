@@ -33,18 +33,7 @@ export function openSettings(start: SettingsPage) {
   setView("settings", start);
 }
 const [aboutOpen, setAboutOpen] = createSignal(false);
-export {
-  aboutOpen,
-  info,
-  workshop,
-  panel,
-  rowOpen,
-  setAboutOpen,
-  setPanel,
-  setRowOpen,
-  settings,
-  view,
-};
+export { aboutOpen, info, workshop, panel, rowOpen, setAboutOpen, setPanel, setRowOpen, settings, view };
 
 export function setView(next: View, start: SettingsPage = "microphones") {
   firstPage = start;

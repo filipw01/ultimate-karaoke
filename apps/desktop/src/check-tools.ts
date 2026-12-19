@@ -27,9 +27,13 @@ export function summary(values: number[]) {
 }
 
 export const press = (key: string, code = "", ctrlKey = false) =>
-  (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey, bubbles: true, cancelable: true }));
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent("keydown", { key, code, ctrlKey, bubbles: true, cancelable: true }),
+  );
 export const button = (text: string, where = "button") =>
-  [...document.querySelectorAll<HTMLElement>(where)].find((b) => b.textContent.includes(text) || b.title.includes(text) || b.ariaLabel === text);
+  [...document.querySelectorAll<HTMLElement>(where)].find(
+    (b) => b.textContent.includes(text) || b.title.includes(text) || b.ariaLabel === text,
+  );
 
 export const all = <E extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<E>(selector)];
 export const one = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector);
@@ -89,12 +93,20 @@ export async function scroll(scroller: HTMLElement, step: number, seconds: numbe
       if (!document.elementFromPoint(box.left + 200, y)?.closest(".song-row")) blank++;
     }
   }
-  return { fps: round((gaps.length * 1000) / (last - start)), frameMs: summary(gaps), over25ms: gaps.filter((g) => g > 25).length, scriptMs: summary(costs), blank };
+  return {
+    fps: round((gaps.length * 1000) / (last - start)),
+    frameMs: summary(gaps),
+    over25ms: gaps.filter((g) => g > 25).length,
+    scriptMs: summary(costs),
+    blank,
+  };
 }
 
 /** From the key press to the next frame that shows the answer. */
 export async function type(text: string) {
-  const field = document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]') ?? document.getElementById(SEARCH_ID) as HTMLInputElement;
+  const field =
+    document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]') ??
+    (document.getElementById(SEARCH_ID) as HTMLInputElement);
   const start = performance.now();
   field.value = text;
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));
@@ -105,17 +117,17 @@ export async function type(text: string) {
 }
 
 /** The row has its own strip beside work areas, including the editor where Tab moves among notes. */
-export async function checkThemes(page:string, selector:string) {
-  const previous=settings().lightTheme;
-  for (const lightTheme of [false,true]) {
-    await changeSettings({lightTheme});
+export async function checkThemes(page: string, selector: string) {
+  const previous = settings().lightTheme;
+  for (const lightTheme of [false, true]) {
+    await changeSettings({ lightTheme });
     await painted();
-    const menu=one(".row-button")!;
-    const content=one(selector)!;
-    expect(page+" has its own menu space",menu.getBoundingClientRect().left>=content.getBoundingClientRect().right);
-    expect(page+" menu is visible",menu.offsetWidth>0&&getComputedStyle(menu).opacity==="1");
-    expect(page+" has the chosen theme",document.documentElement.dataset.theme===(lightTheme?"light":"dark"));
-    await picture(page+(lightTheme?"-light":"-dark"));
+    const menu = one(".row-button")!;
+    const content = one(selector)!;
+    expect(page + " has its own menu space", menu.getBoundingClientRect().left >= content.getBoundingClientRect().right);
+    expect(page + " menu is visible", menu.offsetWidth > 0 && getComputedStyle(menu).opacity === "1");
+    expect(page + " has the chosen theme", document.documentElement.dataset.theme === (lightTheme ? "light" : "dark"));
+    await picture(page + (lightTheme ? "-light" : "-dark"));
   }
-  await changeSettings({lightTheme:previous});
+  await changeSettings({ lightTheme: previous });
 }

@@ -1,11 +1,13 @@
 import { For, Show, createEffect, createMemo } from "solid-js";
 import { type Toast, dismiss, toasts } from "../app-state";
+import { gameLayer } from "../game/state";
 import { card } from "../sound/player";
 import { t } from "../texts";
 import { Icon } from "./icon";
 
 /** While a song runs only what changes the singing now is told, small and in a corner (docs/ui, rule 2). */
-const songRuns = () => card()?.state === "Countdown" || card()?.state === "Playing";
+const songRuns = () =>
+  card()?.state === "Countdown" || card()?.state === "Playing" || (card()?.state === "Score" && gameLayer()?.isUp);
 
 /** The ones whose time runs: it begins when one is seen. */
 const timed = new Set<number>();

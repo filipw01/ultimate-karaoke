@@ -251,7 +251,9 @@ function run(action: Action) {
     case "panel": {
       const item = PANELS.find(({ key }) => key === action.number);
       if (!item || isLocked(item.panel)) return;
-      return openSettings(action.number === 2 ? "songs" : action.number === 3 ? "sound" : action.number === 6 ? "phones" : "microphones");
+      return openSettings(
+        action.number === 2 ? "songs" : action.number === 3 ? "sound" : action.number === 6 ? "phones" : "microphones",
+      );
     }
     case "edit":
       return void edit(songAt(selectedRow()));

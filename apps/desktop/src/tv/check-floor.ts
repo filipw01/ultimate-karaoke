@@ -77,6 +77,10 @@ export async function floorSteps(report: Record<string, unknown>) {
   await picture("lanes");
   await commands.checkReport("step-lanes", "{}");
   await until("duet scores", () => party().stage.state === "Score", 35000);
+  await until("named parts in scores", () =>
+    ["Freddie Mercury", "David Bowie"].every((part) => shownGame?.screen.score?.rows.some((row) => row.name.includes(part))),
+  );
+  await sleep(1800);
   await picture("scores");
 }
 

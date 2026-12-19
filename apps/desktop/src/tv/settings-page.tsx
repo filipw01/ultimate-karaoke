@@ -15,6 +15,7 @@ import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, se
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party, isSinging } from "../party/state";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
+import { Dialog } from "../ui/dialog";
 import { otherSettings } from "./other-settings";
 
 export const PANELS: { panel: PanelName; key: number }[] = [
@@ -129,14 +130,47 @@ export function RoomWindow() {
       askNewMic: defaults.askNewMic,
     };
   };
+  const [naming, askName] = createSignal<number>();
   async function assignMicrophone(id: number, binding: Parameters<MicrophonesHost["setMic"]>[1]) {
     const previous = microphones().mics.find((m) => m.id === id)?.mic;
     await inputHost.setMic(id, binding);
     if (!binding || previous?.deviceId === binding.deviceId || !get().defaults.askNewMic) return;
-    const field = document.querySelector<HTMLInputElement>(".uks-fields input.uks-input");
-    field?.focus();
-    field?.select();
+    askName(id);
   }
+
+  function nameField(id: number) {
+    let field!: HTMLInputElement;
+    const close = () => askName(undefined);
+    async function submit(event: SubmitEvent) {
+      event.preventDefault();
+      if (!field.value.trim()) return;
+      await mic(id, "room_mic_name", field.value.trim());
+      close();
+    }
+    return (
+      <Dialog class="name-mic" title={page.t("sofa.room_mic_name")} close={close}>
+        <form class="body" onSubmit={(event) => void attempt(submit(event))}>
+          <input
+            ref={(el) => {
+              field = el;
+              queueMicrotask(() => {
+                el.focus();
+                el.select();
+              });
+            }}
+            class="uks-input"
+            maxlength="24"
+            aria-label={page.t("mics.name")}
+            value={get().players.find((p) => p.id === id)?.name ?? ""}
+          />
+          <button type="submit" class="button go">
+            {page.t("sofa.save")}
+          </button>
+        </form>
+      </Dialog>
+    );
+  }
+
   const micHost: MicrophonesHost = {
     ...inputHost,
     setMic: assignMicrophone,
@@ -196,7 +230,7 @@ export function RoomWindow() {
     chooseOutput: choose,
     chooseChannels: choose,
     setVolume,
-    setHoldPicture: (on) => edit("sound", "hold", on),
+    setHoldPicture: (on) => edit("sound", "room_hold", on),
   };
   const game = hostOf<GameHost>({
     setHideNotes: (v) => edit("game", "hide_notes", v),
@@ -208,6 +242,9 @@ export function RoomWindow() {
   });
   return (
     <Show when={!!state()} fallback={<button onClick={leaveSettings}>{noSound() || page.t("tv.back")}</button>}>
+      <Show when={naming()} keyed>
+        {nameField}
+      </Show>
       <SettingsWindow
         start={settingsStart()}
         page={page}

@@ -22,9 +22,7 @@ impl Room<'_> {
         let out = self.desk.view().output;
         let d = self.defaults;
         let volumes = [out.game.gain, d.music, d.vocals, d.voices, if self.between_enabled { d.between } else { 0. }];
-        let mut sound = room::sound(out.latency_ms as usize, false, volumes.map(|v| (100. * v).round() as usize));
-        // mpv's video delay is not exposed yet.
-        sound.rows.retain(|row| row.id != "room_hold");
+        let mut sound = room::sound(out.latency_ms as usize, d.hold_picture, volumes.map(|v| (100. * v).round() as usize));
         let outputs: Vec<_> = out.options.iter().map(|o| o.key.clone()).collect();
         sound.rows.extend(room::output(&out.game.key, &outputs, None));
         let hidden = self.stage.hidden();
@@ -73,6 +71,7 @@ impl Room<'_> {
                     _ => return Err(Refused::Changed),
                 }
             }
+            ("room_hold", Value::On(on)) => next.hold_picture = on,
             ("room_latency", Value::Step(v)) => self.desk.set_latency_ms((v * 5) as f64).map_err(|_| Refused::Failed)?,
             ("vol_all", Value::Step(v)) => self.desk.set_volume(Channel::Game, percent(v)).map_err(|_| Refused::Failed)?,
             ("vol_music", Value::Step(v)) => next.music = percent(v),
