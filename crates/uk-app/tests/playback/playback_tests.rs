@@ -315,7 +315,7 @@ fn closing_leaves_no_player_in_any_state() {
             }
         }
         let factory = party.factory.clone();
-        assert_eq!(factory.players().len(), 2);
+        assert_eq!(factory.players().len(), 1, "loading a song closes the editor stream");
 
         drop(party.playback);
 

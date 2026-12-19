@@ -38,6 +38,8 @@ pub struct PartyDocument {
     queue: Vec<SavedEntry>,
     requests: Vec<SavedRequest>,
     new_songs_for: Vec<i32>,
+    evening: EveningSingers,
+    holders: Vec<(i32, Holder)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,6 +103,7 @@ pub struct Player {
     pub difficulty: mirrors::Difficulty,
     pub id: i32,
     pub color: String,
+    pub mark: String,
     pub active: bool,
 }
 
@@ -276,7 +279,11 @@ impl Party {
     pub fn restore(document: PartyDocument, players: Vec<PlayerConfig>, find: impl Fn(&str) -> Option<Song>) -> Self {
         let queue = document.queue.iter().map(|saved| saved.entry.clone()).collect();
         let (desk, songs) = RequestDesk::restore(&SavedParty { queue, requests: document.requests }, &find);
-        let mut party = Self { players, new_songs_for: document.new_songs_for, desk, ..Self::default() };
+        let mut party =
+            Self { players, evening: document.evening, new_songs_for: document.new_songs_for, desk, ..Self::default() };
+        for (mic, holder) in document.holders {
+            party.floor.take(mic, holder);
+        }
         // What was left out there is missing in the same places here
         let who = document.queue.into_iter().filter(|saved| find(&saved.entry.song_id).is_some()).map(|s| (s.who, s.named));
         for (song, (who, named)) in songs.into_iter().zip(who) {
@@ -296,6 +303,8 @@ impl Party {
             queue: queue.collect(),
             requests: self.view(|view| view.desk.to_save(QueueView::default())).requests,
             new_songs_for: self.new_songs_for.clone(),
+            evening: self.evening.clone(),
+            holders: self.floor.mics().iter().filter_map(|m| Some((m.mic, m.holder.clone()?))).collect(),
         }
     }
 
@@ -352,7 +361,8 @@ impl Party {
     /// At the end. `players`: None: whoever new songs are for.
     pub fn enqueue(&mut self, song: Song, players: Option<Vec<i32>>) {
         let who = players.map_or_else(|| Who::just(&self.new_songs_for), |players| Who::just(&players));
-        self.add(song, who, Vec::new());
+        let named = self.named_defaults(&who, if song.is_duet { 2 } else { 1 });
+        self.add(song, who, named);
     }
 
     /// From a phone, with its singers checked against tonight's and the microphones; next or at the end.
@@ -456,10 +466,20 @@ impl Party {
         self.floor.view() != before
     }
 
-    /// The next song's singers as chosen: by a phone, else by the DJ, else nobody (whoever holds a microphone).
+    fn named_defaults(&self, who: &Who, parts: usize) -> Vec<NextSinger> {
+        if who.players.is_empty() && who.voices.is_none() {
+            return self.evening.default_singers(parts);
+        }
+        Vec::new()
+    }
+
+    /// The song's own selection takes precedence over tonight's defaults.
     fn named_of(&self, named: &[NextSinger], who: &Who, voices: usize) -> Vec<NextSinger> {
-        if !named.is_empty() || (who.players.is_empty() && who.voices.is_none()) {
+        if !named.is_empty() {
             return named.to_vec();
+        }
+        if who.players.is_empty() && who.voices.is_none() {
+            return self.named_defaults(who, voices);
         }
         let voice = |voice: i32| (voices > 1 && voice >= 0).then_some(voice as usize);
         let chosen = self.singers_of(who, voices).into_iter();
@@ -603,6 +623,8 @@ impl Party {
     /// The stage told its state.
     pub fn stage_is(&mut self, state: PlaybackState) {
         let (was, is) = (self.stage.state.can_stop(), state.can_stop());
+        let started =
+            state == PlaybackState::Playing && !matches!(self.stage.state, PlaybackState::Playing | PlaybackState::Paused);
         self.stage.state = state;
         if !was && is {
             if let Some(on) = &mut self.stage.on {
@@ -612,6 +634,18 @@ impl Party {
             self.floor.start();
         } else if was && !is {
             self.floor.ended();
+        }
+        if started && let Some(plan) = self.floor.plan() {
+            let sung: Vec<_> = plan.takes.iter().filter(|t| t.mic.is_some()).map(|t| t.singer.clone()).collect();
+            if !sung.is_empty() {
+                self.evening.remember_sung(&sung);
+                self.new_songs_for.clear();
+                for take in plan.takes.clone() {
+                    if let Some(mic) = take.mic {
+                        self.floor.take(mic, take.singer.who.clone());
+                    }
+                }
+            }
         }
         self.follow_floor();
     }
@@ -801,11 +835,22 @@ impl Party {
                 .map(|p| Player {
                     difficulty: self.lane_difficulty(p.id).into(),
                     id: p.id,
-                    color: p.color.clone(),
+                    color: p.mic_color().key().into(),
+                    mark: format!("{:?}", p.mark).to_lowercase(),
                     active: p.active,
                 })
                 .collect(),
-            new_songs_for: self.new_songs_for.clone(),
+            new_songs_for: if self.new_songs_for.is_empty() {
+                self.evening
+                    .default_singers(self.players.len())
+                    .iter()
+                    .filter_map(|s| {
+                        self.floor.mics().iter().find(|m| m.holder.as_ref().is_some_and(|h| h.is(&s.who))).map(|m| m.mic)
+                    })
+                    .collect()
+            } else {
+                self.new_songs_for.clone()
+            },
             queue: queue.collect(),
             requests: self.desk.waiting().into_iter().map(request).collect(),
             stage,
@@ -1195,6 +1240,11 @@ mod tests {
         assert_eq!(who(&party.placed()), [(2, 0)]);
         party.stage_is(PlaybackState::Score);
 
+        let folder = tempfile::tempdir().unwrap();
+        let store = JsonSettingsStore::new(folder.path());
+        party.to_save().save(&store).unwrap();
+        let mut party = Party::restore(PartyDocument::load(&store), party.players.clone(), find);
+        assert_eq!(look(&mut party).new_songs_for, [2]);
         // The next one has no singers: Ola, who sang before, and whoever picks up a microphone
         party.enqueue(song("duet"), None);
         let second = party.queue[0].id;
