@@ -142,6 +142,7 @@ async fn evening_through_phones_only() {
         .await
         .unwrap()
         .unwrap();
+        println!("{}", String::from_utf8_lossy(&ran.stdout));
         assert!(ran.status.success(), "{language}: {}", String::from_utf8_lossy(&ran.stderr));
         let p = party.app.party.lock().unwrap();
         assert_eq!(p.auto_started, 1, "{language}");
