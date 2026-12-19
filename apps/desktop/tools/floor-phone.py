@@ -1,4 +1,5 @@
 """A phone on the private floor check. The TV signals when to join and when to speak."""
+import gzip
 import json
 import sys
 import time
@@ -10,7 +11,10 @@ def api(path, **body):
     data = json.dumps(body).encode() if body else None
     request = Request("http://127.0.0.1:18975/api/" + path, data, {"Content-Type": "application/json"})
     with urlopen(request, timeout=5) as response:
-        return json.loads(response.read() or b"null")
+        raw = response.read()
+        if response.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+        return json.loads(raw or b"null")
 
 
 def wait(step):
