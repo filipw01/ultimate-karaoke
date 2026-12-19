@@ -5,7 +5,7 @@
  */
 import { listen } from "@tauri-apps/api/event";
 import { type SongHearing, type SongRow, commands, events } from "../bindings";
-import { setPanel } from "../app-state";
+import { setMode, setPanel } from "../app-state";
 import { expect, frame, problems, round, sleep, summary, until } from "../check-tools";
 import { changeQuery, openDetails, rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
@@ -38,6 +38,8 @@ export async function soakSteps(report: Record<string, unknown>, minutes: number
   await commands.setMic(1, { deviceId: "uk_check_mic", side: "Mono" });
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
+  // The preview's picture is on the Songs page; the TV comes by itself with each song
+  setMode("dj");
 
   const start = performance.now();
   const minute = () => (performance.now() - start) / 60_000;

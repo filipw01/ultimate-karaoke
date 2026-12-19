@@ -1,0 +1,98 @@
+/**
+ * `--check-part tv`: an evening with the keyboard alone, from the start screen through Songs to the TV and back, with a
+ * picture of each state of the window (docs/ui, rule 1). Started by tools/tv-check.sh, with tools/evening-songs.py.
+ */
+import { flush } from "solid-js";
+import { chooseLanguage, view } from "../app-state";
+import { expect, one, picture, press, type, until } from "../check-tools";
+import { SEARCH_ID } from "../library/library";
+import { rows, scanning, selectedId, songAt, selectedRow } from "../library/state";
+import { party } from "../party/state";
+import { card } from "../sound/player";
+
+const stage = () => party().stage;
+const isGameUp = () => !!one(".game-layer canvas");
+
+/** Tab, then the arrows to the view, then Enter. */
+async function viaRow(to: "sing" | "songs" | "workshop" | "settings") {
+  press("Tab");
+  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
+  for (let i = 0; i < 4 && (document.activeElement as HTMLElement).dataset.view !== to; i++) press("ArrowRight"), flush();
+  press("Enter");
+  await until(`the row leads to ${to}`, () => view() === to && !one(".view-row"));
+}
+
+async function queueSong(title: string) {
+  press("/");
+  await type(title);
+  press("ArrowDown");
+  await until(`"${title}" has hits`, () => document.activeElement?.id !== SEARCH_ID && selectedId() === songAt(0)?.id);
+  for (let i = 0; i < 20 && songAt(selectedRow())?.title !== title; i++) press("ArrowDown"), flush();
+  const before = party().queue.length;
+  press("q");
+  await until(`Q queues ${title}`, () => party().queue.length === before + 1);
+}
+
+export async function tvSteps(report: Record<string, unknown>) {
+  await until("songs are there", () => rows().length >= 41 && !scanning(), 90_000);
+  await until("the evening is known", () => party().revision >= 0 && card() !== undefined);
+  await chooseLanguage("en");
+  await until("the app starts on the TV", () => view() === "sing" && !!one(".tv-start"));
+  expect("it says how many songs there are", !!one(".tv-start")?.textContent.includes("songs ready"));
+  await picture("1-start");
+
+  press("Tab");
+  await until("Tab shows the row", () => !!one(".view-row"));
+  await picture("2-row");
+  press("Escape");
+  await until("Esc hides it", () => !one(".view-row"));
+
+  await viaRow("songs");
+  await picture("3-songs");
+  await queueSong("Party song 35");
+  await queueSong("Party song 36");
+
+  await viaRow("sing");
+  await until("between the songs: what comes next and after it", () =>
+    !!one(".tv-next")?.textContent.includes("Party song 35") && !!one(".tv-then")?.textContent.includes("Party song 36"));
+  expect("the small settings button is there", !!one(".tv-gear"));
+  await picture("4-between");
+
+  press("Enter");
+  await until("Enter loads it and starts it", () => stage().state === "Countdown" || stage().state === "Playing", 20_000);
+  await until("it is sung", () => stage().state === "Playing", 15_000);
+  expect("nothing is over the song", !one(".game-layer button, .row-button, .tv-gear, .view-row, .ukd-player"));
+  await picture("5-singing");
+  press("Escape");
+  await until("Esc pauses", () => stage().state === "Paused" && !!one(".tv-pause"));
+  await picture("6-paused");
+  press("Escape");
+  await until("Esc again goes on", () => stage().state === "Playing");
+  await until("it ends by itself: the result", () => stage().state === "Score", 30_000);
+  await picture("7-result");
+  press("Enter");
+  await until("Enter: back to the TV, with the next song", () => !isGameUp() && !!one(".tv-next")?.textContent.includes("Party song 36"));
+  report.firstSong = "Party song 35";
+
+  press("Enter");
+  await until("the second one plays", () => stage().state === "Playing" && stage().song?.title === "Party song 36", 20_000);
+  press("Escape");
+  await until("paused", () => !!one(".tv-pause"));
+  // Continue, from the start, skip: Tab twice, Enter
+  press("Tab");
+  press("Tab");
+  expect("Tab moves to Skip", (document.activeElement as HTMLElement | null)?.dataset.do === "skip");
+  press("Enter");
+  await until("skipped, without its result: the start screen again", () => !isGameUp() && !!one(".tv-start"), 15_000);
+  await picture("8-start-again");
+
+  await viaRow("workshop");
+  await until("the Workshop is today's Creator", () => !!one(".creator-bar, .chips, .right-panel"));
+  await picture("9-workshop");
+  await viaRow("settings");
+  await until("the settings list today's panels", () => !!one(".settings-tiles"));
+  await picture("10-settings");
+  press("Escape");
+  await until("Esc goes back to the Workshop", () => view() === "workshop");
+  report.queue = party().queue.length;
+}

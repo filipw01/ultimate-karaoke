@@ -1,6 +1,7 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
+import { leaveSettings, setPanel, setView } from "./app-state";
 import { commands } from "./bindings";
 import { SEARCH_ID } from "./library/library";
 import { changeQuery, result } from "./library/state";
@@ -91,4 +92,19 @@ export async function type(text: string) {
   const answered = performance.now() - start;
   await painted();
   return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
+}
+
+/** Today's panels are in the settings (docs/ui, rule 4): opens one there by its button. */
+export function openInSettings(label: string) {
+  setView("settings");
+  flush();
+  click(`.settings-tiles [aria-label="${label}"]`, label);
+  flush();
+}
+
+/** Closes the panel and the settings: back to where they were opened from. */
+export function leaveTheSettings() {
+  setPanel(undefined);
+  leaveSettings();
+  flush();
 }

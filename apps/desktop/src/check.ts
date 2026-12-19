@@ -5,7 +5,7 @@
  */
 
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, panel, setMode, settings } from "./app-state";
+import { changeSettings, chooseLanguage, panel, setMode, settings, view } from "./app-state";
 import { type Column, commands } from "./bindings";
 import { engine } from "./creator/engine";
 import { COLUMNS } from "./library/columns";
@@ -23,6 +23,7 @@ export async function runCheck(part: string) {
     if (part === "library") await steps(report);
     else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "phones") await (await import("./check-phones")).phoneSteps(report);
+    else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "song") await (await import("./game/check-song")).songSteps(report);
     else if (part === "video-preview") await (await import("./game/check-video-preview")).videoPreviewSteps(report, "https://youtu.be/abcdefghijk");
     else if (part.startsWith("soak-")) await (await import("./game/check-soak")).soakSteps(report, Number(part.slice(5)));
@@ -40,6 +41,14 @@ async function steps(report: Record<string, unknown>) {
   await sleep(1000);
   await changeSettings({ lightTheme: false });
   await chooseLanguage("en");
+  // The app starts on the TV; the row leads to the songs
+  await until("the TV is in front", () => view() === "sing" && !!document.querySelector(".tv-start"));
+  await picture("0-start");
+  press("Tab");
+  await until("Tab shows the row", () => !!document.querySelector(".view-row") && document.activeElement?.closest(".view-row") !== null);
+  await picture("0-row");
+  click('.view-row [data-view="songs"]', "Songs");
+  await until("Songs is the library", () => view() === "songs" && !document.querySelector(".view-row") && !!document.querySelector(".table"));
   const scroller = document.querySelector<HTMLElement>(".table")!;
   report.songs = rows().length;
   report.window = { width: innerWidth, height: innerHeight, scale: devicePixelRatio };

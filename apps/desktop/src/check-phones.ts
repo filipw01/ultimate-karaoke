@@ -5,7 +5,7 @@
 
 import { chooseLanguage, setMode } from "./app-state";
 import { commands } from "./bindings";
-import { all, click, expect, one, picture, press, until } from "./check-tools";
+import { all, expect, leaveTheSettings, one, openInSettings, picture, press, until } from "./check-tools";
 import { numbers, rows, scanning } from "./library/state";
 import { sessions } from "./party/sessions";
 import { party } from "./party/state";
@@ -21,7 +21,7 @@ export async function phoneSteps(report: Record<string, unknown>) {
   await commands.switchSongbook("Pin", false);
   await commands.switchSongbook("Running", true);
 
-  click('.sidebar [aria-label="Songbook"]', "the songbook");
+  openInSettings("Songbook");
   const panel = () => one(".ukd-panel")?.textContent ?? "";
   await until("the panel has the DJ page's address", () => panel().includes(`:${PORT}/dj`));
   expect("and speaks of no PIN for it", !panel().includes("it asks for the PIN"));
@@ -30,7 +30,7 @@ export async function phoneSteps(report: Record<string, unknown>) {
   await commands.switchSongbook("Pin", true);
   await until("then it does", () => panel().includes("it asks for the PIN") && panel().includes(`:${PORT}/dj`));
   await picture("songbook");
-  press("Escape");
+  leaveTheSettings();
 
   await until("the phone starts a session", () => sessions()?.open?.name === "From the phone", 30_000);
   expect("the status bar says so", !!one(".status-bar")?.textContent.includes("From the phone"));
@@ -43,8 +43,8 @@ export async function phoneSteps(report: Record<string, unknown>) {
   await until("and stopped", () => party().stage.state === "Score", 30_000);
   press("Escape");
   await until("back to the DJ", () => !one(".game-layer"));
-  click('.sidebar [aria-label="Singing sessions"]', "the sessions");
+  openInSettings("Singing sessions");
   await picture("sessions");
-  press("Escape");
+  leaveTheSettings();
   report.toasts = all(".toasts > *").map((toast) => toast.textContent);
 }

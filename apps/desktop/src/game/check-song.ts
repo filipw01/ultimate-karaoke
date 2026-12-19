@@ -2,6 +2,7 @@
  * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
  * microphone, and once more with the keys of the game. The tool has made the silent output and the microphone that hears it.
  */
+import { setMode, view } from "../app-state";
 import { commands } from "../bindings";
 import { expect, frame, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
@@ -73,6 +74,8 @@ export async function songSteps(report: Record<string, unknown>) {
   // It hears the output: in the speakers it would hear itself
   await commands.setMixMuted(1, true);
   await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
+  // The preview and the card are on the Songs page
+  setMode("dj");
 
   // --- The preview ---
   await loadPreview(song.id);
@@ -154,8 +157,9 @@ export async function songSteps(report: Record<string, unknown>) {
   report.scores = scores();
   report.hearing = await commands.songHearing();
   if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
-  await until("the DJ's page comes back by itself", () => !isGameUp(), 12_000);
+  await until("the TV comes back by itself", () => !isGameUp() && view() === "sing", 12_000);
   report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);
+  setMode("dj");
   await until("the card shows the last picture", () => !!document.querySelector(".ukd-player .ukd-video"));
   await sleep(500);
   await shot("6-card");
@@ -170,11 +174,12 @@ export async function songSteps(report: Record<string, unknown>) {
   await until("it plays again", () => state() === "Playing", 15_000);
   await sleep(1000);
   document.querySelector(".game-layer")!.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 300, bubbles: true }));
-  await until("the bar comes with the pointer", () => !!document.querySelector(".game-bar"), 1000);
-  await shot("7-bar");
-  await until("and goes without it", () => !document.querySelector(".game-bar"), 5000);
+  await sleep(500);
+  expect("the pointer brings nothing over the song", !document.querySelector(".game-bar, .game-layer button, .row-button, .tv-gear"));
+  await shot("7-nothing-over-it");
   press(" ");
-  await until("Space pauses", () => state() === "Paused");
+  await until("Space pauses, with the pause screen", () => state() === "Paused" && !!document.querySelector(".tv-pause"));
+  await shot("7-paused");
   press(" ");
   await until("Space goes on", () => state() === "Playing");
   const gain = audio()!.output.game.gain;
@@ -183,12 +188,12 @@ export async function songSteps(report: Record<string, unknown>) {
   const at = card()!.position!.clockSec;
   press("ArrowRight");
   await until("→ skips", () => (card()!.position?.clockSec ?? 0) > at + 5 || state() === "Score");
-  if (state() === "Playing") press("Escape");
-  await until("Esc shows the scores", () => state() === "Score");
+  if (state() === "Playing") press("e", "", true);
+  await until("Ctrl+E shows the scores", () => state() === "Score");
   await sleep(4500);
   await shot("8-scores");
   press("Escape");
-  await until("Esc goes back to the DJ", () => !isGameUp());
+  await until("Esc goes back to the TV", () => !isGameUp() && !!document.querySelector(".tv"));
   await sleep(300);
   await shot("9-back");
 }

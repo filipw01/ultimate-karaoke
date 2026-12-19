@@ -5,9 +5,9 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, panel, setMode, settings } from "./app-state";
+import { changeSettings, chooseLanguage, panel, setMode, settings, view } from "./app-state";
 import { commands, events } from "./bindings";
-import { all, click, expect, fill, one, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
+import { all, click, expect, fill, leaveTheSettings, one, openInSettings, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
@@ -45,6 +45,8 @@ const kept = () =>
 
 /** As a DJ does it: the search, ↓ to the hits. */
 async function find(title: string) {
+  // The table is on the Songs page
+  if (view() !== "songs") setMode("dj"), flush();
   const text = `${rows().find((song) => song.title === title)?.artist} ${title}`;
   press("/");
   await type(text);
@@ -222,11 +224,14 @@ async function onStage() {
   await until("the card shows it", () => !!one(".ukd-player")?.textContent.includes(first.song.title));
   expect("it can be played", card()!.canPlay);
 
-  click('.sidebar [aria-label="Singing sessions"]', "the sessions");
+  openInSettings("Singing sessions");
   fill(one<HTMLInputElement>(".popover input"), "Friday", "the session's name");
   click(all(".popover .button").find((b) => b.textContent.includes("Start")), "start a session");
-  await until("a session runs", () => sessions()?.open?.name === "Friday" && !!one(".status-bar")?.textContent.includes("Friday"));
+  await until("a session runs", () => sessions()?.open?.name === "Friday");
   press("Escape");
+  await until("Esc closes the panel, the settings stay", () => !one(".popover") && view() === "settings");
+  press("Escape");
+  await until("Esc again: back to the songs", () => view() === "songs" && !!one(".status-bar")?.textContent.includes("Friday"));
 
   click(inCard(".ukd-text-button", "Lyrics"), "the rules");
   fill(one<HTMLInputElement>('.ukd-rules input[type="range"]'), "2", "hide lyrics");
@@ -240,23 +245,37 @@ async function onStage() {
   await until("it counts down", () => stage().state === "Countdown" && isSinging());
   await until("the game fills the window", () => !!one(".game-layer canvas"));
   await until("it plays", () => stage().state === "Playing", 15_000);
+  expect("the TV follows the song", view() === "sing");
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);
+  expect("nothing is over the song", !one(".game-layer button, .game-bar, .ukd-player, .row-button, .tv-gear, .view-row"));
   await picture("7-playing");
-  const locked = all<HTMLButtonElement>(".sidebar button").filter((button) => button.disabled).map((button) => button.ariaLabel);
-  expect("sound and microphones are locked", locked.length === 2);
   press("4");
   flush();
-  expect("also for the keys", panel() === undefined);
-  press(" ");
-  await until("it pauses", () => stage().state === "Paused");
-  press(" ");
-  await until("it goes on", () => stage().state === "Playing");
+  expect("no panel opens over it", panel() === undefined);
   press("Escape");
-  await until("the scores", () => stage().state === "Score");
+  await until("Esc pauses, with the pause screen", () => stage().state === "Paused" && !!one(".tv-pause"));
+  await picture("7-paused");
+  click('.tv-pause [data-do="settings"]', "the settings from the pause screen");
+  await until("the settings lie over the paused song", () => !!one(".settings-page") && stage().state === "Paused");
+  const locked = all<HTMLButtonElement>(".settings-tiles button").filter((button) => button.disabled).map((button) => button.ariaLabel);
+  expect("sound and microphones are locked", locked.length === 2);
+  await picture("7-paused-settings");
+  press("Escape");
+  await until("Esc: back to the pause screen", () => !one(".settings-page") && !!one(".tv-pause"));
+  press(" ");
+  await until("Space goes on", () => stage().state === "Playing" && !one(".tv-pause"));
+  press(" ");
+  await until("Space pauses", () => stage().state === "Paused");
+  press("Escape");
+  await until("Esc goes on", () => stage().state === "Playing");
+  press("e", "", true);
+  await until("Ctrl+E: the scores", () => stage().state === "Score");
   await until("the song is in the session", () => sessions()?.open?.songs === 1);
   expect("it was not sung half way", numbers().plays[first.song.id] === undefined);
   await backToDj();
   expect("the song is still at its scores", stage().state === "Score");
+  await until("the TV is between the songs", () => !!one(".tv-between")?.textContent.includes(queue()[0]!.song.title));
+  await picture("7-between");
   press("s", "", true);
   await until("Ctrl+S: the start view", () => stage().state === "Loaded" || stage().state === "Idle");
 
@@ -270,7 +289,7 @@ async function onStage() {
   await backToDj();
   await changeQuery({ ...NO_FILTERS, sortBy: "Plays", descending: true });
   expect("the most sung is the first", songAt(0)?.title === "Party song 35");
-  click('.sidebar [aria-label="Singing sessions"]', "the sessions");
+  openInSettings("Singing sessions");
   await picture("7-session");
   click(all(".popover .button").find((b) => b.textContent.includes("End")), "end the session");
   await until("the session is over, and its summary open", () => !sessions()?.open && !!one("dialog")?.textContent.includes("Party song 35"));
@@ -282,7 +301,7 @@ async function onStage() {
   await picture("7-charts");
   close();
   await until("the charts are closed", () => !one("dialog"));
-  press("Escape");
+  leaveTheSettings();
   await changeQuery({ sortBy: "Artist", descending: false });
   await commands.transport("Home");
 
