@@ -8,6 +8,7 @@ export type { SliderProps } from './ui/slider.tsx';
 export { GROUPS, type ShortcutGroup } from './shortcuts.ts';
 export type { SongsHost, SongRow, SongDetails, LibraryQuery, Entry } from './library/host.ts';
 export { Songs } from './library/songs.tsx';
+export type { WorkshopTable } from './library/songs.tsx';
 
 export * from './sessions-host.ts';
 export * from './songbook-host.ts';

@@ -4,24 +4,15 @@
  * with invented work (check-creator.ts); `--check-part evening`: the host's side (check-evening.ts).
  */
 
-import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, settingsStart, setView, settings, view } from "./app-state";
-import { type Column, commands } from "./bindings";
-import { engine } from "./creator/engine";
-import { COLUMNS } from "./library/columns";
-import { NO_FILTERS } from "./library/filters";
-import { SEARCH_ID } from "./library/library";
-import { changeQuery, detailsId, marks, query, result, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
-import { language } from "./texts";
-import { click, expect, painted, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
+import { commands } from "./bindings";
+import { problems } from "./check-tools";
 
 export async function runCheck(part: string) {
   const report: Record<string, unknown> = {};
   window.addEventListener("error", (event) => problems.push(`error in the page: ${event.message}`));
   window.addEventListener("unhandledrejection", (event) => problems.push(`error in the page: ${event.reason}`));
   try {
-    if (part === "library") await steps(report);
-    else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
+    if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "sofa") await (await import("./check-phones")).sofaSteps();
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "room") await (await import("./tv/check-room")).roomSteps();
@@ -39,160 +30,3 @@ export async function runCheck(part: string) {
   await commands.checkFinish(problems.length > 0);
 }
 
-async function steps(report: Record<string, unknown>) {
-  await until("songs are there", () => rows().length > 0 && !scanning(), 90_000);
-  await sleep(1000);
-  await changeSettings({ lightTheme: false });
-  await chooseLanguage("en");
-  // The app starts on the TV; the row leads to the songs
-  await until("the TV is in front", () => view() === "sing" && !!document.querySelector(".tv-start"));
-  await picture("0-start");
-  press("Tab");
-  await until("Tab shows the row", () => !!document.querySelector(".view-row") && document.activeElement?.closest(".view-row") !== null);
-  await picture("0-row");
-  click('.view-row [data-view="songs"]', "Songs");
-  await until("Songs is the library", () => view() === "songs" && !document.querySelector(".view-row") && !!document.querySelector(".table"));
-  const scroller = document.querySelector<HTMLElement>(".table")!;
-  report.songs = rows().length;
-  report.window = { width: innerWidth, height: innerHeight, scale: devicePixelRatio };
-  expect("the order has every song", result()?.order.length === result()?.total);
-  await picture("1-dark");
-
-  // --- Speed ---
-  const t0 = performance.now();
-  await commands.songs();
-  report.allRowsMs = round(performance.now() - t0);
-  report.scrollSlow = await scroll(scroller, 6, 4);
-  report.scrollFast = await scroll(scroller, 170, 4);
-  report.scrollEveryRowNew = await scroll(scroller, 5000, 4);
-  scroller.scrollTop = 0;
-  const typing = [];
-  for (const text of ["l", "lo", "lov", "love", "love m", "", "q", "qu", "quen", "queen", "zzzzqq", ""]) {
-    typing.push(await type(text));
-    await sleep(60);
-  }
-  report.typing = typing;
-  report.typingMs = summary(typing.map((t) => t.paintedMs));
-  const sorting: Record<string, number> = {};
-  for (const column of (Object.keys(COLUMNS) as Column[]).filter((c) => COLUMNS[c].sorts)) {
-    const start = performance.now();
-    await changeQuery({ sortBy: column, descending: false });
-    await painted();
-    sorting[column] = round(performance.now() - start);
-  }
-  report.sortingMs = sorting;
-  await changeQuery({ sortBy: "Artist" });
-
-  // --- Keys ---
-  press("/");
-  expect("/ goes to the search", document.activeElement?.id === SEARCH_ID);
-  press("ArrowDown");
-  await until("↓ goes from the search to the first song", () => selectedRow() === 0 && document.activeElement?.id !== SEARCH_ID);
-  for (let i = 0; i < 30; i++) press("ArrowDown"), flush();
-  await sleep(100);
-  expect("↓ moves the choice", selectedRow() === Math.min(30, rows().length - 1));
-  const chosen = document.querySelector(".song-row.selected")?.getBoundingClientRect();
-  const box = scroller.getBoundingClientRect();
-  expect("the chosen song is in view", !!chosen && chosen.top >= box.top && chosen.bottom <= box.bottom + 1);
-
-  // --- Marks and filters ---
-  const song = selectedId()!;
-  const was = marks().get(song)?.favourite ?? false;
-  press("h");
-  await until("H marks a favourite", () => marks().get(song)?.favourite === !was);
-  await changeQuery({ rating: "Favourites" });
-  expect("the filter finds it", (result()?.order.length ?? 0) > 0);
-  expect("the chosen song stays chosen", selectedId() === song && selectedRow() >= 0);
-  press("h");
-  await until("H again takes the mark away", () => (marks().get(song)?.favourite ?? false) === was);
-  await changeQuery(NO_FILTERS);
-
-  const dropdown = document.querySelectorAll<HTMLElement>(".top-bar .dropdown > button")[1]!;
-  dropdown.click();
-  flush();
-  await picture("2-language-filter");
-  const option = document.querySelector<HTMLElement>('.list [role="option"]:nth-child(2)')!;
-  const label = option.textContent;
-  option.click();
-  await changeQuery({});
-  const promised = Number(/\(([\d,]+)\)$/.exec(label)?.[1]?.replace(",", ""));
-  expect(`the number in the filter is right: ${label} / ${result()?.order.length}`, promised === result()?.order.length);
-  await changeQuery(NO_FILTERS);
-
-  // --- Details, menu ---
-  const withCover = result()!.order.findIndex((_, row) => songAt(row)?.hasAudio);
-  for (let i = selectedRow(); i > withCover; i--) press("ArrowUp"), flush();
-  press("i");
-  await until("I opens the details", () => detailsId() !== undefined && !!document.querySelector("dialog[open] pre"));
-  await sleep(400);
-  await picture("3-details");
-  const image = document.querySelector<HTMLImageElement>("dialog img");
-  expect("the cover is shown", !image || image.naturalWidth > 0);
-  report.cover = image ? `${image.naturalWidth} × ${image.naturalHeight}` : "this song has none";
-  document.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
-  await until("Escape closes the details", () => !document.querySelector("dialog"));
-  document.querySelector(".song-row.selected")!.dispatchEvent(new MouseEvent("contextmenu", { clientX: 500, clientY: 400, bubbles: true }));
-  flush();
-  await picture("4-menu");
-  press("Escape");
-  flush();
-  expect("Escape closes the menu", !document.querySelector(".menu"));
-
-  // --- Panels, theme, language ---
-  for (const [key, name] of [["1", "video"], ["2", "songs"], ["7", "microphones"]] as const) {
-    press(key);
-    flush();
-    expect(`${key} opens ${name}`, view() === "settings" && settingsStart() === name);
-    await picture(`5-${name}`);
-    press("Escape");
-  }
-  expect("the sources have their songs", sources().reduce((sum, s) => sum + s.songs, 0) >= (result()?.total ?? 0));
-  const dark = getComputedStyle(document.body).color;
-  const asked = performance.now();
-  await changeSettings({ lightTheme: true });
-  report.themeMs = round(performance.now() - asked);
-  expect("the theme changes at once", getComputedStyle(document.body).color !== dark);
-  for (const code of ["pl"]) {
-    const start = performance.now();
-    await chooseLanguage(code);
-    flush();
-    report[`language-${code}-ms`] = round(performance.now() - start);
-    expect(`the language is ${code}`, language() === code && !document.body.textContent.includes("⟦"));
-    await picture(`6-settings-${code}`);
-  }
-  press("Escape");
-  await changeSettings({ columns: [...settings().columns.filter((c) => c !== "Tags" && c !== "Bpm"), "Tags", "Bpm"] });
-  await chooseLanguage("pl");
-  await picture("7-light-all");
-  press("?");
-  flush();
-  await picture("8-shortcuts");
-  document.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
-  await chooseLanguage("en");
-
-  // --- Engine: only where there is one ---
-  setView("workshop");
-  flush();
-  await picture("9-creator");
-  // Entering the Creator starts it
-  const start = performance.now();
-  await until("the engine runs", () => engine()?.state === "Ready" || engine()?.state === "Failed", 90_000);
-  report.engineStartMs = round(performance.now() - start);
-  report.engine = engine();
-  if (engine()?.state === "Ready") {
-    await sleep(2500);
-    press("Escape");
-    flush();
-    await picture("9-engine-ready");
-    click(".engine-card .state");
-    const stop = performance.now();
-    click('[data-do="stop-engine"]');
-    await until("the engine stops", () => engine()?.state === "Stopped");
-    report.engineStopMs = round(performance.now() - stop);
-  } else {
-    expect(`the engine is ready: ${engine()?.error ?? ""}`, !!engine()?.error?.includes("/nowhere"));
-  }
-  setView("songs");
-  flush();
-  expect("the library is where it was", query().sortBy === "Artist" && document.querySelectorAll(".song-row.selected").length === 1);
-}

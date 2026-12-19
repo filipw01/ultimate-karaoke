@@ -1,7 +1,10 @@
 /** The library and queue share their queries, rows and edits with the Workshop and phones. */
-import { Songs, type SongsHost } from "@uk/sofa";
+import { Songs, type SongsHost, type WorkshopTable } from "@uk/sofa";
 import { page, settings, setView, setPanel, openSettings } from "../app-state";
-import { commands } from "../bindings";
+import { type SongRow, commands } from "../bindings";
+import { CreatorBar } from "../creator/creator";
+import { StatusCell } from "../creator/status";
+import { TextsProgress } from "../panels/usdb";
 import { edit } from "../creator/state";
 import { activePlayers, enqueue, failures, party } from "../party/state";
 import { addFolder } from "../panels/sources";
@@ -17,8 +20,11 @@ import {
   result,
   rowCount,
   scanning,
+  isSelected,
   select,
+  selectMore,
   selectedRow,
+  setMenu,
   songAt,
   songById,
   sources,
@@ -78,4 +84,24 @@ export function SongLibrary() {
       <Songs page={page} host={host} />
     </section>
   );
+}
+
+/** The Workshop's songs: the same table, with what the engine does with each song, and the Workshop's bar. */
+const workshopTable: WorkshopTable = {
+  bar: () => <CreatorBar />,
+  status: {
+    get label() {
+      return t("column.status");
+    },
+    cell: (song) => <StatusCell song={song as SongRow} />,
+  },
+  open: (song) => void edit(song as SongRow),
+  isSelected,
+  selectMore,
+  menu: (song, x, y) => setMenu({ song: song as SongRow, x, y }),
+  footer: () => <TextsProgress />,
+};
+
+export function WorkshopSongs() {
+  return <Songs page={page} host={host} workshop={workshopTable} />;
 }

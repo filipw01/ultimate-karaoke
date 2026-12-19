@@ -13,13 +13,12 @@ import {
   view,
 } from "./app-state";
 import { commands } from "./bindings";
-import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
+import { Creator, CreatorPage, coversTable } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
 import { WorkshopPage, browsing } from "./creator/panel";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
-import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
 import {
   changeMark,
@@ -36,7 +35,7 @@ import {
   songById,
 } from "./library/state";
 import { moved } from "./library/window";
-import { SongLibrary } from "./library/songs";
+import { SongLibrary, WorkshopSongs } from "./library/songs";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
@@ -103,26 +102,12 @@ export function App() {
           <CreatorPage />
         </Show>
       </div>
-      <div class="ground" style={{ display: view() === "workshop" && browsing() && !coversTable() ? "" : "none" }}>
-        <header class="top-bar">
-          <LibraryBar />
-        </header>
-        <div class="corner-bar" />
-
-        <main class="main">
-          <Show when={workshop() && !coversTable()}>
-            <CreatorBar />
-          </Show>
-          {/* The table stays, and keeps its place, while something else is open */}
-          <div class="under-bar" style={{ display: coversTable() ? "none" : "" }}>
-            <Library />
-          </div>
-          <Show when={workshop()}>
-            <div class="workshop-downloads">
-              <Fetching />
-            </div>
-          </Show>
-        </main>
+      {/* The Workshop's songs, in the table of the Songs page */}
+      <div class="ground workshop-table" style={{ display: view() === "workshop" && browsing() && !coversTable() ? "" : "none" }}>
+        <WorkshopSongs />
+        <div class="workshop-downloads">
+          <Fetching />
+        </div>
       </div>
       <Show when={view() === "songs"}>
         <SongLibrary />
@@ -222,7 +207,8 @@ function run(action: Action) {
   switch (action.do) {
     case "search": {
       closeAll();
-      const field = document.getElementById(SEARCH_ID) as HTMLInputElement | null;
+      // The search of the songs' table on screen: the Songs page's or the Workshop's
+      const field = [...document.querySelectorAll<HTMLInputElement>('.uks-songs input[type="search"]')].find((el) => el.offsetParent);
       field?.focus();
       return field?.select();
     }

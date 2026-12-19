@@ -3,7 +3,6 @@
 import { flush } from "solid-js";
 import { changeSettings, settings, toasts } from "./app-state";
 import { commands } from "./bindings";
-import { SEARCH_ID } from "./library/library";
 import { changeQuery, result } from "./library/state";
 
 export const problems: string[] = [];
@@ -104,9 +103,7 @@ export async function scroll(scroller: HTMLElement, step: number, seconds: numbe
 
 /** From the key press to the next frame that shows the answer. */
 export async function type(text: string) {
-  const field =
-    document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]') ??
-    (document.getElementById(SEARCH_ID) as HTMLInputElement);
+  const field = document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]')!;
   const start = performance.now();
   field.value = text;
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));

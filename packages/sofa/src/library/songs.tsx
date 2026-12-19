@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web';
 import { For, Repeat, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import type { Page, TextKey } from '../texts.ts';
 import { labels } from '../ui/room.tsx';
@@ -8,7 +9,21 @@ import { ROW_HEIGHT, firstRow, moved, rowOfSlot, scrollToShow, slotCount } from 
 import { Tonight, Who } from './tonight.tsx';
 import { Details } from './details.tsx';
 
-export interface Props { page: Page; host: SongsHost }
+/**
+ * The same table in the Workshop: a first column with what the engine does with each song, the Workshop's bar above
+ * the filters, several songs chosen at once, its menu, and a double click or Enter that opens the song to work on.
+ * No queue beside it.
+ */
+export interface WorkshopTable {
+  bar: () => JSX.Element;
+  status: { label: string; cell: (song: SongRow) => JSX.Element };
+  open: (song: SongRow) => void;
+  isSelected: (id: string) => boolean;
+  selectMore: (id: string, range: boolean) => void;
+  menu: (song: SongRow, x: number, y: number) => void;
+  footer?: () => JSX.Element;
+}
+export interface Props { page: Page; host: SongsHost; workshop?: WorkshopTable }
 type Modal = { details: SongRow } | { add: SongRow } | { entry: number };
 export interface Desk extends Props { open: (modal?: Modal) => void; run: (action: () => unknown) => void }
 const names = { ...labels, Title: 'library.search_in_title' } as const;
@@ -28,7 +43,7 @@ export function Songs(p: Props) {
   const [height, resize] = createSignal(600);
   const slots = () => slotCount(height());
   const shown = createMemo(() => columns.filter(c => c === 'Title' || h.columns().includes(c)));
-  const tracks = () => shown().map(c => c === 'Title' ? 'minmax(13em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
+  const tracks = () => (p.workshop ? 'minmax(10em,1.6fr) ' : '') + shown().map(c => c === 'Title' ? 'minmax(13em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
     : ['Year','Bpm'].includes(c) ? '5.2em' : c === 'Media' ? '5.5em' : ['Rating','Plays'].includes(c) ? '8em'
     : ['Ratings','Accuracy','Liked'].includes(c) ? '13em' : '8em').join(' ');
   const selected = createMemo(() => h.selectedRow());
@@ -78,6 +93,7 @@ export function Songs(p: Props) {
       if (song && ['enter','i','q'].includes(e.key.toLowerCase())) {
         e.preventDefault(); h.select(song.id);
         if (e.key.toLowerCase() === 'i') open({ details: song });
+        else if (e.key === 'Enter' && p.workshop) p.workshop.open(song);
         else if (sourceOf(h,song)?.available !== false) open({ add: song });
         return;
       }
@@ -88,7 +104,7 @@ export function Songs(p: Props) {
     e.preventDefault();
     all[(all.indexOf(el)+step+all.length)%all.length]?.focus();
   };
-  return <main class="uks-songs" onKeyDown={keys}>
+  return <main class={{ 'uks-songs': true, workshop: !!p.workshop }} onKeyDown={keys}>
     <section class="book">
       <header><h1>{t('book.title')}</h1><span>{t('library.songs',h.rowCount(),h.result()?.total ?? 0)}</span>
         <Show when={h.scanning()}>{v => <span>{t('sources.scanning',v().songs,v().files)}</span>}</Show>
@@ -98,11 +114,12 @@ export function Songs(p: Props) {
           <button aria-pressed={(h.query().searchIn === scope) ? 'true' : 'false'} onClick={() => run(() => h.changeQuery({ searchIn: scope }))}>
             {t(scope === 'All' ? 'library.search_in_all' : names[scope])}</button>}</For>
       </header>
+      <Show when={p.workshop}>{w => w().bar()}</Show>
       <Filters {...desk} />
       <div class="catalog" role="grid" tabindex={0} aria-label={t('book.title')} aria-rowcount={h.rowCount()}
         ref={el => table = el} onScroll={e => scroll(e.currentTarget.scrollTop)}>
         <div style={{ '--tracks': tracks() }}>
-          <div class="book-head" role="row"><For each={shown()}>{c =>
+          <div class="book-head" role="row"><Show when={p.workshop}>{w => <button disabled>{w().status.label}</button>}</Show><For each={shown()}>{c =>
             <button disabled={c === 'Media'} title={tips[c] && p.page.tip(t(tips[c]!))}
               onClick={() => run(() => h.changeQuery(sortedBy(h.query(),c)))}>
               {t(names[c])}{h.query().sortBy === c ? h.query().descending ? ' ↓' : ' ↑' : ''}</button>
@@ -112,12 +129,22 @@ export function Songs(p: Props) {
               const row = () => rowOfSlot(slot, firstRow(top()), slots());
               const song = createMemo(() => h.songAt(row()));
               return <Show when={song()}>{s =>
-                <div role="row" aria-rowindex={row()+1} aria-selected={(row() === selected()) ? 'true' : 'false'}
-                  class={{ offline: sourceOf(h,s())?.available === false }}
+                <div role="row" aria-rowindex={row()+1}
+                  aria-selected={(p.workshop ? p.workshop.isSelected(s().id) : row() === selected()) ? 'true' : 'false'}
+                  class={{ 'song-row': true, selected: !!p.workshop?.isSelected(s().id), offline: sourceOf(h,s())?.available === false }}
                   title={sourceOf(h,s())?.available === false ? t('library.source_not_connected',sourceOf(h,s())!.label) : undefined}
                   style={{ top: row()*ROW_HEIGHT+'px', height: ROW_HEIGHT+'px' }}
-                  onClick={() => choose(row())} onDblClick={() => open({ details: s() })}
-                  onContextMenu={e => { e.preventDefault(); choose(row()); open({ details: s() }); }}>
+                  onClick={e => {
+                    if (p.workshop && (e.ctrlKey || e.metaKey || e.shiftKey)) { p.workshop.selectMore(s().id, e.shiftKey); return; }
+                    choose(row());
+                  }}
+                  onDblClick={() => p.workshop ? p.workshop.open(s()) : open({ details: s() })}
+                  onContextMenu={e => {
+                    e.preventDefault();
+                    if (p.workshop) { if (!p.workshop.isSelected(s().id)) choose(row()); p.workshop.menu(s(), e.clientX, e.clientY); }
+                    else { choose(row()); open({ details: s() }); }
+                  }}>
+                  <Show when={p.workshop}>{w => <span role="gridcell" class="status">{w().status.cell(s())}</span>}</Show>
                   <For each={shown()}>{c => {
                     const value = () => cell(h,s(),c);
                     const hint = () => c === 'Media' ? [s().hasAudio && t('library.local_audio'),s().hasVideo && t('library.local_video'),s().hasYoutube && t('book.youtube')].filter(Boolean).join(' · ') : String(value() ?? '');
@@ -134,12 +161,13 @@ export function Songs(p: Props) {
           <button onClick={() => run(h.addFolder)}>{t('sources.add_folder')}</button></p></Show>
       </div>
       <footer>
+        <Show when={p.workshop?.footer}>{f => f()()}</Show>
         <Show when={h.session}>{s => <button onClick={() => run(s().open)}>{s().label}</button>}</Show>
         <Show when={h.shortcuts}><button onClick={() => run(h.shortcuts!)}>{t('shortcuts.button')}</button></Show>
         <Actions {...desk} song={current()} />
       </footer>
     </section>
-    <Tonight {...desk} />
+    <Show when={!p.workshop}><Tonight {...desk} /></Show>
     <Show when={modal()} keyed>{m =>
       <dialog ref={el => { queueMicrotask(() => { if (el.isConnected) el.showModal(); }); }} onCancel={() => open()}>
         <button class="close" onClick={() => open()}>{t('settings.close')}</button>

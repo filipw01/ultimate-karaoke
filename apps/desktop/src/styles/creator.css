@@ -418,3 +418,20 @@ details > .setting {
   display: none;
 }
 .workshop-downloads:empty { display: none; }
+
+/* The Workshop's songs: the Songs page's table, the downloads below it */
+.ground.workshop-table {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.ground.workshop-table > .uks-songs {
+  flex: 1;
+  min-height: 0;
+}
+/* The Workshop's bar inside the sofa table: its look, not the old light one */
+.uks-songs .creator-bar {
+  padding: 0;
+  border: 0;
+  flex-wrap: wrap;
+}

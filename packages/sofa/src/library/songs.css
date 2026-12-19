@@ -55,6 +55,9 @@
 .uks-songs [role=gridcell]:first-child { font-weight: 650; }
 .uks-songs i { font-style: normal; color: var(--accent); margin-right: .4em; }
 .uks-songs .offline { opacity: .5; }
+/* In the Workshop: the whole width, the bar above the filters, a status column */
+.uks-songs.workshop { grid-template-columns: minmax(0,1fr); }
+.uks-songs [role=gridcell].status { font-weight: 500; }
 .uks-songs footer { justify-content: flex-end; }
 .uks-songs aside header { justify-content: space-between; }
 .uks-songs article { background: var(--key); padding: .72em; border-radius: .75em; margin-bottom: .48em; overflow-wrap: anywhere; }
