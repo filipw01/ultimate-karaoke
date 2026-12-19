@@ -788,6 +788,14 @@ impl Party {
 
     fn floor_view(&self) -> FloorView {
         let mut view = self.floor.view();
+        // An automatic start would erase the phone's swap question before it could answer.
+        // Manual Start remains available, and a singer without a phone never has to confirm.
+        if let Some(check) = self.floor.check() {
+            view.may_start &= !check.swaps().any(|swap| match swap.who {
+                Holder::Name(name) => self.evening.find(&name).is_some_and(|s| s.client_id.is_some()),
+                Holder::Voice(_) => false,
+            });
+        }
         for mic in &mut view.mics {
             let player = self.players.iter().find(|player| player.id == mic.mic);
             mic.label = player
@@ -1110,6 +1118,18 @@ mod tests {
     }
 
     #[test]
+    fn a_swap_for_a_singer_without_a_phone_still_starts_the_song() {
+        let mut party = party();
+        give_microphones(&mut party);
+        party.change_singers(SingerChange::Add { name: "Ola".into() }).unwrap();
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(id)));
+        assert!(party.hear(&held(2)));
+        assert!(look(&mut party).floor.may_start);
+    }
+
+    #[test]
     fn the_song_starts_when_its_singers_were_heard_and_they_sing_under_their_names() {
         let mut party = party();
         give_microphones(&mut party);
@@ -1119,6 +1139,8 @@ mod tests {
         assert!(load(&mut party, LoadFrom::Queue(first)));
         assert!(!look(&mut party).floor.may_start);
         assert!(party.hear(&held(2)), "nobody planned 2, and only one microphone was silent: Ola took that one");
+        assert!(!look(&mut party).floor.may_start, "Ola's phone can answer the swap");
+        party.mic_command(MicCommand::Mine { who: Holder::Name("Ola".into()) }).unwrap();
         assert!(look(&mut party).floor.may_start);
         assert_eq!(who(&party.placed()), [(2, 0)]);
         assert_eq!(party.lane_names(), [(2, Some("Ola".into()))]);

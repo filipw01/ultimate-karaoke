@@ -913,13 +913,13 @@ export type LoadAnswer = "Loaded" |
 "Cancelled";
 
 /**  Where a song for the stage comes from. */
-export type LoadFrom = ({ Library: string }) & { Queue?: never; Ahead?: never; Request?: never } | 
+export type LoadFrom = ({ Library: string }) & { Ahead?: never; Queue?: never; Request?: never } | 
 /**  Leaves the queue once it is loaded. */
-({ Queue: number }) & { Library?: never; Ahead?: never; Request?: never } | 
+({ Queue: number }) & { Ahead?: never; Library?: never; Request?: never } | 
 /**  TV preload. Stay in the phone queue until the song starts. */
 ({ Ahead: number }) & { Library?: never; Queue?: never; Request?: never } | 
 /**  Is accepted once it is loaded. */
-({ Request: string }) & { Library?: never; Queue?: never; Ahead?: never };
+({ Request: string }) & { Ahead?: never; Library?: never; Queue?: never };
 
 /**  The song on its way to the stage. */
 export type Loading = {
