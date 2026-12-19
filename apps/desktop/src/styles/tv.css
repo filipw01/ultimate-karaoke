@@ -159,15 +159,15 @@
 }
 
 .tv-singers {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1em;
   margin-top: 1.6em;
 }
 
 .tv-singer {
   display: grid;
-  min-width: 10em;
+  overflow-wrap: anywhere;
   padding: 0.7em 1.2em;
   border-left: 0.3em solid var(--singer);
   border-radius: 0.9em;
@@ -175,7 +175,7 @@
 }
 
 .tv-singer strong {
-  font-size: 1.4em;
+  font-size: 1.15em;
 }
 
 .tv-singer small {

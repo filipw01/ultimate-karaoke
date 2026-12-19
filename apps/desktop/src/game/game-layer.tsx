@@ -3,13 +3,13 @@
  * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
  * Over a running song there is nothing (docs/ui, rule 2); Esc pauses, and the pause screen has the buttons.
  */
-import { Show, onSettled } from "solid-js";
+import { Show, createEffect, onSettled } from "solid-js";
 import { attempt, view } from "../app-state";
 import { commands } from "../bindings";
 import { audio, outputHost } from "../sound/audio";
 import { card, playerHost, turnVolume } from "../sound/player";
 import { isCodeFullScreen } from "../sound/songbook";
-import { type TextKey, t } from "../texts";
+import { type TextKey, language, t } from "../texts";
 import { PauseScreen, resume } from "../tv/pause";
 import { showGame } from "./game";
 import { openWindowForGame } from "./holes";
@@ -81,6 +81,8 @@ function Game() {
   }
 
   let game: ReturnType<typeof showGame> | undefined;
+  // A stationary score screen otherwise waits for the next message from the core.
+  createEffect(language, () => game?.changed());
   onSettled(() => {
     game = showGame(canvas, (key) => t(key as TextKey));
     openWindowForGame(true);
