@@ -45,6 +45,9 @@ if [ "${3:-}" = evening ]; then
 else
   timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
 fi
+if [ "$result" != 0 ]; then
+  curl -fsS --max-time 5 "$base/api/controls" > "$work/controls-at-failure.json" || true
+fi
 curl -fsS --max-time 5 -H 'Content-Type: application/json' -d '{"action":"add","name":"Check finished"}' "$base/api/singers" >/dev/null
 wait "$session"
 cat "$work/check/check.json"
