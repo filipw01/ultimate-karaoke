@@ -20,7 +20,7 @@ export function Details(p: Desk & { song: SongRow }) {
   return <>
     <Show when={more()?.hasPicture}><img alt="" src={h.pictureOf(song.id)}/></Show>
     <h2>{row().title}</h2><p>{row().artist} · {cell(h,song,'Source')} {row().isDraft && t('details.draft')}</p>
-    <div class="players">
+    <div class="book-players">
       <For each={['favourite','broken','blacklisted'] as const}>{key =>
         <button aria-pressed={(mark()[key]) ? 'true' : 'false'} onClick={() => run(() => h.changeMark(song.id,{[key]:!mark()[key]}))}>
           {t(key === 'favourite' ? 'details.favourite' : key === 'broken' ? 'details.broken' : 'details.blacklist')}

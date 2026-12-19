@@ -1,11 +1,11 @@
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, untrack } from 'solid-js';
 import type { Desk } from './songs.tsx';
 import type { Entry, SongRow } from './host.ts';
 import { swapped, toggled, voicesOf, withVoice } from './singers.ts';
 
 function Players(p: Desk & { ids: number[]; set: (ids: number[]) => void }) {
   const { host:h, page:{t} } = p;
-  return <div class="players">
+  return <div class="book-players">
     <button aria-pressed={(!p.ids.length) ? 'true' : 'false'} onClick={() => p.set([])}>{t('party.everyone')}</button>
     <For each={h.activePlayers()}>{id =>
       <button aria-pressed={(p.ids.includes(id)) ? 'true' : 'false'} onClick={() => p.set(toggled(p.ids,h.activePlayers(),id))}>{h.playerName(id)}</button>
@@ -44,7 +44,7 @@ export function Tonight(p: Desk) {
           <Show when={e().guest}>{g => <small title={t(g().fromBefore ? 'queue.requested_before_restart' : 'queue.requested_songbook')}>{g().name}</small>}</Show>
           <Show when={e().song.unavailable}><small>{e().song.unavailable}</small></Show>
           <div class="moves">
-            <button class="who" onClick={() => p.open({entry:e().id})}>{names(e()) || t('party.who_sings')}</button>
+            <button class="book-who" onClick={() => p.open({entry:e().id})}>{names(e()) || t('party.who_sings')}</button>
             <button aria-label={t('queue.move_up')} disabled={!i()} onClick={() => run(() => h.moveInQueue(e().id,i()-1))}>↑</button>
             <button aria-label={t('queue.move_down')} disabled={i() === queue().length-1} onClick={() => run(() => h.moveInQueue(e().id,i()+1))}>↓</button>
             <button aria-label={t('queue.remove')} onClick={() => run(() => h.removeFromQueue(e().id))}>×</button>
@@ -60,9 +60,10 @@ export function Tonight(p: Desk) {
 export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
   const {host:h, page:{t}, choice} = p;
   const entry = () => 'entry' in choice ? h.party().queue.find(e => e.id === choice.entry) : undefined;
-  const song = 'add' in choice ? choice.add : entry()!.song;
-  const [ids,set] = createSignal(entry()?.singers.map(s => s.playerId) ?? h.party().newSongsFor);
-  const [voices,assign] = createSignal(voicesOf(entry()?.singers ?? []));
+  const initial = untrack(entry);
+  const song = 'add' in choice ? choice.add : initial!.song;
+  const [ids,set] = createSignal(initial?.singers.map(s => s.playerId) ?? untrack(() => h.party().newSongsFor));
+  const [voices,assign] = createSignal(voicesOf(initial?.singers ?? []));
   const duet = 'entry' in choice && song.isDuet;
   const save = () => p.run(async () => {
     if ('add' in choice) await h.enqueue(song.id,ids());
@@ -73,7 +74,7 @@ export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
     <h2>{song.title} · {song.artist}</h2><h3>{t('party.who_sings')}</h3>
     <Show when={duet} fallback={<Players {...p} ids={ids()} set={set}/>}>
       <For each={h.activePlayers()}>{id =>
-        <div class="players"><b>{h.playerName(id)}</b>
+        <div class="book-players"><b>{h.playerName(id)}</b>
           <For each={[0,1,undefined] as const}>{v =>
             <button aria-pressed={(v === 0 ? voices().voice1.includes(id) : v === 1 ? voices().voice2.includes(id) :
               !voices().voice1.includes(id) && !voices().voice2.includes(id)) ? 'true' : 'false'}

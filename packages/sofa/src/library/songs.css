@@ -21,12 +21,12 @@
 .uks-songs h1 { font-size: 1.65em; }
 .uks-songs h2 { font-size: 1.23em; }
 .uks-songs h3 { font-size: .82em; text-transform: uppercase; letter-spacing: .1em; margin: .6em 0; color: var(--accent); }
-.uks-songs :is(.book,aside,dialog,.facts section) {
+.uks-songs :is(.book,aside,.facts section) {
   background: var(--paper); border-radius: 1em; padding: 1em; min-width: 0;
 }
 .uks-songs :is(.book,aside) { display: flex; flex-direction: column; gap: .8em; }
-.uks-songs :is(header,footer,.players,.moves) { display: flex; gap: .42em; align-items: center; }
-.uks-songs :is(footer,.players) { flex-wrap: wrap; }
+.uks-songs :is(header,footer,.book-players,.moves) { display: flex; gap: .42em; align-items: center; }
+.uks-songs :is(footer,.book-players) { flex-wrap: wrap; }
 .uks-songs header span, .uks-songs small { opacity: .7; font-size: .9em; }
 .uks-songs :is(button,input,select) {
   font: inherit; color: inherit; background: var(--key); border: 1px solid transparent;
@@ -46,8 +46,8 @@
 .uks-songs .catalog { border: 1px solid var(--line); border-radius: .7em; }
 .uks-songs .catalog > div { min-width: 100%; width: min-content; }
 .uks-songs .catalog [role=row] { display: grid; grid-template-columns: var(--tracks); align-items: center; }
-.uks-songs .head { position: sticky; top: 0; z-index: 1; background: var(--solid); height: 40px; }
-.uks-songs .head button { background: none; text-align: start; font-size: .89em; white-space: nowrap; padding-inline: .9em; }
+.uks-songs .book-head { gap: 0; padding: 0; position: sticky; top: 0; z-index: 1; background: var(--solid); height: 40px; }
+.uks-songs .book-head button { background: none; text-align: start; font-size: .89em; white-space: nowrap; padding-inline: .9em; }
 .uks-songs .records { position: relative; }
 .uks-songs .records [role=row] { position: absolute; width: 100%; border-top: 1px solid var(--line); cursor: pointer; }
 .uks-songs .records [aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }
@@ -62,13 +62,13 @@
 .uks-songs article small { display: block; font-weight: 400; margin: .15em 0 .45em; }
 .uks-songs .track { background: transparent; padding: 0; text-align: left; font-size: 1.02em; }
 .uks-songs .moves button { padding: .32em .6em; }
-.uks-songs .moves .who { margin-right: auto; color: var(--accent); flex: 1; text-align: start; }
-.uks-songs .moves button:not(.who) { flex: none; }
-.uks-songs dialog { position: fixed; inset: 0; margin: auto; color: inherit; background: var(--solid); border: 1px solid var(--line);
+.uks-songs .moves .book-who { margin-right: auto; color: var(--accent); flex: 1; text-align: start; }
+.uks-songs .moves button:not(.book-who) { flex: none; }
+.uks-songs dialog[open] { display: block; border-radius: 1em; position: fixed; inset: 0; margin: auto; color: inherit; background: var(--solid); border: 1px solid var(--line);
   width: min(58em,92vw); max-height: 92vh; overflow: auto; padding: 1.45em; overflow-wrap: anywhere; }
 .uks-songs dialog::backdrop { background: #070516aa; }
 .uks-songs .close { float: right; }
-.uks-songs dialog :is(.players,footer,details) { margin-top: 1em; }
+.uks-songs dialog :is(.book-players,footer,details) { margin-top: 1em; }
 .uks-songs dialog img { width: 4em; height: 4em; object-fit: cover; float: left; margin-right: .7em; }
 .uks-songs .facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8em; margin-top: .9em; }
 .uks-songs .facts section { background: var(--key); }

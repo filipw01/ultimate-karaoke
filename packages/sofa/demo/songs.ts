@@ -17,7 +17,7 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
       stars:sourceId === 'usdb' ? i%5 : null, isDuet:i%6===0, isDraft:i%17===0, hasAudio:sourceId !== 'usdb',
       hasVideo:i%4===0,hasYoutube:sourceId === 'usdb',chart:sourceId === 'usdb' ? null : artist+'.txt' };
   });
-  const [query,change] = createSignal<LibraryQuery>({...NO_FILTERS,searchIn:'All',sortBy:'Title',descending:false});
+  const [query,change] = createSignal<LibraryQuery>({...NO_FILTERS,searchIn:'All',sortBy:'Artist',descending:false});
   const [selected,select] = createSignal<string | undefined>('0');
   const [marks,mark] = createSignal<Record<string,Mark>>({});
   const markOf = (id:string) => marks()[id] ?? {favourite:+id%7===0,broken:+id%37===12,blacklisted:+id%53===1,note:''};

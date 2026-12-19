@@ -27,9 +27,9 @@ export function Songs(p: Props) {
   const [height, resize] = createSignal(600);
   const slots = () => slotCount(height());
   const shown = createMemo(() => columns.filter(c => c === 'Title' || h.columns().includes(c)));
-  const tracks = () => shown().map(c => c === 'Title' ? 'minmax(14em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
-    : ['Year','Bpm'].includes(c) ? '5.2em' : ['Media','Rating','Plays'].includes(c) ? '7em'
-    : ['Ratings','Accuracy','Liked'].includes(c) ? '13em' : '10em').join(' ');
+  const tracks = () => shown().map(c => c === 'Title' ? 'minmax(13em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
+    : ['Year','Bpm'].includes(c) ? '5.2em' : c === 'Media' ? '5.5em' : ['Rating','Plays'].includes(c) ? '8em'
+    : ['Ratings','Accuracy','Liked'].includes(c) ? '13em' : '8em').join(' ');
   const current = () => h.songAt(h.selectedRow());
   let table!: HTMLDivElement, search!: HTMLInputElement;
   onSettled(() => {
@@ -88,7 +88,7 @@ export function Songs(p: Props) {
       <div class="catalog" role="grid" tabindex={0} aria-label={t('book.title')} aria-rowcount={h.rowCount()}
         ref={el => table = el} onScroll={e => scroll(e.currentTarget.scrollTop)}>
         <div style={{ '--tracks': tracks() }}>
-          <div class="head" role="row"><For each={shown()}>{c =>
+          <div class="book-head" role="row"><For each={shown()}>{c =>
             <button disabled={c === 'Media'} title={tips[c] && p.page.tip(t(tips[c]!))}
               onClick={() => run(() => h.changeQuery(sortedBy(h.query(),c)))}>
               {t(names[c])}{h.query().sortBy === c ? h.query().descending ? ' ↓' : ' ↑' : ''}</button>
