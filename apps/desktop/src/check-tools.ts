@@ -124,6 +124,11 @@ export async function checkThemes(page: string, selector: string) {
     await painted();
     const menu = one(".row-button")!;
     const content = one(selector)!;
+    if (selector === ".uks-songs") {
+      const songs = content.querySelector(".book")!.getBoundingClientRect();
+      const queue = content.querySelector("aside")!.getBoundingClientRect();
+      expect(page + " has the queue beside the library", queue.left >= songs.right && songs.height > innerHeight / 2);
+    }
     const status = one(".toasts:has(.toast)");
     if (status) expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
     expect(page + " has its own menu space", menu.getBoundingClientRect().left >= content.getBoundingClientRect().right);
