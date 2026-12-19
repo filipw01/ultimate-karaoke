@@ -69,7 +69,8 @@ if [ -e "$link" ] && ! { [ -L "$link" ] && [[ "$(readlink "$link")" == "$app/lau
   echo "$link exists and is not this install's link; move it away first." >&2
   exit 1
 fi
-python=$checkout/.venv/bin/python
+# UK_INSTALL_PYTHON: another engine Python (for tests)
+python=${UK_INSTALL_PYTHON:-$checkout/.venv/bin/python}
 commit=$(git -C "$checkout" rev-parse --short HEAD)
 
 # Everything is made beside the install first, then put in place
@@ -91,9 +92,9 @@ cat > "$new/launch" <<LAUNCH
 here=\$(cd "\$(dirname "\$(readlink -f "\$0")")" && pwd)
 python='$python'
 if [ ! -x "\$python" ]; then
-  echo "Ultimate Karaoke cannot start its song engine: its Python environment is missing at \$python." >&2
+  echo "Ultimate Karaoke starts without its song engine: its Python environment is missing at \$python." >&2
   echo "It lives in the Ultimate Karaoke checkout; make it again there, or install again from where the checkout is now." >&2
-  exit 1
+  # Singing needs no engine: the app starts anyway and shows the engine as failed
 fi
 set -- "\$here/ultimate-karaoke" --engine-python "\$python" --engine-folder "\$here/backend" "\$@"
 # The memory limit the owner's trial ran under, when there is a user systemd to give it
