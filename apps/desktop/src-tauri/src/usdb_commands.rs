@@ -87,7 +87,7 @@ pub struct TextsMoved {
     pub folder: String,
 }
 
-/// Asks for a folder and moves the song texts there. None: the DJ chose none.
+/// Asks for a folder and moves the song texts there. None: the host chose none.
 #[tauri::command]
 pub async fn choose_texts_folder(app: AppHandle, title: String) -> Answer<Option<TextsMoved>> {
     away(app, move |app, desktop| {

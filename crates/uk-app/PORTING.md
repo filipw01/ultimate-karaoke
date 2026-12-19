@@ -15,7 +15,7 @@ are those of [`uk-core`](../uk-core/PORTING.md). How the app uses it: [README.md
 | `PlaybackService`: loading, pictures, error texts | Not here: `uk-media` and the app |
 | `Services/SongbookService.cs`: what guests and the DJ's phone see and may do | `songbook/`; the server, its settings, requests and texts are in [`uk-songbook`](../uk-songbook/PORTING.md) |
 | `Services/PhonePreviewService.cs` | `songbook/phone_sounds.rs`: what a phone hears of a song, previews and whole songs, and when YouTube may be asked |
-| `Services/SingingHistoryService.cs` | `history.rs`, with the shapes of `packages/dj-panels/src/sessions-host.ts` |
+| `Services/SingingHistoryService.cs` | `history.rs`, with the shapes of `packages/sofa/src/sessions-host.ts` |
 | `Services/SongRatingsService.cs` | `ratings.rs` |
 | `App.axaml.cs` (Serilog, `CatchUnexpectedErrors`), `Diagnostics/MemoryLog.cs`, `UiHangLog.cs`; the files of `ViewModels/SettingsPanelViewModel.cs` | `diagnostics/` |
 | – | `rehearsal.rs`: singing from files; `editor_audio/`: the editor's sound |

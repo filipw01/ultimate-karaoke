@@ -1,4 +1,4 @@
-/** Who sings, as choices the DJ makes with a click. The rules themselves are in the Rust core. */
+/** Who sings, as choices the host makes with a click. The rules themselves are in the Rust core. */
 
 import type { Singer, Voices } from "../bindings";
 

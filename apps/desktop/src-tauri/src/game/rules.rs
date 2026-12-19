@@ -52,7 +52,7 @@ impl Rules {
         }
     }
 
-    /// The DJ has seen enough of the scores, or their time is over. Never from under the singers.
+    /// The host has seen enough of the scores, or their time is over. Never from under the singers.
     pub fn back_to_tv(&mut self) {
         use PlaybackState::{Countdown, Paused, Playing, Preview};
         if !matches!(self.state, Preview | Countdown | Playing | Paused) {

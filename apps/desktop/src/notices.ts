@@ -1,4 +1,4 @@
-/** What the core has to tell the DJ, with a button where something can be done about it. */
+/** What the core has to tell the host, with a button where something can be done about it. */
 
 import { panel, say, setPanel } from "./app-state";
 import { events } from "./bindings";

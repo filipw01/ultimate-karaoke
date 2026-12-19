@@ -89,7 +89,7 @@ fn songs_go_into_the_session_that_is_open() {
     assert_eq!([(2, Some("Ola"))], singers[..], "who has a microphone");
 }
 
-/// As `packages/dj-panels/src/sessions-host.ts` wants it.
+/// As `packages/sofa/src/sessions-host.ts` wants it.
 #[test]
 fn a_sessions_summary_as_the_page_gets_it() {
     let folder = tempfile::tempdir().unwrap();

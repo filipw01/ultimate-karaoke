@@ -1,4 +1,4 @@
-//! The log, and what tells the DJ that something went wrong. The rules are in `uk_app::diagnostics`.
+//! The log, and what tells the host that something went wrong. The rules are in `uk_app::diagnostics`.
 
 use std::path::Path;
 use std::sync::OnceLock;

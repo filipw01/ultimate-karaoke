@@ -46,7 +46,7 @@ function open(source: VideoOf, box: Place | null) {
   look();
 }
 
-/** What can move a box without changing its size: the DJ drags the card, scrolls, or opens something above it. */
+/** What can move a box without changing its size: the host drags the card, scrolls, or opens something above it. */
 const MOVES = ["resize", "scroll", "pointermove", "pointerup", "keyup"];
 const resized = new ResizeObserver(look);
 let waits = 0;

@@ -1,4 +1,4 @@
-import { ScoreCharts, SessionSummary, Sessions, TITLES } from "@uk/dj-panels";
+import { ScoreCharts, SessionSummary, Sessions, TITLES } from "@uk/sofa";
 import { Show } from "solid-js";
 import { page } from "../app-state";
 import { openScores, openedScores, sessions, sessionsHost } from "../party/sessions";

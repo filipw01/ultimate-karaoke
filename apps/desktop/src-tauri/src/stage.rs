@@ -1,4 +1,4 @@
-//! The commands of the DJ's side: players, queue, requests and the song on stage. The rules are in [`crate::party`]; here
+//! The commands of the host's side: players, queue, requests and the song on stage. The rules are in [`crate::party`]; here
 //! they meet the library, USDB, the settings file and the page.
 
 // One line for each command, most of which answer nothing
@@ -181,11 +181,11 @@ pub async fn dismiss_request(app: AppHandle, request_id: String) -> Answer<()> {
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub enum LoadAnswer {
     Loaded,
-    /// Nothing happened: the DJ has to confirm this song's title first.
+    /// Nothing happened: the host has to confirm this song's title first.
     Blacklisted(String),
     /// Why, for a phone. The page hears it from [`crate::youtube::SongFailed`].
     Failed(String),
-    /// Another song was chosen meanwhile, or the DJ stopped it.
+    /// Another song was chosen meanwhile, or the host stopped it.
     Cancelled,
 }
 

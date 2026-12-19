@@ -1,5 +1,5 @@
 /** The singing sessions, and whose summary or which charts are open over the window. */
-import type { SessionsHost } from "@uk/dj-panels";
+import type { SessionsHost } from "@uk/sofa";
 import { createSignal, flush } from "solid-js";
 import { attempt, hostOf } from "../app-state";
 import { type SessionsChanged_Serialize as SessionsChanged, commands, events } from "../bindings";

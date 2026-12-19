@@ -1,6 +1,6 @@
 /**
  * `--check-part soak-<minutes>` (tools/soak-check.sh): an evening without a break. The songs of a small library one after
- * the other, sung by a generated voice, with what a DJ does between and during them. Every minute a report `minute-…`, and
+ * the other, sung by a generated voice, with what a host does between and during them. Every minute a report `minute-…`, and
  * one for every song in `check`. The tool measures the app from outside at the same time.
  */
 import { listen } from "@tauri-apps/api/event";

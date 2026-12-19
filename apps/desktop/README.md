@@ -111,7 +111,7 @@ after three minutes (exit code 3).
 | `src/bindings.ts` | Generated; a test fails when it is out of date |
 | `src-tauri/src/creator.rs` | Audio files from the disk to the engine, and what the Creator remembers |
 | `src/library/`, `src/panels/`, `src/party/`, `src/creator/` | The screens |
-| `src/sound/`, `src/game/` | What is heard and shown, as the panels of `@uk/dj-panels` need it |
+| `src/sound/`, `src/game/` | What is heard and shown, as the panels of `@uk/sofa` need it |
 | `src/creator/jobs.ts` | The engine's queue as the table shows it: pure and tested |
 | `src/creator/state.ts` | Asks the queue, merges it with the library, and everything that can be done with it |
 | `src/creator/panels.tsx` | What `@uk/creator-panels` (own files, YouTube results, LRCLIB, song format, USDB, storage) needs from the app, and where it is mounted |

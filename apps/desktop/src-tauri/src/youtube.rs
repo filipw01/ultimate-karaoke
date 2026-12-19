@@ -1,4 +1,4 @@
-//! What keeps YouTube songs playing: yt-dlp with its card in the settings, YouTube's pictures, and what the DJ is told when
+//! What keeps YouTube songs playing: yt-dlp with its card in the settings, YouTube's pictures, and what the host is told when
 //! a song fails.
 
 use std::path::PathBuf;
@@ -40,13 +40,13 @@ pub struct YtDlpState {
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct YtDlpChanged(pub YtDlpState);
 
-/// A song did not load or broke off. The page shows it until the DJ closes it.
+/// A song did not load or broke off. The page shows it until the host closes it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 pub struct SongFailed {
     pub title: String,
     /// Plain sentences.
     pub reasons: Vec<String>,
-    /// What a DJ copies into a report.
+    /// What a host copies into a report.
     pub details: Option<String>,
 }
 
@@ -108,7 +108,7 @@ fn tell(app: &AppHandle, news: News) {
     send(app, Notice { kind, title, detail, during_song: false });
 }
 
-/// Tells the DJ why a song failed: in a window, or, while YouTube's pause goes on, in a short message.
+/// Tells the host why a song failed: in a window, or, while YouTube's pause goes on, in a short message.
 pub fn tell_failure(app: &AppHandle, title: &str, problem: &Problem) {
     let youtube = app.state::<YouTube>();
     let Problem { reasons, details, yt_dlp_may_help, youtube_paused, .. } = problem;

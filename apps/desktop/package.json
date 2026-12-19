@@ -14,7 +14,7 @@
     "@tauri-apps/api": "2.13.0",
     "@uk/creator-panels": "file:../../packages/creator-panels",
     "@uk/editor": "file:../../packages/editor",
-    "@uk/dj-panels": "file:../../packages/dj-panels",
+    "@uk/sofa": "file:../../packages/sofa",
     "@uk/engine-client": "file:../../packages/engine-client",
     "@uk/game-view": "file:../../packages/game-view",
     "solid-js": "2.0.5"

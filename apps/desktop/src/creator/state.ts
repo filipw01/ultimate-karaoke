@@ -46,7 +46,7 @@ export const { jobs, jobOfSong, counts } = createRoot(() => {
     look: jobs().filter((job) => isShown(job, "look")).length,
   }));
 
-  // The table: songs without a folder as rows of their own, the others through the library's filter. In DJ mode neither.
+  // The table: songs without a folder as rows of their own, the others through the library's filter. In host mode neither.
   const pending = createMemo(() => {
     const { search, rating, language, genre, tag, sourceIds } = query();
     if (!workshop() || shown() === "drafts" || rating || language || genre || tag || sourceIds) return [];

@@ -12,8 +12,8 @@ import { changeMark, isAvailable, markOf, numbers, openDetails, sourceLabel, why
 
 const FILE_LABELS: Record<FileKind, TextKey> = {
   Audio: "details.field_audio",
-  Vocals: "dj.vocals",
-  Instrumental: "dj.instrumental",
+  Vocals: "transport.vocals",
+  Instrumental: "transport.instrumental",
   Video: "details.field_video",
   Cover: "details.field_cover",
   Background: "details.field_background",
@@ -22,7 +22,7 @@ const FILE_LABELS: Record<FileKind, TextKey> = {
 
 type Field = [TextKey | "BPM" | "YouTube", string | number | null | undefined];
 
-/** Everything about one song: what its file says, what is wrong with it, and the DJ's marks. */
+/** Everything about one song: what its file says, what is wrong with it, and the host's marks. */
 export function Details(props: { song: SongRow }) {
   const [details, setDetails] = createSignal<SongDetails | null | undefined>(undefined);
   const [looked, lookAgain] = createSignal(0);

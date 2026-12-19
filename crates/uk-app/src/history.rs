@@ -209,7 +209,7 @@ impl History {
     }
 }
 
-// --- What the page sees: `packages/dj-panels/src/sessions-host.ts` ---
+// --- What the page sees: `packages/sofa/src/sessions-host.ts` ---
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]

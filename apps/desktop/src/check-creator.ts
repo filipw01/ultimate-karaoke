@@ -135,7 +135,7 @@ async function idle(report: Record<string, unknown>) {
   setView("songs");
   flush();
   const start = performance.now();
-  await until("on the DJ's side it is stopped", () => engine()?.state === "Stopped", 25_000);
+  await until("on the host's side it is stopped", () => engine()?.state === "Stopped", 25_000);
   report.idleStoppedMs = round(performance.now() - start);
   const back = performance.now();
   setView("workshop");

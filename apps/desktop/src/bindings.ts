@@ -35,7 +35,7 @@ export const commands = {
 	/** Shows a folder in the file manager. */
 	openFolder: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_folder", { path }, options),
 	sources: (options?: InvokeOptions) => __TAURI_INVOKE<SongSource_Serialize[]>("sources", undefined, options),
-	/** Asks for a folder and reads its songs. False: the DJ chose none. */
+	/** Asks for a folder and reads its songs. False: the host chose none. */
 	addSource: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("add_source", { title }, options),
 	rescanSource: (sourceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rescan_source", { sourceId }, options),
 	setSourceEnabled: (sourceId: string, enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_source_enabled", { sourceId, enabled }, options),
@@ -71,15 +71,15 @@ export const commands = {
 	setTextsMode: (mode: TextsMode, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_texts_mode", { mode }, options),
 	pauseTexts: (paused: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("pause_texts", { paused }, options),
 	openTextsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_texts_folder", undefined, options),
-	/** Asks for a folder and moves the song texts there. None: the DJ chose none. */
+	/** Asks for a folder and moves the song texts there. None: the host chose none. */
 	chooseTextsFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<TextsMoved | null>("choose_texts_folder", { title }, options),
 	/** Back to the app's own folder. */
 	resetTextsFolder: (options?: InvokeOptions) => __TAURI_INVOKE<TextsMoved>("reset_texts_folder", undefined, options),
 	/** Opens the song's page on USDB in the browser. */
 	openSongOnUsdb: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_song_on_usdb", { songId }, options),
-	/** Asks for a file and writes the settings and marks into it. None: the DJ chose none. */
+	/** Asks for a file and writes the settings and marks into it. None: the host chose none. */
 	backUp: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<Backup | null>("back_up", { title }, options),
-	/** Asks for a backup; it takes the place of the settings at the next start. False: the DJ chose none. */
+	/** Asks for a backup; it takes the place of the settings at the next start. False: the host chose none. */
 	restore: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("restore", { title }, options),
 	/** Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its scores join these. Its USDB login stays there. */
 	takeOverUltrastarDj: (options?: InvokeOptions) => __TAURI_INVOKE<null>("take_over_ultrastar_dj", undefined, options),
@@ -157,7 +157,7 @@ export const commands = {
 	setSpeed: (speed: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_speed", { speed }, options),
 	/** 0 to 1 each, for a song with two tracks. */
 	setTrackGains: (vocals: number, instrumental: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_track_gains", { vocals, instrumental }, options),
-	/** The DJ has seen who sings which voice. */
+	/** The host has seen who sings which voice. */
 	agreeToSingers: (options?: InvokeOptions) => __TAURI_INVOKE<null>("agree_to_singers", undefined, options),
 	preview: (options?: InvokeOptions) => __TAURI_INVOKE<PreviewCard_Serialize | null>("preview", undefined, options),
 	togglePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_preview", undefined, options),
@@ -210,7 +210,7 @@ export const commands = {
 	setVideoHole: (source: VideoOf, hole: Hole | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_video_hole", { source, hole }, options),
 	videoStats: (options?: InvokeOptions) => __TAURI_INVOKE<VideoStats[]>("video_stats", undefined, options),
 	/**
-	 * A YouTube video that is no song yet, into the DJ's headphones and the preview's hole. Waits until it plays. Why it does
+	 * A YouTube video that is no song yet, into the host's headphones and the preview's hole. Waits until it plays. Why it does
 	 * not is only in the answer: the editor shows it.
 	 */
 	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("preview_video", { videoId }, options),
@@ -335,7 +335,7 @@ export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 export type AppInfo_Deserialize = {
 	version: string,
 	languages: Language[],
-	/**  False until the DJ chose one: the page then uses the system's. */
+	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
 	/**  A backup took the place of the settings at this start. */
@@ -351,7 +351,7 @@ export type AppInfo_Deserialize = {
 export type AppInfo_Serialize = {
 	version: string,
 	languages: Language[],
-	/**  False until the DJ chose one: the page then uses the system's. */
+	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
 	settings: Settings,
 	/**  A backup took the place of the settings at this start. */
@@ -615,7 +615,7 @@ export type EngineUsdbLogin = {
 
 export type Failure = {
 	songId: string,
-	/**  The sentence the DJ saw. */
+	/**  The sentence the host saw. */
 	reason: string,
 	/**  Since 1970. */
 	atMs: number,
@@ -842,11 +842,11 @@ export type LibraryQuery_Serialize = {
 };
 
 export type LoadAnswer = "Loaded" | 
-/**  Nothing happened: the DJ has to confirm this song's title first. */
+/**  Nothing happened: the host has to confirm this song's title first. */
 ({ Blacklisted: string }) & { Failed?: never } | 
 /**  Why, for a phone. The page hears it from [`crate::youtube::SongFailed`]. */
 ({ Failed: string }) & { Blacklisted?: never } | 
-/**  Another song was chosen meanwhile, or the DJ stopped it. */
+/**  Another song was chosen meanwhile, or the host stopped it. */
 "Cancelled";
 
 /**  Where a song for the stage comes from. */
@@ -866,7 +866,7 @@ export type Loading = {
 
 export type LyricsHiding = "None" | "LastWord" | "EveryThirdWord" | "EveryOtherWord" | "AllButFirstWord" | "All";
 
-/**  What the DJ marked on one song. */
+/**  What the host marked on one song. */
 export type Mark = {
 	songId: string,
 	favourite: boolean,
@@ -888,7 +888,7 @@ export type Meter_Deserialize = {
 	/**  `None`: no note. */
 	midiNote?: number | null,
 	frequencyHz?: number | null,
-	/**  Scored, but almost silent in the room: which knob helps. Never for the DJ's. */
+	/**  Scored, but almost silent in the room: which knob helps. Never for the host's. */
 	quiet: QuietMicHint,
 };
 
@@ -902,7 +902,7 @@ export type Meter_Serialize = {
 	/**  `None`: no note. */
 	midiNote: number | null,
 	frequencyHz: number | null,
-	/**  Scored, but almost silent in the room: which knob helps. Never for the DJ's. */
+	/**  Scored, but almost silent in the room: which knob helps. Never for the host's. */
 	quiet: QuietMicHint,
 };
 
@@ -1064,7 +1064,7 @@ export type Notes_Serialize = {
 	highest: string | null,
 };
 
-/**  Something to tell the DJ, in the interface's language. */
+/**  Something to tell the host, in the interface's language. */
 export type Notice = {
 	kind: NoticeKind,
 	title: string,
@@ -1358,7 +1358,7 @@ export type QueueEntry_Deserialize = {
 	who: Who_Deserialize,
 	/**  As it would be now. */
 	singers: Singer[],
-	/**  As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`). */
+	/**  As a phone chose them. Empty: whoever holds a microphone (or as the host chose, in `who`). */
 	named: NamedSinger_Deserialize[],
 };
 
@@ -1370,7 +1370,7 @@ export type QueueEntry_Serialize = {
 	who: Who_Serialize,
 	/**  As it would be now. */
 	singers: Singer[],
-	/**  As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`). */
+	/**  As a phone chose them. Empty: whoever holds a microphone (or as the host chose, in `who`). */
 	named: NamedSinger_Serialize[],
 };
 
@@ -1583,24 +1583,24 @@ export type SongDrift = {
 	pictureMs: number,
 };
 
-/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+/**  A song did not load or broke off. The page shows it until the host closes it. */
 export type SongFailed = SongFailed_Serialize | SongFailed_Deserialize;
 
-/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+/**  A song did not load or broke off. The page shows it until the host closes it. */
 export type SongFailed_Deserialize = {
 	title: string,
 	/**  Plain sentences. */
 	reasons: string[],
-	/**  What a DJ copies into a report. */
+	/**  What a host copies into a report. */
 	details?: string | null,
 };
 
-/**  A song did not load or broke off. The page shows it until the DJ closes it. */
+/**  A song did not load or broke off. The page shows it until the host closes it. */
 export type SongFailed_Serialize = {
 	title: string,
 	/**  Plain sentences. */
 	reasons: string[],
-	/**  What a DJ copies into a report. */
+	/**  What a host copies into a report. */
 	details: string | null,
 };
 
@@ -1994,7 +1994,7 @@ export type Who = Who_Serialize | Who_Deserialize;
 export type Who_Deserialize = {
 	/**  Empty: everyone who is set up. */
 	players?: number[],
-	/**  The DJ's choice for a duet. None: the first two take a voice each. */
+	/**  The host's choice for a duet. None: the first two take a voice each. */
 	voices?: Voices | null,
 };
 
@@ -2002,7 +2002,7 @@ export type Who_Deserialize = {
 export type Who_Serialize = {
 	/**  Empty: everyone who is set up. */
 	players: number[],
-	/**  The DJ's choice for a duet. None: the first two take a voice each. */
+	/**  The host's choice for a duet. None: the first two take a voice each. */
 	voices?: Voices,
 };
 

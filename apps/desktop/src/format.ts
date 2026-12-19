@@ -1,7 +1,7 @@
 /** Placeholders of the language files, as .NET writes them: `{0}`, `{0:N0}` (28,804), `{1:F1}`, `{0:0.#}`, `{0:d MMM, HH:mm}`. */
 
 // Not from the package's index, which brings its components along: the tests run without them
-import { formatTime } from "../../../packages/dj-panels/src/format.ts";
+import { formatTime } from "../../../packages/sofa/src/format.ts";
 
 export type TextArg = string | number;
 

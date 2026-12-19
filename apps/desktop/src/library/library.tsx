@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createSignal } from "solid-js";
-import { SessionPill } from "@uk/dj-panels";
+import { SessionPill } from "@uk/sofa";
 import { page, setPanel, openSettings, tip } from "../app-state";
 import { sessions } from "../party/sessions";
 import { ctrl } from "../panels/shortcuts";

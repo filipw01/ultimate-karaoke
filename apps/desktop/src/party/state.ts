@@ -18,9 +18,9 @@ const [failures, setFailures] = createSignal<ReadonlyMap<string, Failure>>(new M
 /** The music between the songs; undefined without sound. */
 const [music, setMusic] = createSignal<MusicView | undefined>(undefined);
 const [usdb, setUsdb] = createSignal<UsdbState | undefined>(undefined);
-/** "Who sings": of this entry of the queue, or of the song on stage (null). `after`: the DJ has seen it and closed it. */
+/** "Who sings": of this entry of the queue, or of the song on stage (null). `after`: the host has seen it and closed it. */
 const [whoOf, openWho] = createSignal<{ entryId: number | null; after?: () => Promise<void> } | undefined>(undefined);
-/** A blacklisted song waits for the DJ's yes. */
+/** A blacklisted song waits for the host's yes. */
 const [toConfirm, setToConfirm] = createSignal<{ title: string; from: LoadFrom } | undefined>(undefined);
 export { failures, music, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
 

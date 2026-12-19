@@ -167,7 +167,7 @@ export async function editorSteps(report: Record<string, unknown>) {
   await until("and the draft again", () => editing()?.song.id === draft.id && !!canvas(), 20_000);
   await leaveForDj();
   flush();
-  expect("the DJ has the table", view() === "songs" && !one(".uk-editor") && all(".song-row").length > 0);
+  expect("the host has the table", view() === "songs" && !one(".uk-editor") && all(".song-row").length > 0);
   setView("workshop");
   flush();
   await until("the song is still open in the Creator", () => !!canvas(), 20_000);

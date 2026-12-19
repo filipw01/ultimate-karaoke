@@ -7,7 +7,7 @@ import { Icon } from "../ui/icon";
 
 const [failure, setFailure] = createSignal<SongFailed | undefined>(undefined);
 
-/** A song that did not load or broke off. The newest is shown until the DJ closes it. */
+/** A song that did not load or broke off. The newest is shown until the host closes it. */
 export const startFailures = () => events.songFailed.listen(({ payload }) => void setFailure(payload));
 
 export function FailureOnWindow() {

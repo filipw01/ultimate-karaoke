@@ -1,4 +1,4 @@
-//! The Details popup and the pictures: what is read from a song's folder when the DJ asks for it.
+//! The Details popup and the pictures: what is read from a song's folder when the host asks for it.
 
 use std::path::{Path, PathBuf};
 

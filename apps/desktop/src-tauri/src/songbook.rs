@@ -289,7 +289,7 @@ impl PartyHost for GuestHost {
     }
 }
 
-/// What the DJ tapped. The moment has been checked.
+/// What the host tapped. The moment has been checked.
 fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
     let sound = sound(app)?;
     let (stage, desk) = (&sound.show.stage, &sound.show.desk);
@@ -341,7 +341,7 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
     }
 }
 
-// --- For the DJ's panel ---
+// --- For the host's panel ---
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]

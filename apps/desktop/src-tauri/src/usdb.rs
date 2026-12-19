@@ -120,7 +120,7 @@ impl Usdb {
         Ok(Self { service, texts, downloader, site, internet: Mutex::default() })
     }
 
-    /// From here on it watches the internet, connects with the stored login and downloads the texts the DJ wants.
+    /// From here on it watches the internet, connects with the stored login and downloads the texts the host wants.
     pub fn start(self: &Arc<Self>, app: &AppHandle) {
         let this = self.clone();
         async_runtime::spawn(async move { this.downloader.run().await });

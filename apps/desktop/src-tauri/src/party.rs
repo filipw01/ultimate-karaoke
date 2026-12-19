@@ -67,7 +67,7 @@ impl Document for PartyDocument {
 pub struct Who {
     /// Empty: everyone who is set up.
     pub players: Vec<i32>,
-    /// The DJ's choice for a duet. None: the first two take a voice each.
+    /// The host's choice for a duet. None: the first two take a voice each.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub voices: Option<Voices>,
@@ -161,7 +161,7 @@ pub struct QueueEntry {
     pub who: Who,
     /// As it would be now.
     pub singers: Vec<Singer>,
-    /// As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`).
+    /// As a phone chose them. Empty: whoever holds a microphone (or as the host chose, in `who`).
     pub named: Vec<NamedSinger>,
 }
 
@@ -229,7 +229,7 @@ struct OnStage {
     song: Song,
     who: Who,
     named: Vec<NextSinger>,
-    /// Who sang which voice when the DJ last said yes to it. Only a duet needs one.
+    /// Who sang which voice when the host last said yes to it. Only a duet needs one.
     agreed: Option<Vec<Singer>>,
 }
 
@@ -268,7 +268,7 @@ pub enum LoadFrom {
     Request(String),
 }
 
-/// Why something was not done, for the DJ.
+/// Why something was not done, for the host.
 pub type Refused = String;
 
 pub fn gone() -> Refused {
@@ -537,7 +537,7 @@ impl Party {
         let running = self.stage.state.can_stop();
         let target = match entry_id {
             Some(id) => self.queue.iter_mut().find(|entry| entry.id == id).map(|entry| {
-                // The DJ's choice is the last word
+                // The host's choice is the last word
                 entry.named.clear();
                 &mut entry.who
             }),
@@ -660,7 +660,7 @@ impl Party {
         Ok(ticket)
     }
 
-    /// The DJ has changed their mind, or it failed. False: that one no longer loads.
+    /// The host has changed their mind, or it failed. False: that one no longer loads.
     pub fn end_loading(&mut self, ticket: u32) -> bool {
         self.stage.loading.take_if(|(loading, _)| *loading == ticket).is_some()
     }
@@ -753,7 +753,7 @@ impl Party {
         plan.takes.iter().filter_map(|take| Some((take.mic?, name(&take.singer.who)))).collect()
     }
 
-    /// The DJ has seen who sings which voice of the duet on stage.
+    /// The host has seen who sings which voice of the duet on stage.
     pub fn agree(&mut self) {
         let singers = self.placed();
         if let Some(on) = &mut self.stage.on {
@@ -761,7 +761,7 @@ impl Party {
         }
     }
 
-    /// None: not a duet. True: nobody said yes to these singers yet, so the DJ is asked before the song starts.
+    /// None: not a duet. True: nobody said yes to these singers yet, so the host is asked before the song starts.
     pub fn is_duet_open(&self) -> Option<bool> {
         let on = self.stage.on.as_ref().filter(|_| self.voices_on_stage() > 1)?;
         let placed = self.placed();

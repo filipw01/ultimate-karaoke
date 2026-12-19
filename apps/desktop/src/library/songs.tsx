@@ -1,5 +1,5 @@
 /** The library and queue share their queries, rows and edits with the Workshop and phones. */
-import { Songs, type SongsHost } from "../../../../packages/sofa/src/index";
+import { Songs, type SongsHost } from "@uk/sofa";
 import { page, settings, setView, setPanel, openSettings } from "../app-state";
 import { commands } from "../bindings";
 import { edit } from "../creator/state";

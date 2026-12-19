@@ -9,8 +9,7 @@ import {
   type SoundView,
   type VolumeKey,
   type GameHost,
-} from "../../../../packages/sofa/src/index";
-import "../../../../packages/sofa/src/style.css";
+} from "@uk/sofa";
 import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, settings, type PanelName } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party, isSinging } from "../party/state";

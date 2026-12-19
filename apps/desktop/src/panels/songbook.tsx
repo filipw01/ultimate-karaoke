@@ -1,17 +1,7 @@
-import { FullScreenCode, Songbook, TITLES } from "@uk/dj-panels";
+import { FullScreenCode } from "@uk/sofa";
 import { Show } from "solid-js";
 import { page } from "../app-state";
-import { closeCode, isCodeFullScreen, songbook, songbookHost } from "../sound/songbook";
-import { t } from "../texts";
-import { Panel } from "./panel";
-
-export function SongbookPanel() {
-  return (
-    <Panel title={t(TITLES.songbook)}>
-      <Show when={songbook()}>{(view) => <Songbook page={page} view={{ ...view(), isCodeFullScreen: isCodeFullScreen() }} host={songbookHost} />}</Show>
-    </Panel>
-  );
-}
+import { closeCode, isCodeFullScreen, songbook } from "../sound/songbook";
 
 /** For guests across the room: the code over all of the window. */
 export function CodeOnWindow() {

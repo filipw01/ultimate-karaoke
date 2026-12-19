@@ -49,7 +49,7 @@ export const leaveSettings = () => setView(beforeSettings === "settings" ? "sing
 
 export const togglePanel = (name: PanelName) => setPanel((now) => (now === name ? undefined : name));
 
-/** For `title`: nothing while the DJ has tooltips switched off. */
+/** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);
 
 export async function start(): Promise<AppInfo> {
@@ -122,7 +122,7 @@ export function say(
   setToasts((all) => [...all.filter((other) => other.title !== title || other.detail !== detail), toast]);
 }
 
-/** What the panels of packages/dj-panels need of the app. */
+/** What the panels of packages/sofa need of the app. */
 export const page = { t, tip, failed: (error: unknown) => say("Warning", String(error)) };
 
 type Answering<H> = {
@@ -131,7 +131,7 @@ type Answering<H> = {
 /** What a panel calls: commands answer null where it waits for nothing. */
 export const hostOf = <H>(host: Answering<H>) => host as H;
 
-/** Waits for a command; what went wrong is told to the DJ, and the answer is undefined. */
+/** Waits for a command; what went wrong is told to the host, and the answer is undefined. */
 export async function attempt<T>(work: Promise<T>): Promise<T | undefined> {
   try {
     return await work;

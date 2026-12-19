@@ -42,7 +42,7 @@ pub fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
 pub struct AppInfo {
     pub version: String,
     pub languages: Vec<Language>,
-    /// False until the DJ chose one: the page then uses the system's.
+    /// False until the host chose one: the page then uses the system's.
     pub language_chosen: bool,
     pub settings: Settings,
     /// A backup took the place of the settings at this start.
@@ -246,7 +246,7 @@ pub struct Scanning {
     pub done: bool,
 }
 
-/// Asks for a folder and reads its songs. False: the DJ chose none.
+/// Asks for a folder and reads its songs. False: the host chose none.
 #[tauri::command]
 pub async fn add_source(app: AppHandle, title: String) -> Answer<bool> {
     away(app, move |app, desktop| {

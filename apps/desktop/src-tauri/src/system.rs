@@ -22,7 +22,7 @@ pub struct Backup {
     pub file: String,
 }
 
-/// Asks for a file and writes the settings and marks into it. None: the DJ chose none.
+/// Asks for a file and writes the settings and marks into it. None: the host chose none.
 #[tauri::command]
 pub async fn back_up(app: AppHandle, title: String) -> Answer<Option<Backup>> {
     away(app, move |app, desktop| {
@@ -43,7 +43,7 @@ fn back_up_to(settings: &Path, file: &Path) -> Answer<Backup> {
     Ok(Backup { documents, file: file.display().to_string() })
 }
 
-/// Asks for a backup; it takes the place of the settings at the next start. False: the DJ chose none.
+/// Asks for a backup; it takes the place of the settings at the next start. False: the host chose none.
 #[tauri::command]
 pub async fn restore(app: AppHandle, title: String) -> Answer<bool> {
     away(app, move |app, desktop| {

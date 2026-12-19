@@ -106,7 +106,7 @@ pub struct FailuresChanged;
 #[serde(rename_all = "camelCase")]
 pub struct Failure {
     pub song_id: String,
-    /// The sentence the DJ saw.
+    /// The sentence the host saw.
     pub reason: String,
     /// Since 1970.
     pub at_ms: f64,

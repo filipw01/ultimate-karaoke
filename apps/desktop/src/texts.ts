@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
-import type panels from "@uk/dj-panels/languages/en.json";
+import type game from "@uk/game-view/languages/en.json";
+import type panels from "@uk/sofa/languages/en.json";
 import type creator from "@uk/creator-panels/languages/en.json";
 import type editor from "@uk/editor/languages/en.json";
 import type en from "../../../languages/en.json";
@@ -7,7 +8,7 @@ import type { Texts } from "./bindings";
 import { type TextArg, fill } from "./format.ts";
 
 /** A key of `languages/en.json` or of a package's file: a wrong one does not compile. */
-export type TextKey = keyof typeof en | keyof typeof editor | keyof typeof panels | keyof typeof creator;
+export type TextKey = keyof typeof en | keyof typeof game | keyof typeof editor | keyof typeof panels | keyof typeof creator;
 
 const [texts, setTexts] = createSignal<Texts | undefined>(undefined);
 export { setTexts };

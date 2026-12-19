@@ -182,7 +182,7 @@ pub async fn set_track_gains(app: AppHandle, vocals: f64, instrumental: f64) -> 
     away(app, move |app, _| Ok(sound(app)?.playback.set_track_gains(vocals, instrumental))).await?
 }
 
-/// The DJ has seen who sings which voice.
+/// The host has seen who sings which voice.
 #[tauri::command]
 pub async fn agree_to_singers(app: AppHandle) -> Answer<()> {
     away(app, |app, desktop| desktop.change_party(app, |party| Ok(party.agree()))).await?

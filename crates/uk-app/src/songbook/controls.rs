@@ -71,11 +71,11 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
             players_changed(now.is_duet && !singing && ids.all(|id| player(id).is_some_and(|player| player.selected)))?;
         }
         GameCommand::SetSpeed(_) => {
-            allow(!now.is_speed_round, "dj.speed_round_controls_speed", "Speed Round controls the speed.")?;
+            allow(!now.is_speed_round, "transport.speed_round_controls_speed", "Speed Round controls the speed.")?;
         }
         GameCommand::SetLyricsHiding(_) | GameCommand::SetSpeedRound(_) => {}
-        GameCommand::SetVocalsGain(_) => allow(now.has_track_mix, "dj.vocals", "Vocals")?,
-        GameCommand::SetInstrumentalGain(_) => allow(now.has_track_mix, "dj.instrumental", "Instrumental")?,
+        GameCommand::SetVocalsGain(_) => allow(now.has_track_mix, "transport.vocals", "Vocals")?,
+        GameCommand::SetInstrumentalGain(_) => allow(now.has_track_mix, "transport.instrumental", "Instrumental")?,
         GameCommand::SetMicGain { player_id, .. } => {
             allow(player(player_id).is_some(), "game_player.mix_knob", "Mix knob")?;
         }

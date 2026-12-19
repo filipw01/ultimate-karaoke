@@ -27,10 +27,10 @@ async function addTwenty() {
 }
 
 async function library(report: Record<string, unknown>) {
-  expect("bad login refused", !(await commands.connectUsdb("dj", "wrong")));
+  expect("bad login refused", !(await commands.connectUsdb("host", "wrong")));
   expect("no login saved", !usdb()?.hasLogin);
   const started = performance.now();
-  expect("fake server accepts the login", await commands.connectUsdb("dj", "sesame"));
+  expect("fake server accepts the login", await commands.connectUsdb("host", "sesame"));
   await until("first sync", () => rows().length === 28041 && result()?.total === 28041, 120000);
   report.firstSyncMs = round(performance.now() - started);
   await commands.syncUsdb(false);

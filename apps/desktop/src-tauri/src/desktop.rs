@@ -50,7 +50,7 @@ pub struct Desktop {
     /// A backup took the place of the settings at this start.
     pub restored: bool,
     pub engine: EngineControl,
-    /// One scan the DJ asked for at a time; true stops it.
+    /// One scan the host asked for at a time; true stops it.
     pub scanning: AtomicBool,
     pub stop_scan: AtomicBool,
     /// The app ends.
@@ -73,7 +73,7 @@ pub enum NoticeKind {
     Warning,
 }
 
-/// Something to tell the DJ, in the interface's language.
+/// Something to tell the host, in the interface's language.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 #[serde(rename_all = "camelCase")]
 pub struct Notice {
@@ -132,7 +132,7 @@ impl Settings {
     }
 }
 
-/// What the DJ marked on one song.
+/// What the host marked on one song.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Mark {
@@ -316,7 +316,7 @@ struct Start {
     has_restored: bool,
 }
 
-/// Before anything reads the settings: a backup the DJ chose to restore comes first, and the first start of all takes over
+/// Before anything reads the settings: a backup the host chose to restore comes first, and the first start of all takes over
 /// what Ultrastar DJ has. Neither may keep the app from starting.
 fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) -> Start {
     let restored = settings_backup::apply_pending(folder);

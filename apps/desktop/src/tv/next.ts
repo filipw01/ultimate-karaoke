@@ -41,7 +41,7 @@ export function whoName(who: FloorWho) {
   return who.name ?? micLabel(who.voice!);
 }
 
-/** Who sings a song of the queue, as a phone or the DJ chose them; nobody chosen: whoever holds a microphone. */
+/** Who sings a song of the queue, as a phone or the host chose them; nobody chosen: whoever holds a microphone. */
 export function queuedSingers(entry: QueueEntry): readonly { name: string; color: string }[] {
   if (entry.named.length) {
     return entry.named.map(({ who }) => ({ name: whoName(who), color: who.voice ? playerColor(who.voice) : "inherit" }));

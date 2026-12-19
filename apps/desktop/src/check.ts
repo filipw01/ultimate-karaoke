@@ -1,7 +1,7 @@
 /**
  * `--check <folder>`: drives the interface as a person would, measures, takes pictures and closes the app. Every step
  * that does not come out as expected is written down; the app then ends with code 1. `--check-part creator`: the Creator
- * with invented work (check-creator.ts); `--check-part evening`: the DJ's side (check-evening.ts).
+ * with invented work (check-creator.ts); `--check-part evening`: the host's side (check-evening.ts).
  */
 
 import { flush } from "solid-js";

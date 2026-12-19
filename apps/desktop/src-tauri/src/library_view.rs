@@ -222,7 +222,7 @@ pub struct QueryResult {
     pub filters: FilterChoices,
 }
 
-/// The DJ's marks and what to do with them.
+/// The host's marks and what to do with them.
 pub struct MarkRules<'a> {
     pub marks: &'a SongMarks,
     pub show_broken: bool,

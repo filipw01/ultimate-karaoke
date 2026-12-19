@@ -1,5 +1,5 @@
 /** The guests' songbook in the page. */
-import type { SongbookHost } from "@uk/dj-panels";
+import type { SongbookHost } from "@uk/sofa";
 import { createSignal, flush } from "solid-js";
 import { attempt, hostOf } from "../app-state";
 import { gameLayer } from "../game/state";
