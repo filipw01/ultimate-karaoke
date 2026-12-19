@@ -35,7 +35,7 @@ async function main() {
     startFaults(), startStutter(), startNotices(), startGameLayer(), startLibrary(), startParty(), startSessions(), startAudio(), startFailures(), startPlayers(), startSongbook(), startEngineState(), startCreator(), startPictures(), listenToPhones(),
   ];
   await Promise.all(all.map((part) => attempt<unknown>(part)));
-  if (info.restored) say("Success", t("backup.restored"), t("backup.restored_detail"));
+  if (info.restored) say("Success", () => t("backup.restored"), () => t("backup.restored_detail"));
   if (info.check) void (await import("./check")).runCheck(info.check);
 }
 

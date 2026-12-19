@@ -364,6 +364,11 @@
     values.forEach((value, i) => { text = text.split('{' + i + '}').join(value); });
     return text;
   }
+  /** A text with a count, in the language's plural form: `key_one`, `key_few` where they exist, else `key`. */
+  function counted(key, count) {
+    const form = key + '_' + new Intl.PluralRules(document.documentElement.lang || 'en').select(count);
+    return t(T[form] ? form : key, count);
+  }
 
   async function loadTexts() {
     const wanted = localStorage.getItem('sofa_lang') || (navigator.languages || [navigator.language]).join(',');
@@ -739,7 +744,7 @@
   function showSongs(fromTop) {
     if (!library) return;
     if (fromTop) shownSongs = 100;
-    document.getElementById('search').placeholder = t('sofa.search', library.length);
+    document.getElementById('search').placeholder = counted('sofa.search', library.length);
     let found = SongSearch.find(library, document.getElementById('search').value, 'all');
     if (filter === 'duets') found = found.filter(song => song[9]);
     document.getElementById('songs').replaceChildren(...found.slice(0, shownSongs).map(song => {

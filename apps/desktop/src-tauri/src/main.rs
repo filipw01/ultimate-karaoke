@@ -53,6 +53,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             diagnostics::watch_page,
             diagnostics::page_answers,
             diagnostics::log_page_fault,
+            diagnostics::log_problem,
             diagnostics::count_crash_reports,
             diagnostics::show_newest_crash_report,
             commands::app_texts,

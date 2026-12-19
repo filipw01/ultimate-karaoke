@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
+use uk_app::Said;
 use uk_core::game::{Difficulty, Singer};
-use uk_core::localization::text;
 use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
 use uk_store::documents::{AppDocument, Document, MarksDocument};
 use uk_store::{
@@ -78,8 +78,8 @@ pub enum NoticeKind {
 #[serde(rename_all = "camelCase")]
 pub struct Notice {
     pub kind: NoticeKind,
-    pub title: String,
-    pub detail: String,
+    pub title: Said,
+    pub detail: Said,
     /// It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2).
     pub during_song: bool,
 }
@@ -87,8 +87,8 @@ pub struct Notice {
 /// A warning with a button that opens Audio Input.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 pub struct NotCalibrated {
-    pub title: String,
-    pub detail: String,
+    pub title: Said,
+    pub detail: Said,
 }
 
 /// The settings the interface knows so far. The document has more; they stay as they are.
@@ -361,36 +361,36 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         LibraryEvent::WatchFailed { label } => Notice {
             kind: NoticeKind::Warning,
             during_song: false,
-            title: text::format("drive.watch_failed", "Changes are not followed: {0}", &[label.into()]),
+            title: Said::format("drive.watch_failed", "Changes are not followed: {0}", &[label.into()]),
             detail: {
                 let english = "New and changed songs in this folder show up after a Rescan in Song Sources.";
-                text::get("drive.watch_failed_detail", english)
+                Said::get("drive.watch_failed_detail", english)
             },
         },
         LibraryEvent::SourceMissing { label, songs, at_start } => Notice {
             kind: NoticeKind::Warning,
             during_song: false,
             title: if at_start {
-                text::format("drive.not_connected", "Not connected: {0}", &[label.into()])
+                Said::format("drive.not_connected", "Not connected: {0}", &[label.into()])
             } else {
-                text::format("drive.removed", "Drive removed: {0}", &[label.into()])
+                Said::format("drive.removed", "Drive removed: {0}", &[label.into()])
             },
             detail: if at_start {
                 let english = "Its {0} songs are greyed out until the drive is connected.";
-                text::format("drive.not_connected_detail", english, &[songs.into()])
+                Said::format("drive.not_connected_detail", english, &[songs.into()])
             } else {
-                text::format("drive.removed_detail", "Its {0} songs are greyed out until it is back.", &[songs.into()])
+                Said::format("drive.removed_detail", "Its {0} songs are greyed out until it is back.", &[songs.into()])
             },
         },
         LibraryEvent::SourceReturned { label, songs, rescanned } => Notice {
             kind: NoticeKind::Success,
             during_song: false,
-            title: text::format("drive.connected", "Drive connected: {0}", &[label.into()]),
+            title: Said::format("drive.connected", "Drive connected: {0}", &[label.into()]),
             detail: if rescanned {
-                text::format("drive.connected_detail", "{0} songs available again.", &[songs.into()])
+                Said::format("drive.connected_detail", "{0} songs available again.", &[songs.into()])
             } else {
                 let english = "Its songs are available again (the rescan failed — use Rescan in Song Sources).";
-                text::get("drive.connected_rescan_failed", english)
+                Said::get("drive.connected_rescan_failed", english)
             },
         },
     };

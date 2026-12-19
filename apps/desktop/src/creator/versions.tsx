@@ -32,7 +32,7 @@ export function KeptVersions(props: { song: SongRow; restored: () => void }) {
     setBusy(false);
     if (!answer) return;
     setVersions(answer.originals);
-    say("Success", t("creator.version_restored"), moment(version.time));
+    say("Success", () => t("creator.version_restored"), moment(version.time));
     props.restored();
   };
   return (

@@ -14,6 +14,8 @@ export const commands = {
 	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),
 	/** An error nobody in the page expected. */
 	logPageFault: (what: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_page_fault", { what }, options),
+	/** The raw words of an error the host was told about in a person's words. */
+	logProblem: (what: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_problem", { what }, options),
 	/** How many macOS wrote about this app. Other systems keep none in a place like this. */
 	countCrashReports: (options?: InvokeOptions) => __TAURI_INVOKE<number>("count_crash_reports", undefined, options),
 	showNewestCrashReport: (options?: InvokeOptions) => __TAURI_INVOKE<null>("show_newest_crash_report", undefined, options),
@@ -1019,8 +1021,8 @@ export type NamedSinger_Serialize = {
 
 /**  A warning with a button that opens Audio Input. */
 export type NotCalibrated = {
-	title: string,
-	detail: string,
+	title: Said,
+	detail: Said,
 };
 
 export type NoteBarStyle = "White" | "Black";
@@ -1063,8 +1065,8 @@ export type Notes_Serialize = {
 /**  Something to tell the host, in the interface's language. */
 export type Notice = {
 	kind: NoticeKind,
-	title: string,
-	detail: string,
+	title: Said,
+	detail: Said,
 	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
 	duringSong: boolean,
 };
@@ -1382,6 +1384,20 @@ export type QuitAsked = null;
 
 /**  What the rating filter offers. */
 export type RatingFilter = "Favourites" | "Duets" | "Broken" | "Blacklisted" | "Stars1" | "Stars2" | "Stars3" | "Stars4";
+
+/**
+ *  A text in the interface's language, and what makes it again in another: the page shows `key` with `args` in the
+ *  language of the moment, then `after` as it is (a name, the words of an error). Without a key: `text` as it is.
+ */
+export type Said = {
+	text: string,
+	key: string | null,
+	args: SaidArg[],
+	after: string,
+};
+
+/**  [`TextArg`], for the page. */
+export type SaidArg = string | number;
 
 export type Scanning = {
 	songs: number,

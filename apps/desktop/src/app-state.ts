@@ -2,7 +2,8 @@
 
 import { listen } from "@tauri-apps/api/event";
 import { createSignal } from "solid-js";
-import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindings";
+import { EngineError } from "@uk/engine-client";
+import { type AppInfo, type NoticeKind, type Said, type Settings, commands } from "./bindings";
 import { setTexts, t, type TextKey } from "./texts";
 
 /** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
@@ -87,13 +88,21 @@ export async function chooseLanguage(code: string) {
 // --- Messages ---
 
 export type ToastButton = { label: string; act: () => void };
-/** `duringSong`: it changes the singing right now, and is shown also while a song runs (docs/ui, rule 2). */
+/** A text of a message: as it is, or made again in the language of the moment, so the message follows a change of
+ * language. */
+export type Words = string | (() => string);
+export const words = (said: Words): string => (typeof said === "function" ? said() : said);
+/** A notice of the core: made again of its key where it has one. */
+export const fromSaid = (said: Said): Words =>
+  said.key ? () => t(said.key as TextKey, ...said.args) + said.after : said.text;
+/** `duringSong`: it changes the singing right now, and is shown also while a song runs (docs/ui, rule 2). `details`:
+ * the raw words of an error, folded away. */
 export type Toast = {
   id: number;
   kind: NoticeKind | "Info";
-  title: string;
-  detail: string;
-  translated?: readonly [TextKey, TextKey];
+  title: Words;
+  detail: Words;
+  details?: string;
   buttons: readonly ToastButton[];
   duringSong: boolean;
   ms: number;
@@ -108,9 +117,9 @@ export const dismiss = (id: number) => setToasts((all) => all.filter((toast) => 
 /** With buttons it needs more time. Its time begins when it is seen: what waits for the end of a song is not missed. */
 export function say(
   kind: Toast["kind"],
-  title: string,
-  detail = "",
-  more: { translated?: Toast["translated"]; ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
+  title: Words,
+  detail: Words = "",
+  more: { details?: string; ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
 ) {
   const id = ++lastToast;
   const toast = {
@@ -118,17 +127,28 @@ export function say(
     kind,
     title,
     detail,
-    ...(more.translated ? { translated: more.translated } : {}),
+    ...(more.details ? { details: more.details } : {}),
     buttons: more.buttons ?? [],
     duringSong: !!more.duringSong,
     ms: more.ms ?? (kind === "Warning" ? 8000 : 5000),
   };
   // The same message again replaces the first: a key pressed five times is one message
-  setToasts((all) => [...all.filter((other) => other.title !== title || other.detail !== detail), toast]);
+  const same = (other: Toast) => words(other.title) === words(title) && words(other.detail) === words(detail);
+  setToasts((all) => [...all.filter((other) => !same(other)), toast]);
+}
+
+/** What went wrong, told in a person's words: an error of the song engine as "The song engine could not do this", its
+ * raw words under "Details" and in the log. */
+export function sayProblem(error: unknown) {
+  if (error instanceof EngineError) {
+    void commands.logProblem(String(error)).catch(() => {});
+    return say("Warning", () => t("engine.failed"), () => t("engine.failed_detail"), { details: `${error.status}: ${error.detail}` });
+  }
+  say("Warning", String(error));
 }
 
 /** What the panels of packages/sofa need of the app. */
-export const page = { t, tip, failed: (error: unknown) => say("Warning", String(error)) };
+export const page = { t, tip, failed: sayProblem };
 
 type Answering<H> = {
   [K in keyof H]: H[K] extends (...args: infer A) => Promise<void> ? (...args: A) => Promise<unknown> : H[K];
@@ -141,7 +161,7 @@ export async function attempt<T>(work: Promise<T>): Promise<T | undefined> {
   try {
     return await work;
   } catch (error) {
-    say("Warning", String(error));
+    sayProblem(error);
     return undefined;
   }
 }

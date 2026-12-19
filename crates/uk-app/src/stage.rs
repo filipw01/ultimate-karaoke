@@ -23,7 +23,7 @@ use uk_core::timing::SongTimeline;
 
 use crate::hearing::{Hearing, ToneLateness};
 use crate::ports::{Microphones, SongPlayer};
-use crate::{Answer, Listener, Notice, lock};
+use crate::{Answer, Listener, Notice, Said, lock};
 
 /// The household's fallback for unnamed voices and singers without their own choice.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -395,7 +395,7 @@ impl Stage {
             match (rewound, go.take()) {
                 (Ok(()), Some(go)) => drop(go(state, (inner.now_sec)())),
                 (Err(why), _) if !why.is_empty() => {
-                    state.tell(Notice::warning(text::get("playback.cannot_replay", "Song cannot be played again"), why));
+                    state.tell(Notice::warning(Said::get("playback.cannot_replay", "Song cannot be played again"), why));
                 }
                 _ => {}
             }
@@ -537,12 +537,12 @@ impl Stage {
         let stopped = self.inner.change(|inner, state| {
             let stopped = inner.stop(state);
             if stopped {
-                let detail = text::format(
+                let detail = Said::format(
                     "playback.output_lost_detail",
                     "{0}. Plug it back in and press Play, or choose another output under Audio Output.",
                     &[name.into()],
                 );
-                let title = text::get("playback.output_lost", "Game output disconnected — song stopped");
+                let title = Said::get("playback.output_lost", "Game output disconnected — song stopped");
                 state.tell(Notice::warning(title, detail).during_song());
             }
             stopped

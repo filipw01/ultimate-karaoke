@@ -16,7 +16,7 @@ impl AudioDesk {
     pub fn set_heard(&self, id: Option<i32>) -> Answer<()> {
         self.inner.change(|s| {
             if s.in_song || !s.audition || id.is_some_and(|id| !s.tested.contains(&id)) {
-                return Err(disconnected());
+                return Err(disconnected().into());
             }
             s.heard_id = id;
             s.apply_mix(&self.inner);
@@ -109,7 +109,7 @@ impl AudioDesk {
                 self.inner.change(|s| s.update(&self.inner, id, |p| *p = PlayerConfig::new(id)))?;
                 self.set_active(id, true)
             }
-            _ => Err(disconnected()),
+            _ => Err(disconnected().into()),
         }
     }
 }

@@ -1,5 +1,5 @@
 use serde_json::json;
-use uk_app::Notice;
+use uk_app::{Notice, Said};
 use uk_app::songbook::{Background, Marks, SongbookNews};
 use uk_core::playback::PlaybackState;
 use uk_http::reqwest::StatusCode;
@@ -49,7 +49,9 @@ async fn the_dj_hears_of_a_request() {
     let app = App::started().await;
     assert_eq!(StatusCode::OK, app.ask_for("abba", "Anna").await.0);
 
-    let message = Notice::info("Anna wants to sing", "ABBA – Waterloo");
+    let title = Said::format("songbook.wants_to_sing", "{0} wants to sing", &["Anna".into()]);
+    assert_eq!("Anna wants to sing", title);
+    let message = Notice::info(title, "ABBA – Waterloo");
     assert_eq!([SongbookNews::NewRequest(message)], app.messages()[..]);
     assert_eq!(1, app.host.party(|party| party.saved), "kept for a restart");
 

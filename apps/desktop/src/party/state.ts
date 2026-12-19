@@ -1,7 +1,7 @@
 /** The evening in the page: players, queue, requests and the song on stage, as the Rust side tells them. */
 
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
-import { attempt, say } from "../app-state";
+import { attempt, say, sayProblem } from "../app-state";
 import { type Failure, type LoadFrom, type MusicView, type PartyChanged, type UsdbState, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
 import { audio } from "../sound/audio";
@@ -38,10 +38,10 @@ function show(next: PartyChanged) {
   flush();
 }
 
-const lookAtUsdb = latestOnly(async () => void setUsdb(await commands.usdbState()), (error) => say("Warning", String(error)));
+const lookAtUsdb = latestOnly(async () => void setUsdb(await commands.usdbState()), sayProblem);
 const lookAtFailures = latestOnly(
   async () => void setFailures(new Map((await commands.loadFailures()).map((failure) => [failure.songId, failure]))),
-  (error) => say("Warning", String(error)),
+  sayProblem,
 );
 
 /** Some of it are sentences: asked again when the language changes. */
@@ -67,7 +67,7 @@ export const enqueue = (songId: string, players?: number[]) => attempt(commands.
 /** Puts a song on stage. */
 /** Loads a song for the singers; the answer comes when it is loaded, or why not. */
 export async function load(from: LoadFrom, confirmed = false) {
-  if (!party().stage.canLoad) return void say("Info", t("transport.load_blocked"));
+  if (!party().stage.canLoad) return void say("Info", () => t("transport.load_blocked"));
   const answer = await attempt(commands.loadSong(from, confirmed));
   // Why a song failed comes as an event
   if (typeof answer === "object" && answer.Blacklisted !== undefined) setToConfirm({ title: answer.Blacklisted, from });

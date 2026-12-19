@@ -74,6 +74,12 @@ pub fn log_page_fault(what: String) {
     log::error!("Fault in the page: {what}");
 }
 
+/// The raw words of an error the host was told about in a person's words.
+#[tauri::command]
+pub fn log_problem(what: String) {
+    log::warn!("Told the host: {what}");
+}
+
 /// How many macOS wrote about this app. Other systems keep none in a place like this.
 #[tauri::command]
 pub async fn count_crash_reports(app: AppHandle) -> Answer<u32> {

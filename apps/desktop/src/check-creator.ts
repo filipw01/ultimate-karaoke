@@ -6,7 +6,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { chooseLanguage, setView, leaveSettings, toasts } from "./app-state";
+import { chooseLanguage, setView, leaveSettings, toasts, words } from "./app-state";
 import { commands } from "./bindings";
 import { all, checkThemes, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
@@ -614,7 +614,7 @@ async function engineDies(report: Record<string, unknown>) {
   expect("everything after the download runs again", (await promised()).join() === STEPS.slice(1).join());
   click('[data-do="retry"]');
   await until("the song is made from the file", () => jobs().find((job) => job.item.id === video.item.id)?.state === "done", 30_000);
-  report.messages = toasts().map((toast) => `${toast.title} ${toast.detail}`);
+  report.messages = toasts().map((toast) => `${words(toast.title)} ${words(toast.detail)}`);
 }
 
 /** Minutes of work: the models are the real ones. */

@@ -172,7 +172,7 @@ export async function retry(sessions: readonly string[], request: RetryRequest, 
     return true;
   });
   await lookAtQueue();
-  if (refused.length) say("Warning", t("fix.refused", refused.length), [...new Set(refused)].join("\n"));
+  if (refused.length) say("Warning", () => t("fix.refused", refused.length), [...new Set(refused)].join("\n"));
   return answer === true && refused.length === 0;
 }
 
@@ -257,9 +257,9 @@ export const chosenJobs = () => chosenIds().map(jobOfSong).filter((job) => job !
 export async function edit(song: SongRow | undefined) {
   if (!song) return;
   const job = jobOfSong(song.id);
-  if (job && job.state !== "done") return void (job.state === "attention" ? setFixing([job.item.id]) : say("Info", t("creator.in_work", job.name)));
+  if (job && job.state !== "done") return void (job.state === "attention" ? setFixing([job.item.id]) : say("Info", () => t("creator.in_work", job.name)));
   const place = placeOf(song);
-  if (!place) return void say("Info", t("creator.no_chart"));
+  if (!place) return void say("Info", () => t("creator.no_chart"));
   setEditing({ song });
   const opened = await ask((engine) => engine.openLibraryChart(place.folder, place.chart));
   flush();

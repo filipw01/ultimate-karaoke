@@ -23,7 +23,7 @@ pub use backend::Backend;
 pub use host::{Background, Marks, PartyHost, PartyView, QueueRow, SongLibrary};
 
 /// For the app's windows.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SongbookNews {
     /// The songbook's status, an address or a setting is another one, also [`SongbookService::code`].
     Changed,

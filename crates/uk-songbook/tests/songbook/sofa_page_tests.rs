@@ -259,6 +259,8 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
 
     // A refusal from the desktop backend is already a complete text key.
     keys.insert("sofa.no_song_runs".into());
+    // counted(): the plural forms of a text with a count
+    keys.extend(["sofa.search_one", "sofa.search_few"].map(str::to_owned));
     let read = party.post("/api/room", &json!({"action":"read"})).send().await.unwrap().json::<Value>().await.unwrap();
     for section in read.as_array().unwrap() {
         for row in section["rows"].as_array().unwrap() {

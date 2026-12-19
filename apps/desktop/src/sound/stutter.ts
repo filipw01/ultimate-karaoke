@@ -15,7 +15,7 @@ export async function startStutter() {
   await listen<FrameCounts>(GAME_FRAMES, ({ payload }) => {
     if (!struggled(payload) || wasHinted || settings().reduceEffects) return;
     wasHinted = true;
-    say("Info", t("effects_hint.title"), t("effects_hint.detail"), {
+    say("Info", () => t("effects_hint.title"), () => t("effects_hint.detail"), {
       ms: 10_000,
       buttons: [
         { label: t("effects_hint.open_settings"), act: () => openSettings("video") },

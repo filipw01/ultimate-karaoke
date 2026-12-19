@@ -158,7 +158,7 @@ export function otherSettings() {
     openEngineLog: c.openEngineLog,
     async backUp() {
       const b = await c.backUp(t("settings.backup_title"));
-      if (b) say("Success", t("settings.backup_saved", b.documents, b.file));
+      if (b) say("Success", () => t("settings.backup_saved", b.documents, b.file));
     },
     async restore() {
       if (await c.restore(t("settings.restore_title"))) wait(true);

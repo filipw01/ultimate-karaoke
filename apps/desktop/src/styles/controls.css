@@ -458,3 +458,16 @@ textarea.text:focus {
   background: #312e46;
   color: #fff;
 }
+
+/* The raw words of an error, folded away under a notice */
+.toast-details summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.toast-details pre {
+  margin: 4px 0 0;
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: var(--text-sm);
+}

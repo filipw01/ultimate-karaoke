@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use chrono::Utc;
-use uk_core::localization::text;
 use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
@@ -17,7 +16,7 @@ use super::host::{PartyHost, SongLibrary};
 use super::offer::Offer;
 use super::phone_sounds::PhoneSounds;
 use super::{OnNews, SongbookNews, controls};
-use crate::Notice;
+use crate::{Notice, Said};
 
 /// How many songs of the queue guests see.
 const SHOWN: usize = 5;
@@ -92,7 +91,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         let new = NewRequest { song_id, guest, client_id };
         self.host.change_requests(|desk, view| desk.request(new, Utc::now(), view))?;
         (self.on_news)(SongbookNews::NewRequest(Notice::info(
-            text::format("songbook.wants_to_sing", "{0} wants to sing", &[guest.into()]),
+            Said::format("songbook.wants_to_sing", "{0} wants to sing", &[guest.into()]),
             format!("{} – {}", song.artist, song.title),
         )));
         Ok(())

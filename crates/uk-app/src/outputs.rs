@@ -11,8 +11,8 @@ use uk_core::players::PlayerConfig;
 use uk_core::timing::{MicDelay, OutputKind, latency_model};
 use uk_store::documents::{ChannelOutput, OutputsDocument};
 
-use crate::Notice;
 use crate::ports::{Channel, Speaker};
+use crate::{Notice, Said};
 
 pub const MAX_LATENCY_MS: f64 = 800.0;
 
@@ -227,9 +227,9 @@ impl Outputs {
             (false, _) => Some(self.stand_in_for(&chosen.mpv_device_id, ids, system_default)),
         };
         let detail = match &stand_in {
-            Some(StandIn::On(output)) => stands_in(&self.name_of(&chosen), &self.name_of(output)),
-            Some(StandIn::Nothing) => stands_in(&self.name_of(&chosen), &text::get("output.no_speaker", "no speaker")),
-            None => text::format(
+            Some(StandIn::On(output)) => stands_in(&self.name_of(&chosen), &self.name_of(output)).into(),
+            Some(StandIn::Nothing) => stands_in(&self.name_of(&chosen), &text::get("output.no_speaker", "no speaker")).into(),
+            None => Said::format(
                 "output.chosen_again_detail",
                 "{0} — {1} plays again.",
                 &[self.name_of(&in_use).into(), self.name_of(&chosen).into()],
@@ -242,7 +242,7 @@ impl Outputs {
         log::warn!("{channel:?} output {}: {detail}", in_use.mpv_device_id);
         news.notices.push(
             Notice::warning(
-                text::format("output.not_connected", "{0} output not connected", &[label_of(channel).into()]),
+                Said::format("output.not_connected", "{0} output not connected", &[label_of(channel).into()]),
                 detail,
             )
             .during_song(),
@@ -271,11 +271,11 @@ impl Outputs {
             names
         };
         for name in names(now, before) {
-            let detail = text::format("output.new_detail", "{0} — choose it under Audio Output.", &[name.into()]);
-            news.notices.push(Notice::info(text::get("output.new", "Audio output connected"), detail));
+            let detail = Said::format("output.new_detail", "{0} — choose it under Audio Output.", &[name.into()]);
+            news.notices.push(Notice::info(Said::get("output.new", "Audio output connected"), detail));
         }
         for name in names(before, now) {
-            news.notices.push(Notice::info(text::get("output.gone", "Audio output disconnected"), name));
+            news.notices.push(Notice::info(Said::get("output.gone", "Audio output disconnected"), name));
         }
     }
 

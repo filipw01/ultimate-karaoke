@@ -34,7 +34,7 @@ async function fetchAll() {
     const error = await fetchOne(part);
     const { id, name } = part;
     if (error === undefined) setGot((all) => new Set(all).add(id));
-    else if (stop) say("Warning", t("creator.download_failed", name), error);
+    else if (stop) say("Warning", () => t("creator.download_failed", name), error);
     stop = undefined;
     setWanted((all) => all.filter((other) => other.id !== id));
     flush();

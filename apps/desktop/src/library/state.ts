@@ -2,7 +2,7 @@
  * the rows as a plain array (30,000 songs do not belong in a store) and draws. */
 
 import { createSignal, flush } from "solid-js";
-import { attempt, say, settings } from "../app-state";
+import { attempt, sayProblem, settings } from "../app-state";
 import { type LibraryQuery, type Mark, type QueryResult, type SongNumbers_Serialize as SongNumbers, type SongRow, type SongSource, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
 import { t } from "../texts";
@@ -92,7 +92,7 @@ const ask = latestOnly(
     setResult(answer);
     flush();
   },
-  (error) => say("Warning", String(error)),
+  sayProblem,
 );
 
 export function changeQuery(change: Partial<LibraryQuery>): Promise<void> {

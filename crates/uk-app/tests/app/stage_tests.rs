@@ -186,7 +186,7 @@ impl Setup {
 
     fn notices(&self) -> Vec<String> {
         let events = std::mem::take(&mut *self.events.lock().unwrap());
-        events.into_iter().filter_map(|e| if let StageEvent::Notice(n) = e { Some(n.title) } else { None }).collect()
+        events.into_iter().filter_map(|e| if let StageEvent::Notice(n) = e { Some(n.title.into()) } else { None }).collect()
     }
 
     /// Since the last time asked.

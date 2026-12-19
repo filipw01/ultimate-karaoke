@@ -130,7 +130,7 @@ async function writtenInItsFolder(session: string): Promise<boolean> {
       await new Promise((next) => setTimeout(next, 100));
     }
   } catch (error) {
-    say("Warning", t("creator.folder_failed"), reasonFor(error));
+    say("Warning", () => t("creator.folder_failed"), reasonFor(error));
     return false;
   }
 }
@@ -139,7 +139,7 @@ async function writtenInItsFolder(session: string): Promise<boolean> {
 export async function quit() {
   const session = editing()?.session;
   if (!open || ((await open.save()) && (!session || (await writtenInItsFolder(session))))) return void (await commands.quit());
-  say("Warning", t("creator.quit_unsaved"));
+  say("Warning", () => t("creator.quit_unsaved"));
   setTimeout(() => open && void commands.setUnsavedWork(true), 15_000);
 }
 

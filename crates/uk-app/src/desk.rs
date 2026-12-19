@@ -27,7 +27,7 @@ use uk_store::documents::{AppDocument, Document, OutputsDocument, PlayersDocumen
 
 use crate::outputs::{News, Outputs};
 use crate::ports::{Channel, Microphones, Speakers};
-use crate::{Answer, Listener, Notice, NoticeAction, lock};
+use crate::{Answer, Listener, Notice, NoticeAction, Said, lock};
 
 pub use view::{
     AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, Meter, Mic, MicOption, PlayerView, QuietMicHint,
@@ -897,15 +897,15 @@ impl State {
         }
         let who = who.join(", ");
         let detail = if self.in_song {
-            text::format(
+            Said::format(
                 "mic.not_responding_game_detail",
                 "{0} — the song plays without it. Is it switched on? An app that changes sound or microphones (e.g. a volume mixer) may be holding it.",
                 &[who.into()],
             )
         } else {
-            not_responding_detail(&who)
+            not_responding_detail(&who).into()
         };
-        self.tell(Notice::warning(text::get("mic.not_responding", "Mic doesn't answer"), detail).during_song());
+        self.tell(Notice::warning(Said::get("mic.not_responding", "Mic doesn't answer"), detail).during_song());
     }
 
     /// Another program has it. It is opened as soon as that one lets go.
@@ -913,12 +913,12 @@ impl State {
         for id in device_ids {
             let access = inner.backend.input_access(id);
             let (InputAccess::InUse { .. }, Some(note)) = (&access, access.note()) else { continue };
-            let detail = text::format(
+            let detail = Said::format(
                 "mic.taken_detail",
                 "{0}: {1}. Close that program; the mic connects by itself.",
                 &[self.who_is_on(&[id]).into(), note.into()],
             );
-            self.tell(Notice::warning(text::get("mic.taken", "Microphone taken"), detail).during_song());
+            self.tell(Notice::warning(Said::get("mic.taken", "Microphone taken"), detail).during_song());
         }
     }
 
@@ -944,11 +944,11 @@ impl State {
         }
         let back = self.who_is_on(&added);
         if !back.is_empty() {
-            self.tell(Notice::info(text::get("mic.reconnected", "Microphone back"), back).during_song());
+            self.tell(Notice::info(Said::get("mic.reconnected", "Microphone back"), back).during_song());
         }
         for id in added.into_iter().filter(|id| self.who_is_on(&[id]).is_empty()).collect::<Vec<_>>() {
-            let detail = text::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.into()]);
-            self.tell(Notice::info(text::get("mic.connected", "Microphone connected"), detail));
+            let detail = Said::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.into()]);
+            self.tell(Notice::info(Said::get("mic.connected", "Microphone connected"), detail));
         }
         self.say(DeskEvent::Changed);
     }
@@ -971,8 +971,8 @@ impl State {
         let who: Vec<String> = missing.into_iter().filter(|p| player_ids.contains(&p.id)).map(mic_presence::describe).collect();
         let title = match who.len() {
             0 => return,
-            1 => text::get("mic.not_found", "Microphone not found"),
-            n => text::format("mic.n_not_found", "{0} microphones not found", &[n.into()]),
+            1 => Said::get("mic.not_found", "Microphone not found"),
+            n => Said::format("mic.n_not_found", "{0} microphones not found", &[n.into()]),
         };
         self.tell(Notice::warning(title, waiting_detail(&who.join(", "))).during_song());
     }
@@ -1021,8 +1021,8 @@ impl State {
         if who.is_empty() {
             return;
         }
-        let title = text::format("calibration.needed", "Mics not calibrated for {0}", &[self.outputs.game_name().into()]);
-        let detail = text::format(
+        let title = Said::format("calibration.needed", "Mics not calibrated for {0}", &[self.outputs.game_name().into()]);
+        let detail = Said::format(
             "calibration.needed_detail",
             "{0} — scoring uses an estimate until calibrated.",
             &[who.join(", ").into()],
@@ -1140,12 +1140,12 @@ fn volume_of(gain: f64) -> f64 {
     (gain.clamp(0.0, 1.0) * 100.0).round() / 100.0
 }
 
-fn waiting_detail(who: &str) -> String {
-    text::format("mic.waiting_detail", "{0} — stays assigned and connects again by itself when it is back.", &[who.into()])
+fn waiting_detail(who: &str) -> Said {
+    Said::format("mic.waiting_detail", "{0} — stays assigned and connects again by itself when it is back.", &[who.into()])
 }
 
-fn disconnected() -> String {
-    text::get("mic.disconnected", "Microphone disconnected")
+fn disconnected() -> Said {
+    Said::get("mic.disconnected", "Microphone disconnected")
 }
 
 fn output_missing() -> String {

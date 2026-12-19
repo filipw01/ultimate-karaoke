@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use tauri_specta::Event;
-use uk_core::localization::text;
+use uk_app::Said;
 use uk_core::songs::{UsdbCatalog, UsdbCatalogEntry};
 use uk_http::reqwest::Client;
 use uk_store::{JsonSettingsStore, Library};
@@ -225,8 +225,8 @@ fn on_usdb_event(app: &AppHandle, event: UsdbEvent) {
             Notice {
                 kind: NoticeKind::Warning,
                 during_song: false,
-                title: text::get("usdb.offline_toast", "USDB is offline"),
-                detail: text::get("usdb.offline_toast_detail", "USDB songs are greyed out until it connects. ") + &error,
+                title: Said::get("usdb.offline_toast", "USDB is offline"),
+                detail: Said::get("usdb.offline_toast_detail", "USDB songs are greyed out until it connects. ").then(&error),
             },
         ),
     }

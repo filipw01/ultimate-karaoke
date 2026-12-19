@@ -10,6 +10,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 use uk_app::playback::Problem;
+use uk_app::{Said, SaidArg};
 use uk_store::{AppPaths, SidecarLocator};
 use uk_youtube::{News, Shown, Thumbnails, YouTubeErrors, YtDlp, YtDlpUpdater};
 
@@ -100,10 +101,21 @@ pub fn start(app: &AppHandle, paths: &AppPaths, quiet: bool) -> Result<(), Box<d
 }
 
 fn tell(app: &AppHandle, news: News) {
+    // Made of these keys in uk-youtube: so they follow a change of language
+    let status = app.state::<YouTube>().yt_dlp.status();
+    let version = |v: Option<String>| vec![SaidArg::Text(v.unwrap_or_default())];
     let (kind, title, detail) = match news {
         News::Changed => return send(app, YtDlpChanged(app.state::<YouTube>().state())),
-        News::NewerAvailable { title, detail } => (NoticeKind::Warning, title, detail),
-        News::Updated { title, detail } => (NoticeKind::Success, title, detail),
+        News::NewerAvailable { title, detail } => (
+            NoticeKind::Warning,
+            Said::keyed(title, "ytdlp.newer_available", vec![]),
+            Said::keyed(detail, "ytdlp.newer_available_detail", version(status.latest)),
+        ),
+        News::Updated { title, detail } => (
+            NoticeKind::Success,
+            Said::keyed(title, "ytdlp.updated", vec![]),
+            Said::keyed(detail, "ytdlp.updated_detail", version(status.version)),
+        ),
     };
     send(app, Notice { kind, title, detail, during_song: false });
 }
@@ -119,7 +131,11 @@ pub fn tell_failure(app: &AppHandle, title: &str, problem: &Problem) {
             let details = details.as_deref().map(|details| report(details, version.as_deref()));
             send(app, SongFailed { title, reasons, details });
         }
-        Shown::Toast { title, detail } => send(app, Notice { kind: NoticeKind::Warning, title, detail, during_song: false }),
+        Shown::Toast { title, detail } => {
+            let (title, detail) =
+                (Said::keyed(title, "youtube.paused_toast", vec![]), Said::keyed(detail, "youtube.paused_toast_detail", vec![]));
+            send(app, Notice { kind: NoticeKind::Warning, title, detail, during_song: false });
+        }
     }
 }
 

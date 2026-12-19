@@ -5,7 +5,7 @@ use std::time::Duration;
 use tempfile::TempDir;
 use uk_app::desk::{AudioDesk, DeskEvent, Mic, QuietMicHint, Side};
 use uk_app::ports::{Channel, Microphones};
-use uk_app::{Notice, NoticeAction, NoticeKind};
+use uk_app::{Notice, NoticeAction, NoticeKind, SaidArg};
 use uk_audio::InputAccess;
 use uk_audio::monitor::LatencyTest;
 use uk_core::game::Difficulty;
@@ -335,7 +335,7 @@ fn what_is_plugged_in_is_offered_and_what_is_gone_is_told() {
     setup.room.plug_in(mic("New one", 1));
     setup.room.unplug("SingStar");
     setup.desk.refresh_devices().unwrap();
-    let titles: Vec<String> = setup.notices().into_iter().map(|n| n.title).collect();
+    let titles: Vec<String> = setup.notices().into_iter().map(|n| n.title.into()).collect();
     assert_eq!(["Microphone disconnected", "Microphone connected"], titles[..]);
     assert!(setup.desk.view().input.players[0].mic.is_some());
 
@@ -366,6 +366,9 @@ fn another_speaker_asks_for_calibration() {
     assert_eq!((NoticeKind::Warning, "Mics not calibrated for JBL"), (notices[0].kind, notices[0].title.as_str()));
     assert!(notices[0].detail.starts_with("Microphone 1, Microphone 2 —"), "{}", notices[0].detail);
     assert_eq!(Some(NoticeAction::Calibrate), notices[0].action);
+    // The page makes it again in the language of the moment
+    let title = &notices[0].title;
+    assert_eq!((Some("calibration.needed"), &[SaidArg::Text("JBL".into())][..]), (title.key.as_deref(), &title.args[..]));
     assert_eq!(["JBL", "SingStar"], setup.room.open()[..], "the test is heard there now");
     assert_eq!("pipewire/JBL", setup.boxes.plays(Channel::Game).unwrap().mpv_device_id);
     assert_eq!("pipewire/JBL", OutputsDocument::load(&setup.store()).game.mpv_device_id);

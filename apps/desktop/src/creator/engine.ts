@@ -2,7 +2,7 @@
 
 import { type EngineClient, EngineError, createEngineClient } from "@uk/engine-client";
 import { createSignal, flush } from "solid-js";
-import { attempt, say } from "../app-state";
+import { attempt, say, sayProblem } from "../app-state";
 import { type EngineStatus, commands, events } from "../bindings";
 import { t } from "../texts";
 import { Declined, withOffer } from "./fetching";
@@ -61,11 +61,12 @@ export function reasonFor(error: unknown): string {
 /** Asks the engine, which is started if need be. What went wrong is told, and the answer is undefined. */
 export async function ask<T>(question: (engine: EngineClient) => Promise<T>): Promise<T | undefined> {
   const engine = await ensureEngine();
-  if (!engine) return void say("Warning", t("creator.engine_gone"));
+  if (!engine) return void say("Warning", () => t("creator.engine_gone"));
   try {
     return await withOffer(engine, question);
   } catch (error) {
     if (error instanceof Declined) return undefined;
+    if (error instanceof EngineError) return void sayProblem(error);
     return void say("Warning", reasonFor(error));
   }
 }

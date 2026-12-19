@@ -1,7 +1,8 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
-import { changeSettings, settings, toasts } from "./app-state";
+import { changeSettings, settings, toasts, words } from "./app-state";
+import { t } from "./texts";
 import { commands } from "./bindings";
 import { changeQuery, result } from "./library/state";
 
@@ -130,7 +131,7 @@ export async function checkThemes(page: string, selector: string) {
     if (status) {
       expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
       expect(page + " notices span the window", status.getBoundingClientRect().right === innerWidth);
-      if (page.startsWith("pl-") && toasts().some((toast) => toast.translated?.[0] === "net.offline")) {
+      if (page.startsWith("pl-") && toasts().some((toast) => typeof toast.title === "function" && words(toast.title) === t("net.offline"))) {
         expect("notice follows the current language", status.textContent.includes("Jesteś offline"));
       }
     }

@@ -9,13 +9,12 @@ use uk_core::history::{
     Performance, PersonLine, PlayCounts, ScoreLines, ScoreTrend, SessionSummary, SingerResult, SingerStats, SingingHistoryStore,
     SingingSession, play_counts,
 };
-use uk_core::localization::text;
 use uk_core::players::PlayerConfig;
 use uk_core::songs::{Song, StoreError};
 use uk_songbook::{PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore};
 
 use crate::stage::Stage;
-use crate::{Answer, Notice, lock};
+use crate::{Answer, Notice, Said, lock};
 
 /// Owns the open session: one at a time, kept over a restart.
 pub struct History {
@@ -85,7 +84,7 @@ impl History {
             start.and_then(|()| if sung.heard().next().is_some() { self.open_evening(sung.started_at_utc) } else { Ok(()) });
         let failed = self.record(sung, stage);
         failed.or_else(|| {
-            start.err().map(|message| Notice::warning(text::get("session.start_failed", "Could not start the session"), message))
+            start.err().map(|message| Notice::warning(Said::get("session.start_failed", "Could not start the session"), message))
         })
     }
 
@@ -118,7 +117,7 @@ impl History {
             }
             Err(e) => {
                 log::error!("The score of {} could not be saved: {e}", sung.song_id);
-                let title = text::get("session.save_failed", "The score could not be saved");
+                let title = Said::get("session.save_failed", "The score could not be saved");
                 Some(Notice::warning(title, e.to_string()))
             }
         };

@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 /** What the core has to tell the host, with a button where something can be done about it. */
 
-import { openSettings, say, view } from "./app-state";
+import { fromSaid, openSettings, say, view } from "./app-state";
 import { events } from "./bindings";
 import { isSinging } from "./party/state";
 import { t } from "./texts";
@@ -14,13 +14,13 @@ const toAudioInput = () =>
 
 export async function startNotices() {
   await listen<boolean>("network-status", ({ payload: online }) => {
-    const translated = online
+    const [title, detail] = online
       ? (["net.back_online", "net.back_online_detail"] as const)
       : (["net.offline", "net.offline_detail"] as const);
-    say(online ? "Success" : "Warning", t(translated[0]), t(translated[1]), { translated });
+    say(online ? "Success" : "Warning", () => t(title), () => t(detail));
   });
   await events.notice.listen(({ payload }) =>
-    say(payload.kind, payload.title, payload.detail, { duringSong: payload.duringSong }),
+    say(payload.kind, fromSaid(payload.title), fromSaid(payload.detail), { duringSong: payload.duringSong }),
   );
-  await events.notCalibrated.listen(({ payload }) => say("Warning", payload.title, payload.detail, { buttons: toAudioInput() }));
+  await events.notCalibrated.listen(({ payload }) => say("Warning", fromSaid(payload.title), fromSaid(payload.detail), { buttons: toAudioInput() }));
 }

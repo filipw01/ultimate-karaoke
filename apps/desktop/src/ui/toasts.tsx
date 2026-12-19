@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo } from "solid-js";
-import { type Toast, dismiss, toasts } from "../app-state";
+import { type Toast, dismiss, toasts, words } from "../app-state";
 import { gameLayer } from "../game/state";
 import { card } from "../sound/player";
 import { t } from "../texts";
@@ -29,9 +29,15 @@ export function Toasts() {
           <div class={["toast", toast().kind]}>
             <Icon name={toast().kind === "Warning" ? "warning" : toast().kind === "Success" ? "checkCircle" : "info"} />
             <div>
-              {toast().translated ? t(toast().translated![0]) : toast().title}
-              <Show when={toast().detail}>
-                <p class="muted">{toast().translated ? t(toast().translated![1]) : toast().detail}</p>
+              {words(toast().title)}
+              <Show when={words(toast().detail)}>
+                <p class="muted">{words(toast().detail)}</p>
+              </Show>
+              <Show when={toast().details}>
+                <details class="toast-details">
+                  <summary>{t("notice.details")}</summary>
+                  <pre>{toast().details}</pre>
+                </details>
               </Show>
               <Show when={toast().buttons.length && !songRuns()}>
                 <div class="row-of-buttons wrap">
