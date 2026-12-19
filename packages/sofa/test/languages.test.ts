@@ -22,8 +22,15 @@ describe('texts', () => {
     });
   }
 
-  test('each is used', () => {
-    const sources = readdirSync(new URL('../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name))
+  test('settings and sessions use the current screen names', () => {
+    for (const name of files) {
+      const obsolete = /game player|songbook|audio input|odtwarzacz(?:u|a)? gry|śpiewnik|wejście audio/i;
+      assert.deepEqual(Object.entries(read(name)).filter(([, text]) => obsolete.test(text)), []);
+    }
+  });
+
+  test('each is used outside the deferred controls', () => {
+    const sources = readdirSync(new URL('../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter(name => name !== 'ui/later.tsx' && /\.tsx?$/.test(name))
       .map(name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')).join('\n');
     assert.deepEqual(Object.keys(en).filter(key => !sources.includes(`'${key}'`)), []);
   });

@@ -2,9 +2,7 @@
  * Controls of the drawing that the overseer took off the pages for now (2026-12-19): nothing is built underneath them. Kept so they
  * can come back; nothing mounts them today.
  */
-import { LAST_NAMES, MIC_GONE_NAMES, OUTPUT_BACK_NAMES, OUTPUT_GONE_NAMES } from '../names.ts';
 import { VOLUME, volumeDb } from '../slider.ts';
-import { usePage } from './context.tsx';
 import { Box, Segmented, Toggle } from './parts.tsx';
 import { Slider } from './slider.tsx';
 
@@ -16,39 +14,54 @@ export type OutputBack = 'BetweenSongs' | 'Ask';
 /** How long a volume changed on a phone lasts (today: the phone's "Keep for the next songs"). */
 export type PhoneVolumesLast = 'Song' | 'Changed';
 
-export function MicGoneRow(props: { value: MicGone; change: (value: MicGone) => void }) {
-  const { t } = usePage();
+/** Keep deferred copy out of the shipped dictionaries. Supply localized labels if these controls return. */
+type Choices<T extends string> = { name: string; options: Record<T, string> };
+
+export function MicGoneRow(props: { labels: Choices<MicGone>; value: MicGone; change: (value: MicGone) => void }) {
   return (
     <>
-      <span>{t('mics.gone')}</span>
-      <Segmented name={t('mics.gone')} value={props.value} options={(['GoOn', 'Pause'] as const).map(value => ({ value, label: t(MIC_GONE_NAMES[value]) }))} change={props.change} />
+      <span>{props.labels.name}</span>
+      <Segmented name={props.labels.name} value={props.value} options={(['GoOn', 'Pause'] as const).map(value => ({ value, label: props.labels.options[value] }))} change={props.change} />
     </>
   );
 }
 
-export function OutputGoneRows(props: { gone: OutputGone; back: OutputBack; changeGone: (value: OutputGone) => void; changeBack: (value: OutputBack) => void }) {
-  const { t } = usePage();
+export function OutputGoneRows(props: {
+  goneLabels: Choices<OutputGone>;
+  backLabels: Choices<OutputBack>;
+  gone: OutputGone;
+  back: OutputBack;
+  changeGone: (value: OutputGone) => void;
+  changeBack: (value: OutputBack) => void;
+}) {
   return (
     <>
-      <span>{t('sound.gone')}</span>
-      <Segmented name={t('sound.gone')} value={props.gone} options={(['StandIn', 'Pause'] as const).map(value => ({ value, label: t(OUTPUT_GONE_NAMES[value]) }))} change={props.changeGone} />
-      <span>{t('sound.back')}</span>
-      <Segmented name={t('sound.back')} value={props.back} options={(['BetweenSongs', 'Ask'] as const).map(value => ({ value, label: t(OUTPUT_BACK_NAMES[value]) }))} change={props.changeBack} />
+      <span>{props.goneLabels.name}</span>
+      <Segmented name={props.goneLabels.name} value={props.gone} options={(['StandIn', 'Pause'] as const).map(value => ({ value, label: props.goneLabels.options[value] }))} change={props.changeGone} />
+      <span>{props.backLabels.name}</span>
+      <Segmented name={props.backLabels.name} value={props.back} options={(['BetweenSongs', 'Ask'] as const).map(value => ({ value, label: props.backLabels.options[value] }))} change={props.changeBack} />
     </>
   );
 }
 
-export function PhoneVolumesBox(props: { anyone: boolean; last: PhoneVolumesLast; changeAnyone: (on: boolean) => void; changeLast: (last: PhoneVolumesLast) => void }) {
-  const { t } = usePage();
+export function PhoneVolumesBox(props: {
+  title: string;
+  anyoneLabel: string;
+  lastLabels: Choices<PhoneVolumesLast>;
+  anyone: boolean;
+  last: PhoneVolumesLast;
+  changeAnyone: (on: boolean) => void;
+  changeLast: (last: PhoneVolumesLast) => void;
+}) {
   return (
-    <Box title={t('sound.phones')}>
+    <Box title={props.title}>
       <div class="uks-fields wide">
-        <span>{t('sound.phones.anyone')}</span>
-        <span><Toggle name={t('sound.phones.anyone')} on={props.anyone} change={props.changeAnyone} /></span>
-        <span>{t('sound.phones.last')}</span>
+        <span>{props.anyoneLabel}</span>
+        <span><Toggle name={props.anyoneLabel} on={props.anyone} change={props.changeAnyone} /></span>
+        <span>{props.lastLabels.name}</span>
         <Segmented
-          name={t('sound.phones.last')} value={props.last} disabled={!props.anyone}
-          options={(['Song', 'Changed'] as const).map(value => ({ value, label: t(LAST_NAMES[value]) }))} change={props.changeLast}
+          name={props.lastLabels.name} value={props.last} disabled={!props.anyone}
+          options={(['Song', 'Changed'] as const).map(value => ({ value, label: props.lastLabels.options[value] }))} change={props.changeLast}
         />
       </div>
     </Box>
@@ -56,12 +69,11 @@ export function PhoneVolumesBox(props: { anyone: boolean; last: PhoneVolumesLast
 }
 
 /** "Songs without separate tracks: 16 of 666" (decided against: a one-track song has no Music knob). */
-export function OneTrackRow(props: { value: number; count: number; of: number; change: (gain: number) => void }) {
-  const { t } = usePage();
+export function OneTrackRow(props: { value: number; name: string; note: string; change: (gain: number) => void }) {
   return (
     <div class="uks-volume">
-      <b>{t('volume.one_track')}<small>{t('volume.one_track_note', props.count, props.of)}</small></b>
-      <Slider name={t('volume.one_track')} scale={VOLUME} value={props.value} onInput={props.change} />
+      <b>{props.name}<small>{props.note}</small></b>
+      <Slider name={props.name} scale={VOLUME} value={props.value} onInput={props.change} />
       <span class="uks-db">{volumeDb(props.value)}</span>
     </div>
   );

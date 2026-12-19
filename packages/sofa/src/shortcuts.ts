@@ -25,8 +25,8 @@ export function shortcuts(t: Translate) {
       [ctrl('E'), 'shortcuts.game_stop'],
       [ctrl('S'), 'shortcuts.game_home'],
       [ctrl('G'), 'shortcuts.game_ready'],
-      [ctrl('→'), 'game_player.skip_forward'],
-      [ctrl(shift('→')), 'game_player.skip_to_lyrics'],
+      [ctrl('→'), 'transport.skip_forward'],
+      [ctrl(shift('→')), 'transport.skip_to_lyrics'],
       [`${ctrl('↑')}  ↓`, 'shortcuts.game_volume'],
     ],
     'shortcuts.group_panels': [
@@ -38,8 +38,8 @@ export function shortcuts(t: Translate) {
       [t('keys.space'), 'shortcuts.single_pause'],
       ['Esc', 'shortcuts.single_esc'],
       ['↑  ↓', 'shortcuts.single_volume'],
-      ['→', 'game_player.skip_forward'],
-      [shift('→'), 'game_player.skip_to_lyrics'],
+      ['→', 'transport.skip_forward'],
+      [shift('→'), 'transport.skip_to_lyrics'],
     ],
   } as const satisfies Record<string, readonly (readonly [string, TextKey])[]>;
   return groups;

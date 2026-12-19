@@ -1,7 +1,6 @@
 /** The keys of what has a name on screen. Written out, so that each key is found in the code. */
 import type { Difficulty } from './audio-host.ts';
 import type { MicColor, MicMark, SettingsPage, StartWhen, VolumeKey } from './settings-host.ts';
-import type { MicGone, OutputBack, OutputGone, PhoneVolumesLast } from './ui/later.tsx';
 import type { TextKey } from './texts.ts';
 
 export const PAGE_NAMES = {
@@ -21,10 +20,6 @@ export const SIDE_NAMES = { Left: 'side.left', Right: 'side.right', Mono: 'side.
 export const DIFFICULTY_NAMES = { Easy: 'difficulty.easy', Medium: 'difficulty.medium', Hard: 'difficulty.hard' } as const satisfies Record<Difficulty, TextKey>;
 
 export const START_NAMES = { AllHeard: 'mics.start.all_heard', StartPressed: 'mics.start.start_pressed' } as const satisfies Record<StartWhen, TextKey>;
-export const MIC_GONE_NAMES = { GoOn: 'mics.gone.go_on', Pause: 'mics.gone.pause' } as const satisfies Record<MicGone, TextKey>;
-export const OUTPUT_GONE_NAMES = { StandIn: 'sound.gone.stand_in', Pause: 'sound.gone.pause' } as const satisfies Record<OutputGone, TextKey>;
-export const OUTPUT_BACK_NAMES = { BetweenSongs: 'sound.back.between_songs', Ask: 'sound.back.ask' } as const satisfies Record<OutputBack, TextKey>;
-export const LAST_NAMES = { Song: 'sound.phones.song', Changed: 'sound.phones.changed' } as const satisfies Record<PhoneVolumesLast, TextKey>;
 
 /** Each volume's name and the line under it. */
 export const VOLUME_NAMES = {
