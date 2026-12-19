@@ -252,7 +252,7 @@ fn the_page_knows_no_way_over_the_internet_and_plays_nothing() {
 
 #[tokio::test]
 async fn making_needs_the_pin_and_valid_input() {
-    let party = evening().await;
+    let party = Party::with(|d| d.pin_enabled = true).start().await;
     let search = json!({"action":"search","query":"Home Song"});
     assert_eq!(party.sent("/api/make", search).await, StatusCode::UNAUTHORIZED);
     for bad in [
