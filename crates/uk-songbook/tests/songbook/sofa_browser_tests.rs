@@ -119,3 +119,49 @@ async fn evening_through_phones_only() {
             .unwrap();
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
 }
+
+#[tokio::test]
+async fn live_checks_continue_past_missing_features_without_simulated_voices() {
+    for script in ["evening.py", "sofa_check.py"] {
+        let mut app = FakeApp::new();
+        for (i, song) in app.songs.iter_mut().enumerate() {
+            song.id = format!("private / {i}");
+            song.title = format!("Local song {i}");
+            song.usdb_id = None;
+        }
+        {
+            let p = app.party.get_mut().unwrap();
+            p.live_check = true;
+            p.simulate_tv = true;
+            for (i, mic) in p.mics.players.iter_mut().enumerate() {
+                mic.mic_name = Some(format!("Input {i}"));
+                p.mics.now[i].usable = true;
+            }
+        }
+        let party = Party::private_session(app).start().await;
+        let mut command = Command::new("python3");
+        command
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join(script))
+            .arg(party.url(""))
+            .env_remove("SOFA_VOICE_COMMAND");
+        if script == "sofa_check.py" {
+            command.arg(party.folder.path().join("live"));
+        }
+        let ran = tokio::task::spawn_blocking(move || command.output()).await.unwrap().unwrap();
+        if ran.status.code() == Some(2) && String::from_utf8_lossy(&ran.stderr).contains("no headless browser") {
+            continue;
+        }
+        let said = format!("{}{}", String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+        assert!(ran.status.success(), "{said}");
+        assert!(
+            said.contains("making a song: not built in the app yet")
+                && said.contains("no SOFA_VOICE_COMMAND")
+                && said.contains("Skipped checks:"),
+            "{said}"
+        );
+        if script == "sofa_check.py" {
+            assert!(said.contains("Room: not built in the app yet") && said.contains("pl: phone checks completed"), "{said}");
+        }
+        assert!(party.app.commands().iter().any(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)));
+    }
+}

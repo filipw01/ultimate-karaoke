@@ -38,6 +38,10 @@ pub struct Party {
     pub settings: Vec<uk_songbook::room::Section>,
     pub tv_settings: bool,
     pub simulate_tv: bool,
+    /// The desktop during S3. Queue ids differ from song ids, loading removes the entry,
+    /// and Room and Workshop still answer Later.
+    pub live_check: bool,
+    pub queued_ids: HashMap<String, String>,
     pub job: Option<(Job, String, bool)>,
     pub desk: RequestDesk,
     pub loaded: Option<String>,
@@ -192,7 +196,7 @@ impl SongbookBackend for FakeApp {
 
     fn tv_controls_visible(&self) -> Option<bool> {
         let party = self.party.lock().unwrap();
-        party.simulate_tv.then_some(party.mics.singing.is_empty())
+        (party.simulate_tv && !party.live_check).then_some(party.mics.singing.is_empty())
     }
 
     async fn dj_state(&self, _client_id: Option<&str>) -> DjState {
@@ -216,6 +220,8 @@ impl SongbookBackend for FakeApp {
         DjState {
             title: on_stage.as_ref().map(|song| song.title.clone()),
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
+            can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
+            can_load: party.simulate_tv && party.mics.singing.is_empty(),
             has_track_mix: on_stage.as_ref().is_some_and(|song| song.is_duet),
             vocals_gain: 0.35,
             instrumental_gain: 0.8,
@@ -224,7 +230,12 @@ impl SongbookBackend for FakeApp {
             time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
             speed: party.speed.unwrap_or(1.0),
             game_gain: 0.8,
-            queue: party.queue.items().iter().map(|s| row(&s.id, s)).collect(),
+            queue: party
+                .queue
+                .items()
+                .iter()
+                .map(|s| DjSong { song_id: party.queued_ids.get(&s.id).cloned(), ..row(&s.id, s) })
+                .collect(),
             requests: requests.collect(),
             players: vec![DjPlayer {
                 id: 1,
@@ -255,6 +266,10 @@ impl SongbookBackend for FakeApp {
             DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
             DjCommand::LoadQueued { song_id, .. } => {
                 party.on_stage = Some(song_id.clone());
+                if party.live_check {
+                    party.on_stage = party.queued_ids.get(song_id).cloned();
+                    party.queue.remove(song_id);
+                }
                 if party.simulate_tv {
                     let (_, people, _) = party.added.iter().find(|(id, _, _)| id == song_id).unwrap();
                     let plan = uk_core::players::plan_mics(people, &party.mics.now);
@@ -342,6 +357,9 @@ impl SongbookBackend for FakeApp {
 
     async fn make(&self, request: Make) -> Result<Made, Refused> {
         let mut party = self.party.lock().unwrap();
+        if party.live_check {
+            return Err(Refused::Later);
+        }
         let stop = matches!(request, Make::Stop { .. });
         match request {
             Make::Search { .. } => {
@@ -383,6 +401,9 @@ impl SongbookBackend for FakeApp {
     ) -> Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused> {
         use uk_songbook::room::{Control, Page, Refused as RoomError, Request, Value};
         let mut party = self.party.lock().unwrap();
+        if party.live_check {
+            return Err(RoomError::Later);
+        }
         if party.settings.is_empty() {
             party.settings = room_fixture();
         }
@@ -425,9 +446,14 @@ impl SongbookBackend for FakeApp {
     }
 
     async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {
-        let song = self.find(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
+        let mut song = self.find(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
         let mut party = self.party.lock().unwrap();
         let singers = add.checked(song.is_duet, &party.singers, &mics())?;
+        if party.live_check {
+            let id = (party.added.len() + 1).to_string();
+            party.queued_ids.insert(id.clone(), song.id);
+            song.id = id;
+        }
         party.added.push((song.id.clone(), singers, add.next));
         party.queue.add(song);
         Ok(())

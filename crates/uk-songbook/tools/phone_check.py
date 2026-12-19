@@ -77,7 +77,7 @@ class Check:
 
     def voice(self, slot):
         if not self.voice_command:
-            self.skip("unexpected microphone", "no SOFA_VOICE_COMMAND")
+            self.skip("voice in a microphone", "no SOFA_VOICE_COMMAND")
             return False
         if not os.getenv("UK_OWN_SOUND"):
             raise RuntimeError("run the app and voice command together under tools/own-sound.sh")
@@ -87,7 +87,7 @@ class Check:
 
     def songs(self):
         # The catalog has no stem flag. Only the loaded song's hasTrackMix can tell us.
-        songs = [row for row in self.api("library")["songs"] if not row[7]]
+        songs = [row for row in self.api("library")["songs"] if self.strict or not row[7]]
         singles = [row for row in songs if not row[9]]
         duets = [row for row in songs if row[9]]
         assert singles and duets, "the private library needs a local solo and a duet"

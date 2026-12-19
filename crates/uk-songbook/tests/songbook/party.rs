@@ -56,7 +56,18 @@ impl Party {
         let settings = JsonSettingsStore::new(folder.path());
         prepare(&settings);
 
-        let app = Arc::new(FakeApp::new());
+        Self::with_app(folder, settings, FakeApp::new())
+    }
+
+    pub fn private_session(app: FakeApp) -> Self {
+        let folder = TempDir::new().unwrap();
+        let settings = JsonSettingsStore::new(folder.path());
+        SongbookDocument { port: 0, pin_enabled: false, ..Default::default() }.save(&settings).unwrap();
+        Self::with_app(folder, settings, app)
+    }
+
+    fn with_app(folder: TempDir, settings: JsonSettingsStore, app: FakeApp) -> Self {
+        let app = Arc::new(app);
         let changes = Arc::new(AtomicUsize::new(0));
         let later_sec = Arc::new(AtomicU64::new(0));
         let (began, later) = (Instant::now(), later_sec.clone());
