@@ -283,34 +283,34 @@
   background: var(--surface-container);
 }
 
-.uke-tip,
-.uke-mode {
+.uke-tip {
   position: absolute;
   z-index: 5;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
   background: var(--surface-container-low);
   box-shadow: var(--shadow-overlay);
-}
-
-.uke-tip {
   padding: var(--space-1) var(--space-2);
   font-size: var(--text-xs);
   white-space: nowrap;
   pointer-events: none;
 }
 
-.uke-mode {
-  left: 50%;
-  bottom: 32px;
+.uke-status, .uke-mode {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  border-color: var(--primary);
-  translate: -50% 0;
-  white-space: nowrap;
+  gap: .75em;
 }
+.uke-status {
+  grid-area: 4 / 1 / 5 / -1;
+  padding-inline: .5em;
+  min-height: 2em;
+  font-size: .92em;
+  font-variant-numeric: tabular-nums;
+}
+.uke-status .uke-badge { position: static; }
+.uke-status .uke-tool, .uke-status .button { min-width: 2em; height: 2em; }
+.uke-mode { color: var(--primary); }
 
 .uke-find {
   position: absolute;
@@ -508,8 +508,21 @@
   column-gap: .4em;
   border: 1px solid var(--primary);
 }
-.uke-offer select { width: 100%; margin: .4em 0; }
-.uke-offer span { width: 100%; }
+/* Let the selected chart description wrap while keeping the native picker. */
+.uke-chart-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  width: 100%;
+  margin: .35em 0;
+  border-radius: .4em;
+  padding: .4em;
+  background: var(--surface-container-high);
+}
+.uke-chart-choice::after { content: "▾"; margin-left: auto; }
+.uke-chart-choice:focus-within { outline: 2px solid var(--primary); }
+.uke-chart-choice select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* ──── Menu ──── */
 
@@ -913,7 +926,7 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uk-editor {
   display: grid;
   grid-template-columns: minmax(0,1fr) 18%;
-  grid-template-rows: auto 2em minmax(0,1fr);
+  grid-template-rows: auto 2em minmax(0,1fr) auto;
   box-sizing: border-box;
   min-width: 0;
   gap: .55em;

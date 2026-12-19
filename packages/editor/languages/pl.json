@@ -2,6 +2,7 @@
   "editor.yes": "Tak",
   "editor.no": "Nie",
   "editor.note_pitch": "Wysokość",
+  "editor.beat": "Uderzenie {0}",
   "editor.beat_length": "Pozycja, długość",
   "editor.confidence": "Pewność",
   "editor.loading": "Otwieranie piosenki…",

@@ -242,11 +242,13 @@ export function UsdbOffer() {
     <section class="uke-offer" role="status">
       <span class="small muted">{t('editor.usdb_found')}</span>
       <Show when={state().offered.length > 1} fallback={<b>{state().offered[0] && about(state().offered[0]!)}</b>}>
-        <select aria-label={t('editor.usdb_chart')} value={String(state().chosen?.id)} onChange={event => session.song.choose(Number(event.currentTarget.value))}>
-          <For each={state().offered}>{chart => <option value={String(chart.id)}>{about(chart)}</option>}</For>
-        </select>
+        <label class="uke-chart-choice">
+          <span aria-hidden="true">{state().chosen && about(state().chosen!)}</span>
+          <select aria-label={t('editor.usdb_chart')} value={String(state().chosen?.id)} onChange={event => session.song.choose(Number(event.currentTarget.value))}>
+            <For each={state().offered}>{chart => <option value={String(chart.id)}>{about(chart)}</option>}</For>
+          </select>
+        </label>
       </Show>
-      <Show when={state().offered.length > 1 && state().chosen}>{chart => <span>{about(chart())}</span>}</Show>
       <button type="button" class="button" onClick={() => session.openWindow('usdb')}>{t('editor.usdb_use')}</button>
       <button type="button" class="button plain" onClick={() => session.song.refuseUsdb()}>{t('editor.usdb_keep')}</button>
     </section>

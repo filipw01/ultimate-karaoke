@@ -175,24 +175,7 @@ function Overload() {
 
 // ──── Over the roll ────
 
-/** Which voice is drawn right now; while a part is recorded, the seconds until it begins. */
-export function VoiceBadge() {
-  const { state, t } = useEditor();
-  return (
-    <Show
-      when={state().record?.phase === 'recording'}
-      fallback={(
-        <Show when={state().singing || state().tracing}>
-          <div class={['uke-badge', { 'uke-mic': state().singing }]}>{t(state().singing ? 'editor.mic' : 'editor.vocal_trace')}</div>
-        </Show>
-      )}
-    >
-      <Countdown />
-    </Show>
-  );
-}
-
-function Countdown() {
+export function Countdown() {
   const { session, t, onFrame } = useEditor();
   let box!: HTMLDivElement;
   onSettled(() => {

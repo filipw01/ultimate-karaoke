@@ -34,10 +34,6 @@ function SongRow() {
   const { session, state, t, leave, neighbours } = useEditor();
   const song = createMemo(() => state().editor.song);
   const history = createMemo(() => state().editor.history);
-  const selected = createMemo(() => {
-    const { selection } = state().editor;
-    return selection.kind === 'notes' ? selection.ids.size : 0;
-  });
   return (
     <div class="uke-row">
       <Tool name={t('editor.back')} icon="back" onClick={() => leave()} />
@@ -55,13 +51,6 @@ function SongRow() {
       </span>
       <Status />
       <span class="uke-gap" />
-      <Show when={selected()}>
-        <span class="uke-chip small">
-          {t('editor.selected_n', selected())}
-          <Tool name={t('editor.show_selected')} icon="goTo" onClick={() => session.showSelected()} />
-          <Tool name={t('editor.deselect')} icon="close" onClick={() => session.deselect()} />
-        </span>
-      </Show>
       <Problems />
       <Tool name={t('editor.save')} label={t('editor.save')} onClick={() => session.run({ do: 'save' })} />
       <Tool name={t('editor.undo')} label={<span class="uke-caption">{t('editor.undo')}</span>} icon="undo" keys="Mod+Z" disabled={!history().undo.length} onClick={() => session.run({ do: 'undo' })} />

@@ -2,6 +2,7 @@
   "editor.yes": "Yes",
   "editor.no": "No",
   "editor.note_pitch": "Pitch",
+  "editor.beat": "Beat {0}",
   "editor.beat_length": "Beat, length",
   "editor.confidence": "Confidence",
   "editor.loading": "Opening the song…",

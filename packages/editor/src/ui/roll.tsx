@@ -4,10 +4,12 @@ import { runCanvas } from './canvas.ts';
 import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
+import { playheadBeat } from '@uk/editor-view';
+import { Tool } from './controls.tsx';
 import { ContextMenu } from './menu.tsx';
 import { RegeneratePanel, VibratoPanel } from './generate.tsx';
 import { DownbeatPanel } from './timing.tsx';
-import { RecordPanel, VoiceBadge } from './voices.tsx';
+import { RecordPanel, Countdown } from './voices.tsx';
 import { say } from '../texts.ts';
 import type { TextKey } from '../texts.ts';
 
@@ -40,8 +42,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
             </div>
           )}
         </Show>
-        <Mode />
-        <VoiceBadge />
+        <Show when={state().record?.phase === 'recording'}><Countdown /></Show>
         <Show when={state().downbeatPanel}><DownbeatPanel /></Show>
         <Show when={state().regenerate}>{now => <RegeneratePanel now={now()} />}</Show>
         <Show when={state().vibrato}>{now => <VibratoPanel now={now()} />}</Show>
@@ -49,6 +50,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         <Show when={state().find}><Find /></Show>
         <Show when={state().menu}><ContextMenu /></Show>
       </div>
+      <StatusLine />
       <div class="uke-bar" inert={state().record?.phase === 'recording'} title={t('editor.song_bar')}><canvas ref={el => (bar = el)} /></div>
     </>
   );
@@ -59,6 +61,35 @@ const PICKS: Readonly<Record<string, TextKey>> = {
 };
 
 /** What the next click does, while it isn't the usual. */
+function StatusLine() {
+  const { session, state, t, onFrame, focusCanvas } = useEditor();
+  const beat = () => Math.floor(playheadBeat(session.stage, session.playback));
+  const [position, setPosition] = createSignal(beat());
+  onSettled(() => onFrame(() => setPosition(beat())));
+  const selected = createMemo(() => {
+    const { selection } = state().editor;
+    return selection.kind === 'notes' ? selection.ids.size : 0;
+  });
+  return (
+    <footer class="uke-status" inert={state().record?.phase === 'recording'}
+      onClick={e => e.detail > 0 && e.target instanceof Element && e.target.closest('button') && focusCanvas()}>
+      <span>{t('editor.beat', position())}</span>
+      <Show when={selected()}>
+        <span class="uke-chip small">
+          {t('editor.selected_n', selected())}
+          <Tool name={t('editor.show_selected')} icon="goTo" onClick={() => session.showSelected()} />
+          <Tool name={t('editor.deselect')} icon="close" onClick={() => session.deselect()} />
+        </span>
+      </Show>
+      <Mode />
+      <span class="uke-gap" />
+      <Show when={(state().singing || state().tracing) && state().record?.phase !== 'recording'}>
+        <span class={['uke-badge', { 'uke-mic': state().singing }]}>{t(state().singing ? 'editor.mic' : 'editor.vocal_trace')}</span>
+      </Show>
+    </footer>
+  );
+}
+
 function Mode() {
   const { session, state, t } = useEditor();
   const text = createMemo(() => {
