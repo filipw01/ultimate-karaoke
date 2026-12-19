@@ -150,11 +150,11 @@ fn main() {
     ear_b.clear();
     let frames = shown();
     sleep(8.0);
-    let on_b=ear_b.rms();
+    let on_b = ear_b.rms();
     let in_each: Vec<u32> = shown().iter().zip(frames).map(|(now, then)| now - then).collect();
     results.add(
         &format!("1 {name} on B, picture in three windows"),
-        both(&on_b)>0.005 && in_each.iter().all(|n| *n > 180 && *n == in_each[0]),
+        both(&on_b) > 0.005 && in_each.iter().all(|n| *n > 180 && *n == in_each[0]),
         format!("loaded in {took_ms} ms, B {:.4}, frames {in_each:?} in 8 s", both(&on_b)),
     );
     if args.youtube.is_some() {

@@ -50,8 +50,8 @@ fn on_finds_players_bound_to_devices() {
 }
 
 #[test]
-fn describe_names_player_and_device() {
-    assert_eq!("Player 2 (SingStar, right)", describe(&players()[1]));
+fn describe_names_the_microphone_and_device() {
+    assert_eq!("Microphone 2 (SingStar, Right)", describe(&players()[1]));
 }
 
 mod mic_binding_tests {

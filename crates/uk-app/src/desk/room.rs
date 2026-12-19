@@ -60,8 +60,7 @@ impl AudioDesk {
     pub fn change_mic_setting(&self, key: &str, value: Value) -> Answer<()> {
         let (id, setting) = key.split_once('.').ok_or_else(disconnected)?;
         let id = id.parse::<i32>().map_err(|_| disconnected())?;
-        let edit =
-            |change: fn(&mut PlayerConfig, String), v| self.inner.change(|s| s.update(&self.inner, id, |p| change(p, v)));
+        let edit = |change: fn(&mut PlayerConfig, String), v| self.inner.change(|s| s.update(&self.inner, id, |p| change(p, v)));
         match (setting, value) {
             ("room_mic_name", Value::Text(v)) => edit(|p, v| p.mic_name = PlayerConfig::clean_name(&v), v),
             ("room_color", Value::Text(v)) if MicColor::from_key(&v).is_some() => edit(|p, v| p.color = v, v),

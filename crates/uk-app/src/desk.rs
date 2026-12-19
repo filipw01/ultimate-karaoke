@@ -30,8 +30,8 @@ use crate::ports::{Channel, Microphones, Speakers};
 use crate::{Answer, Listener, Notice, NoticeAction, lock};
 
 pub use view::{
-    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, Meter, Mic, MicOption, PlayerView,
-    QuietMicHint, Side,
+    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, Meter, Mic, MicOption, PlayerView, QuietMicHint,
+    Side,
 };
 
 /// How often the meters move while a microphone is open.
@@ -288,7 +288,7 @@ impl AudioDesk {
             };
             if let Some(user) = state.players.iter().find(uses) {
                 let device = mic.as_ref().map(|m| m.device_id.as_str()).unwrap_or_default();
-                return Err(text::format("audio_input.used_by", "{0} — used by {1}", &[device.into(), user.name().into()]));
+                return Err(text::format("audio_input.used_by", "{0} — used by {1}", &[device.into(), user.mic_label().into()]));
             }
             state.update(&self.inner, player_id, |p| p.mic = mic)?;
             // The slot number can stay the same while the device or channel changes.
@@ -370,7 +370,9 @@ impl AudioDesk {
         });
     }
 
-    pub fn stop_tests(&self) { self.test_mics(&[]); }
+    pub fn stop_tests(&self) {
+        self.test_mics(&[]);
+    }
 
     /// Reads the device list again. Plugging in is noticed by itself; this does it now.
     pub fn refresh_devices(&self) -> Answer<()> {
@@ -957,7 +959,7 @@ impl State {
         self.listen_again(inner);
     }
 
-    /// "Player 1 (SingStar, left), Player 2 (SingStar, right)"
+    /// "Microphone 1 (SingStar, Left), Microphone 2 (SingStar, Right)"
     fn who_is_on(&self, device_ids: &[&str]) -> String {
         let who: Vec<String> =
             mic_presence::on_devices(&self.players, device_ids).into_iter().map(mic_presence::describe).collect();
@@ -1015,7 +1017,7 @@ impl State {
             return;
         }
         let uncalibrated = |p: &&PlayerConfig| p.mic.is_some() && !self.outputs.mic_delay(p).calibrated;
-        let who: Vec<String> = self.players.iter().filter(uncalibrated).map(PlayerConfig::name).collect();
+        let who: Vec<String> = self.players.iter().filter(uncalibrated).map(PlayerConfig::mic_label).collect();
         if who.is_empty() {
             return;
         }
@@ -1183,4 +1185,3 @@ impl State {
         meters.collect()
     }
 }
-

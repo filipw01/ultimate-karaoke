@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use super::{MicChannelSide, PlayerConfig};
+use crate::localization::text;
 
 /// Devices that appeared / disappeared between two enumerations.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -37,13 +38,13 @@ pub fn diff(before: &HashSet<String>, after: &HashSet<String>) -> DeviceChange {
     DeviceChange { added: only_in(after, before), removed: only_in(before, after) }
 }
 
-/// "Player 2 (SingStar, right)" — for toasts and dialogs.
+/// "Microphone 2 (SingStar, Right)": the microphone by its name (D22), for notices, in the interface's language.
 pub fn describe(player: &PlayerConfig) -> String {
-    let Some(mic) = &player.mic else { return player.name() };
+    let Some(mic) = &player.mic else { return player.mic_label() };
     let side = match mic.channel {
-        MicChannelSide::Left => "left",
-        MicChannelSide::Right => "right",
-        MicChannelSide::Mono => "mono",
+        MicChannelSide::Left => text::get("side.left", "Left"),
+        MicChannelSide::Right => text::get("side.right", "Right"),
+        MicChannelSide::Mono => text::get("side.mono", "Mono (L+R)"),
     };
-    format!("{} ({}, {side})", player.name(), mic.device_id)
+    format!("{} ({}, {side})", player.mic_label(), mic.device_id)
 }

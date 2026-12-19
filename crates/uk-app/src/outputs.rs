@@ -240,11 +240,13 @@ impl Outputs {
             return None;
         }
         log::warn!("{channel:?} output {}: {detail}", in_use.mpv_device_id);
-        news.notices.push(Notice::warning(
-            text::format("output.not_connected", "{0} output not connected", &[label_of(channel).into()]),
-            detail,
-        )
-        .during_song());
+        news.notices.push(
+            Notice::warning(
+                text::format("output.not_connected", "{0} output not connected", &[label_of(channel).into()]),
+                detail,
+            )
+            .during_song(),
+        );
         if channel == Channel::Game && was_there && in_use_lost {
             news.game_lost = Some(self.name_of(&in_use));
         }

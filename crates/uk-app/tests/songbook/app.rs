@@ -152,7 +152,9 @@ impl PartyHost for Host {
         self.party(|party| party.changed(change))
     }
 
-    fn stage_loading(&self) -> bool { self.party(|p|p.loading) }
+    fn stage_loading(&self) -> bool {
+        self.party(|p| p.loading)
+    }
 
     fn controls(&self) -> PhoneControls {
         self.party(|party| PhoneControls { playback: party.playback, ..party.controls.clone() })

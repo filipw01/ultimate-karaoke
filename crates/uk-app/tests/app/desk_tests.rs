@@ -96,7 +96,7 @@ fn a_microphone_saved_by_ultrastar_dj_is_recognised() {
 #[test]
 fn two_players_cannot_have_the_same_input() {
     let setup = setup();
-    assert!(setup.desk.set_mic(3, sing_star(Side::Left)).unwrap_err().contains("Player 1"));
+    assert!(setup.desk.set_mic(3, sing_star(Side::Left)).unwrap_err().contains("Microphone 1"));
     assert!(setup.desk.set_mic(3, sing_star(Side::Mono)).is_err(), "both sides are somebody's");
     setup.desk.set_mic(2, None).unwrap();
     setup.desk.set_mic(3, sing_star(Side::Right)).unwrap();
@@ -107,9 +107,9 @@ fn two_players_cannot_have_the_same_input() {
     let of_fourth: Vec<(String, Option<String>)> =
         view.input.players[3].mic_options.iter().map(|o| (o.label.clone(), o.used_by.clone())).collect();
     let expected = [
-        ("SingStar — Left", Some("Player 1")),
-        ("SingStar — Right", Some("Player 3")),
-        ("SingStar — Mono (L+R)", Some("Player 1")),
+        ("SingStar — Left", Some("Microphone 1")),
+        ("SingStar — Right", Some("Microphone 3")),
+        ("SingStar — Mono (L+R)", Some("Microphone 1")),
         ("Headset", None),
     ];
     assert_eq!(expected.map(|(label, user)| (label.to_owned(), user.map(str::to_owned))), of_fourth[..]);
@@ -184,7 +184,7 @@ fn a_microphone_in_use_is_told_and_heard_once_it_is_free() {
     setup.desk.start(&[1, 2]);
     let notices = setup.notices();
     assert_eq!(["Microphone taken"], notices.iter().map(|n| n.title.as_str()).collect::<Vec<_>>()[..]);
-    let detail = "Player 1 (SingStar, left), Player 2 (SingStar, right): In use by zoom. Close that program; the mic connects by itself.";
+    let detail = "Microphone 1 (SingStar, Left), Microphone 2 (SingStar, Right): In use by zoom. Close that program; the mic connects by itself.";
     assert_eq!(detail, notices[0].detail);
     let player = setup.desk.view().input.players.remove(0);
     assert_eq!((Some("In use by zoom".to_owned()), true), (player.mic_note, player.mic_blocked));
@@ -251,7 +251,7 @@ fn next_notices(setup: &Setup) -> Vec<Notice> {
     notices
 }
 
-const WHO: &str = "Player 1 (SingStar, left), Player 2 (SingStar, right)";
+const WHO: &str = "Microphone 1 (SingStar, Left), Microphone 2 (SingStar, Right)";
 
 #[test]
 fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_back() {
@@ -364,7 +364,7 @@ fn another_speaker_asks_for_calibration() {
     setup.desk.choose_output(Channel::Game, "pipewire/JBL|0").unwrap();
     let notices = setup.notices();
     assert_eq!((NoticeKind::Warning, "Mics not calibrated for JBL"), (notices[0].kind, notices[0].title.as_str()));
-    assert!(notices[0].detail.starts_with("Player 1, Player 2 —"), "{}", notices[0].detail);
+    assert!(notices[0].detail.starts_with("Microphone 1, Microphone 2 —"), "{}", notices[0].detail);
     assert_eq!(Some(NoticeAction::Calibrate), notices[0].action);
     assert_eq!(["JBL", "SingStar"], setup.room.open()[..], "the test is heard there now");
     assert_eq!("pipewire/JBL", setup.boxes.plays(Channel::Game).unwrap().mpv_device_id);

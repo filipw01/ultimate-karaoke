@@ -107,8 +107,7 @@ async fn guests_see_who_sings_and_the_next_five() {
     assert_eq!([("abba", "songs"), ("toto", "songs"), ("toto", "songs"), (USDB, "USDB"), ("abba", "songs")], shown[..]);
     assert_eq!("onstage", state["taken"]["queen"]);
 
-    for (playback, is_sung) in [(PlaybackState::Countdown, true), (PlaybackState::Paused, true), (PlaybackState::Score, false)]
-    {
+    for (playback, is_sung) in [(PlaybackState::Countdown, true), (PlaybackState::Paused, true), (PlaybackState::Score, false)] {
         app.host.party(|party| party.playback = playback);
         assert_eq!(is_sung, app.state().await["nowPlaying"]["id"] == "queen", "{playback:?}");
     }

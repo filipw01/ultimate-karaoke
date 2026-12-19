@@ -217,7 +217,7 @@ impl State {
     fn player_view(&self, player: &PlayerConfig, backend: &dyn AudioBackend, options: &[MicOption]) -> PlayerView {
         let user_of = |mic: &MicBinding| {
             let uses = |p: &&PlayerConfig| p.id != player.id && p.mic.as_ref().is_some_and(|m| m.conflicts_with(mic));
-            self.players.iter().find(uses).map(PlayerConfig::name)
+            self.players.iter().find(uses).map(PlayerConfig::mic_label)
         };
         let own = |o: &MicOption| MicOption { used_by: user_of(&o.mic.clone().into()), ..o.clone() };
         let delay = self.mic_delay(backend, player);
@@ -290,13 +290,14 @@ impl CalibrationView {
         let text = text::format(
             "audio_input.calibrating",
             "Calibrating {0}: 5 tones on the game speakers — hold the mic in front of them",
-            &[player.name().into()],
+            &[player.mic_label().into()],
         );
         Self { player_id: player.id, running: true, text, trials_ms: vec![] }
     }
 
     pub(super) fn heard(&mut self, player: &PlayerConfig, ms: f64) {
-        self.text = text::format("audio_input.calibrating_ms", "Calibrating {0}: {1:F0} ms…", &[player.name().into(), ms.into()]);
+        self.text =
+            text::format("audio_input.calibrating_ms", "Calibrating {0}: {1:F0} ms…", &[player.mic_label().into(), ms.into()]);
         self.trials_ms.push(ms);
     }
 
@@ -305,7 +306,12 @@ impl CalibrationView {
         let text = text::format(
             "audio_input.calibrated",
             "{0}: {1:F0} ms total, mic delay {2} (trials {3})",
-            &[player.name().into(), result.median_ms.into(), format!("{mic_delay_ms:.0} ms").into(), trials.join(", ").into()],
+            &[
+                player.mic_label().into(),
+                result.median_ms.into(),
+                format!("{mic_delay_ms:.0} ms").into(),
+                trials.join(", ").into(),
+            ],
         );
         Self { player_id: player.id, running: false, text, trials_ms: result.trials_ms.clone() }
     }
