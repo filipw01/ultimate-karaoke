@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 
 use regex::Regex;
 use serde_json::{Value, json};
-use uk_core::players::NameRefused;
+use uk_core::players::{MicCheck, NameRefused, NextSinger, Who, plan_mics};
 use uk_http::reqwest::StatusCode;
-use uk_songbook::{SingerRefused, pages};
+use uk_songbook::{MicRefused, SingerRefused, pages};
 
 use crate::party::{CLIENT, Party};
 
@@ -31,6 +31,20 @@ async fn evening() -> Party {
     party
 }
 
+/// Ania holds microphone 1, somebody without a name 3; the next song is Ania's, and the TV heard her in another one.
+fn microphones_in_use(party: &Party) {
+    let mics = &mut party.app.party.lock().unwrap().mics;
+    mics.now[0].holder = Some(Who::Name("Ania".to_owned()));
+    mics.now[2].holder = Some(Who::Voice(3));
+    let ania = NextSinger { who: Who::Name("Ania".to_owned()), voice: None };
+    let mut check = MicCheck::new(plan_mics(&[ania], &mics.now));
+    let ania = check.plan.takes[0].mic.unwrap();
+    let free = (1..=3).find(|mic| check.plan.takes.iter().all(|take| take.mic != Some(*mic))).unwrap();
+    check.voice_in(free);
+    assert_eq!(Some(free), check.plan.mic_of(&Who::Name("Ania".to_owned())), "swapped from {ania}");
+    mics.next = Some(check);
+}
+
 #[tokio::test]
 async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     let party = evening().await;
@@ -39,11 +53,19 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     let mut asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
 
-    let expected =
-        ["/api/library", "/api/queue", "/api/singers", "/api/state", "/api/texts", "/api/verify-pin", "/songbook-search.js"];
+    let expected = [
+        "/api/library",
+        "/api/mics",
+        "/api/queue",
+        "/api/singers",
+        "/api/state",
+        "/api/texts",
+        "/api/verify-pin",
+        "/songbook-search.js",
+    ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     for path in asked {
-        let status = if ["/api/singers", "/api/queue"].contains(&path.as_str()) {
+        let status = if ["/api/singers", "/api/queue", "/api/mics"].contains(&path.as_str()) {
             party.sent(&format!("{path}?pin=1234"), json!({})).await
         } else {
             party.status_of(&format!("{path}?pin=1234")).await
@@ -55,10 +77,15 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
 #[tokio::test]
 async fn the_page_gets_every_field_it_reads() {
     let party = evening().await;
+    microphones_in_use(&party);
     let state = party.json(&format!("/api/state?pin=1234&client={CLIENT}")).await;
 
     assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::SOFA), &state));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bsinger\.(\w+)", pages::SOFA), &state["singers"][1]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bmic\.(\w+)", pages::SOFA), &state["mics"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bmine\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bask\.(\w+)", pages::SOFA), &state["askMine"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bnext\.(\w+)", pages::SOFA), &state["next"]));
     assert_eq!(json!("Ania"), state["me"]);
 
     let catalog = party.unpacked("/api/library?v=1").await;
@@ -73,13 +100,30 @@ async fn the_page_gets_every_field_it_reads() {
 #[tokio::test]
 async fn every_action_the_page_sends_is_understood() {
     let party = evening().await;
-    let actions = all(r"action:'(\w+)'", pages::SOFA);
-    assert_eq!(BTreeSet::from(["add", "join", "remove", "rename"].map(str::to_owned)), actions);
+    let mut actions = all(r"action:'(\w+)'", pages::SOFA);
+    actions.extend(all(r"answerMine\('(\w+)'\)", pages::SOFA));
+    let expected = ["add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"];
+    assert_eq!(BTreeSet::from(expected.map(str::to_owned)), actions);
 
     // In this order: Zosia comes, Ania becomes Anna, Tomek becomes Tomasz and goes.
     for (action, name) in [("add", "Zosia"), ("join", "Anna"), ("rename", "Tomek"), ("remove", "Tomasz")] {
         let body = json!({ "action": action, "client": CLIENT, "name": name, "new": "Tomasz" });
         assert_eq!(StatusCode::OK, party.sent("/api/singers?pin=1234", body).await, "{action}");
+    }
+
+    // Anna takes 2 and passes it to Zosia; the voice in 3 is Ola; Anna's swap is hers, then a second one is not.
+    microphones_in_use(&party);
+    for body in [
+        json!({ "action": "take", "mic": 2, "name": "Anna" }),
+        json!({ "action": "pass", "mic": 2, "to": { "name": "Zosia" } }),
+        json!({ "action": "name", "mic": 3, "name": "Ola" }),
+    ] {
+        assert_eq!(StatusCode::OK, party.sent("/api/mics?pin=1234", body.clone()).await, "{body}");
+    }
+    for action in ["mine", "not_mine"] {
+        microphones_in_use(&party);
+        let body = json!({ "action": action, "name": "Ania" });
+        assert_eq!(StatusCode::OK, party.sent("/api/mics?pin=1234", body).await, "{action}");
     }
 }
 
@@ -91,11 +135,13 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     // Put together from a code.
     keys.remove("sofa.refused_");
     keys.remove("sofa.queue_");
+    keys.remove("sofa.mic_");
     keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));
     keys.extend(["sofa.added", "sofa.added_next"].map(str::to_owned));
     let codes = [NameRefused::Empty, NameRefused::Taken, NameRefused::MicName].map(SingerRefused::Name);
     let codes = codes.into_iter().chain([SingerRefused::Unknown, SingerRefused::Later]);
     keys.extend(codes.map(|code| format!("sofa.refused_{code}")));
+    keys.extend([MicRefused::Named, MicRefused::NoSwap, MicRefused::Later].map(|code| format!("sofa.mic_{code}")));
 
     for lang in ["en", "pl"] {
         let answer = party.json(&format!("/api/texts?lang={lang}")).await;

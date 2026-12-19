@@ -61,7 +61,7 @@ async fn every_phone_sees_the_four_microphones_with_their_names_colours_and_hold
         "unnamedVoice": false, "singing": false }),
         mics[0]
     );
-    assert_eq!("Microphone 2", mics[1]["name"]);
+    assert_eq!(Value::Null, mics[1]["name"], "the page words it");
     assert_eq!(json!(true), mics[2]["unnamedVoice"]);
     assert_eq!(json!(false), mics[3]["usable"], "switched off");
     assert_eq!(Value::Null, state["next"]);

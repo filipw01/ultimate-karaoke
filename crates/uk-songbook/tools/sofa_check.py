@@ -23,9 +23,11 @@ WIDTH, HEIGHT = 360, 740
 # Each language joins with its own names: they are all on one evening.
 RUNS = [
     ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called",
-            "songs": "Songs", "voice2": "Voice 2"}),
+            "songs": "Songs", "voice2": "Voice 2", "voice": "Kasia", "free": "on the table", "nameless": "without a name", "heard": "Ewa",
+            "ask": "in your hand", "answer": "not_mine"}),
     ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię",
-            "songs": "Piosenki", "voice2": "Głos 2"}),
+            "songs": "Piosenki", "voice2": "Głos 2", "voice": "Kuba", "free": "na stole", "nameless": "bez imienia", "heard": "Iga",
+            "ask": "w ręce", "answer": "mine"}),
 ]
 
 
@@ -210,6 +212,51 @@ def run(page, base, lang, words, pictures):
     tap(page, "#singLater")
     page.until("the duet added", f"!{shown('#songSheet')}")
     assert queue(page)[-1] == "duet"
+    microphones(page, words, pictures, lang)
+
+
+def mic_row(mic):
+    return f"[...document.querySelectorAll('#mics .mr')][{mic - 1}]"
+
+
+def microphones(page, words, pictures, lang):
+    """Take a free microphone, name the voice in another, pass mine on, and answer "Is this yours?"."""
+    me, other = words["me"], words["other"]
+    # As the TV would see it: somebody without a name picked up 3, and 2 lies on the table (whoever had it took 1).
+    for mic, to in [(3, 3), (2, 1), (1, 1)]:
+        page.js("fetch('/api/mics', { method:'POST', headers:{ 'Content-Type':'application/json' },"
+                f" body:JSON.stringify({{ action:'pass', mic:{mic}, to:{{ mic:{to} }} }}) }}).then(r => r.status)")
+    tap(page, "nav.tabs button[data-tab=homeView]")
+    page.until("a free microphone and a voice", f"{mic_row(2)}.textContent.includes({json.dumps(words['free'])})"
+               f" && {mic_row(3)}.textContent.includes({json.dumps(words['nameless'])})")
+    tap(page, '#mics button[data-mic="2"]')
+    page.until("I hold microphone 2", f"{mic_row(2)}.textContent.includes({json.dumps(words['me_label'])})")
+    fits(page, "microphones")
+    page.picture(os.path.join(pictures, f"6-mics-{lang}.png"))
+    tap(page, '#mics button[data-mic="3"]')
+    page.until("who is that", shown("#micSheet") + " && " + shown("#micName"))
+    type_into(page, "#micName", words["voice"])
+    fits(page, "name a voice")
+    page.picture(os.path.join(pictures, f"7-name-a-voice-{lang}.png"))
+    tap(page, "#micSave")
+    page.until("the voice has a name", f"!{shown('#micSheet')} && {mic_row(3)}.textContent.includes({json.dumps(words['voice'])})"
+               f" && {text('#singers')}.includes({json.dumps(words['voice'])})")
+    tap(page, '#mics button[data-mic="2"]')
+    page.until("pass to", shown("#micSheet") + " && !" + shown("#micName"))
+    page.js(f"[...document.querySelectorAll('#micPeople button')].find(b => b.textContent === {json.dumps(other)}).click()")
+    page.until(f"{other} holds microphone 2", f"!{shown('#micSheet')} && {mic_row(2)}.textContent.includes({json.dumps(other)})")
+    # Rename me; the TV then hears me in another microphone than it planned.
+    page.js(f"[...document.querySelectorAll('#singers .it')].find(b => b.textContent.startsWith({json.dumps(me)})).click()")
+    page.until("my name", shown("#sheet"))
+    type_into(page, "#sheetName", words["heard"])
+    tap(page, "#sheetSave")
+    page.until("is this yours", shown("#mine") + f" && {text('#mineTitle')}.includes({json.dumps(words['ask'])})", seconds=15)
+    fits(page, "is this yours")
+    page.picture(os.path.join(pictures, f"8-is-this-yours-{lang}.png"))
+    tap(page, "#mine .btn" + (".g" if words["answer"] == "not_mine" else ":not(.g)"))
+    page.until("answered", f"!{shown('#mine')}")
+    asked = page.js(f"fetch('/api/state?client=' + localStorage.getItem('sofa_client')).then(r => r.json()).then(s => s.askMine)")
+    assert asked is None, asked
 
 
 def main():
@@ -225,7 +272,8 @@ def main():
             page.open_page()
             for lang, words in RUNS:
                 run(page, base, lang, words, pictures)
-                print(f"{lang}: joined, added somebody without a phone, a taken name refused, added a song and a duet")
+                print(f"{lang}: joined, added somebody without a phone, a taken name refused, added a song and a duet,"
+                      " took, named and passed microphones, answered \"Is this yours?\"")
         finally:
             page.close()
     return 0

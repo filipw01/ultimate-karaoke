@@ -61,6 +61,25 @@
   .toast { position:fixed; left:18px; right:18px; top:calc(env(safe-area-inset-top) + 12px); background:#2a2645; border-radius:14px; padding:14px; text-align:center;
            font-weight:600; opacity:0; transform:translateY(-10px); transition:.2s; pointer-events:none; z-index:30; box-shadow:0 8px 28px #0008; }
   .toast.show { opacity:1; transform:none; }
+  /* A microphone: its colour, and its mark for look-alikes (docs/ui/phones-controls.html). */
+  .mb { --c:#4da3ff; display:inline-block; width:26px; height:26px; border-radius:50%; background:var(--c); flex:none; }
+  .mb.striped { background:repeating-linear-gradient(135deg, var(--c) 0 5px, #fff 0 9px); }
+  .mb.dotted { background:radial-gradient(circle at 50% 50%, #fff 0 4px, var(--c) 5px); }
+  .mb.ring { background:none; border:6px solid var(--c); }
+  .mb.blue { --c:#4da3ff; } .mb.red { --c:#ff4d5e; } .mb.yellow { --c:#ffd23f; } .mb.green { --c:#3ddc97; }
+  .mb.violet { --c:#a77bff; } .mb.orange { --c:#ff9a3d; } .mb.white { --c:#f2f2f2; } .mb.pink { --c:#ff7ac8; }
+  .mr { display:flex; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
+  .mr .who { flex:1; min-width:0; } .mr b { display:block; } .mr small { color:var(--muted); font-size:13px; }
+  .mr.off { opacity:.55; }
+  .x { margin-left:auto; flex:none; border:none; font-size:13px; font-weight:800; padding:8px 13px; border-radius:99px; background:var(--soft2); }
+  .x.w { background:#fff; color:var(--bg); }
+  .plan { margin-top:10px; padding:12px 14px; border-radius:14px; background:var(--soft); font-weight:600; }
+  .chips button small { opacity:.6; font-weight:500; }
+  /* "Is this yours?": over everything, until answered. */
+  .mine { position:fixed; inset:0; z-index:25; background:var(--bg); display:flex; flex-direction:column; padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 22px); }
+  .mine > div { max-width:520px; width:100%; margin:auto auto 0; }
+  .mine h1 { font-size:28px; margin:12px 0; display:flex; gap:12px; align-items:center; }
+  .mine .mb { width:40px; height:40px; }
 </style>
 </head>
 <body>
@@ -105,6 +124,10 @@
   <!-- Tonight's singers. -->
   <section id="homeView" hidden>
     <h1 data-t="sofa.tonight">Tonight</h1>
+    <div class="lbl" data-t="sofa.mics">Microphones</div>
+    <div id="mics"></div>
+    <div class="plan" id="myPlan" hidden></div>
+    <div class="m" style="margin-top:8px" data-t="sofa.mics_hint">No need to tap at all: before each song the TV says who takes which, and listens to check.</div>
     <div class="lbl" data-t="sofa.singers">Tonight's singers</div>
     <div id="singers"></div>
     <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
@@ -144,6 +167,31 @@
       <button class="btn g" id="sheetRemove" onclick="removeSheet()" data-t="sofa.remove">Remove</button>
       <button class="btn g" onclick="closeSheet()" data-t="sofa.cancel">Cancel</button>
     </div>
+  </div>
+</div>
+<!-- Pass a microphone, or name the voice that holds it. -->
+<div class="sheet" id="micSheet" hidden onclick="if (event.target === this) closeMic()">
+  <div>
+    <h2 id="micTitle"></h2>
+    <div id="micNaming">
+      <input type="text" id="micName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') nameVoice(this.value)">
+    </div>
+    <div class="chips" id="micPeople"></div>
+    <div class="err" id="micError"></div>
+    <button class="btn" id="micSave" onclick="nameVoice(document.getElementById('micName').value)" data-t="sofa.save_name">Save the name</button>
+    <button class="btn g" id="micClose" onclick="closeMic()" data-t="sofa.cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- "Is this yours?" on the phone of the next singer whose voice the TV heard in another microphone. -->
+<div class="mine" id="mine" hidden>
+  <div>
+    <div class="m" data-t="sofa.mine_next">You sing next</div>
+    <h1><span class="mb" id="mineDot"></span><span id="mineTitle"></span></h1>
+    <div class="m" id="mineText"></div>
+    <div class="err" id="mineError"></div>
+    <button class="btn" onclick="answerMine('mine')" data-t="sofa.mine_yes">Yes, this is mine</button>
+    <button class="btn g" onclick="answerMine('not_mine')" data-t="sofa.mine_no">No, that is someone else</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -291,6 +339,127 @@
       return row;
     }));
     document.getElementById('nobody').hidden = state.singers.length > 0;
+    showMics();
+  }
+
+  // ── Microphones: who holds which; Take for me, Pass to anybody, a name for a voice. ──
+  function micOf(slot) { return (state.mics || []).find(mic => mic.mic === slot); }
+  function micName(mic) { return mic.name || t('sofa.mic_n', mic.mic); }
+
+  function dot(mic) {
+    const el = document.createElement('span');
+    el.className = 'mb ' + (mic ? mic.color + ' ' + mic.mark : '');
+    return el;
+  }
+
+  function showMics() {
+    const rows = (state.mics || []).map(mic => {
+      const row = document.createElement('div');
+      row.className = 'mr' + (mic.usable ? '' : ' off');
+      const who = document.createElement('div');
+      who.className = 'who';
+      const name = document.createElement('b');
+      name.textContent = micName(mic);
+      const small = document.createElement('small');
+      const holder = mic.holder ? (mic.holder === state.me ? t('sofa.me', mic.holder) : mic.holder) : mic.unnamedVoice ? t('sofa.mic_unnamed') : '';
+      small.textContent = !mic.usable ? t('sofa.mic_off') : !holder ? t('sofa.mic_free') : mic.singing ? t('sofa.mic_singing', holder) : holder;
+      who.append(name, small);
+      row.append(dot(mic), who);
+      if (mic.usable) {
+        const button = document.createElement('button');
+        button.className = 'x' + (holder ? '' : ' w');
+        button.dataset.mic = mic.mic;
+        if (mic.unnamedVoice) { button.textContent = t('sofa.name_it'); button.onclick = () => openMic(mic, 'name'); }
+        else if (mic.holder) { button.textContent = t('sofa.pass'); button.onclick = () => openMic(mic, 'pass'); }
+        else { button.textContent = t('sofa.take'); button.onclick = () => micCommand({ action:'take', mic:mic.mic, name:state.me }); }
+        row.append(button);
+      }
+      return row;
+    });
+    document.getElementById('mics').replaceChildren(...rows);
+    const mine = state.next && state.next.takes.find(take => take.name === state.me);
+    const plan = document.getElementById('myPlan');
+    plan.hidden = !mine;
+    if (mine) {
+      const label = mine.mic ? micName(micOf(mine.mic)) : '';
+      plan.textContent = !mine.mic ? t('sofa.next_none') : mine.keeps ? t('sofa.next_keep', label)
+        : mine.from ? t('sofa.next_take', label, mine.from) : t('sofa.next_table', label);
+    }
+    showMine();
+    if (!document.getElementById('micSheet').hidden && micOpen) openMic(micOf(micOpen.mic.mic), micOpen.what, true);
+  }
+
+  let micOpen = null;
+  function openMic(mic, what, again) {
+    if (!mic || !mic.usable) return closeMic();
+    micOpen = { mic, what };
+    const naming = what === 'name';
+    document.getElementById('micTitle').textContent = naming ? t('sofa.who_is_that') : t('sofa.pass_title', micName(mic));
+    document.getElementById('micNaming').hidden = document.getElementById('micSave').hidden = !naming;
+    document.getElementById('micClose').textContent = naming ? t('sofa.leave_as', micName(mic)) : t('sofa.cancel');
+    const people = state.singers.filter(singer => singer.name !== mic.holder).map(singer => {
+      const chip = document.createElement('button');
+      chip.textContent = singer.name === state.me ? (naming ? t('sofa.its_me') : t('sofa.me', singer.name)) : singer.name;
+      chip.onclick = () => naming ? nameVoice(singer.name) : micCommand({ action:'pass', mic:mic.mic, to:{ name:singer.name } });
+      return chip;
+    });
+    document.getElementById('micPeople').replaceChildren(...people);
+    if (again) return;
+    document.getElementById('micError').textContent = '';
+    document.getElementById('micName').value = '';
+    document.getElementById('micSheet').hidden = false;
+  }
+
+  function closeMic() {
+    document.getElementById('micSheet').hidden = true;
+    micOpen = null;
+  }
+
+  function nameVoice(name) {
+    return micCommand({ action:'name', mic:micOpen.mic.mic, name }, name.trim());
+  }
+
+  // A refusal is a code; "unknown_mic|4" carries what it is about.
+  function micRefusal(code, about) {
+    const [kind, value] = String(code).split('|');
+    if (['empty', 'taken', 'mic_name'].includes(kind)) return t('sofa.refused_' + kind, about);
+    if (['unknown_mic', 'unknown_singer'].includes(kind)) return t('sofa.queue_' + kind, value);
+    return t('sofa.mic_' + kind);
+  }
+
+  async function micCommand(body, about) {
+    const shown = id => !document.getElementById(id).hidden;
+    const error = shown('micSheet') ? 'micError' : shown('mine') ? 'mineError' : null;
+    try {
+      const answer = await call('/api/mics', body);
+      if (!answer.ok) {
+        let code = 'later';
+        try { code = (await answer.json()).message; } catch { /* later */ }
+        const text = micRefusal(code, about || body.name || '');
+        if (error) document.getElementById(error).textContent = text; else toast(text);
+        return;
+      }
+      closeMic();
+      await refresh();
+    } catch {
+      toast(t('sofa.offline'));
+    }
+  }
+
+  // ── "Is this yours?" ──
+  function showMine() {
+    const ask = state.askMine;
+    document.getElementById('mine').hidden = !ask;
+    if (!ask) return;
+    const planned = micOf(ask.planned), now = micOf(ask.now);
+    document.getElementById('mineDot').className = dot(now).className;
+    document.getElementById('mineTitle').textContent = t('sofa.mine_title', now ? micName(now) : ask.now);
+    document.getElementById('mineText').textContent = t('sofa.mine_text', planned ? micName(planned) : ask.planned, now ? micName(now) : ask.now);
+  }
+
+  function answerMine(action) {
+    document.getElementById('mineError').textContent = '';
+    return micCommand({ action, name:state.me });
   }
 
   // A refusal arrives as a code: "taken", "empty", "mic_name", "unknown", "later".
@@ -413,7 +582,8 @@
     document.getElementById('moreSongs').hidden = found.length <= shownSongs;
   }
 
-  // ── Who sings: names of tonight, one or more, at most four; in a duet each in a voice. ──
+  // ── Who sings: names of tonight or a microphone's unnamed voice, one or more, at most four; in a duet each in a voice.
+  // A chosen singer is { name } or { mic }, with its voice. ──
   const MOST = 4;
   let song = null, chosen = [];
   function openSong(picked) {
@@ -441,12 +611,18 @@
       label.textContent = voice === null ? t('sofa.who_sings') : t('sofa.voice', voice + 1);
       const chips = document.createElement('div');
       chips.className = 'chips';
-      for (const singer of state.singers) {
+      const who = state.singers.map(singer => ({ name:singer.name }))
+        .concat((state.mics || []).filter(mic => mic.usable && mic.unnamedVoice).map(mic => ({ mic:mic.mic })));
+      for (const one of who) {
         const chip = document.createElement('button');
-        const at = chosen.findIndex(c => c.name === singer.name);
+        const at = chosen.findIndex(c => same(c, one));
         chip.className = at >= 0 && chosen[at].voice === voice ? 'on' : '';
-        chip.textContent = singer.name === state.me ? t('sofa.me', singer.name) : singer.name;
-        chip.onclick = () => choose(singer.name, voice);
+        if (one.mic) {
+          const small = document.createElement('small');
+          small.textContent = ' ' + t('sofa.no_name');
+          chip.append(micName(micOf(one.mic)), small);
+        } else chip.textContent = one.name === state.me ? t('sofa.me', one.name) : one.name;
+        chip.onclick = () => choose(one, voice);
         chips.append(chip);
       }
       if (voice === voices[voices.length - 1]) {
@@ -461,12 +637,14 @@
     document.getElementById('singNext').disabled = document.getElementById('singLater').disabled = nobody;
   }
 
-  function choose(name, voice) {
-    const at = chosen.findIndex(c => c.name === name);
+  function same(a, b) { return a.mic ? a.mic === b.mic : a.name === b.name; }
+
+  function choose(one, voice) {
+    const at = chosen.findIndex(c => same(c, one));
     if (at >= 0 && chosen[at].voice === voice) chosen.splice(at, 1);
     else if (at >= 0) chosen[at].voice = voice;
     else if (chosen.length >= MOST) { document.getElementById('songError').textContent = t('sofa.most_singers', MOST); return; }
-    else chosen.push({ name, voice });
+    else chosen.push(Object.assign({}, one, { voice }));
     document.getElementById('songError').textContent = '';
     showVoices();
   }
@@ -480,14 +658,14 @@
       document.getElementById('someoneName').value = '';
       document.getElementById('someoneRow').hidden = true;
       await refresh();
-      if (song) choose(kept, song[9] ? (chosen.some(c => c.voice === 0) ? 1 : 0) : null);
+      if (song) choose({ name:kept }, song[9] ? (chosen.some(c => c.voice === 0) ? 1 : 0) : null);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
     }
   }
 
   async function addSong(next) {
-    const singers = chosen.map(c => (c.voice === null ? { name:c.name } : { name:c.name, voice:c.voice }));
+    const singers = chosen.map(c => Object.assign(c.mic ? { mic:c.mic } : { name:c.name }, c.voice === null ? {} : { voice:c.voice }));
     try {
       const answer = await call('/api/queue', { action:'add', songId:song[0], singers, next, client });
       if (answer.ok) { toast(t(next ? 'sofa.added_next' : 'sofa.added', song[1])); closeSong(); refresh(); return; }

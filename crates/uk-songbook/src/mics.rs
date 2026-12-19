@@ -127,8 +127,8 @@ impl MicCommand {
 pub struct PhoneMic {
     /// The slot, 1–4.
     pub mic: i32,
-    /// Its name, "Microphone 1" … in the app's language when it has none.
-    pub name: String,
+    /// The name it was given; `None`: the page calls it "Microphone 1" … in the phone's language.
+    pub name: Option<String>,
     pub color: String,
     pub mark: MicMark,
     /// Connected and switched on.
@@ -181,7 +181,7 @@ impl MicsNow {
                 let holder = now.and_then(|m| m.holder.as_ref());
                 PhoneMic {
                     mic: player.id,
-                    name: player.mic_label(),
+                    name: player.mic_name.clone(),
                     color: player.mic_color().key().to_owned(),
                     mark: player.mark,
                     usable: now.is_some_and(|m| m.usable),
