@@ -1034,8 +1034,6 @@ html:not([data-sees-no-video]) .uke-video.open {
   .uke-toolbar .uke-voice:has(.uke-choice) .uke-caption { display: none; }
 }
 
-.uke-switch-voice button { max-width: 13em; }
+.uke-switch-voice button { display: inline-flex; align-items: center; max-width: 18em; }
+.uke-switch-voice .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .uke-switch-voice .uke-dot { flex: none; }
-@media (max-width: 1499px) {
-  .uke-switch-voice button { max-width: 10em; }
-}
