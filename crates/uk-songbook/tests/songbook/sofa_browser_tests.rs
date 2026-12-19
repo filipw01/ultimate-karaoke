@@ -158,6 +158,7 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
             }
         }
         let party = Party::private_session(app).start().await;
+        connected_devices(&party);
         let mut command = Command::new("python3");
         command
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join(script))
@@ -185,4 +186,41 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
         }
         assert!(party.app.commands().iter().any(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)));
     }
+}
+
+/// Old installations often enabled only slots 1 and 2. Simulate all four devices being connected.
+fn connected_devices(party: &Party) {
+    use uk_core::settings::SettingsStore;
+    use uk_store::documents::{Document, PlayersDocument};
+    let players: Vec<_> = (1..=4)
+        .map(|id| {
+            serde_json::json!({
+                "id":id,"active":id<=2,"color":"blue","micName":format!("Input {id}"),
+                "mic":{"deviceId":format!("USB {id}"),"channel":"Left"}
+            })
+        })
+        .collect();
+    party.settings.save("players", &serde_json::json!({"players":players})).unwrap();
+    let saved = PlayersDocument::load(&party.settings);
+    assert_eq!(saved.players.iter().filter(|p| !p.active).count(), 2);
+    let mut p = party.app.party.lock().unwrap();
+    for (slot, player) in p.mics.now.iter_mut().zip(&saved.players) {
+        slot.usable = player.mic.is_some();
+    }
+    p.mics.players = saved.players;
+}
+
+#[tokio::test]
+async fn four_connected_inputs_are_planned_even_if_two_were_inactive() {
+    let party = Party::started().await;
+    connected_devices(&party);
+    {
+        let mut p = party.app.party.lock().unwrap();
+        let singers = ["Ann", "Bo", "Jo", "Kay"].map(|name| NextSinger { who: Who::Name(name.into()), voice: None });
+        p.mics.next = Some(MicCheck::new(plan_mics(&singers, &p.mics.now)));
+    }
+    let state = party.json("/api/state").await;
+    assert_eq!(state["mics"].as_array().unwrap().iter().filter(|m| m["usable"] == true).count(), 4);
+    let takes = state["next"]["takes"].as_array().unwrap();
+    assert_eq!(takes.iter().map(|t| t["mic"].as_i64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4]);
 }

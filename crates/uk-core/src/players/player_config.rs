@@ -99,6 +99,7 @@ impl MicMark {
 pub struct PlayerConfig {
     pub id: i32,
     #[serde(default)]
+    /// Legacy slot selection. Sofa availability comes from connected devices and the evening state.
     pub active: bool,
     /// Who holds this microphone now; `None`: nobody named, they sing as the microphone ([`screen_name`](Self::screen_name)).
     /// Kept with every score in the history, where a person is found by this name.

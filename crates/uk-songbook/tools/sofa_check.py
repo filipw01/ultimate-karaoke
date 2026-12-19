@@ -240,6 +240,8 @@ def run(page, check, lang, words, pictures):
     # Exercise reordering before a voice can consume the solo. Restore it as next.
     move_and_restore(page, check)
     slots = [m["mic"] for m in check.api("state")["mics"] if m["usable"]]
+    page.js("refresh()")
+    assert page.js("Array.from(document.querySelectorAll('#mics button[data-mic]'), b => Number(b.dataset.mic))") == slots
     if len(slots) >= 3 and check.between_songs():
         microphones(page, words, pictures, lang, check, slots)
     else:
