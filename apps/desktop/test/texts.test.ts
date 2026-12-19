@@ -7,7 +7,15 @@ const ROOT = new URL("../../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(`${ROOT}${path}`, "utf8");
 const keys = (path: string) => Object.keys(JSON.parse(read(path)) as object);
 
-const TEXTS = new Set(["languages/en.json", "packages/editor/languages/en.json", "packages/sofa/languages/en.json", "packages/game-view/languages/en.json", "packages/creator-panels/languages/en.json"].flatMap(keys));
+const TEXTS = new Set(
+  [
+    "languages/en.json",
+    "packages/editor/languages/en.json",
+    "packages/sofa/languages/en.json",
+    "packages/game-view/languages/en.json",
+    "packages/creator-panels/languages/en.json",
+  ].flatMap(keys),
+);
 const missing = (asked: readonly string[]) => [...new Set(asked)].filter((key) => !TEXTS.has(key) && !NO_TEXTS.includes(key));
 /** Where the editor keeps a choice. */
 const NO_TEXTS = ["editor.voices"];
@@ -15,9 +23,13 @@ const NO_TEXTS = ["editor.voices"];
 test("the texts of the packages are in the languages", () => {
   const groups = new Set([...TEXTS].map((key) => key.split(".")[0]));
   const sources = globSync("packages/{game-view,sofa,editor,creator-panels}/src/**/*.{ts,tsx}", { cwd: ROOT });
-  const asked = sources.flatMap((path) => [...read(path).matchAll(/["']([a-z_]+)\.([a-z0-9_]+)["']/g)].filter(([, group]) => groups.has(group!)).map(([text]) => text.slice(1, -1)));
+  const asked = sources.flatMap((path) =>
+    [...read(path).matchAll(/["']([a-z_]+)\.([a-z0-9_]+)["']/g)]
+      .filter(([, group]) => groups.has(group!))
+      .map(([text]) => text.slice(1, -1)),
+  );
   assert.ok(asked.length > 100);
-  const expanded = asked.flatMap((key) => key === "result.rank" ? Array.from({ length: 9 }, (_, i) => key + i) : key);
+  const expanded = asked.flatMap((key) => (key === "result.rank" ? Array.from({ length: 9 }, (_, i) => key + i) : key));
   assert.deepEqual(missing(expanded), []);
 });
 
@@ -29,9 +41,13 @@ test("the texts of the crates are in the languages", () => {
 });
 
 test("in Polish no noun stands behind a number that changes: it would need three forms", () => {
-  const nouns = /\{\d[^}]*\}\)? (piosen|nut|wers|sylab|plik|grac|głos|mikrofon|ocen|zamówie|tekst|częś|projekt|kopi|raport|próg|prób|monitor|ekran|utwor|uderze|minut|sekund|godzin|punkt|gwiazd)/i;
+  const nouns =
+    /\{\d[^}]*\}\)? (piosen|nut|wers|sylab|plik|grac|głos|mikrofon|ocen|zamówie|tekst|częś|projekt|kopi|raport|próg|prób|monitor|ekran|utwor|uderze|minut|sekund|godzin|punkt|gwiazd)/i;
   const wrong = ["languages", ...globSync("packages/*/languages", { cwd: ROOT })].flatMap((folder) =>
-    Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>).filter(([, text]) => nouns.test(text)).map(([key]) => key));
+    Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>)
+      .filter(([, text]) => nouns.test(text))
+      .map(([key]) => key),
+  );
   assert.deepEqual(wrong, []);
 });
 

@@ -29,15 +29,17 @@ export function Toasts() {
           <div class={["toast", toast().kind]}>
             <Icon name={toast().kind === "Warning" ? "warning" : toast().kind === "Success" ? "checkCircle" : "info"} />
             <div>
-              {toast().title}
+              {toast().translated ? t(toast().translated![0]) : toast().title}
               <Show when={toast().detail}>
-                <p class="muted">{toast().detail}</p>
+                <p class="muted">{toast().translated ? t(toast().translated![1]) : toast().detail}</p>
               </Show>
               <Show when={toast().buttons.length && !songRuns()}>
                 <div class="row-of-buttons wrap">
                   <For each={toast().buttons} keyed={(button) => button.label}>
                     {(button) => (
-                      <button type="button" class="button" onClick={() => (dismiss(toast().id), button().act())}>{button().label}</button>
+                      <button type="button" class="button" onClick={() => (dismiss(toast().id), button().act())}>
+                        {button().label}
+                      </button>
                     )}
                   </For>
                 </div>

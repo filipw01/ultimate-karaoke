@@ -10,6 +10,7 @@ export async function roomSteps() {
   for (const language of ["en", "pl"]) {
     await chooseLanguage(language);
     await until("TV gear", () => !!document.querySelector(".tv-gear"));
+    await picture(language + "-start");
     click(".row-button");
     await picture(language + "-row");
     click('.view-row [data-view="songs"]');

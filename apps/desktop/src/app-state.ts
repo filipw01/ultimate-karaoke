@@ -3,7 +3,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { createSignal } from "solid-js";
 import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindings";
-import { setTexts, t } from "./texts";
+import { setTexts, t, type TextKey } from "./texts";
 
 /** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
 export type View = "sing" | "songs" | "workshop" | "settings";
@@ -93,6 +93,7 @@ export type Toast = {
   kind: NoticeKind | "Info";
   title: string;
   detail: string;
+  translated?: readonly [TextKey, TextKey];
   buttons: readonly ToastButton[];
   duringSong: boolean;
   ms: number;
@@ -109,7 +110,7 @@ export function say(
   kind: Toast["kind"],
   title: string,
   detail = "",
-  more: { ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
+  more: { translated?: Toast["translated"]; ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
 ) {
   const id = ++lastToast;
   const toast = {
@@ -117,6 +118,7 @@ export function say(
     kind,
     title,
     detail,
+    translated: more.translated,
     buttons: more.buttons ?? [],
     duringSong: !!more.duringSong,
     ms: more.ms ?? (kind === "Warning" ? 8000 : 5000),

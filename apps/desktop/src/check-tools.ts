@@ -1,7 +1,7 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
-import { changeSettings, settings } from "./app-state";
+import { changeSettings, settings, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { SEARCH_ID } from "./library/library";
 import { changeQuery, result } from "./library/state";
@@ -130,7 +130,13 @@ export async function checkThemes(page: string, selector: string) {
       expect(page + " has the queue beside the library", queue.left >= songs.right && songs.height > innerHeight / 2);
     }
     const status = one(".toasts:has(.toast)");
-    if (status) expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
+    if (status) {
+      expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
+      expect(page + " notices span the window", status.getBoundingClientRect().right === innerWidth);
+      if (page.startsWith("pl-") && toasts().some((toast) => toast.translated?.[0] === "net.offline")) {
+        expect("notice follows the current language", status.textContent.includes("Jesteś offline"));
+      }
+    }
     expect(page + " has its own menu space", menu.getBoundingClientRect().left >= content.getBoundingClientRect().right);
     expect(page + " menu is visible", menu.offsetWidth > 0 && getComputedStyle(menu).opacity === "1");
     expect(page + " has the chosen theme", document.documentElement.dataset.theme === (lightTheme ? "light" : "dark"));

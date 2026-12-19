@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{AppHandle, Manager, async_runtime};
+use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use tauri_specta::Event;
 use uk_core::localization::text;
 use uk_core::songs::{UsdbCatalog, UsdbCatalogEntry};
@@ -142,10 +142,9 @@ impl Usdb {
         *lock(&self.internet) = Some(online);
         log::info!("Internet: {}", if online { "there" } else { "not there" });
         // In a check without a site there is nothing to tell
-        if self.site != Site::Nowhere
-            && let Some(notice) = notice_of(before, online)
-        {
-            send(app, notice);
+        if self.site != Site::Nowhere && announce_connection(before, online) {
+            // The language can change while a notice waits behind a song.
+            let _ = app.emit("network-status", online);
         }
         // A login and a sync follow: the next look at the internet does not wait for them
         let this = self.clone();
@@ -275,25 +274,8 @@ async fn is_online<F: Future<Output = bool>>(before: Option<bool>, confirm_after
 }
 
 /// Being online at the start is no news.
-fn notice_of(before: Option<bool>, online: bool) -> Option<Notice> {
-    match (before, online) {
-        (Some(false), true) => Some(Notice {
-            kind: NoticeKind::Success,
-            during_song: false,
-            title: text::get("net.back_online", "Back online"),
-            detail: text::get("net.back_online_detail", "YouTube and USDB songs can play again."),
-        }),
-        (_, false) => Some(Notice {
-            kind: NoticeKind::Warning,
-            during_song: false,
-            title: text::get("net.offline", "You're offline"),
-            detail: {
-                let english = "YouTube and USDB songs can't play until the connection is back. Local songs work.";
-                text::get("net.offline_detail", english)
-            },
-        }),
-        _ => None,
-    }
+fn announce_connection(before: Option<bool>, online: bool) -> bool {
+    !online || before == Some(false)
 }
 
 #[cfg(test)]
@@ -325,8 +307,8 @@ mod tests {
 
     #[test]
     fn only_news_is_told() {
-        assert!(notice_of(None, true).is_none() && notice_of(Some(true), true).is_none());
-        assert_eq!(notice_of(None, false).unwrap().kind, NoticeKind::Warning);
-        assert_eq!(notice_of(Some(false), true).unwrap().kind, NoticeKind::Success);
+        assert!(!announce_connection(None, true));
+        assert!(announce_connection(None, false));
+        assert!(announce_connection(Some(false), true));
     }
 }
