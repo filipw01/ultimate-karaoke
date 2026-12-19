@@ -225,6 +225,8 @@ describe('the other screens', () => {
     const ctx = frame(s, 50);
     assert.equal(ctx.texts().at(-1), '<display.paused>');
     assert.ok(ctx.texts().includes('PLAYER 1'));
+    const own = frame(s, 50, { showPaused: false });
+    assert.ok(!own.texts().includes('<display.paused>') && own.texts().includes('PLAYER 1'), 'the app\'s own pause screen');
   });
   test('the video is left free; without one the ground is drawn', () => {
     const picture = { image: {} as CanvasImageSource, width: 400, height: 400 };

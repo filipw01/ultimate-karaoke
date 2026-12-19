@@ -36,6 +36,8 @@ export interface Surroundings {
   };
   /** A line through the lane at the song's beat. Ultrastar DJ removed it. */
   readonly showPlayhead: boolean;
+  /** `false`: the app shows its own pause screen, so the view draws no "PAUSED" over the game. Default `true`. */
+  readonly showPaused?: boolean;
 }
 
 const PICTURE_ALPHA = 0.55;
@@ -98,7 +100,7 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
     case 'Idle': case 'Loaded': drawStart(painter, screen, area, around.appName, pictures.logo); break;
     case 'Preview': drawGetReady(painter, screen, area, t); break;
     case 'Countdown': if (countdown > 0) drawCountdown(painter, countdown, area); break;
-    case 'Paused': drawPaused(painter, area, t); break;
+    case 'Paused': if (around.showPaused !== false) drawPaused(painter, area, t); break;
     case 'Score': drawScores(painter, screen, area, nowCoreSec, t); break;
     case 'Playing': if (speedDrop > 0) drawSpeedDrop(painter, speedDrop, area, t); break;
   }
