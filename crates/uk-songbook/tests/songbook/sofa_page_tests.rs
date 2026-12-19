@@ -57,6 +57,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/control",
         "/api/controls",
         "/api/library",
+        "/api/make",
         "/api/mics",
         "/api/queue",
         "/api/singers",
@@ -68,7 +69,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     for path in asked {
-        let status = if ["/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
+        let status = if ["/api/make", "/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
             let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
             if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
         } else {
@@ -173,6 +174,7 @@ async fn every_action_the_page_sends_is_understood() {
     let mut expected = BTreeSet::from(
         ["difficulty", "add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
     );
+    expected.extend(["search", "start", "status", "stop"].map(str::to_owned));
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
     assert_eq!(expected, actions);
 
@@ -211,6 +213,11 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.remove("sofa.queue_");
     keys.remove("sofa.mic_");
     keys.remove("sofa.hide_");
+    keys.remove("sofa.make_");
+    keys.extend(
+        ["download", "split", "words", "notes", "check", "queued", "stopped", "failed", "busy", "gone", "later"]
+            .map(|v| format!("sofa.make_{v}")),
+    );
     keys.remove("difficulty.");
     keys.extend(["Easy", "Medium", "Hard"].map(|v| format!("difficulty.{v}")));
     keys.remove("sofa.playback_");
@@ -241,4 +248,19 @@ fn the_page_knows_no_way_over_the_internet_and_plays_nothing() {
     for word in ["https://", "http://", "<audio", "<video", "<iframe", "audiocontext", "getusermedia", "mediarecorder"] {
         assert!(!page.contains(word), "{word}");
     }
+}
+
+#[tokio::test]
+async fn making_needs_the_pin_and_valid_input() {
+    let party = evening().await;
+    let search = json!({"action":"search","query":"Home Song"});
+    assert_eq!(party.sent("/api/make", search).await, StatusCode::UNAUTHORIZED);
+    for bad in [
+        json!({"action":"search","query":" "}),
+        json!({"action":"start","source":"fixture","client":CLIENT,"words":" "}),
+        json!({"action":"stop","id":""}),
+    ] {
+        assert_eq!(party.sent("/api/make?pin=1234", bad).await, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(party.sent("/api/make?pin=1234", json!({"action":"status","id":"gone"})).await, StatusCode::CONFLICT);
 }

@@ -10,6 +10,7 @@ mod catalog;
 mod controls;
 mod dj_command;
 mod evening;
+pub mod making;
 mod mics;
 mod phone_texts;
 mod phone_track;

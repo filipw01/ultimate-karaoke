@@ -109,6 +109,9 @@
   .sw .x { font-size:18px; padding:6px 14px; }
   select.level {margin-left:auto;max-width:60%;padding:10px;border-radius:12px;background:var(--bg);color:inherit;font:inherit}
   label.mr {overflow-wrap:anywhere}
+  #makeSheet {overflow-wrap:anywhere}
+  #videos button {white-space:normal;max-width:100%;text-align:left}
+  #makeWords {width:100%;background:var(--soft);color:inherit;border:0;border-radius:12px;padding:12px;font:inherit}
 </style>
 </head>
 <body>
@@ -145,6 +148,7 @@
       <button class="on" data-filter="" onclick="pickFilter(this)" data-t="sofa.all">All</button>
       <button data-filter="duets" onclick="pickFilter(this)" data-t="sofa.duets">Duets</button>
     </div>
+    <button class="it" id="makeLink" onclick="openMake()" data-t="sofa.make_link"></button>
     <div id="songs"></div>
     <div class="empty" id="noSongs" data-t="sofa.no_songs" hidden>No song is called like that.</div>
     <button class="btn g" id="moreSongs" onclick="shownSongs += 100; showSongs(false)" data-t="sofa.more" hidden>More</button>
@@ -302,6 +306,29 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<div class="sheet" id="makeSheet" hidden>
+  <div>
+    <h2 data-t="sofa.make_title"></h2>
+    <div id="makeForm">
+      <input id="makeQuery" type="text" maxlength="512" data-tp="sofa.make_query">
+      <button id="makeFind" class="btn g" onclick="findVideo()" data-t="sofa.make_find"></button>
+      <div id="videos" class="chips"></div>
+      <div id="makeOptions" hidden>
+        <div class="chips">
+          <button class="on" onclick="pasteWords(false)" data-t="sofa.make_auto"></button>
+          <button onclick="pasteWords(true)" data-t="sofa.make_paste"></button>
+        </div>
+        <textarea hidden rows="5" id="makeWords" data-ta="sofa.make_paste"></textarea>
+        <div class="m" data-t="sofa.make_hint"></div>
+        <button class="btn" id="makeStart" onclick="startMaking()" data-t="sofa.make_start"></button>
+      </div>
+    </div>
+    <div id="makeProgress" aria-live="polite"></div>
+    <button class="btn g" hidden id="makeStop" onclick="stopMaking()" data-t="sofa.make_stop"></button>
+    <div class="err" id="makeError"></div>
+    <button class="btn g" onclick="document.getElementById('makeSheet').hidden=true" data-t="sofa.back"></button>
+  </div>
+</div>
 <script src="/songbook-search.js"></script>
 <script>
   'use strict';
@@ -819,6 +846,97 @@
     }
   }
 
+  const el = id => document.getElementById(id);
+  let source = null;
+  let jobId = sessionStorage.getItem('sofa_job');
+  let makingRequest = false;
+
+  async function make(body, receive) {
+    if (makingRequest) return;
+    makingRequest = true;
+    el('makeError').textContent = '';
+    el('makeFind').disabled = el('makeStart').disabled = el('makeStop').disabled = true;
+    try {
+      const answer = await call('/api/make', body);
+      const data = await answer.json();
+      if (answer.ok) receive(data);
+      else {
+        if (data.code === 'gone') rememberJob(null);
+        el('makeError').textContent = t('sofa.make_' + (data.code || 'failed'));
+      }
+    } catch { el('makeError').textContent = t('sofa.offline'); }
+    finally {
+      makingRequest = false;
+      el('makeFind').disabled = el('makeStart').disabled = el('makeStop').disabled = false;
+    }
+  }
+
+  function openMake() {
+    el('makeSheet').hidden = false;
+    if (jobId) checkJob();
+    else el('makeQuery').value ||= el('search').value;
+  }
+  function findVideo() {
+    const query = el('makeQuery').value.trim();
+    if (!query) return el('makeQuery').focus();
+    el('videos').replaceChildren();
+    el('makeOptions').hidden = true;
+    el('makeProgress').replaceChildren();
+    make({action:'search', query}, results => {
+      if (!results.length) el('makeError').textContent = t('sofa.make_empty');
+      for (const video of results) {
+        const button = document.createElement('button');
+        button.textContent = '▶ ' + video.title + ' · ' + clock(video.durationSec);
+        button.onclick = () => {
+          source = video.source;
+          for (const other of el('videos').children) other.classList.toggle('on', other === button);
+          el('makeOptions').hidden = false;
+        };
+        el('videos').append(button);
+      }
+      if (results.length) el('videos').firstChild.click();
+    });
+  }
+  function pasteWords(on) {
+    el('makeWords').hidden = !on;
+    el('makeOptions').querySelectorAll('.chips button').forEach((button,i) => button.classList.toggle('on', Boolean(i) === on));
+  }
+  function startMaking() {
+    const words = el('makeWords').hidden ? null : el('makeWords').value.trim();
+    if (words === '') return el('makeWords').focus();
+    make({action:'start', client, source, words}, showJob);
+  }
+  function checkJob() { make({action:'status', id:jobId}, showJob); }
+  function stopMaking() { make({action:'stop', id:jobId}, showJob); }
+  function rememberJob(id) {
+    jobId = id;
+    if (id) sessionStorage.setItem('sofa_job', id);
+    else sessionStorage.removeItem('sofa_job');
+    el('makeForm').hidden = Boolean(id);
+    el('makeStop').hidden = !id;
+  }
+  function showJob(job) {
+    const steps = ['download','split','words','notes','check'];
+    const current = steps.indexOf(job.step);
+    rememberJob(current < 0 ? null : job.id);
+    const progress = el('makeProgress');
+    progress.replaceChildren(job.title);
+    if (!jobId) {
+      progress.append(' · ' + t('sofa.make_' + job.step));
+      el('makeOptions').hidden = true;
+      el('videos').replaceChildren();
+      el('makeWords').value = '';
+      return;
+    }
+    steps.forEach((step,i) => {
+      const line = document.createElement('div');
+      line.className = 'mr';
+      line.textContent = (i < current ? '✓ ' : i === current ? '… ' : '') + t('sofa.make_' + step);
+      progress.append(line);
+    });
+    if (job.remainingSec) progress.append(t('sofa.make_eta', Math.ceil(job.remainingSec / 60)));
+  }
+
   // ── Tonight: who sang how much, and what I sang, to sing it again. ──
   let tonight = null;
   async function refreshTonight() {
@@ -1103,6 +1221,7 @@
     setInterval(refresh, 3000);
     setInterval(() => {
       if (document.getElementById('tabs').hidden) return;
+      if (jobId && !el('makeSheet').hidden) checkJob();
       if (['queueView', 'controlsView'].includes(tab)) refreshControls();
       if (tab === 'homeView') refreshTonight();
     }, 2000);

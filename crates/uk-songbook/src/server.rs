@@ -93,6 +93,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rate", post(rate))
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
+        .route("/api/make", post(make))
         .route("/api/singers", post(singers))
         .route("/api/queue", post(queue))
         .route("/api/mics", post(mics))
@@ -598,7 +599,24 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Que
     ([NEVER_KEPT], Json(answer))
 }
 
-/// Tonight's scores: who sang how much, and every song with its points.
+async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::making::Make>) -> Response {
+    use crate::making::Make;
+    let valid = |s: &str, max| !s.trim().is_empty() && s.len() <= max;
+    if !match &request {
+        Make::Search { query } => valid(query, 2048),
+        Make::Start { source, client, words } => {
+            valid(source, 512) && is_client(client) && words.as_ref().is_none_or(|s| valid(s, 100_000))
+        }
+        Make::Status { id } | Make::Stop { id } => valid(id, 512),
+    } {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match door.songbook.app.make(request).await {
+        Ok(answer) => Json(answer).into_response(),
+        Err(code) => (StatusCode::CONFLICT, Json(serde_json::json!({"code":code}))).into_response(),
+    }
+}
+
 async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
     ([NEVER_KEPT], Json(TonightScores::of(door.songbook.app.tonight().await)))
 }

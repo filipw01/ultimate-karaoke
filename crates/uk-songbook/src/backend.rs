@@ -69,6 +69,14 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// `None`: there is no such session.
     fn session_summary(&self, id: i64) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
 
+    /// Start returns a job immediately. Resolve the client to a singer and queue on completion.
+    fn make(
+        &self,
+        _request: crate::making::Make,
+    ) -> impl Future<Output = Result<crate::making::Made, crate::making::Refused>> + Send {
+        async { Err(crate::making::Refused::Later) }
+    }
+
     /// Default for singers without a choice and unnamed voices.
     fn difficulty(&self) -> Difficulty {
         Default::default()

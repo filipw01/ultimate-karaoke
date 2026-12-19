@@ -9,6 +9,7 @@ use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
+use uk_songbook::making::{Job, Made, Make, Refused, Step, Video};
 use uk_songbook::{
     BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GameCommand, GameSwitches, GuestRating,
     GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession,
@@ -34,6 +35,7 @@ pub struct FakeApp {
 #[derive(Default)]
 pub struct Party {
     pub queue: Playlist,
+    pub job: Option<(Job, String)>,
     pub desk: RequestDesk,
     pub loaded: Option<String>,
     pub commands: Vec<DjCommand>,
@@ -307,6 +309,43 @@ impl SongbookBackend for FakeApp {
                 best: Some(0.75),
             }],
         })
+    }
+
+    async fn make(&self, request: Make) -> Result<Made, Refused> {
+        let mut party = self.party.lock().unwrap();
+        let stop = matches!(request, Make::Stop { .. });
+        match request {
+            Make::Search { .. } => {
+                Ok(Made::Videos(vec![Video { source: "fixture".into(), title: "Home Song".into(), duration_sec: 210 }]))
+            }
+            Make::Start { source, client, .. } => {
+                if source != "fixture" {
+                    return Err(Refused::Gone);
+                }
+                let name = party.singers.of_phone_own(&client).ok_or(Refused::Gone)?.name.clone();
+                let job = Job { id: "one".into(), title: "Home Song".into(), step: Step::Notes, remaining_sec: Some(180) };
+                party.job = Some((job.clone(), name));
+                Ok(Made::Job(job))
+            }
+            Make::Status { id } | Make::Stop { id } => {
+                let (job, name) = party.job.as_mut().filter(|(j, _)| j.id == id).ok_or(Refused::Gone)?;
+                if job.step != Step::Notes {
+                    return Ok(Made::Job(job.clone()));
+                }
+                job.remaining_sec = None;
+                job.step = if stop { Step::Stopped } else { Step::Queued };
+                let (job, name) = (job.clone(), name.clone());
+                if !stop {
+                    party.queue.add(song("made", "Fixture", &job.title));
+                    party.added.push((
+                        "made".into(),
+                        vec![NextSinger { who: uk_core::players::Who::Name(name), voice: None }],
+                        false,
+                    ));
+                }
+                Ok(Made::Job(job))
+            }
+        }
     }
 
     async fn evening(&self) -> EveningSingers {
