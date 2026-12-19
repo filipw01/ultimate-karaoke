@@ -174,7 +174,8 @@ class YouTube:
         if vid == "failVideo01":
             raise YouTubeError("This video isn't available in your country.")
         path = os.path.join(folder, "download.wav")
-        shutil.copyfile(next(s["original_audio"] for s in engine.sessions.values() if s.get("original_audio")), path)
+        source = os.environ.get("UK_FAKE_AUDIO") or next(s["original_audio"] for s in engine.sessions.values() if s.get("original_audio"))
+        shutil.copyfile(source, path)
         return path
 
     def __getattr__(self, name):

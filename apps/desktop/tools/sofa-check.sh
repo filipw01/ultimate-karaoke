@@ -33,7 +33,8 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$work/data/settings/
 mkdir "$work/bin"
 printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$work/bin/yt-dlp"
 chmod +x "$work/bin/yt-dlp"
-export PATH="$work/bin:$PATH" UK_FAKE_SETUP=1
+export PATH="$work/bin:$PATH" UK_FAKE_AUDIO="$work/voice.wav"
+unset UK_FAKE_SETUP
 [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 base=http://127.0.0.1:18976
 timeout 250 "$here/nested.sh" "$app" --data-dir "$work/data" --songs "$work/songs" --engine-folder "$here/fake-engine" --engine-python "$root/.venv/bin/python" \
