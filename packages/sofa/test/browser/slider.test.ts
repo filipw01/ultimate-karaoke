@@ -123,6 +123,10 @@ describe('in a browser', { skip }, () => {
       assert.equal(await text('.uks-head h3'), 'Sound and timing');
       await page.click('.uks-window nav button:nth-of-type(3)');
       assert.equal(await text('.uks-head h3'), 'Game');
+      // Opened from elsewhere (a key, a link in a pane): the ring follows to the page that is shown
+      await page.js('document.querySelectorAll(".uks-window nav button")[3].click()');
+      await page.js('new Promise(done => setTimeout(done, 20))');
+      assert.equal(await page.js('document.activeElement.textContent'), 'Video and effects');
       await page.click('.uks-window nav button:nth-of-type(1)');
       assert.equal(await text('.uks-head h3'), 'Microphones');
     });

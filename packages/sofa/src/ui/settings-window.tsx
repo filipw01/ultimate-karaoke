@@ -4,7 +4,7 @@ import { Language, Shortcuts, Log } from './system.tsx';
 import type { RoomPanels } from '../settings-host.ts';
 import { Game, Video, Songs, Phones } from './room.tsx';
 /** The settings window (docs/ui rules 4 and 5): almost the whole screen over a dimmed ground, its pages listed on the left. Esc or Close closes it. */
-import { For, Match, Switch, createSignal, onSettled, untrack } from 'solid-js';
+import { For, Match, Switch, createEffect, createSignal, onSettled, untrack } from 'solid-js';
 import { PAGE_NAMES } from '../names.ts';
 import { PAGES } from '../settings-host.ts';
 import type { MicrophonesHost, MicrophonesView, SettingsPage, SettingsWindowHost, SoundHost, SoundView } from '../settings-host.ts';
@@ -47,6 +47,11 @@ function Frame(props: SettingsWindowProps) {
     };
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
+  });
+  // The ring stays on the page that is shown when another opens from elsewhere (a key, a link in a pane)
+  createEffect(shown, () => {
+    if (!document.activeElement?.closest('.uks-window nav')) return;
+    box.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus({ preventScroll: true });
   });
 
   return (
