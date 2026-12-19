@@ -196,5 +196,5 @@ export async function songSteps(report: Record<string, unknown>) {
   press("Escape");
   await until("Esc goes back to the TV", () => !isGameUp() && !!document.querySelector(".tv"));
   await sleep(300);
-  await shot("9-back");
+  await shot("9-back-on-the-tv");
 }

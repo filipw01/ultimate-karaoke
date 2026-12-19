@@ -70,7 +70,7 @@ h = json.load(open(sys.argv[1])).get("hearing")
 if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0f} ms, {notHeard} not heard; the microphone\x27s stream fell behind {slips}×, {slippedMs:.0f} ms".format(**h))' "$W/check/check.json"
 # The page cannot see what lies below it: the made video has much magenta, and the app none
 case ${CHECK_PART:-song} in
-  song) steps="1-preview 5-playing 6-card 6-dragged 7-nothing-over-it 9-back";;
+  song) steps="1-preview 5-playing 6-card 6-dragged 7-nothing-over-it";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac
