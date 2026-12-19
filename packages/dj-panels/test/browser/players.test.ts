@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { findChromium, openPage } from './browser/chromium.ts';
-import type { OpenPage } from './browser/chromium.ts';
+import { findChromium, openPage } from './chromium.ts';
+import type { OpenPage } from './chromium.ts';
 
 const chromium = findChromium();
 const skip = chromium ? false : 'there is no Chromium: give its path in CHROMIUM';
 
 describe('in a browser', { skip }, () => {
   let page: OpenPage;
-  before(async () => void (page = await openPage(chromium!, join(import.meta.dirname, 'browser/players.tsx'))));
+  before(async () => void (page = await openPage(chromium!, join(import.meta.dirname, 'players.tsx'))));
   after(async () => {
     const complaints = page?.complaints ?? [];
     await page?.close();

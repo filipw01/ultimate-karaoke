@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { findChromium, openPage } from '../../dj-panels/test/browser/chromium.ts';
-import type { OpenPage } from '../../dj-panels/test/browser/chromium.ts';
+import { findChromium, openPage } from '../../../dj-panels/test/browser/chromium.ts';
+import type { OpenPage } from '../../../dj-panels/test/browser/chromium.ts';
 
 const chromium = findChromium();
 const skip = chromium ? false : 'there is no Chromium: give its path in CHROMIUM';
@@ -11,7 +11,7 @@ interface Box { readonly left: number; readonly right: number; readonly top: num
 
 describe('in a browser', { skip }, () => {
   let page: OpenPage;
-  before(async () => void (page = await openPage(chromium!, join(import.meta.dirname, 'browser/slider.tsx'))));
+  before(async () => void (page = await openPage(chromium!, join(import.meta.dirname, 'slider.tsx'))));
   after(async () => {
     const complaints = page?.complaints ?? [];
     await page?.close();

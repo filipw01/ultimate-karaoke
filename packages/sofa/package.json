@@ -11,6 +11,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
     "test": "node --test \"test/*.test.ts\"",
+    "test:browser": "node --test \"test/browser/*.test.ts\"",
     "demo": "vite build --config demo/vite.config.ts"
   },
   "dependencies": {
