@@ -205,6 +205,7 @@ struct GuestAnswer<'a> {
     session: &'a str,
     /// Tonight's singers, in the order they came.
     singers: Vec<PhoneSinger>,
+    difficulty: uk_core::game::Difficulty,
     /// The name this phone joined with.
     me: Option<String>,
     /// The four microphones.
@@ -232,6 +233,7 @@ async fn guest_state<B: SongbookBackend>(
         library_version,
         requests_open: songbook.requests_open(),
         session: &songbook.session,
+        difficulty: songbook.app.difficulty(),
         singers: PhoneSinger::all(&evening),
         ask_mine: me.as_deref().and_then(|me| mics.ask_mine(me)),
         me,
@@ -244,6 +246,7 @@ async fn guest_state<B: SongbookBackend>(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Singers {
+    difficulty: Option<uk_core::game::Difficulty>,
     action: String,
     #[serde(default)]
     client: String,
@@ -257,7 +260,7 @@ struct Singers {
 async fn singers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Singers>) -> Response {
     // Far more than a name keeps; only against nonsense.
     const LONGEST: usize = 200;
-    let Singers { action, client, name, new } = sent;
+    let Singers { action, client, name, new, difficulty } = sent;
     if name.len() > LONGEST || new.len() > LONGEST {
         return StatusCode::BAD_REQUEST.into_response();
     }
@@ -265,6 +268,7 @@ async fn singers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
         "join" if is_client(&client) => SingerChange::Join { client_id: client, name },
         "add" => SingerChange::Add { name },
         "rename" if !name.is_empty() => SingerChange::Rename { old: name, new },
+        "difficulty" if !name.is_empty() => SingerChange::Difficulty { name, difficulty },
         "remove" if !name.is_empty() => SingerChange::Remove { name },
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };

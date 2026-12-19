@@ -3,8 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::PlayerConfig;
+use super::{PlayerConfig, Who};
 use crate::casing::eq_ignore_case;
+use crate::game::Difficulty;
 
 /// Somebody who sings tonight.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +17,8 @@ pub struct EveningSinger {
     /// or at the keyboard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub difficulty: Option<Difficulty>,
 }
 
 /// Why a name is not taken.
@@ -43,6 +46,17 @@ impl EveningSingers {
         self.0.iter().find(|singer| eq_ignore_case(&singer.name, name))
     }
 
+    pub fn set_difficulty(&mut self, name: &str, difficulty: Option<Difficulty>) -> bool {
+        let Some(person) = self.0.iter_mut().find(|s| eq_ignore_case(&s.name, name)) else { return false };
+        person.difficulty = difficulty;
+        true
+    }
+    pub fn difficulty_of(&self, who: &Who, app: Difficulty) -> Difficulty {
+        match who {
+            Who::Name(name) => self.find(name).and_then(|s| s.difficulty).unwrap_or(app),
+            Who::Voice(_) => app,
+        }
+    }
     /// The names of a phone: the one it joined with.
     pub fn of_phone<'a>(&'a self, client_id: &'a str) -> impl Iterator<Item = &'a EveningSinger> {
         self.0.iter().filter(move |singer| singer.client_id.as_deref() == Some(client_id))
@@ -74,7 +88,7 @@ impl EveningSingers {
     /// Adds a singer; the name as kept.
     pub fn add(&mut self, name: &str, client_id: Option<&str>, mics: &[PlayerConfig]) -> Result<String, NameRefused> {
         let name = self.check_name(name, mics, None, None)?;
-        self.0.push(EveningSinger { name: name.clone(), client_id: client_id.map(str::to_owned) });
+        self.0.push(EveningSinger { name: name.clone(), difficulty: None, client_id: client_id.map(str::to_owned) });
         Ok(name)
     }
 

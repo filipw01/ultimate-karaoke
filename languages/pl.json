@@ -871,6 +871,7 @@
   "sofa.cancel": "Anuluj",
   "sofa.change_my_name": "Moje imię",
   "sofa.control_later": "Telewizor jeszcze tego nie umie.",
+  "sofa.default_level": "Domyślny ({0})",
   "sofa.duet": "duet",
   "sofa.duet_line": "{0}: głos 1 · {1}: głos 2",
   "sofa.duet_voices": "Głosy duetu",

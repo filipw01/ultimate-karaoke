@@ -4,6 +4,7 @@
 use std::fmt;
 
 use serde::Serialize;
+use uk_core::game::Difficulty;
 use uk_core::players::{EveningSingers, NameRefused, PlayerConfig};
 
 /// What a phone changes in tonight's singers. Every phone may do every one of them.
@@ -22,6 +23,10 @@ pub enum SingerChange {
         old: String,
         new: String,
     },
+    Difficulty {
+        name: String,
+        difficulty: Option<Difficulty>,
+    },
     Remove {
         name: String,
     },
@@ -35,6 +40,11 @@ impl SingerChange {
             Self::Join { client_id, name } => Ok(singers.join(&name, &client_id, mics)?),
             Self::Add { name } => Ok(singers.add(&name, None, mics)?),
             Self::Rename { old, new } => singers.rename(&old, &new, mics)?.ok_or(SingerRefused::Unknown),
+            Self::Difficulty { name, difficulty } => {
+                let kept = singers.find(&name).ok_or(SingerRefused::Unknown)?.name.clone();
+                singers.set_difficulty(&kept, difficulty);
+                Ok(kept)
+            }
             Self::Remove { name } => {
                 let kept = singers.find(&name).map(|singer| singer.name.clone()).ok_or(SingerRefused::Unknown)?;
                 singers.remove(&kept);
@@ -80,10 +90,16 @@ pub struct PhoneSinger {
     pub name: String,
     /// They joined from a phone of their own.
     pub has_phone: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub difficulty: Option<Difficulty>,
 }
 
 impl PhoneSinger {
     pub fn all(singers: &EveningSingers) -> Vec<Self> {
-        singers.all().iter().map(|s| Self { name: s.name.clone(), has_phone: s.client_id.is_some() }).collect()
+        singers
+            .all()
+            .iter()
+            .map(|s| Self { name: s.name.clone(), difficulty: s.difficulty, has_phone: s.client_id.is_some() })
+            .collect()
     }
 }

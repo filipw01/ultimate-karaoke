@@ -107,6 +107,8 @@
   .sw button.toggle[aria-pressed=true] { background:#fff; }
   .sw button.toggle[aria-pressed=true]::after { left:25px; background:var(--bg); }
   .sw .x { font-size:18px; padding:6px 14px; }
+  select.level {margin-left:auto;max-width:60%;padding:10px;border-radius:12px;background:var(--bg);color:inherit;font:inherit}
+  label.mr {overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -746,6 +748,32 @@
       }
       return [label, chips];
     }));
+    for (const pick of chosen) {
+      const person = state.singers.find(one => one.name === pick.name);
+      if (!person) continue;
+      const label = document.createElement('label');
+      label.className = 'mr';
+      label.append(person.name + ' · ' + t('difficulty.title'));
+      const level = document.createElement('select');
+      level.className = 'level';
+      level.add(new Option(t('sofa.default_level', t('difficulty.' + state.difficulty)), ''));
+      for (const value of ['Easy','Medium','Hard']) level.add(new Option(t('difficulty.' + value), value));
+      level.value = person.difficulty || '';
+      level.onchange = async () => {
+        level.disabled = true;
+        const error = document.getElementById('songError');
+        error.textContent = '';
+        try {
+          const answer = await call('/api/singers', {action:'difficulty', name:person.name, difficulty:level.value || null});
+          if (!answer.ok) error.textContent = await refusal(answer, person.name);
+          await refresh();
+          if (song) showVoices();
+        } catch { error.textContent = t('sofa.offline'); level.value = person.difficulty || ''; }
+        finally { level.disabled = false; }
+      };
+      label.append(level);
+      box.append(label);
+    }
     const nobody = chosen.length === 0;
     document.getElementById('singNext').disabled = document.getElementById('singLater').disabled = nobody;
   }

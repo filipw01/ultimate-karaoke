@@ -194,6 +194,9 @@ def run(page, base, lang, words, pictures):
     page.until("Queen found", "document.querySelectorAll('#songs .song').length === 1")
     tap(page, "#songs .song")
     page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
+    for value in ("Hard", ""):
+        page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""".replace("const levelBox", "var levelBox"))
+        page.until("level saved", f"(state.singers.find(person => person.name === state.me).difficulty || '') === {json.dumps(value)} && !document.querySelector('.level').disabled")
     before = len(queue(page))
     tap(page, "#singNext")
     page.until("the song added", f"!{shown('#songSheet')}")

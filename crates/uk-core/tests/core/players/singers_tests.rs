@@ -33,7 +33,7 @@ fn a_singer_remembers_the_phone_that_added_them() {
 
     let of_phone: Vec<&str> = singers.of_phone("phone-1").map(|singer| singer.name.as_str()).collect();
     assert_eq!(vec!["Anna", "Grandpa"], of_phone);
-    assert_eq!(Some(&EveningSinger { name: "Bob".into(), client_id: None }), singers.find("bob"));
+    assert_eq!(Some(&EveningSinger { name: "Bob".into(), client_id: None, difficulty: None }), singers.find("bob"));
 }
 
 #[test]
@@ -98,4 +98,18 @@ fn a_phone_may_keep_its_name_in_another_case() {
 
     assert_eq!(Ok("Anna".into()), singers.join("Anna", "phone-1", &mics()));
     assert_eq!(1, singers.all().len());
+}
+
+#[test]
+fn old_names_follow_the_default_until_they_choose() {
+    use uk_core::{game::Difficulty::*, players::Who};
+    let mut names: EveningSingers = serde_json::from_str(r#"[{"name":"Bob"}]"#).unwrap();
+    let bob = Who::Name("Bob".into());
+    assert_eq!(names.difficulty_of(&bob, Medium), Medium);
+    assert!(!names.set_difficulty("Sam", Some(Hard)));
+    assert!(names.set_difficulty("bob", Some(Hard)));
+    assert_eq!(names.difficulty_of(&bob, Easy), Hard);
+    assert_eq!(names.difficulty_of(&Who::Voice(1), Easy), Easy);
+    assert!(names.set_difficulty("Bob", None));
+    assert_eq!(names.difficulty_of(&bob, Easy), Easy);
 }
