@@ -23,6 +23,7 @@ export async function runCheck(part: string) {
     if (part === "library") await steps(report);
     else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "phones") await (await import("./check-phones")).phoneSteps(report);
+    else if (part === "sofa") await (await import("./check-phones")).sofaSteps();
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "floor") await (await import("./tv/check-floor")).floorSteps(report);
     else if (part === "song") await (await import("./game/check-song")).songSteps(report);

@@ -30,6 +30,12 @@ def song(root: Path, artist: str, title: str, duet: bool = False, audio: bool = 
 root = Path(sys.argv[1])
 if root.exists() and any(root.iterdir()):
     sys.exit(f"{root} is not empty")
+if sys.argv[2:] == ["--sofa"]:
+    song(root, "Queen", "Don't Stop Me Now", seconds=40)
+    song(root, "Łona & Webber", "Nie pytaj nas", duet=True, seconds=40)
+    song(root, "ABBA", "Waterloo")
+    song(root, "Toto", "Africa")
+    sys.exit(0)
 for number in range(1, 38):
     # The first one is sung, paused and stopped
     song(root, f"Evening {number:02}", f"Party song {number:02}", seconds=40 if number == 1 else 2)
