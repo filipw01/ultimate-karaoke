@@ -4,7 +4,6 @@
  */
 import { For, Show, createEffect } from "solid-js";
 import { setView, tip } from "../app-state";
-import { pictureOf } from "../library/picture";
 import { result, rows } from "../library/state";
 import { music, party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
@@ -120,7 +119,6 @@ function Between() {
             <For each={later().slice(0, 5)}>
               {(entry) => (
                 <li>
-                  <img class="tv-thumb" src={pictureOf(entry.song.id)} alt="" />
                   <span class="tv-then-song">
                     <strong>{entry.song.title}</strong>
                     <small>{entry.song.artist}</small>
@@ -169,19 +167,12 @@ function NextSong(props: { next: Next }) {
   const song = () => props.next.song;
   return (
     <>
-      <div class="tv-song">
-        <div class="tv-cover">
-          <span>{song().title}</span>
-          <img src={pictureOf(song().id)} alt="" />
-        </div>
-        <div>
-          <h1 class="tv-title">{song().title}</h1>
-          <p class="tv-lead">
-            {song().artist}
-            <Show when={song().isDuet}> · {t("tv.duet")}</Show>
-          </p>
-        </div>
-      </div>
+      {/* The title and the artist over the song's own video, as in the drawing: no picture of its own (owner) */}
+      <h1 class="tv-title">{song().title}</h1>
+      <p class="tv-lead">
+        {song().artist}
+        <Show when={song().isDuet}> · {t("tv.duet")}</Show>
+      </p>
       <div class="tv-singers">
         <For each={props.next.singers}>
           {(singer) => (

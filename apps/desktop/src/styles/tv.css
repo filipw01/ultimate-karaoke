@@ -133,39 +133,9 @@
   min-width: 0;
 }
 
-.tv-song {
-  display: flex;
-  align-items: center;
-  gap: 1.8em;
-  margin-top: 0.9em;
-}
-
-.tv-cover {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 12em;
-  height: 12em;
-  overflow: hidden;
-  padding: 1em;
-  border-radius: 1.2em;
-  background: linear-gradient(135deg, #ff9a3c, #ff3c7d);
-  font-weight: 800;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-.tv-cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .tv-title {
-  font-size: 3.2em;
+  margin-top: 0.3em;
+  font-size: 4.2em;
 }
 
 .tv-singers {
@@ -227,19 +197,11 @@
 
 .tv-then li {
   display: grid;
-  grid-template-columns: 2.6em minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.8em;
   padding: 0.6em 0;
   border-bottom: 0.08em solid #ffffff1c;
-}
-
-.tv-thumb {
-  width: 2.6em;
-  height: 2.6em;
-  border-radius: 0.5em;
-  background: linear-gradient(135deg, #7b5cff, #2ec5ff);
-  object-fit: cover;
 }
 
 .tv-then-song {
@@ -369,22 +331,40 @@
 
 /* --- The hidden row and its ☰ --- */
 
+/* As quiet as the settings button: a ghost of its size, in the corner across from it */
 .row-button {
   position: fixed;
-  top: 10px;
-  right: 12px;
+  top: 1.6em;
+  right: 2em;
   z-index: 50;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: var(--surface-container-high, #ffffff1a);
-  color: var(--on-surface-variant);
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: #fff;
+  font-size: clamp(12px, 1.5vw, 40px);
   opacity: 0.7;
 }
 
+.row-button .icon {
+  width: 1.3em;
+  height: 1.3em;
+  fill: currentColor;
+}
+
+/* On the light pages (Songs, the Workshop, the settings) */
+.app:not([data-view="sing"]) > .row-button {
+  top: 10px;
+  right: 12px;
+  font-size: 16px;
+  background: #0000000d;
+  color: var(--on-surface-variant);
+}
+
 .row-button:hover,
+.row-button:focus-visible,
 .row-button[aria-expanded="true"] {
   opacity: 1;
 }
