@@ -22,15 +22,15 @@ export function drawStrip(painter: Painter, screen: GameScreen, layout: GameLayo
   drawTime(painter, screen, layout, moment, clockSec, t);
 }
 
-/** The song and the speed at the left, the time left and the next song at the right. */
+/** The time left and the next song at the right; the speed at the left when it is not 1. Title and artist are on the
+ * plan before and on the result after (docs/ui, rule 2). */
 function drawTime(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number, t: Translate): void {
   const { ctx, shades } = painter;
   const { progress, timeSize, timeTop, timeSide, width } = layout;
-  const { title, artist, timeline, nextTitle } = screen.song!.info;
+  const { timeline, nextTitle } = screen.song!.info;
   ctx.fillStyle = shades.timeTrack;
   ctx.fillRect(progress.x, progress.y, progress.width, progress.height);
-  const song = [title, artist, ...(isSlowedOrFast(moment.speed) ? [speedText(moment.speed)] : [])].filter(Boolean).join(APART);
-  drawText(painter, song, timeSide, timeTop, timeSize, 600, shades.timeText, 'left', width / 2 - timeSide - timeSize);
+  if (isSlowedOrFast(moment.speed)) drawText(painter, speedText(moment.speed), timeSide, timeTop, timeSize, 600, shades.timeText, 'left');
   if (!timeline) return;
   ctx.fillStyle = shades.timePlayed;
   ctx.fillRect(progress.x, progress.y, progress.width * playedShare(timeline, clockSec), progress.height);

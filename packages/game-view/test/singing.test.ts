@@ -180,20 +180,24 @@ describe('the time line', () => {
     near(ctx.in(withAlpha('#ffffff', 0.13))[0]!.args as number[], [0, 1080 - 8, 1920, 8]);
     near(ctx.in(withAlpha('#ffffff', 0.69))[0]!.args as number[], [0, 1080 - 8, 480, 8]);
   });
-  test('small type above it: the song at the left, the time left at the right, no pills', () => {
+  test('small type above it: the time left at the right, no title, no artist, no pills', () => {
     const ctx = at(65);
-    const [song, left] = [ctx.text('Nine Lives · The Test Cats')[0]!, ctx.text('0:35 left')[0]!];
+    const left = ctx.text('0:35 left')[0]!;
     const { timeSide, unit } = gameLayout(1920, 1080, 1);
     near([timeSide], [0.864 * unit]);
-    assert.deepEqual([song.args[1], song.color, left.color], [timeSide, withAlpha('#ffffff', 0.55), withAlpha('#ffffff', 0.55)]);
+    assert.equal(left.color, withAlpha('#ffffff', 0.55));
+    assert.ok(!ctx.texts().some(text => text.includes('Nine Lives') || text.includes('The Test Cats')), 'on the plan and the result');
     assert.equal(left.args[1], 1920 - timeSide);
     assert.ok((left.args[2] as number) > 1080 - 60 && (left.args[2] as number) < 1080 - 8);
     assert.ok(!ctx.texts().includes('1:05'), 'no time sung');
     assert.ok(!ctx.painted.some(p => p.color === withAlpha('#ffffff', 0.15)), 'no pill');
   });
   test('then the next song', () => assert.ok(at(65, { nextTitle: 'Houdini' }).text('0:35 left · then Houdini').length));
-  test('the speed, when it is not 1, small after the song', () =>
-    assert.ok(at(1, {}, 0.75).text('Nine Lives · The Test Cats · 0.75×').length));
+  test('the speed, when it is not 1, small at the left', () => {
+    const speed = at(1, {}, 0.75).text('0.75×')[0]!;
+    assert.equal(speed.args[1], gameLayout(1920, 1080, 1).timeSide);
+    assert.ok(!at(1).texts().includes('1×'));
+  });
   test('no timeline: no line and no time', () => {
     const ctx = at(1, { timeline: null });
     assert.ok(!ctx.texts().some(t => t.includes(':')));
@@ -204,7 +208,7 @@ describe('the time line', () => {
 test('nothing else on the screen while a song runs', () => {
   const ctx = frame(sungAt1(songOf(phrase, lanesOf(2))), 1, { t });
   assert.deepEqual(ctx.texts().filter(text => text !== 'one' && text !== 'two').sort(),
-    ['0', '4\u202f820', 'Nine Lives · The Test Cats', 'PLAYER 1', 'PLAYER 2', 'next', 'one two', 'one two', '1:39 left'].sort());
+    ['0', '4\u202f820', 'PLAYER 1', 'PLAYER 2', 'next', 'one two', 'one two', '1:39 left'].sort());
 });
 
 describe('the lyrics', () => {
