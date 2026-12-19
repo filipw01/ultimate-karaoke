@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
-use uk_core::players::{EveningSingers, MicNow, NextSinger, PlayerConfig};
+use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
@@ -53,6 +53,8 @@ pub struct Party {
     /// As the controls set them; `None`: 1× and every other word.
     pub speed: Option<f64>,
     pub hiding: Option<LyricsHiding>,
+    /// Loaded from the queue; the duet has its music and its singer apart, the others one track.
+    pub on_stage: Option<String>,
 }
 
 impl Party {
@@ -62,10 +64,15 @@ impl Party {
     }
 }
 
-/// Microphone 1 is called "Red, taped"; the others have no name.
+/// Microphone 1 is called "Red, taped" and is red with stripes, 2 is plain red; the others have no name, 3 is dotted, 4 a
+/// ring.
 pub fn mics() -> Vec<PlayerConfig> {
     let mut mics: Vec<PlayerConfig> = (1..=4).map(PlayerConfig::new).collect();
     mics[0].mic_name = Some("Red, taped".to_owned());
+    (mics[0].color, mics[0].mark) = ("red".to_owned(), MicMark::Striped);
+    mics[1].color = "red".to_owned();
+    mics[2].mark = MicMark::Dotted;
+    mics[3].mark = MicMark::Ring;
     mics
 }
 
@@ -190,7 +197,13 @@ impl SongbookBackend for FakeApp {
             song_id: Some(r.song_id.clone()),
             ..row(&r.id, &self.find(&r.song_id).unwrap())
         });
+        let on_stage = party.on_stage.as_deref().and_then(|id| self.find(id));
         DjState {
+            title: on_stage.as_ref().map(|song| song.title.clone()),
+            artist: on_stage.as_ref().map(|song| song.artist.clone()),
+            has_track_mix: on_stage.as_ref().is_some_and(|song| song.is_duet),
+            vocals_gain: 0.35,
+            instrumental_gain: 0.8,
             playback: PlaybackState::Countdown,
             lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
             time: Some(DjTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
@@ -217,7 +230,7 @@ impl SongbookBackend for FakeApp {
     async fn dj_command(&self, command: DjCommand) -> Result<(), DjRefused> {
         let mut party = self.party.lock().unwrap();
         if let Some(reason) = party.refuses.clone() {
-            return Err(DjRefused(reason));
+            return Err(DjRefused::said(reason));
         }
 
         match &command {
@@ -225,6 +238,7 @@ impl SongbookBackend for FakeApp {
             DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
             DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
             DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
+            DjCommand::LoadQueued { song_id, .. } => party.on_stage = Some(song_id.clone()),
             DjCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
             _ => {}
         }
@@ -247,6 +261,7 @@ impl SongbookBackend for FakeApp {
             GameCommand::HideNotes(on) => party.switches.notes_hidden = on,
             GameCommand::HidePoints(on) => party.switches.points_hidden = on,
             GameCommand::Keep(on) => party.switches.keep = on,
+            GameCommand::SetVolume(volume) => party.switches.volume = volume,
             _ => {}
         }
         party.games.push(command);

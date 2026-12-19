@@ -927,6 +927,7 @@
   "sofa.next_up": "next",
   "sofa.no_name": "no name",
   "sofa.no_phone": "no phone",
+  "sofa.no_song_runs": "No song is running.",
   "sofa.no_songs": "No song is called like that.",
   "sofa.nobody": "Nobody yet. Pick up a microphone and say something, or add a name.",
   "sofa.nothing_plays": "Start a song from the queue.",

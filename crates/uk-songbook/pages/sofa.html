@@ -80,6 +80,10 @@
   .mine > div { max-width:520px; width:100%; margin:auto auto 0; }
   .mine h1 { font-size:28px; margin:12px 0; display:flex; gap:12px; align-items:center; }
   .mine .mb { width:40px; height:40px; }
+  .mb.s { width:16px; height:16px; vertical-align:-3px; margin-right:6px; }
+  .mb.s.ring { border-width:4px; }
+  .mb.s.dotted { background:radial-gradient(circle at 50% 50%, #fff 0 2.5px, var(--c) 3.5px); }
+  .mb.s.striped { background:repeating-linear-gradient(135deg, var(--c) 0 3px, #fff 0 5px); }
   /* Queue and controls (docs/ui/phones-controls.html). */
   .card { padding:14px; border-radius:16px; background:var(--soft); margin:6px 0 10px; }
   .card .t { font-weight:800; font-size:18px; line-height:1.2; }
@@ -177,9 +181,13 @@
       <div class="chips" id="speeds"></div>
       <div class="sw"><div><b data-t="sofa.speed_round">Speed round</b><small data-t="sofa.speed_round_hint">Three ramps, 0.75× to 1.5×</small></div>
         <button class="toggle" id="speedRound" onclick="flip(this, 'speed-round')" data-ta="sofa.speed_round"></button></div>
-      <div class="lbl" data-t="sofa.hide_words">Hide the words</div>
-      <div class="chips" id="hiding"></div>
-      <div class="m" id="hidingAbout"></div>
+      <div class="slider">
+        <div class="top"><span data-t="sofa.hide_words">Hide the words</span><span id="hidingName"></span></div>
+        <input type="range" id="hiding" min="0" max="5" step="1" data-ta="sofa.hide_words"
+               onpointerdown="held.add('hiding')" oninput="showHiding(Number(this.value))"
+               onchange="held.delete('hiding'); control({ action:'lyrics-hiding', value:Number(this.value) })">
+        <div class="m" id="hidingAbout"></div>
+      </div>
       <div class="sw"><div><b data-t="sofa.hide_notes">Hide the notes</b><small data-t="sofa.hide_notes_hint">Words only, still scored</small></div>
         <button class="toggle" id="hideNotes" onclick="flip(this, 'hide-notes')" data-ta="sofa.hide_notes"></button></div>
       <div class="sw"><div><b data-t="sofa.hide_points">Hide the points</b><small data-t="sofa.hide_points_hint">Shown only at the end</small></div>
@@ -437,6 +445,13 @@
   function dot(mic) {
     const el = document.createElement('span');
     el.className = 'mb ' + (mic ? mic.color + ' ' + mic.mark : '');
+    return el;
+  }
+
+  // The small one, in a line of text.
+  function badge(mic) {
+    const el = dot(mic);
+    el.classList.add('s');
     return el;
   }
 
@@ -708,7 +723,7 @@
         if (one.mic) {
           const small = document.createElement('small');
           small.textContent = ' ' + t('sofa.no_name');
-          chip.append(micName(micOf(one.mic)), small);
+          chip.append(badge(micOf(one.mic)), micName(micOf(one.mic)), small);
         } else chip.textContent = one.name === state.me ? t('sofa.me', one.name) : one.name;
         chip.onclick = () => choose(one, voice);
         chips.append(chip);
@@ -784,9 +799,10 @@
     try {
       const answer = await call('/api/control', body);
       if (!answer.ok && answer.status !== 401 && answer.status !== 429) {
-        let message = 'later';
-        try { message = (await answer.json()).message || 'later'; } catch { /* later */ }
-        toast(message === 'later' ? t('sofa.control_later') : message);
+        // A code the phone words in its own language; free text as it is.
+        let code = 'later', message = '';
+        try { ({ code, message } = await answer.json()); } catch { /* later */ }
+        toast(code === 'later' ? t('sofa.control_later') : T[code] || message || code);
       }
     } catch {
       toast(t('sofa.offline'));
@@ -805,12 +821,15 @@
     document.getElementById(titleEl).textContent = c.title ? c.title + (c.artist ? ' · ' + c.artist : '') : t('sofa.nothing_plays');
   }
 
+  // Who sings a queued song: text, and the badge of each unnamed voice's microphone.
   function whoSings(singers) {
-    if (!singers || !singers.length) return t('sofa.anybody');
-    return singers.map(one => {
-      const who = one.name || (micOf(one.mic) ? micName(micOf(one.mic)) : t('sofa.mic_n', one.mic));
-      return one.voice === undefined ? who : t('sofa.voice', one.voice + 1) + ': ' + who;
-    }).join(' · ');
+    if (!singers || !singers.length) return [t('sofa.anybody')];
+    return singers.flatMap((one, i) => {
+      const mic = one.mic && micOf(one.mic);
+      const who = one.name || (mic ? micName(mic) : t('sofa.mic_n', one.mic));
+      const said = (i ? ' · ' : '') + (one.voice === undefined ? '' : t('sofa.voice', one.voice + 1) + ': ');
+      return mic ? [said, badge(mic), who] : [said + who];
+    });
   }
 
   function showQueue() {
@@ -838,7 +857,7 @@
       artist.textContent = queued.artist + (queued.available ? '' : ' · ' + t('sofa.unavailable'));
       const who = document.createElement('div');
       who.className = 'who';
-      who.textContent = whoSings(c.singers[queued.id]);
+      who.replaceChildren(...whoSings(c.singers[queued.id]));
       meta.append(title, artist, who);
       row.append(meta);
       row.onclick = () => openQueued(queued);
@@ -851,7 +870,7 @@
   function openQueued(queued) {
     queuedOpen = queued;
     document.getElementById('queuedTitle').textContent = queued.title;
-    document.getElementById('queuedWho').textContent = queued.artist + ' · ' + whoSings(controls.singers[queued.id]);
+    document.getElementById('queuedWho').replaceChildren(queued.artist + ' · ', ...whoSings(controls.singers[queued.id]));
     document.getElementById('queueSheet').hidden = false;
   }
 
@@ -915,19 +934,22 @@
       document.getElementById('pos').textContent = clock(time.positionSec);
       document.getElementById('end').textContent = clock(time.endSec);
     }
-    if (!held.size) {
+    if (![...held].some(key => key.startsWith('sofa.vol_'))) {
       const singing = c.players.filter(player => player.selected);
       const voices = singing.length ? singing : c.players;
       const knob = voices.length ? voices[0].mixKnob : 0.5;
       const volumes = [];
+      // Music and the original singer apart when the song has them apart; else one Music for the song.
       if (c.hasTrackMix) {
         volumes.push(slider('sofa.vol_music', c.instrumentalGain, value => control({ action:'instrumental-gain', value })));
         volumes.push(slider('sofa.vol_original', c.vocalsGain, value => control({ action:'vocals-gain', value })));
+      } else {
+        volumes.push(slider('sofa.vol_music', c.gameGain, value => control({ action:'gain', value })));
       }
       volumes.push(slider('sofa.vol_voices', knob, async value => {
         for (const player of voices) await control({ action:'mic-mix', playerId:player.id, value });
       }));
-      volumes.push(slider('sofa.vol_all', c.gameGain, value => control({ action:'gain', value })));
+      volumes.push(slider('sofa.vol_all', c.switches.volume, value => control({ action:'volume', value })));
       document.getElementById('volumes').replaceChildren(...volumes);
     }
     const speeds = [0.75, 1, 1.25, 1.5];
@@ -939,15 +961,10 @@
       chip.onclick = () => control({ action:'speed', value:speed });
       return chip;
     }));
-    document.getElementById('hiding').replaceChildren(...[0, 1, 2, 3, 4, 5].map(step => {
-      const chip = document.createElement('button');
-      chip.textContent = t('sofa.hide_' + step);
-      chip.className = step === c.lyricsHiding ? 'on' : '';
-      chip.dataset.step = step;
-      chip.onclick = () => control({ action:'lyrics-hiding', value:step });
-      return chip;
-    }));
-    document.getElementById('hidingAbout').textContent = t('sofa.hide_' + c.lyricsHiding + '_about');
+    if (!held.has('hiding')) {
+      document.getElementById('hiding').value = c.lyricsHiding;
+      showHiding(c.lyricsHiding);
+    }
     document.getElementById('speedRound').setAttribute('aria-pressed', c.isSpeedRound);
     document.getElementById('hideNotes').setAttribute('aria-pressed', c.switches.notesHidden);
     document.getElementById('hidePoints').setAttribute('aria-pressed', c.switches.pointsHidden);
@@ -955,6 +972,12 @@
     const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.name).join(', ') || '–';
     document.getElementById('duetRow').hidden = !c.isDuet;
     document.getElementById('duetLine').textContent = t('sofa.duet_line', names(0), names(1));
+  }
+
+  // The step's name beside the slider, what it does under it.
+  function showHiding(step) {
+    document.getElementById('hidingName').textContent = t('sofa.hide_' + step);
+    document.getElementById('hidingAbout').textContent = t('sofa.hide_' + step + '_about');
   }
 
   function playPause() {

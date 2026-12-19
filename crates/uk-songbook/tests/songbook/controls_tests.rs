@@ -43,7 +43,7 @@ async fn every_phone_sees_the_queue_with_its_singers_and_what_plays() {
     assert_eq!(json!([{ "name": "Ania" }]), controls["singers"]["queen"]);
     assert_eq!(json!([{ "name": "Ania", "voice": 0 }, { "mic": 3, "voice": 1 }]), controls["singers"]["duet"]);
     assert_eq!(Value::Null, controls["singers"]["abba"], "whoever holds a microphone");
-    assert_eq!(json!({ "notesHidden": false, "pointsHidden": false, "keep": false }), controls["switches"]);
+    assert_eq!(json!({ "notesHidden": false, "pointsHidden": false, "keep": false, "volume": 1.0 }), controls["switches"]);
     assert_eq!("countdown", controls["playback"]);
     assert_eq!(json!(3), controls["lyricsHiding"]);
     assert!(controls["libraryVersion"].is_u64());
@@ -93,6 +93,7 @@ async fn what_the_dj_page_could_not_do_goes_to_the_game() {
         json!({ "action": "hide-notes", "enabled": true }),
         json!({ "action": "hide-points", "enabled": true }),
         json!({ "action": "keep", "enabled": true }),
+        json!({ "action": "volume", "value": 0.6 }),
     ] {
         assert_eq!(StatusCode::OK, control(&party, body.clone()).await.0, "{body}");
     }
@@ -101,7 +102,7 @@ async fn what_the_dj_page_could_not_do_goes_to_the_game() {
     assert_eq!(GameCommand::SeekTo(3.5), games[2]);
     assert_eq!(GameCommand::Restart, games[0]);
     let switches = party.json("/api/controls").await["switches"].clone();
-    assert_eq!(json!({ "notesHidden": true, "pointsHidden": true, "keep": true }), switches);
+    assert_eq!(json!({ "notesHidden": true, "pointsHidden": true, "keep": true, "volume": 0.6 }), switches);
 }
 
 #[tokio::test]
@@ -110,7 +111,7 @@ async fn a_refusal_comes_back_with_its_message() {
     party.app.party.lock().unwrap().refuses = Some("Not now".to_owned());
 
     assert_eq!(
-        (StatusCode::CONFLICT, json!({ "ok": false, "message": "Not now" })),
+        (StatusCode::CONFLICT, json!({ "ok": false, "code": "Not now", "message": "Not now" })),
         control(&party, json!({ "action": "pause" })).await
     );
 }
@@ -123,6 +124,7 @@ async fn what_is_not_a_control_is_refused_and_the_dj_switch_for_requests_is_not_
         json!({ "action": "seek-to" }),
         json!({ "action": "hide-notes" }),
         json!({ "action": "keep", "value": 1 }),
+        json!({ "action": "volume", "value": 1.5 }),
         json!({ "action": "requests", "open": false }),
         json!({ "action": "dance" }),
         json!({ "action": "speed", "value": 3 }),
@@ -149,5 +151,5 @@ fn a_singer_is_shown_by_name_or_by_microphone() {
 
     assert_eq!(json!({ "name": "Ania" }), serde_json::to_value(uk_songbook::PhoneNamed::from(&named)).unwrap());
     assert_eq!(json!({ "mic": 2, "voice": 1 }), serde_json::to_value(uk_songbook::PhoneNamed::from(&voice)).unwrap());
-    assert_eq!(GameSwitches::default(), GameSwitches { notes_hidden: false, points_hidden: false, keep: false });
+    assert_eq!(1.0, GameSwitches::default().volume, "everything at full");
 }

@@ -71,7 +71,7 @@ fn values_are_taken_in_their_range() {
         json!({ "action": "accept-request" }),
     ];
     for sent in refused {
-        assert!(!parse(sent.clone()).unwrap_err().0.is_empty(), "{sent}");
+        assert!(!parse(sent.clone()).unwrap_err().code.is_empty(), "{sent}");
     }
 }
 

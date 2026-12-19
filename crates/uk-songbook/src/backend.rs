@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 use uk_core::game::{Difficulty, LyricsHiding};
+use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
@@ -119,7 +120,7 @@ pub trait SongbookBackend: Send + Sync + 'static {
             match command {
                 GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
                 GameCommand::SkipSong => self.dj_command(DjCommand::Stop).await,
-                _ => Err(DjRefused(DjRefused::LATER.to_owned())),
+                _ => Err(DjRefused::later()),
             }
         }
     }
@@ -417,11 +418,32 @@ fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> 
     serializer.serialize_str(&format!("{state:?}").to_lowercase())
 }
 
-/// Why a tap on the DJ's phone did nothing, in the app's language.
+/// Why a tap on a phone did nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DjRefused(pub String);
+pub struct DjRefused {
+    /// What the sofa page words in the phone's language: a text key ("game_player.skip_not_now"), [`Self::LATER`], or
+    /// free text that it shows as it is.
+    pub code: String,
+    /// In the app's language, for the DJ page.
+    pub message: String,
+}
 
 impl DjRefused {
-    /// The message for what the app does not do yet: the sofa page words it.
+    /// The code for what the app does not do yet.
     pub const LATER: &str = "later";
+
+    /// A text the language files have; `english` while they are not loaded.
+    pub fn new(key: &str, english: &str) -> Self {
+        Self { code: key.to_owned(), message: text::get(key, english) }
+    }
+
+    /// Free text, in no language file.
+    pub fn said(text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self { code: text.clone(), message: text }
+    }
+
+    pub fn later() -> Self {
+        Self { code: Self::LATER.to_owned(), message: text::get("sofa.control_later", "The TV cannot do this yet.") }
+    }
 }

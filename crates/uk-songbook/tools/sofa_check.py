@@ -25,11 +25,11 @@ RUNS = [
     ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called",
             "songs": "Songs", "voice2": "Voice 2", "voice": "Kasia", "free": "on the table", "nameless": "without a name", "heard": "Ewa",
             "ask": "in your hand", "answer": "not_mine",
-            "voice1": "Voice 1", "move_up": "Move up", "all_hidden": "Every word"}),
+            "voice1": "Voice 1", "move_up": "Move up", "sing_now": "Sing it now", "all_hidden": "Every word"}),
     ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię",
             "songs": "Piosenki", "voice2": "Głos 2", "voice": "Kuba", "free": "na stole", "nameless": "bez imienia", "heard": "Iga",
             "ask": "w ręce", "answer": "mine",
-            "voice1": "Głos 1", "move_up": "Wyżej", "all_hidden": "Wszystkie słowa"}),
+            "voice1": "Głos 1", "move_up": "Wyżej", "sing_now": "Śpiewamy teraz", "all_hidden": "Wszystkie słowa"}),
 ]
 
 
@@ -223,10 +223,22 @@ def controls(page):
 
 
 def queue_and_controls(page, words, pictures, lang):
-    """The queue with its singers, a song moved up; then sound and game controls."""
+    """A song for an unnamed voice, the queue with its singers, a song moved up; then sound and game controls."""
+    tap(page, "nav.tabs button[data-tab=songsView]")
+    type_into(page, "#search", "waterloo")
+    page.until("Waterloo found", "document.querySelectorAll('#songs .song').length === 1")
+    tap(page, "#songs .song")
+    page.until("a voice with its badge", shown("#songSheet") + " && document.querySelector('#voices .chips button .mb.striped') !== null")
+    page.js("document.querySelector('#voices .chips button .mb.striped').parentElement.click()")
+    page.until("the voice chosen", "document.querySelector('#voices .chips button.on .mb.striped') !== null")
+    fits(page, "who sings, a voice")
+    page.picture(os.path.join(pictures, f"5b-who-sings-a-voice-{lang}.png"))
+    tap(page, "#singLater")
+    page.until("Waterloo added", f"!{shown('#songSheet')}")
     tap(page, "nav.tabs button[data-tab=queueView]")
-    page.until("the queue", shown("#queueView") + " && document.querySelectorAll('#queued .song').length >= 2"
-               f" && {text('#queued')}.includes({json.dumps(words['voice1'])})")
+    page.until("the queue", shown("#queueView") + " && document.querySelectorAll('#queued .song').length >= 3"
+               f" && {text('#queued')}.includes({json.dumps(words['voice1'])})"
+               " && document.querySelector('#queued .who .mb.striped') !== null")
     fits(page, "queue")
     page.picture(os.path.join(pictures, f"9-queue-{lang}.png"))
     before = [song["id"] for song in controls(page)["queue"]]
@@ -238,18 +250,29 @@ def queue_and_controls(page, words, pictures, lang):
     order = "[...document.querySelectorAll('#queued .song')].map(row => row.dataset.id).join()"
     page.until("the song moved up", f"!{shown('#queueSheet')} && " + (f"{order} === {json.dumps(','.join(expected))}"
                if expected else f"{order} !== {json.dumps(','.join(before))}"))
-    tap(page, "nav.tabs button[data-tab=controlsView]")
-    page.until("the sound", shown("#soundPart") + " && " + shown("#seek")
-               + " && document.querySelectorAll('#volumes input[type=range]').length === 2")
-    fits(page, "sound")
-    page.picture(os.path.join(pictures, f"10-sound-{lang}.png"))
+    # A song with one track: one Music slider; the duet has music and singer apart: two.
+    for song, tracks, sliders in [("queen", "one-track", 3), ("duet", "two-tracks", 4)]:
+        tap(page, "nav.tabs button[data-tab=queueView]")
+        page.until("the queue again", shown("#queueView"))
+        tap(page, f"#queued .song[data-id={song}]")
+        page.until("the song's sheet", shown("#queueSheet"))
+        page.js(f"[...document.querySelectorAll('#queueSheet button')].find(b => b.textContent === {json.dumps(words['sing_now'])}).click()")
+        tap(page, "nav.tabs button[data-tab=controlsView]")
+        title = next(s["title"] for s in controls(page)["queue"] if s["id"] == song)
+        page.until(f"the sound of {song}", shown("#soundPart") + " && " + shown("#seek")
+                   + f" && document.querySelectorAll('#volumes input[type=range]').length === {sliders}"
+                   + f" && {text('#ctlTitle')}.startsWith({json.dumps(title)})")
+        fits(page, "sound")
+        page.picture(os.path.join(pictures, f"10-sound-{tracks}-{lang}.png"))
     tap(page, "#parts button[data-part=gamePart]")
     page.until("the game", shown("#gamePart"))
     page.js("[...document.querySelectorAll('#speeds button')].find(b => b.textContent.startsWith('1') && b.textContent.includes('25')).click()")
     page.until("speed 1.25", "document.querySelector('#speeds button.on').textContent.includes('25')")
-    tap(page, "#hiding button[data-step='5']")
-    page.until("every word hidden", "document.querySelector('#hiding button.on').dataset.step === '5'"
-               f" && {text('#hidingAbout')}.includes({json.dumps(words['all_hidden'])})")
+    page.js("(() => { const el = document.querySelector('#hiding'); el.value = 5;"
+            " el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); })()")
+    page.until("every word hidden", "document.querySelector('#hiding').value === '5'"
+               f" && {text('#hidingAbout')}.includes({json.dumps(words['all_hidden'])})"
+               " && fetch('/api/controls').then(r => r.json()).then(c => c.lyricsHiding === 5)")
     tap(page, "#hideNotes")
     page.until("the notes hidden", "document.querySelector('#hideNotes').getAttribute('aria-pressed') === 'true'")
     fits(page, "game")

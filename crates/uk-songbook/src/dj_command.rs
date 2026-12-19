@@ -1,6 +1,5 @@
 use serde::Deserialize;
 use uk_core::game::{Difficulty, DuetChoice, LyricsHiding};
-use uk_core::localization::text;
 use uk_core::players::mix_scale;
 
 use crate::DjRefused;
@@ -230,7 +229,7 @@ fn duet_choice(voice1: Option<Vec<i32>>, voice2: Option<Vec<i32>>) -> Result<Due
 }
 
 fn refused(key: &str, english: &str) -> DjRefused {
-    DjRefused(text::get(key, english))
+    DjRefused::new(key, english)
 }
 
 fn song_gone() -> DjRefused {

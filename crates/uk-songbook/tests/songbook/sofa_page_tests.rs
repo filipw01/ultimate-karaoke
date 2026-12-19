@@ -113,7 +113,7 @@ async fn the_page_gets_every_field_it_reads() {
 }
 
 /// What the page sends under Queue and Controls, with a body as it sends it.
-const CONTROLS: [(&str, &str); 23] = [
+const CONTROLS: [(&str, &str); 24] = [
     ("load-next", "{}"),
     ("load-queue", r#"{ "songId": "queen" }"#),
     ("move-up", r#"{ "songId": "queen" }"#),
@@ -137,6 +137,7 @@ const CONTROLS: [(&str, &str); 23] = [
     ("hide-notes", r#"{ "enabled": true }"#),
     ("hide-points", r#"{ "enabled": true }"#),
     ("keep", r#"{ "enabled": true }"#),
+    ("volume", r#"{ "value": 0.7 }"#),
 ];
 
 #[tokio::test]

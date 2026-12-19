@@ -22,9 +22,9 @@ use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GameCommand, GameSwitches, GuestRefusal, GuestState,
-    MicCommand, MicRefused, PhoneAudio, PhoneMic, PhoneNamed, PhonePlan, PhoneSession, PhoneSinger, Preview, QueueAdd,
-    QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
+    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRefusal,
+    GuestState, MicCommand, MicRefused, PhoneAudio, PhoneMic, PhoneNamed, PhonePlan, PhoneSession, PhoneSinger, Preview,
+    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -566,7 +566,7 @@ async fn dj_action<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Se
     };
     match done {
         Ok(()) => Json(DjResult { ok: true, message: None }).into_response(),
-        Err(refused) => (StatusCode::CONFLICT, Json(DjResult { ok: false, message: Some(refused.0) })).into_response(),
+        Err(refused) => (StatusCode::CONFLICT, Json(DjResult { ok: false, message: Some(refused.message) })).into_response(),
     }
 }
 
@@ -594,7 +594,7 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Que
 }
 
 /// What a phone taps under Queue and Controls: the DJ page's actions (`/api/dj/action`) but "requests", and "restart",
-/// "skip-song", "seek-to" {value}, "hide-notes", "hide-points", "keep" {enabled}. 409 with the message to show; "later":
+/// "skip-song", "seek-to" {value}, "hide-notes", "hide-points", "keep" {enabled}, "volume" {value 0–1}. 409 with the message to show; "later":
 /// the app does not do it yet.
 async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<DjAction>) -> Response {
     let action = sent.action.as_deref().unwrap_or_default().trim().to_ascii_lowercase();
@@ -606,6 +606,9 @@ async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
         "hide-notes" => Some(switch(GameCommand::HideNotes)),
         "hide-points" => Some(switch(GameCommand::HidePoints)),
         "keep" => Some(switch(GameCommand::Keep)),
+        "volume" => {
+            Some(sent.value.filter(|volume| (0.0..=1.0).contains(volume)).map(GameCommand::SetVolume).ok_or_else(not_understood))
+        }
         "requests" => Some(Err(not_understood())),
         _ => None,
     };
@@ -620,7 +623,9 @@ async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
     };
     match done {
         Ok(()) => Json(DjResult { ok: true, message: None }).into_response(),
-        Err(refused) => (StatusCode::CONFLICT, Json(DjResult { ok: false, message: Some(refused.0) })).into_response(),
+        Err(DjRefused { code, message }) => {
+            (StatusCode::CONFLICT, Json(serde_json::json!({ "ok": false, "code": code, "message": message }))).into_response()
+        }
     }
 }
 

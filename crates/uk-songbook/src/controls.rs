@@ -20,15 +20,25 @@ pub enum GameCommand {
     HidePoints(bool),
     /// Speed, speed round and hiding stay for the next songs instead of going back with each.
     Keep(bool),
+    /// "Everything": all the app plays, music and voices, 0–1.
+    SetVolume(f64),
 }
 
 /// The switches of [`GameCommand`] as they are.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSwitches {
     pub notes_hidden: bool,
     pub points_hidden: bool,
     pub keep: bool,
+    /// 0–1.
+    pub volume: f64,
+}
+
+impl Default for GameSwitches {
+    fn default() -> Self {
+        Self { notes_hidden: false, points_hidden: false, keep: false, volume: 1.0 }
+    }
 }
 
 /// One singer of a queued song, as the page shows them: a name of tonight's, or a microphone's unnamed voice.

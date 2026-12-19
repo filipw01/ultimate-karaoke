@@ -57,7 +57,7 @@ async fn every_phone_sees_the_four_microphones_with_their_names_colours_and_hold
     let mics = state["mics"].as_array().unwrap();
     assert_eq!(4, mics.len());
     assert_eq!(
-        json!({ "mic": 1, "name": "Red, taped", "color": "blue", "mark": "plain", "usable": true, "holder": null,
+        json!({ "mic": 1, "name": "Red, taped", "color": "red", "mark": "striped", "usable": true, "holder": null,
         "unnamedVoice": false, "singing": false }),
         mics[0]
     );
