@@ -689,6 +689,24 @@ four microphones were not open. The owner: no stop until the whole app is in the
 - S6 is released: "/" serves the new phone page first, so the QR code leads to it.
 - The notes to sing are soft pills; the white or black bar style is gone (rule 2 in [docs/ui](ui/README.md)).
 
+**State on 2026-12-19, evening** (build H, HEAD 41f75b1; `crates/check-head.sh` passes on it): the three "Done
+when" hold, as reported by the finishing thread and not re-run by the overseer. Decided since the morning:
+
+- The singers of the last song stay chosen for the next one, all of them, and over a restart; in a duet each
+  keeps their voice.
+- A duet's voices are shown by their names from the song's file (`#P1`/`#P2`), editable in the editor.
+- The result screen follows `docs/ui/tv-result.html`; countdown, sync test and the phone's code are in the
+  same look.
+- **An evening ends by itself** when no song has been sung for 6 hours; the next song opens a new one.
+  "Start session" and "End session" go.
+- The singing screen shows no title and artist: only the time line with the time left and the next song.
+- Pictures of the page taken by the checks leave out the video layer; the whole-window picture is the one to
+  judge a singing screen by.
+
+Open after build H: the Workshop's songs table in the new look, the points above, the dead "get ready" of the
+DJ, formatting of what was written on 2026-12-19. Untested by anyone: real microphones in a room, a real
+phone, a real TV, sound by ear, Windows and macOS at runtime.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
