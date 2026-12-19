@@ -383,8 +383,32 @@ fn pause_skips_and_speed_reach_the_player() {
 }
 
 #[test]
+fn keep_carries_manual_speed_and_switching_it_off_resets_only_the_next_song() {
+    let setup = setup();
+    let stage = &setup.stage;
+    assert!(!stage.keep());
+    stage.set_speed(1.25);
+    stage.set_keep(true);
+    stage.unload();
+    stage.load(song(), setup.band.clone()).unwrap();
+    assert_eq!(stage.view().speed, 1.25);
+    stage.set_speed_round(true);
+    stage.set_lyrics_hiding(LyricsHiding::All);
+    stage.set_hide_notes(true);
+    stage.set_hide_points(true);
+    stage.set_keep(false);
+    assert!(stage.hidden().notes && stage.view().speed_round);
+    stage.unload();
+    stage.load(song(), setup.band.clone()).unwrap();
+    let view = stage.view();
+    assert_eq!((view.speed, view.speed_round, view.lyrics_hiding), (1.0, false, LyricsHiding::None));
+    assert_eq!(stage.hidden(), Default::default());
+}
+
+#[test]
 fn the_party_rules_stay_for_the_next_song() {
     let setup = setup();
+    setup.stage.set_keep(true);
     setup.stage.set_lyrics_hiding(LyricsHiding::LastWord);
     setup.stage.set_speed_round(true);
     setup.log();
@@ -398,6 +422,7 @@ fn the_party_rules_stay_for_the_next_song() {
 #[test]
 fn hidden_notes_and_points_are_told_to_the_game_and_stay_for_the_next_song() {
     let setup = setup();
+    setup.stage.set_keep(true);
     setup.sent();
     setup.stage.set_hide_notes(true);
     setup.stage.set_hide_points(true);

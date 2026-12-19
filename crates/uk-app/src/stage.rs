@@ -123,6 +123,8 @@ struct State {
     revision: u32,
     told: Option<StageView>,
     hidden: Hidden,
+    keep: bool,
+    loaded_once: bool,
 }
 
 /// Blind mode (D24), as phones switched it. Scoring does not change; kept from song to song.
@@ -155,6 +157,8 @@ impl Stage {
         let state = State {
             screens: GameScreens::new(settings),
             hidden: Hidden::default(),
+            keep: false,
+            loaded_once: false,
             send,
             events: Box::new(events),
             player: None,
@@ -286,6 +290,7 @@ impl Stage {
     /// The song's sound and pictures are ready.
     pub fn load(&self, song: Song, player: Arc<dyn SongPlayer>) -> Answer<()> {
         self.inner.change(|inner, state| {
+            let speed = state.screens.speed();
             match state.screens.load(song, player.length_sec()) {
                 Err(no_notes) => return Err(no_notes.to_string()),
                 Ok(false) => {
@@ -293,6 +298,16 @@ impl Stage {
                 }
                 Ok(true) => {}
             }
+            if state.keep || !state.loaded_once {
+                state.screens.set_speed(speed);
+            } else {
+                state.screens.set_speed_round(false);
+                state.screens.set_lyrics_hiding(LyricsHiding::None);
+                state.screens.set_hide_notes(false);
+                state.screens.set_hide_points(false);
+                state.hidden = Hidden::default();
+            }
+            state.loaded_once = true;
             player.set_speed(state.screens.speed());
             state.player = Some(player);
             state.busy = false;
@@ -454,7 +469,15 @@ impl Stage {
         lock(&self.inner.state).hidden
     }
 
-    /// A party rule: kept from song to song.
+    pub fn keep(&self) -> bool {
+        lock(&self.inner.state).keep
+    }
+
+    /// The next successful load uses these switches. Restarting the current song leaves them alone.
+    pub fn set_keep(&self, keep: bool) {
+        lock(&self.inner.state).keep = keep;
+    }
+
     pub fn set_lyrics_hiding(&self, hiding: LyricsHiding) {
         self.inner.change(|_, state| state.screens.set_lyrics_hiding(hiding));
     }

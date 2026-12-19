@@ -184,16 +184,16 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.game_switches()
     }
 
-    /// Restart and skip as the TV's pause screen does them, hiding by the game; seeking as the DJ's skip; the rest later.
+    /// Restart and skip as the TV's pause screen does them, hiding by the game; seeking as the DJ's skip.
     async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
         match command {
             GameCommand::Restart
+            | GameCommand::Keep(_)
             | GameCommand::SkipSong
             | GameCommand::HideNotes(_)
             | GameCommand::HidePoints(_)
             | GameCommand::SetVolume(_) => self.host.game_command(command).await,
             GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
-            _ => Err(DjRefused::later()),
         }
     }
 

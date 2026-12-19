@@ -135,7 +135,7 @@ impl PartyHost for GuestHost {
         let hidden = sound.show.stage.hidden();
         // "Everything": the singers' speakers, where the songs, the music between them and the voices play
         let volume = sound.show.desk.view().output.game.gain;
-        GameSwitches { notes_hidden: hidden.notes, points_hidden: hidden.points, volume, ..GameSwitches::default() }
+        GameSwitches { notes_hidden: hidden.notes, points_hidden: hidden.points, volume, keep: sound.show.stage.keep() }
     }
 
     /// Hiding is the game's. Restart and skip the page does, as its pause screen does: stop, then play again or go back to
@@ -143,6 +143,7 @@ impl PartyHost for GuestHost {
     async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
         let stage = || sound(&self.app).map(|sound| sound.show.stage.clone()).map_err(DjRefused::said);
         let action = match command {
+            GameCommand::Keep(on) => return Ok(stage()?.set_keep(on)),
             GameCommand::HideNotes(hide) => return Ok(stage()?.set_hide_notes(hide)),
             GameCommand::HidePoints(hide) => return Ok(stage()?.set_hide_points(hide)),
             GameCommand::SetVolume(volume) => {
