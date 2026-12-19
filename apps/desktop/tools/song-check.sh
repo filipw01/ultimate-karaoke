@@ -109,7 +109,7 @@ data = sys.stdin.buffer.read()
 pixels = zip(data[0::3], data[1::3], data[2::3])
 if sys.argv[1] == "2-between":
     # The TV shades the picture with 70–95% navy. Look for the resulting dark magenta band.
-    count = sum(50 < r < 90 and g < 16 and 60 < b < 105 and 4 < b-r < 18 for r,g,b in pixels)
+    count = sum(55 < r < 95 and g < 27 and 60 < b < 105 and 2 < b-r < 18 and r > 3*g for r,g,b in pixels)
 else:
     count = sum(r > 90 and g < 50 and b > 90 and abs(r - b) < 30 and r > 2 * g + 40 for r,g,b in pixels)
 print(f"{sys.argv[1]}: {count} pixels of the video in the window")
