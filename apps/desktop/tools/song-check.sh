@@ -68,7 +68,8 @@ pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
 import json, sys
 h = json.load(open(sys.argv[1])).get("hearing")
 if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0f} ms, {notHeard} not heard; the microphone\x27s stream fell behind {slips}×, {slippedMs:.0f} ms".format(**h))' "$W/check/check.json"
-# The page cannot see what lies below it: the made video has much magenta, and the app none
+# The page cannot see what lies below it: the made video has much magenta, and the app none. Under the singing screen's
+# lane it is dimmed, so a darker magenta counts too (on 2026-12-19: 0 pixels without the video, over 6000 with it)
 case ${CHECK_PART:-song} in
   song) steps="1-preview 5-playing 6-card 6-dragged 7-nothing-over-it";;
   video-preview) steps="1-preview 2-again";;
@@ -79,7 +80,7 @@ if [ -e "$SONGS/Nobody - Twenty seconds" ]; then
     ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
 import sys
 data = sys.stdin.buffer.read()
-count = sum(r > 240 and g < 60 and b > 240 for r, g, b in zip(data[0::3], data[1::3], data[2::3]))
+count = sum(r > 150 and g < 70 and b > 150 and abs(r - b) < 40 for r, g, b in zip(data[0::3], data[1::3], data[2::3]))
 print(f"{sys.argv[1]}: {count} pixels of the video in the window")
 sys.exit(count < 2000)' "$step" || { echo "NO VIDEO in $step"; echo 1 > "$W/exit"; }
   done
