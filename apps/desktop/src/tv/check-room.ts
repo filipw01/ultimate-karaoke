@@ -1,6 +1,6 @@
 /** CHECK_PART=room, in the private four-receiver house. */
 import { MIC_COLORS, MIC_MARKS, PAGES } from "../../../../packages/sofa/src/settings-host";
-import { chooseLanguage, view } from "../app-state";
+import { changeSettings, chooseLanguage, panel, setPanel, settings, view } from "../app-state";
 import { all, checkThemes, click, expect, picture, press, until } from "../check-tools";
 import { party } from "../party/state";
 import { audio } from "../sound/audio";
@@ -20,7 +20,15 @@ export async function roomSteps() {
     press("i");
     await until("details", () => !!document.querySelector(".uks-songs dialog .facts"));
     await picture(language + "-details");
+    const light = settings().lightTheme;
+    await changeSettings({ lightTheme: !light });
+    await picture(language + "-details-" + (light ? "dark" : "light"));
+    await changeSettings({ lightTheme: light });
     click(".uks-songs dialog .close");
+    setPanel("Sessions");
+    await until("singing sessions", () => panel() === "Sessions" && !!document.querySelector("section.popover"));
+    await picture(language + "-sessions");
+    setPanel(undefined);
     press("q");
     await until("choose singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
     await picture(language + "-choose");

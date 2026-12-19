@@ -95,14 +95,7 @@ export async function songSteps(report: Record<string, unknown>) {
   await commands.showSongbookCode(true);
   await until("the code is there again", isCodeFullScreen);
 
-  // --- The game ---
-  await commands.transport("GetReady");
-  await until("get ready fills the window", () => state() === "Preview" && isGameUp());
-  await commands.showSongbookCode(false);
-  await sleep(700);
-  await shot("4-get-ready");
-  await commands.showSongbookCode(true);
-  await until("the code is over it", isCodeFullScreen);
+  // --- The game --- (the code is still over the window: the countdown takes it away)
   await commands.transport("Play");
   await until("the countdown", () => state() === "Countdown");
   await until("the code made room for the song", () => !isCodeFullScreen(), 1000);

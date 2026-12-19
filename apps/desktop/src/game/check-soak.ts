@@ -83,7 +83,7 @@ async function between(number: number, next: SongRow) {
   await changeQuery({ search: "" });
 }
 
-async function sing(number: number, song: SongRow, way: (typeof WAYS)[number], minute: number): Promise<Sung> {
+async function sing(_number: number, song: SongRow, way: (typeof WAYS)[number], minute: number): Promise<Sung> {
   const asked = performance.now();
   await commands.loadSong({ Library: song.id }, true);
   const sung: Sung = {
@@ -91,11 +91,6 @@ async function sing(number: number, song: SongRow, way: (typeof WAYS)[number], m
   };
   await until(`${song.title} is loaded`, () => state() === "Loaded");
   if (state() !== "Loaded") return sung;
-  if (number % 2) {
-    await commands.transport("GetReady");
-    await until("get ready", () => state() === "Preview");
-    await sleep(1500);
-  }
   await commands.transport("Play");
   await until("it plays", () => state() === "Playing", 15_000);
   await sleep(2000);
