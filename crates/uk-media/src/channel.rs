@@ -394,6 +394,9 @@ impl MediaChannel {
             };
             let started = std::thread::Builder::new().name(format!("{}-picture-load", self.kind)).spawn(load);
             started.map_err(|e| MediaError::new(format!("no thread: {e}")))?;
+        } else {
+            // Nothing to wait for.
+            drop(loaded);
         }
         let sound = audio.load(&plan.audio.source, &plan.audio.options, cancel);
         if sound.is_err() {

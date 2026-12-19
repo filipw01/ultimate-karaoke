@@ -380,7 +380,9 @@ fn a_song_without_a_picture_says_so_at_once() {
     for song in [mp3("/songs/a.mp3"), with_video("/songs/broken.mp4")] {
         let (_, channel, _) = game();
         let told = pictures_told(&channel);
+        let began = Instant::now();
         channel.load(plan(song), &Cancel::default()).unwrap();
+        assert!(began.elapsed() < Duration::from_millis(500), "it waited {:?} for nothing", began.elapsed());
 
         assert_eq!(channel.picture(), PictureState::None);
         wait_until("none is told", || *told.lock().unwrap() == [PictureState::None]);
