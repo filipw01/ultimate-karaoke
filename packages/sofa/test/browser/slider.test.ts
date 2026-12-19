@@ -222,6 +222,11 @@ describe('Songs', { skip }, () => {
     const click = (q:string) => page.js(`document.querySelector('${q}').click()`);
     try {
       await page.js('test.showLibrary(true)');
+      for (const [language, title] of [['pl', 'Tytuł'], ['en', 'Title']]) {
+        await page.js(`test.room.language.host.chooseLanguage("${language}")`);
+        const labels = await page.js('[...document.querySelectorAll(".book header button:nth-of-type(2), .book-head button:first-child")].map(b => b.textContent.trim())');
+        assert.deepEqual(labels, [title, title]);
+      }
       assert.equal(await page.js('test.songs.rowCount()'),420);
       await page.js('document.querySelector(".catalog").focus()');
       await page.key('End');

@@ -5,7 +5,7 @@ import type { TextKey } from '../texts.ts';
 
 const files = {
   Audio:'details.field_audio', Vocals:'book.vocals', Instrumental:'book.instrumental', Video:'details.field_video',
-  Cover:'details.field_cover', Background:'details.field_background', Chart:'details.txt_file',
+  Cover:'details.field_cover', Background:'details.field_background', Chart:'book.chart_file',
 } as const;
 export function Details(p: Desk & { song: SongRow }) {
   const { host:h, page:{t}, run, song } = p;
@@ -72,7 +72,7 @@ export function Details(p: Desk & { song: SongRow }) {
       <Show when={more() && !failure() && !more()?.problems.length}>{t('details.no_problems_found_song')}</Show>
       {more()?.textError}
     </section></div>
-    <Show when={more()?.text}>{text => <details><summary>{t('details.txt_file')}</summary>
+    <Show when={more()?.text}>{text => <details><summary>{t('book.chart_file')}</summary>
       <button onClick={() => run(() => navigator.clipboard.writeText(text()))}>{t('details.copy')}</button>
       <pre>{text()}</pre></details>}</Show>
     <footer>

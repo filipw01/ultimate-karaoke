@@ -11,7 +11,7 @@ import { Details } from './details.tsx';
 export interface Props { page: Page; host: SongsHost }
 type Modal = { details: SongRow } | { add: SongRow } | { entry: number };
 export interface Desk extends Props { open: (modal?: Modal) => void; run: (action: () => unknown) => void }
-const names = { ...labels, Title: 'column.title' } as const;
+const names = { ...labels, Title: 'library.search_in_title' } as const;
 const hints = { All: 'library.search_title_artist', Artist: 'library.search_artist', Title: 'library.search_title' } as const;
 const tips: Partial<Record<Field, TextKey>> = {
   Rating: 'library.popularity_usdb_100_499', Plays: 'book.plays_tip', Ratings: 'library.ratings_tip',
