@@ -222,7 +222,9 @@ impl SongbookBackend for FakeApp {
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
             can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
             can_load: party.simulate_tv && party.mics.singing.is_empty(),
-            has_track_mix: on_stage.as_ref().is_some_and(|song| song.is_duet),
+            has_track_mix: on_stage
+                .as_ref()
+                .is_some_and(|song| if party.live_check { song.has_instrumental() } else { song.is_duet }),
             vocals_gain: 0.35,
             instrumental_gain: 0.8,
             playback: if party.mics.singing.is_empty() { PlaybackState::Countdown } else { PlaybackState::Playing },
@@ -264,6 +266,11 @@ impl SongbookBackend for FakeApp {
             DjCommand::MoveUp { song_id } => party.queue.move_up(song_id),
             DjCommand::MoveDown { song_id } => party.queue.move_down(song_id),
             DjCommand::SetSpeed(speed) => party.speed = Some(*speed),
+            DjCommand::Load { song_id } if party.live_check => {
+                party.on_stage = Some(song_id.clone());
+                let people = [NextSinger { who: uk_core::players::Who::Voice(1), voice: None }];
+                party.mics.next = Some(uk_core::players::MicCheck::new(uk_core::players::plan_mics(&people, &party.mics.now)));
+            }
             DjCommand::LoadQueued { song_id, .. } => {
                 party.on_stage = Some(song_id.clone());
                 if party.live_check {

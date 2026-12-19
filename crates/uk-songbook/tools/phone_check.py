@@ -1,5 +1,6 @@
 """Common checks for isolated, PIN-free phone test sessions."""
 import argparse
+from collections import Counter
 import gzip
 import json
 import os
@@ -100,7 +101,6 @@ class Check:
 
     def added(self, before, song=None):
         # Real entries have their own id. Older backends may reuse an id for repeated additions.
-        from collections import Counter
         remaining = Counter(row["id"] for row in before)
         new = []
         for row in self.queue():
@@ -119,7 +119,9 @@ class Check:
     def loaded(self, entry):
         def probe():
             state = self.api("controls")
-            if state["title"] == entry["title"] and (self.strict or state["canPlay"]):
+            if (state["title"], state["artist"]) != (entry["title"], entry["artist"]):
+                return None
+            if self.strict or state["canPlay"]:
                 return state
         return wait_for("ready to start " + entry["title"], probe)
 

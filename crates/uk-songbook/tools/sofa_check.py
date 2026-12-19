@@ -12,7 +12,7 @@ The browser: $SOFA_BROWSER, else Playwright's headless shell in ~/.cache/ms-play
 
 import sys
 sys.dont_write_bytecode = True
-from phone_check import Check, arguments
+from phone_check import Check, Later, arguments
 
 import base64
 import glob
@@ -120,10 +120,19 @@ class Browser:
             raise RuntimeError(f"{expression}: {answer['exceptionDetails']}")
         return answer["result"].get("value")
 
+    feature = None
+
     def until(self, what, expression, seconds=10):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            if self.js(expression):
+            ready = self.js(expression)
+            if self.feature:
+                problem = self.js(f"el('{self.feature}Error').textContent")
+                if problem:
+                    if problem == self.js(f"t('sofa.{self.feature}_later')"):
+                        raise Later(self.feature)
+                    raise AssertionError(f"{what}: {problem}")
+            if ready:
                 return
             time.sleep(0.1)
         raise AssertionError(f"waited in vain until {what}")
@@ -199,15 +208,29 @@ def run(page, check, lang, words, pictures):
                " && document.querySelectorAll('#songs .song').length > 0")
     fits(page, "songs")
     page.picture(os.path.join(pictures, f"4-songs-{lang}.png"))
-    room(page, check, pictures, lang)
+    if check.strict:
+        assert page.js("document.querySelectorAll('#songs .song').length") == 4
+    try:
+        page.feature = "room"
+        room(page, pictures, lang)
+    except Later:
+        check.skip("Room")
+    finally:
+        page.feature = None
     tap(page, "nav.tabs button[data-tab=songsView]")
-    make_song(page, check)
+    try:
+        page.feature = "make"
+        make_song(page)
+    except Later:
+        check.skip("making a song")
+    finally:
+        page.feature = None
     tap(page, "#makeSheet > div > button:last-child")
     singles, duets = check.songs()
     pick_song(page, singles[0])
     page.until("who sings", shown("#songSheet") + " && document.querySelector('#voices .chips button.on') !== null")
     for value in ("Hard", ""):
-        page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""".replace("const levelBox", "var levelBox"))
+        page.js(f"""var levelBox = document.querySelector(".level"); levelBox.value = "{value}"; levelBox.dispatchEvent(new Event("change"))""")
         page.until("level saved", f"(state.singers.find(person => person.name === state.me).difficulty || '') === {json.dumps(value)} && !document.querySelector('.level').disabled")
     before = check.queue()
     tap(page, "#singNext")
@@ -232,16 +255,13 @@ def run(page, check, lang, words, pictures):
         microphones(page, words, pictures, lang, check, slots)
     else:
         check.skip("microphone actions and voice", "need three active microphones")
-    queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, slots)
+    queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, duets, slots)
     scores(page, words, pictures, lang, check)
 
 
-def room(page, check, pictures, lang):
+def room(page, pictures, lang):
     tap(page, "#roomOpen")
     page.until("Room reply", "!roomBusy")
-    if page.js("el('roomError').textContent === t('sofa.room_later')"):
-        check.skip("Room")
-        return
     page.until("all settings pages", "document.querySelectorAll('#roomBody [data-page]').length === 11")
     fits(page, "room")
     page.picture(os.path.join(pictures, f"13-room-{lang}.png"))
@@ -269,14 +289,11 @@ def room(page, check, pictures, lang):
     page.until("toggle saved", "document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === '" + ("true" if not was_on else "false") + "'")
 
 
-def make_song(page, check):
+def make_song(page):
     tap(page, "#makeLink")
     type_into(page, "#makeQuery", "Home Song")
     tap(page, "#makeFind")
     page.until("search reply", "!makingRequest", seconds=30)
-    if page.js("el('makeError').textContent === t('sofa.make_later')"):
-        check.skip("making a song")
-        return
     page.until("video found", shown("#makeOptions"))
     tap(page, "#makeOptions .chips button:last-child")
     type_into(page, "#makeWords", "A test line")
@@ -329,7 +346,7 @@ def unnamed_voice(page, check, singles, pictures, lang):
     page.until("unnamed voice added", f"!{shown('#songSheet')}")
 
 
-def queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, slots):
+def queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, duets, slots):
     with_voice = len(slots) >= 3 and len(singles) > 1
     if with_voice:
         unnamed_voice(page, check, singles, pictures, lang)
@@ -346,7 +363,7 @@ def queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, 
     tap(page, "#queued .song:nth-child(2)")
     page.until("the song's sheet", shown("#queueSheet"))
     page.js(f"[...document.querySelectorAll('#queueSheet button')].find(b => b.textContent === {json.dumps(words['move_up'])}).click()")
-    # The stand-in app keys its queue by song id, so a song queued twice moves as its first copy.
+    # An older server may reuse a queue id when the same song appears twice.
     expected = [before[1], before[0]] + before[2:] if len(set(before)) == len(before) else None
     order = "[...document.querySelectorAll('#queued .song')].map(row => row.dataset.id).join()"
     page.until("the song moved up", f"!{shown('#queueSheet')} && " + (f"{order} === {json.dumps(','.join(expected))}"
@@ -372,9 +389,9 @@ def queue_and_controls(page, words, pictures, lang, check, solo, duet, singles, 
 
     # Vocal parts and separate audio tracks are independent. Probe other local tracks if necessary.
     if not check.strict and len(seen) < 2:
-        for row in singles[1:] + check.songs()[1][1:]:
+        for row in singles[1:] + duets[1:]:
             check.api("control", action="load", songId=row[0])
-            loaded = check.loaded({"title": row[1]})
+            loaded = check.loaded({"title": row[1], "artist": row[2]})
             if loaded["hasTrackMix"] not in seen:
                 check.start()
                 page.js("refreshControls()")
@@ -408,6 +425,9 @@ def game(page, words, pictures, lang):
     page.until("every word hidden", "document.querySelector('#hiding').value === '5'"
                f" && {text('#hidingAbout')}.includes({json.dumps(words['all_hidden'])})"
                " && fetch('/api/controls').then(r => r.json()).then(c => c.lyricsHiding === 5)")
+    if page.js("el('hideNotes').getAttribute('aria-pressed') === 'true'"):
+        tap(page, "#hideNotes")
+        page.until("show notes first", "el('hideNotes').getAttribute('aria-pressed') === 'false'")
     tap(page, "#hideNotes")
     page.until("the notes hidden", "document.querySelector('#hideNotes').getAttribute('aria-pressed') === 'true'")
     fits(page, "game")
@@ -432,7 +452,7 @@ def microphones(page, words, pictures, lang, check, slots):
     page.until("a free microphone and a voice", f"{mic_row(second)}.textContent.includes({json.dumps(words['free'])})"
                f" && {mic_row(third)}.textContent.includes({json.dumps(words['nameless'])})")
     tap(page, f'#mics button[data-mic="{second}"]')
-    page.until("I hold microphone 2", f"{mic_row(second)}.textContent.includes({json.dumps(words['me_label'])})")
+    page.until(f"I hold microphone {second}", f"{mic_row(second)}.textContent.includes({json.dumps(words['me_label'])})")
     fits(page, "microphones")
     page.picture(os.path.join(pictures, f"6-mics-{lang}.png"))
     tap(page, f'#mics button[data-mic="{third}"]')
@@ -446,8 +466,8 @@ def microphones(page, words, pictures, lang, check, slots):
     tap(page, f'#mics button[data-mic="{second}"]')
     page.until("pass to", shown("#micSheet") + " && !" + shown("#micName"))
     page.js(f"[...document.querySelectorAll('#micPeople button')].find(b => b.textContent === {json.dumps(other)}).click()")
-    page.until(f"{other} holds microphone 2", f"!{shown('#micSheet')} && {mic_row(second)}.textContent.includes({json.dumps(other)})")
-    # Rename me; the TV then hears me in another microphone than it planned.
+    page.until(f"{other} holds microphone {second}", f"!{shown('#micSheet')} && {mic_row(second)}.textContent.includes({json.dumps(other)})")
+    # The strict fixture listens after a rename. A live run must supply its own voice.
     page.js(f"[...document.querySelectorAll('#singers .it')].find(b => b.textContent.startsWith({json.dumps(me)})).click()")
     page.until("my name", shown("#sheet"))
     type_into(page, "#sheetName", words["heard"])

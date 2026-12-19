@@ -128,6 +128,9 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
             song.id = format!("private / {i}");
             song.title = format!("Local song {i}");
             song.usdb_id = None;
+            if i == 3 {
+                song.instrumental_path = Some("backing.ogg".to_owned());
+            }
         }
         {
             let p = app.party.get_mut().unwrap();
@@ -160,6 +163,8 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
             "{said}"
         );
         if script == "sofa_check.py" {
+            assert!(said.contains("Skipped checks: 8"), "{said}");
+            assert!(party.folder.path().join("live/10-sound-two-tracks-pl.png").is_file());
             assert!(said.contains("Room: not built in the app yet") && said.contains("pl: phone checks completed"), "{said}");
         }
         assert!(party.app.commands().iter().any(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)));
