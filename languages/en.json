@@ -860,6 +860,8 @@
   "sofa.pin_hint": "It is on the TV, under the code.",
   "sofa.pin_open": "Open",
   "sofa.pin_title": "Party PIN",
+  "sofa.pin_wait": "Too many wrong PINs. Try again in {0}.",
+  "sofa.pin_wrong": "Wrong PIN",
   "sofa.play": "Play",
   "sofa.playback_countdown": "Starting",
   "sofa.playback_idle": "Nothing plays",

@@ -421,8 +421,8 @@
     const tick = () => {
       const left = Math.ceil((until - Date.now()) / 1000);
       document.getElementById('pinSend').disabled = left > 0;
-      if (left > 0) error.textContent = t('pin_wait', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
-      else { clearInterval(pinTimer); error.textContent = answer.status === 401 && pin ? t('pin_wrong') : ''; }
+      if (left > 0) error.textContent = t('sofa.pin_wait', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+      else { clearInterval(pinTimer); error.textContent = answer.status === 401 && pin ? t('sofa.pin_wrong') : ''; }
     };
     clearInterval(pinTimer);
     pinTimer = setInterval(tick, 500);

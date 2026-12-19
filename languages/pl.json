@@ -860,6 +860,8 @@
   "sofa.pin_hint": "Jest na telewizorze, pod kodem.",
   "sofa.pin_open": "Otwórz",
   "sofa.pin_title": "PIN imprezy",
+  "sofa.pin_wait": "Za dużo błędnych PIN-ów. Spróbuj ponownie za {0}.",
+  "sofa.pin_wrong": "Zły PIN",
   "sofa.play": "Start",
   "sofa.playback_countdown": "Zaraz start",
   "sofa.playback_idle": "Nic nie gra",
