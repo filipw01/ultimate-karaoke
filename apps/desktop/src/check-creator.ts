@@ -350,9 +350,9 @@ async function fixAll(report: Record<string, unknown>) {
   }
   // The last two together
   const [tempo, pitch] = [rowNamed("fails at tempo"), rowNamed("fails at pitch")];
-  tempo?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+  tempo?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   flush();
-  pitch?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: true }));
+  pitch?.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
   flush();
   expect("two songs are chosen", all(".song-row.selected").length === 2);
   click('[data-do="fix"]');
