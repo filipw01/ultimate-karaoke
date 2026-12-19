@@ -257,8 +257,8 @@ export const events = {
 	gameLayerChanged: makeEvent<GameLayerChanged, GameLayerChanged>("game-layer-changed"),
 	libraryChanged: makeEvent<LibraryChanged, LibraryChanged>("library-changed"),
 	musicChanged: makeEvent<MusicChanged_Serialize, MusicChanged_Deserialize>("music-changed"),
-	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
-	notice: makeEvent<Notice, Notice>("notice"),
+	notCalibrated: makeEvent<NotCalibrated_Serialize, NotCalibrated_Deserialize>("not-calibrated"),
+	notice: makeEvent<Notice_Serialize, Notice_Deserialize>("notice"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
 	phoneAsked: makeEvent<PhoneAsked, PhoneAsked>("phone-asked"),
 	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
@@ -1020,9 +1020,18 @@ export type NamedSinger_Serialize = {
 };
 
 /**  A warning with a button that opens Audio Input. */
-export type NotCalibrated = {
-	title: Said,
-	detail: Said,
+export type NotCalibrated = NotCalibrated_Serialize | NotCalibrated_Deserialize;
+
+/**  A warning with a button that opens Audio Input. */
+export type NotCalibrated_Deserialize = {
+	title: Said_Deserialize,
+	detail: Said_Deserialize,
+};
+
+/**  A warning with a button that opens Audio Input. */
+export type NotCalibrated_Serialize = {
+	title: Said_Serialize,
+	detail: Said_Serialize,
 };
 
 export type NoteBarStyle = "White" | "Black";
@@ -1063,15 +1072,27 @@ export type Notes_Serialize = {
 };
 
 /**  Something to tell the host, in the interface's language. */
-export type Notice = {
+export type Notice = Notice_Serialize | Notice_Deserialize;
+
+export type NoticeKind = "Info" | "Success" | "Warning";
+
+/**  Something to tell the host, in the interface's language. */
+export type Notice_Deserialize = {
 	kind: NoticeKind,
-	title: Said,
-	detail: Said,
+	title: Said_Deserialize,
+	detail: Said_Deserialize,
 	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
 	duringSong: boolean,
 };
 
-export type NoticeKind = "Info" | "Success" | "Warning";
+/**  Something to tell the host, in the interface's language. */
+export type Notice_Serialize = {
+	kind: NoticeKind,
+	title: Said_Serialize,
+	detail: Said_Serialize,
+	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
+	duringSong: boolean,
+};
 
 export type Opened = {
 	/**  Of the longest source. */
@@ -1389,15 +1410,32 @@ export type RatingFilter = "Favourites" | "Duets" | "Broken" | "Blacklisted" | "
  *  A text in the interface's language, and what makes it again in another: the page shows `key` with `args` in the
  *  language of the moment, then `after` as it is (a name, the words of an error). Without a key: `text` as it is.
  */
-export type Said = {
+export type Said = Said_Serialize | Said_Deserialize;
+
+/**  [`TextArg`], for the page. */
+export type SaidArg = string | number;
+
+/**
+ *  A text in the interface's language, and what makes it again in another: the page shows `key` with `args` in the
+ *  language of the moment, then `after` as it is (a name, the words of an error). Without a key: `text` as it is.
+ */
+export type Said_Deserialize = {
+	text: string,
+	key?: string | null,
+	args: SaidArg[],
+	after: string,
+};
+
+/**
+ *  A text in the interface's language, and what makes it again in another: the page shows `key` with `args` in the
+ *  language of the moment, then `after` as it is (a name, the words of an error). Without a key: `text` as it is.
+ */
+export type Said_Serialize = {
 	text: string,
 	key: string | null,
 	args: SaidArg[],
 	after: string,
 };
-
-/**  [`TextArg`], for the page. */
-export type SaidArg = string | number;
 
 export type Scanning = {
 	songs: number,
