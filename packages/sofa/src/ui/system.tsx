@@ -1,5 +1,5 @@
 import { For, Show, createMemo } from 'solid-js';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { useRun } from './context.tsx';
 import { shortcuts } from '../shortcuts.ts';
 import type { LanguageCode, RoomPanels } from '../settings-host.ts';
 import { usePage } from './context.tsx';

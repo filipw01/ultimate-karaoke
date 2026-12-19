@@ -2,8 +2,8 @@
 import { For, Show, onSettled } from 'solid-js';
 import { outputChoices } from '../output.ts';
 import { createSetting } from './context.tsx';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
-import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
+import { useRun } from './context.tsx';
+import { Dropdown } from './controls.tsx';
 import { VOLUME_NAMES } from '../names.ts';
 import { VOLUMES } from '../settings-host.ts';
 import type { SoundHost, SoundView, VolumeKey } from '../settings-host.ts';

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { findChromium, openPage } from '../../dj-panels/test/browser/chromium.ts';
-import type { OpenPage } from '../../dj-panels/test/browser/chromium.ts';
+import { findChromium, openPage } from '../../sofa/test/browser/chromium.ts';
+import type { OpenPage } from '../../sofa/test/browser/chromium.ts';
 
 const chromium = findChromium();
 

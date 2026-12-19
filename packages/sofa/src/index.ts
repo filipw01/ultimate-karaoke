@@ -8,3 +8,16 @@ export type { SliderProps } from './ui/slider.tsx';
 export { GROUPS, type ShortcutGroup } from './shortcuts.ts';
 export type { SongsHost, SongRow, SongDetails, LibraryQuery, Entry } from './library/host.ts';
 export { Songs } from './library/songs.tsx';
+
+export * from './sessions-host.ts';
+export * from './songbook-host.ts';
+export { formatTime } from './format.ts';
+export { TITLES } from './texts.ts';
+export { FullScreenCode } from './ui/qr-code.tsx';
+export type { FullScreenCodeProps } from './ui/qr-code.tsx';
+export { ScoreCharts } from './ui/score-charts.tsx';
+export type { ScoreChartsProps } from './ui/score-charts.tsx';
+export { SessionSummary } from './ui/session-summary.tsx';
+export type { SessionSummaryProps } from './ui/session-summary.tsx';
+export { SessionPill, Sessions } from './ui/sessions.tsx';
+export type { SessionsProps } from './ui/sessions.tsx';

@@ -5,7 +5,7 @@ import { fakeRoom } from '../../demo/room.ts';
 /** Sliders of each kind, and the settings window with a core that answers at once. */
 import { render } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
-import { fill } from '../../../dj-panels/demo/texts.ts';
+import { fill } from '../../demo/texts.ts';
 import { FakeSettings } from '../../demo/fake-settings.ts';
 import { INPUT_GAIN, LATENCY, MIX } from '../../src/slider.ts';
 import type { SettingsPage } from '../../src/settings-host.ts';

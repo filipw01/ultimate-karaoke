@@ -15,3 +15,5 @@ export interface Page {
   /** A command was refused or failed: tell the room. */
   readonly failed: (error: unknown) => void;
 }
+
+export const TITLES = { sessions: 'panel.Sessions' } as const satisfies Record<string, TextKey>;

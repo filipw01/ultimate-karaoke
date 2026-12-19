@@ -1,6 +1,6 @@
 /** The page of windows.tsx in a browser, and what the tests do with it. */
 import { join } from 'node:path';
-import { openPage } from '../../../dj-panels/test/browser/chromium.ts';
+import { openPage } from '../../../sofa/test/browser/chromium.ts';
 
 export async function openWindows(chromium: string) {
   const page = await openPage(chromium, join(import.meta.dirname, 'windows.tsx'));

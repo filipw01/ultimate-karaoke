@@ -3,8 +3,8 @@ import { For, Show, createEffect, createMemo, createSignal, onSettled, untrack }
 import { MICROPHONE, fractionOf, fractionOfDb } from '../meter.ts';
 import { NO_NOTE, noteText } from '../microphone.ts';
 import { createSetting } from './context.tsx';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
-import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
+import { useRun } from './context.tsx';
+import { Dropdown } from './controls.tsx';
 import { DIFFICULTIES } from '../audio-host.ts';
 import type { Meter, Mic } from '../audio-host.ts';
 import { DIFFICULTY_NAMES, SIDE_NAMES, START_NAMES } from '../names.ts';

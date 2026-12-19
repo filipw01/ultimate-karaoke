@@ -1,5 +1,5 @@
 import { Show, createSignal } from 'solid-js';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { useRun } from './context.tsx';
 import { MODES } from '../room.ts';
 import type { Account, RoomPanels, TextsMode } from '../settings-host.ts';
 import { usePage } from './context.tsx';

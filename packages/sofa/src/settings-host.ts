@@ -8,7 +8,7 @@
 import type { ShortcutGroup } from './shortcuts.ts';
 import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from './audio-host.ts';
 import type { LyricsHiding } from './audio-host.ts';
-import type { SongbookView, SongbookHost } from '@uk/dj-panels/src/songbook-host.ts';
+import type { SongbookView, SongbookHost } from './songbook-host.ts';
 
 /** As `uk_core::players::MicColor` and `MicMark`, and @uk/game-view. */
 export const MIC_COLORS = ['blue', 'red', 'yellow', 'green', 'violet', 'orange', 'white', 'pink'] as const;

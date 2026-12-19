@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from 'solid-js';
-import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { Dropdown } from './controls.tsx';
+import { useRun } from './context.tsx';
 import { HEIGHTS, MIC_GAIN, MINUTES, TOLERANCE, TOOLS, toggle } from '../room.ts';
 import { linear } from '../slider.ts';
 import type { RoomPanels } from '../settings-host.ts';

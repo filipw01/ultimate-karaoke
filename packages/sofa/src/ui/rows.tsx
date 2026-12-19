@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { createSetting } from './context.tsx';
-import { useRun } from '@uk/dj-panels/src/ui/context.ts';
+import { useRun } from './context.tsx';
 import type { Scale } from '../slider.ts';
 import { Toggle, Button } from './parts.tsx';
 import { Slider } from './slider.tsx';
