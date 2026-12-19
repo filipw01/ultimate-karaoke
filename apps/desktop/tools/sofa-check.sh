@@ -7,7 +7,13 @@ root=$(cd "$here/../../.." && pwd)
 app=$(realpath "$1")
 mkdir "$2"
 work=$(realpath "$2")
-mkdir -p "$work/data/settings"
+mkdir -p "$work/data/settings" "$work/data/creator" "$work/made"
+python3 - "$work" <<'PYTHON'
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+(root / "data/creator/song-output.json").write_text(json.dumps({"folder": str(root / "made"), "video_height": 720, "audio_format": "mp3"}))
+PYTHON
 "$here/evening-songs.py" "$work/songs" --sofa
 echo '{"port":18976,"autoStart":false,"pinEnabled":false}' > "$work/data/settings/songbook.json"
 W=$work

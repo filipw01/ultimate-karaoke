@@ -34,6 +34,7 @@ use crate::sound::{set_music, sound};
 use crate::stage::LoadAnswer;
 
 pub struct GuestHost {
+    orders: Arc<crate::making::Orders>,
     app: AppHandle,
 }
 
@@ -91,6 +92,13 @@ impl PartyHost for GuestHost {
 
     fn tv_controls_visible(&self) -> Option<bool> {
         *lock(&self.desktop().tv_controls)
+    }
+
+    async fn make(&self, request: uk_songbook::making::Make) -> Result<uk_songbook::making::Made, uk_songbook::making::Refused> {
+        let orders = self.orders.clone();
+        crate::commands::away(self.app.clone(), move |app, desktop| orders.request(app, desktop, request))
+            .await
+            .map_err(|_| uk_songbook::making::Refused::Failed)?
     }
 
     async fn room(
@@ -189,7 +197,9 @@ impl PartyHost for GuestHost {
         answer
     }
 
-    fn stage_loading(&self) -> bool { sound(&self.app).is_ok_and(|s| s.playback.view().is_loading) }
+    fn stage_loading(&self) -> bool {
+        sound(&self.app).is_ok_and(|s| s.playback.view().is_loading)
+    }
 
     fn controls(&self) -> PhoneControls {
         let desktop = self.desktop();
@@ -289,9 +299,7 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
     };
     match command {
         GameCommand::Load { song_id } => load(LoadFrom::Library(song_id), false),
-        GameCommand::LoadQueued { song_id, confirm_blacklisted } => {
-            load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted)
-        }
+        GameCommand::LoadQueued { song_id, confirm_blacklisted } => load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted),
         GameCommand::RemoveFromQueue { song_id } => {
             let id = entry(&song_id)?;
             desktop.change_party(app, |party| Ok(party.remove(id)))
@@ -386,7 +394,7 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     if let Err(e) = crate::texts::write_for_phones(languages) {
         log::warn!("The phones' texts could not be written: {e}");
     }
-    let (host, of_news) = (Arc::new(GuestHost { app: app.clone() }), app.clone());
+    let (host, of_news) = (Arc::new(GuestHost { app: app.clone(), orders: Arc::default() }), app.clone());
     let sidecars = SidecarLocator::new(&desktop.paths);
     let previews = desktop.paths.cache.join("previews");
     let service = Service::new(host, desktop.store.clone(), sidecars, languages, previews, move |news| tell(&of_news, news));

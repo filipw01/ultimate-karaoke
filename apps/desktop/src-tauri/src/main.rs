@@ -1,4 +1,4 @@
-//! Ultimate Karaoke: one window for the DJ and the Creator. Rust keeps the library, the settings and the engine; the page
+//! Ultimate Karaoke: one window for singing and making songs. Rust keeps the library, the settings and the engine; the page
 //! draws. See ../README.md.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -16,6 +16,7 @@ mod game;
 mod history;
 mod library_view;
 mod loading;
+mod making;
 mod mirrors;
 mod on_news;
 mod party;

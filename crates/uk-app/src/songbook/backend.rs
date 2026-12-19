@@ -146,6 +146,13 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.tv_controls_visible()
     }
 
+    async fn make(
+        &self,
+        request: uk_songbook::making::Make,
+    ) -> Result<uk_songbook::making::Made, uk_songbook::making::Refused> {
+        self.host.make(request).await
+    }
+
     async fn room(
         &self,
         request: uk_songbook::room::Request,

@@ -95,6 +95,13 @@ pub trait PartyHost: Send + Sync + 'static {
         None
     }
 
+    fn make(
+        &self,
+        _request: uk_songbook::making::Make,
+    ) -> impl Future<Output = Result<uk_songbook::making::Made, uk_songbook::making::Refused>> + Send {
+        async { Err(uk_songbook::making::Refused::Later) }
+    }
+
     fn room(
         &self,
         _request: uk_songbook::room::Request,
