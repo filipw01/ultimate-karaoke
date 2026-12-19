@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import type { FilterChoices, LibraryQuery, SongSource } from "../src/bindings.ts";
-import { fill, minutes } from "../src/format.ts";
+import { fill, minutes, songsReady } from "../src/format.ts";
 import { latestOnly } from "../src/latest.ts";
 import { gridTemplate, leastWidth, shownColumns, sortedBy, toggled } from "../src/library/columns.ts";
 import { NO_FILTERS, hasFilters, ratingOptions, sourceIdsOf, sourceOptions, tagOptions } from "../src/library/filters.ts";
@@ -183,4 +183,10 @@ test("filters: what counts as set", () => {
   const query: LibraryQuery = { ...NO_FILTERS, searchIn: "All", creator: null, sortBy: "Artist", descending: true };
   assert.equal(hasFilters(query), false, "the order is not a filter");
   assert.equal(hasFilters({ ...query, genre: "Pop" }), true);
+});
+
+test("ready songs agree with English and Polish counts",()=>{
+  const counts=[0,1,2,12,22,101];
+  assert.deepEqual(counts.map(n=>songsReady(n,"en")),["tv.songs_ready","tv.songs_one","tv.songs_ready","tv.songs_ready","tv.songs_ready","tv.songs_ready"]);
+  assert.deepEqual(counts.map(n=>songsReady(n,"pl")),["tv.songs_ready","tv.songs_one","tv.songs_few","tv.songs_ready","tv.songs_few","tv.songs_ready"]);
 });

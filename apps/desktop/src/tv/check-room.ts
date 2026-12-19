@@ -1,7 +1,7 @@
 /** CHECK_PART=room, in the private four-receiver house. */
 import { PAGES } from "../../../../packages/sofa/src/settings-host";
 import { chooseLanguage, view } from "../app-state";
-import { all, click, expect, picture, press, until } from "../check-tools";
+import { all, checkThemes, click, expect, picture, press, until } from "../check-tools";
 import { audio } from "../sound/audio";
 import { t } from "../texts";
 
@@ -13,6 +13,7 @@ export async function roomSteps() {
     await picture(language + "-row");
     click('.view-row [data-view="songs"]');
     await until("catalog",()=>!!document.querySelector(".uks-songs .records [role=row]"));
+    await checkThemes(language+"-songs",".uks-songs");
     await picture(language + "-catalog");
     press("i");
     await until("details",()=>!!document.querySelector(".uks-songs dialog .facts"));

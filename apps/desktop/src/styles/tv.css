@@ -374,14 +374,21 @@
   fill: currentColor;
 }
 
-/* On the light pages (Songs, the Workshop, the settings) */
-.app:not([data-view="sing"]) > .row-button {
-  top: 10px;
-  right: 12px;
-  font-size: 16px;
-  background: #0000000d;
-  color: var(--on-surface-variant);
+/* Keep the editor's Tab shortcut. Give navigation its own column outside every workspace. */
+.app:is([data-view="songs"], [data-view="workshop"]) {
+  padding-right: 46px;
+  background: var(--surface-container-low);
 }
+.app:not([data-view="sing"]) > .row-button {
+  top: 8px;
+  right: 5px;
+  font-size: 16px;
+  opacity: 1;
+  background: #211d37;
+  border: 1px solid #ffffff55;
+  color: #fff;
+}
+.app[data-view="settings"] > .row-button { display: none; }
 
 .row-button:hover,
 .row-button:focus-visible,
@@ -390,6 +397,12 @@
 }
 
 .view-row {
+  color-scheme: dark;
+  --surface-container-low: #17142b;
+  --on-surface: white;
+  --outline-variant: #ffffff33;
+  --hover: #ffffff19;
+  --selected: #ffffff30;
   position: fixed;
   top: 12px;
   left: 50%;
@@ -424,93 +437,12 @@
   outline: 2px solid var(--primary);
 }
 
-/* --- Settings, for now today's panels --- */
-
-.settings-page {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  padding: 32px 48px;
-  background: var(--background);
-  color: var(--on-surface);
-}
-
-.settings-page header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.settings-page h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.settings-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-3);
-  max-width: 980px;
-}
-
-.settings-tiles button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-lg);
-  background: var(--surface-container-low);
-  color: var(--on-surface);
-  font-size: 16px;
-  text-align: left;
-}
-
-.settings-tiles button:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.settings-tiles button[aria-expanded="true"] {
-  background: var(--selected);
-}
-
-.settings-tiles button.live .icon {
-  color: var(--go);
-}
-
-.settings-tiles button span {
-  flex: 1;
-}
-
-.settings-tiles kbd {
-  color: var(--on-surface-variant);
-  font-size: 13px;
-}
-
-/* The panels open beside the list, over the page */
-.app:has(> .settings-page) .popover {
-  left: 360px;
-}
-
-/* From the pause screen the settings lie over the game, which hides all else */
-.app:has(> .game-layer) > .settings-page,
-.app:has(> .game-layer) > .settings-page *,
-.app:has(> .game-layer):has(> .settings-page) > .popover,
-.app:has(> .game-layer):has(> .settings-page) > .popover * {
+/* The settings window is also accessible from pause. */
+.app:has(> .game-layer) > .uks-ground,
+.app:has(> .game-layer) > .uks-ground * {
   visibility: visible !important;
 }
-
-.app:has(> .game-layer) > .settings-page,
-.app:has(> .game-layer):has(> .settings-page) > .popover {
-  z-index: 110;
-}
-
-/* Today's player card stays mounted with its place, and is seen under Songs only */
-.app:not([data-view="songs"]) > .ukd-player {
-  visibility: hidden !important;
-}
+.app:has(> .game-layer) > .uks-ground { z-index: 110; }
 
 /* The four microphones on the start screen: a voice in one lights it up */
 .tv-mics {

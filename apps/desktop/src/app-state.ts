@@ -31,6 +31,7 @@ export function setView(next: View) {
   if (next === "songs") setModeNow("dj");
   if (next === "workshop") setModeNow("creator");
   setViewNow(next);
+  applyTheme(next,settings().lightTheme);
   setRowOpen(false);
 }
 
@@ -54,7 +55,11 @@ export async function start(): Promise<AppInfo> {
 
 function showSettings(next: Settings) {
   setSettings(next);
-  document.documentElement.dataset.theme = next.lightTheme ? "light" : "dark";
+  applyTheme(view(),next.lightTheme);
+}
+
+function applyTheme(current:View,light:boolean) {
+  document.documentElement.dataset.theme = light && (current==="songs" || current==="workshop") ? "light" : "dark";
 }
 
 /** Shows the change at once, then saves it. */

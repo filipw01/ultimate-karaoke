@@ -37,3 +37,11 @@ export function minutes(seconds: number): string {
   const whole = Math.floor(Math.max(0, seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
+
+export function songsReady(count:number,language:string) {
+  switch(new Intl.PluralRules(language).select(count)) {
+    case "one": return "tv.songs_one";
+    case "few": return "tv.songs_few";
+    default: return "tv.songs_ready";
+  }
+}

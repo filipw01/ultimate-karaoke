@@ -8,7 +8,7 @@ import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
 import { chooseLanguage, setMode, setView, leaveSettings, toasts } from "./app-state";
 import { commands } from "./bindings";
-import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
+import { all, checkThemes, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
@@ -219,6 +219,7 @@ async function watch(report: Record<string, unknown>) {
   await picture("workshop-pl");
   await chooseLanguage("en");
   await picture("workshop-en");
+  await checkThemes("workshop",".ukc-workshop");
   click(workshopButton(t(queue().paused ? "creator.continue" : "creator.pause")), "pause or resume");
   await until("it goes on", () => !queue().paused && jobsOf("running").length === 1);
 
@@ -432,6 +433,7 @@ async function editorOpens() {
   await picture("editor-pl");
   await chooseLanguage("en");
   await picture("editor-en");
+  await checkThemes("editor",".uk-editor");
   click(".uke-toolbar button");
   await until("and closes again", () => editing() === undefined && !one(".editor"), 10_000);
   rowNamed("Library 1")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));

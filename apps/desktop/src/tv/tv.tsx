@@ -7,7 +7,8 @@ import { setView, tip } from "../app-state";
 import { result, rows } from "../library/state";
 import { music, party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
-import { t } from "../texts";
+import { language, t } from "../texts";
+import { songsReady } from "../format";
 import { Icon } from "../ui/icon";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
@@ -78,7 +79,7 @@ function Start() {
         <span>
           <Show when={music()?.song}>{(song) => <>♪ {song().artist} – {song().title}</>}</Show>
         </span>
-        <span>{t("tv.songs_ready", songs())}</span>
+        <span>{t(songsReady(songs(), language()), songs())}</span>
       </footer>
     </section>
   );

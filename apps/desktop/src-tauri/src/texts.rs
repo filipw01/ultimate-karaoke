@@ -73,7 +73,18 @@ pub fn speak(texts: &Texts) {
 fn read(language: &str) -> HashMap<String, String> {
     let files = LANGUAGES.iter().find(|(code, ..)| *code == language).map(|(_, _, files)| files);
     let parsed = |json: &&str| serde_json::from_str::<HashMap<String, String>>(json).expect("the tests check the files");
-    files.into_iter().flatten().flat_map(parsed).collect()
+    let mut texts: HashMap<_,_> = files.into_iter().flatten().flat_map(parsed).collect();
+    // The shared panels still use the former names. Keep their source dictionaries identical.
+    for (old,new) in [
+        ("room.service","tv.phone_service"), ("room.port","tv.phone_port"),
+        ("queue.requested_songbook","tv.requested"), ("queue.requested_before_restart","tv.before_restart"),
+        ("session.none_open","tv.history"), ("panel.Songbook","settings.page.phones"),
+        ("single.back_to_dj","tv.back"), ("single.tip_back","tv.back"),
+        ("game_player.requested_songbook","tv.requested"),
+    ] {
+        if let Some(value)=texts.get(new).cloned(){texts.insert(old.into(),value);}
+    }
+    texts
 }
 
 #[cfg(test)]

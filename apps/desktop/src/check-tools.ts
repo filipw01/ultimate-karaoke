@@ -1,7 +1,7 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
-import { leaveSettings, setPanel, setView } from "./app-state";
+import { changeSettings, settings, leaveSettings, setPanel, setView } from "./app-state";
 import { commands } from "./bindings";
 import { SEARCH_ID } from "./library/library";
 import { changeQuery, result } from "./library/state";
@@ -117,4 +117,20 @@ export function leaveTheSettings() {
   setPanel(undefined);
   leaveSettings();
   flush();
+}
+
+/** The row has its own strip beside work areas, including the editor where Tab moves among notes. */
+export async function checkThemes(page:string, selector:string) {
+  const previous=settings().lightTheme;
+  for (const lightTheme of [false,true]) {
+    await changeSettings({lightTheme});
+    await painted();
+    const menu=one(".row-button")!;
+    const content=one(selector)!;
+    expect(page+" has its own menu space",menu.getBoundingClientRect().left>=content.getBoundingClientRect().right);
+    expect(page+" menu is visible",menu.offsetWidth>0&&getComputedStyle(menu).opacity==="1");
+    expect(page+" has the chosen theme",document.documentElement.dataset.theme===(lightTheme?"light":"dark"));
+    await picture(page+(lightTheme?"-light":"-dark"));
+  }
+  await changeSettings({lightTheme:previous});
 }

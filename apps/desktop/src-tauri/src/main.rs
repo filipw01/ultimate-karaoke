@@ -366,9 +366,10 @@ fn open(
     on_news::start(app);
     sound::start(app, !quiet || std::env::args().any(|word| word == "--check-sound"));
 
+    let size = if quiet && std::env::args().any(|arg| arg=="--check-compact") { (1280.,720.) } else { placement::SIZE };
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Ultimate Karaoke")
-        .inner_size(placement::SIZE.0, placement::SIZE.1)
+        .inner_size(size.0, size.1)
         .min_inner_size(placement::MIN_SIZE.0, placement::MIN_SIZE.1)
         .visible(false)
         // The page is see-through where a song's video is
