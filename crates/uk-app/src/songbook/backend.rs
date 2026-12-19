@@ -8,9 +8,9 @@ use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
-    MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard,
-    SingerChange, SingerRefused, SongbookBackend,
+    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong,
+    GuestState, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSummary, Preview, QueueAdd,
+    QueueRefused, RatingCard, SingerChange, SingerRefused, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
@@ -154,6 +154,13 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     fn tv_controls_visible(&self) -> Option<bool> {
         self.host.tv_controls_visible()
+    }
+
+    async fn room(
+        &self,
+        request: uk_songbook::room::Request,
+    ) -> Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused> {
+        self.host.room(request).await
     }
 
     fn difficulty(&self) -> uk_core::game::Difficulty {

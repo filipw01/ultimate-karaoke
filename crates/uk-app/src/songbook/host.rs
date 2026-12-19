@@ -98,6 +98,13 @@ pub trait PartyHost: Send + Sync + 'static {
         None
     }
 
+    fn room(
+        &self,
+        _request: uk_songbook::room::Request,
+    ) -> impl Future<Output = Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused>> + Send {
+        async { Err(uk_songbook::room::Refused::Later) }
+    }
+
     fn difficulty(&self) -> uk_core::game::Difficulty {
         Default::default()
     }

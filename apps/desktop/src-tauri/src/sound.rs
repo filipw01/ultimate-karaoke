@@ -94,6 +94,10 @@ fn open(app: &AppHandle) -> Answer<Sound> {
         move |event| on_news::playback(&app, event)
     });
 
+    let defaults=lock(&desktop.party).defaults.clone();
+    show.desk.voices_gain(defaults.voices);
+    playback.starting_gains(defaults.vocals,defaults.music);
+    media.between_gain(show.desk.view().output.game.gain,defaults.between);
     let is_wanted = !desktop.document().disable_background_music && !app.state::<crate::check::Check>().is_on();
     let desk = show.desk.clone();
     let is_measuring = move || {

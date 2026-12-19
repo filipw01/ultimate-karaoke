@@ -27,6 +27,7 @@ pub mod playback;
 pub mod ports;
 pub mod ratings;
 pub mod rehearsal;
+pub mod room;
 mod show;
 pub mod songbook;
 pub mod stage;

@@ -39,6 +39,7 @@ pub struct PictureChanged(pub Picture);
 /// What a phone asked of the song that runs, done as the pause screen does it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum TvAction {
+    Settings,
     /// From its first note.
     Restart,
     /// Its scores are not shown; the TV goes on with what comes next.

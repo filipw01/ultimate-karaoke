@@ -26,10 +26,20 @@ use crate::ports::{Microphones, SongPlayer};
 use crate::{Answer, Listener, Notice, lock};
 
 /// The household's fallback for unnamed voices and singers without their own choice.
-#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct GameDefaults {
     pub difficulty: Difficulty,
+    pub manual_start: bool,
+    pub voices: f64,
+    pub music: f64,
+    pub vocals: f64,
+    pub between: f64,
+}
+impl Default for GameDefaults {
+    fn default() -> Self {
+        Self { difficulty: Difficulty::default(), manual_start: false, voices: 1., music: 1., vocals: 1., between: 0.5 }
+    }
 }
 
 impl uk_store::documents::Document for GameDefaults {

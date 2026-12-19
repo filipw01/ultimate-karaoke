@@ -38,7 +38,7 @@ export const skip = () => stopThen("back");
 
 /** A phone asks the song that runs to start again or to be skipped: done as from this screen. */
 export function listenToPhones() {
-  return events.phoneAsked.listen(({ payload }) => void (payload === "Restart" ? restart() : skip()));
+  return events.phoneAsked.listen(({ payload }) => void (payload === "Settings" ? setView("settings") : payload === "Restart" ? restart() : skip()));
 }
 
 export function PauseScreen() {

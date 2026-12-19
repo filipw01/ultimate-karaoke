@@ -22,6 +22,7 @@ mod party;
 mod placement;
 mod player;
 mod songbook;
+mod room;
 mod sound;
 mod stage;
 mod system;
@@ -122,6 +123,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             creator::give_engine_usdb_login,
             sound::core_now_ms,
             audio::audio_view,
+            room::room_settings,
             audio::set_mic,
             audio::set_player_difficulty,
             audio::turn_player_knob,

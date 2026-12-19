@@ -94,6 +94,10 @@ impl PartyHost for GuestHost {
         *lock(&self.desktop().tv_controls)
     }
 
+    async fn room(&self,request:uk_songbook::room::Request)->Result<Vec<uk_songbook::room::Section>,uk_songbook::room::Refused>{
+        crate::commands::away(self.app.clone(),move|app,desktop|crate::room::request(app,desktop,request)).await.map_err(|_|uk_songbook::room::Refused::Failed)?
+    }
+
     fn difficulty(&self) -> uk_core::game::Difficulty {
         lock(&self.desktop().party).defaults.difficulty
     }

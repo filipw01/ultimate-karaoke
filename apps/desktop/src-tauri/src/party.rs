@@ -824,6 +824,7 @@ impl Party {
 
     fn floor_view(&self) -> FloorView {
         let mut view = self.floor.view();
+        view.may_start &= !self.defaults.manual_start;
         // An automatic start would erase the phone's swap question before it could answer.
         // Manual Start remains available, and a singer without a phone never has to confirm.
         if let Some(check) = self.floor.check() {

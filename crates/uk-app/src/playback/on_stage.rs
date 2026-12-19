@@ -133,6 +133,11 @@ impl Playback {
     }
 
     /// 0–1 each. Only for a song with separate tracks; the ones after it begin with the same.
+    pub fn starting_gains(&self, vocals: f64, instrumental: f64) {
+        *lock(&self.inner.faders) = (vocals, instrumental);
+        self.set_track_gains(vocals, instrumental);
+    }
+
     pub fn set_track_gains(&self, vocals: f64, instrumental: f64) {
         if self.media.game.has_separate_tracks() {
             self.media.game.set_track_gains(vocals, instrumental);

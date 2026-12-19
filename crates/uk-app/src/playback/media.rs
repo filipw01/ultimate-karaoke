@@ -19,6 +19,7 @@ pub struct Media {
     pub music: Arc<MediaChannel>,
     pub(super) news: Sender<News>,
     pub(super) received: Mutex<Option<Receiver<News>>>,
+    between: Mutex<f64>,
     offered: Mutex<Vec<OutputDevice>>,
 }
 
@@ -31,6 +32,11 @@ pub(super) enum News {
 }
 
 impl Media {
+    pub fn between_gain(&self, master: f64, gain: f64) {
+        *lock(&self.between) = gain;
+        self.music.set_gain(master * gain);
+    }
+
     pub fn new(factory: Arc<dyn PlayerFactory>) -> Arc<Self> {
         let (news, received) = channel();
         let channel = |kind| {
@@ -43,6 +49,7 @@ impl Media {
             preview: channel(ChannelKind::Preview),
             music: channel(ChannelKind::Background),
             received: Mutex::new(Some(received)),
+            between: Mutex::new(MUSIC_OF_GAME),
             offered: Mutex::default(),
             news,
         })
@@ -72,7 +79,7 @@ impl Speakers for Media {
         match channel {
             Channel::Game => {
                 play_on(&self.game, output.gain);
-                play_on(&self.music, output.gain * MUSIC_OF_GAME);
+                play_on(&self.music, output.gain * *lock(&self.between));
             }
             Channel::Preview => play_on(&self.preview, output.gain),
         }
