@@ -10,21 +10,8 @@ const ENGLISH: &str = "en";
 /// The app's languages: the name of the file and the name in itself, so everyone finds theirs in the list.
 pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("pl", "Polski")];
 
-/// Keep the unprefixed guest keys for older clients alongside the current phone texts.
-const PREFIXES: [&str; 12] = [
-    "guest.",
-    "transport.",
-    "difficulty.",
-    "duet.",
-    "game_player.",
-    "queue.",
-    "display.",
-    "songbook.",
-    "player.",
-    "library.",
-    "session.",
-    "sofa.",
-];
+/// Page labels and refusal codes returned by the host.
+const PREFIXES: [&str; 5] = ["sofa.", "difficulty.", "transport.", "queue.", "library."];
 
 type Texts = BTreeMap<String, String>;
 
@@ -59,9 +46,9 @@ impl PhoneTexts {
 
         let answer = |code, translated: &Texts| {
             let texts = english.iter().filter(|(key, _)| PREFIXES.iter().any(|prefix| key.starts_with(prefix)));
-            let texts = texts.flat_map(|(key, english)| {
+            let texts = texts.map(|(key, english)| {
                 let text = translated.get(key).filter(|text| !text.trim().is_empty()).unwrap_or(english);
-                [Some(key.as_str()), key.strip_prefix("guest.")].into_iter().flatten().map(move |key| (key, text.as_str()))
+                (key.as_str(), text.as_str())
             });
             let languages = all.iter().map(|&(code, name, _)| Language { code, name }).collect();
             serde_json::to_vec(&Answer { lang: code, texts: texts.collect(), languages }).unwrap_or_default()

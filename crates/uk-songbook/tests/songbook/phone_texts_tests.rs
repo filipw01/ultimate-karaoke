@@ -37,16 +37,16 @@ async fn a_phone_gets_the_first_of_its_languages_the_app_has() {
 }
 
 #[tokio::test]
-async fn guests_texts_come_with_and_without_their_prefix() {
+async fn transport_refusals_keep_their_full_keys() {
     let party = Party::started().await;
     let polish: Value = serde_json::from_slice(&fs::read(languages().join("pl.json")).unwrap()).unwrap();
 
     let answer = party.json("/api/texts?lang=pl").await;
 
-    assert_eq!(polish["guest.search"], answer["texts"]["search"]);
+    assert!(answer["texts"].get("gone").is_none());
     assert!(polish["transport.speed_round_controls_speed"].is_string());
     assert_eq!(polish["transport.speed_round_controls_speed"], answer["texts"]["transport.speed_round_controls_speed"]);
-    assert_eq!(polish["guest.search"], answer["texts"]["guest.search"]);
+    assert_eq!(polish["transport.gone"], answer["texts"]["transport.gone"]);
     assert_eq!(Value::Null, answer["texts"]["settings.language"], "not for phones");
     assert_eq!(serde_json::json!({ "code": "pl", "name": "Polski" }), answer["languages"][1]);
 }
@@ -55,14 +55,14 @@ async fn guests_texts_come_with_and_without_their_prefix() {
 fn a_missing_text_is_english_and_a_damaged_file_no_language() {
     let read = |polish: &str| {
         let folder = TempDir::new().unwrap();
-        fs::write(folder.path().join("en.json"), r#"{"guest.a": "A", "guest.b": "B", "guest.c": "C"}"#).unwrap();
+        fs::write(folder.path().join("en.json"), r#"{"transport.a": "A", "transport.b": "B", "transport.c": "C"}"#).unwrap();
         fs::write(folder.path().join("pl.json"), polish).unwrap();
         let answer = uk_songbook::PhoneTexts::read(folder.path()).answer(Some("pl"));
         serde_json::from_slice::<Value>(&answer).unwrap()
     };
 
-    let polish = read(r#"{"guest.a": "Ą", "guest.b": " "}"#);
-    assert_eq!(["Ą", "B", "C"], ["a", "b", "c"].map(|key| polish["texts"][key].as_str().unwrap()));
+    let polish = read(r#"{"transport.a": "Ą", "transport.b": " "}"#);
+    assert_eq!(["Ą", "B", "C"], ["transport.a", "transport.b", "transport.c"].map(|key| polish["texts"][key].as_str().unwrap()));
     assert_eq!(2, polish["languages"].as_array().unwrap().len());
 
     let damaged = read("{");

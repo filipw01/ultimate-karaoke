@@ -411,7 +411,7 @@ fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> 
 /// Why a tap on a phone did nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhoneRefused {
-    /// What the sofa page words in the phone's language: a text key ("game_player.skip_not_now"), [`Self::LATER`], or
+    /// What the sofa page words in the phone's language: a text key ("transport.skip_not_now"), [`Self::LATER`], or
     /// free text that it shows as it is.
     pub code: String,
     /// Fallback in the app's language.

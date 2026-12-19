@@ -95,7 +95,7 @@ impl TryFrom<ControlAction> for GameCommand {
             "duet-voices" => Self::SetDuetVoices(duet_choice(sent.voice1_player_ids, sent.voice2_player_ids)?),
             "speed" => Self::SetSpeed(sent.value.filter(|speed| (0.5..=2.0).contains(speed)).ok_or_else(|| {
                 refused(
-                    "game_player.speed_tip",
+                    "transport.speed_tip",
                     "Speed — slower to practise a song (the pitch stays the same). Back to 1× with every new song.",
                 )
             })?),
@@ -108,10 +108,10 @@ impl TryFrom<ControlAction> for GameCommand {
             "vocals-gain" => Self::SetVocalsGain(gain("sofa.vol_original", "Original singer")?),
             "instrumental-gain" => Self::SetInstrumentalGain(gain("sofa.vol_music", "Music")?),
             "mic-mix" => {
-                let refused = || refused("game_player.mix_knob", "Mix knob");
+                let refused = || refused("transport.mix_knob", "Mix knob");
                 Self::SetMicGain {
                     player_id: sent.player_id.ok_or_else(refused)?,
-                    gain: mix_scale::to_gain(gain("game_player.mix_knob", "Mix knob")?),
+                    gain: mix_scale::to_gain(gain("transport.mix_knob", "Mix knob")?),
                 }
             }
             "play" => Self::Play,
@@ -155,13 +155,13 @@ fn refused(key: &str, english: &str) -> PhoneRefused {
 }
 
 fn song_gone() -> PhoneRefused {
-    refused("guest.gone", "This song is no longer available")
+    refused("transport.gone", "This song is no longer available")
 }
 
 fn players_changed() -> PhoneRefused {
-    refused("game_player.players_changed_assign_voices", "The players changed — assign the voices again")
+    refused("transport.players_changed_assign_voices", "The players changed — assign the voices again")
 }
 
 fn not_understood() -> PhoneRefused {
-    refused("guest.send_failed", "Could not send the request")
+    refused("transport.send_failed", "Could not send the request")
 }
