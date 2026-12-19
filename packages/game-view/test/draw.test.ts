@@ -246,6 +246,7 @@ describe('the other screens', () => {
     const dropping = frame(screenAfter(song, stageOf('Playing', { speedDrop: 2 }), tickAt(1)), 1);
     assert.deepEqual(dropping.texts().slice(-2), ['2', '<display.speed_drop>']);
     assert.ok(dropping.texts().includes('PLAYER 1'));
+    assert.ok(Number(dropping.text('2').at(-1)!.args[2]) < layout.boxes[0]!.y / 1.5);
     assert.ok(!frame(screenAfter(song, stageOf('Playing'), tickAt(1)), 1).texts().includes('<display.speed_drop>'));
   });
   test('nothing but the video before the first tick', () => assert.deepEqual(frame(screenAfter(song, stageOf('Playing'))).texts(), []));
@@ -280,7 +281,7 @@ describe('the other screens', () => {
       'result.seconds': 'in {0} s', 'result.next': 'Next: {0}', 'result.of': '{0} of {1}', 'result.line': 'line {0}',
     } as Record<string, string>)[key] ?? key }).texts();
     for (const text of ['display.trend_not_counted', 'David Bowie', '86 %', '6 of 7', 'line 14 · result.line8', 'result.rank7',
-      'RESULT.TONIGHT', 'Ola', '41 000', 'Next: Houdini · Dua Lipa · Ola, Jan', 'in 12 s'])
+      'RESULT.TONIGHT', 'Ola', '41 000', 'Next: Houdini · Dua Lipa', ' · Ola, Jan', 'in 12 s'])
       assert.ok(read().some(s => s.includes(text)), text);
     receive(s, { ...msg, nextInSec: 5 });
     assert.ok(read().includes('in 5 s') && read().includes('8 000'));
@@ -310,6 +311,8 @@ describe('the other screens', () => {
     const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, fakeCanvas);
     drawScreen(painter, screenAfter(song, { ...score, rows }, stageOf('Score')), { ...around, width: 1280, height: 720 }, 30);
     assert.equal(ctx.text('90 %').length, 4);
+    const dots = ctx.painted.filter(p => p.call === 'fill' && p.rects[0]?.[2] === 10);
+    assert.ok(dots[0]!.rects[0]![1]! > dots[8]!.rects[0]![1]! + 10, 'higher scores rise even on compact cards');
     const lowest = Math.max(...ctx.painted.filter(p => p.call === 'fillText').map(p => p.args[2] as number));
     assert.ok(lowest * (720 / 1080) < 720 - 40 && lowest * (720 / 1080) > 500);
   });

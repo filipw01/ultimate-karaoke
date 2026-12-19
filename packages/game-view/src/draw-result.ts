@@ -117,8 +117,11 @@ function drawTrend(p: Painter, { shares, endsWithThisSong }: ScoreTrend, color: 
   const step = (at.width - 56) / Math.max(1, shares.length - 1);
   const size = Math.min(small ? 17 : 20, step / 3);
   const band = size * 1.2 + 8;
+  // In the shorter cards all percentages share a baseline below the graph.
+  const inset = small ? 7 : band;
+  const span = at.height - inset - (small ? 32 : band);
   const points = trendHeights(shares).map((height, i) => ({
-    x: at.x + 28 + i * step, y: at.y + band + (1 - height) * (at.height - 2 * band),
+    x: at.x + 28 + i * step, y: at.y + inset + (1 - height) * span,
   }));
   ctx.save();
   ctx.strokeStyle = color;
@@ -138,7 +141,7 @@ function drawTrend(p: Painter, { shares, endsWithThisSong }: ScoreTrend, color: 
       ctx.strokeStyle = WHITE;
       ctx.stroke();
     }
-    drawText(p, percentText(shares[i]!), x, isDip(shares, i) ? y + 8 : y - band, size, 600, WHITE, 'center', step - 3);
+    drawText(p, percentText(shares[i]!), x, small ? at.y + at.height - 21 : isDip(shares, i) ? y + 8 : y - band, size, 600, WHITE, 'center', step - 3);
   });
   ctx.restore();
 }
@@ -192,8 +195,12 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
   const next = score.next;
   const title = next === undefined ? song?.info.nextTitle : next?.title;
   if (title) {
-    const text = join(fillIn(t('result.next'), title), next?.artist, next?.singers.join(', '));
-    label(p, text, 82, 965, 37, score.nextInSec == null ? 1756 : 1480);
+    const room = score.nextInSec == null ? 1756 : 1480;
+    const singers = next?.singers.join(', ');
+    const tail = singers ? fit(p, ' · ' + singers, 37, 700, room * 0.45) : '';
+    const text = fit(p, join(fillIn(t('result.next'), title), next?.artist), 37, 700, room - widthOf(p, tail, 37, 700));
+    drawText(p, text, 82, 965, 37, 700, WHITE);
+    if (tail) drawText(p, tail, 82 + widthOf(p, text, 37, 700), 965, 37, 700, p.theme.golden);
     if (score.nextInSec != null) {
       panel(p, { x: 1598, y: 948, width: 240, height: 82 }, WHITE, 41);
       drawText(p, fillIn(t('result.seconds'), score.nextInSec), 1718, 967, 36, 800, '#100d22', 'center', 205);

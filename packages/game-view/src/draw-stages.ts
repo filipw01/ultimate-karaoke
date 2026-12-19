@@ -179,8 +179,16 @@ export function drawCountdown(p: Painter, screen: GameScreen, area: Area): void 
 }
 
 export function drawSpeedDrop(p: Painter, count: number, area: Area, t: Translate): void {
-  dial(p, area, count, 88, 55);
-  drawText(p, area, fillIn(t('display.speed_drop'), speedText(START_SPEED)), area.width / 2, 160, 28, 800);
+  const { ctx } = p;
+  const text = fillIn(t('display.speed_drop'), speedText(START_SPEED));
+  const width = widthOf(p, text, 20, 700) + 72;
+  const x = (area.width - width) / 2;
+  ctx.beginPath();
+  ctx.roundRect(x, 1, width, 30, 15);
+  ctx.fillStyle = '#0d0b1aee';
+  ctx.fill();
+  drawPlain(p, String(count), x + 20, 1, 24, 800, p.theme.golden);
+  drawPlain(p, text, x + 50, 3, 20, 700, '#fff');
 }
 
 export function drawPaused(p: Painter, area: Area, t: Translate): void {
