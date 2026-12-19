@@ -64,7 +64,7 @@ function drawPhrase(
   }
   const view: View = { painter, layout, area, page, lane, paint, screen, sec: moment.sec, sungBeat };
   for (const box of page.boxes) drawNote(view, box, song.info.hideNotes);
-  for (const box of page.boxes) if (isFilled(box.note)) drawWrong(view, box.note);
+  for (const box of page.boxes) if (isPitched(box.note)) drawWrong(view, box.note);
   if (showPlayhead && moment.beat >= page.startBeat && moment.beat <= page.startBeat + page.beats) {
     ctx.fillStyle = painter.theme.text;
     ctx.fillRect(area.x + area.width * shareAt(page, moment.beat) - 1, area.y, 2, area.height);
@@ -86,7 +86,7 @@ interface View {
 const NOT_SUNG: SungNote = { segments: [], perfect: false, correctSinceSec: null, hitAtSec: null };
 
 /** Rap shows a hit by its border, since any voice is right. Freestyle has no score. */
-const isFilled = (note: Note): boolean => note.type === 'Normal' || note.type === 'Golden';
+const isPitched = (note: Note): boolean => note.type === 'Normal' || note.type === 'Golden';
 
 const beatX = ({ area, page }: View, beat: number): number => area.x + area.width * shareAt(page, beat);
 const rowTop = ({ area, layout }: View, row: number): number => area.y + row * layout.rowHeight + (layout.rowHeight - layout.barHeight) / 2;
@@ -125,14 +125,14 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
   const sung = lane.notes.get(note) ?? NOT_SUNG;
   const bar: Rect = { x: area.x + area.width * box.x, y: rowTop(view, box.row), width: Math.max(3, area.width * box.width), height: layout.barHeight };
   // Hidden notes: a bar only shows what was sung of it; rap and freestyle, which show a hit by their border, once hit.
-  if (!hideNotes || (!isFilled(note) && (sung.hitAtSec !== null || sung.segments.length > 0))) drawBar(view, note, sung, bar);
+  if (!hideNotes || (!isPitched(note) && (sung.hitAtSec !== null || sung.segments.length > 0))) drawBar(view, note, sung, bar);
 
-  if (isFilled(note) && sung.segments.some(s => s.correct)) {
+  if (sung.segments.some(s => s.correct || note.type === 'Freestyle')) {
     const golden = note.type === 'Golden';
     const { color, mark } = lane.info;
     // The halo follows only the sung interval and extends outside the clip.
     if (!plain) for (const segment of sung.segments) {
-      if (!segment.correct) continue;
+      if (!segment.correct && note.type !== 'Freestyle') continue;
       const x = beatX(view, segment.from);
       drawGlow(painter, view.paint.glow, x, bar.y, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x));
     }
@@ -143,7 +143,7 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
     const fill = (style: string | CanvasPattern, inset: number) => {
       ctx.fillStyle = style;
       for (const segment of sung.segments) {
-        if (!segment.correct) continue;
+        if (!segment.correct && note.type !== 'Freestyle') continue;
         const x = beatX(view, segment.from);
         ctx.fillRect(x, bar.y + inset, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x), bar.height - 2 * inset);
       }

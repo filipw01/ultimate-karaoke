@@ -75,24 +75,24 @@ describe('bars', () => {
     assert.ok(ctx.in(withAlpha(DEFAULT_THEME.golden, 0.2)).length && ctx.in(withAlpha(BLUE, 0.85)).length);
     assert.equal(ctx.in(withAlpha(DEFAULT_THEME.goldenSung, 0.9)).length, 1);
   });
-  test('rap: dashes, then a whole border, never filled', () => {
+  test('rap: dashes, then a whole border, with the microphone fill', () => {
     const before = bars('Rap');
     assert.deepEqual(before.in(withAlpha(DEFAULT_THEME.rap, 0.85)).map(p => p.dash), [[4, 4]]);
     assert.equal(before.text('R')[0]!.color, DEFAULT_THEME.rap);
     const after = bars('Rap', true);
     assert.equal(after.in(withAlpha(DEFAULT_THEME.rap, 0.85)).length, 0);
     assert.equal(after.in(withAlpha(DEFAULT_THEME.rap, 0.8)).length, 1);
-    assert.equal(after.in(withAlpha(BLUE, 0.85)).length, 0);
+    assert.ok(after.in(withAlpha(BLUE, 0.85)).length);
     assert.equal(after.text('R')[0]!.color, DEFAULT_THEME.text);
     assert.equal(bars('RapGolden').text('★').length, 1);
   });
-  test('freestyle: dashes, then a border in the player\'s colour, never filled', () => {
+  test('freestyle: dashes, then a border in the player\'s colour, with the microphone fill', () => {
     const before = bars('Freestyle');
     assert.deepEqual(before.in(withAlpha(DEFAULT_THEME.freestyle, 0.85)).map(p => p.dash), [[4, 4]]);
     const after = bars('Freestyle', true);
     assert.equal(after.in(withAlpha(DEFAULT_THEME.freestyle, 0.85)).length, 0);
     assert.equal(after.in(mix(BLUE, 0.9, '#ffffff', 1)).length, 1);
-    assert.equal(after.in(withAlpha(BLUE, 0.85)).length, 0);
+    assert.ok(after.in(withAlpha(BLUE, 0.85)).length);
     assert.equal(after.text('F')[0]!.color, DEFAULT_THEME.freestyle);
   });
   test('no dashes are left behind', () => assert.deepEqual(bars('Rap').in('#ffffff3a').map(p => p.dash), [[]]));
