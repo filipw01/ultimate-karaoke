@@ -72,7 +72,12 @@ fn songs_go_into_the_session_that_is_open() {
     let history = open(&folder);
     history.record(sung("Fernando", 2, vec![singer(1, Some("Ala"), 7000)]), &stage);
     assert_eq!(2, history.open_session().unwrap().songs, "kept over a restart");
+    let standings = history.standings(&[]);
+    assert_eq!(standings.len(), 1);
+    assert_eq!(standings[0].name, "Ala");
+    assert_eq!(standings[0].score, 12_000);
     assert_eq!(Ok(Some(session.id)), history.end_session());
+    assert!(history.standings(&[]).is_empty());
     assert_eq!(Ok(None), history.end_session());
     history.start_session("").unwrap();
     history.record(sung("After", 3, vec![]), &stage);
