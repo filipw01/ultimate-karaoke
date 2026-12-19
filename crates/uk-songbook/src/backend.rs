@@ -69,10 +69,12 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// `None`: there is no such session.
     fn session_summary(&self, id: i64) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
 
-    fn difficulty(&self) -> uk_core::game::Difficulty {
+    /// Default for singers without a choice and unnamed voices.
+    fn difficulty(&self) -> Difficulty {
         Default::default()
     }
 
+    /// Tonight’s singers in arrival order.
     fn evening(&self) -> impl Future<Output = EveningSingers> + Send {
         async { EveningSingers::default() }
     }

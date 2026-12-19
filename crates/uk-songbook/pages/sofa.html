@@ -37,7 +37,7 @@
   .center { min-height:70vh; display:flex; flex-direction:column; justify-content:center; }
   /* A sheet from the bottom for one name: add, rename or remove. */
   .sheet { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; z-index:20; }
-  .sheet > div { background:#1b1830; width:100%; max-width:520px; margin:0 auto; border-radius:22px 22px 0 0; padding:20px 18px calc(env(safe-area-inset-bottom) + 18px); }
+  .sheet > div { max-height:95dvh; overflow-y:auto; background:#1b1830; width:100%; max-width:520px; margin:0 auto; border-radius:22px 22px 0 0; padding:20px 18px calc(env(safe-area-inset-bottom) + 18px); }
   .sheet h2 { margin:0 0 2px; font-size:20px; }
   .row { display:flex; gap:10px; } .row .btn { flex:1; }
   /* Tabs at the bottom, as in the drawings. */
