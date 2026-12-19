@@ -769,7 +769,7 @@ impl State {
         } else {
             not_responding_detail(&who)
         };
-        self.tell(Notice::warning(text::get("mic.not_responding", "Mic doesn't answer"), detail));
+        self.tell(Notice::warning(text::get("mic.not_responding", "Mic doesn't answer"), detail).during_song());
     }
 
     /// Another program has it. It is opened as soon as that one lets go.
@@ -782,7 +782,7 @@ impl State {
                 "{0}: {1}. Close that program; the mic connects by itself.",
                 &[self.who_is_on(&[id]).into(), note.into()],
             );
-            self.tell(Notice::warning(text::get("mic.taken", "Microphone taken"), detail));
+            self.tell(Notice::warning(text::get("mic.taken", "Microphone taken"), detail).during_song());
         }
     }
 
@@ -804,11 +804,11 @@ impl State {
         }
         let gone = self.who_is_on(&removed);
         if !gone.is_empty() {
-            self.tell(Notice::warning(disconnected(), waiting_detail(&gone)));
+            self.tell(Notice::warning(disconnected(), waiting_detail(&gone)).during_song());
         }
         let back = self.who_is_on(&added);
         if !back.is_empty() {
-            self.tell(Notice::info(text::get("mic.reconnected", "Microphone back"), back));
+            self.tell(Notice::info(text::get("mic.reconnected", "Microphone back"), back).during_song());
         }
         for id in added.into_iter().filter(|id| self.who_is_on(&[id]).is_empty()).collect::<Vec<_>>() {
             let detail = text::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.into()]);
@@ -832,7 +832,7 @@ impl State {
             1 => text::get("mic.not_found", "Microphone not found"),
             n => text::format("mic.n_not_found", "{0} microphones not found", &[n.into()]),
         };
-        self.tell(Notice::warning(title, waiting_detail(&who.join(", "))));
+        self.tell(Notice::warning(title, waiting_detail(&who.join(", "))).during_song());
     }
 
     // ── The outputs ─────────────────────────────────────────────────────

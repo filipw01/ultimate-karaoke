@@ -49,6 +49,7 @@ fn an_unplugged_speaker_has_a_stand_in_and_stays_the_choice() {
     assert!(news.game_moved && news.route == [Game], "{news:?}");
     assert_eq!(1, news.notices.len(), "no second notice about the same speaker: {:?}", news.notices);
     assert_eq!("JBL — Built-in plays until it is back.", news.notices[0].detail);
+    assert!(news.notices[0].during_song, "the output in use is lost: also told while a song runs");
     assert_eq!(("pipewire/Built-in", 0.4), (outputs.routed(Game).mpv_device_id.as_str(), outputs.routed(Game).gain));
     assert_eq!("pipewire/JBL", outputs.of(Game).mpv_device_id, "the choice is the DJ's");
     assert_eq!("pipewire/JBL", outputs.document().game.mpv_device_id, "and so is what is saved");

@@ -265,6 +265,7 @@ fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_bac
     assert_eq!((1, NoticeKind::Warning, "Microphone disconnected"), (gone.len(), gone[0].kind, gone[0].title.as_str()));
     assert_eq!(format!("{WHO} — stays assigned and connects again by itself when it is back."), gone[0].detail);
     assert_eq!(None, gone[0].action, "nothing to do about it");
+    assert!(gone[0].during_song, "it changes the singing now: also told while a song runs");
     assert!(setup.saved()[..2].iter().all(|p| p.mic.is_some()));
     let player = &setup.desk.view().input.players[0];
     assert!(player.open && player.mic.is_some());
@@ -274,6 +275,7 @@ fn a_microphone_that_drops_out_stays_assigned_and_is_tested_again_when_it_is_bac
     let back = next_notices(&setup);
     assert_eq!((1, NoticeKind::Info, "Microphone back"), (back.len(), back[0].kind, back[0].title.as_str()));
     assert_eq!(WHO, back[0].detail);
+    assert!(back[0].during_song);
     until("it is heard", || {
         setup.desk.pump();
         setup.take().iter().any(|e| matches!(e, DeskEvent::Meters(m) if m.len() == 2 && m[0].level > 0.1))
@@ -311,7 +313,7 @@ fn a_song_starts_without_a_microphone_that_is_away() {
     setup.take();
     setup.desk.start(&[1]);
     let notices = setup.notices();
-    assert_eq!((1, "Microphone not found"), (notices.len(), notices[0].title.as_str()));
+    assert_eq!((1, "Microphone not found", true), (notices.len(), notices[0].title.as_str(), notices[0].during_song));
     setup.room.plug_in_again("SingStar");
     assert_eq!("Microphone back", next_notices(&setup)[0].title);
     until("its stream is open", || setup.room.open().contains(&"SingStar".to_owned()));
@@ -323,7 +325,7 @@ fn one_that_does_not_answer_stays_assigned() {
     setup.room.does_not_answer("SingStar");
     setup.desk.start(&[1]);
     let notices = setup.notices();
-    assert_eq!("Mic doesn't answer", notices[0].title);
+    assert_eq!(("Mic doesn't answer", true), (notices[0].title.as_str(), notices[0].during_song));
     assert!(notices[0].detail.contains("the song plays without it"), "{}", notices[0].detail);
     assert!(setup.saved()[0].mic.is_some());
 }
@@ -344,7 +346,7 @@ fn what_is_plugged_in_is_offered_and_what_is_gone_is_told() {
     assert_eq!(Some("Lost — Mono (not connected)"), view.input.players[0].mic_options.last().map(|o| o.label.as_str()));
     setup.desk.warn_missing_mics();
     let notices = setup.notices();
-    assert_eq!((1, "Microphone not found"), (notices.len(), notices[0].title.as_str()));
+    assert_eq!((1, "Microphone not found", true), (notices.len(), notices[0].title.as_str(), notices[0].during_song));
     assert!(setup.saved()[0].mic.is_some());
 }
 

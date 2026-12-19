@@ -433,7 +433,7 @@ impl Stage {
                     &[name.into()],
                 );
                 let title = text::get("playback.output_lost", "Game output disconnected — song stopped");
-                state.tell(Notice::warning(title, detail));
+                state.tell(Notice::warning(title, detail).during_song());
             }
             stopped
         });
