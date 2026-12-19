@@ -401,16 +401,10 @@ impl GameScreens {
     }
 
     /// The song on the score screen, to be recorded. Call it when [`PerformanceTracker`] says so.
-    /// The names are those of the players when the round began; `_name_of` is no longer asked and goes once the app
-    /// stops giving it.
+    /// The names are those of the players when the round began.
     ///
     /// [`PerformanceTracker`]: crate::history::PerformanceTracker
-    pub fn performance(
-        &self,
-        started_at_utc: DateTime<Utc>,
-        session_id: Option<i64>,
-        _name_of: impl Fn(i32) -> Option<String>,
-    ) -> Option<Performance> {
+    pub fn performance(&self, started_at_utc: DateTime<Utc>, session_id: Option<i64>) -> Option<Performance> {
         self.round.as_ref().filter(|_| self.state == PlaybackState::Score)?.performance(started_at_utc, session_id)
     }
 

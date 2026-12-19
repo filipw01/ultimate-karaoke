@@ -681,7 +681,7 @@ fn stopped_at(until_sec: f64, media_ended: bool) -> Party {
 }
 
 fn performance(party: &Party) -> Option<Performance> {
-    party.screens.performance(DateTime::UNIX_EPOCH, Some(7), |id| Some(format!("Singer {id}")))
+    party.screens.performance(DateTime::UNIX_EPOCH, Some(7))
 }
 
 #[test]
