@@ -565,12 +565,16 @@ async function languages() {
 async function afterTheRestart(report: Record<string, unknown>, left: string) {
   await until("USDB connects by itself", () => !!usdb()?.connected && !usdb()!.syncing, 30_000);
   await until("its songs are there", () => rows().length === 28_044);
-  const now = kept();
-  report.left = JSON.parse(left);
-  expect("everything is as it was left", now === left);
-  if (now !== left) report.now = JSON.parse(now);
+  const was = JSON.parse(left);
+  report.left = was;
+  // Between songs the TV loads the first of the queue by itself: it is on stage, and the rest is the queue
+  await until("the TV loads the first of the queue by itself", () => stage().state === "Loaded", 20_000);
+  expect("it is the first of the queue that was left", stage().song?.id === was.queue[0]?.[0]);
+  const now = JSON.parse(kept());
+  now.queue = [was.queue[0], ...now.queue];
+  expect("everything else is as it was left", JSON.stringify(now) === left);
+  if (JSON.stringify(now) !== left) report.now = now;
   expect("guests are from before", !!party().requests[0]?.guest.fromBefore && !!queue().find((entry) => entry.guest)?.guest!.fromBefore);
-  expect("nothing is on stage", stage().song === null && stage().state === "Idle");
   await picture("20-restarted");
 
   // A long evening: a queue of 200, drawn and moved
