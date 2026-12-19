@@ -477,9 +477,9 @@ impl OpenMics {
 }
 
 /// Two virtual microphones hear one talker: the held one close, the other as one lying a metre away
-/// (`local/audio/voice/make.py`). Then the other way round.
+/// (`tests/voice_material.py`). Then the other way round.
 #[test]
-#[ignore = "needs tools/own-sound.sh and the material of local/audio/voice/make.py"]
+#[ignore = "needs tools/own-sound.sh and the material of tests/voice_material.py"]
 fn on_own_sound_two_microphones_tell_the_held_one_from_the_one_on_the_table() {
     use uk_audio::mics::{VoiceEvent, Voices};
     let backend = backend();

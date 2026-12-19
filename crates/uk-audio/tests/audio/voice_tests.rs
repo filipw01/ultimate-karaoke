@@ -12,7 +12,7 @@ const RATE: f64 = 48000.0;
 /// One analysis tick of 33 ms, as the engine's thread reads.
 const TICK: usize = 1600;
 
-/// Made by `local/audio/voice/make.py` (never committed): raw f32 LE mono at 48 kHz.
+/// Made by `tests/voice_material.py` into `local/audio/voice` (never committed): raw f32 LE mono at 48 kHz.
 pub fn material(name: &str) -> Option<Vec<f32>> {
     let dir = std::env::var_os("UK_VOICE_MATERIAL")
         .map(PathBuf::from)
@@ -34,7 +34,7 @@ fn analysed(recording: &[f32]) -> Vec<PitchSample> {
 }
 
 #[test]
-#[ignore = "needs the material of local/audio/voice/make.py"]
+#[ignore = "needs the material of tests/voice_material.py"]
 fn recorded_material_numbers() {
     let names = [
         "speech_pl",
@@ -53,7 +53,7 @@ fn recorded_material_numbers() {
         "cough_table",
     ];
     for name in names {
-        let Some(recording) = material(name) else { panic!("{name}: run local/audio/voice/make.py") };
+        let Some(recording) = material(name) else { panic!("{name}: run tests/voice_material.py") };
         let ticks = analysed(&recording);
         let least: f64 = std::env::var("CLARITY").ok().and_then(|c| c.parse().ok()).unwrap_or(0.9);
         let voiced: Vec<bool> = ticks.iter().map(|s| s.frequency_hz > 0.0 && s.clarity >= least).collect();
@@ -213,9 +213,9 @@ fn heard_after_enough_voiced_ticks_and_quiet_after_a_window_without_one() {
     }
 }
 
-/// The pairs of `local/audio/voice/make.py`: the held microphone and one lying a metre away hear the same talker.
+/// The pairs of `tests/voice_material.py`: the held microphone and one lying a metre away hear the same talker.
 #[test]
-#[ignore = "needs the material of local/audio/voice/make.py"]
+#[ignore = "needs the material of tests/voice_material.py"]
 fn recorded_speech_is_heard_in_the_held_microphone_and_nothing_else_is() {
     let mut failed = vec![];
     for name in ["speech_pl", "speech_en", "speech_flite", "singing"] {

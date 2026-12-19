@@ -2,7 +2,7 @@
 //! is the confirmation (the sofa interface, rule 8). Fed with the engine's analysis, 30 times a second, on the analysis
 //! thread or the caller's; the audio callback does nothing more for it.
 //!
-//! The times come from recordings (`voice_tests::recorded_material_numbers`, material from `local/audio/voice/make.py`):
+//! The times come from recordings (`voice_tests::recorded_material_numbers`, material from `tests/voice_material.py`):
 //! with YIN's clarity at 0.8 or more, speech into a held microphone is voiced for 495–990 ms of its best 1.5 s, and so is
 //! singing. A cough is voiced for 132 ms (its last, buzzing phase), a microphone knocked twice 198 ms (it rings at 90 Hz),
 //! a lone "Hej!" 165 ms, a quiet room never. 400 ms in 1.5 s lies between them with a margin of two either way: steady
