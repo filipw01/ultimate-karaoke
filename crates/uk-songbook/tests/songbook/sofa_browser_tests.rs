@@ -117,6 +117,7 @@ async fn evening_through_phones_only() {
     {
         let mut p = party.app.party.lock().unwrap();
         p.simulate_tv = true;
+        p.start_after_plan = true;
         for (i, name) in ["Blue", "Red", "White", "Gold"].into_iter().enumerate() {
             p.mics.players[i].mic_name = Some(name.to_owned());
             p.mics.now[i].usable = true;
@@ -130,6 +131,9 @@ async fn evening_through_phones_only() {
             .unwrap()
             .unwrap();
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
+    let p = party.app.party.lock().unwrap();
+    assert_eq!(p.auto_started, 1);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::DjCommand::Play)).count(), 2);
 }
 
 #[tokio::test]

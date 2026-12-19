@@ -237,6 +237,8 @@ def run(page, check, lang, words, pictures):
     tap(page, "#singLater")
     page.until("the duet added", f"!{shown('#songSheet')}")
     duet = check.added(before, duets[0])
+    # Exercise reordering before a voice can consume the solo. Restore it as next.
+    move_and_restore(page, check)
     slots = [m["mic"] for m in check.api("state")["mics"] if m["usable"]]
     if len(slots) >= 3 and check.between_songs():
         microphones(page, words, pictures, lang, check, slots)
@@ -333,6 +335,22 @@ def unnamed_voice(page, check, singles, pictures, lang):
     page.until("unnamed voice added", f"!{shown('#songSheet')}")
 
 
+def move_and_restore(page, check):
+    tap(page, "nav.tabs button[data-tab=queueView]")
+    page.js("refreshControls()")
+    before = [entry["id"] for entry in check.queue()]
+    if len(before) < 2:
+        check.skip("move up", "fewer than two queue entries")
+        return
+    order = "JSON.stringify([...document.querySelectorAll('#queued .song')].map(row => row.dataset.id))"
+    for position, action, expected in [(2, "move_up", [before[1], before[0]] + before[2:]),
+                                       (1, "move_down", before)]:
+        tap(page, f"#queued .song:nth-child({position})")
+        page.until("the song's sheet", shown("#queueSheet"))
+        tap(page, f'#queueSheet [data-t="sofa.{action}"]')
+        page.until(action, f"!{shown('#queueSheet')} && {order} === JSON.stringify({json.dumps(expected)})")
+
+
 def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, slots):
     with_voice = len(singles) > 1 and any(m["unnamedVoice"] for m in check.api("state")["mics"])
     if with_voice:
@@ -346,19 +364,6 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
         page.until("unnamed badge", shown("#queued .who .mb" + (".striped" if check.strict else "")))
     fits(page, "queue")
     page.picture(os.path.join(pictures, f"9-queue-{lang}.png"))
-    # The solo may already have left the queue after the microphone confirmation.
-    before = [entry["id"] for entry in check.queue()]
-    if len(before) >= 2:
-        page.js("refreshControls()")
-        tap(page, "#queued .song:nth-child(2)")
-        page.until("the song's sheet", shown("#queueSheet"))
-        tap(page, '#queueSheet [data-t="sofa.move_up"]')
-        expected = [before[1], before[0]] + before[2:]
-        order = "JSON.stringify([...document.querySelectorAll('#queued .song')].map(row => row.dataset.id))"
-        page.until("the song moved up", f"!{shown('#queueSheet')} && {order} === JSON.stringify({json.dumps(expected)})")
-    else:
-        check.skip("move up", "fewer than two songs remain after automatic start")
-
     seen = set()
     for entry in (solo, duet):
         tap(page, "nav.tabs button[data-tab=queueView]")
@@ -436,13 +441,24 @@ def microphones(page, words, pictures, lang, check, slots):
     """Take a free microphone, name the voice in another, pass mine on, and answer "Is this yours?"."""
     me, other = words["me"], words["other"]
     first, second, third = slots[:3]
+    def still_waiting():
+        if check.between_songs():
+            return True
+        page.js("closeMic()")
+        check.skip("microphone setup", "song already started")
+        return False
+
     for mic, to in [(third, third), (second, first), (first, first)]:
+        if not still_waiting():
+            return
         check.api("mics", action="pass", mic=mic, to={"mic": to})
     page.js("refresh()")
     tap(page, "nav.tabs button[data-tab=homeView]")
     free = f'#mics [data-slot="{second}"][data-holder=""][data-unnamed=false]'
     nameless = f'#mics [data-slot="{third}"][data-unnamed=true]'
     page.until("a free microphone and a voice", shown(free) + " && " + shown(nameless))
+    if not still_waiting():
+        return
     tap(page, free + ' button')
     page.until("I hold the microphone", shown(f'#mics [data-slot="{second}"][data-holder="{me}"]'))
     fits(page, "microphones")
@@ -452,12 +468,16 @@ def microphones(page, words, pictures, lang, check, slots):
     type_into(page, "#micName", words["voice"])
     fits(page, "name a voice")
     page.picture(os.path.join(pictures, f"7-name-a-voice-{lang}.png"))
+    if not still_waiting():
+        return
     tap(page, "#micSave")
     page.until("the voice has a name", f"!{shown('#micSheet')} && " +
                shown(f'#mics [data-slot="{third}"][data-holder="{words["voice"]}"]') + " && " +
                shown(f'#singers [data-singer="{words["voice"]}"]'))
     tap(page, f'#mics button[data-mic="{second}"]')
     page.until("pass to", shown("#micSheet") + " && !" + shown("#micName"))
+    if not still_waiting():
+        return
     tap(page, f'#micPeople [data-singer="{other}"]')
     page.until("passed", f"!{shown('#micSheet')} && " + shown(f'#mics [data-slot="{second}"][data-holder="{other}"]'))
     # The strict fixture listens after a rename. A live run must supply its own voice.

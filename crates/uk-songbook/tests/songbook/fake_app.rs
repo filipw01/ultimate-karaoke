@@ -39,6 +39,7 @@ pub struct Party {
     pub tv_settings: bool,
     pub simulate_tv: bool,
     pub auto_solos: bool,
+    pub start_after_plan: bool,
     pub auto_started: usize,
     /// Deterministic countdown for one observation, then playing.
     pub countdown: bool,
@@ -493,7 +494,13 @@ impl SongbookBackend for FakeApp {
     }
 
     async fn microphones(&self) -> MicsNow {
-        self.party.lock().unwrap().mics.clone()
+        let mut p = self.party.lock().unwrap();
+        let snapshot = p.mics.clone();
+        if p.start_after_plan && snapshot.next.is_some() {
+            p.start_after_plan = false;
+            p.start_planned(true);
+        }
+        snapshot
     }
 
     async fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
