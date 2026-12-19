@@ -11,7 +11,7 @@ import { Library, LibraryBar, SEARCH_ID } from "./library/library";
 import { SongMenu } from "./library/menu";
 import { changeMark, detailsId, markOf, menu, openDetails, rowCount, select, selectedId, selectedRow, setMenu, songAt, songById, whyUnavailable } from "./library/state";
 import { moved } from "./library/window";
-import { PartyPanel } from "./party/panel";
+import { SongLibrary } from "./library/songs";
 import { enqueue, load } from "./party/state";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { AudioInputPanel } from "./panels/audio-input";
@@ -26,7 +26,7 @@ import { CodeOnWindow, SongbookPanel } from "./panels/songbook";
 import { SourcesPanel } from "./panels/sources";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
-import { PlayerOnWindow, PreviewAtTop, loadPreview, playOrPause, playerHost, previewHost, togglePlayer, turnVolume } from "./sound/player";
+import { loadPreview, playOrPause, playerHost, previewHost, togglePlayer, turnVolume } from "./sound/player";
 import { gameLayer } from "./game/state";
 import { startNext } from "./tv/next";
 import { Row } from "./tv/row";
@@ -53,8 +53,12 @@ export function App() {
     const observer = new MutationObserver(report);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "data-view"] });
     report();
+    const catalogTab = (event:KeyboardEvent) => {
+      if(event.key==="Tab" && (event.target as Element)?.closest?.(".uks-songs .catalog")) onKey(event);
+    };
+    window.addEventListener("keydown",catalogTab,true);
     window.addEventListener("keydown", onKey);
-    return () => { observer.disconnect(); window.removeEventListener("keydown", onKey); };
+    return () => { observer.disconnect(); window.removeEventListener("keydown",catalogTab,true); window.removeEventListener("keydown", onKey); };
   });
   return (
     <div class="app" data-view={view()}>
@@ -63,7 +67,7 @@ export function App() {
         <Show when={mode()==="creator" && !coversTable() && !browsing()}><WorkshopPage /></Show>
         <Show when={coversTable()}><CreatorPage /></Show>
       </div>
-      <div class="ground" style={{ display: view() === "songs" || (view() === "workshop" && browsing() && !coversTable()) ? "" : "none" }}>
+      <div class="ground" style={{ display: view() === "workshop" && browsing() && !coversTable() ? "" : "none" }}>
         <header class="top-bar">
           <LibraryBar />
         </header>
@@ -80,13 +84,8 @@ export function App() {
           <Show when={mode()==="creator"}><div class="workshop-downloads"><Fetching /></div></Show>
         </main>
 
-        <aside class="right-panel">
-          <Show when={mode() === "dj"}>
-            <PreviewAtTop />
-            <PartyPanel />
-          </Show>
-        </aside>
       </div>
+      <Show when={view() === "songs"}><SongLibrary /></Show>
       <Show when={view() === "sing"}>
         <Tv />
       </Show>
@@ -95,8 +94,6 @@ export function App() {
       </Show>
 
       <Creator />
-      {/* The card of today's player. It stays, with its place, but is seen under Songs only: never over the TV */}
-      <PlayerOnWindow />
       <WhoSings />
       <ConfirmLoad />
 
@@ -157,6 +154,7 @@ function onKey(event: KeyboardEvent) {
     return setRowOpen(true);
   }
   if (event.key === "Escape" && rowOpen()) return setRowOpen(false);
+  if (view() === "songs") return; // Songs owns navigation and shortcuts inside its table.
   if (view() === "sing") return tvKey(event);
   if (view() === "settings") return settingsKey(event);
   // The editor has its own keys, unless a panel is open over it

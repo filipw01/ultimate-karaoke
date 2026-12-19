@@ -5,8 +5,7 @@
 import { flush } from "solid-js";
 import { chooseLanguage, view } from "../app-state";
 import { commands } from "../bindings";
-import { expect, one, overTheSong, picture, press, type, until } from "../check-tools";
-import { SEARCH_ID } from "../library/library";
+import { click, expect, one, overTheSong, picture, press, type, until } from "../check-tools";
 import { rows, scanning, selectedId, songAt, selectedRow } from "../library/state";
 import { party } from "../party/state";
 import { card } from "../sound/player";
@@ -30,10 +29,12 @@ async function queueSong(title: string) {
   press("/");
   await type(title);
   press("ArrowDown");
-  await until(`"${title}" has hits`, () => document.activeElement?.id !== SEARCH_ID && selectedId() === songAt(0)?.id);
+  await until(`"${title}" has hits`, () => document.activeElement?.matches(".catalog") && selectedId() === songAt(0)?.id);
   for (let i = 0; i < 20 && songAt(selectedRow())?.title !== title; i++) press("ArrowDown"), flush();
   const before = party().queue.length;
   press("q");
+  await until("pick singers",()=>!!one(".uks-songs dialog footer .go"));
+  click(".uks-songs dialog footer .go");
   await until(`Q queues ${title}`, () => party().queue.length === before + 1);
 }
 
@@ -105,10 +106,10 @@ export async function tvSteps(report: Record<string, unknown>) {
   await picture("8-start-again");
 
   await viaRow("workshop");
-  await until("the Workshop is today's Creator", () => !!one(".creator-bar, .chips, .right-panel"));
+  await until("Workshop queue or first use", () => !!one(".ukc-workshop, .setup"));
   await picture("9-workshop");
   await viaRow("settings");
-  await until("the settings list today's panels", () => !!one(".settings-tiles"));
+  await until("the settings window", () => !!one(".uks-window nav"));
   await picture("10-settings");
   press("Escape");
   await until("Esc goes back to the Workshop", () => view() === "workshop");

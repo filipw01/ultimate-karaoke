@@ -94,7 +94,7 @@ export async function scroll(scroller: HTMLElement, step: number, seconds: numbe
 
 /** From the key press to the next frame that shows the answer. */
 export async function type(text: string) {
-  const field = document.getElementById(SEARCH_ID) as HTMLInputElement;
+  const field = document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]') ?? document.getElementById(SEARCH_ID) as HTMLInputElement;
   const start = performance.now();
   field.value = text;
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));

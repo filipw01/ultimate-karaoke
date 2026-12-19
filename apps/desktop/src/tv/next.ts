@@ -127,10 +127,10 @@ createRoot(() =>
   ),
 );
 
-/** The microphones stay open between songs while the TV shows them, to hear who holds one; elsewhere they are closed. */
+/** The microphones stay open between songs on the TV and in Songs, where singers are chosen. */
 createRoot(() =>
   createEffect(
-    () => view() === "sing",
+    () => view() === "sing" || view() === "songs",
     (on) => void commands.listenBetweenSongs(on).catch(() => {}),
   ),
 );

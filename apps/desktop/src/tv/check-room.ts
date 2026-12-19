@@ -9,6 +9,22 @@ export async function roomSteps() {
   for (const language of ["en", "pl"]) {
     await chooseLanguage(language);
     await until("TV gear", () => !!document.querySelector(".tv-gear"));
+    click(".row-button");
+    await picture(language + "-row");
+    click('.view-row [data-view="songs"]');
+    await until("catalog",()=>!!document.querySelector(".uks-songs .records [role=row]"));
+    await picture(language + "-catalog");
+    press("i");
+    await until("details",()=>!!document.querySelector(".uks-songs dialog .facts"));
+    await picture(language + "-details");
+    click(".uks-songs dialog .close");
+    press("q");
+    await until("choose singers",()=>!!document.querySelector(".uks-songs dialog footer .go"));
+    await picture(language + "-choose");
+    click(".uks-songs dialog .close");
+    click(".row-button");
+    click('.view-row [data-view="sing"]');
+    await until("TV returns",()=>!!document.querySelector(".tv-gear"));
     click(".tv-gear");
     const nav = () => all(".uks-window nav button");
     await until("eleven settings pages", () => nav().length === PAGES.length);
