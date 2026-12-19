@@ -46,6 +46,8 @@ fn player(player_id: i32) -> ScreenPlayer {
         mic_name: format!("Microphone {player_id}"),
         color: "blue".into(),
         mark: MicMark::Plain,
+        singer_name: Some(format!("P{player_id}")),
+        given_mic_name: None,
     }
 }
 
@@ -690,7 +692,7 @@ fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
     let score = only!(party.told(), Score).remove(0);
 
     assert_eq!(("s", Some(7), false), (sung.song_id.as_str(), sung.session_id, sung.finished));
-    assert_eq!((Some("Singer 1"), Some(Difficulty::Medium)), (sung.singers[0].name.as_deref(), sung.difficulty));
+    assert_eq!((Some("P1"), Some(Difficulty::Medium)), (sung.singers[0].name.as_deref(), sung.difficulty));
     let row = &score.rows[0];
     assert_eq!((row.score, row.possible_score), (sung.singers[0].score, sung.singers[0].possible_score));
     assert_close(party.clock_sec, sung.sung_sec, 9);
@@ -699,6 +701,28 @@ fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
 
     assert!(party.screens.home());
     assert_eq!(None, performance(&party));
+}
+
+/// Not from C#: a microphone that changes hands during the song keeps its lane and points with whoever began it; an
+/// unnamed voice is recorded with the microphone's name (owner, 2026-12-19).
+#[test]
+fn the_points_are_of_whoever_held_the_microphone_when_the_song_began() {
+    let red = ScreenPlayer { singer_name: None, given_mic_name: Some("Red, taped".into()), ..player(2) };
+    let mut party = Party::playing(solo(), vec![singer(1, 0), RoundSinger { player: red, ..singer(2, 0) }]);
+    party.sung[0] = C4;
+    party.sing_until(3.5);
+    let passed = ScreenPlayer { singer_name: Some("Bob".into()), name: "Bob".into(), ..player(1) };
+    party.screens.set_players(vec![passed.clone(), player(2)]);
+    party.screens.set_singers(vec![RoundSinger { player: passed, ..singer(1, 0) }, singer(2, 0)]);
+    let reading = party.reading();
+    assert!(party.screens.stop(reading));
+
+    let sung = performance(&party).unwrap();
+
+    let who: Vec<(Option<&str>, Option<&str>)> =
+        sung.singers.iter().map(|s| (s.name.as_deref(), s.mic_name.as_deref())).collect();
+    assert_eq!(vec![(Some("P1"), None), (None, Some("Red, taped"))], who);
+    assert_eq!("Red, taped", sung.singers[1].display_name());
 }
 
 #[test]

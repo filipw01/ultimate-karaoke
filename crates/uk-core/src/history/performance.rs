@@ -13,8 +13,11 @@ use crate::timing::SongTimeline;
 pub struct SingerResult {
     /// 1–4.
     pub player_id: i32,
-    /// [`PlayerConfig::singer_name`] at the time; `None` = unnamed.
+    /// [`PlayerConfig::singer_name`] when the song began; `None` = unnamed: they sang as the microphone.
     pub name: Option<String>,
+    /// [`PlayerConfig::mic_name`] when the song began; `None`: it had none, or recorded before microphones had names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mic_name: Option<String>,
     /// 0 = voice 1 (every solo song), 1 = duet voice 2, [`BOTH_VOICES`](crate::game::duet_voices::BOTH_VOICES).
     pub voice: i32,
     pub score: i32,
@@ -48,9 +51,10 @@ impl SingerResult {
         self.name.as_deref().map_or_else(|| format!("\u{1}{}", self.player_id), case_key)
     }
 
-    /// The name, else "Player 1" … in the interface's language.
+    /// The name, else the microphone's ("Red, taped"), else "Microphone 1" … in the interface's language (D22).
     pub fn display_name(&self) -> String {
-        self.name.clone().unwrap_or_else(|| text::format("player.name", "Player {0}", &[self.player_id.into()]))
+        let mic_label = || text::format("player.mic_name", "Microphone {0}", &[self.player_id.into()]);
+        self.name.clone().or_else(|| self.mic_name.clone()).unwrap_or_else(mic_label)
     }
 }
 
@@ -85,7 +89,7 @@ pub struct Performance {
 
 impl Performance {
     /// What the score screen shows when the song ends at `position_sec` (what the audience hears then, as the scores were
-    /// judged). `name_of`: a player's singer name.
+    /// judged). `who_of`: a player's singer name and microphone name.
     pub fn of(
         game: &GameSession,
         timeline: &SongTimeline,
@@ -93,15 +97,17 @@ impl Performance {
         sung_through: bool,
         started_at_utc: DateTime<Utc>,
         session_id: Option<i64>,
-        name_of: impl Fn(i32) -> Option<String>,
+        who_of: impl Fn(i32) -> (Option<String>, Option<String>),
     ) -> Self {
         let mut ids: Vec<i32> = game.player_ids().collect();
         ids.sort_unstable();
         let result = |id: i32| {
             let scorer = game.scorer(id)?;
+            let (name, mic_name) = who_of(id);
             Some(SingerResult {
                 player_id: id,
-                name: name_of(id).and_then(|name| PlayerConfig::clean_name(&name)),
+                name: name.and_then(|name| PlayerConfig::clean_name(&name)),
+                mic_name: mic_name.and_then(|name| PlayerConfig::clean_name(&name)),
                 voice: game.voice_of(id)?,
                 score: scorer.score(),
                 max_score: scorer.max_score(),

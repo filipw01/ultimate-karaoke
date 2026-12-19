@@ -40,6 +40,12 @@ pub struct ScreenPlayer {
     /// A [`MicColor`](crate::players::MicColor) key.
     pub color: String,
     pub mark: MicMark,
+    /// [`PlayerConfig::singer_name`]: whose points they are when the round begins with this player. Not sent.
+    #[serde(skip)]
+    pub singer_name: Option<String>,
+    /// [`PlayerConfig::mic_name`] as given, for the history. Not sent.
+    #[serde(skip)]
+    pub given_mic_name: Option<String>,
 }
 
 impl ScreenPlayer {
@@ -50,6 +56,8 @@ impl ScreenPlayer {
             mic_name: player.mic_label(),
             color: player.mic_color().key().to_owned(),
             mark: player.mark,
+            singer_name: player.singer_name.clone(),
+            given_mic_name: player.mic_name.clone(),
         }
     }
 }

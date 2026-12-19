@@ -143,16 +143,17 @@ impl Round {
         self.end = Some(End { position_sec, sung_through });
     }
 
-    /// `None` before the song has stopped.
-    pub fn performance(
-        &self,
-        started_at_utc: DateTime<Utc>,
-        session_id: Option<i64>,
-        name_of: impl Fn(i32) -> Option<String>,
-    ) -> Option<Performance> {
+    /// `None` before the song has stopped. Each lane's points are of whoever held the microphone when the round began,
+    /// also when it changed hands during the song (owner, 2026-12-19).
+    pub fn performance(&self, started_at_utc: DateTime<Utc>, session_id: Option<i64>) -> Option<Performance> {
         let End { position_sec, sung_through } = self.end?;
         let (game, timeline) = (&self.session, &self.timeline);
-        Some(Performance::of(game, timeline, position_sec, sung_through, started_at_utc, session_id, name_of))
+        let who_of = |id: i32| {
+            let player = &self.singers.iter().find(|singer| singer.player.player_id == id)?.player;
+            Some((player.singer_name.clone(), player.given_mic_name.clone()))
+        };
+        let who_of = |id: i32| who_of(id).unwrap_or_default();
+        Some(Performance::of(game, timeline, position_sec, sung_through, started_at_utc, session_id, who_of))
     }
 
     /// The result when the song stops now.
@@ -179,7 +180,7 @@ impl Round {
             stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),
             skipped_notes: self.session.has_skipped_notes(),
             speed: self.session.speed,
-            counts_as_play: self.performance(DateTime::UNIX_EPOCH, None, |_| None).is_some_and(|p| p.counts_as_play()),
+            counts_as_play: self.performance(DateTime::UNIX_EPOCH, None).is_some_and(|p| p.counts_as_play()),
         }
     }
 }

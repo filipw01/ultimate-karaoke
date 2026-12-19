@@ -131,6 +131,7 @@ const OTHER_TABLES: &str = "
         possible_score INTEGER NOT NULL,
         difficulty TEXT,
         sang INTEGER,
+        mic_name TEXT,
         PRIMARY KEY (performance_id, player_id)
     );
 ";
@@ -210,6 +211,10 @@ fn create_or_upgrade(database: &Transaction) -> Result<bool, StoreError> {
     // Ultrastar DJ added it later, without a new version.
     if !has_column(database, "main", "performance_singers", "sang")? {
         database.execute_batch("ALTER TABLE performance_singers ADD COLUMN sang INTEGER")?;
+    }
+    // The microphone's name (D22): no rescan, and Ultrastar DJ reads past it.
+    if !has_column(database, "main", "performance_singers", "mic_name")? {
+        database.execute_batch("ALTER TABLE performance_singers ADD COLUMN mic_name TEXT")?;
     }
 
     if version < SCHEMA_VERSION {

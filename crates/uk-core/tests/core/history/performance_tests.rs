@@ -57,7 +57,7 @@ fn sung_duet() -> GameSession {
 }
 
 fn of(game: &GameSession, timeline: &SongTimeline, position_sec: f64, sung_through: bool) -> Performance {
-    Performance::of(game, timeline, position_sec, sung_through, at(), None, |_| None)
+    Performance::of(game, timeline, position_sec, sung_through, at(), None, |_| (None, None))
 }
 
 fn sung(sung_sec: f64, length_sec: f64, finished: bool, singers: &[SingerResult]) -> Performance {
@@ -66,14 +66,15 @@ fn sung(sung_sec: f64, length_sec: f64, finished: bool, singers: &[SingerResult]
 
 #[test]
 fn of_sung_through_keeps_what_the_score_screen_shows() {
-    let name_of = |id| (id == 1).then(|| "  Anna  ".to_owned());
-    let p = Performance::of(&sung_duet(), &TIMELINE, 5.0, true, at(), Some(7), name_of);
+    let who_of = |id| if id == 1 { (Some("  Anna  ".to_owned()), None) } else { (None, Some("Red, taped".to_owned())) };
+    let p = Performance::of(&sung_duet(), &TIMELINE, 5.0, true, at(), Some(7), who_of);
 
     assert_eq!(("local::a/b.txt", "Bob Seger", "Fire Lake"), (p.song_id.as_str(), p.artist.as_str(), p.title.as_str()));
     assert_eq!((at(), Some(7), true), (p.started_at_utc, p.session_id, p.finished));
     assert_eq!((5.0, 10.0, Some(Difficulty::Hard), 0.8), (p.sung_sec, p.length_sec, p.difficulty, p.speed));
     let hard = |voice, singer| SingerResult { voice, difficulty: Some(Difficulty::Hard), sang: Some(true), ..singer };
-    let (anna, second) = (singer(1, Some("Anna"), 1800, 1800), singer(2, None, 0, 1800));
+    let anna = singer(1, Some("Anna"), 1800, 1800);
+    let second = SingerResult { mic_name: Some("Red, taped".into()), ..singer(2, None, 0, 1800) };
     assert_eq!(
         vec![hard(0, SingerResult { max_score: 1800, ..anna }), hard(1, SingerResult { max_score: 1800, ..second })],
         p.singers
@@ -189,7 +190,17 @@ fn person_key_the_name_without_case_an_unnamed_slot_is_its_own_person() {
     assert_eq!(key(1, Some("anna")), key(3, Some("Anna")));
     assert_ne!(key(1, None), key(2, None));
     assert_ne!(key(1, None), key(1, Some("Player 1")));
-    assert_eq!("Player 2", singer(2, None, 0, 1).display_name());
+    assert_eq!("Microphone 2", singer(2, None, 0, 1).display_name());
+}
+
+/// Not from C#: somebody who gave no name sang as the microphone (D22), also in the history.
+#[test]
+fn an_unnamed_singer_is_shown_as_the_microphone() {
+    let red = SingerResult { mic_name: Some("Red, taped".into()), ..singer(2, None, 0, 1) };
+
+    assert_eq!("Red, taped", red.display_name());
+    assert_eq!("Anna", SingerResult { name: Some("Anna".into()), ..red.clone() }.display_name());
+    assert_eq!(singer(2, None, 0, 1).person_key(), red.person_key(), "the slot, whatever the microphone is called");
 }
 
 #[test]

@@ -28,6 +28,7 @@ fn singer(player_id: i32, name: Option<&str>, score: i32) -> SingerResult {
         possible_score: 9800,
         difficulty: None,
         sang: None,
+        mic_name: None,
     }
 }
 
@@ -59,6 +60,7 @@ fn add_round_trips_every_singer_and_field() {
         possible_score: 4000,
         difficulty: Some(Difficulty::Hard),
         sang: Some(false),
+        mic_name: Some("Red, taped".into()),
         ..singer(2, None, 0)
     };
     let duet = Performance {
@@ -90,7 +92,8 @@ fn a_database_of_the_version_before_opens_with_its_records_and_keeps_who_sang_fr
     rusqlite::Connection::open(&db)
         .unwrap()
         .execute_batch(
-            "ALTER TABLE performance_singers DROP COLUMN sang;
+            "ALTER TABLE performance_singers DROP COLUMN mic_name;
+             ALTER TABLE performance_singers DROP COLUMN sang;
              INSERT INTO performances VALUES (1, NULL, 's', 'a', 't', '2026-12-09T20:00:00.0000000Z', 200, 200, 1, 'Easy', 1);
              INSERT INTO performance_singers VALUES
                  (1, 1, 'Anna', 0, 4400, 10000, 10000, 'Easy'), (1, 2, NULL, 0, 0, 10000, 10000, 'Easy');",
@@ -104,6 +107,7 @@ fn a_database_of_the_version_before_opens_with_its_records_and_keeps_who_sang_fr
     let anna = SingerResult { sang: Some(true), ..singer(1, Some("Anna"), 0) };
     store(&db).add(&Performance { singers: vec![anna], ..before.clone() }).unwrap();
     assert_eq!(Some(true), store(&db).performances().unwrap()[1].singers[0].sang);
+    assert_eq!(None, store(&db).performances().unwrap()[0].singers[1].mic_name);
 }
 
 #[test]

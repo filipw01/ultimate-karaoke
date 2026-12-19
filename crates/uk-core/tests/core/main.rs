@@ -33,6 +33,7 @@ mod history {
             possible_score,
             difficulty: None,
             sang: None,
+            mic_name: None,
         }
     }
 

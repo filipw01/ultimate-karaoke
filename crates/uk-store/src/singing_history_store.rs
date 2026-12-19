@@ -26,7 +26,7 @@ impl SingingHistoryStore for SqliteSingingHistoryStore {
         let connection = self.database.connection();
         let mut singers: HashMap<i64, Vec<SingerResult>> = HashMap::new();
         let mut query = connection.prepare_cached(
-            "SELECT performance_id, player_id, name, voice, score, max_score, possible_score, difficulty, sang
+            "SELECT performance_id, player_id, name, voice, score, max_score, possible_score, difficulty, sang, mic_name
              FROM performance_singers ORDER BY performance_id, player_id",
         )?;
         let mut rows = query.query([])?;
@@ -40,6 +40,7 @@ impl SingingHistoryStore for SqliteSingingHistoryStore {
                 possible_score: row.get(6)?,
                 difficulty: difficulty_of(row.get(7)?),
                 sang: row.get(8)?,
+                mic_name: row.get(9)?,
             });
         }
 
@@ -106,8 +107,8 @@ impl SingingHistoryStore for SqliteSingingHistoryStore {
         for singer in &performance.singers {
             transaction.execute(
                 "INSERT INTO performance_singers
-                 (performance_id, player_id, name, voice, score, max_score, possible_score, difficulty, sang)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                 (performance_id, player_id, name, voice, score, max_score, possible_score, difficulty, sang, mic_name)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![
                     id,
                     singer.player_id,
@@ -118,6 +119,7 @@ impl SingingHistoryStore for SqliteSingingHistoryStore {
                     singer.possible_score,
                     singer.difficulty.map(name_of),
                     singer.sang,
+                    singer.mic_name,
                 ],
             )?;
         }

@@ -76,7 +76,7 @@ fn of_only_stopped_songs_no_best_singers_without_average_last() {
 
     assert_eq!(Some(("Ben".into(), "Halfway")), best(&summary));
     let averages: Vec<_> = summary.singers.iter().map(|s| (s.display_name.as_str(), s.average)).collect();
-    assert_eq!(vec![("Ben", Some(0.5)), ("Player 1", None)], averages);
+    assert_eq!(vec![("Ben", Some(0.5)), ("Microphone 1", None)], averages);
     let stopped = song(0, "x", 10.0, &[singer(1, Some("Anna"), 900, 1000)]);
     assert_eq!(None, SessionSummary::of(&[stopped]).best);
 }
