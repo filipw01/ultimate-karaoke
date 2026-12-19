@@ -72,7 +72,10 @@ export async function chooseLanguage(code: string) {
 // --- Messages ---
 
 export type ToastButton = { label: string; act: () => void };
-export type Toast = { id: number; kind: NoticeKind | "Info"; title: string; detail: string; buttons: readonly ToastButton[] };
+/** `duringSong`: it changes the singing right now, and is shown also while a song runs (docs/ui, rule 2). */
+export type Toast = {
+  id: number; kind: NoticeKind | "Info"; title: string; detail: string; buttons: readonly ToastButton[]; duringSong: boolean; ms: number;
+};
 
 const [toasts, setToasts] = createSignal<readonly Toast[]>([]);
 export { toasts };
@@ -80,12 +83,14 @@ let lastToast = 0;
 
 export const dismiss = (id: number) => setToasts((all) => all.filter((toast) => toast.id !== id));
 
-/** With buttons it needs more time. */
-export function say(kind: Toast["kind"], title: string, detail = "", more: { ms?: number; buttons?: readonly ToastButton[] } = {}) {
+/** With buttons it needs more time. Its time begins when it is seen: what waits for the end of a song is not missed. */
+export function say(
+  kind: Toast["kind"], title: string, detail = "", more: { ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
+) {
   const id = ++lastToast;
+  const toast = { id, kind, title, detail, buttons: more.buttons ?? [], duringSong: !!more.duringSong, ms: more.ms ?? (kind === "Warning" ? 8000 : 5000) };
   // The same message again replaces the first: a key pressed five times is one message
-  setToasts((all) => [...all.filter((toast) => toast.title !== title || toast.detail !== detail), { id, kind, title, detail, buttons: more.buttons ?? [] }]);
-  setTimeout(() => dismiss(id), more.ms ?? (kind === "Warning" ? 8000 : 5000));
+  setToasts((all) => [...all.filter((other) => other.title !== title || other.detail !== detail), toast]);
 }
 
 /** What the panels of packages/dj-panels need of the app. */

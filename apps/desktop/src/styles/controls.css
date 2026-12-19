@@ -271,8 +271,7 @@ textarea:disabled {
 .list,
 .menu,
 .popover,
-dialog,
-.toast {
+dialog {
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
   background: var(--surface-container-low);
@@ -380,10 +379,35 @@ textarea.text:focus {
   width: 460px;
 }
 
+/* In the dark look of the TV's drawings, on every screen (docs/ui) */
 .toast {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3);
+  border: 1px solid #ffffff1f;
+  border-radius: 14px;
+  background: #1c1930f2;
+  color: #fff;
+  box-shadow: 0 12px 32px #00000066;
+}
+
+.toast .muted {
+  color: #ffffffb3;
+}
+
+.toast .icon-button {
+  color: #ffffffb3;
+}
+
+/* While a song runs: small, in the top corner, gone by itself (docs/ui, rule 2) */
+.toasts.during-song {
+  inset: 12px 12px auto auto;
+  width: 320px;
+}
+
+.toasts.during-song .toast {
+  padding: var(--space-2) var(--space-3);
+  font-size: 13px;
 }
 
 .toast > div {

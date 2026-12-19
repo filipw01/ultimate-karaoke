@@ -72,10 +72,13 @@ pub enum NoticeKind {
 
 /// Something to tell the DJ, in the interface's language.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+#[serde(rename_all = "camelCase")]
 pub struct Notice {
     pub kind: NoticeKind,
     pub title: String,
     pub detail: String,
+    /// It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2).
+    pub during_song: bool,
 }
 
 /// A warning with a button that opens Audio Input.
@@ -352,6 +355,7 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         }
         LibraryEvent::WatchFailed { label } => Notice {
             kind: NoticeKind::Warning,
+            during_song: false,
             title: text::format("drive.watch_failed", "Changes are not followed: {0}", &[label.into()]),
             detail: {
                 let english = "New and changed songs in this folder show up after a Rescan in Song Sources.";
@@ -360,6 +364,7 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         },
         LibraryEvent::SourceMissing { label, songs, at_start } => Notice {
             kind: NoticeKind::Warning,
+            during_song: false,
             title: if at_start {
                 text::format("drive.not_connected", "Not connected: {0}", &[label.into()])
             } else {
@@ -374,6 +379,7 @@ fn on_library_event(app: &AppHandle, event: LibraryEvent) {
         },
         LibraryEvent::SourceReturned { label, songs, rescanned } => Notice {
             kind: NoticeKind::Success,
+            during_song: false,
             title: text::format("drive.connected", "Drive connected: {0}", &[label.into()]),
             detail: if rescanned {
                 text::format("drive.connected_detail", "{0} songs available again.", &[songs.into()])
@@ -394,14 +400,14 @@ fn library_changed(app: &AppHandle) {
     }
 }
 
-pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail, action }: uk_app::Notice) {
+pub fn send_notice(app: &AppHandle, uk_app::Notice { kind, title, detail, action, during_song }: uk_app::Notice) {
     let kind = match kind {
         uk_app::NoticeKind::Info => NoticeKind::Info,
         uk_app::NoticeKind::Warning => NoticeKind::Warning,
     };
     match action {
         Some(uk_app::NoticeAction::Calibrate) => send(app, NotCalibrated { title, detail }),
-        None => send(app, Notice { kind, title, detail }),
+        None => send(app, Notice { kind, title, detail, during_song }),
     }
 }
 

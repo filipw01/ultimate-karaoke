@@ -105,7 +105,7 @@ fn tell(app: &AppHandle, news: News) {
         News::NewerAvailable { title, detail } => (NoticeKind::Warning, title, detail),
         News::Updated { title, detail } => (NoticeKind::Success, title, detail),
     };
-    send(app, Notice { kind, title, detail });
+    send(app, Notice { kind, title, detail, during_song: false });
 }
 
 /// Tells the DJ why a song failed: in a window, or, while YouTube's pause goes on, in a short message.
@@ -119,7 +119,7 @@ pub fn tell_failure(app: &AppHandle, title: &str, problem: &Problem) {
             let details = details.as_deref().map(|details| report(details, version.as_deref()));
             send(app, SongFailed { title, reasons, details });
         }
-        Shown::Toast { title, detail } => send(app, Notice { kind: NoticeKind::Warning, title, detail }),
+        Shown::Toast { title, detail } => send(app, Notice { kind: NoticeKind::Warning, title, detail, during_song: false }),
     }
 }
 

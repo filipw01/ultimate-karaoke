@@ -1023,6 +1023,10 @@ export type Notice = {
 	kind: NoticeKind,
 	title: string,
 	detail: string,
+	/**
+	 *  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2).
+	 */
+	duringSong: boolean,
 };
 
 export type NoticeKind = "Info" | "Success" | "Warning";

@@ -225,6 +225,7 @@ fn on_usdb_event(app: &AppHandle, event: UsdbEvent) {
             app,
             Notice {
                 kind: NoticeKind::Warning,
+                during_song: false,
                 title: text::get("usdb.offline_toast", "USDB is offline"),
                 detail: text::get("usdb.offline_toast_detail", "USDB songs are greyed out until it connects. ") + &error,
             },
@@ -278,11 +279,13 @@ fn notice_of(before: Option<bool>, online: bool) -> Option<Notice> {
     match (before, online) {
         (Some(false), true) => Some(Notice {
             kind: NoticeKind::Success,
+            during_song: false,
             title: text::get("net.back_online", "Back online"),
             detail: text::get("net.back_online_detail", "YouTube and USDB songs can play again."),
         }),
         (_, false) => Some(Notice {
             kind: NoticeKind::Warning,
+            during_song: false,
             title: text::get("net.offline", "You're offline"),
             detail: {
                 let english = "YouTube and USDB songs can't play until the connection is back. Local songs work.";

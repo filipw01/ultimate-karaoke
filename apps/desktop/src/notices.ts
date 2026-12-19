@@ -10,6 +10,6 @@ const toAudioInput = () =>
   panel() === "AudioInput" || isSinging() ? [] : [{ label: t("audio_input.calibrate"), act: () => void (isSinging() || setPanel("AudioInput")) }];
 
 export async function startNotices() {
-  await events.notice.listen(({ payload }) => say(payload.kind, payload.title, payload.detail));
+  await events.notice.listen(({ payload }) => say(payload.kind, payload.title, payload.detail, { duringSong: payload.duringSong }));
   await events.notCalibrated.listen(({ payload }) => say("Warning", payload.title, payload.detail, { buttons: toAudioInput() }));
 }
