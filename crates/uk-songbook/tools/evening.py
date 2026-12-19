@@ -114,10 +114,25 @@ def evening(check, page):
             else:
                 check.skip("handoff", "duet already ended")
                 full = False
+        if index == 0 and check.voice_command:
+            # A voice heard while the song runs: its score opens the evening, and Tonight has a song
+            check.voice(slots[0])
         check.stop(entry)
     assert not api("controls")["queue"]
-    if not api("tonight")["songs"]:
+    try:
+        wait_for("Tonight's scores", lambda: api("tonight")["songs"])
+    except AssertionError:
         check.skip("Tonight scores", "no scores for skipped songs")
+
+
+def in_language(page, check):
+    """Every phone action of the evening in this language."""
+    page.go(check.base + "/")
+    page.js(f"localStorage.setItem('sofa_lang', '{check.language}')")
+    page.go(check.base + "/")
+    page.until("phone language", f"document.documentElement.lang === '{check.language}' && "
+                                 f"document.querySelector('#langPick').value === '{check.language}'")
+    print("Evening in", check.language, flush=True)
 
 
 if __name__ == "__main__":
@@ -127,6 +142,8 @@ if __name__ == "__main__":
         try:
             if phone:
                 phone.open_page()
+                if check.language:
+                    in_language(phone, check)
             elif not check.strict:
                 check.skip("Now card", "no Chromium")
             evening(check, phone)

@@ -19,6 +19,8 @@ def arguments(pictures=False):
     if pictures:
         parser.add_argument("pictures")
     parser.add_argument("--strict", action="store_true", help="require the full Cargo fixture")
+    parser.add_argument("--no-skips", action="store_true", help="against the real app: every part must run")
+    parser.add_argument("--language", help="the phone page's language, e.g. pl")
     parser.add_argument("--voice-command", default=os.getenv("SOFA_VOICE_COMMAND"),
                         help="short command in the private sound session; SOFA_MIC gives the input slot")
     args = parser.parse_args()
@@ -51,11 +53,13 @@ class Check:
     def __init__(self, args):
         self.base = args.base
         self.strict = args.strict
+        self.no_skips = args.strict or args.no_skips
+        self.language = args.language
         self.voice_command = None if self.strict else args.voice_command
         self.skipped = 0
 
     def skip(self, part, reason="not built in the app yet"):
-        if self.strict:
+        if self.no_skips:
             raise AssertionError(f"{part}: {reason}")
         self.skipped += 1
         print(f"SKIP {part}: {reason}", file=sys.stderr, flush=True)

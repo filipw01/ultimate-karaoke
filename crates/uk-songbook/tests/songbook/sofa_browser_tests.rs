@@ -123,27 +123,30 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
 
 #[tokio::test]
 async fn evening_through_phones_only() {
-    let party = Party::started().await;
-    {
-        let mut p = party.app.party.lock().unwrap();
-        p.simulate_tv = true;
-        p.start_after_plan = true;
-        for (i, name) in ["Blue", "Red", "White", "Gold"].into_iter().enumerate() {
-            p.mics.players[i].mic_name = Some(name.to_owned());
-            p.mics.now[i].usable = true;
+    for language in ["en", "pl"] {
+        let party = Party::started().await;
+        {
+            let mut p = party.app.party.lock().unwrap();
+            p.simulate_tv = true;
+            p.start_after_plan = true;
+            for (i, name) in ["Blue", "Red", "White", "Gold"].into_iter().enumerate() {
+                p.mics.players[i].mic_name = Some(name.to_owned());
+                p.mics.now[i].usable = true;
+            }
         }
+        let url = party.url("");
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/evening.py");
+        let ran = tokio::task::spawn_blocking(move || {
+            Command::new("python3").arg("-B").arg(script).args(["--strict", "--language", language]).arg(url).output()
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(ran.status.success(), "{language}: {}", String::from_utf8_lossy(&ran.stderr));
+        let p = party.app.party.lock().unwrap();
+        assert_eq!(p.auto_started, 1, "{language}");
+        assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)).count(), 2, "{language}");
     }
-    let url = party.url("");
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/evening.py");
-    let ran =
-        tokio::task::spawn_blocking(move || Command::new("python3").arg("-B").arg(script).arg("--strict").arg(url).output())
-            .await
-            .unwrap()
-            .unwrap();
-    assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stderr));
-    let p = party.app.party.lock().unwrap();
-    assert_eq!(p.auto_started, 1);
-    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)).count(), 2);
 }
 
 #[tokio::test]

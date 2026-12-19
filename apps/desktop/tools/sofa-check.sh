@@ -48,29 +48,8 @@ done
 [ -f "$work/check/ready.json" ] || { tail "$work/app.log"; wait "$session"; exit 1; }
 result=0
 if [ "${3:-}" = evening ]; then
-  # evening.py exercises one browser locale per session. Set and verify it before its first phone action.
-  timeout 170 python3 - "$root/crates/uk-songbook/tools/evening.py" "$base" "${4:-en}" <<'EVENING' || result=$?
-import runpy, sys
-from pathlib import Path
-
-sys.dont_write_bytecode = True
-_, script, base, language = sys.argv
-sys.path.insert(0, str(Path(script).parent))
-from sofa_check import Browser
-
-open_page = Browser.open_page
-def localized_page(self):
-    open_page(self)
-    self.go(base + "/")
-    self.js(f"localStorage.setItem('sofa_lang', '{language}')")
-    self.go(base + "/")
-    self.until("phone language", f"document.documentElement.lang === '{language}' && document.querySelector('#langPick').value === '{language}'")
-    print("Evening in", language, flush=True)
-
-Browser.open_page = localized_page
-sys.argv = [script, base]
-runpy.run_path(script, run_name="__main__")
-EVENING
+  # One browser language per session, set before its first phone action. Against the real app nothing may be skipped.
+  timeout 170 python3 -B "$root/crates/uk-songbook/tools/evening.py" --no-skips --language "${4:-en}" "$base" || result=$?
 else
   timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
 fi
