@@ -6,3 +6,5 @@ export type { SettingsWindowProps } from './ui/settings-window.tsx';
 export { Slider } from './ui/slider.tsx';
 export type { SliderProps } from './ui/slider.tsx';
 export { GROUPS, type ShortcutGroup } from './shortcuts.ts';
+export type { SongsHost, SongRow, SongDetails, LibraryQuery, Entry } from './library/host.ts';
+export { Songs } from './library/songs.tsx';

@@ -69,7 +69,7 @@ export function Phones(p: RoomPanels['phones']) {
   </>;
 }
 
-const labels = {
+export const labels = {
   Artist: 'column_name.Artist',
   Year: 'column_name.Year',
   Language: 'column_name.Language',

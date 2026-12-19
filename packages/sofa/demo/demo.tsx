@@ -1,3 +1,5 @@
+import { fakeSongs } from './songs.ts';
+import { Songs } from '../src/library/songs.tsx';
 import { fakeRoom } from './room.ts';
 /**
  * The settings window over a TV picture, with a core that only pretends. Nothing is heard.
@@ -44,7 +46,11 @@ setInterval(() => {
   if (calls.length) setSaid(calls.join(' · '));
 }, 50);
 
-render(() => (
+if (query.has('library')) {
+  document.documentElement.dataset['theme'] = query.get('theme') === 'light' ? 'light' : 'dark';
+  const library = fakeSongs(core.calls,initial);
+  render(() => <><Songs page={page} host={library} /><Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show></>, document.getElementById('app')!);
+} else render(() => (
   <>
     <div class="demo-tv"><p>Houdini</p></div>
     <Show when={open()} fallback={<button type="button" class="demo-open" onClick={() => setOpen(true)}>⚙</button>}>

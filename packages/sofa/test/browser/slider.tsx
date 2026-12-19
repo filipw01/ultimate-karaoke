@@ -1,3 +1,5 @@
+import { Songs } from '../../src/library/songs.tsx';
+import { fakeSongs } from '../../demo/songs.ts';
 import polish from '../../languages/pl.json?raw';
 import { fakeRoom } from '../../demo/room.ts';
 /** Sliders of each kind, and the settings window with a core that answers at once. */
@@ -39,8 +41,11 @@ const [sound, setSound] = createSignal(core.soundView);
 core.onSound(view => setSound(() => view));
 const [windowOpen, setWindowOpen] = createSignal<SettingsPage | null>(null);
 
+const [library,showLibrary] = createSignal(false);
+const songs = fakeSongs([]);
 render(() => (
   <Sofa page={page}>
+    <Show when={library()}><div style={{height:"700px"}}><Songs host={songs} page={page}/></div></Show>
     <div style={{ width: '600px', 'font-size': '20px', padding: '20px', display: 'grid', gap: '30px' }}>
       <div id="beside" style={{ display: 'flex' }}><Slider name="Gain" scale={INPUT_GAIN} value={values()['beside']!} onInput={input('beside')} /></div>
       <div id="above" style={{ display: 'flex', width: '200px' }}><Slider name="Gate" scale={INPUT_GAIN} value={values()['above']!} onInput={input('above')} valueAt="above" /></div>
@@ -54,6 +59,7 @@ render(() => (
 ), document.getElementById('app')!);
 
 globalThis.test = {
+  showLibrary, songs,
   set: (name: string, value: number) => setValues(now => ({ ...now, [name]: value })),
   value: (name: string) => values()[name],
   inputs: () => inputs.splice(0),

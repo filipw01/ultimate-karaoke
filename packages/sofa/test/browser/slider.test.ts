@@ -215,3 +215,32 @@ describe('in a browser', { skip }, () => {
     }
   });
 });
+
+describe('Songs', { skip }, () => {
+  test('browse, inspect, mark, choose who sings and move the entry', async () => {
+    const page = await openPage(chromium!, join(import.meta.dirname, 'slider.tsx'));
+    const click = (q:string) => page.js(`document.querySelector('${q}').click()`);
+    try {
+      await page.js('test.showLibrary(true)');
+      assert.equal(await page.js('test.songs.rowCount()'),420);
+      await page.js('document.querySelector(".catalog").focus()');
+      await page.key('End');
+      assert.equal(await page.js('test.songs.selectedRow()'),419);
+      await page.key('Home');
+      await click('.book footer button:first-child');
+      await click('dialog .players button');
+      assert.equal(await page.js('test.songs.markOf("0").favourite'),false);
+      await click('dialog .close');
+      await page.js('document.querySelector(".catalog").focus()');
+      await page.key('Enter');
+      await click('dialog .players button:last-child');
+      await click('dialog .go');
+      assert.deepEqual(await page.js('test.songs.party().queue.at(-1).singers'),[{ playerId:2, voice:0 }]);
+      await click('article:last-child .moves button:nth-child(2)');
+      assert.equal(await page.js('test.songs.party().queue[3].id'),5);
+      await click('article:last-child .moves button:last-child');
+      assert.equal(await page.js('test.songs.party().queue.length'),4);
+      assert.deepEqual(page.complaints,[]);
+    } finally { await page.close(); }
+  });
+});
