@@ -97,3 +97,9 @@ export function gameLayout(width: number, height: number, players: number): Game
 
 /** Top of the current line, with the next one below it. */
 export const lineTop = (layout: GameLayout): number => layout.lyrics.y;
+
+/** Top of a note's bar in its row. A bar taller than a row stays inside the lane: never over its name and points. */
+export function barTop(area: Rect, layout: Pick<GameLayout, 'rowHeight' | 'barHeight'>, row: number): number {
+  const centred = area.y + row * layout.rowHeight + (layout.rowHeight - layout.barHeight) / 2;
+  return Math.max(area.y, Math.min(area.y + area.height - layout.barHeight, centred));
+}

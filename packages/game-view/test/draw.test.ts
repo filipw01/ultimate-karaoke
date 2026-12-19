@@ -4,7 +4,7 @@ import { createPainter, drawScreen, isCodeAt, receive, warmUp } from '../src/ind
 import type { DisplayMessage, GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
 import { blurPicture } from '../src/draw.ts';
 import { fillIn, wrapText } from '../src/draw-stages.ts';
-import { gameLayout } from '../src/layout.ts';
+import { barTop, gameLayout } from '../src/layout.ts';
 import { DEFAULT_THEME, mix, withAlpha } from '../src/theme.ts';
 import { FakeContext, around, fakeCanvas, frame, laneOf, line, note, right, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
@@ -431,4 +431,15 @@ test('duet headers use chart descriptions or a localized fallback, leaving solos
   assert.ok(!draw(3, [laneOf(1, 2)]).texts().includes('Głos 3'));
   const long = draw(2, [laneOf(1, 0, 0, { name: 'A'.repeat(500), voiceName: 'B'.repeat(500) })]);
   assert.equal(long.texts().filter(s => /^[AB]+…$/.test(s)).length, 2);
+});
+
+test('with two lanes a bar on the top or bottom row stays inside its lane, under the name and the points', () => {
+  const two = gameLayout(1280, 720, 2);
+  assert.ok(two.barHeight > two.rowHeight, 'the case: bars taller than a row');
+  for (const area of two.lanes) {
+    for (const row of [0, two.rows - 1]) {
+      const top = barTop(area, two, row);
+      assert.ok(top >= area.y && top + two.barHeight <= area.y + area.height + 1e-9, `row ${row}`);
+    }
+  }
 });

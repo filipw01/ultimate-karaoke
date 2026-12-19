@@ -4,6 +4,7 @@ import type { LyricLine, Note, PlayerColor } from './core.ts';
 import { burst, flareShare, goldenSparkles, noteStars, ratingAt, shimmer, tipAlpha, tipRadius } from './effects.ts';
 import { PITCH_SETTLE_MS, LEAD_IN_SEC, activeLine, pitchToRow, roundHalfEven, shareAt } from './lane.ts';
 import type { LanePage, NoteBox } from './lane.ts';
+import { barTop } from './layout.ts';
 import type { GameLayout, Rect } from './layout.ts';
 import { RING_HOLE, drawBadge, markFill, ringInset } from './marks.ts';
 import { BASELINE, LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
@@ -89,7 +90,7 @@ const NOT_SUNG: SungNote = { segments: [], perfect: false, correctSinceSec: null
 const isPitched = (note: Note): boolean => note.type === 'Normal' || note.type === 'Golden';
 
 const beatX = ({ area, page }: View, beat: number): number => area.x + area.width * shareAt(page, beat);
-const rowTop = ({ area, layout }: View, row: number): number => area.y + row * layout.rowHeight + (layout.rowHeight - layout.barHeight) / 2;
+const rowTop = ({ area, layout }: View, row: number): number => barTop(area, layout, row);
 
 /** "4 820": groups of three, apart by a narrow space, as in the drawing. */
 export const pointsText = (points: number): string => `${Math.round(points)}`.replace(/\B(?=(\d{3})+$)/g, '\u202f');
