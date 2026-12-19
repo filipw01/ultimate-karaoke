@@ -10,7 +10,8 @@ import { songbook } from "../sound/songbook";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
 import { picture, waitsWithPicture } from "./picture";
-import { type Next, isStart, later, singerDifficulty, singerName, startsWhenLoaded, upNext } from "./next";
+import type { FloorTake_Deserialize as FloorTake } from "../bindings";
+import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, startsWhenLoaded, upNext, whoName } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
 
@@ -70,6 +71,7 @@ function Start() {
           )}
         </Show>
         <Sofa />
+        <Mics />
       </div>
       <Show when={songbook()?.qr}>{(qr) => <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code" />}</Show>
       <footer class="tv-foot">
@@ -82,22 +84,34 @@ function Start() {
   );
 }
 
-/** Today's players who are set up: the names the queue will show. */
+/** Tonight's singers, as the phones joined them. */
 function Sofa() {
-  const named = () => party().players.filter((player) => player.active);
   return (
-    <Show when={named().length > 0}>
+    <Show when={party().evening.length > 0}>
       <p class="tv-kicker tv-sofa-title">{t("tv.on_the_sofa")}</p>
       <div class="tv-chips">
-        <For each={named()}>
-          {(player) => (
-            <span class="tv-chip">
-              <span class="tv-dot" style={{ background: playerColor(player.id) }} />
-              {singerName(player.id)}
+        <For each={party().evening}>{(name) => <span class="tv-chip">{name}</span>}</For>
+      </div>
+    </Show>
+  );
+}
+
+/** The four microphones: who holds which, and which one hears a voice now. */
+function Mics() {
+  return (
+    <Show when={party().floor.mics.some((mic) => mic.usable)}>
+      <p class="tv-kicker tv-sofa-title">{t("tv.mics")}</p>
+      <div class="tv-mics">
+        <For each={party().floor.mics}>
+          {(mic) => (
+            <span class="tv-mic" data-usable={mic.usable ? "true" : "false"} data-speaking={mic.speaking ? "true" : "false"} style={{ "--singer": playerColor(mic.mic) }}>
+              <strong>{mic.label}</strong>
+              <small>{!mic.usable ? t("tv.mic_off") : mic.holder ? whoName(mic.holder) : t("tv.mic_free")}</small>
             </span>
           )}
         </For>
       </div>
+      <p class="tv-hint">{t("tv.mics_hint")}</p>
     </Show>
   );
 }
@@ -125,8 +139,8 @@ function Between() {
                     <small>{entry.song.artist}</small>
                   </span>
                   <span class="tv-then-who">
-                    <For each={entry.singers}>
-                      {(singer) => <span style={{ color: playerColor(singer.playerId) }}>{singerName(singer.playerId)}</span>}
+                    <For each={queuedSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
+                      {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
                     </For>
                   </span>
                 </li>
@@ -175,18 +189,32 @@ function NextSong(props: { next: Next }) {
         <Show when={song().isDuet}> · {t("tv.duet")}</Show>
       </p>
       <div class="tv-singers">
-        <For each={props.next.singers}>
-          {(singer) => (
-            <div class="tv-singer" style={{ "--singer": playerColor(singer.playerId) }}>
-              <strong>{singerName(singer.playerId)}</strong>
-              <small>{singerDifficulty(singer.playerId)}</small>
-            </div>
-          )}
-        </For>
+        <For each={props.next.lanes}>{(take) => <Lane take={take} duet={song().isDuet} />}</For>
       </div>
       <p class="tv-start-pill" data-starting={startsWhenLoaded() || !!party().stage.loading ? "true" : "false"}>
-        {party().stage.loading ? t("tv.loading") : t("tv.start_hint")}
+        {party().stage.loading ? t("tv.loading") : props.next.lanes.some((take) => take.mic != null) ? t("tv.voice_start_hint") : t("tv.start_hint")}
       </p>
     </>
+  );
+}
+
+/** One singer of the next song: which microphone to take, from whom, and whether their voice was heard in it. */
+function Lane(props: { take: FloorTake; duet: boolean }) {
+  const mic = () => props.take.mic;
+  const what = () => {
+    const at = mic();
+    if (at == null) return t("tv.lane_no_mic");
+    if (props.take.from) return t("tv.lane_takes_from", micLabel(at), whoName(props.take.from));
+    return props.take.keeps ? t("tv.lane_keeps", micLabel(at)) : t("tv.lane_takes", micLabel(at));
+  };
+  return (
+    <div class="tv-singer" data-heard={props.take.heard ? "true" : "false"} style={{ "--singer": mic() != null ? playerColor(mic()!) : "#ffffff55" }}>
+      <strong>
+        {whoName(props.take.who)}
+        <Show when={props.duet && props.take.voice != null}> · {t("tv.lane_voice", (props.take.voice ?? 0) + 1)}</Show>
+      </strong>
+      <small>{props.take.heard ? t("tv.lane_heard") : what()}</small>
+      <Show when={mic()}>{(at) => <small class="tv-difficulty">{singerDifficulty(at())}</small>}</Show>
+    </div>
   );
 }

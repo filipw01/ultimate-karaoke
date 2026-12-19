@@ -167,3 +167,28 @@ fn with_nobody_known_a_microphone_switched_on_later_sings_too() {
     floor.set_usable(&[1, 2]);
     assert_eq!(lanes(&floor), [(voice(1), Some(1), false), (voice(2), Some(2), false)]);
 }
+
+#[test]
+fn a_renamed_singer_keeps_their_microphone_and_their_plan() {
+    let mut floor = after_ola_and_ania(&[1, 2, 3]);
+    floor.prepare(2, vec![sings(name("Ola")), sings(name("Ben"))], 1);
+    floor.rename(&name("ola"), &name("Olga"));
+    assert_eq!(floor.view().mics[0].holder, Some(named("Olga")));
+    assert_eq!(lanes(&floor)[0], (named("Olga"), Some(1), false));
+    floor.put_down(&name("Ania"));
+    assert_eq!(floor.view().mics[1].holder, None, "Ania left: hers is on the table");
+}
+
+#[test]
+fn an_answered_swap_stays_answered_when_the_plan_is_made_again() {
+    let mut floor = after_ola_and_ania(&[1, 2, 3, 4]);
+    floor.prepare(2, vec![sings(name("Ben"))], 1);
+    // Ben was to take 3, and a voice is heard in 4
+    assert!(matches!(floor.hear(&held(4)), Some(Heard::Swapped(_))));
+    let mut check = floor.check().unwrap().clone();
+    assert!(check.confirm(&name("Ben")));
+    floor.set_check(check);
+    floor.set_usable(&[1, 2, 4]);
+    assert_eq!(floor.check().unwrap().swaps().count(), 0, "Ben said it is his");
+    assert_eq!(lanes(&floor), [(named("Ben"), Some(4), true)]);
+}

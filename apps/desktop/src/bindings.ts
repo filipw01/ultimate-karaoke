@@ -711,6 +711,8 @@ export type FloorMic = FloorMic_Serialize | FloorMic_Deserialize;
 
 export type FloorMic_Deserialize = {
 	mic: number,
+	/**  "Microphone 2", or the name it was given ("Red, taped"). Empty here: the app fills it in from the settings. */
+	label: string,
 	/**  Connected and switched on. */
 	usable: boolean,
 	/**  `None`: on the table, or nobody known. */
@@ -721,6 +723,8 @@ export type FloorMic_Deserialize = {
 
 export type FloorMic_Serialize = {
 	mic: number,
+	/**  "Microphone 2", or the name it was given ("Red, taped"). Empty here: the app fills it in from the settings. */
+	label: string,
 	/**  Connected and switched on. */
 	usable: boolean,
 	/**  `None`: on the table, or nobody known. */

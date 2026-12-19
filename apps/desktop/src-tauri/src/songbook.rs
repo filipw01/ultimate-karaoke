@@ -21,8 +21,8 @@ use uk_media::youtube::YouTubeResolver;
 use uk_core::players::EveningSingers;
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, QueueAdd, QueueRefused, RequestDesk, SingerChange,
-    SingerRefused,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
+    RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
 
@@ -114,6 +114,22 @@ impl PartyHost for GuestHost {
         });
         if let Err(e) = told {
             log::warn!("The queue could not be saved: {e}");
+        }
+        answer
+    }
+
+    fn microphones(&self) -> MicsNow {
+        lock(&self.desktop().party).microphones()
+    }
+
+    fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
+        let mut answer = Err(MicRefused::Later);
+        let told = self.desktop().change_party(&self.app, |party| {
+            answer = party.mic_command(command);
+            Ok(())
+        });
+        if let Err(e) = told {
+            log::warn!("The microphones: {e}");
         }
         answer
     }

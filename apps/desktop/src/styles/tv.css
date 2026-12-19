@@ -511,3 +511,55 @@
 .app:not([data-view="songs"]) > .ukd-player {
   visibility: hidden !important;
 }
+
+/* The four microphones on the start screen: a voice in one lights it up */
+.tv-mics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+  margin-top: 0.7em;
+}
+
+.tv-mic {
+  display: grid;
+  min-width: 8em;
+  padding: 0.45em 1em;
+  border-left: 0.3em solid var(--singer);
+  border-radius: 0.8em;
+  background: #ffffff12;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.tv-mic small {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.tv-mic[data-usable="false"] {
+  opacity: 0.4;
+}
+
+.tv-mic[data-speaking="true"] {
+  background: #ffffff2a;
+  box-shadow: 0 0 0 0.15em var(--singer);
+}
+
+.tv-hint {
+  margin-top: 0.8em;
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+/* A singer whose voice was heard in their microphone is ready */
+.tv-singer[data-heard="true"] {
+  background: #ffffff26;
+  box-shadow: 0 0 0 0.12em var(--singer);
+}
+
+.tv-singer[data-heard="true"] small:first-of-type::before {
+  content: "✓ ";
+}
+
+.tv-difficulty {
+  font-size: 0.75em !important;
+}

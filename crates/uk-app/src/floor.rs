@@ -175,10 +175,62 @@ impl Floor {
         self.replan();
     }
 
+    /// The next song's check while the TV listens; `None` during a song or with nothing next.
+    pub fn check(&self) -> Option<&MicCheck> {
+        self.next.as_ref().filter(|_| !self.in_song).map(|next| &next.check)
+    }
+
+    /// After a phone answered "Is this yours?", or named a voice in it.
+    pub fn set_check(&mut self, check: MicCheck) {
+        if let Some(next) = self.next.as_mut().filter(|_| !self.in_song) {
+            next.singers = check.plan.takes.iter().map(|take| take.singer.clone()).collect();
+            next.check = check;
+        }
+    }
+
+    /// The microphones of the song that runs.
+    pub fn singing(&self) -> Vec<i32> {
+        let plan = self.plan().filter(|_| self.in_song);
+        plan.map(|plan| plan.takes.iter().filter_map(|take| take.mic).collect()).unwrap_or_default()
+    }
+
+    /// For [`MicNow::idle_since`].
+    pub fn clock(&self) -> u64 {
+        self.clock
+    }
+
+    /// A singer has another name now: as holder, as one who sang, and in the plan.
+    pub fn rename(&mut self, from: &Who, to: &Who) {
+        let rename = |who: &mut Who| {
+            if who.is(from) {
+                *who = to.clone();
+            }
+        };
+        self.mics.iter_mut().filter_map(|now| now.holder.as_mut()).for_each(rename);
+        self.sang.iter_mut().for_each(rename);
+        self.taken_in_song.iter_mut().for_each(|(_, who)| rename(who));
+        if let Some(next) = &mut self.next {
+            next.named.iter_mut().chain(&mut next.singers).for_each(|singer| rename(&mut singer.who));
+            let check = &mut next.check;
+            for take in check.plan.takes.iter_mut().chain(&mut check.unconfirmed) {
+                rename(&mut take.singer.who);
+                take.from.iter_mut().for_each(rename);
+            }
+        }
+    }
+
+    /// A singer left the evening: the microphone they held is on the table.
+    pub fn put_down(&mut self, who: &Who) {
+        for now in self.mics.iter_mut().filter(|now| now.holder.as_ref().is_some_and(|holder| holder.is(who))) {
+            (now.holder, now.idle_since) = (None, self.clock);
+        }
+    }
+
     /// What the TV shows.
     pub fn view(&self) -> FloorView {
         let mics = self.mics.iter().map(|now| FloorMic {
             mic: now.mic,
+            label: String::new(),
             usable: now.usable,
             holder: now.holder.clone().map(Into::into),
             speaking: self.speaking.contains(&now.mic),
@@ -222,11 +274,14 @@ impl Floor {
         if let Some(singers) = singers {
             next.singers = singers;
         }
-        let heard = std::mem::take(&mut next.check.heard);
-        next.check = MicCheck::new(plan_mics(&next.singers, &self.mics));
-        for mic in heard.into_iter().filter(|mic| self.mics.iter().any(|now| now.mic == *mic && now.usable)) {
+        let was = std::mem::replace(&mut next.check, MicCheck::new(plan_mics(&next.singers, &self.mics)));
+        // What phones answered stays answered
+        next.check.not_theirs = was.not_theirs;
+        for mic in was.heard.into_iter().filter(|mic| self.mics.iter().any(|now| now.mic == *mic && now.usable)) {
             next.check.voice_in(mic);
         }
+        let open = |take: &uk_core::players::MicTake| was.unconfirmed.iter().any(|it| it.singer.who.is(&take.singer.who));
+        next.check.unconfirmed.retain(open);
     }
 }
 
@@ -262,6 +317,8 @@ impl From<Who> for FloorWho {
 #[serde(rename_all = "camelCase")]
 pub struct FloorMic {
     pub mic: i32,
+    /// "Microphone 2", or the name it was given ("Red, taped"). Empty here: the app fills it in from the settings.
+    pub label: String,
     /// Connected and switched on.
     pub usable: bool,
     /// `None`: on the table, or nobody known.

@@ -20,7 +20,7 @@ use uk_core::players::{EveningSingers, NextSinger, PlayerConfig, Who as Holder};
 use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songbook::{NewRequest, QueueView};
 use uk_core::songs::Song;
-use uk_songbook::{DeskRequest, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused};
+use uk_songbook::{DeskRequest, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused};
 use uk_audio::mics::VoiceEvent;
 use uk_store::documents::Document;
 
@@ -352,6 +352,7 @@ impl Party {
         let id = self.next_id();
         let entry = Entry { id, song, who: Who::default(), named };
         if add.next { self.queue.insert(0, entry) } else { self.queue.push(entry) }
+        self.follow_floor();
         Ok(())
     }
 
@@ -361,9 +362,70 @@ impl Party {
         &self.evening
     }
 
-    /// The name as kept.
+    /// The name as kept. A new name follows the singer everywhere: the microphone they hold, the plan, the queue. One who
+    /// left puts their microphone down.
     pub fn change_singers(&mut self, change: SingerChange) -> Result<String, SingerRefused> {
-        change.apply(&mut self.evening, &self.players)
+        let kept = |name: &str| self.evening.find(name).map(|singer| singer.name.clone());
+        let old = match &change {
+            SingerChange::Join { client_id, .. } => self.evening.of_phone_own(client_id).map(|own| own.name.clone()),
+            SingerChange::Rename { old, .. } => kept(old),
+            SingerChange::Add { .. } | SingerChange::Remove { .. } => None,
+        };
+        let is_removal = matches!(change, SingerChange::Remove { .. });
+        let name = change.apply(&mut self.evening, &self.players)?;
+        if is_removal {
+            self.floor.put_down(&Holder::Name(name.clone()));
+        } else if let Some(old) = old.filter(|old| *old != name) {
+            self.rename(&Holder::Name(old), &Holder::Name(name.clone()));
+        }
+        Ok(name)
+    }
+
+    /// Everywhere a singer is named.
+    fn rename(&mut self, from: &Holder, to: &Holder) {
+        self.floor.rename(from, to);
+        let named = self.queue.iter_mut().map(|entry| &mut entry.named).chain(self.stage.on.as_mut().map(|on| &mut on.named));
+        for singer in named.flatten().filter(|singer| singer.who.is(from)) {
+            singer.who = to.clone();
+        }
+    }
+
+    // --- The microphones as phones see them ---
+
+    pub fn microphones(&self) -> MicsNow {
+        MicsNow {
+            players: self.players.clone(),
+            now: self.floor.mics().to_vec(),
+            next: self.floor.check().cloned(),
+            singing: self.floor.singing(),
+        }
+    }
+
+    /// Take, Pass, naming a voice, "Is this yours?" ([`MicCommand::apply`]) on copies; what it changed is kept.
+    pub fn mic_command(&mut self, command: MicCommand) -> Result<(), MicRefused> {
+        let (mut evening, mut mics) = (self.evening.clone(), self.microphones());
+        command.clone().apply(&mut evening, &mut mics, self.floor.clock())?;
+        self.evening = evening;
+        let holder = |mic: i32| mics.now.iter().find(|now| now.mic == mic).and_then(|now| now.holder.clone());
+        match command {
+            MicCommand::Take { mic, .. } | MicCommand::Pass { mic, .. } => {
+                if let Some(who) = holder(mic) {
+                    self.floor.take(mic, who);
+                }
+            }
+            MicCommand::Name { mic, .. } => {
+                if let Some(name) = holder(mic) {
+                    self.floor.take(mic, name.clone());
+                    self.rename(&Holder::Voice(mic), &name);
+                }
+            }
+            MicCommand::Mine { .. } | MicCommand::NotMine { .. } => {
+                if let Some(next) = mics.next {
+                    self.floor.set_check(next);
+                }
+            }
+        }
+        Ok(())
     }
 
     // --- The microphones between songs ---
@@ -693,8 +755,17 @@ impl Party {
             requests: self.desk.waiting().into_iter().map(request).collect(),
             stage,
             evening: self.evening.all().iter().map(|singer| singer.name.clone()).collect(),
-            floor: self.floor.view(),
+            floor: self.floor_view(),
         }
+    }
+
+    fn floor_view(&self) -> FloorView {
+        let mut view = self.floor.view();
+        for mic in &mut view.mics {
+            let player = self.players.iter().find(|player| player.id == mic.mic);
+            mic.label = player.map_or_else(|| text::format("player.mic_name", "Microphone {0}", &[mic.mic.into()]), PlayerConfig::mic_label);
+        }
+        view
     }
 }
 
@@ -1021,5 +1092,37 @@ mod tests {
         let lanes: Vec<_> = floor.lanes.iter().map(|take| (take.who.clone(), take.mic, take.voice, take.heard)).collect();
         assert_eq!(lanes, [(FloorWho::Name("Ola".into()), Some(2), Some(0), false), (FloorWho::Voice(1), Some(1), Some(1), true)]);
         assert_eq!(party.lane_names(), [(2, Some("Ola".into())), (1, None)]);
+    }
+
+    #[test]
+    fn a_new_name_follows_the_singer_and_one_who_leaves_puts_the_microphone_down() {
+        let mut party = party();
+        give_microphones(&mut party);
+        join(&mut party, "Ola");
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        party.mic_command(MicCommand::Take { mic: 2, who: Holder::Name("ola".into()) }).unwrap();
+        assert_eq!(party.microphones().now[1].holder, Some(Holder::Name("Ola".into())));
+
+        let renamed = party.change_singers(SingerChange::Join { client_id: "phone of Ola".into(), name: "Olga".into() });
+        assert_eq!(renamed, Ok("Olga".into()));
+        assert_eq!(party.queue[0].named, [named("Olga")]);
+        assert_eq!(party.microphones().now[1].holder, Some(Holder::Name("Olga".into())));
+        assert_eq!(party.microphones().next.unwrap().plan.takes[0].singer.who, Holder::Name("Olga".into()));
+
+        party.change_singers(SingerChange::Remove { name: "olga".into() }).unwrap();
+        assert_eq!(party.microphones().now[1].holder, None);
+    }
+
+    #[test]
+    fn a_voice_named_on_a_phone_sings_under_that_name() {
+        let mut party = party();
+        give_microphones(&mut party);
+        add(&mut party, "1", vec![NextSinger { who: Holder::Voice(1), voice: None }], false).unwrap();
+        assert_eq!(party.mic_command(MicCommand::Name { mic: 3, name: "Ben".into() }), Err(MicRefused::UnknownMic(3)));
+        party.mic_command(MicCommand::Name { mic: 1, name: "Ben".into() }).unwrap();
+        assert_eq!(look(&mut party).evening, ["Ben"], "a new name joins without a phone");
+        assert_eq!(party.queue[0].named, [named("Ben")]);
+        assert_eq!(party.microphones().next.unwrap().plan.takes[0].singer.who, Holder::Name("Ben".into()));
+        assert_eq!(party.mic_command(MicCommand::Mine { who: Holder::Name("Ben".into()) }), Err(MicRefused::NoSwap));
     }
 }

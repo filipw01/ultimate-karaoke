@@ -8,7 +8,10 @@ use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_core::players::EveningSingers;
-use uk_songbook::{BackgroundAction, DjCommand, DjRefused, DjState, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused};
+use uk_songbook::{
+    BackgroundAction, DjCommand, DjRefused, DjState, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused, RequestDesk,
+    SingerChange, SingerRefused,
+};
 use uk_store::Library;
 
 use crate::history::History;
@@ -106,6 +109,17 @@ pub trait PartyHost: Send + Sync + 'static {
     fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<(), QueueRefused> {
         drop((song, add));
         Err(QueueRefused::Later)
+    }
+
+    /// The microphones as set up, who holds which, the next song's check while the TV listens, and the song's.
+    fn microphones(&self) -> MicsNow {
+        MicsNow::default()
+    }
+
+    /// By [`MicCommand::apply`].
+    fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
+        drop(command);
+        Err(MicRefused::Later)
     }
 
     /// The one the songs on stage are looked up with, so that a video is looked up once for all. `None`: YouTube songs do

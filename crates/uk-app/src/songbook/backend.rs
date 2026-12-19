@@ -8,7 +8,8 @@ use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
     BackgroundAction, DjCommand, DjRefused, DjState, GuestRating, GuestRefusal, GuestSong, GuestState, PhoneAudio, PhoneSession,
-    PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard, SingerChange, SingerRefused, SongbookBackend,
+    MicCommand, MicRefused, MicsNow, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard, SingerChange,
+    SingerRefused, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
@@ -156,6 +157,14 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
         self.host.change_singers(change)
+    }
+
+    async fn microphones(&self) -> MicsNow {
+        self.host.microphones()
+    }
+
+    async fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
+        self.host.mic_command(command)
     }
 
     /// Only songs guests are offered.

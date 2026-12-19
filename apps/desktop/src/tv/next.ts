@@ -1,24 +1,52 @@
 /**
- * The TV between the songs (docs/ui, rules 1 and 8): which song comes next, who sings it, and starting it with Enter. With
- * today's players; the microphone plan of step S2 takes their place.
+ * The TV between the songs (docs/ui, rules 1 and 8): which song comes next, who sings it into which microphone, and starting
+ * it: by itself once every singer was heard in their microphone, at once with Enter or Start on a phone.
  */
 import { createEffect, createRoot, createSignal } from "solid-js";
-import type { PartySong_Deserialize as PartySong, QueueEntry_Deserialize as QueueEntry, Singer } from "../bindings";
+import {
+  type FloorTake_Deserialize as FloorTake,
+  type FloorWho,
+  type PartySong_Deserialize as PartySong,
+  type QueueEntry_Deserialize as QueueEntry,
+  type Singer,
+  commands,
+} from "../bindings";
 import { view } from "../app-state";
 import { gameLayer } from "../game/state";
-import { loadNext, party } from "../party/state";
+import { loadNext, party, playerColor } from "../party/state";
 import { audio } from "../sound/audio";
 import { card, playOrPause } from "../sound/player";
 import { type TextKey, t } from "../texts";
 
-export type Next = { song: PartySong; singers: readonly Singer[]; entry: QueueEntry | null };
+/** `lanes`: the plan, who takes which microphone; empty: nobody can sing it (no microphone is set up). */
+export type Next = { song: PartySong; singers: readonly Singer[]; lanes: readonly FloorTake[]; entry: QueueEntry | null };
 
 /** The song on stage while it waits for its start, else the first of the queue. */
 export function upNext(): Next | undefined {
-  const { stage, queue } = party();
-  if (stage.song && (stage.state === "Loaded" || stage.state === "Preview")) return { song: stage.song, singers: stage.singers, entry: null };
+  const { stage, queue, floor } = party();
+  if (stage.song && (stage.state === "Loaded" || stage.state === "Preview")) {
+    return { song: stage.song, singers: stage.singers, lanes: floor.lanes, entry: null };
+  }
   const first = queue[0];
-  return first && { song: first.song, singers: first.singers, entry: first };
+  return first && { song: first.song, singers: first.singers, lanes: floor.lanes, entry: first };
+}
+
+/** "Microphone 2", or the name it was given. */
+export function micLabel(mic: number) {
+  return party().floor.mics.find((it) => it.mic === mic)?.label || t("player.mic_name", mic);
+}
+
+/** A name of the evening, or an unnamed voice as its microphone. */
+export function whoName(who: FloorWho) {
+  return who.name ?? micLabel(who.voice!);
+}
+
+/** Who sings a song of the queue, as a phone or the DJ chose them; nobody chosen: whoever holds a microphone. */
+export function queuedSingers(entry: QueueEntry): readonly { name: string; color: string }[] {
+  if (entry.named.length) {
+    return entry.named.map(({ who }) => ({ name: whoName(who), color: who.voice ? playerColor(who.voice) : "inherit" }));
+  }
+  return entry.who.players?.length ? entry.singers.map((s) => ({ name: singerName(s.playerId), color: playerColor(s.playerId) })) : [];
 }
 
 /** What comes after the next one. */
@@ -95,5 +123,30 @@ createRoot(() =>
       triedEntry = first;
       void loadNext();
     },
+  ),
+);
+
+/** The microphones stay open between songs while the TV shows them, to hear who holds one; elsewhere they are closed. */
+createRoot(() =>
+  createEffect(
+    () => view() === "sing",
+    (on) => void commands.listenBetweenSongs(on).catch(() => {}),
+  ),
+);
+
+/**
+ * Every singer was heard in their microphone: the loaded song starts by itself. Once each time it becomes so; Enter and Start
+ * on a phone start it without waiting.
+ */
+createRoot(() =>
+  createEffect(
+    () => {
+      const { stage, floor } = party();
+      return view() === "sing" && stage.state === "Loaded" && !!stage.song && !stage.loading && floor.mayStart && !!card()?.canPlay;
+    },
+    (ready) => {
+      if (ready && !startsWhenLoaded()) playOrPause();
+    },
+    { defer: true },
   ),
 );
