@@ -203,6 +203,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             check::check_singing,
             stage::check_request,
             tv::picture_ahead,
+            tv::listen_between_songs,
         ])
         .events(collect_events![
             desktop::LibraryChanged,

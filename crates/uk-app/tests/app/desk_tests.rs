@@ -537,3 +537,45 @@ fn the_djs_microphone_is_heard_until_a_song_begins() {
     assert_eq!("DJ mic (Headset)", notices[0].detail);
     assert!(!setup.desk.view().dj_mic.on);
 }
+
+#[test]
+fn between_songs_every_usable_microphone_listens_for_voices_without_the_monitor() {
+    let players = vec![
+        PlayerConfig { mic: Some(MicBinding::new("SingStar", MicChannelSide::Left)), active: true, ..PlayerConfig::new(1) },
+        PlayerConfig { mic: Some(MicBinding::new("Headset", MicChannelSide::Mono)), active: true, ..PlayerConfig::new(2) },
+        PlayerConfig { mic: Some(MicBinding::new("SingStar", MicChannelSide::Right)), active: false, ..PlayerConfig::new(3) },
+        PlayerConfig::new(4),
+    ];
+    let setup = setup_with(players, |_, _| {});
+    setup.room.sing("Headset", tone);
+    assert!(setup.room.open().is_empty(), "nothing until the app wants it");
+    setup.desk.set_listening(true);
+    assert_eq!(setup.desk.usable_mics(), [1, 2], "switched on and connected");
+    assert_eq!(["Headset", "SingStar"], setup.room.open()[..], "no output: nobody hears themselves between songs");
+    let mut voices = vec![];
+    until("a voice held in the headset", || {
+        setup.desk.pump();
+        voices.extend(setup.take().into_iter().filter_map(|e| if let DeskEvent::Voice(v) = e { Some(v) } else { None }));
+        voices.iter().any(|v| v.player_id() == 2 && v.is_held())
+    });
+    assert!(voices.iter().all(|v| v.player_id() == 2), "the silent one says nothing");
+
+    // A song has them, and gives them back
+    setup.desk.set_song_runs(true);
+    setup.desk.start(&[2]);
+    assert!(setup.room.open().contains(&"Headset".to_owned()) && !setup.room.open().contains(&"SingStar".to_owned()));
+    setup.desk.stop();
+    setup.desk.set_song_runs(false);
+    assert_eq!(["Headset", "SingStar"], setup.room.open()[..], "the monitor stops after the song");
+
+    // A test too
+    setup.desk.test_mics(&[1]);
+    assert!(setup.room.open().contains(&"Built-in".to_owned()), "a test is heard");
+    setup.desk.test_mics(&[]);
+    assert_eq!(["Headset", "SingStar"], setup.room.open()[..]);
+
+    setup.desk.set_active(1, false).unwrap();
+    assert_eq!(["Headset"], setup.room.open()[..]);
+    setup.desk.set_listening(false);
+    assert!(setup.room.open().is_empty());
+}

@@ -5,6 +5,7 @@ use std::sync::{Arc, Weak};
 use std::thread;
 
 use uk_audio::AudioBackend;
+use uk_audio::mics::VoiceEvent;
 use uk_store::JsonSettingsStore;
 use uk_store::documents::{AppDocument, Document};
 
@@ -40,6 +41,8 @@ pub enum Event {
     /// [`Ratings::song_sung`](crate::ratings::Ratings::song_sung).
     Sung(Box<Sung>),
     Notice(Notice),
+    /// A voice in a microphone, or its end, between songs ([`AudioDesk::set_listening`]).
+    Voice(VoiceEvent),
 }
 
 /// Everything with sound. Dropping it stops the song and closes the devices.
@@ -93,6 +96,7 @@ fn deliver(news: Receiver<News>, desk: Weak<AudioDesk>, stage: Weak<Stage>, mut 
                 }
                 News::Desk(DeskEvent::GameOutputLost(name)) => stage.output_lost(&name),
                 News::Desk(DeskEvent::SyncTest(test)) => stage.set_sync_test(test),
+                News::Desk(DeskEvent::Voice(voice)) => on_event(Event::Voice(voice)),
                 News::Stage(StageEvent::Sung(sung)) => on_event(Event::Sung(sung)),
                 News::Stage(StageEvent::Changed) => {
                     desk.set_song_runs(stage.view().state.can_stop());

@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::Duration;
 
-use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicPace, MicSlot, PitchSample, offered_inputs};
+use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicPace, MicSlot, PitchSample, VoiceEvent, Voices, offered_inputs};
 use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
 use uk_audio::{AudioBackend, AudioError, AudioLine, InputAccess, OutputOptions};
 use uk_core::game::Difficulty;
@@ -56,6 +56,8 @@ pub enum DeskEvent {
     GameOutputLost(String),
     /// For the singers' screens.
     SyncTest(Option<SyncTest>),
+    /// A voice in a microphone, or its end, while the desk [listens](AudioDesk::set_listening) between songs.
+    Voice(VoiceEvent),
 }
 
 /// What drivers and other threads report.
@@ -70,6 +72,10 @@ enum Inbox {
         device_id: String,
     },
     InputsChanged(DeviceChange),
+    Voice {
+        engine: u64,
+        event: VoiceEvent,
+    },
     /// A microphone or the sync test was started: there is something to look at often.
     Wake,
 }
@@ -90,8 +96,16 @@ struct Inner {
     state: Mutex<State>,
     /// What the pass of the stage reads 60 times a second, without the state's lock.
     heard: Arc<Mutex<Heard>>,
+    /// Whose voice is in which microphone, between songs. Fed on the analysis thread.
+    voices: Arc<Mutex<VoiceTap>>,
     output_latency_ms: AtomicU64,
     stop_calibration: AtomicBool,
+}
+
+#[derive(Default)]
+struct VoiceTap {
+    on: bool,
+    voices: Voices,
 }
 
 #[derive(Default)]
@@ -113,6 +127,10 @@ struct State {
     in_song: bool,
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
+    /// The app wants every usable microphone open between songs, to hear who holds one (D22).
+    listening: bool,
+    /// The players whose microphones are open for that; empty: the open ones (if any) are a song's or a test's.
+    listened: Vec<i32>,
     monitor: MonitorMixer,
     /// Of the open microphones: who is scored and not heard.
     quiet: HashMap<i32, QuietMicWatch>,
@@ -166,6 +184,8 @@ impl AudioDesk {
             engine: 0,
             in_song: false,
             tested: BTreeSet::new(),
+            listening: false,
+            listened: Vec::new(),
             monitor: MonitorMixer::new(backend.clone()),
             quiet: HashMap::new(),
             status: String::new(),
@@ -185,6 +205,7 @@ impl AudioDesk {
             output_latency_ms: AtomicU64::new(state.outputs.game_latency_ms().to_bits()),
             state: Mutex::new(state),
             heard: Arc::default(),
+            voices: Arc::default(),
             stop_calibration: AtomicBool::new(false),
         };
         for channel in [Channel::Game, Channel::Preview] {
@@ -272,12 +293,17 @@ impl AudioDesk {
             if !state.tested.is_empty() {
                 state.apply_tests(&self.inner);
             }
+            state.listen_again(&self.inner);
             Ok(())
         })
     }
 
     pub fn set_active(&self, player_id: i32, active: bool) -> Answer<()> {
-        self.inner.change(|state| state.update(&self.inner, player_id, |p| p.active = active))
+        self.inner.change(|state| {
+            state.update(&self.inner, player_id, |p| p.active = active)?;
+            state.listen_again(&self.inner);
+            Ok(())
+        })
     }
 
     /// Who sings there: for the game and the score history. Blank: "Player 1" again.
@@ -468,8 +494,31 @@ impl AudioDesk {
                 state.stop_sync();
                 state.dj_mic.turn_off();
             }
+            state.listen_again(&self.inner);
             state.say(DeskEvent::Changed);
         });
+    }
+
+    // ── Between songs ───────────────────────────────────────────────────
+
+    /// Keeps every usable microphone open between songs, without the monitor, and tells the voices in them
+    /// ([`DeskEvent::Voice`]). A song, a test or a calibration has the microphones meanwhile; afterwards they are open
+    /// again.
+    pub fn set_listening(&self, listening: bool) {
+        self.inner.change(|state| {
+            state.listening = listening;
+            state.listen_again(&self.inner);
+        });
+    }
+
+    /// Forgets what the microphones heard: the room got louder or quieter (other music, a preview).
+    pub fn reset_voices(&self) {
+        lock(&self.inner.voices).voices.reset();
+    }
+
+    /// The players who are switched on and have a microphone.
+    pub fn usable_mics(&self) -> Vec<i32> {
+        self.inner.state().usable()
     }
 
     // ── For the editor ──────────────────────────────────────────────────
@@ -551,6 +600,7 @@ impl Microphones for AudioDesk {
     fn stop(&self) {
         self.inner.change(|state| {
             state.close_mics(&self.inner);
+            state.listen_again(&self.inner);
             state.say(DeskEvent::Changed);
         });
     }
@@ -593,7 +643,7 @@ impl Inner {
     fn take(&self, news: Inbox) {
         self.change(|state| match news {
             Inbox::Wake => {}
-            Inbox::InputsChanged(change) => state.inputs_changed(&change),
+            Inbox::InputsChanged(change) => state.inputs_changed_now(self, &change),
             Inbox::MicChanged { engine, change } if engine == state.engine => {
                 if let Some(watch) = &state.watch {
                     change.removed.iter().for_each(|id| watch.lost(id));
@@ -601,7 +651,8 @@ impl Inner {
                 state.inputs_changed(&change);
             }
             Inbox::DjMicLost { engine, device_id } => state.dj_mic_lost(engine, &device_id),
-            Inbox::MicChanged { .. } => {}
+            Inbox::Voice { engine, event } if engine == state.engine => state.say(DeskEvent::Voice(event)),
+            Inbox::MicChanged { .. } | Inbox::Voice { .. } => {}
         });
     }
 
@@ -675,10 +726,17 @@ impl State {
     fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
         let slots: Vec<MicSlot> = self.players.iter().filter(|p| player_ids.contains(&p.id)).filter_map(slot_of).collect();
         self.engine += 1;
-        let (engine, sender, heard) = (self.engine, inner.inbox.clone(), inner.heard.clone());
+        let (engine, sender, heard, voices) = (self.engine, inner.inbox.clone(), inner.heard.clone(), inner.voices.clone());
         let mics = MicEngine::start(inner.backend.clone(), &slots, move |event| {
             let change = match event {
                 MicEvent::Analyzed(samples) => {
+                    let mut tap = lock(&voices);
+                    if tap.on {
+                        for event in tap.voices.push(&samples) {
+                            let _ = sender.send(Inbox::Voice { engine, event });
+                        }
+                    }
+                    drop(tap);
                     lock(&heard).samples = samples;
                     return;
                 }
@@ -700,6 +758,9 @@ impl State {
         self.in_song = false;
         self.monitor.stop();
         self.mics = None;
+        if !std::mem::take(&mut self.listened).is_empty() {
+            *lock(&inner.voices) = VoiceTap::default();
+        }
         self.quiet.clear();
         *lock(&inner.heard) = Heard::default();
         // An engine that is closed has nothing to say.
@@ -750,7 +811,35 @@ impl State {
             }
             self.start_monitor(inner);
         }
+        self.listen_again(inner);
         self.say(DeskEvent::Changed);
+    }
+
+    /// Switched on and with a microphone. One that seems away is tried all the same: not every device is offered by
+    /// name, and a wireless one comes back by itself.
+    fn usable(&self) -> Vec<i32> {
+        self.players.iter().filter(|p| p.active && p.mic.is_some()).map(|p| p.id).collect()
+    }
+
+    /// Opens the usable microphones to listen between songs, or closes them, as the moment wants. Nothing while the
+    /// microphones are a song's or a test's.
+    fn listen_again(&mut self, inner: &Inner) {
+        let calibrating = self.calibration.as_ref().is_some_and(|c| c.running);
+        let free = !self.in_song && !self.song_runs && self.tested.is_empty() && !calibrating;
+        let wanted = if self.listening && free { self.usable() } else { Vec::new() };
+        let ours = self.mics.is_none() || !self.listened.is_empty();
+        if !ours || (wanted == self.listened && (wanted.is_empty() || self.mics.is_some())) {
+            return;
+        }
+        self.close_mics(inner);
+        if wanted.is_empty() {
+            return;
+        }
+        self.open_mics(inner, &wanted);
+        if self.mics.is_some() {
+            self.listened = wanted;
+            *lock(&inner.voices) = VoiceTap { on: true, voices: Voices::new() };
+        }
     }
 
     /// They keep their microphone: it is there, it only did not start (switched off, or held by another program).
@@ -817,6 +906,12 @@ impl State {
         self.say(DeskEvent::Changed);
     }
 
+    /// The same, and the microphones open between songs follow.
+    fn inputs_changed_now(&mut self, inner: &Inner, change: &DeviceChange) {
+        self.inputs_changed(change);
+        self.listen_again(inner);
+    }
+
     /// "Player 1 (SingStar, left), Player 2 (SingStar, right)"
     fn who_is_on(&self, device_ids: &[&str]) -> String {
         let who: Vec<String> =
@@ -850,7 +945,7 @@ impl State {
         if news.game_moved {
             self.dj_mic.turn_off();
             self.warn_uncalibrated();
-            if !self.in_song && self.mics.is_some() {
+            if !self.in_song && self.mics.is_some() && self.listened.is_empty() {
                 self.start_monitor(inner);
             }
         }

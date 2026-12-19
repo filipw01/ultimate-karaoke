@@ -3,11 +3,12 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use uk_core::localization::text;
+use uk_core::players::EveningSingers;
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
     BackgroundAction, DjCommand, DjRefused, DjState, GuestRating, GuestRefusal, GuestSong, GuestState, PhoneAudio, PhoneSession,
-    PhoneSessionSummary, Preview, RatingCard, SongbookBackend,
+    PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard, SingerChange, SingerRefused, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
@@ -147,5 +148,19 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     async fn session_summary(&self, id: i64) -> Option<PhoneSessionSummary> {
         self.host.history().summary_on_phone(id)
+    }
+
+    async fn evening(&self) -> EveningSingers {
+        self.host.evening()
+    }
+
+    async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
+        self.host.change_singers(change)
+    }
+
+    /// Only songs guests are offered.
+    async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {
+        let song = self.playable(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
+        self.host.add_to_queue(song, add)
     }
 }

@@ -25,6 +25,8 @@ pub struct Floor {
     held: Vec<i32>,
     next: Option<Next>,
     in_song: bool,
+    /// What phones said during the song: it counts once the song is over.
+    taken_in_song: Vec<(i32, Who)>,
     /// Grows with every song.
     clock: u64,
 }
@@ -36,13 +38,15 @@ struct Next {
     named: Vec<NextSinger>,
     voices: usize,
     singers: Vec<NextSinger>,
+    /// Nobody was known: every usable microphone sings, also one switched on later.
+    everyone: bool,
     check: MicCheck,
 }
 
 impl Default for Floor {
     fn default() -> Self {
         let mics = SLOTS.iter().map(|&mic| MicNow { mic, usable: false, holder: None, idle_since: 0 }).collect();
-        Self { mics, speaking: Vec::new(), sang: Vec::new(), held: Vec::new(), next: None, in_song: false, clock: 0 }
+        Self { mics, speaking: Vec::new(), sang: Vec::new(), held: Vec::new(), next: None, in_song: false, taken_in_song: Vec::new(), clock: 0 }
     }
 }
 
@@ -74,8 +78,9 @@ impl Floor {
             return;
         }
         let singers = self.singers_for(&named, voices);
+        let everyone = named.is_empty() && self.sang.is_empty() && self.held.is_empty();
         let check = MicCheck::new(plan_mics(&singers, &self.mics));
-        self.next = Some(Next { key, named, voices, singers, check });
+        self.next = Some(Next { key, named, voices, singers, everyone, check });
     }
 
     /// No song is coming.
@@ -154,11 +159,18 @@ impl Floor {
             }
             self.sang = plan.takes.iter().filter(|take| take.mic.is_some()).map(|take| take.singer.who.clone()).collect();
         }
+        for (mic, who) in std::mem::take(&mut self.taken_in_song) {
+            self.mics = uk_core::players::take(&self.mics, mic, who, self.clock);
+        }
         self.held.clear();
     }
 
     /// A phone says the holder of `mic` gave it to `to`, or that `to` took it.
     pub fn take(&mut self, mic: i32, to: Who) {
+        if self.in_song {
+            self.taken_in_song.push((mic, to));
+            return;
+        }
         self.mics = uk_core::players::take(&self.mics, mic, to, self.clock);
         self.replan();
     }
@@ -198,9 +210,18 @@ impl Floor {
         whos.into_iter().enumerate().map(|(i, who)| NextSinger { who, voice: voice(i, None) }).collect()
     }
 
-    /// The same singers over the microphones as they are now; what was heard is heard again in its order.
+    /// The same singers over the microphones as they are now; what was heard is heard again in its order. Not during a
+    /// song: a lane and its points stay with whoever started it.
     fn replan(&mut self) {
+        if self.in_song {
+            return;
+        }
+        let everyone = self.next.as_ref().is_some_and(|next| next.everyone);
+        let singers = everyone.then(|| self.next.as_ref().map(|next| self.singers_for(&[], next.voices))).flatten();
         let Some(next) = &mut self.next else { return };
+        if let Some(singers) = singers {
+            next.singers = singers;
+        }
         let heard = std::mem::take(&mut next.check.heard);
         next.check = MicCheck::new(plan_mics(&next.singers, &self.mics));
         for mic in heard.into_iter().filter(|mic| self.mics.iter().any(|now| now.mic == *mic && now.usable)) {

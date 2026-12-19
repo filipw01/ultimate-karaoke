@@ -145,3 +145,25 @@ fn speaking_follows_the_voice() {
     assert!(!floor.view().mics[1].speaking);
     assert!(floor.view().lanes.is_empty(), "no song is coming");
 }
+
+#[test]
+fn during_a_song_the_lanes_stay() {
+    let mut floor = after_ola_and_ania(&[1, 2, 3]);
+    floor.prepare(2, vec![], 1);
+    floor.start();
+    floor.set_usable(&[1, 3]);
+    floor.take(1, name("Ben"));
+    assert_eq!(lanes(&floor), [(named("Ola"), Some(1), false), (named("Ania"), Some(2), false)]);
+    floor.ended();
+    let holders: Vec<_> = floor.view().mics.into_iter().map(|mic| mic.holder).collect();
+    assert_eq!(holders[..2], [Some(named("Ben")), Some(named("Ania"))], "what a phone said counts after the song");
+}
+
+#[test]
+fn with_nobody_known_a_microphone_switched_on_later_sings_too() {
+    let mut floor = floor(&[]);
+    floor.prepare(1, vec![], 1);
+    assert!(floor.view().lanes.is_empty());
+    floor.set_usable(&[1, 2]);
+    assert_eq!(lanes(&floor), [(voice(1), Some(1), false), (voice(2), Some(2), false)]);
+}

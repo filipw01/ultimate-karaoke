@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager};
 use uk_app::playback::{PlaybackEvent, Problem};
 use uk_app::ports::Microphones as _;
 use uk_app::{Event, Sung};
+use uk_audio::mics::VoiceEvent;
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 
@@ -34,6 +35,7 @@ enum News {
     Music,
     Sung(Box<Sung>),
     Stopped(Box<(String, Problem)>),
+    Voice(VoiceEvent),
 }
 
 pub struct Passing(Mutex<Sender<News>>);
@@ -75,6 +77,7 @@ pub fn show(app: &AppHandle, event: Event) {
         }
         Event::Sung(sung) => tell(app, News::Sung(sung)),
         Event::Notice(notice) => send_notice(app, notice),
+        Event::Voice(voice) => tell(app, News::Voice(voice)),
     }
 }
 
@@ -165,8 +168,20 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
         }
         News::Song => tell_card(app, desktop),
         News::Sung(song) => sung(app, desktop, sound, *song),
-        News::Music => send(app, MusicChanged(sound.music.view())),
-        News::Preview => send(app, PreviewChanged(preview_card(app, sound))),
+        News::Music => {
+            // The room sounds different now
+            sound.show.desk.reset_voices();
+            send(app, MusicChanged(sound.music.view()));
+        }
+        News::Preview => {
+            sound.show.desk.reset_voices();
+            send(app, PreviewChanged(preview_card(app, sound)));
+        }
+        News::Voice(voice) => {
+            if let Err(e) = desktop.change_party(app, |party| Ok(party.hear(&voice))) {
+                log::warn!("The party could not be saved: {e}");
+            }
+        }
         News::Stopped(stopped) => {
             let (title, problem) = *stopped;
             log::warn!("{title} broke off: {}\n{}", problem.reasons.join(" "), problem.details.as_deref().unwrap_or_default());

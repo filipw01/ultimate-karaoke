@@ -7,7 +7,8 @@ use uk_core::playback::PlaybackState;
 use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
-use uk_songbook::{BackgroundAction, DjCommand, DjRefused, DjState, RequestDesk};
+use uk_core::players::EveningSingers;
+use uk_songbook::{BackgroundAction, DjCommand, DjRefused, DjState, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused};
 use uk_store::Library;
 
 use crate::history::History;
@@ -88,6 +89,23 @@ pub trait PartyHost: Send + Sync + 'static {
     /// The text of a USDB song, which names its video. `None`: not right now.
     fn usdb_text(&self, _usdb_id: i32, _mtime: Option<i64>) -> impl Future<Output = Option<String>> + Send {
         async { None }
+    }
+
+    /// Tonight's singers (D22), in the order they came. The app keeps one list for its run; the TV shows it too.
+    fn evening(&self) -> EveningSingers {
+        EveningSingers::default()
+    }
+
+    /// By [`SingerChange::apply`], with the microphones as they are set up. The name as kept.
+    fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
+        drop(change);
+        Err(SingerRefused::Later)
+    }
+
+    /// A song from a phone, with its singers ([`QueueAdd::checked`]), next or at the end. `song` is offered to guests.
+    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<(), QueueRefused> {
+        drop((song, add));
+        Err(QueueRefused::Later)
     }
 
     /// The one the songs on stage are looked up with, so that a video is looked up once for all. `None`: YouTube songs do

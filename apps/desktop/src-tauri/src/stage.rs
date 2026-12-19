@@ -51,11 +51,20 @@ impl Desktop {
         Ok(answer)
     }
 
-    /// Who sings, for the stage and the player card.
+    /// Who sings, for the stage and the player card, and under which names.
     fn tell_the_stage(&self, app: &AppHandle) {
         let Ok(sound) = sound(app) else { return };
-        let singers =
-            lock(&self.party).placed().into_iter().map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
+        let (placed, names) = {
+            let party = lock(&self.party);
+            (party.placed(), if party.is_singing() { Vec::new() } else { party.lane_names() })
+        };
+        // Before the song starts: whose points they are
+        for (mic, name) in names {
+            if let Err(e) = sound.show.desk.set_singer_name(mic, name.as_deref().unwrap_or_default()) {
+                log::warn!("The name of microphone {mic}: {e}");
+            }
+        }
+        let singers = placed.into_iter().map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
         let singers: Vec<Singer> = singers.collect();
         let mut told = lock(&self.told_singers);
         if *told != singers {

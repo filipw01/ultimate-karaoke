@@ -11,15 +11,17 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
+use uk_app::floor::{Floor, FloorView, FloorWho};
 use uk_app::songbook::{PartyView, QueueRow};
 use uk_core::game::duet_voices::{DuetChoice, singers};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
-use uk_core::players::PlayerConfig;
+use uk_core::players::{EveningSingers, NextSinger, PlayerConfig, Who as Holder};
 use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songbook::{NewRequest, QueueView};
 use uk_core::songs::Song;
-use uk_songbook::{DeskRequest, RequestDesk};
+use uk_songbook::{DeskRequest, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused};
+use uk_audio::mics::VoiceEvent;
 use uk_store::documents::Document;
 
 use crate::mirrors;
@@ -41,6 +43,9 @@ struct SavedEntry {
     entry: SavedQueueEntry,
     #[serde(flatten)]
     who: Who,
+    /// The singers a phone chose, by name or as a microphone's voice. Ultrastar DJ ignores them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    named: Vec<NextSinger>,
 }
 
 impl Document for PartyDocument {
@@ -111,6 +116,21 @@ pub struct Guest {
     pub from_before: bool,
 }
 
+/// A singer a phone chose for a song.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NamedSinger {
+    pub who: FloorWho,
+    /// 0 or 1 in a duet.
+    pub voice: Option<u32>,
+}
+
+impl From<&NextSinger> for NamedSinger {
+    fn from(singer: &NextSinger) -> Self {
+        Self { who: singer.who.clone().into(), voice: singer.voice.map(|voice| voice as u32) }
+    }
+}
+
 /// A song in the queue, requested or on stage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -133,6 +153,8 @@ pub struct QueueEntry {
     pub who: Who,
     /// As it would be now.
     pub singers: Vec<Singer>,
+    /// As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`).
+    pub named: Vec<NamedSinger>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -175,6 +197,10 @@ pub struct PartyChanged {
     pub queue: Vec<QueueEntry>,
     pub requests: Vec<GuestRequest>,
     pub stage: StageView,
+    /// Tonight's singers, in the order they came.
+    pub evening: Vec<String>,
+    /// The microphones between songs, and who takes which for the next song.
+    pub floor: FloorView,
 }
 
 // --- The party ---
@@ -183,12 +209,16 @@ struct Entry {
     id: u32,
     song: Song,
     who: Who,
+    named: Vec<NextSinger>,
 }
 
 struct OnStage {
+    /// The plan's name for it: the queue entry's id, else the load's.
+    key: u32,
     /// With its notes.
     song: Song,
     who: Who,
+    named: Vec<NextSinger>,
     /// Who sang which voice when the DJ last said yes to it. Only a duet needs one.
     agreed: Option<Vec<Singer>>,
 }
@@ -210,6 +240,9 @@ pub struct Party {
     /// Numbers entries and loads.
     last_id: u32,
     revision: u32,
+    /// Tonight's singers (D22), for this run of the app.
+    evening: EveningSingers,
+    floor: Floor,
 }
 
 /// Where a song for the stage comes from.
@@ -236,10 +269,11 @@ impl Party {
         let (desk, songs) = RequestDesk::restore(&SavedParty { queue, requests: document.requests }, &find);
         let mut party = Self { players, new_songs_for: document.new_songs_for, desk, ..Self::default() };
         // What was left out there is missing in the same places here
-        let who = document.queue.into_iter().filter(|saved| find(&saved.entry.song_id).is_some()).map(|saved| saved.who);
-        for (song, who) in songs.into_iter().zip(who) {
-            party.add(song, who);
+        let who = document.queue.into_iter().filter(|saved| find(&saved.entry.song_id).is_some()).map(|s| (s.who, s.named));
+        for (song, (who, named)) in songs.into_iter().zip(who) {
+            party.add(song, who, named);
         }
+        party.follow_floor();
         party
     }
 
@@ -247,6 +281,7 @@ impl Party {
         let queue = self.queue.iter().map(|entry| SavedEntry {
             entry: SavedQueueEntry { song_id: entry.song.id.clone(), guest: self.guest_of(&entry.song.id).map(|g| g.name) },
             who: entry.who.clone(),
+            named: entry.named.clone(),
         });
         PartyDocument {
             queue: queue.collect(),
@@ -260,6 +295,7 @@ impl Party {
     /// As the desk has them now.
     pub fn set_players(&mut self, players: Vec<PlayerConfig>) {
         self.players = players;
+        self.follow_floor();
     }
 
     /// Who is there to sing. On the stage they also need a microphone: [`placed`](Self::placed).
@@ -299,15 +335,74 @@ impl Party {
         self.last_id
     }
 
-    fn add(&mut self, song: Song, who: Who) {
+    fn add(&mut self, song: Song, who: Who, named: Vec<NextSinger>) {
         let id = self.next_id();
-        self.queue.push(Entry { id, song, who: who.tidy() });
+        self.queue.push(Entry { id, song, who: who.tidy(), named });
     }
 
     /// At the end. `players`: None: whoever new songs are for.
     pub fn enqueue(&mut self, song: Song, players: Option<Vec<i32>>) {
         let who = players.map_or_else(|| Who::just(&self.new_songs_for), |players| Who::just(&players));
-        self.add(song, who);
+        self.add(song, who, Vec::new());
+    }
+
+    /// From a phone, with its singers checked against tonight's and the microphones; next or at the end.
+    pub fn add_from_phone(&mut self, song: Song, add: &QueueAdd) -> Result<(), QueueRefused> {
+        let named = add.checked(song.is_duet, &self.evening, &self.players)?;
+        let id = self.next_id();
+        let entry = Entry { id, song, who: Who::default(), named };
+        if add.next { self.queue.insert(0, entry) } else { self.queue.push(entry) }
+        Ok(())
+    }
+
+    // --- Tonight's singers ---
+
+    pub fn evening(&self) -> &EveningSingers {
+        &self.evening
+    }
+
+    /// The name as kept.
+    pub fn change_singers(&mut self, change: SingerChange) -> Result<String, SingerRefused> {
+        change.apply(&mut self.evening, &self.players)
+    }
+
+    // --- The microphones between songs ---
+
+    /// A voice in a microphone. True: the TV shows something else now.
+    pub fn hear(&mut self, voice: &VoiceEvent) -> bool {
+        let before = self.floor.view();
+        self.floor.hear(voice);
+        self.floor.view() != before
+    }
+
+    /// The next song's singers as chosen: by a phone, else by the DJ, else nobody (whoever holds a microphone).
+    fn named_of(&self, named: &[NextSinger], who: &Who, voices: usize) -> Vec<NextSinger> {
+        if !named.is_empty() || (who.players.is_empty() && who.voices.is_none()) {
+            return named.to_vec();
+        }
+        let voice = |voice: i32| (voices > 1 && voice >= 0).then_some(voice as usize);
+        let chosen = self.singers_of(who, voices).into_iter();
+        chosen.map(|singer| NextSinger { who: Holder::Voice(singer.player_id), voice: voice(singer.voice) }).collect()
+    }
+
+    /// The floor plans the song that comes next: the one on stage, else the first of the queue. Not during a song.
+    fn follow_floor(&mut self) {
+        let usable: Vec<i32> = self.players.iter().filter(|p| p.active && p.mic.is_some()).map(|p| p.id).collect();
+        self.floor.set_usable(&usable);
+        if self.is_singing() {
+            return;
+        }
+        let next = match &self.stage.on {
+            Some(on) => Some((on.key, self.named_of(&on.named, &on.who, self.voices_on_stage()), self.voices_on_stage())),
+            None => self.queue.first().map(|entry| {
+                let voices = if entry.song.is_duet { 2 } else { 1 };
+                (entry.id, self.named_of(&entry.named, &entry.who, voices), voices)
+            }),
+        };
+        match next {
+            Some((key, named, voices)) => self.floor.prepare(key, named, voices),
+            None => self.floor.forget_next(),
+        }
     }
 
     fn at(&self, entry_id: u32) -> Option<usize> {
@@ -341,11 +436,19 @@ impl Party {
     pub fn set_who(&mut self, entry_id: Option<u32>, who: Who) -> Result<(), Refused> {
         let running = self.stage.state.can_stop();
         let target = match entry_id {
-            Some(id) => self.queue.iter_mut().find(|entry| entry.id == id).map(|entry| &mut entry.who),
+            Some(id) => self.queue.iter_mut().find(|entry| entry.id == id).map(|entry| {
+                // The DJ's choice is the last word
+                entry.named.clear();
+                &mut entry.who
+            }),
             None => self.stage.on.as_mut().filter(|_| !running).map(|on| &mut on.who),
         };
         *target.ok_or_else(gone)? = who.tidy();
         if entry_id.is_none() {
+            if let Some(on) = &mut self.stage.on {
+                on.named.clear();
+            }
+            self.follow_floor();
             self.agree();
         }
         Ok(())
@@ -382,6 +485,7 @@ impl Party {
         let song = find(&request.song_id).ok_or_else(gone)?;
         self.desk.accept(request_id);
         self.enqueue(song, None);
+        self.follow_floor();
         Ok(())
     }
 
@@ -411,7 +515,14 @@ impl Party {
 
     /// The stage told its state.
     pub fn stage_is(&mut self, state: PlaybackState) {
+        let (was, is) = (self.stage.state.can_stop(), state.can_stop());
         self.stage.state = state;
+        if !was && is {
+            self.floor.start();
+        } else if was && !is {
+            self.floor.ended();
+        }
+        self.follow_floor();
     }
 
     /// The old song leaves the stage. The ticket is for [`loaded`](Self::loaded): a later load makes it worthless.
@@ -440,14 +551,18 @@ impl Party {
             return false;
         }
         let was_chosen = who.voices.is_some();
-        self.stage.on = Some(OnStage { song, who, agreed: None });
+        let entry = match from {
+            LoadFrom::Queue(id) => self.at(*id).map(|at| self.queue.remove(at)),
+            _ => None,
+        };
+        let (key, named) = entry.map_or((ticket, Vec::new()), |entry| (entry.id, entry.named));
+        self.stage.on = Some(OnStage { key, song, who, named, agreed: None });
+        self.follow_floor();
         if was_chosen {
             self.agree();
         }
-        match from {
-            LoadFrom::Library(_) => {}
-            LoadFrom::Queue(id) => self.remove(*id),
-            LoadFrom::Request(id) => drop(self.desk.accept(id)),
+        if let LoadFrom::Request(id) = from {
+            drop(self.desk.accept(id));
         }
         true
     }
@@ -479,12 +594,24 @@ impl Party {
         Ok(())
     }
 
-    /// Who really sings the song on stage: those with a microphone.
+    /// Who really sings the song on stage: the plan's singers with a microphone, each on the microphone's lane. Alone in a
+    /// duet: both voices.
     pub fn placed(&self) -> Vec<Singer> {
-        let Some(on) = &self.stage.on else { return Vec::new() };
-        let has_mic = |id: i32| self.players.iter().any(|player| player.id == id && player.mic.is_some());
-        let available = self.available().into_iter().filter(|id| has_mic(*id)).collect();
-        Self::singers_among(available, &on.who, self.voices_on_stage())
+        let (Some(_), Some(plan)) = (&self.stage.on, self.floor.plan()) else { return Vec::new() };
+        let lanes: Vec<(i32, Option<usize>)> = plan.takes.iter().filter_map(|take| Some((take.mic?, take.singer.voice))).collect();
+        let voice = |voice: Option<usize>| match (self.voices_on_stage() > 1, lanes.len()) {
+            (false, _) => 0,
+            (true, 1) => uk_core::game::duet_voices::BOTH_VOICES,
+            (true, _) => voice.unwrap_or_default() as i32,
+        };
+        lanes.iter().map(|&(mic, v)| Singer { player_id: mic, voice: voice(v) }).collect()
+    }
+
+    /// Who sings into which microphone, under which name (`None`: as the microphone): for the lanes' names.
+    pub fn lane_names(&self) -> Vec<(i32, Option<String>)> {
+        let Some(plan) = self.floor.plan().filter(|_| self.stage.on.is_some()) else { return Vec::new() };
+        let name = |who: &Holder| if let Holder::Name(name) = who { Some(name.clone()) } else { None };
+        plan.takes.iter().filter_map(|take| Some((take.mic?, name(&take.singer.who)))).collect()
     }
 
     /// The DJ has seen who sings which voice of the duet on stage.
@@ -520,6 +647,7 @@ impl Party {
     /// loaded.
     pub fn changed(&mut self, songs: &HashMap<String, (Song, Option<String>)>) -> PartyChanged {
         self.revision += 1;
+        self.follow_floor();
         self.with_view(|desk, view| desk.observe(view));
         let look = |song: &Song| {
             let known = songs.get(&song.id);
@@ -535,7 +663,8 @@ impl Party {
         let queue = self.queue.iter().map(|entry| {
             let song = look(&entry.song);
             let singers = self.singers_of(&entry.who, if song.is_duet { 2 } else { 1 });
-            QueueEntry { id: entry.id, guest: self.guest_of(&song.id), song, who: entry.who.clone(), singers }
+            let named = entry.named.iter().map(NamedSinger::from).collect();
+            QueueEntry { id: entry.id, guest: self.guest_of(&song.id), song, who: entry.who.clone(), singers, named }
         });
         let request = |request: DeskRequest| {
             let unknown = Song { id: request.song_id.clone(), title: request.song_id, ..Song::default() };
@@ -563,6 +692,8 @@ impl Party {
             queue: queue.collect(),
             requests: self.desk.waiting().into_iter().map(request).collect(),
             stage,
+            evening: self.evening.all().iter().map(|singer| singer.name.clone()).collect(),
+            floor: self.floor.view(),
         }
     }
 }
@@ -617,13 +748,23 @@ mod tests {
 
     fn set_active(party: &mut Party, id: i32, active: bool) {
         party.may_set_active(id, active).unwrap();
-        party.players.iter_mut().find(|player| player.id == id).unwrap().active = active;
+        let at = party.players.iter().position(|player| player.id == id).unwrap();
+        change_player(party, at, |player| player.active = active);
     }
 
     fn give_microphones(party: &mut Party) {
-        for player in &mut party.players {
+        let mut players = party.players.clone();
+        for player in &mut players {
             player.mic = Some(MicBinding::new(format!("mic {}", player.id), MicChannelSide::Mono));
         }
+        party.set_players(players);
+    }
+
+    /// As the desk tells it.
+    fn change_player(party: &mut Party, at: usize, change: impl FnOnce(&mut PlayerConfig)) {
+        let mut players = party.players.clone();
+        change(&mut players[at]);
+        party.set_players(players);
     }
 
     #[test]
@@ -736,7 +877,7 @@ mod tests {
         assert_eq!(who(&party.placed()), [], "no microphones yet");
         give_microphones(&mut party);
         assert_eq!(who(&party.placed()), [(1, 0), (2, 0)], "player 3 is not set up");
-        party.players[0].mic = None;
+        change_player(&mut party, 0, |player| player.mic = None);
         assert_eq!(who(&party.placed()), [(2, 0)]);
     }
 
@@ -750,11 +891,12 @@ mod tests {
         assert_eq!(party.is_duet_open(), Some(true), "nobody chose the voices");
         party.agree();
         assert_eq!(party.is_duet_open(), Some(false));
-        party.players[1].mic = None;
+        change_player(&mut party, 1, |player| player.mic = None);
         assert_eq!(party.is_duet_open(), Some(true), "player 2 lost their microphone");
 
         // Chosen in the queue already
-        party.players[1].mic = party.players[0].mic.clone();
+        let mic = party.players[0].mic.clone();
+        change_player(&mut party, 1, |player| player.mic = mic);
         let voices = Some(Voices { voice1: vec![2], voice2: vec![1] });
         party.enqueue(song("duet"), None);
         let id = party.queue[0].id;
@@ -808,5 +950,76 @@ mod tests {
         // And Ultrastar DJ reads it as its own
         let theirs = <SavedParty as Document>::load(&store);
         assert_eq!((theirs.queue.len(), theirs.queue[3].guest.as_deref()), (4, Some("Guest")));
+    }
+
+    fn held(mic: i32) -> VoiceEvent {
+        VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None }
+    }
+
+    fn named(name: &str) -> NextSinger {
+        NextSinger { who: Holder::Name(name.into()), voice: None }
+    }
+
+    fn join(party: &mut Party, name: &str) {
+        party.change_singers(SingerChange::Join { client_id: format!("phone of {name}"), name: name.into() }).unwrap();
+    }
+
+    fn add(party: &mut Party, song_id: &str, singers: Vec<NextSinger>, next: bool) -> Result<(), QueueRefused> {
+        let add = QueueAdd { song_id: song_id.into(), singers, next, client_id: "phone".into() };
+        party.add_from_phone(song(song_id), &add)
+    }
+
+    #[test]
+    fn a_phone_queues_a_song_for_tonights_singers() {
+        let mut party = party();
+        give_microphones(&mut party);
+        assert_eq!(add(&mut party, "1", vec![named("Ola")], false), Err(QueueRefused::UnknownSinger("Ola".into())));
+        join(&mut party, "Ola");
+        join(&mut party, "Ben");
+        add(&mut party, "1", vec![named("ola")], false).unwrap();
+        add(&mut party, "2", vec![named("Ben")], true).unwrap();
+        assert_eq!(add(&mut party, "3", vec![NextSinger { who: Holder::Voice(9), voice: None }], false), Err(QueueRefused::UnknownMic(9)));
+        let state = look(&mut party);
+        assert_eq!(state.evening, ["Ola", "Ben"]);
+        assert_eq!(ids(&party), ["2", "1"], "next goes first");
+        assert_eq!(state.queue[1].named, [NamedSinger { who: FloorWho::Name("Ola".into()), voice: None }], "spelt as she joined");
+
+        // The plan of the first of the queue: Ben takes the microphone free the longest
+        assert_eq!(state.floor.lanes.len(), 1);
+        assert_eq!((state.floor.lanes[0].who.clone(), state.floor.lanes[0].mic), (FloorWho::Name("Ben".into()), Some(1)));
+        // Kept over a restart, names and all
+        let again = Party::restore(party.to_save(), party.players.clone(), find);
+        assert_eq!(again.queue[1].named, [named("Ola")]);
+    }
+
+    #[test]
+    fn the_song_starts_when_its_singers_were_heard_and_they_sing_under_their_names() {
+        let mut party = party();
+        give_microphones(&mut party);
+        join(&mut party, "Ola");
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        assert!(!look(&mut party).floor.may_start);
+        assert!(party.hear(&held(2)), "nobody planned 2, and only one microphone was silent: Ola took that one");
+        assert!(look(&mut party).floor.may_start);
+        assert_eq!(who(&party.placed()), [(2, 0)]);
+        assert_eq!(party.lane_names(), [(2, Some("Ola".into()))]);
+
+        party.stage_is(PlaybackState::Countdown);
+        party.stage_is(PlaybackState::Playing);
+        assert!(!party.hear(&held(1)), "nothing changes during a song");
+        assert_eq!(who(&party.placed()), [(2, 0)]);
+        party.stage_is(PlaybackState::Score);
+
+        // The next one has no singers: Ola, who sang before, and whoever picks up a microphone
+        party.enqueue(song("duet"), None);
+        let second = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(second)));
+        party.hear(&held(1));
+        let floor = look(&mut party).floor;
+        let lanes: Vec<_> = floor.lanes.iter().map(|take| (take.who.clone(), take.mic, take.voice, take.heard)).collect();
+        assert_eq!(lanes, [(FloorWho::Name("Ola".into()), Some(2), Some(0), false), (FloorWho::Voice(1), Some(1), Some(1), true)]);
+        assert_eq!(party.lane_names(), [(2, Some("Ola".into())), (1, None)]);
     }
 }

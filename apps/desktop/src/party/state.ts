@@ -11,6 +11,7 @@ const [party, setParty] = createSignal<PartyChanged>({
   stage: {
     state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false,
   },
+  evening: [], floor: { mics: [], lanes: [], mayStart: false },
 });
 /** Songs that could not be loaded, until they can again. */
 const [failures, setFailures] = createSignal<ReadonlyMap<string, Failure>>(new Map());

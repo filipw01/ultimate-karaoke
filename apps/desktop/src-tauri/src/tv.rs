@@ -54,3 +54,13 @@ pub async fn picture_ahead(app: AppHandle, ahead: bool) -> Answer<Picture> {
     })
     .await?
 }
+
+/// The microphones stay open between songs on the TV, to hear who holds one; closed on the other pages.
+#[tauri::command]
+pub async fn listen_between_songs(app: AppHandle, on: bool) -> Answer<()> {
+    away(app, move |app, _| {
+        sound(app)?.show.desk.set_listening(on);
+        Ok(())
+    })
+    .await?
+}

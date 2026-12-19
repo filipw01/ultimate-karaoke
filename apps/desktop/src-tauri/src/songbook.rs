@@ -18,7 +18,12 @@ use uk_app::ratings::Ratings;
 use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService};
 use uk_core::songbook::QueueView;
 use uk_media::youtube::YouTubeResolver;
-use uk_songbook::{BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, RequestDesk};
+use uk_core::players::EveningSingers;
+use uk_core::songs::Song;
+use uk_songbook::{
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, QueueAdd, QueueRefused, RequestDesk, SingerChange,
+    SingerRefused,
+};
 use uk_store::{Library, SidecarLocator};
 
 use crate::commands::Answer;
@@ -83,6 +88,34 @@ impl PartyHost for GuestHost {
             log::warn!("The guests' requests could not be saved: {e}");
         }
         answer.expect("the party was asked")
+    }
+
+    fn evening(&self) -> EveningSingers {
+        lock(&self.desktop().party).evening().clone()
+    }
+
+    fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
+        let mut answer = Err(SingerRefused::Later);
+        let told = self.desktop().change_party(&self.app, |party| {
+            answer = party.change_singers(change);
+            Ok(())
+        });
+        if let Err(e) = told {
+            log::warn!("Tonight's singers: {e}");
+        }
+        answer
+    }
+
+    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<(), QueueRefused> {
+        let mut answer = Err(QueueRefused::Later);
+        let told = self.desktop().change_party(&self.app, |party| {
+            answer = party.add_from_phone(song, &add);
+            Ok(())
+        });
+        if let Err(e) = told {
+            log::warn!("The queue could not be saved: {e}");
+        }
+        answer
     }
 
     fn controls(&self) -> DjState {

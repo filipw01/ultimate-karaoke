@@ -246,7 +246,14 @@ export const commands = {
 	checkSinging: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_singing", { on }, options),
 	/** As if a guest had asked on the songbook, which is not wired in yet. Only in a check. */
 	checkRequest: (songId: string, guest: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("check_request", { songId, guest }, options),
+	/**
+	 * While the TV shows the time between songs, the loaded song's picture runs ahead from where the song begins; Play
+	 * takes it back there. Off elsewhere: the card and the preview show the first frame as before. The answer is the picture
+	 * now; what changes later comes as [`PictureChanged`].
+	 */
 	pictureAhead: (ahead: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Picture>("picture_ahead", { ahead }, options),
+	/** The microphones stay open between songs on the TV, to hear who holds one; closed on the other pages. */
+	listenBetweenSongs: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("listen_between_songs", { on }, options),
 };
 
 /** Events */
@@ -261,8 +268,8 @@ export const events = {
 	musicChanged: makeEvent<MusicChanged_Serialize, MusicChanged_Deserialize>("music-changed"),
 	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
 	notice: makeEvent<Notice, Notice>("notice"),
-	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
+	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
 	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
 	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
 	quitAsked: makeEvent<QuitAsked, QuitAsked>("quit-asked"),
@@ -700,6 +707,84 @@ export type FilterChoices = {
 	sourceTotal: number,
 };
 
+export type FloorMic = FloorMic_Serialize | FloorMic_Deserialize;
+
+export type FloorMic_Deserialize = {
+	mic: number,
+	/**  Connected and switched on. */
+	usable: boolean,
+	/**  `None`: on the table, or nobody known. */
+	holder?: FloorWho | null,
+	/**  A voice is in it now. */
+	speaking: boolean,
+};
+
+export type FloorMic_Serialize = {
+	mic: number,
+	/**  Connected and switched on. */
+	usable: boolean,
+	/**  `None`: on the table, or nobody known. */
+	holder: FloorWho | null,
+	/**  A voice is in it now. */
+	speaking: boolean,
+};
+
+/**  What one singer does before the song: "Ola takes Blue, from Ania". */
+export type FloorTake = FloorTake_Serialize | FloorTake_Deserialize;
+
+/**  What one singer does before the song: "Ola takes Blue, from Ania". */
+export type FloorTake_Deserialize = {
+	who: FloorWho,
+	/**  0 or 1 in a duet. */
+	voice?: number | null,
+	/**  `None`: no microphone left for them. */
+	mic?: number | null,
+	/**  Who hands it over. */
+	from?: FloorWho | null,
+	/**  They hold it already. */
+	keeps: boolean,
+	/**  Their voice was heard in it. */
+	heard: boolean,
+};
+
+/**  What one singer does before the song: "Ola takes Blue, from Ania". */
+export type FloorTake_Serialize = {
+	who: FloorWho,
+	/**  0 or 1 in a duet. */
+	voice: number | null,
+	/**  `None`: no microphone left for them. */
+	mic: number | null,
+	/**  Who hands it over. */
+	from: FloorWho | null,
+	/**  They hold it already. */
+	keeps: boolean,
+	/**  Their voice was heard in it. */
+	heard: boolean,
+};
+
+export type FloorView = FloorView_Serialize | FloorView_Deserialize;
+
+export type FloorView_Deserialize = {
+	/**  Slots 1–4. */
+	mics: FloorMic_Deserialize[],
+	/**  The next song's singers in their order; empty: no song is coming. */
+	lanes: FloorTake_Deserialize[],
+	/**  Every singer with a microphone was heard: the song starts by itself. */
+	mayStart: boolean,
+};
+
+export type FloorView_Serialize = {
+	/**  Slots 1–4. */
+	mics: FloorMic_Serialize[],
+	/**  The next song's singers in their order; empty: no song is coming. */
+	lanes: FloorTake_Serialize[],
+	/**  Every singer with a microphone was heard: the song starts by itself. */
+	mayStart: boolean,
+};
+
+/**  A name of the evening, or the unnamed voice of a microphone. */
+export type FloorWho = ({ name: string }) & { voice?: never } | ({ voice: number }) & { name?: never };
+
 export type GameLayer = {
 	/**  Higher is newer. */
 	revision: number,
@@ -710,10 +795,6 @@ export type GameLayer = {
 };
 
 export type GameLayerChanged = GameLayer;
-
-export type Picture = "Waiting" | "Shown" | "None";
-
-export type PictureChanged = Picture;
 
 export type Guest = {
 	name: string,
@@ -981,6 +1062,23 @@ export type MusicView_Serialize = {
 	song: MusicSong | null,
 };
 
+/**  A singer a phone chose for a song. */
+export type NamedSinger = NamedSinger_Serialize | NamedSinger_Deserialize;
+
+/**  A singer a phone chose for a song. */
+export type NamedSinger_Deserialize = {
+	who: FloorWho,
+	/**  0 or 1 in a duet. */
+	voice?: number | null,
+};
+
+/**  A singer a phone chose for a song. */
+export type NamedSinger_Serialize = {
+	who: FloorWho,
+	/**  0 or 1 in a duet. */
+	voice: number | null,
+};
+
 /**  A warning with a button that opens Audio Input. */
 export type NotCalibrated = {
 	title: string,
@@ -1062,6 +1160,10 @@ export type PartyChanged_Deserialize = {
 	queue: QueueEntry_Deserialize[],
 	requests: GuestRequest_Deserialize[],
 	stage: StageView_Deserialize,
+	/**  Tonight's singers, in the order they came. */
+	evening: string[],
+	/**  The microphones between songs, and who takes which for the next song. */
+	floor: FloorView_Deserialize,
 };
 
 /**  Everything, after every change: it is small. */
@@ -1074,6 +1176,10 @@ export type PartyChanged_Serialize = {
 	queue: QueueEntry_Serialize[],
 	requests: GuestRequest_Serialize[],
 	stage: StageView_Serialize,
+	/**  Tonight's singers, in the order they came. */
+	evening: string[],
+	/**  The microphones between songs, and who takes which for the next song. */
+	floor: FloorView_Serialize,
 };
 
 /**  A song in the queue, requested or on stage. */
@@ -1107,6 +1213,17 @@ export type PersonLineView = {
 	best: number,
 	latest: number,
 };
+
+/**  The loaded song's picture. */
+export type Picture = 
+/**  No song, or its picture is on its way. */
+"Waiting" | 
+/**  Its first frame is out: it is behind the page from now on. */
+"Shown" | 
+/**  The song has none, or it could not be opened. */
+"None";
+
+export type PictureChanged = Picture;
 
 export type PlanClick = {
 	atMs: number,
@@ -1373,6 +1490,8 @@ export type QueueEntry_Deserialize = {
 	who: Who_Deserialize,
 	/**  As it would be now. */
 	singers: Singer[],
+	/**  As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`). */
+	named: NamedSinger_Deserialize[],
 };
 
 export type QueueEntry_Serialize = {
@@ -1383,6 +1502,8 @@ export type QueueEntry_Serialize = {
 	who: Who_Serialize,
 	/**  As it would be now. */
 	singers: Singer[],
+	/**  As a phone chose them. Empty: whoever holds a microphone (or as the DJ chose, in `who`). */
+	named: NamedSinger_Serialize[],
 };
 
 /**  `uk-core`'s for the page. */
