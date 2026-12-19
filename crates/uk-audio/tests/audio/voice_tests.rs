@@ -1,0 +1,246 @@
+//! "A voice was heard in microphone N" (the sofa interface, rule 8).
+
+use std::f64::consts::TAU;
+use std::path::PathBuf;
+
+use uk_audio::mics::{CLEARLY_LOUDER_DB, HEARD_TICKS, MicPipeline, PitchSample, VoiceEvent, Voices, WINDOW_TICKS};
+use uk_core::players::MicChannelSide::Mono;
+
+use super::support::{Noise, process, singer};
+
+const RATE: f64 = 48000.0;
+/// One analysis tick of 33 ms, as the engine's thread reads.
+const TICK: usize = 1600;
+
+/// Made by `local/audio/voice/make.py` (never committed): raw f32 LE mono at 48 kHz.
+pub fn material(name: &str) -> Option<Vec<f32>> {
+    let dir = std::env::var_os("UK_VOICE_MATERIAL")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../local/audio/voice"));
+    let bytes = std::fs::read(dir.join(format!("{name}.f32"))).ok()?;
+    Some(bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
+}
+
+/// The analysis of a recording, tick by tick, behind the default gate.
+fn analysed(recording: &[f32]) -> Vec<PitchSample> {
+    let mut pipeline = MicPipeline::new(1, Mono, RATE);
+    recording
+        .chunks(TICK)
+        .map(|tick| {
+            process(pipeline.input(), tick, 1);
+            pipeline.analyze()
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "needs the material of local/audio/voice/make.py"]
+fn recorded_material_numbers() {
+    let names = [
+        "speech_pl",
+        "speech_en",
+        "speech_flite",
+        "singing",
+        "hej",
+        "cough",
+        "bump",
+        "room",
+        "room_tv",
+        "speech_pl_table",
+        "speech_en_table",
+        "speech_flite_table",
+        "singing_table",
+        "cough_table",
+    ];
+    for name in names {
+        let Some(recording) = material(name) else { panic!("{name}: run local/audio/voice/make.py") };
+        let ticks = analysed(&recording);
+        let least: f64 = std::env::var("CLARITY").ok().and_then(|c| c.parse().ok()).unwrap_or(0.9);
+        let voiced: Vec<bool> = ticks.iter().map(|s| s.frequency_hz > 0.0 && s.clarity >= least).collect();
+        let most_in = |n: usize| voiced.windows(n.min(voiced.len())).map(|w| w.iter().filter(|v| **v).count()).max().unwrap_or(0);
+        let longest = voiced.split(|v| !v).map(<[bool]>::len).max().unwrap_or(0);
+        let mut levels: Vec<f64> =
+            ticks.iter().zip(&voiced).filter(|(_, v)| **v).map(|(s, _)| 20.0 * s.level_rms.max(1e-9).log10()).collect();
+        levels.sort_by(f64::total_cmp);
+        let median = levels.get(levels.len() / 2).copied().unwrap_or(f64::NAN);
+        let pitches: Vec<String> =
+            ticks.iter().zip(&voiced).filter(|(_, v)| **v).take(4).map(|(s, _)| format!("{:.0}", s.frequency_hz)).collect();
+        println!(
+            "{name:19} voiced {:4} ms of {:5} ms, most in 1 s {:4} ms, in 1.5 s {:4} ms, longest run {:4} ms, median level {median:6.1} dB, f0 {pitches:?}",
+            voiced.iter().filter(|v| **v).count() * 33,
+            ticks.len() * 33,
+            most_in(30) * 33,
+            most_in(45) * 33,
+            longest * 33,
+        );
+    }
+}
+
+/// Microphones, each with its own recording, analysed tick by tick at the same moments, as the engine does; and what
+/// [`Voices`] says, with the tick it said it at.
+fn listen(recordings: &[&[f32]]) -> Vec<(usize, VoiceEvent)> {
+    let mut pipelines: Vec<MicPipeline> = (1..=recordings.len() as i32).map(|id| MicPipeline::new(id, Mono, RATE)).collect();
+    let ticks = recordings.iter().map(|r| r.len().div_ceil(TICK)).max().unwrap_or(0);
+    let mut voices = Voices::new();
+    let mut heard = vec![];
+    for tick in 0..ticks {
+        let samples: Vec<PitchSample> = pipelines
+            .iter_mut()
+            .zip(recordings)
+            .map(|(pipeline, recording)| {
+                let from = (tick * TICK).min(recording.len());
+                let mut part = recording[from..(from + TICK).min(recording.len())].to_vec();
+                part.resize(TICK, 0.0);
+                process(pipeline.input(), &part, 1);
+                pipeline.analyze()
+            })
+            .collect();
+        heard.extend(voices.push(&samples).into_iter().map(|e| (tick, e)));
+    }
+    heard
+}
+
+fn heard_in(events: &[(usize, VoiceEvent)], player_id: i32) -> Option<(usize, VoiceEvent)> {
+    events.iter().copied().find(|(_, e)| matches!(e, VoiceEvent::Heard { .. }) && e.player_id() == player_id)
+}
+
+fn seconds(seconds: f64) -> Vec<f32> {
+    vec![0.0; (RATE * seconds) as usize]
+}
+
+fn scaled(sound: &[f32], db: f64) -> Vec<f32> {
+    let gain = 10f64.powf(db / 20.0) as f32;
+    sound.iter().map(|s| s * gain).collect()
+}
+
+fn with_noise(sound: &[f32], db: f64, seed: u64) -> Vec<f32> {
+    let (mut noise, gain) = (Noise(seed), 10f64.powf(db / 20.0) as f32 * 1.7);
+    sound.iter().map(|s| s + gain * noise.next()).collect()
+}
+
+/// Broadband noise with a fast attack, 0.35 s.
+fn cough() -> Vec<f32> {
+    let mut noise = Noise(11);
+    (0..(0.35 * RATE) as usize)
+        .map(|i| {
+            let t = i as f64 / RATE;
+            (0.5 * (t / 0.008).min(1.0) * (-t / 0.09).exp()) as f32 * noise.next()
+        })
+        .collect()
+}
+
+/// A microphone knocked: a click and a 90 Hz thump that rings out.
+fn bump() -> Vec<f32> {
+    let mut noise = Noise(12);
+    (0..(0.12 * RATE) as usize)
+        .map(|i| {
+            let t = i as f64 / RATE;
+            (0.9 * (TAU * 90.0 * t).sin() * (-t / 0.025).exp()) as f32 + 0.6 * (-t / 0.002).exp() as f32 * noise.next()
+        })
+        .collect()
+}
+
+fn joined(parts: &[&[f32]]) -> Vec<f32> {
+    parts.concat()
+}
+
+#[test]
+fn steady_singing_in_a_held_microphone_is_heard_and_the_one_on_the_table_is_not_the_loudest() {
+    let voice = joined(&[&seconds(0.5), &singer(RATE, 4.0), &seconds(2.0)]);
+    // A metre away: 26 dB lower, in a quiet room.
+    let table = with_noise(&scaled(&voice, -26.0), -60.0, 3);
+    let events = listen(&[&voice, &table]);
+
+    let (at, held) = heard_in(&events, 1).expect("the held one is heard");
+    assert!(at * 33 < 1500 + 500, "heard {} ms after the start", at * 33);
+    assert!(held.is_clearly_loudest(), "{held:?}");
+    let VoiceEvent::Heard { lead_db: Some(lead), .. } = held else { unreachable!() };
+    assert!((20.0..32.0).contains(&lead), "{lead} dB");
+    if let Some((_, lying)) = heard_in(&events, 2) {
+        assert!(!lying.is_clearly_loudest(), "{lying:?}");
+    }
+    assert!(events.iter().any(|(_, e)| *e == VoiceEvent::Quiet { player_id: 1 }), "quiet once it stopped");
+}
+
+#[test]
+fn coughs_bumps_silence_and_a_quiet_room_are_no_voice() {
+    let (cough, bump) = (cough(), bump());
+    let coughs = joined(&[&seconds(0.5), &cough, &seconds(0.25), &cough, &seconds(2.0)]);
+    let bumps = joined(&[&seconds(0.5), &bump, &seconds(0.6), &bump, &seconds(2.0)]);
+    let room = with_noise(&seconds(4.0), -60.0, 5);
+    let events = listen(&[&coughs, &bumps, &seconds(4.0), &room]);
+    assert_eq!(Vec::<(usize, VoiceEvent)>::new(), events);
+}
+
+#[test]
+fn the_only_microphone_open_is_the_loudest() {
+    let voice = joined(&[&seconds(0.2), &singer(RATE, 3.0)]);
+    let (_, heard) = heard_in(&listen(&[&voice]), 1).expect("heard");
+    assert!(matches!(heard, VoiceEvent::Heard { lead_db: None, .. }));
+    assert!(heard.is_clearly_loudest());
+}
+
+/// Counts and hysteresis, without sound.
+#[test]
+fn heard_after_enough_voiced_ticks_and_quiet_after_a_window_without_one() {
+    let sample = |voiced: bool| PitchSample {
+        player_id: 7,
+        midi_note: -1.0,
+        frequency_hz: if voiced { 200.0 } else { 0.0 },
+        clarity: if voiced { 0.95 } else { 0.0 },
+        level_rms: 0.1,
+    };
+    let mut voices = Voices::new();
+    for _ in 0..HEARD_TICKS - 1 {
+        assert!(voices.push(&[sample(true)]).is_empty());
+    }
+    assert!(matches!(voices.push(&[sample(true)])[..], [VoiceEvent::Heard { player_id: 7, .. }]));
+    assert!(voices.is_heard(7));
+    // A single voiced tick keeps it heard.
+    for _ in 0..WINDOW_TICKS - 1 {
+        assert!(voices.push(&[sample(false)]).is_empty());
+    }
+    assert!(voices.push(&[sample(true)]).is_empty());
+    for _ in 0..WINDOW_TICKS - 1 {
+        assert!(voices.push(&[sample(false)]).is_empty());
+    }
+    assert_eq!(vec![VoiceEvent::Quiet { player_id: 7 }], voices.push(&[sample(false)]));
+    assert!(!voices.is_heard(7));
+    // A voice spread too thin over the window (9 voiced ticks in 45) is none.
+    let mut voices = Voices::new();
+    for n in 0..WINDOW_TICKS * 4 {
+        assert!(voices.push(&[sample(n % 5 == 0)]).is_empty(), "tick {n}");
+    }
+}
+
+/// The pairs of `local/audio/voice/make.py`: the held microphone and one lying a metre away hear the same talker.
+#[test]
+#[ignore = "needs the material of local/audio/voice/make.py"]
+fn recorded_speech_is_heard_in_the_held_microphone_and_nothing_else_is() {
+    let mut failed = vec![];
+    for name in ["speech_pl", "speech_en", "speech_flite", "singing"] {
+        let (held, table) = (material(name).unwrap(), material(&format!("{name}_table")).unwrap());
+        let events = listen(&[&held, &table]);
+        let held = heard_in(&events, 1);
+        let lying = heard_in(&events, 2);
+        println!("{name:13} held: {held:?}\n{:13} table: {lying:?}", "");
+        if !held.is_some_and(|(_, e)| e.is_clearly_loudest()) || lying.is_some_and(|(_, e)| e.is_clearly_loudest()) {
+            failed.push(name);
+        }
+    }
+    for name in ["hej", "cough", "bump", "room", "cough_table"] {
+        let events = listen(&[&material(name).unwrap()]);
+        println!("{name:13} alone: {events:?}");
+        if !events.is_empty() {
+            failed.push(name);
+        }
+    }
+    // Two microphones lying near the TV: what each says, and whether one passes as held.
+    let tv = material("room_tv").unwrap();
+    let events = listen(&[&tv, &scaled(&tv, -3.0)]);
+    println!("{:13} two near the TV: {events:?}", "room_tv");
+    if events.iter().any(|(_, e)| e.is_clearly_loudest()) {
+        failed.push("room_tv");
+    }
+    assert!(failed.is_empty(), "{failed:?} (clearly louder: {CLEARLY_LOUDER_DB} dB)");
+}

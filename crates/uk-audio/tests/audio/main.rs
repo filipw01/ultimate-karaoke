@@ -19,6 +19,7 @@ mod soft_limiter_tests;
 mod sound_server_sink_tests;
 mod support;
 mod sync_clicks_tests;
+mod voice_tests;
 
 /// Counts what is allocated inside an audio callback, in every test of this binary.
 #[global_allocator]
