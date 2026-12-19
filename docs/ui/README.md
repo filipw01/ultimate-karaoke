@@ -28,7 +28,9 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
    "Sing · Songs · Workshop · Settings" is hidden until Tab is pressed (or the small ☰ in a corner is clicked).
 2. **Singing.** The song's video fills the screen. One to four lanes are stacked in a fixed area and share it:
    one singer has one tall lane, four have four. A lane shows the singer's name, the microphone's badge and the
-   points, and is drawn in the microphone's colour and mark. Lyrics are one line with the next line under it,
+   points, and is drawn in the microphone's colour and mark. The notes are soft pills with round ends (owner,
+   2026-12-19): a note to sing is pale and has no outline, what was sung is filled with the microphone's colour
+   and mark; the white or black bar style of before is gone. Lyrics are one line with the next line under it,
    smaller than the lanes. Time is a thin line along the bottom edge over the full width, with the time left in
    small type above it. Nothing else is on the screen while a song runs: no button of any kind.
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
