@@ -1,6 +1,6 @@
 //! Not from C#: the singers of an evening and the rules for their names (D22).
 
-use uk_core::players::{EveningSinger, EveningSingers, NameRefused, PlayerConfig};
+use uk_core::players::{EveningSinger, EveningSingers, NameRefused, NextSinger, PlayerConfig, Who};
 
 fn mics() -> Vec<PlayerConfig> {
     vec![PlayerConfig { mic_name: Some("Red, taped".into()), ..PlayerConfig::new(1) }, PlayerConfig::new(2)]
@@ -102,7 +102,7 @@ fn a_phone_may_keep_its_name_in_another_case() {
 
 #[test]
 fn old_names_follow_the_default_until_they_choose() {
-    use uk_core::{game::Difficulty::*, players::Who};
+    use uk_core::game::Difficulty::*;
     let mut names: EveningSingers = serde_json::from_str(r#"[{"name":"Bob"}]"#).unwrap();
     let bob = Who::Name("Bob".into());
     assert_eq!(names.difficulty_of(&bob, Medium), Medium);
@@ -112,4 +112,37 @@ fn old_names_follow_the_default_until_they_choose() {
     assert_eq!(names.difficulty_of(&Who::Voice(1), Easy), Easy);
     assert!(names.set_difficulty("Bob", None));
     assert_eq!(names.difficulty_of(&bob, Easy), Easy);
+}
+
+fn sung(name: &str, voice: Option<usize>) -> NextSinger {
+    NextSinger { who: Who::Name(name.into()), voice }
+}
+
+#[test]
+fn solo_after_solo_and_duet_after_solo_keep_the_first_singer() {
+    let mut names = evening(&["Ania", "Ben"]);
+    assert!(names.default_singers(1).is_empty());
+    names.remember_sung(&[sung("Ben", None)]);
+    assert_eq!(names.default_singers(1), [sung("Ben", None)]);
+    assert_eq!(names.default_singers(2), [sung("Ben", Some(0))]);
+}
+
+#[test]
+fn duet_after_duet_keeps_voice_and_order_across_name_changes() {
+    let mut names = evening(&["Ania", "Ben"]);
+    let duet = [sung("Ben", Some(1)), sung("Ania", Some(0))];
+    names.remember_sung(&duet);
+    assert_eq!(names.default_singers(2), duet);
+    names.rename("BEN", "Ola", &[]).unwrap();
+    assert_eq!(names.default_singers(2)[0], sung("Ola", Some(1)));
+    names.remove("ola");
+    assert_eq!(names.default_singers(1), [sung("Ania", None)]);
+}
+
+#[test]
+fn solo_after_four_uses_only_the_first_in_singing_order() {
+    let mut names = evening(&["Ania", "Ben", "Ola", "Jan"]);
+    names.remember_sung(&["Jan", "Ola", "Ben", "Ania"].map(|name| sung(name, None)));
+    assert_eq!(names.default_singers(1), [sung("Jan", None)]);
+    assert_eq!(names.default_singers(2), [sung("Jan", Some(0)), sung("Ola", Some(1))]);
 }

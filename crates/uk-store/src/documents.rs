@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uk_core::game::Difficulty;
-use uk_core::players::{DjMicConfig, PlayerConfig};
+use uk_core::players::{DjMicConfig, EveningSingers, PlayerConfig};
 use uk_core::queue::SavedParty;
 pub use uk_core::screens::NoteBarStyle;
 use uk_core::screens::ScreenSettings;
@@ -424,6 +424,14 @@ pub struct MarksDocument {
 
 impl Document for MarksDocument {
     const NAME: &str = "marks";
+
+    fn first_start() -> Self {
+        Self::default()
+    }
+}
+
+impl Document for EveningSingers {
+    const NAME: &str = "evening";
 
     fn first_start() -> Self {
         Self::default()

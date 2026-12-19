@@ -324,3 +324,23 @@ fn the_singers_screens_get_their_settings() {
     assert_eq!(NoteBarStyle::White, screens.note_bar_style);
     assert_eq!((true, false), (screens.hide_grid_lines, screens.reduce_effects));
 }
+
+#[test]
+fn evening_restores_the_last_duet_and_reads_the_old_list_of_names() {
+    use uk_core::players::{EveningSingers, NextSinger, Who};
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    write(dir.path().join("evening.json"), r#"[{"name":"Ania","clientId":"phone"},{"name":"Jan"}]"#);
+    let mut evening = EveningSingers::load(&store);
+    assert!(evening.default_singers(2).is_empty());
+    let duet = [
+        NextSinger { who: Who::Name("Jan".into()), voice: Some(1) },
+        NextSinger { who: Who::Name("Ania".into()), voice: Some(0) },
+    ];
+    evening.remember_sung(&duet);
+    evening.save(&store).unwrap();
+    let restored = EveningSingers::load(&JsonSettingsStore::new(dir.path()));
+    assert_eq!(restored.of_phone_own("phone").unwrap().name, "Ania");
+    assert_eq!(restored.default_singers(2), duet);
+    assert_eq!(restored.default_singers(1)[0].who, duet[0].who);
+}

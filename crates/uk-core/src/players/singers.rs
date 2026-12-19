@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{PlayerConfig, Who};
+use super::{NextSinger, PlayerConfig, Who};
 use crate::casing::eq_ignore_case;
 use crate::game::Difficulty;
 
@@ -35,19 +35,62 @@ pub enum NameRefused {
 
 /// Tonight's singers, in the order they came.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EveningSingers(pub Vec<EveningSinger>);
+#[serde(rename_all = "camelCase", from = "SavedEvening")]
+pub struct EveningSingers {
+    singers: Vec<EveningSinger>,
+    last_sung: Vec<NextSinger>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedEvening {
+    Current {
+        singers: Vec<EveningSinger>,
+        #[serde(default, rename = "lastSung")]
+        last_sung: Vec<NextSinger>,
+    },
+    Names(Vec<EveningSinger>),
+}
+
+impl From<SavedEvening> for EveningSingers {
+    fn from(saved: SavedEvening) -> Self {
+        match saved {
+            SavedEvening::Names(singers) => Self { singers, ..Self::default() },
+            SavedEvening::Current { singers, last_sung } => Self { singers, last_sung },
+        }
+    }
+}
 
 impl EveningSingers {
+    /// Record the actual lanes in singing order, never a queue choice or a cancelled load.
+    pub fn remember_sung(&mut self, singers: &[NextSinger]) {
+        singers.clone_into(&mut self.last_sung);
+    }
+
+    /// One singer per available part. Preserve duet assignments even when part two was chosen first.
+    /// Empty means the caller should use its usual first-song choice.
+    pub fn default_singers(&self, parts: usize) -> Vec<NextSinger> {
+        self.last_sung
+            .iter()
+            .take(parts)
+            .enumerate()
+            .map(|(index, singer)| NextSinger {
+                who: singer.who.clone(),
+                voice: (parts > 1).then_some(singer.voice.unwrap_or(index)),
+            })
+            .collect()
+    }
+
     pub fn all(&self) -> &[EveningSinger] {
-        &self.0
+        &self.singers
     }
 
     pub fn find(&self, name: &str) -> Option<&EveningSinger> {
-        self.0.iter().find(|singer| eq_ignore_case(&singer.name, name))
+        self.singers.iter().find(|singer| eq_ignore_case(&singer.name, name))
     }
 
     pub fn set_difficulty(&mut self, name: &str, difficulty: Option<Difficulty>) -> bool {
-        let Some(person) = self.0.iter_mut().find(|s| eq_ignore_case(&s.name, name)) else { return false };
+        let Some(person) = self.singers.iter_mut().find(|s| eq_ignore_case(&s.name, name)) else { return false };
         person.difficulty = difficulty;
         true
     }
@@ -59,7 +102,7 @@ impl EveningSingers {
     }
     /// The names of a phone: the one it joined with.
     pub fn of_phone<'a>(&'a self, client_id: &'a str) -> impl Iterator<Item = &'a EveningSinger> {
-        self.0.iter().filter(move |singer| singer.client_id.as_deref() == Some(client_id))
+        self.singers.iter().filter(move |singer| singer.client_id.as_deref() == Some(client_id))
     }
 
     /// The name as it would be kept, if it may be: [`PlayerConfig::clean_name`], not another singer's (`except` is the
@@ -74,7 +117,7 @@ impl EveningSingers {
     ) -> Result<String, NameRefused> {
         let name = PlayerConfig::clean_name(name).ok_or(NameRefused::Empty)?;
         let is_other = |singer: &&EveningSinger| except.is_none_or(|except| !eq_ignore_case(&singer.name, except));
-        if self.0.iter().filter(is_other).any(|singer| eq_ignore_case(&singer.name, &name)) {
+        if self.singers.iter().filter(is_other).any(|singer| eq_ignore_case(&singer.name, &name)) {
             return Err(NameRefused::Taken);
         }
 
@@ -88,13 +131,13 @@ impl EveningSingers {
     /// Adds a singer; the name as kept.
     pub fn add(&mut self, name: &str, client_id: Option<&str>, mics: &[PlayerConfig]) -> Result<String, NameRefused> {
         let name = self.check_name(name, mics, None, None)?;
-        self.0.push(EveningSinger { name: name.clone(), difficulty: None, client_id: client_id.map(str::to_owned) });
+        self.singers.push(EveningSinger { name: name.clone(), difficulty: None, client_id: client_id.map(str::to_owned) });
         Ok(name)
     }
 
     /// The singer of a phone: the one it joined with. A phone that names others adds them without a phone.
     pub fn of_phone_own(&self, client_id: &str) -> Option<&EveningSinger> {
-        self.0.iter().find(|singer| singer.client_id.as_deref() == Some(client_id))
+        self.singers.iter().find(|singer| singer.client_id.as_deref() == Some(client_id))
     }
 
     /// A phone joins with a name, or changes the name it joined with. The name as kept.
@@ -108,15 +151,21 @@ impl EveningSingers {
     /// The new name as kept; `Ok(None)`: nobody had the old one.
     pub fn rename(&mut self, old: &str, new: &str, mics: &[PlayerConfig]) -> Result<Option<String>, NameRefused> {
         let new = self.check_name(new, mics, None, Some(old))?;
-        let Some(singer) = self.0.iter_mut().find(|singer| eq_ignore_case(&singer.name, old)) else { return Ok(None) };
+        let Some(singer) = self.singers.iter_mut().find(|singer| eq_ignore_case(&singer.name, old)) else { return Ok(None) };
+        for last in &mut self.last_sung {
+            if matches!(&last.who, Who::Name(name) if eq_ignore_case(name, old)) {
+                last.who = Who::Name(new.clone());
+            }
+        }
         singer.name = new.clone();
         Ok(Some(new))
     }
 
     /// `false`: nobody had the name.
     pub fn remove(&mut self, name: &str) -> bool {
-        let before = self.0.len();
-        self.0.retain(|singer| !eq_ignore_case(&singer.name, name));
-        self.0.len() != before
+        self.last_sung.retain(|last| !matches!(&last.who, Who::Name(old) if eq_ignore_case(old, name)));
+        let before = self.singers.len();
+        self.singers.retain(|singer| !eq_ignore_case(&singer.name, name));
+        self.singers.len() != before
     }
 }
