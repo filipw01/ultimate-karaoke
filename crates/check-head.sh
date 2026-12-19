@@ -2,7 +2,7 @@
 # Is HEAD whole? Exports the last commit into local/head/tree and builds and tests all of it there, so that nobody's
 # uncommitted work helps or disturbs. Nothing is copied back. Each step goes through tools/heavy.sh by itself, so the
 # script needs none around it. Start it outside a command sandbox. With names of steps only those run: crates packages app-page
-# app engine creator-page. Exit code 75: there was no room for a step, so it says nothing about HEAD; try later.
+# app engine creator-page load. Exit code 75: there was no room for a step, so it says nothing about HEAD; try later.
 #
 #   crates/check-head.sh            # everything; local/head/logs/<step>.log has the details
 #   crates/check-head.sh packages   # HEAD again, but only this
@@ -31,6 +31,8 @@ modules() {
 }
 
 crates() { cd "$tree/crates" && heavy 6G cargo test --workspace --locked --no-fail-fast -j 6; }
+# Tests that measure the machine (shares of a core), alone, after everything else, with nothing of ours beside them.
+load() { cd "$tree/crates" && heavy 6G cargo test --locked -j 6 -p uk-engine --test supervisor -- --ignored --test-threads 1; }
 app-page() {
   modules "$tree/packages" && modules "$tree/apps/desktop" && cd "$tree/apps/desktop" || return
   local result=0
@@ -55,10 +57,10 @@ engine() { cd "$tree/creator/backend" && heavy 2G "$root/.venv/bin/python" -m py
 creator-page() { cd "$tree/creator/frontend" && heavy 1G npm test; }
 
 steps=("$@")
-[ $# = 0 ] && steps=(crates packages app-page app engine creator-page)
+[ $# = 0 ] && steps=(crates packages app-page app engine creator-page load)
 failed=()
 for step in "${steps[@]}"; do
-  [[ " crates packages app-page app engine creator-page " == *" $step "* ]] || { echo "There is no step $step"; exit 2; }
+  [[ " crates packages app-page app engine creator-page load " == *" $step "* ]] || { echo "There is no step $step"; exit 2; }
   log="$head/logs/$step.log"
   (set -o pipefail; "$step") > "$log" 2>&1 < /dev/null
   code=$?

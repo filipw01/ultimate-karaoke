@@ -331,7 +331,10 @@ fn used(pid: u32) -> f64 {
 }
 
 /// On one core with a busy rival (the "game"): about half each, then almost nothing for the engine, then half again.
+/// A load test: it measures shares of a core, which other tests and programs on that core change. `cargo test` leaves it
+/// out; `crates/check-head.sh` runs it alone, in its step `load`.
 #[test]
+#[ignore = "load test, run alone: cargo test -p uk-engine --test supervisor -- --ignored --test-threads 1"]
 fn background_gives_way_and_comes_back() {
     let (_folder, config) = setup(&[("FAKE_SPIN", "3")]);
     let mut engine = ensure(&config).unwrap();
