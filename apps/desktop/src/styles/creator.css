@@ -435,3 +435,16 @@ details > .setting {
   border: 0;
   flex-wrap: wrap;
 }
+.uks-songs .creator-bar .segments {
+  background: var(--key);
+  flex: none;
+}
+/* The sofa lets its buttons shrink below their text; the chips keep theirs */
+.uks-songs .creator-bar .segments button {
+  min-width: max-content;
+  background: none;
+}
+.uks-songs .creator-bar .segments button[aria-pressed="true"] {
+  background: var(--choice);
+  color: var(--accent);
+}
