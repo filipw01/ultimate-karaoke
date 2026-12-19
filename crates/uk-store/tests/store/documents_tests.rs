@@ -4,7 +4,7 @@ use std::fmt::Debug;
 
 use serde_json::{Value, json};
 use uk_core::game::Difficulty;
-use uk_core::players::{DjMicConfig, PlayerConfig};
+use uk_core::players::{DjMicConfig, MicColor, MicMark, PlayerConfig};
 use uk_core::queue::SavedParty;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, UsdbTextsMode};
@@ -229,6 +229,44 @@ fn players_are_always_four() {
 
     PlayersDocument { players: vec![PlayerConfig::new(1)] }.save(&store).unwrap();
     assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
+}
+
+/// Not from C#: as written before the microphones had a name, a colour of their own and a mark (D22).
+#[test]
+fn players_written_before_the_microphones_had_names_load_unchanged() {
+    let slot = |id: i32, color: &str| {
+        json!({
+            "id": id, "active": id <= 2, "color": color, "inputGain": 1.0, "threshold": 0.02, "mixGain": 1.0,
+            "mixBoost": 1.0, "mixMuted": false, "calibrations": {},
+        })
+    };
+    let mut players = vec![slot(1, "blue"), slot(2, "red"), slot(3, "green"), slot(4, "yellow")];
+    players[0]["singerName"] = json!("Anna");
+    players[0]["mic"] = json!({ "deviceId": "SingStar", "channel": "Left" });
+    players[1]["difficulty"] = json!("Hard");
+    players[1]["calibrations"] = json!({ "tv|0": 210.0 });
+    let old = json!({ "players": players });
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    write(dir.path().join("players.json"), old.to_string());
+
+    let document = PlayersDocument::load(&store);
+
+    assert_eq!(vec![1, 2, 3, 4], document.players.iter().map(|p| p.id).collect::<Vec<_>>());
+    assert!(document.players.iter().all(|p| p.mic_name.is_none() && p.mark == MicMark::Plain));
+    let colors: Vec<MicColor> = document.players.iter().map(PlayerConfig::mic_color).collect();
+    assert_eq!(vec![MicColor::Blue, MicColor::Red, MicColor::Green, MicColor::Yellow], colors);
+    assert_eq!(
+        (Some("Anna"), "Microphone 1", Some(Difficulty::Hard), Some(210.0)),
+        (
+            document.players[0].singer_name.as_deref(),
+            document.players[0].mic_label().as_str(),
+            document.players[1].difficulty,
+            document.players[1].calibration_for("tv|0")
+        )
+    );
+    document.save(&store).unwrap();
+    assert_eq!(old, store.load("players", Value::Null), "written back as it was");
 }
 
 /// From when there was one for everybody: nobody's changes silently.

@@ -37,19 +37,81 @@ impl MicBinding {
     }
 }
 
-/// One of the four fixed player slots. Persisted as a settings document.
+/// The colour a microphone is drawn in on the TV (D22). Saved as its key, `"blue"` ….
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MicColor {
+    Blue,
+    Red,
+    Yellow,
+    Green,
+    Violet,
+    Orange,
+    White,
+    Pink,
+}
+
+impl MicColor {
+    pub const ALL: [Self; 8] =
+        [Self::Blue, Self::Red, Self::Yellow, Self::Green, Self::Violet, Self::Orange, Self::White, Self::Pink];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Blue => "blue",
+            Self::Red => "red",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Violet => "violet",
+            Self::Orange => "orange",
+            Self::White => "white",
+            Self::Pink => "pink",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.key() == key)
+    }
+}
+
+/// What tells two microphones of one colour apart on the TV (D22).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MicMark {
+    #[default]
+    Plain,
+    Striped,
+    Dotted,
+    Ring,
+}
+
+impl MicMark {
+    pub const ALL: [Self; 4] = [Self::Plain, Self::Striped, Self::Dotted, Self::Ring];
+
+    pub fn is_plain(&self) -> bool {
+        *self == Self::Plain
+    }
+}
+
+/// One of the four fixed player slots, which is a microphone (D22): its device and sound, and its name, colour and mark,
+/// which a household sets up once. Persisted as a settings document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerConfig {
     pub id: i32,
     #[serde(default)]
     pub active: bool,
-    /// Who sings on this slot, as the DJ named them; `None`: unnamed. Kept with every score in the
-    /// history, where a person is found by this name.
+    /// Who holds this microphone now; `None`: nobody named, they sing as the microphone ([`screen_name`](Self::screen_name)).
+    /// Kept with every score in the history, where a person is found by this name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub singer_name: Option<String>,
-    /// Colour key (blue/red/green/yellow).
+    /// The microphone's name ("Red, taped"); `None`: "Microphone 1" … ([`mic_label`](Self::mic_label)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mic_name: Option<String>,
+    /// A [`MicColor`] key, chosen; a new slot has [`COLORS`](Self::COLORS) by its number. Read with
+    /// [`mic_color`](Self::mic_color).
     pub color: String,
+    #[serde(default, skip_serializing_if = "MicMark::is_plain")]
+    pub mark: MicMark,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mic: Option<MicBinding>,
     /// Input gain 0.01–10 (edited in dB, [`input_gain_scale`](super::input_gain_scale)), applied before the gate.
@@ -115,6 +177,8 @@ impl PlayerConfig {
             id,
             active: id <= 2,
             singer_name: None,
+            mic_name: None,
+            mark: MicMark::Plain,
             color: Self::COLORS[(id - 1).rem_euclid(Self::COLORS.len() as i32) as usize].to_owned(),
             mic: None,
             input_gain: Self::DEFAULT_GAIN,
@@ -132,6 +196,26 @@ impl PlayerConfig {
     /// The singer's name, else "Player 1" … in the interface's language (not stored).
     pub fn name(&self) -> String {
         self.singer_name.clone().unwrap_or_else(|| text::format("player.name", "Player {0}", &[self.id.into()]))
+    }
+
+    /// The microphone as the TV names it: its name, else "Microphone 1" … in the interface's language (not stored).
+    pub fn mic_label(&self) -> String {
+        self.mic_name.clone().unwrap_or_else(|| text::format("player.mic_name", "Microphone {0}", &[self.id.into()]))
+    }
+
+    /// Who sings into it, as the TV shows it: the one who holds it, else the microphone itself (D22).
+    pub fn screen_name(&self) -> String {
+        self.singer_name.clone().unwrap_or_else(|| self.mic_label())
+    }
+
+    /// The chosen colour; a key that is not one of [`MicColor`]: the slot's colour by its number.
+    pub fn mic_color(&self) -> MicColor {
+        let by_number = || MicColor::from_key(Self::COLORS[(self.id - 1).rem_euclid(Self::COLORS.len() as i32) as usize]);
+        MicColor::from_key(&self.color).or_else(by_number).unwrap_or(MicColor::Blue)
+    }
+
+    pub fn with_color(self, color: MicColor) -> Self {
+        Self { color: color.key().to_owned(), ..self }
     }
 
     /// A typed singer name as kept: trimmed, spaces inside collapsed, at most [`MAX_NAME_LENGTH`](Self::MAX_NAME_LENGTH)
