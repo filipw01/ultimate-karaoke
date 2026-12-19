@@ -3,7 +3,7 @@
  * The window only opens the songbook, and looks at what comes of it. Started by tools/phones-check.sh.
  */
 
-import { chooseLanguage, setMode } from "./app-state";
+import { chooseLanguage, setView } from "./app-state";
 import { commands } from "./bindings";
 import { all, expect, leaveTheSettings, one, openInSettings, picture, press, until } from "./check-tools";
 import { numbers, rows, scanning } from "./library/state";
@@ -15,7 +15,7 @@ const PORT = 18037;
 
 export async function phoneSteps(report: Record<string, unknown>) {
   await until("songs are there", () => rows().length >= 41 && !scanning(), 90_000);
-  setMode("dj");
+  setView("songs");
   await chooseLanguage("en");
   await commands.setSongbookPort(PORT);
   await commands.switchSongbook("Pin", false);

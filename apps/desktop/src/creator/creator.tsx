@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, onSettled } from "solid-js";
-import { attempt, mode } from "../app-state";
+import { attempt, workshop } from "../app-state";
 import { commands, tauriEvents } from "../bindings";
 import { chosenIds, result, songById } from "../library/state";
 import { number, type TextKey, t } from "../texts";
@@ -27,19 +27,19 @@ const CHIPS: { shown: Shown; label: TextKey }[] = [
 /** What is open over the window in Creator mode, and what goes on without being seen. */
 export function Creator() {
   // Entering the Creator starts the engine; whenever it is there, its queue and its parts are looked at
-  createEffect(mode, (now) => void (now === "creator" && ensureEngine()));
+  createEffect(workshop, (now) => void (now && ensureEngine()));
   // The app stops an engine nobody needs, but not while the Creator is open or something is downloaded
-  createEffect(() => mode() === "creator" || wanted().length > 0, (inUse) => void attempt(commands.setEngineInUse(inUse)));
+  createEffect(() => workshop() || wanted().length > 0, (inUse) => void attempt(commands.setEngineInUse(inUse)));
   const ready = createMemo(() => engine()?.state === "Ready" || engine()?.state === "Busy");
-  createEffect(() => [ready(), mode()] as const, ([ready, mode]) => {
+  createEffect(() => [ready(), workshop()] as const, ([ready, mode]) => {
     if (!ready) return;
     void lookAtQueue();
-    void lookAtSetup(mode === "creator");
+    void lookAtSetup(mode);
   });
   onSettled(() => {
     const drop = tauriEvents.dragDrop.listen(({ payload }) => {
       // The open dialog takes them itself
-      if (mode() !== "creator" || document.querySelector("dialog[open]")) return;
+      if (!workshop() || document.querySelector("dialog[open]")) return;
       void attempt(commands.findAudio(payload.paths)).then((files) => files?.length && openAdd(files.map((file) => ({ kind: "file" as const, ...file }))));
     });
     const quit = startQuitting();
@@ -99,7 +99,7 @@ export function CreatorBar() {
 }
 
 /** In the table's place: the first use, or the song that is open. */
-export const coversTable = () => mode() === "creator" && (setupOpen() || editing() !== undefined);
+export const coversTable = () => workshop() && (setupOpen() || editing() !== undefined);
 
 export function CreatorPage() {
   return (

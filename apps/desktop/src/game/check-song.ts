@@ -2,7 +2,7 @@
  * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
  * microphone, and once more with the keys of the game. The tool has made the silent output and the microphone that hears it.
  */
-import { setMode, setView, view } from "../app-state";
+import { setView, view } from "../app-state";
 import { commands } from "../bindings";
 import { expect, frame, overTheSong, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
@@ -75,7 +75,7 @@ export async function songSteps(report: Record<string, unknown>) {
   await commands.setMixMuted(1, true);
   await until("player 1 has the microphone", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
   // The preview and the card are on the Songs page
-  setMode("dj");
+  setView("songs");
 
   // --- The preview ---
   await loadPreview(song.id);
@@ -101,7 +101,7 @@ export async function songSteps(report: Record<string, unknown>) {
   // The ground fades in half a second
   await sleep(800);
   await shot("2-between");
-  setMode("dj");
+  setView("songs");
 
   await commands.startSyncTest();
   await until("the sync test brings the game view", () => isGameUp() && !!document.querySelector(".game-bar"));
@@ -169,7 +169,7 @@ export async function songSteps(report: Record<string, unknown>) {
   if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
   await until("the TV comes back by itself", () => !isGameUp() && view() === "sing", 12_000);
   report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);
-  setMode("dj");
+  setView("songs");
   await until("the card shows the last picture", () => !!document.querySelector(".ukd-player .ukd-video"));
   await sleep(500);
   await shot("6-card");

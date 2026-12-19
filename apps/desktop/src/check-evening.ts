@@ -5,7 +5,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, panel, setMode, settings, view } from "./app-state";
+import { changeSettings, chooseLanguage, panel, setView, settings, view } from "./app-state";
 import { commands, events } from "./bindings";
 import { all, click, expect, fill, leaveTheSettings, one, openInSettings, overTheSong, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
@@ -46,7 +46,7 @@ const kept = () =>
 /** As a DJ does it: the search, ↓ to the hits. */
 async function find(title: string) {
   // The table is on the Songs page
-  if (view() !== "songs") setMode("dj"), flush();
+  if (view() !== "songs") setView("songs"), flush();
   const text = `${rows().find((song) => song.title === title)?.artist} ${title}`;
   press("/");
   await type(text);
@@ -69,7 +69,7 @@ async function singsNext(players: number[]) {
 export async function eveningSteps(report: Record<string, unknown>) {
   await until("songs are there", () => rows().length >= 41 && !scanning(), 90_000);
   await until("the evening is known", () => party().revision >= 0 && usdb() !== undefined);
-  setMode("dj");
+  setView("songs");
   await chooseLanguage("en");
   const left = await commands.editorSetting(LEFT);
   if (left) return await afterTheRestart(report, left);

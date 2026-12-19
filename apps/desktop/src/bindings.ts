@@ -698,6 +698,7 @@ export type FloorTake_Deserialize = {
 	who: FloorWho,
 	/**  0 or 1 in a duet. */
 	voice?: number | null,
+	voiceName?: string | null,
 	/**  `None`: no microphone left for them. */
 	mic?: number | null,
 	/**  Who hands it over. */
@@ -713,6 +714,7 @@ export type FloorTake_Serialize = {
 	who: FloorWho,
 	/**  0 or 1 in a duet. */
 	voice: number | null,
+	voiceName: string | null,
 	/**  `None`: no microphone left for them. */
 	mic: number | null,
 	/**  Who hands it over. */
@@ -1150,6 +1152,7 @@ export type PartySong_Deserialize = {
 	title: string,
 	artist: string,
 	isDuet: boolean,
+	voiceNames: [(string | null), (string | null)],
 	/**  Why it cannot be loaded now. */
 	unavailable?: string | null,
 };
@@ -1160,6 +1163,7 @@ export type PartySong_Serialize = {
 	title: string,
 	artist: string,
 	isDuet: boolean,
+	voiceNames: [(string | null), (string | null)],
 	/**  Why it cannot be loaded now. */
 	unavailable: string | null,
 };

@@ -3,9 +3,8 @@
  * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
  * Over a running song there is nothing (docs/ui, rule 2); Esc pauses, and the pause screen has the buttons.
  */
-import { SyncTestBar } from "@uk/dj-panels";
 import { Show, onSettled } from "solid-js";
-import { attempt, page, view } from "../app-state";
+import { attempt, view } from "../app-state";
 import { commands } from "../bindings";
 import { audio, outputHost } from "../sound/audio";
 import { card, playerHost, turnVolume } from "../sound/player";
@@ -104,7 +103,11 @@ function Game() {
       <Show when={isSyncTest() && audio()}>
         {(audio) => (
           <div class="game-bar">
-            <SyncTestBar page={page} view={audio().output} host={outputHost} />
+            <label>{t("sound.latency")} {audio().output.latencyMs} ms
+              <input type="range" min="0" max="800" value={audio().output.latencyMs}
+                onInput={e => void attempt(outputHost.setLatency(e.currentTarget.valueAsNumber))} />
+            </label>
+            <button type="button" onClick={() => void attempt(outputHost.stopSyncTest())}>{t("sound.stop_sync")}</button>
           </div>
         )}
       </Show>

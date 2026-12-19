@@ -4,18 +4,22 @@ import { createSignal } from "solid-js";
 import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindings";
 import { setTexts, t } from "./texts";
 
-/** What the table is for: choosing songs to sing, or the Workshop's. Stays while the TV or the settings are in front. */
-export type Mode = "dj" | "creator";
 /** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
 export type View = "sing" | "songs" | "workshop" | "settings";
 export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Songbook" | "Sessions" | "Settings";
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
-  lightTheme: false, tooltips: true, columns: [], showBroken: true, showBlacklisted: true,
-  noteBarStyle: "White", gridLines: true, reduceEffects: false,
+  lightTheme: false,
+  tooltips: true,
+  columns: [],
+  showBroken: true,
+  showBlacklisted: true,
+  noteBarStyle: "White",
+  gridLines: true,
+  reduceEffects: false,
 });
-const [mode, setModeNow] = createSignal<Mode>("dj");
+const [workshop, setWorkshop] = createSignal(false);
 const [view, setViewNow] = createSignal<View>("sing");
 /** The row "Sing · Songs · Workshop · Settings", hidden until Tab or the ☰. */
 const [rowOpen, setRowOpen] = createSignal(false);
@@ -24,21 +28,31 @@ let beforeSettings: View = "sing";
 const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);
 const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
 const [aboutOpen, setAboutOpen] = createSignal(false);
-export { aboutOpen, info, mode, panel, rowOpen, setAboutOpen, setPanel, setRowOpen, setShortcutsOpen, settings, shortcutsOpen, view };
+export {
+  aboutOpen,
+  info,
+  workshop,
+  panel,
+  rowOpen,
+  setAboutOpen,
+  setPanel,
+  setRowOpen,
+  setShortcutsOpen,
+  settings,
+  shortcutsOpen,
+  view,
+};
 
 export function setView(next: View) {
   if (next === "settings" && view() !== "settings") beforeSettings = view();
-  if (next === "songs") setModeNow("dj");
-  if (next === "workshop") setModeNow("creator");
+  if (next === "songs") setWorkshop(false);
+  if (next === "workshop") setWorkshop(true);
   setViewNow(next);
-  applyTheme(next,settings().lightTheme);
+  applyTheme(next, settings().lightTheme);
   setRowOpen(false);
 }
 
 export const leaveSettings = () => setView(beforeSettings === "settings" ? "sing" : beforeSettings);
-
-/** Songs or the Workshop, by the table's mode. */
-export const setMode = (next: Mode) => setView(next === "creator" ? "workshop" : "songs");
 
 export const togglePanel = (name: PanelName) => setPanel((now) => (now === name ? undefined : name));
 
@@ -55,11 +69,11 @@ export async function start(): Promise<AppInfo> {
 
 function showSettings(next: Settings) {
   setSettings(next);
-  applyTheme(view(),next.lightTheme);
+  applyTheme(view(), next.lightTheme);
 }
 
-function applyTheme(current:View,light:boolean) {
-  document.documentElement.dataset.theme = light && (current==="songs" || current==="workshop") ? "light" : "dark";
+function applyTheme(current: View, light: boolean) {
+  document.documentElement.dataset.theme = light && (current === "songs" || current === "workshop") ? "light" : "dark";
 }
 
 /** Shows the change at once, then saves it. */
@@ -79,7 +93,13 @@ export async function chooseLanguage(code: string) {
 export type ToastButton = { label: string; act: () => void };
 /** `duringSong`: it changes the singing right now, and is shown also while a song runs (docs/ui, rule 2). */
 export type Toast = {
-  id: number; kind: NoticeKind | "Info"; title: string; detail: string; buttons: readonly ToastButton[]; duringSong: boolean; ms: number;
+  id: number;
+  kind: NoticeKind | "Info";
+  title: string;
+  detail: string;
+  buttons: readonly ToastButton[];
+  duringSong: boolean;
+  ms: number;
 };
 
 const [toasts, setToasts] = createSignal<readonly Toast[]>([]);
@@ -90,10 +110,21 @@ export const dismiss = (id: number) => setToasts((all) => all.filter((toast) => 
 
 /** With buttons it needs more time. Its time begins when it is seen: what waits for the end of a song is not missed. */
 export function say(
-  kind: Toast["kind"], title: string, detail = "", more: { ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
+  kind: Toast["kind"],
+  title: string,
+  detail = "",
+  more: { ms?: number; buttons?: readonly ToastButton[]; duringSong?: boolean } = {},
 ) {
   const id = ++lastToast;
-  const toast = { id, kind, title, detail, buttons: more.buttons ?? [], duringSong: !!more.duringSong, ms: more.ms ?? (kind === "Warning" ? 8000 : 5000) };
+  const toast = {
+    id,
+    kind,
+    title,
+    detail,
+    buttons: more.buttons ?? [],
+    duringSong: !!more.duringSong,
+    ms: more.ms ?? (kind === "Warning" ? 8000 : 5000),
+  };
   // The same message again replaces the first: a key pressed five times is one message
   setToasts((all) => [...all.filter((other) => other.title !== title || other.detail !== detail), toast]);
 }
@@ -101,7 +132,9 @@ export function say(
 /** What the panels of packages/dj-panels need of the app. */
 export const page = { t, tip, failed: (error: unknown) => say("Warning", String(error)) };
 
-type Answering<H> = { [K in keyof H]: H[K] extends (...args: infer A) => Promise<void> ? (...args: A) => Promise<unknown> : H[K] };
+type Answering<H> = {
+  [K in keyof H]: H[K] extends (...args: infer A) => Promise<void> ? (...args: A) => Promise<unknown> : H[K];
+};
 /** What a panel calls: commands answer null where it waits for nothing. */
 export const hostOf = <H>(host: Answering<H>) => host as H;
 

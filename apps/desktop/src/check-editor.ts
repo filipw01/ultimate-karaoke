@@ -10,7 +10,7 @@
  */
 
 import { flush } from "solid-js";
-import { mode, setMode } from "./app-state";
+import { view, setView } from "./app-state";
 import { type SongRow, commands } from "./bindings";
 import { all, click, expect, frame, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { leaveForDj } from "./creator/editor";
@@ -167,8 +167,8 @@ export async function editorSteps(report: Record<string, unknown>) {
   await until("and the draft again", () => editing()?.song.id === draft.id && !!canvas(), 20_000);
   await leaveForDj();
   flush();
-  expect("the DJ has the table", mode() === "dj" && !one(".uk-editor") && all(".song-row").length > 0);
-  setMode("creator");
+  expect("the DJ has the table", view() === "songs" && !one(".uk-editor") && all(".song-row").length > 0);
+  setView("workshop");
   flush();
   await until("the song is still open in the Creator", () => !!canvas(), 20_000);
   press("2", "Digit2");

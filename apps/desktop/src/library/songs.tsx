@@ -8,12 +8,39 @@ import { addFolder } from "../panels/sources";
 import { t } from "../texts";
 import { micLabel } from "../tv/next";
 import { pictureOf } from "./picture";
-import { changeMark, changeQuery, markOf, numbers, query, result, rowCount, scanning, select, selectedRow, songAt, songById, sources } from "./state";
+import {
+  changeMark,
+  changeQuery,
+  markOf,
+  numbers,
+  query,
+  result,
+  rowCount,
+  scanning,
+  select,
+  selectedRow,
+  songAt,
+  songById,
+  sources,
+} from "./state";
 
 const host: SongsHost = {
   columns: () => settings().columns,
-  query, changeQuery, sources, result, scanning, rowCount, songAt, selectedRow, select,
-  markOf, changeMark, numbers, failures, pictureOf, addFolder,
+  query,
+  changeQuery,
+  sources,
+  result,
+  scanning,
+  rowCount,
+  songAt,
+  selectedRow,
+  select,
+  markOf,
+  changeMark,
+  numbers,
+  failures,
+  pictureOf,
+  addFolder,
   songDetails: commands.songDetails,
   showSongInFolder: commands.showSongInFolder,
   openSongOnUsdb: commands.openSongOnUsdb,
@@ -24,7 +51,10 @@ const host: SongsHost = {
     setView("workshop");
     await edit(song);
   },
-  party, activePlayers, playerName: micLabel, enqueue,
+  party,
+  activePlayers,
+  playerName: micLabel,
+  enqueue,
   setNewSongsFor: commands.setNewSongsFor,
   setWhoSings: commands.setWhoSings,
   moveInQueue: commands.moveInQueue,
@@ -33,9 +63,15 @@ const host: SongsHost = {
   acceptRequest: commands.acceptRequest,
   dismissRequest: commands.dismissRequest,
   shortcuts: () => setShortcutsOpen(true),
-  get session() { return { label: t("panel.Sessions"), open: () => setPanel("Sessions") }; },
+  get session() {
+    return { label: t("panel.Sessions"), open: () => setPanel("Sessions") };
+  },
 };
 
 export function SongLibrary() {
-  return <section style={{height:"100dvh"}}><Songs page={page} host={host}/></section>;
+  return (
+    <section style={{ height: "100dvh" }}>
+      <Songs page={page} host={host} />
+    </section>
+  );
 }

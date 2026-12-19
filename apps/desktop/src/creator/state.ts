@@ -2,7 +2,7 @@
 
 import type { ProcessingStep, Queue, QueueItem, RetryRequest } from "@uk/engine-client";
 import { createEffect, createMemo, createRoot, createSignal, flush } from "solid-js";
-import { attempt, mode, say } from "../app-state";
+import { attempt, workshop, say } from "../app-state";
 import { type CreatorDocument, type SongRow, commands } from "../bindings";
 import { latestOnly } from "../latest";
 import { changeQuery, chosenIds, query, rowCount, rowOf, rows, select, setPendingRows, songAt, sources } from "../library/state";
@@ -49,12 +49,12 @@ export const { jobs, jobOfSong, counts } = createRoot(() => {
   // The table: songs without a folder as rows of their own, the others through the library's filter. In DJ mode neither.
   const pending = createMemo(() => {
     const { search, rating, language, genre, tag, sourceIds } = query();
-    if (mode() !== "creator" || shown() === "drafts" || rating || language || genre || tag || sourceIds) return [];
+    if (!workshop() || shown() === "drafts" || rating || language || genre || tag || sourceIds) return [];
     return jobs().filter((job) => !job.song && job.state !== "done" && isShown(job, shown()) && matches(job, search));
   });
   createEffect(() => pending().map(pendingRow), (rows) => void setPendingRows(rows));
   const filter = createMemo(() => {
-    if (mode() !== "creator" || shown() === "all") return "null";
+    if (!workshop() || shown() === "all") return "null";
     if (shown() === "drafts") return '"Drafts"';
     return JSON.stringify({ Songs: jobs().filter((job) => job.song && isShown(job, shown())).map((job) => job.song!.id) });
   });

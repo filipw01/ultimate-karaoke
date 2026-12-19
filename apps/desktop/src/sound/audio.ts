@@ -1,5 +1,21 @@
 /** Microphones and outputs, as the core has them, and what their panels can do. */
-import type { AudioInputHost, AudioOutputHost, AudioView } from "@uk/dj-panels";
+import type { MicrophonesHost, SoundHost } from "../../../../packages/sofa/src/settings-host";
+import type { AudioView_Serialize as AudioView } from "../bindings";
+
+type AudioInputHost = Pick<
+  MicrophonesHost,
+  | "setMic"
+  | "setInputGain"
+  | "setGate"
+  | "setMixGain"
+  | "testMics"
+  | "stopTests"
+  | "refreshDevices"
+  | "calibrate"
+  | "stopCalibration"
+  | "onMeters"
+>;
+type AudioOutputHost = Pick<SoundHost, "setLatency" | "startSyncTest" | "stopSyncTest" | "refreshDevices">;
 import { createSignal, flush } from "solid-js";
 import { attempt, hostOf } from "../app-state";
 import { commands, events } from "../bindings";
@@ -27,7 +43,6 @@ export async function startAudio() {
 }
 
 export const outputHost = hostOf<AudioOutputHost>({
-  chooseOutput: commands.chooseOutput,
   setLatency: commands.setOutputLatency,
   startSyncTest: commands.startSyncTest,
   stopSyncTest: commands.stopSyncTest,
@@ -39,17 +54,11 @@ export const inputHost = hostOf<AudioInputHost>({
   setInputGain: (id, db) => commands.turnPlayerKnob(id, "InputGainDb", db),
   setGate: (id, db) => commands.turnPlayerKnob(id, "GateDb", db),
   setMixGain: (id, gain) => commands.turnPlayerKnob(id, "MixGain", gain),
-  setDifficulty: commands.setPlayerDifficulty,
   testMics: (ids) => commands.testMics([...ids]),
   stopTests: commands.stopMicTests,
   refreshDevices: commands.refreshDevices,
   calibrate: commands.calibrate,
   stopCalibration: commands.stopCalibration,
-  setDjMic: commands.setDjMic,
-  setDjMicGain: (db) => commands.turnDjMicKnob("InputGainDb", db),
-  setDjMicGate: (db) => commands.turnDjMicKnob("GateDb", db),
-  setDjMicVolume: (volume) => commands.turnDjMicKnob("Volume", volume),
-  toggleDjMic: commands.toggleDjMic,
   onMeters: (listener) => onLevels(({ mics }) => listener(mics)),
 });
 

@@ -12,29 +12,29 @@ export async function roomSteps() {
     click(".row-button");
     await picture(language + "-row");
     click('.view-row [data-view="songs"]');
-    await until("catalog",()=>!!document.querySelector(".uks-songs .records [role=row]"));
-    await checkThemes(language+"-songs",".uks-songs");
+    await until("catalog", () => !!document.querySelector(".uks-songs .records [role=row]"));
+    await checkThemes(language + "-songs", ".uks-songs");
     await picture(language + "-catalog");
     press("i");
-    await until("details",()=>!!document.querySelector(".uks-songs dialog .facts"));
+    await until("details", () => !!document.querySelector(".uks-songs dialog .facts"));
     await picture(language + "-details");
     click(".uks-songs dialog .close");
     press("q");
-    await until("choose singers",()=>!!document.querySelector(".uks-songs dialog footer .go"));
+    await until("choose singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
     await picture(language + "-choose");
     click(".uks-songs dialog .close");
     click(".row-button");
     click('.view-row [data-view="sing"]');
-    await until("TV returns",()=>!!document.querySelector(".tv-gear"));
+    await until("TV returns", () => !!document.querySelector(".tv-gear"));
     click(".tv-gear");
     const nav = () => all(".uks-window nav button");
     await until("eleven settings pages", () => nav().length === PAGES.length);
-    await until("four meters", () => audio()?.input.players.filter(p => p.open).length === 4);
+    await until("four meters", () => audio()?.input.players.filter((p) => p.open).length === 4);
     for (const [i, name] of PAGES.entries()) {
       click(nav()[i], name);
       await until(name, () => nav()[i]?.getAttribute("aria-current") === "page");
       if (name === "microphones") {
-        const test = (key: "mics.test"|"mics.test_stop") => all(".uks-pane button").find(b => b.textContent === t(key));
+        const test = (key: "mics.test" | "mics.test_stop") => all(".uks-pane button").find((b) => b.textContent === t(key));
         click(test("mics.test"), "listen to one microphone");
         await until("one microphone is heard", () => !!test("mics.test_stop"));
         click(test("mics.test_stop"), "stop listening");
@@ -43,11 +43,11 @@ export async function roomSteps() {
         const label = language === "en" ? "Sky" : "Niebo";
         input.value = label;
         input.dispatchEvent(new Event("change", { bubbles: true }));
-        await until("saved microphone name", () => all(".uks-name").some(e => e.textContent.includes(label)));
+        await until("saved microphone name", () => all(".uks-name").some((e) => e.textContent.includes(label)));
       }
       if (name === "sound") {
         const before = audio()!.output.latencyMs;
-        const slider = all('[role="slider"]').find(el => el.getAttribute("aria-label") === t("sound.latency"))!;
+        const slider = all('[role="slider"]').find((el) => el.getAttribute("aria-label") === t("sound.latency"))!;
         slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
         await until("TV delay changed", () => audio()!.output.latencyMs > before);
       }

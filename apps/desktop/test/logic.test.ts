@@ -72,7 +72,7 @@ const key = (key: string, more: Partial<KeyPress> = {}): KeyPress => ({
 test("shortcuts", () => {
   assert.deepEqual(actionOf(key("/"), "page"), { do: "search" });
   assert.deepEqual(actionOf(key("f", { ctrlKey: true }), "text"), { do: "search" });
-  assert.deepEqual(actionOf(key("Q"), "page"), { do: "queue" });
+  assert.deepEqual(actionOf(key("Q"), "page"), undefined);
   assert.deepEqual(actionOf(key("3"), "page"), { do: "panel", number: 3 });
   assert.deepEqual(actionOf(key("Escape"), "text"), { do: "close" });
   assert.equal(actionOf(key("q"), "text"), undefined, "a letter in a field is a letter");
@@ -87,25 +87,25 @@ test("shortcuts: the four rules", () => {
   assert.equal(actionOf(key("Enter"), "button"), undefined, "Enter presses the focused button");
 });
 
-test("the game takes Ctrl, the preview Shift", () => {
+test("the game takes Ctrl and the old preview keys are free", () => {
   assert.deepEqual(actionOf(key("p", { ctrlKey: true }), "text"), { do: "play" }, "also while typing");
   assert.deepEqual(actionOf(key("E", { metaKey: true }), "page"), { do: "stop" });
   assert.deepEqual(actionOf(key("ArrowUp", { ctrlKey: true, repeat: true }), "page"), { do: "volume", of: "Game", up: true });
   assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true }), "page"), { do: "skipForward" });
   assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true, shiftKey: true }), "page"), { do: "skipToLyrics" });
   assert.equal(actionOf(key("ArrowRight", { ctrlKey: true }), "text"), undefined, "there it moves the cursor");
-  assert.deepEqual(actionOf(key(" "), "button"), { do: "previewPlay" });
+  assert.deepEqual(actionOf(key(" "), "button"), undefined);
   assert.equal(actionOf(key(" "), "text"), undefined);
-  assert.deepEqual(actionOf(key("Q", { shiftKey: true }), "page"), { do: "previewQueue" });
-  assert.deepEqual(actionOf(key("ArrowDown", { shiftKey: true }), "page"), { do: "volume", of: "Preview", up: false });
+  assert.deepEqual(actionOf(key("Q", { shiftKey: true }), "page"), undefined);
+  assert.deepEqual(actionOf(key("ArrowDown", { shiftKey: true }), "page"), undefined);
 });
 
 test("shortcuts on other keyboards", () => {
   assert.deepEqual(actionOf(key("?", { shiftKey: true, code: "Minus" }), "page"), { do: "shortcuts" }, "German");
   assert.deepEqual(actionOf(key("1", { shiftKey: true, code: "Digit1" }), "page"), { do: "panel", number: 1 }, "French with Shift");
-  assert.deepEqual(actionOf(key("й", { code: "KeyQ" }), "page"), { do: "queue" }, "Russian");
+  assert.deepEqual(actionOf(key("ш", { code: "KeyI" }), "page"), { do: "details" }, "Russian");
   assert.deepEqual(actionOf(key("&", { code: "Digit1" }), "page"), { do: "panel", number: 1 }, "French");
-  assert.deepEqual(actionOf(key("q", { code: "KeyA" }), "page"), { do: "queue" }, "French: the letter counts, not its place");
+  assert.deepEqual(actionOf(key("i", { code: "KeyA" }), "page"), { do: "details" }, "French: the letter counts, not its place");
 });
 
 test("columns keep the table's order", () => {

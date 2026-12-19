@@ -1,7 +1,7 @@
 /** The levels for every meter of the page: one channel from the core, open only while somebody draws one. */
 import { Channel } from "@tauri-apps/api/core";
 import { attempt } from "../app-state";
-import type { Meter } from "@uk/dj-panels";
+import type { Meter_Serialize as Meter } from "../bindings";
 import { type Levels_Serialize, commands } from "../bindings";
 
 type Levels = Omit<Levels_Serialize, "mics"> & { mics: Meter[] };

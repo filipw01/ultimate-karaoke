@@ -6,7 +6,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { chooseLanguage, setMode, setView, leaveSettings, toasts } from "./app-state";
+import { chooseLanguage, setView, leaveSettings, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, checkThemes, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
@@ -54,7 +54,7 @@ async function promised(): Promise<string[]> {
 export async function creatorSteps(report: Record<string, unknown>, part: string) {
   await until("songs are there", () => sources().length > 0 && !scanning(), 60_000);
   await chooseLanguage("en");
-  setMode("creator");
+  setView("workshop");
   flush();
   const start = performance.now();
   await until("entering the Creator starts the engine", () => engine()?.state === "Ready", 90_000);
@@ -132,22 +132,22 @@ async function oneDownload(report: Record<string, unknown>) {
 async function idle(report: Record<string, unknown>) {
   await sleep(9000);
   expect("in the Creator it stays", engine()?.state === "Ready");
-  setMode("dj");
+  setView("songs");
   flush();
   const start = performance.now();
   await until("on the DJ's side it is stopped", () => engine()?.state === "Stopped", 25_000);
   report.idleStoppedMs = round(performance.now() - start);
   const back = performance.now();
-  setMode("creator");
+  setView("workshop");
   flush();
   await until("the Creator starts it again", () => engine()?.state === "Ready", 20_000);
   report.startedAgainMs = round(performance.now() - back);
-  setMode("dj");
+  setView("songs");
   flush();
   await commands.checkSinging(true);
   expect("singing begins: an idle engine is gone at once", engine()?.state === "Stopped");
   await commands.checkSinging(false);
-  setMode("creator");
+  setView("workshop");
   flush();
   await until("and it comes again", () => engine()?.state === "Ready", 20_000);
 }

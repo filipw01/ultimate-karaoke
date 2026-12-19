@@ -1,10 +1,9 @@
 import { For, Repeat, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { mode, settings, tip } from "../app-state";
+import { workshop, settings, tip } from "../app-state";
 import type { SongRow } from "../bindings";
 import { edit } from "../creator/state";
 import { StatusCell } from "../creator/status";
 import { failures } from "../party/state";
-import { loadPreview } from "../sound/player";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
 import { COLUMNS, type ShownColumn, gridTemplate, leastWidth, shownColumns, sortedBy } from "./columns";
@@ -44,7 +43,7 @@ const COLUMN_TIPS: Partial<Record<ShownColumn, TextKey>> = {
 export function SongTable() {
   const [top, setTop] = createSignal(0);
   const [height, setHeight] = createSignal(900);
-  const columns = createMemo(() => shownColumns(settings().columns, mode() === "creator"));
+  const columns = createMemo(() => shownColumns(settings().columns, workshop()));
   const count = createMemo(rowCount);
   const first = createMemo(() => firstRow(top()));
   const slots = createMemo(() => slotCount(height()));
@@ -103,7 +102,7 @@ export function SongTable() {
                   style={{ ...grid(), transform: `translateY(${row() * ROW_HEIGHT}px)`, display: song() ? "" : "none" }}
                   title={tip(whyUnavailable(song()))}
                   onPointerDown={(event) => choose(song(), event)}
-                  onDblClick={() => (mode() === "creator" ? void edit(song()) : void (song() && isAvailable(song()!) && loadPreview(song()!.id)))}
+                  onDblClick={() => void edit(song())}
                   onContextMenu={(event) => {
                     event.preventDefault();
                     openMenu(song(), event.clientX, event.clientY);
@@ -130,7 +129,7 @@ export function SongTable() {
 }
 
 function choose(song: SongRow | undefined, event: PointerEvent) {
-  const more = mode() === "creator" && song && event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey);
+  const more = workshop() && song && event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey);
   if (more) return selectMore(song.id, event.shiftKey);
   // The menu of several chosen songs is for all of them
   if (event.button !== 0 && song && isSelected(song.id)) return;

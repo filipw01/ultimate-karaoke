@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
-import { attempt, mode, tip } from "../app-state";
+import { attempt, workshop, tip } from "../app-state";
 import { type FileKind, type SongDetails, type SongRow, commands } from "../bindings";
 import { KeptVersions } from "../creator/versions";
 import { minutes } from "../format";
@@ -7,7 +7,6 @@ import { enqueue, failures, load, party } from "../party/state";
 import { type TextKey, number, t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
-import { loadPreview } from "../sound/player";
 import { pictureOf } from "./picture";
 import { changeMark, isAvailable, markOf, numbers, openDetails, sourceLabel, whyUnavailable } from "./state";
 
@@ -150,7 +149,7 @@ export function Details(props: { song: SongRow }) {
               <Fields fields={noteFields()} />
             </section>
           </Show>
-          <Show when={mode() === "creator"}>
+          <Show when={workshop()}>
             <KeptVersions song={props.song} restored={() => lookAgain((times) => times + 1)} />
           </Show>
           <Show when={details()?.files.length}>
@@ -231,20 +230,6 @@ export function Details(props: { song: SongRow }) {
             {t("details.open_youtube")}
           </button>
         </Show>
-        <button
-          type="button"
-          class="button"
-          data-do="preview"
-          disabled={!isAvailable(props.song)}
-          title={tip(whyUnavailable(props.song))}
-          onClick={() => {
-            openDetails(undefined);
-            void loadPreview(props.song.id);
-          }}
-        >
-          <Icon name="play" class="md" />
-          {t("details.preview")}
-        </button>
         <button type="button" class="button" data-do="enqueue" disabled={!isAvailable(props.song)} title={tip(whyUnavailable(props.song))} onClick={() => void enqueue(props.song.id)}>
           <Icon name="queue" class="md" />
           {t("details.add_queue")}

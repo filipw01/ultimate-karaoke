@@ -5,7 +5,7 @@
  */
 
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, panel, setMode, settings, view } from "./app-state";
+import { changeSettings, chooseLanguage, panel, setView, settings, view } from "./app-state";
 import { type Column, commands } from "./bindings";
 import { engine } from "./creator/engine";
 import { COLUMNS } from "./library/columns";
@@ -170,7 +170,7 @@ async function steps(report: Record<string, unknown>) {
   await chooseLanguage("en");
 
   // --- Engine: only where there is one ---
-  setMode("creator");
+  setView("workshop");
   flush();
   await picture("9-creator");
   // Entering the Creator starts it
@@ -191,7 +191,7 @@ async function steps(report: Record<string, unknown>) {
   } else {
     expect(`the engine is ready: ${engine()?.error ?? ""}`, !!engine()?.error?.includes("/nowhere"));
   }
-  setMode("dj");
+  setView("songs");
   flush();
   expect("the library is where it was", query().sortBy === "Artist" && document.querySelectorAll(".song-row.selected").length === 1);
 }

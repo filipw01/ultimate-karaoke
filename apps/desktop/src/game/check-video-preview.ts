@@ -2,7 +2,7 @@
  * `--check-part video-preview` (CHECK_PART of tools/song-check.sh, with tools/youtube-stand-in.py and the fake engine): a song is
  * opened in the editor and a YouTube video is played in its window with the song's files.
  */
-import { chooseLanguage, setMode } from "../app-state";
+import { chooseLanguage, setView } from "../app-state";
 import { commands } from "../bindings";
 import { all, click, expect, one, round, sleep, until } from "../check-tools";
 import { edit } from "../creator/state";
@@ -61,7 +61,7 @@ export async function videoPreviewSteps(report: Record<string, unknown>, address
   if (!audio()!.output.preview.key.includes("uk_check")) throw new Error(`the preview plays on ${audio()!.output.preview.key}`);
   await commands.loadPreview(rows()[0]!.id);
   await chooseLanguage("en");
-  setMode("creator");
+  setView("workshop");
   await sleep(300);
   await edit(rows()[0]);
   await until("the editor is open", () => !!one(".uk-editor canvas"), 60_000);

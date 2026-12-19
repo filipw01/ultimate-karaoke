@@ -1257,18 +1257,16 @@ mod tests {
         party.to_save().save(&store).unwrap();
         let mut party = Party::restore(PartyDocument::load(&store), party.players.clone(), find);
         assert_eq!(look(&mut party).new_songs_for, [2]);
-        // The next one has no singers: Ola, who sang before, and whoever picks up a microphone
+        // A restart keeps both the previous singer and the microphone she held.
         party.enqueue(song("duet"), None);
         let second = party.queue[0].id;
         assert!(load(&mut party, LoadFrom::Queue(second)));
-        party.hear(&held(1));
+        assert_eq!(party.lane_names(), [(2, Some("Ola".into()))]);
         let floor = look(&mut party).floor;
-        let lanes: Vec<_> = floor.lanes.iter().map(|take| (take.who.clone(), take.mic, take.voice, take.heard)).collect();
-        assert_eq!(
-            lanes,
-            [(FloorWho::Name("Ola".into()), Some(2), Some(0), false), (FloorWho::Voice(1), Some(1), Some(1), true)]
-        );
-        assert_eq!(party.lane_names(), [(2, Some("Ola".into())), (1, None)]);
+        assert_eq!(floor.lanes[0].voice, Some(0));
+        assert!(floor.lanes[0].keeps);
+        party.hear(&held(2));
+        assert!(look(&mut party).floor.may_start);
     }
 
     #[test]
