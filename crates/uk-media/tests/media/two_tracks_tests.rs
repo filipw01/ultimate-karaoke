@@ -15,12 +15,12 @@ use uk_media::{Cancel, ChannelKind, MediaChannel, MediaState, SongMedia, resolve
 
 use crate::wait_until;
 
-const RATE: u32 = 48_000;
+pub(crate) const RATE: u32 = 48_000;
 /// One click every quarter of a second in each file.
-const CLICK_EVERY: usize = RATE as usize / 4;
+pub(crate) const CLICK_EVERY: usize = RATE as usize / 4;
 const CLICK: f64 = 0.5;
 
-fn game() -> Option<MediaChannel> {
+pub(crate) fn game() -> Option<MediaChannel> {
     match MpvPlayerFactory::new(&[], YouTubeResolver::new(YtDlp::default)) {
         Ok(factory) => Some(MediaChannel::new(ChannelKind::Game, Arc::new(factory), |_| {})),
         Err(error) => {
@@ -31,7 +31,7 @@ fn game() -> Option<MediaChannel> {
 }
 
 /// Stereo, 16 bits. `sample(i)` is left and right, −1 to 1.
-fn wav(path: PathBuf, seconds: f64, sample: impl Fn(usize) -> [f64; 2]) -> PathBuf {
+pub(crate) fn wav(path: PathBuf, seconds: f64, sample: impl Fn(usize) -> [f64; 2]) -> PathBuf {
     let samples = (seconds * f64::from(RATE)) as u32;
     let mut out = b"RIFF".to_vec();
     out.extend((36 + samples * 4).to_le_bytes());
@@ -177,15 +177,15 @@ fn the_tracks_keep_their_mix_on_another_output_and_at_another_speed() {
 // ── What is played, recorded ────────────────────────────────────────────────
 
 /// A silent output of the sound server, and everything that is played on it.
-struct Recorder {
+pub(crate) struct Recorder {
     module: String,
-    sink: String,
+    pub(crate) sink: String,
     parec: Child,
     reader: Option<JoinHandle<Vec<u8>>>,
 }
 
 impl Recorder {
-    fn start() -> Self {
+    pub(crate) fn start() -> Self {
         static MADE: AtomicU32 = AtomicU32::new(0);
         // On the owner's server it would be the default output while the real ones are gone, and other programs would play into
         // it, or be moved away when it goes.
@@ -212,7 +212,7 @@ impl Recorder {
         Self { module, sink, parec, reader: Some(reader) }
     }
 
-    fn end(mut self) -> Vec<[f64; 2]> {
+    pub(crate) fn end(mut self) -> Vec<[f64; 2]> {
         sleep(Duration::from_millis(300));
         self.parec.kill().unwrap();
         let heard = self.reader.take().unwrap().join().unwrap();
@@ -230,7 +230,7 @@ impl Drop for Recorder {
 }
 
 /// Where the clicks of one side are, and how loud.
-fn clicks_in(sound: &[[f64; 2]], side: usize) -> Vec<(usize, f64)> {
+pub(crate) fn clicks_in(sound: &[[f64; 2]], side: usize) -> Vec<(usize, f64)> {
     let mut found: Vec<(usize, f64)> = vec![];
     for (at, frame) in sound.iter().enumerate().filter(|(_, frame)| frame[side].abs() > 0.01) {
         match found.last_mut() {

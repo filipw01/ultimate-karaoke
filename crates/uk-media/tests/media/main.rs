@@ -10,6 +10,7 @@ mod media_source_resolver_tests;
 mod mpv_player_tests;
 mod output_kinds_tests;
 mod playback_error_tests;
+mod song_start_tests;
 mod sound_position_tests;
 mod two_tracks_tests;
 mod youtube_streams_tests;
