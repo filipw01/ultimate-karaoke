@@ -2,7 +2,7 @@
  * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
  * microphone, and once more with the keys of the game. The tool has made the silent output and the microphone that hears it.
  */
-import { setMode, view } from "../app-state";
+import { setMode, setView, view } from "../app-state";
 import { commands } from "../bindings";
 import { expect, frame, overTheSong, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
@@ -92,6 +92,16 @@ export async function songSteps(report: Record<string, unknown>) {
   await until("it can be played", () => state() === "Loaded" && !!card()?.canPlay);
   await sleep(500);
   await shot("2-loaded");
+
+  // --- Between songs: the loaded song's picture runs behind the TV ---
+  setView("sing");
+  const between = () => document.querySelector<HTMLElement>(".tv-between")?.dataset.picture;
+  await until("the TV between songs has the song's picture", () => between() === "Shown", 10_000);
+  report.betweenPicture = between();
+  // The ground fades in half a second
+  await sleep(800);
+  await shot("2-between");
+  setMode("dj");
 
   await commands.startSyncTest();
   await until("the sync test brings the game view", () => isGameUp() && !!document.querySelector(".game-bar"));

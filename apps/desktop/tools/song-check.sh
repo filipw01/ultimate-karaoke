@@ -71,7 +71,7 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # The page cannot see what lies below it: the made video has much magenta, and the app none. Under the singing screen's
 # lane it is dimmed, so a darker magenta counts too (on 2026-12-19: 0 pixels without the video, over 6000 with it)
 case ${CHECK_PART:-song} in
-  song) steps="1-preview 5-playing 6-card 6-dragged 7-nothing-over-it";;
+  song) steps="1-preview 2-between 5-playing 6-card 6-dragged 7-nothing-over-it";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac

@@ -64,6 +64,9 @@ export async function tvSteps(report: Record<string, unknown>) {
   await viaRow("sing");
   await until("between the songs: what comes next and after it", () =>
     !!one(".tv-next")?.textContent.includes("Party song 35") && !!one(".tv-then")?.textContent.includes("Party song 36"));
+  await until("the first one is loaded by itself, and the TV knows whether it has a picture", () =>
+    stage().state === "Loaded" && ["Shown", "None"].includes(one(".tv-between")?.dataset.picture ?? ""), 20_000);
+  report.betweenPicture = one(".tv-between")?.dataset.picture;
   expect("the small settings button is there", !!one(".tv-gear"));
   await picture("4-between");
 
