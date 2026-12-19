@@ -6,7 +6,7 @@ const sources = [
   "apps/desktop/src-tauri/src/**/*.rs",
   "crates/*/src/**/*.rs",
   "crates/uk-songbook/pages/*.html",
-  "packages/{editor,game-view,sofa,creator-panels}/src/**/*.{ts,tsx}",
+  "packages/{editor,game-view,sofa,creator-panels}/{src,demo}/**/*.{ts,tsx}",
 ];
 
 /** Read production sources only. A key mentioned by its own test does not count. */

@@ -84,7 +84,7 @@ function groups(): WorkshopGroup[] {
       action(t(paused() ? 'creator.continue' : 'creator.pause'), () => pause(!paused())),
     ], jobs: [
       job('1', 'Bohemian Rhapsody · Queen', t('step.notes') + ' · 7 / 8', {
-        tag: !running() ? t('creator.waits_for_engine') : paused() ? t('creator.paused') : '60 %',
+        tag: !running() ? t('engine.state_Stopped') : paused() ? t('creator.paused') : '60 %',
         progress: { step: 6, count: 8, percent: 60 },
       }),
     ] },

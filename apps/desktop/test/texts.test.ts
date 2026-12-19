@@ -22,7 +22,7 @@ const NO_TEXTS = ["editor.voices"];
 
 test("the texts of the packages are in the languages", () => {
   const groups = new Set([...TEXTS].map((key) => key.split(".")[0]));
-  const sources = globSync("packages/{game-view,sofa,editor,creator-panels}/src/**/*.{ts,tsx}", { cwd: ROOT });
+  const sources = globSync("packages/{game-view,sofa,editor,creator-panels}/{src,demo}/**/*.{ts,tsx}", { cwd: ROOT });
   const asked = sources.flatMap((path) =>
     [...read(path).matchAll(/["']([a-z_]+)\.([a-z0-9_]+)["']/g)]
       .filter(([, group]) => groups.has(group!))
