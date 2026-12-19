@@ -5,7 +5,7 @@
  */
 
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, panel, setView, settings, view } from "./app-state";
+import { changeSettings, chooseLanguage, settingsStart, setView, settings, view } from "./app-state";
 import { type Column, commands } from "./bindings";
 import { engine } from "./creator/engine";
 import { COLUMNS } from "./library/columns";
@@ -139,11 +139,12 @@ async function steps(report: Record<string, unknown>) {
   expect("Escape closes the menu", !document.querySelector(".menu"));
 
   // --- Panels, theme, language ---
-  for (const [key, name] of [["1", "Layout"], ["2", "Sources"], ["7", "Settings"]] as const) {
+  for (const [key, name] of [["1", "video"], ["2", "songs"], ["7", "microphones"]] as const) {
     press(key);
     flush();
-    expect(`${key} opens ${name}`, panel() === name);
-    await picture(`5-${name.toLowerCase()}`);
+    expect(`${key} opens ${name}`, view() === "settings" && settingsStart() === name);
+    await picture(`5-${name}`);
+    press("Escape");
   }
   expect("the sources have their songs", sources().reduce((sum, s) => sum + s.songs, 0) >= (result()?.total ?? 0));
   const dark = getComputedStyle(document.body).color;

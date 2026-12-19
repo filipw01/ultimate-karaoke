@@ -6,7 +6,7 @@ import { setTexts, t } from "./texts";
 
 /** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
 export type View = "sing" | "songs" | "workshop" | "settings";
-export type PanelName = "Layout" | "Sources" | "AudioOutput" | "AudioInput" | "Songbook" | "Sessions" | "Settings";
+type PanelName = "Sessions";
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
@@ -46,8 +46,6 @@ export function setView(next: View, start: SettingsPage = "microphones") {
 }
 
 export const leaveSettings = () => setView(beforeSettings === "settings" ? "sing" : beforeSettings);
-
-export const togglePanel = (name: PanelName) => setPanel((now) => (now === name ? undefined : name));
 
 /** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);

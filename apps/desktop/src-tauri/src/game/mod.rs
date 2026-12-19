@@ -338,7 +338,7 @@ pub async fn set_video_hole(app: AppHandle, source: VideoOf, hole: Option<Hole>)
     wait.recv_timeout(Duration::from_secs(5)).map_err(|e| e.to_string())
 }
 
-/// A YouTube video that is no song yet, into the host's headphones and the preview's hole. Waits until it plays. Why it does
+/// Play a video in the editor's Song files dialog. Wait until it plays. Why it does
 /// not is only in the answer: the editor shows it.
 #[tauri::command]
 pub async fn preview_video(app: AppHandle, video_id: String) -> Answer<LoadAnswer> {

@@ -10,22 +10,13 @@ import {
   type VolumeKey,
   type GameHost,
 } from "@uk/sofa";
-import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, settings, type PanelName } from "../app-state";
+import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, settings } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
-import { party, isSinging } from "../party/state";
+import { party } from "../party/state";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
 import { Dialog } from "../ui/dialog";
 import { otherSettings } from "./other-settings";
 
-export const PANELS: { panel: PanelName; key: number }[] = [
-  { panel: "Layout", key: 1 },
-  { panel: "Sources", key: 2 },
-  { panel: "AudioOutput", key: 3 },
-  { panel: "AudioInput", key: 4 },
-  { panel: "Songbook", key: 6 },
-  { panel: "Settings", key: 7 },
-];
-export const isLocked = (name: PanelName | undefined) => isSinging() && (name === "AudioInput" || name === "AudioOutput");
 const HIDING: LyricsHiding[] = ["None", "LastWord", "EveryThirdWord", "EveryOtherWord", "AllButFirstWord", "All"];
 const keys: Record<VolumeKey, string> = {
   master: "vol_all",

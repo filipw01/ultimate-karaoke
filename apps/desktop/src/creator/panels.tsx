@@ -1,12 +1,11 @@
 /** The windows of `@uk/creator-panels`, and what they need from the app. */
 
-import { type CreatorHost, LyricsVersions, type Page, SongFormat, StartSong, Storage, UsdbAccount, YouTubeResults, writeEmpty } from "@uk/creator-panels";
+import { type CreatorHost, LyricsVersions, type Page, StartSong, Storage, YouTubeResults, writeEmpty } from "@uk/creator-panels";
 import type { EngineClient, YouTubeVideo } from "@uk/engine-client";
 import { Show, createSignal } from "solid-js";
-import { attempt, say, tip } from "../app-state";
+import { attempt, say } from "../app-state";
 import { commands } from "../bindings";
 import { videoPreview } from "../game/video-preview";
-import { usdb } from "../party/state";
 import { language, t } from "../texts";
 import { ensureEngine, reasonFor } from "./engine";
 import { Declined, withOffer } from "./fetching";
@@ -92,27 +91,4 @@ export async function writeByHand(session: string, song: Parameters<typeof write
   // It failed there, and nothing waits for it any more. The song and its notes stay
   await remove([session]);
   return true;
-}
-
-/** In the settings. They ask the engine, which is started for that: only once somebody opens them. */
-export function CreatorSettings() {
-  const [isOpen, setOpen] = createSignal(false);
-  const ofApp = () => {
-    const username = usdb()?.hasLogin && usdb()!.username;
-    return username ? { username, use: () => commands.giveEngineUsdbLogin() } : undefined;
-  };
-  return (
-    <details class="card creator-settings" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary title={tip(t("party.creator_settings_tip"))}>{t("party.creator_settings")}</summary>
-      <Show when={isOpen()}>
-        <span class="label">{t("create.format")}</span>
-        <SongFormat page={page} host={host} />
-        <span class="label">{t("create.usdb")}</span>
-        <UsdbAccount page={page} host={host} ofApp={ofApp()} />
-        <div>
-          <button type="button" class="button" data-do="storage" onClick={() => setStorageOpen(true)}>{t("create.storage")}</button>
-        </div>
-      </Show>
-    </details>
-  );
 }

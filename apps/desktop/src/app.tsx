@@ -38,37 +38,23 @@ import {
 import { moved } from "./library/window";
 import { SongLibrary } from "./library/songs";
 import { ConfirmLoad, WhoSings } from "./party/who";
-import { LayoutPanel } from "./panels/layout";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
 import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
-import { SourcesPanel } from "./panels/sources";
+import { isSinging } from "./party/state";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
 import { playOrPause, playerHost, turnVolume } from "./sound/player";
 import { gameLayer } from "./game/state";
 import { startNext } from "./tv/next";
 import { Row } from "./tv/row";
-import { PANELS, RoomWindow, isLocked } from "./tv/settings-page";
+import { RoomWindow } from "./tv/settings-page";
 import { Tv } from "./tv/tv";
 import { Toasts } from "./ui/toasts";
 
 export function App() {
-  createEffect(
-    () => panel() === "Settings",
-    (open) => {
-      if (open) {
-        setPanel(undefined);
-        setView("settings");
-      }
-    },
-  );
-  createEffect(
-    () => isLocked(panel()),
-    (locked) => void (locked && setPanel(undefined)),
-  );
   // A song that starts, from here or from a phone, is followed by the TV: after it comes what comes next. The settings
   // lie over the game only when they are opened from the pause screen, after this.
   createEffect(
@@ -150,12 +136,6 @@ export function App() {
       <WhoSings />
       <ConfirmLoad />
 
-      <Show when={panel() === "Layout"}>
-        <LayoutPanel />
-      </Show>
-      <Show when={panel() === "Sources"}>
-        <SourcesPanel />
-      </Show>
       <Show when={panel() === "Sessions"}>
         <SessionsPanel />
       </Show>
@@ -249,11 +229,17 @@ function run(action: Action) {
       (document.activeElement as HTMLElement | null)?.blur();
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
-      const item = PANELS.find(({ key }) => key === action.number);
-      if (!item || isLocked(item.panel)) return;
-      return openSettings(
-        action.number === 2 ? "songs" : action.number === 3 ? "sound" : action.number === 6 ? "phones" : "microphones",
-      );
+      const pages: Partial<Record<number, Parameters<typeof openSettings>[0]>> = {
+        1: "video",
+        2: "songs",
+        3: "sound",
+        4: "microphones",
+        6: "phones",
+        7: "microphones",
+      };
+      const page = pages[action.number];
+      if (page && !isSinging()) openSettings(page);
+      return;
     }
     case "edit":
       return void edit(songAt(selectedRow()));

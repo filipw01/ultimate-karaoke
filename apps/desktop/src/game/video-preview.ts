@@ -1,4 +1,4 @@
-/** A YouTube video in the editor's window with the song's files: the host's preview player plays it, and it is seen below the page. */
+/** The Song files dialog controls the native editor video. */
 import type { VideoPreview, VideoPreviewHost, VideoPreviewView } from "@uk/editor";
 import { type PreviewCard_Serialize as PreviewCard, commands, events } from "../bindings";
 import { coreNowSec } from "../sound/clock";

@@ -210,7 +210,7 @@ export const commands = {
 	setVideoHole: (source: VideoOf, hole: Hole | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_video_hole", { source, hole }, options),
 	videoStats: (options?: InvokeOptions) => __TAURI_INVOKE<VideoStats[]>("video_stats", undefined, options),
 	/**
-	 * A YouTube video that is no song yet, into the host's headphones and the preview's hole. Waits until it plays. Why it does
+	 * Play a video in the editor's Song files dialog. Wait until it plays. Why it does
 	 * not is only in the answer: the editor shows it.
 	 */
 	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("preview_video", { videoId }, options),

@@ -3,7 +3,7 @@
 import type { FrameCounts } from "@uk/game-view";
 import { struggled } from "@uk/game-view";
 import { listen } from "@tauri-apps/api/event";
-import { say, setPanel, settings } from "../app-state";
+import { say, openSettings, settings } from "../app-state";
 import { t } from "../texts";
 
 /** `GAME_FRAMES` in game/game.ts: it comes after a song. */
@@ -18,7 +18,7 @@ export async function startStutter() {
     say("Info", t("effects_hint.title"), t("effects_hint.detail"), {
       ms: 10_000,
       buttons: [
-        { label: t("effects_hint.open_settings"), act: () => setPanel("Settings") },
+        { label: t("effects_hint.open_settings"), act: () => openSettings("video") },
         { label: t("effects_hint.ignore"), act: () => {} },
       ],
     });
