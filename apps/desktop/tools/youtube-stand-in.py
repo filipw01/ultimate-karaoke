@@ -63,7 +63,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Streams)
 server.daemon_threads = True
 program = folder / "yt-dlp"
 program.write_text(f'''#!/bin/sh
-case "$*" in *--version*) echo 2026.12.01;; *) exec curl -s "http://127.0.0.1:{server.server_port}/lookup?$$";; esac
+case "$*" in *--version*) echo 2026.12.01+stand-in;; *) exec curl -s "http://127.0.0.1:{server.server_port}/lookup?$$";; esac
 ''')
 program.chmod(0o755)
 server.serve_forever()
