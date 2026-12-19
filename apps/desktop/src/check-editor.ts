@@ -40,6 +40,7 @@ async function putOffSetup() {
   // No models here: the first use is offered, and put off
   await sleep(2500);
   if (one(".setup")) click('[data-do="later"]');
+  if (one(".ukc-workshop")) click(all(".ukc-queue > .ukc-actions button").at(-1),"browse charts");
   flush();
 }
 

@@ -6,7 +6,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { chooseLanguage, setMode, setPanel, toasts } from "./app-state";
+import { chooseLanguage, setMode, setView, leaveSettings, toasts } from "./app-state";
 import { commands } from "./bindings";
 import { all, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
@@ -16,8 +16,10 @@ import { STEPS } from "./creator/jobs";
 import { lookAtFolder, setImportOpen } from "./creator/old-projects";
 import { adding, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
 import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
-import { language } from "./texts";
+import { language, t } from "./texts";
 
+const workshopButton = (text:string) => all(".ukc-workshop .ukc-actions button").find(b=>b.textContent===text);
+const add = () => click(workshopButton(t("add.title")) ?? one<HTMLElement>('[data-do="add"]') ?? undefined,"add songs");
 const beside = (folder: string) => `${sources()[0]!.path}/../${folder}`;
 const drop = (path: string) => emit("tauri://drag-drop", { paths: [path], position: { x: 600, y: 400 } });
 /** Two songs may have one name: the one that needs something first. */
@@ -76,7 +78,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await engineDies(report);
 
   // --- The rest of the languages, on the fullest screens ---
-  click('[data-do="add"]');
+  add();
   for (const code of ["pl"]) {
     await chooseLanguage(code);
     flush();
@@ -85,7 +87,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   }
   one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
   await chooseLanguage("en");
-  click(all(".right-panel .small-button").find((b) => b.textContent === "Clear"), "Clear");
+  click(workshopButton(t("creator.clear")), "Clear");
   await until("the finished songs leave the queue", () => queue().items.length === 0);
   expect("and stay in the library", rows().filter((song) => song.creatorSession).length >= 22);
   await idle(report);
@@ -99,7 +101,7 @@ async function oneDownload(report: Record<string, unknown>) {
   await sleep(2500);
   if (one(".setup")) click('[data-do="later"]');
   flush();
-  click('[data-do="add"]');
+  add();
   await until("the dialog for new songs opens", () => !!one("dialog.add-songs"));
   fill(one("dialog input.wide"), "ABBA Chiquitita", "search");
   click(all("dialog .setting .button").find((b) => b.textContent.includes("YouTube")), "Search YouTube");
@@ -163,7 +165,7 @@ async function firstUse() {
   await picture("1-setup-downloading");
   await until("everything is there", () => all(".setup .good").length === 7, 20_000);
   click('[data-do="later"]');
-  expect("then the table is there", !one(".setup") && !!one(".creator-bar"));
+  expect("then the Workshop is there", !one(".setup") && !!one(".ukc-workshop"));
   await picture("2-empty");
 }
 
@@ -207,13 +209,17 @@ async function addTwenty(report: Record<string, unknown>) {
 async function watch(report: Record<string, unknown>) {
   await until("a song is worked on", () => jobsOf("running").length === 1);
   await picture("4-working");
-  click('[data-do="pause"]');
+  click(workshopButton(t(queue().paused ? "creator.continue" : "creator.pause")), "pause or resume");
   await until("the queue is paused", () => queue().paused && jobsOf("running").length === 0, 10_000);
   const left = atWork();
   await sleep(1200);
   expect("nothing goes on while it is paused", atWork() === left);
   await picture("4-paused");
-  click('[data-do="pause"]');
+  await chooseLanguage("pl");
+  await picture("workshop-pl");
+  await chooseLanguage("en");
+  await picture("workshop-en");
+  click(workshopButton(t(queue().paused ? "creator.continue" : "creator.pause")), "pause or resume");
   await until("it goes on", () => !queue().paused && jobsOf("running").length === 1);
 
   await commands.checkSinging(true);
@@ -223,10 +229,12 @@ async function watch(report: Record<string, unknown>) {
   await until("after the song it goes on", () => engine()?.makesRoom === false && !queue().paused && jobsOf("running").length === 1);
 
   const waiting = jobNamed("Invented 12")!;
-  click(all('[data-jobs="queued"] .entry').find((e) => e.textContent.includes(waiting.name))?.querySelector<HTMLElement>("button:last-child") ?? undefined, "take out of the queue");
+  click(all('[data-jobs="queued"] .ukc-job').find((e) => e.textContent.includes(waiting.name))?.querySelector<HTMLElement>("button:last-child") ?? undefined, "take out of the queue");
   await until("a waiting song can be taken out", () => !jobs().some((job) => job.item.id === waiting.item.id));
   report.removed = waiting.name;
 
+  click(all(".ukc-queue > .ukc-actions button").at(-1),"open the chart list");
+  await until("list filters",()=>!!one(".creator-bar"));
   click('[data-shown="queue"]');
   await sleep(300);
   expect(`“In queue” shows only such songs: ${rowCount()} / ${atWork()}`, Math.abs(rowCount() - atWork()) <= 1);
@@ -347,7 +355,9 @@ async function fixAll(report: Record<string, unknown>) {
   await until("every song gets ready", () => jobs().length > 0 && jobs().every((job) => job.state === "done"), 60_000);
   const separated = jobNamed("fails at separate")?.item.steps.find((step) => step.step === "separate")?.settings as Record<string, unknown> | undefined;
   expect("the song that waited for RoFormer was made with it", separated?.engine === "roformer" && got().has("roformer"));
-  const looks = all("[data-look]").map((line) => line.textContent);
+  click('[data-do="workshop"]');
+  const looks = all('[data-jobs="done"] .ukc-select-job small').map(line=>line.textContent);
+  click(all(".ukc-queue > .ukc-actions button").at(-1),"browse charts");
   report.looks = looks;
   expect("lyrics of another song are told", looks.some((text) => text.includes("Song that works (Live)")));
   expect("and lines the engine was unsure about, not every one", looks.some((text) => /Lines to check: 2$/.test(text)));
@@ -418,6 +428,10 @@ async function editorOpens() {
   rowNamed("Song that works")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   await until("a draft opens in the editor", () => !!one(".uk-editor canvas"), 10_000);
   await picture("8-editor");
+  await chooseLanguage("pl");
+  await picture("editor-pl");
+  await chooseLanguage("en");
+  await picture("editor-en");
   click(".uke-toolbar button");
   await until("and closes again", () => editing() === undefined && !one(".editor"), 10_000);
   rowNamed("Library 1")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
@@ -459,7 +473,7 @@ function give(part: number, file: File) {
 }
 
 async function startOwn() {
-  click('[data-do="add"]');
+  add();
   await until("the dialog for new songs opens", () => !!one("dialog.add-songs"));
   click('[data-do="own-files"]');
   await until("the window for own files takes its place", () => !!one("dialog.ukc-start") && !one("dialog.add-songs"));
@@ -516,32 +530,35 @@ async function ownFiles() {
 
 /** The engine's own settings. Nothing is deleted here. */
 async function creatorSettings(report: Record<string, unknown>) {
-  setPanel("Settings");
-  flush();
-  await until("the Creator has a part in the settings", () => !!one(".creator-settings summary"));
-  expect("closed, it asks nothing", !one(".creator-settings .button"));
-  one(".creator-settings summary")!.click();
-  await until("its settings are read", () => all(".creator-settings select").length > 0 && !!one('.creator-settings input[type="password"]'), 10_000);
-  const sign = async (password: string) => {
-    fill(one('.creator-settings input[autocomplete="username"]'), "somebody", "the USDB name");
-    fill(one('.creator-settings input[type="password"]'), password, "the USDB password");
-    click(".creator-settings form .button.go");
+  click('[data-do="workshop"]');
+  setView("settings");
+  const nav=()=>all(".uks-window nav button");
+  await until("the Creator has a part in the settings", () => nav().length===11);
+  click(nav()[5],"Online");
+  const form=()=>all('.uks-pane input[type="password"]').at(-1)?.parentElement;
+  const sign=(password:string)=>{
+    const fields=form()?.querySelectorAll("input");
+    fill(fields?.[0],"somebody","the USDB name");
+    fill(fields?.[1],password,"the USDB password");
+    click(form()?.querySelector("button")??undefined,"engine login");
   };
-  await sign("wrong");
-  await until("a wrong password is told", () => !!one(".creator-settings [role='alert']"), 5000);
-  await sign("invented");
-  await until("the right one signs in", () => !!one('.creator-settings [data-do="sign-out"]'), 5000);
-  one('.creator-settings [data-do="storage"]')?.scrollIntoView({ block: "end" });
+  const last=toasts().at(-1)?.id;
+  sign("wrong");
+  await until("a wrong password is told",()=>!!toasts().length && last!==toasts().at(-1)?.id,5000);
+  sign("invented");
+  const action=(name:string)=>all(".uks-pane button").find(b=>b.textContent===name);
+  await until("the right one signs in",()=>!!action(t("room.signOut")),5000);
   await picture("8-creator-settings");
-  click('[data-do="sign-out"]');
-  await until("and out again", () => !!one('.creator-settings input[type="password"]'), 5000);
-  click('[data-do="storage"]');
+  click(action(t("room.signOut")),"sign out");
+  await until("and out again",()=>all('.uks-pane input[type="password"]').length===2,5000);
+  click(nav()[7],"Making songs");
+  click(action(t("room.storage")),"storage");
   await until("the projects are listed", () => all('[data-of="projects"] > li').length > 20, 15_000);
   report.stored = all('[data-of="projects"] > li').length;
   await picture("8-storage");
   one("dialog.ukc-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
   await until("the storage closes", () => !one("dialog"));
-  setPanel(undefined);
+  leaveSettings();
   flush();
 }
 
@@ -573,7 +590,7 @@ async function engineDies(report: Record<string, unknown>) {
   expect("it was made with its own settings", settings("separate").engine === "roformer" && settings("lyrics").language2 === "pl");
 
   await until("the link failed again", () => jobNamed("From a file")?.reason === "download", 15_000);
-  click('[data-jobs="attention"] .entry button', "fix the download");
+  click('[data-jobs="attention"] .ukc-select-job', "fix the download");
   await until("the fix is open", () => !!one("dialog.fix"));
   await drop(beside("new-songs/nameless.wav"));
   await until("a dropped file takes the download's place", () => !!one("dialog.fix .entry"));
@@ -606,7 +623,7 @@ async function oneRealSong(report: Record<string, unknown>) {
       // Not every song is on LRCLIB. Then as a person would: let Whisper listen, once
       if (report.fixed || jobs()[0]?.reason !== "no_lyrics") break;
       report.fixed = jobs()[0]?.error;
-      click('[data-jobs="attention"] .entry button', "fix");
+      click('[data-jobs="attention"] .ukc-select-job', "fix");
       await until("the fix is open", () => !!one("dialog.fix"));
       await choose("lyrics.source", "Whisper");
       report.promised = await promised();

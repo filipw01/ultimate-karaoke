@@ -2,7 +2,8 @@ import { Show, createEffect, onSettled } from "solid-js";
 import { aboutOpen, attempt, leaveSettings, mode, panel, rowOpen, say, setPanel, setRowOpen, setShortcutsOpen, setView, shortcutsOpen, togglePanel, view } from "./app-state";
 import { commands } from "./bindings";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
-import { ProcessingPanel } from "./creator/panel";
+import { Fetching } from "./creator/fetching";
+import { WorkshopPage, browsing } from "./creator/panel";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
@@ -58,7 +59,11 @@ export function App() {
   return (
     <div class="app" data-view={view()}>
       {/* Songs and the Workshop. It stays while the TV or the settings are in front, so the editor keeps what it has */}
-      <div class="ground" style={{ display: view() === "songs" || view() === "workshop" ? "" : "none" }}>
+      <div class="workshop-frame" style={{display:view()==="workshop"?"flex":"none"}}>
+        <Show when={mode()==="creator" && !coversTable() && !browsing()}><WorkshopPage /></Show>
+        <Show when={coversTable()}><CreatorPage /></Show>
+      </div>
+      <div class="ground" style={{ display: view() === "songs" || (view() === "workshop" && browsing() && !coversTable()) ? "" : "none" }}>
         <header class="top-bar">
           <LibraryBar />
         </header>
@@ -72,13 +77,11 @@ export function App() {
           <div class="under-bar" style={{ display: coversTable() ? "none" : "" }}>
             <Library />
           </div>
-          <Show when={coversTable()}>
-            <CreatorPage />
-          </Show>
+          <Show when={mode()==="creator"}><div class="workshop-downloads"><Fetching /></div></Show>
         </main>
 
         <aside class="right-panel">
-          <Show when={mode() === "dj"} fallback={<ProcessingPanel />}>
+          <Show when={mode() === "dj"}>
             <PreviewAtTop />
             <PartyPanel />
           </Show>

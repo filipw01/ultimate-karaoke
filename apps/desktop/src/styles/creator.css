@@ -405,3 +405,16 @@ details > .setting {
   margin: 4px 0 0;
   padding-left: 18px;
 }
+
+.workshop-frame {
+  height: 100dvh;
+  flex-direction: column;
+  background: var(--background);
+}
+.app[data-view="workshop"] .ground {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app[data-view="workshop"] .ground :is(.corner-bar, .right-panel) {
+  display: none;
+}
+.workshop-downloads:empty { display: none; }

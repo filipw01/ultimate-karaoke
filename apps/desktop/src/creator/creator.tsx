@@ -11,6 +11,7 @@ import { DownloadOffer, wanted } from "./fetching";
 import { FixAndRetry } from "./fix";
 import type { Shown } from "./jobs";
 import { ImportProjects, importOpen } from "./old-projects";
+import { browse } from "./panel";
 import { CreatorWindows } from "./panels";
 import { Setup, lookAtSetup } from "./setup";
 import { addOpen, chosenJobs, counts, editing, fixing, lookAtQueue, openAdd, setFixing, setShown, setupOpen, shown } from "./state";
@@ -63,6 +64,9 @@ export function CreatorBar() {
   const again = createMemo(() => chosenIds().map(songById).filter((song) => canRegenerate(song)));
   return (
     <div class="creator-bar">
+      <button type="button" class="button" data-do="workshop" onClick={()=>browse(false)}>
+        <Icon name="back" class="md" />{t("tv.row_workshop")}
+      </button>
       <button type="button" class="button go" data-do="add" onClick={() => openAdd([])}>
         <Icon name="add" class="md" />
         {t("add.title")}
