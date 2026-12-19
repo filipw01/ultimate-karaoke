@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{MicNow, MicPlan, Who};
+use super::{MicNow, MicPlan, MicTake, Who};
 
 /// The plan changed because the singer picked up another microphone.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,11 +36,43 @@ pub struct MicCheck {
     pub plan: MicPlan,
     /// The microphones that heard a voice since the plan was made, in that order.
     pub heard: Vec<i32>,
+    /// Takes as planned before a swap that the singer has not confirmed yet: their phone asks "Is this yours?".
+    #[serde(default)]
+    pub unconfirmed: Vec<MicTake>,
+    /// Microphones a singer said are not theirs: their voice swaps nothing any more.
+    #[serde(default)]
+    pub not_theirs: Vec<i32>,
 }
 
 impl MicCheck {
     pub fn new(plan: MicPlan) -> Self {
-        Self { plan, heard: Vec::new() }
+        Self { plan, heard: Vec::new(), unconfirmed: Vec::new(), not_theirs: Vec::new() }
+    }
+
+    /// The swaps their singers have not answered yet: (as planned, as now).
+    pub fn swaps(&self) -> impl Iterator<Item = Swap> + '_ {
+        self.unconfirmed.iter().filter_map(|before| {
+            let now = self.plan.takes.iter().find(|take| take.singer.who.is(&before.singer.who))?;
+            Some(Swap { who: now.singer.who.clone(), planned: before.mic?, now: now.mic? })
+        })
+    }
+
+    /// "Yes, this is mine": the swap stays. `false`: there was none to answer.
+    pub fn confirm(&mut self, who: &Who) -> bool {
+        let before = self.unconfirmed.len();
+        self.unconfirmed.retain(|take| !take.singer.who.is(who));
+        self.unconfirmed.len() != before
+    }
+
+    /// "No, that is someone else": the singer goes back to the microphone planned for them, still to be heard, and the
+    /// voice in the other one swaps nothing any more. `false`: there was no swap to take back.
+    pub fn not_theirs(&mut self, who: &Who) -> bool {
+        let Some(at) = self.unconfirmed.iter().position(|take| take.singer.who.is(who)) else { return false };
+        let before = self.unconfirmed.remove(at);
+        let Some(take) = self.plan.takes.iter_mut().find(|take| take.singer.who.is(who)) else { return false };
+        self.not_theirs.extend(take.mic);
+        *take = before;
+        true
     }
 
     /// Every singer with a microphone was heard: the song may start.
@@ -62,14 +94,17 @@ impl MicCheck {
         }
 
         let planned = |mic: &i32| self.plan.takes.iter().any(|take| take.mic == Some(*mic));
-        let unexpected: Vec<i32> = self.heard.iter().copied().filter(|mic| !planned(mic)).collect();
+        let ignored = |mic: &i32| self.not_theirs.contains(mic);
+        let unexpected: Vec<i32> = self.heard.iter().copied().filter(|mic| !planned(mic) && !ignored(mic)).collect();
         let mut silent = self.plan.takes.iter_mut().filter(|take| take.mic.is_some() && !take.heard);
         let (Some(take), None, [only]) = (silent.next(), silent.next(), unexpected.as_slice()) else {
             return Heard::Nothing;
         };
 
         let swap = Swap { who: take.singer.who.clone(), planned: take.mic.unwrap_or_default(), now: *only };
+        let before = take.clone();
         (take.mic, take.heard, take.keeps, take.from) = (Some(*only), true, false, None);
+        self.unconfirmed.push(before);
         Heard::Swapped(swap)
     }
 }

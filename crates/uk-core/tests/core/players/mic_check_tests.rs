@@ -75,6 +75,35 @@ fn a_swapped_take_says_nobody_hands_it_over() {
 }
 
 #[test]
+fn a_swap_waits_for_its_singer_to_say_yes() {
+    let mut check = check();
+    check.voice_in(1);
+    check.voice_in(3);
+
+    assert_eq!(vec![Swap { who: name("Bob"), planned: 2, now: 3 }], check.swaps().collect::<Vec<_>>());
+    assert!(check.confirm(&name("bob")));
+    assert_eq!(0, check.swaps().count());
+    assert!(!check.confirm(&name("Bob")));
+    assert_eq!(Some(3), check.plan.mic_of(&name("Bob")));
+}
+
+#[test]
+fn not_theirs_takes_the_swap_back_and_that_voice_swaps_nothing_any_more() {
+    let mut check = check();
+    check.voice_in(1);
+    check.voice_in(3);
+
+    assert!(check.not_theirs(&name("Bob")));
+
+    let bob = &check.plan.takes[1];
+    assert_eq!((Some(2), true, false), (bob.mic, bob.keeps, bob.heard), "as planned, still to be heard");
+    assert!(!check.may_start());
+    assert_eq!(Heard::Nothing, check.voice_in(3));
+    assert_eq!(Heard::Ready(name("Bob")), check.voice_in(2));
+    assert!(!check.not_theirs(&name("Bob")));
+}
+
+#[test]
 fn a_singer_without_a_microphone_does_not_hold_the_song_up() {
     let mut check = MicCheck::new(plan_mics(&solo(&["Anna", "Bob"]), &[mic(1, "", 0)]));
 
