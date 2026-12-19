@@ -208,7 +208,7 @@ def run(page, check, lang, words, pictures):
     tap(page, "nav.tabs button[data-tab=songsView]")
     try:
         page.feature = "make"
-        make_song(page)
+        make_song(page, pictures, lang)
     except Later:
         check.skip("making a song")
     finally:
@@ -317,7 +317,7 @@ def room(page, pictures, lang):
     page.until("toggle saved", "document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === '" + ("true" if not was_on else "false") + "'")
 
 
-def make_song(page):
+def make_song(page, pictures, lang):
     tap(page, "#makeLink")
     type_into(page, "#makeQuery", "Home Song")
     tap(page, "#makeFind")
@@ -329,6 +329,7 @@ def make_song(page):
     tap(page, "#makeStart")
     page.until("making", shown("#makeStop") + " && document.querySelectorAll('#makeProgress .mr').length === 5")
     fits(page, "making")
+    page.picture(os.path.join(pictures, f"15-making-{lang}.png"))
     tap(page, "#makeStop")
     page.until("stopped", "!" + shown("#makeStop") + " && " + shown("#makeProgress[data-step=stopped]"))
 

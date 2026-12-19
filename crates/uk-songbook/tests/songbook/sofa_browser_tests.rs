@@ -109,6 +109,9 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
     }
     assert!(ran.status.success(), "{said}");
     assert!(pictures.join("2-singers-pl.png").exists());
+    for lang in ["en", "pl"] {
+        assert!(pictures.join(format!("15-making-{lang}.png")).exists());
+    }
     let p = party.app.party.lock().unwrap();
     // English declines the swap and starts automatically on load. Polish confirms and
     // starts before the phone even opens Queue. Only the two duets need Start.
