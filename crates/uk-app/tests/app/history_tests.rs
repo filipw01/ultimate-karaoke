@@ -27,6 +27,7 @@ fn singer(player_id: i32, name: Option<&str>, score: i32) -> SingerResult {
         possible_score: 10_000,
         difficulty: None,
         sang: Some(true),
+        mic_name: None,
     }
 }
 
@@ -105,7 +106,7 @@ fn a_sessions_summary_as_the_page_gets_it() {
         "people": [
             { "personKey": person(&summary, 0), "displayName": "Ala", "points": [{ "songIndex": 0, "share": 0.5 }],
               "average": 0.5, "best": 0.5, "latest": 0.5 },
-            { "personKey": person(&summary, 1), "displayName": "Player 2", "points": [{ "songIndex": 0, "share": 0.25 }],
+            { "personKey": person(&summary, 1), "displayName": "Microphone 2", "points": [{ "songIndex": 0, "share": 0.25 }],
               "average": 0.25, "best": 0.25, "latest": 0.25 },
         ],
         "evenings": [0],
@@ -115,14 +116,14 @@ fn a_sessions_summary_as_the_page_gets_it() {
             { "artist": "ABBA", "title": "Waterloo", "startedAtUtc": "2026-12-09T11:00:00Z", "sungSec": 100.0, "finished": true,
               "speed": 1.0, "countsAsPlay": true, "singers": [
                 { "displayName": "Ala", "share": 0.5, "isBest": true },
-                { "displayName": "Player 2", "share": 0.25, "isBest": false } ] },
+                { "displayName": "Microphone 2", "share": 0.25, "isBest": false } ] },
             { "artist": "ABBA", "title": "Fernando", "startedAtUtc": "2026-12-09T12:00:00Z", "sungSec": 5.0, "finished": false,
               "speed": 1.0, "countsAsPlay": false, "singers": [{ "displayName": "ala", "share": 0.9, "isBest": false }] },
         ],
         "best": { "displayName": "Ala", "share": 0.5, "score": 5000, "artist": "ABBA", "title": "Waterloo" },
         "singers": [
             { "personKey": person(&summary, 0), "displayName": "ala", "songs": 2, "average": 0.5, "best": 0.5 },
-            { "personKey": person(&summary, 1), "displayName": "Player 2", "songs": 1, "average": 0.25, "best": 0.25 },
+            { "personKey": person(&summary, 1), "displayName": "Microphone 2", "songs": 1, "average": 0.25, "best": 0.25 },
         ],
         "scores": scores,
     });
