@@ -39,6 +39,8 @@ pub struct Desktop {
     pub party: Mutex<Party>,
     /// Whom the stage was told last.
     pub told_singers: Mutex<Vec<Singer>>,
+    /// The microphones a plan gave a singer's name: an unnamed voice there later sings as the microphone again.
+    pub named_lanes: Mutex<std::collections::HashSet<i32>>,
     /// What the engine was told last.
     pub told_singing: Mutex<bool>,
     pub paths: AppPaths,
@@ -185,6 +187,7 @@ impl Desktop {
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
             party: Mutex::new(open_party(&store, &library.songs())),
             told_singers: Mutex::default(),
+            named_lanes: Mutex::default(),
             told_singing: Mutex::new(false),
             paths,
             ultrastar_dj,

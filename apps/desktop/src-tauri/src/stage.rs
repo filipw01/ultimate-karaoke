@@ -58,12 +58,22 @@ impl Desktop {
             let party = lock(&self.party);
             (party.placed(), if party.is_singing() { Vec::new() } else { party.lane_names() })
         };
-        // Before the song starts: whose points they are
+        // Before the song starts: whose points they are. A name typed in the settings stays for an unnamed voice.
+        let mut named = lock(&self.named_lanes);
         for (mic, name) in names {
-            if let Err(e) = sound.show.desk.set_singer_name(mic, name.as_deref().unwrap_or_default()) {
+            let name = match name {
+                Some(name) => {
+                    named.insert(mic);
+                    name
+                }
+                None if named.remove(&mic) => String::new(),
+                None => continue,
+            };
+            if let Err(e) = sound.show.desk.set_singer_name(mic, &name) {
                 log::warn!("The name of microphone {mic}: {e}");
             }
         }
+        drop(named);
         let singers = placed.into_iter().map(|placed| Singer { player_id: placed.player_id, voice: placed.voice });
         let singers: Vec<Singer> = singers.collect();
         let mut told = lock(&self.told_singers);
