@@ -361,7 +361,7 @@
   "game_player.both_voices": "Both voices",
   "game_player.cannot_load": "Song cannot be loaded",
   "game_player.choose_who_sings_which": "Choose who sings which voice",
-  "game_player.close_reopen_sidebar": "Close (reopen from the sidebar)",
+  "game_player.close_reopen_sidebar": "Close (G opens it again; it opens by itself when a song loads)",
   "game_player.drag_move": "Drag to move",
   "game_player.duet": "Duet",
   "game_player.favourite": "Favourite",
