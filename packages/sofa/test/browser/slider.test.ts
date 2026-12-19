@@ -210,6 +210,12 @@ describe('in a browser', { skip }, () => {
             return [pane, document.querySelector('.uks-window nav')].some(e => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth);
           })()`);
           assert.equal(overflow, false, name + ' ' + language + ' ' + width);
+          const overlaps = await page.js<string[]>(`(() => {
+            const marks = [...document.querySelectorAll('.uks-pane .uks-marks')].map(m => [...m.children].map(s => s.getBoundingClientRect()));
+            return marks.flatMap(boxes => boxes.slice(1).flatMap((box, i) => box.left < boxes[i].right - 0.5 && box.top < boxes[i].bottom - 0.5 ? [i] : []))
+              .map(String);
+          })()`);
+          assert.deepEqual(overlaps, [], 'marks under a slider overlap: ' + name + ' ' + language + ' ' + width);
         }
       }
     }
