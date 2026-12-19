@@ -6,6 +6,7 @@
 # The work folder is emptied. Pictures of the screen are in it. Environment: SONGS (a folder instead of the
 # made song), CHECK_PART, CLICK (a program that clicks at x,y in the session of $WAYLAND_DISPLAY: it closes the songbook's code), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
 # video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end).
+# NO_VIDEO (the made song without its video: the singing screen shows its ground, and no video is looked for).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -25,6 +26,9 @@ if [ -n "${YOUTUBE:-}" ]; then
     echo ": 2040 6 0 la"; echo E; } > "$SONGS/Nobody - On YouTube/song.txt"
 fi
 [ -n "${SONGS:-}" ] || { SONGS=$W/songs; python3 "$HERE/song-check-song.py" "$SONGS/Nobody - Twenty seconds"; }
+if [ -n "${NO_VIDEO:-}" ]; then
+  made="$SONGS/Nobody - Twenty seconds"; rm -f "$made/song.mp4"; sed -i '/^#VIDEO:/d' "$made/song.txt"
+fi
 [ -z "${PROGRAMS:-}" ] || PATH=$PROGRAMS:$PATH
 more=$((${TO_END:+240} + ${MORE_SECONDS:-0}))
 modules=()
@@ -101,7 +105,7 @@ case ${CHECK_PART:-song} in
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac
-if [ -e "$SONGS/Nobody - Twenty seconds" ]; then
+if [ -e "$SONGS/Nobody - Twenty seconds" ] && [ -z "${NO_VIDEO:-}" ]; then
   for step in $steps; do
     ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
 import sys
