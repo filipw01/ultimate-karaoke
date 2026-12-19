@@ -170,8 +170,9 @@ async fn every_action_the_page_sends_is_understood() {
     actions.extend(all(r"action:c\.canPause \? '(\w+)'", pages::SOFA));
     actions.extend(all(r"c\.canResume \? '(\w+)' : '(?:\w+)'", pages::SOFA));
     actions.extend(all(r"c\.canResume \? '(?:\w+)' : '(\w+)'", pages::SOFA));
-    let mut expected =
-        BTreeSet::from(["add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned));
+    let mut expected = BTreeSet::from(
+        ["difficulty", "add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
+    );
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
     assert_eq!(expected, actions);
 
@@ -181,6 +182,9 @@ async fn every_action_the_page_sends_is_understood() {
         assert_eq!(StatusCode::OK, party.sent("/api/singers?pin=1234", body).await, "{action}");
     }
 
+    let choice = json!({"action":"difficulty","name":"Anna","difficulty":"Medium"});
+    assert_eq!(StatusCode::OK, party.sent("/api/singers?pin=1234", choice).await);
+    assert_eq!("Medium", party.json("/api/state?pin=1234").await["singers"][0]["difficulty"]);
     // Anna takes 2 and passes it to Zosia; the voice in 3 is Ola; Anna's swap is hers, then a second one is not.
     microphones_in_use(&party);
     for body in [
@@ -207,6 +211,8 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.remove("sofa.queue_");
     keys.remove("sofa.mic_");
     keys.remove("sofa.hide_");
+    keys.remove("difficulty.");
+    keys.extend(["Easy", "Medium", "Hard"].map(|v| format!("difficulty.{v}")));
     keys.remove("sofa.playback_");
     keys.extend(all(r"slider\('([\w.]+)'", pages::SOFA));
     keys.extend((0..=5).flat_map(|step| [format!("sofa.hide_{step}"), format!("sofa.hide_{step}_about")]));
