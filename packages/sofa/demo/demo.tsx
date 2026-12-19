@@ -4,7 +4,7 @@ import { fakeRoom } from './room.ts';
  * `?page=sound` opens on that page, `?lang=pl` in Polish, `?still` keeps the meters at the drawing's moment, `?calls` shows what the window asked.
  */
 import { render } from '@solidjs/web';
-import { Show, createSignal } from 'solid-js';
+import { Show, createSignal, createEffect } from 'solid-js';
 import '../../../apps/desktop/src/styles/tokens.css';
 import '../../../apps/desktop/src/styles/controls.css';
 import '../../dj-panels/src/style.css';
@@ -17,20 +17,21 @@ import { FakeSettings } from './fake-settings.ts';
 
 const languages = import.meta.glob<Record<TextKey, string>>('../languages/*.json', { import: 'default', eager: true });
 const query = new URLSearchParams(location.search);
-const language = query.get('lang') === 'pl' ? 'pl' : 'en';
-document.documentElement.lang = language;
+const initial = query.get('lang') === 'pl' ? 'pl' : 'en';
+const core = new FakeSettings();
+const room = fakeRoom(core.calls, initial);
+const language = () => room.language.view.language;
+createEffect(language, code => { document.documentElement.lang = code; });
 const start = PAGES.find(page => page === query.get('page')) ?? 'microphones';
 const still = query.has('still');
 
 const [said, setSaid] = createSignal('');
 const page: Page = {
-  t: (key, ...args) => fill(languages[`../languages/${language}.json`]![key], args, language),
-  tip: text => text,
+  t: (key, ...args) => fill(languages[`../languages/${language()}.json`]![key], args, language()),
+  tip: text => room.language.view.tooltips ? text : undefined,
   failed: error => setSaid(`Refused: ${error instanceof Error ? error.message : String(error)}`),
 };
 
-const core = new FakeSettings();
-const room = fakeRoom(core.calls);
 const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);

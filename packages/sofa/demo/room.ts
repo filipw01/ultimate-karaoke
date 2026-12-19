@@ -1,7 +1,8 @@
+import { services } from './services.ts';
 import { createSignal } from 'solid-js';
 import type { GameView, VideoView, PhonesView, SongsView, RoomPanels } from '../src/settings-host.ts';
 
-export function fakeRoom(calls: string[]): RoomPanels {
+export function fakeRoom(calls: string[], initial: 'en' | 'pl' = 'en'): RoomPanels {
   const say = async (call: string) => { calls.push(call); };
   const [game, updateGame] = createSignal<GameView>({
     players: ['Ania','Michał','Ola','Jan'].map((name,i) => ({ id: i+1, name })),
@@ -18,10 +19,11 @@ export function fakeRoom(calls: string[]): RoomPanels {
   const folder = (path: string, songs: number) => ({ id: String(++id), path, enabled: true, available: true, songs });
   const [songs, updateSongs] = createSignal<SongsView>({
     sources: [folder('/Music/Karaoke', 596), folder('/Media/USB/UltraStar', 70)], scanning: null,
-    columns: ['Artist','Year','Genre','Language','Rating','Media'], showBrokenSongs: false, showBlacklistedSongs: false,
+    columns: ['Artist','Year','Genre','Language','Rating','Media'], showBroken: false, showBlacklisted: false,
   });
   const library = async (patch: Partial<SongsView>) => { updateSongs({ ...songs(), ...patch }); };
   return {
+    ...services(calls, initial),
     game: { get view() { return game(); }, host: {
       setLyricsHiding: lyricsHiding => play({ lyricsHiding }), setHideNotes: hideNotes => play({ hideNotes }),
       setHidePoints: hidePoints => play({ hidePoints }), setSpeedRound: speedRound => play({ speedRound }),

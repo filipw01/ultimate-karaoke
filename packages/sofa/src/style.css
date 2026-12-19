@@ -342,3 +342,8 @@
 .uks-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: 2em; }
 .uks-columns .uks-line { grid-template-columns: 1fr auto; }
 .uks-columns .uks-line:nth-child(-n+3) { border-top: none; }
+.uks-shortcuts { columns: 2; column-gap: .8em; }
+.uks-shortcuts section { break-inside: avoid; margin-bottom: .65em; }
+.uks-shortcuts section > div { display: grid; grid-template-columns: 8em 1fr; gap: .6em; padding: .18em 0; }
+.uks-shortcuts kbd { font: inherit; font-weight: 700; color: var(--uks-yellow); }
+.uks-note + .uks-actions { margin-top: .75em; }

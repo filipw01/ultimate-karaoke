@@ -13,3 +13,28 @@ export function choose(chosen: readonly number[], active: number[], id: number) 
   const next = toggle(chosen.filter(n => active.includes(n)), id).sort((a,b) => a-b);
   return next.length === active.length ? [] : next;
 }
+
+export const HEIGHTS = [360, 480, 720, 1080] as const;
+export const MINUTES = [5, 10, 30, 60] as const;
+export const MIC_GAIN = linear({ min: 0, max: 2, step: 0.05, reset: 1 }, v => Math.round(v * 100) + ' %');
+export const TOLERANCE = linear({ min: 1, max: 3, step: 1, reset: 3 }, String);
+export const MODES = { Loaded: 'sources.only_songs_i_load', Favourites: 'sources.also_all_favourites', All: 'sources.all_usdb_songs' } as const;
+export const TOOLS = {
+  mic: 'editor.mic',
+  vocal: 'editor.vocal_trace',
+  pitch: 'editor.pitch_line',
+  tap: 'editor.tap',
+  start: 'editor.start',
+  end: 'editor.end',
+  metronome: 'editor.metronome',
+  fix: 'editor.fix_spaces',
+  txt: 'editor.text',
+  notes: 'editor.notes',
+  backup: 'editor.backups',
+  jump0: 'editor.jump_start',
+  jumpGap: 'editor.jump_gap',
+  loop: 'editor.loop',
+  scrollMode: 'editor.follow',
+  speed: 'editor.speed',
+  duet: 'editor.duet',
+} as const;

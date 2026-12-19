@@ -1,3 +1,6 @@
+import { Making } from './making.tsx';
+import { Online } from './online.tsx';
+import { Language, Shortcuts, Log } from './system.tsx';
 import type { RoomPanels } from '../settings-host.ts';
 import { Game, Video, Songs, Phones } from './room.tsx';
 /** The settings window (docs/ui rules 4 and 5): almost the whole screen over a dimmed ground, its pages listed on the left. Esc or Close closes it. */
@@ -8,7 +11,7 @@ import type { MicrophonesHost, MicrophonesView, SettingsPage, SettingsWindowHost
 import type { Page } from '../texts.ts';
 import { Sofa, usePage } from './context.tsx';
 import { Microphones } from './microphones.tsx';
-import { PageHead, WindowContext } from './page-head.tsx';
+import { WindowContext } from './page-head.tsx';
 import type { Window } from './page-head.tsx';
 import { Sound } from './sound.tsx';
 
@@ -59,28 +62,22 @@ function Frame(props: SettingsWindowProps) {
             </For>
           </nav>
           <main class="uks-pane">
-            <Switch fallback={<Later page={shown()} />}>
+            <Switch>
               <Match when={shown() === 'microphones'}><Microphones view={props.microphones.view} host={props.microphones.host} /></Match>
               <Match when={shown() === 'sound'}><Sound view={props.sound.view} host={props.sound.host} /></Match>
               <Match when={shown() === 'game'}><Game view={props.game.view} host={props.game.host} /></Match>
               <Match when={shown() === 'video'}><Video view={props.video.view} host={props.video.host} /></Match>
               <Match when={shown() === 'songs'}><Songs view={props.songs.view} host={props.songs.host} /></Match>
               <Match when={shown() === 'phones'}><Phones view={props.phones.view} host={props.phones.host} /></Match>
+              <Match when={shown() === 'making'}><Making {...props.making} /></Match>
+              <Match when={shown() === 'online'}><Online {...props.online} /></Match>
+              <Match when={shown() === 'language'}><Language {...props.language} /></Match>
+              <Match when={shown() === 'shortcuts'}><Shortcuts {...props.shortcuts} /></Match>
+              <Match when={shown() === 'log'}><Log {...props.log} /></Match>
             </Switch>
           </main>
         </div>
       </div>
     </WindowContext>
-  );
-}
-
-/** A page that is not built yet: its settings are where they are today (README). */
-function Later(props: { page: SettingsPage }) {
-  const { t } = usePage();
-  return (
-    <>
-      <PageHead title={t(PAGE_NAMES[props.page])} />
-      <p class="uks-note">{t('settings.later')}</p>
-    </>
   );
 }

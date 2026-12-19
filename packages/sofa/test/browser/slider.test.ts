@@ -162,4 +162,36 @@ describe('in a browser', { skip }, () => {
     await page.click('.uks-pane [role=switch]');
     assert.equal(await page.js('document.querySelector(".uks-actions button:nth-child(3)").disabled'), true);
   });
+  test('Making songs steps between supported heights and toggles hidden tools', async () => {
+    await visit('making');
+    await page.click('.uks-pane .uks-step:last-of-type');
+    assert.equal(await page.js('test.room.making.view.videoHeight'), 1080);
+    await page.click('.uks-head [role=radio]:last-child');
+    await page.click('.uks-columns [role=switch]');
+    assert.equal(await page.js('test.room.making.view.hidden.includes("mic")'), true);
+  });
+  test('Online copies the login and switches text mode', async () => {
+    await visit('online');
+    await page.click('.uks-pane section:last-child button:last-child');
+    assert.equal(await page.js('test.room.online.view.accounts.engine'), 'ania');
+    await page.click('.uks-pane [role=radio]:last-child');
+    assert.equal(await page.js('test.room.online.view.mode'), 'All');
+  });
+  test('Language chooses Polish and disables tips', async () => {
+    await visit('language');
+    await page.click('.uks-pane [role=radio]:last-child');
+    await page.click('.uks-pane [role=switch]');
+    assert.deepEqual(await page.js('test.room.language.view'), { language: 'pl', tooltips: false });
+  });
+  test('Shortcuts lists the current bindings read-only', async () => {
+    await visit('shortcuts');
+    assert.equal(await page.js('document.querySelectorAll(".uks-shortcuts kbd").length'), 31);
+    assert.equal(await text('.uks-shortcuts kbd'), 'Tab');
+  });
+  test('Log offers restart after restoring', async () => {
+    await visit('log');
+    await page.click('.uks-pane section:nth-of-type(2) button:last-child');
+    assert.equal(await page.js('test.room.log.view.restartNeeded'), true);
+    assert.match(await text('.uks-pane'), /Quit now/);
+  });
 });

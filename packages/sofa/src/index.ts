@@ -5,3 +5,4 @@ export { SettingsWindow } from './ui/settings-window.tsx';
 export type { SettingsWindowProps } from './ui/settings-window.tsx';
 export { Slider } from './ui/slider.tsx';
 export type { SliderProps } from './ui/slider.tsx';
+export { GROUPS, type ShortcutGroup } from './shortcuts.ts';

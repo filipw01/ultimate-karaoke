@@ -1,3 +1,4 @@
+import type { ShortcutGroup } from './shortcuts.ts';
 /**
  * What the settings window shows and asks for. Close to dj-panels' `AudioInputHost` and `AudioOutputHost`, which the app has today:
  * the same commands where they exist, and a few new ones that the drawing (docs/ui/tv-settings.html) has. The README says which are new.
@@ -173,7 +174,7 @@ export type PhonesView = SongbookView;
 export type PhonesHost = SongbookHost;
 export const COLUMNS = ['Artist','Year','Language','Genre','Tags','Edition','Creator','Bpm','Rating','Source','Media','Plays','Ratings','Liked','Accuracy'] as const;
 export type Column = typeof COLUMNS[number];
-export interface LibrarySettings { columns: readonly Column[]; showBrokenSongs: boolean; showBlacklistedSongs: boolean }
+export interface LibrarySettings { columns: readonly Column[]; showBroken: boolean; showBlacklisted: boolean }
 export interface SongsView extends LibrarySettings {
   sources: readonly { id: string; path: string; enabled: boolean; available: boolean; songs: number }[];
   scanning: { songs: number; files: number } | null;
@@ -187,8 +188,88 @@ export interface SongsHost {
   rescanSource(id: string): Promise<void>;
 }
 export interface RoomPanels {
+  making: Panel<MakingView, MakingHost>;
+  log: Panel<LogView, LogHost>;
+  online: Panel<OnlineView, OnlineHost>;
+  language: Panel<LanguageView, LanguageHost>;
+  shortcuts: { readonly groups: readonly ShortcutGroup[] };
   game: Panel<GameView, GameHost>;
   video: Panel<VideoView, VideoHost>;
   phones: Panel<PhonesView, PhonesHost>;
   songs: Panel<SongsView, SongsHost>;
+}
+
+export type LanguageCode = 'en' | 'pl';
+export interface LanguageView { language: LanguageCode; tooltips: boolean }
+export interface LanguageHost {
+  chooseLanguage(code: LanguageCode): Promise<void>;
+  changeSettings(change: { tooltips: boolean }): Promise<void>;
+}
+export interface LogView { crashes: number; canTakeOver: boolean; restartNeeded: boolean }
+export interface LogHost {
+  openTodaysLog(): Promise<void>;
+  openLogFolder(): Promise<void>;
+  openDataFolder(): Promise<void>;
+  openCrashReports(): Promise<void>;
+  openEngineLog(): Promise<void>;
+  backUp(): Promise<void>;
+  restore(): Promise<void>;
+  takeOverUltrastarDj(): Promise<void>;
+  importProjects(): Promise<void>;
+  quit(): Promise<void>;
+}
+export type Account = 'app' | 'engine';
+export type TextsMode = 'Loaded' | 'Favourites' | 'All';
+export interface OnlineView {
+  accounts: Record<Account, string | null>;
+  enabled: boolean;
+  syncing: boolean;
+  mode: TextsMode;
+  paused: boolean;
+  folder: string | null;
+  progress: string;
+  version: string | null;
+  updateTo: string | null;
+  updating: boolean;
+}
+export interface OnlineHost {
+  login(account: Account, name: string, password: string): Promise<void>;
+  logout(account: Account): Promise<void>;
+  useAppLogin(): Promise<void>;
+  setEnabled(on: boolean): Promise<void>;
+  syncUsdb(full: boolean): Promise<void>;
+  stopSync(): Promise<void>;
+  setTextsMode(mode: TextsMode): Promise<void>;
+  setPaused(on: boolean): Promise<void>;
+  chooseTextsFolder(): Promise<void>;
+  resetTextsFolder(): Promise<void>;
+  showTextsFolder(): Promise<void>;
+  updateYtDlp(): Promise<void>;
+}
+export interface MakingSettings {
+  videoHeight: number;
+  audioFormat: 'mp3' | 'ogg';
+  language: string;
+  auto: boolean;
+  everyMin: number;
+  micId: string | null;
+  micGain: number;
+  tolerance: number;
+  pitchLine: boolean;
+  hidden: readonly string[];
+}
+export interface MakingView extends MakingSettings {
+  folder: string;
+  running: boolean;
+  paused: boolean;
+  languages: readonly { value: string; label: string }[];
+  microphones: readonly { value: string; label: string }[];
+}
+export interface MakingHost {
+  changeSettings(change: Partial<MakingSettings>): Promise<void>;
+  chooseFolder(): Promise<void>;
+  setRunning(on: boolean): Promise<void>;
+  setPaused(on: boolean): Promise<void>;
+  openModelDownloads(): Promise<void>;
+  openStorage(): Promise<void>;
 }

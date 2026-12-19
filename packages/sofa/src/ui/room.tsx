@@ -107,8 +107,8 @@ export function Songs(p: RoomPanels['songs']) {
       <Show when={p.view.scanning}>{scan => t('sources.scanning', scan().songs, scan().files)}</Show>
     </Box>
     <Box title={t('room.filter')}>
-      <SwitchRow name={t('room.broken')} on={p.view.showBrokenSongs} change={showBrokenSongs => p.host.changeSettings({ showBrokenSongs })} />
-      <SwitchRow name={t('room.blocked')} on={p.view.showBlacklistedSongs} change={showBlacklistedSongs => p.host.changeSettings({ showBlacklistedSongs })} />
+      <SwitchRow name={t('room.broken')} on={p.view.showBroken} change={showBroken => p.host.changeSettings({ showBroken })} />
+      <SwitchRow name={t('room.blocked')} on={p.view.showBlacklisted} change={showBlacklisted => p.host.changeSettings({ showBlacklisted })} />
     </Box>
     <Box title={t('layout.library_columns')}>
       <div class="uks-columns"><For each={COLUMNS}>{c =>

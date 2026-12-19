@@ -4,7 +4,7 @@ The settings window of the sofa design: `docs/ui/tv-settings.html`, rules 4 and 
 
 - The window covers almost the whole screen over a dimmed ground.
 - Its pages are listed on the left. Close and Esc close it.
-- Microphones, Sound and timing, Game, Phones, Video and effects, and Songs and folders are built.
+- All eleven pages are built. Making songs includes a Visible tools tab.
 
 It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views it is given and calls the host.
 
@@ -22,7 +22,7 @@ It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views i
 
 The demo takes these parameters:
 
-- `?page=sound`: open on Sound and timing.
+- `?page=` accepts `microphones`, `sound`, `game`, `phones`, `video`, `songs`, `making`, `online`, `language`, `shortcuts` or `log`.
 - `?lang=pl`: Polish.
 - `?still`: keep the meters at the drawing's moment.
 - `?calls`: show what the window asked the pretend core.
@@ -54,6 +54,8 @@ They are close to dj-panels' `AudioInputHost` and `AudioOutputHost`: the same co
 - `SoundHost` with `SoundView`
 - `RoomPanels` groups view and host pairs for the other pages. Phones reuses the Songbook contract.
 - `SettingsWindowHost`, which has only `close()`
+
+The host supplies localized choices and status messages, opens the existing native pickers, model download and storage dialogs (including delete confirmation), and handles import, backup and restart actions. The demo uses in-memory responses and records external actions under `?calls`. It never contacts a service. The Shortcuts view takes the enabled groups from the host. The demo shows the current desktop list, including bindings to retire in S6.
 
 ### Taken over from today
 
