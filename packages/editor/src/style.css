@@ -1023,7 +1023,7 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-inspector dt { opacity: .68; }
 .uke-inspector dd { margin: 0; text-align: end; font-weight: 700; font-variant-numeric: tabular-nums; }
 .uke-inspector button { font-size: .94em; height: auto; padding: .45em .65em; margin-top: .35em; }
-.uke-issues { flex: 1; min-height: 9em; display: flex; flex-direction: column; }
+.uke-issues { flex: 1; min-height: 8.5em; display: flex; flex-direction: column; }
 .uke-issues > div { flex: 1; overflow: auto; }
 .uke-issues p { padding: .32em; margin: 0; }
 .uke-issues time { opacity: .6; margin-right: .55em; font-variant-numeric: tabular-nums; }
