@@ -1,4 +1,4 @@
-import { For, Show, createSignal, untrack } from 'solid-js';
+import { For, Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { Desk } from './songs.tsx';
 import type { Entry, SongRow } from './host.ts';
 import { swapped, toggled, voicesOf, withVoice } from './singers.ts';
@@ -65,6 +65,14 @@ export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
   const [ids,set] = createSignal(initial?.singers.map(s => s.playerId) ?? untrack(() => h.party().newSongsFor));
   const [voices,assign] = createSignal(voicesOf(initial?.singers ?? []));
   const duet = 'entry' in choice && song.isDuet;
+  const [names,setNames] = createSignal([null,null] as (string|null)[]);
+  onSettled(() => {
+    if (duet) p.run(async () => {
+      const details = await h.songDetails(song.id);
+      setNames([details?.voice1 ?? null,details?.voice2 ?? null]);
+    });
+  });
+  const singing = () => [...voices().voice1,...voices().voice2];
   const save = () => p.run(async () => {
     if ('add' in choice) await h.enqueue(song.id,ids());
     else await h.setWhoSings(choice.entry,duet ? {players:[...voices().voice1,...voices().voice2],voices:voices()} : {players:ids()});
@@ -78,11 +86,12 @@ export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
           <For each={[0,1,undefined] as const}>{v =>
             <button aria-pressed={(v === 0 ? voices().voice1.includes(id) : v === 1 ? voices().voice2.includes(id) :
               !voices().voice1.includes(id) && !voices().voice2.includes(id)) ? 'true' : 'false'}
-              onClick={() => assign(withVoice(voices(),id,v))}>{v === undefined ? '—' : t('book.voice',v+1)}</button>}
+              onClick={() => assign(withVoice(voices(),id,v))}>{v === undefined ? t('party.not_singing') : t('book.voice',v+1)+(names()[v] ? ' · '+names()[v] : '')}</button>}
           </For>
         </div>}
       </For>
-      <button onClick={() => assign(swapped)}>{t('book.swap')}</button>
+      <Show when={singing().length === 1}><p>{t('duet.sings_both',h.playerName(singing()[0]!))}</p></Show>
+      <button disabled={singing().length < 2} onClick={() => assign(swapped)}>{t('book.swap')}</button>
     </Show>
     <footer><button class="go" disabled={'entry' in choice && !entry()} onClick={save}>{t('add' in choice ? 'library.add_queue' : 'book.apply')}</button></footer>
   </>;

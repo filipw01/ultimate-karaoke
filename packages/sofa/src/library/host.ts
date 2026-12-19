@@ -44,12 +44,13 @@ export interface SongDetails {
 }
 export interface Singer { playerId: number; voice: number }
 export interface Voices { voice1: number[]; voice2: number[] }
-export interface RequestRow {
-  id: number;
+interface PartyRow {
   song: Pick<SongRow, 'id'|'title'|'artist'|'isDuet'> & { unavailable?: string | null };
   guest?: { name: string; fromBefore: boolean } | null;
 }
-export interface Entry extends RequestRow {
+export interface RequestRow extends PartyRow { id: string }
+export interface Entry extends PartyRow {
+  id: number;
   singers: Singer[];
   named?: { who: { name?: string; voice?: number }; voice?: number | null }[];
 }
@@ -85,8 +86,8 @@ export interface SongsHost {
   moveInQueue: Action<[number, number]>;
   removeFromQueue: Action<[number]>;
   clearQueue: Action;
-  acceptRequest: Action<[number]>;
-  dismissRequest: Action<[number]>;
+  acceptRequest: Action<[string]>;
+  dismissRequest: Action<[string]>;
   shortcuts?: Action;
   session?: { label: string; open: Action };
 }

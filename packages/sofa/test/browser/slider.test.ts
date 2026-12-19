@@ -252,6 +252,9 @@ describe('Songs', { skip }, () => {
       await click('dialog .go');
       assert.deepEqual(await page.js('test.songs.party().queue[0].singers.map(s=>s.voice)'),[0,1]);
       assert.deepEqual(await page.js('test.songs.party().queue[0].singers.map(s=>s.playerId)'),[2,1]);
+      await click('aside article:first-of-type button');
+      assert.equal(await page.js('test.songs.party().requests.length'),0);
+      assert.equal(await page.js('test.songs.party().queue.at(-1).guest.name'),'Marta');
       assert.deepEqual(page.complaints,[]);
     } finally { await page.close(); }
   });

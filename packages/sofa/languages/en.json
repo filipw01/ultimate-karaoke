@@ -404,5 +404,9 @@
   "queue.requests_title": "REQUESTS ({0})",
   "shortcuts.button": "Shortcuts",
   "details.stars_of_5": "{0:0.0} of 5",
-  "library.popularity_usdb_100_499": "Popularity on USDB (★ 100–499, ★★ 500–999, ★★★ 1000–1999, ★★★★ 2000+ views) — hides local songs"
+  "library.popularity_usdb_100_499": "Popularity on USDB (★ 100–499, ★★ 500–999, ★★★ 1000–1999, ★★★★ 2000+ views) — hides local songs",
+  "duet.sings_both": "{0} sings both voices.",
+  "library.local_audio": "Local audio",
+  "library.local_video": "Local video",
+  "party.not_singing": "Not singing"
 }

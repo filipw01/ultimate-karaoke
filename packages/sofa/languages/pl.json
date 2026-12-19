@@ -404,5 +404,9 @@
   "queue.requests_title": "ZAMÓWIENIA ({0})",
   "shortcuts.button": "Skróty",
   "details.stars_of_5": "{0:0.0} na 5",
-  "library.popularity_usdb_100_499": "Popularność w USDB (★ 100–499, ★★ 500–999, ★★★ 1000–1999, ★★★★ 2000+ wyświetleń) — ukrywa lokalne piosenki"
+  "library.popularity_usdb_100_499": "Popularność w USDB (★ 100–499, ★★ 500–999, ★★★ 1000–1999, ★★★★ 2000+ wyświetleń) — ukrywa lokalne piosenki",
+  "duet.sings_both": "{0} śpiewa oba głosy.",
+  "library.local_audio": "Lokalne audio",
+  "library.local_video": "Lokalne wideo",
+  "party.not_singing": "Nie śpiewa"
 }

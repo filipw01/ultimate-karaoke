@@ -17,11 +17,11 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
       stars:sourceId === 'usdb' ? i%5 : null, isDuet:i%6===0, isDraft:i%17===0, hasAudio:sourceId !== 'usdb',
       hasVideo:i%4===0,hasYoutube:sourceId === 'usdb',chart:sourceId === 'usdb' ? null : artist+'.txt' };
   });
-  const [query,change] = createSignal<LibraryQuery>({...NO_FILTERS,searchIn:'All',sortBy:'Artist',descending:false});
-  const [selected,select] = createSignal<string | undefined>('0');
+  const [query,change] = createSignal<LibraryQuery>({...NO_FILTERS,searchIn:'All',sortBy:'Plays',descending:true});
+  const [selected,select] = createSignal<string | undefined>('58');
   const [marks,mark] = createSignal<Record<string,Mark>>({});
   const markOf = (id:string) => marks()[id] ?? {favourite:+id%7===0,broken:+id%37===12,blacklisted:+id%53===1,note:''};
-  const numbers = {plays:Object.fromEntries(rows.map((s,i)=>[s.id,i%24])),
+  const numbers = {plays:Object.fromEntries(rows.map((s,i)=>[s.id,(i*17)%47])),
     ratings:Object.fromEntries(rows.map((s,i)=>[s.id,{count:3+i%11,liked:4+i%10/10,accuracy:3+i%20/10}]))};
   const ratings: RatingFilter[] = ['Favourites','Duets','Broken','Blacklisted','Stars1','Stars2','Stars3','Stars4'];
   const matches = (s:SongRow,r:RatingFilter) => r==='Duets' ? s.isDuet : r==='Favourites' ? markOf(s.id).favourite :
@@ -39,7 +39,7 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
   const entry = (id:number,song:SongRow,players:number[]):Entry => ({ id,song, singers:(players.length?players:[1,2]).map((playerId,i)=>({playerId,voice:song.isDuet?i%2:0})) });
   let next=5;
   const [queue,setQueue]=createSignal([entry(1,rows[6]!,[]),entry(2,rows[1]!,[2]),entry(3,rows[7]!,[1]),entry(4,rows[15]!,[])]);
-  const [requests,request]=createSignal([{id:22,song:rows[13]!,guest:{name:'Marta',fromBefore:false}}]);
+  const [requests,request]=createSignal([{id:"guest-22",song:rows[13]!,guest:{name:'Marta',fromBefore:false}}]);
   const [defaults,setNewSongsFor]=createSignal<number[]>([]);
   const host: SongsHost = {
     query, async changeQuery(q){change({...query(),...q});select(undefined);},select,selectedRow:()=>order().findIndex(s=>s.id===selected()),

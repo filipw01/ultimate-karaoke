@@ -23,6 +23,7 @@ export function Songs(p: Props) {
   const [modal, open] = createSignal<Modal>();
   const run = async (action: () => unknown) => { try { await action(); } catch (e) { failed(e); } };
   const desk = { ...p, open, run };
+  createEffect(modal, value => { if (!value) table.focus(); }, { defer: true });
   const [top, scroll] = createSignal(0);
   const [height, resize] = createSignal(600);
   const slots = () => slotCount(height());
@@ -30,7 +31,8 @@ export function Songs(p: Props) {
   const tracks = () => shown().map(c => c === 'Title' ? 'minmax(13em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
     : ['Year','Bpm'].includes(c) ? '5.2em' : c === 'Media' ? '5.5em' : ['Rating','Plays'].includes(c) ? '8em'
     : ['Ratings','Accuracy','Liked'].includes(c) ? '13em' : '8em').join(' ');
-  const current = () => h.songAt(h.selectedRow());
+  const selected = createMemo(() => h.selectedRow());
+  const current = () => h.songAt(selected());
   let table!: HTMLDivElement, search!: HTMLInputElement;
   onSettled(() => {
     const observer = new ResizeObserver(() => resize(table.clientHeight));
@@ -39,7 +41,7 @@ export function Songs(p: Props) {
     return () => observer.disconnect();
   });
   createEffect(() => JSON.stringify(h.query()), () => table.scrollTo({ top: 0 }), { defer: true });
-  createEffect(h.selectedRow, row => {
+  createEffect(selected, row => {
     if (row < 0) return;
     const to = scrollToShow(row, table.scrollTop, table.clientHeight, 40);
     if (to !== undefined) table.scrollTo({ top: to });
@@ -55,15 +57,27 @@ export function Songs(p: Props) {
     if (el === search && ['Enter','ArrowDown'].includes(e.key)) {
       e.preventDefault(); void run(async () => { await h.changeQuery({}); choose(0); }); return;
     }
-    if (el.matches('select,input,textarea') && e.key !== 'Enter') return;
+    if (el === search && e.key === 'Escape') {
+      e.preventDefault(); e.stopPropagation();
+      if (search.value) void run(() => h.changeQuery({search:''}));
+      else table.focus();
+      return;
+    }
+    if (el.matches('input,textarea') || (el.matches('select') && !['ArrowLeft','ArrowRight'].includes(e.key))) return;
+    if (e.key.startsWith('Arrow') || el === table) e.stopPropagation();
     if (el === table) {
       const by: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, Home: -Infinity, End: Infinity,
         PageDown: Math.floor((height()-40)/ROW_HEIGHT), PageUp: -Math.floor((height()-40)/ROW_HEIGHT) };
-      if (by[e.key] !== undefined) { e.preventDefault(); choose(moved(h.selectedRow(), by[e.key]!, h.rowCount())); return; }
+      if (by[e.key] !== undefined) { e.preventDefault(); choose(moved(selected(), by[e.key]!, h.rowCount())); return; }
       const song = current() ?? h.songAt(0);
-      if (song && ['Enter','i','q'].includes(e.key)) {
+      if (song && e.key.toLowerCase() === 'h' && !e.repeat) {
+        e.preventDefault();
+        void run(() => h.changeMark(song.id,{favourite:!h.markOf(song.id).favourite}));
+        return;
+      }
+      if (song && ['enter','i','q'].includes(e.key.toLowerCase())) {
         e.preventDefault(); h.select(song.id);
-        if (e.key === 'i') open({ details: song });
+        if (e.key.toLowerCase() === 'i') open({ details: song });
         else if (sourceOf(h,song)?.available !== false) open({ add: song });
         return;
       }
@@ -98,14 +112,16 @@ export function Songs(p: Props) {
               const row = () => rowOfSlot(slot, firstRow(top()), slots());
               const song = createMemo(() => h.songAt(row()));
               return <Show when={song()}>{s =>
-                <div role="row" aria-rowindex={row()+1} aria-selected={(row() === h.selectedRow()) ? 'true' : 'false'}
+                <div role="row" aria-rowindex={row()+1} aria-selected={(row() === selected()) ? 'true' : 'false'}
                   class={{ offline: sourceOf(h,s())?.available === false }}
+                  title={sourceOf(h,s())?.available === false ? t('library.source_not_connected',sourceOf(h,s())!.label) : undefined}
                   style={{ top: row()*ROW_HEIGHT+'px', height: ROW_HEIGHT+'px' }}
                   onClick={() => choose(row())} onDblClick={() => open({ details: s() })}
                   onContextMenu={e => { e.preventDefault(); choose(row()); open({ details: s() }); }}>
                   <For each={shown()}>{c => {
                     const value = () => cell(h,s(),c);
-                    return <span role="gridcell" title={p.page.tip(String(value() ?? ''))}>
+                    const hint = () => c === 'Media' ? [s().hasAudio && t('library.local_audio'),s().hasVideo && t('library.local_video'),s().hasYoutube && t('book.youtube')].filter(Boolean).join(' · ') : String(value() ?? '');
+                    return <span role="gridcell" title={p.page.tip(hint())}>
                       <Show when={c === 'Title'}><Badges {...p} song={s()} /></Show>{value()}
                     </span>;
                   }}</For>
@@ -125,7 +141,7 @@ export function Songs(p: Props) {
     </section>
     <Tonight {...desk} />
     <Show when={modal()} keyed>{m =>
-      <dialog ref={el => { queueMicrotask(() => { if (el.isConnected) el.showModal(); }); }} onClose={() => open()}>
+      <dialog ref={el => { queueMicrotask(() => { if (el.isConnected) el.showModal(); }); }} onCancel={() => open()}>
         <button class="close" onClick={() => open()}>{t('settings.close')}</button>
         {'details' in m ? <Details {...desk} song={m.details}/> : <Who {...desk} choice={m}/>}
       </dialog>}
