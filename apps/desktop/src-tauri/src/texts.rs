@@ -114,7 +114,17 @@ mod tests {
     fn one_key_never_means_two_texts() {
         let [app, editor, panels, creator] =
             LANGUAGES[0].2.map(|json| serde_json::from_str::<HashMap<String, String>>(json).unwrap());
-        assert!(!editor.keys().any(|key| app.contains_key(key) || panels.contains_key(key)));
+        // The sofa settings reuse editor tool names. Identical keys must agree in both languages.
+        for (_, _, files) in LANGUAGES {
+            let mut merged = HashMap::new();
+            for json in files {
+                for (key, value) in serde_json::from_str::<HashMap<String,String>>(json).unwrap() {
+                    if let Some(previous) = merged.insert(key.clone(),value.clone()) {
+                        assert_eq!(previous,value,"{key}");
+                    }
+                }
+            }
+        }
         assert!(!creator.keys().any(|key| app.contains_key(key) || panels.contains_key(key) || editor.contains_key(key)));
         // The panels of Ultrastar DJ use texts the app has as well
         assert!(panels.iter().all(|(key, text)| app.get(key).is_none_or(|of_the_app| of_the_app == text)));

@@ -39,6 +39,14 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
+if [ "${CHECK_PART:-}" = room ]; then
+  source "$HERE/four-mics.sh"
+  mkdir -p "$W/bin"
+  printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$W/bin/yt-dlp"
+  chmod +x "$W/bin/yt-dlp"
+  export PATH="$W/bin:$PATH"
+  [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
+fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
 if [ "${CHECK_PART:-}" = floor ]; then
   source "$HERE/four-mics.sh"

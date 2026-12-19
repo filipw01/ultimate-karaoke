@@ -1,7 +1,7 @@
 import {createSignal,onSettled,createEffect} from "solid-js";
 import type {MakingSettings, MakingHost, OnlineHost, LogHost, SongsHost as FolderHost} from "../../../../packages/sofa/src/settings-host";
 import {GROUPS} from "../../../../packages/sofa/src/shortcuts";
-import {attempt,changeSettings,chooseLanguage,hostOf,info,page,settings,setView,say} from "../app-state";
+import {attempt,changeSettings,chooseLanguage,hostOf,info,settings,setView,say} from "../app-state";
 import {commands as c,events,type YtDlpState} from "../bindings";
 import {client,engine,ensureEngine} from "../creator/engine";
 import {languageOptions} from "../creator/languages";
