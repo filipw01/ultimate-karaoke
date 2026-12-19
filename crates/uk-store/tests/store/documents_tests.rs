@@ -338,6 +338,10 @@ fn evening_restores_the_last_duet_and_reads_the_old_list_of_names() {
         NextSinger { who: Who::Name("Ania".into()), voice: Some(0) },
     ];
     evening.remember_sung(&duet);
+    let solo = evening.default_singers(1);
+    assert_eq!(solo.len(), 2);
+    assert!(solo.iter().all(|s| s.voice.is_none()));
+    evening.remember_sung(&solo);
     evening.save(&store).unwrap();
     let restored = EveningSingers::load(&JsonSettingsStore::new(dir.path()));
     assert_eq!(restored.of_phone_own("phone").unwrap().name, "Ania");

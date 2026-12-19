@@ -140,9 +140,12 @@ fn duet_after_duet_keeps_voice_and_order_across_name_changes() {
 }
 
 #[test]
-fn solo_after_four_uses_only_the_first_in_singing_order() {
+fn solo_after_four_keeps_all_four_in_singing_order() {
     let mut names = evening(&["Ania", "Ben", "Ola", "Jan"]);
     names.remember_sung(&["Jan", "Ola", "Ben", "Ania"].map(|name| sung(name, None)));
-    assert_eq!(names.default_singers(1), [sung("Jan", None)]);
-    assert_eq!(names.default_singers(2), [sung("Jan", Some(0)), sung("Ola", Some(1))]);
+    assert_eq!(names.default_singers(1), ["Jan", "Ola", "Ben", "Ania"].map(|name| sung(name, None)));
+    assert_eq!(
+        names.default_singers(2),
+        [sung("Jan", Some(0)), sung("Ola", Some(1)), sung("Ben", Some(0)), sung("Ania", Some(1))]
+    );
 }

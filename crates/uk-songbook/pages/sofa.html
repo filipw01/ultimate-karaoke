@@ -759,6 +759,7 @@
   let song = null, chosen = [];
   function openSong(picked) {
     song = picked;
+    // Every previous singer stays selected, including when several share one part.
     const defaults = picked[9] ? state.duetDefaults : state.soloDefaults;
     chosen = defaults.filter(one => one.name ? state.singers.some(s => s.name === one.name)
       : state.mics.some(m => m.mic === one.mic && m.usable && m.unnamedVoice))
@@ -861,7 +862,7 @@
       document.getElementById('someoneName').value = '';
       document.getElementById('someoneRow').hidden = true;
       await refresh();
-      if (song) choose({ name:kept }, song[9] ? (chosen.some(pick => pick.voice === 0) ? 1 : 0) : null);
+      if (song) choose({ name:kept }, song[9] ? (chosen.length % 2) : null);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
     }

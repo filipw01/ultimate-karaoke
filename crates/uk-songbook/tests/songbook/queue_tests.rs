@@ -110,5 +110,5 @@ async fn an_unassigned_entry_uses_the_last_performance_until_somebody_sings_agai
     let added = &party.app.party.lock().unwrap().added;
     assert_eq!(added[0].1, [name("Ania", None)]);
     assert_eq!(added[1].1, last);
-    assert_eq!(added[2].1, [name("Tomek", None)]);
+    assert_eq!(added[2].1, [name("Tomek", None), name("Ania", None)]);
 }

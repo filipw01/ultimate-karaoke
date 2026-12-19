@@ -274,7 +274,7 @@ def last_sung(page, words, pictures, lang, solo, duet):
     assert page.js("document.querySelectorAll('#voices button.on').length") == 1
     page.js("closeSong()")
     pick_song(page, solo)
-    assert page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)") == [words["heard"]]
+    assert page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)") == [words["heard"], words["other"]]
     page.js("closeSong()")
 
 

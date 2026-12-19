@@ -39,6 +39,7 @@ pub enum NameRefused {
 pub struct EveningSingers {
     singers: Vec<EveningSinger>,
     last_sung: Vec<NextSinger>,
+    last_duet: Vec<NextSinger>,
 }
 
 #[derive(Deserialize)]
@@ -48,6 +49,8 @@ enum SavedEvening {
         singers: Vec<EveningSinger>,
         #[serde(default, rename = "lastSung")]
         last_sung: Vec<NextSinger>,
+        #[serde(default, rename = "lastDuet")]
+        last_duet: Vec<NextSinger>,
     },
     Names(Vec<EveningSinger>),
 }
@@ -56,7 +59,7 @@ impl From<SavedEvening> for EveningSingers {
     fn from(saved: SavedEvening) -> Self {
         match saved {
             SavedEvening::Names(singers) => Self { singers, ..Self::default() },
-            SavedEvening::Current { singers, last_sung } => Self { singers, last_sung },
+            SavedEvening::Current { singers, last_sung, last_duet } => Self { singers, last_sung, last_duet },
         }
     }
 }
@@ -64,19 +67,23 @@ impl From<SavedEvening> for EveningSingers {
 impl EveningSingers {
     /// Record the actual lanes in singing order, never a queue choice or a cancelled load.
     pub fn remember_sung(&mut self, singers: &[NextSinger]) {
+        if singers.iter().any(|s| s.voice.is_some()) {
+            singers.clone_into(&mut self.last_duet);
+        }
         singers.clone_into(&mut self.last_sung);
     }
 
-    /// One singer per available part. Preserve duet assignments even when part two was chosen first.
+    /// Keep the whole lineup. A solo between duets does not erase the last duet assignments.
     /// Empty means the caller should use its usual first-song choice.
     pub fn default_singers(&self, parts: usize) -> Vec<NextSinger> {
         self.last_sung
             .iter()
-            .take(parts)
             .enumerate()
             .map(|(index, singer)| NextSinger {
                 who: singer.who.clone(),
-                voice: (parts > 1).then_some(singer.voice.unwrap_or(index)),
+                voice: (parts > 1).then(|| {
+                    singer.voice.or_else(|| self.last_duet.iter().find(|old| old.who.is(&singer.who))?.voice).unwrap_or(index % 2)
+                }),
             })
             .collect()
     }
@@ -152,7 +159,7 @@ impl EveningSingers {
     pub fn rename(&mut self, old: &str, new: &str, mics: &[PlayerConfig]) -> Result<Option<String>, NameRefused> {
         let new = self.check_name(new, mics, None, Some(old))?;
         let Some(singer) = self.singers.iter_mut().find(|singer| eq_ignore_case(&singer.name, old)) else { return Ok(None) };
-        for last in &mut self.last_sung {
+        for last in self.last_sung.iter_mut().chain(&mut self.last_duet) {
             if matches!(&last.who, Who::Name(name) if eq_ignore_case(name, old)) {
                 last.who = Who::Name(new.clone());
             }
@@ -163,7 +170,9 @@ impl EveningSingers {
 
     /// `false`: nobody had the name.
     pub fn remove(&mut self, name: &str) -> bool {
-        self.last_sung.retain(|last| !matches!(&last.who, Who::Name(old) if eq_ignore_case(old, name)));
+        for lineup in [&mut self.last_sung, &mut self.last_duet] {
+            lineup.retain(|last| !matches!(&last.who, Who::Name(old) if eq_ignore_case(old, name)));
+        }
         let before = self.singers.len();
         self.singers.retain(|singer| !eq_ignore_case(&singer.name, name));
         self.singers.len() != before
