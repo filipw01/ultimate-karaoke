@@ -159,7 +159,7 @@ fn a_singer_has_a_name_until_it_is_blank() {
     assert_eq!("Ala K.", setup.desk.view().input.players[1].name);
     assert_eq!(Some("Ala K."), setup.saved()[1].singer_name.as_deref());
     setup.desk.set_singer_name(2, " ").unwrap();
-    assert_eq!("Player 2", setup.desk.view().input.players[1].name);
+    assert_eq!("Microphone 2", setup.desk.view().input.players[1].name, "nobody named: they sing as the microphone");
 }
 
 #[test]

@@ -39,6 +39,7 @@ pub struct AudioInputView {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerView {
     pub id: i32,
+    /// Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22).
     pub name: String,
     /// Colour key: blue, red, green, yellow.
     pub color: String,
@@ -224,7 +225,7 @@ impl State {
         let access = player.mic.as_ref().map(|mic| backend.input_access(&mic.device_id));
         PlayerView {
             id: player.id,
-            name: player.name(),
+            name: player.screen_name(),
             color: player.color.clone(),
             active: !self.off_tonight.contains(&player.id),
             difficulty: player.difficulty(),

@@ -13,8 +13,7 @@ import {
 } from "../bindings";
 import { view } from "../app-state";
 import { gameLayer } from "../game/state";
-import { load, loadNext, party, playerColor } from "../party/state";
-import { audio } from "../sound/audio";
+import { load, loadNext, party, playerColor, playerName } from "../party/state";
 import { card, playOrPause } from "../sound/player";
 import { type TextKey, t } from "../texts";
 
@@ -55,10 +54,7 @@ export const later = (): readonly QueueEntry[] => (upNext()?.entry ? party().que
 /** Nobody is singing yet, nothing is chosen: the TV asks for phones. */
 export const isStart = () => !upNext() && !party().stage.loading;
 
-export function singerName(playerId: number) {
-  const player = audio()?.input.players.find(({ id }) => id === playerId);
-  return player?.name || t("player.name", playerId);
-}
+export const singerName = playerName;
 
 export function singerDifficulty(playerId: number) {
   const player = party().players.find(({ id }) => id === playerId);

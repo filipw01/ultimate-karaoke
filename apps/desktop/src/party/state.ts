@@ -4,6 +4,7 @@ import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { attempt, say } from "../app-state";
 import { type Failure, type LoadFrom, type MusicView, type PartyChanged, type UsdbState, commands, events } from "../bindings";
 import { latestOnly } from "../latest";
+import { audio } from "../sound/audio";
 import { language, t } from "../texts";
 
 const [party, setParty] = createSignal<PartyChanged>({
@@ -25,7 +26,8 @@ const [toConfirm, setToConfirm] = createSignal<{ title: string; from: LoadFrom }
 export { failures, music, openWho, party, setToConfirm, toConfirm, usdb, whoOf };
 
 export const activePlayers = () => party().players.filter((player) => player.active).map((player) => player.id);
-export const playerName = (id: number) => t("player.name", id);
+/** Who sings into this microphone: the one who holds it, else the microphone itself ("Microphone 2"), as the TV shows it. */
+export const playerName = (id: number) => audio()?.input.players.find((p) => p.id === id)?.name || t("player.mic_name", id);
 /** The core names the colours; tokens.css has them. */
 export const playerColor = (id: number) => `var(--player-${party().players.find((player) => player.id === id)?.color ?? "blue"})`;
 export const isSinging = () => ["Countdown", "Playing", "Paused"].includes(party().stage.state);
