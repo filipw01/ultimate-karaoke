@@ -144,7 +144,11 @@ export function PlayerOnWindow() {
               setPlace(to);
               keep();
             },
-            videoBox: gameVideoBox,
+            videoBox: (box) => {
+              gameVideoBox(box);
+              // The card takes its place after it is made: the video's hole is measured again once it is laid out
+              if (box) requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("resize"))));
+            },
             keys: {
               play: ctrl("P"), stop: ctrl("E"), skipForward: ctrl("→"), skipToLyrics: ctrl(shift("→")), volume: `${ctrl("↑")} ↓`,
             },
