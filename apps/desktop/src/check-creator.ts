@@ -263,7 +263,8 @@ async function watch(report: Record<string, unknown>) {
   expect(`9 songs need attention: ${attention.length}`, attention.length === 9);
   // The songs' table, as "Edit" on the workshop opens it: the pictures show what is filtered
   browse(true);
-  await until("the songs' table is on screen", () => browsing() && !!one('[data-shown="attention"]')?.offsetParent);
+  const onScreen = (el: HTMLElement | null) => !!el?.offsetParent && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= innerHeight;
+  await until("the songs' table is on screen", () => browsing() && onScreen(one('[data-shown="attention"]')) && onScreen(one(".song-row")));
   click('[data-shown="attention"]');
   await sleep(400);
   expect(`the table shows those 9: ${rowCount()}`, rowCount() === 9 && all(".song-row").filter((row) => row.style.display !== "none").length === 9);

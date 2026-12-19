@@ -94,7 +94,8 @@ export function App() {
   return (
     <div class="app" data-view={view()}>
       {/* Songs and the Workshop. It stays while the TV or the settings are in front, so the editor keeps what it has */}
-      <div class="workshop-frame" style={{ display: view() === "workshop" ? "flex" : "none" }}>
+      {/* Not while the songs' table is open in its place: it would push the table below the window */}
+      <div class="workshop-frame" style={{ display: view() === "workshop" && (!browsing() || coversTable()) ? "flex" : "none" }}>
         <Show when={workshop() && !coversTable() && !browsing()}>
           <WorkshopPage />
         </Show>
