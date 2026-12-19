@@ -44,6 +44,7 @@ import { FirstLanguage } from "./panels/first-language";
 import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
 import { isSinging } from "./party/state";
+import { PAGES } from "@uk/sofa";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
 import { playOrPause, playerHost, turnVolume } from "./sound/player";
@@ -193,7 +194,7 @@ function takesTab() {
 }
 
 /** On the TV: Enter starts the next song. The game's keys with Ctrl, the panels by number, ? the shortcuts. */
-const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "home", "getReady", "skipForward", "skipToLyrics", "volume"];
+const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume"];
 
 function tvKey(event: KeyboardEvent) {
   if (event.key === "Enter" && !event.repeat && focusNow() !== "button" && !panel()) {
@@ -229,15 +230,8 @@ function run(action: Action) {
       (document.activeElement as HTMLElement | null)?.blur();
       return void select(songAt(moved(selectedRow(), action.by, rowCount()))?.id);
     case "panel": {
-      const pages: Partial<Record<number, Parameters<typeof openSettings>[0]>> = {
-        1: "video",
-        2: "songs",
-        3: "sound",
-        4: "microphones",
-        6: "phones",
-        7: "microphones",
-      };
-      const page = pages[action.number];
+      // The settings' pages in the order they are listed.
+      const page = PAGES[action.number - 1];
       if (page && !isSinging()) openSettings(page);
       return;
     }

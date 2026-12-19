@@ -28,7 +28,6 @@ export async function startPlayers() {
 const press = (action: Parameters<typeof commands.transport>[0]) => () => commands.transport(action);
 export const playerHost = {
   home: press("Home"),
-  getReady: press("GetReady"),
   play: press("Play"),
   pause: press("Pause"),
   resume: press("Resume"),

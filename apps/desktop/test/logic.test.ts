@@ -90,6 +90,8 @@ test("shortcuts: the four rules", () => {
 test("the game takes Ctrl and the old preview keys are free", () => {
   assert.deepEqual(actionOf(key("p", { ctrlKey: true }), "text"), { do: "play" }, "also while typing");
   assert.deepEqual(actionOf(key("E", { metaKey: true }), "page"), { do: "stop" });
+  assert.equal(actionOf(key("s", { ctrlKey: true }), "page"), undefined, "no start view of a DJ");
+  assert.equal(actionOf(key("g", { ctrlKey: true }), "page"), undefined, "no get-ready view of a DJ");
   assert.deepEqual(actionOf(key("ArrowUp", { ctrlKey: true, repeat: true }), "page"), { do: "volume", of: "Game", up: true });
   assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true }), "page"), { do: "skipForward" });
   assert.deepEqual(actionOf(key("ArrowRight", { ctrlKey: true, shiftKey: true }), "page"), { do: "skipToLyrics" });

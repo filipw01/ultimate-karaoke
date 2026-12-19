@@ -2,7 +2,7 @@
 
 export type Action =
   | { do: "search" | "edit" | "details" | "favourite" | "shortcuts" | "close" }
-  | { do: "play" | "stop" | "home" | "getReady" | "skipForward" | "skipToLyrics" }
+  | { do: "play" | "stop" | "skipForward" | "skipToLyrics" }
   | { do: "volume"; of: "Game"; up: boolean }
   | { do: "move"; by: number }
   | { do: "panel"; number: number };
@@ -21,8 +21,6 @@ const GAME: Record<string, Action> = {
   f: { do: "search" },
   p: { do: "play" },
   e: { do: "stop" },
-  s: { do: "home" },
-  g: { do: "getReady" },
 };
 
 const DIGIT = /^[1-7]$/;

@@ -253,8 +253,6 @@
   "shortcuts.group_game": "Game",
   "shortcuts.game_play": "Start / pause / continue",
   "shortcuts.game_stop": "Stop and show the scores",
-  "shortcuts.game_home": "Start view",
-  "shortcuts.game_ready": "“Get ready” view",
   "transport.skip_forward": "Skip 10 s ahead",
   "transport.skip_to_lyrics": "Skip to lyrics",
   "shortcuts.game_volume": "Song volume",

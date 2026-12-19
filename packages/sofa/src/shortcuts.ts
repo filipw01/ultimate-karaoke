@@ -23,14 +23,12 @@ export function shortcuts(t: Translate) {
     'shortcuts.group_game': [
       [ctrl('P'), 'shortcuts.game_play'],
       [ctrl('E'), 'shortcuts.game_stop'],
-      [ctrl('S'), 'shortcuts.game_home'],
-      [ctrl('G'), 'shortcuts.game_ready'],
       [ctrl('→'), 'transport.skip_forward'],
       [ctrl(shift('→')), 'transport.skip_to_lyrics'],
       [`${ctrl('↑')}  ↓`, 'shortcuts.game_volume'],
     ],
     'shortcuts.group_panels': [
-      ['1 – 4  6  7', 'shortcuts.panels'],
+      ['1 – 7', 'shortcuts.panels'],
       ['Esc', 'shortcuts.close'],
       ['?', 'shortcuts.overview'],
     ],
