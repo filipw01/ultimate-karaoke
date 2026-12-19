@@ -1,3 +1,6 @@
+import { assignments } from '../src/library/singers.ts';
+import type { Entry } from '../src/library/host.ts';
+import type { Translate } from '../src/texts.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sortedBy, columns } from '../src/library/host.ts';
@@ -26,4 +29,16 @@ test('everyone, swapping duet voices and keeping the last singer', () => {
   const v={voice1:[1],voice2:[]};
   assert.deepEqual(withVoice(v,1,undefined),v);
   assert.deepEqual(swapped(v),{voice1:[],voice2:[1]});
+});
+
+test('duet parts keep descriptions and fill in each missing name independently', () => {
+  const t: Translate = (_, n) => 'Głos '+n;
+  const player = () => 'Anna';
+  const entry: Entry = { id:1, song:{id:'x',title:'',artist:'',isDuet:true,voiceNames:['Freddie Mercury',' ']},
+    singers:[{playerId:1,voice:-1}] };
+  assert.deepEqual(assignments(entry,player,t),['Anna: Freddie Mercury / Głos 2']);
+  entry.named = [{who:{name:'Ola'},voice:1}];
+  assert.deepEqual(assignments(entry,player,t),['Ola: Głos 2']);
+  entry.song.isDuet = false;
+  assert.deepEqual(assignments(entry,player,t),['Ola']);
 });

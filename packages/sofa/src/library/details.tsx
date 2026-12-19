@@ -1,3 +1,4 @@
+import { parts } from './singers.ts';
 import { For, Show, createSignal, onSettled } from 'solid-js';
 import { Actions, type Desk } from './songs.tsx';
 import { cell, sourceOf, type SongDetails, type SongRow } from './host.ts';
@@ -32,7 +33,7 @@ export function Details(p: Desk & { song: SongRow }) {
       }}/>
     </div>
     <div class="facts"><section><h3>{t('details.song')}</h3><dl>
-      {field('details.field_voices',more()?.voice1 && more()?.voice2 ? t('details.duet_names',more()!.voice1!,more()!.voice2!) : t(row().isDuet ? 'details.duet' : 'details.solo'))}
+      {field('details.field_voices',row().isDuet ? t('details.duet_names', ...parts(t,more()?.voice1,more()?.voice2)) : t('details.solo'))}
       {field('column_name.Language',row().language)}
       {field('column_name.Genre',row().genre)}
       {field('column_name.Year',row().year)}

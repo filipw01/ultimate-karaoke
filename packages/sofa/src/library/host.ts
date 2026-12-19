@@ -45,7 +45,7 @@ export interface SongDetails {
 export interface Singer { playerId: number; voice: number }
 export interface Voices { voice1: number[]; voice2: number[] }
 interface PartyRow {
-  song: Pick<SongRow, 'id'|'title'|'artist'|'isDuet'> & { unavailable?: string | null };
+  song: Pick<SongRow, 'id'|'title'|'artist'|'isDuet'> & { unavailable?: string | null; voiceNames?: readonly [string | null, string | null] };
   guest?: { name: string; fromBefore: boolean } | null;
 }
 export interface RequestRow extends PartyRow { id: string }

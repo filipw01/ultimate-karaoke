@@ -76,3 +76,6 @@
 .uks-songs dt { opacity: .72; }
 .uks-songs dd { margin: 0; }
 .uks-songs pre { max-height: 15em; overflow: auto; }
+
+.uks-songs .book-who span { display: block; overflow-wrap: anywhere; }
+.uks-songs .book-players button { overflow-wrap: anywhere; }

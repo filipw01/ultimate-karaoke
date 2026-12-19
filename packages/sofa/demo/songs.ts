@@ -18,7 +18,7 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
       hasVideo:i%4===0,hasYoutube:sourceId === 'usdb',chart:sourceId === 'usdb' ? null : artist+'.txt' };
   });
   const [query,change] = createSignal<LibraryQuery>({...NO_FILTERS,searchIn:'All',sortBy:'Plays',descending:true});
-  const [selected,select] = createSignal<string | undefined>('58');
+  const [selected,select] = createSignal<string | undefined>('246');
   const [marks,mark] = createSignal<Record<string,Mark>>({});
   const markOf = (id:string) => marks()[id] ?? {favourite:+id%7===0,broken:+id%37===12,blacklisted:+id%53===1,note:''};
   const numbers = {plays:Object.fromEntries(rows.map((s,i)=>[s.id,(i*17)%47])),
@@ -36,7 +36,8 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
   const order = () : SongRow[] => ordered();
   const choices = (key:'language'|'genre'|'tags'|'sourceId') => [...new Set(rows.map(s=>s[key]!))].map(value=>({value,count:rows.filter(s=>s[key]===value).length}));
   const total=rows.length;
-  const entry = (id:number,song:SongRow,players:number[]):Entry => ({ id,song, singers:(players.length?players:[1,2]).map((playerId,i)=>({playerId,voice:song.isDuet?i%2:0})) });
+  const names = (song: SongRow) => song.isDuet ? ['Freddie Mercury','David Bowie'] as const : [null,null] as const;
+  const entry = (id:number,song:SongRow,players:number[]):Entry => ({ id,song:{...song,voiceNames:names(song)}, singers:(players.length?players:[1,2]).map((playerId,i)=>({playerId,voice:song.isDuet?i%2:0})) });
   let next=5;
   const [queue,setQueue]=createSignal([entry(1,rows[6]!,[]),entry(2,rows[1]!,[2]),entry(3,rows[7]!,[1]),entry(4,rows[15]!,[])]);
   const [requests,request]=createSignal([{id:"guest-22",song:rows[13]!,guest:{name:'Marta',fromBefore:false}}]);
@@ -51,7 +52,7 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
     markOf,changeMark:(id,m)=>mark({...marks(),[id]:{...markOf(id),...m}}),
     async songDetails(id){
       const song=rows[+id]!;
-      return {song,hasPicture:false,gapMs:300,voice1:song.isDuet?'Anna':null,voice2:song.isDuet?'Ola':null,
+      return {song,hasPicture:false,gapMs:300,voice1:names(song)[0],voice2:names(song)[1],
         notes:{singingEndsSec:175,phrases:36,notes:224,goldenShare:.12,rapNotes:2,freestyleNotes:3,lowest:'C3',highest:'A4'},
         files:song.chart?[{kind:'Chart',name:song.chart,exists:true}]:[],problems:[],text:'#TITLE:'+song.title+'\n: 0 2 4 La\nE',
         youtubeId:song.hasYoutube?'demo':null};

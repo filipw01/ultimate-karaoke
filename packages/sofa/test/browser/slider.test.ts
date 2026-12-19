@@ -222,6 +222,7 @@ describe('Songs', { skip }, () => {
     const click = (q:string) => page.js(`document.querySelector('${q}').click()`);
     try {
       await page.js('test.showLibrary(true)');
+      assert.deepEqual(await page.js('[...document.querySelectorAll(".book-who span")].slice(0,2).map(s=>s.textContent)'), ['Anna: Freddie Mercury','Ola: David Bowie']);
       for (const [language, title] of [['pl', 'Tytuł'], ['en', 'Title']]) {
         await page.js(`test.room.language.host.chooseLanguage("${language}")`);
         const labels = await page.js('[...document.querySelectorAll(".book header button:nth-of-type(2), .book-head button:first-child")].map(b => b.textContent.trim())');
@@ -253,6 +254,7 @@ describe('Songs', { skip }, () => {
       await click('.filters button');
       assert.equal(await page.js('test.songs.rowCount()'),420);
       await click('.book-who');
+      assert.equal(await page.js('document.querySelector("dialog .book-players button").textContent'), 'Freddie Mercury');
       await click('dialog > button:not(.close)');
       await click('dialog .go');
       assert.deepEqual(await page.js('test.songs.party().queue[0].singers.map(s=>s.voice)'),[0,1]);

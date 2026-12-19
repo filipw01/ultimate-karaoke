@@ -1,7 +1,7 @@
 import { For, Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { Desk } from './songs.tsx';
-import type { Entry, SongRow } from './host.ts';
-import { swapped, toggled, voicesOf, withVoice } from './singers.ts';
+import type { SongRow } from './host.ts';
+import { assignments, parts, swapped, toggled, voicesOf, withVoice } from './singers.ts';
 
 function Players(p: Desk & { ids: number[]; set: (ids: number[]) => void }) {
   const { host:h, page:{t} } = p;
@@ -16,9 +16,6 @@ function Players(p: Desk & { ids: number[]; set: (ids: number[]) => void }) {
 export function Tonight(p: Desk) {
   const { host:h, page:{t}, run } = p;
   const queue = () => h.party().queue;
-  const names = (e: Entry) => e.named?.length
-    ? e.named.map(n => (n.who.name ?? h.playerName(n.who.voice!)) + (n.voice == null ? '' : ' · '+(n.voice+1))).join(', ')
-    : e.singers.map(s => h.playerName(s.playerId)+(e.song.isDuet ? ' · '+(s.voice < 0 ? '1+2' : s.voice+1) : '')).join(', ');
   return <aside>
     <header><h2>{t('book.tonight')} · {queue().length}</h2>
       <button disabled={!queue().length} onClick={() => run(h.clearQueue)}>{t('queue.clear_queue')}</button></header>
@@ -44,7 +41,7 @@ export function Tonight(p: Desk) {
           <Show when={e().guest}>{g => <small title={t(g().fromBefore ? 'queue.requested_before_restart' : 'queue.requested_songbook')}>{g().name}</small>}</Show>
           <Show when={e().song.unavailable}><small>{e().song.unavailable}</small></Show>
           <div class="moves">
-            <button class="book-who" onClick={() => p.open({entry:e().id})}>{names(e()) || t('party.who_sings')}</button>
+            <button class="book-who" onClick={() => p.open({entry:e().id})}><For each={assignments(e(), id => h.playerName(id), t)} fallback={t('party.who_sings')}>{line => <span>{line}</span>}</For></button>
             <button aria-label={t('queue.move_up')} disabled={!i()} onClick={() => run(() => h.moveInQueue(e().id,i()-1))}>↑</button>
             <button aria-label={t('queue.move_down')} disabled={i() === queue().length-1} onClick={() => run(() => h.moveInQueue(e().id,i()+1))}>↓</button>
             <button aria-label={t('queue.remove')} onClick={() => run(() => h.removeFromQueue(e().id))}>×</button>
@@ -67,11 +64,12 @@ export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
   const duet = 'entry' in choice && song.isDuet;
   const [names,setNames] = createSignal([null,null] as (string|null)[]);
   onSettled(() => {
-    if (duet) p.run(async () => {
+    if (song.isDuet && !initial?.song.voiceNames) p.run(async () => {
       const details = await h.songDetails(song.id);
       setNames([details?.voice1 ?? null,details?.voice2 ?? null]);
     });
   });
+  const labels = () => parts(t, ...(entry()?.song.voiceNames ?? names()));
   const singing = () => [...voices().voice1,...voices().voice2];
   const save = () => p.run(async () => {
     if ('add' in choice) await h.enqueue(song.id,ids());
@@ -79,14 +77,16 @@ export function Who(p: Desk & { choice: {add: SongRow} | {entry: number} }) {
     p.open();
   });
   return <>
-    <h2>{song.title} · {song.artist}</h2><h3>{t('party.who_sings')}</h3>
+    <h2>{song.title} · {song.artist}</h2>
+    <Show when={song.isDuet && !duet}><p>{t('details.duet_names', ...labels())}</p></Show>
+    <h3>{t('party.who_sings')}</h3>
     <Show when={duet} fallback={<Players {...p} ids={ids()} set={set}/>}>
       <For each={h.activePlayers()}>{id =>
         <div class="book-players"><b>{h.playerName(id)}</b>
           <For each={[0,1,undefined] as const}>{v =>
             <button aria-pressed={(v === 0 ? voices().voice1.includes(id) : v === 1 ? voices().voice2.includes(id) :
               !voices().voice1.includes(id) && !voices().voice2.includes(id)) ? 'true' : 'false'}
-              onClick={() => assign(withVoice(voices(),id,v))}>{v === undefined ? t('party.not_singing') : t('book.voice',v+1)+(names()[v] ? ' · '+names()[v] : '')}</button>}
+              onClick={() => assign(withVoice(voices(),id,v))}>{v === undefined ? t('party.not_singing') : labels()[v]}</button>}
           </For>
         </div>}
       </For>
