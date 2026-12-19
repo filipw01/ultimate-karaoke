@@ -288,6 +288,24 @@ describe('the other screens', () => {
     receive(s, { ...msg, next: null, nextInSec: null });
     assert.ok(!read().some(s => s.includes('Next:')));
   });
+  test('no golden notes omits the row, missing every golden note keeps it', () => {
+    const draw = (goldenTotal: number) => frame(screenAfter(song, { ...score,
+      rows: [{ ...score.rows[0]!, goldenTotal, goldenHit: 0 }] }, stageOf('Score')), 15);
+    assert.equal(draw(0).text('<result.gold>').length, 0);
+    assert.equal(draw(2).text('<result.gold>').length, 1);
+    assert.equal(draw(0).text('<result.best>').length, 1);
+  });
+  test('an empty round explains the missing cards, a zero score still has a card', () => {
+    const draw = (rows: ScoreMessage['rows']) => frame(screenAfter(song, { ...score, rows, countsAsPlay: false,
+      next: { title: 'Again', artist: 'Cats', singers: [] } }, stageOf('Score')), 15);
+    const empty = draw([]);
+    assert.equal(empty.text('<result.nobody>').length, 1);
+    assert.ok(!empty.texts().join().includes('trend_not_counted'));
+    assert.ok(empty.texts().join().includes('result.next'));
+    const zero = draw([{ ...score.rows[0]!, score: 0, place: 0 }]);
+    assert.equal(zero.text('<result.nobody>').length, 0);
+    assert.equal(zero.text('Ann').length, 1);
+  });
   test('sung to the end at normal speed: no note', () => {
     const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null, skippedNotes: false }, stageOf('Score'));
     assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['NINE LIVES · THE TEST CATS', 'Ann']);

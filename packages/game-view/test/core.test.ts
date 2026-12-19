@@ -101,6 +101,7 @@ test('every TV text exists in English and Polish', () => {
     frame(screenAfter(song, stageOf('Playing'), tickAt(1), { type: 'phrase', lane: 0, atSec: 0.9, rating, full: false }), 1, { t });
   }
   frame(screenAfter({ type: 'syncTest', running: true, firstClickCoreSec: null, latencyMs: 0 }), 0, { t });
+  frame(screenAfter(song, { ...score, rows: [] }, stageOf('Score')), 9, { t });
   for (let rating = 0; rating <= 8; rating++) {
     frame(screenAfter(song, { ...score, tonight: [{ name: 'A', color: 'blue', mark: 'plain', score: 2 }],
       next: { title: 'Next', artist: '', singers: [] }, nextInSec: 5,

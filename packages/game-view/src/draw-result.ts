@@ -81,12 +81,13 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
 
   const line = row.bestLine == null ? '—' : join(fillIn(t('result.line'), row.bestLine),
     row.bestLineRating == null ? '' : t('result.line' + row.bestLineRating));
-  const stats = [
+  const stats: [string, string][] = [
     [t('result.hit'), row.notesHitPercent == null ? '—' : row.notesHitPercent + ' %'],
-    [t('result.gold'), row.goldenTotal == null || row.goldenHit == null ? '—' :
-      fillIn(t('result.of'), row.goldenHit).replace('{1}', String(row.goldenTotal))],
-    [t('result.best'), line],
-  ] as const;
+  ];
+  if (row.goldenTotal && row.goldenHit != null) {
+    stats.push([t('result.gold'), fillIn(t('result.of'), row.goldenHit).replace('{1}', String(row.goldenTotal))]);
+  }
+  stats.push([t('result.best'), line]);
   const start = top + (compact ? 149 : 320);
   const step = compact ? 35 : 62;
   stats.forEach(([key, value], i) => {
@@ -101,7 +102,7 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
 
   const { graph, text } = trendOf(score, row);
   if (alpha <= 0 || !text && !graph) return;
-  const foot = start + 3 * step + (compact ? 5 : 20);
+  const foot = start + stats.length * step + (compact ? 5 : 20);
   ctx.globalAlpha = alpha;
   if (text && text !== 'display.trend_not_counted') label(p, t(text), left, foot, compact ? 19 : 23, room, MUTED);
   if (graph) {
@@ -173,7 +174,7 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
   ctx.scale(scale, scale);
   const note = join(
     score.stoppedAtSec == null ? '' : fillIn(t('display.stopped_at'), clockText(score.stoppedAtSec)),
-    !score.countsAsPlay ? t('display.trend_not_counted') : '',
+    score.rows.length && !score.countsAsPlay ? t('display.trend_not_counted') : '',
     isSlowedOrFast(score.speed) ? fillIn(t('display.sung_at_speed'), speedText(score.speed)) : '',
     score.skippedNotes ? t('display.skipped_not_counted') : '',
   );
@@ -187,6 +188,9 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
   const w = Math.min(cols === 1 ? 900 : 860, (width - (cols - 1) * GAP) / cols);
   const h = (772 - (rows - 1) * GAP) / rows;
   const left = 82 + (width - w * cols - (cols - 1) * GAP) / 2;
+  if (!score.rows.length) {
+    drawText(p, t('result.nobody'), 82 + width / 2, 482, 58, 800, WHITE, 'center', width - 48);
+  }
   score.rows.forEach((row, i) => {
     const x = left + (i % cols) * (w + GAP), y = 134 + Math.floor(i / cols) * (h + GAP);
     card(p, score, row, { x, y, width: w, height: h }, now - score.atCoreSec, t);
