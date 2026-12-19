@@ -685,14 +685,6 @@ impl Party {
         if self.stage.on.is_some() { self.singers_on_stage() } else { self.singers_of(&Who::just(&self.new_songs_for), 1) }
     }
 
-    pub fn set_next_singers(&mut self, players: Vec<i32>) -> Result<(), Refused> {
-        if self.stage.on.is_some() {
-            return self.set_who(None, Who::just(&players));
-        }
-        self.set_new_songs_for(players);
-        Ok(())
-    }
-
     /// One lookup for both the between-songs label and the stage's scorer.
     fn lane_difficulty(&self, mic: i32) -> Difficulty {
         let default = self.defaults.difficulty;
