@@ -1,6 +1,7 @@
 mod desk_tests;
 mod diagnostics_tests;
 mod editor_tests;
+mod floor_tests;
 mod hearing_tests;
 mod history_tests;
 mod outputs_tests;

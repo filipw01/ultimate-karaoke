@@ -1,0 +1,293 @@
+//! Who holds which microphone between songs, and the next song's plan (D22): who takes which microphone, and whose voice
+//! was heard in it. The TV shows it; the song may start once every singer with a microphone was heard, and always with
+//! Start on a phone or Enter. Pure: the desk tells it the voices ([`Floor::hear`]) and which microphones are usable, the
+//! party which song comes next.
+//!
+//! A song queued with no singers named is for whoever holds a microphone: the singers of the song before, then every
+//! microphone held since it ended, each under its holder's name, else as the microphone. Nobody known at all: every
+//! usable microphone gets a lane. In a duet the voices alternate in that order, unless a phone set them.
+
+use serde::{Deserialize, Serialize};
+use uk_audio::mics::VoiceEvent;
+use uk_core::players::{Heard, MicCheck, MicNow, MicPlan, NextSinger, Who, plan_mics};
+
+/// The slots.
+const SLOTS: [i32; 4] = [1, 2, 3, 4];
+
+#[derive(Debug, Clone)]
+pub struct Floor {
+    mics: Vec<MicNow>,
+    /// Whose voice is in which microphone now (heard, not yet quiet).
+    speaking: Vec<i32>,
+    /// Who sang the song before, in their order.
+    sang: Vec<Who>,
+    /// The microphones held since the song before ended, in that order.
+    held: Vec<i32>,
+    next: Option<Next>,
+    in_song: bool,
+    /// Grows with every song.
+    clock: u64,
+}
+
+#[derive(Debug, Clone)]
+struct Next {
+    /// The party's name for it: a new one is a new plan.
+    key: u32,
+    named: Vec<NextSinger>,
+    voices: usize,
+    singers: Vec<NextSinger>,
+    check: MicCheck,
+}
+
+impl Default for Floor {
+    fn default() -> Self {
+        let mics = SLOTS.iter().map(|&mic| MicNow { mic, usable: false, holder: None, idle_since: 0 }).collect();
+        Self { mics, speaking: Vec::new(), sang: Vec::new(), held: Vec::new(), next: None, in_song: false, clock: 0 }
+    }
+}
+
+impl Floor {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn mics(&self) -> &[MicNow] {
+        &self.mics
+    }
+
+    /// Connected and switched on.
+    pub fn set_usable(&mut self, usable: &[i32]) {
+        if self.mics.iter().all(|now| now.usable == usable.contains(&now.mic)) {
+            return;
+        }
+        for now in &mut self.mics {
+            now.usable = usable.contains(&now.mic);
+        }
+        self.speaking.retain(|mic| usable.contains(mic));
+        self.replan();
+    }
+
+    /// The next song. `named`: as a phone or the DJ chose them; empty: whoever holds a microphone. `voices`: 2 for a duet.
+    /// The same again keeps what was heard.
+    pub fn prepare(&mut self, key: u32, named: Vec<NextSinger>, voices: usize) {
+        if self.next.as_ref().is_some_and(|next| next.key == key && next.named == named && next.voices == voices) {
+            return;
+        }
+        let singers = self.singers_for(&named, voices);
+        let check = MicCheck::new(plan_mics(&singers, &self.mics));
+        self.next = Some(Next { key, named, voices, singers, check });
+    }
+
+    /// No song is coming.
+    pub fn forget_next(&mut self) {
+        self.next = None;
+    }
+
+    /// A voice in a microphone, or its end. Between songs only. `Some`: it was held, with what it changed in the plan.
+    pub fn hear(&mut self, event: &VoiceEvent) -> Option<Heard> {
+        if self.in_song {
+            return None;
+        }
+        let mic = event.player_id();
+        match event {
+            VoiceEvent::Quiet { .. } => {
+                self.speaking.retain(|it| *it != mic);
+                return None;
+            }
+            VoiceEvent::Heard { .. } if !self.speaking.contains(&mic) => self.speaking.push(mic),
+            VoiceEvent::Heard { .. } => {}
+        }
+        if !event.is_held() || !self.mics.iter().any(|now| now.mic == mic && now.usable) {
+            return None;
+        }
+        if !self.held.contains(&mic) {
+            self.held.push(mic);
+        }
+        let holder = self.holder_or_voice(mic);
+        let next = self.next.as_mut()?;
+        let planned = next.check.plan.takes.iter().any(|take| take.mic == Some(mic));
+        let known = next.singers.iter().any(|singer| singer.who.is(&holder));
+        if next.named.is_empty() && !planned && !known {
+            // Whoever holds a microphone: one more lane
+            let voice = (next.voices > 1).then_some(next.singers.len() % 2);
+            next.singers.push(NextSinger { who: holder, voice });
+            self.replan();
+        }
+        Some(self.next.as_mut()?.check.voice_in(mic))
+    }
+
+    pub fn plan(&self) -> Option<&MicPlan> {
+        self.next.as_ref().map(|next| &next.check.plan)
+    }
+
+    /// Every singer with a microphone was heard.
+    pub fn may_start(&self) -> bool {
+        self.next.as_ref().is_some_and(|next| next.check.may_start())
+    }
+
+    /// The song starts: who sings into which microphone, under which name (`None`: as the microphone), with which voice.
+    pub fn start(&mut self) -> Vec<Lane> {
+        self.in_song = true;
+        self.speaking.clear();
+        let Some(next) = &self.next else { return Vec::new() };
+        let lanes = next.check.plan.takes.iter().filter_map(|take| {
+            let name = match &take.singer.who {
+                Who::Name(name) => Some(name.clone()),
+                Who::Voice(_) => None,
+            };
+            Some(Lane { mic: take.mic?, name, voice: take.singer.voice })
+        });
+        lanes.collect()
+    }
+
+    /// The song is over, or was stopped: its singers hold their microphones.
+    pub fn ended(&mut self) {
+        self.in_song = false;
+        self.clock += 1;
+        if let Some(next) = self.next.take() {
+            let plan = &next.check.plan;
+            self.mics = plan.holders_after(&self.mics);
+            for now in &mut self.mics {
+                if plan.takes.iter().any(|take| take.mic == Some(now.mic)) {
+                    now.idle_since = self.clock;
+                }
+            }
+            self.sang = plan.takes.iter().filter(|take| take.mic.is_some()).map(|take| take.singer.who.clone()).collect();
+        }
+        self.held.clear();
+    }
+
+    /// A phone says the holder of `mic` gave it to `to`, or that `to` took it.
+    pub fn take(&mut self, mic: i32, to: Who) {
+        self.mics = uk_core::players::take(&self.mics, mic, to, self.clock);
+        self.replan();
+    }
+
+    /// What the TV shows.
+    pub fn view(&self) -> FloorView {
+        let mics = self.mics.iter().map(|now| FloorMic {
+            mic: now.mic,
+            usable: now.usable,
+            holder: now.holder.clone().map(Into::into),
+            speaking: self.speaking.contains(&now.mic),
+        });
+        let lanes = self.plan().map(|plan| plan.takes.iter().map(FloorTake::from).collect()).unwrap_or_default();
+        FloorView { mics: mics.collect(), lanes, may_start: self.may_start() }
+    }
+
+    fn holder_or_voice(&self, mic: i32) -> Who {
+        let now = self.mics.iter().find(|now| now.mic == mic);
+        now.and_then(|now| now.holder.clone()).unwrap_or(Who::Voice(mic))
+    }
+
+    fn singers_for(&self, named: &[NextSinger], voices: usize) -> Vec<NextSinger> {
+        let voice = |i: usize, set: Option<usize>| if voices > 1 { set.or(Some(i % 2)) } else { None };
+        if !named.is_empty() {
+            return named.iter().enumerate().map(|(i, s)| NextSinger { who: s.who.clone(), voice: voice(i, s.voice) }).collect();
+        }
+        let mut whos: Vec<Who> = Vec::new();
+        let held = self.held.iter().map(|mic| self.holder_or_voice(*mic));
+        for who in self.sang.iter().cloned().chain(held) {
+            if !whos.iter().any(|it| it.is(&who)) {
+                whos.push(who);
+            }
+        }
+        if whos.is_empty() {
+            whos = self.mics.iter().filter(|now| now.usable).map(|now| Who::Voice(now.mic)).collect();
+        }
+        whos.into_iter().enumerate().map(|(i, who)| NextSinger { who, voice: voice(i, None) }).collect()
+    }
+
+    /// The same singers over the microphones as they are now; what was heard is heard again in its order.
+    fn replan(&mut self) {
+        let Some(next) = &mut self.next else { return };
+        let heard = std::mem::take(&mut next.check.heard);
+        next.check = MicCheck::new(plan_mics(&next.singers, &self.mics));
+        for mic in heard.into_iter().filter(|mic| self.mics.iter().any(|now| now.mic == *mic && now.usable)) {
+            next.check.voice_in(mic);
+        }
+    }
+}
+
+/// One singer of a song that starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lane {
+    pub mic: i32,
+    /// `None`: an unnamed voice, who sings as the microphone.
+    pub name: Option<String>,
+    pub voice: Option<usize>,
+}
+
+/// A name of the evening, or the unnamed voice of a microphone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum FloorWho {
+    Name(String),
+    Voice(i32),
+}
+
+impl From<Who> for FloorWho {
+    fn from(who: Who) -> Self {
+        match who {
+            Who::Name(name) => Self::Name(name),
+            Who::Voice(mic) => Self::Voice(mic),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FloorMic {
+    pub mic: i32,
+    /// Connected and switched on.
+    pub usable: bool,
+    /// `None`: on the table, or nobody known.
+    pub holder: Option<FloorWho>,
+    /// A voice is in it now.
+    pub speaking: bool,
+}
+
+/// What one singer does before the song: "Ola takes Blue, from Ania".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FloorTake {
+    pub who: FloorWho,
+    /// 0 or 1 in a duet.
+    pub voice: Option<u32>,
+    /// `None`: no microphone left for them.
+    pub mic: Option<i32>,
+    /// Who hands it over.
+    pub from: Option<FloorWho>,
+    /// They hold it already.
+    pub keeps: bool,
+    /// Their voice was heard in it.
+    pub heard: bool,
+}
+
+impl From<&uk_core::players::MicTake> for FloorTake {
+    fn from(take: &uk_core::players::MicTake) -> Self {
+        Self {
+            who: take.singer.who.clone().into(),
+            voice: take.singer.voice.map(|voice| voice as u32),
+            mic: take.mic,
+            from: take.from.clone().map(Into::into),
+            keeps: take.keeps,
+            heard: take.heard,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct FloorView {
+    /// Slots 1–4.
+    pub mics: Vec<FloorMic>,
+    /// The next song's singers in their order; empty: no song is coming.
+    pub lanes: Vec<FloorTake>,
+    /// Every singer with a microphone was heard: the song starts by itself.
+    pub may_start: bool,
+}
