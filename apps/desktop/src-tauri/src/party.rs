@@ -485,6 +485,20 @@ impl Party {
         chosen.map(|singer| NextSinger { who: Holder::Voice(singer.player_id), voice: voice(singer.voice) }).collect()
     }
 
+    pub fn next_song(&self) -> Option<uk_core::screens::NextSong> {
+        let entry = self.queue.first()?;
+        let song = &entry.song;
+        let named = self.named_of(&entry.named, &entry.who, if song.is_duet { 2 } else { 1 });
+        let singers = named
+            .into_iter()
+            .filter_map(|s| match s.who {
+                Holder::Name(name) => Some(name),
+                Holder::Voice(id) => self.players.iter().find(|p| p.id == id).map(PlayerConfig::mic_label),
+            })
+            .collect();
+        Some(uk_core::screens::NextSong { title: song.title.clone(), artist: song.artist.clone(), singers })
+    }
+
     /// The floor plans the song that comes next: the one on stage, else the first of the queue. Not during a song.
     fn follow_floor(&mut self) {
         let usable: Vec<i32> = self.players.iter().filter(|p| p.active && p.mic.is_some()).map(|p| p.id).collect();
@@ -1169,6 +1183,19 @@ mod tests {
 
     fn held(mic: i32) -> VoiceEvent {
         VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None }
+    }
+
+    #[test]
+    fn result_follows_the_queue_and_chosen_singers() {
+        let mut party = party();
+        assert!(party.next_song().is_none());
+        join(&mut party, "Anna");
+        add(&mut party, "3", vec![named("Anna")], false).unwrap();
+        let next = party.next_song().unwrap();
+        assert_eq!(next.singers, ["Anna"]);
+        assert_eq!(next.title, song("3").title);
+        party.remove(party.queue[0].id);
+        assert!(party.next_song().is_none());
     }
 
     fn named(name: &str) -> NextSinger {

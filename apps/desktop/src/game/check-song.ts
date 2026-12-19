@@ -65,6 +65,8 @@ export async function songSteps(report: Record<string, unknown>) {
   const between = () => document.querySelector<HTMLElement>(".tv-between")?.dataset.picture;
   await until("the TV between songs has the song's picture", () => between() === "Shown", 10_000);
   report.betweenPicture = between();
+  expect("no empty queue panel", !document.querySelector(".tv-then"));
+  expect("microphone sings under its own name once", !document.querySelector(".tv-singer small"));
   // The ground fades in half a second
   await sleep(800);
   await shot("2-between");

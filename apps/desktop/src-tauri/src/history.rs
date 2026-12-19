@@ -101,7 +101,10 @@ pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
 
 /// A session began or ended, or somebody has another name or microphone.
 pub fn tell_sessions(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
-    send(app, SessionsChanged(desktop.books.history.view(&sound.show.desk.players())));
+    let players = sound.show.desk.players();
+    let history = &desktop.books.history;
+    sound.show.stage.set_tonight(history.standings(&players));
+    send(app, SessionsChanged(history.view(&players)));
 }
 
 // --- Commands ---

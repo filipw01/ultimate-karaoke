@@ -888,7 +888,7 @@ export type Meter_Deserialize = {
 	/**  `None`: no note. */
 	midiNote?: number | null,
 	frequencyHz?: number | null,
-	/**  Scored, but almost silent in the room: which knob helps. Never for the host's. */
+	/**  Scored, but almost silent in the room: which knob helps. */
 	quiet: QuietMicHint,
 };
 
@@ -902,7 +902,7 @@ export type Meter_Serialize = {
 	/**  `None`: no note. */
 	midiNote: number | null,
 	frequencyHz: number | null,
-	/**  Scored, but almost silent in the room: which knob helps. Never for the host's. */
+	/**  Scored, but almost silent in the room: which knob helps. */
 	quiet: QuietMicHint,
 };
 

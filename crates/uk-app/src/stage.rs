@@ -249,6 +249,14 @@ impl Stage {
 
     // ── The game view ───────────────────────────────────────────────────
 
+    pub fn set_tonight(&self, standings: Vec<uk_core::screens::Standing>) {
+        self.inner.change(|_, state| state.screens.set_tonight(standings));
+    }
+
+    pub fn set_next(&self, next: Option<uk_core::screens::NextSong>, seconds: Option<u32>) {
+        self.inner.change(|_, state| state.screens.set_next(next, seconds));
+    }
+
     /// The page's game view is ready, or loaded again: it is told everything once. Everyone with a microphone is in it.
     pub fn show(&self) {
         self.inner.change(|inner, state| {

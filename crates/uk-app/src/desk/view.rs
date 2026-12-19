@@ -157,7 +157,7 @@ pub struct Meter {
     /// `None`: no note.
     pub midi_note: Option<f64>,
     pub frequency_hz: Option<f64>,
-    /// Scored, but almost silent in the room: which knob helps. Never for the DJ's.
+    /// Scored, but almost silent in the room: which knob helps.
     pub quiet: QuietMicHint,
 }
 

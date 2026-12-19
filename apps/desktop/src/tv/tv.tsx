@@ -153,39 +153,41 @@ function Between() {
           {(next) => <NextSong next={next()} />}
         </Show>
       </div>
-      <aside class="tv-then">
-        <Show when={later().length > 0}>
-          <p class="tv-kicker">{t("tv.then")}</p>
-          <ol>
-            <For each={later().slice(0, 5)}>
-              {(entry) => (
-                <li>
-                  <span class="tv-then-song">
-                    <strong>{entry.song.title}</strong>
-                    <small>{entry.song.artist}</small>
-                  </span>
-                  <span class="tv-then-who">
-                    <For each={queuedSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
-                      {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
-                    </For>
-                  </span>
-                </li>
-              )}
-            </For>
-          </ol>
-        </Show>
-        <Show when={songbook()?.qr}>
-          {(qr) => (
-            <div class="tv-add">
-              <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code-small" />
-              <span>
-                <strong>{t("tv.add_yours")}</strong>
-                <small>{t("tv.add_yours_detail")}</small>
-              </span>
-            </div>
-          )}
-        </Show>
-      </aside>
+      <Show when={later().length > 0 || songbook()?.qr}>
+        <aside class="tv-then">
+          <Show when={later().length > 0}>
+            <p class="tv-kicker">{t("tv.then")}</p>
+            <ol>
+              <For each={later().slice(0, 5)}>
+                {(entry) => (
+                  <li>
+                    <span class="tv-then-song">
+                      <strong>{entry.song.title}</strong>
+                      <small>{entry.song.artist}</small>
+                    </span>
+                    <span class="tv-then-who">
+                      <For each={queuedSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
+                        {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
+                      </For>
+                    </span>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </Show>
+          <Show when={songbook()?.qr}>
+            {(qr) => (
+              <div class="tv-add">
+                <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code-small" />
+                <span>
+                  <strong>{t("tv.add_yours")}</strong>
+                  <small>{t("tv.add_yours_detail")}</small>
+                </span>
+              </div>
+            )}
+          </Show>
+        </aside>
+      </Show>
     </section>
   );
 }
@@ -245,13 +247,15 @@ function Lane(props: { take: FloorTake; duet: boolean }) {
     >
       <strong>
         <Show when={mic()}>{(at) => <Badge mic={at()} />}</Show> {whoName(props.take.who)}
-        <Show when={props.duet && props.take.voice != null}>
+        <Show when={props.take.who.name && props.duet && props.take.voice != null}>
           {" "}
           · {props.take.voiceName ? t("tv.sings_part", props.take.voiceName) : t("tv.lane_voice", (props.take.voice ?? 0) + 1)}
         </Show>
       </strong>
-      <small>{props.take.heard ? t("tv.lane_heard") : what()}</small>
-      <Show when={mic()}>{(at) => <small class="tv-difficulty">{singerDifficulty(at())}</small>}</Show>
+      <Show when={props.take.who.name}>
+        <small>{props.take.heard ? t("tv.lane_heard") : what()}</small>
+        <Show when={mic()}>{(at) => <small class="tv-difficulty">{singerDifficulty(at())}</small>}</Show>
+      </Show>
     </div>
   );
 }

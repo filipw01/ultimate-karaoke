@@ -208,12 +208,22 @@ impl Director {
     fn run(mut self, asked: &Receiver<Ask>) {
         loop {
             let next = self.rules.return_at().map_or(LOOK_EVERY, |at| at.saturating_duration_since(Instant::now()));
-            match asked.recv_timeout(next.min(LOOK_EVERY)) {
+            let interval = if self.rules.return_at().is_some() { Duration::from_secs(1) } else { LOOK_EVERY };
+            match asked.recv_timeout(next.min(interval)) {
                 Ok(Ask::End) | Err(RecvTimeoutError::Disconnected) => return,
                 Ok(ask) => self.answer(ask),
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            self.rules.pass(Instant::now());
+            let now = Instant::now();
+            self.rules.pass(now);
+            if let Some(deadline) = self.rules.return_at()
+                && let Ok(sound) = sound(&self.app)
+            {
+                let desktop = self.app.state::<crate::desktop::Desktop>();
+                let next = lock(&desktop.party).next_song();
+                let seconds = deadline.saturating_duration_since(now).as_secs_f64().ceil() as u32;
+                sound.show.stage.set_next(next, Some(seconds));
+            }
             self.keep_awake();
             self.tell();
         }

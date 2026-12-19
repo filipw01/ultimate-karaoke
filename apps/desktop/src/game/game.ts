@@ -105,16 +105,7 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
   channel.onmessage = (message) => {
     const told = message as GameMessage | PicturesMessage;
     if (told.type === "pictures") return void load(told);
-    // Only the TV label includes the part. History and the next lineup keep the singer's actual name.
-    if (told.type === "score") {
-      const rows = told.rows.map((row) => {
-        const part = screen.song?.lanes.find((lane) => lane.info.playerId === row.playerId)?.info.voiceName;
-        return part ? { ...row, name: [row.name || row.micName, part].join(" · ") } : row;
-      });
-      receive(screen, { ...told, rows });
-    } else {
-      receive(screen, told);
-    }
+    receive(screen, told);
     monitor.receive(told);
     // Everything the first second of singing needs, while there is time
     if (told.type === "stage" && told.state === "Preview") warmUp(painter, screen, around());

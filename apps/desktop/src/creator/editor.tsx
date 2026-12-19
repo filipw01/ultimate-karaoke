@@ -116,7 +116,6 @@ export async function leaveWorkshop(to: View) {
   if (to !== "songs" || !open || (await open.save())) setView(to);
 }
 
-export const leaveForDj = () => leaveWorkshop("songs");
 
 const WRITING_MS = 20_000;
 

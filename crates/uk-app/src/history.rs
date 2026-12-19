@@ -131,6 +131,13 @@ impl History {
         }
     }
 
+    /// Only singers heard during the current session belong on the result screen.
+    pub fn standings(&self, players: &[PlayerConfig]) -> Vec<uk_core::screens::Standing> {
+        let state = lock(&self.state);
+        let Some(session) = state.open() else { return Vec::new() };
+        uk_core::screens::Standing::ranked(state.songs_of(session.id), players)
+    }
+
     /// Of an open session: the songs so far.
     pub fn summary_of(&self, session_id: i32) -> SessionSummaryView {
         let state = lock(&self.state);

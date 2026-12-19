@@ -20,7 +20,7 @@ run() {
   rm -rf "$set/before"; cp -a "$set/library" "$set/before"
   sums "$set" > "$set/sums-before.txt"
   WIDTH=1920 HEIGHT=1080 timeout 260 "$HERE/nested.sh" "$APP" --data-dir "$set/data" --songs "$set/library" \
-    --usdb-url http://127.0.0.1:9 --check "$set/check-$part" --check-part "$part" --check-seconds 240 > "$set/log-$part.txt" 2>&1
+    --engine-folder "$HERE/../../../creator/backend" --engine-python "$HERE/../../../.venv/bin/python" --usdb-url http://127.0.0.1:9 --check "$set/check-$part" --check-part "$part" --check-seconds 240 > "$set/log-$part.txt" 2>&1
   local code=$?
   sums "$set" > "$set/sums-after.txt"
   diff "$set/sums-before.txt" "$set/sums-after.txt" > "$set/changed-$part.txt"
