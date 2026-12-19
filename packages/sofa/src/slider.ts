@@ -67,8 +67,30 @@ const signed = (value: number, digits: number): string => `${value > 0 ? '+' : v
 export const INPUT_GAIN = linear({ min: -40, max: 20, reset: -2, step: 0.5 }, db => `${signed(db, 1)} dB`);
 export const GATE = linear({ min: -70, max: -20, reset: -50, step: 1 }, db => `${signed(db, 0)} dB`);
 export const MIC_DELAY = linear({ min: 0, max: 500, reset: 0, step: 1 }, ms => `${Math.round(ms)} ms`);
-/** How late the TV plays, as in the drawing: up to 400 ms. */
-export const LATENCY = linear({ min: 0, max: 400, reset: 0, step: 5 }, ms => `${Math.round(ms)} ms`);
+/**
+ * Even steps, but the track is not even: it bends at these points, [value, place]. So a wide range keeps room for the values used
+ * most.
+ */
+export function bent(range: FaderRange, points: readonly (readonly [number, number])[], text: (value: number) => string): Scale {
+  const along = (from: 0 | 1, to: 0 | 1, x: number): number => {
+    const i = Math.max(1, points.findIndex(point => point[from] >= x));
+    const [a, b] = [points[i - 1]!, points[Math.min(i, points.length - 1)]!];
+    return a[from] === b[from] ? a[to] : a[to] + ((x - a[from]) / (b[from] - a[from])) * (b[to] - a[to]);
+  };
+  return {
+    min: range.min, max: range.max, reset: range.reset,
+    place: value => along(0, 1, Math.min(range.max, Math.max(range.min, value))),
+    at: place => stepped(range, along(1, 0, Math.min(1, Math.max(0, place)))),
+    next: (value, steps) => stepped(range, value + steps * range.step),
+    text,
+  };
+}
+
+/**
+ * How late the TV plays: 0 to 800 ms, as today. The drawing's marks are evenly spaced, so the track bends to put each at its value:
+ * a cable at ~15 ms a quarter in, TV and HDMI (50–150) in the middle, Bluetooth (150–300) three quarters in.
+ */
+export const LATENCY = bent({ min: 0, max: 800, reset: 0, step: 5 }, [[0, 0], [15, 0.25], [100, 0.5], [225, 0.75], [800, 1]], ms => `${Math.round(ms)} ms`);
 /** A volume: 0 to 100 %, in whole per cent. */
 export const VOLUME = linear({ min: 0, max: 1, reset: 0.8, step: 0.01 }, share => `${Math.round(share * 100)} %`);
 

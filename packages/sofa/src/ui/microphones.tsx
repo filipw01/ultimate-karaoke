@@ -6,7 +6,7 @@ import { createSetting, useRun } from '@uk/dj-panels/src/ui/context.ts';
 import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
 import { DIFFICULTIES } from '@uk/dj-panels';
 import type { Meter, Mic } from '@uk/dj-panels';
-import { DIFFICULTY_NAMES, MIC_GONE_NAMES, SIDE_NAMES, START_NAMES } from '../names.ts';
+import { DIFFICULTY_NAMES, SIDE_NAMES, START_NAMES } from '../names.ts';
 import type { MicView, MicrophonesHost, MicrophonesView } from '../settings-host.ts';
 import { GATE, INPUT_GAIN, MIC_DELAY, MIX, VOLUME } from '../slider.ts';
 import { usePage } from './context.tsx';
@@ -267,8 +267,8 @@ function AllMics(props: { view: MicrophonesView; host: MicrophonesHost; chosen: 
       <div class="uks-fields wide">
         <span>{t('mics.difficulty')}</span>
         <Segmented
-          name={t('mics.difficulty')} value={props.view.difficulty} disabled={props.view.inSong}
-          options={DIFFICULTIES.map(value => ({ value, label: t(DIFFICULTY_NAMES[value]) }))} change={value => run(() => props.host.setDifficulty(value))}
+          name={t('mics.difficulty')} value={props.view.defaultDifficulty} disabled={props.view.inSong}
+          options={DIFFICULTIES.map(value => ({ value, label: t(DIFFICULTY_NAMES[value]) }))} change={value => run(() => props.host.setDefaultDifficulty(value))}
         />
         <span>{t('mics.voices')}</span>
         <Slider name={t('mics.voices')} scale={VOLUME} value={voices.value()} onInput={voices.set} />
@@ -276,11 +276,6 @@ function AllMics(props: { view: MicrophonesView; host: MicrophonesHost; chosen: 
         <Segmented
           name={t('mics.start_when')} value={props.view.startWhen}
           options={(['AllHeard', 'StartPressed'] as const).map(value => ({ value, label: t(START_NAMES[value]) }))} change={value => run(() => props.host.setStartWhen(value))}
-        />
-        <span>{t('mics.gone')}</span>
-        <Segmented
-          name={t('mics.gone')} value={props.view.micGone}
-          options={(['GoOn', 'Pause'] as const).map(value => ({ value, label: t(MIC_GONE_NAMES[value]) }))} change={value => run(() => props.host.setMicGone(value))}
         />
         <span>{t('mics.new_mic')}</span>
         <span class="uks-line">

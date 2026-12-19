@@ -74,7 +74,7 @@
   "mics.forget": "Zapomnij go",
   "mics.forget_sure": "Zapomnieć {0}? Naciśnij jeszcze raz",
   "mics.all": "Wszystkie mikrofony",
-  "mics.difficulty": "Jak dokładnie śpiewać",
+  "mics.difficulty": "Jak dokładnie śpiewać, gdy śpiewający nie wybrał sam",
   "mics.voices": "Głosy w głośnikach",
   "mics.start_when": "Piosenka zaczyna się, gdy",
   "mics.start.all_heard": "Wszystkich słychać",

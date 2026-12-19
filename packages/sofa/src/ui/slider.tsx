@@ -18,8 +18,8 @@ export interface SliderProps {
   readonly warn?: boolean;
   readonly disabled?: boolean;
   readonly tip?: string;
-  /** Written under the track from its start to its end, evenly as in the drawing: "0", "cable ~15", … "400 ms". */
-  readonly marks?: readonly string[];
+  /** Written under the track at their values: "cable ~15". The first starts there, the last ends there. */
+  readonly marks?: readonly { readonly value: number; readonly label: string }[];
 }
 
 export function Slider(props: SliderProps) {
@@ -50,7 +50,11 @@ export function Slider(props: SliderProps) {
       {step(-1)}
       <div class="uks-track" ref={el => (track = el)}>
         <Show when={props.marks}>
-          {marks => <div class="uks-marks" aria-hidden="true"><For each={marks()}>{mark => <span>{mark}</span>}</For></div>}
+          {marks => (
+            <div class="uks-marks" aria-hidden="true">
+              <For each={marks()}>{mark => <span style={{ left: `${props.scale.place(mark.value) * 100}%` }}>{mark.label}</span>}</For>
+            </div>
+          )}
         </Show>
         <div class="uks-fill" style={{ width: `${props.scale.place(props.value) * 100}%` }} />
         <div

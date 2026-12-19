@@ -17,7 +17,7 @@ It is built like `@uk/dj-panels`. The window keeps nothing: it shows the views i
 |---|---|
 | Tests (light) | `npm test` (slider logic, texts) |
 | Types | `npx tsc --noEmit -p . && npx tsc --noEmit -p tsconfig.test.json` |
-| Browser tests (heavy) | `tools/heavy.sh node --test test/slider.browser.test.ts`. Needs a Chromium; it is skipped without one (`CHROMIUM=<path>`). |
+| Browser tests (heavy) | `tools/heavy.sh npm run test:browser`. Needs a Chromium; it is skipped without one (`CHROMIUM=<path>`). |
 | Demo (heavy) | `tools/heavy.sh npx vite build --config demo/vite.config.ts` writes `local/demo.html`, which opens without a server. |
 
 The demo takes these parameters:
@@ -43,7 +43,7 @@ There is one control for every value: `Slider` in `src/ui/slider.tsx`. Its arith
 | GATE | −70 … −20 dB | 1 dB | `−42 dB` |
 | MIX | 0 … 100 %, then up to +30 dB | 1 % up to 100 %, then 0.5 dB | `55 %`, `+12 dB` |
 | Delay of a microphone | 0 … 500 ms | 1 ms | `38 ms`, estimated `~45 ms` |
-| LATENCY | 0 … 400 ms | 5 ms | `120 ms` |
+| LATENCY | 0 … 800 ms, on a bent track | 5 ms | `120 ms` |
 | Volumes | 0 … 100 % | 1 % | `70 %` and `−9.3 dB` beside it (the players' volumes are cubic) |
 
 ## Host interfaces (`src/settings-host.ts`)
@@ -254,13 +254,18 @@ There are four places today:
 - the library's columns
 - the light theme, if the DJ window goes in S6
 
-## Open questions for the overseer
+## Decided by the overseer (2026-12-19)
 
-1. **Difficulty:** the drawing has one for all microphones; today each player has their own. One for all is built.
-2. **LATENCY:** the drawing's scale ends at 400 ms; today the fader goes to 800 ms.
-3. **Track volumes:** the drawing makes Music and Original singer settings. Today they last until the app closes. Should they be stored?
-4. **Music between songs:** the drawing has a volume; today it is on or off. Is 0 % "off"?
-5. **Hearing a microphone:** the Microphones page opens every connected microphone so its meter moves. With `setHeard` only the chosen one is heard. Without that new command, the app would have to keep the others' MIX silent while the page is open.
+1. Difficulty stays each singer's own (D13), chosen on the phone. The row under "All microphones" is the default for a singer who has not chosen: `defaultDifficulty`, `setDefaultDifficulty`.
+2. LATENCY keeps 0–800 ms. The track bends (`bent` in `src/slider.ts`) so the drawing's marks sit at their values: 15 ms a quarter in, 100 ms in the middle, 225 ms three quarters in.
+3. Music and Original singer are saved: the values a song starts with.
+4. Music between songs is a volume; 0 % is off.
+5. `setHeard` stays; the app and audio threads build it.
+6. Of the new switches only "Start a song when" is built underneath. Off the pages, code kept in `src/ui/later.tsx` (mounted nowhere): "A microphone goes away", "If it goes away", "When it is back", "Volumes from a phone", "Songs without separate tracks".
+7. Dropped as DJ-only: the preview output and its volume, the DJ microphone, the Game Player card's place. The library columns stay (Songs and folders). The light theme: undecided here, see the handoff note.
+8. `npm test` starts no browser; browser tests are `npm run test:browser` (`test/browser/*.test.ts`), run through `tools/heavy.sh`.
+
+The tables above still show the earlier state for rows 1–7; where they differ, this list wins.
 
 ## What is not checked
 

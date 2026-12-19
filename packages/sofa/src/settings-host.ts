@@ -43,7 +43,6 @@ export interface MicDevice {
 }
 
 export type StartWhen = 'AllHeard' | 'StartPressed';
-export type MicGone = 'GoOn' | 'Pause';
 
 export interface MicrophonesView {
   readonly revision: number;
@@ -59,13 +58,12 @@ export interface MicrophonesView {
   readonly heardId: number | null;
   /** A song runs: no test and no calibration now. */
   readonly inSong: boolean;
-  /** Of all microphones; null while they differ. */
-  readonly difficulty: Difficulty | null;
+  /** For a singer who has not chosen their own on the phone (D13). */
+  readonly defaultDifficulty: Difficulty;
   /** All microphones together in the speakers (as `volumes.voices`). */
   readonly voicesVolume: number;
-  /** New (drawn, not yet underneath): when a song starts, what a microphone that goes away does, and asking to name a new one. */
+  /** New: when a song starts (built underneath), and asking to name a new microphone. */
   readonly startWhen: StartWhen;
-  readonly micGone: MicGone;
   readonly askNewMic: boolean;
 }
 
@@ -96,24 +94,20 @@ export interface MicrophonesHost {
   setOffTonight(playerId: number, off: boolean): Promise<void>;
   /** Its settings go; the slot is free. */
   forget(playerId: number): Promise<void>;
-  /** For every microphone; today each has its own. */
-  setDifficulty(difficulty: Difficulty): Promise<void>;
+  /** For a singer who has not chosen; each singer's own stays theirs. */
+  setDefaultDifficulty(difficulty: Difficulty): Promise<void>;
   setVoicesVolume(gain: number): Promise<void>;
   /** GAIN and GATE of this one for all others. */
   copyLoudness(fromPlayerId: number): Promise<void>;
   setStartWhen(when: StartWhen): Promise<void>;
-  setMicGone(then: MicGone): Promise<void>;
   setAskNewMic(on: boolean): Promise<void>;
 }
 
 // ──── Sound and timing ────
 
-export const VOLUMES = ['master', 'music', 'vocals', 'voices', 'between', 'oneTrack'] as const;
+/** Music and Original singer are the values a song starts with; Music between songs at 0 % is off. */
+export const VOLUMES = ['master', 'music', 'vocals', 'voices', 'between'] as const;
 export type VolumeKey = (typeof VOLUMES)[number];
-
-export type OutputGone = 'StandIn' | 'Pause';
-export type OutputBack = 'BetweenSongs' | 'Ask';
-export type PhoneVolumesLast = 'Song' | 'Changed';
 
 export interface SoundView {
   readonly revision: number;
@@ -130,15 +124,8 @@ export interface SoundView {
   readonly holdPicture: boolean;
   /** 0 to 1 each. */
   readonly volumes: Readonly<Record<VolumeKey, number>>;
-  /** For "16 of 666": songs without separate tracks, and all. */
-  readonly oneTrackSongs: { readonly count: number; readonly of: number };
   /** For "3 calibrated for HDMI 4 · 1 estimated". */
   readonly micDelays: { readonly calibrated: number; readonly estimated: number };
-  /** New (drawn, not yet underneath). */
-  readonly outputGone: OutputGone;
-  readonly outputBack: OutputBack;
-  readonly phoneVolumes: boolean;
-  readonly phoneVolumesLast: PhoneVolumesLast;
 }
 
 export interface SoundHost {
@@ -151,10 +138,6 @@ export interface SoundHost {
   setVolume(which: VolumeKey, gain: number): Promise<void>;
   // New
   setHoldPicture(on: boolean): Promise<void>;
-  setOutputGone(then: OutputGone): Promise<void>;
-  setOutputBack(then: OutputBack): Promise<void>;
-  setPhoneVolumes(on: boolean): Promise<void>;
-  setPhoneVolumesLast(last: PhoneVolumesLast): Promise<void>;
 }
 
 /** What the window asks of the app. */

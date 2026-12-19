@@ -1,8 +1,7 @@
 /** A core that only pretends, set up as the drawing (docs/ui/tv-settings.html): it answers after a moment, changes its views, and "hears" made-up singers. */
 import type { Difficulty, Meter, Mic, MicOption } from '@uk/dj-panels/src/audio-host.ts';
 import type {
-  MicColor, MicDevice, MicGone, MicMark, MicView, MicrophonesHost, MicrophonesView, OutputBack, OutputGone, PhoneVolumesLast, SettingsWindowHost, SoundHost,
-  SoundView, StartWhen, VolumeKey,
+  MicColor, MicDevice, MicMark, MicView, MicrophonesHost, MicrophonesView, SettingsWindowHost, SoundHost, SoundView, StartWhen, VolumeKey,
 } from '../src/settings-host.ts';
 
 const DEVICES: readonly MicDevice[] = [
@@ -54,14 +53,14 @@ export class FakeSettings implements MicrophonesHost, SoundHost, SettingsWindowH
       connected: true, deviceLabel: '', offTonight: false,
     }));
     this.#mics = {
-      revision: 1, mics, devices: DEVICES, outputName: 'HDMI 4', status: '', calibration: null, heardId: null, inSong: false, difficulty: 'Medium', voicesVolume: 0.55,
-      startWhen: 'AllHeard', micGone: 'GoOn', askNewMic: true,
+      revision: 1, mics, devices: DEVICES, outputName: 'HDMI 4', status: '', calibration: null, heardId: null, inSong: false, defaultDifficulty: 'Medium', voicesVolume: 0.55,
+      startWhen: 'AllHeard', askNewMic: true,
     };
     this.#sound = {
       revision: 1, options: OUTPUTS, output: { key: 'hdmi4|0', name: 'HDMI 4 (TV)', gain: 0.7, playingKey: 'hdmi4|0', note: null },
       channels: { options: [{ key: '0', label: 'Ch 1–2' }, { key: '2', label: 'Ch 3–4' }], key: '0' }, latencyMs: 120, syncTestRuns: false, syncTestBlocked: null,
-      holdPicture: false, volumes: { master: 0.7, music: 0.8, vocals: 0.35, voices: 0.55, between: 0.4, oneTrack: 0.8 }, oneTrackSongs: { count: 16, of: 666 },
-      micDelays: { calibrated: 3, estimated: 1 }, outputGone: 'StandIn', outputBack: 'BetweenSongs', phoneVolumes: true, phoneVolumesLast: 'Song',
+      holdPicture: false, volumes: { master: 0.7, music: 0.8, vocals: 0.35, voices: 0.55, between: 0.4 },
+      micDelays: { calibrated: 3, estimated: 1 },
     };
     this.#tellMics({});
   }
@@ -187,9 +186,9 @@ export class FakeSettings implements MicrophonesHost, SoundHost, SettingsWindowH
     await this.#answer(`forget ${playerId}`);
     this.#tellMics({ mics: this.#mics.mics.filter(mic => mic.id !== playerId) });
   }
-  async setDifficulty(difficulty: Difficulty) {
-    await this.#answer(`setDifficulty ${difficulty}`);
-    this.#tellMics({ difficulty, mics: this.#mics.mics.map(mic => ({ ...mic, difficulty })) });
+  async setDefaultDifficulty(difficulty: Difficulty) {
+    await this.#answer(`setDefaultDifficulty ${difficulty}`);
+    this.#tellMics({ defaultDifficulty: difficulty });
   }
   async setVoicesVolume(gain: number) {
     await this.#answer(`setVoicesVolume ${gain}`);
@@ -204,10 +203,6 @@ export class FakeSettings implements MicrophonesHost, SoundHost, SettingsWindowH
   async setStartWhen(when: StartWhen) {
     await this.#answer(`setStartWhen ${when}`);
     this.#tellMics({ startWhen: when });
-  }
-  async setMicGone(then: MicGone) {
-    await this.#answer(`setMicGone ${then}`);
-    this.#tellMics({ micGone: then });
   }
   async setAskNewMic(on: boolean) {
     await this.#answer(`setAskNewMic ${on}`);
@@ -245,22 +240,6 @@ export class FakeSettings implements MicrophonesHost, SoundHost, SettingsWindowH
   async setHoldPicture(on: boolean) {
     await this.#answer(`setHoldPicture ${on}`);
     this.#tellSound({ holdPicture: on });
-  }
-  async setOutputGone(then: OutputGone) {
-    await this.#answer(`setOutputGone ${then}`);
-    this.#tellSound({ outputGone: then });
-  }
-  async setOutputBack(then: OutputBack) {
-    await this.#answer(`setOutputBack ${then}`);
-    this.#tellSound({ outputBack: then });
-  }
-  async setPhoneVolumes(on: boolean) {
-    await this.#answer(`setPhoneVolumes ${on}`);
-    this.#tellSound({ phoneVolumes: on });
-  }
-  async setPhoneVolumesLast(last: PhoneVolumesLast) {
-    await this.#answer(`setPhoneVolumesLast ${last}`);
-    this.#tellSound({ phoneVolumesLast: last });
   }
 
   async #answer(call: string): Promise<void> {

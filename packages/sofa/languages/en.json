@@ -74,7 +74,7 @@
   "mics.forget": "Forget it",
   "mics.forget_sure": "Forget {0}? Press again",
   "mics.all": "All microphones",
-  "mics.difficulty": "How exactly to sing",
+  "mics.difficulty": "How exactly to sing, unless a singer chose",
   "mics.voices": "Voices in the speakers",
   "mics.start_when": "Start a song when",
   "mics.start.all_heard": "Everyone was heard",

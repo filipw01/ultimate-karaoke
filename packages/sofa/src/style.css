@@ -189,18 +189,10 @@
 .uks-knob.dragged { cursor: grabbing; box-shadow: 0 0 0 0.25em #ffffff33; }
 .uks-slider.disabled .uks-knob { cursor: default; }
 
-.uks-marks {
-  position: absolute;
-  top: 0.9em;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.6em;
-  font-size: 0.72em;
-  opacity: 0.45;
-  white-space: nowrap;
-}
+.uks-marks { position: absolute; top: 0.9em; left: 0; right: 0; font-size: 0.72em; opacity: 0.45; white-space: nowrap; }
+.uks-marks span { position: absolute; transform: translateX(-50%); }
+.uks-marks span:first-child { transform: none; }
+.uks-marks span:last-child { transform: translateX(-100%); }
 
 /* ── Parts ── */
 

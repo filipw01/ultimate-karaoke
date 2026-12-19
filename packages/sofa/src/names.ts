@@ -1,6 +1,7 @@
 /** The keys of what has a name on screen. Written out, so that each key is found in the code. */
 import type { Difficulty } from '@uk/dj-panels/src/audio-host.ts';
-import type { MicColor, MicGone, MicMark, OutputBack, OutputGone, PhoneVolumesLast, SettingsPage, StartWhen, VolumeKey } from './settings-host.ts';
+import type { MicColor, MicMark, SettingsPage, StartWhen, VolumeKey } from './settings-host.ts';
+import type { MicGone, OutputBack, OutputGone, PhoneVolumesLast } from './ui/later.tsx';
 import type { TextKey } from './texts.ts';
 
 export const PAGE_NAMES = {
@@ -32,5 +33,4 @@ export const VOLUME_NAMES = {
   vocals: ['volume.vocals', 'volume.vocals_note'],
   voices: ['volume.voices', 'volume.voices_note'],
   between: ['volume.between', 'volume.between_note'],
-  oneTrack: ['volume.one_track', 'volume.one_track_note'],
 } as const satisfies Record<VolumeKey, readonly [TextKey, TextKey]>;

@@ -3,13 +3,13 @@ import { For, Show, onSettled } from 'solid-js';
 import { outputChoices } from '@uk/dj-panels/src/output.ts';
 import { createSetting, useRun } from '@uk/dj-panels/src/ui/context.ts';
 import { Dropdown } from '@uk/dj-panels/src/ui/controls.tsx';
-import { LAST_NAMES, OUTPUT_BACK_NAMES, OUTPUT_GONE_NAMES, VOLUME_NAMES } from '../names.ts';
+import { VOLUME_NAMES } from '../names.ts';
 import { VOLUMES } from '../settings-host.ts';
 import type { SoundHost, SoundView, VolumeKey } from '../settings-host.ts';
 import { LATENCY, VOLUME, volumeDb } from '../slider.ts';
 import { usePage } from './context.tsx';
 import { PageHead, useWindow } from './page-head.tsx';
-import { Box, Button, Segmented, Toggle } from './parts.tsx';
+import { Box, Button, Toggle } from './parts.tsx';
 import { Slider } from './slider.tsx';
 
 export interface SoundProps {
@@ -46,23 +46,16 @@ export function Sound(props: SoundProps) {
               <Button onClick={() => run(() => props.host.refreshDevices())}>{t('sound.refresh')}</Button>
             </span>
             <Show when={props.view.output.note}>{note => <><span /><span class="warn" role="status">{note()}</span></>}</Show>
-            <span>{t('sound.gone')}</span>
-            <Segmented
-              name={t('sound.gone')} value={props.view.outputGone}
-              options={(['StandIn', 'Pause'] as const).map(value => ({ value, label: t(OUTPUT_GONE_NAMES[value]) }))} change={value => run(() => props.host.setOutputGone(value))}
-            />
-            <span>{t('sound.back')}</span>
-            <Segmented
-              name={t('sound.back')} value={props.view.outputBack}
-              options={(['BetweenSongs', 'Ask'] as const).map(value => ({ value, label: t(OUTPUT_BACK_NAMES[value]) }))} change={value => run(() => props.host.setOutputBack(value))}
-            />
           </div>
         </Box>
         <Box title={t('sound.latency')}>
           <div class="uks-line">
             <Slider
               name={t('sound.latency')} scale={LATENCY} value={latency.value()} onInput={latency.set}
-              marks={['0', t('sound.scale.cable'), t('sound.scale.tv'), t('sound.scale.bluetooth'), LATENCY.text(LATENCY.max)]}
+              marks={[
+                { value: 0, label: '0' }, { value: 15, label: t('sound.scale.cable') }, { value: 100, label: t('sound.scale.tv') },
+                { value: 225, label: t('sound.scale.bluetooth') }, { value: LATENCY.max, label: LATENCY.text(LATENCY.max) },
+              ]}
             />
             <Button
               kind={props.view.syncTestRuns ? 'yellow' : undefined} disabled={!props.view.syncTestRuns && props.view.syncTestBlocked !== null} tip={props.view.syncTestBlocked ?? undefined}
@@ -82,20 +75,7 @@ export function Sound(props: SoundProps) {
       <Box title={t('sound.volume')} class="uks-volumes">
         <For each={VOLUMES}>{key => <VolumeRow which={key} view={props.view} host={props.host} />}</For>
       </Box>
-      <div class="uks-two">
-        <Box title={t('sound.phones')}>
-          <div class="uks-fields wide">
-            <span>{t('sound.phones.anyone')}</span>
-            <span><Toggle name={t('sound.phones.anyone')} on={props.view.phoneVolumes} change={on => run(() => props.host.setPhoneVolumes(on))} /></span>
-            <span>{t('sound.phones.last')}</span>
-            <Segmented
-              name={t('sound.phones.last')} value={props.view.phoneVolumesLast} disabled={!props.view.phoneVolumes}
-              options={(['Song', 'Changed'] as const).map(value => ({ value, label: t(LAST_NAMES[value]) }))} change={value => run(() => props.host.setPhoneVolumesLast(value))}
-            />
-          </div>
-        </Box>
-        <Delays view={props.view} />
-      </div>
+      <Delays view={props.view} />
     </>
   );
 }
@@ -106,7 +86,7 @@ function VolumeRow(props: { which: VolumeKey; view: SoundView; host: SoundHost }
   const [name, note] = VOLUME_NAMES[props.which];
   return (
     <div class="uks-volume">
-      <b>{t(name)}<small>{t(note, props.view.oneTrackSongs.count, props.view.oneTrackSongs.of)}</small></b>
+      <b>{t(name)}<small>{t(note)}</small></b>
       <Slider name={t(name)} scale={VOLUME} value={volume.value()} onInput={volume.set} />
       <span class="uks-db">{volumeDb(volume.value())}</span>
     </div>

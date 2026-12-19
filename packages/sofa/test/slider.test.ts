@@ -29,7 +29,12 @@ describe('limits', () => {
     assert.deepEqual([canStep(VOLUME, 0, -1), canStep(VOLUME, 0, 1), canStep(VOLUME, 1, 1), canStep(VOLUME, 1, -1)], [false, true, false, true]);
     assert.deepEqual([canStep(MIX, MIX.max, 1), canStep(MIX, 0, -1)], [false, false]);
   });
-  test('a value from outside is brought in by the first step', () => assert.equal(LATENCY.next(900, -1), 400));
+  test('LATENCY: 0 to 800 ms on a bent track, so the drawing’s marks sit at their values', () => {
+    assert.deepEqual([0, 15, 100, 225, 800].map(ms => LATENCY.place(ms)), [0, 0.25, 0.5, 0.75, 1]);
+    assert.deepEqual([LATENCY.at(0.5), LATENCY.at(0.125), LATENCY.at(1), LATENCY.at(0.875)], [100, 10, 800, 515]);
+    assert.equal(LATENCY.next(120, 1), 125, 'the steps stay even');
+  });
+  test('a value from outside is brought in by the first step', () => assert.equal(LATENCY.next(900, -1), 800));
 });
 
 describe('keys', () => {
@@ -37,7 +42,7 @@ describe('keys', () => {
     const after = (key: string, value = 50) => valueAfterKey(LATENCY, value, key);
     assert.deepEqual(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown'].map(key => after(key)), [55, 55, 45, 45]);
     assert.deepEqual([after('PageUp'), after('PageDown')], [50 + 5 * PAGE_STEPS, 0]);
-    assert.deepEqual([after('Home'), after('End')], [0, 400]);
+    assert.deepEqual([after('Home'), after('End')], [0, 800]);
     assert.equal(after('Enter'), null);
     assert.equal(after('a'), null);
   });
