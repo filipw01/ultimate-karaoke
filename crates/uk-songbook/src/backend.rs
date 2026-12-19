@@ -11,7 +11,7 @@ use uk_core::songs::Song;
 
 use uk_core::players::EveningSingers;
 
-use crate::{DjCommand, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused};
+use crate::{DjCommand, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused};
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
 pub trait SongbookBackend: Send + Sync + 'static {
@@ -83,6 +83,19 @@ pub trait SongbookBackend: Send + Sync + 'static {
         async move {
             drop(add);
             Err(QueueRefused::Later)
+        }
+    }
+
+    /// The microphones: as set up, who holds which, and the plan of the next song.
+    fn microphones(&self) -> impl Future<Output = MicsNow> + Send {
+        async { MicsNow::default() }
+    }
+
+    /// Take, Pass, naming a voice, the answers to "Is this yours?" ([`MicCommand::apply`]).
+    fn mic_command(&self, command: MicCommand) -> impl Future<Output = Result<(), MicRefused>> + Send {
+        async move {
+            drop(command);
+            Err(MicRefused::Later)
         }
     }
 }

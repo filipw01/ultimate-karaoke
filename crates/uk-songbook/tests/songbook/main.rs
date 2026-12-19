@@ -9,6 +9,7 @@ mod sounds;
 mod addresses_tests;
 mod audio_endpoint_tests;
 mod dj_command_tests;
+mod mics_tests;
 mod pages_tests;
 mod phone_texts_tests;
 mod phone_track_tests;

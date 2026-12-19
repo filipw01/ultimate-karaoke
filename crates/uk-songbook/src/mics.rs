@@ -1,0 +1,225 @@
+//! The microphones as phones see and hand them on (D22, rule 8 of `docs/ui`, step S3): who holds which, the plan for
+//! the next song, Pass and Take, naming a voice, and "Is this yours?".
+
+use std::fmt;
+
+use serde::Serialize;
+use uk_core::players::{EveningSingers, MicCheck, MicMark, MicNow, NameRefused, PlayerConfig, Who, pass, take};
+
+/// What the app knows about its microphones now.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MicsNow {
+    /// The four slots as set up: name, colour, mark.
+    pub players: Vec<PlayerConfig>,
+    /// Who holds which, which are connected and switched on.
+    pub now: Vec<MicNow>,
+    /// The plan of the next song while the TV listens; `None` while a song runs or nothing is next.
+    pub next: Option<MicCheck>,
+    /// The microphones of the song that runs.
+    pub singing: Vec<i32>,
+}
+
+/// What a phone does with a microphone. Every phone may do each of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MicCommand {
+    /// `who` takes `mic`, from whoever has it; a microphone they held before is put down.
+    Take { mic: i32, who: Who },
+    /// The holder of `mic` hands it to `to`.
+    Pass { mic: i32, to: Who },
+    /// Whoever holds `mic` without a name is called so; a new name joins tonight's singers without a phone.
+    Name { mic: i32, name: String },
+    /// "Is this yours?" – "Yes": the TV's swap stays.
+    Mine { who: Who },
+    /// "No, that is someone else": back to the microphone planned.
+    NotMine { who: Who },
+}
+
+/// Why a command did nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MicRefused {
+    /// Not set up, or not connected and switched on.
+    UnknownMic(i32),
+    /// Not one of tonight's singers.
+    UnknownSinger(String),
+    Name(NameRefused),
+    /// Somebody with a name holds it: rename them in the singers instead.
+    Named,
+    /// There is no swap of theirs to answer.
+    NoSwap,
+    /// The app does not keep microphones for the sofa page yet.
+    Later,
+}
+
+/// A code the page words in the phone's language ("unknown_mic|3").
+impl fmt::Display for MicRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownMic(mic) => write!(f, "unknown_mic|{mic}"),
+            Self::UnknownSinger(name) => write!(f, "unknown_singer|{name}"),
+            Self::Name(NameRefused::Empty) => f.write_str("empty"),
+            Self::Name(NameRefused::Taken) => f.write_str("taken"),
+            Self::Name(NameRefused::MicName) => f.write_str("mic_name"),
+            Self::Named => f.write_str("named"),
+            Self::NoSwap => f.write_str("no_swap"),
+            Self::Later => f.write_str("later"),
+        }
+    }
+}
+
+impl MicCommand {
+    /// Carries the command out on what the app keeps. `now`: the app's clock for [`MicNow::idle_since`].
+    pub fn apply(self, evening: &mut EveningSingers, mics: &mut MicsNow, now: u64) -> Result<(), MicRefused> {
+        let known = |who: &Who, evening: &EveningSingers, mics: &MicsNow| match who {
+            Who::Name(name) => {
+                evening.find(name).map(|s| Who::Name(s.name.clone())).ok_or(MicRefused::UnknownSinger(name.clone()))
+            }
+            Who::Voice(mic) if mics.now.iter().any(|m| m.mic == *mic && m.usable) => Ok(who.clone()),
+            Who::Voice(mic) => Err(MicRefused::UnknownMic(*mic)),
+        };
+        let usable = |mic: i32, mics: &MicsNow| {
+            mics.now.iter().any(|m| m.mic == mic && m.usable).then_some(()).ok_or(MicRefused::UnknownMic(mic))
+        };
+        match self {
+            Self::Take { mic, who } => {
+                usable(mic, mics)?;
+                let who = known(&who, evening, mics)?;
+                mics.now = take(&mics.now, mic, who, now);
+            }
+            Self::Pass { mic, to } => {
+                usable(mic, mics)?;
+                let to = known(&to, evening, mics)?;
+                mics.now = pass(&mics.now, mic, to, now);
+            }
+            Self::Name { mic, name } => {
+                usable(mic, mics)?;
+                let held = mics.now.iter().find(|m| m.mic == mic).and_then(|m| m.holder.clone());
+                if matches!(held, Some(Who::Name(_))) {
+                    return Err(MicRefused::Named);
+                }
+                let name = match evening.find(&name) {
+                    Some(singer) => singer.name.clone(),
+                    None => evening.add(&name, None, &mics.players).map_err(MicRefused::Name)?,
+                };
+                mics.now = take(&mics.now, mic, Who::Name(name.clone()), now);
+                if let Some(next) = &mut mics.next {
+                    let voice = Who::Voice(mic);
+                    for take in next.plan.takes.iter_mut().filter(|take| take.singer.who.is(&voice)) {
+                        take.singer.who = Who::Name(name.clone());
+                    }
+                }
+            }
+            Self::Mine { who } => {
+                let answered = mics.next.as_mut().is_some_and(|next| next.confirm(&who));
+                answered.then_some(()).ok_or(MicRefused::NoSwap)?;
+            }
+            Self::NotMine { who } => {
+                let answered = mics.next.as_mut().is_some_and(|next| next.not_theirs(&who));
+                answered.then_some(()).ok_or(MicRefused::NoSwap)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A microphone as every phone sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneMic {
+    /// The slot, 1–4.
+    pub mic: i32,
+    /// Its name, "Microphone 1" … in the app's language when it has none.
+    pub name: String,
+    pub color: String,
+    pub mark: MicMark,
+    /// Connected and switched on.
+    pub usable: bool,
+    /// Who holds it, by name.
+    pub holder: Option<String>,
+    /// Somebody without a name holds it: they sing as the microphone.
+    pub unnamed_voice: bool,
+    /// It is in the song that runs.
+    pub singing: bool,
+}
+
+/// One singer's microphone for the next song.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneTake {
+    /// `None`: a microphone's unnamed voice, `voice_of`.
+    pub name: Option<String>,
+    pub voice_of: Option<i32>,
+    /// The microphone to sing into; `None`: there is none left.
+    pub mic: Option<i32>,
+    /// Who hands it over.
+    pub from: Option<String>,
+    pub keeps: bool,
+    pub heard: bool,
+}
+
+/// The next song's plan, as the TV shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhonePlan {
+    pub takes: Vec<PhoneTake>,
+    pub may_start: bool,
+}
+
+/// "Is this yours?" on the phone of the singer whose microphone the TV swapped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AskMine {
+    pub planned: i32,
+    pub now: i32,
+}
+
+impl MicsNow {
+    pub fn phone_mics(&self) -> Vec<PhoneMic> {
+        self.players
+            .iter()
+            .map(|player| {
+                let now = self.now.iter().find(|m| m.mic == player.id);
+                let holder = now.and_then(|m| m.holder.as_ref());
+                PhoneMic {
+                    mic: player.id,
+                    name: player.mic_label(),
+                    color: player.mic_color().key().to_owned(),
+                    mark: player.mark,
+                    usable: now.is_some_and(|m| m.usable),
+                    holder: match holder {
+                        Some(Who::Name(name)) => Some(name.clone()),
+                        _ => None,
+                    },
+                    unnamed_voice: matches!(holder, Some(Who::Voice(_))),
+                    singing: self.singing.contains(&player.id),
+                }
+            })
+            .collect()
+    }
+
+    pub fn phone_plan(&self) -> Option<PhonePlan> {
+        let next = self.next.as_ref()?;
+        let name = |who: &Who| match who {
+            Who::Name(name) => Some(name.clone()),
+            Who::Voice(_) => None,
+        };
+        let takes = next.plan.takes.iter().map(|take| PhoneTake {
+            name: name(&take.singer.who),
+            voice_of: match take.singer.who {
+                Who::Voice(mic) => Some(mic),
+                Who::Name(_) => None,
+            },
+            mic: take.mic,
+            from: take.from.as_ref().and_then(name),
+            keeps: take.keeps,
+            heard: take.heard,
+        });
+        Some(PhonePlan { takes: takes.collect(), may_start: next.may_start() })
+    }
+
+    /// The question for the phone of `singer`, if the TV swapped their microphone and they have not answered.
+    pub fn ask_mine(&self, singer: &str) -> Option<AskMine> {
+        let who = Who::Name(singer.to_owned());
+        let swap = self.next.as_ref()?.swaps().find(|swap| swap.who.is(&who))?;
+        Some(AskMine { planned: swap.planned, now: swap.now })
+    }
+}

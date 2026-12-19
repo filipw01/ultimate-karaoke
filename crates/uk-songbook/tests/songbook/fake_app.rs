@@ -5,14 +5,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
-use uk_core::players::{EveningSingers, NextSinger, PlayerConfig};
+use uk_core::players::{EveningSingers, MicNow, NextSinger, PlayerConfig};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
     BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
-    Preview, QueueAdd, QueueRefused, RatingCard, RequestDesk, SingerChange, SingerRefused, SongbookBackend,
+    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong,
+    PhoneSessionSummary, PhoneSingerScore, Preview, QueueAdd, QueueRefused, RatingCard, RequestDesk, SingerChange, SingerRefused,
+    SongbookBackend,
 };
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
@@ -42,6 +43,17 @@ pub struct Party {
     pub singers: EveningSingers,
     /// What phones added to the queue, with the singers as checked.
     pub added: Vec<(String, Vec<NextSinger>, bool)>,
+    /// Set up as [`mics`]: 1–3 connected and switched on, 4 off; nobody holds one.
+    pub mics: MicsNow,
+    /// The clock of who put a microphone down when.
+    pub clock: u64,
+}
+
+impl Party {
+    pub fn new() -> Self {
+        let now = (1..=4).map(|mic| MicNow { mic, usable: mic <= 3, holder: None, idle_since: 0 }).collect();
+        Self { mics: MicsNow { players: mics(), now, ..MicsNow::default() }, ..Self::default() }
+    }
 }
 
 /// Microphone 1 is called "Red, taped"; the others have no name.
@@ -76,7 +88,7 @@ impl FakeApp {
         Self {
             songs: vec![queen, duet, song("abba", "ABBA", "Waterloo"), song("toto", "Toto", "Africa")],
             version: LibraryVersion::new(),
-            party: Mutex::default(),
+            party: Mutex::new(Party::new()),
             audio: Mutex::new(PhoneAudio::None),
             previews: Mutex::default(),
             rated: Mutex::default(),
@@ -252,6 +264,16 @@ impl SongbookBackend for FakeApp {
         party.added.push((song.id.clone(), singers, add.next));
         party.queue.add(song);
         Ok(())
+    }
+
+    async fn microphones(&self) -> MicsNow {
+        self.party.lock().unwrap().mics.clone()
+    }
+
+    async fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
+        let party = &mut *self.party.lock().unwrap();
+        party.clock += 1;
+        command.apply(&mut party.singers, &mut party.mics, party.clock)
     }
 }
 

@@ -21,8 +21,9 @@ use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, PhoneSinger,
-    Preview, QueueAdd, QueueRefused, SingerChange, SingerRefused, SongbookBackend, pages,
+    AskMine, BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, MicCommand, MicRefused,
+    PhoneAudio, PhoneMic, PhonePlan, PhoneSession, PhoneSinger, Preview, QueueAdd, QueueRefused, SingerChange, SingerRefused,
+    SongbookBackend, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -93,6 +94,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/background", post(background))
         .route("/api/singers", post(singers))
         .route("/api/queue", post(queue))
+        .route("/api/mics", post(mics))
         .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
@@ -201,6 +203,12 @@ struct GuestAnswer<'a> {
     singers: Vec<PhoneSinger>,
     /// The name this phone joined with.
     me: Option<String>,
+    /// The four microphones.
+    mics: Vec<PhoneMic>,
+    /// The next song's plan while the TV listens.
+    next: Option<PhonePlan>,
+    /// The TV swapped this phone's singer to another microphone: "Is this yours?".
+    ask_mine: Option<AskMine>,
 }
 
 async fn guest_state<B: SongbookBackend>(
@@ -214,13 +222,17 @@ async fn guest_state<B: SongbookBackend>(
     let client = params.client.filter(|client| is_client(client));
     let evening = songbook.app.evening().await;
     let me = client.as_deref().and_then(|client| evening.of_phone_own(client)).map(|own| own.name.clone());
+    let mics = songbook.app.microphones().await;
     Json(GuestAnswer {
         state: songbook.app.guest_state(client.as_deref()).await,
         library_version,
         requests_open: songbook.requests_open(),
         session: &songbook.session,
         singers: PhoneSinger::all(&evening),
+        ask_mine: me.as_deref().and_then(|me| mics.ask_mine(me)),
         me,
+        mics: mics.phone_mics(),
+        next: mics.phone_plan(),
     })
     .into_response()
 }
@@ -457,6 +469,41 @@ async fn queue<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(s
         Ok(()) => StatusCode::OK.into_response(),
         Err(QueueRefused::UnknownSong) => StatusCode::NOT_FOUND.into_response(),
         Err(refused @ QueueRefused::Later) => {
+            (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "message": refused.to_string() }))).into_response()
+        }
+        Err(refused) => (StatusCode::CONFLICT, Json(serde_json::json!({ "message": refused.to_string() }))).into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct MicChange {
+    action: String,
+    #[serde(default)]
+    mic: i32,
+    #[serde(default)]
+    name: String,
+    to: Option<SentSinger>,
+}
+
+/// Take, Pass, naming a voice, "Is this yours?". 409 with a code the page words: "unknown_mic|3", "unknown_singer|Ania",
+/// "taken", "mic_name", "empty", "named", "no_swap".
+async fn mics<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<MicChange>) -> Response {
+    let MicChange { action, mic, name, to } = sent;
+    let named = (!name.is_empty() && name.len() <= 200).then(|| Who::Name(name.clone()));
+    let command = match (action.as_str(), named) {
+        ("take", Some(who)) => MicCommand::Take { mic, who },
+        ("pass", _) => match to.and_then(SentSinger::singer) {
+            Some(NextSinger { who, voice: None }) => MicCommand::Pass { mic, to: who },
+            _ => return StatusCode::BAD_REQUEST.into_response(),
+        },
+        ("name", Some(_)) => MicCommand::Name { mic, name },
+        ("mine", Some(who)) => MicCommand::Mine { who },
+        ("not_mine", Some(who)) => MicCommand::NotMine { who },
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    match door.songbook.app.mic_command(command).await {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(refused @ MicRefused::Later) => {
             (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "message": refused.to_string() }))).into_response()
         }
         Err(refused) => (StatusCode::CONFLICT, Json(serde_json::json!({ "message": refused.to_string() }))).into_response(),

@@ -9,6 +9,7 @@ mod backend;
 mod catalog;
 mod dj_command;
 mod evening;
+mod mics;
 mod phone_texts;
 mod phone_track;
 mod preview_clips;
@@ -30,6 +31,7 @@ pub use backend::{
 pub use catalog::LibraryVersion;
 pub use dj_command::{DjAction, DjCommand};
 pub use evening::{PhoneSinger, SingerChange, SingerRefused};
+pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, PhoneMic, PhonePlan, PhoneTake};
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
