@@ -94,6 +94,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
         .route("/api/make", post(make))
+        .route("/api/room", post(room))
         .route("/api/singers", post(singers))
         .route("/api/queue", post(queue))
         .route("/api/mics", post(mics))
@@ -604,6 +605,13 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Que
         singers: singers.collect(),
     };
     ([NEVER_KEPT], Json(answer))
+}
+
+async fn room<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::room::Request>) -> Response {
+    match door.songbook.app.room(request).await {
+        Ok(answer) => Json(answer).into_response(),
+        Err(code) => (StatusCode::CONFLICT, Json(serde_json::json!({"code":code}))).into_response(),
+    }
 }
 
 async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::making::Make>) -> Response {

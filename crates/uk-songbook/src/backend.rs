@@ -82,6 +82,14 @@ pub trait SongbookBackend: Send + Sync + 'static {
         None
     }
 
+    /// Return the current pages after each change. Validate ids and values against live settings.
+    fn room(
+        &self,
+        _request: crate::room::Request,
+    ) -> impl Future<Output = Result<Vec<crate::room::Section>, crate::room::Refused>> + Send {
+        async { Err(crate::room::Refused::Later) }
+    }
+
     /// Default for singers without a choice and unnamed voices.
     fn difficulty(&self) -> Difficulty {
         Default::default()

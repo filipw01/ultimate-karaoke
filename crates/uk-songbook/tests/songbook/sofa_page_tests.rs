@@ -60,6 +60,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/make",
         "/api/mics",
         "/api/queue",
+        "/api/room",
         "/api/singers",
         "/api/state",
         "/api/texts",
@@ -69,12 +70,13 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     for path in asked {
-        let status = if ["/api/make", "/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
-            let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
-            if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
-        } else {
-            party.status_of(&format!("{path}?pin=1234")).await
-        };
+        let status =
+            if ["/api/room", "/api/make", "/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
+                let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
+                if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
+            } else {
+                party.status_of(&format!("{path}?pin=1234")).await
+            };
         assert!(status.is_success() || status == StatusCode::BAD_REQUEST, "{path} {status}");
     }
 }
@@ -175,6 +177,7 @@ async fn every_action_the_page_sends_is_understood() {
         ["difficulty", "add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
     );
     expected.extend(["search", "start", "status", "stop"].map(str::to_owned));
+    expected.extend(["read", "openTv", "change"].map(str::to_owned));
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
     assert_eq!(expected, actions);
 
@@ -217,6 +220,27 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.extend(
         ["download", "split", "words", "notes", "check", "queued", "stopped", "failed", "busy", "gone", "later"]
             .map(|v| format!("sofa.make_{v}")),
+    );
+    keys.remove("sofa.room_");
+    keys.extend(
+        [
+            "microphones",
+            "sound",
+            "game",
+            "video",
+            "songs",
+            "online",
+            "phones",
+            "making",
+            "language",
+            "shortcuts",
+            "log",
+            "later",
+            "busy",
+            "changed",
+            "failed",
+        ]
+        .map(|v| format!("sofa.room_{v}")),
     );
     keys.remove("difficulty.");
     keys.extend(["Easy", "Medium", "Hard"].map(|v| format!("difficulty.{v}")));
@@ -263,4 +287,37 @@ async fn making_needs_the_pin_and_valid_input() {
         assert_eq!(party.sent("/api/make?pin=1234", bad).await, StatusCode::BAD_REQUEST);
     }
     assert_eq!(party.sent("/api/make?pin=1234", json!({"action":"status","id":"gone"})).await, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn room_only_accepts_settings_on_offer_and_every_label_is_translated() {
+    let party = Party::with(|d| d.pin_enabled = true).start().await;
+    let path = "/api/room?pin=1234";
+    let read = json!({"action":"read"});
+    assert_eq!(party.sent("/api/room", read.clone()).await, StatusCode::UNAUTHORIZED);
+    let sections: Value = party.post(path, &read).send().await.unwrap().json().await.unwrap();
+    for lang in ["en", "pl"] {
+        let words = party.json(&format!("/api/texts?lang={lang}")).await;
+        let has = |key: &str| assert!(words["texts"][key].is_string(), "{lang} {key}");
+        for section in sections.as_array().unwrap() {
+            for row in section["rows"].as_array().unwrap() {
+                has(row["label"].as_str().unwrap());
+                if let Some(choices) = row["choices"].as_array() {
+                    for key in choices.iter().filter_map(|item| item["key"].as_str()) {
+                        has(key)
+                    }
+                }
+            }
+        }
+    }
+    let change = |id: &str, value: Value| json!({"action":"change","page":"microphones","id":id,"value":value});
+    for (id, value) in
+        [("1.room_color", json!("brown")), ("1.room_delay", json!(501)), ("1.room_gate", json!(true)), ("unknown", json!(null))]
+    {
+        assert_eq!(party.sent(path, change(id, value)).await, StatusCode::CONFLICT);
+    }
+    assert_eq!(party.sent(path, change("1.room_mic_name", json!("Gold"))).await, StatusCode::OK);
+    assert_eq!(party.json("/api/state?pin=1234").await["mics"][0]["name"], "Gold");
+    assert_eq!(party.sent(path, json!({"action":"openTv"})).await, StatusCode::OK);
+    assert!(party.app.party.lock().unwrap().tv_settings);
 }

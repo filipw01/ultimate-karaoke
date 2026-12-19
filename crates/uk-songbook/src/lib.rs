@@ -19,6 +19,7 @@ mod process;
 mod queue_add;
 mod ranges;
 mod request_desk;
+pub mod room;
 mod server;
 mod song_streams;
 mod songbook;

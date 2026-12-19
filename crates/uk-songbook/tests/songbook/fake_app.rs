@@ -35,6 +35,8 @@ pub struct FakeApp {
 #[derive(Default)]
 pub struct Party {
     pub queue: Playlist,
+    pub settings: Vec<uk_songbook::room::Section>,
+    pub tv_settings: bool,
     pub simulate_tv: bool,
     pub job: Option<(Job, String, bool)>,
     pub desk: RequestDesk,
@@ -375,6 +377,45 @@ impl SongbookBackend for FakeApp {
         }
     }
 
+    async fn room(
+        &self,
+        request: uk_songbook::room::Request,
+    ) -> Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused> {
+        use uk_songbook::room::{Control, Page, Refused as RoomError, Request, Value};
+        let mut party = self.party.lock().unwrap();
+        if party.settings.is_empty() {
+            party.settings = room_fixture();
+        }
+        match request {
+            Request::Read => {}
+            Request::OpenTv => party.tv_settings = true,
+            Request::Change { page, id, value } => {
+                let row = party
+                    .settings
+                    .iter_mut()
+                    .find(|s| s.page == page)
+                    .and_then(|s| s.rows.iter_mut().find(|row| row.id == id))
+                    .filter(|row| row.accepts(&value))
+                    .ok_or(RoomError::Changed)?;
+                match (&mut row.control, value) {
+                    (Control::Switch { value }, Value::On(on)) => *value = on,
+                    (Control::Slider { value, .. }, Value::Step(step)) => *value = step,
+                    (Control::Text { value } | Control::Select { value, .. }, Value::Text(s)) => *value = s,
+                    (Control::Button { .. }, Value::Press) => {}
+                    _ => return Err(RoomError::Changed),
+                }
+                if page == Page::Microphones
+                    && let Control::Text { value } = &row.control
+                {
+                    let name = value.clone();
+                    let slot = id[0..1].parse::<usize>().unwrap();
+                    party.mics.players[slot - 1].mic_name = Some(name);
+                }
+            }
+        }
+        Ok(party.settings.clone())
+    }
+
     async fn evening(&self) -> EveningSingers {
         self.party.lock().unwrap().singers.clone()
     }
@@ -411,4 +452,39 @@ fn card() -> RatingCard {
 fn session() -> PhoneSession {
     let started_at = "2026-12-17T20:00:00Z".to_owned();
     PhoneSession { id: 3, name: Some("Birthday".to_owned()), started_at, ended_at: None, songs: 1 }
+}
+
+fn room_fixture() -> Vec<uk_songbook::room::Section> {
+    use uk_songbook::room::{Choice, Control::*, Page, Row, Section};
+    let section = |page, key: &str, control| Section {
+        page,
+        rows: vec![Row { id: key.into(), label: format!("sofa.{key}"), disabled: false, control }],
+    };
+    vec![
+        uk_songbook::room::Section {
+            page: Page::Microphones,
+            rows: mics()
+                .iter()
+                .flat_map(|m| uk_songbook::room::microphone(m, 40))
+                .chain([uk_songbook::room::default_difficulty(Difficulty::Easy)])
+                .collect(),
+        },
+        uk_songbook::room::sound(120, false, [80, 70, 30, 50, 0]),
+        uk_songbook::room::game(LyricsHiding::EveryOtherWord, false, GameSwitches::default()),
+        section(Page::Video, "room_effects", Switch { value: false }),
+        section(Page::Songs, "room_rescan", Button { confirm: false }),
+        section(Page::Online, "room_usdb", Switch { value: true }),
+        section(Page::Phones, "room_pin", Switch { value: false }),
+        section(Page::Making, "room_backups", Switch { value: true }),
+        section(
+            Page::Language,
+            "language",
+            Select {
+                value: "English".into(),
+                choices: ["English", "Polski"].map(|name| Choice { value: name.into(), key: None }).to_vec(),
+            },
+        ),
+        section(Page::Shortcuts, "room_pause_key", Info { text: "Esc".into() }),
+        section(Page::Log, "room_show_log", Button { confirm: false }),
+    ]
 }

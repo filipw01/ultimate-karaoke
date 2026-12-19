@@ -112,12 +112,20 @@
   #makeSheet {overflow-wrap:anywhere}
   #videos button {white-space:normal;max-width:100%;text-align:left}
   #makeWords {width:100%;background:var(--soft);color:inherit;border:0;border-radius:12px;padding:12px;font:inherit}
+  .gear {border:0;background:transparent;font-size:23px;padding:6px}
+  #roomBody {overflow-wrap:anywhere}
+  #roomBody .it {justify-content:space-between;font-weight:700}
+  #roomBody select {max-width:100%;margin:8px 0}
+  #roomBody .row {align-items:center}
+  #roomBody input[type=range] {flex:1;min-width:0;width:0}
+  .step {border:none;background:var(--soft2);border-radius:50%;width:40px;height:40px;font-size:20px}
 </style>
 </head>
 <body>
 <header>
   <span class="brand" data-t="sofa.brand">Ultimate Karaoke</span>
   <label class="lang"><span id="langName">English</span><select id="langPick" onchange="pickLanguage(this.value)" data-ta="sofa.language"></select></label>
+  <button id="roomOpen" hidden class="gear" data-ta="sofa.room" onclick="openTab('roomView')">⚙</button>
 </header>
 
 <main>
@@ -226,6 +234,11 @@
     <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
     <button class="add" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
     <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
+  </section>
+  <section id="roomView" hidden>
+    <h1 data-t="sofa.room"></h1>
+    <div id="roomError" class="err" role="status"></div>
+    <div id="roomBody"></div>
   </section>
 </main>
 
@@ -434,12 +447,13 @@
   }
 
   function showOnly(view) {
-    for (const id of ['pinView', 'joinView', 'songsView', 'queueView', 'controlsView', 'homeView']) document.getElementById(id).hidden = id !== view;
+    for (const id of ['pinView', 'joinView', 'songsView', 'queueView', 'controlsView', 'homeView', 'roomView']) document.getElementById(id).hidden = id !== view;
+    el('roomOpen').hidden = !TABS.includes(view);
     document.getElementById('tabs').hidden = !TABS.includes(view);
     for (const button of document.querySelectorAll('nav.tabs button')) button.classList.toggle('on', button.dataset.tab === view);
   }
 
-  const TABS = ['songsView', 'queueView', 'controlsView', 'homeView'];
+  const TABS = ['songsView', 'queueView', 'controlsView', 'homeView', 'roomView'];
   let tab = sessionStorage.getItem('sofa_tab') || 'songsView';
   function openTab(view) {
     tab = view;
@@ -448,6 +462,7 @@
     window.scrollTo(0, 0);
     if (view === 'queueView' || view === 'controlsView') refreshControls();
     if (view === 'homeView') refreshTonight();
+    if (view === 'roomView') readRoom();
   }
 
   function show() {
@@ -456,7 +471,7 @@
       if (document.getElementById('joinView').hidden) showOnly('joinView');
       return;
     }
-    if (!TABS.some(view => !document.getElementById(view).hidden)) showOnly(tab);
+    if (!TABS.some(view => !document.getElementById(view).hidden)) openTab(tab);
     if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
     if (!document.getElementById('songSheet').hidden && !document.activeElement.matches('.level')) showVoices();
     const list = document.getElementById('singers');
@@ -844,6 +859,119 @@
       document.getElementById('songError').textContent = t('sofa.queue_' + kind, value);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
+    }
+  }
+
+  let roomPage = null;
+  let roomSections = [];
+  let roomBusy = false;
+  function readRoom() {
+    roomPage = null;
+    roomRequest({action:'read'});
+  }
+  async function roomRequest(body) {
+    if (roomBusy) return;
+    roomBusy = true;
+    el('roomBody').inert = true;
+    el('roomError').textContent = '';
+    try {
+      const answer = await call('/api/room', body);
+      const data = await answer.json();
+      if (answer.ok) roomSections = data;
+      else el('roomError').textContent = t('sofa.room_' + (data.code || 'failed'));
+    } catch { el('roomError').textContent = t('sofa.offline'); }
+    finally {
+      roomBusy = false;
+      el('roomBody').inert = false;
+      drawRoom();
+    }
+  }
+
+  function roomButton(label, press, style='btn g') {
+    const button = document.createElement('button');
+    button.className = style;
+    button.textContent = label;
+    button.onclick = press;
+    return button;
+  }
+  function drawRoom() {
+    const body = el('roomBody');
+    body.replaceChildren();
+    const section = roomSections.find(part => part.page === roomPage);
+    if (!section) {
+      for (const part of roomSections) {
+        const button = roomButton(t('sofa.room_' + part.page) + '  ›', () => {
+          roomPage = part.page;
+          drawRoom();
+          window.scrollTo(0,0);
+        }, 'it');
+        button.dataset.page = part.page;
+        body.append(button);
+      }
+      body.append(roomButton(t('sofa.room_tv'), () => roomRequest({action:'openTv'})));
+      return;
+    }
+    body.append(roomButton('‹  ' + t('sofa.room_' + section.page), readRoom, 'it'));
+    for (const row of section.rows) {
+      const box = document.createElement('div');
+      box.className = 'card';
+      box.dataset.setting = row.id;
+      const slot = row.id.match(/^([1-4])[.]/);
+      const title = (slot ? t('sofa.mic_n',slot[1]) + ' · ' : '') + t(row.label);
+      const save = value => roomRequest({action:'change', page:roomPage, id:row.id, value});
+      if (row.kind === 'slider') {
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.min = 0;
+        range.max = row.steps.length - 1;
+        range.value = row.value;
+        range.setAttribute('aria-label',title);
+        const line = document.createElement('div');
+        line.className = 'row';
+        const less = roomButton('−', () => save(row.value - 1), 'step');
+        const more = roomButton('+', () => save(row.value + 1), 'step');
+        less.setAttribute('aria-label',t('sofa.room_less'));
+        more.setAttribute('aria-label',t('sofa.room_more'));
+        const value = document.createElement('small');
+        range.oninput = () => {
+          const step = row.steps[range.value];
+          value.textContent = T[step] || step;
+          range.setAttribute('aria-valuetext',value.textContent);
+          less.disabled = range.value === range.min;
+          more.disabled = range.value === range.max;
+        };
+        range.oninput();
+        range.onchange = () => save(Number(range.value));
+        line.append(less,range,more);
+        box.append(title + '  ',value,line);
+      } else if (row.kind === 'select') {
+        const pick = document.createElement('select');
+        pick.className = 'level';
+        pick.setAttribute('aria-label',title);
+        for (const option of row.choices) pick.add(new Option(option.key ? t(option.key) : option.value,option.value));
+        pick.value = row.value;
+        pick.onchange = () => save(pick.value);
+        box.append(title,document.createElement('br'),pick);
+      } else if (row.kind === 'text') {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = row.value;
+        input.setAttribute('aria-label',title);
+        box.append(title,input,roomButton(t('sofa.save'), () => save(input.value)));
+      } else if (row.kind === 'switch') {
+        const button = roomButton(title + (row.value ? '  ✓' : '  ○'), () => save(!row.value), 'it');
+        button.setAttribute('aria-pressed',row.value);
+        box.append(button);
+      } else if (row.kind === 'button') {
+        const button = roomButton(title, () => {
+          if (!row.confirm) return save(null);
+          button.textContent = t('sofa.room_confirm');
+          button.onclick = () => save(null);
+        });
+        box.append(button);
+      } else box.append(title + ' · ' + row.text);
+      if (row.disabled) for (const node of box.querySelectorAll('button,input,select')) node.disabled = true;
+      body.append(box);
     }
   }
 
