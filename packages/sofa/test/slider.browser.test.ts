@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import { findChromium, openPage } from '../../dj-panels/test/browser/chromium.ts';
+import type { OpenPage } from '../../dj-panels/test/browser/chromium.ts';
+
+const chromium = findChromium();
+const skip = chromium ? false : 'there is no Chromium: give its path in CHROMIUM';
+
+interface Box { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+
+describe('in a browser', { skip }, () => {
+  let page: OpenPage;
+  before(async () => void (page = await openPage(chromium!, join(import.meta.dirname, 'browser/slider.tsx'))));
+  after(async () => {
+    const complaints = page?.complaints ?? [];
+    await page?.close();
+    assert.deepEqual(complaints, [], 'no errors, no warnings of Solid');
+  });
+
+  const inputs = () => page.js<string[]>('test.inputs()');
+  const box = (selector: string) => page.js<Box>(`(() => { const { left, right, top, bottom } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left, right, top, bottom }; })()`);
+  const text = (selector: string) => page.js<string>(`document.querySelector(${JSON.stringify(selector)}).textContent`);
+  const disabled = (selector: string) => page.js<boolean[]>(`[...document.querySelectorAll(${JSON.stringify(`${selector} .uks-step`)})].map(b => b.disabled)`);
+  const set = (name: string, value: number) => page.js(`test.set(${JSON.stringify(name)}, ${value})`);
+
+  describe('the slider', () => {
+    beforeEach(async () => {
+      await page.js('test.open(false)');
+      for (const [name, value] of [['beside', -2], ['above', -2], ['mix', 1], ['off', 100]] as const) await set(name, value);
+      await inputs();
+    });
+
+    test('its value is beside it, or above it where room is tight', async () => {
+      const [value, plus, minus, track] = await Promise.all(['#beside .uks-value', '#beside .uks-step:last-of-type', '#beside .uks-step', '#beside .uks-track'].map(box));
+      assert.ok(value!.left >= plus!.right, 'beside: right of the +');
+      assert.ok(Math.abs((value!.top + value!.bottom) / 2 - (plus!.top + plus!.bottom) / 2) < 4, 'beside: on one line with the +');
+      assert.ok(minus!.right <= track!.left && track!.right <= plus!.left, '− at the start, + at the end');
+      const [above, upPlus, upMinus, upTrack] = await Promise.all(['#above .uks-value', '#above .uks-step:last-of-type', '#above .uks-step', '#above .uks-track'].map(box));
+      assert.ok(above!.bottom <= upTrack!.top && above!.bottom <= upPlus!.top, 'above: over the track');
+      const middle = (one: Box) => (one.left + one.right) / 2;
+      assert.ok(Math.abs(middle(above!) - (upMinus!.left + upPlus!.right) / 2) < 2, 'above: in the middle');
+      assert.equal(await text('#beside .uks-value'), '−2.0 dB');
+    });
+
+    test('− and + take single steps', async () => {
+      await page.click('#beside .uks-step:last-of-type');
+      await page.click('#beside .uks-step:last-of-type');
+      await page.click('#beside .uks-step');
+      assert.deepEqual(await inputs(), ['beside -1.5', 'beside -1', 'beside -1.5']);
+      assert.equal(await text('#beside .uks-value'), '−1.5 dB');
+      assert.deepEqual(await page.js('[...document.querySelectorAll("#beside .uks-step")].map(b => b.getAttribute("aria-label"))'), ['Gain: less', 'Gain: more']);
+      assert.equal(await page.js('document.activeElement.tagName'), 'BODY', 'they keep no focus');
+    });
+
+    test('at its limits − or + is off, and nothing goes past them', async () => {
+      await set('beside', 20);
+      assert.deepEqual(await disabled('#beside'), [false, true]);
+      await page.click('#beside .uks-step:last-of-type');
+      await set('beside', -40);
+      assert.deepEqual(await disabled('#beside'), [true, false]);
+      await page.click('#beside .uks-step');
+      await page.click('#beside .uks-knob');
+      for (const key of ['ArrowLeft', 'ArrowDown', 'PageDown', 'Home']) await page.key(key);
+      assert.deepEqual(await inputs(), []);
+    });
+
+    test('keys: arrows a step, Page Up and Down ten, Home and End the ends', async () => {
+      await page.click('#beside .uks-knob');
+      for (const key of ['ArrowRight', 'ArrowUp', 'ArrowLeft', 'PageUp', 'PageDown', 'PageDown', 'End', 'Home']) await page.key(key);
+      assert.deepEqual(await inputs(), ['beside -1.5', 'beside -1', 'beside -1.5', 'beside 3.5', 'beside -1.5', 'beside -6.5', 'beside 20', 'beside -40']);
+      assert.equal(await page.js('document.activeElement.getAttribute("aria-valuetext")'), '−40.0 dB');
+    });
+
+    test('MIX steps by a per cent up to 100 %, then by half a dB', async () => {
+      await page.click('#mix .uks-step:last-of-type');
+      await page.click('#mix .uks-step');
+      await page.click('#mix .uks-step');
+      assert.equal(await text('#mix .uks-value'), '99 %');
+      assert.deepEqual((await inputs()).map(line => Number(Number(line.split(' ')[1]).toFixed(4))), [1.0593, 1, 0.99]);
+    });
+
+    test('the knob follows the pointer from where it was taken; a double click puts it back', async () => {
+      const track = await box('#beside .uks-track');
+      await page.drag('#beside .uks-knob', (track.right - track.left) / 6);
+      const value = Number((await page.js<number>('test.value("beside")')).toFixed(1));
+      assert.ok(Math.abs(value - 8) <= 0.5, `a sixth of the track is 10 dB: ${value}`);
+      await set('beside', 5);
+      await inputs();
+      await page.js('document.querySelector("#beside .uks-knob").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))');
+      assert.deepEqual(await inputs(), ['beside -2']);
+    });
+
+    test('a disabled one answers nothing', async () => {
+      assert.deepEqual(await disabled('#off'), [true, true]);
+      await page.drag('#off .uks-knob', 80);
+      await page.js('document.querySelector("#off .uks-knob").focus()');
+      await page.key('ArrowRight');
+      assert.deepEqual(await inputs(), []);
+      assert.equal(await page.js('document.querySelector("#off .uks-knob").tabIndex'), -1);
+    });
+  });
+
+  describe('the window', () => {
+    beforeEach(async () => {
+      await page.js('test.open(true)');
+      await page.js('new Promise(done => setTimeout(done, 50))');
+      await page.js('test.calls()');
+    });
+
+    test('Esc closes it, but not while a name is typed', async () => {
+      await page.click('.uks-input');
+      await page.key('Escape');
+      assert.deepEqual(await page.js('test.calls()'), []);
+      await page.key('Escape');
+      assert.deepEqual(await page.js('test.calls()'), ['close']);
+    });
+
+    test('the pages on the left', async () => {
+      const pages = await page.js<string[]>('[...document.querySelectorAll(".uks-window nav button")].map(b => b.textContent)');
+      assert.deepEqual(pages, ['Microphones', 'Sound and timing', 'Game', 'Video and effects', 'Songs and folders', 'YouTube and USDB', 'Phones', 'Making songs', 'Language', 'Shortcuts', 'Log and problems']);
+      await page.click('.uks-window nav button:nth-of-type(2)');
+      assert.equal(await text('.uks-head h3'), 'Sound and timing');
+      await page.click('.uks-window nav button:nth-of-type(3)');
+      assert.match(await text('.uks-pane'), /later step/);
+      await page.click('.uks-window nav button:nth-of-type(1)');
+      assert.equal(await text('.uks-head h3'), 'Microphones');
+    });
+
+    test('a slider in the table tells the core', async () => {
+      await page.click('.uks-mics .uks-row:nth-child(2) [role="cell"]:nth-child(3) .uks-step:last-of-type');
+      await page.js('new Promise(done => setTimeout(done, 20))');
+      assert.deepEqual((await page.js<string[]>('test.calls()')).filter(call => !call.startsWith('testMics')), ['setInputGain 1 6.5']);
+    });
+  });
+});
