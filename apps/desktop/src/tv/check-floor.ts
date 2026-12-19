@@ -11,10 +11,11 @@ import { party } from "../party/state";
 async function bothLanguages(name: string) {
   const previous = language();
   for (const code of ["pl", "en"]) {
+    const changed = language() !== code;
     const lastFrame = shownGame?.frames.at(-1);
     await chooseLanguage(code);
     await picture(name + "-" + code);
-    if (name === "scores") expect("scores redrawn in " + code, shownGame?.frames.at(-1) !== lastFrame);
+    if (name === "scores" && changed) expect("scores redrawn in " + code, shownGame?.frames.at(-1) !== lastFrame);
     if (name === "plan") {
       const prompt = document.querySelector(".tv-start-pill");
       expect("start prompt fits in " + code, !!prompt && prompt.getBoundingClientRect().bottom <= innerHeight);
