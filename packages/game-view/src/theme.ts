@@ -20,7 +20,7 @@ export interface GameTheme {
 }
 
 export const DEFAULT_THEME: GameTheme = {
-  fontFamily: 'Inter, "Noto Sans", system-ui, sans-serif',
+  fontFamily: '"Inter Variable", Inter, "Noto Sans", system-ui, sans-serif',
   background: '#000000',
   text: '#ffffff',
   // The first four and pink as in docs/ui; violet, orange and white made to go with them.
