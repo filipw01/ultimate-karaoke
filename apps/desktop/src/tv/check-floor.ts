@@ -5,6 +5,7 @@ import { changeBadge } from "./check-room";
 import { all, click, expect, overTheSong, picture, press, sleep, until } from "../check-tools";
 import { shownGame } from "../game/game";
 import { rows, scanning } from "../library/state";
+import { language } from "../texts";
 import { party } from "../party/state";
 
 export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) {
@@ -56,7 +57,7 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
     all('.tv-singer[data-heard="true"]').some((row) => row.textContent.includes("Anna")),
   );
   await picture("heard");
-  if (count === 2) await chooseLanguage("pl");
+  if (count === 2) await until("phone switched TV to Polish", () => language() === "pl");
   press("Enter");
   await until("countdown", () => party().stage.state === "Countdown");
   await sleep(600);

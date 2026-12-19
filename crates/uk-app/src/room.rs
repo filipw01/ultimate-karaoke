@@ -37,21 +37,7 @@ impl Room<'_> {
                 keep: self.stage.keep(),
             },
         );
-        let mut pages = vec![self.desk.microphone_settings(d.difficulty), sound, game];
-        for page in
-            [Page::Video, Page::Songs, Page::Online, Page::Phones, Page::Making, Page::Language, Page::Shortcuts, Page::Log]
-        {
-            pages.push(Section {
-                page,
-                rows: vec![Row {
-                    id: "room_tv".into(),
-                    label: "sofa.room_tv".into(),
-                    disabled: false,
-                    control: Control::Button { confirm: false },
-                }],
-            });
-        }
-        pages
+        vec![self.desk.microphone_settings(d.difficulty), sound, game]
     }
 
     pub fn change(&self, page: Page, key: &str, value: Value) -> Result<GameDefaults, Refused> {
@@ -90,5 +76,71 @@ impl Room<'_> {
             _ => return Err(Refused::Changed),
         }
         Ok(next)
+    }
+}
+
+/// Only the settings offered on a phone. Local file names, account names and credentials stay on the TV.
+pub struct House {
+    pub reduce_effects: bool,
+    pub can_scan: bool,
+    pub usdb: bool,
+    pub pin: bool,
+    pub backups: bool,
+    pub polish: bool,
+}
+
+impl House {
+    pub fn sections(&self) -> Vec<Section> {
+        let section = |page, id: &str, control| Section {
+            page,
+            rows: vec![Row {
+                id: id.into(),
+                label: format!("sofa.{id}"),
+                disabled: page == Page::Songs && !self.can_scan,
+                control,
+            }],
+        };
+        let switch = |value| Control::Switch { value };
+        let language = Control::Select {
+            value: if self.polish { "Polski" } else { "English" }.into(),
+            choices: ["English", "Polski"].map(|value| room::Choice { value: value.into(), key: None }).to_vec(),
+        };
+        vec![
+            section(Page::Video, "room_effects", switch(self.reduce_effects)),
+            section(Page::Songs, "room_rescan", Control::Button { confirm: false }),
+            section(Page::Online, "room_usdb", switch(self.usdb)),
+            section(Page::Phones, "room_pin", switch(self.pin)),
+            section(Page::Making, "room_backups", switch(self.backups)),
+            section(Page::Language, "language", language),
+            section(Page::Shortcuts, "room_pause_key", Control::Info { text: "Esc".into() }),
+            section(Page::Log, "room_show_log", Control::Button { confirm: true }),
+        ]
+    }
+
+    pub fn validate(&self, page: Page, id: &str, value: &Value) -> Result<(), Refused> {
+        self.sections()
+            .iter()
+            .filter(|s| s.page == page)
+            .flat_map(|s| &s.rows)
+            .any(|row| row.id == id && row.accepts(value))
+            .then_some(())
+            .ok_or(Refused::Changed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phone_edits_require_an_enabled_row_and_an_offered_value() {
+        let house = House { reduce_effects: true, can_scan: false, usdb: false, pin: true, backups: false, polish: true };
+        assert_eq!(house.sections().len(), 8);
+        assert!(house.validate(Page::Songs, "room_rescan", &Value::Press).is_err());
+        assert!(house.validate(Page::Video, "room_pin", &Value::On(true)).is_err());
+        assert!(house.validate(Page::Phones, "room_pin", &Value::On(false)).is_ok());
+        assert!(house.validate(Page::Language, "language", &Value::Text("English".into())).is_ok());
+        assert!(house.validate(Page::Language, "language", &Value::Text("other".into())).is_err());
+        assert!(house.validate(Page::Shortcuts, "room_pause_key", &Value::Text("R".into())).is_err());
     }
 }

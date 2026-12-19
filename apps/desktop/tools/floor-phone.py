@@ -27,11 +27,28 @@ def wait(step):
     sys.exit(f"TV did not signal {step}")
 
 
+def setting(sections, page, key):
+    section = next(s for s in sections if s["page"] == page)
+    return next(row for row in section["rows"] if row["id"] == key)
+
+
+def change(page, key, value):
+    sections = api("room", action="change", page=page, id=key, value=value)
+    assert setting(sections, page, key)["value"] == value
+
+
 if not os.environ.get("UK_OWN_SOUND"):
     sys.exit("Run the floor check under tools/own-sound.sh")
 
 folder = Path(sys.argv[1])
 wait("join")
+room = api("room", action="read")
+assert len(room) == 11
+assert setting(room, "shortcuts", "room_pause_key")["text"] == "Esc"
+for page, key in [("video", "room_effects"), ("making", "room_backups")]:
+    previous = setting(room, page, key)["value"]
+    change(page, key, not previous)
+    change(page, key, previous)
 names = ["Anna", "Bob", "Ola", "Jan"]
 if sys.argv[2:] == ["duo"]:
     names = names[:2]
@@ -49,6 +66,8 @@ version = state["libraryVersion"]
 song, = api(f"library?v={version}")["songs"]
 api("queue", action="add", songId=song[0], singers=[{"name": name, "voice": i % 2} for i, name in enumerate(names)], client="telephone0")
 wait("speak")
+if len(names) == 2:
+    change("language", "language", "Polski")
 subprocess.run(["paplay", "--device=uk_check", str(folder.parent / "voice.wav")], check=True)
 
 # The browser scenarios skip songs. This session actually sings one through to the result.

@@ -5,7 +5,7 @@ use crate::{
     sound::{set_music, sound},
     tv::{PhoneAsked, TvAction},
 };
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter, Manager};
 use uk_app::{room::Room, stage::GameDefaults};
 use uk_songbook::room::{Page, Refused, Request, Section, Value};
 use uk_store::documents::Document;
@@ -31,14 +31,9 @@ pub fn request(app: &AppHandle, desktop: &Desktop, request: Request) -> Result<V
             send(app, PhoneAsked(TvAction::Settings));
         }
         Request::Change { page, id, value } => {
-            if id == "room_tv"
-                && matches!(value, Value::Press)
-                && room(&defaults).sections().iter().any(|s| s.page == page && s.rows.iter().any(|row| row.id == id))
-            {
-                return self::request(app, desktop, Request::OpenTv);
-            }
             let next = room(&defaults).change(page, &id, value)?;
-            if matches!(id.as_str(), "room_hold" | "room_default" | "vol_music" | "vol_original" | "vol_voices" | "room_between") {
+            if matches!(id.as_str(), "room_hold" | "room_default" | "vol_music" | "vol_original" | "vol_voices" | "room_between")
+            {
                 save(app, desktop, next.clone()).map_err(|_| Refused::Failed)?;
                 match id.as_str() {
                     "room_hold" => s.show.stage.hold_picture(next.hold_picture),
@@ -128,4 +123,75 @@ fn request_inner(app: &AppHandle, desktop: &Desktop, req: Request) -> Answer<()>
     request(app, desktop, req)
         .map(|_| ())
         .map_err(|_| uk_core::localization::text::get("sofa.room_failed", "Could not apply this setting."))
+}
+
+const BACKUPS: &str = "editor.backups";
+
+fn backups(app: &AppHandle) -> serde_json::Value {
+    crate::creator::editor_setting(app.state(), BACKUPS.into())
+        .and_then(|value| serde_json::from_str::<serde_json::Value>(&value).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({"auto":true,"everyMin":10}))
+}
+
+fn house(app: &AppHandle) -> uk_app::room::House {
+    let desktop = app.state::<Desktop>();
+    let settings = desktop.document();
+    uk_app::room::House {
+        reduce_effects: settings.reduce_effects,
+        can_scan: desktop.library.sources().iter().any(|source| source.enabled && source.path.is_some()),
+        usdb: desktop.library.usdb_enabled(),
+        pin: crate::songbook::songbook(app.clone()).is_some_and(|s| s.status.pin_enabled),
+        backups: backups(app)["auto"].as_bool().unwrap_or(true),
+        polish: settings.language.as_deref() == Some("pl"),
+    }
+}
+
+async fn apply(app: &AppHandle, id: &str, value: Value) -> Answer<()> {
+    use crate::{commands, creator, songbook, system, usdb_commands};
+    match (id, value) {
+        ("room_effects", Value::On(on)) => {
+            let mut settings = app.state::<Desktop>().settings();
+            settings.reduce_effects = on;
+            commands::save_settings(app.clone(), app.state(), settings)?;
+        }
+        ("room_rescan", Value::Press) => {
+            let sources = app.state::<Desktop>().library.sources();
+            for source in sources.iter().filter(|s| s.enabled && s.path.is_some()) {
+                commands::rescan_source(app.clone(), source.id.clone()).await?;
+            }
+        }
+        ("room_usdb", Value::On(on)) => usdb_commands::set_usdb_enabled(app.clone(), on).await?,
+        ("room_pin", Value::On(on)) => songbook::switch_songbook(app.clone(), songbook::SongbookSwitch::Pin, on).await?,
+        ("room_backups", Value::On(on)) => {
+            let mut rule = backups(app);
+            rule["auto"] = on.into();
+            creator::save_editor_setting(app.state(), BACKUPS.into(), rule.to_string())?;
+        }
+        ("language", Value::Text(value)) => {
+            let code = if value == "Polski" { "pl" } else { "en" };
+            commands::choose_language(app.state(), code.into())?;
+        }
+        ("room_show_log", Value::Press) => system::open_todays_log(app.clone()).await?,
+        _ => return Err("unavailable setting".into()),
+    }
+    app.emit("room-changed", id).map_err(|error| error.to_string())
+}
+
+pub async fn phone(app: AppHandle, request: Request) -> Result<Vec<Section>, Refused> {
+    let request = match request {
+        Request::Change { page, id, value } if !matches!(page, Page::Microphones | Page::Sound | Page::Game) => {
+            house(&app).validate(page, &id, &value)?;
+            apply(&app, &id, value).await.map_err(|_| Refused::Failed)?;
+            Request::Read
+        }
+        other => other,
+    };
+    away(app, move |app, desktop| {
+        let mut pages = self::request(app, desktop, request)?;
+        pages.extend(house(app).sections());
+        Ok(pages)
+    })
+    .await
+    .map_err(|_| Refused::Failed)?
 }

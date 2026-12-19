@@ -1,5 +1,6 @@
 /** What the whole interface shares: settings, what is open, messages. */
 
+import { listen } from "@tauri-apps/api/event";
 import { createSignal } from "solid-js";
 import { type AppInfo, type NoticeKind, type Settings, commands } from "./bindings";
 import { setTexts, t } from "./texts";
@@ -55,6 +56,10 @@ export async function start(): Promise<AppInfo> {
   setTexts(await commands.appTexts(navigator.language));
   setInfo(info);
   showSettings(info.settings);
+  await listen<string>("room-changed", async ({ payload }) => {
+    if (payload === "language") setTexts(await commands.appTexts(navigator.language));
+    if (payload === "room_effects") showSettings((await commands.appInfo()).settings);
+  });
   return info;
 }
 

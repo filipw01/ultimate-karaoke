@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { createSignal, onSettled, createEffect } from "solid-js";
 import type {
   MakingSettings,
@@ -60,7 +61,13 @@ export function otherSettings() {
     void attempt(c.countCrashReports().then(count));
     void attempt(c.ytDlp().then(show));
     const off = events.ytDlpChanged.listen(({ payload }) => void show(payload));
-    return () => void off.then((stop) => stop());
+    const room = listen<string>("room-changed", ({ payload }) => {
+      if (payload === "room_backups") void attempt(loadEditor());
+    });
+    return () => {
+      void off.then((stop) => stop());
+      void room.then((stop) => stop());
+    };
   });
   const refresh = async () => {
     const api = client();

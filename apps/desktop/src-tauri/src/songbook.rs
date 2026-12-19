@@ -105,9 +105,7 @@ impl PartyHost for GuestHost {
         &self,
         request: uk_songbook::room::Request,
     ) -> Result<Vec<uk_songbook::room::Section>, uk_songbook::room::Refused> {
-        crate::commands::away(self.app.clone(), move |app, desktop| crate::room::request(app, desktop, request))
-            .await
-            .map_err(|_| uk_songbook::room::Refused::Failed)?
+        crate::room::phone(self.app.clone(), request).await
     }
 
     fn difficulty(&self) -> uk_core::game::Difficulty {
