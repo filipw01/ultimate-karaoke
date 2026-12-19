@@ -8,6 +8,7 @@ mod addresses;
 mod backend;
 mod catalog;
 mod dj_command;
+mod evening;
 mod phone_texts;
 mod phone_track;
 mod preview_clips;
@@ -27,6 +28,7 @@ pub use backend::{
 };
 pub use catalog::LibraryVersion;
 pub use dj_command::{DjAction, DjCommand};
+pub use evening::{PhoneSinger, SingerChange, SingerRefused};
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
@@ -37,6 +39,9 @@ pub use songbook::{OnSongbookChanged, Songbook, SongbookStatus};
 pub mod pages {
     pub const GUESTS: &str = include_str!("../pages/songbook.html");
     pub const DJ: &str = include_str!("../pages/songbook-dj.html");
+    /// The one page of the sofa (Phase S), served at `/sofa` while it grows; it takes `/` when it does what the others
+    /// do.
+    pub const SOFA: &str = include_str!("../pages/sofa.html");
     /// Used by both.
     pub const SCRIPT: &str = include_str!("../pages/phone.js");
     /// Both pages' search: the rules of `uk_core::songs::SongSearch`.

@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""The sofa page in a real browser, on a phone's narrow screen, in both languages.
+
+    sofa_check.py <address of a songbook, e.g. http://127.0.0.1:5055> <folder for the pictures>
+
+Drives headless Chromium over its DevTools pipe (no other program, no Python package): joins with a name, adds
+somebody without a phone, is refused a name that is taken, and checks that nothing is wider than the screen. Pictures
+of each step go to the folder. Exit code 0: all went as expected; 2: no browser here (the check did not run).
+
+The browser: $SOFA_BROWSER, else Playwright's headless shell in ~/.cache/ms-playwright.
+"""
+
+import base64
+import glob
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+WIDTH, HEIGHT = 360, 740
+# Each language joins with its own names: they are all on one evening.
+RUNS = [
+    ("en", {"me": "Ania", "other": "Tomek", "me_label": "Ania (me)", "no_phone": "no phone", "taken": "already called"}),
+    ("pl", {"me": "Ola", "other": "Zosia", "me_label": "Ola (ja)", "no_phone": "bez telefonu", "taken": "ma na imię"}),
+]
+
+
+def browser():
+    found = os.environ.get("SOFA_BROWSER")
+    if found:
+        return found
+    pattern = os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-linux/headless_shell")
+    found = sorted(glob.glob(pattern))
+    return found[-1] if found else None
+
+
+class Browser:
+    """One browser over --remote-debugging-pipe: JSON messages ending in a zero byte, fd 3 in, fd 4 out."""
+
+    def __init__(self, program, profile):
+        to_browser_r, self.to_browser = os.pipe()
+        self.from_browser, from_browser_w = os.pipe()
+        os.set_inheritable(to_browser_r, True)
+        os.set_inheritable(from_browser_w, True)
+
+        def fds():
+            os.dup2(to_browser_r, 3)
+            os.dup2(from_browser_w, 4)
+
+        args = [program, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--mute-audio",
+                "--disable-gpu", f"--user-data-dir={profile}", "about:blank"]
+        # Not pass_fds: the fds it keeps are closed after preexec_fn has put the pipes on 3 and 4.
+        self.process = subprocess.Popen(args, preexec_fn=fds, close_fds=False,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.close(to_browser_r)
+        os.close(from_browser_w)
+        self.buffer = b""
+        self.next_id = 0
+        self.events = []
+        self.session = None
+
+    def send(self, method, params=None, session=True):
+        self.next_id += 1
+        message = {"id": self.next_id, "method": method, "params": params or {}}
+        if session and self.session:
+            message["sessionId"] = self.session
+        os.write(self.to_browser, json.dumps(message).encode() + b"\0")
+        while True:
+            answer = self.receive()
+            if answer.get("id") == self.next_id:
+                if "error" in answer:
+                    raise RuntimeError(f"{method}: {answer['error']}")
+                return answer.get("result", {})
+            self.events.append(answer)
+
+    def receive(self):
+        while b"\0" not in self.buffer:
+            chunk = os.read(self.from_browser, 1 << 16)
+            if not chunk:
+                raise RuntimeError("the browser went away")
+            self.buffer += chunk
+        message, self.buffer = self.buffer.split(b"\0", 1)
+        return json.loads(message)
+
+    def open_page(self):
+        page = next(t for t in self.send("Target.getTargets", session=False)["targetInfos"] if t["type"] == "page")
+        self.session = self.send("Target.attachToTarget", {"targetId": page["targetId"], "flatten": True}, session=False)["sessionId"]
+        self.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
+        self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        self.send("Page.enable")
+
+    def go(self, url):
+        self.send("Page.navigate", {"url": url})
+        self.until("the page has loaded", "document.readyState === 'complete'")
+
+    def js(self, expression):
+        answer = self.send("Runtime.evaluate", {"expression": expression, "awaitPromise": True, "returnByValue": True})
+        if "exceptionDetails" in answer:
+            raise RuntimeError(f"{expression}: {answer['exceptionDetails']}")
+        return answer["result"].get("value")
+
+    def until(self, what, expression, seconds=10):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if self.js(expression):
+                return
+            time.sleep(0.1)
+        raise AssertionError(f"waited in vain until {what}")
+
+    def picture(self, path):
+        data = self.send("Page.captureScreenshot", {"format": "png"})["data"]
+        with open(path, "wb") as file:
+            file.write(base64.b64decode(data))
+
+    def close(self):
+        self.process.kill()
+        self.process.wait()
+
+
+def shown(selector):
+    return f"(() => {{ const el = document.querySelector({json.dumps(selector)}); return !!el && el.checkVisibility(); }})()"
+
+
+def text(selector):
+    return f"document.querySelector({json.dumps(selector)}).innerText"
+
+
+def type_into(page, selector, value):
+    page.js(f"(() => {{ const el = document.querySelector({json.dumps(selector)}); el.focus(); el.value = {json.dumps(value)};"
+            " el.dispatchEvent(new Event('input')); })()")
+
+
+def tap(page, selector):
+    page.js(f"document.querySelector({json.dumps(selector)}).click()")
+
+
+def fits(page, step):
+    wide = page.js("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)")
+    assert wide <= WIDTH, f"{step}: {wide} px wide on a {WIDTH} px screen"
+
+
+def run(page, base, lang, words, pictures):
+    page.go(base + "/sofa")
+    page.js(f"localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sofa_lang', '{lang}')")
+    page.go(base + "/sofa")
+    page.until("the join view", shown("#joinView") + f" && document.documentElement.lang === '{lang}'")
+    fits(page, "join")
+    page.picture(os.path.join(pictures, f"1-join-{lang}.png"))
+
+    type_into(page, "#joinName", "  " + words["me"] + " ")
+    tap(page, "#joinSend")
+    page.until("the singers", shown("#homeView") + f" && {text('#singers')}.includes({json.dumps(words['me_label'])})")
+
+    tap(page, "button.add")
+    page.until("the sheet", shown("#sheet"))
+    type_into(page, "#sheetName", words["other"])
+    tap(page, "#sheetSave")
+    page.until(f"{words['other']} without a phone",
+               f"!{shown('#sheet')} && {text('#singers')}.includes({json.dumps(words['other'])})"
+               f" && {text('#singers')}.includes({json.dumps(words['no_phone'])})")
+    fits(page, "singers")
+    page.picture(os.path.join(pictures, f"2-singers-{lang}.png"))
+
+    tap(page, "button.add")
+    type_into(page, "#sheetName", words["me"].upper())
+    tap(page, "#sheetSave")
+    page.until("the name is refused", f"{text('#sheetError')}.includes({json.dumps(words['taken'])})")
+    fits(page, "refused")
+    page.picture(os.path.join(pictures, f"3-taken-{lang}.png"))
+    tap(page, "#sheet .row .btn:last-child")
+
+
+def main():
+    base, pictures = sys.argv[1].rstrip("/"), sys.argv[2]
+    program = browser()
+    if not program:
+        print("no headless browser here: set SOFA_BROWSER", file=sys.stderr)
+        return 2
+    os.makedirs(pictures, exist_ok=True)
+    with tempfile.TemporaryDirectory() as profile:
+        page = Browser(program, profile)
+        try:
+            page.open_page()
+            for lang, words in RUNS:
+                run(page, base, lang, words, pictures)
+                print(f"{lang}: joined, added somebody without a phone, a taken name refused")
+        finally:
+            page.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

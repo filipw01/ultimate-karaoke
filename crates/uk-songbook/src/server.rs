@@ -21,8 +21,8 @@ use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, Preview,
-    SongbookBackend, pages,
+    BackgroundAction, ClipInput, DjAction, DjCommand, DjState, GuestRefusal, GuestState, PhoneAudio, PhoneSession, PhoneSinger,
+    Preview, SingerChange, SingerRefused, SongbookBackend, pages,
 };
 
 /// Phones get this long to finish what they ask for when the songbook stops.
@@ -76,6 +76,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(async || Html(pages::GUESTS)))
         .route("/dj", get(async || Html(pages::DJ)))
+        .route("/sofa", get(async || Html(pages::SOFA)))
         .route("/phone.js", get(async || script(pages::SCRIPT)))
         .route("/songbook-search.js", get(async || script(pages::SEARCH)))
         .route("/api/texts", get(texts))
@@ -89,6 +90,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/rate", post(rate))
         .route("/api/rating", get(rating))
         .route("/api/background", post(background))
+        .route("/api/singers", post(singers))
         .route("/api/dj/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/dj/state", get(dj_state))
         .route("/api/dj/action", post(dj_action))
@@ -193,6 +195,10 @@ struct GuestAnswer<'a> {
     /// New after each start of the app: a phone that sees another one tells its guest that earlier requests are still
     /// with the DJ but no longer shown.
     session: &'a str,
+    /// Tonight's singers, in the order they came.
+    singers: Vec<PhoneSinger>,
+    /// The name this phone joined with.
+    me: Option<String>,
 }
 
 async fn guest_state<B: SongbookBackend>(
@@ -204,13 +210,53 @@ async fn guest_state<B: SongbookBackend>(
     // Read first: a change in between is then seen by the next check.
     let library_version = songbook.app.library_version();
     let client = params.client.filter(|client| is_client(client));
+    let evening = songbook.app.evening().await;
+    let me = client.as_deref().and_then(|client| evening.of_phone_own(client)).map(|own| own.name.clone());
     Json(GuestAnswer {
         state: songbook.app.guest_state(client.as_deref()).await,
         library_version,
         requests_open: songbook.requests_open(),
         session: &songbook.session,
+        singers: PhoneSinger::all(&evening),
+        me,
     })
     .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Singers {
+    action: String,
+    #[serde(default)]
+    client: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    new: String,
+}
+
+/// Tonight's singers. 409 with a code the page words: "empty", "taken", "mic_name", "unknown", "later".
+async fn singers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Singers>) -> Response {
+    // Far more than a name keeps; only against nonsense.
+    const LONGEST: usize = 200;
+    let Singers { action, client, name, new } = sent;
+    if name.len() > LONGEST || new.len() > LONGEST {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let change = match action.as_str() {
+        "join" if is_client(&client) => SingerChange::Join { client_id: client, name },
+        "add" => SingerChange::Add { name },
+        "rename" if !name.is_empty() => SingerChange::Rename { old: name, new },
+        "remove" if !name.is_empty() => SingerChange::Remove { name },
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    match door.songbook.app.change_singers(change).await {
+        Ok(name) => Json(serde_json::json!({ "name": name })).into_response(),
+        Err(refused @ SingerRefused::Later) => {
+            (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "message": refused.to_string() }))).into_response()
+        }
+        Err(refused) => (StatusCode::CONFLICT, Json(serde_json::json!({ "message": refused.to_string() }))).into_response(),
+    }
 }
 
 #[derive(Deserialize)]

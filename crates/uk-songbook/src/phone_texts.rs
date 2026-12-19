@@ -12,7 +12,7 @@ pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("pl", "Polski")
 
 /// What the pages use. The guests' own texts are there without their prefix too: the guests' page asks for "search", the
 /// DJ's for "guest.search".
-const PREFIXES: [&str; 11] = [
+const PREFIXES: [&str; 12] = [
     "guest.",
     "dj.",
     "difficulty.",
@@ -24,6 +24,7 @@ const PREFIXES: [&str; 11] = [
     "player.",
     "library.",
     "session.",
+    "sofa.",
 ];
 
 type Texts = BTreeMap<String, String>;

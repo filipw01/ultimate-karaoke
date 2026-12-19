@@ -17,4 +17,7 @@ mod preview_endpoint_tests;
 mod rating_tests;
 mod request_desk_tests;
 mod server_tests;
+mod singers_tests;
+mod sofa_browser_tests;
+mod sofa_page_tests;
 mod songbook_tests;

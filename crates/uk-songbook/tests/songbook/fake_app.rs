@@ -5,13 +5,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::playback::PlaybackState;
+use uk_core::players::{EveningSingers, PlayerConfig};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
     BackgroundAction, DjCommand, DjPlayer, DjRefused, DjSong, DjState, DjTime, GuestRating, GuestRefusal, GuestSong, GuestState,
     LibraryVersion, PhoneAudio, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
-    Preview, RatingCard, RequestDesk, SongbookBackend,
+    Preview, RatingCard, RequestDesk, SingerChange, SingerRefused, SongbookBackend,
 };
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
@@ -38,6 +39,14 @@ pub struct Party {
     pub background: Vec<BackgroundAction>,
     /// The answer to the next commands.
     pub refuses: Option<String>,
+    pub singers: EveningSingers,
+}
+
+/// Microphone 1 is called "Red, taped"; the others have no name.
+pub fn mics() -> Vec<PlayerConfig> {
+    let mut mics: Vec<PlayerConfig> = (1..=4).map(PlayerConfig::new).collect();
+    mics[0].mic_name = Some("Red, taped".to_owned());
+    mics
 }
 
 impl Party {
@@ -224,6 +233,14 @@ impl SongbookBackend for FakeApp {
                 best: Some(0.75),
             }],
         })
+    }
+
+    async fn evening(&self) -> EveningSingers {
+        self.party.lock().unwrap().singers.clone()
+    }
+
+    async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
+        change.apply(&mut self.party.lock().unwrap().singers, &mics())
     }
 }
 

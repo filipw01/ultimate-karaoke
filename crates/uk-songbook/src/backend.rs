@@ -9,7 +9,9 @@ use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
 
-use crate::{DjCommand, PhoneAudio};
+use uk_core::players::EveningSingers;
+
+use crate::{DjCommand, PhoneAudio, SingerChange, SingerRefused};
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
 pub trait SongbookBackend: Send + Sync + 'static {
@@ -62,6 +64,19 @@ pub trait SongbookBackend: Send + Sync + 'static {
 
     /// `None`: there is no such session.
     fn session_summary(&self, id: i64) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
+
+    /// Tonight's singers (D22), in the order they came.
+    fn evening(&self) -> impl Future<Output = EveningSingers> + Send {
+        async { EveningSingers::default() }
+    }
+
+    /// Changes tonight's singers by the rules of [`EveningSingers`], with the microphones' names. The name as kept.
+    fn change_singers(&self, change: SingerChange) -> impl Future<Output = Result<String, SingerRefused>> + Send {
+        async move {
+            drop(change);
+            Err(SingerRefused::Later)
+        }
+    }
 }
 
 /// A song's clip for a phone.

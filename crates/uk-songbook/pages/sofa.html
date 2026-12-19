@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100e1f">
+<title>Ultimate Karaoke</title>
+<style>
+  /* The look of docs/ui/phones-*.html: dark, white for what to tap, everything sized for a thumb. */
+  :root { --bg:#100e1f; --line:#ffffff14; --soft:#ffffff14; --soft2:#ffffff1c; --muted:#ffffff8c; --text:#fff; --danger:#ff8a9e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 -apple-system, "Segoe UI", Roboto, Inter, sans-serif; }
+  body { min-height:100vh; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  header { display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top) + 14px) 18px 6px; }
+  header .brand { font-weight:800; letter-spacing:-.01em; }
+  .lang { margin-left:auto; position:relative; color:var(--muted); font-size:13px; padding:6px 8px; border-radius:10px; background:var(--soft); }
+  .lang select { position:absolute; inset:0; opacity:0; font-size:16px; }
+  main { flex:1; padding:6px 18px calc(env(safe-area-inset-bottom) + 24px); max-width:520px; width:100%; margin:0 auto; }
+  h1 { font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.1; margin:8px 0 6px; }
+  .m { color:var(--muted); font-size:13px; }
+  .lbl { font-size:11px; letter-spacing:.13em; text-transform:uppercase; color:var(--muted); margin:18px 0 6px; font-weight:700; }
+  input[type=text], input[type=password], input[inputmode] { width:100%; border:2px solid transparent; border-radius:14px; background:var(--soft); color:var(--text);
+    padding:14px; font-size:18px; outline:none; margin:12px 0 4px; font-family:inherit; }
+  input:focus { border-color:#ffffff66; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  .btn { display:block; width:100%; border:none; border-radius:16px; padding:15px; text-align:center; font-weight:800; font-size:16px; background:#fff; color:var(--bg); margin-top:10px; }
+  .btn.g { background:var(--soft2); color:var(--text); }
+  .btn:disabled { opacity:.45; }
+  .err { color:var(--danger); font-size:14px; min-height:20px; margin-top:4px; }
+  .it { display:flex; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px solid var(--line); width:100%; background:none; border-left:0; border-right:0; border-top:0; text-align:left; }
+  .it .t { font-weight:700; font-size:16px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .it .a { color:var(--muted); font-size:13px; flex:none; }
+  .it.me { background:linear-gradient(90deg, #1d4f8f66, transparent); border-radius:12px; padding-left:10px; }
+  .add { border:none; background:none; color:var(--text); font-weight:800; padding:14px 2px; font-size:15px; }
+  .empty { color:var(--muted); padding:16px 0; }
+  .center { min-height:70vh; display:flex; flex-direction:column; justify-content:center; }
+  /* A sheet from the bottom for one name: add, rename or remove. */
+  .sheet { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; z-index:20; }
+  .sheet > div { background:#1b1830; width:100%; max-width:520px; margin:0 auto; border-radius:22px 22px 0 0; padding:20px 18px calc(env(safe-area-inset-bottom) + 18px); }
+  .sheet h2 { margin:0 0 2px; font-size:20px; }
+  .row { display:flex; gap:10px; } .row .btn { flex:1; }
+  .toast { position:fixed; left:18px; right:18px; bottom:calc(env(safe-area-inset-bottom) + 20px); background:#2a2645; border-radius:14px; padding:14px; text-align:center;
+           font-weight:600; opacity:0; transform:translateY(10px); transition:.2s; pointer-events:none; z-index:30; }
+  .toast.show { opacity:1; transform:none; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand" data-t="sofa.brand">Ultimate Karaoke</span>
+  <label class="lang"><span id="langName">English</span><select id="langPick" onchange="pickLanguage(this.value)" data-ta="sofa.language"></select></label>
+</header>
+
+<main>
+  <!-- The party PIN, if one is set (D23). -->
+  <section id="pinView" class="center" hidden>
+    <h1 data-t="sofa.pin_title">Party PIN</h1>
+    <div class="m" data-t="sofa.pin_hint">It is on the TV, under the code.</div>
+    <input id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" onkeydown="if (event.key === 'Enter') sendPin()">
+    <div class="err" id="pinError"></div>
+    <button class="btn" id="pinSend" onclick="sendPin()" data-t="sofa.pin_open">Open</button>
+  </section>
+
+  <!-- Join: a name only. -->
+  <section id="joinView" class="center" hidden>
+    <div class="m" data-t="sofa.on_tv">You are on the living-room TV</div>
+    <h1 data-t="sofa.who">Who is singing?</h1>
+    <input type="text" id="joinName" autocomplete="nickname" maxlength="40" data-tp="sofa.your_name" placeholder="Your name"
+           onkeydown="if (event.key === 'Enter') join()">
+    <div class="err" id="joinError"></div>
+    <button class="btn" id="joinSend" onclick="join()" data-t="sofa.join">Join the sofa</button>
+    <div class="m" style="margin-top:12px" data-t="sofa.join_hint">A name is all it takes. Nobody needs an account, and singing works without a phone too.</div>
+  </section>
+
+  <!-- Tonight's singers. -->
+  <section id="homeView" hidden>
+    <h1 data-t="sofa.tonight">Tonight</h1>
+    <div class="lbl" data-t="sofa.singers">Tonight's singers</div>
+    <div id="singers"></div>
+    <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
+    <button class="add" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
+    <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden onclick="if (event.target === this) closeSheet()">
+  <div>
+    <h2 id="sheetTitle"></h2>
+    <input type="text" id="sheetName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') saveSheet()">
+    <div class="err" id="sheetError"></div>
+    <button class="btn" id="sheetSave" onclick="saveSheet()" data-t="sofa.save">Save</button>
+    <div class="row">
+      <button class="btn g" id="sheetRemove" onclick="removeSheet()" data-t="sofa.remove">Remove</button>
+      <button class="btn g" onclick="closeSheet()" data-t="sofa.cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  'use strict';
+  // The phone's random id: which singer is this phone. Never shown, not tied to the name.
+  let client = localStorage.getItem('sofa_client');
+  if (!client) {
+    client = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('sofa_client', client);
+  }
+  let pin = sessionStorage.getItem('sofa_pin') || '';
+  let state = null;
+  let editing = null;
+
+  // ── Words in the phone's language: the first the phone lists that the app has, unless one was picked here. ──
+  let T = {};
+  function t(key, ...values) {
+    let text = T[key] || key;
+    values.forEach((value, i) => { text = text.split('{' + i + '}').join(value); });
+    return text;
+  }
+
+  async function loadTexts() {
+    const wanted = localStorage.getItem('sofa_lang') || (navigator.languages || [navigator.language]).join(',');
+    try {
+      const answer = await fetch('/api/texts?lang=' + encodeURIComponent(wanted));
+      const found = await answer.json();
+      T = found.texts || {};
+      document.documentElement.lang = found.lang || 'en';
+      const pick = document.getElementById('langPick');
+      pick.replaceChildren(...(found.languages || []).map(language => {
+        const option = new Option(language.name, language.code, false, language.code === found.lang);
+        return option;
+      }));
+      const own = (found.languages || []).find(language => language.code === found.lang);
+      document.getElementById('langName').textContent = own ? own.name : '';
+    } catch { /* the page's English stays */ }
+    for (const el of document.querySelectorAll('[data-t]')) if (T[el.dataset.t]) el.textContent = T[el.dataset.t];
+    for (const el of document.querySelectorAll('[data-tp]')) if (T[el.dataset.tp]) el.placeholder = T[el.dataset.tp];
+    for (const el of document.querySelectorAll('[data-ta]')) if (T[el.dataset.ta]) el.setAttribute('aria-label', T[el.dataset.ta]);
+  }
+
+  async function pickLanguage(code) {
+    localStorage.setItem('sofa_lang', code);
+    await loadTexts();
+    show();
+  }
+
+  // ── Talking to the TV. Every call carries the PIN; 401 and 429 open the PIN view. ──
+  async function call(path, body) {
+    const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) };
+    sent.headers = Object.assign(sent.headers || {}, { 'X-Pin':pin });
+    const answer = await fetch(path, sent);
+    if (answer.status === 401 || answer.status === 429) askPin(answer);
+    return answer;
+  }
+
+  let toastTimer = null;
+  function toast(text) {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  // ── The PIN (D23). ──
+  let pinTimer = null;
+  function askPin(answer) {
+    showOnly('pinView');
+    const until = Date.now() + (answer.status === 429 ? 1000 * Number(answer.headers.get('Retry-After')) : 0);
+    const error = document.getElementById('pinError');
+    const tick = () => {
+      const left = Math.ceil((until - Date.now()) / 1000);
+      document.getElementById('pinSend').disabled = left > 0;
+      if (left > 0) error.textContent = t('pin_wait', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+      else { clearInterval(pinTimer); error.textContent = answer.status === 401 && pin ? t('pin_wrong') : ''; }
+    };
+    clearInterval(pinTimer);
+    pinTimer = setInterval(tick, 500);
+    tick();
+  }
+
+  async function sendPin() {
+    pin = document.getElementById('pinInput').value.trim();
+    const answer = await call('/api/verify-pin');
+    if (!answer.ok) return;
+    sessionStorage.setItem('sofa_pin', pin);
+    refresh();
+  }
+
+  // ── The state, every three seconds. ──
+  async function refresh() {
+    try {
+      const answer = await call('/api/state?client=' + client);
+      if (!answer.ok) return;
+      state = await answer.json();
+      show();
+    } catch {
+      toast(t('sofa.offline'));
+    }
+  }
+
+  function showOnly(view) {
+    for (const id of ['pinView', 'joinView', 'homeView']) document.getElementById(id).hidden = id !== view;
+  }
+
+  function show() {
+    if (!state) return;
+    if (!state.me) {
+      if (document.getElementById('joinView').hidden) showOnly('joinView');
+      return;
+    }
+    showOnly('homeView');
+    const list = document.getElementById('singers');
+    list.replaceChildren(...state.singers.map(singer => {
+      const row = document.createElement('button');
+      const isMe = singer.name === state.me;
+      row.className = 'it' + (isMe ? ' me' : '');
+      const name = document.createElement('span');
+      name.className = 't';
+      name.textContent = isMe ? t('sofa.me', singer.name) : singer.name;
+      const how = document.createElement('span');
+      how.className = 'a';
+      how.textContent = singer.hasPhone ? '' : t('sofa.no_phone');
+      row.append(name, how);
+      row.onclick = () => openSheet(singer);
+      return row;
+    }));
+    document.getElementById('nobody').hidden = state.singers.length > 0;
+  }
+
+  // A refusal arrives as a code: "taken", "empty", "mic_name", "unknown", "later".
+  async function refusal(answer, name) {
+    try { return t('sofa.refused_' + (await answer.json()).message, name); } catch { return t('sofa.offline'); }
+  }
+
+  async function join() {
+    const name = document.getElementById('joinName').value;
+    const button = document.getElementById('joinSend');
+    button.disabled = true;
+    try {
+      const answer = await call('/api/singers', { action:'join', client, name });
+      document.getElementById('joinError').textContent = answer.ok ? '' : await refusal(answer, name.trim());
+      if (answer.ok) await refresh();
+    } catch {
+      document.getElementById('joinError').textContent = t('sofa.offline');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ── One name: add somebody without a phone, or rename or remove anybody. The phone's own name changes by joining
+  // again. ──
+  function openSheet(singer) {
+    editing = singer;
+    const isMe = !!singer && singer.name === state.me;
+    document.getElementById('sheetTitle').textContent = !singer ? t('sofa.add_someone_title') : isMe ? t('sofa.change_my_name') : singer.name;
+    document.getElementById('sheetName').value = singer ? singer.name : '';
+    document.getElementById('sheetError').textContent = '';
+    document.getElementById('sheetRemove').hidden = !singer || isMe;
+    document.getElementById('sheet').hidden = false;
+    document.getElementById('sheetName').focus();
+  }
+
+  function closeSheet() {
+    document.getElementById('sheet').hidden = true;
+    editing = null;
+  }
+
+  async function changeSheet(body, name) {
+    try {
+      const answer = await call('/api/singers', body);
+      if (!answer.ok) { document.getElementById('sheetError').textContent = await refusal(answer, name); return; }
+      closeSheet();
+      await refresh();
+    } catch {
+      document.getElementById('sheetError').textContent = t('sofa.offline');
+    }
+  }
+
+  function saveSheet() {
+    const name = document.getElementById('sheetName').value;
+    if (!editing) return changeSheet({ action:'add', name }, name.trim());
+    if (editing.name === state.me) return changeSheet({ action:'join', client, name }, name.trim());
+    return changeSheet({ action:'rename', name:editing.name, new:name }, name.trim());
+  }
+
+  function removeSheet() {
+    return changeSheet({ action:'remove', name:editing.name }, editing.name);
+  }
+
+  (async () => {
+    await loadTexts();
+    await refresh();
+    setInterval(refresh, 3000);
+  })();
+</script>
+</body>
+</html>
