@@ -60,6 +60,8 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   const start = performance.now();
   await until("entering the Creator starts the engine", () => engine()?.state === "Ready", 90_000);
   report.engineStartMs = round(performance.now() - start);
+  // The app comes up and its engine starts, nothing more (an installed copy: tools/install-local.sh)
+  if (part === "engine") return;
   if (part === "real") return await oneRealSong(report);
   if (part === "editor") return await editorSteps(report);
   if (part === "download") return await oneDownload(report);

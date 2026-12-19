@@ -2,6 +2,9 @@
 
 - `heavy.sh <command>`: one heavy job at a time, inside a memory limit. AGENTS.md says when.
 - `own-sound.sh <command>`: the command plays and records on a sound server of its own.
+- `install-local.sh [<binary>] [--data-from <folder>] [--prefix <home>] [--uninstall]`: installs the app for this user on
+  this Linux machine (`~/.local/share/ultimate-karaoke`, a menu launcher, `~/.local/bin/ultimate-karaoke`); the engine's
+  Python stays in this checkout. `--help` says the rest.
 
 ## own-sound.sh
 
