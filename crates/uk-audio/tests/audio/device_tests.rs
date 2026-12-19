@@ -1,5 +1,7 @@
-//! With the sound hardware of the machine. Not run by default:
-//! `cargo test -p uk-audio -- --ignored --test-threads 1 device_tests --nocapture`.
+//! With a sound server. Not run by default. Those that make outputs and microphones run on a sound server of their own,
+//! never on the owner's: `tools/heavy.sh tools/own-sound.sh cargo test -p uk-audio -- --ignored --test-threads 1
+//! device_tests::on_own_sound --nocapture`. Those whose names begin with `owners_hardware_` open the owner's real speakers or
+//! microphones: no script runs them, and they run only with the owner's word.
 //! Everything is silent, or so quiet that nobody hears it, and no stream stays open longer than a few seconds.
 
 use std::f64::consts::TAU;
@@ -28,6 +30,7 @@ impl Cable {
     const MIC: &str = "uk_audio_test_mic";
 
     fn new(backend: &PortAudioBackend) -> Self {
+        assert_own_sound();
         let process = Process::new("pw-loopback")
             .arg(format!("--capture-props=media.class=Audio/Sink node.name={}", Self::SPEAKER))
             .arg(format!("--playback-props=media.class=Audio/Source node.name={}", Self::MIC))
@@ -44,6 +47,12 @@ impl Drop for Cable {
         let _ = self.process.kill();
         let _ = self.process.wait();
     }
+}
+
+/// Outputs and microphones are made only on a sound server of their own: on the owner's, other programs would play into
+/// them, or be moved away when they go.
+fn assert_own_sound() {
+    assert!(std::env::var_os("UK_OWN_SOUND").is_some(), "run inside tools/own-sound.sh: it makes outputs");
 }
 
 fn pactl(arguments: &[&str]) -> Option<String> {
@@ -69,8 +78,8 @@ fn assert_clean(line: &dyn AudioLine, what: &str) {
 
 /// DJ: `PortAudioBackendTests`, there for Windows' five host APIs; here for the two of a distribution's PortAudio.
 #[test]
-#[ignore = "needs sound hardware"]
-fn devices_are_listed_once_with_one_default_per_direction() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_devices_are_listed_once_with_one_default_per_direction() {
     let backend = backend();
     let devices = backend.devices();
     for d in &devices {
@@ -89,8 +98,8 @@ fn devices_are_listed_once_with_one_default_per_direction() {
 /// A microphone is watched during a song by what the kernel calls it, so PortAudio has to call it the same.
 #[test]
 #[cfg(target_os = "linux")]
-#[ignore = "needs microphones"]
-fn the_kernels_names_are_those_of_the_list() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_the_kernels_names_are_those_of_the_list() {
     let read = |file: &str| std::fs::read_to_string(format!("/proc/asound/{file}")).unwrap();
     let live = uk_audio::port_audio::capture_names(&read("cards"), &read("pcm"));
     let devices = backend().devices();
@@ -107,8 +116,8 @@ fn the_kernels_names_are_those_of_the_list() {
 /// heard through it, at its own rate, both channels for themselves. Needs one that PipeWire has open.
 #[test]
 #[cfg(target_os = "linux")]
-#[ignore = "needs a microphone in use"]
-fn a_microphone_in_use_is_listed_and_heard() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_a_microphone_in_use_is_listed_and_heard() {
     let backend = backend();
     let devices = backend.devices();
     let live = backend.live_inputs().expect("ALSA");
@@ -134,8 +143,9 @@ fn a_microphone_in_use_is_listed_and_heard() {
 
 /// What PipeWire does by itself: it gives us another microphone.
 #[test]
-#[ignore = "needs PipeWire"]
-fn a_source_that_is_not_there_is_refused() {
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_a_source_that_is_not_there_is_refused() {
+    assert_own_sound();
     let backend = backend();
     let id = backend.sink_output_id("uk_audio_no_such_source").expect("PipeWire's ALSA plugin");
     assert!(backend.open_input(&id, 2, Box::new(|_, _, _, _| {})).is_err());
@@ -143,8 +153,8 @@ fn a_source_that_is_not_there_is_refused() {
 
 /// DJ: `Linux_EverySinkOpens`.
 #[test]
-#[ignore = "needs sound hardware"]
-fn every_sink_opens_and_runs() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_every_sink_opens_and_runs() {
     let backend = backend();
     let sinks = pactl(&["list", "short", "sinks"]).expect("PipeWire or PulseAudio");
     for sink in sinks.lines().filter_map(|l| l.split('\t').nth(1)) {
@@ -159,8 +169,8 @@ fn every_sink_opens_and_runs() {
 
 /// Opens the singing mics for two seconds. Nothing is kept.
 #[test]
-#[ignore = "needs microphones"]
-fn every_offered_mic_delivers() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_every_offered_mic_delivers() {
     let backend = backend();
     let devices = backend.devices();
     let slots: Vec<MicSlot> = offered_inputs(&devices)
@@ -188,8 +198,8 @@ fn every_offered_mic_delivers() {
 
 /// Through a speaker nobody hears: what DJ's calibration measures, without air.
 #[test]
-#[ignore = "needs PipeWire"]
-fn the_latency_test_hears_its_tone() {
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_the_latency_test_hears_its_tone() {
     let backend = backend();
     let cable = Cable::new(&backend);
     let test = LatencyTest { trials: 3, ..LatencyTest::default() };
@@ -203,8 +213,8 @@ fn the_latency_test_hears_its_tone() {
 /// The singers hear themselves while another program holds PipeWire at its long cycle (a browser, libmpv). In the spike
 /// an output with the device's short buffer stood still then.
 #[test]
-#[ignore = "needs PipeWire"]
-fn the_monitor_runs_beside_a_program_with_a_long_cycle() {
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_the_monitor_runs_beside_a_program_with_a_long_cycle() {
     let backend = backend();
     let cable = Cable::new(&backend);
     let mut other = Process::new("pw-play")
@@ -245,8 +255,8 @@ fn the_monitor_runs_beside_a_program_with_a_long_cycle() {
 
 /// The editor on the default output, at a loudness nobody hears, with everything it can do.
 #[test]
-#[ignore = "needs sound hardware"]
-fn the_editor_plays_without_a_drop_out() {
+#[ignore = "the owner's real speakers or microphones: only with their word"]
+fn owners_hardware_the_editor_plays_without_a_drop_out() {
     let backend = backend();
     let output = backend.devices().into_iter().find(|d| d.is_default_output).expect("an output");
     let rate = output.default_sample_rate_hz as u32;
@@ -278,8 +288,8 @@ fn the_editor_plays_without_a_drop_out() {
 
 /// What comes back from the virtual speaker is heard when the output said it would be: the two clocks are one.
 #[test]
-#[ignore = "needs PipeWire"]
-fn block_times_of_an_output_and_an_input_agree() {
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_block_times_of_an_output_and_an_input_agree() {
     let backend = backend();
     let cable = Cable::new(&backend);
     let (played, recorded): (Arc<Mutex<f64>>, Arc<Mutex<f64>>) = Default::default();
@@ -321,8 +331,8 @@ fn block_times_of_an_output_and_an_input_agree() {
 /// keeps up with short PipeWire cycles; without them it gets 50 ms. Every sink and a virtual one, at both usual rates. Run it
 /// also with `PIPEWIRE_QUANTUM=512/48000`, which is what `use_short_pipewire_cycle` sets.
 #[test]
-#[ignore = "needs PipeWire"]
-fn an_output_with_the_shortest_buffer_runs_at_full_speed() {
+#[ignore = "needs tools/own-sound.sh"]
+fn on_own_sound_an_output_with_the_shortest_buffer_runs_at_full_speed() {
     let backend = backend();
     let cable = Cable::new(&backend);
     let sinks = pactl(&["list", "short", "sinks"]).expect("PipeWire or PulseAudio");
@@ -348,14 +358,13 @@ fn an_output_with_the_shortest_buffer_runs_at_full_speed() {
     assert!(slow.is_empty(), "{slow:#?}");
 }
 
-/// Makes outputs, so only on a sound server of its own: `tools/own-sound.sh cargo test -p uk-audio -- --ignored
-/// stays_on_the_output`. WirePlumber moves a stream opened on the default output to each new default (an HDMI screen
+/// WirePlumber moves a stream opened on the default output to each new default (an HDMI screen
 /// switched on), while the app believes it plays on the one chosen. Pinned, it stays; it waits in silence while its
 /// output is gone, and plays there again when it is back.
 #[test]
 #[ignore = "needs tools/own-sound.sh"]
-fn a_stream_stays_on_the_output_it_was_opened_on() {
-    assert!(std::env::var_os("UK_OWN_SOUND").is_some(), "run inside tools/own-sound.sh: it makes outputs");
+fn on_own_sound_a_stream_stays_on_the_output_it_was_opened_on() {
+    assert_own_sound();
     const CHOSEN: &str = "uk_pin_chosen";
     const NEWCOMER: &str = "uk_pin_newcomer";
     let make = |name: &str, priority: u32| {

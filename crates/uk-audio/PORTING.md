@@ -7,9 +7,11 @@ on the stage is libmpv's. From Ultrastar DJ: `src/UltrastarDJ.Audio`, and the de
 From the spikes [S3](../../spikes/s3-mics/RESULT.md) and [S4](../../spikes/s4-editor-audio/RESULT.md): the numbers behind the
 decisions below, and the editor's mixer. The rules of the port are those of [`uk-core`](../uk-core/PORTING.md).
 
-Run: `cargo test` and `cargo clippy --all-targets` in `crates/`; no device is needed and nothing sounds. With the machine's
-hardware, silent or nearly so, half a minute in all:
-`cargo test -p uk-audio -- --ignored --test-threads 1 --nocapture device_tests`.
+Run: `cargo test` and `cargo clippy --all-targets` in `crates/`; no device is needed and nothing sounds. With virtual
+outputs and microphones on a sound server of its own, silent, half a minute in all:
+`tools/heavy.sh tools/own-sound.sh cargo test -p uk-audio -- --ignored --test-threads 1 --nocapture device_tests::on_own_sound`.
+The tests named `owners_hardware_…` open the owner's real speakers and microphones: no script runs them, only the owner's
+word does.
 
 ## Files
 
@@ -98,8 +100,8 @@ drop-outs, and calibration did not hear its tone. So:
   and four were fine. Two is the lower limit at our cycle with one to spare. (DJ's d42387a makes its buffer longer instead.)
 - An output that ran below 90 % of its speed says so in the log when it closes (`LineStats::speed`).
 
-`the_monitor_runs_beside_a_program_with_a_long_cycle` and, with `PIPEWIRE_QUANTUM=512/48000`,
-`an_output_with_the_shortest_buffer_runs_at_full_speed` in `device_tests.rs` check it.
+`on_own_sound_the_monitor_runs_beside_a_program_with_a_long_cycle` and, with `PIPEWIRE_QUANTUM=512/48000`,
+`on_own_sound_an_output_with_the_shortest_buffer_runs_at_full_speed` in `device_tests.rs` check it.
 
 ## A microphone in use
 
