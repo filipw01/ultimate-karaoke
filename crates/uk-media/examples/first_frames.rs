@@ -48,8 +48,17 @@ fn main() {
     println!("case\tload ms\tpicture\tfirst frame ms\tframe before ready\tsong");
     let mut rows: Vec<Row> = vec![];
     for chart in &charts {
-        let Some(media) = media_of(chart) else { continue };
-        let Ok(plan) = resolve(&media, MAX_HEIGHT as u32) else { continue };
+        let Some(media) = media_of(chart) else {
+            eprintln!("not a song: {}", chart.display());
+            continue;
+        };
+        let plan = match resolve(&media, MAX_HEIGHT as u32) {
+            Ok(plan) => plan,
+            Err(error) => {
+                eprintln!("nothing to play ({error}): {}", chart.display());
+                continue;
+            }
+        };
         while heard.try_recv().is_ok() {}
         let began = Instant::now();
         let loaded = channel.load(plan.clone(), &Cancel::default());
@@ -114,7 +123,8 @@ fn find_charts(folder: &Path, found: &mut Vec<PathBuf>) {
 /// case is found, as the library finds it.
 fn media_of(chart: &Path) -> Option<SongMedia> {
     let bytes = std::fs::read(chart).ok()?;
-    let song = parse_song(&chart.to_string_lossy(), "local", &String::from_utf8_lossy(&bytes))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let song = parse_song(&chart.to_string_lossy(), "local", text.trim_start_matches('\u{feff}'))?;
     let path = |p: &Option<String>| p.as_deref().filter(|p| !p.is_empty()).map(|p| in_any_case(Path::new(p)));
     let (vocals, instrumental) = (path(&song.vocals_path), path(&song.instrumental_path));
     let media = SongMedia::of(&song);
