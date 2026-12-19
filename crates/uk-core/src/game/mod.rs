@@ -18,4 +18,4 @@ pub use duet_voices::{DuetChoice, Singer};
 pub use game_session::{GamePlayer, GameSession, NoNotes, Standing};
 pub use lyrics_hiding::LyricsHiding;
 pub use pitch_ring_buffer::PitchRingBuffer;
-pub use player_scorer::{PitchTick, PlayerScorer};
+pub use player_scorer::{NoteResult, PitchTick, PlayerScorer};

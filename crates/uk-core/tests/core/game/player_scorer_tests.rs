@@ -317,3 +317,43 @@ fn reset_forgets_the_jumps() {
     assert_eq!(3400, s.max_score());
     assert!(!s.is_cut(&track().lines[0]));
 }
+
+#[test]
+fn results_count_complete_notes_and_rate_the_best_finished_line() {
+    let mut s = scorer();
+    sing(&mut s, 0, 4, 60.0);
+    sing(&mut s, 4, 7, 62.0);
+    sing(&mut s, 10, 12, 50.0);
+    let early = s.result_until(7.9);
+    assert_eq!(early.notes_hit_percent, Some(100));
+    assert_eq!((early.golden_hit, early.golden_total, early.best_line), (0, 0, None));
+    let result = s.result_until(14.0);
+    assert_eq!(result.notes_hit_percent, Some(67), "freestyle is not a fourth note");
+    assert_eq!((result.golden_hit, result.golden_total), (0, 1));
+    assert_eq!((result.best_line, result.best_line_rating), (Some(2), Some(8)));
+    sing(&mut s, 7, 8, 62.0);
+    let full = s.result_until(14.0);
+    assert_eq!((full.golden_hit, full.golden_total, full.best_line), (1, 1, Some(1)), "first of two perfect lines");
+}
+
+#[test]
+fn skipped_notes_and_cut_lines_are_out_of_the_result() {
+    let mut s = scorer();
+    assert_eq!(s.result_until(0.0).notes_hit_percent, None);
+    s.skip(1.0, 3.0);
+    sing(&mut s, 4, 8, 62.0);
+    let result = s.result_until(8.0);
+    assert_eq!(result.notes_hit_percent, Some(100));
+    assert_eq!((result.golden_hit, result.golden_total, result.best_line), (1, 1, None));
+}
+
+#[test]
+fn golden_rap_and_regular_notes_have_equal_weight_in_notes_hit() {
+    let line = LyricLine::new(0, vec![Note::new(NoteType::RapGolden, 0, 2, 0, "a"), Note::new(NoteType::Normal, 2, 2, 0, "b")]);
+    let mut s = PlayerScorer::new(1, NoteTrack::new(0, vec![line]), Difficulty::Medium);
+    sing(&mut s, 0, 2, 50.0);
+    let result = s.result_until(4.0);
+    assert_eq!(result.notes_hit_percent, Some(50));
+    assert_eq!((result.golden_hit, result.golden_total), (1, 1));
+    assert_eq!(result.best_line_rating, Some(5), "the phrase still weighs golden beats twice");
+}

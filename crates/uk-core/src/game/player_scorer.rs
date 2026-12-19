@@ -57,7 +57,55 @@ struct SungNote {
     us_pitch: i32,
 }
 
+/// Whole notes and phrases completed by this singer at the result screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NoteResult {
+    pub notes_hit_percent: Option<u32>,
+    pub golden_hit: usize,
+    pub golden_total: usize,
+    /// One-based in this voice's track.
+    pub best_line: Option<usize>,
+    pub best_line_rating: Option<i32>,
+}
+
 impl PlayerScorer {
+    /// A hit is a perfect note, as for the stars during play. A jump or an early stop cannot cost a hit.
+    /// Rank completed lines by their unrounded weighted share, keeping the earliest tie.
+    pub fn result_until(&self, beat: f64) -> NoteResult {
+        let mut result = NoteResult::default();
+        let (mut hit, mut total) = (0_u32, 0_u32);
+        let mut best = None;
+        for (index, line) in self.track.lines.iter().enumerate() {
+            let before = total;
+            for note in &line.notes {
+                if !note.is_scorable()
+                    || note.length_beats <= 0
+                    || f64::from(note.end_beat()) > beat
+                    || (note.start_beat..note.end_beat()).any(|b| self.is_skipped(b))
+                {
+                    continue;
+                }
+                let perfect = self.is_note_perfect(note);
+                total += 1;
+                hit += u32::from(perfect);
+                if note.is_golden() {
+                    result.golden_total += 1;
+                    result.golden_hit += usize::from(perfect);
+                }
+            }
+            if total > before && f64::from(line.end_beat()) <= beat && !self.is_cut(line) {
+                let share = self.line_perfection(line);
+                if best.is_none_or(|old| share > old) {
+                    best = Some(share);
+                    result.best_line = Some(index + 1);
+                    result.best_line_rating = Some(super::phrase_rating::rate(share));
+                }
+            }
+        }
+        result.notes_hit_percent = (total > 0).then(|| (100.0 * f64::from(hit) / f64::from(total)).round() as u32);
+        result
+    }
+
     pub fn new(player_id: i32, track: NoteTrack, difficulty: Difficulty) -> Self {
         let note_at_beat = track
             .all_notes()
