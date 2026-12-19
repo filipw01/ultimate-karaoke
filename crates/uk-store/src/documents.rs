@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uk_core::game::Difficulty;
-use uk_core::players::{DjMicConfig, EveningSingers, PlayerConfig};
+use uk_core::players::{EveningSingers, PlayerConfig};
 use uk_core::queue::SavedParty;
 pub use uk_core::screens::NoteBarStyle;
 use uk_core::screens::ScreenSettings;
@@ -59,7 +59,7 @@ pub struct AppDocument {
     pub show_broken_songs: bool,
     pub hide_blacklisted_songs: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dj_window: Option<WindowPlacement>,
+    pub main_window: Option<WindowPlacement>,
     /// The interface language's code ("pl"); `None` until it was chosen on the first start.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -86,7 +86,7 @@ impl Default for AppDocument {
             disable_background_music: false,
             show_broken_songs: false,
             hide_blacklisted_songs: false,
-            dj_window: None,
+            main_window: None,
             language: None,
         }
     }
@@ -357,7 +357,7 @@ impl Document for SongbookDocument {
 
 /// Four random digits.
 pub fn new_pin() -> String {
-    // Without random numbers the PIN is still one the DJ can change; it is off until switched on.
+    // Without random numbers the PIN can still be changed; it is off until switched on.
     format!("{:04}", getrandom::u32().unwrap_or_default() % 10_000)
 }
 
@@ -440,14 +440,6 @@ impl Document for EveningSingers {
 
 impl Document for SavedParty {
     const NAME: &str = "party";
-
-    fn first_start() -> Self {
-        Self::default()
-    }
-}
-
-impl Document for DjMicConfig {
-    const NAME: &str = "dj-mic";
 
     fn first_start() -> Self {
         Self::default()

@@ -60,22 +60,6 @@ fn can_stop() {
 }
 
 #[test]
-fn dj_mic_allowed() {
-    assert_rule(
-        PlaybackState::dj_mic_allowed,
-        &[
-            (Idle, true),
-            (Loaded, true),
-            (Preview, true), // "Get ready": announce the next singers
-            (Score, true),
-            (Countdown, false), // the singers' mics take over
-            (Playing, false),
-            (Paused, false),
-        ],
-    );
-}
-
-#[test]
 fn play_button_for() {
     for (state, expected) in [
         (Loaded, PlayButton::Play),

@@ -130,7 +130,7 @@ pub struct PlayerConfig {
     /// Mic removed from the speaker mix during a song (Game Player mute; scoring unaffected).
     #[serde(default)]
     pub mix_muted: bool,
-    /// How exactly this singer's pitch must match. `None` until the DJ picks one: see [`difficulty`](Self::difficulty).
+    /// How exactly this singer's pitch must match. `None` until the singer picks one: see [`difficulty`](Self::difficulty).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub difficulty: Option<Difficulty>,
     /// Calibrate's results per game output: ms from the tone leaving the app until the pitch analysis recognised it.
@@ -235,7 +235,7 @@ impl PlayerConfig {
         Self { mix_gain, mix_boost, ..self }
     }
 
-    /// This player's difficulty: Easy until the DJ picks one.
+    /// This player's difficulty: Easy until the singer picks one.
     pub fn difficulty(&self) -> Difficulty {
         self.difficulty.unwrap_or_default()
     }

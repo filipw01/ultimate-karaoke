@@ -50,11 +50,6 @@ impl PlaybackState {
         matches!(self, Self::Playing | Self::Paused)
     }
 
-    /// The DJ mic is heard only while no song runs (from the countdown on, the singers' mics have the speaker).
-    pub fn dj_mic_allowed(self) -> bool {
-        !self.can_stop()
-    }
-
     /// Pause only once the song plays — during the countdown the button still shows play (disabled).
     pub fn play_button(self) -> PlayButton {
         match self {
@@ -90,7 +85,7 @@ pub fn skip_target(position_sec: f64, requested_sec: f64, end_sec: f64) -> Optio
 
 /// A song that stops was sung through, not broken off: it reached its end — the end of its audio (the song's end, or the
 /// media's) or the end of its last note, whichever comes first. Never when stopped before it started (countdown), and never
-/// when the DJ jumped over notes to get there (skipping an intro or a break is fine).
+/// when notes were skipped to get there (skipping an intro or a break is fine).
 ///
 /// - `before`: the state the song was stopped in.
 /// - `reached_end`: it stopped by itself at the song's or the media's end.
@@ -107,7 +102,7 @@ pub fn sung_through(
 }
 
 /// Between the songs nothing on the screen says that a party is on, and a phone's taps are no use of the computer: it counts
-/// as on for this long after the app's start, a song loaded, queued or ended, or a phone's request or DJ action. A song
+/// as on for this long after the app's start, a song loaded, queued or ended, or a phone request or command. A song
 /// merely left loaded does not prolong it.
 pub const PARTY_PAUSE: TimeDelta = TimeDelta::minutes(30);
 

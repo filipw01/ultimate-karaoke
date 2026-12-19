@@ -1,5 +1,5 @@
 use crate::assert_close;
-use uk_core::players::{DjMicConfig, PlayerConfig, input_gain_scale, mix_scale};
+use uk_core::players::{PlayerConfig, input_gain_scale, mix_scale};
 
 #[test]
 fn to_gain() {
@@ -60,6 +60,4 @@ fn saved_older_versions_read_hundred_percent_this_one_the_whole() {
     assert_eq!(10.0, serde_json::from_str::<PlayerConfig>(&json).unwrap().mix());
     assert_eq!(0.4, player().with_mix(10.0).with_mix(0.4).mix());
     assert_close(mix_scale::max_gain(), player().with_mix(500.0).mix(), 3);
-    assert_eq!(10.0, DjMicConfig::default().with_mix(10.0).mix());
-    assert_eq!(0.8, DjMicConfig::default().mix());
 }

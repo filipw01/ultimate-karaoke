@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use uk_core::players::{DjMicConfig, MicBinding, MicChannelSide, PlayerConfig};
+use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songs::SongMark;
 use uk_core::window_placement::{WindowMode, WindowPlacement};
@@ -43,11 +43,6 @@ fn player_of_an_older_version_gets_the_defaults() {
     let player: PlayerConfig = serde_json::from_value(json!({ "id": 3, "color": "green" })).unwrap();
 
     assert_eq!(PlayerConfig { active: false, ..PlayerConfig::new(3) }, player);
-}
-
-#[test]
-fn dj_mic() {
-    assert_document(json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8, "volumeBoost": 1.0 }), DjMicConfig::default());
 }
 
 #[test]

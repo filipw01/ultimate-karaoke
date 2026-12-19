@@ -23,6 +23,7 @@ fn ultrastar_dj(folder: &Path) -> PathBuf {
     write(data.join("settings/marks.json"), "{ half written");
     write(data.join("settings/players.json"), r#"{"players":[]}"#);
     write(data.join("settings/unknown.json"), "{}");
+    write(data.join("settings/dj-mic.json"), r#"{"volume":0.8}"#);
     data
 }
 
@@ -47,7 +48,7 @@ fn documents_are_copied_and_ultrastar_djs_stay_as_they_are() {
         kept: vec!["players"],
         unreadable: vec!["marks"],
         changed: vec!["usdb.fullSyncDone".into()],
-        unknown: vec!["sources.sources[0].later".into()],
+        unknown: vec!["sources.sources[0].later".into(), "dj-mic".into()],
     };
     assert_eq!(expected, import);
     assert_eq!(before, contents(&data));

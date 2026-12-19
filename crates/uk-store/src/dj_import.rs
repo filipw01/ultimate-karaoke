@@ -2,7 +2,6 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
-use uk_core::players::DjMicConfig;
 use uk_core::queue::SavedParty;
 use uk_core::songs::StoreError;
 
@@ -46,13 +45,14 @@ pub fn import_ultrastar_dj(dj_data_folder: &Path, settings_folder: &Path) -> Res
     copy::<SavedParty>(&from, settings_folder, &mut import)?;
     copy::<MarksDocument>(&from, settings_folder, &mut import)?;
     copy::<UsdbTextsDocument>(&from, settings_folder, &mut import)?;
-    copy::<DjMicConfig>(&from, settings_folder, &mut import)?;
     // The catalog is not here yet, so the first sync must fetch all of it.
     copy_changed(&from, settings_folder, &mut import, |usdb: UsdbDocument| UsdbDocument { full_sync_done: false, ..usdb })?;
     give_difficulty(&from, settings_folder, &mut import)?;
-    // Its display windows: everything is in one window here.
-    if from.join("displays.json").exists() {
-        import.unknown.push("displays".into());
+    // The old display windows and announcement microphone have no counterpart.
+    for retired in ["displays", "dj-mic"] {
+        if from.join(format!("{retired}.json")).exists() {
+            import.unknown.push(retired.into());
+        }
     }
     if !import.changed.is_empty() {
         log::info!("Ultrastar DJ's settings that begin differently here: {}", import.changed.join(", "));

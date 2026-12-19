@@ -4,7 +4,7 @@ use std::fmt::Debug;
 
 use serde_json::{Value, json};
 use uk_core::game::Difficulty;
-use uk_core::players::{DjMicConfig, MicColor, MicMark, PlayerConfig};
+use uk_core::players::{MicColor, MicMark, PlayerConfig};
 use uk_core::queue::SavedParty;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, UsdbTextsMode};
@@ -38,7 +38,7 @@ fn app() {
             "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "hidePlaysColumn": true, "showRatingsColumn": true,
             "showLikedColumn": true, "showAccuracyColumn": true, "disableBackgroundMusic": true,
             "showBrokenSongs": true, "hideBlacklistedSongs": true,
-            "djWindow": { "x": 1, "y": 2, "width": 3.0, "height": 4.0, "mode": "Normal", "screenX": 0, "screenY": 0 },
+            "mainWindow": { "x": 1, "y": 2, "width": 3.0, "height": 4.0, "mode": "Normal", "screenX": 0, "screenY": 0 },
             "language": "pl",
         }),
         AppDocument {
@@ -60,7 +60,7 @@ fn app() {
             disable_background_music: true,
             show_broken_songs: true,
             hide_blacklisted_songs: true,
-            dj_window: Some(WindowPlacement { x: 1, y: 2, width: 3.0, height: 4.0, ..WindowPlacement::default() }),
+            main_window: Some(WindowPlacement { x: 1, y: 2, width: 3.0, height: 4.0, ..WindowPlacement::default() }),
             language: Some("pl".into()),
         },
     );
@@ -212,13 +212,8 @@ fn marks() {
 }
 
 #[test]
-fn party_and_dj_mic() {
+fn party() {
     assert_document("party", json!({ "queue": [], "requests": [] }), SavedParty::default());
-    assert_document(
-        "dj-mic",
-        json!({ "inputGain": 0.8, "threshold": 0.003, "volume": 0.8, "volumeBoost": 1.0 }),
-        DjMicConfig::default(),
-    );
 }
 
 #[test]
@@ -347,4 +342,18 @@ fn evening_restores_the_last_duet_and_reads_the_old_list_of_names() {
     assert_eq!(restored.of_phone_own("phone").unwrap().name, "Ania");
     assert_eq!(restored.default_singers(2), duet);
     assert_eq!(restored.default_singers(1)[0].who, duet[0].who);
+}
+
+#[test]
+fn retired_window_and_announcement_mic_do_not_change_live_settings() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    store.save("app", &json!({"language":"pl","djWindow":{"x":10,"y":20,"width":555.0,"height":444.0,"mode":"Normal","screenX":0,"screenY":0}})).unwrap();
+    store.save("dj-mic", &json!({"mic":{"deviceId":"old","channel":"Left"},"volume":0.8})).unwrap();
+    let app = AppDocument::load(&store);
+    assert_eq!(Some("pl"), app.language.as_deref());
+    assert!(app.main_window.is_none());
+    assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
+    app.save(&store).unwrap();
+    assert!(store.load("app", Value::Null).get("djWindow").is_none());
 }
