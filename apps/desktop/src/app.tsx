@@ -1,5 +1,6 @@
 import { Show, createEffect, onSettled } from "solid-js";
 import { aboutOpen, attempt, leaveSettings, mode, panel, rowOpen, say, setPanel, setRowOpen, setShortcutsOpen, setView, shortcutsOpen, togglePanel, view } from "./app-state";
+import { commands } from "./bindings";
 import { Creator, CreatorBar, CreatorPage, coversTable } from "./creator/creator";
 import { ProcessingPanel } from "./creator/panel";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
@@ -39,8 +40,20 @@ export function App() {
   // lie over the game only when they are opened from the pause screen, after this.
   createEffect(() => !!gameLayer()?.isUp, (up) => void (up && view() !== "sing" && setView("sing")));
   onSettled(() => {
+    let last: boolean | undefined;
+    const report = () => {
+      const controls = document.querySelectorAll<HTMLElement>("button,input,select,textarea,a[href],[role=button]");
+      const visible = [...controls].some(el => el.getClientRects().length && getComputedStyle(el).visibility === "visible");
+      if (visible !== last) {
+        last = visible;
+        void commands.reportTvControls(visible);
+      }
+    };
+    const observer = new MutationObserver(report);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "data-view"] });
+    report();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { observer.disconnect(); window.removeEventListener("keydown", onKey); };
   });
   return (
     <div class="app" data-view={view()}>

@@ -94,6 +94,10 @@ pub trait PartyHost: Send + Sync + 'static {
         async { None }
     }
 
+    fn tv_controls_visible(&self) -> Option<bool> {
+        None
+    }
+
     fn difficulty(&self) -> uk_core::game::Difficulty {
         Default::default()
     }

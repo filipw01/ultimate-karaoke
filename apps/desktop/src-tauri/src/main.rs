@@ -176,6 +176,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             songbook::songbook,
             songbook::switch_songbook,
             songbook::new_songbook_pin,
+            songbook::report_tv_controls,
             songbook::set_songbook_port,
             youtube::yt_dlp,
             youtube::update_yt_dlp,

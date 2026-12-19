@@ -90,6 +90,10 @@ impl PartyHost for GuestHost {
         answer.expect("the party was asked")
     }
 
+    fn tv_controls_visible(&self) -> Option<bool> {
+        *lock(&self.desktop().tv_controls)
+    }
+
     fn difficulty(&self) -> uk_core::game::Difficulty {
         lock(&self.desktop().party).defaults.difficulty
     }
@@ -481,6 +485,11 @@ pub fn new_songbook_pin(app: AppHandle) {
     if let Some(service) = app.try_state::<Service>() {
         service.songbook().regenerate_pin();
     }
+}
+
+#[tauri::command]
+pub fn report_tv_controls(app: AppHandle, visible: bool) {
+    *lock(&app.state::<Desktop>().tv_controls) = Some(visible);
 }
 
 /// For the next start.

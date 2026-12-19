@@ -130,6 +130,7 @@ fn a_microphone_switched_off_is_planned_again() {
 fn a_phone_hands_a_microphone_over() {
     let mut floor = after_ola_and_ania(&[1, 2]);
     floor.take(1, name("Ben"));
+    assert_eq!(floor.mics()[0].holder, Some(name("Ben")));
     let mics = floor.view().mics;
     assert_eq!((mics[0].holder.clone(), mics[1].holder.clone()), (Some(named("Ben")), Some(named("Ania"))));
     floor.prepare(2, vec![sings(name("Ben"))], 1);
@@ -153,6 +154,7 @@ fn during_a_song_the_lanes_stay() {
     floor.start();
     floor.set_usable(&[1, 3]);
     floor.take(1, name("Ben"));
+    assert_eq!(floor.mics()[0].holder, Some(name("Ben")));
     assert_eq!(lanes(&floor), [(named("Ola"), Some(1), false), (named("Ania"), Some(2), false)]);
     floor.ended();
     let holders: Vec<_> = floor.view().mics.into_iter().map(|mic| mic.holder).collect();

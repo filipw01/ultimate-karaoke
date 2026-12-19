@@ -139,7 +139,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #0d0b1af2 0, #0d0b1acc 45%, #0d0b1a66 100%);
+  background: linear-gradient(90deg, #0d0b1af2 0, #0d0b1acc 45%, #0d0b1ab3 100%);
 }
 
 .tv-between[data-picture="Shown"] .tv-video {
@@ -280,9 +280,9 @@
   width: 2.2em;
   height: 2.2em;
   border-radius: 50%;
-  background: #ffffff1a;
+  background: #151325d9;
   color: #fff;
-  opacity: 0.7;
+  opacity: 0.94;
 }
 
 .tv-gear:hover,
@@ -362,10 +362,10 @@
   width: 2.2em;
   height: 2.2em;
   border-radius: 50%;
-  background: #ffffff1a;
+  background: #151325d9;
   color: #fff;
   font-size: clamp(12px, 1.5vw, 40px);
-  opacity: 0.7;
+  opacity: 0.94;
 }
 
 .row-button .icon {

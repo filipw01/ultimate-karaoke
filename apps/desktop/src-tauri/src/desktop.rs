@@ -37,6 +37,7 @@ pub struct Desktop {
     pub failures: Failures,
     pub books: Books,
     pub party: Mutex<Party>,
+    pub tv_controls: Mutex<Option<bool>>,
     /// Whom the stage was told last.
     pub told_singers: Mutex<Vec<(Singer, Difficulty)>>,
     /// The microphones a plan gave a singer's name: an unnamed voice there later sings as the microphone again.
@@ -186,6 +187,7 @@ impl Desktop {
             books: Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first))?,
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
             party: Mutex::new(open_party(&store, &library.songs())),
+            tv_controls: Mutex::default(),
             told_singers: Mutex::default(),
             named_lanes: Mutex::default(),
             told_singing: Mutex::new(false),

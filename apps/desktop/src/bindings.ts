@@ -194,6 +194,7 @@ export const commands = {
 	songbook: (options?: InvokeOptions) => __TAURI_INVOKE<SongbookChanged_Serialize | null>("songbook", undefined, options),
 	switchSongbook: (_switch: SongbookSwitch, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_songbook", { switch: _switch, on }, options),
 	newSongbookPin: (options?: InvokeOptions) => __TAURI_INVOKE<void>("new_songbook_pin", undefined, options),
+	reportTvControls: (visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("report_tv_controls", { visible }, options),
 	/** For the next start. */
 	setSongbookPort: (port: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_songbook_port", { port }, options),
 	ytDlp: (options?: InvokeOptions) => __TAURI_INVOKE<YtDlpState_Serialize>("yt_dlp", undefined, options),

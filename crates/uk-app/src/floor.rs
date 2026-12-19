@@ -177,6 +177,8 @@ impl Floor {
     /// A phone says the holder of `mic` gave it to `to`, or that `to` took it.
     pub fn take(&mut self, mic: i32, to: Who) {
         if self.in_song {
+            // Phones show the handoff immediately. The scoring plan stays fixed until ended().
+            self.mics = uk_core::players::take(&self.mics, mic, to.clone(), self.clock);
             self.taken_in_song.push((mic, to));
             return;
         }
