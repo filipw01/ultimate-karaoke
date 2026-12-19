@@ -40,5 +40,5 @@ assert state["difficulty"] == "Medium", state["difficulty"]
 api("singers", action="difficulty", name="Bob", difficulty="Hard")
 version = state["libraryVersion"]
 song, = api(f"library?v={version}")["songs"]
-api("queue", action="add", songId=song[0], singers=[{"name": name} for name in names], client="telephone0")
+api("queue", action="add", songId=song[0], singers=[{"name": name, "voice": i % 2} for i, name in enumerate(names)], client="telephone0")
 wait("speak")
