@@ -4,7 +4,7 @@
  */
 import { createEffect, createRoot, createSignal, onSettled } from "solid-js";
 import { attempt, setView, tip } from "../app-state";
-import { commands } from "../bindings";
+import { commands, events } from "../bindings";
 import { party } from "../party/state";
 import { card, playerHost } from "../sound/player";
 import { t } from "../texts";
@@ -35,6 +35,11 @@ export const restart = () => stopThen("again");
 
 /** Its scores are not shown: the TV goes on with what comes next. */
 export const skip = () => stopThen("back");
+
+/** A phone asks the song that runs to start again or to be skipped: done as from this screen. */
+export function listenToPhones() {
+  return events.phoneAsked.listen(({ payload }) => void (payload === "Restart" ? restart() : skip()));
+}
 
 export function PauseScreen() {
   let first!: HTMLButtonElement;

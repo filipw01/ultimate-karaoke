@@ -269,6 +269,7 @@ export const events = {
 	notCalibrated: makeEvent<NotCalibrated, NotCalibrated>("not-calibrated"),
 	notice: makeEvent<Notice, Notice>("notice"),
 	partyChanged: makeEvent<PartyChanged_Serialize, PartyChanged_Deserialize>("party-changed"),
+	phoneAsked: makeEvent<PhoneAsked, PhoneAsked>("phone-asked"),
 	pictureChanged: makeEvent<PictureChanged, PictureChanged>("picture-changed"),
 	playerCardChanged: makeEvent<PlayerCardChanged_Serialize, PlayerCardChanged_Deserialize>("player-card-changed"),
 	previewChanged: makeEvent<PreviewChanged_Serialize, PreviewChanged_Deserialize>("preview-changed"),
@@ -1218,6 +1219,8 @@ export type PersonLineView = {
 	latest: number,
 };
 
+export type PhoneAsked = TvAction;
+
 /**  The loaded song's picture. */
 export type Picture = 
 /**  No song, or its picture is on its way. */
@@ -2048,6 +2051,13 @@ export type Tracks = {
 };
 
 export type Transport = "Home" | "GetReady" | "Play" | "Pause" | "Resume" | "Stop" | "SkipForward" | "SkipToLyrics";
+
+/**  What a phone asked of the song that runs, done as the pause screen does it. */
+export type TvAction = 
+/**  From its first note. */
+"Restart" | 
+/**  Its scores are not shown; the TV goes on with what comes next. */
+"Skip";
 
 /**  The messages have no types for the page's side here: they are `@uk/game-view`'s. */
 export type Untyped = unknown;

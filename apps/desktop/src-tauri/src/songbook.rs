@@ -21,7 +21,7 @@ use uk_media::youtube::YouTubeResolver;
 use uk_core::players::EveningSingers;
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, GameCommand, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
     RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
@@ -116,6 +116,25 @@ impl PartyHost for GuestHost {
             log::warn!("The queue could not be saved: {e}");
         }
         answer
+    }
+
+    fn queue_singers(&self) -> std::collections::HashMap<String, Vec<uk_core::players::NextSinger>> {
+        lock(&self.desktop().party).queue_singers()
+    }
+
+    /// The page does it, as its pause screen does: stop, then play again or go back to the TV.
+    async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
+        let action = match command {
+            GameCommand::Restart => crate::tv::TvAction::Restart,
+            GameCommand::SkipSong => crate::tv::TvAction::Skip,
+            _ => return Err(DjRefused(DjRefused::LATER.to_owned())),
+        };
+        let runs = sound(&self.app).is_ok_and(|sound| sound.show.stage.view().state.can_stop());
+        if !runs {
+            return Err(DjRefused(uk_core::localization::text::get("tv.no_song_runs", "No song is running")));
+        }
+        send(&self.app, crate::tv::PhoneAsked(action));
+        Ok(())
     }
 
     fn microphones(&self) -> MicsNow {

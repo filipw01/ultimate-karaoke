@@ -15,6 +15,7 @@ import { startPlayers } from "./sound/player";
 import { startSongbook } from "./sound/songbook";
 import { startStutter } from "./sound/stutter";
 import { t } from "./texts";
+import { listenToPhones } from "./tv/pause";
 import { startPictures } from "./tv/picture";
 
 /** A song without a picture shows what lies behind it, not the sign for a broken one. */
@@ -31,7 +32,7 @@ async function main() {
   // Other weights of the font are fetched when first used, which would shift the text: fetch them now (spike S5)
   void Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)));
   const all = [
-    startFaults(), startStutter(), startNotices(), startGameLayer(), startLibrary(), startParty(), startSessions(), startAudio(), startFailures(), startPlayers(), startSongbook(), startEngineState(), startCreator(), startPictures(),
+    startFaults(), startStutter(), startNotices(), startGameLayer(), startLibrary(), startParty(), startSessions(), startAudio(), startFailures(), startPlayers(), startSongbook(), startEngineState(), startCreator(), startPictures(), listenToPhones(),
   ];
   await Promise.all(all.map((part) => attempt<unknown>(part)));
   if (info.restored) say("Success", t("backup.restored"), t("backup.restored_detail"));

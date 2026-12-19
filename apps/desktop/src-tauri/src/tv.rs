@@ -36,6 +36,18 @@ impl From<PictureState> for Picture {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 pub struct PictureChanged(pub Picture);
 
+/// What a phone asked of the song that runs, done as the pause screen does it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum TvAction {
+    /// From its first note.
+    Restart,
+    /// Its scores are not shown; the TV goes on with what comes next.
+    Skip,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct PhoneAsked(pub TvAction);
+
 /// Once, when the sound is there.
 pub fn tell_pictures(app: &AppHandle, game: &MediaChannel) {
     let app = app.clone();

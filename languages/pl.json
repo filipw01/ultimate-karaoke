@@ -1094,6 +1094,7 @@
   "tv.mic_off": "wyłączony",
   "tv.mics": "Mikrofony",
   "tv.mics_hint": "Powiedz coś do mikrofonu: zaświeci się.",
+  "tv.no_song_runs": "Żadna piosenka teraz nie leci",
   "tv.on_the_sofa": "Na kanapie",
   "tv.or_open": "albo otwórz {0} w telefonie · ta sama sieć Wi-Fi, bez instalowania aplikacji",
   "tv.paused": "Pauza",

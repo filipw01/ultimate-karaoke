@@ -46,7 +46,16 @@ struct Next {
 impl Default for Floor {
     fn default() -> Self {
         let mics = SLOTS.iter().map(|&mic| MicNow { mic, usable: false, holder: None, idle_since: 0 }).collect();
-        Self { mics, speaking: Vec::new(), sang: Vec::new(), held: Vec::new(), next: None, in_song: false, taken_in_song: Vec::new(), clock: 0 }
+        Self {
+            mics,
+            speaking: Vec::new(),
+            sang: Vec::new(),
+            held: Vec::new(),
+            next: None,
+            in_song: false,
+            taken_in_song: Vec::new(),
+            clock: 0,
+        }
     }
 }
 

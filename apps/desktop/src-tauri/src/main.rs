@@ -228,6 +228,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             history::SongNumbers,
             history::SessionsChanged,
             tv::PictureChanged,
+            tv::PhoneAsked,
         ])
         // Floats are exported as `number | null`, because JSON turns NaN and infinity into null. We never send those.
         .semantic_types(specta_typescript::semantic::Configuration::empty().enable_lossless_floats())

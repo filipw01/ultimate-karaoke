@@ -1094,6 +1094,7 @@
   "tv.mic_off": "off",
   "tv.mics": "Microphones",
   "tv.mics_hint": "Say something into a microphone: it lights up.",
+  "tv.no_song_runs": "No song is running",
   "tv.on_the_sofa": "On the sofa",
   "tv.or_open": "or open {0} on your phone · same Wi-Fi, no app to install",
   "tv.paused": "Paused",

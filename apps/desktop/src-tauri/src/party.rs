@@ -390,6 +390,12 @@ impl Party {
         }
     }
 
+    /// The singers phones named for each queued song, by its entry id.
+    pub fn queue_singers(&self) -> HashMap<String, Vec<NextSinger>> {
+        let named = self.queue.iter().filter(|entry| !entry.named.is_empty());
+        named.map(|entry| (entry.id.to_string(), entry.named.clone())).collect()
+    }
+
     // --- The microphones as phones see them ---
 
     pub fn microphones(&self) -> MicsNow {
