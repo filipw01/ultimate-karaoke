@@ -1,6 +1,7 @@
 """A phone on the private floor check. The TV signals when to join and when to speak."""
 import gzip
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -18,7 +19,7 @@ def api(path, **body):
 
 
 def wait(step):
-    for _ in range(300):
+    for _ in range(500):
         if (folder / f"{step}.json").exists():
             return
         time.sleep(0.1)
@@ -44,3 +45,17 @@ version = state["libraryVersion"]
 song, = api(f"library?v={version}")["songs"]
 api("queue", action="add", songId=song[0], singers=[{"name": name, "voice": i % 2} for i, name in enumerate(names)], client="telephone0")
 wait("speak")
+subprocess.run(["paplay", "--device=uk_check", str(folder.parent / "voice.wav")], check=True)
+
+# The browser scenarios skip songs. This session actually sings one through to the result.
+for _ in range(450):
+    tonight = api("tonight")
+    if tonight["songs"]:
+        break
+    time.sleep(0.1)
+(folder / "tonight.json").write_text(json.dumps(tonight, indent=2))
+performance, = tonight["songs"]
+assert performance["songId"] == song[0], performance
+heard, = performance["singers"]
+assert heard["name"] == "Anna" and heard["voice"] == 0 and heard["score"] > 0, heard
+assert tonight["singers"][0]["score"] == heard["score"], tonight

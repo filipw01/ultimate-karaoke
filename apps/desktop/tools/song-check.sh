@@ -58,7 +58,7 @@ notes = ": " + notes.removesuffix("E\n")
 chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + notes + "E\n")
 DUET
   echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
-  (python3 "$HERE/floor-phone.py" "$W/check" "$CHECK_PART" && paplay --device=uk_check "$W/voice.wav") > "$W/phone.log" 2>&1 &
+  python3 "$HERE/floor-phone.py" "$W/check" "$CHECK_PART" > "$W/phone.log" 2>&1 &
   phone=$!
 fi
 
