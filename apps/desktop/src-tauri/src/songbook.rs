@@ -21,7 +21,7 @@ use uk_media::youtube::YouTubeResolver;
 use uk_core::players::EveningSingers;
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, GameCommand, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
+    BackgroundAction, DjCommand, DjPlayer, DjRefused, DjState, DjTime, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
     RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
@@ -48,7 +48,7 @@ impl GuestHost {
         &self,
         work: impl FnOnce(&AppHandle, &Desktop) -> Answer<T> + Send + 'static,
     ) -> Result<T, DjRefused> {
-        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(DjRefused)
+        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(DjRefused::said)
     }
 }
 
@@ -122,16 +122,26 @@ impl PartyHost for GuestHost {
         lock(&self.desktop().party).queue_singers()
     }
 
-    /// The page does it, as its pause screen does: stop, then play again or go back to the TV.
+    fn game_switches(&self) -> GameSwitches {
+        let Ok(sound) = sound(&self.app) else { return GameSwitches::default() };
+        let hidden = sound.show.stage.hidden();
+        GameSwitches { notes_hidden: hidden.notes, points_hidden: hidden.points, ..GameSwitches::default() }
+    }
+
+    /// Hiding is the game's. Restart and skip the page does, as its pause screen does: stop, then play again or go back to
+    /// the TV.
     async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
+        let stage = || sound(&self.app).map(|sound| sound.show.stage.clone()).map_err(DjRefused::said);
         let action = match command {
+            GameCommand::HideNotes(hide) => return Ok(stage()?.set_hide_notes(hide)),
+            GameCommand::HidePoints(hide) => return Ok(stage()?.set_hide_points(hide)),
             GameCommand::Restart => crate::tv::TvAction::Restart,
             GameCommand::SkipSong => crate::tv::TvAction::Skip,
-            _ => return Err(DjRefused(DjRefused::LATER.to_owned())),
+            _ => return Err(DjRefused::later()),
         };
         let runs = sound(&self.app).is_ok_and(|sound| sound.show.stage.view().state.can_stop());
         if !runs {
-            return Err(DjRefused(uk_core::localization::text::get("tv.no_song_runs", "No song is running")));
+            return Err(DjRefused::new("sofa.no_song_runs", "No song is running."));
         }
         send(&self.app, crate::tv::PhoneAsked(action));
         Ok(())

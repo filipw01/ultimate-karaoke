@@ -163,7 +163,7 @@ impl PartyHost for Host {
     async fn run(&self, command: DjCommand) -> Result<(), DjRefused> {
         self.party(|party| {
             if let Some(reason) = party.refuses.clone() {
-                return Err(DjRefused(reason));
+                return Err(DjRefused::said(reason));
             }
 
             party.ran.push(command.clone());

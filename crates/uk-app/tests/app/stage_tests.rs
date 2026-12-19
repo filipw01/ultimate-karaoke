@@ -390,6 +390,20 @@ fn the_party_rules_stay_for_the_next_song() {
 }
 
 #[test]
+fn hidden_notes_and_points_are_told_to_the_game_and_stay_for_the_next_song() {
+    let setup = setup();
+    setup.sent();
+    setup.stage.set_hide_notes(true);
+    setup.stage.set_hide_points(true);
+    let told = |sent: &[GameMessage]| sent.iter().any(|m| matches!(m, GameMessage::Song(s) if s.hide_notes && s.hide_points));
+    assert!(told(&setup.sent()));
+    setup.stage.unload();
+    setup.stage.load(song(), setup.band.clone()).unwrap();
+    assert!(told(&setup.sent()));
+    assert_eq!(setup.stage.hidden(), uk_app::stage::Hidden { notes: true, points: true });
+}
+
+#[test]
 fn each_singer_is_judged_by_their_own_difficulty() {
     let setup = setup();
     setup.band.players.lock().unwrap()[1].difficulty = Some(Difficulty::Hard);

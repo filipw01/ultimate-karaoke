@@ -8,8 +8,8 @@ use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GuestRating, GuestRefusal, GuestSong, GuestState, MicCommand,
-    MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard,
+    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
+    MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneSession, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard,
     SingerChange, SingerRefused, SongbookBackend,
 };
 
@@ -172,12 +172,18 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.queue_singers()
     }
 
-    /// Restart and skip as the TV's pause screen does them; seeking as the DJ's skip; the rest later.
+    async fn game_switches(&self) -> GameSwitches {
+        self.host.game_switches()
+    }
+
+    /// Restart and skip as the TV's pause screen does them, hiding by the game; seeking as the DJ's skip; the rest later.
     async fn game_command(&self, command: GameCommand) -> Result<(), DjRefused> {
         match command {
-            GameCommand::Restart | GameCommand::SkipSong => self.host.game_command(command).await,
+            GameCommand::Restart | GameCommand::SkipSong | GameCommand::HideNotes(_) | GameCommand::HidePoints(_) => {
+                self.host.game_command(command).await
+            }
             GameCommand::SeekTo(sec) => self.dj_command(DjCommand::SkipTo(sec)).await,
-            _ => Err(DjRefused(DjRefused::LATER.to_owned())),
+            _ => Err(DjRefused::later()),
         }
     }
 

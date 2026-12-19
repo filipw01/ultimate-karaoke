@@ -9,8 +9,8 @@ use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{
-    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused,
-    RequestDesk, SingerChange, SingerRefused,
+    BackgroundAction, DjCommand, DjRefused, DjState, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, QueueAdd,
+    QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::Library;
 
@@ -127,11 +127,15 @@ pub trait PartyHost: Send + Sync + 'static {
         HashMap::new()
     }
 
-    /// [`GameCommand::Restart`] and [`GameCommand::SkipSong`]; the others are the songbook's ("later", or as a
-    /// [`DjCommand`]).
+    /// Hidden notes and points as the game shows them.
+    fn game_switches(&self) -> GameSwitches {
+        GameSwitches::default()
+    }
+
+    /// Restart, SkipSong, HideNotes and HidePoints; the others are the songbook's ("later", or as a [`DjCommand`]).
     fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), DjRefused>> + Send {
         let _ = command;
-        async { Err(DjRefused(DjRefused::LATER.to_owned())) }
+        async { Err(DjRefused::later()) }
     }
 
     /// The one the songs on stage are looked up with, so that a video is looked up once for all. `None`: YouTube songs do

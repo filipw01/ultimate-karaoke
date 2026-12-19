@@ -107,6 +107,16 @@ struct State {
     performances: PerformanceTracker,
     revision: u32,
     told: Option<StageView>,
+    hidden: Hidden,
+}
+
+/// Blind mode (D24), as phones switched it. Scoring does not change; kept from song to song.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Hidden {
+    /// Only the words: no bars to aim at.
+    pub notes: bool,
+    /// No points under the lanes until the result.
+    pub points: bool,
 }
 
 /// For [`Stage::hearing`].
@@ -129,6 +139,7 @@ impl Stage {
     ) -> Self {
         let state = State {
             screens: GameScreens::new(settings),
+            hidden: Hidden::default(),
             send,
             events: Box::new(events),
             player: None,
@@ -397,6 +408,26 @@ impl Stage {
             state.say(StageEvent::Changed);
             true
         })
+    }
+
+    /// Only the words are drawn, the notes not.
+    pub fn set_hide_notes(&self, hide: bool) {
+        self.inner.change(|_, state| {
+            state.hidden.notes = hide;
+            state.screens.set_hide_notes(hide);
+        });
+    }
+
+    /// The points are shown only at the end.
+    pub fn set_hide_points(&self, hide: bool) {
+        self.inner.change(|_, state| {
+            state.hidden.points = hide;
+            state.screens.set_hide_points(hide);
+        });
+    }
+
+    pub fn hidden(&self) -> Hidden {
+        lock(&self.inner.state).hidden
     }
 
     /// A party rule: kept from song to song.

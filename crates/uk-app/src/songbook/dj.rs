@@ -1,6 +1,5 @@
 //! The DJ's phone: what it shows of the queue and the requests, and which taps count.
 
-use uk_core::localization::text;
 use uk_core::songs::Song;
 use uk_songbook::{DjCommand, DjRefused, DjSong, DjState};
 
@@ -148,7 +147,7 @@ fn skip(is_allowed: bool) -> Result<(), DjRefused> {
 }
 
 fn refused(key: &str, english: &str) -> DjRefused {
-    DjRefused(text::get(key, english))
+    DjRefused::new(key, english)
 }
 
 fn song_gone() -> DjRefused {
