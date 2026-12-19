@@ -4,11 +4,12 @@
  */
 import { flush } from "solid-js";
 import { chooseLanguage, view } from "../app-state";
-import { expect, one, picture, press, type, until } from "../check-tools";
+import { expect, one, overTheSong, picture, press, type, until } from "../check-tools";
 import { SEARCH_ID } from "../library/library";
 import { rows, scanning, selectedId, songAt, selectedRow } from "../library/state";
 import { party } from "../party/state";
 import { card } from "../sound/player";
+import { startsWhenLoaded } from "./next";
 
 const stage = () => party().stage;
 const isGameUp = () => !!one(".game-layer canvas");
@@ -58,10 +59,15 @@ export async function tvSteps(report: Record<string, unknown>) {
   expect("the small settings button is there", !!one(".tv-gear"));
   await picture("4-between");
 
+  const focused = document.activeElement;
+  report.enterOn = focused ? `${focused.tagName}.${focused.className}` : "none";
   press("Enter");
+  report.afterEnter = { wanted: startsWhenLoaded(), state: stage().state, loading: !!stage().loading };
   await until("Enter loads it and starts it", () => stage().state === "Countdown" || stage().state === "Playing", 20_000);
+  report.startedAs = { wanted: startsWhenLoaded(), state: stage().state, loading: !!stage().loading, canPlay: card()?.canPlay };
   await until("it is sung", () => stage().state === "Playing", 15_000);
-  expect("nothing is over the song", !one(".game-layer button, .row-button, .tv-gear, .view-row, .ukd-player"));
+  report.overTheSong = overTheSong();
+  expect("nothing is over the song", (report.overTheSong as string[]).length === 0);
   await picture("5-singing");
   press("Escape");
   await until("Esc pauses", () => stage().state === "Paused" && !!one(".tv-pause"));

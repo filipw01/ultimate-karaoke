@@ -4,7 +4,7 @@
  */
 import { setMode, view } from "../app-state";
 import { commands } from "../bindings";
-import { expect, frame, press, round, sleep, summary, until } from "../check-tools";
+import { expect, frame, overTheSong, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
 import { audio } from "../sound/audio";
 import { card, loadPreview } from "../sound/player";
@@ -175,7 +175,8 @@ export async function songSteps(report: Record<string, unknown>) {
   await sleep(1000);
   document.querySelector(".game-layer")!.dispatchEvent(new PointerEvent("pointermove", { clientX: 400, clientY: 300, bubbles: true }));
   await sleep(500);
-  expect("the pointer brings nothing over the song", !document.querySelector(".game-bar, .game-layer button, .row-button, .tv-gear"));
+  report.overTheSong = overTheSong();
+  expect("the pointer brings nothing over the song", (report.overTheSong as string[]).length === 0);
   await shot("7-nothing-over-it");
   press(" ");
   await until("Space pauses, with the pause screen", () => state() === "Paused" && !!document.querySelector(".tv-pause"));

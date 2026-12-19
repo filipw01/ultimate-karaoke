@@ -7,7 +7,7 @@ import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
 import { changeSettings, chooseLanguage, panel, setMode, settings, view } from "./app-state";
 import { commands, events } from "./bindings";
-import { all, click, expect, fill, leaveTheSettings, one, openInSettings, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
+import { all, click, expect, fill, leaveTheSettings, one, openInSettings, overTheSong, picture, press, problems, round, scroll, sleep, summary, type, until } from "./check-tools";
 import { NO_FILTERS } from "./library/filters";
 import { SEARCH_ID } from "./library/library";
 import { changeMark, changeQuery, detailsId, numbers, result, rowCount, rows, scanning, selectedId, selectedRow, songAt, sources } from "./library/state";
@@ -247,7 +247,8 @@ async function onStage() {
   await until("it plays", () => stage().state === "Playing", 15_000);
   expect("the TV follows the song", view() === "sing");
   expect("nothing can be loaded now", one<HTMLButtonElement>('[data-do="load-next"]')!.disabled);
-  expect("nothing is over the song", !one(".game-layer button, .game-bar, .ukd-player, .row-button, .tv-gear, .view-row"));
+  const over = overTheSong();
+  expect(`nothing is over the song${over.length ? `: ${over.join(", ")}` : ""}`, over.length === 0);
   await picture("7-playing");
   press("4");
   flush();

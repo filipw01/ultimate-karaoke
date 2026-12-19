@@ -34,6 +34,16 @@ export const button = (text: string, where = "button") =>
 export const all = <E extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<E>(selector)];
 export const one = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector);
 
+/** What of these a person sees: the TV under the game layer is there, but hidden. */
+export const shown = (selector: string) =>
+  all(selector).filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
+
+/** The controls a person would see over a running song, by name; none is right (docs/ui, rule 3). */
+export const overTheSong = () =>
+  shown(".game-layer button, .game-bar, .ukd-player, .row-button, .tv-gear, .view-row, .tv-start, .tv-between").map(
+    (element) => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}`,
+  );
+
 /** Clicks what a person would see; what is missing or disabled is a problem. */
 export function click(selector: string | HTMLElement | undefined, what = String(selector)) {
   const element = typeof selector === "string" ? one(selector) : selector;
