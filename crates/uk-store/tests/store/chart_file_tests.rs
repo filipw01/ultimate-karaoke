@@ -38,7 +38,8 @@ fn notes_and_unstored_headers_come_with_the_notes() {
     let dir = temp_dir();
     let path = write(dir.path().join("a.txt"), DUET);
     let row = parse_chart("s", &path).unwrap().unwrap();
-    assert_eq!((None, None, None), (row.voice1.clone(), row.voice2.clone(), row.notes.clone()));
+    assert_eq!((Some("Bradley"), Some("Lady")), (row.voice_name(0), row.voice_name(1)));
+    assert!(row.notes.is_none() && row.comment.is_none());
 
     let song = with_notes(&row).unwrap();
 

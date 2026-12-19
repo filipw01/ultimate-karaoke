@@ -179,7 +179,7 @@ async fn the_catalog_is_packed_and_kept_by_the_phone() {
             ["abba", "Waterloo", "ABBA", 0, [], [], 0, 0, null, 0],
             ["queen", "Don't Stop Me Now", "Queen", 1978, [0], [1, 0], 0, 0, null, 0],
             ["toto", "Africa", "Toto", 0, [], [], 0, 0, null, 0],
-            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 0, [], [], 0, 1, null, 1],
+            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 0, [], [], 0, 1, ["Freddie Mercury", "David Bowie, the lower voice with a long description <b>&"], 1],
         ],
     });
     assert_eq!(expected, catalog);

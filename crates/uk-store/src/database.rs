@@ -23,14 +23,16 @@ pub struct Database {
 // 5: tags, from #TAGS → rescan. The last version of Ultrastar DJ.
 // 6: creator_session, from the song folder's .ultrastar-creator file → rescan.
 // 7: the same columns, but files under their names on disk, also where the chart writes them in another case → rescan.
-const SCHEMA_VERSION: i64 = 7;
+// 8: the two chart part descriptions, available before loading notes → rescan.
+const SCHEMA_VERSION: i64 = 8;
 
-const ADDED_BY_VERSION: [(i64, &str); 5] = [
+const ADDED_BY_VERSION: [(i64, &str); 6] = [
     (2, "ALTER TABLE songs ADD COLUMN is_duet INTEGER NOT NULL DEFAULT 0;"),
     (3, "ALTER TABLE songs ADD COLUMN instrumental_path TEXT;"),
     (4, "ALTER TABLE songs ADD COLUMN vocals_path TEXT;"),
     (5, "ALTER TABLE songs ADD COLUMN tags TEXT;"),
     (6, "ALTER TABLE songs ADD COLUMN creator_session TEXT;"),
+    (8, "ALTER TABLE songs ADD COLUMN voice1 TEXT; ALTER TABLE songs ADD COLUMN voice2 TEXT;"),
 ];
 
 const SONGS: &str = "
@@ -61,7 +63,9 @@ const SONGS: &str = "
         instrumental_path TEXT,
         vocals_path TEXT,
         tags TEXT,
-        creator_session TEXT
+        creator_session TEXT,
+        voice1 TEXT,
+        voice2 TEXT
     );
     CREATE INDEX IF NOT EXISTS ix_songs_source ON songs(source_id);
     CREATE INDEX IF NOT EXISTS ix_songs_artist_title ON songs(artist COLLATE NOCASE, title COLLATE NOCASE);

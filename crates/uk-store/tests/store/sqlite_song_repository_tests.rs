@@ -40,6 +40,7 @@ fn old_library(folder: &Path, version: i32) -> PathBuf {
         (3, ", instrumental_path TEXT"),
         (4, ", vocals_path TEXT"),
         (5, ", tags TEXT"),
+        (6, ", creator_session TEXT"),
     ]
     .iter()
     .filter(|(added_by, _)| *added_by <= version)
@@ -233,4 +234,30 @@ fn at_or_below_finds_a_chart_or_a_folder_but_no_neighbours() {
     assert_eq!(6, found(root.clone()).len());
     assert_eq!(Vec::<String>::new(), found(root.join("b")));
     assert_eq!(Vec::<Song>::new(), repository.at_or_below("s2", &root).unwrap());
+}
+
+#[test]
+fn existing_library_rescans_and_keeps_both_duet_header_forms_before_playback() {
+    let dir = temp_dir();
+    let db = old_library(dir.path(), 7);
+    let repo = repository(&db);
+    assert!(repo.needs_rescan());
+    let mut charts = Vec::new();
+    for (tag, title, first, second) in [
+        ("P", "Die With A Smile", "Bruno Mars", "Lady Gaga"),
+        ("DUETSINGERP", "Under Pressure", "Freddie Mercury", "David Bowie, the lower voice"),
+    ] {
+        let text =
+            format!("#TITLE:{title}\n#ARTIST:Both\n#{tag}1:{first}\n#{tag}2:{second}\nP 1\n: 0 1 0 la\nP 2\n: 4 1 0 la\nE\n");
+        let file = crate::write(dir.path().join(format!("{tag}.txt")), text);
+        let chart = uk_store::parse_chart("s1", &file).unwrap().unwrap();
+        assert!(chart.is_duet && chart.notes.is_none());
+        assert_eq!((Some(first), Some(second)), (chart.voice_name(0), chart.voice_name(1)));
+        charts.push(chart);
+    }
+    repo.replace_source("s1", &charts).unwrap();
+    drop(repo);
+    let reopened = repository(&db);
+    assert!(!reopened.needs_rescan());
+    assert_eq!(charts, reopened.all().unwrap());
 }

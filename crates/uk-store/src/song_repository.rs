@@ -102,9 +102,9 @@ fn insert(connection: &Connection, songs: &[Song]) -> rusqlite::Result<()> {
     let mut insert = connection.prepare_cached(
         "INSERT OR REPLACE INTO songs (id, source_id, title, artist, bpm, gap_ms, year, language, genre, edition, creator,
             txt_path, audio_path, instrumental_path, vocals_path, video_path, cover_path, background_path, youtube_id,
-            video_gap_sec, start_sec, end_ms, usdb_id, usdb_views, is_duet, tags, creator_session)
+            video_gap_sec, start_sec, end_ms, usdb_id, usdb_views, is_duet, tags, creator_session, voice1, voice2)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23,
-            ?24, ?25, ?26, ?27)",
+            ?24, ?25, ?26, ?27, ?28, ?29)",
     )?;
     for s in songs {
         insert.execute(params![
@@ -135,6 +135,8 @@ fn insert(connection: &Connection, songs: &[Song]) -> rusqlite::Result<()> {
             s.is_duet,
             s.tags,
             s.creator_session,
+            s.voice1,
+            s.voice2,
         ])?;
     }
 
@@ -170,6 +172,8 @@ fn song_of(row: &Row) -> rusqlite::Result<Song> {
         is_duet: row.get("is_duet")?,
         tags: row.get("tags")?,
         creator_session: row.get("creator_session")?,
+        voice1: row.get("voice1")?,
+        voice2: row.get("voice2")?,
         ..Song::default()
     })
 }

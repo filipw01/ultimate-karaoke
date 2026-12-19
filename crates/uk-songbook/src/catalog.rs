@@ -69,12 +69,23 @@ struct Payload<'a> {
     songs: Vec<Row<'a>>,
 }
 
-/// An array, not an object, as there are thousands: id, title, artist, year, languages, genres, stars, USDB (0/1), a slot
-/// no longer used, duet (0/1). The pages read them by position.
-type Row<'a> = (&'a str, &'a str, &'a str, i32, &'a [usize], &'a [usize], i32, u8, (), u8);
+/// An array, not an object, as there are thousands: id, title, artist, year, languages, genres, stars, USDB (0/1), duet
+/// part descriptions (null for solo), duet (0/1). The pages read them by position.
+type Row<'a> = (&'a str, &'a str, &'a str, i32, &'a [usize], &'a [usize], i32, u8, Option<&'a [Option<String>; 2]>, u8);
 
 fn row(e: &SongbookEntry) -> Row<'_> {
-    (&e.id, &e.title, &e.artist, e.year, &e.languages, &e.genres, e.stars, e.usdb.into(), (), e.duet.into())
+    (
+        &e.id,
+        &e.title,
+        &e.artist,
+        e.year,
+        &e.languages,
+        &e.genres,
+        e.stars,
+        e.usdb.into(),
+        e.duet.then_some(&e.voice_names),
+        e.duet.into(),
+    )
 }
 
 fn compress(catalog: &SongbookCatalog, version: u64) -> io::Result<Vec<u8>> {

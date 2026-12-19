@@ -29,6 +29,8 @@ pub struct SongbookEntry {
     /// Two voices — guests see that the song has two vocal parts.
     #[serde(default)]
     pub duet: bool,
+    #[serde(default)]
+    pub voice_names: [Option<String>; 2],
 }
 
 /// The library as guests' phones get it — once, then they search and filter locally, so the party does not send a request
@@ -67,6 +69,7 @@ impl SongbookCatalog {
                 usdb: s.usdb_id.is_some(),
                 youtube_id: s.youtube_id.clone().filter(|id| !id.is_empty()),
                 duet: s.is_duet,
+                voice_names: std::array::from_fn(|i| s.voice_name(i).map(str::to_owned)),
             })
             .collect();
         Self { languages, genres, songs }

@@ -149,6 +149,10 @@ pub struct PhoneTake {
     /// `None`: a microphone's unnamed voice, `voice_of`.
     pub name: Option<String>,
     pub voice_of: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice_name: Option<String>,
     /// The microphone to sing into; `None`: there is none left.
     pub mic: Option<i32>,
     /// Who hands it over.
@@ -205,6 +209,8 @@ impl MicsNow {
         };
         let takes = next.plan.takes.iter().map(|take| PhoneTake {
             name: name(&take.singer.who),
+            voice: take.singer.voice,
+            voice_name: take.singer.voice.and_then(|i| self.voice_names.get(i)?.clone()),
             voice_of: match take.singer.who {
                 Who::Voice(mic) => Some(mic),
                 Who::Name(_) => None,

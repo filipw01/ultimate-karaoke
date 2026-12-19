@@ -123,6 +123,8 @@ impl FakeApp {
         queen.genre = Some("Rock, Pop".to_owned());
         let mut duet = song("duet", "Łona & Webber", "Nie pytaj nas <b>\"'&");
         duet.is_duet = true;
+        duet.voice1 = Some("Freddie Mercury".into());
+        duet.voice2 = Some("David Bowie, the lower voice with a long description <b>&".into());
         duet.usdb_id = Some(7);
         Self {
             songs: vec![queen, duet, song("abba", "ABBA", "Waterloo"), song("toto", "Toto", "Africa")],
@@ -229,6 +231,8 @@ impl SongbookBackend for FakeApp {
             .as_deref()
             .and_then(|id| party.queue.items().iter().find(|row| row.id == id).cloned().or_else(|| self.find(id)));
         PhoneControls {
+            voice_names: std::array::from_fn(|i| on_stage.as_ref()?.voice_name(i).map(str::to_owned)),
+            is_duet: on_stage.as_ref().is_some_and(|s| s.is_duet),
             title: on_stage.as_ref().map(|song| song.title.clone()),
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
             can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
@@ -254,7 +258,7 @@ impl SongbookBackend for FakeApp {
                 .queue
                 .items()
                 .iter()
-                .map(|s| QueueSong { song_id: party.queued_ids.get(&s.id).cloned(), ..row(&s.id, s) })
+                .map(|s| QueueSong { song_id: Some(party.queued_ids.get(&s.id).unwrap_or(&s.id).clone()), ..row(&s.id, s) })
                 .collect(),
             players: vec![PhoneLane { id: 1, name: "Anna".to_owned(), selected: true, mix_gain: 0.5, voice: Some(-2) }],
             ..PhoneControls::default()

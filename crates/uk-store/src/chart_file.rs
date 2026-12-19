@@ -20,7 +20,7 @@ pub fn parse_chart(source_id: &str, path: &Path) -> io::Result<Option<Song>> {
     let text = read_chart(path)?;
     let song = parse_song(&path.to_string_lossy(), source_id, &text);
     let creator_session = path.parent().and_then(creator_session_of);
-    let mut song = song.map(|song| Song { creator_session, voice1: None, voice2: None, comment: None, ..song });
+    let mut song = song.map(|song| Song { creator_session, comment: None, ..song });
     for file in song.iter_mut().flat_map(files_of) {
         if let Some(there) = in_another_case(Path::new(file.as_str()), path) {
             *file = there.to_string_lossy().into_owned();
@@ -61,8 +61,8 @@ fn creator_session_of(folder: &Path) -> Option<String> {
     Some(id.trim().to_owned()).filter(|id| !id.is_empty())
 }
 
-/// The song with its notes, read from the chart, and with the headers the library does not store (duet singers,
-/// comment). Songs without a chart on disk stay as they are.
+/// The song with its notes, read from the chart, and the comment the library does not store.
+/// Songs without a chart on disk stay as they are.
 pub fn with_notes(song: &Song) -> io::Result<Song> {
     let mut song = song.clone();
     let Some(path) = song.txt_path.as_deref().filter(|_| song.notes.is_none()) else { return Ok(song) };

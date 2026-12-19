@@ -193,3 +193,20 @@ async fn microphones_need_the_party_pin_when_it_is_on() {
     assert_eq!(StatusCode::UNAUTHORIZED, party.sent("/api/mics", take.clone()).await);
     assert_eq!(StatusCode::OK, party.sent("/api/mics?pin=1234", take).await);
 }
+
+#[tokio::test]
+async fn the_plan_names_the_chart_part_separately_from_an_unnamed_microphone() {
+    let party = evening().await;
+    {
+        let mics = &mut party.app.party.lock().unwrap().mics;
+        mics.voice_names = [None, Some("David Bowie, the lower voice".into())];
+        let singers =
+            [NextSinger { who: Who::Voice(3), voice: Some(1) }, NextSinger { who: Who::Name("Ania".into()), voice: Some(0) }];
+        mics.next = Some(MicCheck::new(plan_mics(&singers, &mics.now)));
+    }
+    let takes = &state(&party).await["next"]["takes"];
+    assert_eq!(3, takes[0]["voiceOf"]);
+    assert_eq!("David Bowie, the lower voice", takes[0]["voiceName"]);
+    assert_eq!(0, takes[1]["voice"]);
+    assert!(takes[1]["voiceName"].is_null());
+}
