@@ -63,6 +63,13 @@ def room(x):
     wet = np.fft.irfft(np.fft.rfft(direct, size) * np.fft.rfft(tail, size), size)[: len(x)]
     return direct + wet
 
+# The TV between songs, as a microphone lying beside it hears it: a song's full mix (with its singer) through the room.
+gimme = decode(["-ss", "95", "-t", "23", "-i", f"{songs}/ABBA - Gimme Gimme Gimme/ABBA - Gimme Gimme Gimme.mp3"])
+fernando = decode(["-t", "14", "-i", f"{songs}/ABBA - Fernando/ABBA - Fernando.mp3"])
+def tv(x, dbfs):
+    wet = room(x)
+    return at_level(wet, dbfs) + 10 ** (-60 / 20) * pink(len(x))
+
 coughs = np.concatenate([silence(0.5), at_level(cough(), -14), silence(0.25), at_level(cough(), -16), silence(1.0)])
 save("speech_pl", np.concatenate([silence(0.5), at_level(speech_pl, -20), silence(1.0)]))
 save("speech_en", np.concatenate([silence(0.5), at_level(speech_en, -20), silence(1.0)]))
@@ -73,6 +80,16 @@ save("cough", coughs)
 save("bump", np.concatenate([silence(0.5), bump(), silence(0.6), bump(), silence(1.0)]))
 save("room", 10 ** (-60 / 20) * pink(8 * R))
 save("room_tv", 10 ** (-60 / 20) * pink(15 * R) + room(at_level(instr, -14)))
+# A chorus that comes in: Gimme! Gimme! Gimme! is 10.7 dB louder from 107 s on, here at 12 s.
+save("tv_chorus", tv(gimme, -38))
+# The next song starts out of near silence (Fernando's beginning), after three seconds of a quiet room.
+save("tv_start", np.concatenate([10 ** (-60 / 20) * pink(3 * R), tv(fernando, -38)]))
+# Somebody picks up the microphone that lay beside the TV and talks; the TV plays on. Once at a quiet TV, once at a loud one.
+for name, dbfs in [("pickup_quiet_tv", -42), ("pickup_loud_tv", -30)]:
+    music = tv(gimme[: 15 * R], dbfs)
+    talk = np.concatenate([silence(6.0), at_level(speech_pl, -20)])
+    music[: len(talk)] += talk[: len(music)]
+    save(name, music)
 for name in ["speech_pl", "speech_en", "speech_flite", "singing", "cough"]:
     x = np.fromfile(os.path.join(here, name + ".f32"), dtype="<f4").astype(np.float64)
     save(name + "_table", room(x) + 10 ** (-60 / 20) * pink(len(x)))

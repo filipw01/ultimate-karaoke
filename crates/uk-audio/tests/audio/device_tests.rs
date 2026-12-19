@@ -15,7 +15,7 @@ use uk_audio::editor::{Command, EditorPlayback, Plan, Song, Stem, Tone};
 use uk_audio::mics::{MicEngine, MicEvent, MicSlot, offered_inputs};
 use uk_audio::monitor::{LatencyTest, MonitorMixer};
 use uk_audio::port_audio::{PortAudioBackend, stay_on_the_chosen_device};
-use uk_audio::{AudioBackend, AudioLine, InputAccess, OutputOptions, realtime};
+use uk_audio::{AudioBackend, AudioLine, OutputOptions, realtime};
 use uk_core::players::{MicBinding, MicChannelSide::Mono};
 
 /// A virtual speaker and a virtual mic that hears it, gone when dropped.
@@ -146,7 +146,7 @@ fn owners_hardware_a_microphone_in_use_is_listed_and_heard() {
         assert!(devices.iter().any(|other| other.id == d.id && other.is_input()), "{}", d.id);
         println!("{}: {:?}", d.id, backend.input_access(&d.id));
     }
-    let shared = offered_inputs(&devices).find(|d| matches!(backend.input_access(&d.id), InputAccess::Shared { .. }));
+    let shared = offered_inputs(&devices).find(|d| matches!(backend.input_access(&d.id), uk_audio::InputAccess::Shared { .. }));
     let shared = shared.expect("a microphone PipeWire has open");
     let differ = Arc::new(AtomicU64::new(0));
     let counted = differ.clone();
@@ -499,9 +499,9 @@ fn on_own_sound_two_microphones_tell_the_held_one_from_the_one_on_the_table() {
         let _ = (a.wait(), b.wait());
         println!("{recording} into {held}: {events:?}");
         let first = heard(&events, held).expect("the held one is heard");
-        assert!(first.is_clearly_loudest(), "{first:?}");
+        assert!(first.is_held(), "{first:?}");
         if let Some(on_the_table) = heard(&events, lying) {
-            assert!(!on_the_table.is_clearly_loudest(), "{on_the_table:?}");
+            assert!(!on_the_table.is_held(), "{on_the_table:?}");
         }
     }
     for noise in ["cough", "bump", "room"] {

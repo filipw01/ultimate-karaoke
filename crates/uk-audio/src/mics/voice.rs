@@ -10,7 +10,14 @@
 //!
 //! A microphone lying on the table a metre away hears the same speech about 20–26 dB lower and voiced almost as often, so
 //! voicing cannot tell it from the held one; the level can. Each tick compares a microphone's level with the loudest other
-//! one at the same moment, and [`VoiceEvent::Heard`] carries the median of that lead.
+//! one at the same moment, with the input gains taken out, and [`VoiceEvent::Heard`] carries the median of that lead.
+//!
+//! A household with one microphone has nothing to compare with, and between songs the TV plays: music has a pitch too, so a
+//! microphone beside it is heard. [`VoiceEvent::Heard`] therefore also says how much louder the microphone is than its
+//! own floor, the median level of the three seconds before the voice. A microphone that is heard already is heard again
+//! when its voice becomes [`LOUDER_AGAIN_DB`] louder: somebody picked up the microphone that was hearing the TV. That
+//! works while the TV reaches the microphone well below the voice (20 dB measured); a microphone lying beside a loud
+//! speaker, 10 dB below the voice, cannot tell somebody picking it up from the music.
 
 use std::collections::VecDeque;
 
@@ -22,23 +29,38 @@ pub const VOICED_CLARITY: f64 = 0.8;
 pub const WINDOW_TICKS: usize = 45;
 /// Voiced ticks within the window to be heard: 400 ms.
 pub const HEARD_TICKS: usize = 12;
+/// Ticks before the window whose median level is the floor: 3 s.
+pub const FLOOR_TICKS: usize = 90;
+/// Fewer ticks than this before the window, and there is no floor yet.
+const LEAST_FLOOR_TICKS: usize = 30;
 /// How much louder than every other microphone the one heard should be to be the one held. A held microphone measured
-/// 18–20 dB above one lying a metre away; two on a table near the TV differ by a few dB.
+/// 22–25 dB above one lying a metre away; two on a table near the TV differ by a few dB.
 pub const CLEARLY_LOUDER_DB: f64 = 10.0;
+/// How much louder than its own floor a microphone should be to be held, when no other one is open. Measured with one
+/// microphone lying beside the TV: the TV alone rose by 9.2 dB at most (a song starting out of a quiet room); a voice
+/// that picked it up rose by 21.4 dB over a TV 20 dB below the voice, but only by 9.7 dB over one 10 dB below it.
+pub const CLEARLY_RISEN_DB: f64 = 12.0;
+/// A microphone heard already is heard again when its voice is this much louder than when it was heard. At 6 or 3 dB
+/// the start of a song after a quiet room was heard again with a rise of 10.4–10.9 dB; a voice over a loud TV never
+/// rose more than 9.7 dB at any step.
+pub const LOUDER_AGAIN_DB: f64 = 10.0;
 /// A level of nothing at all.
 const FLOOR_DB: f64 = -120.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum VoiceEvent {
-    /// A voice in this microphone: voiced for [`HEARD_TICKS`] of the last [`WINDOW_TICKS`]. Told once, until it is quiet
-    /// again.
+    /// A voice in this microphone: voiced for [`HEARD_TICKS`] of the last [`WINDOW_TICKS`]. Told once, and again if it
+    /// becomes [`LOUDER_AGAIN_DB`] louder, until it is quiet again.
     Heard {
         player_id: i32,
         /// Median level of its voiced moments, dBFS after the input gain.
         level_db: f64,
-        /// Median of how much louder it was than the loudest other microphone at the same moments. `None`: no other
-        /// microphone is open.
+        /// Median of how much louder it was than the loudest other microphone at the same moments, the input gains taken
+        /// out. `None`: no other microphone is open.
         lead_db: Option<f64>,
+        /// How much louder it is than its own floor (the median level of the [`FLOOR_TICKS`] before the window). `None`:
+        /// it was not open long enough before.
+        rise_db: Option<f64>,
     },
     /// Nothing voiced for [`WINDOW_TICKS`].
     Quiet { player_id: i32 },
@@ -51,8 +73,18 @@ impl VoiceEvent {
         }
     }
 
-    /// Heard and [`CLEARLY_LOUDER_DB`] louder than every other microphone, or the only one open: held and talked into,
-    /// not lying on the table and hearing the room.
+    /// Held and talked into, not lying on the table and hearing the room or the TV: [`CLEARLY_LOUDER_DB`] louder than every
+    /// other microphone; with no other one open, [`CLEARLY_RISEN_DB`] louder than its own floor.
+    pub fn is_held(&self) -> bool {
+        match *self {
+            Self::Heard { lead_db: Some(lead), .. } => lead >= CLEARLY_LOUDER_DB,
+            Self::Heard { lead_db: None, rise_db, .. } => rise_db.is_some_and(|rise| rise >= CLEARLY_RISEN_DB),
+            Self::Quiet { .. } => false,
+        }
+    }
+
+    /// Heard and [`CLEARLY_LOUDER_DB`] louder than every other microphone, or the only one open. Prefer
+    /// [`is_held`](Self::is_held), which also judges the only one open.
     pub fn is_clearly_loudest(&self) -> bool {
         matches!(self, Self::Heard { lead_db, .. } if lead_db.is_none_or(|lead| lead >= CLEARLY_LOUDER_DB))
     }
@@ -67,10 +99,12 @@ pub struct Voices {
 #[derive(Debug)]
 struct Mic {
     player_id: i32,
-    /// The last ticks, oldest first.
+    /// The floor's ticks and then the window's, oldest first.
     ticks: VecDeque<Tick>,
+    /// Voiced ticks in the window.
     voiced: usize,
-    is_heard: bool,
+    /// The level it was last heard at.
+    heard_at_db: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -89,15 +123,16 @@ impl Voices {
     /// forgotten.
     pub fn push(&mut self, samples: &[PitchSample]) -> Vec<VoiceEvent> {
         self.mics.retain(|m| samples.iter().any(|s| s.player_id == m.player_id));
-        let level_db = |s: &PitchSample| if s.level_rms > 0.0 { (20.0 * s.level_rms.log10()).max(FLOOR_DB) } else { FLOOR_DB };
+        let db = |rms: f64| if rms > 0.0 { (20.0 * rms.log10()).max(FLOOR_DB) } else { FLOOR_DB };
+        // What reached the microphone: the gain the user set taken out.
+        let before_gain = |s: &PitchSample| db(s.level_rms / s.input_gain.max(1e-6));
         let mut events = vec![];
         for sample in samples {
-            let loudest_other = samples.iter().filter(|o| o.player_id != sample.player_id).map(level_db).reduce(f64::max);
-            let own = level_db(sample);
+            let loudest_other = samples.iter().filter(|o| o.player_id != sample.player_id).map(before_gain).reduce(f64::max);
             let tick = Tick {
                 voiced: sample.frequency_hz > 0.0 && sample.clarity >= VOICED_CLARITY,
-                level_db: own,
-                lead_db: loudest_other.map(|other| own - other),
+                level_db: db(sample.level_rms),
+                lead_db: loudest_other.map(|other| before_gain(sample) - other),
             };
             let at = match self.mics.iter().position(|m| m.player_id == sample.player_id) {
                 Some(at) => at,
@@ -113,7 +148,7 @@ impl Voices {
 
     /// Heard now.
     pub fn is_heard(&self, player_id: i32) -> bool {
-        self.mics.iter().any(|m| m.player_id == player_id && m.is_heard)
+        self.mics.iter().any(|m| m.player_id == player_id && m.heard_at_db.is_some())
     }
 
     /// Forgets everything: for the next song's plan.
@@ -124,25 +159,35 @@ impl Voices {
 
 impl Mic {
     fn new(player_id: i32) -> Self {
-        Self { player_id, ticks: VecDeque::with_capacity(WINDOW_TICKS + 1), voiced: 0, is_heard: false }
+        Self { player_id, ticks: VecDeque::with_capacity(FLOOR_TICKS + WINDOW_TICKS + 1), voiced: 0, heard_at_db: None }
     }
 
     fn push(&mut self, tick: Tick) -> Option<VoiceEvent> {
         self.voiced += usize::from(tick.voiced);
         self.ticks.push_back(tick);
         if self.ticks.len() > WINDOW_TICKS {
-            self.voiced -= self.ticks.pop_front().map_or(0, |t| usize::from(t.voiced));
+            // It leaves the window for the floor.
+            self.voiced -= usize::from(self.ticks[self.ticks.len() - WINDOW_TICKS - 1].voiced);
         }
-        if !self.is_heard && self.voiced >= HEARD_TICKS {
-            self.is_heard = true;
-            let voiced = || self.ticks.iter().filter(|t| t.voiced);
-            let level_db = median(voiced().map(|t| t.level_db));
-            let leads: Vec<f64> = voiced().filter_map(|t| t.lead_db).collect();
+        if self.ticks.len() > FLOOR_TICKS + WINDOW_TICKS {
+            self.ticks.pop_front();
+        }
+        let floor_ticks = self.ticks.len().saturating_sub(WINDOW_TICKS);
+        let window = || self.ticks.iter().skip(floor_ticks);
+        if self.voiced >= HEARD_TICKS {
+            let level_db = median(window().filter(|t| t.voiced).map(|t| t.level_db));
+            if self.heard_at_db.is_some_and(|before| level_db < before + LOUDER_AGAIN_DB) {
+                return None;
+            }
+            self.heard_at_db = Some(level_db);
+            let leads: Vec<f64> = window().filter(|t| t.voiced).filter_map(|t| t.lead_db).collect();
             let lead_db = (!leads.is_empty()).then(|| median(leads.into_iter()));
-            return Some(VoiceEvent::Heard { player_id: self.player_id, level_db, lead_db });
+            let floor =
+                (floor_ticks >= LEAST_FLOOR_TICKS).then(|| median(self.ticks.iter().take(floor_ticks).map(|t| t.level_db)));
+            let rise_db = floor.map(|floor| level_db - floor);
+            return Some(VoiceEvent::Heard { player_id: self.player_id, level_db, lead_db, rise_db });
         }
-        if self.is_heard && self.voiced == 0 {
-            self.is_heard = false;
+        if self.voiced == 0 && self.heard_at_db.take().is_some() {
             return Some(VoiceEvent::Quiet { player_id: self.player_id });
         }
         None

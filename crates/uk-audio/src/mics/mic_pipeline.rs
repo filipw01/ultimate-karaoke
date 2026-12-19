@@ -23,6 +23,8 @@ pub struct PitchSample {
     pub frequency_hz: f64,
     pub clarity: f64,
     pub level_rms: f64,
+    /// The input gain `level_rms` was measured with: `level_rms / input_gain` is what reached the microphone.
+    pub input_gain: f64,
 }
 
 /// One player's signal chain. Its first half, [`MicInput`], runs in the audio callback; this one reads the pitch on a
@@ -56,22 +58,23 @@ impl MicPipeline {
     /// The pitch at a sample of the stream, up to half a second back: the same for the same recording, whenever it is
     /// asked and however the driver cut it into blocks.
     pub fn analyze_at(&mut self, end_sample: i64) -> PitchSample {
-        let player_id = self.input.player_id();
+        let (player_id, input_gain) = (self.input.player_id(), self.input.input_gain());
         let level_rms = self.input.level_rms_at(end_sample);
         if !self.input.read_gated(end_sample, &mut self.window) {
-            return PitchSample { player_id, midi_note: -1.0, frequency_hz: 0.0, clarity: 0.0, level_rms };
+            return PitchSample { player_id, midi_note: -1.0, frequency_hz: 0.0, clarity: 0.0, level_rms, input_gain };
         }
         let (frequency_hz, clarity) = self.yin.detect(&self.window);
         let voiced = frequency_hz > 0.0 && clarity >= MIN_CLARITY && !is_silent(&self.window);
         self.smoother.push(if voiced { hz_to_midi(frequency_hz).round_ties_even() } else { -1.0 });
-        PitchSample { player_id, midi_note: self.smoother.median(), frequency_hz, clarity, level_rms }
+        PitchSample { player_id, midi_note: self.smoother.median(), frequency_hz, clarity, level_rms, input_gain }
     }
 
     /// Instead of [`analyze`](Self::analyze) while the device is gone: no note and no level.
     pub fn silence(&mut self) -> PitchSample {
         self.reset();
         self.input.silence();
-        PitchSample { player_id: self.input.player_id(), midi_note: -1.0, frequency_hz: 0.0, clarity: 0.0, level_rms: 0.0 }
+        let (player_id, input_gain) = (self.input.player_id(), self.input.input_gain());
+        PitchSample { player_id, midi_note: -1.0, frequency_hz: 0.0, clarity: 0.0, level_rms: 0.0, input_gain }
     }
 
     /// Forgets the notes before: for a new song.

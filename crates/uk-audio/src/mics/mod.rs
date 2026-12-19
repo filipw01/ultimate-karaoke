@@ -16,7 +16,10 @@ pub use mic_pace::{MicPace, StreamPace};
 pub use mic_pipeline::{ANALYSIS_WINDOW, MicPipeline, PitchSample};
 pub(crate) use mic_pipeline::{MIN_CLARITY, is_silent};
 pub use recorder::{Recorder, Take};
-pub use voice::{CLEARLY_LOUDER_DB, HEARD_TICKS, VOICED_CLARITY, VoiceEvent, Voices, WINDOW_TICKS};
+pub use voice::{
+    CLEARLY_LOUDER_DB, CLEARLY_RISEN_DB, FLOOR_TICKS, HEARD_TICKS, LOUDER_AGAIN_DB, VOICED_CLARITY, VoiceEvent, Voices,
+    WINDOW_TICKS,
+};
 
 /// How often the pitch is read (30 Hz). The calibration measures with the same rhythm.
 pub(crate) const ANALYZE_PERIOD: std::time::Duration = std::time::Duration::from_millis(33);

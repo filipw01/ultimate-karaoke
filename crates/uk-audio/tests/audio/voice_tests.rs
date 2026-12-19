@@ -79,7 +79,15 @@ fn recorded_material_numbers() {
 /// Microphones, each with its own recording, analysed tick by tick at the same moments, as the engine does; and what
 /// [`Voices`] says, with the tick it said it at.
 fn listen(recordings: &[&[f32]]) -> Vec<(usize, VoiceEvent)> {
+    listen_with_gains(recordings, &vec![1.0; recordings.len()])
+}
+
+/// The same with the input gains the user set: each recording is what reaches its microphone.
+fn listen_with_gains(recordings: &[&[f32]], gains: &[f64]) -> Vec<(usize, VoiceEvent)> {
     let mut pipelines: Vec<MicPipeline> = (1..=recordings.len() as i32).map(|id| MicPipeline::new(id, Mono, RATE)).collect();
+    for (pipeline, gain) in pipelines.iter_mut().zip(gains) {
+        pipeline.input().set_input_gain(*gain);
+    }
     let ticks = recordings.iter().map(|r| r.len().div_ceil(TICK)).max().unwrap_or(0);
     let mut voices = Voices::new();
     let mut heard = vec![];
@@ -153,11 +161,11 @@ fn steady_singing_in_a_held_microphone_is_heard_and_the_one_on_the_table_is_not_
 
     let (at, held) = heard_in(&events, 1).expect("the held one is heard");
     assert!(at * 33 < 1500 + 500, "heard {} ms after the start", at * 33);
-    assert!(held.is_clearly_loudest(), "{held:?}");
+    assert!(held.is_held(), "{held:?}");
     let VoiceEvent::Heard { lead_db: Some(lead), .. } = held else { unreachable!() };
     assert!((20.0..32.0).contains(&lead), "{lead} dB");
     if let Some((_, lying)) = heard_in(&events, 2) {
-        assert!(!lying.is_clearly_loudest(), "{lying:?}");
+        assert!(!lying.is_held(), "{lying:?}");
     }
     assert!(events.iter().any(|(_, e)| *e == VoiceEvent::Quiet { player_id: 1 }), "quiet once it stopped");
 }
@@ -173,11 +181,48 @@ fn coughs_bumps_silence_and_a_quiet_room_are_no_voice() {
 }
 
 #[test]
-fn the_only_microphone_open_is_the_loudest() {
-    let voice = joined(&[&seconds(0.2), &singer(RATE, 3.0)]);
+fn the_only_microphone_open_is_held_when_it_is_clearly_louder_than_a_moment_ago() {
+    let voice = joined(&[&with_noise(&seconds(3.0), -60.0, 4), &singer(RATE, 3.0)]);
     let (_, heard) = heard_in(&listen(&[&voice]), 1).expect("heard");
-    assert!(matches!(heard, VoiceEvent::Heard { lead_db: None, .. }));
-    assert!(heard.is_clearly_loudest());
+    assert!(matches!(heard, VoiceEvent::Heard { lead_db: None, rise_db: Some(rise), .. } if rise > 30.0), "{heard:?}");
+    assert!(heard.is_held());
+    // Talked into at once: nothing to compare with yet.
+    let (_, at_once) = heard_in(&listen(&[&singer(RATE, 3.0)]), 1).expect("heard");
+    assert!(matches!(at_once, VoiceEvent::Heard { rise_db: None, .. }) && !at_once.is_held(), "{at_once:?}");
+}
+
+/// A single microphone beside the TV hears the music, which has a pitch: heard, but not louder than a moment ago. Somebody
+/// picks it up and talks: heard again, clearly louder.
+#[test]
+fn a_microphone_that_heard_the_tv_is_heard_again_when_somebody_talks_into_it() {
+    let music = with_noise(&scaled(&singer(RATE, 9.0), -16.0), -60.0, 6);
+    let mut room = music.clone();
+    for (at, voice) in room.iter_mut().skip((RATE * 5.0) as usize).zip(singer(RATE, 4.0)) {
+        *at += voice;
+    }
+    let events = listen(&[&room]);
+    let heard: Vec<VoiceEvent> = events.iter().map(|(_, e)| *e).filter(|e| matches!(e, VoiceEvent::Heard { .. })).collect();
+    assert_eq!(2, heard.len(), "{events:?}");
+    assert!(!heard[0].is_held(), "the TV: {:?}", heard[0]);
+    assert!(heard[1].is_held(), "the voice: {:?}", heard[1]);
+}
+
+/// What reached each microphone decides, not the gain the user set: the held one is set 12 dB lower (a hot microphone),
+/// and the one on the table half a metre away hears the talker 20 dB lower. After the gains it is only 8 dB.
+#[test]
+fn gains_twelve_db_apart_do_not_change_which_microphone_is_held() {
+    let voice = joined(&[&seconds(0.5), &singer(RATE, 4.0), &seconds(0.5)]);
+    let table = with_noise(&scaled(&voice, -20.0), -60.0, 3);
+    let events = listen_with_gains(&[&voice, &table], &[0.25, 1.0]);
+    let (_, held) = heard_in(&events, 1).expect("the held one is heard");
+    assert!(held.is_held(), "{held:?}");
+    assert!(
+        matches!(held, VoiceEvent::Heard { level_db, lead_db: Some(lead), .. } if (17.0..23.0).contains(&lead) && level_db < -15.0),
+        "{held:?}"
+    );
+    if let Some((_, lying)) = heard_in(&events, 2) {
+        assert!(!lying.is_held(), "{lying:?}");
+    }
 }
 
 /// Counts and hysteresis, without sound.
@@ -189,6 +234,7 @@ fn heard_after_enough_voiced_ticks_and_quiet_after_a_window_without_one() {
         frequency_hz: if voiced { 200.0 } else { 0.0 },
         clarity: if voiced { 0.95 } else { 0.0 },
         level_rms: 0.1,
+        input_gain: 1.0,
     };
     let mut voices = Voices::new();
     for _ in 0..HEARD_TICKS - 1 {
@@ -224,7 +270,7 @@ fn recorded_speech_is_heard_in_the_held_microphone_and_nothing_else_is() {
         let held = heard_in(&events, 1);
         let lying = heard_in(&events, 2);
         println!("{name:13} held: {held:?}\n{:13} table: {lying:?}", "");
-        if !held.is_some_and(|(_, e)| e.is_clearly_loudest()) || lying.is_some_and(|(_, e)| e.is_clearly_loudest()) {
+        if !held.is_some_and(|(_, e)| e.is_held()) || lying.is_some_and(|(_, e)| e.is_held()) {
             failed.push(name);
         }
     }
@@ -239,8 +285,38 @@ fn recorded_speech_is_heard_in_the_held_microphone_and_nothing_else_is() {
     let tv = material("room_tv").unwrap();
     let events = listen(&[&tv, &scaled(&tv, -3.0)]);
     println!("{:13} two near the TV: {events:?}", "room_tv");
-    if events.iter().any(|(_, e)| e.is_clearly_loudest()) {
+    if events.iter().any(|(_, e)| e.is_held()) {
         failed.push("room_tv");
     }
     assert!(failed.is_empty(), "{failed:?} (clearly louder: {CLEARLY_LOUDER_DB} dB)");
+}
+
+/// One microphone, lying beside the TV that plays between songs (`tests/voice_material.py`): the TV alone is never held,
+/// not when a chorus comes in nor when the next song starts after a quiet room; somebody who picks it up and talks is,
+/// while the TV is well below the voice. Over a TV only 10 dB below the voice it is not (printed, not asserted).
+#[test]
+#[ignore = "needs the material of tests/voice_material.py"]
+fn recorded_a_single_microphone_beside_the_tv() {
+    for (name, held) in [
+        ("room_tv", Some(false)),
+        ("tv_chorus", Some(false)),
+        ("tv_start", Some(false)),
+        ("pickup_quiet_tv", Some(true)),
+        ("pickup_loud_tv", None),
+    ] {
+        let events = listen(&[&material(name).unwrap()]);
+        if let Some(held) = held {
+            assert_eq!(held, events.iter().any(|(_, e)| e.is_held()), "{name}: {events:?}");
+        }
+        let told: Vec<String> = events
+            .iter()
+            .map(|(tick, e)| match e {
+                VoiceEvent::Heard { level_db, rise_db, .. } => {
+                    format!("{:.1} s heard at {level_db:.1} dB, rise {rise_db:.1?}, held {}", *tick as f64 / 30.0, e.is_held())
+                }
+                VoiceEvent::Quiet { .. } => format!("{:.1} s quiet", *tick as f64 / 30.0),
+            })
+            .collect();
+        println!("{name:16} {told:?}");
+    }
 }

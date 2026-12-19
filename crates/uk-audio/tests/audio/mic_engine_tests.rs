@@ -285,10 +285,10 @@ fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
         }
         panic!("{what}: never; but {devices:?}");
     };
-    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None };
+    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None, rise_db: None };
     sing(&backend, "dongle 1");
     let (first, _) = until(heard, "heard");
-    assert!(first.is_clearly_loudest(), "{first:?}");
+    assert!(matches!(first, VoiceEvent::Heard { lead_db: Some(lead), .. } if lead > 60.0), "{first:?}");
 
     backend.plugged_in(&["dongle 2"]);
     let (_, devices) = until(VoiceEvent::Quiet { player_id: 1 }, "quiet while away");

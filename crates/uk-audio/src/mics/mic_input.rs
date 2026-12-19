@@ -89,6 +89,10 @@ impl MicInput {
         self.gain.set(gain);
     }
 
+    pub fn input_gain(&self) -> f64 {
+        self.gain.get()
+    }
+
     /// RMS after the gain below which a block is silence. The meter shows the same quantity, so its mark sits where the
     /// gate cuts.
     pub fn set_threshold(&self, rms: f64) {
