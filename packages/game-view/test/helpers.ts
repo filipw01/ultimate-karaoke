@@ -9,12 +9,17 @@ export const track = (...lines: LyricLine[]): NoteTrack => ({ player: 0, lines }
 /** One-note phrases of 4 beats, starting at these beats. */
 export const phrasesAt = (...starts: number[]): NoteTrack => track(...starts.map(b => line(note(b, 4))));
 
-export const laneOf = (playerId: number, voice = 0, micDelayMs = 0): LaneInfo =>
-  ({ playerId, name: `Player ${playerId}`, color: (['blue', 'red', 'green', 'yellow'] as const)[playerId - 1]!, voice, micDelayMs });
+export const laneOf = (playerId: number, voice = 0, micDelayMs = 0, rest: Partial<LaneInfo> = {}): LaneInfo => ({
+  playerId, name: `Player ${playerId}`, micName: `Mic ${playerId}`, color: (['blue', 'red', 'green', 'yellow'] as const)[playerId - 1]!, mark: 'plain',
+  voice, micDelayMs, ...rest,
+});
 
 /** A beat is 0.1 s, beat 0 is at 0 s. */
 export const songOf = (voices: NoteTrack[], lanes: LaneInfo[] = [laneOf(1)], rest: Partial<SongMessage> = {}): SongMessage =>
-  ({ type: 'song', title: 'Nine Lives', artist: 'The Test Cats', bpm: 150, gapMs: 0, timeline: { startSec: 0, endSec: 100 }, voices, lanes, ...rest });
+  ({
+    type: 'song', title: 'Nine Lives', artist: 'The Test Cats', bpm: 150, gapMs: 0, timeline: { startSec: 0, endSec: 100 }, voices, lanes,
+    hideNotes: false, hidePoints: false, nextTitle: null, ...rest,
+  });
 
 export const tickAt = (sec: number, rest: Partial<TickMessage> = {}): TickMessage =>
   ({ type: 'tick', atCoreSec: sec, displaySec: sec, clockSec: sec, speed: 1, running: true, scores: [], levels: [], beats: [], ...rest });
@@ -38,6 +43,7 @@ export const right = (from: number, to: number, lane = 0): number[] =>
 export interface Painted {
   call: 'fillRect' | 'fill' | 'stroke' | 'fillText' | 'drawImage' | 'clearRect';
   args: unknown[];
+  /** A CSS colour, or a `FakePattern` or `FakeGradient`. */
   color: string;
   alpha: number;
   width: number;
@@ -48,6 +54,19 @@ export interface Painted {
   clip: number[] | null;
   font: string;
 }
+
+/** What `createPattern` gives: the tile is a fake canvas, whose painting can be looked at. */
+export interface FakePattern { readonly image: HTMLCanvasElement; setTransform(): void }
+export const isPattern = (color: unknown): color is FakePattern => typeof color === 'object' && color !== null && 'image' in color;
+/** What the gradient functions give: where, and its colours. */
+export interface FakeGradient { readonly at: number[]; readonly stops: [number, string][]; addColorStop(at: number, color: string): void }
+const gradient = (...at: number[]): FakeGradient => {
+  const stops: [number, string][] = [];
+  return { at, stops, addColorStop: (offset, color) => void stops.push([offset, color]) };
+};
+export const isGradient = (color: unknown): color is FakeGradient => typeof color === 'object' && color !== null && 'stops' in color;
+/** The fake context of a fake canvas. */
+export const contextOf = (canvas: HTMLCanvasElement): FakeContext => canvas.getContext('2d') as unknown as FakeContext;
 
 const STATE = ['fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'font', 'textAlign', 'direction', 'clipped'] as const;
 
@@ -104,6 +123,9 @@ export class FakeContext {
   fillText(...args: unknown[]) { this.#paint('fillText', args); }
   drawImage(...args: unknown[]) { this.#paint('drawImage', args); }
   getImageData() {}
+  createPattern(image: HTMLCanvasElement): FakePattern { return { image, setTransform() {} }; }
+  createLinearGradient(...at: number[]) { return gradient(...at); }
+  createRadialGradient(...at: number[]) { return gradient(...at); }
   /** Every letter is half as wide as its font is high. */
   measureText(text: string) { return { width: [...text].length * 0.5 * Number(/(\d+(\.\d+)?)px/.exec(this.font)![1]) }; }
 

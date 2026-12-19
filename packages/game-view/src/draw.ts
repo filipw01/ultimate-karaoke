@@ -7,7 +7,10 @@ import {
   codeBox, drawCountdown, drawCovering, drawGetReady, drawPaused, drawScores, drawSongbook, drawSpeedDrop, drawStart, drawSyncTest,
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
+import { drawGround, groundOf } from './ground.ts';
 import { gameLayout } from './layout.ts';
+import type { GameLayout } from './layout.ts';
+import { markFill } from './marks.ts';
 import { SYLLABLE_SIZE, drawText, makeImages, useBars } from './painter.ts';
 import type { Painter } from './painter.ts';
 import { maskedSyllables } from './words.ts';
@@ -36,6 +39,8 @@ export interface Surroundings {
 }
 
 const PICTURE_ALPHA = 0.55;
+/** A video that arrives late fades in for this long. */
+const VIDEO_FADE_SEC = 0.5;
 /** The screens without a lane are laid out for at least this size, and get smaller on a smaller one. */
 const STAGE_WIDTH = 1200;
 const STAGE_HEIGHT = 720;
@@ -67,12 +72,23 @@ export function drawScreen(painter: Painter, screen: GameScreen, around: Surroun
 
   const area = stageArea(around);
   const layer = stageLayer(state, hasVideo);
-  if (layer === 'Video') ctx.clearRect(0, 0, width, height);
-  else {
+  if (layer === 'Video') {
+    ctx.clearRect(0, 0, width, height);
+    // Over the ground of a moment ago it fades in; after the countdown it is there at once.
+    screen.videoSinceSec ??= screen.showsGround ? nowCoreSec : -Infinity;
+    const ground = 1 - (nowCoreSec - screen.videoSinceSec) / VIDEO_FADE_SEC;
+    screen.showsGround = ground > 0;
+    if (ground > 0) drawGround(painter, screen, pictures, width, height, nowCoreSec, Math.min(1, ground));
+  } else if (layer === 'Backdrop') {
+    screen.videoSinceSec = null;
+    screen.showsGround = true;
+    drawGround(painter, screen, pictures, width, height, nowCoreSec, 1);
+  } else {
+    screen.videoSinceSec = null;
+    screen.showsGround = false;
     ctx.fillStyle = painter.theme.background;
     ctx.fillRect(0, 0, width, height);
-    const picture = layer === 'BlurredPicture' ? pictures.blurred : layer === 'Picture' ? pictures.cover
-      : layer === 'Backdrop' ? pictures.background ?? pictures.cover : null;
+    const picture = layer === 'BlurredPicture' ? pictures.blurred : layer === 'Picture' ? pictures.cover : null;
     if (picture) drawCovering(ctx, picture, around, PICTURE_ALPHA);
   }
   if (state === 'Playing' || state === 'Paused') drawGame(painter, screen, around, nowCoreSec);
@@ -98,8 +114,17 @@ function drawGame(painter: Painter, screen: GameScreen, around: Surroundings, no
   const moment: Moment = { sec, beat: beatAt(sec, song.info.bpm, song.info.gapMs), speed: tick.speed };
   const layout = gameLayout(around.width, around.height, song.lanes.length);
   useBars(painter, layout.barHeight, layout.barRadius, around.scale);
+  drawShade(painter, layout);
   for (let i = 0; i < song.lanes.length; i++) drawLane(painter, screen, layout, i, moment, around.showPlayhead, around.t);
-  drawStrip(painter, screen, layout, moment, tick.clockSec + ahead);
+  drawStrip(painter, screen, layout, moment, tick.clockSec + ahead, around.t);
+}
+
+/** Darker at the bottom, for the lyrics and the time over any video, as in the drawing. */
+function drawShade({ ctx }: Painter, { width, height }: GameLayout): void {
+  const shade = ctx.createLinearGradient(0, 0, 0, height);
+  for (const [at, alpha] of [[0, 0.2], [0.3, 0], [0.55, 0], [1, 0.8]] as const) shade.addColorStop(at, `rgba(0, 0, 0, ${alpha})`);
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, width, height);
 }
 
 /**
@@ -122,7 +147,11 @@ export function warmUp(painter: Painter, screen: GameScreen, around: Surrounding
     drawText(painter, text, width / 2, height / 2, layout.nextSize, 600, color, 'center');
     if (song.lanes.length) drawText(painter, text, width / 2, height / 2, SYLLABLE_SIZE, 600, color, 'center');
   }
-  song.lanes.forEach(({ info }, i) => makeRatings(painter, layout.lanes[i]!, info.color, t));
+  song.lanes.forEach(({ info }, i) => {
+    makeRatings(painter, layout.lanes[i]!, info.color, t);
+    markFill(painter, info.color, info.mark);
+  });
+  groundOf(painter, screen, around.pictures);
   // Reading a pixel makes the browser draw now.
   ctx.getImageData(0, 0, 1, 1);
   ctx.clearRect(0, 0, width, height);

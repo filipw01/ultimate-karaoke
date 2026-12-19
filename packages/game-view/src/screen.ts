@@ -1,4 +1,5 @@
 /** All the view knows. Messages change it, frames only read it (and move the meters on). */
+import { MIC_MARKS, PLAYER_COLORS } from './core.ts';
 import type { LyricsHiding } from './core.ts';
 import { METER_BARS, moveMeter } from './effects.ts';
 import type { Voice } from './lyrics.ts';
@@ -28,6 +29,10 @@ export interface GameScreen {
   score: ScoreMessage | null;
   syncTest: SyncTestMessage | null;
   metersAtSec: number;
+  /** Since when a video is on the screen; the ground fades out over it. `null`: none. */
+  videoSinceSec: number | null;
+  /** The last frame showed the ground. */
+  showsGround: boolean;
 }
 
 /** Before any message: the start view. */
@@ -35,7 +40,7 @@ export const createScreen = (): GameScreen => ({
   settings: { noteBarStyle: 'Black', hideGridLines: false, reduceEffects: false },
   display: { players: [], songbook: null },
   stage: { state: 'Idle', countdown: 0, speedDrop: 0, hasVideo: false },
-  hiding: 'None', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0,
+  hiding: 'None', song: null, tick: null, score: null, syncTest: null, metersAtSec: 0, videoSinceSec: null, showsGround: false,
 });
 
 /** Takes in one message. */
@@ -56,7 +61,20 @@ export function receive(screen: GameScreen, message: GameMessage): void {
   }
 }
 
-function startSong(screen: GameScreen, info: SongMessage): void {
+/** A core from before the singing screen of Phase S sends no microphone and no blind mode: these are their defaults. */
+const completed = (message: SongMessage): SongMessage => ({
+  ...message,
+  hideNotes: message.hideNotes ?? false,
+  hidePoints: message.hidePoints ?? false,
+  nextTitle: message.nextTitle ?? null,
+  lanes: message.lanes.map(lane => ({
+    ...lane, micName: lane.micName ?? '', mark: (MIC_MARKS as readonly string[]).includes(lane.mark) ? lane.mark : 'plain',
+    color: (PLAYER_COLORS as readonly string[]).includes(lane.color) ? lane.color : 'blue',
+  })),
+});
+
+function startSong(screen: GameScreen, message: SongMessage): void {
+  const info = completed(message);
   const lanes = info.lanes.map(lane => {
     const track = info.voices[lane.voice];
     if (!track) throw new Error(`Player ${lane.playerId} sings voice ${lane.voice}, but the song has ${info.voices.length}`);

@@ -1,76 +1,63 @@
-/** The strip at the bottom: lyrics, elapsed and remaining, speed, progress. */
+/** Below the lanes: the lyrics, and the time as a thin line along the bottom edge with small type above it. */
 import { firstNoteBeat } from './core.ts';
 import { LEAD_IN_SEC, activeLine } from './lane.ts';
-import { ABOVE_PROGRESS, LINE_STEP, lineTop } from './layout.ts';
+import { LINE_STEP, lineTop } from './layout.ts';
 import type { GameLayout } from './layout.ts';
 import { sweptTo, voicesAt } from './lyrics.ts';
 import type { Voice } from './lyrics.ts';
 import type { PlayerColor } from './core.ts';
 import type { Moment } from './draw-lane.ts';
-import { LINE_HEIGHT, drawText, lyricFor, perSize, widthOf } from './painter.ts';
-import type { Painter } from './painter.ts';
+import { fillIn } from './draw-stages.ts';
+import type { Translate } from './draw-stages.ts';
+import { LINE_HEIGHT, drawText, lyricFor, perSize } from './painter.ts';
+import type { Painter, PlayerPaint } from './painter.ts';
 import type { GameScreen } from './screen.ts';
-import { clockText, elapsedSec, isSlowedOrFast, msToBeats, playedShare, remainingSec, secondsAt, speedText } from './timing.ts';
+import { clockText, isSlowedOrFast, msToBeats, playedShare, remainingSec, secondsAt, speedText } from './timing.ts';
 
-const BEHIND_LYRICS = 'rgba(0, 0, 0, 0.55)';
 const SIDE = 24;
+const APART = ' · ';
 
-export function drawStrip(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number): void {
+export function drawStrip(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number, t: Translate): void {
+  drawVoices(painter, screen, layout, moment);
+  drawTime(painter, screen, layout, moment, clockSec, t);
+}
+
+/** The song and the speed at the left, the time left and the next song at the right. */
+function drawTime(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number, t: Translate): void {
   const { ctx, shades } = painter;
-  const { lyrics, progress } = layout;
-  const song = screen.song!;
-  ctx.fillStyle = BEHIND_LYRICS;
-  ctx.fillRect(0, lyrics.y, layout.width, lyrics.height + progress.height);
-  const color = drawVoices(painter, screen, layout, moment);
-
-  ctx.fillStyle = shades.track;
+  const { progress, timeSize, timeTop, timeSide, width } = layout;
+  const { title, artist, timeline, nextTitle } = screen.song!.info;
+  ctx.fillStyle = shades.timeTrack;
   ctx.fillRect(progress.x, progress.y, progress.width, progress.height);
-  const { timeline } = song.info;
+  const song = [title, artist, ...(isSlowedOrFast(moment.speed) ? [speedText(moment.speed)] : [])].filter(Boolean).join(APART);
+  drawText(painter, song, timeSide, timeTop, timeSize, 600, shades.timeText, 'left', width / 2 - timeSide - timeSize);
   if (!timeline) return;
-  ctx.fillStyle = color;
+  ctx.fillStyle = shades.timePlayed;
   ctx.fillRect(progress.x, progress.y, progress.width * playedShare(timeline, clockSec), progress.height);
-
-  const elapsed = drawPill(painter, layout, clockText(elapsedSec(timeline, clockSec)), SIDE);
-  drawPill(painter, layout, clockText(remainingSec(timeline, clockSec)), layout.width - SIDE, true);
-  if (isSlowedOrFast(moment.speed)) drawPill(painter, layout, speedText(moment.speed), SIDE + elapsed + layout.timeSize * 0.5);
+  const left = fillIn(t('display.time_left'), clockText(remainingSec(timeline, clockSec)));
+  const then = nextTitle ? `${APART}${fillIn(t('display.then_song'), nextTitle)}` : '';
+  drawText(painter, left + then, width - timeSide, timeTop, timeSize, 600, shades.timeText, 'right', width / 2 - timeSide - timeSize);
 }
 
-/** `x`: its left edge, or its right one. Returns its width. */
-function drawPill(painter: Painter, layout: GameLayout, text: string, x: number, fromRight = false): number {
-  const { ctx, theme, shades } = painter;
-  const size = layout.timeSize;
-  const width = widthOf(painter, text, size, 600) + size * 1.2;
-  const height = size * 1.6;
-  const left = fromRight ? x - width : x;
-  const top = layout.progress.y - ABOVE_PROGRESS - height;
-  ctx.fillStyle = shades.pill;
-  ctx.beginPath();
-  ctx.roundRect(left, top, width, height, height / 2);
-  ctx.fill();
-  drawText(painter, text, left + width / 2, top + (height - size * LINE_HEIGHT) / 2, size, 600, theme.text, 'center');
-  return width;
-}
-
-/** Returns the colour for the progress bar. */
-function drawVoices(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment): string {
+function drawVoices(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment): void {
   const { info, voices } = screen.song!;
   const shown = voicesAt(voices, moment.beat, msToBeats(info.bpm, LEAD_IN_SEC * 1000));
-  const colorOf = (voice: Voice<PlayerColor>) => (voice.color ? painter.players[voice.color].color : painter.theme.leadIn);
+  const paintOf = (voice: Voice<PlayerColor>): Pick<PlayerPaint, 'color' | 'light'> =>
+    (voice.color ? painter.players[voice.color] : { color: painter.theme.leadIn, light: false });
   if (shown.length > 1) {
     // Two lines share the strip: smaller, without the next ones.
     const size = layout.lineSize * 0.75;
-    const bottom = layout.progress.y - ABOVE_PROGRESS;
+    const bottom = layout.lyrics.y + layout.lyrics.height;
     shown.forEach((voice, i) =>
-      drawLine(painter, screen, layout, moment, `voice ${i}`, voice, colorOf(voice), bottom - size * LINE_STEP * (2 - i), size, false));
+      drawLine(painter, screen, layout, moment, `voice ${i}`, voice, paintOf(voice), bottom - size * LINE_STEP * (2 - i), size, false));
   } else if (shown[0]) {
-    drawLine(painter, screen, layout, moment, 'alone', shown[0], colorOf(shown[0]), lineTop(layout), layout.lineSize, true);
+    drawLine(painter, screen, layout, moment, 'alone', shown[0], paintOf(shown[0]), lineTop(layout), layout.lineSize, true);
   }
-  return shown[0] ? colorOf(shown[0]) : painter.theme.leadIn;
 }
 
 function drawLine(
-  painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, place: string, voice: Voice<PlayerColor>, color: string,
-  top: number, lineSize: number, withNext: boolean,
+  painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, place: string, voice: Voice<PlayerColor>,
+  { color, light }: Pick<PlayerPaint, 'color' | 'light'>, top: number, lineSize: number, withNext: boolean,
 ): void {
   const { ctx, theme, shades } = painter;
   const { info } = screen.song!;
@@ -84,7 +71,8 @@ function drawLine(
   const width = lyric.edges.at(-1)! * perSize(size);
   const left = (layout.width - width) / 2;
   ctx.direction = lyric.rightToLeft ? 'rtl' : 'ltr';
-  drawText(painter, lyric.text, left, lineY, size, 700, theme.text);
+  // On a light colour the sweep would not show over white.
+  drawText(painter, lyric.text, left, lineY, size, 700, light ? shades.nextLine : theme.text);
   const swept = sweptTo(lyric, moment.beat) * perSize(size);
   if (swept > 0) {
     // High and low enough for the marks of every script. Open where the line begins, for letters that lean out.

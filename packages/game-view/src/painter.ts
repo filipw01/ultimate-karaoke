@@ -2,6 +2,7 @@
  * The canvas with what is costly to make and drawn again in every frame: measured lines, colours, and small pictures of
  * glows and stars. A canvas blurs a shadow anew for every shape, so each glow is blurred once and then only copied.
  */
+import { PLAYER_COLORS } from './core.ts';
 import type { LyricLine, LyricsHiding, NoteTrack, PlayerColor } from './core.ts';
 import { FLARES, flareAt } from './effects.ts';
 import type { PutStar } from './effects.ts';
@@ -9,7 +10,7 @@ import { layOutPage } from './lane.ts';
 import type { LanePage } from './lane.ts';
 import { measureLine } from './lyrics.ts';
 import type { LyricText } from './lyrics.ts';
-import { DEFAULT_THEME, mix, withAlpha } from './theme.ts';
+import { DEFAULT_THEME, isLight, mix, withAlpha } from './theme.ts';
 import type { GameTheme } from './theme.ts';
 
 export type Context = CanvasRenderingContext2D;
@@ -35,6 +36,8 @@ interface FlarePaint { readonly borders: readonly string[]; readonly glows: read
 /** Everything drawn in one player's colour. */
 export interface PlayerPaint {
   readonly color: string;
+  /** Too light for white text on it. */
+  readonly light: boolean;
   readonly sung: string;
   readonly wrong: string;
   readonly border: { readonly White: string; readonly Black: string };
@@ -52,8 +55,12 @@ const shadesOf = (theme: GameTheme) => ({
   rapBar: withAlpha(theme.rap, 0.12), rapBorder: withAlpha(theme.rap, 0.85),
   freestyleBar: withAlpha(theme.freestyle, 0.12), freestyleBorder: withAlpha(theme.freestyle, 0.85),
   perfectGlow: withAlpha(theme.goldenSung, 0.3), greatGlow: withAlpha(theme.text, 0.2),
-  nextLine: withAlpha(theme.text, 0.6), track: withAlpha(theme.text, 0.2), pill: withAlpha(theme.text, 0.15),
+  nextLine: withAlpha(theme.text, 0.6), timeTrack: withAlpha(theme.text, 0.13), timePlayed: withAlpha(theme.text, 0.69),
+  timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)',
 });
+
+/** A picture that is loaded. */
+export interface Picture { readonly image: CanvasImageSource; readonly width: number; readonly height: number }
 
 interface BarShape { readonly height: number; readonly radius: number; readonly scale: number }
 
@@ -74,6 +81,11 @@ export interface Painter {
   readonly lyrics: Map<string, LyricText>;
   /** The words after a phrase, by text, size and glow. */
   readonly words: Map<string, HTMLCanvasElement>;
+  /** The fills of the microphones' marks, by colour and mark, for the bars' size. */
+  readonly marks: Map<string, CanvasPattern>;
+  /** The soft grounds without a video: of a picture, or of the singers' colours. */
+  readonly grounds: WeakMap<object, Picture>;
+  readonly colorGrounds: Map<string, Picture>;
 }
 
 const STAR_WHITE = '#fffff2';
@@ -93,7 +105,7 @@ export function createPainter(
     return { borders: steps.map(s => withAlpha(color, s.border)), glows: steps.map(s => glowOf(color, s.glow, s.blur)) };
   };
   const paintOf = (color: string): PlayerPaint => ({
-    color, sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
+    color, light: isLight(color), sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
     border: { White: mix(color, 0.55, '#ffffff', 89 / 255), Black: mix(color, 0.55, '#ffffff', 140 / 255) },
     glow: glowOf(color, 0.3, 7), freestyleBorder: mix(color, 0.9, '#ffffff', 1), freestyleGlow: glowOf(color, 0.5, 16),
     textGlow: withAlpha(color, 0.35), star: starOf(withAlpha(color, 0.85), STAR_WHITE), showerStar: starOf(color, STAR_WHITE),
@@ -101,7 +113,7 @@ export function createPainter(
   const { players } = theme;
   return {
     ctx, theme, createCanvas, glows, shades: shadesOf(theme),
-    players: { blue: paintOf(players.blue), red: paintOf(players.red), green: paintOf(players.green), yellow: paintOf(players.yellow) },
+    players: Object.fromEntries(PLAYER_COLORS.map(color => [color, paintOf(players[color])])) as Record<PlayerColor, PlayerPaint>,
     flares: {
       normal: flareOf(FLARES.normal, '#ffffff'), golden: flareOf(FLARES.golden, theme.goldenSung), rap: flareOf(FLARES.rap, theme.rap),
     },
@@ -110,7 +122,8 @@ export function createPainter(
       white: starOf(withAlpha(STAR_WHITE, 0.35), STAR_WHITE), golden: starOf('rgba(255, 180, 25, 0.55)', '#ffffa0'),
       tip: starOf(withAlpha(STAR_WHITE, 0.35), '#e6f0ff'),
     },
-    bar: { height: 0, radius: 0, scale: 0 }, pages: new Map(), lyrics: new Map(), words: new Map(),
+    bar: { height: 0, radius: 0, scale: 0 }, pages: new Map(), lyrics: new Map(), words: new Map(), marks: new Map(),
+    grounds: new WeakMap(), colorGrounds: new Map(),
   };
 }
 
@@ -201,6 +214,7 @@ export function useBars(painter: Painter, height: number, radius: number, scale:
   painter.bar = { height, radius, scale };
   for (const glow of painter.glows) glow.image = null;
   painter.words.clear();
+  painter.marks.clear();
 }
 
 /** Ultrastar DJ draws two shadows, a tight bright one and a wide soft one. */

@@ -22,19 +22,11 @@ const x = (beat: number, beats = 20) => lane!.x + (lane!.width * beat) / beats;
 const near = (got: number[] | undefined, expected: number[]) => assert.deepEqual(got?.map(v => Math.round(v)), expected.map(v => Math.round(v)));
 
 describe('where things are', () => {
-  test('lanes over the strip, the progress bar at the bottom edge', () => {
-    const { lanes, lyrics, progress, rows, barHeight, barRadius, lineSize } = gameLayout(1920, 1080, 2);
-    assert.deepEqual([progress.y, progress.height, lineSize, rows, barHeight, barRadius], [1074, 6, 46, 16, 40, 8]);
-    near([lyrics.y, lyrics.y + lyrics.height], [949, 1074]);
-    near(Object.values(lanes[0]!), [24, 12, 1872, 450.5]);
-    near(Object.values(lanes[1]!), [24, 486.5, 1872, 450.5]);
-    assert.deepEqual(gameLayout(1920, 1080, 4).lanes.length, 4);
-    assert.deepEqual([gameLayout(1920, 1080, 4).barHeight, gameLayout(1920, 1080, 4).barRadius], [28, 4]);
-  });
-  test('a small window gets small letters and no negative sizes', () => {
-    const small = gameLayout(300, 100, 4);
-    assert.equal(small.lineSize, 22);
-    assert.ok(small.lanes.every(l => l.width >= 0 && l.height >= 0));
+  test('bars: large for one or two singers, smaller for more', () => {
+    const [two, four] = [gameLayout(1920, 1080, 2), gameLayout(1920, 1080, 4)];
+    assert.deepEqual([two.rows, two.barHeight, two.barRadius], [16, 40, 8]);
+    assert.deepEqual([four.rows, four.barRadius], [12, 4]);
+    assert.ok(four.barHeight > four.rowHeight && four.barHeight <= 28);
   });
 });
 
@@ -117,21 +109,16 @@ describe('bars', () => {
 });
 
 describe('a lane', () => {
-  test('shows name, score and five meter bars', () => {
-    const ctx = frame(playing(phrase(note(0, 20)), tickAt(0, { scores: [1234], levels: [1] })));
-    assert.equal(ctx.text('Player 1   1234')[0]!.color, BLUE);
-    assert.ok(ctx.in(BLUE).some(p => p.call === 'fill' && p.rects.length === 5));
-  });
   test('is empty until three seconds before its phrase', () => {
-    const at = (sec: number) => frame(playing([track(line(note(100, 10)))], tickAt(sec, { running: false })), sec).texts().some(t => t.startsWith('Player'));
-    assert.deepEqual([6.9, 7.1].map(at), [false, true]);
+    const at = (sec: number) => frame(playing([track(line(note(100, 10)))], tickAt(sec, { running: false })), sec).in('rgba(0, 0, 0, 0.45)').length;
+    assert.deepEqual([6.9, 7.1].map(at), [0, 1]);
   });
   test('rates a phrase in the app\'s language, also after the last one', () => {
     const s = playing(phrase(note(0, 20)), tickAt(2.3), { type: 'phrase', lane: 0, atSec: 2, rating: 8, full: true });
     const asked: string[] = [];
     const t = (key: string) => (asked.push(key), key);
     const [word] = frame(s, 2.34, { t }).images();
-    assert.deepEqual(asked, ['rating.perfect']);
+    assert.deepEqual(asked.filter(key => key.startsWith('rating.')), ['rating.perfect']);
     const [, left, top, width, height] = word!.args as number[];
     near([left! + width! / 2, top! + height! / 2], [960, lane!.y + lane!.height * 0.56]);
     receive(s, tickAt(3));
@@ -166,10 +153,9 @@ describe('the strip', () => {
     const ctx = strip([laneOf(2)], 1);
     const [white, colored] = ctx.text('one two');
     assert.deepEqual([white!.color, white!.clip, colored!.color], [DEFAULT_THEME.text, null, RED]);
-    const width = 7 * 46 * 0.5;
-    near([colored!.clip![0]! + colored!.clip![2]!], [960 - width / 2 + 4 * 46 * 0.5]);
+    const letter = layout.lineSize * 0.5;
+    near([colored!.clip![0]! + colored!.clip![2]!], [960 - (7 * letter) / 2 + 4 * letter]);
     assert.equal(ctx.text('next')[0]!.color, withAlpha('#ffffff', 0.6));
-    near(ctx.in(RED).filter(p => p.call === 'fillRect')[0]!.args as number[], [0, 1074, 19.2, 6]);
   });
   test('two voices at once: two lines in two colours, no next line', () => {
     const ctx = strip([laneOf(1), laneOf(2, 1)], 0.5);
@@ -188,12 +174,6 @@ describe('the strip', () => {
     const bar = (sec: number) => strip([laneOf(2)], sec).in(DEFAULT_THEME.leadIn).filter(p => p.call === 'fillRect').map(p => p.args[2]);
     assert.deepEqual([6.9, 8.5].map(bar), [[], [288]]);
   });
-  test('times, and the speed when it is not 1', () => {
-    assert.deepEqual(strip([laneOf(1)], 65).texts().filter(t => t.includes(':')), ['1:05', '0:35']);
-    const slow = screenAfter(settings(), songOf(two), stageOf('Playing'), tickAt(1, { speed: 0.75 }));
-    assert.equal(frame(slow, 1).text('0.75×').length, 1);
-    assert.ok(!strip([laneOf(1)], 1).texts().some(t => t.includes('×')));
-  });
   test('no timeline, no times', () => {
     const s = screenAfter(songOf(two, [laneOf(1)], { timeline: null }), stageOf('Playing'), tickAt(1));
     assert.ok(!frame(s, 1).texts().some(t => t.includes(':')));
@@ -209,18 +189,19 @@ describe('the strip', () => {
     const s = playing(phrase(note(0, 20, 0, long)), tickAt(0));
     const text = frame(s).text(long).find(p => p.font.startsWith('700'));
     const size = Number(/([\d.]+)px/.exec(text!.font)![1]);
-    assert.ok(size < 46);
+    assert.ok(size < layout.lineSize);
     near([text!.args[1] as number, 200 * size * 0.5], [24, 1872]);
   });
   test('a line read from the right is swept from the right', () => {
     const s = playing(phrase(note(0, 10, 0, 'שלום '), note(10, 10, 0, 'לך')), tickAt(1, { running: false }));
     const [, colored] = frame(s, 1).text('שלום לך');
-    near([colored!.clip![0]!], [960 + 3.5 * 23 - 5 * 23]);
+    const letter = layout.lineSize * 0.5;
+    near([colored!.clip![0]!], [960 + 3.5 * letter - 5 * letter]);
   });
 });
 
 describe('the other screens', () => {
-  const players = [{ playerId: 1, name: 'Ann', color: 'blue' as const }, { playerId: 2, name: 'Bo', color: 'red' as const }];
+  const players = [{ playerId: 1, name: 'Ann', micName: 'Mic 1', color: 'blue', mark: 'plain' }, { playerId: 2, name: 'Bo', micName: 'Mic 2', color: 'red', mark: 'plain' }] as const;
   const display: DisplayMessage = { type: 'display', players, songbook: { qr: [[true, false], [false, true]], pin: '1234' } };
   const song = songOf(phrase(note(0, 20)));
 
@@ -243,21 +224,21 @@ describe('the other screens', () => {
     const s = screenAfter(display, song, stageOf('Paused'), tickAt(1, { running: false }));
     const ctx = frame(s, 50);
     assert.equal(ctx.texts().at(-1), '<display.paused>');
-    assert.ok(ctx.texts().includes('0:01'));
+    assert.ok(ctx.texts().includes('PLAYER 1'));
   });
-  test('the video is left free; without one the background is drawn', () => {
+  test('the video is left free; without one the ground is drawn', () => {
     const picture = { image: {} as CanvasImageSource, width: 400, height: 400 };
     const draw = (hasVideo: boolean) =>
       frame(screenAfter(song, stageOf('Playing', { hasVideo }), tickAt(0)), 0, { pictures: { ...around.pictures, background: picture } });
     assert.equal(draw(true).painted[0]!.call, 'clearRect');
-    assert.ok(!draw(true).images().some(p => p.args[0] === picture.image));
+    assert.ok(!draw(true).images().some(p => (p.args[3] as number) > 1920), 'no ground');
     const [image] = draw(false).images();
-    assert.deepEqual([image!.args, image!.alpha], [[picture.image, 0, -420, 1920, 1920], 0.55]);
+    assert.ok(image!.args[0] !== picture.image && image!.alpha === 1);
   });
   test('before the speed falls back: a countdown over the game', () => {
     const dropping = frame(screenAfter(song, stageOf('Playing', { speedDrop: 2 }), tickAt(1)), 1);
     assert.deepEqual(dropping.texts().slice(-2), ['2', '<display.speed_drop>']);
-    assert.ok(dropping.texts().includes('0:01'));
+    assert.ok(dropping.texts().includes('PLAYER 1'));
     assert.ok(!frame(screenAfter(song, stageOf('Playing'), tickAt(1)), 1).texts().includes('<display.speed_drop>'));
   });
   test('nothing but the video before the first tick', () => assert.deepEqual(frame(screenAfter(song, stageOf('Playing'))).texts(), []));

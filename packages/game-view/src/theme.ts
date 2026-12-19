@@ -1,4 +1,4 @@
-/** Colours and the font. The default has Ultrastar DJ's values; the app makes its own from its design tokens. */
+/** Colours and the font. The microphones' colours are those of docs/ui; the rest has Ultrastar DJ's values. */
 import type { PlayerColor } from './core.ts';
 
 /** `#rrggbb`: the drawing mixes them and makes them see-through. */
@@ -25,8 +25,11 @@ export const DEFAULT_THEME: GameTheme = {
   fontFamily: 'Inter, "Noto Sans", system-ui, sans-serif',
   background: '#000000',
   text: '#ffffff',
-  players: { blue: '#4f8ef7', red: '#f75f5f', green: '#4ecb71', yellow: '#f7c84f' },
-  leadIn: '#4f8ef7',
+  // The first four and pink as in docs/ui; violet, orange and white made to go with them.
+  players: {
+    blue: '#4da3ff', red: '#ff4d5e', green: '#3ddc97', yellow: '#ffd23f', violet: '#a37bff', orange: '#ff9a3c', white: '#f2f2f2', pink: '#ff5c8a',
+  },
+  leadIn: '#4da3ff',
   golden: '#ffd23c',
   goldenSung: '#ffd700',
   rap: '#e040fb',
@@ -38,6 +41,12 @@ const channels = (color: Hex): [number, number, number] => {
   if (!/^#[0-9a-f]{6}$/i.test(color)) throw new Error(`Not a colour of the form #rrggbb: ${color}`);
   return [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16)) as [number, number, number];
 };
+
+/** Light enough that white text on it would not show: the lyrics then sweep over a dimmer line. */
+export function isLight(color: Hex): boolean {
+  const [r, g, b] = channels(color);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 225;
+}
 
 export const withAlpha = (color: Hex, alpha: number): string => `rgba(${channels(color).join(', ')}, ${alpha})`;
 

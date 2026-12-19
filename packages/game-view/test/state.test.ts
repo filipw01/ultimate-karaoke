@@ -102,7 +102,7 @@ test('whether the next frame differs by itself', () => {
   assert.equal(moving(), false);
   receive(s, stageOf('Paused'));
   assert.equal(moving(), true, 'the meters move');
-  const row = { playerId: 1, name: 'A', color: 'blue' as const, score: 10, possibleScore: 10, place: 1, difficulty: 'Easy' as const, trend: null };
+  const row = { playerId: 1, name: 'A', micName: 'Mic', color: 'blue' as const, mark: 'plain' as const, score: 10, possibleScore: 10, place: 1, difficulty: 'Easy' as const, trend: null };
   receive(s, { type: 'score', atCoreSec: 100, rows: [row], stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true });
   receive(s, stageOf('Score'));
   assert.deepEqual([101, 106.7, 106.9].map(moving), [true, true, false], 'counting, stars, done');

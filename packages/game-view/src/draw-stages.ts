@@ -3,7 +3,7 @@ import { START_SPEED } from './core.ts';
 import type { PlayerColor } from './core.ts';
 import { starShower } from './effects.ts';
 import { LINE_HEIGHT, drawText as drawPlain, widthOf, withStars } from './painter.ts';
-import type { Context, Painter, Weight } from './painter.ts';
+import type { Context, Painter, Picture, Weight } from './painter.ts';
 import type { GameScreen } from './screen.ts';
 import type { ScoreTrend } from './messages.ts';
 import type { Rect } from './layout.ts';
@@ -13,8 +13,7 @@ import {
 import { withAlpha } from './theme.ts';
 import { clockText, isSlowedOrFast, speedText, syncFlashOn } from './timing.ts';
 
-/** A picture that is loaded. */
-export interface Picture { readonly image: CanvasImageSource; readonly width: number; readonly height: number }
+export type { Picture } from './painter.ts';
 
 /** The canvas in pixels of the layout. `scale`: device pixels each of them has. */
 export interface Area { readonly width: number; readonly height: number; readonly scale: number }

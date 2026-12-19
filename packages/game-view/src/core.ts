@@ -41,8 +41,13 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export type StageLayer = 'None' | 'BlurredPicture' | 'Picture' | 'Backdrop' | 'Video';
 
-/** `PlayerConfig::COLORS`. */
-export type PlayerColor = 'blue' | 'red' | 'green' | 'yellow';
+/** `PlayerConfig::COLORS`: the eight a microphone may have. */
+export const PLAYER_COLORS = ['blue', 'red', 'green', 'yellow', 'violet', 'orange', 'white', 'pink'] as const;
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+
+/** Tells microphones of one colour apart, also for the colour-blind. */
+export const MIC_MARKS = ['plain', 'striped', 'dotted', 'ring'] as const;
+export type MicMark = (typeof MIC_MARKS)[number];
 
 /** In `crates/uk-core`, `screens`. */
 export type NoteBarStyle = 'White' | 'Black';

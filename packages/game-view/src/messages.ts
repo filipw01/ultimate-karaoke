@@ -4,12 +4,17 @@
  * Two times: **core time** (`…CoreSec`) is the core's own steady clock, which the app maps to `performance.now()`;
  * **song time** is in seconds of the song, 0 = its audio starts.
  */
-import type { Difficulty, LyricsHiding, NoteBarStyle, NoteTrack, PlaybackState, PlayerColor, SongTimeline } from './core.ts';
+import type { Difficulty, LyricsHiding, MicMark, NoteBarStyle, NoteTrack, PlaybackState, PlayerColor, SongTimeline } from './core.ts';
 
 export interface ScreenPlayer {
   readonly playerId: number;
+  /** Who holds the microphone, else the microphone's name. Never empty. */
   readonly name: string;
+  /** "Microphone 2" when it has none. Never empty. */
+  readonly micName: string;
+  /** The microphone's colour and mark. */
   readonly color: PlayerColor;
+  readonly mark: MicMark;
 }
 
 /** When a setting changes. The names are those of the settings document. */
@@ -66,6 +71,11 @@ export interface SongMessage {
   readonly voices: readonly NoteTrack[];
   /** Top to bottom. Empty: lyrics without notes. */
   readonly lanes: readonly LaneInfo[];
+  /** Blind mode: the lanes show no notes to sing, only what is sung; no points until the result. Scored as usual. */
+  readonly hideNotes: boolean;
+  readonly hidePoints: boolean;
+  /** The next song in the queue, for "then …"; `null`: none. */
+  readonly nextTitle: string | null;
 }
 
 export interface LyricsMessage {

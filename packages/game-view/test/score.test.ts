@@ -8,7 +8,7 @@ import {
 
 const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => ({
   type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true,
-  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, color: 'blue', score, possibleScore: 10_000, place, difficulty: 'Easy', trend: null })),
+  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, micName: 'Mic', color: 'blue', mark: 'plain', score, possibleScore: 10_000, place, difficulty: 'Easy', trend: null })),
 });
 
 describe('the score screen', () => {

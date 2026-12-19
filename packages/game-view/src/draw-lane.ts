@@ -1,11 +1,12 @@
-/** One player's lane: name and score, the bars with what was sung, the wrong notes, the phrase's word. */
+/** One lane: the singer's name, the microphone's badge and the points, the bars with what was sung, the wrong notes, the phrase's word. */
 import { isRap } from './core.ts';
 import type { LyricLine, Note, PlayerColor } from './core.ts';
-import { METER_BARS, burst, flareShare, goldenSparkles, noteStars, ratingAt, shimmer, tipAlpha, tipRadius } from './effects.ts';
+import { burst, flareShare, goldenSparkles, noteStars, ratingAt, shimmer, tipAlpha, tipRadius } from './effects.ts';
 import { PITCH_SETTLE_MS, LEAD_IN_SEC, activeLine, pitchToRow, roundHalfEven, shareAt } from './lane.ts';
 import type { LanePage, NoteBox } from './lane.ts';
 import type { GameLayout, Rect } from './layout.ts';
-import { BASELINE, LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
+import { RING_HOLE, drawBadge, markFill, ringInset } from './marks.ts';
+import { LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
 import type { Painter, PlayerPaint } from './painter.ts';
 import type { GameScreen } from './screen.ts';
 import { segmentEnd } from './sung.ts';
@@ -43,6 +44,7 @@ export function drawLane(
   const line = activeLine(lane.track, moment.beat, extend, msToBeats(bpm, LEAD_IN_SEC * 1000));
   const area = layout.lanes[index]!;
   const paint = painter.players[lane.info.color];
+  drawHead(painter, screen, layout, index);
   if (line) drawPhrase(painter, screen, layout, index, moment, line, sungBeat, showPlayhead);
   // Also in an empty lane, after the last phrase or in a long pause. Ultrastar DJ cuts the word off there.
   drawRating(painter, screen, area, lane, paint, moment.sec, t);
@@ -57,13 +59,12 @@ function drawPhrase(
   const area = layout.lanes[index]!;
   const paint = painter.players[lane.info.color];
   const page = pageFor(painter, index, line, layout.rows, screen.hiding);
-  drawLabel(painter, area, layout.labelSize, paint, lane, song.meters[index]!);
   if (!screen.settings.hideGridLines) {
     ctx.fillStyle = STAVE;
     for (let row = 0; row < layout.rows; row += 2) ctx.fillRect(area.x, Math.round(area.y + (row + 0.5) * layout.rowHeight), area.width, 1);
   }
   const view: View = { painter, layout, area, page, lane, paint, screen, sec: moment.sec, sungBeat };
-  for (const box of page.boxes) drawNote(view, box);
+  for (const box of page.boxes) drawNote(view, box, song.info.hideNotes);
   for (const box of page.boxes) if (isFilled(box.note)) drawWrong(view, box.note);
   if (showPlayhead && moment.beat >= page.startBeat && moment.beat <= page.startBeat + page.beats) {
     ctx.fillStyle = painter.theme.text;
@@ -91,46 +92,63 @@ const isFilled = (note: Note): boolean => note.type === 'Normal' || note.type ==
 const beatX = ({ area, page }: View, beat: number): number => area.x + area.width * shareAt(page, beat);
 const rowTop = ({ area, layout }: View, row: number): number => area.y + row * layout.rowHeight + (layout.rowHeight - layout.barHeight) / 2;
 
-function drawLabel(painter: Painter, area: Rect, size: number, paint: PlayerPaint, lane: SungLane, meter: readonly number[]): void {
-  const { ctx } = painter;
-  const top = area.y - 4;
-  const baseline = top + size * BASELINE;
-  const width = Math.max(2, size * 0.13);
-  const step = width * 1.7;
-  // The meter first: behind the score it would move with every digit.
-  ctx.fillStyle = paint.color;
+/** "4 820": groups of three, apart by a narrow space, as in the drawing. */
+export const pointsText = (points: number): string => `${Math.round(points)}`.replace(/\B(?=(\d{3})+$)/g, '\u202f');
+
+/** The lane's ground, the badge and the name at its top left, the points at its top right. */
+function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, index: number): void {
+  const { ctx, shades, theme } = painter;
+  const song = screen.song!;
+  const { info, score } = song.lanes[index]!;
+  const box = layout.boxes[index]!;
+  const { unit, labelSize, badgeSize } = layout;
+  ctx.fillStyle = shades.laneBox;
   ctx.beginPath();
-  for (let i = 0; i < METER_BARS; i++) {
-    const height = Math.max(width, size * 0.72 * meter[i]!);
-    ctx.roundRect(area.x + i * step, baseline - height, width, height, width / 2);
-  }
+  ctx.roundRect(box.x, box.y, box.width, box.height, layout.boxRadius);
   ctx.fill();
-  drawText(painter, `${lane.info.name}   ${lane.score}`, area.x + METER_BARS * step - width * 0.7 + size * 0.5, top, size, 700, paint.color);
+
+  const top = box.y + 0.45 * unit;
+  const meter = song.meters[index]!;
+  const level = meter.reduce((sum, value) => sum + value, 0) / Math.max(1, meter.length);
+  drawBadge(painter, box.x + 0.8 * unit + badgeSize / 2, top + (labelSize * LINE_HEIGHT) / 2, badgeSize, info.color, info.mark, level);
+  const name = (info.name || info.micName).toLocaleUpperCase();
+  drawText(painter, name, box.x + 0.8 * unit + badgeSize * 1.5, top, labelSize, 700, painter.players[info.color].color);
+  if (!song.info.hidePoints) {
+    drawText(painter, pointsText(score), box.x + box.width - 0.9 * unit, box.y + 0.35 * unit, layout.pointsSize, 700, theme.text, 'right');
+  }
 }
 
-function drawNote(view: View, box: NoteBox): void {
-  const { painter, layout, area, lane, paint, screen, sec, sungBeat } = view;
+function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
+  const { painter, layout, area, lane, screen, sec, sungBeat } = view;
   const { ctx } = painter;
   const { note } = box;
   const plain = screen.settings.reduceEffects;
   const sung = lane.notes.get(note) ?? NOT_SUNG;
   const bar: Rect = { x: area.x + area.width * box.x, y: rowTop(view, box.row), width: Math.max(3, area.width * box.width), height: layout.barHeight };
-  drawBar(view, note, sung, bar);
+  // Hidden notes: a bar only shows what was sung of it; rap and freestyle, which show a hit by their border, once hit.
+  if (!hideNotes || (!isFilled(note) && (sung.hitAtSec !== null || sung.segments.length > 0))) drawBar(view, note, sung, bar);
 
   if (isFilled(note) && sung.segments.some(s => s.correct)) {
+    const golden = note.type === 'Golden';
+    const { color, mark } = lane.info;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(bar.x, bar.y, bar.width, bar.height, layout.barRadius);
     ctx.clip();
-    ctx.fillStyle = note.type === 'Golden' ? painter.shades.goldenSung : paint.sung;
-    for (const segment of sung.segments) {
-      if (!segment.correct) continue;
-      const x = beatX(view, segment.from);
-      ctx.fillRect(x, bar.y, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x), bar.height);
-    }
+    const fill = (style: string | CanvasPattern, inset: number) => {
+      ctx.fillStyle = style;
+      for (const segment of sung.segments) {
+        if (!segment.correct) continue;
+        const x = beatX(view, segment.from);
+        ctx.fillRect(x, bar.y + inset, Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x), bar.height - 2 * inset);
+      }
+    };
+    fill(golden ? painter.shades.goldenSung : markFill(painter, color, mark), 0);
+    if (!golden && mark === 'ring') fill(RING_HOLE, ringInset(bar.height));
     ctx.restore();
-    if (note.type === 'Golden' && !plain) drawSparkles(view, note, sung, bar);
+    if (golden && !plain) drawSparkles(view, note, sung, bar);
   }
+  if (hideNotes) return;
 
   if (box.label && bar.width > box.labelWidth + 6) {
     const middle = bar.x + bar.width / 2;
@@ -138,7 +156,7 @@ function drawNote(view: View, box: NoteBox): void {
     drawText(painter, box.label, middle, top + 1, SYLLABLE_SIZE, 600, SHADE, 'center');
     drawText(painter, box.label, middle, top, SYLLABLE_SIZE, 600, painter.theme.text, 'center');
   }
-  drawBadge(painter, note, sung, bar);
+  drawTypeBadge(painter, note, sung, bar);
   if (!plain && sung.perfect && sungBeat >= note.startBeat + note.lengthBeats) {
     withStars(painter, painter.stars.white, put => noteStars(bar, sec, note.startBeat, isRap(note), put));
   }
@@ -218,7 +236,7 @@ function drawSparkles(view: View, note: Note, sung: SungNote, bar: Rect): void {
 }
 
 /** R for rap, ★ for golden rap, F for freestyle, above the bar's right end. */
-function drawBadge(painter: Painter, note: Note, sung: SungNote, bar: Rect): void {
+function drawTypeBadge(painter: Painter, note: Note, sung: SungNote, bar: Rect): void {
   const { ctx, theme } = painter;
   const mark = note.type === 'Rap' ? 'R' : note.type === 'RapGolden' ? '★' : note.type === 'Freestyle' ? 'F' : null;
   if (!mark) return;
@@ -236,15 +254,28 @@ function drawBadge(painter: Painter, note: Note, sung: SungNote, bar: Rect): voi
 
 /** On the row that was sung, above the bars. */
 function drawWrong(view: View, note: Note): void {
-  const { painter: { ctx }, layout, page, lane, paint, sungBeat } = view;
+  const { painter, layout, page, lane, paint, sungBeat } = view;
+  const { ctx } = painter;
+  const { color, mark } = lane.info;
   for (const segment of lane.notes.get(note)?.segments ?? NOT_SUNG.segments) {
     if (segment.correct) continue;
     const x = beatX(view, segment.from);
     const row = pitchToRow(roundHalfEven(segment.rowPitch), page.average, page.rows);
-    ctx.fillStyle = paint.wrong;
     ctx.beginPath();
     ctx.roundRect(x, rowTop(view, row), Math.max(2, beatX(view, segmentEnd(segment, sungBeat)) - x), layout.barHeight, layout.barRadius);
-    ctx.fill();
+    if (mark === 'ring') {
+      ctx.strokeStyle = paint.wrong;
+      ctx.lineWidth = Math.max(2, ringInset(layout.barHeight));
+      ctx.stroke();
+    } else if (mark === 'plain') {
+      ctx.fillStyle = paint.wrong;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = markFill(painter, color, mark);
+      ctx.globalAlpha = 0.5;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 }
 
