@@ -8,6 +8,15 @@ import { rows, scanning } from "../library/state";
 import { language } from "../texts";
 import { party } from "../party/state";
 
+async function bothLanguages(name: string) {
+  const previous = language();
+  for (const code of ["pl", "en"]) {
+    await chooseLanguage(code);
+    await picture(name + "-" + code);
+  }
+  if (previous !== language()) await chooseLanguage(previous);
+}
+
 export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) {
   await until("the generated song is indexed", () => rows().length === 1 && !scanning());
   await chooseLanguage("en");
@@ -52,16 +61,19 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
     ["Freddie Mercury", "David Bowie"].every((part) => plan.some((row) => row.includes(part))),
   );
   await picture("plan");
+  await bothLanguages("plan");
   await commands.checkReport("speak", "{}");
   await until("Anna is heard in Blue", () =>
     all('.tv-singer[data-heard="true"]').some((row) => row.textContent.includes("Anna")),
   );
   await picture("heard");
+  await bothLanguages("heard");
   if (count === 2) await until("phone switched TV to Polish", () => language() === "pl");
   press("Enter");
   await until("countdown", () => party().stage.state === "Countdown");
   await sleep(600);
   await picture("countdown");
+  await bothLanguages("countdown");
   await until("lanes playing", () => party().stage.state === "Playing" && shownGame?.screen.song?.lanes.length === count, 20_000);
   await commands.enqueue(rows()[0]!.id, null);
   await sleep(9000); // Let the virtual ALSA device warning clear before the picture.
@@ -79,6 +91,7 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
   const info = shownGame?.screen.song?.lanes.find((lane) => lane.info.micName === "Sky")?.info;
   expect("colour and mark reach the lanes", info?.color === "violet" && info.mark === "striped");
   await picture("lanes");
+  await bothLanguages("lanes");
   await commands.checkReport("step-lanes", "{}");
   await until("duet scores", () => party().stage.state === "Score", 35000);
   await until("named parts in scores", () =>
@@ -93,6 +106,7 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
   expect("scored rows", result()?.rows.length === count && result()?.rows[0]?.notesHitPercent != null);
   report.result = result();
   await picture("scores");
+  await bothLanguages("scores");
   await commands.clearQueue();
 }
 

@@ -118,7 +118,7 @@ export function say(
     kind,
     title,
     detail,
-    translated: more.translated,
+    ...(more.translated ? { translated: more.translated } : {}),
     buttons: more.buttons ?? [],
     duringSong: !!more.duringSong,
     ms: more.ms ?? (kind === "Warning" ? 8000 : 5000),

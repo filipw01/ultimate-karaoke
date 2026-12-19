@@ -2,7 +2,7 @@
  * `--check-part song` (tools/song-check.sh): one song from Load to the scores, with the sound, its video and a voice in the
  * microphone, and once more with the keys of the game. The tool has made the silent output and the microphone that hears it.
  */
-import { setView, view } from "../app-state";
+import { chooseLanguage, setView, view } from "../app-state";
 import { commands } from "../bindings";
 import { expect, frame, overTheSong, press, round, sleep, summary, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
@@ -42,6 +42,7 @@ const state = () => card()?.state;
 const isGameUp = () => !!document.querySelector(".game-layer canvas");
 
 export async function songSteps(report: Record<string, unknown>) {
+  await chooseLanguage("en");
   await until("a song is there", () => rows().length > 0 && !scanning(), 30_000);
   await until("the sound is there", () => audio() !== undefined && card() !== undefined, 20_000);
   const song = rows()[0]!;
@@ -111,6 +112,9 @@ export async function songSteps(report: Record<string, unknown>) {
   await sleep(2500);
   expect("no controls during play", overTheSong().length === 0);
   await shot("5-playing");
+  await chooseLanguage("pl");
+  await shot("5-playing-pl");
+  await chooseLanguage("en");
   report.playing = await measured(5);
   await commands.transport("Pause");
   await until("it pauses", () => state() === "Paused");
@@ -150,6 +154,9 @@ export async function songSteps(report: Record<string, unknown>) {
   press(" ");
   await until("Space pauses, with the pause screen", () => state() === "Paused" && !!document.querySelector(".tv-pause"));
   await shot("7-paused");
+  await chooseLanguage("pl");
+  await shot("7-paused-pl");
+  await chooseLanguage("en");
   press(" ");
   await until("Space goes on", () => state() === "Playing");
   const gain = audio()!.output.game.gain;

@@ -25,9 +25,13 @@ def chart(folder: Path, artist: str, title: str, draft: bool) -> None:
     name = f"{artist} - {title}"
     tone(folder / name / f"{name}.wav")
     tags = "#TAGS:Draft\n" if draft else ""
+    notes = ": 0 4 5 One \n: 6 4 7 two\n- 14\n: 16 4 5 Three \n: 22 6 3 four\n"
+    if artist == "Library 1":
+        tags += "#P1:Freddie Mercury\n#P2:David Bowie\n"
+        notes = "P1\n" + notes + "P2\n" + notes.replace("4 5", "4 9")
     (folder / name / f"{name}.txt").write_text(
         f"#ARTIST:{artist}\n#TITLE:{title}\n#LANGUAGE:English\n{tags}#AUDIO:{name}.wav\n#MP3:{name}.wav\n#BPM:240\n#GAP:100\n"
-        ": 0 4 5 One \n: 6 4 7 two\n- 14\n: 16 4 5 Three \n: 22 6 3 four\nE\n", encoding="utf-8")
+        f"{notes}E\n", encoding="utf-8")
 
 
 root = Path(sys.argv[1])

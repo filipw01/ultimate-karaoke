@@ -209,6 +209,11 @@ async function addTwenty(report: Record<string, unknown>) {
 async function watch(report: Record<string, unknown>) {
   await until("a song is worked on", () => jobsOf("running").length === 1);
   await picture("4-working");
+  for (const code of ["pl", "en"]) {
+    await chooseLanguage(code);
+    await until("Workshop is processing", () => jobsOf("running").length === 1);
+    await picture("working-" + code);
+  }
   click(workshopButton(t(queue().paused ? "creator.continue" : "creator.pause")), "pause or resume");
   await until("the queue is paused", () => queue().paused && jobsOf("running").length === 0, 10_000);
   const left = atWork();
@@ -438,6 +443,10 @@ async function editorOpens() {
   await until("and closes again", () => editing() === undefined && !one(".editor"), 10_000);
   rowNamed("Library 1")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   await until("a song of another maker opens too", () => !!one(".uk-editor canvas"), 10_000);
+  for (const code of ["pl", "en"]) {
+    await chooseLanguage(code);
+    await picture("editor-duet-" + code);
+  }
   click(".uke-toolbar button");
   await until("the table is back", () => !one(".editor"), 10_000);
 }
