@@ -23,7 +23,7 @@ export function Making(p: RoomPanels['making']) {
         change={v => showTools(v === 'tools')} />
     </PageHead>
     <Show when={tools()} fallback={<>
-      <Box title={t('room.format')}>
+      <Box class="uks-making" title={t('room.format')}>
         <Range name={t('room.height')} value={HEIGHTS.findIndex(v => v === p.view.videoHeight)} scale={height}
           change={n => p.host.changeSettings({ videoHeight: HEIGHTS[n]! })} />
         <Row name={t('room.audio')}>
@@ -35,7 +35,7 @@ export function Making(p: RoomPanels['making']) {
         <Row name={t('room.songLang')}><Dropdown name={t('room.songLang')} value={p.view.language} options={p.view.languages}
           change={language => run(() => p.host.changeSettings({ language }))} /></Row>
       </Box>
-      <Box title={t('room.engine')}>
+      <Box class="uks-making" title={t('room.engine')}>
         <SwitchRow name={t('room.runningEngine')} on={p.view.running} change={on => p.host.setRunning(on)} />
         <SwitchRow name={t('room.queue')} on={p.view.paused} change={on => p.host.setPaused(on)} />
         <Row name={t('room.models')}>
@@ -43,7 +43,7 @@ export function Making(p: RoomPanels['making']) {
           <Action name={t('room.storage')} disabled={!p.view.running} run={() => p.host.openStorage()} />
         </Row>
       </Box>
-      <Box title={t('room.editor')}>
+      <Box class="uks-making" title={t('room.editor')}>
         <SwitchRow name={t('room.auto')} on={p.view.auto} change={auto => p.host.changeSettings({ auto })} />
         <Range name={t('room.interval')} disabled={!p.view.auto} scale={interval} value={MINUTES.findIndex(m => m === p.view.everyMin)}
           change={n => p.host.changeSettings({ everyMin: MINUTES[n]! })} />
@@ -55,7 +55,7 @@ export function Making(p: RoomPanels['making']) {
         <SwitchRow name={t('editor.pitch_line')} on={p.view.pitchLine} change={pitchLine => p.host.changeSettings({ pitchLine })} />
       </Box>
     </>}>
-      <Box title={t('room.tools')}>
+      <Box class="uks-making" title={t('room.tools')}>
         <div class="uks-columns"><For each={Object.entries(TOOLS)}>{([id, key]) =>
           <SwitchRow name={t(key)} on={!p.view.hidden.includes(id)} change={() => p.host.changeSettings({ hidden: toggle(p.view.hidden, id) })} />
         }</For></div>

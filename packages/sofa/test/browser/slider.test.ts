@@ -154,7 +154,7 @@ describe('in a browser', { skip }, () => {
   });
   test('Video switches the light theme', async () => {
     await visit('video');
-    await page.click('.uks-line:last-child [role=switch]');
+    await page.click('.uks-setting:last-child [role=switch]');
     assert.equal(await page.js('test.room.video.view.lightTheme'), true);
   });
   test('Songs disables rescan for disabled folders', async () => {
@@ -182,6 +182,9 @@ describe('in a browser', { skip }, () => {
     await page.click('.uks-pane [role=radio]:last-child');
     await page.click('.uks-pane [role=switch]');
     assert.deepEqual(await page.js('test.room.language.view'), { language: 'pl', tooltips: false });
+    assert.equal(await text('.uks-head h3'), 'Język');
+    await page.click('.uks-pane [role=radio]');
+
   });
   test('Shortcuts lists the current bindings read-only', async () => {
     await visit('shortcuts');
@@ -193,5 +196,22 @@ describe('in a browser', { skip }, () => {
     await page.click('.uks-pane section:nth-of-type(2) button:last-child');
     assert.equal(await page.js('test.room.log.view.restartNeeded'), true);
     assert.match(await text('.uks-pane'), /Quit now/);
+  });
+  test('each localized pane fits the TV at both sizes', async () => {
+    for (const language of ['en', 'pl']) {
+      await page.js(`test.room.language.host.chooseLanguage("${language}")`);
+      for (const name of ['microphones','sound','game','video','songs','phones','making','online','language','shortcuts','log']) {
+        await visit(name);
+        for (const width of [1280,1920]) {
+          const overflow = await page.js(`(() => {
+            const pane = document.querySelector('.uks-pane');
+            Object.assign(document.querySelector('.uks-ground').style, { width: '${width}px', height: '${width * 9/16}px' });
+            document.querySelector('.uks-window').style.fontSize = '${width * .0106}px';
+            return [pane, document.querySelector('.uks-window nav')].some(e => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth);
+          })()`);
+          assert.equal(overflow, false, name + ' ' + language + ' ' + width);
+        }
+      }
+    }
   });
 });

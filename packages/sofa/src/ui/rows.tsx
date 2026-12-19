@@ -5,7 +5,7 @@ import { Toggle, Button } from './parts.tsx';
 import { Slider } from './slider.tsx';
 
 export function Row(p: { name: string; hint?: string; children: JSX.Element }) {
-  return <div class="uks-line"><div>{p.name}<small>{p.hint}</small></div><div class="uks-actions">{p.children}</div></div>;
+  return <div class="uks-setting"><div>{p.name}<small>{p.hint}</small></div><div class="uks-actions">{p.children}</div></div>;
 }
 
 export function SwitchRow(p: { name: string; hint?: string; on: boolean; change(on: boolean): Promise<void> }) {

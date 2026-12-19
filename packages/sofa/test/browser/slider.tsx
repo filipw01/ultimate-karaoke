@@ -1,3 +1,4 @@
+import polish from '../../languages/pl.json?raw';
 import { fakeRoom } from '../../demo/room.ts';
 /** Sliders of each kind, and the settings window with a core that answers at once. */
 import { render } from '@solidjs/web';
@@ -18,7 +19,11 @@ declare global {
 }
 
 const said: string[] = [];
-const page: Page = { t: (key, ...args) => fill(TEXTS[key], args, 'en'), tip: text => text, failed: error => void said.push(String(error)) };
+const pl: typeof TEXTS = JSON.parse(polish);
+const page: Page = { t: (key, ...args) => {
+  const language = room.language.view.language;
+  return fill((language === 'pl' ? pl : TEXTS)[key], args, language);
+}, tip: text => text, failed: error => void said.push(String(error)) };
 const inputs: string[] = [];
 const [values, setValues] = createSignal<Record<string, number>>({ beside: -2, above: -2, mix: 1, off: 100 });
 const input = (name: string) => (value: number) => {

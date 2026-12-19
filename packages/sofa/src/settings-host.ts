@@ -1,4 +1,3 @@
-import type { ShortcutGroup } from './shortcuts.ts';
 /**
  * What the settings window shows and asks for. Close to dj-panels' `AudioInputHost` and `AudioOutputHost`, which the app has today:
  * the same commands where they exist, and a few new ones that the drawing (docs/ui/tv-settings.html) has. The README says which are new.
@@ -7,7 +6,10 @@ import type { ShortcutGroup } from './shortcuts.ts';
  * - A command that fails rejects with a text for the user.
  * - A view with a lower `revision` than the last one is thrown away by the app before it gets here.
  */
+import type { ShortcutGroup } from './shortcuts.ts';
 import type { CalibrationView, ChosenOutput, Difficulty, Listen, Meter, Mic, OutputOption, PlayerView } from '@uk/dj-panels/src/audio-host.ts';
+import type { LyricsHiding } from '@uk/dj-panels/src/player-host.ts';
+import type { SongbookView, SongbookHost } from '@uk/dj-panels/src/songbook-host.ts';
 
 /** As `uk_core::players::MicColor` and `MicMark`, and @uk/game-view. */
 export const MIC_COLORS = ['blue', 'red', 'yellow', 'green', 'violet', 'orange', 'white', 'pink'] as const;
@@ -147,8 +149,6 @@ export interface SettingsWindowHost {
   close(): void;
 }
 
-import type { LyricsHiding } from '@uk/dj-panels/src/player-host.ts';
-import type { SongbookView, SongbookHost } from '@uk/dj-panels/src/songbook-host.ts';
 
 export interface Panel<V, H> { readonly view: V; readonly host: H }
 export interface GameView {
