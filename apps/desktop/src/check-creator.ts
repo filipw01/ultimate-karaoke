@@ -14,6 +14,7 @@ import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
 import { lookAtFolder, setImportOpen } from "./creator/old-projects";
+import { browse, browsing } from "./creator/panel";
 import { adding, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
 import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
 import { language, t } from "./texts";
@@ -71,6 +72,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await watch(report);
   await fixAll(report);
   await declined();
+  browse(false);
   await importsOld(report);
   await editorOpens();
   await ownFiles();
@@ -259,6 +261,9 @@ async function watch(report: Record<string, unknown>) {
   expect("the download failed", attention.some((job) => job.step === "download" && job.reason === "download"));
   expect("the song without names says so", jobNamed("nameless")?.reason === "names");
   expect(`9 songs need attention: ${attention.length}`, attention.length === 9);
+  // The songs' table, as "Edit" on the workshop opens it: the pictures show what is filtered
+  browse(true);
+  await until("the songs' table is on screen", () => browsing() && !!one('[data-shown="attention"]')?.offsetParent);
   click('[data-shown="attention"]');
   await sleep(400);
   expect(`the table shows those 9: ${rowCount()}`, rowCount() === 9 && all(".song-row").filter((row) => row.style.display !== "none").length === 9);
