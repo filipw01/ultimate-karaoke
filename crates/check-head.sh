@@ -39,6 +39,7 @@ app-page() {
   heavy 4G npm run build || result=$?
   did_not_run $result && return $result
   heavy 4G npm test || result=$?
+  heavy 4G npm run test:browser || result=$?
   return $result
 }
 # Tauri wants a page to pack in; app-page has built the real one if it could.
