@@ -15,6 +15,13 @@ pub enum SingerChange {
         client_id: String,
         name: String,
     },
+    /// "That's me": a name of tonight moves to this phone ([`EveningSingers::claim`]).
+    Claim {
+        client_id: String,
+        name: String,
+        /// Also from another phone: its guest was asked.
+        from_phone: bool,
+    },
     /// A name for somebody without a phone.
     Add {
         name: String,
@@ -38,6 +45,14 @@ impl SingerChange {
     pub fn apply(self, singers: &mut EveningSingers, mics: &[PlayerConfig]) -> Result<String, SingerRefused> {
         match self {
             Self::Join { client_id, name } => Ok(singers.join(&name, &client_id, mics)?),
+            Self::Claim { client_id, name, from_phone } => {
+                let other =
+                    singers.find(&name).ok_or(SingerRefused::Unknown)?.client_id.as_ref().is_some_and(|id| *id != client_id);
+                if other && !from_phone {
+                    return Err(SingerRefused::HasPhone);
+                }
+                singers.claim(&name, &client_id).ok_or(SingerRefused::Unknown)
+            }
             Self::Add { name } => Ok(singers.add(&name, None, mics)?),
             Self::Rename { old, new } => singers.rename(&old, &new, mics)?.ok_or(SingerRefused::Unknown),
             Self::Difficulty { name, difficulty } => {
@@ -60,6 +75,8 @@ pub enum SingerRefused {
     Name(NameRefused),
     /// Nobody has that name (any more).
     Unknown,
+    /// The name belongs to another phone: ask before it moves.
+    HasPhone,
     /// The app does not keep singers yet.
     Later,
 }
@@ -78,6 +95,7 @@ impl fmt::Display for SingerRefused {
             Self::Name(NameRefused::Taken) => "taken",
             Self::Name(NameRefused::MicName) => "mic_name",
             Self::Unknown => "unknown",
+            Self::HasPhone => "has_phone",
             Self::Later => "later",
         })
     }

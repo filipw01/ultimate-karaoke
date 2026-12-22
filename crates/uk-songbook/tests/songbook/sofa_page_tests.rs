@@ -192,7 +192,7 @@ async fn every_action_the_page_sends_is_understood() {
     actions.extend(all(r"c\.canResume \? '(\w+)' : '(?:\w+)'", pages::SOFA));
     actions.extend(all(r"c\.canResume \? '(?:\w+)' : '(\w+)'", pages::SOFA));
     let mut expected = BTreeSet::from(
-        ["difficulty", "add", "join", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
+        ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
     );
     expected.extend(["search", "start", "status", "stop"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
@@ -272,7 +272,7 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.extend(all(r"'(sofa\.\w*[a-z0-9])'", pages::SOFA));
     keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));
     let codes = [NameRefused::Empty, NameRefused::Taken, NameRefused::MicName].map(SingerRefused::Name);
-    let codes = codes.into_iter().chain([SingerRefused::Unknown, SingerRefused::Later]);
+    let codes = codes.into_iter().chain([SingerRefused::Unknown, SingerRefused::HasPhone, SingerRefused::Later]);
     keys.extend(codes.map(|code| format!("sofa.refused_{code}")));
     keys.extend([MicRefused::Named, MicRefused::NoSwap, MicRefused::Later].map(|code| format!("sofa.mic_{code}")));
 
@@ -283,7 +283,7 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
         keys.extend(["", "_one", "_few"].map(|form| format!("{counted}{form}")));
     }
     keys.remove("sofa.evening_");
-    keys.extend(["not_open", "in_song", "failed"].map(|code| format!("sofa.evening_{code}")));
+    keys.extend(["in_song", "failed"].map(|code| format!("sofa.evening_{code}")));
     // From uk-app, for a phone that tapped too late.
     keys.insert("sofa.result_closed".into());
     let read = party.post("/api/room", &json!({"action":"read"})).send().await.unwrap().json::<Value>().await.unwrap();

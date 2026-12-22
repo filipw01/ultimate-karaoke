@@ -48,7 +48,7 @@ here too.
 | `POST /api/background` | Yes | 204, 400 |
 | `GET /api/controls`, `POST /api/control` | Yes | Playback, queue, singers and controls. A refused command returns 409 and a code |
 | `GET /api/tonight` | Yes | The open session's results |
-| `POST /api/evening` | Yes | `{ action: "end" }`: ends the open session and gives its summary; 409 with a code: `not_open`, `in_song`, `failed` |
+| `POST /api/evening` | Yes | `{ action: "end" }`: empties names, microphones, queue and requests, ends the open session and gives its summary (`null`: nothing was sung); 409 with a code: `in_song`, `failed` |
 | `POST /api/singers`, `/api/queue`, `/api/mics` | Yes | Change singers, queue a song or hand over a microphone |
 | `POST /api/make`, `/api/room` | Yes | Workshop and room settings |
 

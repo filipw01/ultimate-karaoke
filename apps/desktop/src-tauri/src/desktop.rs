@@ -180,13 +180,15 @@ impl Desktop {
             }),
         )?;
         let usdb = Arc::new(Usdb::open(app, site, store.clone(), catalog, paths.cache.join("usdb"))?);
+        let books = Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first))?;
+        let party = open_party(&store, &library.songs(), books.history.last_evening());
         let marks = SongMarks::new(MarksDocument::load(&store).marks);
         usdb.set_favourites(marks.favourite_ids().iter().map(String::as_str));
         Ok(Self {
             usdb,
-            books: Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first))?,
+            books,
             failures: Failures::open(SqliteLoadFailureStore::new(database)),
-            party: Mutex::new(open_party(&store, &library.songs())),
+            party: Mutex::new(party),
             tv_controls: Mutex::default(),
             told_singers: Mutex::default(),
             named_lanes: Mutex::default(),
@@ -466,7 +468,11 @@ mod tests {
         assert!(settings.light_theme && settings.tooltips && settings.show_broken && settings.show_blacklisted);
         // Plays and the three of the ratings are kept apart from the others
         assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len() + 4);
-        assert!([Column::Plays, Column::Ratings, Column::Liked, Column::Accuracy].iter().all(|column| settings.columns.contains(column)));
+        assert!(
+            [Column::Plays, Column::Ratings, Column::Liked, Column::Accuracy]
+                .iter()
+                .all(|column| settings.columns.contains(column))
+        );
 
         settings.light_theme = false;
         settings.columns = vec![Column::Artist, Column::Tags, Column::Bpm];

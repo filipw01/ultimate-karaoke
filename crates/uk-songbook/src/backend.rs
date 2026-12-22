@@ -148,9 +148,10 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// The evening's session: the open one. `None` before its first song.
     fn tonight(&self) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
 
-    /// Ends the evening by hand; the TV shows its summary, and so does the phone.
-    fn end_evening(&self) -> impl Future<Output = Result<PhoneSessionSummary, EveningNotEnded>> + Send {
-        async { Err(EveningNotEnded::NotOpen) }
+    /// Ends the evening by hand: names, microphones, queue and requests are emptied. The TV shows its summary, and so does
+    /// the phone; `None`: nothing was sung.
+    fn end_evening(&self) -> impl Future<Output = Result<Option<PhoneSessionSummary>, EveningNotEnded>> + Send {
+        async { Ok(None) }
     }
 
     fn game_switches(&self) -> impl Future<Output = GameSwitches> + Send {
@@ -163,8 +164,6 @@ pub trait SongbookBackend: Send + Sync + 'static {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EveningNotEnded {
-    /// Nobody sang yet, or somebody else ended it.
-    NotOpen,
     /// A song runs, and its score belongs to this evening.
     InSong,
     Failed,
@@ -269,6 +268,8 @@ pub struct GuestState {
     pub background_enabled: bool,
     /// The TV shows the result of a song: any phone may close it.
     pub result_open: bool,
+    /// Somebody is there, something is queued or an evening is open: it can be ended.
+    pub can_end: bool,
 }
 
 /// Why a guest's request was not taken.

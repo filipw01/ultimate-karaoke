@@ -103,6 +103,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         let songs = self.offer.songs(self.host.library());
         let (background, rating) = (self.host.background(), self.rating_card(client_id));
         let result_open = self.host.result_open();
+        let can_end = self.host.left_over() || self.host.history().open_on_phone().is_some();
         self.host.look(|party| {
             party.viewed(|view| GuestState {
                 // From the countdown until it is over
@@ -115,6 +116,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
                 background_track: background.track,
                 background_enabled: background.enabled,
                 result_open,
+                can_end,
             })
         })
     }
@@ -167,7 +169,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.sounds.chorus_sec(&song, self.folder_of(&song).as_deref()).await
     }
 
-    async fn end_evening(&self) -> Result<PhoneSessionSummary, EveningNotEnded> {
+    async fn end_evening(&self) -> Result<Option<PhoneSessionSummary>, EveningNotEnded> {
         if self.host.controls().playback.can_stop() {
             return Err(EveningNotEnded::InSong);
         }
@@ -175,7 +177,8 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
             log::error!("The evening could not be ended: {e}");
             EveningNotEnded::Failed
         })?;
-        self.host.history().summary_on_phone(ended.ok_or(EveningNotEnded::NotOpen)?).ok_or(EveningNotEnded::Failed)
+        let summary = |id| self.host.history().summary_on_phone(id).ok_or(EveningNotEnded::Failed);
+        ended.map(summary).transpose()
     }
 
     async fn rate(&self, song_id: &str, client_id: &str, liked: Option<i32>, accuracy: Option<i32>) -> bool {

@@ -194,3 +194,36 @@ fn an_answered_swap_stays_answered_when_the_plan_is_made_again() {
     assert_eq!(floor.check().unwrap().swaps().count(), 0, "Ben said it is his");
     assert_eq!(lanes(&floor), [(named("Ben"), Some(4), true)]);
 }
+
+#[test]
+fn whoever_left_is_not_expected_in_the_next_song() {
+    let mut floor = after_ola_and_ania(&[1, 2, 3]);
+    floor.prepare(2, vec![], 1);
+    assert_eq!(lanes(&floor).len(), 2);
+    floor.put_down(&name("Ania"));
+    floor.prepare(2, vec![], 1);
+    assert_eq!(lanes(&floor), [(named("Ola"), Some(1), false)]);
+}
+
+#[test]
+fn whoever_leaves_during_a_song_sings_it_to_the_end_and_is_off_afterwards() {
+    let mut floor = after_ola_and_ania(&[1, 2, 3]);
+    floor.prepare(2, vec![sings(name("Ola")), sings(name("Ania"))], 1);
+    floor.start();
+    floor.put_down(&name("Ania"));
+    assert_eq!(floor.view().lanes.len(), 2, "the song goes on");
+    floor.ended();
+    let holders: Vec<_> = floor.view().mics.into_iter().map(|mic| mic.holder).collect();
+    assert_eq!(holders[..2], [Some(named("Ola")), None]);
+    floor.prepare(3, vec![], 1);
+    assert_eq!(lanes(&floor), [(named("Ola"), Some(1), false)]);
+}
+
+#[test]
+fn after_the_evening_nobody_holds_a_microphone() {
+    let mut floor = after_ola_and_ania(&[1, 2]);
+    floor.end_evening();
+    assert!(floor.view().mics.iter().all(|mic| mic.holder.is_none()));
+    floor.prepare(2, vec![], 1);
+    assert_eq!(lanes(&floor), [(voice(1), Some(1), false), (voice(2), Some(2), false)], "as on the first evening");
+}

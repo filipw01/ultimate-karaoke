@@ -101,6 +101,13 @@ impl History {
         Ok(true)
     }
 
+    /// When the last song of the open evening ended, or the last evening. `None`: there was none.
+    pub fn last_evening(&self) -> Option<DateTime<Utc>> {
+        let state = lock(&self.state);
+        let open = state.open().map(|open| open.last_sung(state.songs_of(open.id)));
+        open.or_else(|| state.sessions.iter().filter_map(|s| s.ended_at_utc).max())
+    }
+
     /// An evening is open and not over: something was sung less than [`SingingSession::EVENING_IDLE`] before `now`.
     pub fn is_evening_on(&self, now: DateTime<Utc>) -> bool {
         let state = lock(&self.state);

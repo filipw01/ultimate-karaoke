@@ -27,6 +27,8 @@ pub struct Floor {
     in_song: bool,
     /// What phones said during the song: it counts once the song is over.
     taken_in_song: Vec<(i32, Who)>,
+    /// Who left the evening during the song: it counts once the song is over.
+    left_in_song: Vec<Who>,
     /// Grows with every song.
     clock: u64,
 }
@@ -54,6 +56,7 @@ impl Default for Floor {
             next: None,
             in_song: false,
             taken_in_song: Vec::new(),
+            left_in_song: Vec::new(),
             clock: 0,
         }
     }
@@ -172,10 +175,14 @@ impl Floor {
             self.mics = uk_core::players::take(&self.mics, mic, who, self.clock);
         }
         self.held.clear();
+        for who in std::mem::take(&mut self.left_in_song) {
+            self.put_down(&who);
+        }
     }
 
     /// A phone says the holder of `mic` gave it to `to`, or that `to` took it.
     pub fn take(&mut self, mic: i32, to: Who) {
+        self.left_in_song.retain(|who| !who.is(&to));
         if self.in_song {
             // Phones show the handoff immediately. The scoring plan stays fixed until ended().
             self.mics = uk_core::players::take(&self.mics, mic, to.clone(), self.clock);
@@ -230,11 +237,31 @@ impl Floor {
         }
     }
 
-    /// A singer left the evening: the microphone they held is on the table.
+    /// A singer left the evening: the microphone they held is on the table, and they are not expected in the next song. A
+    /// song that runs goes on with them.
     pub fn put_down(&mut self, who: &Who) {
+        self.sang.retain(|it| !it.is(who));
+        self.taken_in_song.retain(|(_, it)| !it.is(who));
+        if self.in_song {
+            self.left_in_song.push(who.clone());
+        } else {
+            // Planned anew without them
+            self.next.take_if(|next| next.singers.iter().any(|singer| singer.who.is(who)));
+        }
         for now in self.mics.iter_mut().filter(|now| now.holder.as_ref().is_some_and(|holder| holder.is(who))) {
             (now.holder, now.idle_since) = (None, self.clock);
         }
+    }
+
+    /// The evening is over: nobody holds a microphone and nobody sang. Not during a song.
+    pub fn end_evening(&mut self) {
+        for now in &mut self.mics {
+            now.holder = None;
+        }
+        self.speaking.clear();
+        self.sang.clear();
+        self.held.clear();
+        self.next = None;
     }
 
     /// What the TV shows.

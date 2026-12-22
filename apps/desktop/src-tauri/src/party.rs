@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
@@ -16,6 +16,7 @@ use uk_app::songbook::{PartyView, QueueRow};
 use uk_audio::mics::VoiceEvent;
 use uk_core::game::Difficulty;
 use uk_core::game::duet_voices::{DuetChoice, singers};
+use uk_core::history::SingingSession;
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{EveningSingers, NextSinger, PlayerConfig, Who as Holder};
@@ -40,6 +41,9 @@ pub struct PartyDocument {
     new_songs_for: Vec<i32>,
     evening: EveningSingers,
     holders: Vec<(i32, Holder)>,
+    /// When a name, a microphone, the queue or the song last changed. Files from before 2026-12-22 have none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    changed_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -207,6 +211,8 @@ pub struct PartyChanged {
     pub stage: StageView,
     /// Tonight's singers, in the order they came.
     pub evening: Vec<String>,
+    /// Names, holders of microphones, a line-up, a queue or requests: there is an evening to end, also with nothing sung.
+    pub left_over: bool,
     /// The microphones between songs, and who takes which for the next song.
     pub floor: FloorView,
 }
@@ -251,9 +257,10 @@ pub struct Party {
     /// Numbers entries and loads.
     last_id: u32,
     revision: u32,
-    /// Tonight's singers (D22), for this run of the app.
+    /// Tonight's singers (D22). They go when the evening ends (rule 20 of docs/ui).
     evening: EveningSingers,
     floor: Floor,
+    changed_at: Option<DateTime<Utc>>,
 }
 
 /// Where a song for the stage comes from.
@@ -282,6 +289,7 @@ impl Party {
         let (desk, songs) = RequestDesk::restore(&SavedParty { queue, requests: document.requests }, &find);
         let mut party =
             Self { players, evening: document.evening, new_songs_for: document.new_songs_for, desk, ..Self::default() };
+        party.changed_at = document.changed_at;
         for (mic, holder) in document.holders {
             party.floor.take(mic, holder);
         }
@@ -306,6 +314,45 @@ impl Party {
             new_songs_for: self.new_songs_for.clone(),
             evening: self.evening.clone(),
             holders: self.floor.mics().iter().filter_map(|m| Some((m.mic, m.holder.clone()?))).collect(),
+            changed_at: self.changed_at,
+        }
+    }
+
+    // --- The evening's end (rule 20 of docs/ui) ---
+
+    /// Something that belongs to the evening is another now.
+    pub fn touch(&mut self, now: DateTime<Utc>) {
+        self.changed_at = Some(now);
+    }
+
+    /// `last_evening`: when the last one ended, for a file that does not say when it changed. Neither known: as of now.
+    pub fn changed_before(&mut self, last_evening: Option<DateTime<Utc>>, now: DateTime<Utc>) {
+        self.changed_at = self.changed_at.or(last_evening).or(Some(now));
+    }
+
+    /// Names, holders of microphones, a line-up, a queue or requests are left.
+    pub fn left_over(&self) -> bool {
+        let is_held = self.floor.mics().iter().any(|now| now.holder.is_some());
+        !self.evening.is_empty() || is_held || !self.queue.is_empty() || !self.desk.waiting().is_empty()
+    }
+
+    /// Nobody touched what is left for six hours. Not while a song runs or loads.
+    pub fn is_over(&self, now: DateTime<Utc>) -> bool {
+        let is_quiet = !self.is_singing() && self.stage.loading.is_none();
+        is_quiet && self.left_over() && self.changed_at.is_some_and(|last| SingingSession::is_idle(last, now))
+    }
+
+    /// Tonight's singers, who holds which microphone, the last line-up, the queue and the requests go. A song that waits on
+    /// the stage goes too ([`discard_stale_preload`](Self::discard_stale_preload)). Not during a song.
+    pub fn end_evening(&mut self) {
+        self.evening = EveningSingers::default();
+        self.new_songs_for.clear();
+        self.floor.end_evening();
+        self.desk.end_evening();
+        self.queue.clear();
+        self.stage.loading = None;
+        if let Some(on) = &mut self.stage.on {
+            on.ahead = true;
         }
     }
 
@@ -385,16 +432,38 @@ impl Party {
         let old = match &change {
             SingerChange::Join { client_id, .. } => self.evening.of_phone_own(client_id).map(|own| own.name.clone()),
             SingerChange::Rename { old, .. } => kept(old),
-            SingerChange::Add { .. } | SingerChange::Difficulty { .. } | SingerChange::Remove { .. } => None,
+            SingerChange::Claim { .. }
+            | SingerChange::Add { .. }
+            | SingerChange::Difficulty { .. }
+            | SingerChange::Remove { .. } => None,
         };
         let is_removal = matches!(change, SingerChange::Remove { .. });
         let name = change.apply(&mut self.evening, &self.players)?;
         if is_removal {
-            self.floor.put_down(&Holder::Name(name.clone()));
+            self.leave(&Holder::Name(name.clone()));
         } else if let Some(old) = old.filter(|old| *old != name) {
             self.rename(&Holder::Name(old), &Holder::Name(name.clone()));
         }
         Ok(name)
+    }
+
+    /// Songs queued for others as well stay for them; one that was only theirs goes. Points and a song that runs stay.
+    fn leave(&mut self, who: &Holder) {
+        self.floor.put_down(who);
+        // False: nobody is left of those who were named
+        let without = |named: &mut Vec<NextSinger>| {
+            let before = named.len();
+            named.retain(|singer| !singer.who.is(who));
+            before == 0 || !named.is_empty()
+        };
+        self.queue.retain_mut(|entry| without(&mut entry.named));
+        let waits = self.stage.state == PlaybackState::Loaded;
+        if let Some(on) = self.stage.on.as_mut().filter(|_| !self.stage.state.can_stop())
+            && !without(&mut on.named)
+            && waits
+        {
+            on.ahead = true;
+        }
     }
 
     /// Everywhere a singer is named.
@@ -660,6 +729,13 @@ impl Party {
             self.floor.start();
         } else if was && !is {
             self.floor.ended();
+            // Somebody may have left during the song
+            if let Some(on) = &mut self.stage.on {
+                on.named.retain(|singer| !matches!(&singer.who, Holder::Name(name) if self.evening.find(name).is_none()));
+            }
+        }
+        if was != is {
+            self.touch(Utc::now());
         }
         if started && let Some(plan) = self.floor.plan() {
             let sung: Vec<_> = plan.takes.iter().filter(|t| t.mic.is_some()).map(|t| t.singer.clone()).collect();
@@ -882,6 +958,7 @@ impl Party {
             requests: self.desk.waiting().into_iter().map(request).collect(),
             stage,
             evening: self.evening.all().iter().map(|singer| singer.name.clone()).collect(),
+            left_over: self.left_over(),
             floor: self.floor_view(),
         }
     }
@@ -1385,5 +1462,133 @@ mod tests {
         assert_eq!(party.queue[0].named, [named("Ben")]);
         assert_eq!(party.microphones().next.unwrap().plan.takes[0].singer.who, Holder::Name("Ben".into()));
         assert_eq!(party.mic_command(MicCommand::Mine { who: Holder::Name("Ben".into()) }), Err(MicRefused::NoSwap));
+    }
+    fn at(minutes: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(1_800_000_000 + 60 * minutes, 0).unwrap()
+    }
+
+    /// Two names, one with a microphone, and three songs: Ola's, both's, and one for whoever holds a microphone.
+    fn an_evening() -> Party {
+        let mut party = party();
+        give_microphones(&mut party);
+        for name in ["Ola", "Ben"] {
+            join(&mut party, name);
+        }
+        party.mic_command(MicCommand::Take { mic: 2, who: Holder::Name("Ola".into()) }).unwrap();
+        add(&mut party, "1", vec![named("Ola")], false).unwrap();
+        add(&mut party, "2", vec![named("Ola"), named("Ben")], false).unwrap();
+        party.enqueue(song("3"), None);
+        party
+    }
+
+    fn remove(party: &mut Party, name: &str) {
+        party.change_singers(SingerChange::Remove { name: name.into() }).unwrap();
+    }
+
+    #[test]
+    fn the_end_of_the_evening_empties_names_microphones_queue_and_requests() {
+        let mut party = an_evening();
+        party.request(NewRequest { song_id: "4", guest: "Guest", client_id: "phone" }).unwrap();
+        party.evening.remember_sung(&[named("Ola")]);
+        party.set_new_songs_for(vec![1]);
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        assert!(look(&mut party).left_over);
+
+        party.end_evening();
+
+        assert!(party.discard_stale_preload(), "the song that waited on the stage goes");
+        let state = look(&mut party);
+        assert!(!state.left_over);
+        assert!(state.evening.is_empty() && state.queue.is_empty() && state.requests.is_empty() && state.stage.song.is_none());
+        assert!(state.new_songs_for.is_empty() && state.floor.mics.iter().all(|mic| mic.holder.is_none()));
+        assert!(party.evening.default_singers(1).is_empty());
+        // Also after a restart
+        let mut again = Party::restore(party.to_save(), party.players.clone(), find);
+        assert!(!look(&mut again).left_over);
+    }
+
+    #[test]
+    fn names_and_a_queue_go_stale_six_hours_after_the_last_change_and_never_in_a_song() {
+        let mut party = an_evening();
+        party.touch(at(0));
+        assert!(!party.is_over(at(5 * 60 + 59)), "prepared in the afternoon");
+        assert!(party.is_over(at(6 * 60)));
+        party.stage_is(PlaybackState::Playing);
+        party.touch(at(0));
+        assert!(!party.is_over(at(24 * 60)));
+        party.stage_is(PlaybackState::Score);
+        assert!(!party.is_over(Utc::now()), "a song counts as a change");
+        party.touch(at(0));
+        party.begin_loading(&song("5")).unwrap();
+        assert!(!party.is_over(at(24 * 60)));
+
+        let mut empty = Party::default();
+        empty.touch(at(0));
+        assert!(!empty.is_over(at(24 * 60)), "nothing is left to empty");
+    }
+
+    #[test]
+    fn a_file_without_a_time_is_as_old_as_the_last_evening() {
+        let mut document = serde_json::to_value(an_evening().to_save()).unwrap();
+        document.as_object_mut().unwrap().remove("changedAt");
+        let open = |last| {
+            let document = serde_json::from_value(document.clone()).unwrap();
+            let mut party = Party::restore(document, PlayersDocument::first_start().players, find);
+            party.changed_before(last, at(0));
+            party
+        };
+        assert!(open(Some(at(-3 * 24 * 60))).is_over(at(0)));
+        assert!(!open(Some(at(-5 * 60))).is_over(at(0)));
+        assert!(!open(None).is_over(at(0)), "nobody ever sang: these are for the first evening");
+        let mut party = open(None);
+        party.touch(at(-60));
+        party.changed_before(Some(at(-3 * 24 * 60)), at(0));
+        assert!(!party.is_over(at(0)), "the file's own time counts first");
+    }
+
+    #[test]
+    fn a_removed_singer_leaves_the_queue_and_only_their_own_songs_go() {
+        let mut party = an_evening();
+        remove(&mut party, "ola");
+        let state = look(&mut party);
+        assert_eq!(ids(&party), ["2", "3"], "the song nobody was named for stays");
+        assert_eq!(party.queue[0].named, [named("Ben")]);
+        assert_eq!(state.evening, ["Ben"]);
+        assert!(state.floor.mics.iter().all(|mic| mic.holder.is_none()));
+    }
+
+    #[test]
+    fn a_song_on_the_stage_goes_with_its_only_singer_but_not_while_it_is_sung() {
+        let mut party = an_evening();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        party.stage_is(PlaybackState::Loaded);
+        remove(&mut party, "Ola");
+        assert!(party.discard_stale_preload());
+
+        let mut party = an_evening();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        party.stage_is(PlaybackState::Playing);
+        remove(&mut party, "Ola");
+        assert!(!party.discard_stale_preload());
+        assert_eq!(party.lane_names(), [(2, Some("Ola".into()))], "she sings it to the end");
+        party.stage_is(PlaybackState::Score);
+        assert!(!party.discard_stale_preload(), "the result stays");
+        assert!(look(&mut party).floor.mics.iter().all(|mic| mic.holder.is_none()));
+    }
+
+    #[test]
+    fn a_claimed_name_keeps_its_microphone_and_its_songs() {
+        let mut party = an_evening();
+        let before = look(&mut party);
+        let claim = |from_phone| SingerChange::Claim { client_id: "new phone".into(), name: "Ola".into(), from_phone };
+        assert_eq!(party.change_singers(claim(false)), Err(SingerRefused::HasPhone));
+        party.change_singers(claim(true)).unwrap();
+        let after = look(&mut party);
+        assert_eq!((before.queue, before.floor.mics), (after.queue, after.floor.mics));
+        assert_eq!(party.evening.of_phone_own("new phone").unwrap().name, "Ola");
+        assert!(party.evening.of_phone_own("phone of Ola").is_none());
     }
 }

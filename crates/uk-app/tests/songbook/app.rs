@@ -45,6 +45,7 @@ pub struct Party {
     pub controls: PhoneControls,
     pub loading: bool,
     pub result_open: bool,
+    pub left_over: bool,
     pub marks: Marks,
     pub background: Background,
     /// What the app was asked to do.
@@ -73,6 +74,7 @@ impl Party {
             controls,
             loading: false,
             result_open: false,
+            left_over: false,
             marks: Marks::default(),
             background: Background::default(),
             ran: Vec::new(),
@@ -197,7 +199,12 @@ impl PartyHost for Host {
         self.party(|party| party.result_open)
     }
 
+    fn left_over(&self) -> bool {
+        self.party(|party| party.left_over)
+    }
+
     fn end_evening(&self) -> Result<Option<i64>, String> {
+        self.party(|party| party.left_over = false);
         self.history.end_evening(Utc::now())
     }
 

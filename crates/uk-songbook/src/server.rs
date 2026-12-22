@@ -325,18 +325,22 @@ struct Singers {
     name: String,
     #[serde(default)]
     new: String,
+    /// "claim": also from the phone that has the name.
+    #[serde(default)]
+    from_phone: bool,
 }
 
-/// Tonight's singers. 409 with a code the page words: "empty", "taken", "mic_name", "unknown", "later".
+/// Tonight's singers. 409 with a code the page words: "empty", "taken", "mic_name", "unknown", "has_phone", "later".
 async fn singers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Singers>) -> Response {
     // Far more than a name keeps; only against nonsense.
     const LONGEST: usize = 200;
-    let Singers { action, client, name, new, difficulty } = sent;
+    let Singers { action, client, name, new, difficulty, from_phone } = sent;
     if name.len() > LONGEST || new.len() > LONGEST {
         return StatusCode::BAD_REQUEST.into_response();
     }
     let change = match action.as_str() {
         "join" if is_client(&client) => SingerChange::Join { client_id: client, name },
+        "claim" if is_client(&client) && !name.is_empty() => SingerChange::Claim { client_id: client, name, from_phone },
         "add" => SingerChange::Add { name },
         "rename" if !name.is_empty() => SingerChange::Rename { old: name, new },
         "difficulty" if !name.is_empty() => SingerChange::Difficulty { name, difficulty },
@@ -652,7 +656,7 @@ struct Evening {
     action: String,
 }
 
-/// 409 with a code the page words: "not_open", "in_song", "failed".
+/// 409 with a code the page words: "in_song", "failed".
 async fn evening<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Evening>) -> Response {
     if sent.action != "end" {
         return StatusCode::BAD_REQUEST.into_response();
@@ -661,7 +665,6 @@ async fn evening<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
         Ok(summary) => Json(summary).into_response(),
         Err(refused) => {
             let code = match refused {
-                EveningNotEnded::NotOpen => "not_open",
                 EveningNotEnded::InSong => "in_song",
                 EveningNotEnded::Failed => "failed",
             };

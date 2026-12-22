@@ -224,7 +224,9 @@ export const commands = {
 	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
 	/** None: the app runs without sound, so nobody sings. */
 	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
-	endTheEvening: (options?: InvokeOptions) => __TAURI_INVOKE<null>("end_the_evening", undefined, options),
+	endTheEvening: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("end_the_evening", undefined, options),
+	/** Off tonight's singers, their microphone and the queue; their points stay. */
+	removeSinger: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_singer", { name }, options),
 	/** Blank: "Player 1" again. */
 	setSingerName: (playerId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_singer_name", { playerId, name }, options),
 	sessionSummary: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<SessionSummaryView_Serialize>("session_summary", { sessionId }, options),
@@ -1130,6 +1132,8 @@ export type PartyChanged_Deserialize = {
 	stage: StageView_Deserialize,
 	/**  Tonight's singers, in the order they came. */
 	evening: string[],
+	/**  Names, holders of microphones, a line-up, a queue or requests: there is an evening to end, also with nothing sung. */
+	leftOver: boolean,
 	/**  The microphones between songs, and who takes which for the next song. */
 	floor: FloorView_Deserialize,
 };
@@ -1146,6 +1150,8 @@ export type PartyChanged_Serialize = {
 	stage: StageView_Serialize,
 	/**  Tonight's singers, in the order they came. */
 	evening: string[],
+	/**  Names, holders of microphones, a line-up, a queue or requests: there is an evening to end, also with nothing sung. */
+	leftOver: boolean,
 	/**  The microphones between songs, and who takes which for the next song. */
 	floor: FloorView_Serialize,
 };

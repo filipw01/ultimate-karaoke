@@ -115,7 +115,9 @@ fn an_evening_ended_by_hand_keeps_its_songs_and_the_next_song_opens_another() {
     let folder = tempfile::tempdir().unwrap();
     let history = open_at(&folder, at(0));
     assert_eq!(Ok(None), history.end_evening(at(0)), "none is open");
+    assert_eq!(None, history.last_evening());
     history.record_tonight(voiced("First", at(1)));
+    assert_eq!(Some(at(1) + TimeDelta::seconds(100)), history.last_evening(), "open: its last song");
     let tonight = history.open_session().unwrap();
     let now = at(1) + minutes(10);
     assert_eq!(Ok(Some(i64::from(tonight.id))), history.end_evening(now));
@@ -124,6 +126,7 @@ fn an_evening_ended_by_hand_keeps_its_songs_and_the_next_song_opens_another() {
     assert_eq!((tonight.id, 1, Some(utc(now))), (past.id, past.songs, past.ended_at_utc.clone()));
     assert_eq!(1, history.summary_of(tonight.id).songs.len());
     assert_eq!(Ok(None), history.end_evening(now), "it ends once");
+    assert_eq!(Some(now), history.last_evening());
 
     history.record_tonight(voiced("A minute later", now + minutes(1)));
     let next = history.open_session().unwrap();

@@ -215,9 +215,15 @@ async fn guests_read_the_words_before_they_choose() {
 async fn a_guest_ends_the_evening_and_sees_its_summary() {
     let app = App::started().await;
     let end = async || app.post("/api/evening", &json!({ "action": "end" })).await;
-    assert_eq!((StatusCode::CONFLICT, json!({ "code": "not_open" })), end().await);
+    let can_end = async || app.json("/api/state").await["canEnd"].clone();
+    assert_eq!(json!(false), can_end().await);
+    app.host.party(|party| party.left_over = true);
+    assert_eq!(json!(true), can_end().await, "names or a queue, and nobody sang");
+    assert_eq!((StatusCode::OK, json!(null)), end().await, "nothing to sum up");
+    assert_eq!(json!(false), can_end().await);
 
     sung(&app, "abba");
+    assert_eq!(json!(true), can_end().await);
     app.host.party(|party| party.playback = PlaybackState::Playing);
     assert_eq!((StatusCode::CONFLICT, json!({ "code": "in_song" })), end().await);
     app.host.party(|party| party.playback = PlaybackState::Score);

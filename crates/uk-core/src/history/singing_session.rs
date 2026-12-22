@@ -41,6 +41,12 @@ impl SingingSession {
 
     /// Open, and nothing sung between `last_sung` and `now` for [`EVENING_IDLE`](Self::EVENING_IDLE) or longer.
     pub fn is_over_at(&self, last_sung: DateTime<Utc>, now: DateTime<Utc>) -> bool {
-        self.is_open() && now - last_sung >= Self::EVENING_IDLE
+        self.is_open() && Self::is_idle(last_sung, now)
+    }
+
+    /// The same rule for the names of an evening, with or without a session: nobody sang and nobody changed the names or
+    /// the queue since `last` for [`EVENING_IDLE`](Self::EVENING_IDLE) or longer.
+    pub fn is_idle(last: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+        now - last >= Self::EVENING_IDLE
     }
 }

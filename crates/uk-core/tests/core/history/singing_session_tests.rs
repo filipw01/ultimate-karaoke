@@ -36,3 +36,9 @@ fn midnight_ends_nothing_and_an_evening_without_songs_counts_from_its_start() {
     let ended = SingingSession { ended_at_utc: Some(at(5)), ..tonight() };
     assert!(!ended.is_over_at(at(0), at(24 * 60)), "an ended one is not ended again");
 }
+
+#[test]
+fn names_without_a_session_go_stale_by_the_same_rule() {
+    assert!(!SingingSession::is_idle(at(0), at(5 * 60 + 59)));
+    assert!(SingingSession::is_idle(at(0), at(6 * 60)));
+}

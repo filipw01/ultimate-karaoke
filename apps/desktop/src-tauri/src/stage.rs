@@ -6,6 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use chrono::{DateTime, Utc};
 use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, State};
@@ -38,7 +39,8 @@ impl Desktop {
             let now = party.to_save();
             let is_other = now != kept;
             if is_other {
-                now.save(&self.store).map_err(|e| e.to_string())?;
+                party.touch(Utc::now());
+                party.to_save().save(&self.store).map_err(|e| e.to_string())?;
             }
             (answer, news, is_other, unload)
         };
@@ -285,13 +287,27 @@ pub async fn check_request(app: AppHandle, check: State<'_, Check>, song_id: Str
     .await?
 }
 
-/// As the last run left it.
-pub fn open_party(store: &uk_store::JsonSettingsStore, songs: &[Song]) -> Party {
+/// As the last run left it; empty if that evening is over ([`Party::is_over`]). `last_evening`: when the last one ended.
+pub fn open_party(store: &uk_store::JsonSettingsStore, songs: &[Song], last_evening: Option<DateTime<Utc>>) -> Party {
+    let now = Utc::now();
     let by_id: HashMap<&str, &Song> = songs.iter().map(|song| (song.id.as_str(), song)).collect();
     let mut players = PlayersDocument::load(store).players;
     // Wait for the desk to report open streams before offering a microphone.
     players.iter_mut().for_each(|p| p.active = false);
     let mut party = Party::restore(Document::load(store), players, |id| by_id.get(id).copied().cloned());
     party.defaults = Document::load(store);
+    party.changed_before(last_evening, now);
+    if party.is_over(now) {
+        log::info!("The last evening is over: its names and its queue are emptied");
+        let mut kept = PlayersDocument::load(store);
+        for player in &mut kept.players {
+            player.singer_name.take_if(|name| party.evening().find(name).is_some());
+        }
+        party.end_evening();
+        let saved = kept.save(store).and_then(|()| party.to_save().save(store));
+        if let Err(e) = saved {
+            log::warn!("The last evening could not be emptied: {e}");
+        }
+    }
     party
 }

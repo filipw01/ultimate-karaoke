@@ -282,6 +282,10 @@ impl PartyHost for GuestHost {
         sound(&self.app).is_ok_and(|sound| sound.show.stage.view().result_open)
     }
 
+    fn left_over(&self) -> bool {
+        lock(&self.desktop().party).left_over()
+    }
+
     fn end_evening(&self) -> Result<Option<i64>, String> {
         crate::history::end_evening(&self.app, self.desktop())
     }
@@ -410,6 +414,7 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     let previews = desktop.paths.cache.join("previews");
     let service = Service::new(host, desktop.store.clone(), sidecars, languages, previews, move |news| tell(&of_news, news));
     app.manage(service);
+    crate::history::end_by_itself(app);
     if may_start {
         let app = app.clone();
         tauri::async_runtime::spawn(async move { app.state::<Service>().auto_start().await });

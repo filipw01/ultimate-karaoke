@@ -182,6 +182,10 @@
            onkeydown="if (event.key === 'Enter') join()">
     <div class="err" id="joinError"></div>
     <button class="btn" id="joinSend" onclick="join()" data-t="sofa.join">Join the sofa</button>
+    <div id="joinTonight" hidden>
+      <div class="lbl" data-t="sofa.join_tonight">Already on tonight's list?</div>
+      <div id="joinNames"></div>
+    </div>
     <div class="m" style="margin-top:12px" data-t="sofa.join_hint">A name is all it takes. Nobody needs an account, and singing works without a phone too.</div>
   </section>
 
@@ -293,6 +297,7 @@
     <div class="plan" id="myPlan" hidden></div>
     <div class="m" style="margin-top:8px" data-t="sofa.mics_hint">No need to tap at all: before each song the TV says who takes which, and listens to check.</div>
     <div class="lbl" data-t="sofa.singers">Tonight's singers</div>
+    <div class="m" id="singersHint" data-t="sofa.singers_hint">Tap a name to change or remove it.</div>
     <div id="singers"></div>
     <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
     <button class="add" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
@@ -360,6 +365,7 @@
     <h2 id="sheetTitle"></h2>
     <input type="text" id="sheetName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') saveSheet()">
     <div class="err" id="sheetError"></div>
+    <div class="m" id="sheetNote" data-t="sofa.remove_hint" hidden>Whoever is removed also leaves the queue: songs they would sing alone go, songs with others stay. Their points stay.</div>
     <button class="btn" id="sheetSave" onclick="saveSheet()" data-t="sofa.save">Save</button>
     <div class="row">
       <button class="btn g" id="sheetRemove" onclick="removeSheet()" data-t="sofa.remove">Remove</button>
@@ -367,12 +373,22 @@
     </div>
   </div>
 </div>
+<!-- "That's me": a name of tonight moves to this phone. -->
+<div class="sheet" id="claimSheet" hidden onclick="if (event.target === this) closeClaim()">
+  <div>
+    <h2 id="claimTitle"></h2>
+    <div class="m" id="claimHint"></div>
+    <div class="err" id="claimError"></div>
+    <button class="btn" id="claimYes" onclick="claim(claiming, true)" data-t="sofa.thats_me">That's me</button>
+    <button class="btn g" onclick="closeClaim()" data-t="sofa.cancel">Cancel</button>
+  </div>
+</div>
 <!-- "End the evening": asked first, then its summary, as the TV shows it. -->
 <div class="sheet" id="eveningSheet" hidden onclick="if (event.target === this) closeEvening()">
   <div>
     <div id="eveningAsk">
       <h2 data-t="sofa.end_evening_title">End the evening?</h2>
-      <div class="m" data-t="sofa.end_evening_hint">The TV shows its summary. The next song starts a new evening.</div>
+      <div class="m" data-t="sofa.end_evening_hint">Tonight's names, the microphones and the queue are emptied. If somebody sang, the TV shows the summary.</div>
       <div class="err" id="eveningError"></div>
       <button class="btn" id="eveningEnd" onclick="endEvening()" data-t="sofa.end_evening">End the evening</button>
       <button class="btn g" onclick="closeEvening()" data-t="sofa.cancel">Cancel</button>
@@ -591,10 +607,11 @@
 
   function show() {
     if (!state) return;
-    if (!state.me) {
-      if (document.getElementById('joinView').hidden) showOnly('joinView');
-      return;
-    }
+    if (!state.me) return showJoin();
+    // Offered at the next evening
+    localStorage.setItem('sofa_name', state.me);
+    was = state.me;
+    el('endEvening').hidden = !state.canEnd;
     if (!TABS.some(view => !document.getElementById(view).hidden)) openTab(tab);
     if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
     if (numbersVersion !== state.numbersVersion) loadNumbers(state.numbersVersion);
@@ -612,7 +629,7 @@
       name.textContent = isMe ? t('sofa.me', singer.name) : singer.name;
       const how = document.createElement('span');
       how.className = 'a';
-      how.textContent = singer.hasPhone ? '' : t('sofa.no_phone');
+      how.textContent = (singer.hasPhone ? '' : t('sofa.no_phone') + ' ') + '✎';
       row.append(name, how);
       row.dataset.singer = singer.name;
       row.dataset.phone = singer.hasPhone;
@@ -620,6 +637,7 @@
       return row;
     }));
     document.getElementById('nobody').hidden = state.singers.length > 0;
+    el('singersHint').hidden = !state.singers.length;
     showMics();
   }
 
@@ -767,12 +785,70 @@
     try {
       const answer = await call('/api/singers', { action:'join', client, name });
       document.getElementById('joinError').textContent = answer.ok ? '' : await refusal(answer, name.trim());
+      const same = one => one.name.toLowerCase() === name.trim().toLowerCase();
+      if (!answer.ok && state?.singers.some(same)) askClaim(state.singers.find(same));
       if (answer.ok) await refresh();
     } catch {
       document.getElementById('joinError').textContent = t('sofa.offline');
     } finally {
       button.disabled = false;
     }
+  }
+
+  // ── This phone has no name (yet, or any more): a new one, or one of tonight's. ──
+  let was = null, claiming = null;
+  function showJoin() {
+    if (el('joinView').hidden) {
+      closeSong();
+      closeSheet();
+      for (const sheet of document.querySelectorAll('.sheet')) if (sheet.id !== 'eveningSheet' || el('eveningSummary').hidden) sheet.hidden = true;
+      el('joinName').value = localStorage.getItem('sofa_name') || '';
+      const isElsewhere = was && state.singers.some(singer => singer.name === was);
+      el('joinError').textContent = isElsewhere ? t('sofa.name_moved', was) : '';
+      was = null;
+      // Whoever joins now begins with the songs
+      tab = 'songsView';
+      sessionStorage.setItem('sofa_tab', tab);
+      showOnly('joinView');
+      window.scrollTo(0, 0);
+    }
+    el('joinTonight').hidden = !state.singers.length;
+    el('joinNames').replaceChildren(...state.singers.map(singer => {
+      const row = document.createElement('button');
+      row.className = 'it';
+      const name = document.createElement('span');
+      name.className = 't';
+      name.textContent = singer.name;
+      const how = document.createElement('span');
+      how.className = 'x';
+      how.textContent = t('sofa.thats_me');
+      row.append(name, how);
+      row.dataset.claim = singer.name;
+      row.onclick = () => singer.hasPhone ? askClaim(singer) : claim(singer.name, false);
+      return row;
+    }));
+  }
+
+  function askClaim(singer) {
+    claiming = singer.name;
+    el('claimTitle').textContent = t('sofa.claim_title', singer.name);
+    el('claimHint').textContent = t(singer.hasPhone ? 'sofa.claim_phone' : 'sofa.claim_listed', singer.name);
+    el('claimError').textContent = '';
+    el('claimSheet').hidden = false;
+  }
+
+  function closeClaim() { el('claimSheet').hidden = true; }
+
+  async function claim(name, fromPhone) {
+    const isAsked = !el('claimSheet').hidden;
+    try {
+      const answer = await call('/api/singers', { action:'claim', client, name, fromPhone });
+      if (answer.ok) { closeClaim(); el('joinError').textContent = ''; return await refresh(); }
+      const { message } = await answer.json();
+      // It got a phone since the list was drawn
+      if (message === 'has_phone') return askClaim({ name, hasPhone:true });
+      el(isAsked ? 'claimError' : 'joinError').textContent = t('sofa.refused_' + message, name);
+    } catch { el(isAsked ? 'claimError' : 'joinError').textContent = t('sofa.offline'); }
   }
 
   // ── One name: add somebody without a phone, or rename or remove anybody. The phone's own name changes by joining
@@ -784,7 +860,7 @@
     document.getElementById('sheetName').value = singer ? singer.name : '';
     el('sheetError').dataset.code = '';
     el('sheetError').textContent = '';
-    document.getElementById('sheetRemove').hidden = !singer || isMe;
+    document.getElementById('sheetRemove').hidden = el('sheetNote').hidden = !singer || isMe;
     document.getElementById('sheet').hidden = false;
     document.getElementById('sheetName').focus();
   }
@@ -1604,7 +1680,6 @@
       return row;
     }));
     document.getElementById('noScores').hidden = tonight.singers.length > 0;
-    el('endEvening').hidden = !tonight.session;
     const mySung = tonight.songs.flatMap(song => song.singers.filter(one => one.name === state.me).map(one => ({ song, one })));
     document.getElementById('mySongsBox').hidden = !mySung.length;
     document.getElementById('mySongs').replaceChildren(...mySung.map(({ song, one }) => {
@@ -1653,8 +1728,12 @@
     try {
       const answer = await call('/api/evening', { action:'end' });
       const found = await answer.json();
-      if (answer.ok) { showEvening(found); refreshTonight(); }
-      else error.textContent = t('sofa.evening_' + found.code);
+      if (answer.ok) {
+        if (found) showEvening(found);
+        else { closeEvening(); toast(t('sofa.evening_cleared')); }
+        refreshTonight();
+        refresh();
+      } else error.textContent = t('sofa.evening_' + found.code);
     } catch { error.textContent = t('sofa.offline'); }
     finally { el('eveningEnd').disabled = false; }
   }

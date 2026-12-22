@@ -155,6 +155,25 @@ impl EveningSingers {
         }
     }
 
+    /// "That's me": the name moves to this phone, from the one that had it, with everything that belongs to it. A name this
+    /// phone had before stays, without a phone. The name as kept; `None`: nobody has it.
+    pub fn claim(&mut self, name: &str, client_id: &str) -> Option<String> {
+        let kept = self.find(name)?.name.clone();
+        for singer in &mut self.singers {
+            if singer.name == kept {
+                singer.client_id = Some(client_id.to_owned());
+            } else if singer.client_id.as_deref() == Some(client_id) {
+                singer.client_id = None;
+            }
+        }
+        Some(kept)
+    }
+
+    /// Nobody is there and nobody sang.
+    pub fn is_empty(&self) -> bool {
+        self.singers.is_empty() && self.last_sung.is_empty() && self.last_duet.is_empty()
+    }
+
     /// The new name as kept; `Ok(None)`: nobody had the old one.
     pub fn rename(&mut self, old: &str, new: &str, mics: &[PlayerConfig]) -> Result<Option<String>, NameRefused> {
         let new = self.check_name(new, mics, None, Some(old))?;

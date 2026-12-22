@@ -97,3 +97,27 @@ async fn singers_need_the_party_pin_when_it_is_on() {
     assert_eq!(StatusCode::UNAUTHORIZED, party.status_of("/api/state").await);
     assert_eq!(StatusCode::OK, party.sent("/api/singers?pin=1234", ania).await);
 }
+
+#[tokio::test]
+async fn another_phone_takes_a_name_only_after_it_was_asked() {
+    let party = Party::started().await;
+    change(&party, json!({ "action": "join", "client": CLIENT, "name": "Ania" })).await;
+    change(&party, json!({ "action": "difficulty", "name": "Ania", "difficulty": "Hard" })).await;
+    let claim =
+        |name: &str, from_phone: bool| json!({ "action": "claim", "client": OTHER, "name": name, "fromPhone": from_phone });
+
+    let asked = change(&party, claim("ania", false)).await;
+    assert_eq!((StatusCode::CONFLICT, json!({ "message": "has_phone" })), asked);
+    assert_eq!("Ania", state(&party, CLIENT).await["me"]);
+
+    assert_eq!((StatusCode::OK, json!({ "name": "Ania" })), change(&party, claim("ania", true)).await);
+    let (before, now) = (state(&party, CLIENT).await, state(&party, OTHER).await);
+    assert_eq!((&Value::Null, &json!("Ania")), (&before["me"], &now["me"]));
+    assert_eq!(json!([{ "name": "Ania", "hasPhone": true, "difficulty": "Hard" }]), now["singers"]);
+
+    assert_eq!((StatusCode::CONFLICT, json!({ "message": "unknown" })), change(&party, claim("Ola", true)).await);
+    change(&party, json!({ "action": "add", "name": "Tomek" })).await;
+    assert_eq!(StatusCode::OK, change(&party, claim("Tomek", false)).await.0, "nobody's phone: nobody is asked");
+    assert_eq!("Tomek", state(&party, OTHER).await["me"]);
+    assert_eq!(StatusCode::BAD_REQUEST, change(&party, json!({ "action": "claim", "name": "Tomek" })).await.0);
+}

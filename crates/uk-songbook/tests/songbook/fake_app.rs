@@ -99,6 +99,22 @@ impl Party {
         }
     }
 
+    fn left_over(&self) -> bool {
+        !self.singers.is_empty() || self.mics.now.iter().any(|mic| mic.holder.is_some()) || !self.queue.items().is_empty()
+    }
+
+    fn end_evening(&mut self) {
+        self.evening_over = true;
+        self.singers = EveningSingers::default();
+        self.mics.now.iter_mut().for_each(|mic| mic.holder = None);
+        self.mics.next = None;
+        self.desk.end_evening();
+        self.queue.clear();
+        self.added.clear();
+        self.on_stage = None;
+        self.result_open = false;
+    }
+
     /// The song that began a moment ago is over by now.
     fn time_passes(&mut self) {
         if self.started_at.is_some_and(|at| at.elapsed() >= SONG_TAKES) {
@@ -201,6 +217,7 @@ impl SongbookBackend for FakeApp {
             Some(Song { title, artist, .. }) => RatingCard { title, artist, ..card },
             None => card,
         });
+        let can_end = party.left_over() || !party.evening_over;
         let (background_enabled, result_open) = (!party.background_off, party.result_open);
         let track = ["Chill – Waves", "Rain – Drops"][party.background_skips % 2];
         party.viewed(|desk, view| GuestState {
@@ -213,6 +230,7 @@ impl SongbookBackend for FakeApp {
             background_track: background_enabled.then(|| track.to_owned()),
             background_enabled,
             result_open,
+            can_end,
         })
     }
 
@@ -258,15 +276,15 @@ impl SongbookBackend for FakeApp {
         Some(20.0)
     }
 
-    async fn end_evening(&self) -> Result<PhoneSessionSummary, EveningNotEnded> {
+    async fn end_evening(&self) -> Result<Option<PhoneSessionSummary>, EveningNotEnded> {
         {
             let party = self.party.lock().unwrap();
             if !party.mics.singing.is_empty() {
                 return Err(EveningNotEnded::InSong);
             }
         }
-        let summary = self.tonight().await.ok_or(EveningNotEnded::NotOpen)?;
-        self.party.lock().unwrap().evening_over = true;
+        let summary = self.tonight().await;
+        self.party.lock().unwrap().end_evening();
         Ok(summary)
     }
 
@@ -571,7 +589,18 @@ impl SongbookBackend for FakeApp {
             SingerChange::Rename { old, .. } => Some(old.clone()),
             _ => None,
         };
+        let is_removal = matches!(change, SingerChange::Remove { .. });
         let kept = change.apply(&mut party.singers, &mics())?;
+        if is_removal {
+            let who = Who::Name(kept.clone());
+            let party = &mut *party;
+            party.mics.now.iter_mut().filter(|mic| mic.holder.as_ref() == Some(&who)).for_each(|mic| mic.holder = None);
+            let queue = &mut party.queue;
+            party.added.retain_mut(|(id, singers, _)| {
+                singers.retain(|singer| !singer.who.is(&who));
+                !singers.is_empty() || !queue.remove(id)
+            });
+        }
         if let Some(old) = old.map(Who::Name) {
             for (_, singers, _) in &mut party.added {
                 for singer in singers {

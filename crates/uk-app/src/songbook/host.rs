@@ -91,7 +91,12 @@ pub trait PartyHost: Send + Sync + 'static {
         false
     }
 
-    /// Ends the open evening and shows its summary on the TV. Its session's id; `None`: none is open.
+    /// Names, holders of microphones, a line-up, a queue or requests: there is an evening to end, also with nothing sung.
+    fn left_over(&self) -> bool {
+        false
+    }
+
+    /// Empties all that, ends the open session and shows its summary on the TV. The session's id; `None`: nothing was sung.
     fn end_evening(&self) -> Result<Option<i64>, String> {
         Ok(None)
     }

@@ -4,10 +4,12 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use uk_app::Sung;
 use uk_app::history::{History, ScoreLinesView, SessionSummaryView, SessionsView};
@@ -16,10 +18,11 @@ use uk_app::ratings::Ratings;
 use uk_core::history::PlayCounts;
 use uk_core::localization::text;
 use uk_core::songs::{RatingSummaries, RatingSummary, StoreError};
+use uk_songbook::SingerChange;
 use uk_store::{Database, SqliteSingingHistoryStore, SqliteSongRatingStore, import_ultrastar_dj_history};
 
 use crate::commands::{Answer, away};
-use crate::desktop::{Desktop, send, send_notice};
+use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::sound::{Sound, sound};
 
 /// What was sung, and what was thought of it.
@@ -100,9 +103,9 @@ pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
     tell_sessions(app, desktop, sound);
 }
 
-/// A song starts: an evening nobody sang in for six hours is over, and the song opens the next.
+/// A song starts, or a minute has passed: an evening nobody sang in for six hours is over, and the next song opens another.
 pub fn song_starts(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
-    match desktop.books.history.end_idle_evening(chrono::Utc::now()) {
+    match desktop.books.history.end_idle_evening(Utc::now()) {
         Ok(true) => tell_sessions(app, desktop, sound),
         Ok(false) => {}
         Err(e) => log::warn!("The last evening could not be ended: {e}"),
@@ -113,21 +116,63 @@ pub fn song_starts(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 pub struct EveningEnded(pub i32);
 
-/// On the TV or from a phone (docs/ui, rule 19). The next song opens another evening. The id of the ended session, its
-/// summary is on the TV then; `None`: none was open. Not while a song runs: its score belongs to this evening.
+/// On the TV or from a phone (docs/ui, rules 19 and 20). Names, microphones and the queue are emptied; the next song opens
+/// another evening. The id of the ended session, its summary is on the TV then; `None`: nothing was sung. Not while a song
+/// runs: its score belongs to this evening.
 pub fn end_evening(app: &AppHandle, desktop: &Desktop) -> Answer<Option<i64>> {
     let sound = sound(app)?;
     if sound.show.stage.view().state.can_stop() {
         return Err(text::get("session.end_in_song", "End the evening after this song."));
     }
-    let ended = desktop.books.history.end_evening(chrono::Utc::now())?;
+    let ended = desktop.books.history.end_evening(Utc::now())?;
+    // The result of the last song would cover the summary.
+    sound.show.stage.close_result();
+    empty_evening(app, desktop, &sound)?;
+    tell_sessions(app, desktop, &sound);
     if let Some(id) = ended {
-        tell_sessions(app, desktop, &sound);
-        // The result of the last song would cover the summary.
-        sound.show.stage.close_result();
         send(app, EveningEnded(id as i32));
     }
     Ok(ended)
+}
+
+fn empty_evening(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> Answer<()> {
+    let singers = lock(&desktop.party).evening().clone();
+    sound.playback.cancel_load();
+    desktop.change_party(app, |party| {
+        party.end_evening();
+        Ok(())
+    })?;
+    // The microphones are nobody's again
+    lock(&desktop.named_lanes).clear();
+    for player in sound.show.desk.players() {
+        if player.singer_name.is_some_and(|name| singers.find(&name).is_some()) {
+            sound.show.desk.set_singer_name(player.id, "")?;
+        }
+    }
+    Ok(())
+}
+
+/// How often it is asked whether the evening is over.
+const LOOK_EVERY: Duration = Duration::from_secs(60);
+
+/// While the app runs: an evening nobody sang in for six hours ends, and what nobody touched for as long is emptied.
+pub fn end_by_itself(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(LOOK_EVERY);
+            let Ok(sound) = sound(&app) else { continue };
+            if sound.show.stage.view().state.can_stop() {
+                continue;
+            }
+            let desktop = app.state::<Desktop>();
+            song_starts(&app, &desktop, &sound);
+            let is_over = lock(&desktop.party).is_over(Utc::now());
+            if is_over && let Err(e) = empty_evening(&app, &desktop, &sound) {
+                log::warn!("The evening's names could not be emptied: {e}");
+            }
+        }
+    });
 }
 
 /// A session began or ended, or somebody has another name or microphone.
@@ -152,8 +197,21 @@ pub async fn sessions(app: AppHandle) -> Answer<Option<SessionsView>> {
 }
 
 #[tauri::command]
-pub async fn end_the_evening(app: AppHandle) -> Answer<()> {
-    away(app, |app, desktop| end_evening(app, desktop).map(|_| ())).await?
+pub async fn end_the_evening(app: AppHandle) -> Answer<Option<i32>> {
+    away(app, |app, desktop| end_evening(app, desktop).map(|ended| ended.map(|id| id as i32))).await?
+}
+
+/// Off tonight's singers, their microphone and the queue; their points stay.
+#[tauri::command]
+pub async fn remove_singer(app: AppHandle, name: String) -> Answer<()> {
+    away(app, move |app, desktop| {
+        // Somebody else was faster: they are gone, as asked
+        desktop.change_party(app, |party| {
+            let _ = party.change_singers(SingerChange::Remove { name });
+            Ok(())
+        })
+    })
+    .await?
 }
 
 /// Blank: "Player 1" again.

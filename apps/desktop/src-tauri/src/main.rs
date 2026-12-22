@@ -191,6 +191,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             history::song_numbers,
             history::sessions,
             history::end_the_evening,
+            history::remove_singer,
             history::set_singer_name,
             history::session_summary,
             history::score_lines,

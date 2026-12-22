@@ -138,3 +138,17 @@ fn a_dismissed_request_from_before_is_gone() {
     assert_eq!(None, desk.find(&id));
     assert_eq!(Ok(()), desk.request(asks("c", "Dora"), now(), EMPTY));
 }
+
+#[test]
+fn when_the_evening_ends_no_request_is_left_and_numbers_go_on() {
+    let (mut desk, _) = RequestDesk::restore(&saved(), find);
+    desk.request(asks("d", "Dora"), now(), EMPTY).unwrap();
+    let old = desk.waiting()[0].id.clone();
+
+    desk.end_evening();
+
+    assert!(desk.waiting().is_empty() && desk.mine(CLIENT, EMPTY, find).is_empty());
+    assert_eq!(None, desk.requester_of("a", QueueView { queue: &["a"], ..EMPTY }));
+    desk.request(asks("d", "Dora"), now(), EMPTY).unwrap();
+    assert!(!desk.cancel(&old, CLIENT), "an open page cannot cancel another evening's request");
+}

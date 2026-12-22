@@ -149,3 +149,29 @@ fn solo_after_four_keeps_all_four_in_singing_order() {
         [sung("Jan", Some(0)), sung("Ola", Some(1)), sung("Ben", Some(0)), sung("Ania", Some(1))]
     );
 }
+
+#[test]
+fn a_claimed_name_moves_to_the_phone_with_its_difficulty() {
+    let mut names = EveningSingers::default();
+    names.join("Ania", "old", &[]).unwrap();
+    names.join("Ben", "new", &[]).unwrap();
+    names.set_difficulty("Ania", Some(uk_core::game::Difficulty::Hard));
+
+    assert_eq!(names.claim("ANIA", "new").as_deref(), Some("Ania"));
+
+    assert_eq!(names.of_phone_own("old"), None, "it is asked who it is");
+    assert_eq!(names.of_phone_own("new").unwrap().difficulty, Some(uk_core::game::Difficulty::Hard));
+    assert_eq!(names.of_phone("new").count(), 1, "a phone is one singer");
+    assert_eq!(names.find("Ben").unwrap().client_id, None, "Ben stays, without a phone");
+    assert_eq!(names.claim("Ola", "new"), None);
+    assert_eq!(names.of_phone_own("new").unwrap().name, "Ania");
+}
+
+#[test]
+fn an_evening_is_empty_only_without_names_and_without_a_line_up() {
+    let mut names = EveningSingers::default();
+    assert!(names.is_empty());
+    names.remember_sung(&[NextSinger { who: Who::Voice(1), voice: None }]);
+    assert!(!names.is_empty());
+    assert!(!evening(&["Ania"]).is_empty());
+}

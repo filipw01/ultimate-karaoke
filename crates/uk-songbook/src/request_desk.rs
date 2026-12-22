@@ -66,6 +66,12 @@ impl RequestDesk {
         }
     }
 
+    /// The evening is over: nothing is asked for any more, and no phone lists what it asked for.
+    pub fn end_evening(&mut self) {
+        // The numbers go on, so that an open page cannot cancel another evening's request.
+        *self = Self { taken_down: self.taken_down, ..Self::default() };
+    }
+
     /// A guest asks. The app has checked that the song is offered.
     pub fn request(&mut self, new: NewRequest, now: DateTime<Utc>, view: QueueView) -> Result<(), Refusal> {
         if let Some(before) = self.before.iter().find(|r| r.song_id == new.song_id) {

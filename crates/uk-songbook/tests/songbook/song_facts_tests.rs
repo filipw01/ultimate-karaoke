@@ -80,7 +80,7 @@ async fn the_end_of_the_evening_gives_its_summary_once() {
     let (status, summary) = end().await;
     assert_eq!(StatusCode::OK, status);
     assert_eq!((&json!("Waterloo"), &json!("Anna")), (&summary["bestTitle"], &summary["singers"][0]["name"]));
-    assert_eq!((StatusCode::CONFLICT, json!({ "code": "not_open" })), end().await);
+    assert_eq!((StatusCode::OK, Value::Null), end().await, "nothing was sung since");
 }
 
 #[tokio::test]
