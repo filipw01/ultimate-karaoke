@@ -1,6 +1,6 @@
 /**
- * Where things are while a song plays, in CSS pixels, as in docs/ui/tv-singing.html: one to four lanes share a fixed area,
- * the lyrics are below it, the time is a thin line along the bottom edge. Sizes follow the screen's unit.
+ * Where things are while a song plays, in CSS pixels: the lyrics are between the lanes, as near the middle of the screen as
+ * these allow, and the time is a thin line along the bottom edge (docs/ui, rule 2). Sizes follow the screen's unit.
  */
 import { rowCount } from './lane.ts';
 
@@ -27,27 +27,41 @@ export interface GameLayout {
   readonly rowHeight: number;
   readonly barHeight: number;
   readonly barRadius: number;
-  /** The current line with the next one below it, and the time line at the bottom edge. */
+  /** The lyrics' panel between the lanes. */
   readonly lyrics: Rect;
+  /** In it, one room for each voice's current line with the next one below it; and one in the middle for the same words. */
+  readonly voices: readonly Rect[];
+  readonly together: Rect;
+  /** From the top of such a room to its line: the bar that counts down to the first word is there. */
+  readonly leadIn: number;
+  /** The time line at the bottom edge. */
   readonly progress: Rect;
   /** The top of the small texts above the time line, and how far in from the sides they are. */
   readonly timeTop: number;
   readonly timeSide: number;
 }
 
-/** Of the drawing, in units: the lyrics' sizes. One constant each. */
+/** In units. */
 const LINE_UNITS = 2.15;
 const NEXT_UNITS = 1.25;
-/** The lanes, in shares of the height. */
-const LANES_TOP = 0.045;
-const LANES_BOTTOM = 0.75;
-/** Between two lanes, in shares of their area. */
-const LANE_GAP = 0.016;
-/** In units. */
+/** One singer leaves much room: larger words. A duet's two voices over many lanes: smaller ones, for the notes' sake. */
+const LARGE = 1.25;
+const SMALL = 0.85;
 const SIDE = 2.2;
-const LYRICS_BOTTOM = 3.1;
 const TIME_UNITS = 0.72;
 const PROGRESS_UNITS = 0.26;
+/** Between the last lane and the small texts at the bottom edge. */
+const ABOVE_TIME = 0.4;
+/** Around a voice's lines, and in the panel's sides. Above the line is the bar that counts down to its first word. */
+const LINE_TOP = 0.8;
+const LINE_BOTTOM = 0.35;
+const LYRICS_SIDE = 1.2;
+/** The first lane starts here, in shares of the height. */
+const LANES_TOP = 0.045;
+/** One singer's lane ends about here, so that the words are just below the middle. */
+const ONE_LANE_BOTTOM = 0.56;
+/** Between two lanes, and between a lane and the lyrics, in units. */
+const GAP = 0.45;
 /** Line heights, in text sizes. */
 export const LINE_STEP = 1.15;
 const NEXT_STEP = 1.3;
@@ -55,26 +69,41 @@ const NEXT_STEP = 1.3;
 const UNITS_WIDE = 62.5;
 const UNITS_HIGH = 35.16;
 
-export function gameLayout(width: number, height: number, players: number): GameLayout {
+/** One singer: lane, lyrics; two: lane, lyrics, lane; three: two, lyrics, one; four: two, lyrics, two (docs/ui, rule 2). */
+export const lanesAbove = (players: number): number => Math.ceil(players / 2);
+
+/** `voices`: how many different ones are sung. Two have each their own lines, the first nearer to the lanes above. */
+export function gameLayout(width: number, height: number, players: number, voices = 1): GameLayout {
   const unit = Math.max(0, Math.min(width / UNITS_WIDE, height / UNITS_HIGH));
-  const lineSize = LINE_UNITS * unit;
-  const nextSize = NEXT_UNITS * unit;
+  const slots = voices > 1 ? 2 : 1;
+  const size = unit * (slots > 1 ? (players > 2 ? SMALL : 1) : players <= 1 ? LARGE : 1);
+  const lineSize = LINE_UNITS * size;
+  const nextSize = NEXT_UNITS * size;
   const timeSize = TIME_UNITS * unit;
   const labelSize = 0.82 * unit;
   const progressHeight = Math.max(2, PROGRESS_UNITS * unit);
   const progress = { x: 0, y: height - progressHeight, width, height: progressHeight };
-  const lyricsBottom = height - LYRICS_BOTTOM * unit;
-  const lyricsHeight = lineSize * LINE_STEP + nextSize * NEXT_STEP;
-  const lyrics = { x: 0, y: lyricsBottom - lyricsHeight, width, height: lyricsHeight };
+  const timeTop = height - 0.75 * timeSize - timeSize * 1.21;
 
-  const count = Math.max(1, players);
-  const top = height * LANES_TOP;
-  const area = Math.max(0, height * LANES_BOTTOM - top);
-  const gap = area * LANE_GAP;
-  const boxHeight = Math.max(0, (area - gap * (count - 1)) / count);
   const side = SIDE * unit;
-  const boxes = Array.from({ length: players }, (_, i) =>
-    ({ x: side, y: top + i * (boxHeight + gap), width: Math.max(0, width - 2 * side), height: boxHeight }));
+  const inner = Math.max(0, width - 2 * side);
+  const gap = GAP * unit;
+  const top = height * LANES_TOP;
+  const bottom = timeTop - ABOVE_TIME * unit;
+  const slotHeight = (LINE_TOP + LINE_BOTTOM) * size + lineSize * LINE_STEP + nextSize * NEXT_STEP;
+  const lyricsHeight = slots * slotHeight;
+  const above = lanesAbove(players);
+  const boxHeight = Math.max(0, players === 1
+    ? Math.min(height * ONE_LANE_BOTTOM, bottom - lyricsHeight - gap) - top
+    : (bottom - top - lyricsHeight - gap * players) / Math.max(1, players));
+  const lyricsTop = players ? top + above * (boxHeight + gap) : (height - lyricsHeight) / 2;
+  const lyrics = { x: side, y: lyricsTop, width: inner, height: lyricsHeight };
+  const words = (y: number): Rect =>
+    ({ x: side + LYRICS_SIDE * unit, y, width: Math.max(0, inner - 2 * LYRICS_SIDE * unit), height: slotHeight });
+  const boxes = Array.from({ length: players }, (_, i) => ({
+    x: side, y: i < above ? top + i * (boxHeight + gap) : lyricsTop + lyricsHeight + gap + (i - above) * (boxHeight + gap),
+    width: inner, height: boxHeight,
+  }));
   // The name and the points take the top of a lane.
   const head = 0.45 * unit + labelSize * 1.35;
   const foot = 0.5 * unit;
@@ -90,13 +119,14 @@ export function gameLayout(width: number, height: number, players: number): Game
     width, height, unit, lineSize, nextSize, timeSize, labelSize, pointsSize: 1.05 * unit, badgeSize: labelSize,
     boxes, boxRadius: 0.7 * unit, lanes, rows, rowHeight: notesHeight / rows,
     barHeight: barHeight, barRadius: barHeight / 2,
-    lyrics, progress,
-    timeTop: height - 0.75 * timeSize - timeSize * 1.21, timeSide: 1.2 * timeSize,
+    lyrics, voices: Array.from({ length: slots }, (_, i) => words(lyricsTop + i * slotHeight)),
+    together: words(lyricsTop + (lyricsHeight - slotHeight) / 2), leadIn: LINE_TOP * size, progress,
+    timeTop, timeSide: 1.2 * timeSize,
   };
 }
 
-/** Top of the current line, with the next one below it. */
-export const lineTop = (layout: GameLayout): number => layout.lyrics.y;
+/** Top of the current line in a voice's room; the next one is below it. */
+export const lineTop = (layout: GameLayout, room: Rect): number => room.y + layout.leadIn;
 
 /** Top of a note's bar in its row. A bar taller than a row stays inside the lane: never over its name and points. */
 export function barTop(area: Rect, layout: Pick<GameLayout, 'rowHeight' | 'barHeight'>, row: number): number {

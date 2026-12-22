@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 
+use super::score_graph::Recorder;
 use super::{ScoreMessage, ScoreRow, ScreenPlayer, SungBeat};
 use crate::game::{Difficulty, GamePlayer, GameSession, NoNotes, phrase_rating, podium};
 use crate::history::Performance;
@@ -51,6 +52,7 @@ pub(super) struct Round {
     pub over: bool,
     end: Option<End>,
     sung: Vec<Sung>,
+    recorder: Recorder,
 }
 
 /// How the song stopped.
@@ -87,7 +89,8 @@ impl Round {
         let session = GameSession::new(song.clone(), &players)?;
         let timeline = SongTimeline::new(song, session.last_beat(), TAIL_WITHOUT_KNOWN_END_SEC, media_length_sec);
         let sung = singers.iter().map(|_| Sung::default()).collect();
-        Ok(Self { session, singers, timeline, over: false, end: None, sung })
+        let recorder = Recorder::new(singers.len(), timeline.start_sec);
+        Ok(Self { session, singers, timeline, over: false, end: None, sung, recorder })
     }
 
     /// Judges what is sung at `position_sec` and rates every phrase a singer's beat has passed.
@@ -108,11 +111,20 @@ impl Round {
             }));
         }
 
+        let Self { session, singers, recorder, .. } = self;
+        recorder.pass(position_sec, |singer| score_of(session, singers, singer));
         rated
     }
 
+    /// [`GameSession::skip`], and it shows in the result's graph.
+    pub fn skip(&mut self, from_sec: f64, to_sec: f64) {
+        self.session.skip(from_sec, to_sec);
+        let Self { session, singers, recorder, .. } = self;
+        recorder.skip(from_sec, to_sec, |singer| score_of(session, singers, singer));
+    }
+
     pub fn score_of(&self, singer: usize) -> i32 {
-        self.session.scorer(self.singers[singer].player.player_id).map_or(0, |s| s.score())
+        score_of(&self.session, &self.singers, singer)
     }
 
     pub fn level_of(&self, singer: usize) -> f64 {
@@ -141,6 +153,8 @@ impl Round {
         let reached_end = media_ended || self.over;
         let sung_through = sung_through(before, reached_end, position_sec, last_note_end_sec, session.skipped_notes());
         self.end = Some(End { position_sec, sung_through });
+        let Self { session, singers, recorder, .. } = self;
+        recorder.write(position_sec, |singer| score_of(session, singers, singer));
     }
 
     /// `None` before the song has stopped. Each lane's points are of whoever held the microphone when the round began,
@@ -168,7 +182,7 @@ impl Round {
         let scores: Vec<i32> = singers.iter().map(|&(i, _)| self.score_of(i)).collect();
         let song = self.session.song();
         let duet = song.notes.as_ref().is_some_and(|tracks| tracks.len() > 1);
-        let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((_, singer), place), &score)| {
+        let rows = singers.iter().zip(podium::places(&scores)).zip(&scores).map(|(((index, singer), place), &score)| {
             let id = singer.player.player_id;
             let possible_score = possible(id);
             let notes = self
@@ -192,21 +206,25 @@ impl Round {
                 score,
                 possible_score,
                 place,
-                trend: None,
+                points: self.recorder.points(*index),
             }
         });
         ScoreMessage {
             tonight: Vec::new(),
             next: None,
-            next_in_sec: None,
             at_core_sec,
             rows: rows.collect(),
+            graph: self.recorder.graph(),
             stopped_at_sec: (!finished).then(|| self.timeline.elapsed_sec(clock_sec)),
             skipped_notes: self.session.has_skipped_notes(),
             speed: self.session.speed,
             counts_as_play: self.performance(DateTime::UNIX_EPOCH, None).is_some_and(|p| p.counts_as_play()),
         }
     }
+}
+
+fn score_of(session: &GameSession, singers: &[RoundSinger], singer: usize) -> i32 {
+    session.scorer(singers[singer].player.player_id).map_or(0, |s| s.score())
 }
 
 impl Sung {

@@ -5,7 +5,7 @@ use chrono::DateTime;
 
 use crate::assert_close;
 use uk_core::game::{Difficulty, LyricsHiding, NoNotes, duet_voices::BOTH_VOICES};
-use uk_core::history::{Performance, ScoreTrend};
+use uk_core::history::Performance;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{MicMark, PlayerConfig};
 use uk_core::screens::*;
@@ -735,23 +735,132 @@ fn sung_through_is_a_stop_after_the_last_note_or_an_end_by_itself() {
     }
 }
 
+// ── The graph of the song just sung (docs/ui, rule 15) ────────────────────────────────────────────
+
+fn assert_near(expected: f64, actual: f64, by: f64) {
+    assert!((expected - actual).abs() <= by, "expected {expected}, got {actual}");
+}
+
+fn result(party: &mut Party) -> ScoreMessage {
+    party.screens.stop(party.reading());
+    only!(party.told(), Score).remove(0)
+}
+
+/// Rising times, as many points as times, and the last points are the score.
+fn assert_whole(score: &ScoreMessage) {
+    let at = &score.graph.at_sec;
+    assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{at:?}");
+    assert_eq!((Some(&score.graph.start_sec), Some(&score.graph.end_sec)), (at.first(), at.last()));
+    for row in &score.rows {
+        assert_eq!((at.len(), Some(&0), Some(&row.score)), (row.points.len(), row.points.first(), row.points.last()));
+    }
+}
+
+fn points_at(score: &ScoreMessage, row: usize, sec: f64) -> i32 {
+    let i = score.graph.at_sec.iter().rposition(|&at| at <= sec).unwrap();
+    score.rows[row].points[i]
+}
+
 #[test]
-fn the_graphs_come_with_the_same_scores_once_more() {
-    let mut party = stopped_at(4.5, false);
-    let first = only!(party.told(), Score).remove(0);
-    assert_eq!(None, first.rows[0].trend);
-    let trend = ScoreTrend { shares: vec![0.5, 1.0], ends_with_this_song: true };
+fn the_result_has_each_singers_points_over_the_song_also_when_they_were_hidden() {
+    let mut party = Party::playing(solo(), vec![singer(1, 0), singer(2, 0)]);
+    party.screens.set_hide_points(true);
+    party.sung[0] = C4;
+    party.sing_until(2.5);
+    party.sung[1] = C4;
+    party.sing_until(4.5);
 
-    party.screens.set_trends(&[(2, trend.clone()), (1, trend.clone())]);
+    let score = result(&mut party);
 
-    let mut expected = first;
-    expected.rows[0].trend = Some(trend.clone());
-    assert_eq!(vec![GameMessage::Score(expected)], party.told());
+    assert_whole(&score);
+    assert!((9..=12).contains(&score.graph.at_sec.len()), "every half second: {:?}", score.graph.at_sec);
+    assert_near(4.5, score.graph.end_sec, 0.05);
+    assert!(points_at(&score, 0, 2.4) > 0 && points_at(&score, 1, 2.4) == 0);
+    assert!(score.rows[0].score > score.rows[1].score && score.rows[1].score > 0);
+    assert!(score.graph.skipped.is_empty());
+}
 
+#[test]
+fn neither_a_pause_nor_the_speed_bends_the_graphs_time() {
+    let graph = |disturbed: bool| {
+        let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+        party.sung[0] = C4;
+        party.sing_until(1.5);
+        if disturbed {
+            party.screens.pause(party.reading());
+            party.core_sec += 60.0;
+            party.screens.resume(party.reading());
+            party.screens.set_speed(0.5);
+        }
+        party.sing_until(4.5);
+        result(&mut party)
+    };
+    let (straight, disturbed) = (graph(false), graph(true));
+    assert_whole(&disturbed);
+    assert_eq!(straight.graph.at_sec.len(), disturbed.graph.at_sec.len());
+    for (a, b) in straight.graph.at_sec.iter().zip(&disturbed.graph.at_sec) {
+        assert_near(*a, *b, 0.05);
+    }
+    for sec in [1.0, 2.0, 3.0, 4.0] {
+        assert!((points_at(&straight, 0, sec) - points_at(&disturbed, 0, sec)).abs() < 500, "{sec} s");
+    }
+}
+
+#[test]
+fn a_skipped_part_is_in_the_graph_and_nobody_gains_there() {
+    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+    party.sung[0] = C4;
+    party.sing_until(2.2);
+    assert!(party.screens.skip(party.reading(), 4.6).is_some());
+    // The player has not jumped yet: one pass still has the old time.
+    party.pass();
+    party.clock_sec = 4.6;
+    party.sing_until(7.0);
+
+    let score = result(&mut party);
+
+    assert_whole(&score);
+    let [[from, to]] = score.graph.skipped[..] else { panic!("{:?}", score.graph.skipped) };
+    assert_near(2.2, from, 0.05);
+    assert_near(4.6, to, 0.001);
+    assert_eq!(points_at(&score, 0, from), points_at(&score, 0, to));
+    assert!(points_at(&score, 0, from) > 0 && score.rows[0].score > points_at(&score, 0, to));
+}
+
+#[test]
+fn sung_again_the_graph_begins_anew() {
+    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+    party.sung[0] = C4;
+    party.sing_until(3.0);
+    assert!(party.screens.skip(party.reading(), 4.5).is_some());
+    assert!(result(&mut party).rows[0].score > 0);
+
+    party.sung[0] = SILENCE;
     party.begin();
-    party.told();
-    party.screens.set_trends(&[(1, trend)]);
-    assert!(party.told().is_empty(), "too late");
+    party.sing_until(2.0);
+
+    let again = result(&mut party);
+    assert_whole(&again);
+    assert!(again.graph.skipped.is_empty() && again.rows[0].points.iter().all(|&points| points == 0));
+    assert_near(2.0, again.graph.end_sec, 0.05);
+}
+
+/// The words are between the lanes, each part's nearest to its own singers (docs/ui, rule 2).
+#[test]
+fn in_a_duet_the_singers_of_one_part_have_their_lanes_together() {
+    let lanes = |voices: &[i32]| {
+        let singers = (1..).zip(voices).map(|(id, &voice)| singer(id, voice)).collect();
+        let mut party = Party::loaded(duet(), singers);
+        party.screens.tell_everything();
+        only!(party.told(), Song)[0].lanes.iter().map(|lane| (lane.player.player_id, lane.voice)).collect::<Vec<_>>()
+    };
+    assert_eq!(vec![(1, 0), (2, 1)], lanes(&[0, 1]));
+    assert_eq!(vec![(1, 1), (2, 0)], lanes(&[1, 0]));
+    assert_eq!(vec![(1, 0), (3, 0), (2, 1)], lanes(&[0, 1, 0]));
+    assert_eq!(vec![(2, 1), (3, 1), (1, 0)], lanes(&[0, 1, 1]), "two above the words, one below");
+    assert_eq!(vec![(1, 0), (3, 0), (2, 1), (4, 1)], lanes(&[0, 1, 0, 1]));
+    assert_eq!(vec![(1, 0), (2, 0), (4, 1), (3, 0)], lanes(&[0, 0, 0, 1]), "next to the words, not at the edge");
+    assert_eq!(vec![(1, 0), (2, 0), (3, 0), (4, 0)], lanes(&[0, 0, 0, 0]));
 }
 
 // ── Speed, the party rules and skipping ahead ─────────────────────────────────────────────────────
@@ -985,7 +1094,7 @@ fn a_result_keeps_each_singers_part_and_rates_their_own_track() {
 }
 
 #[test]
-fn updated_standings_and_next_seconds_keep_the_same_result_and_do_not_repeat() {
+fn updated_standings_and_the_next_song_keep_the_same_result_and_do_not_repeat() {
     let mut party = stopped_at(4.5, false);
     let mut expected = only!(party.told(), Score).remove(0);
     assert!(expected.rows[0].voice.is_none());
@@ -994,16 +1103,27 @@ fn updated_standings_and_next_seconds_keep_the_same_result_and_do_not_repeat() {
     party.screens.set_tonight(tonight.clone());
     expected.tonight = tonight.clone();
     assert_eq!(party.told(), [GameMessage::Score(expected.clone())]);
-    for left in [12, 11] {
-        party.screens.set_next(Some(next.clone()), Some(left));
-        expected.next = Some(next.clone());
-        expected.next_in_sec = Some(left);
-        assert_eq!(only!(party.told(), Score), [expected.clone()]);
-        party.screens.set_tonight(tonight.clone());
-        party.screens.set_next(Some(next.clone()), Some(left));
-        assert!(party.told().is_empty());
-    }
-    party.screens.set_next(None, Some(10));
-    let cleared = only!(party.told(), Score).remove(0);
-    assert_eq!((cleared.next, cleared.next_in_sec), (None, None));
+    party.screens.set_next(Some(next.clone()));
+    expected.next = Some(next.clone());
+    assert_eq!(only!(party.told(), Score), [expected]);
+    party.screens.set_tonight(tonight);
+    party.screens.set_next(Some(next));
+    assert!(party.told().is_empty());
+    party.screens.set_next(None);
+    assert_eq!(only!(party.told(), Score).remove(0).next, None);
+}
+
+/// The view forgets what was sung with every song message.
+#[test]
+fn a_song_queued_while_another_is_sung_leaves_what_was_sung_on_the_screen() {
+    let mut party = Party::playing(solo(), vec![singer(1, 0)]);
+    party.sung[0] = C4;
+    party.sing_until(3.5);
+    party.told();
+
+    party.screens.set_next(Some(NextSong { title: "Houdini".into(), artist: "Dua Lipa".into(), singers: vec![] }));
+
+    let told = party.told();
+    assert_eq!(vec!["song", "tick"], kinds(&told));
+    assert!(!only!(told, Tick)[0].beats.is_empty());
 }

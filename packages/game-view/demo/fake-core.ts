@@ -65,11 +65,7 @@ function longSong(text: string, scripts: boolean): NoteTrack[] {
 const points = (note: Note): number => (isScorable(note) ? (note.type.endsWith('olden') ? 2 : 1) : 0);
 const pointsOf = (notes: readonly Note[]): number => notes.reduce((sum, n) => sum + points(n) * n.lengthBeats, 0);
 
-/** Made up: player 1 has sung nine songs, the others fewer, player 4 none. */
-const pastShares = (playerId: number): number[] =>
-  [[0.62, 0.71, 0.58, 0.8, 0.77, 0.84, 0.69, 0.88, 0.91], [0.35, 0.52, 0.48], [0.74, 0.7, 0.73, 0.71, 0.76, 0.75], []][playerId - 1] ?? [];
-
-interface Singer { readonly lane: LaneInfo; readonly track: NoteTrack; readonly right: Set<number>; told: number; phrase: number }
+interface Singer { readonly lane: LaneInfo; readonly track: NoteTrack; readonly right: Set<number>; told: number; phrase: number; points: number[] }
 
 export interface FakeCore {
   readonly state: PlaybackState;
@@ -102,6 +98,8 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
   let speed = 1;
   let hasJumped = false;
   let songSec = 0;
+  let atSec: number[] = [];
+  let skipped: [number, number][] = [];
   let now = 0;
   let sinceSec = 0;
   let tickDue = 0;
@@ -117,7 +115,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
 
   /** What was sung is told again with the next tick. */
   const song = () => {
-    singers = singers.map(s => ({ ...s, right: new Set(), told: -Infinity, phrase: 0 }));
+    singers = singers.map(s => ({ ...s, right: new Set(), told: -Infinity, phrase: 0, points: [] }));
     send({
       type: 'song', title, artist: 'The Test Cats', bpm, gapMs, timeline: { startSec: 0, endSec }, voices, lanes: singers.map(s => s.lane),
       ...blind, nextTitle: 'Houdini',
@@ -152,6 +150,10 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
       type: 'tick', atCoreSec: now, displaySec: songSec, clockSec: songSec, speed, running: state === 'Playing', beats,
       scores: singers.map(s => scoreOf(s)), levels: singers.map(levelOf),
     });
+    if (songSec >= (atSec.at(-1) ?? -1) + 0.5) {
+      atSec.push(songSec);
+      for (const s of singers) s.points.push(scoreOf(s));
+    }
     for (const [lane, s] of singers.entries()) {
       for (let line = s.track.lines[s.phrase]; line && endBeat(line) <= s.told; line = s.track.lines[++s.phrase]) {
         const share = scoreOf(s, [...line.notes]) / 10_000;
@@ -168,7 +170,6 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     const rows = singers.map((s): Omit<ScoreRow, 'place'> => {
       const all = s.track.lines.flatMap(l => l.notes);
       const possibleScore = Math.round((10_000 * pointsOf(all.filter(n => endBeatOf(n) <= s.told))) / pointsOf(all));
-      const shares = [...pastShares(s.lane.playerId), ...(countsAsPlay ? [possibleScore ? Math.min(1, scoreOf(s) / possibleScore) : 0] : [])];
       const notes = all.filter(n => isScorable(n) && endBeatOf(n) <= s.told);
       const gold = notes.filter(n => n.type === 'Golden' || n.type === 'RapGolden');
       const hit = (n: Note) => scoreOf(s, [n]) >= 5000;
@@ -179,13 +180,14 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
         goldenTotal: gold.length, goldenHit: gold.filter(hit).length,
         rating: possibleScore ? Math.round(Math.min(1, scoreOf(s) / possibleScore) * 8) : null,
         bestLine: best?.line ?? null, bestLineRating: best ? Math.round(best.score / 1250) : null,
-        score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore, trend: { shares, endsWithThisSong: countsAsPlay } };
+        score: scoreOf(s), difficulty: DIFFICULTIES[(s.lane.playerId - 1) % 3]!, possibleScore, points: [...s.points, scoreOf(s)] };
     });
     const place = (points: number) => (points > 0 ? 1 + rows.filter(r => r.score > points).length : 0);
     result = {
       tonight: MICS.drawing!.map((mic, i) => ({ ...mic, score: [25310, 19870, 15540, 8200][i]! })),
-      next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola'] }, nextInSec: 15,
+      next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola'] },
       type: 'score', atCoreSec: now, speed, skippedNotes: hasJumped, countsAsPlay, stoppedAtSec: stopped ? songSec : null,
+      graph: { startSec: 0, endSec: songSec, atSec: [...atSec, songSec], skipped },
       rows: rows.map(r => ({ ...r, place: place(r.score) > 3 ? 0 : place(r.score) })),
     };
     send(result);
@@ -195,6 +197,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     if (next === 'Playing' && state !== 'Paused') {
       songSec = 0;
       hasJumped = false;
+      [atSec, skipped] = [[], []];
       song();
     }
     speedDrop = dropAtSec = 0;
@@ -212,10 +215,6 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     run(nowSec) {
       const passed = Math.min(0.1, nowSec - now);
       now = nowSec;
-      if (state === 'Score' && result) {
-        const nextInSec = Math.max(0, 15 - Math.floor(now - sinceSec));
-        if (nextInSec !== result.nextInSec) send(result = { ...result, nextInSec });
-      }
       if (state === 'Countdown') {
         const left = 3 - Math.floor(now - sinceSec);
         if (left <= 0) go('Playing');
@@ -245,7 +244,7 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
         const voice = i % voices.length;
         const part = voice === 0 ? p1 : p2;
         const voiceName = voices.length > 1 && part !== `Singer ${voice + 1}` ? part : null;
-        return { lane: { playerId: i + 1, ...mic, voice, voiceName, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0 };
+        return { lane: { playerId: i + 1, ...mic, voice, voiceName, micDelayMs: MIC_DELAYS_MS[i]! }, track: voices[voice]!, right: new Set(), told: -Infinity, phrase: 0, points: [] };
       });
       endSec = gapMs / 1000 + Math.max(...voices.map(v => endBeat(v.lines.at(-1)!))) * beatSec + 4;
       songSec = 0;
@@ -275,12 +274,15 @@ export function createFakeCore(fixtures: Record<string, string>, send: (message:
     },
     finish() {
       go('Playing');
+      for (; songSec < endSec; songSec += 0.5) tick();
       songSec = endSec;
       tick();
       go('Score');
     },
     jumpTo(sec) {
       hasJumped = true;
+      // Here the singers have sung what lies between; the graph says it was jumped over
+      skipped = [...skipped, [songSec, sec]];
       songSec = sec;
       if (state === 'Playing' || state === 'Paused') tick();
     },

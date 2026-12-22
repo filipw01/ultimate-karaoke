@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { DIFFICULTIES, MIC_MARKS, PLAYER_COLORS, START_SPEED } from '../src/core.ts';
 import type { LyricLine, Note, NoteBarStyle, NoteTrack, NoteType, LyricsHiding, PlaybackState, SongTimeline, StageLayer } from '../src/index.ts';
-import type { GameMessage, LaneInfo, Standing, NextSong, ScoreMessage, ScoreRow, ScoreTrend, SongbookCode, ScreenPlayer } from '../src/index.ts';
+import type { GameMessage, LaneInfo, Standing, NextSong, ScoreMessage, ScoreRow, ScoreGraph, SongbookCode, ScreenPlayer } from '../src/index.ts';
 import { frame, laneOf, line, note, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
 const source = (path: string) => readFileSync(new URL(`../../../crates/${path}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
@@ -54,7 +54,7 @@ describe('as in crates/', () => {
       stage: { state: true, countdown: true, speedDrop: true, hasVideo: true },
       tick: { atCoreSec: true, displaySec: true, clockSec: true, speed: true, running: true, scores: true, levels: true, beats: true },
       phrase: { lane: true, atSec: true, rating: true, full: true },
-      score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true, tonight: true, next: true, nextInSec: true },
+      score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true, graph: true, tonight: true, next: true },
       syncTest: { running: true, firstClickCoreSec: true, latencyMs: true },
     };
     const sent = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, of(struct!)]);
@@ -63,11 +63,11 @@ describe('as in crates/', () => {
     const screenPlayer = { playerId: true, name: true, micName: true, color: true, mark: true } as const;
     assert.deepEqual(members<keyof ScreenPlayer>(screenPlayer), of('ScreenPlayer'));
     assert.deepEqual(members<keyof LaneInfo>({ ...screenPlayer, voice: true, voiceName: true, micDelayMs: true }), of('Lane'));
-    const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, trend: true, rating: true, notesHitPercent: true, goldenHit: true, goldenTotal: true, bestLine: true, bestLineRating: true, voice: true, voiceName: true });
+    const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, points: true, rating: true, notesHitPercent: true, goldenHit: true, goldenTotal: true, bestLine: true, bestLineRating: true, voice: true, voiceName: true });
     assert.deepEqual(row, of('ScoreRow'));
     assert.deepEqual(members<keyof Standing>({ name: true, color: true, mark: true, score: true }), of('Standing'));
     assert.deepEqual(members<keyof NextSong>({ title: true, artist: true, singers: true }), of('NextSong'));
-    assert.deepEqual(members<keyof ScoreTrend>({ shares: true, endsWithThisSong: true }), fields('uk-core/src/history/score_trend.rs', 'ScoreTrend'));
+    assert.deepEqual(members<keyof ScoreGraph>({ startSec: true, endSec: true, atSec: true, skipped: true }), fields('uk-core/src/screens/score_graph.rs', 'ScoreGraph'));
     assert.deepEqual(members<keyof SongbookCode>({ qr: true, pin: true }), of('SongbookCode'));
   });
   test('what a speed round falls back to', () =>
@@ -91,8 +91,8 @@ test('every TV text exists in English and Polish', () => {
   const song = songOf([track(line(note(0, 20)))], [laneOf(1)], { nextTitle: 'Next' });
   frame(screenAfter({ ...song, voices: [...song.voices, ...song.voices] }, stageOf('Playing'), tickAt(1)), 1, { t });
   const score: ScoreMessage = {
-    type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5, countsAsPlay: true,
-    rows: DIFFICULTIES.map((difficulty, i) => ({ playerId: i, name: '', micName: '', color: 'blue', mark: 'plain', score: 0, possibleScore: 0, place: 0, difficulty, trend: { shares: [0.5, 0.6].slice(i), endsWithThisSong: true } })),
+    type: 'score', atCoreSec: 0, stoppedAtSec: 5, skippedNotes: true, speed: 0.5, countsAsPlay: true, graph: { startSec: 0, endSec: 60, atSec: [0, 30, 60], skipped: [[0, 30]] },
+    rows: DIFFICULTIES.map((difficulty, i) => ({ playerId: i, name: '', micName: '', color: 'blue', mark: 'plain', score: 0, possibleScore: 0, place: 0, difficulty, points: [0, 0, 0] })),
   };
   for (const state of ['Idle', 'Paused', 'Score'] as const) frame(screenAfter(display, song, score, tickAt(1), stageOf(state)), 9, { t });
   frame(screenAfter(song, { ...score, countsAsPlay: false }, stageOf('Score')), 9, { t });
@@ -104,7 +104,7 @@ test('every TV text exists in English and Polish', () => {
   frame(screenAfter(song, { ...score, rows: [] }, stageOf('Score')), 9, { t });
   for (let rating = 0; rating <= 8; rating++) {
     frame(screenAfter(song, { ...score, tonight: [{ name: 'A', color: 'blue', mark: 'plain', score: 2 }],
-      next: { title: 'Next', artist: '', singers: [] }, nextInSec: 5,
+      next: { title: 'Next', artist: '', singers: [] },
       rows: [{ ...score.rows[0]!, rating, bestLine: 1, bestLineRating: rating, goldenTotal: 2, goldenHit: 1 }] }, stageOf('Score')), 9, { t });
   }
   for (const lang of ['en', 'pl']) {

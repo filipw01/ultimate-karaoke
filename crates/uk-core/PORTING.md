@@ -65,7 +65,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `History/PerformanceTrackerTests.cs` | `history/performance_tracker_tests.rs` | 4 |  | 4 |  |
 | `History/PlayCountsTests.cs` | `history/play_counts_tests.rs` | 4 |  | 4 |  |
 | `History/ScoreLinesTests.cs` | `history/score_lines_tests.rs` | 4 |  | 4 |  |
-| `History/ScoreTrendTests.cs` | `history/score_trend_tests.rs` | 5 |  | 5 |  |
+| `History/ScoreTrendTests.cs` | – (the result has a graph of the song instead, 2026-12-22) | 5 |  |  |  |
 | `History/SessionSummaryTests.cs` | `history/session_summary_tests.rs` | 5 |  | 5 |  |
 | `Localization/TextTableTests.cs` | `localization/text_table_tests.rs` | 7 | 2 | 7 | 1 |
 | `Playback/MeterScaleTests.cs` | `playback/meter_scale_tests.rs` | 7 | 13 | 7 |  |
@@ -110,7 +110,7 @@ One test here per C# test, same name in snake case. A theory is one test that go
 | `Timing/SongTimelineTests.cs` | `timing/song_timeline_tests.rs` | 11 |  | 11 |  |
 | `Timing/SpeedRoundTests.cs` | `timing/speed_round_tests.rs` | 16 | 13 | 16 |  |
 | `Updates/ReleaseNotesTests.cs` | `updates/release_notes_tests.rs` | 2 |  | 2 |  |
-| **59 files** | | **475** | **376** | **461** | **16** |
+| **59 files** | | **475** | **376** | **456** | **16** |
 
 Not ported, because something else does it: of `MicPresenceTests` the eight about names with ALSA's card number and about
 microphones that drop out and come back (names have no number here, and `uk-audio`'s engine opens them again), of

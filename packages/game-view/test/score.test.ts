@@ -3,12 +3,12 @@ import { describe, test } from 'node:test';
 import { FLARES, burst, flareAt, flareShare, goldenSparkles, moveMeter, noteStars, ratingAt, scatter, shimmer, twinkle } from '../src/effects.ts';
 import type { ScoreMessage } from '../src/index.ts';
 import {
-  countedScore, isDip, percentText, SCORE_SETTLED_SEC, scoreShare, trendAlpha, trendHeights, trendOf,
+  TIME_STEPS, countedScore, graphShare, percentText, pieces, pointTicks, SCORE_SETTLED_SEC, scoreShare, settledAlpha, sideBySide, spread, ticks,
 } from '../src/score.ts';
 
 const scoreOf = (...players: [score: number, place: number][]): ScoreMessage => ({
-  type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true,
-  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, micName: 'Mic', color: 'blue', mark: 'plain', score, possibleScore: 10_000, place, difficulty: 'Easy', trend: null })),
+  type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true, graph: { startSec: 0, endSec: 60, atSec: [0, 60], skipped: [] },
+  rows: players.map(([score, place], i) => ({ playerId: i + 1, name: `${i + 1}`, micName: 'Mic', color: 'blue', mark: 'plain', score, possibleScore: 10_000, place, difficulty: 'Easy', points: [0, score] })),
 });
 
 describe('the score screen', () => {
@@ -22,35 +22,46 @@ describe('the score screen', () => {
     assert.equal(scoreShare({ ...row, possibleScore: 0 }, 0), 0);
     assert.deepEqual([0.75, 0.125, 1].map(percentText), ['75 %', '12 %', '100 %']);
   });
-  test('the graphs and crown fade in after the count', () => {
-    assert.deepEqual([1.79, 2, 2.2].map(sec => Number(trendAlpha(sec).toFixed(2))), [0, 0.5, 1]);
+  test('the graph is drawn while the points count, the crown and names come after', () => {
+    assert.deepEqual([-1, 0.9, 1.8, 5].map(graphShare), [0, 0.5, 1, 1]);
+    assert.deepEqual([1.79, 2, 2.2].map(sec => Number(settledAlpha(sec).toFixed(2))), [0, 0.5, 1]);
     assert.ok(SCORE_SETTLED_SEC > 2.2);
   });
-  test('what stands under the bar', () => {
-    const under = (shares: number[], endsWithThisSong: boolean, countsAsPlay = true) => {
-      const score = { ...scoreOf([100, 1]), countsAsPlay };
-      const { graph, text } = trendOf(score, { ...score.rows[0]!, trend: { shares, endsWithThisSong } });
-      return [graph?.shares.length ?? 0, text];
-    };
-    assert.deepEqual(under([0.5, 0.6], true), [2, 'display.trend_title']);
-    assert.deepEqual(under([0.5], true), [0, 'display.trend_first'], 'one point is no graph');
-    assert.deepEqual(under([0.5], false, false), [1, 'display.trend_not_counted'], 'the earlier ones show');
-    assert.deepEqual(under([], false, false), [0, 'display.trend_not_counted']);
-    assert.deepEqual(under([0.5], false), [1, 'display.trend_title'], 'this player did not sing today');
-    assert.deepEqual(under([], false), [0, null], 'nor ever before');
-    const [row] = scoreOf([100, 1]).rows;
-    assert.deepEqual(trendOf(scoreOf([100, 1]), row!), { graph: null, text: null });
+});
+
+describe('the graph of the song just sung', () => {
+  test('the points\' axis: round steps up to the highest line', () => {
+    const upTo = (...points: number[]) => pointTicks([{ ...scoreOf([0, 0]).rows[0]!, points }]);
+    assert.deepEqual(upTo(0, 8100), [0, 2000, 4000, 6000, 8000, 10_000]);
+    assert.deepEqual(upTo(0, 100, 90), [0, 50, 100]);
+    assert.deepEqual(upTo(0), [0, 50], 'nobody sang anything');
+    assert.deepEqual(pointTicks([]), [0, 50]);
   });
-  test('the graph is as high as the singer\'s own range, but a few per cent stay small', () => {
-    const heights = (...shares: number[]) => trendHeights(shares).map(h => Number(h.toFixed(2)));
-    assert.deepEqual(heights(0.2, 1, 0.6), [0, 1, 0.5]);
-    assert.deepEqual(heights(0.5, 0.56), [0.4, 0.6]);
-    assert.deepEqual(heights(0.5), [0.5]);
+  test('the time\'s axis: a few round times, however long the song', () => {
+    assert.deepEqual(ticks(187, TIME_STEPS, 8), [0, 30, 60, 90, 120, 150, 180]);
+    assert.deepEqual(ticks(0.2, TIME_STEPS, 8), [0]);
+    for (const sec of [7, 61, 240, 899, 5000, 40_000, 90_000]) assert.ok(ticks(sec, TIME_STEPS, 8).length <= 9, `${sec}`);
   });
-  test('dips have their percentage below', () => {
-    const dips = (...shares: number[]) => shares.map((_, i) => isDip(shares, i));
-    assert.deepEqual(dips(0.5, 0.8, 0.3, 0.3, 0.9, 0.1), [true, false, false, false, false, true]);
-    assert.deepEqual(dips(0.5), [false]);
+  test('sung and skipped pieces hang together', () => {
+    const graph = { startSec: 0, endSec: 60, atSec: [0, 10, 20, 40, 50, 60], skipped: [[20, 40]] as [number, number][] };
+    assert.deepEqual(pieces(graph), [{ from: 0, to: 2, skipped: false }, { from: 2, to: 3, skipped: true }, { from: 3, to: 5, skipped: false }]);
+    assert.deepEqual(pieces({ ...graph, atSec: [0], skipped: [] }), []);
+  });
+  test('lines on each other are drawn side by side, others stay where they are', () => {
+    assert.deepEqual(sideBySide([[100, 100], [50, 100], [10, 10]], 10, 400), [[100, 105], [50, 95], [10, 10]]);
+    assert.deepEqual(sideBySide([[400, 200], [400, 400], [400, 400]], 10, 400), [[400, 200], [400, 395], [400, 405]],
+      'one line until somebody has points, then to both sides, also at 0');
+    const [a, b] = sideBySide([[100, 97, 101, 98], [99, 100, 98, 97.5]], 10, 400);
+    assert.ok(a!.every((y, i) => y - b![i]! === 10), 'who is ahead by a hair changes: no jumping');
+    const [c, d] = sideBySide([[100, 50], [80, 90]], 10, 400);
+    assert.deepEqual([c, d], [[100, 50], [80, 90]], 'overtaken for real');
+    assert.deepEqual(sideBySide([], 10, 400), []);
+  });
+  test('names at the lines\' ends make room for each other and stay inside', () => {
+    assert.deepEqual(spread([100, 300], 40, 0, 400), [100, 300]);
+    assert.deepEqual(spread([100, 100, 90, 100], 40, 0, 400), [130, 170, 90, 210]);
+    assert.deepEqual(spread([400, 400, 390, 400], 40, 0, 400), [320, 360, 280, 400]);
+    assert.deepEqual(spread([], 40, 0, 400), []);
   });
 });
 

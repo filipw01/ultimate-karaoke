@@ -102,11 +102,11 @@ test('whether the next frame differs by itself', () => {
   assert.equal(moving(), false);
   receive(s, stageOf('Paused'));
   assert.equal(moving(), true, 'the meters move');
-  const row = { playerId: 1, name: 'A', micName: 'Mic', color: 'blue' as const, mark: 'plain' as const, score: 10, possibleScore: 10, place: 1, difficulty: 'Easy' as const, trend: null };
-  receive(s, { type: 'score', atCoreSec: 100, rows: [row], stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true });
+  const row = { playerId: 1, name: 'A', micName: 'Mic', color: 'blue' as const, mark: 'plain' as const, score: 10, possibleScore: 10, place: 1, difficulty: 'Easy' as const, points: [0] };
+  receive(s, { type: 'score', atCoreSec: 100, rows: [row], stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true, graph: { startSec: 0, endSec: 0, atSec: [], skipped: [] } });
   receive(s, stageOf('Score'));
   assert.deepEqual([101, 102, 102.4].map(moving), [true, true, false], 'counting, crown, done');
-  receive(s, { type: 'score', atCoreSec: 100, rows: [{ ...row, score: 0, place: 0 }], stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true });
+  receive(s, { type: 'score', atCoreSec: 100, rows: [{ ...row, score: 0, place: 0 }], stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true, graph: { startSec: 0, endSec: 0, atSec: [], skipped: [] } });
   assert.deepEqual([102, 103].map(moving), [true, false], 'nobody scored: the graphs still come');
   receive(s, { type: 'syncTest', running: true, firstClickCoreSec: null, latencyMs: 0 });
   assert.equal(moving(200), true);

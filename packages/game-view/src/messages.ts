@@ -119,12 +119,15 @@ export interface PhraseMessage {
   readonly full: boolean;
 }
 
-/** A singer's last songs, across sessions: `ScoreTrend` of Ultrastar DJ. */
-export interface ScoreTrend {
-  /** Their shares of the possible points, 0 to 1, oldest first, at most ten. Only songs that count and that they sang. */
-  readonly shares: readonly number[];
-  /** The last one is the song just sung. It is not when the song does not count, or this player never sang. */
-  readonly endsWithThisSong: boolean;
+/** What the singers' lines of the result's graph share; each one's points are in their row. Times are song time. */
+export interface ScoreGraph {
+  /** Where the round began and where it stopped. */
+  readonly startSec: number;
+  readonly endSec: number;
+  /** Rising, from the start to the stop, about two a second. */
+  readonly atSec: readonly number[];
+  /** From and to, for each part that was jumped over. */
+  readonly skipped: readonly (readonly [number, number])[];
 }
 
 export interface ScoreRow extends ScreenPlayer {
@@ -145,8 +148,8 @@ export interface ScoreRow extends ScreenPlayer {
   readonly place: number;
   /** What this player sang on. */
   readonly difficulty: Difficulty;
-  /** `null`: the song is not recorded, or not yet. The message may come again with it, `atCoreSec` staying the same. */
-  readonly trend: ScoreTrend | null;
+  /** How the score grew: one for each of the graph's times, also when the points were hidden during the song. */
+  readonly points: readonly number[];
 }
 
 export interface Standing {
@@ -167,17 +170,16 @@ export interface ScoreMessage {
   readonly type: 'score';
   readonly tonight?: readonly Standing[];
   readonly next?: NextSong | null;
-  /** Refreshed by the app. A new message does not restart the count-up. */
-  readonly nextInSec?: number | null;
   /** When the scores start to count up. */
   readonly atCoreSec: number;
   readonly rows: readonly ScoreRow[];
+  readonly graph: ScoreGraph;
   /** Elapsed time of an early stop; `null`: sung through. */
   readonly stoppedAtSec: number | null;
   /** Parts were jumped over: they count for nobody. */
   readonly skippedNotes: boolean;
   readonly speed: number;
-  /** At least half of the song was sung, or it was sung through: else it is in nobody's graph. */
+  /** At least half of the song was sung, or it was sung through: else it is in nobody's charts. */
   readonly countsAsPlay: boolean;
 }
 

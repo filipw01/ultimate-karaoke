@@ -53,6 +53,9 @@ export interface Painted {
   /** The rectangle painting is limited to. */
   clip: number[] | null;
   font: string;
+  /** Of a line: where it goes. */
+  points: number[][];
+  align: string;
 }
 
 /** What `createPattern` gives: the tile is a fake canvas, whose painting can be looked at. */
@@ -68,7 +71,7 @@ export const isGradient = (color: unknown): color is FakeGradient => typeof colo
 /** The fake context of a fake canvas. */
 export const contextOf = (canvas: HTMLCanvasElement): FakeContext => canvas.getContext('2d') as unknown as FakeContext;
 
-const STATE = ['fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'font', 'textAlign', 'direction', 'clipped'] as const;
+const STATE = ['fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'font', 'textAlign', 'direction', 'clipped', 'lineCap', 'lineJoin'] as const;
 
 /** Only what the drawing uses; anything else is an error. */
 export class FakeContext {
@@ -90,14 +93,17 @@ export class FakeContext {
   clipped: number[] | null = null;
   #dash: number[] = [];
   #rects: number[][] = [];
+  #points: number[][] = [];
+  lineCap = 'butt';
+  lineJoin = 'miter';
   #saved: Record<string, unknown>[] = [];
 
   #paint(call: Painted['call'], args: unknown[], rects: number[][] = []) {
     if (args.some(a => typeof a === 'number' && !Number.isFinite(a))) throw new Error(`${call} with ${args.join(', ')}`);
     const stroke = call === 'stroke';
     this.painted.push({
-      call, args, rects, color: stroke ? this.strokeStyle : this.fillStyle, alpha: this.globalAlpha, width: this.lineWidth,
-      dash: stroke ? this.#dash : [], clip: this.clipped, font: this.font,
+      call, args, rects, points: call === 'stroke' ? this.#points : [], color: stroke ? this.strokeStyle : this.fillStyle, alpha: this.globalAlpha, width: this.lineWidth,
+      dash: stroke ? this.#dash : [], clip: this.clipped, font: this.font, align: this.textAlign,
     });
   }
 
@@ -107,10 +113,10 @@ export class FakeContext {
   translate() {}
   scale() {}
   setLineDash(dash: number[]) { this.#dash = dash; }
-  beginPath() { this.#rects = []; }
+  beginPath() { this.#rects = []; this.#points = []; }
   closePath() {}
-  moveTo() {}
-  lineTo() {}
+  moveTo(...point: number[]) { this.#points.push(point); }
+  lineTo(...point: number[]) { this.#points.push(point); }
   bezierCurveTo() {}
   arc(x: number, y: number, r: number) { this.#rects.push([x - r, y - r, 2 * r, 2 * r]); }
   rect = (x: number, y: number, width: number, height: number) => void this.#rects.push([x, y, width, height]);

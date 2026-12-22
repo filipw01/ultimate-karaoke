@@ -78,9 +78,8 @@ pub struct Untyped(#[specta(type = specta_typescript::Unknown)] serde_json::Valu
 
 enum Ask {
     PageReady,
-    Stage(PlaybackState, bool),
+    Stage { state: PlaybackState, result_open: bool, has_code: bool },
     PartyActed,
-    BackToTv,
     End,
 }
 
@@ -156,7 +155,7 @@ pub fn shows_video(app: &AppHandle, source: VideoOf) -> bool {
 pub fn stage_changed(app: &AppHandle) {
     if let (Some(game), Ok(sound)) = (app.try_state::<Game>(), sound(app)) {
         let stage = sound.show.stage.view();
-        game.ask(Ask::Stage(stage.state, stage.code_full_screen));
+        game.ask(Ask::Stage { state: stage.state, result_open: stage.result_open, has_code: stage.code_full_screen });
     }
 }
 
@@ -207,23 +206,12 @@ struct Director {
 impl Director {
     fn run(mut self, asked: &Receiver<Ask>) {
         loop {
-            let next = self.rules.return_at().map_or(LOOK_EVERY, |at| at.saturating_duration_since(Instant::now()));
-            let interval = if self.rules.return_at().is_some() { Duration::from_secs(1) } else { LOOK_EVERY };
-            match asked.recv_timeout(next.min(interval)) {
+            match asked.recv_timeout(LOOK_EVERY) {
                 Ok(Ask::End) | Err(RecvTimeoutError::Disconnected) => return,
                 Ok(ask) => self.answer(ask),
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            let now = Instant::now();
-            self.rules.pass(now);
-            if let Some(deadline) = self.rules.return_at()
-                && let Ok(sound) = sound(&self.app)
-            {
-                let desktop = self.app.state::<crate::desktop::Desktop>();
-                let next = lock(&desktop.party).next_song();
-                let seconds = deadline.saturating_duration_since(now).as_secs_f64().ceil() as u32;
-                sound.show.stage.set_next(next, Some(seconds));
-            }
+            self.tell_next();
             self.keep_awake();
             self.tell();
         }
@@ -236,18 +224,25 @@ impl Director {
                     sound.show.stage.show();
                 }
             }
-            Ask::Stage(state, has_code) => {
+            Ask::Stage { state, result_open, has_code } => {
                 self.has_code = has_code;
                 if state != self.rules.state() {
                     self.party_acted_at = Instant::now();
                 }
-                if self.rules.state_changed(state, Instant::now()) {
+                if self.rules.stage_changed(state, result_open) {
                     self.present();
                 }
             }
             Ask::PartyActed => self.party_acted_at = Instant::now(),
-            Ask::BackToTv => self.rules.back_to_tv(),
             Ask::End => {}
+        }
+    }
+
+    /// "Then …" while a song runs, "Next: …" on its result.
+    fn tell_next(&self) {
+        if let Ok(sound) = sound(&self.app) {
+            let next = lock(&self.app.state::<crate::desktop::Desktop>().party).next_song();
+            sound.show.stage.set_next(next);
         }
     }
 
@@ -265,7 +260,7 @@ impl Director {
 
     fn keep_awake(&mut self) {
         let since = TimeDelta::from_std(self.party_acted_at.elapsed()).unwrap_or(TimeDelta::MAX);
-        let on = keep_screens_awake(self.rules.state(), self.rules.is_up(), since);
+        let on = keep_screens_awake(self.rules.state(), self.rules.is_up(), since) || awake::party_in_front(&self.app);
         self.awake.set(on, || text::get("screen.awake_reason", "Karaoke in progress"));
     }
 
@@ -288,10 +283,11 @@ pub fn game_layer(game: State<Game>) -> GameLayer {
     *lock(&game.layer)
 }
 
-/// Enough of the scores.
+/// Enough of the result.
 #[tauri::command]
-pub fn back_to_tv(game: State<Game>) {
-    game.ask(Ask::BackToTv);
+pub async fn back_to_tv(app: AppHandle) -> Answer<()> {
+    sound(&app)?.show.stage.close_result();
+    Ok(())
 }
 
 /// The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the

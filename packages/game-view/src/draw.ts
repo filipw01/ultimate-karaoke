@@ -16,7 +16,7 @@ import { SYLLABLE_SIZE, drawText, makeImages, useBars } from './painter.ts';
 import type { Painter } from './painter.ts';
 import { maskedSyllables } from './words.ts';
 import { moveMeters } from './screen.ts';
-import type { GameScreen } from './screen.ts';
+import type { GameScreen, SongOnScreen } from './screen.ts';
 import { aheadSec, beatAt } from './timing.ts';
 
 /** What the app knows itself. */
@@ -118,17 +118,20 @@ function drawGame(painter: Painter, screen: GameScreen, around: Surroundings, no
   const ahead = aheadSec(tick, nowCoreSec);
   const sec = tick.displaySec + ahead;
   const moment: Moment = { sec, beat: beatAt(sec, song.info.bpm, song.info.gapMs), speed: tick.speed };
-  const layout = gameLayout(around.width, around.height, song.lanes.length);
+  const layout = layoutOf(song, around.width, around.height);
   useBars(painter, layout.barHeight, layout.barRadius, around.scale);
   drawShade(painter, layout);
   for (let i = 0; i < song.lanes.length; i++) drawLane(painter, screen, layout, i, moment, around.showPlayhead, around.t);
   drawStrip(painter, screen, layout, moment, tick.clockSec + ahead, around.t);
 }
 
-/** Darker at the bottom, for the lyrics and the time over any video, as in the drawing. */
+const layoutOf = ({ lanes, voices }: SongOnScreen, width: number, height: number): GameLayout =>
+  gameLayout(width, height, lanes.length, voices.length);
+
+/** Darker at the bottom, for the time over any video. The lanes and the lyrics have a ground of their own. */
 function drawShade({ ctx }: Painter, { width, height }: GameLayout): void {
   const shade = ctx.createLinearGradient(0, 0, 0, height);
-  for (const [at, alpha] of [[0, 0.2], [0.3, 0], [0.55, 0], [1, 0.8]] as const) shade.addColorStop(at, `rgba(0, 0, 0, ${alpha})`);
+  for (const [at, alpha] of [[0, 0.2], [0.3, 0], [0.8, 0], [1, 0.8]] as const) shade.addColorStop(at, `rgba(0, 0, 0, ${alpha})`);
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, width, height);
 }
@@ -142,7 +145,7 @@ export function warmUp(painter: Painter, screen: GameScreen, around: Surrounding
   const { song } = screen;
   if (!song) return;
   const { width, height, scale, t } = around;
-  const layout = gameLayout(width, height, song.lanes.length);
+  const layout = layoutOf(song, width, height);
   useBars(painter, layout.barHeight, layout.barRadius, scale);
   if (!screen.settings.reduceEffects) makeImages(painter);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);

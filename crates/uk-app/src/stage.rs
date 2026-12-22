@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use uk_audio::mics::MicPace;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
-use uk_core::history::{Performance, PerformanceTracker, ScoreTrend};
+use uk_core::history::{Performance, PerformanceTracker};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::screens::{
@@ -100,6 +100,9 @@ pub struct StageView {
     pub can_skip_to_lyrics: bool,
     /// The songbook's code fills the window.
     pub code_full_screen: bool,
+    /// The result is on the TV: from the end of a song until somebody closes it ([`close_result`](Stage::close_result)) or the
+    /// next song is loaded or started. After it was closed the state stays `Score`.
+    pub result_open: bool,
     /// The song is being rewound: Play has to wait.
     pub busy: bool,
     /// Of the song being sung, or the last one.
@@ -147,6 +150,8 @@ struct State {
     hold_picture: bool,
     keep: bool,
     loaded_once: bool,
+    /// Somebody has closed the result of the song in `Score`.
+    result_closed: bool,
 }
 
 /// Blind mode (D24), as phones switched it. Scoring does not change; kept from song to song.
@@ -182,6 +187,7 @@ impl Stage {
             hold_picture: true,
             keep: false,
             loaded_once: false,
+            result_closed: false,
             send,
             events: Box::new(events),
             player: None,
@@ -253,8 +259,8 @@ impl Stage {
         self.inner.change(|_, state| state.screens.set_tonight(standings));
     }
 
-    pub fn set_next(&self, next: Option<uk_core::screens::NextSong>, seconds: Option<u32>) {
-        self.inner.change(|_, state| state.screens.set_next(next, seconds));
+    pub fn set_next(&self, next: Option<uk_core::screens::NextSong>) {
+        self.inner.change(|_, state| state.screens.set_next(next));
     }
 
     /// The page's game view is ready, or loaded again: it is told everything once. Everyone with a microphone is in it.
@@ -300,11 +306,6 @@ impl Stage {
     /// The songbook's code fills the window. It goes by itself before the singing starts.
     pub fn set_code_full_screen(&self, full_screen: bool) {
         self.inner.change(|_, state| state.screens.set_code_full_screen(full_screen));
-    }
-
-    /// The singers' graphs for the score screen that is open, by player. Too late they are nowhere.
-    pub fn set_trends(&self, trends: &[(i32, ScoreTrend)]) {
-        self.inner.change(|_, state| state.screens.set_trends(trends));
     }
 
     pub fn set_sync_test(&self, test: Option<SyncTest>) {
@@ -355,6 +356,16 @@ impl Stage {
                 state.busy = false;
             }
         });
+    }
+
+    /// The result has been seen: the TV goes back to what is between the songs (docs/ui, rule 14). Nothing else closes it but
+    /// the next song, loaded or started by hand. False: none is open.
+    pub fn close_result(&self) -> bool {
+        self.inner.change(|_, state| {
+            let open = state.shows_result();
+            state.result_closed |= open;
+            open
+        })
     }
 
     pub fn home(&self) {
@@ -572,6 +583,7 @@ impl Inner {
 
     /// Sends what is to be sent.
     fn finish(&self, mut state: MutexGuard<'_, State>) {
+        state.result_closed &= state.screens.state() == PlaybackState::Score;
         state.send_messages();
         if let Some(sung) = self.sung(&mut state) {
             state.say(StageEvent::Sung(Box::new(sung)));
@@ -688,6 +700,7 @@ impl State {
             speed: self.screens.speed(),
             can_skip_to_lyrics: self.screens.lyrics_skip_target(reading).is_some(),
             code_full_screen: self.screens.code_full_screen(),
+            result_open: self.shows_result(),
             busy: self.busy,
             position: None,
         }
@@ -696,6 +709,10 @@ impl State {
     /// Something happens by itself.
     fn is_moving(&self) -> bool {
         matches!(self.screens.state(), PlaybackState::Countdown | PlaybackState::Playing)
+    }
+
+    fn shows_result(&self) -> bool {
+        self.screens.state() == PlaybackState::Score && !self.result_closed
     }
 
     fn is_singing(&self) -> bool {

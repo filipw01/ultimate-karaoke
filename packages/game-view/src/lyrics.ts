@@ -19,7 +19,7 @@ const firstNoteAfter = (track: NoteTrack, beat: number): number => {
   return line ? firstNoteBeat(line) : Infinity;
 };
 
-/** One voice, or both when both sing or are about to: then they share the strip. */
+/** One voice, or both when both sing or are about to. */
 export function voicesAt<Voiced extends { track: NoteTrack }>(voices: readonly Voiced[], beat: number, leadInBeats: number): readonly Voiced[] {
   const [a, b] = voices;
   if (!a || !b) return voices;
@@ -27,6 +27,24 @@ export function voicesAt<Voiced extends { track: NoteTrack }>(voices: readonly V
   const bSings = activeLine(b.track, beat, 0, leadInBeats) !== null;
   if (aSings && bSings) return [a, b];
   return [aSings || (!bSings && firstNoteAfter(a.track, beat) <= firstNoteAfter(b.track, beat)) ? a : b];
+}
+
+/**
+ * Both voices sing the same words at the same time, and go on with the same words: these are shown once. When they part
+ * with the next line, each voice needs its own already.
+ */
+export function isTogether(a: NoteTrack, b: NoteTrack, beat: number): boolean {
+  const [lineA, lineB] = [activeLine(a, beat), activeLine(b, beat)];
+  if (!lineA || !lineB || !isSame(lineA, lineB)) return false;
+  const [nextA, nextB] = [a.lines[a.lines.indexOf(lineA) + 1], b.lines[b.lines.indexOf(lineB) + 1]];
+  return nextA && nextB ? isSame(nextA, nextB) : !nextA && !nextB;
+}
+
+function isSame(a: LyricLine, b: LyricLine): boolean {
+  return a.notes.length === b.notes.length && a.notes.every((note, i) => {
+    const other = b.notes[i]!;
+    return note.startBeat === other.startBeat && note.syllable.trim().toLowerCase() === other.syllable.trim().toLowerCase();
+  });
 }
 
 /** A line measured for the strip. Made once when the line appears. */

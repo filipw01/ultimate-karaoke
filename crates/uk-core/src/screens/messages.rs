@@ -6,9 +6,8 @@
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize, Serializer};
 
-use super::qr_modules;
+use super::{ScoreGraph, qr_modules};
 use crate::game::{Difficulty, LyricsHiding};
-use crate::history::ScoreTrend;
 use crate::playback::PlaybackState;
 use crate::players::{MicMark, PlayerConfig};
 use crate::songs::NoteTrack;
@@ -218,11 +217,11 @@ pub struct PhraseMessage {
 pub struct ScoreMessage {
     pub tonight: Vec<Standing>,
     pub next: Option<NextSong>,
-    pub next_in_sec: Option<u32>,
     /// When the bars start to grow.
     pub at_core_sec: f64,
     /// All players of the song, by number.
     pub rows: Vec<ScoreRow>,
+    pub graph: ScoreGraph,
     /// How long it was sung, if it was stopped early.
     pub stopped_at_sec: Option<f64>,
     /// The DJ jumped over notes of somebody: they do not count.
@@ -254,8 +253,8 @@ pub struct ScoreRow {
     pub voice_name: Option<String>,
     /// [`podium::places`](crate::game::podium::places).
     pub place: usize,
-    /// `None` until the song is recorded: then the message comes again with it.
-    pub trend: Option<ScoreTrend>,
+    /// How the score grew: one for each time in the message's `graph`, also when the points were hidden during the song.
+    pub points: Vec<i32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

@@ -2,11 +2,11 @@ use chrono::{DateTime, Utc};
 
 use super::round::Round;
 use super::{
-    DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, NextSong, PhraseMessage, RoundSinger, ScoreMessage,
+    DisplayMessage, GameMessage, Lane, LyricsMessage, MicReading, NextSong, PhraseMessage, RoundSinger, ScoreGraph, ScoreMessage,
     ScreenPlayer, ScreenSettings, SongMessage, SongbookCode, StageMessage, Standing, SyncTestMessage, TickMessage,
 };
 use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
-use crate::history::{Performance, ScoreTrend};
+use crate::history::Performance;
 use crate::playback::{PlaybackEvent, PlaybackState, skip_target};
 use crate::songs::Song;
 use crate::timing::{SongTimeline, latency_model, speed_round};
@@ -348,7 +348,7 @@ impl GameScreens {
     pub fn skip(&mut self, reading: ClockReading, to_sec: f64) -> Option<f64> {
         let from_sec = self.position_sec(reading);
         let target_sec = self.forward_target(reading, to_sec)?;
-        self.round.as_mut()?.session.skip(from_sec, target_sec);
+        self.round.as_mut()?.skip(from_sec, target_sec);
         self.reading = ClockReading { clock_sec: target_sec, ..reading };
         self.speed_round_core_sec = None;
         self.send_song();
@@ -386,9 +386,9 @@ impl GameScreens {
             let nobody = ScoreMessage {
                 tonight: Vec::new(),
                 next: None,
-                next_in_sec: None,
                 at_core_sec: reading.at_core_sec,
                 rows: Vec::new(),
+                graph: ScoreGraph::default(),
                 stopped_at_sec: None,
                 skipped_notes: false,
                 speed: self.speed.0,
@@ -411,16 +411,6 @@ impl GameScreens {
         self.round.as_ref().filter(|_| self.state == PlaybackState::Score)?.performance(started_at_utc, session_id)
     }
 
-    /// The singers' graphs, by player id: the scores are sent again with them. Only on the score screen.
-    pub fn set_trends(&mut self, trends: &[(i32, ScoreTrend)]) {
-        let Some(score) = &mut self.score else { return };
-        for row in &mut score.rows {
-            row.trend = trends.iter().find(|(id, _)| *id == row.player.player_id).map(|(_, trend)| trend.clone());
-        }
-
-        self.messages.push(GameMessage::Score(score.clone()));
-    }
-
     /// A party rule: kept from song to song.
     pub fn set_lyrics_hiding(&mut self, hiding: LyricsHiding) {
         if std::mem::replace(&mut self.lyrics_hiding, hiding) == hiding {
@@ -438,14 +428,14 @@ impl GameScreens {
     /// Scoring does not change.
     pub fn set_hide_notes(&mut self, hide: bool) {
         if std::mem::replace(&mut self.hide_notes, hide) != hide {
-            self.send_song();
+            self.tell_song_again();
         }
     }
 
     /// Blind mode (D24): the points are shown only at the end. Scoring does not change.
     pub fn set_hide_points(&mut self, hide: bool) {
         if std::mem::replace(&mut self.hide_points, hide) != hide {
-            self.send_song();
+            self.tell_song_again();
         }
     }
 
@@ -461,19 +451,17 @@ impl GameScreens {
         }
     }
 
-    /// The queue and auto-advance timer live in the app. Emit only changes, preserving the original score time.
-    pub fn set_next(&mut self, next: Option<NextSong>, seconds: Option<u32>) {
+    /// The queue lives in the app. Emits only changes, preserving the original score time.
+    pub fn set_next(&mut self, next: Option<NextSong>) {
         if self.next_song != next {
             self.set_next_title(next.as_ref().map(|song| song.title.clone()));
             self.next_song = next;
         }
-        if let Some(score) = &mut self.score {
-            let seconds = self.next_song.as_ref().and(seconds);
-            if score.next != self.next_song || score.next_in_sec != seconds {
-                score.next.clone_from(&self.next_song);
-                score.next_in_sec = seconds;
-                self.messages.push(GameMessage::Score(score.clone()));
-            }
+        if let Some(score) = &mut self.score
+            && score.next != self.next_song
+        {
+            score.next.clone_from(&self.next_song);
+            self.messages.push(GameMessage::Score(score.clone()));
         }
     }
 
@@ -481,7 +469,7 @@ impl GameScreens {
     pub fn set_next_title(&mut self, title: Option<String>) {
         if self.next_title != title {
             self.next_title = title;
-            self.send_song();
+            self.tell_song_again();
         }
     }
 
@@ -654,6 +642,14 @@ impl GameScreens {
         self.messages.extend(self.song_message());
     }
 
+    /// The view forgets what was sung with every song message, so in the middle of a song it is told that as well.
+    fn tell_song_again(&mut self) {
+        self.send_song();
+        if self.in_song().is_some() {
+            self.send_tick(Beats::All);
+        }
+    }
+
     /// Always true, for the methods that end with it.
     fn send_stage(&mut self) -> bool {
         self.messages.push(self.stage_message());
@@ -741,8 +737,20 @@ impl GameScreens {
 }
 
 /// Only who sings: in a duet the players sitting out get no lane.
+///
+/// By number; but in a duet the singers of one part are together, for the words are between the lanes (docs/ui, rule 2),
+/// each part's nearest to its own singers: the part with more of them first, and where it also has a lane below the words,
+/// the other part's lane is above that one.
 fn lanes_of(players: &[ScreenPlayer], singers: &[RoundSinger]) -> Vec<usize> {
-    players.iter().filter_map(|p| singers.iter().position(|s| s.player.player_id == p.player_id)).collect()
+    let mut lanes: Vec<usize> =
+        players.iter().filter_map(|p| singers.iter().position(|s| s.player.player_id == p.player_id)).collect();
+    let Some(first) = lanes.first().map(|&lane| singers[lane].voice) else { return lanes };
+    let of_first = lanes.iter().filter(|&&lane| singers[lane].voice == first).count();
+    let first_is_on_top = 2 * of_first >= lanes.len();
+    lanes.sort_by_key(|&lane| (singers[lane].voice == first) != first_is_on_top);
+    let above = lanes.len().div_ceil(2);
+    lanes[above..].sort_by_key(|&lane| (singers[lane].voice == first) == first_is_on_top);
+    lanes
 }
 
 fn sync_test_message(test: SyncTest) -> GameMessage {

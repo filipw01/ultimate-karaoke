@@ -185,6 +185,8 @@ export const commands = {
 	/** None: the app runs without sound. */
 	music: (options?: InvokeOptions) => __TAURI_INVOKE<MusicView_Serialize | null>("music", undefined, options),
 	switchMusic: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_music", { on }, options),
+	/** Another song, if one is heard. */
+	skipMusic: (options?: InvokeOptions) => __TAURI_INVOKE<null>("skip_music", undefined, options),
 	songbook: (options?: InvokeOptions) => __TAURI_INVOKE<SongbookChanged_Serialize | null>("songbook", undefined, options),
 	switchSongbook: (_switch: SongbookSwitch, on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_songbook", { switch: _switch, on }, options),
 	newSongbookPin: (options?: InvokeOptions) => __TAURI_INVOKE<void>("new_songbook_pin", undefined, options),
@@ -195,8 +197,8 @@ export const commands = {
 	/** Looks for a newer version; with one known, installs it. How it goes is in [`YtDlpChanged`]. */
 	updateYtDlp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("update_yt_dlp", undefined, options),
 	gameLayer: (options?: InvokeOptions) => __TAURI_INVOKE<GameLayer>("game_layer", undefined, options),
-	/** Enough of the scores. */
-	backToTv: (options?: InvokeOptions) => __TAURI_INVOKE<void>("back_to_tv", undefined, options),
+	/** Enough of the result. */
+	backToTv: (options?: InvokeOptions) => __TAURI_INVOKE<null>("back_to_tv", undefined, options),
 	/**
 	 * The songbook's code over everything, for guests across the room. Not kept; it goes off by itself when a song begins and with the
 	 * songbook.
@@ -222,6 +224,7 @@ export const commands = {
 	songNumbers: (options?: InvokeOptions) => __TAURI_INVOKE<SongNumbers_Serialize>("song_numbers", undefined, options),
 	/** None: the app runs without sound, so nobody sings. */
 	sessions: (options?: InvokeOptions) => __TAURI_INVOKE<SessionsView_Serialize | null>("sessions", undefined, options),
+	endTheEvening: (options?: InvokeOptions) => __TAURI_INVOKE<null>("end_the_evening", undefined, options),
 	/** Blank: "Player 1" again. */
 	setSingerName: (playerId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_singer_name", { playerId, name }, options),
 	sessionSummary: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<SessionSummaryView_Serialize>("session_summary", { sessionId }, options),
@@ -252,6 +255,7 @@ export const events = {
 	areYouThere: makeEvent<AreYouThere, AreYouThere>("are-you-there"),
 	audioChanged: makeEvent<AudioChanged_Serialize, AudioChanged_Deserialize>("audio-changed"),
 	engineChanged: makeEvent<EngineChanged_Serialize, EngineChanged_Deserialize>("engine-changed"),
+	eveningEnded: makeEvent<EveningEnded, EveningEnded>("evening-ended"),
 	failuresChanged: makeEvent<FailuresChanged, FailuresChanged>("failures-changed"),
 	fault: makeEvent<Fault, Fault>("fault"),
 	gameLayerChanged: makeEvent<GameLayerChanged, GameLayerChanged>("game-layer-changed"),
@@ -610,6 +614,9 @@ export type EngineUsdbLogin = {
 	username: string,
 	configured: boolean,
 };
+
+/**  The evening was ended by hand: its summary comes up on the TV and stays until somebody closes it. */
+export type EveningEnded = number;
 
 export type Failure = {
 	songId: string,

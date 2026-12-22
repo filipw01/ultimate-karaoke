@@ -5,6 +5,7 @@ import type { DisplayMessage, GameMessage, LaneInfo, NoteType, ScoreMessage, Set
 import { blurPicture } from '../src/draw.ts';
 import { fillIn, wrapText } from '../src/draw-stages.ts';
 import { barTop, gameLayout } from '../src/layout.ts';
+import { resultLayout } from '../src/draw-result.ts';
 import { DEFAULT_THEME, mix, withAlpha } from '../src/theme.ts';
 import { FakeContext, around, fakeCanvas, frame, laneOf, line, note, right, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
@@ -160,13 +161,13 @@ describe('the strip', () => {
     assert.deepEqual([white!.color, white!.clip, colored!.color], [DEFAULT_THEME.text, null, RED]);
     const letter = layout.lineSize * 0.5;
     near([colored!.clip![0]! + colored!.clip![2]!], [960 - (7 * letter) / 2 + 4 * letter]);
-    assert.equal(ctx.text('next')[0]!.color, withAlpha('#ffffff', 0.6));
+    assert.equal(ctx.text('next')[0]!.color, withAlpha('#ffffff', 0.72));
   });
-  test('two voices at once: two lines in two colours, no next line', () => {
+  test('two voices at once: two lines in two colours, each with its next line', () => {
     const ctx = strip([laneOf(1), laneOf(2, 1)], 0.5);
     assert.deepEqual(ctx.text('one two').map(p => p.color), [DEFAULT_THEME.text, BLUE]);
     assert.deepEqual(ctx.text('other').filter(p => p.font.startsWith('700')).map(p => p.color), [DEFAULT_THEME.text, RED]);
-    assert.equal(ctx.text('next').length, 0);
+    assert.deepEqual([ctx.text('next').length, ctx.text('far').length], [1, 1]);
     const top = (text: string) => ctx.text(text).find(p => p.font.startsWith('700'))!.args[2] as number;
     assert.ok(top('one two') < top('other'));
   });
@@ -176,7 +177,7 @@ describe('the strip', () => {
     assert.ok(!ctx.texts().some(t => t.startsWith('Player')));
   });
   test('the lead-in bar shrinks for three seconds', () => {
-    const bar = (sec: number) => strip([laneOf(2)], sec).in(DEFAULT_THEME.leadIn).filter(p => p.call === 'fillRect').map(p => p.args[2]);
+    const bar = (sec: number) => strip([laneOf(2)], sec).in(DEFAULT_THEME.leadIn).filter(p => p.call === 'fill').map(p => p.rects[0]![2]);
     assert.deepEqual([6.9, 8.5].map(bar), [[], [288]]);
   });
   test('no timeline, no times', () => {
@@ -195,7 +196,7 @@ describe('the strip', () => {
     const text = frame(s).text(long).find(p => p.font.startsWith('700'));
     const size = Number(/([\d.]+)px/.exec(text!.font)![1]);
     assert.ok(size < layout.lineSize);
-    near([text!.args[1] as number, 200 * size * 0.5], [24, 1872]);
+    near([text!.args[1] as number, 200 * size * 0.5], [layout.voices[0]!.x, layout.voices[0]!.width]);
   });
   test('a line read from the right is swept from the right', () => {
     const s = playing(phrase(note(0, 10, 0, 'שלום '), note(10, 10, 0, 'לך')), tickAt(1, { running: false }));
@@ -248,7 +249,8 @@ describe('the other screens', () => {
 
   const score: ScoreMessage = {
     type: 'score', atCoreSec: 10, speed: 0.75, stoppedAtSec: 65, skippedNotes: true, countsAsPlay: true,
-    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy', trend: null }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard', trend: null }],
+    graph: { startSec: 5, endSec: 65, atSec: [5, 25, 45, 65], skipped: [] },
+    rows: [{ ...players[0]!, score: 8000, possibleScore: 10_000, place: 1, difficulty: 'Easy', points: [0, 3000, 5000, 8000] }, { ...players[1]!, score: 1000, possibleScore: 10_000, place: 2, difficulty: 'Hard', points: [0, 500, 1000, 1000] }],
   };
   test('points count up even in blind mode, followed by crowns for every winner and no stars', () => {
     const s = screenAfter({ ...song, hidePoints: true }, score, stageOf('Score'));
@@ -266,21 +268,22 @@ describe('the other screens', () => {
     assert.equal(crowns(13), 0);
   });
   test('duet details, tonight, and a refreshed next song without restarting the scores', () => {
-    const msg: ScoreMessage = { ...score, countsAsPlay: false, nextInSec: 12,
+    const msg: ScoreMessage = { ...score, countsAsPlay: false,
       tonight: [{ name: 'Ola', score: 41000, color: 'green', mark: 'ring' }],
       next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola', 'Jan'] },
       rows: [{ ...score.rows[0]!, voice: 0, voiceName: 'David Bowie', rating: 7, notesHitPercent: 86,
         goldenHit: 6, goldenTotal: 7, bestLine: 14, bestLineRating: 8 }] };
     const s = screenAfter(song, msg, stageOf('Score'));
     const read = () => frame(s, 15, { t: key => ({
-      'result.seconds': 'in {0} s', 'result.next': 'Next: {0}', 'result.of': '{0} of {1}', 'result.line': 'line {0}',
+      'result.next': 'Next: {0}', 'result.of': '{0} of {1}', 'result.line': 'line {0}',
     } as Record<string, string>)[key] ?? key }).texts();
-    for (const text of ['display.trend_not_counted', 'David Bowie', '86 %', '6 of 7', 'line 14 · result.line8', 'result.rank7',
-      'RESULT.TONIGHT', 'Ola', '41 000', 'Next: Houdini · Dua Lipa', ' · Ola, Jan', 'in 12 s'])
+    for (const text of ['display.not_counted', 'David Bowie', '86 %', '6 of 7', 'line 14 · result.line8', 'result.rank7',
+      'RESULT.TONIGHT', 'Ola', '41 000', 'Next: Houdini · Dua Lipa', '· Ola, Jan'])
       assert.ok(read().some(s => s.includes(text)), text);
-    receive(s, { ...msg, nextInSec: 5 });
-    assert.ok(read().includes('in 5 s') && read().includes('8 000'));
-    receive(s, { ...msg, next: null, nextInSec: null });
+    receive(s, { ...msg, next: { title: 'Dancing Queen', artist: 'ABBA', singers: [] } });
+    assert.ok(read().includes('Next: Dancing Queen · ABBA') && read().includes('8\u202f000'));
+    assert.ok(!read().some(s => / s$/.test(s)), 'no countdown');
+    receive(s, { ...msg, next: null });
     assert.ok(!read().some(s => s.includes('Next:')));
   });
   test('no golden notes omits the row, missing every golden note keeps it', () => {
@@ -295,39 +298,78 @@ describe('the other screens', () => {
       next: { title: 'Again', artist: 'Cats', singers: [] } }, stageOf('Score')), 15);
     const empty = draw([]);
     assert.equal(empty.text('<result.nobody>').length, 1);
-    assert.ok(!empty.texts().join().includes('trend_not_counted'));
+    assert.ok(!empty.texts().join().includes('display.not_counted'));
     assert.ok(empty.texts().join().includes('result.next'));
     const zero = draw([{ ...score.rows[0]!, score: 0, place: 0 }]);
     assert.equal(zero.text('<result.nobody>').length, 0);
-    assert.equal(zero.text('Ann').length, 1);
+    assert.equal(zero.text('Ann').length, 2, 'in the card and at the line');
   });
   test('sung to the end at normal speed: no note', () => {
     const s = screenAfter(song, { ...score, speed: 1, stoppedAtSec: null, skippedNotes: false }, stageOf('Score'));
     assert.deepEqual(frame(s, 20).texts().slice(0, 2), ['NINE LIVES · THE TEST CATS', 'Ann']);
   });
-  test('each singer\'s last songs inside their card, this one ringed', () => {
-    const [ann, bo] = score.rows;
-    const s = screenAfter(song, {
-      ...score, rows: [{ ...ann!, trend: { shares: [0.5, 0.7, 0.6, 0.8], endsWithThisSong: true } }, { ...bo!, trend: { shares: [0.1], endsWithThisSong: true } }],
-    }, stageOf('Score'));
-    assert.ok(!frame(s, 11.4).texts().includes('<display.trend_title>'), 'it would tell who won');
-    const ctx = frame(s, 14);
-    assert.deepEqual(ctx.texts().slice(ctx.texts().indexOf('<display.trend_title>'), ctx.texts().indexOf('<display.trend_title>') + 5), ['<display.trend_title>', '50 %', '70 %', '60 %', '80 %']);
-    assert.equal(ctx.texts().filter(t => t.startsWith('<display.trend_first')).length, 1);
-    assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.rects[0]?.[2] === 14).length, 1);
-    assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.width === 5).length, 1);
+  const SINGERS = [['blue', 'plain'], ['red', 'plain'], ['blue', 'striped'], ['red', 'striped']] as const;
+  const resultOf = (count: number, rest: Partial<ScoreMessage> = {}) => screenAfter({ ...song, hidePoints: true }, {
+    ...score, ...rest, rows: SINGERS.slice(0, count).map(([color, mark], i) => ({
+      ...score.rows[0]!, playerId: i + 1, name: `A rather long name ${i + 1}`, color, mark, place: 1, score: 8000 - i, points: [0, 3000, 5000, 8000 - i],
+      rating: 6, voice: 1 as const, voiceName: 'David Bowie', notesHitPercent: 100, goldenHit: 12, goldenTotal: 12, bestLine: 34, bestLineRating: 8,
+    })),
+  }, stageOf('Score'));
+  const longLines = (ctx: FakeContext, color: string) => ctx.painted.filter(p => p.call === 'stroke' && p.color === color && p.points.length === 4);
+
+  test('one graph: a line for each singer over the time of the song, also when the points were hidden', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const ctx = frame(resultOf(count), 20);
+      assert.equal(ctx.text('<result.graph>').length, 1);
+      const lines = [...longLines(ctx, BLUE), ...longLines(ctx, RED)];
+      assert.equal(lines.length, count);
+      for (const { points } of lines) {
+        const gaps = points.slice(1).map((p, i) => Math.round(p[0]! - points[i]![0]!));
+        assert.equal(new Set(gaps).size, 1, 'the same time is as wide everywhere');
+        for (const other of lines) if (other.points !== points)
+          assert.ok(points.every((p, i) => !i || Math.abs(p[1]! - other.points[i]![1]!) > 10), 'equal singers\' lines are both seen');
+        assert.ok(points.every((p, i) => !i || p[1]! < points[i - 1]![1]!), 'points go up');
+      }
+    }
   });
-  test('four graphs get smaller together instead of leaving the screen', () => {
-    const trend = { shares: Array.from({ length: 10 }, (_, i) => i / 10), endsWithThisSong: true };
-    const rows = [1, 2, 3, 4].map(playerId => ({ ...score.rows[0]!, playerId, place: 0, trend }));
-    const ctx = new FakeContext();
-    const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, fakeCanvas);
-    drawScreen(painter, screenAfter(song, { ...score, rows }, stageOf('Score')), { ...around, width: 1280, height: 720 }, 30);
-    assert.equal(ctx.text('90 %').length, 4);
-    const dots = ctx.painted.filter(p => p.call === 'fill' && p.rects[0]?.[2] === 10);
-    assert.ok(dots[0]!.rects[0]![1]! > dots[8]!.rects[0]![1]! + 10, 'higher scores rise even on compact cards');
-    const lowest = Math.max(...ctx.painted.filter(p => p.call === 'fillText').map(p => p.args[2] as number));
-    assert.ok(lowest * (720 / 1080) < 720 - 40 && lowest * (720 / 1080) > 500);
+  test('microphones of one colour are told apart by the mark on the line', () => {
+    const marks = frame(resultOf(4), 20).painted.filter(p => p.call === 'stroke' && p.points.length === 4 && p.dash.length);
+    assert.equal(marks.length, 2, 'the two striped ones');
+  });
+  test('a skipped part is named, and dashed in every line', () => {
+    const graph = { ...score.graph, skipped: [[25, 45]] as [number, number][] };
+    const ctx = frame(resultOf(2, { graph }), 20);
+    assert.equal(ctx.text('<result.skipped>').length, 1);
+    for (const color of [BLUE, RED])
+      assert.equal(ctx.painted.filter(p => p.call === 'stroke' && p.color === color && p.dash.length && p.points.length === 2 && p.alpha < 1).length, 1);
+    assert.equal(frame(resultOf(2), 20).text('<result.skipped>').length, 0);
+  });
+  test('the names at the lines come when the points are counted: before, they would tell who won', () => {
+    const names = (sec: number) => frame(resultOf(2), sec).texts().filter(t => t.startsWith('A rather')).length;
+    assert.deepEqual([names(11), names(14)], [2, 4]);
+  });
+  test('one to four singers: nothing on the result covers anything else or leaves the screen', () => {
+    const tonight = SINGERS.map(([color, mark], i) => ({ name: `Singer number ${i}`, score: 41_000, color, mark }));
+    for (const count of [1, 2, 3, 4]) for (const rest of [{}, { tonight }]) {
+      const all = { x: 82, y: 126, width: 1280, height: 804 };
+      const { cards, graph } = resultLayout(count, all);
+      assert.ok(graph.height > 380 && graph.y + graph.height <= 930);
+      const boxes = [...cards, graph];
+      assert.ok(boxes.every((a, i) => boxes.every((b, k) => i === k || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)));
+      const ctx = frame(resultOf(count, { ...rest, next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola'] } }), 20);
+      const texts = ctx.painted.filter(p => p.call === 'fillText').map(p => {
+        const size = Number(/(\d+(\.\d+)?)px/.exec(p.font)![1]);
+        const [text, x, base, most] = p.args as [string, number, number, number?];
+        const width = Math.min([...text].length * size / 2, most ?? Infinity);
+        const left = p.align === 'right' ? x - width : p.align === 'center' ? x - width / 2 : x;
+        return { text, left, right: left + width, top: base - size * 0.72, bottom: base + size * 0.2 };
+      });
+      for (const [i, a] of texts.entries()) {
+        assert.ok(a.left >= 0 && a.right <= 1920 && a.top >= 0 && a.bottom <= 1080, a.text);
+        for (const b of texts.slice(i + 1))
+          assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top || b.bottom <= a.top, `${count}: "${a.text}" and "${b.text}"`);
+      }
+    }
   });
   test('what is on the songbook\'s code, for a click', () => {
     const s = screenAfter(display);

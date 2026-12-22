@@ -1,10 +1,11 @@
-/** The singing screen of docs/ui/tv-singing.html: lanes that share a fixed area, marks, blind mode, the time line, the ground. */
+/** The singing screen (docs/ui, rule 2): lanes with the lyrics between them, marks, blind mode, the time line, the ground. */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createPainter, drawScreen, receive } from '../src/index.ts';
 import type { GameMessage, LaneInfo, MicMark, Picture, SettingsMessage, SongMessage } from '../src/index.ts';
 import { pointsText } from '../src/draw-lane.ts';
-import { gameLayout } from '../src/layout.ts';
+import { gameLayout, lineTop } from '../src/layout.ts';
+import type { Rect } from '../src/layout.ts';
 import { COVER_SHADE, groundTone } from '../src/ground.ts';
 import { DEFAULT_THEME, withAlpha } from '../src/theme.ts';
 import {
@@ -28,21 +29,50 @@ const TEXTS: Record<string, string> = { 'display.time_left': '{0} left', 'displa
 const t = (key: string) => TEXTS[key] ?? `<${key}>`;
 const picture = (width = 400, height = 400): Picture => ({ image: { name: 'picture' } as unknown as CanvasImageSource, width, height });
 
-describe('one to four lanes share a fixed area', () => {
+const bottomOf = (rect: Rect) => rect.y + rect.height;
+
+describe('one to four lanes with the lyrics between them', () => {
   const layouts = [1, 2, 3, 4].map(count => gameLayout(1920, 1080, count));
-  test('from 4.5 % to 75 % of the height, in equal lanes with equal gaps', () => {
-    for (const { boxes } of layouts) {
-      near([boxes[0]!.y, boxes.at(-1)!.y + boxes.at(-1)!.height], [0.045 * 1080, 0.75 * 1080], `${boxes.length}`);
-      assert.equal(new Set(boxes.map(b => Math.round(b.height))).size, 1);
-      const gaps = boxes.slice(1).map((b, i) => b.y - boxes[i]!.y - boxes[i]!.height);
-      assert.equal(new Set(gaps.map(Math.round)).size, Math.min(1, gaps.length));
-      near(boxes.map(b => b.x + b.width / 2), boxes.map(() => 960));
+  const WINDOWS = [[1920, 1080], [1280, 720], [3840, 2160], [3440, 1440], [2560, 720], [1024, 768], [1440, 1080]] as const;
+  test('lane, lyrics; lane, lyrics, lane; two, lyrics, one; two, lyrics, two; nothing touches, in every window', () => {
+    for (const [width, height] of WINDOWS) for (const voices of [1, 2]) for (const [players, above] of [[1, 1], [2, 1], [3, 2], [4, 2]] as const) {
+      const { boxes, lyrics, progress, timeTop, unit } = gameLayout(width, height, players, voices);
+      const what = `${width}×${height}, ${players} singers, ${voices} voices`;
+      const all = [...boxes.slice(0, above), lyrics, ...boxes.slice(above)];
+      assert.equal(boxes.length, players);
+      all.forEach((rect, i) => {
+        const next = all[i + 1];
+        if (next) assert.ok(next.y - bottomOf(rect) >= 0.4 * unit, what);
+        assert.ok(rect.x > 0 && rect.x + rect.width < width && rect.height > 0, what);
+      });
+      assert.ok(boxes[0]!.y > 0 && bottomOf(all.at(-1)!) < timeTop && timeTop < progress.y, what);
+      assert.equal(new Set(boxes.map(b => Math.round(b.height))).size, 1, what);
+      const middle = lyrics.y + lyrics.height / 2;
+      const share = middle / height;
+      const [from, to] = players === 3 ? [0.55, 0.7] : players === 1 ? [0.55, 0.75] : [0.44, 0.56];
+      assert.ok(share > from && share < to, `${what}: ${share}`);
     }
   });
-  test('one singer has one tall lane, four have four', () => {
-    const [one, , , four] = layouts;
-    assert.ok(one!.boxes[0]!.height > 4 * four!.boxes[0]!.height);
-    assert.ok(four!.boxes[0]!.height > 150);
+  test('the words fit into the panel: the bar, the line and the next one; two voices one above the other', () => {
+    for (const players of [0, 1, 2, 3, 4]) for (const voices of [1, 2]) {
+      const layout = gameLayout(1920, 1080, players, voices);
+      assert.equal(layout.voices.length, voices);
+      const [first, second] = layout.voices;
+      if (second) assert.ok(bottomOf(first!) <= second.y + 0.01);
+      for (const room of [...layout.voices, layout.together]) {
+        assert.ok(room.y >= layout.lyrics.y - 0.01 && bottomOf(room) <= bottomOf(layout.lyrics) + 0.01);
+        assert.ok(lineTop(layout, room) + layout.lineSize * 1.15 + layout.nextSize * 1.21 <= bottomOf(room));
+      }
+    }
+  });
+  test('nobody sings here: the lyrics are in the middle', () => {
+    const { lyrics } = gameLayout(1920, 1080, 0);
+    near([lyrics.y + lyrics.height / 2], [540]);
+  });
+  test('the lanes reach down to the time, and four are as high as they were', () => {
+    for (const { boxes, timeTop, unit } of layouts.slice(1)) near([bottomOf(boxes.at(-1)!)], [timeTop - 0.4 * unit]);
+    assert.ok(layouts[3]!.boxes[0]!.height > 180);
+    assert.ok(layouts[0]!.boxes[0]!.height > 2.5 * layouts[3]!.boxes[0]!.height, 'one singer has one tall lane');
   });
   test('the notes sit inside their lane, below the name', () => {
     for (const { boxes, lanes, labelSize } of layouts) {
@@ -55,18 +85,18 @@ describe('one to four lanes share a fixed area', () => {
   });
   test('the rows stay as they were: 16 for one or two singers, 12 for more', () =>
     assert.deepEqual(layouts.map(l => l.rows), [16, 16, 12, 12]));
-  test('lyrics of the drawing\'s size under the lanes: 3.4 % and 2 % of the width', () => {
-    for (const { lineSize, nextSize, lyrics, boxes } of layouts) {
-      near([lineSize, nextSize], [66, 38.4]);
-      assert.ok(lyrics.y > boxes.at(-1)!.y + boxes.at(-1)!.height);
-    }
+  test('lyrics of the drawing\'s size, 3.4 % and 2 % of the width; larger for one singer, smaller for two voices over four', () => {
+    for (const { lineSize, nextSize } of layouts.slice(1)) near([lineSize, nextSize], [66, 38.4]);
+    assert.ok(layouts[0]!.lineSize > 80);
+    const duet = gameLayout(1920, 1080, 4, 2).lineSize;
+    assert.ok(duet > 50 && duet < 66);
   });
   test('a small window: smaller, and nothing negative', () => {
     const small = gameLayout(320, 180, 4);
     assert.ok(small.lineSize < 15);
     for (const rect of [...small.boxes, ...small.lanes, small.lyrics]) assert.ok(rect.width >= 0 && rect.height >= 0);
   });
-  test('a narrow window takes its sizes from the width', () => assert.ok(gameLayout(800, 1080, 1).lineSize < 30));
+  test('a narrow window takes its sizes from the width', () => assert.ok(gameLayout(800, 1080, 2).lineSize < 30));
 });
 
 describe('in each lane: the name, the microphone\'s badge and the points', () => {
@@ -213,14 +243,43 @@ test('nothing else on the screen while a song runs', () => {
 
 describe('the lyrics', () => {
   const duet = [track(line(note(0, 20, 0, 'first'))), track(line(note(0, 20, 0, 'second')))];
-  test('a duet with four singers: two lines, each in its first singer\'s colour', () => {
+  test('a duet with four singers: two lines between the lanes, each in its first singer\'s colour', () => {
     const ctx = frame(singing(songOf(duet, [laneOf(1), laneOf(2, 1), laneOf(3), laneOf(4, 1)]), tickAt(1, { running: false })), 1);
     const lyric = (text: string) => ctx.text(text).filter(p => p.font.startsWith('700'));
     assert.deepEqual([lyric('first')[1]!.color, lyric('second')[1]!.color], [BLUE, RED]);
     const size = (text: string) => Number(/([\d.]+)px/.exec(lyric(text)[0]!.font)![1]);
-    assert.ok(size('first') < 66 && size('first') > 40);
-    const layout = gameLayout(1920, 1080, 4);
-    assert.ok((lyric('first')[0]!.args[2] as number) > layout.boxes[3]!.y + layout.boxes[3]!.height);
+    assert.ok(size('first') < 66 && size('first') > 50);
+    const { boxes } = gameLayout(1920, 1080, 4, 2);
+    const at = (text: string) => lyric(text)[0]!.args[2] as number;
+    assert.ok(at('first') > bottomOf(boxes[1]!) && at('first') < at('second') && at('second') < boxes[2]!.y);
+  });
+  test('in a duet no words change their place when the other voice begins or ends', () => {
+    const later = [track(line(note(0, 60, 0, 'long'))), track(line(note(40, 10, 0, 'short')), line(note(200, 10, 0, 'far')))];
+    const at = (sec: number) => frame(singing(songOf(later, [laneOf(1), laneOf(2, 1)]), tickAt(sec, { running: false })), sec);
+    const [alone, both] = [at(0.5), at(4.5)];
+    assert.equal(alone.text('short').filter(p => p.font.startsWith('700')).length, 0);
+    assert.equal(both.text('short').filter(p => p.font.startsWith('700')).length, 2);
+    assert.equal(alone.text('long')[0]!.args[2], both.text('long')[0]!.args[2]);
+  });
+  test('both voices sing the same words: once, in the middle, in both colours', () => {
+    const same = [duet[0]!, { ...duet[0]!, player: 1 }];
+    const ctx = frame(singing(songOf(same, [laneOf(1), laneOf(2, 1)]), tickAt(1, { running: false })), 1);
+    const words = ctx.text('first').filter(p => p.font.startsWith('700'));
+    assert.equal(words.length, 2);
+    const sweep: unknown = words[1]!.color;
+    assert.ok(isGradient(sweep));
+    assert.deepEqual([...new Set(sweep.stops.map(([, color]) => color))], [BLUE, RED]);
+  });
+  test('the same words now but others next: each voice keeps its own, also for the next line', () => {
+    const [now, a, b] = [line(note(0, 20, 0, 'now')), line(note(24, 10, 0, 'for one')), line(note(24, 10, 0, 'for two'))];
+    const ctx = frame(singing(songOf([track(now, a), { ...track(now, b), player: 1 }], [laneOf(1), laneOf(2, 1)]), tickAt(1, { running: false })), 1);
+    assert.equal(ctx.text('now').filter(p => p.font.startsWith('700')).length, 4, 'twice, each with its sweep');
+    assert.deepEqual([ctx.text('for one').length, ctx.text('for two').length], [1, 1]);
+  });
+  test('they have a dark ground of their own over a video', () => {
+    const { lyrics } = gameLayout(1920, 1080, 2);
+    const ctx = frame(singing(songOf(phrase, lanesOf(2)), tickAt(1, { running: false })), 1);
+    assert.equal(ctx.painted.find(p => p.call === 'fill' && p.rects[0]?.[1] === lyrics.y)!.color, 'rgba(0, 0, 0, 0.72)');
   });
   test('a white microphone\'s sweep shows: the line not yet sung is dimmer', () => {
     const ctx = frame(singing(songOf(phrase, [laneOf(1, 0, 0, { color: 'white' })]), tickAt(1, { running: false })), 1);

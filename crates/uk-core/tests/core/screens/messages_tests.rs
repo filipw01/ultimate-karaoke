@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 use uk_core::game::{Difficulty, LyricsHiding};
-use uk_core::history::ScoreTrend;
 use uk_core::playback::PlaybackState;
 use uk_core::players::MicMark;
 use uk_core::screens::*;
@@ -86,7 +85,6 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
             GameMessage::Score(ScoreMessage {
                 tonight: vec![Standing { name: "Anna".into(), color: "blue".into(), mark: MicMark::Plain, score: 5000 }],
                 next: Some(NextSong { title: "Next".into(), artist: "Band".into(), singers: vec!["Anna".into()] }),
-                next_in_sec: Some(12),
                 at_core_sec: 900.0,
                 rows: vec![ScoreRow {
                     player: anna(),
@@ -102,8 +100,9 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                     voice: None,
                     voice_name: None,
                     place: 1,
-                    trend: Some(ScoreTrend { shares: vec![0.4, 0.6], ends_with_this_song: true }),
+                    points: vec![0, 5000],
                 }],
+                graph: ScoreGraph { start_sec: 0.0, end_sec: 180.0, at_sec: vec![0.0, 180.0], skipped: vec![[20.0, 30.0]] },
                 stopped_at_sec: None,
                 skipped_notes: false,
                 speed: 1.0,
@@ -150,7 +149,7 @@ fn every_message_has_the_fields_the_view_knows() {
     assert_eq!(members("Standing"), keys(&json(7)["tonight"][0]));
     assert_eq!(members("NextSong"), keys(&json(7)["next"]));
     assert_eq!(members("ScoreRow"), keys(&json(7)["rows"][0]));
-    assert_eq!(members("ScoreTrend"), keys(&json(7)["rows"][0]["trend"]));
+    assert_eq!(members("ScoreGraph"), keys(&json(7)["graph"]));
     assert_eq!(members("SongbookCode"), keys(&json(1)["songbook"]));
 }
 

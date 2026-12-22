@@ -5,6 +5,7 @@ mod game_screens;
 mod messages;
 mod qr_code;
 mod round;
+mod score_graph;
 
 pub use game_screens::{ClockReading, GameScreens, NextStep, SKIP_STEP_SEC, SyncTest};
 pub use messages::{
@@ -13,3 +14,4 @@ pub use messages::{
 };
 pub use qr_code::qr_modules;
 pub use round::{MicReading, RoundSinger};
+pub use score_graph::ScoreGraph;

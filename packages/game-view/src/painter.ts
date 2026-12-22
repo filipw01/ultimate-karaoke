@@ -53,8 +53,10 @@ const shadesOf = (theme: GameTheme) => ({
   rapBar: withAlpha(theme.rap, 0.12), rapBorder: withAlpha(theme.rap, 0.85),
   freestyleBar: withAlpha(theme.freestyle, 0.12), freestyleBorder: withAlpha(theme.freestyle, 0.85),
   perfectGlow: withAlpha(theme.goldenSung, 0.3), greatGlow: withAlpha(theme.text, 0.2),
-  nextLine: withAlpha(theme.text, 0.6), timeTrack: withAlpha(theme.text, 0.13), timePlayed: withAlpha(theme.text, 0.69),
+  nextLine: withAlpha(theme.text, 0.72), timeTrack: withAlpha(theme.text, 0.13), timePlayed: withAlpha(theme.text, 0.69),
   timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)', videoLane: 'rgba(0, 0, 0, 0.55)',
+  // White text on it has 9:1 over a white picture
+  videoLyrics: 'rgba(0, 0, 0, 0.72)',
 });
 
 /** A picture that is loaded. */
@@ -142,7 +144,7 @@ export function widthOf(painter: Painter, text: string, size: number, weight: We
 
 /** `top`: of the line, not of the letters. */
 export function drawText(
-  painter: Painter, text: string, x: number, top: number, size: number, weight: Weight, color: string,
+  painter: Painter, text: string, x: number, top: number, size: number, weight: Weight, color: string | CanvasGradient,
   align: 'left' | 'center' | 'right' = 'left', maxWidth?: number,
 ): void {
   const { ctx } = painter;

@@ -19,7 +19,6 @@ mod history {
     mod performance_tracker_tests;
     mod play_counts_tests;
     mod score_lines_tests;
-    mod score_trend_tests;
     mod session_summary_tests;
     mod singing_session_tests;
 

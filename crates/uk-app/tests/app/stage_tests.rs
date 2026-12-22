@@ -9,7 +9,7 @@ use uk_audio::mics::MicPace;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
-use uk_core::screens::{GameMessage, MicReading, ScreenSettings, SongbookCode};
+use uk_core::screens::{GameMessage, MicReading, NextSong, ScreenSettings, SongbookCode};
 use uk_core::songs::Song;
 use uk_core::songs::ultrastar_parser::{parse_notes, parse_song};
 
@@ -117,11 +117,6 @@ impl Microphones for Band {
         *self.pace.lock().unwrap() = MicPace::default();
         self.say("mics off");
     }
-}
-
-/// With no song and nobody who sings.
-pub fn silent_stage() -> Arc<Stage> {
-    setup().stage
 }
 
 struct Setup {
@@ -295,6 +290,45 @@ fn a_song_is_told_once_when_its_scores_open() {
     setup.stage.stop();
     let [again] = &setup.sung()[..] else { panic!("and again") };
     assert!(!again.performance.finished, "broken off");
+}
+
+/// Docs/ui, rule 14: no timer, and nothing but a hand or the next song.
+#[test]
+fn the_result_stays_until_it_is_closed_or_the_next_song_comes() {
+    let sung = || {
+        let setup = setup();
+        assert!(!setup.stage.close_result(), "nothing to close");
+        setup.sing();
+        assert!(!setup.stage.view().result_open && !setup.stage.close_result());
+        setup.stage.stop();
+        setup
+    };
+    let is_open = |setup: &Setup| setup.stage.view().result_open;
+
+    let party = sung();
+    party.pass(60.0);
+    party.stage.set_next(Some(NextSong { title: "Queued".into(), artist: "A".into(), singers: vec![] }));
+    party.stage.set_next(None);
+    party.stage.set_tonight(vec![]);
+    party.stage.set_singers(vec![]);
+    party.stage.players_changed();
+    party.stage.show();
+    assert!(is_open(&party));
+    party.events.lock().unwrap().clear();
+    assert!(party.stage.close_result() && !is_open(&party) && !party.stage.close_result());
+    assert!(party.events.lock().unwrap().contains(&StageEvent::Changed), "the window and the phones hear of it");
+    party.stage.show();
+    assert!(!is_open(&party) && party.state() == PlaybackState::Score);
+
+    let loaded = sung();
+    loaded.stage.load(song(), loaded.band.clone()).unwrap();
+    assert!(!is_open(&loaded));
+
+    let again = sung();
+    again.stage.close_result();
+    again.sing();
+    again.stage.stop();
+    assert!(is_open(&again), "the next result is another one");
 }
 
 #[test]
