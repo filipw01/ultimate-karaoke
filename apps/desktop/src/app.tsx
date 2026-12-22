@@ -40,14 +40,16 @@ import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
-import { ScoresOnWindow, SessionsPanel } from "./panels/sessions";
+import { EndEvening, ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
+import { askEnd, openScores } from "./party/sessions";
 import { isSinging } from "./party/state";
 import { PAGES } from "@uk/sofa";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
 import { playOrPause, playerHost, turnVolume } from "./sound/player";
 import { gameLayer } from "./game/state";
+import { otherMusic, switchMusic } from "./tv/music";
 import { startNext } from "./tv/next";
 import { Row } from "./tv/row";
 import { RoomWindow } from "./tv/settings-page";
@@ -59,7 +61,13 @@ export function App() {
   // lie over the game only when they are opened from the pause screen, after this.
   createEffect(
     () => !!gameLayer()?.isUp,
-    (up) => void (up && view() !== "sing" && setView("sing")),
+    (up) => {
+      if (!up) return;
+      openScores(undefined);
+      askEnd(false);
+      setPanel(undefined);
+      if (view() !== "sing") setView("sing");
+    },
   );
   onSettled(() => {
     let last: boolean | undefined;
@@ -135,6 +143,7 @@ export function App() {
         <About />
       </Show>
       <ScoresOnWindow />
+      <EndEvening />
       <FailureOnWindow />
       <FaultOnWindow />
       <FirstLanguage />
@@ -162,13 +171,18 @@ function onKey(event: KeyboardEvent) {
     return setRowOpen(true);
   }
   if (event.key === "Escape" && rowOpen()) return setRowOpen(false);
-  if (view() === "songs") return; // Songs owns navigation and shortcuts inside its table.
+  if (view() === "songs" && event.key === "Escape" && panel()) return setPanel(undefined);
+  if (view() === "songs") {
+    const action = actionOf(event, focusNow());
+    if (action?.do === "music" || action?.do === "musicOther") run(action);
+    return; // Songs owns navigation and the other shortcuts inside its table.
+  }
   if (view() === "sing") return tvKey(event);
   if (view() === "settings") return settingsKey(event);
   // The editor has its own keys, unless a panel is open over it
   if (inEditor && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
-  if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  if (!action || action.do === "music" || action.do === "musicOther" || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
   event.preventDefault();
   run(action);
 }
@@ -180,7 +194,7 @@ function takesTab() {
 }
 
 /** On the TV: Enter starts the next song. The game's keys with Ctrl, the panels by number, ? the shortcuts. */
-const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume"];
+const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume", "music", "musicOther"];
 
 function tvKey(event: KeyboardEvent) {
   if (event.key === "Enter" && !event.repeat && focusNow() !== "button" && !panel()) {
@@ -236,6 +250,10 @@ function run(action: Action) {
       return playOrPause();
     case "volume":
       return turnVolume(action.of, action.up);
+    case "music":
+      return switchMusic();
+    case "musicOther":
+      return otherMusic();
     default:
       return void attempt(playerHost[action.do]());
   }

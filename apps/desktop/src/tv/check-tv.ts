@@ -43,7 +43,7 @@ export async function tvSteps(report: Record<string, unknown>) {
   await until("the evening is known", () => party().revision >= 0 && card() !== undefined);
   await chooseLanguage("en");
   await until("the app starts on the TV", () => view() === "sing" && !!one(".tv-start"));
-  expect("it says how many songs there are", !!one(".tv-start")?.textContent.includes("songs ready"));
+  expect("it says how many songs there are", !!one(".tv-foot")?.textContent.includes("songs ready"));
   // The phone page is on, as it is from the start of the app (D12); a port of the check's own
   await commands.setSongbookPort(PORT);
   await commands.switchSongbook("Running", true);

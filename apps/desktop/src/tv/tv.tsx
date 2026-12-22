@@ -3,12 +3,13 @@
  * and between the songs what comes next and after it. Enter starts the next song.
  */
 import { For, Show, createEffect } from "solid-js";
-import { setView, tip } from "../app-state";
+import { setPanel, setView, tip } from "../app-state";
 import { result, rows } from "../library/state";
-import { music, party, playerColor } from "../party/state";
+import { party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
 import { language, t } from "../texts";
 import { songsReady } from "../format";
+import { MusicLine } from "./music";
 import { Icon } from "../ui/icon";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
@@ -42,6 +43,7 @@ export function Tv() {
       <Show when={isStart()} fallback={<Between />}>
         <Start />
       </Show>
+      <Foot />
       <button
         type="button"
         class="tv-gear"
@@ -56,8 +58,25 @@ export function Tv() {
   );
 }
 
-function Start() {
+/** Along the bottom, whenever no song runs: the music, and where the evenings are kept. */
+function Foot() {
   const songs = () => result()?.total ?? rows().length;
+  return (
+    <footer class="tv-foot">
+      <MusicLine />
+      <span class="tv-foot-end">
+        <Show when={isStart()}>
+          <span class="tv-foot-songs">{t(songsReady(songs(), language()), songs())}</span>
+        </Show>
+        <button type="button" class="tv-small" data-do="sessions" onClick={() => setPanel("Sessions")}>
+          <Icon name="leaderboard" /> {t("panel.Sessions")}
+        </button>
+      </span>
+    </footer>
+  );
+}
+
+function Start() {
   return (
     <section class="tv-start">
       <div class="tv-start-words">
@@ -82,18 +101,6 @@ function Start() {
         <Mics />
       </div>
       <Show when={songbook()?.qr}>{(qr) => <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code" />}</Show>
-      <footer class="tv-foot">
-        <span>
-          <Show when={music()?.song}>
-            {(song) => (
-              <>
-                ♪ {song().artist} – {song().title}
-              </>
-            )}
-          </Show>
-        </span>
-        <span>{t(songsReady(songs(), language()), songs())}</span>
-      </footer>
     </section>
   );
 }

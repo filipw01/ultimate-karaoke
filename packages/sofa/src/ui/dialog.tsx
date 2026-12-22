@@ -2,7 +2,14 @@ import type { JSX } from '@solidjs/web';
 import { onSettled } from 'solid-js';
 
 /** Over the window. Escape and a press beside it close it. */
-export function Dialog(props: { class: string; name: string; close: () => void; children: JSX.Element }) {
+export function Dialog(props: {
+  class: string;
+  name: string;
+  close: () => void;
+  /** Where it is only to be read, Enter closes it as well. */
+  enterCloses?: boolean;
+  children: JSX.Element;
+}) {
   let dialog!: HTMLDialogElement;
   onSettled(() => {
     dialog.showModal();
@@ -15,6 +22,12 @@ export function Dialog(props: { class: string; name: string; close: () => void; 
       class={['ukd-dialog', props.class]} aria-label={props.name} ref={el => (dialog = el)}
       onCancel={event => {
         event.preventDefault();
+        props.close();
+      }}
+      onKeyDown={event => {
+        if (!props.enterCloses || event.key !== 'Enter' || event.repeat || (event.target as Element).closest('button')) return;
+        event.preventDefault();
+        event.stopPropagation();
         props.close();
       }}
       onPointerDown={event => event.target === event.currentTarget && props.close()}

@@ -78,6 +78,10 @@ models, and both belong before a release and after every change to how songs are
 - `tools/every-chart.sh <songs> <work folder>` does the second part for every chart of a collection, without a window and with
   the editor's own code. About 5 minutes for 666 songs. Run it without a network.
 
+`tools/between-check.sh <program> <work folder>`: the TV between songs. The music line with keys and mouse and how loud it is, the
+rating columns, the singing sessions, and an evening ended by hand with its summary. With `AWAKE=<minutes>`: one song, then
+nobody touches anything, and what KDE's PowerDevil holds for the app is written down.
+
 `tools/phones-check.sh <program> <work folder>`: the songbook's phones against the app, silent and with invented songs. The
 DJ's phone gets in without a PIN, then only with the right one, starts a session, loads and plays; a guest's rates the song.
 `tools/phone.py` is both phones.

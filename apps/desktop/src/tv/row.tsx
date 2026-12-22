@@ -1,10 +1,11 @@
 /**
  * The row "Sing · Songs · Workshop · Settings" (docs/ui, rule 1): hidden until Tab is pressed or the small ☰ in the corner
- * is clicked. Choosing closes it, Esc and a click elsewhere too.
+ * is clicked. After them what an evening leaves: its singing sessions, and ending it (rule 19). Choosing closes it, Esc and a click elsewhere too.
  */
 import { For, Show, createEffect, onSettled } from "solid-js";
-import { type View, rowOpen, setRowOpen, setView, tip, view } from "../app-state";
+import { type View, rowOpen, setPanel, setRowOpen, setView, tip, view } from "../app-state";
 import { leaveWorkshop } from "../creator/editor";
+import { askEnd, sessions } from "../party/sessions";
 import { gameLayer } from "../game/state";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
@@ -82,6 +83,11 @@ export function Row() {
               </button>
             )}
           </For>
+          <i class="view-row-line" aria-hidden="true" />
+          <button type="button" data-do="sessions" onClick={() => (setRowOpen(false), setPanel("Sessions"))}>{t("panel.Sessions")}</button>
+          <Show when={sessions()?.open}>
+            <button type="button" data-do="end-evening" onClick={() => (setRowOpen(false), askEnd(true))}>{t("session.end")}</button>
+          </Show>
         </nav>
       </Show>
     </>

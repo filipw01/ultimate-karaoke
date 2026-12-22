@@ -8,11 +8,14 @@ import { NO_FILTERS, sourceIdsOf } from '../src/library/filters.ts';
 import { moved, rowOfSlot, scrollToShow } from '../src/library/window.ts';
 import { swapped, toggled, withVoice } from '../src/library/singers.ts';
 
-test('title and all fifteen settings columns, plays descending first', () => {
+test('title and all fifteen settings columns; plays and ratings best first, a second click turns it round', () => {
   assert.equal(columns.length,16);
   const q = { ...NO_FILTERS, sortBy:'Title', searchIn:'All', descending:false } as const;
   assert.equal(sortedBy(q,'Title').descending,true);
-  assert.equal(sortedBy(q,'Plays').descending,true);
+  for (const best of ['Plays','Ratings','Liked','Accuracy'] as const) {
+    assert.equal(sortedBy(q,best).descending,true);
+    assert.equal(sortedBy({ ...q, ...sortedBy(q,best) },best).descending,false);
+  }
   assert.equal(sortedBy(q,'Year').descending,false);
 });
 test('all folders excludes remote sources', () => {

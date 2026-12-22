@@ -1,0 +1,187 @@
+/**
+ * `--check-part between` (tools/between-check.sh): what the TV shows and plays between songs, used as a person does: the music
+ * line with keys and mouse, the rating columns of the Songs page, the singing sessions found from the TV, and the end of an
+ * evening with its summary. The tool measures the sound at the moments this writes down.
+ * `awake`: one song is sung, then nobody does anything for as long as the tool says.
+ */
+import { flush } from "solid-js";
+import { chooseLanguage, panel, setView, view } from "../app-state";
+import { commands } from "../bindings";
+import { all, button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
+import { gameLayer } from "../game/state";
+import { changeQuery, numbers, query, rows, scanning, songAt } from "../library/state";
+import { openedScores, sessions } from "../party/sessions";
+import { music, party } from "../party/state";
+import { audio } from "../sound/audio";
+import { card } from "../sound/player";
+import { t } from "../texts";
+
+const state = () => party().stage.state;
+const heard = () => music()?.song?.title;
+const line = () => shown(".tv-music")[0];
+const songNamed = (title: string) => rows().find((song) => song.title === title)!;
+
+/** The sound now, for the tool: seconds of the clock. */
+async function listen(marks: Record<string, number>, name: string, seconds = 3) {
+  await sleep(700);
+  marks[name] = Date.now() / 1000;
+  await sleep(seconds * 1000);
+}
+
+async function start(title: string) {
+  expect(`${title} loads`, (await commands.loadSong({ Library: songNamed(title).id }, true)) === "Loaded");
+  await until(`${title} can be played`, () => state() === "Loaded" && !!card()?.canPlay);
+  await commands.transport("Play");
+  await until(`${title} plays`, () => state() === "Playing", 15_000);
+}
+
+async function toTheTv() {
+  await commands.backToTv();
+  await until("the result is closed", () => gameLayer()?.isUp === false && !!shown(".tv-foot").length);
+}
+
+/** To its end, with the voice in the microphone. */
+async function sing(title: string) {
+  await start(title);
+  await until(`${title} is over`, () => state() === "Score", 40_000);
+}
+
+async function ready() {
+  await until("the songs are there", () => rows().length >= 5 && !scanning(), 30_000);
+  await until("the sound is there", () => audio() !== undefined && card() !== undefined && music() !== undefined, 20_000);
+  if (!audio()!.output.game.key.includes("uk_check")) throw new Error("the game plays elsewhere");
+  await commands.setMic(1, { deviceId: "uk_check_mic", side: "Mono" });
+  await commands.setMixMuted(1, true);
+  await until("the microphone is there", () => !!audio()!.input.players[0]!.mic?.deviceId.includes("uk_check_mic"));
+}
+
+export async function betweenSteps(report: Record<string, unknown>) {
+  const marks: Record<string, number> = {};
+  report.marks = marks;
+  await chooseLanguage("en");
+  await ready();
+
+  // --- The music, from a document that says "off" ---
+  await until("the switch is on the start screen, off", () => line()?.querySelector("[role=switch]")?.ariaChecked === "false");
+  expect("nothing plays", !heard());
+  await listen(marks, "off", 2);
+  await picture("1-start-music-off");
+  press("m");
+  await until("M switches it on: a song plays and its title is there", () => !!heard() && !!line()?.textContent.includes(heard()!));
+  await listen(marks, "music");
+  await picture("2-start-music");
+  const first = heard()!;
+  press("n");
+  await until("N plays another one", () => !!heard() && heard() !== first);
+  const second = heard()!;
+  click(shown('[data-do="other-music"]')[0], "another one");
+  await until("the button too", () => !!heard() && heard() !== second);
+  click(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  await until("the switch switches it off", () => !music()!.isEnabled && !heard());
+  click(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  await until("and on", () => !!heard());
+
+  await start("Noise 1");
+  expect("no music in a song", !heard() && !line());
+  await sleep(1500);
+  await listen(marks, "song");
+  await commands.transport("Stop");
+  await until("the song is stopped", () => state() === "Score");
+  await until("the music comes back over the result", () => !!heard());
+  await toTheTv();
+  await listen(marks, "after");
+
+  // --- An evening opens with a voice ---
+  await commands.enqueue(songNamed("Noise 2").id, null);
+  await sing("Twenty seconds");
+  await until("the evening is open", () => sessions()?.open?.songs === 1);
+  const evening = sessions()!.open!.id;
+  await toTheTv();
+  await until("between songs the line is there too", () => !!shown(".tv-between").length && !!line()?.textContent.includes(heard() ?? "?"), 20_000);
+  await picture("3-between-music");
+
+  // --- The Songs page ---
+  setView("songs");
+  await until("the songs' table", () => !!one(".uks-songs .song-row"));
+  const head = (key: "Ratings" | "Liked" | "Accuracy" | "Plays") => button(t(`column_name.${key}`), ".book-head button");
+  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) expect(`the column ${key}`, !!head(key));
+  const liked = (row: number) => numbers().ratings[songAt(row)?.id ?? ""]?.liked;
+  click(head("Liked"), "sort by how they liked it");
+  await until("best first", () => query().sortBy === "Liked" && query().descending && liked(0) === 5 && (liked(1) ?? 9) < 5);
+  await picture("4-songs-liked");
+  click(head("Liked"), "again");
+  await until("worst first, unrated last", () => !query().descending && (liked(0) ?? 9) < (liked(1) ?? 0) && liked(3) === undefined);
+  click(head("Accuracy"), "sort by how well it fits");
+  await until("best fit first", () => query().sortBy === "Accuracy" && query().descending);
+  click(head("Ratings"), "sort by the number of ratings");
+  await until("most ratings first", () => numbers().ratings[songAt(0)?.id ?? ""]?.count === 3);
+  click(head("Plays"), "sort by how often it was sung");
+  await until("most sung first", () => (numbers().plays[songAt(0)?.id ?? ""] ?? 0) >= 2);
+  click(head("Liked"), "by liking again");
+  for (const [scope, hits] of [["library.search_in_all", 4], ["library.search_artist", 1], ["library.search_title", 3]] as const) {
+    const at = { "library.search_in_all": 0, "library.search_title": 1, "library.search_artist": 2 }[scope];
+    click(all(".uks-songs .book > header button")[at], scope);
+    await changeQuery({ search: "noise" });
+    await until(`searched in ${scope}`, () => rowsShown() === hits);
+    expect(`${scope}: still best first`, liked(0) === undefined || (liked(0) ?? 0) >= (liked(1) ?? 0));
+    if (at === 0) await picture("5-songs-search");
+  }
+  await changeQuery({ search: "", searchIn: "All" });
+
+  // --- The singing sessions, for somebody who does not know where they are ---
+  setView("sing");
+  await until("the TV", () => shown(".tv-foot").length > 0);
+  const open = shown('.tv-foot [data-do="sessions"]')[0];
+  expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
+  click(open, "singing sessions");
+  await until("their panel", () => panel() === "Sessions" && !!one("section.popover"));
+  expect("the focus is in it", !!document.activeElement?.closest("section.popover"));
+  await picture("6-sessions");
+  click(one(".ukd-past") ?? undefined, "a past session");
+  await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
+  await picture("7-past-summary");
+  press("Enter");
+  await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
+  click(button(t("session.charts"), "section.popover button"), "the charts");
+  await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
+  await picture("8-charts");
+  // The browser's own Escape is what closes a dialog; a made key does not reach it
+  one("dialog.ukd-charts")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await until("closed", () => openedScores() === undefined);
+  press("Escape");
+  await until("Esc closes the panel", () => !panel());
+
+  // --- The end of the evening, with the keyboard ---
+  press("Tab");
+  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
+  await picture("9-row");
+  for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("ArrowRight"), flush();
+  press("Enter");
+  await until("the question, with its button in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "end" && !!one("dialog.end-evening[open]"));
+  await picture("10-question");
+  expect("nothing has ended yet", sessions()?.open?.id === evening);
+  click(one('dialog.end-evening [data-do="end"]') ?? undefined, "end the evening");
+  await until("its summary comes up by itself", () => openedScores() === evening && !!one("dialog.ukd-summary[open] .ukd-best"));
+  expect("the evening is over", !sessions()?.open && sessions()?.past[0]?.id === evening);
+  await picture("11-summary");
+  // Longer than the result stayed before (14 s)
+  await sleep(18_000);
+  expect("it stays", !!one("dialog.ukd-summary[open]") && state() !== "Playing" && state() !== "Countdown");
+  press("Enter");
+  await until("until somebody closes it", () => !one("dialog.ukd-summary") && view() === "sing");
+  await commands.clearQueue();
+  await sing("Twenty seconds");
+  await until("the next song opens another evening", () => !!sessions()?.open && sessions()!.open!.id !== evening);
+}
+
+const rowsShown = () => Number(one(".uks-songs .catalog")?.getAttribute("aria-rowcount"));
+
+export async function awakeSteps(report: Record<string, unknown>, minutes: number) {
+  await ready();
+  await sing("Twenty seconds");
+  await until("the evening is open", () => sessions()?.open?.songs === 1);
+  await toTheTv();
+  report.leftAloneAt = Date.now() / 1000;
+  await sleep(minutes * 60_000);
+  report.endedAt = Date.now() / 1000;
+}

@@ -8,6 +8,8 @@ export function shortcuts(t: Translate) {
     'shortcuts.group_tv': [
       ['Tab', 'shortcuts.tv_row'],
       [t('keys.enter'), 'shortcuts.tv_start'],
+      ['M', 'shortcuts.tv_music'],
+      ['N', 'shortcuts.tv_music_other'],
     ],
     'shortcuts.group_search': [
       [`/  ${ctrl('F')}`, 'shortcuts.search'],

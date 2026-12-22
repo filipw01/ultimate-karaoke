@@ -15,6 +15,8 @@ export interface SessionsProps {
     readonly openSummary: (sessionId: number) => void;
     /** `ScoreCharts`. */
     readonly openCharts: () => void;
+    /** The question first, then the evening ends and its summary comes up. */
+    readonly askEnd: () => void;
   };
 }
 
@@ -43,7 +45,7 @@ function Panel(props: SessionsProps) {
       <section class="card">
         <span class="label">{t('session.title')}</span>
         <Show when={props.view.open} fallback={<Start />}>
-          {session => <Open session={session()} openSummary={props.window.openSummary} />}
+          {session => <Open session={session()} openSummary={props.window.openSummary} askEnd={props.window.askEnd} />}
         </Show>
       </section>
 
@@ -73,8 +75,8 @@ function Start() {
   return <p class="muted small">{t('session.none_open')}</p>;
 }
 
-/** It ends by itself after six hours without a song. */
-function Open(props: { session: SessionView; openSummary: (sessionId: number) => void }) {
+/** It ends by hand, or by itself after six hours without a song. */
+function Open(props: { session: SessionView; openSummary: (sessionId: number) => void; askEnd: () => void }) {
   const { t, tip } = usePage();
   return (
     <>
@@ -90,6 +92,7 @@ function Open(props: { session: SessionView; openSummary: (sessionId: number) =>
           <Icon name="trophy" class="md" />
           {t('session.summary')}
         </button>
+        <button type="button" class="button" data-do="end-evening" onClick={() => props.askEnd()}>{t('session.end')}</button>
       </div>
     </>
   );

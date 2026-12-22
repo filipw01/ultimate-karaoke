@@ -162,6 +162,7 @@ export function Songs(p: Props) {
       </div>
       <footer>
         <Show when={p.workshop?.footer}>{f => f()()}</Show>
+        <Show when={!p.workshop && h.music}>{line => line()()}</Show>
         <Show when={h.session}>{s => <button onClick={() => run(s().open)}>{s().label}</button>}</Show>
         <Show when={h.shortcuts}><button onClick={() => run(h.shortcuts!)}>{t('shortcuts.button')}</button></Show>
         <Actions {...desk} song={current()} />

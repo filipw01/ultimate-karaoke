@@ -8,6 +8,8 @@ import { Icon } from "../ui/icon";
 export function Panel(props: { title: string; children: JSX.Element }) {
   let box!: HTMLElement;
   onSettled(() => {
+    // With the keyboard it is used at once: Tab goes on from here
+    box.querySelector<HTMLElement>(".body button:enabled")?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       const target = event.target as Element;
       // The settings' buttons open and close by themselves; a dialog from the panel is in front of it

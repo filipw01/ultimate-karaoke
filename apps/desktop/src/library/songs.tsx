@@ -9,6 +9,7 @@ import { edit } from "../creator/state";
 import { activePlayers, enqueue, failures, party } from "../party/state";
 import { addFolder } from "../panels/sources";
 import { t } from "../texts";
+import { MusicLine } from "../tv/music";
 import { micLabel } from "../tv/next";
 import { pictureOf } from "./picture";
 import {
@@ -73,6 +74,7 @@ const host: SongsHost = {
   acceptRequest: commands.acceptRequest,
   dismissRequest: commands.dismissRequest,
   shortcuts: () => openSettings("shortcuts"),
+  music: () => <MusicLine />,
   get session() {
     return { label: t("panel.Sessions"), open: () => setPanel("Sessions") };
   },

@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web';
 import { COLUMNS, type Column } from '../settings-host.ts';
 
 export const columns = ['Title', ...COLUMNS] as const;
@@ -90,10 +91,14 @@ export interface SongsHost {
   dismissRequest: Action<[string]>;
   shortcuts?: Action;
   session?: { label: string; open: Action };
+  /** The music between songs: its switch, title and another one. */
+  music?: () => JSX.Element;
 }
 
+/** What was sung or liked most is looked for first; a second click turns it round. */
+const BEST_FIRST: readonly Field[] = ['Plays', 'Ratings', 'Liked', 'Accuracy'];
 export const sortedBy = (now: LibraryQuery, sortBy: Field) => ({
-  sortBy, descending: now.sortBy === sortBy ? !now.descending : sortBy === 'Plays',
+  sortBy, descending: now.sortBy === sortBy ? !now.descending : BEST_FIRST.includes(sortBy),
 });
 export const sourceOf = (host: SongsHost, song: SongRow) => host.sources().find(s => s.id === song.sourceId);
 export function cell(host: SongsHost, song: SongRow, field: Field) {

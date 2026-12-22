@@ -3,6 +3,7 @@
 export type Action =
   | { do: "search" | "edit" | "details" | "favourite" | "shortcuts" | "close" }
   | { do: "play" | "stop" | "skipForward" | "skipToLyrics" }
+  | { do: "music" | "musicOther" }
   | { do: "volume"; of: "Game"; up: boolean }
   | { do: "move"; by: number }
   | { do: "panel"; number: number };
@@ -14,6 +15,8 @@ export type Focus = "page" | "text" | "button";
 const LETTERS: Record<string, Action> = {
   i: { do: "details" },
   h: { do: "favourite" },
+  m: { do: "music" },
+  n: { do: "musicOther" },
 };
 
 /** With Ctrl or ⌘, also while typing: nothing starts or stops the game by accident. */

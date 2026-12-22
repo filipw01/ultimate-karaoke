@@ -11,7 +11,8 @@ import {
   type Singer,
   commands,
 } from "../bindings";
-import { view } from "../app-state";
+import { panel, view } from "../app-state";
+import { asksEnd, openedScores } from "../party/sessions";
 import { gameLayer } from "../game/state";
 import { load, loadNext, party, playerColor, playerName } from "../party/state";
 import { card, playOrPause } from "../sound/player";
@@ -112,7 +113,7 @@ createRoot(() =>
     () => {
       const { stage, queue } = party();
       const finished = stage.state === "Score" || (stage.state === "Idle" && !stage.song);
-      const idle = finished && !stage.loading && stage.canLoad && !gameLayer()?.isUp;
+      const idle = finished && !stage.loading && stage.canLoad && gameLayer()?.isUp === false;
       return view() === "sing" && idle ? (queue[0]?.id ?? null) : null;
     },
     (first) => {
@@ -133,13 +134,14 @@ createRoot(() =>
 
 /**
  * Every singer was heard in their microphone: the loaded song starts by itself. Once each time it becomes so; Enter and Start
- * on a phone start it without waiting.
+ * on a phone start it without waiting. Not under an evening's summary: they talk about it, and it stays until it is closed.
  */
 createRoot(() =>
   createEffect(
     () => {
       const { stage, floor } = party();
-      return view() === "sing" && stage.state === "Loaded" && !!stage.song && !stage.loading && floor.mayStart && !!card()?.canPlay;
+      const isCovered = !!panel() || asksEnd() || openedScores() !== undefined;
+      return view() === "sing" && !isCovered && stage.state === "Loaded" && !!stage.song && !stage.loading && floor.mayStart && !!card()?.canPlay;
     },
     (ready) => {
       if (ready && !startsWhenLoaded()) playOrPause();

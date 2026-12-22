@@ -43,7 +43,7 @@ function Summary(props: { session: SessionView; summary: SessionSummaryView; clo
   const hasChart = () => props.summary.scores.songs.length > 1;
   const chart = createMemo(() => chartOf(t, props.summary.scores, slots()));
   return (
-    <Dialog class="ukd-summary" name={name()} close={props.close}>
+    <Dialog class="ukd-summary" name={name()} close={props.close} enterCloses>
       <header>
         <Icon name="trophy" class="ukd-trophy ukd-large" />
         <div class="ukd-grow">
