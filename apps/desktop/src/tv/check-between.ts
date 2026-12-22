@@ -1,6 +1,6 @@
 /**
  * `--check-part between` (tools/between-check.sh): what the TV shows and plays between songs, used as a person does: the music
- * line with keys and mouse, the rating columns of the Songs page, the singing sessions found from the TV, and the end of an
+ * line with the mouse and Tab, the rating columns of the Songs page, the singing sessions found from the TV, and the end of an
  * evening with its summary. The tool measures the sound at the moments this writes down.
  * `awake`: one song is sung, then nobody does anything for as long as the tool says.
  */
@@ -33,6 +33,7 @@ function clickSeen(element: HTMLElement | undefined, what: string) {
   inSight(element, what);
   click(element, what);
 }
+const musicSwitch = () => line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined;
 const songNamed = (title: string) => rows().find((song) => song.title === title)!;
 
 /** The sound now, for the tool: seconds of the clock. */
@@ -40,6 +41,14 @@ async function listen(marks: Record<string, number>, name: string, seconds = 3) 
   await sleep(700);
   marks[name] = Date.now() / 1000;
   await sleep(seconds * 1000);
+}
+
+/** With the volume as the owner's TV has it, and at full. */
+async function atBothVolumes(marks: Record<string, number>, name: string) {
+  for (const percent of [20, 100]) {
+    await commands.setVolume("Game", percent / 100);
+    await listen(marks, `${name} ${percent}`, 2);
+  }
 }
 
 async function start(title: string) {
@@ -81,24 +90,38 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await listen(marks, "off", 2);
   await picture("1-start-music-off");
   press("m");
-  await until("M switches it on: a song plays and its title is there", () => !!heard() && !!line()?.textContent.includes(heard()!));
-  await listen(marks, "music");
+  await sleep(1000);
+  expect("M does nothing", !music()!.isEnabled && !heard());
+  clickSeen(musicSwitch(), "the switch");
+  await until("it is on: a song plays and its title is there", () => !!heard() && !!line()?.textContent.includes(heard()!));
+  await atBothVolumes(marks, "music");
   await picture("2-start-music");
   const first = heard()!;
   press("n");
-  await until("N plays another one", () => !!heard() && heard() !== first);
-  const second = heard()!;
-  clickSeen(shown('[data-do="other-music"]')[0], "another one");
-  await until("the button too", () => !!heard() && heard() !== second);
-  clickSeen(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  await sleep(1000);
+  expect("N does nothing", heard() === first);
+  expect("no key beside a control", shown(".tv kbd").length === 0);
+  (document.activeElement as HTMLElement | null)?.blur();
+  press("Tab");
+  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
+  for (let i = 0; i < 9 && document.activeElement !== musicSwitch(); i++) press("Tab"), flush();
+  expect("and goes on to the music's switch", document.activeElement === musicSwitch() && !one(".view-row"));
+  press("Tab");
+  const other = shown('[data-do="other-music"]')[0];
+  expect("then to another one", !!other && document.activeElement === other);
+  await picture("2-focus-other");
+  clickSeen(other, "another one");
+  await until("another one plays", () => !!heard() && heard() !== first);
+  expect("its button stayed, with the focus", other!.isConnected && document.activeElement === other);
+  clickSeen(musicSwitch(), "the switch");
   await until("the switch switches it off", () => !music()!.isEnabled && !heard());
-  clickSeen(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  clickSeen(musicSwitch(), "the switch");
   await until("and on", () => !!heard());
 
   await start("Noise 1");
   expect("no music in a song", !heard() && !line());
   await sleep(1500);
-  await listen(marks, "song");
+  await atBothVolumes(marks, "song");
   await commands.transport("Stop");
   await until("the song is stopped", () => state() === "Score");
   await until("the music comes back over the result", () => !!heard());
@@ -213,7 +236,7 @@ export async function startSteps() {
   await until("four microphones", () => shown(".tv-mic").length === 4, 20_000);
   await until("four singers", () => shown(".tv-chip").length === 4, 20_000);
   for (const [isOn, name] of [[false, "music-off"], [true, "music-on"]] as const) {
-    if (music()?.isEnabled !== isOn) press("m");
+    if (music()?.isEnabled !== isOn) clickSeen(musicSwitch(), "the switch");
     await until(name, () => music()?.isEnabled === isOn && (!isOn || !!heard()));
     await picture(`start-${name}`);
     for (const code of ["pl", "en"]) {

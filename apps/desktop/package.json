@@ -7,7 +7,7 @@
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "build": "npm run check && vite build",
     "test": "node --test \"test/*.test.ts\"",
-    "test:browser": "node --test \"test/browser/*.test.ts\"",
+    "test:browser": "node --test --test-concurrency=1 \"test/browser/*.test.ts\"",
     "bindings": "cargo run --manifest-path src-tauri/Cargo.toml -- --export-bindings"
   },
   "dependencies": {

@@ -180,9 +180,9 @@ export function Songs(p: Props) {
 export function Actions(p: Desk & { song: SongRow | undefined; details?: boolean }) {
   const { page: { t }, host: h } = p;
   return <>
-    <Show when={!p.details}><button disabled={!p.song} onClick={() => p.open({ details: p.song! })}>{t('library.details')} · I</button></Show>
+    <Show when={!p.details}><button disabled={!p.song} onClick={() => p.open({ details: p.song! })}>{t('library.details')}</button></Show>
     <button disabled={!p.song?.chart} onClick={() => { p.open(); p.run(() => h.edit(p.song!)); }}>{t('book.edit')}</button>
-    <button class="go" disabled={!p.song || sourceOf(h,p.song)?.available === false} onClick={() => p.open({ add: p.song! })}>{t('library.add_queue')} · Q</button>
+    <button class="go" disabled={!p.song || sourceOf(h,p.song)?.available === false} onClick={() => p.open({ add: p.song! })}>{t('library.add_queue')}</button>
   </>;
 }
 

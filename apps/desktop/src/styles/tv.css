@@ -160,15 +160,6 @@
   font-weight: 700;
 }
 
-.tv-foot kbd {
-  padding: 0.05em 0.45em;
-  border: 1px solid #ffffff55;
-  border-radius: 0.35em;
-  font: inherit;
-  font-size: 0.7em;
-  opacity: 0.75;
-}
-
 .tv-small {
   display: inline-flex;
   flex: none;

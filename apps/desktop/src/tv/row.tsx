@@ -1,6 +1,7 @@
 /**
  * The row "Sing · Songs · Workshop · Settings" (docs/ui, rule 1): hidden until Tab is pressed or the small ☰ in the corner
  * is clicked. After them what an evening leaves: its singing sessions, and ending it (rule 19). Choosing closes it, Esc and a click elsewhere too.
+ * Tab goes on from its end to the controls at the foot of the page, and from their end back to it.
  */
 import { For, Show, createEffect, onSettled } from "solid-js";
 import { type View, rowOpen, setPanel, setRowOpen, setView, tip, view } from "../app-state";
@@ -27,6 +28,19 @@ export const go = (to: View) => {
 /** Never while the game is in front: it has its own keys. */
 const hidden = () => !!gameLayer()?.isUp;
 
+/** The controls at the foot of the TV and of the Songs page, as far as they can be used now. */
+const foot = () =>
+  [...document.querySelectorAll<HTMLElement>(".tv-foot button:enabled, .uks-songs:not(.workshop) > .book > footer button:enabled")].filter((button) => button.offsetParent);
+
+/** From one of them to the next or the one before. False: the focus is not there, or at their end. */
+export function alongFoot(by: 1 | -1) {
+  const buttons = foot();
+  const at = buttons.indexOf(document.activeElement as HTMLElement);
+  const next = at < 0 ? undefined : buttons[at + by];
+  next?.focus();
+  return !!next;
+}
+
 export function Row() {
   let row!: HTMLElement;
   createEffect(
@@ -52,6 +66,12 @@ export function Row() {
     if (by) {
       event.preventDefault();
       event.stopPropagation();
+      const after = event.key === "Tab" && !buttons[at + by] && foot().at(by > 0 ? 0 : -1);
+      if (after) {
+        after.focus();
+        setRowOpen(false);
+        return;
+      }
       buttons[(at + by + buttons.length) % buttons.length]?.focus();
     } else if (event.key === "Enter") {
       // Also when the key does not come from a keyboard

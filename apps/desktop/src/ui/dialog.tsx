@@ -27,7 +27,7 @@ export function Dialog(props: { class: string; title: string; close: () => void;
     >
       <div class="head">
         <span class="title ellipsis" tabindex={-1} ref={(el) => (title = el)}>{props.title}</span>
-        <button type="button" class="icon-button" title={tip(t("details.close_esc"))} onClick={() => props.close()}>
+        <button type="button" class="icon-button" title={tip(t("details.close"))} onClick={() => props.close()}>
           <Icon name="close" />
         </button>
       </div>

@@ -49,9 +49,8 @@ import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
 import { playOrPause, playerHost, turnVolume } from "./sound/player";
 import { gameLayer } from "./game/state";
-import { otherMusic, switchMusic } from "./tv/music";
 import { startNext } from "./tv/next";
-import { Row } from "./tv/row";
+import { alongFoot, Row } from "./tv/row";
 import { RoomWindow } from "./tv/settings-page";
 import { Tv } from "./tv/tv";
 import { Toasts } from "./ui/toasts";
@@ -168,33 +167,30 @@ function onKey(event: KeyboardEvent) {
   const inEditor = view() === "workshop" && coversTable() && !!editing()?.session && !setupOpen();
   if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey && !inEditor && takesTab()) {
     event.preventDefault();
-    return setRowOpen(true);
+    if (!alongFoot(event.shiftKey ? -1 : 1)) setRowOpen(true);
+    return;
   }
   if (event.key === "Escape" && rowOpen()) return setRowOpen(false);
   if (view() === "songs" && event.key === "Escape" && panel()) return setPanel(undefined);
-  if (view() === "songs") {
-    const action = actionOf(event, focusNow());
-    if (action?.do === "music" || action?.do === "musicOther") run(action);
-    return; // Songs owns navigation and the other shortcuts inside its table.
-  }
+  if (view() === "songs") return; // It owns navigation and the shortcuts inside its table.
   if (view() === "sing") return tvKey(event);
   if (view() === "settings") return settingsKey(event);
   // The editor has its own keys, unless a panel is open over it
   if (inEditor && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
-  if (!action || action.do === "music" || action.do === "musicOther" || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
   event.preventDefault();
   run(action);
 }
 
-/** Tab shows the row, except where it moves between a panel's fields. */
+/** Tab shows the row, and after it goes along the foot of the page; except where it moves between a panel's fields. */
 function takesTab() {
   const focused = document.activeElement;
   return !panel() && !menu() && !focused?.closest(".popover, .ukd-player, .view-row");
 }
 
 /** On the TV: Enter starts the next song. The game's keys with Ctrl, the panels by number, ? the shortcuts. */
-const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume", "music", "musicOther"];
+const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume"];
 
 function tvKey(event: KeyboardEvent) {
   if (event.key === "Enter" && !event.repeat && focusNow() !== "button" && !panel()) {
@@ -250,10 +246,6 @@ function run(action: Action) {
       return playOrPause();
     case "volume":
       return turnVolume(action.of, action.up);
-    case "music":
-      return switchMusic();
-    case "musicOther":
-      return otherMusic();
     default:
       return void attempt(playerHost[action.do]());
   }
