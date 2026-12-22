@@ -31,7 +31,9 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
    points, and is drawn in the microphone's colour and mark. The notes are soft pills with round ends (owner,
    2026-12-19): a note to sing is pale and has no outline, what was sung is filled with the microphone's colour
    and mark; the white or black bar style of before is gone. Lyrics are one line with the next line under it,
-   smaller than the lanes. Time is a thin line along the bottom edge over the full width, with the time left in
+   smaller than the lanes, **between the lanes, as near the middle of the screen as the lanes allow** (owner,
+   2026-12-22; `tv-singing.html` still has them below): one singer: lane, lyrics; two: lane, lyrics, lane; three:
+   two lanes, lyrics, lane; four: two, lyrics, two. Time is a thin line along the bottom edge over the full width, with the time left in
    small type above it. Nothing else is on the screen while a song runs: no button of any kind.
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
    title card, no error. A video that arrives late fades in.
@@ -65,6 +67,19 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
     when it is ready the TV says so between songs and it joins the queue.
 12. **One sound output.** The preview player, its output and everything else that served a DJ are gone.
 13. **English and Polish** for every text, as everywhere.
+
+14. **The result stays until somebody closes it** (owner, 2026-12-22): Enter, Esc or a click on the TV, a button on
+    any phone, or the start of the next song by hand. No countdown and no timer.
+15. **The result's graph is of the song just sung** (owner, 2026-12-22): points over the song's time, all singers in
+    one graph, each in their microphone's colour and mark. It replaces the graph of a singer's latest songs there.
+16. **Music between songs** has a visible switch, its title and "another one" on the TV whenever no song runs, and
+    the same three on every phone. Not only a slider in the settings.
+17. **A song on a phone** can be looked at before it is chosen: listen to all of it on the phone with a slider to
+    any place and a jump to the chorus, read its words, see how often it was sung and how it was rated. **Surprise
+    me** opens the same sheet for a random song, with "another one"; closing the sheet dismisses it.
+18. **After a song every phone asks for two ratings**: how you liked it, how well words and notes fit.
+19. **The evening can be ended by hand**, on the TV and on a phone; its summary then shows on the TV until closed.
+    The first song still opens an evening, and six hours without a song still end one.
 
 ## Not drawn yet
 

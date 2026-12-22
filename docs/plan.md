@@ -727,7 +727,11 @@ build: "that works good".
   `sofa_check.py`, `creator/engine.lock` copied by `--data-from` (empty, harmless).
 - Ultrastar DJ and this app both serve phones on port 4747: whichever starts second has no phone page, and
   writes that to its log ("The songbook did not start").
-- Next: the owner's earlier requests from other threads that did not come over into this app.
+- **Round of 2026-12-22, the owner's earlier requests.** The new phone page had dropped controls whose server side
+  stayed (`/api/rate`, `/api/rating`, `/api/background`, `/api/preview`, `/api/audio`). The owner wants all of them
+  back and more: rules 2 and 14 to 19 of [docs/ui](ui/README.md), search by artist or title on phones, the
+  rating and play columns, no limit on requests, a screen that stays awake. Good as they are, by the owner's word:
+  the QR code, hearing the microphones, skipping, hiding words, the speed round, difficulty per singer.
 
 ### Phase 7: Consolidation
 
