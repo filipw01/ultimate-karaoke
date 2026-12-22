@@ -86,6 +86,10 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
     that asks for a name also lists tonight's names: **"That's me"** moves a name to this phone, with its points and
     queued songs, and the phone that had it is asked who it is. Anybody can remove a singer, on a phone and on the TV;
     points already sung stay in the evening.
+21. **A microphone can be claimed for somebody else** (owner, 2026-12-22): on a phone, a free microphone offers "Take"
+    for oneself and "Give to…" with tonight's names and a new one; a held one can be passed on the same way.
+22. **A past singing session can be removed** (owner, 2026-12-22), on the TV, after a question that says what goes: its
+    songs' scores, also from charts, best scores and the count of plays. Songs and their ratings stay.
 
 ## Not drawn yet
 
