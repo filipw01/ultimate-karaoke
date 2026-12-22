@@ -9,6 +9,7 @@ import { party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
 import { language, t } from "../texts";
 import { songsReady } from "../format";
+import { fitted } from "./fit";
 import { MusicLine } from "./music";
 import { Icon } from "../ui/icon";
 import { picture, waitsWithPicture } from "./picture";
@@ -44,21 +45,11 @@ export function Tv() {
         <Start />
       </Show>
       <Foot />
-      <button
-        type="button"
-        class="tv-gear"
-        data-do="settings"
-        aria-label={t("tv.row_settings")}
-        title={tip(t("tv.row_settings"))}
-        onClick={() => setView("settings")}
-      >
-        <Icon name="settings" />
-      </button>
     </div>
   );
 }
 
-/** Along the bottom, whenever no song runs: the music, and where the evenings are kept. */
+/** Along the bottom, whenever no song runs: the music, where the evenings are kept, and the settings. */
 function Foot() {
   const songs = () => result()?.total ?? rows().length;
   return (
@@ -72,13 +63,23 @@ function Foot() {
           <Icon name="leaderboard" /> {t("panel.Sessions")}
         </button>
       </span>
+      <button
+        type="button"
+        class="tv-gear"
+        data-do="settings"
+        aria-label={t("tv.row_settings")}
+        title={tip(t("tv.row_settings"))}
+        onClick={() => setView("settings")}
+      >
+        <Icon name="settings" />
+      </button>
     </footer>
   );
 }
 
 function Start() {
   return (
-    <section class="tv-start">
+    <section class="tv-start" ref={fitted}>
       <div class="tv-start-words">
         <p class="tv-kicker">{t("tv.brand")}</p>
         <Show
@@ -151,7 +152,7 @@ function Mics() {
 
 function Between() {
   return (
-    <section class="tv-between" data-picture={waitsWithPicture() ? picture() : "None"}>
+    <section class="tv-between" data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
       {/* The TV's ground, over the next song's picture below the page until its first frame is out */}
       <div class="tv-video" />
       <div class="tv-next">

@@ -1,0 +1,68 @@
+/** The app's real page, bundled as for the app, in a Chromium without a window. Its Rust side is a stand-in: it tells the page
+ * what a test gives it, and never answers what it does not know. */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { type OpenPage, openHtml } from "../../../../packages/sofa/test/browser/chromium.ts";
+
+const app = resolve(import.meta.dirname, "../..");
+const languages = (code: string) =>
+  Object.assign(
+    {},
+    ...["../../languages", "../../packages/game-view/languages", "../../packages/editor/languages", "../../packages/sofa/languages", "../../packages/creator-panels/languages"].map(
+      (folder) => JSON.parse(readFileSync(resolve(app, folder, `${code}.json`), "utf8")),
+    ),
+  );
+
+/** In the page. `tell(event, payload)`: as the core does. `answers`: by the command's name. */
+const STAND_IN = `
+  window.isTauri = true;
+  const called = new Map(), heard = new Map();
+  let last = 0;
+  window.answers = {};
+  window.tell = (event, payload) => (heard.get(event) ?? []).forEach(id => called.get(id)?.({ event, id, payload }));
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = {
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+    transformCallback(callback) { called.set(++last, callback); return last; },
+    unregisterCallback(id) { called.delete(id); },
+    convertFileSrc: path => path,
+    invoke(command, args) {
+      if (command === "plugin:event|listen") {
+        heard.set(args.event, [...(heard.get(args.event) ?? []), args.handler]);
+        return Promise.resolve(args.handler);
+      }
+      const answer = window.answers[command];
+      return answer === undefined ? new Promise(() => {}) : Promise.resolve(typeof answer === "function" ? answer(args) : answer);
+    },
+  };`;
+
+function bundled(): string {
+  const folder = mkdtempSync(join(tmpdir(), "app-page-"));
+  try {
+    execFileSync(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--outDir", folder, "--emptyOutDir", "--logLevel", "error"], { cwd: app });
+    const file = (path: string) => readFileSync(join(folder, path));
+    const html = file("index.html").toString();
+    const script = /src="([^"]+)"/.exec(html)![1]!;
+    const css = /href="([^"]+\.css)"/.exec(html)![1]!;
+    // From a file nothing else can be loaded: all in one, the fonts too
+    const styles = file(css).toString().replace(/url\(["']?(\/assets\/[^)"']+\.woff2)["']?\)/g, (_, font: string) => `url(data:font/woff2;base64,${file(font).toString("base64")})`);
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><style>${styles}</style><body><div id="root"></div>
+<script>${STAND_IN}
+  const TEXTS = ${JSON.stringify({ en: languages("en"), pl: languages("pl") }).replaceAll("</", "<\\/")};
+  const texts = language => ({ language, texts: TEXTS[language] });
+  Object.assign(answers, {
+    app_texts: () => texts("en"), choose_language: ({ code }) => texts(code),
+    app_info: { version: "0", languages: [], language_chosen: true, restored: false, has_ultrastar_dj: false, memory_gb: 32, check: null,
+      settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
+  });
+</script>
+<script type="module">${file(script).toString().replaceAll("</script", "<\\/script")}</script>
+<script type="module">document.fonts.load('600 16px "Inter Variable"').then(() => setTimeout(() => (window.ready = true), 300));</script></body></html>`;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+export const openApp = (chromium: string): Promise<OpenPage> => openHtml(chromium, bundled());

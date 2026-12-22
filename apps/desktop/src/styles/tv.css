@@ -1,7 +1,15 @@
 /* The TV (docs/ui: tv-start.html, tv-microphones.html). Sizes follow the window, as the drawings follow their 16:9 box:
-   1em is 1.5 % of the width. Dark in both looks: it is a TV. */
+   1em is 1.5 % of its width; in a wider window the height decides. Dark in both looks: it is a TV. */
 
+.app {
+  --tv-size: clamp(12px, min(1.5vw, 2.667vh), 40px);
+}
+
+/* What it says, and the foot below it: each has its own place, so neither can lie over the other. What it says gets smaller
+   until it fits (tv/fit.ts). */
 .tv {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   --tv-ink: #fff;
   --tv-night: #0d0b1a;
 
@@ -10,7 +18,7 @@
   overflow: hidden;
   color: var(--tv-ink);
   background: var(--tv-night);
-  font-size: clamp(12px, 1.5vw, 40px);
+  font-size: var(--tv-size);
 }
 
 .tv-kicker {
@@ -28,6 +36,7 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
 .tv-lead {
@@ -41,17 +50,27 @@
 /* --- Nobody is singing yet --- */
 
 .tv-start {
-  position: absolute;
-  inset: 0;
   display: grid;
-  grid-template: 1fr auto / 1fr auto;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
   align-items: center;
   gap: 2em;
-  padding: 4em 4.5em 5em;
+  min-height: 0;
+  padding: calc(4 * var(--tv-size)) calc(4.5 * var(--tv-size)) calc(1.2 * var(--tv-size));
+}
+
+/* Under the foot too */
+.tv-start::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background:
     radial-gradient(60% 80% at 12% 8%, #4a1f8a 0, transparent 62%),
     radial-gradient(55% 75% at 92% 95%, #0b5a7e 0, transparent 60%),
     var(--tv-night);
+}
+
+.tv-start > * {
+  position: relative;
 }
 
 .tv-start h1 {
@@ -95,18 +114,24 @@
   background: #fff;
 }
 
-/* Along the bottom of every screen without a song, beside the ⚙ */
+/* Along the bottom of every screen without a song, with the ⚙ at its end */
 .tv-foot {
-  position: absolute;
-  right: 5em;
-  bottom: 1.6em;
-  left: 4.5em;
+  position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 2em;
-  min-height: 2.2em;
+  gap: 1.2em;
+  min-width: 0;
+  padding: 0.4em 2em 1.6em 4.5em;
+}
+
+.tv-foot .tv-gear {
+  position: static;
+  flex: none;
+}
+
+.tv-music > :not(.tv-music-song) {
+  flex: none;
 }
 
 .tv-foot-end,
@@ -222,7 +247,7 @@
 
 /* Above the line with the music, its switch stays free */
 .app[data-view="sing"] > .toasts:not(.during-song) {
-  bottom: calc(4.6 * clamp(12px, 1.5vw, 40px));
+  bottom: calc(4.6 * var(--tv-size));
 }
 
 .end-evening .body {
@@ -245,12 +270,12 @@
 /* --- Between songs --- */
 
 .tv-between {
-  position: absolute;
-  inset: 0;
   display: grid;
-  grid-template-columns: 1fr 23em;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 23em;
+  align-items: start;
   gap: 3em;
-  padding: 3.3em 4.5em;
+  min-height: 0;
+  padding: calc(3.3 * var(--tv-size)) calc(4.5 * var(--tv-size)) calc(1.2 * var(--tv-size));
 }
 
 /* The next song's picture lies below the page: the TV is open for it, and its own ground lies over it until the first
@@ -448,7 +473,7 @@
   /* The game draws its own "paused" under it: it must not show through */
   background: #0d0b1af5;
   color: #fff;
-  font-size: clamp(12px, 1.5vw, 40px);
+  font-size: var(--tv-size);
   text-align: center;
 }
 
@@ -503,7 +528,7 @@
   border-radius: 50%;
   background: #151325d9;
   color: #fff;
-  font-size: clamp(12px, 1.5vw, 40px);
+  font-size: var(--tv-size);
   opacity: 0.94;
 }
 

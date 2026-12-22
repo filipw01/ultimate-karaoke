@@ -19,6 +19,10 @@ export interface OpenPage {
   /** From its middle, so many pixels to the right. */
   drag(selector: string, byX: number): Promise<void>;
   key(key: string): Promise<void>;
+  /** The window's inner size from now on. */
+  size(width: number, height: number): Promise<void>;
+  /** What the window shows, as a PNG. */
+  picture(): Promise<Buffer>;
   /** Errors and Solid's warnings since the page was opened. */
   readonly complaints: readonly string[];
   close(): Promise<void>;
@@ -35,10 +39,15 @@ async function until<T>(look: () => T | undefined | Promise<T | undefined>, what
 }
 
 /** `page`: the path of its `.tsx`. */
-export async function openPage(chromium: string, page: string): Promise<OpenPage> {
-  const folder = mkdtempSync(join(tmpdir(), 'sofa-'));
+export function openPage(chromium: string, page: string): Promise<OpenPage> {
   const build = ['--conditions=browser', '--conditions=development', join(import.meta.dirname, 'build.ts'), page];
-  writeFileSync(join(folder, 'page.html'), execFileSync(process.execPath, build, { maxBuffer: 64 * 1024 * 1024 }));
+  return openHtml(chromium, execFileSync(process.execPath, build, { maxBuffer: 64 * 1024 * 1024 }));
+}
+
+/** A whole page as one text. It says `ready = true` when it can be used. */
+export async function openHtml(chromium: string, html: string | Buffer): Promise<OpenPage> {
+  const folder = mkdtempSync(join(tmpdir(), 'sofa-'));
+  writeFileSync(join(folder, 'page.html'), html);
   const child = spawn(chromium, ['--no-sandbox', '--disable-gpu', '--window-size=1200,900', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, 'about:blank'], { stdio: 'ignore' });
   const ended = new Promise<void>(done => child.once('exit', () => done()));
   const close = async () => {
@@ -92,6 +101,11 @@ export async function openPage(chromium: string, page: string): Promise<OpenPage
     await until(() => js<true | null>('globalThis.ready ?? null').then(ready => ready ?? (complaints.length ? Promise.reject(new Error(complaints.join('\n'))) : undefined)), 'the page');
     return {
       js, complaints, close,
+      async size(width, height) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await settled();
+      },
+      picture: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
       async click(selector) {
         const [x, y] = await middleOf(selector);
         await mouse('mouseMoved', x, y);

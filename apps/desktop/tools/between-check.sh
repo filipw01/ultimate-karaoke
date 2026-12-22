@@ -5,6 +5,7 @@
 #   tools/between-check.sh <program> <work folder, is emptied>
 # AWAKE=<minutes>: instead, one song and then nobody does anything for so long, with the app on the desktop's own session bus,
 # and what KDE's PowerDevil holds is written down every 10 s (awake.log). It asks for nothing but what the app asks.
+# START=1: instead, the start screen with four microphones and four singers: nothing may lie over anything else.
 # CHECK_ALSO=pl: every picture also in Polish.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,7 +21,16 @@ printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "
 out='{"mpvDeviceId":"pipewire/uk_check","deviceChannels":2,"channelOffset":0,"gain":0.8,"name":"uk_check"}'
 echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/outputs.json"
 echo '{"port":18975,"pinEnabled":true,"pin":"1234","autoStart":true,"requestsClosed":false}' > "$W/data/settings/songbook.json"
-part=between seconds=300 program=("$APP") recorder= watcher=
+if [ -n "${START:-}" ]; then
+  modules=()
+  source "$HERE/four-mics.sh"
+  sed -i 's/"active": false/"active": true/g' "$W/data/settings/players.json"
+  echo '{"port":18975,"pinEnabled":false,"autoStart":true,"requestsClosed":false}' > "$W/data/settings/songbook.json"
+  for name in Kasia Maksymilian "Ola i Tomek" "Wujek Zbyszek"; do
+    until curl -fsS --max-time 2 -H 'Content-Type: application/json' -d "{\"action\":\"add\",\"name\":\"$name\"}" http://127.0.0.1:18975/api/singers; do sleep 1; done
+  done > "$W/singers.log" 2>&1 & singers=$!
+fi
+part=${START:+start}; part=${part:-between}; seconds=300; program=("$APP") recorder= watcher=
 if [ -n "${AWAKE:-}" ]; then
   part=awake-$AWAKE seconds=$((AWAKE * 60 + 120))
   program=(env "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:?}" "$APP")
@@ -32,7 +42,7 @@ else
   date +%s.%N > "$W/recorded-from"
   parec --device=uk_check.monitor --format=s16le --rate=48000 --channels=1 --latency-msec=50 > "$W/sound.raw" & recorder=$!
 fi
-trap 'kill $recorder $watcher 2>/dev/null' EXIT
+trap 'kill $recorder $watcher ${singers:-} 2>/dev/null' EXIT
 WIDTH=1920 HEIGHT=1080 ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf timeout $((seconds + 40)) "$HERE/nested.sh" "${program[@]}" \
   --data-dir "$W/data" --engine-folder /nowhere --usdb-url http://127.0.0.1:9 --check "$W/check" --check-sound \
   --check-part "$part${CHECK_ALSO:++$CHECK_ALSO}" --check-seconds "$seconds" "$@" > "$W/app.log" 2>&1
@@ -43,6 +53,7 @@ if [ -n "${AWAKE:-}" ]; then
   awk '/Ultimate Karaoke/ {held++; next} {free++} END {print held+0 " looks with the request held, " free+0 " without"}' "$W/awake.log"
   exit $code
 fi
+[ -n "${START:-}" ] && exit $code
 kill $recorder; wait $recorder 2>/dev/null
 python3 - "$W" <<'MEASURE' || code=1
 import array, json, math, sys

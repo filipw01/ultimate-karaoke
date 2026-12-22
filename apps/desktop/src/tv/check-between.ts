@@ -9,6 +9,7 @@ import { chooseLanguage, panel, setView, view } from "../app-state";
 import { commands } from "../bindings";
 import { button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
 import { gameLayer } from "../game/state";
+import { faults } from "./check-boxes";
 import { changeQuery, numbers, query, rows, scanning, songAt } from "../library/state";
 import { openedScores, sessions } from "../party/sessions";
 import { music, party } from "../party/state";
@@ -202,4 +203,24 @@ export async function awakeSteps(report: Record<string, unknown>, minutes: numbe
   report.leftAloneAt = Date.now() / 1000;
   await sleep(minutes * 60_000);
   report.endedAt = Date.now() / 1000;
+}
+
+/** The start screen as full as at a party: four microphones and four singers, who join as phones do (the tool). */
+export async function startSteps() {
+  await ready();
+  await commands.switchSongbook("Running", true);
+  await until("the code to scan", () => shown(".tv-start .tv-code").length > 0, 20_000);
+  await until("four microphones", () => shown(".tv-mic").length === 4, 20_000);
+  await until("four singers", () => shown(".tv-chip").length === 4, 20_000);
+  for (const [isOn, name] of [[false, "music-off"], [true, "music-on"]] as const) {
+    if (music()?.isEnabled !== isOn) press("m");
+    await until(name, () => music()?.isEnabled === isOn && (!isOn || !!heard()));
+    await picture(`start-${name}`);
+    for (const code of ["pl", "en"]) {
+      await chooseLanguage(code);
+      flush();
+      await sleep(300);
+      for (const fault of faults()) expect(`${code}, ${name}: ${fault}`, false);
+    }
+  }
 }
