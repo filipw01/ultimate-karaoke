@@ -50,6 +50,8 @@ result=0
 if [ "${3:-}" = evening ]; then
   # One browser language per session, set before its first phone action. Against the real app nothing may be skipped.
   timeout 170 python3 -B "$root/crates/uk-songbook/tools/evening.py" --no-skips --language "${4:-en}" "$base" || result=$?
+elif [ "${3:-}" = parts ]; then
+  timeout 170 python3 -B "$root/crates/uk-songbook/tools/parts_check.py" --language "${4:-en}" "$base" "$work/pictures" || result=$?
 else
   timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
 fi
