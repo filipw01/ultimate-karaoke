@@ -1,4 +1,4 @@
-/** CHECK_PART=floor tools/song-check.sh. The phone waits for the TV before speaking into Blue. */
+/** CHECK_PART=floor (four singers), duo or trio tools/song-check.sh. The phone waits for the TV before speaking into Blue. */
 import { chooseLanguage } from "../app-state";
 import { commands } from "../bindings";
 import { changeBadge } from "./check-room";
@@ -24,7 +24,7 @@ async function bothLanguages(name: string) {
   if (previous !== language()) await chooseLanguage(previous);
 }
 
-export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) {
+export async function floorSteps(report: Record<string, unknown>, count: 2 | 3 | 4) {
   await until("the generated song is indexed", () => rows().length === 1 && !scanning());
   await chooseLanguage("en");
   await until("four usable microphones", () => all('.tv-mic[data-usable="true"]').length === 4);

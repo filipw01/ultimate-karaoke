@@ -7,6 +7,7 @@
 # made song), CHECK_PART, CLICK (a program that clicks at x,y in the session of $WAYLAND_DISPLAY: it closes the songbook's code), YOUTUBE (a file with yt-dlp's answer (-J) that is still valid, about six hours: then the song is this
 # video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end),
 # CHECK_ALSO=pl (every picture also in Polish, as pl-<name>.png).
+# LOOK=bright or dark (the made song has a plain video of this kind, for looking at what is drawn over it).
 # NO_VIDEO (the made song without its video: the singing screen shows its ground, and no video is looked for).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
@@ -26,7 +27,7 @@ if [ -n "${YOUTUBE:-}" ]; then
     done
     echo ": 2040 6 0 la"; echo E; } > "$SONGS/Nobody - On YouTube/song.txt"
 fi
-[ -n "${SONGS:-}" ] || { SONGS=$W/songs; python3 "$HERE/song-check-song.py" "$SONGS/Nobody - Twenty seconds"; }
+[ -n "${SONGS:-}" ] || { SONGS=$W/songs; python3 "$HERE/song-check-song.py" "$SONGS/Nobody - Twenty seconds" ${LOOK:+--look "$LOOK"}; }
 if [ -n "${NO_VIDEO:-}" ]; then
   made="$SONGS/Nobody - Twenty seconds"; rm -f "$made/song.mp4"; sed -i '/^#VIDEO:/d' "$made/song.txt"
 fi
@@ -44,7 +45,7 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
-if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
+if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
   source "$HERE/four-mics.sh"
   mkdir -p "$W/bin"
   printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$W/bin/yt-dlp"
@@ -53,7 +54,7 @@ if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor
   [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
-if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo ]]; then
+if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio ]]; then
   python3 - "$W/songs/Nobody - Twenty seconds/song.txt" "$CHECK_PART" <<'DUET'
 from pathlib import Path
 import re
@@ -105,11 +106,11 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # video, over 6000 with it)
 case ${CHECK_PART:-song} in
   song) steps="2-between 5-playing 7-nothing-over-it";;
-  floor|duo) steps="lanes";;
+  floor|duo|trio) steps="lanes";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac
-if [ -e "$SONGS/Nobody - Twenty seconds" ] && [ -z "${NO_VIDEO:-}" ]; then
+if [ -e "$SONGS/Nobody - Twenty seconds" ] && [ -z "${NO_VIDEO:-}${LOOK:-}" ]; then
   for step in $steps; do
     ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
 import sys

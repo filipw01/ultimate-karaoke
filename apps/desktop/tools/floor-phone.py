@@ -50,8 +50,7 @@ for page, key in [("video", "room_effects"), ("making", "room_backups")]:
     change(page, key, not previous)
     change(page, key, previous)
 names = ["Anna", "Bob", "Ola", "Jan"]
-if sys.argv[2:] == ["duo"]:
-    names = names[:2]
+names = names[:{"duo": 2, "trio": 3}.get(sys.argv[2], 4)]
 for index, name in enumerate(names):
     if index < 2:
         api("singers", action="join", client=f"telephone{index}", name=name)

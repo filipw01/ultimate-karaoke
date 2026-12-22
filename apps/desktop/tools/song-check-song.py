@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The songs for tools/song-check.sh and tools/soak-check.sh: a generated voice sings the notes, a little flat, with a video whose
 picture moves. Needs ffmpeg. Usage:
-    song-check-song.py <folder for it> [--title T] [--seconds N] [--no-video] [--youtube <folder for its two streams>]"""
+    song-check-song.py <folder for it> [--title T] [--seconds N] [--no-video] [--look bright|dark] [--youtube <folder for its two streams>]"""
 import argparse
 import math
 import struct
@@ -20,6 +20,7 @@ wanted.add_argument("folder", type=Path)
 wanted.add_argument("--title", default="Twenty seconds")
 wanted.add_argument("--seconds", type=int, default=20)
 wanted.add_argument("--no-video", action="store_true")
+wanted.add_argument("--look", choices=["bright", "dark"])
 wanted.add_argument("--youtube", type=Path)
 wanted = wanted.parse_args()
 folder, rounds = wanted.folder, (wanted.seconds - 4) // 16
@@ -47,7 +48,9 @@ with wave.open(str(voice), "wb") as file:
     file.writeframes(silence(GAP_MS) + once * rounds + silence(4000 - GAP_MS))
 
 ffmpeg = ["ffmpeg", "-v", "error", "-y"]
-picture = ["-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30:duration={seconds}", "-pix_fmt", "yuv420p", "-preset", "veryfast",
+LOOKS = {"bright": "white:c1=0xffef8a:c2=0x94dcff:c3=white", "dark": "0x160a06:c1=0x0a1a30:c2=0x0d2616:c3=0x1a1606"}
+source = f"gradients=size=1280x720:nb_colors=4:speed=0.02:c0={LOOKS[wanted.look]}" if wanted.look else "testsrc2=size=1280x720"
+picture = ["-f", "lavfi", "-i", f"{source}:rate=30:duration={seconds}", "-pix_fmt", "yuv420p", "-preset", "veryfast",
            "-movflags", "+faststart"]
 if wanted.youtube:
     wanted.youtube.mkdir(parents=True, exist_ok=True)
