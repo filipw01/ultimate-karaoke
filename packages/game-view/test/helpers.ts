@@ -91,6 +91,12 @@ export class FakeContext {
   shadowOffsetX = 0;
   shadowOffsetY = 0;
   clipped: number[] | null = null;
+  /** For good, as WebKit has it: no `clearRect` takes it back. */
+  hasPicture = false;
+  #takes(image: unknown) {
+    const canvas = image as Partial<HTMLCanvasElement>;
+    this.hasPicture ||= !canvas.getContext || contextOf(canvas as HTMLCanvasElement).hasPicture;
+  }
   #dash: number[] = [];
   #rects: number[][] = [];
   #points: number[][] = [];
@@ -127,9 +133,10 @@ export class FakeContext {
   fillRect(...args: number[]) { this.#paint('fillRect', args); }
   clearRect(...args: number[]) { this.#paint('clearRect', args); }
   fillText(...args: unknown[]) { this.#paint('fillText', args); }
-  drawImage(...args: unknown[]) { this.#paint('drawImage', args); }
-  getImageData() {}
-  createPattern(image: HTMLCanvasElement): FakePattern { return { image, setTransform() {} }; }
+  drawImage(...args: unknown[]) { this.#takes(args[0]); this.#paint('drawImage', args); }
+  /** As in WebKit: not once a picture of another address was drawn here, or a canvas that has one. */
+  getImageData() { if (this.hasPicture) throw new DOMException('The operation is insecure.', 'SecurityError'); }
+  createPattern(image: HTMLCanvasElement): FakePattern { this.#takes(image); return { image, setTransform() {} }; }
   createLinearGradient(...at: number[]) { return gradient(...at); }
   createRadialGradient(...at: number[]) { return gradient(...at); }
   /** Every letter is half as wide as its font is high. */

@@ -137,33 +137,50 @@ function drawShade({ ctx }: Painter, { width, height }: GameLayout): void {
 }
 
 /**
- * Draws all of the song's text and every glow once, unseen: the first use of a font or a picture takes long enough to be
- * seen as a stutter. Call it on "get ready", then draw the screen again.
+ * Draws all of the song's text once, unseen, and makes every glow: the first use of a font or a picture takes long enough to
+ * be seen as a stutter. Call it on "get ready". The screen itself is not touched. Without it the song only starts less
+ * smoothly, so it never fails.
  */
 export function warmUp(painter: Painter, screen: GameScreen, around: Surroundings): void {
-  const { ctx } = painter;
+  try {
+    warm(painter, screen, around);
+  } catch (error) {
+    console.warn('The song starts without its text drawn ahead', error);
+  }
+}
+
+function warm(painter: Painter, screen: GameScreen, around: Surroundings): void {
   const { song } = screen;
   if (!song) return;
   const { width, height, scale, t } = around;
   const layout = layoutOf(song, width, height);
   useBars(painter, layout.barHeight, layout.barRadius, scale);
   if (!screen.settings.reduceEffects) makeImages(painter);
+  // On a canvas of its own, as large as the screen's so that it is drawn in the same way (small ones are not drawn by the
+  // graphics card). It must never get a song's picture: these come from another address, and WebKit lets nobody read a
+  // canvas that one was ever drawn on (SecurityError). The screen's canvas is such a one after its first cover.
+  const canvas = painter.createCanvas();
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d')!;
+  const unseen: Painter = { ...painter, ctx };
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const color = painter.theme.text;
   for (const line of song.info.voices.flatMap(v => v.lines)) {
     const text = maskedSyllables(line, 'None').join('');
-    drawText(painter, text, width / 2, height / 2, layout.lineSize, 700, color, 'center');
-    drawText(painter, text, width / 2, height / 2, layout.nextSize, 600, color, 'center');
-    if (song.lanes.length) drawText(painter, text, width / 2, height / 2, SYLLABLE_SIZE, 600, color, 'center');
+    drawText(unseen, text, width / 2, height / 2, layout.lineSize, 700, color, 'center');
+    drawText(unseen, text, width / 2, height / 2, layout.nextSize, 600, color, 'center');
+    if (song.lanes.length) drawText(unseen, text, width / 2, height / 2, SYLLABLE_SIZE, 600, color, 'center');
   }
+  // Reading a pixel makes the browser draw now.
+  ctx.getImageData(0, 0, 1, 1);
+  // Its memory goes at once
+  canvas.width = canvas.height = 0;
   song.lanes.forEach(({ info }, i) => {
     makeRatings(painter, layout.lanes[i]!, info.color, t);
     markFill(painter, info.color, info.mark);
   });
   groundOf(painter, screen, around.pictures);
-  // Reading a pixel makes the browser draw now.
-  ctx.getImageData(0, 0, 1, 1);
-  ctx.clearRect(0, 0, width, height);
 }
 
 /** Wide enough for a soft picture on any screen. */

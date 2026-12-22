@@ -7,7 +7,7 @@ import { fillIn, wrapText } from '../src/draw-stages.ts';
 import { barTop, gameLayout } from '../src/layout.ts';
 import { resultLayout } from '../src/draw-result.ts';
 import { DEFAULT_THEME, mix, withAlpha } from '../src/theme.ts';
-import { FakeContext, around, fakeCanvas, frame, laneOf, line, note, right, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
+import { FakeContext, around, contextOf, fakeCanvas, frame, laneOf, line, note, right, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
 
 const BLUE = DEFAULT_THEME.players.blue;
 const RED = DEFAULT_THEME.players.red;
@@ -421,17 +421,43 @@ describe('helpers', () => {
 test('warming up draws every line and makes the pictures a frame then reuses', () => {
   let made = 0;
   const ctx = new FakeContext();
-  const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, () => (made++, fakeCanvas()));
+  const canvases: FakeContext[] = [];
+  const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, () => {
+    const canvas = fakeCanvas();
+    made++;
+    canvases.push(contextOf(canvas));
+    return canvas;
+  });
   const s = screenAfter(songOf([track(line(note(0, 4, 0, 'あ')), line(note(4, 4, 0, 'क')))]), stageOf('Playing'), tickAt(0, { beats: right(0, 2) }));
   warmUp(painter, s, around);
-  assert.ok(ctx.text('あ').length && ctx.text('क').length);
-  assert.equal(ctx.painted.at(-1)!.call, 'clearRect');
+  assert.ok(canvases.some(c => c.text('あ').length === 3 && c.text('क').length === 3), 'in the three sizes it is sung in');
+  assert.deepEqual(ctx.painted, [], 'nothing of it is on the screen');
   const before = made;
   assert.ok(before > 10);
   for (let sec = 0; sec < 1; sec += 0.05) drawScreen(painter, s, around, sec);
   assert.equal(made, before);
   drawScreen(painter, s, { ...around, scale: 2 }, 0);
   assert.ok(made > before, 'another screen needs other glows');
+});
+
+test('warming up reads no canvas that has a song\'s picture, and what fails in it stays in it', t => {
+  const warned = t.mock.method(console, 'warn', () => {});
+  const picture = { image: {} as CanvasImageSource, width: 300, height: 300 };
+  const withCover = { ...around, pictures: { ...around.pictures, cover: picture, background: picture } };
+  const ctx = new FakeContext();
+  const painter = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, fakeCanvas);
+  const s = screenAfter(songOf([track(line(note(0, 4)))]), stageOf('Playing', { hasVideo: false }), tickAt(0));
+  drawScreen(painter, s, withCover, 0);
+  assert.throws(() => ctx.getImageData(), { name: 'SecurityError' }, 'the cover\'s ground is on the screen');
+  const before = ctx.painted.length;
+  warmUp(painter, s, withCover);
+  assert.equal(warned.mock.callCount(), 0);
+  assert.equal(ctx.painted.length, before);
+
+  const failing = createPainter(ctx as unknown as CanvasRenderingContext2D, undefined, () => { throw new Error('no canvas left'); });
+  warmUp(failing, s, withCover);
+  assert.equal(warned.mock.callCount(), 1);
+  assert.equal(ctx.painted.length, before);
 });
 
 test('the previous rating can outlast the phrase, but its fill stays on the old notes', () => {

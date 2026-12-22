@@ -107,8 +107,9 @@ export function showGame(canvas: HTMLCanvasElement, t: Surroundings["t"]): Game 
     if (told.type === "pictures") return void load(told);
     receive(screen, told);
     monitor.receive(told);
-    // Everything the first second of singing needs, while the song waits for its start
-    if (told.type === "song") warmUp(painter, screen, around());
+    // Everything the first second of singing needs, while the song waits for its start. In the middle of a song it is told
+    // again (another next song, hidden notes): its words are drawn already, and this would be a stutter
+    if (told.type === "song" && screen.stage.state !== "Playing" && screen.stage.state !== "Paused") warmUp(painter, screen, around());
     changed();
   };
 

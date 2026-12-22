@@ -244,7 +244,7 @@ A tick for two players has about 200 bytes:
 - `t(key)`: the raw text of a language file. Keys: `display.*`, `rating.*` and `difficulty.*` (the three names).
 - The pictures, loaded: the app's logo, the song's cover, the cover from `blurPicture`, the song's background.
 - **The fonts first**: wait for `document.fonts.load` of the theme's font in weights 600 and 700 before the first `song`.
-  Then call `warmUp` when a `song` arrives (it waits on the start view), after a change of size too, and draw again.
+  Then call `warmUp` when a `song` arrives before its start (it waits on the start view), and after a change of size too.
 - What a click does: `isCodeAt` says whether it is on the songbook's code. The app then shows the code over the whole window.
 - `showPlayhead`: a line at the song's beat. Off in Ultrastar DJ since its commit 43a96a2.
 
