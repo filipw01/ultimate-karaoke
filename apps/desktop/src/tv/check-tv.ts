@@ -20,7 +20,7 @@ const isGameUp = () => !!one(".game-layer canvas");
 async function viaRow(to: "sing" | "songs" | "workshop" | "settings") {
   press("Tab");
   await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
-  for (let i = 0; i < 4 && (document.activeElement as HTMLElement).dataset.view !== to; i++) press("ArrowRight"), flush();
+  for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.view !== to; i++) press("ArrowRight"), flush();
   press("Enter");
   await until(`the row leads to ${to}`, () => view() === to && !one(".view-row"));
 }

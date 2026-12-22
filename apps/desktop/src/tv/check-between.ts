@@ -10,6 +10,7 @@ import { commands } from "../bindings";
 import { button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
 import { gameLayer } from "../game/state";
 import { faults } from "./check-boxes";
+import { upNext } from "./next";
 import { changeQuery, numbers, query, rows, scanning, songAt } from "../library/state";
 import { openedScores, sessions } from "../party/sessions";
 import { music, party } from "../party/state";
@@ -257,7 +258,7 @@ export async function namesSteps() {
   clickSeen(endButton(), "end the evening");
   await until("it asks first", () => !!one("dialog.question[open]"));
   expect("it says that there is no summary", !!one("dialog.question")?.textContent.includes(t("session.end_detail_unsung")));
-  expect("nothing is emptied yet", party().evening.length === 3 && party().queue.length === 1);
+  expect("nothing is emptied yet", party().evening.length === 3 && upNext()?.song.title === "Noise 2");
   await picture("names-4-end");
   clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end it");
   await until("names, holders and queue are empty", isEmptied);
