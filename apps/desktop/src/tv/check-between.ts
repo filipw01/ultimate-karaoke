@@ -7,7 +7,7 @@
 import { flush } from "solid-js";
 import { chooseLanguage, panel, setView, view } from "../app-state";
 import { commands } from "../bindings";
-import { all, button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
+import { button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
 import { gameLayer } from "../game/state";
 import { changeQuery, numbers, query, rows, scanning, songAt } from "../library/state";
 import { openedScores, sessions } from "../party/sessions";
@@ -20,12 +20,16 @@ const state = () => party().stage.state;
 const heard = () => music()?.song?.title;
 const line = () => shown(".tv-music")[0];
 /** A person can only use what is on the screen with nothing over it; a script's click reaches everything. */
-const isInSight = (element: HTMLElement | undefined) => {
-  const box = element?.getBoundingClientRect();
-  return !!box && element!.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-};
+function inSight(element: HTMLElement | undefined, what: string) {
+  if (!element) return expect(`there: ${what}`, false);
+  const box = element.getBoundingClientRect();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const top = document.elementFromPoint(x, y);
+  const name = top && `${top.tagName.toLowerCase()}.${top.getAttribute("class")}`;
+  expect(`in sight: ${what} (at ${Math.round(x)}, ${Math.round(y)} of ${innerWidth} × ${innerHeight} is ${name})`, element.contains(top));
+}
 function clickSeen(element: HTMLElement | undefined, what: string) {
-  expect(`in sight: ${what}`, isInSight(element));
+  inSight(element, what);
   click(element, what);
 }
 const songNamed = (title: string) => rows().find((song) => song.title === title)!;
@@ -109,11 +113,11 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("between songs the line is there too", () => !!shown(".tv-between").length && !!line()?.textContent.includes(heard() ?? "?"), 20_000);
   await picture("3-between-music");
 
-  // --- The Songs page ---
+  // --- The Songs page --- (the Workshop has a hidden table of the same kind, hence `shown`)
   setView("songs");
-  await until("the songs' table", () => !!one(".uks-songs .song-row"));
-  const head = (key: "Ratings" | "Liked" | "Accuracy" | "Plays") => button(t(`column_name.${key}`), ".book-head button");
-  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) expect(`the column ${key} is in sight`, isInSight(head(key)));
+  await until("the songs' table", () => shown(".uks-songs .song-row").length > 0);
+  const head = (key: "Ratings" | "Liked" | "Accuracy" | "Plays") => shown(".uks-songs .book-head button").find((head) => head.textContent.trim().startsWith(t(`column_name.${key}`)));
+  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) inSight(head(key), `the column ${key}`);
   const liked = (row: number) => numbers().ratings[songAt(row)?.id ?? ""]?.liked;
   clickSeen(head("Liked"), "sort by how they liked it");
   await until("best first", () => query().sortBy === "Liked" && query().descending && liked(0) === 5 && (liked(1) ?? 9) < 5);
@@ -129,7 +133,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   clickSeen(head("Liked"), "by liking again");
   for (const [scope, hits] of [["library.search_in_all", 4], ["library.search_artist", 1], ["library.search_title", 3]] as const) {
     const at = { "library.search_in_all": 0, "library.search_title": 1, "library.search_artist": 2 }[scope];
-    clickSeen(all(".uks-songs .book > header button")[at], scope);
+    clickSeen(shown(".uks-songs .book > header button")[at], scope);
     await changeQuery({ search: "noise" });
     await until(`searched in ${scope}`, () => rowsShown() === hits);
     expect(`${scope}: still best first`, liked(0) === undefined || (liked(0) ?? 0) >= (liked(1) ?? 0));
@@ -144,12 +148,12 @@ export async function betweenSteps(report: Record<string, unknown>) {
   expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
   clickSeen(open, "singing sessions");
   await until("their panel", () => panel() === "Sessions" && !!one("section.popover"));
-  expect("its ✕ is in sight", isInSight(one(".popover > .head .icon-button") ?? undefined));
+  inSight(one(".popover > .head .icon-button") ?? undefined, "the panel's ✕");
   expect("the focus is in it", !!document.activeElement?.closest("section.popover"));
   await picture("6-sessions");
   clickSeen(one(".ukd-past") ?? undefined, "a past session");
   await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
-  expect("its title and ✕ are in sight", ["h3", "header .icon-button"].every((part) => isInSight(one(`dialog.ukd-summary ${part}`) ?? undefined)));
+  for (const part of ["h3", "header .icon-button"]) inSight(one(`dialog.ukd-summary ${part}`) ?? undefined, `the summary's ${part}`);
   await picture("7-past-summary");
   press("PageDown");
   await until("Page Down scrolls to the songs", () => (one("dialog.ukd-summary .ukd-dialog-body")?.scrollTop ?? 0) > 100);
@@ -157,7 +161,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
   clickSeen(button(t("session.charts"), "section.popover button"), "the charts");
   await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
-  expect("the charts' ✕ is in sight", isInSight(one("dialog.ukd-charts header .icon-button") ?? undefined));
+  inSight(one("dialog.ukd-charts header .icon-button") ?? undefined, "the charts' ✕");
   await picture("8-charts");
   // The browser's own Escape is what closes a dialog; a made key does not reach it
   one("dialog.ukd-charts")!.dispatchEvent(new Event("cancel", { cancelable: true }));
@@ -188,7 +192,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("the next song opens another evening", () => !!sessions()?.open && sessions()!.open!.id !== evening);
 }
 
-const rowsShown = () => Number(one(".uks-songs .catalog")?.getAttribute("aria-rowcount"));
+const rowsShown = () => Number(shown(".uks-songs .catalog")[0]?.getAttribute("aria-rowcount"));
 
 export async function awakeSteps(report: Record<string, unknown>, minutes: number) {
   await ready();
