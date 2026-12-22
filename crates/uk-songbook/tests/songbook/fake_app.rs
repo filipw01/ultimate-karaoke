@@ -105,6 +105,8 @@ impl Party {
             self.started_at = None;
             self.mics.singing.clear();
             self.result_open = true;
+            // The first song after the end opens the next evening
+            self.evening_over = false;
             let id = self.on_stage.take().unwrap();
             self.numbers.entry(id.clone()).or_default().plays += 1;
             self.numbers_version += 1;
