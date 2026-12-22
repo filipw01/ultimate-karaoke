@@ -64,6 +64,8 @@ pub enum GameCommand {
     Restart,
     /// The song that runs ends; the next one comes.
     SkipSong,
+    /// The result on the TV.
+    CloseResult,
     /// To this game time, back as well as forward.
     SeekTo(f64),
     /// Only the words, still scored.
@@ -121,6 +123,7 @@ impl TryFrom<ControlAction> for GameCommand {
 
             "restart" => Self::Restart,
             "skip-song" => Self::SkipSong,
+            "close-result" => Self::CloseResult,
             "seek-to" => Self::SeekTo(sent.value.filter(|sec| sec.is_finite()).ok_or_else(not_understood)?),
             "hide-notes" => switch(Self::HideNotes)?,
             "hide-points" => switch(Self::HidePoints)?,

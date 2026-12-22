@@ -8,10 +8,13 @@ use std::time::Duration;
 
 use uk_core::players::{MicCheck, MicNow, NextSinger, Who, plan_mics};
 
-use uk_songbook::{PhoneSession, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore};
+use uk_songbook::{
+    ClipInput, PhoneAudio, PhoneSession, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTrack, SongNumbers,
+};
 
-use crate::fake_app::FakeApp;
+use crate::fake_app::{FakeApp, song};
 use crate::party::Party;
+use crate::sounds::{ffmpeg, tone};
 
 /// The names the script renames itself to last: the TV then hears them in another microphone than planned.
 const HEARD_ELSEWHERE: [&str; 2] = ["Ewa", "Iga"];
@@ -91,6 +94,8 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
         p.tonight = Some(evening());
         p.simulate_tv = true;
         p.auto_solos = true;
+        // `parts_check.py` rates
+        p.rating = None;
     }
     let listening = tokio::spawn(listen(Arc::clone(&party.app)));
     let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg("--strict").arg(url).arg(out).output())
@@ -239,4 +244,84 @@ async fn four_connected_inputs_are_planned_even_if_two_were_inactive() {
     assert_eq!(state["mics"].as_array().unwrap().iter().filter(|m| m["usable"] == true).count(), 4);
     let takes = state["next"]["takes"].as_array().unwrap();
     assert_eq!(takes.iter().map(|t| t["mic"].as_i64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4]);
+}
+
+/// `tools/parts_check.py`; `None`: no Python or no browser here.
+async fn parts_check(party: &Party, pictures: PathBuf, only_speed: bool) -> Option<String> {
+    let mut command = Command::new("python3");
+    command.arg("-B").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/parts_check.py"));
+    command.arg("--strict").arg(party.url("")).arg(pictures).env_remove("SOFA_SPEED");
+    if only_speed {
+        command.env("SOFA_SPEED", "1");
+    }
+    let Ok(ran) = tokio::task::spawn_blocking(move || command.output()).await.unwrap() else {
+        eprintln!("not checked in a browser: no python3 here");
+        return None;
+    };
+    let said = format!("{}{}", String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+    println!("{said}");
+    if ran.status.code() == Some(2) {
+        return None;
+    }
+    assert!(ran.status.success(), "{said}");
+    Some(said)
+}
+
+/// Songs with a minute of sound that are sung through; `None`: no ffmpeg here.
+async fn with_sound() -> Option<Party> {
+    let ffmpeg = ffmpeg()?;
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.live_check, p.sung_through, p.rating) = (true, true, true, None);
+    }
+    let sound = party.folder.path().join("song.wav");
+    tone(&sound, 440.0, 60);
+    *party.app.audio.lock().unwrap() = PhoneAudio::Track(PhoneTrack {
+        ffmpeg,
+        inputs: vec![ClipInput::File(sound)],
+        duration_sec: 60.0,
+        tag: "\"song\"".to_owned(),
+        direct_type: None,
+        on_no_sound: None,
+    });
+    Some(party)
+}
+
+fn pictures_of(party: &Party) -> PathBuf {
+    let folder = std::env::var_os("SOFA_PICTURES").map_or_else(|| party.folder.path().join("pictures"), PathBuf::from);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+#[tokio::test]
+async fn everything_around_a_song_works_in_a_browser() {
+    let Some(party) = with_sound().await else { return };
+    parts_check(&party, pictures_of(&party), false).await;
+}
+
+/// `tools/own-sound.sh apps/desktop/tools/nested.sh cargo test … listening_works_in_webkit -- --ignored`
+#[tokio::test]
+#[ignore = "opens a window and plays sound: needs a display and a sound server of its own"]
+async fn listening_works_in_webkit() {
+    let party = with_sound().await.expect("ffmpeg");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/webkit_listen.py");
+    let mut command = Command::new("python3");
+    command.arg("-B").arg(script).arg(party.url("")).arg(pictures_of(&party));
+    let ran = tokio::task::spawn_blocking(move || command.status()).await.unwrap().unwrap();
+    assert!(ran.success());
+}
+
+/// Seven hundred songs, all of them sung and rated, on a slow phone.
+#[tokio::test]
+async fn the_page_stays_quick_with_a_big_library() {
+    let mut app = FakeApp::new();
+    app.songs = (0..700).map(|i| song(&format!("id{i}"), &format!("Artist {}", i % 90), &format!("Song {i}"))).collect();
+    let numbers = |i: usize| SongNumbers { plays: i % 13, rated: 1 + i % 4, liked: Some(3.25), accuracy: Some(4.5) };
+    app.party.get_mut().unwrap().numbers = (0..700).map(|i| (format!("id{i}"), numbers(i))).collect();
+    // The check wants a solo and a duet
+    app.songs[0].is_duet = true;
+    let party = Party::private_session(app).start().await;
+    let folder = party.folder.path().join("pictures");
+    parts_check(&party, folder, true).await;
 }

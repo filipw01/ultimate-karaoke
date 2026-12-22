@@ -80,10 +80,12 @@ async fn the_pin_guards_everything_but_the_pages_and_their_words() {
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(&format!("{path}?pin=")).await, "{path}");
         assert_eq!(StatusCode::OK, party.status_of(&format!("{path}?v=1&pin=1234")).await, "{path}");
     }
-    for path in ["/api/audio?id=abba", "/api/preview?id=abba", "/api/rating?id=abba"] {
+    for path in ["audio?id=abba", "preview?id=abba", "rating?id=abba", "words?id=abba", "chorus?id=abba", "numbers"] {
+        let path = format!("/api/{path}");
+        let path = path.as_str();
         assert_eq!(StatusCode::UNAUTHORIZED, party.status_of(path).await, "{path}");
     }
-    for path in ["/api/rate", "/api/request", "/api/cancel", "/api/background", "/api/control"] {
+    for path in ["/api/rate", "/api/request", "/api/cancel", "/api/background", "/api/control", "/api/evening"] {
         assert_eq!(StatusCode::UNAUTHORIZED, party.sent(path, json!({ "action": "skip" })).await, "{path}");
     }
     assert!(party.app.party.lock().unwrap().background.is_empty());

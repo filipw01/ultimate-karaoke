@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""The parts of the phone page around a song, used the way a guest uses them, in a real browser on a phone's screen.
+
+    parts_check.py <address of a songbook, e.g. http://127.0.0.1:5055> <folder for the pictures>
+
+Search, sorting, "Surprise me", listening, the words, many songs from one phone, the music between songs, rating, closing
+the scores, the next song from the result and the end of the evening: once in English, once in Polish. Every tap is a real
+one at the button's place, so a button that is covered or off the screen fails. Works against the test's own app and the real one
+(a private session, see phone_check.py). With SOFA_SPEED set it only measures how quick the list of songs is on a slow phone.
+"""
+
+import sys
+sys.dont_write_bytecode = True
+from phone_check import Check, Rejected, arguments, wait_for
+from sofa_check import Browser, browser, fits, pick_song, shown, type_into
+
+import json
+import os
+import shlex
+import subprocess
+import tempfile
+
+PHONES = {"en": "Ania", "pl": "Ola"}
+MANY = 12
+
+
+def place(page, selector, x=0.5):
+    """The middle of an element (or `x` of its width), after scrolling it into view; nothing may lie over it."""
+    found = page.js(f"""(() => {{
+        const wanted = document.querySelector({json.dumps(selector)});
+        if (!wanted || !wanted.checkVisibility()) return 'not shown';
+        if (wanted.disabled) return 'disabled';
+        wanted.scrollIntoView({{ block:'center', behavior:'instant' }});
+        const box = wanted.getBoundingClientRect();
+        const at = {{ x:box.left + box.width * {x}, y:box.top + box.height / 2 }};
+        const top = document.elementFromPoint(at.x, at.y);
+        return wanted.contains(top) ? at : 'covered by ' + (top?.id || top?.className || top?.tagName);
+    }})()""")
+    assert isinstance(found, dict), f"{selector}: {found}"
+    return found
+
+
+def mouse(page, kind, at):
+    page.send("Input.dispatchMouseEvent", {"type": kind, "x": at["x"], "y": at["y"], "button": "left",
+                                           "buttons": 0 if kind == "mouseReleased" else 1, "clickCount": 1})
+
+
+def press(page, selector):
+    page.until(selector + " to be there", shown(selector))
+    at = place(page, selector)
+    mouse(page, "mousePressed", at)
+    mouse(page, "mouseReleased", at)
+
+
+def tab(page, view):
+    press(page, f"nav.tabs button[data-tab={view}]")
+    page.until(view, shown("#" + view))
+
+
+def choose(page, selector, value):
+    page.js(f"(() => {{ const el = document.querySelector({json.dumps(selector)}); el.value = {json.dumps(value)};"
+            " el.dispatchEvent(new Event('change', { bubbles:true })); })()")
+
+
+class Parts:
+    def __init__(self, page, check, lang, pictures):
+        self.page, self.check, self.lang, self.pictures = page, check, lang, pictures
+        self.singles, self.duets = check.songs()
+        self.refused_while_singing = False
+
+    def picture(self, name):
+        fits(self.page, name)
+        self.page.picture(os.path.join(self.pictures, f"{name}-{self.lang}.png"))
+
+    def titles(self):
+        return self.page.js("[...document.querySelectorAll('#songs .song')].map(row => row.dataset.id)")
+
+    def join(self):
+        page, base = self.page, self.check.base
+        page.go(base + "/")
+        page.js(f"localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sofa_lang', '{self.lang}')")
+        page.go(base + "/")
+        page.until("the join view", shown("#joinView") + f" && document.documentElement.lang === '{self.lang}'")
+        type_into(page, "#joinName", PHONES[self.lang])
+        press(page, "#joinSend")
+        page.until("the songs", shown("#songsView") + " && " + shown("#songs .song"))
+
+    def search(self):
+        """The artist's name finds nothing among the titles, and the title nothing among the artists."""
+        page, song = self.page, next(row for row in self.singles if row[1] == "Waterloo")
+        for text, scope, there in [(song[2], "all", True), (song[2], "artist", True), (song[2], "title", False),
+                                   (song[1], "title", True), (song[1], "artist", False)]:
+            press(page, f"#scopes [data-scope={scope}]")
+            type_into(page, "#search", text)
+            page.until(f"{text} in {scope}", f"[...document.querySelectorAll('#songs .song')]"
+                       f".some(row => row.dataset.id === {json.dumps(song[0])}) === {json.dumps(there)}")
+            if scope == "artist" and there:
+                self.picture("p1-search-artist")
+        press(page, "#scopes [data-scope=all]")
+        type_into(page, "#search", "")
+
+    def surprise(self):
+        page = self.page
+        # Few enough to see all of them: none may come twice before that.
+        text = "" if len(self.singles) + len(self.duets) <= 12 else self.singles[0][2]
+        type_into(page, "#search", text)
+        listed = page.js("foundSongs().map(row => row[0])")
+        for turn in range(2):
+            seen = []
+            for _ in listed:
+                press(page, "#another" if seen or turn else "#surprise")
+                page.until("a song", shown("#songSheet"))
+                seen.append(page.js("song[0]"))
+            assert sorted(seen) == sorted(listed), (seen, listed)
+        self.picture("p2-surprise")
+        press(page, "#songClose")
+        type_into(page, "#search", "")
+        press(page, "#filters [data-filter=duets]")
+        press(page, "#surprise")
+        assert page.js("song[9]") == 1, "a duet from the duets"
+        press(page, "#songClose")
+        press(page, "#filters [data-filter='']")
+        # An ordinary song has no "Another one"
+        pick_song(page, self.singles[0])
+        assert not page.js(shown("#another"))
+        press(page, "#songClose")
+        type_into(page, "#search", "")
+
+    def listen(self):
+        page = self.page
+        pick_song(page, self.singles[0])
+        press(page, "#listen")
+        page.until("it plays", "!listening.paused && listening.currentTime > 0.2 && listening.duration > 30", 20)
+        assert page.js("el('listenTotal').textContent") == page.js("clock(listening.duration)")
+        # Dragging does not jump; letting go does.
+        page.js("var jumps = 0; listening.addEventListener('seeking', () => jumps++)")
+        start, middle, end = (place(page, "#listenSeek", x) for x in (0.02, 0.5, 0.8))
+        mouse(page, "mousePressed", start)
+        before = page.js("jumps")
+        for at in (middle, end):
+            mouse(page, "mouseMoved", at)
+        assert page.js("draggingSong") and page.js("jumps") == before, "jumped while dragging"
+        assert page.js("Number(el('listenSeek').value) / listening.duration") > 0.7
+        mouse(page, "mouseReleased", end)
+        page.until("it goes on where the thumb was let go",
+                   "!draggingSong && !listening.seeking && listening.currentTime / listening.duration > 0.7", 20)
+        assert page.js("jumps") == before + 1, "one drag, one jump"
+        self.picture("p3-listen")
+        if page.js(shown("#chorus")):
+            press(page, "#chorus")
+            page.until("the chorus", "!listening.seeking && Math.abs(listening.currentTime - chorusSec) < 3", 20)
+        else:
+            self.check.skip("Chorus", "nothing in this song says where it is")
+        press(page, "#listenToggle")
+        page.until("a pause", "listening.paused")
+        press(page, "#listenToggle")
+        page.until("it plays on", "!listening.paused")
+        press(page, "#songClose")
+        page.until("silence with the sheet closed", "listening.paused && !listening.hasAttribute('src')")
+
+        silent = next((row for row in self.singles if row[0] == "toto"), None)
+        if silent:
+            pick_song(page, silent)
+            press(page, "#listen")
+            page.until("it says there is no sound", shown("#listenError") + " && el('listenError').textContent.length > 5")
+            press(page, "#readWords")
+            page.until("it says there are no words", "el('words').textContent === t('sofa.words_none')")
+            self.picture("p5-no-sound-no-words")
+            press(page, "#songClose")
+        else:
+            self.check.skip("a song without sound", "none in this library")
+
+    def words(self):
+        page = self.page
+        pick_song(page, self.singles[0])
+        press(page, "#readWords")
+        page.until("the words", shown("#words") + " && document.querySelectorAll('#words > div').length >= 2")
+        assert not page.js("document.querySelector('#words .whose') !== null"), "only a duet says whose line it is"
+        press(page, "#songClose")
+        pick_song(page, self.duets[0])
+        press(page, "#readWords")
+        page.until("whose line it is", "document.querySelectorAll('#words .whose').length >= 2")
+        self.picture("p4-words-duet")
+        press(page, "#songClose")
+        type_into(page, "#search", "")
+
+    def many(self):
+        """One phone queues many, also the same song again, and twice in a row."""
+        page, check = self.page, self.check
+        all_songs = self.singles + self.duets
+        wanted = [all_songs[0], all_songs[0]] + [all_songs[i % len(all_songs)] for i in range(MANY - 2)]
+        entries = []
+        for song in wanted:
+            before = check.queue()
+            pick_song(page, song)
+            page.until("who sings", shown("#songSheet"))
+            if not page.js("document.querySelector('#voices button.on') !== null"):
+                press(page, f'#voices button[data-singer="{PHONES[self.lang]}"]')
+            press(page, "#singLater")
+            page.until(f"{song[1]} added", "!" + shown("#songSheet"))
+            entries.append(check.added(before, song))
+        assert len({entry["id"] for entry in entries}) == MANY, "each is an entry of its own"
+        tab(page, "queueView")
+        page.until("all of them in the queue", f"document.querySelectorAll('#queued .song').length >= {MANY}")
+        self.picture("p6-many")
+        for entry in entries:
+            check.api("control", action="remove-queue", songId=entry["id"])
+        tab(page, "songsView")
+        type_into(page, "#search", "")
+
+    def music(self):
+        page = self.page
+        for view, name in [("queueView", "p7-music-queue"), ("controlsView", "p8-music-controls")]:
+            tab(page, view)
+            card = f"#{view} .music"
+            page.until("the music between songs", shown(card))
+            self.picture(name)
+        toggle = "#controlsView .music .toggle"
+        page.until("the switch", "!changingMusic")
+        was = page.js("state.backgroundEnabled")
+        for wanted in (not was, was):
+            press(page, toggle)
+            page.until(f"music {wanted}", f"!changingMusic && state.backgroundEnabled === {json.dumps(wanted)} && document"
+                       f".querySelector('{toggle}').getAttribute('aria-pressed') === '{json.dumps(wanted)}'")
+        if not was:
+            press(page, toggle)
+            page.until("music on", "!changingMusic && state.backgroundEnabled")
+        try:
+            page.until("its title", "!!state.backgroundTrack")
+        except AssertionError:
+            self.check.skip("another piece of music", "this session has none")
+            return
+        before = page.js("state.backgroundTrack")
+        assert before in page.js("document.querySelector('#controlsView .music .track').textContent")
+        press(page, "#controlsView .music .x")
+        page.until("another one", f"!changingMusic && state.backgroundTrack && state.backgroundTrack !== {json.dumps(before)}")
+
+    def queue_from_page(self, song):
+        before = self.check.queue()
+        tab(self.page, "songsView")
+        pick_song(self.page, song)
+        self.page.until("who sings", shown("#songSheet"))
+        if not self.page.js("document.querySelector('#voices button.on') !== null"):
+            press(self.page, f'#voices button[data-singer="{PHONES[self.lang]}"]')
+        press(self.page, "#singLater")
+        self.page.until("added", "!" + shown("#songSheet"))
+        type_into(self.page, "#search", "")
+        return self.check.added(before, song)
+
+    def sing(self, entry):
+        """Started from the phone, and sung to its end."""
+        page, check = self.page, self.check
+        check.loaded(entry)
+        state = check.api("controls")
+        if not check.active(state):
+            try:
+                check.api("control", action="play")
+            except Rejected:
+                assert check.active(check.api("controls"))
+        # Only a song with a voice in it counts for the evening.
+        voice = None
+        if check.voice_command:
+            slot = next(mic["mic"] for mic in check.api("state")["mics"] if mic["usable"])
+            voice = subprocess.Popen(shlex.split(check.voice_command), env=dict(os.environ, SOFA_MIC=str(slot)))
+        page.until("the song is on", "refresh().then(() => state.nowPlaying !== null)")
+        assert not page.js(shown("#rateCard")), "the card goes when the next song starts"
+        for view in ("queueView", "controlsView"):
+            tab(page, view)
+            # The real songs take two seconds: this one may be over by now.
+            assert not page.js(f"state.nowPlaying !== null && {shown(f'#{view} .music')}"), "music card while a song runs"
+        if check.strict and not self.refused_while_singing:
+            code = page.js("fetch('/api/evening', { method:'POST', headers:{ 'Content-Type':'application/json' },"
+                                " body:'{\"action\":\"end\"}' }).then(r => r.json()).then(r => r.code)")
+            assert code == "in_song", code
+            self.refused_while_singing = True
+        tab(page, "songsView")
+        page.until("the scores and the stars", shown("#rateCard") + " && " + shown("#closeResult"), 40)
+        if voice:
+            voice.wait(timeout=10)
+
+    def after_a_song(self):
+        page, check = self.page, self.check
+        short = [row for row in self.singles if row[1] in ("Waterloo", "Africa")]
+        first, second = (self.queue_from_page(song) for song in short)
+        tab(page, "queueView")
+        press(page, "#startNext")
+        self.sing(first)
+        assert short[0][1] in page.js("el('rateSong').textContent")
+        assert page.js("document.querySelectorAll('#rateCard [data-stars]').length") == 10
+        for card, stars in [("rateLiked", 5), ("rateAccuracy", 3), ("rateLiked", 4)]:
+            press(page, f"#{card} [data-stars='{stars}']")
+            page.until("the stars", f"document.querySelectorAll('#{card} button.on').length === {stars}")
+        page.until("kept on the TV's computer", "fetch('/api/state?client=' + client).then(r => r.json())"
+                   ".then(s => s.rating.liked === 4 && s.rating.accuracy === 3)")
+        self.picture("p9-rate")
+        for view in ("homeView", "queueView", "controlsView", "songsView"):
+            tab(page, view)
+            assert page.js(shown("#rateCard")), view
+
+        # The numbers followed: in the sheet, and in each order of the list.
+        song_id = short[0][0]
+        page.until("the new numbers", f"numbersOf({json.dumps(song_id)})[2] === 4")
+        press(page, "#rateClose")
+        page.until("the card closed", "!" + shown("#rateCard"))
+        for order in ("plays", "liked", "accuracy"):
+            choose(page, "#sort", order)
+            assert self.titles()[0] == song_id, order
+            assert page.js("document.querySelector('#songs .song .n').textContent")
+            if order == "liked":
+                self.picture("p10-sorted")
+        choose(page, "#sort", "name")
+        pick_song(page, short[0])
+        facts = page.js("el('songFacts').textContent")
+        assert facts.count("·") == 3 and "4" in facts and "3" in facts, facts
+        self.picture("p11-numbers")
+        press(page, "#songClose")
+        type_into(page, "#search", "")
+
+        # The next song from the result, without closing it first.
+        assert page.js(shown("#closeResult"))
+        tab(page, "queueView")
+        self.picture("p12-next-from-result")
+        press(page, "#startNext")
+        page.until("the result closed by itself", "!" + shown("#closeResult"))
+        self.sing(second)
+        press(page, "#closeResult")
+        page.until("the scores closed", "!state.resultOpen && !" + shown("#closeResult"))
+        press(page, "#rateClose")
+
+    def end(self):
+        page, check = self.page, self.check
+        tab(page, "homeView")
+        page.js("refreshTonight()")
+        page.until("tonight's evening", shown("#endEvening"))
+        press(page, "#endEvening")
+        self.picture("p13-end-question")
+        press(page, "#eveningAsk button:last-child")
+        assert check.api("tonight")["session"], "a question first"
+        press(page, "#endEvening")
+        press(page, "#eveningEnd")
+        page.until("the summary", shown("#eveningSummary") + " && document.querySelectorAll('#eveningSongs .it').length > 0")
+        self.picture("p14-evening-summary")
+        press(page, "#eveningClose")
+        page.until("nothing left to end", "!" + shown("#endEvening"))
+        assert not check.api("tonight")["session"]
+
+    def run(self):
+        self.join()
+        for part in (self.search, self.surprise, self.listen, self.words, self.many, self.music, self.after_a_song, self.end):
+            part()
+            print(f"{self.lang}: {part.__name__} works", flush=True)
+
+
+def speed(page, base, slower, most_ms):
+    """How long a tap takes on a slow phone with hundreds of songs, until the screen is laid out anew."""
+    page.go(base + "/")
+    page.until("the songs", shown("#songs .song"))
+    page.send("Emulation.setCPUThrottlingRate", {"rate": slower})
+    print(page.js("library.length"), f"songs, a processor {slower} times slower:")
+    steps = {
+        "a letter in the search": "el('search').value = 'song 1'; el('search').dispatchEvent(new Event('input'))",
+        "search emptied": "el('search').value = ''; el('search').dispatchEvent(new Event('input'))",
+        "most sung": "el('sort').value = 'plays'; showSongs(true)",
+        "best liked": "el('sort').value = 'liked'; showSongs(true)",
+        "by name": "el('sort').value = 'name'; showSongs(true)",
+        "a song opened": "openSong(library[300])",
+        "surprise me": "surpriseMe()",
+    }
+    slow = {}
+    for name, code in steps.items():
+        took = page.js(f"""(() => {{ const times = [];
+            for (let i = 0; i < 5; i++) {{ const from = performance.now(); {code}; document.body.offsetHeight;
+              times.push(performance.now() - from); }}
+            return times.sort((a, b) => a - b)[2]; }})()""")
+        print(f"  {name}: {took:.0f} ms", flush=True)
+        if took > most_ms:
+            slow[name] = took
+    numbers = page.js("fetch('/api/numbers').then(async r => { const from = performance.now(); await r.json();"
+                      " const e = performance.getEntriesByType('resource').filter(e => e.name.includes('/api/numbers')).pop();"
+                      " return [performance.now() - from, e?.encodedBodySize] })")
+    print(f"  all numbers: {numbers[0]:.0f} ms, {numbers[1]} bytes", flush=True)
+    page.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+    assert not slow, slow
+
+
+def main():
+    args = arguments(pictures=True)
+    program = browser()
+    if not program:
+        print("no headless browser here: set SOFA_BROWSER", file=sys.stderr)
+        return 2
+    os.makedirs(args.pictures, exist_ok=True)
+    check = Check(args)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        page = Browser(program, profile)
+        lang = None
+        try:
+            page.open_page()
+            if os.getenv("SOFA_SPEED"):
+                lang = "en"
+                Parts(page, check, lang, args.pictures).join()
+                speed(page, args.base, 6, 250)
+                return 0
+            for lang in [args.language] if args.language else PHONES:
+                Parts(page, check, lang, args.pictures).run()
+        except Exception:
+            page.picture(os.path.join(args.pictures, f"failed-{lang}.png"))
+            raise
+        finally:
+            page.close()
+            check.report()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

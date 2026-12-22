@@ -13,7 +13,8 @@ use uk_core::songs::Song;
 use uk_core::players::{EveningSingers, NextSinger};
 
 use crate::{
-    GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange, SingerRefused,
+    AllNumbers, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange,
+    SingerRefused, SongWords,
 };
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
@@ -24,6 +25,26 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// What guests can ask for now, for the phones to search and filter themselves. Called on a thread that may block,
     /// once per version.
     fn catalog(&self) -> SongbookCatalog;
+
+    /// Changes whenever [`numbers`](Self::numbers) would. Phones ask for the numbers again only then.
+    fn numbers_version(&self) -> u64 {
+        0
+    }
+
+    /// How often songs were sung and how they were rated: apart from the catalog, which stays as it is all evening.
+    fn numbers(&self) -> AllNumbers {
+        AllNumbers::default()
+    }
+
+    /// A song's words, to read before it is chosen.
+    fn words(&self, _song_id: &str) -> impl Future<Output = SongWords> + Send {
+        async { SongWords::None }
+    }
+
+    /// Where the song's chorus starts in what [`phone_audio`](Self::phone_audio) plays: where its preview would.
+    fn chorus_sec(&self, _song_id: &str) -> impl Future<Output = Option<f64>> + Send {
+        async { None }
+    }
 
     /// `client_id`: the phone's random id, for its own requests.
     fn guest_state(&self, client_id: Option<&str>) -> impl Future<Output = GuestState> + Send;
@@ -127,12 +148,26 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// The evening's session: the open one. `None` before its first song.
     fn tonight(&self) -> impl Future<Output = Option<PhoneSessionSummary>> + Send;
 
+    /// Ends the evening by hand; the TV shows its summary, and so does the phone.
+    fn end_evening(&self) -> impl Future<Output = Result<PhoneSessionSummary, EveningNotEnded>> + Send {
+        async { Err(EveningNotEnded::NotOpen) }
+    }
+
     fn game_switches(&self) -> impl Future<Output = GameSwitches> + Send {
         async { GameSwitches::default() }
     }
 
     /// The phone supplied valid values. The app decides whether the command is allowed now.
     fn game_command(&self, command: GameCommand) -> impl Future<Output = Result<(), PhoneRefused>> + Send;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EveningNotEnded {
+    /// Nobody sang yet, or somebody else ended it.
+    NotOpen,
+    /// A song runs, and its score belongs to this evening.
+    InSong,
+    Failed,
 }
 
 /// A song's clip for a phone.
@@ -232,6 +267,8 @@ pub struct GuestState {
     /// What the background music plays.
     pub background_track: Option<String>,
     pub background_enabled: bool,
+    /// The TV shows the result of a song: any phone may close it.
+    pub result_open: bool,
 }
 
 /// Why a guest's request was not taken.

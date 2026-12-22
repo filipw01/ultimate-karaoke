@@ -41,7 +41,8 @@
   .sheet h2 { margin:0 0 2px; font-size:20px; }
   .row { display:flex; gap:10px; } .row .btn { flex:1; }
   /* Tabs at the bottom, as in the drawings. */
-  nav.tabs { position:sticky; bottom:0; display:flex; background:var(--bg); border-top:1px solid var(--line); padding:6px 6px calc(env(safe-area-inset-bottom) + 6px); }
+  footer { position:sticky; bottom:0; z-index:10; background:var(--bg); }
+  nav.tabs { display:flex; border-top:1px solid var(--line); padding:6px 6px calc(env(safe-area-inset-bottom) + 6px); }
   nav.tabs button { flex:1; border:none; background:none; padding:10px 0; font-weight:700; font-size:13px; opacity:.45; }
   nav.tabs button.on { opacity:1; }
   .search { width:100%; border:none; border-radius:14px; background:var(--soft); color:var(--text); padding:13px 14px; font-size:16px; outline:none; margin:6px 0 8px; font-family:inherit; }
@@ -121,6 +122,39 @@
   #roomBody .row {align-items:center}
   #roomBody input[type=range] {flex:1;min-width:0;width:0}
   .step {border:none;background:var(--soft2);border-radius:50%;width:40px;height:40px;font-size:20px}
+  /* Above the tabs, on every one of them: rate the last song, close its scores. */
+  .over { max-width:520px; margin:0 auto; padding:10px 18px 0; }
+  .over .btn { margin:0 0 8px; padding:12px; }
+  .rate { background:#2a2645; border-radius:16px; padding:10px 14px; margin-bottom:8px; }
+  .rate .head { display:flex; align-items:center; gap:8px; } .rate .head div { flex:1; min-width:0; }
+  .rate b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .close { flex:none; width:40px; height:40px; border:none; border-radius:50%; background:var(--soft2); font-size:18px; }
+  .stars { display:flex; align-items:center; margin-top:4px; } .stars span { flex:1; font-size:13px; line-height:1.2; padding-right:6px; }
+  .stars button { flex:none; width:38px; height:44px; border:none; background:none; padding:0; font-size:28px; color:#ffffff40; }
+  .stars button.on { color:#ffd23f; }
+  /* Songs: where to search, what to show first. */
+  .seg { display:flex; background:var(--soft); border-radius:12px; padding:3px; }
+  .seg button { flex:1; border:none; background:none; border-radius:9px; padding:7px 4px; font-size:14px; font-weight:600; color:var(--muted); }
+  .seg button.on { background:var(--soft2); color:var(--text); }
+  .pickrow { display:flex; align-items:center; gap:8px; } .pickrow .chips { flex:none; }
+  .pickrow select { margin-left:auto; min-width:0; border:none; border-radius:99px; background:var(--soft); color:inherit; font-family:inherit; font-size:14px; font-weight:600; padding:8px 10px; }
+  .pickrow select option { background:#1b1830; }
+  .surprise { margin:0 0 2px; padding:12px; }
+  .song .n { flex:none; color:var(--muted); font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+  /* The song's sheet: listen, read, then sing it. */
+  .sheet .top { display:flex; align-items:flex-start; gap:10px; } .sheet .top > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .facts { color:var(--muted); font-size:13px; margin:0 0 4px; }
+  #songSheet .chips button { padding:10px 14px; }
+  .player { background:var(--soft); border-radius:14px; padding:10px 12px; margin:6px 0; }
+  .player .line { display:flex; align-items:center; gap:10px; } .player .line > div { flex:1; min-width:0; }
+  .player .play { flex:none; width:48px; height:48px; border-radius:50%; border:none; background:#fff; color:var(--bg); font-size:16px; }
+  .player input[type=range] { height:32px; margin:0; touch-action:none; }
+  .words { max-height:42vh; overflow-y:auto; background:var(--soft); border-radius:14px; padding:10px 14px; margin:6px 0; line-height:1.55; }
+  .words .whose { color:var(--muted); font-size:12px; font-weight:700; margin-top:8px; }
+  .words .second { padding-left:18px; }
+  /* The music between the songs. */
+  .music .sw { border:none; padding:0; }
+  .music .line { display:flex; align-items:center; gap:10px; margin-top:8px; } .music .track { flex:1; min-width:0; overflow-wrap:anywhere; font-size:14px; }
 </style>
 </head>
 <body>
@@ -154,10 +188,24 @@
   <!-- Songs: the library, searched on the phone. -->
   <section id="songsView" hidden>
     <input class="search" id="search" type="search" autocomplete="off" oninput="showSongs(true)">
-    <div class="chips" id="filters">
-      <button class="on" data-filter="" onclick="pickFilter(this)" data-t="sofa.all">All</button>
-      <button data-filter="duets" onclick="pickFilter(this)" data-t="sofa.duets">Duets</button>
+    <div class="seg" id="scopes" role="group" data-ta="sofa.search_in">
+      <button class="on" data-scope="all" onclick="pickScope(this)" data-t="sofa.search_all">Everywhere</button>
+      <button data-scope="artist" onclick="pickScope(this)" data-t="sofa.search_artist">Artist</button>
+      <button data-scope="title" onclick="pickScope(this)" data-t="sofa.search_title">Title</button>
     </div>
+    <div class="pickrow">
+      <div class="chips" id="filters">
+        <button class="on" data-filter="" onclick="pickFilter(this)" data-t="sofa.all">All</button>
+        <button data-filter="duets" onclick="pickFilter(this)" data-t="sofa.duets">Duets</button>
+      </div>
+      <select id="sort" onchange="showSongs(true)" data-ta="sofa.sort">
+        <option value="name" data-t="sofa.sort_name">By name</option>
+        <option value="plays" data-t="sofa.sort_plays">Most sung</option>
+        <option value="liked" data-t="sofa.sort_liked">Best liked</option>
+        <option value="accuracy" data-t="sofa.sort_accuracy">Best fitting words</option>
+      </select>
+    </div>
+    <button class="btn g surprise" id="surprise" onclick="surpriseMe()" data-t="sofa.surprise">🎲 Surprise me</button>
     <button class="it" id="makeLink" onclick="openMake()" data-t="sofa.make_link"></button>
     <div id="songs"></div>
     <div class="empty" id="noSongs" data-t="sofa.no_songs" hidden>No song is called like that.</div>
@@ -169,6 +217,12 @@
     <h1 data-t="sofa.queue">Queue</h1>
     <div class="card" id="nowCard" hidden><div class="m" id="nowState"></div><div class="t" id="nowTitle"></div></div>
     <button class="btn" id="startNext" onclick="control({ action:'load-next' })" data-t="sofa.start_next" hidden>Start the next song</button>
+    <div class="card music" hidden>
+      <div class="sw"><div><b data-t="sofa.music">Music between songs</b></div>
+        <button class="toggle" onclick="changeMusic(state.backgroundEnabled ? 'disable' : 'enable')" data-ta="sofa.music"></button></div>
+      <div class="line"><span class="track" aria-live="polite"></span>
+        <button class="x" onclick="changeMusic('skip')" data-t="sofa.another">Another one</button></div>
+    </div>
     <div id="queued"></div>
     <div class="empty" id="noQueue" data-t="sofa.queue_empty" hidden>The queue is empty. Pick a song under Songs.</div>
   </section>
@@ -180,6 +234,12 @@
       <button data-part="gamePart" onclick="pickPart(this)" data-t="sofa.game">Game</button>
     </div>
     <div class="card"><div class="m" id="ctlState"></div><div class="t" id="ctlTitle"></div></div>
+    <div class="card music" hidden>
+      <div class="sw"><div><b data-t="sofa.music">Music between songs</b></div>
+        <button class="toggle" onclick="changeMusic(state.backgroundEnabled ? 'disable' : 'enable')" data-ta="sofa.music"></button></div>
+      <div class="line"><span class="track" aria-live="polite"></span>
+        <button class="x" onclick="changeMusic('skip')" data-t="sofa.another">Another one</button></div>
+    </div>
     <div id="soundPart">
       <div class="transport">
         <button id="restart" onclick="control({ action:'restart' })" data-ta="sofa.restart">↺</button>
@@ -223,6 +283,7 @@
     <div class="lbl" data-t="sofa.scores">Scores tonight</div>
     <div id="scores"></div>
     <div class="empty" id="noScores" data-t="sofa.no_scores">Scores show up after the first song.</div>
+    <button class="btn g" id="endEvening" onclick="askEvening()" data-t="sofa.end_evening" hidden>End the evening</button>
     <div id="mySongsBox" hidden>
       <div class="lbl" data-t="sofa.my_songs">What I sang</div>
       <div id="mySongs"></div>
@@ -244,18 +305,45 @@
   </section>
 </main>
 
+<footer>
+<div class="over" id="over" hidden>
+  <section class="rate" id="rateCard" hidden>
+    <div class="head"><div><span class="m" data-t="sofa.rate">How was it?</span><b id="rateSong"></b></div>
+      <button class="close" id="rateClose" onclick="closeRating()" data-ta="sofa.close">✕</button></div>
+    <div class="stars" id="rateLiked"><span data-t="sofa.rate_liked">I liked it</span></div>
+    <div class="stars" id="rateAccuracy"><span data-t="sofa.rate_accuracy">Words and notes fit</span></div>
+  </section>
+  <button class="btn g" id="closeResult" onclick="closeResult()" data-t="sofa.close_result" hidden>Close the scores on the TV</button>
+</div>
 <nav class="tabs" id="tabs" hidden>
   <button data-tab="songsView" onclick="openTab('songsView')" data-t="sofa.tab_songs">Songs</button>
   <button data-tab="queueView" onclick="openTab('queueView')" data-t="sofa.tab_queue">Queue</button>
   <button data-tab="controlsView" onclick="openTab('controlsView')" data-t="sofa.tab_controls">Controls</button>
   <button data-tab="homeView" onclick="openTab('homeView')" data-t="sofa.tab_tonight">Tonight</button>
 </nav>
+</footer>
 
 <!-- "I'll sing this": who sings, and where in the queue. -->
 <div class="sheet" id="songSheet" hidden onclick="if (event.target === this) closeSong()">
   <div>
-    <p class="st" id="songTitle"></p>
-    <p class="sa" id="songArtist"></p>
+    <div class="top"><div><p class="st" id="songTitle"></p><p class="sa" id="songArtist"></p></div>
+      <button class="close" id="songClose" onclick="closeSong()" data-ta="sofa.close">✕</button></div>
+    <p class="facts" id="songFacts"></p>
+    <div class="chips">
+      <button id="listen" onclick="listen()" data-t="sofa.listen">▶ Listen</button>
+      <button id="readWords" onclick="readWords()" data-t="sofa.words">Words</button>
+      <button id="another" onclick="surpriseMe()" data-t="sofa.another" hidden>Another one</button>
+    </div>
+    <div class="player" id="listenBox" hidden>
+      <div class="line">
+        <button class="play" id="listenToggle" onclick="toggleListening()" data-ta="sofa.listen_toggle">▶</button>
+        <div><input type="range" id="listenSeek" min="0" max="1" step="0.1" value="0" data-ta="sofa.seek">
+          <div class="times"><span id="listenAt">0:00</span><span id="listenTotal">–:––</span></div></div>
+        <button class="x" id="chorus" onclick="toChorus()" data-t="sofa.chorus" hidden>Chorus</button>
+      </div>
+    </div>
+    <div class="m" id="listenError" role="status"></div>
+    <div class="words" id="words" tabindex="0" hidden></div>
     <div id="voices"></div>
     <div class="inline" id="someoneRow" hidden>
       <input type="text" id="someoneName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') addSomeone()">
@@ -276,6 +364,28 @@
     <div class="row">
       <button class="btn g" id="sheetRemove" onclick="removeSheet()" data-t="sofa.remove">Remove</button>
       <button class="btn g" onclick="closeSheet()" data-t="sofa.cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<!-- "End the evening": asked first, then its summary, as the TV shows it. -->
+<div class="sheet" id="eveningSheet" hidden onclick="if (event.target === this) closeEvening()">
+  <div>
+    <div id="eveningAsk">
+      <h2 data-t="sofa.end_evening_title">End the evening?</h2>
+      <div class="m" data-t="sofa.end_evening_hint">The TV shows its summary. The next song starts a new evening.</div>
+      <div class="err" id="eveningError"></div>
+      <button class="btn" id="eveningEnd" onclick="endEvening()" data-t="sofa.end_evening">End the evening</button>
+      <button class="btn g" onclick="closeEvening()" data-t="sofa.cancel">Cancel</button>
+    </div>
+    <div id="eveningSummary" hidden>
+      <h2 data-t="sofa.evening_over">That was the evening</h2>
+      <div class="m" id="eveningCount"></div>
+      <div id="eveningBest"></div>
+      <div class="lbl" data-t="sofa.evening_singers">Average per singer</div>
+      <div id="eveningSingers"></div>
+      <div class="lbl" data-t="sofa.tab_songs">Songs</div>
+      <div id="eveningSongs"></div>
+      <button class="btn" id="eveningClose" onclick="closeEvening()" data-t="sofa.close">Close</button>
     </div>
   </div>
 </div>
@@ -353,6 +463,7 @@
     client = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
     localStorage.setItem('sofa_client', client);
   }
+  const el = id => document.getElementById(id);
   let pin = sessionStorage.getItem('sofa_pin') || '';
   let state = null;
   let editing = null;
@@ -419,6 +530,7 @@
   // ── The PIN (D23). ──
   let pinTimer = null;
   function askPin(answer) {
+    closeSong();
     for (const sheet of document.querySelectorAll(".sheet")) sheet.hidden = true;
     showOnly('pinView');
     const until = Date.now() + (answer.status === 429 ? 1000 * Number(answer.headers.get('Retry-After')) : 0);
@@ -457,7 +569,7 @@
   function showOnly(view) {
     for (const id of ['pinView', 'joinView', 'songsView', 'queueView', 'controlsView', 'homeView', 'roomView']) document.getElementById(id).hidden = id !== view;
     el('roomOpen').hidden = !TABS.includes(view);
-    document.getElementById('tabs').hidden = !TABS.includes(view);
+    document.getElementById('tabs').hidden = el('over').hidden = !TABS.includes(view);
     for (const button of document.querySelectorAll('nav.tabs button')) button.classList.toggle('on', button.dataset.tab === view);
   }
 
@@ -481,6 +593,10 @@
     }
     if (!TABS.some(view => !document.getElementById(view).hidden)) openTab(tab);
     if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
+    if (numbersVersion !== state.numbersVersion) loadNumbers(state.numbersVersion);
+    showRating();
+    showMusic();
+    el('closeResult').hidden = !state.resultOpen;
     if (!document.getElementById('songSheet').hidden && !document.activeElement.matches('.level')) showVoices();
     const list = document.getElementById('singers');
     list.replaceChildren(...state.singers.map(singer => {
@@ -715,7 +831,44 @@
     return line;
   }
 
-  let library = null, libraryVersion = null, loadingLibrary = false, shownSongs = 100, filter = '';
+  let library = null, libraryVersion = null, loadingLibrary = false, shownSongs = 100, filter = '', scope = 'all';
+
+  // Apart from the catalog: how often each song was sung and its ratings change all evening, the songs do not. By song id:
+  // [times sung, phones that rated it, liked, words and notes fit]; a song without any is missing.
+  let numbers = {}, numbersVersion = null, loadingNumbers = false;
+  const NO_NUMBERS = [0, 0, null, null];
+  const numbersOf = id => numbers[id] || NO_NUMBERS;
+  async function loadNumbers(version) {
+    if (loadingNumbers) return;
+    loadingNumbers = true;
+    try {
+      const answer = await call('/api/numbers');
+      if (!answer.ok) return;
+      numbers = (await answer.json()).songs;
+      numbersVersion = version;
+      if (el('sort').value !== 'name') showSongs(false);
+      if (song) showFacts();
+    } catch { /* asked again with the next state */ }
+    finally { loadingNumbers = false; }
+  }
+
+  // What the list may be sorted by: the number, how many rated it, and how the row shows it.
+  const starred = value => '★ ' + value.toLocaleString(document.documentElement.lang, { minimumFractionDigits:1, maximumFractionDigits:1 });
+  const SORTS = {
+    plays:id => { const [plays] = numbersOf(id); return plays ? [plays, 0, plays + '×'] : null; },
+    liked:id => { const [, rated, liked] = numbersOf(id); return liked === null ? null : [liked, rated, starred(liked)]; },
+    accuracy:id => { const [, rated, , accuracy] = numbersOf(id); return accuracy === null ? null : [accuracy, rated, starred(accuracy)]; },
+  };
+
+  /** The songs of the list now: search, filter, order. Equal ones, and those without a number, stay in the catalog's order. */
+  function foundSongs() {
+    let found = SongSearch.find(library, el('search').value, scope);
+    if (filter === 'duets') found = found.filter(row => row[9]);
+    const worth = SORTS[el('sort').value];
+    if (!worth) return found;
+    return found.map(row => ({ row, by:worth(row[0]) || [-1, 0] }))
+      .sort((a, b) => b.by[0] - a.by[0] || b.by[1] - a.by[1]).map(one => one.row);
+  }
   async function loadLibrary(version) {
     if (loadingLibrary) return;
     loadingLibrary = true;
@@ -741,12 +894,19 @@
     showSongs(true);
   }
 
+  function pickScope(button) {
+    scope = button.dataset.scope;
+    for (const other of document.querySelectorAll('#scopes button')) other.classList.toggle('on', other === button);
+    showSongs(true);
+  }
+
   function showSongs(fromTop) {
     if (!library) return;
     if (fromTop) shownSongs = 100;
     document.getElementById('search').placeholder = counted('sofa.search', library.length);
-    let found = SongSearch.find(library, document.getElementById('search').value, 'all');
-    if (filter === 'duets') found = found.filter(song => song[9]);
+    const found = foundSongs();
+    const worth = SORTS[el('sort').value];
+    el('surprise').disabled = !found.length;
     document.getElementById('songs').replaceChildren(...found.slice(0, shownSongs).map(song => {
       const row = document.createElement('button');
       row.className = 'song';
@@ -768,7 +928,16 @@
       const plus = document.createElement('span');
       plus.className = 'plus';
       plus.textContent = '+';
-      row.append(meta, plus);
+      row.append(meta);
+      const by = worth?.(song[0]);
+      if (by) {
+        const count = document.createElement('span');
+        count.className = 'n';
+        count.textContent = by[2];
+        row.append(count);
+      }
+      row.append(plus);
+      row.dataset.id = song[0];
       row.onclick = () => openSong(song);
       return row;
     }));
@@ -780,8 +949,14 @@
   // A chosen singer is { name } or { mic }, with its voice. ──
   const MOST = 4;
   let song = null, chosen = [];
-  function openSong(picked) {
+  function openSong(picked, surprise = false) {
+    stopListening();
     song = picked;
+    el('another').hidden = !surprise;
+    el('another').disabled = surprise && foundSongs().length < 2;
+    el('words').hidden = true;
+    el('readWords').classList.remove('on');
+    showFacts();
     // Every previous singer stays selected, including when several share one part.
     const defaults = picked[9] ? state.duetDefaults : state.soloDefaults;
     chosen = defaults.filter(one => one.name ? state.singers.some(s => s.name === one.name)
@@ -794,13 +969,256 @@
     document.getElementById('someoneRow').hidden = true;
     showVoices();
     document.getElementById('songSheet').hidden = false;
+    el('songSheet').firstElementChild.scrollTop = 0;
   }
 
   function closeSong() {
+    stopListening();
     document.getElementById('songSheet').hidden = true;
     song = null;
   }
 
+  /** How often it was sung, and what the phones thought of it. */
+  function showFacts() {
+    const [plays, rated, liked, accuracy] = numbersOf(song[0]);
+    const facts = [plays ? counted('sofa.sung', plays) : t('sofa.never_sung')];
+    if (liked !== null) facts.push(t('sofa.fact_liked', starred(liked)));
+    if (accuracy !== null) facts.push(t('sofa.fact_accuracy', starred(accuracy)));
+    facts.push(rated ? counted('sofa.rated', rated) : t('sofa.not_rated'));
+    el('songFacts').textContent = facts.join(' · ');
+  }
+
+  // ── "Surprise me": a random song of the list as it is searched and filtered now. None comes again before all were shown. ──
+  const surprised = new Set();
+  function surpriseMe() {
+    const found = foundSongs();
+    if (!found.length) return;
+    let left = found.filter(row => !surprised.has(row[0]));
+    if (!left.length) {
+      for (const row of found) surprised.delete(row[0]);
+      // A new round does not begin with the song that ended the last one.
+      left = found.length > 1 && song ? found.filter(row => row[0] !== song[0]) : found;
+    }
+    const picked = left[Math.floor(Math.random() * left.length)];
+    surprised.add(picked[0]);
+    openSong(picked, true);
+  }
+
+  // ── The words, to read before choosing. A line is [text, voice]; no voice: both sing it. ──
+  async function readWords() {
+    const box = el('words'), picked = song;
+    if (!box.hidden) { box.hidden = true; el('readWords').classList.remove('on'); return; }
+    box.replaceChildren('…');
+    box.hidden = false;
+    box.scrollTop = 0;
+    el('readWords').classList.add('on');
+    let said;
+    try {
+      const answer = await call('/api/words?id=' + encodeURIComponent(picked[0]));
+      if (answer.ok) said = wordLines((await answer.json()).lines, picked);
+      else said = [t(answer.status === 503 ? 'sofa.words_later' : 'sofa.words_none')];
+    } catch { said = [t('sofa.offline')]; }
+    if (song === picked) box.replaceChildren(...said);
+  }
+
+  function wordLines(lines, picked) {
+    let before;
+    return lines.flatMap(([text, voice]) => {
+      const line = document.createElement('div');
+      line.textContent = text;
+      if (!picked[9]) return [line];
+      line.className = voice === 1 ? 'second' : '';
+      if (voice === before) return [line];
+      before = voice;
+      const whose = document.createElement('div');
+      whose.className = 'whose ' + line.className;
+      whose.textContent = voice === null ? t('sofa.words_both') : partName(picked[8], voice);
+      return [whose, line];
+    });
+  }
+
+  // ── Listening on this phone: the whole song as a file with a length, so it plays from anywhere. One sound at a time; it ends
+  // with the sheet. ──
+  const listening = new Audio();
+  const listenerId = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  let draggingSong = false, chorusSec = null, jumpTo = null;
+
+  function stopListening() {
+    if (listening.hasAttribute('src')) {
+      listening.pause();
+      listening.removeAttribute('src');
+      listening.load();
+    }
+    draggingSong = false;
+    chorusSec = jumpTo = null;
+    el('listenBox').hidden = el('chorus').hidden = true;
+    el('listen').hidden = false;
+    el('listenError').textContent = '';
+  }
+
+  function listen() {
+    stopListening();
+    const url = '/api/audio?' + new URLSearchParams({ id:song[0], pin, player:listenerId });
+    el('listen').hidden = true;
+    el('listenBox').hidden = false;
+    // At once, in the tap itself: an iPhone plays nothing otherwise.
+    listening.src = url;
+    listening.play().catch(error => { if (error.name !== 'AbortError') listeningFailed(url); });
+    showListening();
+    findChorus(song[0], url);
+  }
+
+  async function findChorus(id, url) {
+    try {
+      const answer = await call('/api/chorus?id=' + encodeURIComponent(id));
+      if (!answer.ok) return;
+      const { sec } = await answer.json();
+      if (listening.getAttribute('src') !== url) return;
+      chorusSec = sec;
+      el('chorus').hidden = sec === null;
+    } catch { /* it plays without the button */ }
+  }
+
+  // The element does not say why it failed: the answer's status does.
+  async function listeningFailed(url) {
+    const current = () => listening.getAttribute('src') === url;
+    if (!current()) return;
+    let why = 'sofa.offline';
+    try {
+      const { status } = await fetch(url, { method:'HEAD' });
+      why = status === 503 ? 'sofa.listen_later' : 'sofa.listen_none';
+    } catch { /* the TV does not answer */ }
+    if (!current()) return;
+    stopListening();
+    el('listenError').textContent = t(why);
+  }
+
+  function showListening() {
+    const total = Number.isFinite(listening.duration) ? listening.duration : 0;
+    const seek = el('listenSeek');
+    seek.disabled = !total;
+    seek.max = total || 1;
+    if (!draggingSong) seek.value = jumpTo ?? listening.currentTime;
+    el('listenAt').textContent = clock(Number(seek.value));
+    el('listenTotal').textContent = total ? clock(total) : '–:––';
+    seek.setAttribute('aria-valuetext', el('listenAt').textContent);
+    const waiting = !listening.paused && listening.readyState < 3;
+    el('listenToggle').textContent = listening.paused ? '▶' : waiting ? '…' : '❚❚';
+  }
+
+  function toggleListening() {
+    if (listening.paused) listening.play().catch(() => {}); else listening.pause();
+  }
+
+  // Before the length is known a jump would be forgotten: it waits.
+  function jump(sec) {
+    if (listening.readyState < 1) jumpTo = sec;
+    else { jumpTo = null; listening.currentTime = sec; }
+    showListening();
+  }
+  listening.addEventListener('loadedmetadata', () => { if (jumpTo !== null) jump(jumpTo); });
+
+  function toChorus() {
+    jump(chorusSec);
+    if (listening.paused) listening.play().catch(() => {});
+  }
+
+  // The thumb shows where the song will go on; it goes there when let go, so a drag is one request.
+  el('listenSeek').addEventListener('input', () => { draggingSong = true; showListening(); });
+  el('listenSeek').addEventListener('change', event => { draggingSong = false; jump(Number(event.target.value)); });
+  for (const type of ['timeupdate', 'durationchange', 'play', 'pause', 'playing', 'waiting', 'seeking', 'seeked', 'ended'])
+    listening.addEventListener(type, showListening);
+  // Broken off while it played; before that, play() reports it.
+  listening.addEventListener('error', () => { if (listening.currentTime > 0) listeningFailed(listening.getAttribute('src')); });
+
+  // ── The song just sung: every phone may rate it until the next one starts. ──
+  let rating = null, given = {};
+  const QUESTIONS = [['rateLiked', 'liked'], ['rateAccuracy', 'accuracy']];
+  for (const [id, part] of QUESTIONS) {
+    for (let value = 1; value <= 5; value++) {
+      const star = document.createElement('button');
+      star.textContent = '★';
+      star.dataset.stars = value;
+      star.onclick = () => rate(part, value);
+      el(id).append(star);
+    }
+  }
+
+  function showRating() {
+    const card = state.rating;
+    const open = card && localStorage.getItem('sofa_rated') !== card.round;
+    el('rateCard').hidden = !open;
+    if (!open) { rating = null; return; }
+    // The phone's own taps count from here on: an answer on its way may not know them yet.
+    if (rating?.round !== card.round) given = { liked:card.liked, accuracy:card.accuracy };
+    rating = card;
+    el('rateSong').textContent = card.title + ' · ' + card.artist;
+    for (const [id, part] of QUESTIONS) {
+      for (const star of el(id).querySelectorAll('button')) {
+        const value = Number(star.dataset.stars);
+        star.classList.toggle('on', value <= (given[part] || 0));
+        star.setAttribute('aria-pressed', value === given[part]);
+        star.setAttribute('aria-label', el(id).firstElementChild.textContent + ': ' + counted('sofa.stars', value));
+      }
+    }
+  }
+
+  async function rate(part, value) {
+    const card = rating, before = given[part];
+    if (!card) return;
+    given[part] = value;
+    showRating();
+    let failed = null;
+    try {
+      const answer = await call('/api/rate', { songId:card.songId, client, [part]:value });
+      if (!answer.ok) failed = answer.status === 409 ? 'sofa.rate_closed' : 'sofa.offline';
+    } catch { failed = 'sofa.offline'; }
+    if (failed) {
+      if (rating?.round === card.round && given[part] === value) given[part] = before;
+      toast(t(failed));
+    }
+    refresh();
+  }
+
+  function closeRating() {
+    localStorage.setItem('sofa_rated', rating.round);
+    showRating();
+  }
+
+  async function closeResult() {
+    el('closeResult').disabled = true;
+    await control({ action:'close-result' });
+    await refresh();
+    el('closeResult').disabled = false;
+  }
+
+  // ── The music between the songs: only while no song runs. ──
+  let changingMusic = false;
+  function showMusic() {
+    for (const box of document.querySelectorAll('.music')) {
+      box.hidden = !!state.nowPlaying;
+      box.querySelector('.toggle').setAttribute('aria-pressed', state.backgroundEnabled);
+      box.querySelector('.track').textContent = !state.backgroundEnabled ? t('sofa.music_off')
+        : state.backgroundTrack ? '♪ ' + state.backgroundTrack : t('sofa.music_none');
+      box.querySelector('.x').hidden = !state.backgroundEnabled;
+      for (const button of box.querySelectorAll('button')) button.disabled = changingMusic;
+    }
+  }
+
+  async function changeMusic(action) {
+    if (changingMusic) return;
+    changingMusic = true;
+    showMusic();
+    try {
+      const answer = await call('/api/background', { action });
+      if (!answer.ok) toast(t('sofa.offline'));
+    } catch { toast(t('sofa.offline')); }
+    await refresh();
+    changingMusic = false;
+    showMusic();
+    // The next song takes a moment to begin.
+    setTimeout(refresh, 1000);
+  }
   function showVoices() {
     const voices = song[9] ? [0, 1] : [null];
     const box = document.getElementById('voices');
@@ -1043,7 +1461,6 @@
     }
   }
 
-  const el = id => document.getElementById(id);
   function showRefusal(feature, code = 'failed') {
     const error = el(feature + 'Error');
     error.dataset.code = code;
@@ -1179,6 +1596,7 @@
       return row;
     }));
     document.getElementById('noScores').hidden = tonight.singers.length > 0;
+    el('endEvening').hidden = !tonight.session;
     const mySung = tonight.songs.flatMap(song => song.singers.filter(one => one.name === state.me).map(one => ({ song, one })));
     document.getElementById('mySongsBox').hidden = !mySung.length;
     document.getElementById('mySongs').replaceChildren(...mySung.map(({ song, one }) => {
@@ -1208,6 +1626,65 @@
       }
       return row;
     }));
+  }
+
+  // ── The end of the evening: a question, then its summary, as on the TV. ──
+  function askEvening() {
+    el('eveningError').textContent = '';
+    el('eveningAsk').hidden = false;
+    el('eveningSummary').hidden = true;
+    el('eveningSheet').hidden = false;
+  }
+
+  function closeEvening() { el('eveningSheet').hidden = true; }
+
+  async function endEvening() {
+    const error = el('eveningError');
+    error.textContent = '';
+    el('eveningEnd').disabled = true;
+    try {
+      const answer = await call('/api/evening', { action:'end' });
+      const found = await answer.json();
+      if (answer.ok) { showEvening(found); refreshTonight(); }
+      else error.textContent = t('sofa.evening_' + found.code);
+    } catch { error.textContent = t('sofa.offline'); }
+    finally { el('eveningEnd').disabled = false; }
+  }
+
+  function percent(share) { return share === null ? '–' : Math.round(share * 100) + ' %'; }
+
+  function summaryRow(big, small, right) {
+    const row = document.createElement('div');
+    row.className = 'it';
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    const name = document.createElement('span');
+    name.className = 't';
+    name.append(...big);
+    const about = document.createElement('small');
+    about.append(...small);
+    meta.append(name, about);
+    const score = document.createElement('span');
+    score.className = 'score';
+    score.textContent = right;
+    row.append(meta, score);
+    return row;
+  }
+
+  function showEvening(over) {
+    el('eveningCount').textContent = counted('sofa.evening_songs', over.songs.length);
+    const best = document.createElement('div');
+    best.className = 'lbl';
+    best.textContent = t('sofa.evening_best');
+    el('eveningBest').replaceChildren(...(over.best
+      ? [best, summaryRow(scorer(over.best), [over.bestTitle + ' · ' + over.bestArtist], number(over.best.score))] : []));
+    el('eveningSingers').replaceChildren(...over.singers.map(who =>
+      summaryRow(scorer(who), [counted('sofa.evening_songs', who.songs)], percent(who.average))));
+    el('eveningSongs').replaceChildren(...over.songs.map(sung => summaryRow([sung.title],
+      [sung.artist, ...sung.singers.flatMap(one => [' · ', ...scorer(one), ' ' + number(one.score)])], '')));
+    el('eveningAsk').hidden = true;
+    el('eveningSummary').hidden = false;
+    el('eveningSheet').firstElementChild.scrollTop = 0;
   }
 
   // ── Queue and controls: asked for every two seconds while one of them is open. ──
@@ -1270,7 +1747,7 @@
     const c = controls;
     document.getElementById('nowCard').hidden = c.playback === 'idle';
     nowLines('nowState', 'nowTitle');
-    document.getElementById('startNext').hidden = !(c.canLoad && c.queue.length && c.playback === 'idle');
+    document.getElementById('startNext').hidden = !(c.canLoad && c.queue.length && ['idle', 'score'].includes(c.playback));
     document.getElementById('queued').replaceChildren(...c.queue.map(queued => {
       const row = document.createElement('button');
       row.className = 'song' + (queued.available ? '' : ' off');

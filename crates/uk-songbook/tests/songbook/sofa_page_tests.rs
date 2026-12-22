@@ -52,32 +52,42 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
 
     let mut asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
+    asked.extend(all(r"= '(/api/[a-z]+)\?' \+", pages::SOFA));
 
     let expected = [
+        "/api/audio",
+        "/api/background",
+        "/api/chorus",
         "/api/control",
         "/api/controls",
+        "/api/evening",
         "/api/library",
         "/api/make",
         "/api/mics",
+        "/api/numbers",
         "/api/queue",
+        "/api/rate",
         "/api/room",
         "/api/singers",
         "/api/state",
         "/api/texts",
         "/api/tonight",
         "/api/verify-pin",
+        "/api/words",
         "/songbook-search.js",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
+    let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate"];
     for path in asked {
-        let status =
-            if ["/api/room", "/api/make", "/api/singers", "/api/queue", "/api/mics", "/api/control"].contains(&path.as_str()) {
-                let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
-                if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
-            } else {
-                party.status_of(&format!("{path}?pin=1234")).await
-            };
-        assert!(status.is_success() || status == StatusCode::BAD_REQUEST, "{path} {status}");
+        let status = if sent_to.iter().any(|name| path == format!("/api/{name}")) {
+            let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
+            if status == StatusCode::CONFLICT && path == "/api/control" { StatusCode::BAD_REQUEST } else { status }
+        } else {
+            party.status_of(&format!("{path}?pin=1234")).await
+        };
+        // Without a song there is no sound.
+        let is_there = status == StatusCode::BAD_REQUEST || (path == "/api/audio" && status == StatusCode::NOT_FOUND);
+        assert!(status.is_success() || is_there, "{path} {status}");
     }
 }
 
@@ -93,6 +103,7 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bmine\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bask\.(\w+)", pages::SOFA), &state["askMine"]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bnext\.(\w+)", pages::SOFA), &state["next"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bcard\.(\w+)", pages::SOFA), &state["rating"]));
 
     let queen = json!({ "action": "add", "songId": "queen", "singers": [{ "name": "Ania" }], "client": CLIENT });
     assert_eq!(StatusCode::OK, party.sent("/api/queue?pin=1234", queen).await);
@@ -109,6 +120,11 @@ async fn the_page_gets_every_field_it_reads() {
     let tonight = party.json("/api/tonight?pin=1234").await;
     assert_eq!(Vec::<String>::new(), missing(all(r"\btonight\.(\w+)", pages::SOFA), &tonight));
     assert_eq!(Vec::<String>::new(), missing(all(r"\branked\.(\w+)", pages::SOFA), &tonight["singers"][0]));
+    let over: Value =
+        party.post("/api/evening?pin=1234", &json!({ "action": "end" })).send().await.unwrap().json().await.unwrap();
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bover\.(\w+)", pages::SOFA), &over));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bwho\.(songs|average)\b", pages::SOFA), &over["singers"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bsung\.(\w+)", pages::SOFA), &over["songs"][0]));
     let sung = &tonight["songs"][0];
     let mut read = all(r"[\s(!]song\.(\w+)", pages::SOFA);
     read.remove("singers");
@@ -126,7 +142,7 @@ async fn the_page_gets_every_field_it_reads() {
 }
 
 /// What the page sends under Queue and Controls, with a body as it sends it.
-const CONTROLS: [(&str, &str); 23] = [
+const CONTROLS: [(&str, &str); 24] = [
     ("load-next", "{}"),
     ("load-queue", r#"{ "songId": "queen" }"#),
     ("move-up", r#"{ "songId": "queen" }"#),
@@ -138,6 +154,7 @@ const CONTROLS: [(&str, &str); 23] = [
     ("restart", "{}"),
     ("skip-song", "{}"),
     ("skip-lyrics", "{}"),
+    ("close-result", "{}"),
     ("seek-to", r#"{ "value": 42 }"#),
     ("instrumental-gain", r#"{ "value": 0.5 }"#),
     ("vocals-gain", r#"{ "value": 0.5 }"#),
@@ -178,6 +195,7 @@ async fn every_action_the_page_sends_is_understood() {
     );
     expected.extend(["search", "start", "status", "stop"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
+    expected.insert("end".to_owned());
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
     assert_eq!(expected, actions);
 
@@ -260,7 +278,13 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     // A refusal from the desktop backend is already a complete text key.
     keys.insert("sofa.no_song_runs".into());
     // counted(): the plural forms of a text with a count
-    keys.extend(["sofa.search_one", "sofa.search_few"].map(str::to_owned));
+    for counted in all(r"counted\('([\w.]+)'", pages::SOFA) {
+        keys.extend(["", "_one", "_few"].map(|form| format!("{counted}{form}")));
+    }
+    keys.remove("sofa.evening_");
+    keys.extend(["not_open", "in_song", "failed"].map(|code| format!("sofa.evening_{code}")));
+    // From uk-app, for a phone that tapped too late.
+    keys.insert("sofa.result_closed".into());
     let read = party.post("/api/room", &json!({"action":"read"})).send().await.unwrap().json::<Value>().await.unwrap();
     for section in read.as_array().unwrap() {
         for row in section["rows"].as_array().unwrap() {
@@ -289,8 +313,10 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
 }
 
 #[test]
-fn the_page_knows_no_way_over_the_internet_and_plays_nothing() {
+fn the_page_knows_no_way_over_the_internet_and_only_plays_a_song_somebody_listens_to() {
     let page = pages::SOFA.to_lowercase();
+    // "Listen": one player for the whole page, so nothing can sound twice.
+    assert_eq!(1, page.matches("new audio(").count());
     for word in ["https://", "http://", "<audio", "<video", "<iframe", "audiocontext", "getusermedia", "mediarecorder"] {
         assert!(!page.contains(word), "{word}");
     }

@@ -20,6 +20,7 @@ mod ranges;
 mod request_desk;
 pub mod room;
 mod server;
+mod song_facts;
 mod song_streams;
 mod songbook;
 mod tonight;
@@ -27,9 +28,9 @@ mod wrong_pins;
 
 pub use addresses::local_addresses;
 pub use backend::{
-    BackgroundAction, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest, PhoneControls, PhoneLane, PhoneRefused,
-    PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueSong,
-    RatingCard, SongbookBackend,
+    BackgroundAction, EveningNotEnded, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest, PhoneControls, PhoneLane,
+    PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview,
+    QueueSong, RatingCard, SongbookBackend,
 };
 pub use catalog::LibraryVersion;
 pub use controls::{GameSwitches, PhoneNamed};
@@ -41,6 +42,7 @@ pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
 pub use queue_add::{MOST_SINGERS, QueueAdd, QueueRefused};
 pub use request_desk::{DeskRequest, RequestDesk, Requester};
+pub use song_facts::{AllNumbers, SongNumbers, SongWords, WordsLine};
 pub use songbook::{OnSongbookChanged, Songbook, SongbookStatus};
 pub use tonight::{TonightScores, TonightSinger};
 

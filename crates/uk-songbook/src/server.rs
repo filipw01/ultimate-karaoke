@@ -17,13 +17,14 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 use uk_core::songs::SongRating;
 
+use crate::catalog::gzipped;
 use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    AskMine, BackgroundAction, ClipInput, ControlAction, GameCommand, GameSwitches, GuestRefusal, GuestState, MicCommand,
-    MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview, QueueAdd,
-    QueueRefused, SingerChange, SingerRefused, SongbookBackend, TonightScores, pages,
+    AskMine, BackgroundAction, ClipInput, ControlAction, EveningNotEnded, GameCommand, GameSwitches, GuestRefusal, GuestState,
+    MicCommand, MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview,
+    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -82,6 +83,9 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/library", get(library))
+        .route("/api/numbers", get(numbers))
+        .route("/api/words", get(words))
+        .route("/api/chorus", get(chorus))
         .route("/api/state", get(guest_state))
         .route("/api/request", post(request))
         .route("/api/cancel", post(cancel))
@@ -97,6 +101,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/mics", post(mics))
         .route("/api/controls", get(controls))
         .route("/api/tonight", get(tonight))
+        .route("/api/evening", post(evening))
         .route("/api/control", post(control))
         .with_state(door)
 }
@@ -187,12 +192,48 @@ async fn library<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> R
     catalog.map(|catalog| (headers, catalog)).map_err(failed).into_response()
 }
 
+/// How often songs were sung and how they were rated. A phone asks again when `numbersVersion` of its state is another one.
+async fn numbers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> Response {
+    let app = &door.songbook.app;
+    // Read first: a change in between is then seen by the next check.
+    let version = app.numbers_version();
+    let headers = [(header::CONTENT_TYPE, "application/json"), (header::CONTENT_ENCODING, "gzip"), NEVER_KEPT];
+    let answer = gzipped(&serde_json::json!({ "v": version, "songs": app.numbers() }));
+    answer.map(|answer| (headers, answer)).map_err(failed).into_response()
+}
+
+/// 404: the song has no chart that can be read. 503: not now.
+async fn words<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Query(params): Query<Params>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::BAD_REQUEST)?;
+    match door.songbook.app.words(&song_id).await {
+        SongWords::Lines(lines) => Ok(([NEVER_KEPT], Json(serde_json::json!({ "lines": lines })))),
+        SongWords::None => Err(StatusCode::NOT_FOUND),
+        SongWords::Later => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
+/// `{ "sec": null }`: nothing says where it is.
+async fn chorus<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Query(params): Query<Params>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::BAD_REQUEST)?;
+    let sec = door.songbook.app.chorus_sec(&song_id).await;
+    Ok(([NEVER_KEPT], Json(serde_json::json!({ "sec": sec }))))
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GuestAnswer<'a> {
     #[serde(flatten)]
     state: GuestState,
     library_version: u64,
+    numbers_version: u64,
     requests_open: bool,
     /// New after each start of the app: a phone that sees another one tells its guest that earlier requests are still
     /// with the DJ but no longer shown.
@@ -227,6 +268,7 @@ async fn guest_state<B: SongbookBackend>(
     Json(GuestAnswer {
         state: songbook.app.guest_state(client.as_deref()).await,
         library_version,
+        numbers_version: songbook.app.numbers_version(),
         requests_open: songbook.requests_open(),
         session: &songbook.session,
         difficulty: songbook.app.difficulty(),
@@ -572,6 +614,29 @@ async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(re
 
 async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
     ([NEVER_KEPT], Json(TonightScores::of(door.songbook.app.tonight().await)))
+}
+
+#[derive(Deserialize)]
+struct Evening {
+    action: String,
+}
+
+/// 409 with a code the page words: "not_open", "in_song", "failed".
+async fn evening<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Evening>) -> Response {
+    if sent.action != "end" {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match door.songbook.app.end_evening().await {
+        Ok(summary) => Json(summary).into_response(),
+        Err(refused) => {
+            let code = match refused {
+                EveningNotEnded::NotOpen => "not_open",
+                EveningNotEnded::InSong => "in_song",
+                EveningNotEnded::Failed => "failed",
+            };
+            (StatusCode::CONFLICT, Json(serde_json::json!({ "code": code }))).into_response()
+        }
+    }
 }
 
 async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<ControlAction>) -> Response {

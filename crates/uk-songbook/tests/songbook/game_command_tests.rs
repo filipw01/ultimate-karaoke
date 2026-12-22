@@ -70,7 +70,11 @@ fn the_texts_are_those_of_the_language_files() {
     let call = Regex::new(r#"(?:refused|gain|text::get|text::format)\(\s*"([^"]+)",\s*"([^"]+)""#).unwrap();
     let mut found = 0;
     for file in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap() {
-        let source = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|kind| kind != "rs") {
+            continue;
+        }
+        let source = std::fs::read_to_string(path).unwrap();
         for text in call.captures_iter(&source) {
             assert_eq!(Some(&text[2]), english.get(&text[1]).map(String::as_str), "{}", &text[1]);
             found += 1;
