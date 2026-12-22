@@ -13,7 +13,7 @@ use std::time::Instant;
 use chrono::{TimeDelta, Utc};
 use tokio::sync::{Semaphore, watch};
 use tokio_util::sync::CancellationToken;
-use uk_core::songbook::preview_clip::{attempts, sources_of};
+use uk_core::songbook::preview_clip::{PreviewStartReason, attempts, sources_of};
 use uk_core::songbook::preview_clip_cache::{CAP_BYTES, file_name};
 use uk_core::songbook::{LookupAllowance, PreviewAttempt, PreviewMedia};
 use uk_core::songs::ultrastar_parser::{SongHeader, parse_header, parse_notes};
@@ -21,7 +21,7 @@ use uk_core::songs::{Song, chart_text};
 use uk_media::youtube::streams::{pick, pick_clip_audio};
 use uk_media::youtube::{YouTubeFormat, YouTubeInfo, YouTubeResolver};
 use uk_media::{Cancel, MediaError, PlaybackError};
-use uk_songbook::{AudioProbe, ClipChoice, ClipInput, PhoneAudio, PhoneTrack, Preview, PreviewClips};
+use uk_songbook::{AudioProbe, ClipChoice, ClipInput, PhoneAudio, PhoneTrack, Preview, PreviewClips, SongWords};
 
 use super::host::{PartyHost, SongLibrary};
 use crate::lock;
@@ -161,19 +161,7 @@ impl<H: PartyHost> PhoneSounds<H> {
     /// `folder`: that of its source. Only files really inside it are used, and those gone since the scan drop out, so the
     /// next kind of media is.
     async fn media_of(&self, song: &Song, folder: Option<&Path>) -> Result<Option<Media>, Silence> {
-        let text = match (song.usdb_id, &song.txt_path) {
-            (Some(usdb_id), _) => self.host.usdb_text(usdb_id, song.usdb_mtime).await.ok_or(Silence::NotNow)?,
-            (None, Some(path)) => {
-                let (id, path) = (&song.id, path.clone());
-                let read = tokio::task::spawn_blocking(move || std::fs::read(path)).await.map_err(std::io::Error::other);
-                let bytes = read.flatten().map_err(|e| {
-                    log::info!("Phone sound of {id}: its text cannot be read ({e})");
-                    Silence::Never
-                })?;
-                chart_text::decode(&bytes)
-            }
-            (None, None) => return Ok(None),
-        };
+        let Some(text) = self.text_of(song).await? else { return Ok(None) };
 
         let header = parse_header(&text);
         let mut song = song.clone();
@@ -186,6 +174,32 @@ impl<H: PartyHost> PhoneSounds<H> {
             *path = path.take().filter(usable);
         }
         Ok(Some(Media { song, text, header }))
+    }
+
+    /// The song's chart. `Ok(None)`: it has none.
+    async fn text_of(&self, song: &Song) -> Result<Option<String>, Silence> {
+        match (song.usdb_id, &song.txt_path) {
+            (Some(usdb_id), _) => self.host.usdb_text(usdb_id, song.usdb_mtime).await.ok_or(Silence::NotNow).map(Some),
+            (None, Some(path)) => {
+                let (id, path) = (&song.id, path.clone());
+                let read = tokio::task::spawn_blocking(move || std::fs::read(path)).await.map_err(std::io::Error::other);
+                let bytes = read.flatten().map_err(|e| {
+                    log::info!("For a phone: the text of {id} cannot be read ({e})");
+                    Silence::Never
+                })?;
+                Ok(Some(chart_text::decode(&bytes)))
+            }
+            (None, None) => Ok(None),
+        }
+    }
+
+    /// The song's words, line by line.
+    pub async fn words(&self, song: &Song) -> SongWords {
+        match self.text_of(song).await {
+            Ok(Some(text)) => SongWords::of(&parse_notes(&text)),
+            Ok(None) | Err(Silence::Never) => SongWords::None,
+            Err(Silence::NotNow) => SongWords::Later,
+        }
     }
 
     async fn join(self: &Arc<Self>, plan: Plan) -> Preview {
@@ -350,6 +364,27 @@ impl<H: PartyHost> PhoneSounds<H> {
             Some(video) => self.track_of_video(&song.id, &video, ffmpeg).await.map_or_else(PhoneAudio::from, PhoneAudio::Track),
             None => PhoneAudio::None,
         }
+    }
+
+    /// Where the preview would start, in the sound [`whole_song`](Self::whole_song) plays. `None`: there is no sound, or
+    /// nothing in the song says where.
+    pub async fn chorus_sec(&self, song: &Song, folder: Option<&Path>) -> Option<f64> {
+        let ffmpeg = self.ffmpeg.as_deref()?;
+        let Media { song, text, header } = self.media_of(song, folder).await.ok()??;
+        // The one `whole_song` plays: the first files that can be read, else the video.
+        let mut playing = None;
+        for attempt in attempts(&song, &header, &parse_notes(&text)) {
+            match &attempt.source.media {
+                PreviewMedia::Files(paths) => {
+                    if self.track_of_files(ffmpeg, paths).await.is_some() {
+                        playing = Some(attempt);
+                        break;
+                    }
+                }
+                PreviewMedia::YouTube(_) => playing = playing.or(Some(attempt)),
+            }
+        }
+        playing.filter(|it| it.start.reason != PreviewStartReason::SongStart).map(|it| it.file_start_sec())
     }
 
     /// `None`: one of the files has no sound that can be read, so the next media is tried.

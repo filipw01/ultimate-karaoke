@@ -86,6 +86,16 @@ pub trait PartyHost: Send + Sync + 'static {
     /// The singing sessions, for the DJ's phone.
     fn history(&self) -> &History;
 
+    /// The result of the last song is on the TV.
+    fn result_open(&self) -> bool {
+        false
+    }
+
+    /// Ends the open evening and shows its summary on the TV. Its session's id; `None`: none is open.
+    fn end_evening(&self) -> Result<Option<i64>, String> {
+        Ok(None)
+    }
+
     /// The text of a USDB song, which names its video. `None`: not right now.
     fn usdb_text(&self, _usdb_id: i32, _mtime: Option<i64>) -> impl Future<Output = Option<String>> + Send {
         async { None }

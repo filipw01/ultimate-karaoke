@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
+use chrono::Utc;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use uk_app::history::History;
@@ -43,6 +44,7 @@ pub struct Party {
     pub playback: PlaybackState,
     pub controls: PhoneControls,
     pub loading: bool,
+    pub result_open: bool,
     pub marks: Marks,
     pub background: Background,
     /// What the app was asked to do.
@@ -70,6 +72,7 @@ impl Party {
             playback: PlaybackState::Idle,
             controls,
             loading: false,
+            result_open: false,
             marks: Marks::default(),
             background: Background::default(),
             ran: Vec::new(),
@@ -188,6 +191,14 @@ impl PartyHost for Host {
 
     fn change_background(&self, action: BackgroundAction) {
         self.party(|party| party.background.enabled = action == BackgroundAction::Enable);
+    }
+
+    fn result_open(&self) -> bool {
+        self.party(|party| party.result_open)
+    }
+
+    fn end_evening(&self) -> Result<Option<i64>, String> {
+        self.history.end_evening(Utc::now())
     }
 
     async fn usdb_text(&self, usdb_id: i32, mtime: Option<i64>) -> Option<String> {

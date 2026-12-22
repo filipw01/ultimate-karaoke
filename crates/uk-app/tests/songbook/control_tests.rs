@@ -75,3 +75,13 @@ async fn playback_follows_the_stage_and_keep_is_forwarded() {
     app.control(json!({"action":"keep","enabled":true})).await.unwrap();
     assert_eq!([GameCommand::Play, GameCommand::Keep(true)], app.host.ran()[..]);
 }
+
+#[tokio::test]
+async fn a_phone_closes_the_result_only_while_it_is_open() {
+    let app = App::started().await;
+    assert_eq!(Err("The scores are closed already.".to_owned()), app.control(json!({"action":"close-result"})).await);
+    app.host.party(|party| party.result_open = true);
+    assert_eq!(json!(true), app.state().await["resultOpen"]);
+    app.control(json!({"action":"close-result"})).await.unwrap();
+    assert_eq!([GameCommand::CloseResult], app.host.ran()[..]);
+}

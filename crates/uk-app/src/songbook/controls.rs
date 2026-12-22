@@ -84,6 +84,9 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
         GameCommand::Resume => allow(now.can_resume, "transport.resume", "Resume")?,
         GameCommand::SeekTo(_) => skip(now.time.is_some())?,
         GameCommand::SkipToLyrics => skip(now.time.is_some_and(|time| time.can_skip_to_lyrics))?,
+        GameCommand::CloseResult => {
+            allow(backend.host.result_open(), "sofa.result_closed", "The scores are closed already.")?;
+        }
         GameCommand::Restart
         | GameCommand::SkipSong
         | GameCommand::Keep(_)

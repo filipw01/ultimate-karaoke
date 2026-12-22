@@ -145,3 +145,13 @@ async fn phones_cause_only_a_few_lookups() {
     }
     assert_eq!(10, app.host.youtube.lookup_count());
 }
+
+#[tokio::test]
+async fn the_chorus_is_where_the_preview_starts() {
+    let app = app().await;
+    let chorus = async |id: &str| app.json(&format!("/api/chorus?id={id}")).await["sec"].clone();
+    assert_eq!(serde_json::json!(null), chorus("abba").await, "there is no sound to jump in");
+    std::fs::write(app.song_file("abba.mp3"), "the file").unwrap();
+    app.service.library_changed();
+    assert_eq!(serde_json::json!(12.5), chorus("abba").await);
+}

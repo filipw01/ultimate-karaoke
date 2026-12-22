@@ -1,22 +1,22 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
 use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    BackgroundAction, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState, MicCommand, MicRefused,
-    MicsNow, PhoneAudio, PhoneControls, PhoneRefused, PhoneSessionSummary, Preview, QueueAdd, QueueRefused, RatingCard,
-    SingerChange, SingerRefused, SongbookBackend,
+    AllNumbers, BackgroundAction, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
+    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneRefused, PhoneSessionSummary, Preview,
+    QueueAdd, QueueRefused, RatingCard, SingerChange, SingerRefused, SongNumbers, SongWords, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
 use super::offer::Offer;
 use super::phone_sounds::PhoneSounds;
 use super::{OnNews, SongbookNews, controls};
-use crate::{Notice, Said};
+use crate::{Notice, Said, lock};
 
 /// How many songs of the queue guests see.
 const SHOWN: usize = 5;
@@ -27,16 +27,47 @@ pub struct Backend<H> {
     pub(super) offer: Offer,
     pub(super) sounds: Arc<PhoneSounds<H>>,
     on_news: OnNews,
+    numbers: Mutex<Numbers>,
+}
+
+/// The numbers as the phones were last told, and how often they changed.
+#[derive(Default)]
+struct Numbers {
+    version: LibraryVersion,
+    told: Arc<AllNumbers>,
 }
 
 impl<H: PartyHost> Backend<H> {
     pub(super) fn new(host: Arc<H>, ffmpeg: Option<PathBuf>, previews: PathBuf, on_news: OnNews) -> Self {
         let sounds = Arc::new(PhoneSounds::new(host.clone(), ffmpeg, previews));
-        Self { offer: Offer::new(&host.marks()), host, sounds, on_news }
+        Self { offer: Offer::new(&host.marks()), host, sounds, on_news, numbers: Mutex::default() }
     }
 
     pub(super) fn playable(&self, song_id: &str) -> Option<Song> {
         self.offer.playable(self.host.library(), song_id)
+    }
+
+    /// Counted anew each time, so no change can be missed: both sums are kept by their books.
+    fn numbers_now(&self) -> (u64, Arc<AllNumbers>) {
+        let mut now = AllNumbers::new();
+        for (id, plays) in self.host.history().play_counts(&self.host.library().songs()).iter() {
+            now.entry(id.clone()).or_default().plays = *plays;
+        }
+        for (id, rating) in self.host.ratings().summaries().iter() {
+            let song: &mut SongNumbers = now.entry(id.clone()).or_default();
+            (song.rated, song.liked, song.accuracy) = (rating.count, rating.liked, rating.accuracy);
+        }
+        let mut numbers = lock(&self.numbers);
+        if *numbers.told != now {
+            numbers.told = Arc::new(now);
+            numbers.version.changed();
+        }
+        (numbers.version.get(), numbers.told.clone())
+    }
+
+    /// `None` for USDB: its songs have no files.
+    fn folder_of(&self, song: &Song) -> Option<PathBuf> {
+        self.host.library().source_folder(&song.source_id).filter(|_| song.usdb_id.is_none())
     }
 
     fn guest_song(&self, song: &Song) -> GuestSong {
@@ -71,6 +102,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
     async fn guest_state(&self, client_id: Option<&str>) -> GuestState {
         let songs = self.offer.songs(self.host.library());
         let (background, rating) = (self.host.background(), self.rating_card(client_id));
+        let result_open = self.host.result_open();
         self.host.look(|party| {
             party.viewed(|view| GuestState {
                 // From the countdown until it is over
@@ -82,6 +114,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
                 rating,
                 background_track: background.track,
                 background_enabled: background.enabled,
+                result_open,
             })
         })
     }
@@ -111,8 +144,38 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     async fn phone_audio(&self, song_id: &str) -> PhoneAudio {
         let Some(song) = self.playable(song_id) else { return PhoneAudio::None };
-        let folder = self.host.library().source_folder(&song.source_id).filter(|_| song.usdb_id.is_none());
-        self.sounds.whole_song(&song, folder.as_deref()).await
+        self.sounds.whole_song(&song, self.folder_of(&song).as_deref()).await
+    }
+
+    fn numbers_version(&self) -> u64 {
+        self.numbers_now().0
+    }
+
+    fn numbers(&self) -> AllNumbers {
+        AllNumbers::clone(&self.numbers_now().1)
+    }
+
+    async fn words(&self, song_id: &str) -> SongWords {
+        match self.playable(song_id) {
+            Some(song) => self.sounds.words(&song).await,
+            None => SongWords::None,
+        }
+    }
+
+    async fn chorus_sec(&self, song_id: &str) -> Option<f64> {
+        let song = self.playable(song_id)?;
+        self.sounds.chorus_sec(&song, self.folder_of(&song).as_deref()).await
+    }
+
+    async fn end_evening(&self) -> Result<PhoneSessionSummary, EveningNotEnded> {
+        if self.host.controls().playback.can_stop() {
+            return Err(EveningNotEnded::InSong);
+        }
+        let ended = self.host.end_evening().map_err(|e| {
+            log::error!("The evening could not be ended: {e}");
+            EveningNotEnded::Failed
+        })?;
+        self.host.history().summary_on_phone(ended.ok_or(EveningNotEnded::NotOpen)?).ok_or(EveningNotEnded::Failed)
     }
 
     async fn rate(&self, song_id: &str, client_id: &str, liked: Option<i32>, accuracy: Option<i32>) -> bool {

@@ -164,6 +164,10 @@ impl PartyHost for GuestHost {
                 let desk = sound(&self.app).map(|sound| sound.show.desk.clone()).map_err(PhoneRefused::said)?;
                 return desk.set_volume(Channel::Game, volume.clamp(0.0, 1.0)).map_err(PhoneRefused::said);
             }
+            GameCommand::CloseResult => {
+                stage()?.close_result();
+                return Ok(());
+            }
             GameCommand::Restart => crate::tv::TvAction::Restart,
             GameCommand::SkipSong => crate::tv::TvAction::Skip,
             other => {
@@ -274,6 +278,14 @@ impl PartyHost for GuestHost {
         send(&self.app, self.desktop().numbers());
     }
 
+    fn result_open(&self) -> bool {
+        sound(&self.app).is_ok_and(|sound| sound.show.stage.view().result_open)
+    }
+
+    fn end_evening(&self) -> Result<Option<i64>, String> {
+        crate::history::end_evening(&self.app, self.desktop())
+    }
+
     fn history(&self) -> &History {
         &self.desktop().books.history
     }
@@ -332,6 +344,7 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
         GameCommand::LoadNext { .. }
         | GameCommand::Restart
         | GameCommand::SkipSong
+        | GameCommand::CloseResult
         | GameCommand::HideNotes(_)
         | GameCommand::HidePoints(_)
         | GameCommand::SetVolume(_)

@@ -1,6 +1,8 @@
+use chrono::Utc;
 use serde_json::json;
 use uk_app::songbook::{Background, Marks, SongbookNews};
 use uk_app::{Notice, Said};
+use uk_core::history::{Performance, SingerResult};
 use uk_core::playback::PlaybackState;
 use uk_http::reqwest::StatusCode;
 
@@ -141,4 +143,88 @@ async fn guests_rate_the_song_just_sung() {
     assert_eq!(json!({ "count": 1, "liked": 5.0 }), app.json("/api/rating?id=abba").await);
     assert_eq!(json!({ "count": 0, "liked": null }), app.json("/api/rating?id=toto").await);
     assert_eq!(1, app.host.party(|party| party.rated), "the library shows it");
+}
+
+/// Anna sang it to the end.
+fn sung(app: &App, id: &str) {
+    let song = app.host.song(id);
+    let anna = SingerResult {
+        player_id: 1,
+        name: Some("Anna".to_owned()),
+        voice: 0,
+        score: 5000,
+        max_score: 10_000,
+        possible_score: 10_000,
+        difficulty: None,
+        sang: Some(true),
+        mic_name: None,
+    };
+    let failed = app.host.history.record_tonight(Performance {
+        id: 0,
+        song_id: song.id,
+        artist: song.artist,
+        title: song.title,
+        started_at_utc: Utc::now(),
+        sung_sec: 100.0,
+        length_sec: 120.0,
+        finished: true,
+        difficulty: None,
+        speed: 1.0,
+        session_id: None,
+        singers: vec![anna],
+    });
+    assert_eq!(None, failed);
+}
+
+#[tokio::test]
+async fn guests_see_how_often_a_song_was_sung_and_how_it_was_rated() {
+    let app = App::started().await;
+    let version = async || app.state().await["numbersVersion"].clone();
+    let before = version().await;
+    assert_eq!(json!({}), app.json("/api/numbers").await["songs"]);
+    assert_eq!(before, version().await, "nothing happened");
+
+    sung(&app, "abba");
+    sung(&app, "abba");
+    let after_singing = version().await;
+    assert_ne!(before, after_singing);
+    app.host.ratings.song_sung(&app.host.song("toto"), true);
+    for (client, liked) in [("0123456789abcdef", 5), ("fedcba9876543210", 2)] {
+        let rating = json!({ "songId": "toto", "client": client, "liked": liked, "accuracy": 4 });
+        assert_eq!(StatusCode::OK, app.post("/api/rate", &rating).await.0);
+    }
+
+    assert_ne!(after_singing, version().await);
+    let numbers = app.json("/api/numbers").await;
+    assert_eq!(json!({ "abba": [2, 0, null, null], "toto": [0, 2, 3.5, 4.0] }), numbers["songs"]);
+}
+
+#[tokio::test]
+async fn guests_read_the_words_before_they_choose() {
+    let app = App::started().await;
+    assert_eq!(json!([["la", 0]]), app.json("/api/words?id=abba").await["lines"]);
+    std::fs::remove_file(app.song_file("abba.txt")).unwrap();
+    assert_eq!(StatusCode::NOT_FOUND, app.status_of("/api/words?id=abba").await, "its chart cannot be read");
+
+    app.host.party(|party| party.marks.broken = ids(&["queen"]));
+    app.service.marks_changed();
+    assert_eq!(StatusCode::NOT_FOUND, app.status_of("/api/words?id=queen").await, "guests do not get this song");
+}
+
+#[tokio::test]
+async fn a_guest_ends_the_evening_and_sees_its_summary() {
+    let app = App::started().await;
+    let end = async || app.post("/api/evening", &json!({ "action": "end" })).await;
+    assert_eq!((StatusCode::CONFLICT, json!({ "code": "not_open" })), end().await);
+
+    sung(&app, "abba");
+    app.host.party(|party| party.playback = PlaybackState::Playing);
+    assert_eq!((StatusCode::CONFLICT, json!({ "code": "in_song" })), end().await);
+    app.host.party(|party| party.playback = PlaybackState::Score);
+
+    let (status, summary) = end().await;
+    assert_eq!(StatusCode::OK, status);
+    assert_eq!((&json!("Waterloo"), &json!("Anna")), (&summary["songs"][0]["title"], &summary["singers"][0]["name"]));
+    assert_eq!(json!("Waterloo"), summary["bestTitle"]);
+    assert_eq!(json!(null), app.json("/api/tonight").await["session"]);
 }
