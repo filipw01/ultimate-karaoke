@@ -2,6 +2,7 @@
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from services.failure_reason import reason_of
 from utils.logger import log
 import traceback
 
@@ -46,6 +47,7 @@ async def service_exception_handler(request: Request, exc: ServiceError) -> JSON
             "status": "error",
             "message": exc.message,
             "detail": exc.detail,
+            "reason": reason_of(exc.detail),
             **({"downloads": exc.downloads} if getattr(exc, "downloads", None) else {}),   # services/downloads.py
         }
     )

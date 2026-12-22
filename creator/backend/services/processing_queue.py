@@ -10,6 +10,7 @@ import asyncio
 import time
 
 from services.chart_lyrics import chart_lyrics
+from services.failure_reason import reason_of
 from services.hyphenation import hyphenate_lyrics
 from services.lyrics_sources import merge
 from services.pipeline_steps import (STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
@@ -293,5 +294,6 @@ class ProcessingQueue:
                     row['state'] = 'ready'
                     row.pop('error', None)
                     row.pop('downloads', None)
+                row['reason'] = reason_of(row.get('error') or row['autosave_error'])   # a code for the sentence, or None
                 items.append(row)
         return sorted(items, key=lambda item: item['added'])

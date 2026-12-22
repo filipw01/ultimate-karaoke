@@ -298,7 +298,7 @@ def explain(stderr: str) -> YouTubeError:
         return final("YouTube only shows this video to signed-in adults, so it can't be downloaded.")
     if re.search(r"members.only|join this channel", error, re.I):
         return final("This video is only for channel members, so it can't be downloaded.")
-    if re.search(r"not available in your country|geo.?restrict", error, re.I):
+    if re.search(r"available in your country|blocked it in your country|geo.?restrict", error, re.I):
         return final("This video isn't available in your country.")
     if re.search(r"live event|is live|premieres in", error, re.I):
         return final("This video is live or hasn't premiered yet. Try again once it can be watched in full.")
