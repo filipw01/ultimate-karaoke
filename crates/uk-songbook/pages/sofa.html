@@ -482,10 +482,11 @@
   }
 
   async function loadTexts() {
-    const wanted = localStorage.getItem('sofa_lang') || (navigator.languages || [navigator.language]).join(',');
+    const picked = localStorage.getItem('sofa_lang');
     try {
-      const answer = await fetch('/api/texts?lang=' + encodeURIComponent(wanted));
-      const found = await answer.json();
+      // The page brings the words of the phone's own language.
+      const isHere = !picked || picked === OPENED.texts.lang;
+      const found = isHere ? OPENED.texts : await (await fetch('/api/texts?lang=' + encodeURIComponent(picked))).json();
       T = found.texts || {};
       document.documentElement.lang = found.lang || 'en';
       const pick = document.getElementById('langPick');
@@ -555,10 +556,13 @@
   }
 
   // ── The state, every three seconds. ──
+  let readyMs = null;
   async function refresh() {
     try {
-      const answer = await call('/api/state?client=' + client);
+      const ready = readyMs ? '&ready=' + readyMs : '';
+      const answer = await call('/api/state?client=' + client + ready);
       if (!answer.ok) return;
+      if (ready) readyMs = 0;
       state = await answer.json();
       show();
     } catch {
@@ -869,11 +873,15 @@
     return found.map(row => ({ row, by:worth(row[0]) || [-1, 0] }))
       .sort((a, b) => b.by[0] - a.by[0] || b.by[1] - a.by[1]).map(one => one.row);
   }
+  // Asked for while the page opens, together with the state. Without the PIN there is no answer yet; then it is asked for again.
+  let songsAhead = fetch('/api/library?v=' + OPENED.library, { headers:{ 'X-Pin':pin } }).catch(() => null);
   async function loadLibrary(version) {
     if (loadingLibrary) return;
     loadingLibrary = true;
     try {
-      const answer = await call('/api/library?v=' + version);
+      const ahead = version === OPENED.library ? await songsAhead : null;
+      songsAhead = null;
+      const answer = ahead?.ok ? ahead : await call('/api/library?v=' + version);
       if (!answer.ok) return;
       const found = await answer.json();
       SongSearch.index(found.songs);
@@ -1939,8 +1947,12 @@
   }
 
   (async () => {
-    await loadTexts();
-    await refresh();
+    const ahead = songsAhead;
+    await Promise.all([loadTexts(), refresh()]);
+    // The state may have come before the words.
+    show();
+    // For the app's log, so that a slow phone or Wi-Fi can be told from a slow page.
+    ahead.then(() => { readyMs = Math.round(performance.now()); });
 
     setInterval(refresh, 3000);
     setInterval(() => {

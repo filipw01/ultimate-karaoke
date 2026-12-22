@@ -16,7 +16,7 @@ fn asking(song_id: &str, guest: &str) -> Value {
 #[tokio::test]
 async fn an_open_party_needs_no_pin() {
     let party = Party::started().await;
-    for path in ["/", "/sofa", "/songbook-search.js", "/api/texts", "/api/verify-pin", "/api/state", "/api/library"] {
+    for path in ["/", "/sofa", "/api/texts", "/api/verify-pin", "/api/state", "/api/library"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
     assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/songs").await);
@@ -52,24 +52,53 @@ async fn a_pin_that_is_switched_counts_at_once_on_the_phone() {
     }
 }
 
+async fn unpacked_page(response: uk_http::reqwest::Response) -> String {
+    assert_eq!("gzip", response.headers()[header::CONTENT_ENCODING]);
+    let packed = response.bytes().await.unwrap();
+    std::io::read_to_string(flate2::read::GzDecoder::new(&packed[..])).unwrap()
+}
+
+/// Each further question before the songs are there costs a slow Wi-Fi a round trip.
 #[tokio::test]
-async fn pages_come_as_they_are() {
+async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {
     let party = Party::started().await;
-    for (path, kind, page) in [
-        ("/", "text/html; charset=utf-8", uk_songbook::pages::SOFA),
-        ("/sofa", "text/html; charset=utf-8", uk_songbook::pages::SOFA),
-        ("/songbook-search.js", "text/javascript; charset=utf-8", uk_songbook::pages::SEARCH),
-    ] {
-        let response = party.get(path).await;
-        assert_eq!(kind, response.headers()[header::CONTENT_TYPE]);
-        assert_eq!(page, response.text().await.unwrap());
+    let version = party.json("/api/state").await["libraryVersion"].clone();
+    for (path, language) in [("/", "pl"), ("/sofa", "en")] {
+        let asked = http_client().get(party.url(path)).header(header::ACCEPT_LANGUAGE, format!("{language};q=0.9"));
+        let response = asked.send().await.unwrap();
+        assert_eq!("text/html; charset=utf-8", response.headers()[header::CONTENT_TYPE]);
+        let page = unpacked_page(response).await;
+
+        assert!(page.contains(uk_songbook::pages::SEARCH) && !page.contains("<script src"), "{path}");
+        let opened = page.split_once("const OPENED = { library:").unwrap().1.split_once(" };</script>").unwrap().0;
+        let (library, texts) = opened.split_once(", texts:").unwrap();
+        assert_eq!(version.to_string(), library);
+        let texts: Value = serde_json::from_str(texts).unwrap();
+        assert_eq!(party.json(&format!("/api/texts?lang={language}")).await, texts);
     }
+}
+
+#[tokio::test]
+async fn a_phone_that_has_the_page_is_told_only_that() {
+    let party = Party::started().await;
+    let ask = async |language: &str, tag: &str| {
+        let asked = http_client().get(party.url("/")).header(header::ACCEPT_LANGUAGE, language);
+        asked.header(header::IF_NONE_MATCH, tag).send().await.unwrap()
+    };
+    let first = ask("en", "").await;
+    assert_eq!((StatusCode::OK, "no-cache"), (first.status(), first.headers()[header::CACHE_CONTROL].to_str().unwrap()));
+    let tag = first.headers()[header::ETAG].to_str().unwrap().to_owned();
+
+    let again = ask("en", &tag).await;
+    assert_eq!((StatusCode::NOT_MODIFIED, tag.as_str()), (again.status(), again.headers()[header::ETAG].to_str().unwrap()));
+    assert!(again.bytes().await.unwrap().is_empty());
+    assert_eq!(StatusCode::OK, ask("pl", &tag).await.status(), "other words");
 }
 
 #[tokio::test]
 async fn the_pin_guards_everything_but_the_pages_and_their_words() {
     let party = Party::with(|document| document.pin_enabled = true).start().await;
-    for path in ["/", "/sofa", "/songbook-search.js", "/api/texts"] {
+    for path in ["/", "/sofa", "/api/texts"] {
         assert_eq!(StatusCode::OK, party.status_of(path).await, "{path}");
     }
 

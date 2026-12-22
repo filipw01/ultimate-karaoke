@@ -9,6 +9,7 @@ use uk_store::JsonSettingsStore;
 use uk_store::documents::{Document, SongbookDocument, new_pin};
 
 use crate::catalog::CatalogCache;
+use crate::opened_page::OpenedPages;
 use crate::server::Server;
 use crate::song_streams::SongStreams;
 use crate::wrong_pins::{PinCheck, WrongPins};
@@ -45,6 +46,7 @@ pub(crate) struct Shared<B> {
     pub texts: PhoneTexts,
     pub session: String,
     pub catalog: CatalogCache,
+    pub pages: OpenedPages,
     pub songs: SongStreams,
     settings: JsonSettingsStore,
     on_changed: OnSongbookChanged,
@@ -80,6 +82,7 @@ impl<B: SongbookBackend> Songbook<B> {
             texts,
             session: format!("{:016x}", getrandom::u64().unwrap_or_default()),
             catalog: CatalogCache::default(),
+            pages: OpenedPages::default(),
             songs: SongStreams::default(),
             settings,
             on_changed,

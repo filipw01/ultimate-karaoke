@@ -15,7 +15,7 @@ here too.
 
 | C# | Rust (`src/`) |
 |---|---|
-| Phone page | `pages/sofa.html` at `/` and `/sofa`, with `songbook-search.js` |
+| Phone page | `pages/sofa.html` at `/` and `/sofa`; `opened_page.rs` puts `songbook-search.js`, the words and the catalog's version into it |
 | `Songbook/SongbookServer.cs` | `server.rs` (routes, PIN), `catalog.rs` (the packed catalog); `wrong_pins.rs` is new |
 | `Songbook/ISongbookBackend.cs` | `backend.rs` |
 | `Songbook/CloudflareTunnel.cs` | Not carried over (owner, D12) |
@@ -32,7 +32,7 @@ here too.
 
 | Route | PIN | Answer |
 |---|---|---|
-| `GET /`, `/sofa`, `/songbook-search.js` | No | The page |
+| `GET /`, `/sofa` | No | The page, gzipped, with its words in the phone's language; 304 when the phone has it already |
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |
 | `GET /api/library?v=` | Yes | The catalog, gzipped, to be kept for good: the version is in the address |

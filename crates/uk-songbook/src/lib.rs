@@ -11,6 +11,7 @@ mod evening;
 mod game_command;
 pub mod making;
 mod mics;
+mod opened_page;
 mod phone_texts;
 mod phone_track;
 mod preview_clips;

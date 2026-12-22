@@ -54,6 +54,8 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
     asked.extend(all(r"= '(/api/[a-z]+)\?' \+", pages::SOFA));
 
+    assert!(asked.remove("/songbook-search.js"), "the server puts it into the page");
+
     let expected = [
         "/api/audio",
         "/api/background",
@@ -74,7 +76,6 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/tonight",
         "/api/verify-pin",
         "/api/words",
-        "/songbook-search.js",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate"];

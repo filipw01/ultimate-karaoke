@@ -59,10 +59,13 @@ impl PhoneTexts {
 
     /// The JSON for a phone. `accepted`: what it asks for ("pl-PL,pl,en;q=0.8"). The first that the app has, else English.
     pub fn answer(&self, accepted: Option<&str>) -> Bytes {
+        self.answers[self.language(accepted)].clone()
+    }
+
+    pub(crate) fn language(&self, accepted: Option<&str>) -> &'static str {
         let asked = accepted.unwrap_or_default().split(',');
-        let codes = asked.map(|l| l.split([';', '-']).next().unwrap_or_default().trim().to_ascii_lowercase());
-        let answer = codes.filter_map(|code| self.answers.get(code.as_str())).next();
-        answer.unwrap_or(&self.answers[ENGLISH]).clone()
+        let mut codes = asked.map(|l| l.split([';', '-']).next().unwrap_or_default().trim().to_ascii_lowercase());
+        codes.find_map(|code| self.answers.get_key_value(code.as_str())).map_or(ENGLISH, |(language, _)| language)
     }
 }
 

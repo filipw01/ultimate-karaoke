@@ -248,12 +248,21 @@ async fn four_connected_inputs_are_planned_even_if_two_were_inactive() {
 
 /// `tools/parts_check.py`; `None`: no Python or no browser here.
 async fn parts_check(party: &Party, pictures: PathBuf, only_speed: bool) -> Option<String> {
-    let mut command = Command::new("python3");
-    command.arg("-B").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/parts_check.py"));
+    let mut command = tool("parts_check.py");
     command.arg("--strict").arg(party.url("")).arg(pictures).env_remove("SOFA_SPEED");
     if only_speed {
         command.env("SOFA_SPEED", "1");
     }
+    said_by(command).await
+}
+
+fn tool(name: &str) -> Command {
+    let mut command = Command::new("python3");
+    command.arg("-B").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join(name));
+    command
+}
+
+async fn said_by(mut command: Command) -> Option<String> {
     let Ok(ran) = tokio::task::spawn_blocking(move || command.output()).await.unwrap() else {
         eprintln!("not checked in a browser: no python3 here");
         return None;
@@ -312,16 +321,30 @@ async fn listening_works_in_webkit() {
     assert!(ran.success());
 }
 
-/// Seven hundred songs, all of them sung and rated, on a slow phone.
-#[tokio::test]
-async fn the_page_stays_quick_with_a_big_library() {
+/// Seven hundred songs, all of them sung and rated.
+async fn big_library() -> Party {
     let mut app = FakeApp::new();
     app.songs = (0..700).map(|i| song(&format!("id{i}"), &format!("Artist {}", i % 90), &format!("Song {i}"))).collect();
     let numbers = |i: usize| SongNumbers { plays: i % 13, rated: 1 + i % 4, liked: Some(3.25), accuracy: Some(4.5) };
     app.party.get_mut().unwrap().numbers = (0..700).map(|i| (format!("id{i}"), numbers(i))).collect();
     // The check wants a solo and a duet
     app.songs[0].is_duet = true;
-    let party = Party::private_session(app).start().await;
+    Party::private_session(app).start().await
+}
+
+/// On a slow phone.
+#[tokio::test]
+async fn the_page_stays_quick_with_a_big_library() {
+    let party = big_library().await;
     let folder = party.folder.path().join("pictures");
     parts_check(&party, folder, true).await;
+}
+
+/// Four phones at once on a slow Wi-Fi: the page, the state, the catalog and the numbers, and nothing else.
+#[tokio::test]
+async fn the_songs_are_there_after_few_and_small_answers() {
+    let party = big_library().await;
+    let mut command = tool("load_check.py");
+    command.arg(party.url("")).args(["--phones", "4", "--list", "--most", "4,70000"]);
+    said_by(command).await;
 }

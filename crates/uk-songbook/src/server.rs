@@ -7,8 +7,9 @@ use std::time::Duration;
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::serve::ListenerExt;
 use axum::{Json, Router};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -24,7 +25,7 @@ use crate::wrong_pins::PinCheck;
 use crate::{
     AskMine, BackgroundAction, ClipInput, ControlAction, EveningNotEnded, GameCommand, GameSwitches, GuestRefusal, GuestState,
     MicCommand, MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview,
-    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores, pages,
+    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -43,6 +44,12 @@ impl Server {
     pub async fn start<B: SongbookBackend>(songbook: Arc<Shared<B>>, address: SocketAddr) -> io::Result<Self> {
         let listener = TcpListener::bind(address).await?;
         let port = listener.local_addr()?.port();
+        // The end of an answer does not wait until the phone has confirmed what came before it.
+        let listener = listener.tap_io(|phone| {
+            if let Err(e) = phone.set_nodelay(true) {
+                log::debug!("A phone's connection stays with Nagle's delay: {e}");
+            }
+        });
         let stop = CancellationToken::new();
         let routes = routes(Door { songbook, stopping: stop.clone() }).into_make_service_with_connect_info::<SocketAddr>();
         let server = axum::serve(listener, routes).with_graceful_shutdown(stop.clone().cancelled_owned());
@@ -77,9 +84,8 @@ impl<B> Clone for Door<B> {
 
 fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
-        .route("/", get(async || Html(pages::SOFA)))
-        .route("/sofa", get(async || Html(pages::SOFA)))
-        .route("/songbook-search.js", get(async || script(pages::SEARCH)))
+        .route("/", get(page))
+        .route("/sofa", get(page))
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/library", get(library))
@@ -115,10 +121,31 @@ struct Params {
     client: Option<String>,
     id: Option<String>,
     player: Option<String>,
+    /// Once per opened page: after how many milliseconds the songs were there.
+    ready: Option<u32>,
 }
 
-fn script(code: &'static str) -> impl IntoResponse {
-    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], code)
+/// The phone keeps the page and asks each time whether it is still the same.
+async fn page<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    ConnectInfo(phone): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let songbook = &door.songbook;
+    let accepted = headers.get(header::ACCEPT_LANGUAGE).and_then(|languages| languages.to_str().ok());
+    let page = match songbook.pages.get(&songbook.texts, accepted, songbook.app.library_version()) {
+        Ok(page) => page,
+        Err(e) => return failed(e).into_response(),
+    };
+
+    let had = headers.get(header::IF_NONE_MATCH).is_some_and(|had| had.as_bytes() == page.tag.as_bytes());
+    log::info!("{} opens the songbook{}", phone.ip(), if had { " again" } else { "" });
+    let kept = [(header::ETAG, page.tag.as_str()), (header::CACHE_CONTROL, "no-cache"), (header::VARY, "Accept-Language")];
+    if had {
+        return (StatusCode::NOT_MODIFIED, kept).into_response();
+    }
+    let packed = [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
+    (kept, packed, page.gzipped).into_response()
 }
 
 /// Why a phone does not get what it asks for.
@@ -256,8 +283,12 @@ struct GuestAnswer<'a> {
 async fn guest_state<B: SongbookBackend>(
     State(door): State<Door<B>>,
     _: Guest,
+    ConnectInfo(phone): ConnectInfo<SocketAddr>,
     Query(params): Query<Params>,
 ) -> impl IntoResponse {
+    if let Some(ms) = params.ready {
+        log::info!("{} had the songs {ms} ms after opening the songbook", phone.ip());
+    }
     let songbook = &door.songbook;
     // Read first: a change in between is then seen by the next check.
     let library_version = songbook.app.library_version();
