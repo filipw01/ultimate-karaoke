@@ -19,6 +19,7 @@ import os
 import shlex
 import subprocess
 import tempfile
+import threading
 
 PHONES = {"en": "Ania", "pl": "Ola"}
 MANY = 12
@@ -252,11 +253,18 @@ class Parts:
         page, check = self.page, self.check
         wait_for("the button to start " + entry["title"], lambda: check.active(check.api("controls"))
                  and check.current(check.api("controls"), entry), 25)
-        # Only a song with a voice in it counts for the evening.
-        voice = None
+        # Only a song with a voice in it counts for the evening: one sings from the countdown to the scores.
+        over, voice = threading.Event(), None
         if check.voice_command:
             slot = next(mic["mic"] for mic in check.api("state")["mics"] if mic["usable"])
-            voice = subprocess.Popen(shlex.split(check.voice_command), env=dict(os.environ, SOFA_MIC=str(slot)))
+
+            def sings():
+                while not over.is_set():
+                    subprocess.run(shlex.split(check.voice_command), env=dict(os.environ, SOFA_MIC=str(slot)),
+                                   stdout=subprocess.DEVNULL, timeout=10, check=True)
+
+            voice = threading.Thread(target=sings, daemon=True)
+            voice.start()
         page.until("the song is on", "refresh().then(() => state.nowPlaying !== null)")
         assert not page.js(shown("#rateCard")), "the card goes when the next song starts"
         for view in ("queueView", "controlsView"):
@@ -270,8 +278,9 @@ class Parts:
             self.refused_while_singing = True
         tab(page, "songsView")
         page.until("the scores and the stars", shown("#rateCard") + " && " + shown("#closeResult"), 40)
+        over.set()
         if voice:
-            voice.wait(timeout=10)
+            voice.join(timeout=10)
 
     def after_a_song(self):
         page, check = self.page, self.check
