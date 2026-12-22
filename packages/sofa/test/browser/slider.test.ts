@@ -192,8 +192,18 @@ describe('in a browser', { skip }, () => {
   });
   test('Shortcuts lists the current bindings read-only', async () => {
     await visit('shortcuts');
-    assert.equal(await page.js('document.querySelectorAll(".uks-shortcuts kbd").length'), 22);
+    assert.equal(await page.js('document.querySelectorAll(".uks-shortcuts kbd").length'), 24);
     assert.equal(await text('.uks-shortcuts kbd'), 'Tab');
+    const music = {
+      pl: ['M: Między piosenkami: włącz lub wyłącz muzykę', 'N: Między piosenkami: inna muzyka'],
+      en: ['M: Between songs: music on or off', 'N: Between songs: other music'],
+    };
+    for (const [language, lines] of Object.entries(music)) {
+      await page.js(`test.room.language.host.chooseLanguage("${language}")`);
+      await visit('shortcuts');
+      assert.deepEqual(await page.js(`[...document.querySelectorAll('.uks-shortcuts kbd')].filter(key => ['M', 'N'].includes(key.textContent))
+        .map(key => key.textContent + ': ' + key.nextElementSibling.textContent)`), lines);
+    }
   });
   test('Log offers restart after restoring', async () => {
     await visit('log');
