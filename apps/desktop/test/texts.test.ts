@@ -40,14 +40,19 @@ test("the texts of the crates are in the languages", () => {
   assert.deepEqual(missing(asked), []);
 });
 
-test("in Polish no noun stands behind a number that changes: it would need three forms", () => {
+test("in Polish no noun stands behind a number that changes, unless all three forms are there", () => {
   const nouns =
     /\{\d[^}]*\}\)? (piosen|nut|wers|sylab|plik|grac|głos|mikrofon|ocen|zamówie|tekst|częś|projekt|kopi|raport|próg|prób|monitor|ekran|utwor|uderze|minut|sekund|godzin|punkt|gwiazd)/i;
-  const wrong = ["languages", ...globSync("packages/*/languages", { cwd: ROOT })].flatMap((folder) =>
-    Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>)
-      .filter(([, text]) => nouns.test(text))
-      .map(([key]) => key),
-  );
+  const wrong = ["languages", ...globSync("packages/*/languages", { cwd: ROOT })].flatMap((folder) => {
+    const texts = JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>;
+    const hasAllForms = (key: string) => {
+      const base = key.replace(/_(one|few)$/, "");
+      return [base, `${base}_one`, `${base}_few`].every((form) => form in texts);
+    };
+    return Object.entries(texts)
+      .filter(([key, text]) => nouns.test(text) && !hasAllForms(key))
+      .map(([key]) => key);
+  });
   assert.deepEqual(wrong, []);
 });
 
