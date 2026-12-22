@@ -276,6 +276,19 @@ async fn said_by(mut command: Command) -> Option<String> {
     Some(said)
 }
 
+/// Two phones: a name moves, a singer is removed, an evening ends before and after a song.
+#[tokio::test]
+async fn names_belong_to_one_evening_in_a_browser() {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.live_check, p.sung_through, p.rating, p.evening_over) = (true, true, true, None, true);
+    }
+    let mut command = tool("names_check.py");
+    command.arg("--strict").arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
 /// Songs with a minute of sound that are sung through; `None`: no ffmpeg here.
 async fn with_sound() -> Option<Party> {
     let ffmpeg = ffmpeg()?;

@@ -345,7 +345,7 @@ class Parts:
         page.until("the summary", shown("#eveningSummary") + " && document.querySelectorAll('#eveningSongs .it').length > 0")
         self.picture("p14-evening-summary")
         press(page, "#eveningClose")
-        page.until("nothing left to end", "!" + shown("#endEvening"))
+        page.until("a new evening asks for names", shown("#joinView") + " && !state.canEnd")
         assert not check.api("tonight")["session"]
 
     def run(self):
