@@ -194,12 +194,19 @@
 
 /* What lies over the TV is read from the sofa, the ⚙'s desk-size settings are not (rule 4) */
 .app[data-view="sing"] > :is(.popover, .ukd-summary, .ukd-charts, .end-evening) {
-  zoom: 1.4;
+  --zoom: 1.4;
+  zoom: var(--zoom);
+}
+
+/* A length of the window counts as larger in there too */
+.app[data-view="sing"] > dialog:is(.ukd-summary, .ukd-charts, .end-evening) {
+  max-width: calc((100vw - 80px) / var(--zoom));
+  max-height: calc((100vh - 80px) / var(--zoom));
 }
 
 @media (min-width: 2200px) {
   .app[data-view="sing"] > :is(.popover, .ukd-summary, .ukd-charts, .end-evening) {
-    zoom: 1.7;
+    --zoom: 1.7;
   }
 }
 

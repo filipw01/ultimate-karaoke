@@ -25,6 +25,11 @@ export function Dialog(props: {
         props.close();
       }}
       onKeyDown={event => {
+        const down = { ArrowDown: 80, ArrowUp: -80, PageDown: 480, PageUp: -480 }[event.key];
+        if (down && !(event.target as Element).closest('select, input')) {
+          event.preventDefault();
+          dialog.querySelector('.ukd-dialog-body')?.scrollBy({ top: down });
+        }
         if (!props.enterCloses || event.key !== 'Enter' || event.repeat || (event.target as Element).closest('button')) return;
         event.preventDefault();
         event.stopPropagation();

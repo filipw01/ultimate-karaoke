@@ -149,11 +149,15 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await picture("6-sessions");
   clickSeen(one(".ukd-past") ?? undefined, "a past session");
   await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
+  expect("its title and ✕ are in sight", ["h3", "header .icon-button"].every((part) => isInSight(one(`dialog.ukd-summary ${part}`) ?? undefined)));
   await picture("7-past-summary");
+  press("PageDown");
+  await until("Page Down scrolls to the songs", () => (one("dialog.ukd-summary .ukd-dialog-body")?.scrollTop ?? 0) > 100);
   press("Enter");
   await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
   clickSeen(button(t("session.charts"), "section.popover button"), "the charts");
   await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
+  expect("the charts' ✕ is in sight", isInSight(one("dialog.ukd-charts header .icon-button") ?? undefined));
   await picture("8-charts");
   // The browser's own Escape is what closes a dialog; a made key does not reach it
   one("dialog.ukd-charts")!.dispatchEvent(new Event("cancel", { cancelable: true }));
