@@ -464,8 +464,9 @@ mod tests {
         let mut document = AppDocument { language: Some("pl".into()), reduce_effects: true, ..AppDocument::first_start() };
         let mut settings = Settings::of(&document);
         assert!(settings.light_theme && settings.tooltips && settings.show_broken && settings.show_blacklisted);
-        // Plays is kept apart from the others
-        assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len() + 1);
+        // Plays and the three of the ratings are kept apart from the others
+        assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len() + 4);
+        assert!([Column::Plays, Column::Ratings, Column::Liked, Column::Accuracy].iter().all(|column| settings.columns.contains(column)));
 
         settings.light_theme = false;
         settings.columns = vec![Column::Artist, Column::Tags, Column::Bpm];

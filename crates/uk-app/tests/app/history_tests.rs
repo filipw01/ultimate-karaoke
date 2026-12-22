@@ -11,8 +11,6 @@ use uk_core::songs::ultrastar_parser::parse_song;
 use uk_core::songs::{Song, StoreError};
 use uk_store::{Database, SqliteSingingHistoryStore};
 
-use crate::stage_tests::silent_stage;
-
 fn at(hour: i64) -> DateTime<Utc> {
     "2026-12-09T10:00:00Z".parse::<DateTime<Utc>>().unwrap() + TimeDelta::hours(hour)
 }
@@ -78,10 +76,10 @@ fn utc(at: DateTime<Utc>) -> String {
 #[test]
 fn the_first_voice_opens_tonight() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open_at(&folder, at(0)), silent_stage());
-    history.record_tonight(sung("Silent", 0, vec![]), &stage);
+    let history = open_at(&folder, at(0));
+    history.record_tonight(sung("Silent", 0, vec![]));
     assert!(history.open_session().is_none());
-    history.record_tonight(sung("First", 1, vec![singer(1, Some("Ala"), 5000)]), &stage);
+    history.record_tonight(sung("First", 1, vec![singer(1, Some("Ala"), 5000)]));
     let tonight = history.open_session().unwrap();
     assert_eq!((None, 1, utc(at(1))), (tonight.name, tonight.songs, tonight.started_at_utc), "opened when its song began");
     assert_eq!(history.standings(&[])[0].name, "Ala");
@@ -91,16 +89,16 @@ fn the_first_voice_opens_tonight() {
 #[test]
 fn an_evening_ends_six_hours_after_its_last_song_and_the_next_song_opens_another() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open_at(&folder, at(0)), silent_stage());
-    history.record_tonight(voiced("First", at(1)), &stage);
+    let history = open_at(&folder, at(0));
+    history.record_tonight(voiced("First", at(1)));
     let tonight = history.open_session().unwrap();
     let first_ended = at(1) + TimeDelta::seconds(100);
     let second = first_ended + minutes(5 * 60 + 59);
-    history.record_tonight(voiced("5 h 59 min later", second), &stage);
+    history.record_tonight(voiced("5 h 59 min later", second));
     assert_eq!((tonight.id, 2), history.open_session().map(|s| (s.id, s.songs)).unwrap(), "the same evening");
 
     let second_ended = second + TimeDelta::seconds(100);
-    history.record_tonight(voiced("6 h 1 min later", second_ended + minutes(6 * 60 + 1)), &stage);
+    history.record_tonight(voiced("6 h 1 min later", second_ended + minutes(6 * 60 + 1)));
     let next = history.open_session().unwrap();
     assert!(next.id != tonight.id && next.songs == 1, "a new evening");
     let past = &history.view(&[]).past[0];
@@ -113,12 +111,45 @@ fn an_evening_ends_six_hours_after_its_last_song_and_the_next_song_opens_another
 }
 
 #[test]
+fn an_evening_ended_by_hand_keeps_its_songs_and_the_next_song_opens_another() {
+    let folder = tempfile::tempdir().unwrap();
+    let history = open_at(&folder, at(0));
+    assert_eq!(Ok(None), history.end_evening(at(0)), "none is open");
+    history.record_tonight(voiced("First", at(1)));
+    let tonight = history.open_session().unwrap();
+    let now = at(1) + minutes(10);
+    assert_eq!(Ok(Some(i64::from(tonight.id))), history.end_evening(now));
+    assert!(history.open_session().is_none() && history.standings(&[]).is_empty() && !history.is_evening_on(now));
+    let past = &history.view(&[]).past[0];
+    assert_eq!((tonight.id, 1, Some(utc(now))), (past.id, past.songs, past.ended_at_utc.clone()));
+    assert_eq!(1, history.summary_of(tonight.id).songs.len());
+    assert_eq!(Ok(None), history.end_evening(now), "it ends once");
+
+    history.record_tonight(voiced("A minute later", now + minutes(1)));
+    let next = history.open_session().unwrap();
+    assert!(next.id != tonight.id && next.songs == 1, "a new evening");
+    drop(history);
+    assert_eq!(Some(utc(now)), open_at(&folder, now + minutes(5)).view(&[]).past[0].ended_at_utc, "kept over a restart");
+}
+
+#[test]
+fn an_evening_that_was_over_already_ends_at_its_last_song_also_by_hand() {
+    let folder = tempfile::tempdir().unwrap();
+    let history = open_at(&folder, at(0));
+    history.record_tonight(voiced("Only", at(1)));
+    let ended = at(1) + TimeDelta::seconds(100);
+    assert!(history.is_evening_on(ended + minutes(5 * 60 + 59)) && !history.is_evening_on(ended + minutes(6 * 60)));
+    history.end_evening(ended + minutes(7 * 60)).unwrap();
+    assert_eq!(Some(utc(ended)), history.view(&[]).past[0].ended_at_utc);
+}
+
+#[test]
 fn a_party_past_midnight_stays_one_evening() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open_at(&folder, at(0)), silent_stage());
+    let history = open_at(&folder, at(0));
     let late: DateTime<Utc> = "2026-12-09T23:30:00Z".parse().unwrap();
-    history.record_tonight(voiced("Before midnight", late), &stage);
-    history.record_tonight(voiced("After midnight", late + minutes(3 * 60)), &stage);
+    history.record_tonight(voiced("Before midnight", late));
+    history.record_tonight(voiced("After midnight", late + minutes(3 * 60)));
     assert_eq!(2, history.open_session().unwrap().songs);
     assert!(history.view(&[]).past.is_empty());
 }
@@ -126,7 +157,7 @@ fn a_party_past_midnight_stays_one_evening() {
 #[test]
 fn over_a_restart_the_evening_stays_open_until_six_hours_passed() {
     let folder = tempfile::tempdir().unwrap();
-    open_at(&folder, at(0)).record_tonight(voiced("Before the restart", at(1)), &silent_stage());
+    open_at(&folder, at(0)).record_tonight(voiced("Before the restart", at(1)));
     let ended = at(1) + TimeDelta::seconds(100);
 
     let soon = open_at(&folder, ended + minutes(5 * 60 + 59));
@@ -135,7 +166,7 @@ fn over_a_restart_the_evening_stays_open_until_six_hours_passed() {
     let later = open_at(&folder, ended + minutes(6 * 60 + 1));
     assert!(later.open_session().is_none(), "the app started after the evening was over");
     assert_eq!(Some(utc(ended)), later.view(&[]).past[0].ended_at_utc);
-    later.record_tonight(voiced("Next evening", ended + minutes(6 * 60 + 2)), &silent_stage());
+    later.record_tonight(voiced("Next evening", ended + minutes(6 * 60 + 2)));
     assert_eq!(1, later.open_session().unwrap().songs);
 }
 
@@ -166,8 +197,8 @@ fn old_hand_made_sessions_keep_their_names_and_bounds() {
 #[test]
 fn a_song_without_a_voice_goes_into_no_evening() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open_at(&folder, at(0)), silent_stage());
-    assert_eq!(None, history.record(sung("Before", 0, vec![singer(1, None, 10)]), &stage));
+    let history = open_at(&folder, at(0));
+    assert_eq!(None, history.record(sung("Before", 0, vec![singer(1, None, 10)])));
     assert!(history.open_session().is_none());
 
     let mut player = PlayerConfig::new(2);
@@ -183,10 +214,10 @@ fn a_song_without_a_voice_goes_into_no_evening() {
 #[test]
 fn a_sessions_summary_as_the_page_gets_it() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open_at(&folder, at(0)), silent_stage());
-    history.record_tonight(sung("Waterloo", 1, vec![singer(1, Some("Ala"), 5000), singer(2, None, 2500)]), &stage);
+    let history = open_at(&folder, at(0));
+    history.record_tonight(sung("Waterloo", 1, vec![singer(1, Some("Ala"), 5000), singer(2, None, 2500)]));
     let broken_off = Performance { finished: false, sung_sec: 5.0, ..sung("Fernando", 2, vec![singer(1, Some("ala"), 9000)]) };
-    history.record(broken_off, &stage);
+    history.record(broken_off);
 
     let summary = serde_json::to_value(history.summary_of(history.open_session().unwrap().id)).unwrap();
 
@@ -228,12 +259,12 @@ fn person(summary: &Value, index: usize) -> Value {
 #[test]
 fn plays_are_counted_again_after_a_song() {
     let folder = tempfile::tempdir().unwrap();
-    let (history, stage) = (open(&folder), silent_stage());
+    let history = open(&folder);
     let library = Arc::new(vec![song("Waterloo"), song("Fernando")]);
     assert!(history.play_counts(&library).is_empty());
     let mut performance = sung("Waterloo", 1, vec![]);
     performance.song_id = library[0].id.clone();
-    history.record(performance, &stage);
+    history.record(performance);
     let counts = history.play_counts(&library);
     assert_eq!(Some(&1), counts.get(&library[0].id));
     assert!(Arc::ptr_eq(&counts, &history.play_counts(&library)), "not counted again");
@@ -268,10 +299,10 @@ fn full() -> StoreError {
 #[test]
 fn a_score_that_cannot_be_saved_stays_until_the_app_closes() {
     let history = History::open(Full).unwrap();
-    let notice = history.record(sung("Waterloo", 1, vec![singer(1, None, 10)]), &silent_stage()).unwrap();
+    let notice = history.record(sung("Waterloo", 1, vec![singer(1, None, 10)])).unwrap();
     assert_eq!("The score could not be saved", notice.title);
     assert!(notice.detail.contains("the disk is full"));
     assert_eq!(1, history.score_lines(None).songs.len());
-    history.record_tonight(sung("Fernando", 2, vec![singer(1, None, 10)]), &silent_stage());
+    history.record_tonight(sung("Fernando", 2, vec![singer(1, None, 10)]));
     assert!(history.open_session().is_none(), "no evening on a full disk");
 }

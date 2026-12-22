@@ -10,12 +10,14 @@ use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use uk_app::editor_audio::fetch_from_engine;
 use uk_app::playback::{Media, Music, MusicView, Playback};
+use uk_app::stage::GameDefaults;
 use uk_app::{Parts, Show};
 use uk_audio::port_audio::PortAudioBackend;
 use uk_core::songs::Song;
 use uk_core::songs::source_availability::not_connected;
 use uk_media::mpv::MpvPlayerFactory;
 use uk_media::youtube::YouTubeResolver;
+use uk_store::documents::Document;
 
 use crate::commands::{Answer, away, told};
 use crate::desktop::{Desktop, lock};
@@ -146,8 +148,23 @@ pub async fn switch_music(app: AppHandle, on: bool) -> Answer<()> {
     away(app, move |app, desktop| set_music(desktop, &sound(app)?, on)).await?
 }
 
-/// Also after a restart.
+/// Another song, if one is heard.
+#[tauri::command]
+pub async fn skip_music(app: AppHandle) -> Answer<()> {
+    away(app, |app, _| sound(app).map(|sound| sound.music.skip())).await?
+}
+
+/// Also after a restart. The settings' slider at 0 % switches it off: switched on again it must be heard.
 pub fn set_music(desktop: &Desktop, sound: &Sound, on: bool) -> Answer<()> {
+    if on {
+        let mut party = lock(&desktop.party);
+        if party.defaults.between <= 0. {
+            let next = GameDefaults { between: GameDefaults::default().between, ..party.defaults.clone() };
+            told(next.save(&desktop.store))?;
+            sound.media.between_gain(sound.show.desk.view().output.game.gain, next.between);
+            party.defaults = next;
+        }
+    }
     sound.music.set_enabled(on);
     told(desktop.change_document(|document| document.disable_background_music = !on))
 }

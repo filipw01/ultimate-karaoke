@@ -170,6 +170,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             editor_sound::editor_play_take,
             sound::music,
             sound::switch_music,
+            sound::skip_music,
             songbook::songbook,
             songbook::switch_songbook,
             songbook::new_songbook_pin,
@@ -189,6 +190,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             game::song_hearing,
             history::song_numbers,
             history::sessions,
+            history::end_the_evening,
             history::set_singer_name,
             history::session_summary,
             history::score_lines,
@@ -223,6 +225,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             diagnostics::AreYouThere,
             history::SongNumbers,
             history::SessionsChanged,
+            history::EveningEnded,
             tv::PictureChanged,
             tv::PhoneAsked,
         ])

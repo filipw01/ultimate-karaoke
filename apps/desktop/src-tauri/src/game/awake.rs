@@ -5,7 +5,25 @@
 //! the program, also when it crashes. A refusal is a warning in the log, and the app goes on without it. After Ultrastar DJ's
 //! `ScreenWakeLock` and `LinuxIdleInhibitor`.
 
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager};
+
+use crate::desktop::Desktop;
+
+/// A desktop forgets a request when its power service starts again (KDE's PowerDevil after a crash or an update), and nothing
+/// says so: it is made anew this often.
+const RENEW: Duration = Duration::from_secs(5 * 60);
+/// The one before is kept this long beside it: KDE counts a request only after five seconds.
+const OVERLAP: Duration = Duration::from_secs(15);
+
+/// While an evening is on and the app is what the TV shows, the screen stays on however long nobody does anything: they talk,
+/// or eat. Behind another window, or after six hours without a song, the usual pause counts.
+pub fn party_in_front(app: &AppHandle) -> bool {
+    app.state::<Desktop>().books.history.is_evening_on(chrono::Utc::now())
+        && app.get_webview_window("main").is_some_and(|window| window.is_focused().unwrap_or(false))
+}
 
 /// The requests are made one after the other on a thread of their own: a desktop may take seconds to answer, and Windows ends
 /// a request with the thread that made it.
@@ -20,8 +38,12 @@ impl Awake {
     }
 
     fn with<R>(request: impl Fn(&str) -> Result<R, String> + Send + 'static) -> Self {
+        Self::renewing(request, RENEW, OVERLAP)
+    }
+
+    fn renewing<R>(request: impl Fn(&str) -> Result<R, String> + Send + 'static, renew: Duration, overlap: Duration) -> Self {
         let (asks, asked) = channel();
-        let body = move || run(&asked, request);
+        let body = move || run(&asked, request, renew, overlap);
         std::thread::Builder::new().name("awake".into()).spawn(body).expect("the system has a thread left");
         Self { asks, is_held: false }
     }
@@ -37,18 +59,35 @@ impl Awake {
     }
 }
 
-fn run<R>(asked: &Receiver<Option<String>>, request: impl Fn(&str) -> Result<R, String>) {
-    let mut held = None;
-    for ask in asked {
-        // Dropping it takes it back.
-        drop(held.take());
-        match ask.map(|reason| request(&reason)) {
-            Some(Ok(granted)) => {
-                log::info!("The screens are kept awake");
-                held = Some(granted);
+fn run<R>(asked: &Receiver<Option<String>>, request: impl Fn(&str) -> Result<R, String>, renew: Duration, overlap: Duration) {
+    let mut wanted: Option<String> = None;
+    // Dropping one takes it back. The last is the newest.
+    let mut held: Vec<R> = Vec::new();
+    loop {
+        let ask = match (&wanted, held.len()) {
+            (None, _) => asked.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            (Some(_), 0 | 1) => asked.recv_timeout(renew),
+            (Some(_), _) => asked.recv_timeout(overlap),
+        };
+        match ask {
+            Ok(ask) => {
+                held.clear();
+                wanted = ask;
+                match wanted.as_deref().map(&request) {
+                    Some(Ok(granted)) => {
+                        log::info!("The screens are kept awake");
+                        held.push(granted);
+                    }
+                    Some(Err(e)) => log::warn!("The screens may dim or sleep during songs: {e}"),
+                    None => log::info!("The screens may sleep again"),
+                }
             }
-            Some(Err(e)) => log::warn!("The screens may dim or sleep during songs: {e}"),
-            None => log::info!("The screens may sleep again"),
+            Err(RecvTimeoutError::Timeout) if held.len() > 1 => drop(held.remove(0)),
+            Err(RecvTimeoutError::Timeout) => match request(wanted.as_deref().unwrap_or_default()) {
+                Ok(granted) => held.push(granted),
+                Err(e) => log::debug!("The request to keep the screens awake could not be made anew: {e}"),
+            },
+            Err(RecvTimeoutError::Disconnected) => return,
         }
     }
 }
@@ -255,6 +294,26 @@ mod tests {
         drop(awake);
         let all: Vec<_> = said.iter().collect();
         assert_eq!(all, ["held: singing", "released", "held: again", "released"]);
+    }
+
+    #[test]
+    fn it_is_made_anew_before_the_old_one_goes() {
+        let (say, said) = channel();
+        let count = std::cell::Cell::new(0);
+        let request = move |_: &str| {
+            count.set(count.get() + 1);
+            let _ = say.send(format!("held {}", count.get()));
+            Ok(Said(say.clone()))
+        };
+        let mut awake = Awake::renewing(request, Duration::from_millis(20), Duration::from_millis(5));
+        awake.set(true, || "party".into());
+        let first: Vec<_> = (0..5).map(|_| said.recv_timeout(Duration::from_secs(5)).unwrap()).collect();
+        assert_eq!(first, ["held 1", "held 2", "released", "held 3", "released"]);
+        awake.set(false, String::new);
+        drop(awake);
+        let rest: Vec<_> = said.iter().collect();
+        let (held, released) = rest.iter().partition::<Vec<_>, _>(|it| it.starts_with("held"));
+        assert_eq!(held.len() + 1, released.len(), "none is left");
     }
 
     #[test]

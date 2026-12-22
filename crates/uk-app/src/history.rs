@@ -6,14 +6,13 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uk_core::history::{
-    Performance, PersonLine, PlayCounts, ScoreLines, ScoreTrend, SessionSummary, SingerResult, SingerStats, SingingHistoryStore,
+    Performance, PersonLine, PlayCounts, ScoreLines, SessionSummary, SingerResult, SingerStats, SingingHistoryStore,
     SingingSession, play_counts,
 };
 use uk_core::players::PlayerConfig;
 use uk_core::songs::{Song, StoreError};
 use uk_songbook::{PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore};
 
-use crate::stage::Stage;
 use crate::{Answer, Notice, Said, lock};
 
 /// Owns the open session: one at a time, kept over a restart.
@@ -78,11 +77,11 @@ impl History {
 
     /// The first performance with a voice opens an evening: Tonight. One that started after
     /// [`SingingSession::EVENING_IDLE`] without a song opens the next.
-    pub fn record_tonight(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
+    pub fn record_tonight(&self, sung: Performance) -> Option<Notice> {
         let start = self.end_idle_evening(sung.started_at_utc).map(|_| ());
         let start =
             start.and_then(|()| if sung.heard().next().is_some() { self.open_evening(sung.started_at_utc) } else { Ok(()) });
-        let failed = self.record(sung, stage);
+        let failed = self.record(sung);
         failed.or_else(|| {
             start.err().map(|message| Notice::warning(Said::get("session.start_failed", "Could not start the session"), message))
         })
@@ -98,16 +97,38 @@ impl History {
             return Ok(false);
         }
         let id = open.id;
-        self.store.end_session(id, last).map_err(|e| e.to_string())?;
-        if let Some(open) = state.sessions.iter_mut().find(|s| s.id == id) {
-            open.ended_at_utc = Some(last);
-        }
+        self.end(&mut state, id, last)?;
         Ok(true)
     }
 
-    /// The song whose score screen just opened ([`Event::Sung`](crate::Event::Sung)). Its singers get their graphs on the
-    /// `stage`. A notice if it could not be saved: then it is kept until the app closes.
-    pub fn record(&self, sung: Performance, stage: &Stage) -> Option<Notice> {
+    /// An evening is open and not over: something was sung less than [`SingingSession::EVENING_IDLE`] before `now`.
+    pub fn is_evening_on(&self, now: DateTime<Utc>) -> bool {
+        let state = lock(&self.state);
+        state.open().is_some_and(|open| !open.is_over_at(open.last_sung(state.songs_of(open.id)), now))
+    }
+
+    /// Somebody ends the evening by hand; the next song opens another. One that was over already (nothing sung for
+    /// [`SingingSession::EVENING_IDLE`]) ends at its last song, as it would have by itself. Its id; `None`: none was open.
+    pub fn end_evening(&self, now: DateTime<Utc>) -> Answer<Option<i64>> {
+        let mut state = lock(&self.state);
+        let Some(open) = state.open() else { return Ok(None) };
+        let last = open.last_sung(state.songs_of(open.id));
+        let at = if open.is_over_at(last, now) { last } else { now.max(last) };
+        let id = open.id;
+        self.end(&mut state, id, at)?;
+        Ok(Some(id))
+    }
+
+    fn end(&self, state: &mut State, id: i64, at: DateTime<Utc>) -> Answer<()> {
+        self.store.end_session(id, at).map_err(|e| e.to_string())?;
+        if let Some(open) = state.sessions.iter_mut().find(|s| s.id == id) {
+            open.ended_at_utc = Some(at);
+        }
+        Ok(())
+    }
+
+    /// The song whose score screen just opened ([`Event::Sung`](crate::Event::Sung)). A notice if it could not be saved: then it is kept until the app closes.
+    pub fn record(&self, sung: Performance) -> Option<Notice> {
         let mut state = lock(&self.state);
         let mut sung = Performance { session_id: state.open().map(|s| s.id), ..sung };
         let failed = match self.store.add(&sung) {
@@ -122,11 +143,6 @@ impl History {
             }
         };
         state.performances.push(sung);
-        let sung = &state.performances[state.performances.len() - 1];
-        let trend = |singer| ScoreTrend::of(&state.performances, sung, singer);
-        let trends: Vec<_> = sung.singers.iter().map(|singer| (singer.player_id, trend(singer))).collect();
-        drop(state);
-        stage.set_trends(&trends);
         failed
     }
 

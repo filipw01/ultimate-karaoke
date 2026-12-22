@@ -14,6 +14,7 @@ use uk_app::history::{History, ScoreLinesView, SessionSummaryView, SessionsView}
 use uk_app::ports::Microphones as _;
 use uk_app::ratings::Ratings;
 use uk_core::history::PlayCounts;
+use uk_core::localization::text;
 use uk_core::songs::{RatingSummaries, RatingSummary, StoreError};
 use uk_store::{Database, SqliteSingingHistoryStore, SqliteSongRatingStore, import_ultrastar_dj_history};
 
@@ -88,11 +89,11 @@ impl Desktop {
     }
 }
 
-/// The score screen of a song just opened. Its singers' graphs have to reach it.
+/// The score screen of a song just opened.
 pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
     let Sung { song, performance } = sung;
     desktop.books.ratings.song_sung(&song, performance.finished);
-    if let Some(notice) = desktop.books.history.record_tonight(performance, &sound.show.stage) {
+    if let Some(notice) = desktop.books.history.record_tonight(performance) {
         send_notice(app, notice);
     }
     send(app, desktop.numbers());
@@ -106,6 +107,27 @@ pub fn song_starts(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
         Ok(false) => {}
         Err(e) => log::warn!("The last evening could not be ended: {e}"),
     }
+}
+
+/// The evening was ended by hand: its summary comes up on the TV and stays until somebody closes it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
+pub struct EveningEnded(pub i32);
+
+/// On the TV or from a phone (docs/ui, rule 19). The next song opens another evening. The id of the ended session, its
+/// summary is on the TV then; `None`: none was open. Not while a song runs: its score belongs to this evening.
+pub fn end_evening(app: &AppHandle, desktop: &Desktop) -> Answer<Option<i64>> {
+    let sound = sound(app)?;
+    if sound.show.stage.view().state.can_stop() {
+        return Err(text::get("session.end_in_song", "End the evening after this song."));
+    }
+    let ended = desktop.books.history.end_evening(chrono::Utc::now())?;
+    if let Some(id) = ended {
+        tell_sessions(app, desktop, &sound);
+        // The result of the last song would cover the summary.
+        sound.show.stage.close_result();
+        send(app, EveningEnded(id as i32));
+    }
+    Ok(ended)
 }
 
 /// A session began or ended, or somebody has another name or microphone.
@@ -127,6 +149,11 @@ pub async fn song_numbers(app: AppHandle) -> Answer<SongNumbers> {
 #[tauri::command]
 pub async fn sessions(app: AppHandle) -> Answer<Option<SessionsView>> {
     away(app, |app, desktop| sound(app).ok().map(|sound| desktop.books.history.view(&sound.show.desk.players()))).await
+}
+
+#[tauri::command]
+pub async fn end_the_evening(app: AppHandle) -> Answer<()> {
+    away(app, |app, desktop| end_evening(app, desktop).map(|_| ())).await?
 }
 
 /// Blank: "Player 1" again.
