@@ -15,7 +15,12 @@ pub fn local_addresses() -> Vec<LocalAddress> {
         // Linux calls the bridges of virtual machines and containers Ethernet too.
         let is_cable = matches!(network.if_type, InterfaceType::Ethernet | InterfaceType::GigabitEthernet);
         let is_ethernet = is_cable && network.is_physical();
-        addresses.extend(network.ipv4_addrs().iter().map(|ip| LocalAddress { ip: ip.to_string(), is_wireless, is_ethernet }));
+        addresses.extend(network.ipv4.iter().map(|net| LocalAddress {
+            ip: net.addr().to_string(),
+            prefix_len: net.prefix_len(),
+            is_wireless,
+            is_ethernet,
+        }));
     }
 
     addresses
