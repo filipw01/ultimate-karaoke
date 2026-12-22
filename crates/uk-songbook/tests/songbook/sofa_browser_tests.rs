@@ -289,6 +289,15 @@ async fn names_belong_to_one_evening_in_a_browser() {
     said_by(command).await;
 }
 
+/// Every reason in words, the wait for YouTube, and another try.
+#[tokio::test]
+async fn a_phone_says_why_a_song_was_not_made_in_a_browser() {
+    let party = Party::started().await;
+    let mut command = tool("making_check.py");
+    command.arg("--strict").arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
 /// Songs with a minute of sound that are sung through; `None`: no ffmpeg here.
 async fn with_sound() -> Option<Party> {
     let ffmpeg = ffmpeg()?;

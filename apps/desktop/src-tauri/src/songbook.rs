@@ -20,6 +20,7 @@ use uk_core::players::EveningSingers;
 use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
+use uk_songbook::making::{Failure, Reason};
 use uk_songbook::{
     BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneLane, PhoneRefused,
     PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
@@ -29,12 +30,13 @@ use uk_store::{Library, SidecarLocator};
 use crate::commands::Answer;
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::game;
+use crate::making::{Orders, Pace, Tv};
 use crate::party::{LoadFrom, Voices, Who};
 use crate::sound::{set_music, sound};
 use crate::stage::LoadAnswer;
 
 pub struct GuestHost {
-    orders: Arc<crate::making::Orders>,
+    orders: Arc<Orders>,
     app: AppHandle,
 }
 
@@ -96,9 +98,9 @@ impl PartyHost for GuestHost {
 
     async fn make(&self, request: uk_songbook::making::Make) -> Result<uk_songbook::making::Made, uk_songbook::making::Refused> {
         let orders = self.orders.clone();
-        crate::commands::away(self.app.clone(), move |app, desktop| orders.request(app, desktop, request))
+        crate::commands::away(self.app.clone(), move |_, _| orders.request(request))
             .await
-            .map_err(|_| uk_songbook::making::Refused::Failed)?
+            .map_err(|said| Failure::new(Reason::Other, Some(said)))?
     }
 
     async fn room(
@@ -409,7 +411,8 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     if let Err(e) = crate::texts::write_for_phones(languages) {
         log::warn!("The phones' texts could not be written: {e}");
     }
-    let (host, of_news) = (Arc::new(GuestHost { app: app.clone(), orders: Arc::default() }), app.clone());
+    let orders = Orders::new(Tv(app.clone()), Pace::of_options());
+    let (host, of_news) = (Arc::new(GuestHost { app: app.clone(), orders }), app.clone());
     let sidecars = SidecarLocator::new(&desktop.paths);
     let previews = desktop.paths.cache.join("previews");
     let service = Service::new(host, desktop.store.clone(), sidecars, languages, previews, move |news| tell(&of_news, news));

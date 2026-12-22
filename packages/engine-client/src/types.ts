@@ -512,6 +512,8 @@ export interface QueueItem extends TagsAndDraft, NeedsDownloads {
   queued?: number;
   state: QueueState;
   error?: string;
+  /** A code for `error` or `autosave_error` (services/failure_reason.py); null: only the sentence says it. */
+  reason?: string | null;
   /** All eight, in order. */
   steps: QueueStep[];
   /** The steps a retry still has to run. */

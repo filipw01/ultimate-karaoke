@@ -1,27 +1,87 @@
 //! Phone orders use the Workshop's local engine. A phone can refer only to search results
 //! returned by this host and jobs started through it, never a path or a Workshop session id.
+//!
+//! Orders stand in one line until their video is there, and only the first of them is with the engine. YouTube may take
+//! this computer for a robot: then the whole line waits, and its first order asks again after 5, 15 and 30 minutes.
+
+mod host;
+#[cfg(test)]
+mod tests;
+mod workshop;
+
 use std::collections::VecDeque;
 use std::path::Path;
-use std::sync::{Arc, Mutex, atomic::Ordering};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
-use uk_core::players::{NextSinger, Who};
+use serde_json::Value;
 use uk_core::songs::youtube_id;
-use uk_songbook::QueueAdd;
-use uk_songbook::making::{Job, Made, Make, Refused, Step, Video};
-use uk_store::documents::Document;
+use uk_songbook::making::{Failure, Job, Made, Make, Reason, Refused, Step, Video};
 
-use crate::creator::CreatorDocument;
-use crate::desktop::{Desktop, lock};
+pub use host::Tv;
+use workshop::{Workshop, failure_of, step};
 
-#[derive(Default)]
+use crate::desktop::lock;
+
+/// What the orders need of the app.
+pub trait Host: Send + Sync + 'static {
+    /// `None`: the engine does not run.
+    fn port(&self) -> Option<u16>;
+    /// Also when it runs already. The error is for the log and the phone.
+    fn start_engine(&self) -> Result<u16, String>;
+    fn language(&self) -> String;
+    /// The name of the singer with this phone.
+    fn singer(&self, client: &str) -> Option<String>;
+    /// Whether songs from this folder get into the library.
+    fn check_folder(&self, folder: &Path) -> Result<(), Failure>;
+    /// The finished chart goes into the library, and its song into the queue for this singer.
+    fn publish(&self, folder: &Path, chart: &str, client: &str, singer: &str) -> Result<(), Failure>;
+    fn is_closing(&self) -> bool;
+}
+
+pub struct Pace {
+    /// How often the engine is asked how far it is.
+    pub poll: Duration,
+    /// After each refusal of YouTube, until it is asked again. After the last one the orders fail.
+    pub waits: Vec<Duration>,
+}
+
+impl Pace {
+    /// `--check-youtube-waits 6,6`: seconds, for a check that cannot wait an hour.
+    pub fn of_options() -> Self {
+        let waits = crate::option("--check-youtube-waits").and_then(|waits| {
+            let seconds = waits.to_str()?.split(',').map(|s| s.parse().ok().map(Duration::from_secs));
+            seconds.collect::<Option<Vec<_>>>()
+        });
+        waits.map(|waits| Self { waits, ..Self::default() }).unwrap_or_default()
+    }
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self { poll: Duration::from_millis(750), waits: [5, 15, 30].map(|minutes| Duration::from_secs(minutes * 60)).into() }
+    }
+}
+
 pub struct Orders {
+    host: Box<dyn Host>,
+    pace: Pace,
     sources: Mutex<VecDeque<(String, Source)>>,
     jobs: Mutex<VecDeque<Arc<Order>>>,
+    line: Mutex<Line>,
     // Session creation and removal change the same Workshop queue.
     editing: Mutex<()>,
+}
+
+/// The orders whose video is not there yet. Only the first one may ask YouTube.
+#[derive(Default)]
+struct Line {
+    orders: VecDeque<Arc<Order>>,
+    /// How often in a row YouTube refused.
+    refused: usize,
+    /// Nobody asks before.
+    until: Option<Instant>,
 }
 
 struct Source {
@@ -31,9 +91,14 @@ struct Source {
 }
 
 struct Order {
-    session: String,
     client: String,
     singer: String,
+    language: String,
+    source: Source,
+    words: Mutex<Option<String>>,
+    /// The Workshop's, once the engine has it.
+    session: Mutex<Option<String>>,
+    has_video: AtomicBool,
     job: Mutex<Job>,
 }
 
@@ -42,124 +107,26 @@ fn token() -> String {
     format!("{:016x}{:016x}", RandomState::new().hash_one(0_u8), RandomState::new().hash_one(1_u8))
 }
 
-fn failure(error: impl std::fmt::Display) -> Refused {
-    log::warn!("Workshop request failed: {error}");
-    Refused::Failed
+fn is_over(step: Step) -> bool {
+    matches!(step, Step::Queued | Step::Stopped | Step::Failed)
 }
 
-struct Workshop(u16);
-
-impl Workshop {
-    fn url(&self, path: &str) -> String {
-        format!("http://127.0.0.1:{}/api/{path}", self.0)
-    }
-
-    fn get(&self, path: &str) -> Result<Value, Refused> {
-        ureq::get(self.url(path))
-            .config()
-            .timeout_global(Some(Duration::from_secs(8)))
-            .build()
-            .call()
-            .map_err(failure)?
-            .body_mut()
-            .read_json()
-            .map_err(failure)
-    }
-
-    fn post(&self, path: &str, body: Value) -> Result<Value, Refused> {
-        ureq::post(self.url(path))
-            .config()
-            .timeout_global(Some(Duration::from_secs(30)))
-            .build()
-            .send_json(body)
-            .map_err(failure)?
-            .body_mut()
-            .read_json()
-            .map_err(failure)
-    }
-
-    fn remove(&self, session: &str) -> Result<bool, Refused> {
-        let response = ureq::delete(self.url(&format!("processing-queue/{session}")))
-            .config()
-            .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(5)))
-            .build()
-            .call()
-            .map_err(failure)?;
-        match response.status().as_u16() {
-            200 | 404 => Ok(true),
-            409 => Ok(false),
-            _ => Err(Refused::Failed),
-        }
-    }
-
-    /// The engine lets a running step finish. Leave an existing pause alone.
-    fn stop(&self, session: &str) -> Result<(), Refused> {
-        if self.remove(session)? {
-            return Ok(());
-        }
-        let paused = self.get("processing-queue")?["paused"].as_bool().ok_or(Refused::Failed)?;
-        if !paused {
-            self.post("processing-queue/pause", json!({}))?;
-        }
-        let removed = (|| {
-            for _ in 0..100 {
-                if self.remove(session)? {
-                    return Ok(());
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-            Err(Refused::Busy)
-        })();
-        if !paused {
-            self.post("processing-queue/resume", json!({}))?;
-        }
-        removed
-    }
-
-    fn search(&self, query: &str) -> Result<Vec<Value>, Refused> {
-        if query.contains("://") {
-            let video = youtube_id::try_extract(query).ok_or(Refused::Gone)?;
-            let url = format!("https://www.youtube.com/watch?v={video}");
-            let details = self.post("youtube/inspect", json!({"url":url}))?;
-            return Ok(vec![json!({"url":url, "duration":details["duration"], "song":details})]);
-        }
-        let mut answer = self.post("youtube/search", json!({"query":query}))?;
-        answer["results"].as_array_mut().map(std::mem::take).ok_or(Refused::Failed)
-    }
-
-    fn start(&self, source: &Source, language: &str, words: Option<String>) -> Result<String, Refused> {
-        let session = self.post("new-session", json!({}))?;
-        let id = session["session_id"].as_str().ok_or(Refused::Failed)?;
-        self.post(&format!("processing-queue/{id}/retry"), recipe(source, language, words))?;
-        Ok(id.into())
-    }
-}
-
-fn recipe(source: &Source, language: &str, words: Option<String>) -> Value {
-    let lyrics = match words {
-        Some(text) => json!({"language":language,"source":"text","text":text}),
-        None => json!({"language":language}),
-    };
-    json!({
-        "artist":source.artist, "title":source.title, "from_step":"download",
-        "settings":{"download":{"url":source.url}, "lyrics":lyrics}
-    })
-}
-
-fn step(item: &Value) -> Step {
-    match item["state"].as_str() {
-        Some("waiting" | "downloading") => Step::Download,
-        Some("separating") => Step::Split,
-        Some("lyrics") => Step::Words,
-        Some("generating") if item["progress"]["step"] == "write" => Step::Check,
-        Some("generating") => Step::Notes,
-        Some("ready") if item["autosave_error"].is_null() => Step::Check,
-        _ => Step::Failed,
-    }
+fn log_failure(what: &str, failure: &Failure) {
+    log::warn!("{what} failed, {:?}: {}", failure.reason, failure.said.as_deref().unwrap_or("-"));
 }
 
 impl Orders {
+    pub fn new(host: impl Host, pace: Pace) -> Arc<Self> {
+        Arc::new(Self {
+            host: Box::new(host),
+            pace,
+            sources: Mutex::default(),
+            jobs: Mutex::default(),
+            line: Mutex::default(),
+            editing: Mutex::default(),
+        })
+    }
+
     fn videos(&self, results: Vec<Value>) -> Made {
         let mut known = lock(&self.sources);
         let mut videos = Vec::new();
@@ -184,152 +151,274 @@ impl Orders {
         Made::Videos(videos)
     }
 
-    pub fn request(&self, app: &AppHandle, desktop: &Desktop, request: Make) -> Result<Made, Refused> {
+    /// Blocks: a search takes seconds, the first one minutes.
+    pub fn request(self: &Arc<Self>, request: Make) -> Result<Made, Refused> {
         match request {
             Make::Search { query } => {
-                desktop.engine.start(app);
-                let api = Workshop(desktop.engine.status().port.ok_or(Refused::Busy)?);
-                Ok(self.videos(api.search(query.trim())?))
+                let results = self.engine().map_err(Refused::from).and_then(|api| api.search(query.trim()));
+                if let Err(Refused::Failed(failure)) = &results {
+                    log_failure("A phone's search for a video", failure);
+                }
+                Ok(self.videos(results?))
             }
             Make::Start { source, client, words } => {
-                let _guard = self.editing.try_lock().map_err(|_| Refused::Busy)?;
-                let singer = lock(&desktop.party).evening().of_phone_own(&client).ok_or(Refused::Gone)?.name.clone();
+                let singer = self.host.singer(&client).ok_or(Refused::Gone)?;
+                if let Some(port) = self.host.port()
+                    && let Err(failure) = self.folder(&Workshop(port))
+                {
+                    log_failure("A phone's order", &failure);
+                    return Err(failure.into());
+                }
                 let mut known = lock(&self.sources);
                 let at = known.iter().position(|(id, _)| id == &source).ok_or(Refused::Gone)?;
-                let (_, video) = known.remove(at).ok_or(Refused::Gone)?;
+                let (_, source) = known.remove(at).ok_or(Refused::Gone)?;
                 drop(known);
-                let api = Workshop(desktop.engine.status().port.ok_or(Refused::Busy)?);
-                let folder = api.get("song-settings")?["folder"].as_str().unwrap_or_default().to_owned();
-                if folder.is_empty() {
-                    return Err(Refused::Failed);
-                }
-                let language = CreatorDocument::load(&desktop.store).language.unwrap_or_else(|| "en".into());
-                let session = api.start(&video, &language, words)?;
-                let job = Job { id: token(), title: video.title, step: Step::Download, remaining_sec: None };
-                let order = Arc::new(Order { session, client, singer, job: Mutex::new(job.clone()) });
+                let title = source.title.clone();
+                let job = Job { id: token(), title, step: Step::Download, remaining_sec: None, wait_sec: None, failure: None };
+                let order = Arc::new(Order {
+                    client,
+                    singer,
+                    language: self.host.language(),
+                    source,
+                    words: Mutex::new(words),
+                    session: Mutex::default(),
+                    has_video: AtomicBool::default(),
+                    job: Mutex::new(job),
+                });
                 let mut jobs = lock(&self.jobs);
                 if jobs.len() >= 128 {
-                    jobs.retain(|order| !matches!(lock(&order.job).step, Step::Queued | Step::Stopped | Step::Failed));
+                    jobs.retain(|order| !is_over(order.step()));
                 }
                 jobs.push_back(order.clone());
-                let app = app.clone();
-                std::thread::spawn(move || order.follow(&app, api, &folder));
-                Ok(Made::Job(job))
+                drop(jobs);
+                Ok(self.begin(order))
             }
-            Make::Status { ref id } | Make::Stop { ref id } => {
-                let order = lock(&self.jobs).iter().find(|o| &lock(&o.job).id == id).cloned().ok_or(Refused::Gone)?;
-                let mut job = lock(&order.job);
-                if matches!(request, Make::Stop { .. }) && !matches!(job.step, Step::Queued | Step::Stopped | Step::Failed) {
+            Make::Status { id } => Ok(Made::Job(self.view(&*self.order(&id)?))),
+            Make::Stop { id } => {
+                let order = self.order(&id)?;
+                if !is_over(order.step()) {
+                    // Not while the engine is just given it
                     let _guard = self.editing.try_lock().map_err(|_| Refused::Busy)?;
-                    Workshop(desktop.engine.status().port.ok_or(Refused::Busy)?).stop(&order.session)?;
-                    job.step = Step::Stopped;
+                    let session = lock(&order.session).clone();
+                    if let (Some(session), Some(port)) = (session, self.host.port()) {
+                        Workshop(port).stop(&session)?;
+                    }
+                    order.reach(Step::Stopped);
+                    self.leave(&order);
                 }
-                Ok(Made::Job(job.clone()))
+                Ok(Made::Job(self.view(&order)))
+            }
+            Make::Retry { id, words } => {
+                let order = self.order(&id)?;
+                let mut job = lock(&order.job);
+                if !job.failure.as_ref().is_some_and(|failure| failure.retry) {
+                    drop(job);
+                    return Ok(Made::Job(self.view(&order)));
+                }
+                if words.is_some() {
+                    *lock(&order.words) = words;
+                }
+                (job.step, job.failure) = (Step::Download, None);
+                drop(job);
+                Ok(self.begin(order))
             }
         }
+    }
+
+    fn order(&self, id: &str) -> Result<Arc<Order>, Refused> {
+        lock(&self.jobs).iter().find(|order| lock(&order.job).id == id).cloned().ok_or(Refused::Gone)
+    }
+
+    /// As the phone sees it.
+    fn view(&self, order: &Order) -> Job {
+        let mut job = lock(&order.job).clone();
+        let line = lock(&self.line);
+        if let Some(until) = line.until.filter(|_| !is_over(job.step) && line.orders.iter().any(|it| std::ptr::eq(&**it, order)))
+        {
+            job.step = Step::Waiting;
+            job.wait_sec = Some(until.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as u32);
+        }
+        job
+    }
+
+    fn engine(&self) -> Result<Workshop, Failure> {
+        self.host.start_engine().map(Workshop).map_err(|said| Failure::new(Reason::Engine, Some(said)))
+    }
+
+    fn folder(&self, api: &Workshop) -> Result<std::path::PathBuf, Failure> {
+        let folder = api.folder()?;
+        self.host.check_folder(&folder)?;
+        Ok(folder)
+    }
+
+    fn begin(self: &Arc<Self>, order: Arc<Order>) -> Made {
+        if !order.has_video() {
+            let mut line = lock(&self.line);
+            if line.orders.is_empty() && line.until.is_none_or(|until| until <= Instant::now()) {
+                (line.refused, line.until) = (0, None);
+            }
+            line.orders.push_back(order.clone());
+        }
+        let job = self.view(&order);
+        let orders = self.clone();
+        std::thread::spawn(move || orders.run(&order));
+        Made::Job(job)
+    }
+
+    /// Until the song is in the queue, or never will be.
+    fn run(&self, order: &Arc<Order>) {
+        while order.has_video() || self.is_its_turn(order) {
+            let failure = match self.make(order) {
+                Ok(()) => break,
+                Err(failure) => failure,
+            };
+            if failure.reason != Reason::Bot || order.has_video() {
+                // Out of the line first: "Try again" may bring it back at once
+                self.leave(order);
+                return order.fail(failure);
+            }
+            if !self.wait_for_youtube(order, failure) {
+                return;
+            }
+        }
+        self.leave(order);
+    }
+
+    /// Waits. `false`: it was stopped, or the app closes.
+    fn is_its_turn(&self, order: &Arc<Order>) -> bool {
+        loop {
+            if self.host.is_closing() || is_over(order.step()) {
+                return false;
+            }
+            let mut line = lock(&self.line);
+            let is_first = line.orders.front().is_some_and(|first| Arc::ptr_eq(first, order));
+            if is_first && line.until.is_none_or(|until| until <= Instant::now()) {
+                line.until = None;
+                return true;
+            }
+            drop(line);
+            std::thread::sleep(self.pace.poll);
+        }
+    }
+
+    /// YouTube refused the first of the line. `false`: once too often, and all of them have failed.
+    fn wait_for_youtube(&self, order: &Order, failure: Failure) -> bool {
+        let mut line = lock(&self.line);
+        line.refused += 1;
+        let (tried, session) = (line.refused, order.session());
+        if let Some(wait) = self.pace.waits.get(tried - 1) {
+            log::warn!("YouTube refused session {session}, {tried} times now; asked again in {} s", wait.as_secs());
+            line.until = Some(Instant::now() + *wait);
+            return true;
+        }
+        let all = std::mem::take(&mut *line).orders;
+        drop(line);
+        all.iter().for_each(|order| order.fail(failure.clone()));
+        false
+    }
+
+    /// The next one's turn.
+    fn leave(&self, order: &Arc<Order>) {
+        lock(&self.line).orders.retain(|it| !Arc::ptr_eq(it, order));
+    }
+
+    /// `Ok`: in the queue, or stopped.
+    fn make(&self, order: &Arc<Order>) -> Result<(), Failure> {
+        let folder = {
+            let _guard = lock(&self.editing);
+            if is_over(order.step()) {
+                return Ok(());
+            }
+            let api = self.engine()?;
+            let folder = self.folder(&api)?;
+            let words = lock(&order.words).clone();
+            let mut session = lock(&order.session);
+            let goes_on = match &*session {
+                Some(session) => api.again(session, &order.language, words.clone())?,
+                None => false,
+            };
+            if !goes_on {
+                *session = None;
+                *session = Some(api.start(&order.source, &order.language, words)?);
+            }
+            folder
+        };
+        self.follow(order, &folder)
+    }
+
+    fn follow(&self, order: &Arc<Order>, folder: &Path) -> Result<(), Failure> {
+        let session = order.session();
+        let mut errors = 0;
+        while !self.host.is_closing() {
+            std::thread::sleep(self.pace.poll);
+            if is_over(order.step()) {
+                return Ok(());
+            }
+            let stopped = || Failure::new(Reason::Engine, None);
+            let item = match self.host.port().ok_or_else(stopped).and_then(|port| Workshop(port).item(&session)) {
+                Ok(item) => item,
+                Err(_) if errors < 3 => {
+                    errors += 1;
+                    continue;
+                }
+                Err(failure) => return Err(Failure::new(Reason::Engine, failure.said)),
+            };
+            errors = 0;
+            // Taken out in the Workshop
+            let Some(item) = item else {
+                order.reach(Step::Stopped);
+                return Ok(());
+            };
+            if let Some(failure) = failure_of(&item) {
+                return Err(failure);
+            }
+            let step = step(&item);
+            if step != Step::Download && !order.has_video.swap(true, Ordering::Relaxed) {
+                self.leave(order);
+                lock(&self.line).refused = 0;
+            }
+            if let Some(chart) = item["song_path"].as_str().filter(|_| item["state"] == "ready") {
+                // Not stopped in the middle of it
+                let mut job = lock(&order.job);
+                if !is_over(job.step) {
+                    self.host.publish(folder, chart, &order.client, &order.singer)?;
+                    job.step = Step::Queued;
+                }
+                return Ok(());
+            }
+            order.reach(step);
+        }
+        Ok(())
     }
 }
 
 impl Order {
-    fn follow(&self, app: &AppHandle, api: Workshop, folder: &str) {
-        let desktop = app.state::<Desktop>();
-        let mut errors = 0;
-        while !desktop.closing.load(Ordering::Relaxed) {
-            std::thread::sleep(Duration::from_millis(750));
-            let queue = api.get("processing-queue");
-            let mut job = lock(&self.job);
-            if job.step == Step::Stopped {
-                return;
-            }
-            let Ok(queue) = queue else {
-                errors += 1;
-                if errors < 4 {
-                    continue;
-                }
-                job.step = Step::Failed;
-                return;
-            };
-            errors = 0;
-            let item = queue["items"].as_array().and_then(|items| items.iter().find(|i| i["id"] == self.session));
-            let Some(item) = item else {
-                job.step = Step::Stopped;
-                return;
-            };
-            job.step = step(item);
-            if job.step == Step::Failed {
-                return;
-            }
-            if item["state"] == "ready"
-                && let Some(chart) = item["song_path"].as_str()
-            {
-                job.step = match self.publish(app, &desktop, Path::new(folder), chart) {
-                    Ok(()) => Step::Queued,
-                    Err(error) => {
-                        log::warn!("Could not queue Workshop song: {error}");
-                        Step::Failed
-                    }
-                };
-                return;
-            }
+    fn step(&self) -> Step {
+        lock(&self.job).step
+    }
+
+    fn has_video(&self) -> bool {
+        self.has_video.load(Ordering::Relaxed)
+    }
+
+    /// For the log and the engine.
+    fn session(&self) -> String {
+        lock(&self.session).clone().unwrap_or_else(|| "none yet".into())
+    }
+
+    /// What is over stays over.
+    fn reach(&self, step: Step) {
+        let mut job = lock(&self.job);
+        if !is_over(job.step) {
+            job.step = step;
         }
     }
 
-    fn publish(&self, app: &AppHandle, desktop: &Desktop, folder: &Path, chart: &str) -> Result<(), String> {
-        let library = &desktop.library;
-        let find = || library.songs().iter().find(|s| s.txt_path.as_deref() == Some(chart)).cloned();
-        if find().is_none() {
-            let sources = library.sources();
-            let source = sources.iter().find(|s| s.path.as_deref().is_some_and(|p| Path::new(p) == folder));
-            match source {
-                Some(s) if s.enabled => library.rescan(&s.id, |_| {}, &desktop.closing),
-                Some(_) => return Err("Workshop folder disabled".into()),
-                None => library.add_local_folder(folder, |_| {}, &desktop.closing),
-            }
-            .map_err(|e| e.to_string())?;
+    fn fail(&self, failure: Failure) {
+        log_failure(&format!("A phone's order, session {},", self.session()), &failure);
+        let mut job = lock(&self.job);
+        if !is_over(job.step) {
+            (job.step, job.failure) = (Step::Failed, Some(failure));
         }
-        let song = find().ok_or("Chart not in library")?;
-        desktop.change_party(app, |party| {
-            let name = party.evening().of_phone_own(&self.client).map_or_else(|| self.singer.clone(), |s| s.name.clone());
-            let add = QueueAdd {
-                song_id: song.id.clone(),
-                client_id: self.client.clone(),
-                next: false,
-                singers: vec![NextSinger { who: Who::Name(name), voice: song.is_duet.then_some(0) }],
-            };
-            party.add_from_phone(song, &add).map_err(|e| e.to_string())
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_search_result_can_supply_a_download() {
-        let orders = Orders::default();
-        let Made::Videos(videos) = orders.videos(vec![
-            json!({"url":"file:///tmp/test", "song":{"title":"Bad"}}),
-            json!({"url":"https://youtu.be/abcdefghijk","song":{"title":"One","artist":"Two"}}),
-        ]) else {
-            panic!()
-        };
-        assert_eq!(videos.len(), 1);
-        assert!(!videos[0].source.contains("abcdefghijk"));
-        let known = lock(&orders.sources);
-        let song = &known[0].1;
-        let body = recipe(song, "pl", Some("One\nTwo".into()));
-        assert_eq!(body["settings"]["lyrics"], json!({"source":"text","language":"pl","text":"One\nTwo"}));
-        assert_eq!(body["settings"]["download"]["url"], "https://www.youtube.com/watch?v=abcdefghijk");
-        assert!(recipe(song, "pl", None)["settings"]["lyrics"]["source"].is_null());
-    }
-
-    #[test]
-    fn ready_is_not_queued_until_the_file_is_published() {
-        assert_eq!(step(&json!({"state":"ready"})), Step::Check);
-        assert_eq!(step(&json!({"state":"ready","autosave_error":"disk"})), Step::Failed);
-        assert_eq!(step(&json!({"state":"separating"})), Step::Split);
-        assert_eq!(step(&json!({"state":"lyrics"})), Step::Words);
-        assert_eq!(step(&json!({"state":"generating"})), Step::Notes);
     }
 }

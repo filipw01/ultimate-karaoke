@@ -10,7 +10,7 @@ use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
-use uk_songbook::making::{Job, Made, Make, Refused, Step, Video};
+use uk_songbook::making::{Failure, Job, Made, Make, Reason, Refused, Step, Video};
 use uk_songbook::{
     AllNumbers, BackgroundAction, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
     LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneLane, PhoneRefused, PhoneSession,
@@ -34,6 +34,11 @@ pub struct FakeApp {
     /// Song, phone, and the stars for both questions.
     pub rated: Mutex<Vec<Rated>>,
     pub catalogs_built: AtomicUsize,
+}
+
+fn why(code: &str) -> Failure {
+    let reason: Reason = serde_json::from_value(code.into()).unwrap();
+    Failure::new(reason, (reason == Reason::Other).then(|| "Demucs failed: out of memory".into()))
 }
 
 #[derive(Default)]
@@ -504,21 +509,45 @@ impl SongbookBackend for FakeApp {
         }
         let stop = matches!(request, Make::Stop { .. });
         match request {
+            // "why bot" finds a video that fails for this reason, "why waiting" one that waits
+            Make::Search { query } if query.starts_with("why search ") => Err(why(&query[11..]).into()),
+            Make::Search { query } if query.starts_with("why ") => {
+                Ok(Made::Videos(vec![Video { source: query, title: "Home Song".into(), duration_sec: 210 }]))
+            }
             Make::Search { .. } => {
                 Ok(Made::Videos(vec![Video { source: "fixture".into(), title: "Home Song".into(), duration_sec: 210 }]))
             }
             Make::Start { source, client, words } => {
-                if source != "fixture" {
+                let reason = source.strip_prefix("why ");
+                if source != "fixture" && reason.is_none() {
                     return Err(Refused::Gone);
                 }
                 let name = party.singers.of_phone_own(&client).ok_or(Refused::Gone)?.name.clone();
-                let job = Job { id: "one".into(), title: "Home Song".into(), step: Step::Notes, remaining_sec: Some(180) };
+                let mut job = Job {
+                    id: "one".into(),
+                    title: "Home Song".into(),
+                    step: Step::Notes,
+                    remaining_sec: Some(180),
+                    wait_sec: None,
+                    failure: None,
+                };
+                match reason {
+                    None => {}
+                    Some("waiting") => (job.step, job.wait_sec) = (Step::Waiting, Some(900)),
+                    Some(code) => (job.step, job.failure) = (Step::Failed, Some(why(code))),
+                }
                 party.job = Some((job.clone(), name, words.is_none()));
                 Ok(Made::Job(job))
             }
+            Make::Retry { id, words } => {
+                let (job, _, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
+                (job.step, job.failure, *ready) = (Step::Notes, None, words.is_none());
+                Ok(Made::Job(job.clone()))
+            }
             Make::Status { id } | Make::Stop { id } => {
                 let (job, name, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
-                if job.step != Step::Notes || (!stop && !*ready) {
+                if !matches!(job.step, Step::Notes | Step::Waiting) || (job.step == Step::Waiting && !stop) || (!stop && !*ready)
+                {
                     return Ok(Made::Job(job.clone()));
                 }
                 job.remaining_sec = None;

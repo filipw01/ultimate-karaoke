@@ -638,12 +638,13 @@ async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(re
             valid(source, 512) && is_client(client) && words.as_ref().is_none_or(|s| valid(s, 100_000))
         }
         Make::Status { id } | Make::Stop { id } => valid(id, 512),
+        Make::Retry { id, words } => valid(id, 512) && words.as_ref().is_none_or(|s| valid(s, 100_000)),
     } {
         return StatusCode::BAD_REQUEST.into_response();
     }
     match door.songbook.app.make(request).await {
         Ok(answer) => Json(answer).into_response(),
-        Err(code) => (StatusCode::CONFLICT, Json(serde_json::json!({"code":code}))).into_response(),
+        Err(refused) => (StatusCode::CONFLICT, Json(refused.body())).into_response(),
     }
 }
 

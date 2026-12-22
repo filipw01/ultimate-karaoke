@@ -26,6 +26,7 @@ export function usedTexts() {
     "engine.state_": "Busy Failed Ready Starting Stopped Stopping",
     "step.": "align download lyrics notes pitch separate tempo write",
     "fix.reason_": "alignment download missing names no_lyrics no_subtitles no_words not_saved other",
+    "sofa.make_why_": "bot private age country live removed offline no_words no_artist lyrics_service tools disk folder folder_off engine",
     "import.kind_": "done draft failed unfinished unreadable",
     "import.skipped_": "already_here failed not_found unreadable",
   };

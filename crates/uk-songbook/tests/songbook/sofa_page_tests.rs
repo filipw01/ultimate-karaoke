@@ -7,6 +7,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 use uk_core::players::{MicCheck, NameRefused, NextSinger, Who, plan_mics};
 use uk_http::reqwest::StatusCode;
+use uk_songbook::making::Reason;
 use uk_songbook::{MicRefused, SingerRefused, pages};
 
 use crate::party::{CLIENT, Party, languages};
@@ -194,7 +195,7 @@ async fn every_action_the_page_sends_is_understood() {
     let mut expected = BTreeSet::from(
         ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
     );
-    expected.extend(["search", "start", "status", "stop"].map(str::to_owned));
+    expected.extend(["search", "start", "status", "stop", "retry"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
     expected.insert("end".to_owned());
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
@@ -236,6 +237,9 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     keys.remove("sofa.mic_");
     keys.remove("sofa.hide_");
     keys.remove("sofa.make_");
+    keys.remove("sofa.make_why_");
+    let reasons = Reason::ALL.into_iter().filter(|reason| *reason != Reason::Other);
+    keys.extend(reasons.map(|reason| format!("sofa.make_why_{}", serde_json::to_value(reason).unwrap().as_str().unwrap())));
     keys.extend(
         ["download", "split", "words", "notes", "check", "queued", "stopped", "failed", "busy", "gone", "later"]
             .map(|v| format!("sofa.make_{v}")),
@@ -332,6 +336,7 @@ async fn making_needs_the_pin_and_valid_input() {
         json!({"action":"search","query":" "}),
         json!({"action":"start","source":"fixture","client":CLIENT,"words":" "}),
         json!({"action":"stop","id":""}),
+        json!({"action":"retry","id":"one","words":" "}),
     ] {
         assert_eq!(party.sent("/api/make?pin=1234", bad).await, StatusCode::BAD_REQUEST);
     }

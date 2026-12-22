@@ -38,7 +38,7 @@ unset UK_FAKE_SETUP
 [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 base=http://127.0.0.1:18976
 timeout 250 "$here/nested.sh" "$app" --data-dir "$work/data" --songs "$work/songs" --engine-folder "$here/fake-engine" --engine-python "$root/.venv/bin/python" \
-  --usdb-url http://127.0.0.1:9 --check "$work/check" --check-part sofa --check-sound --check-seconds 230 > "$work/app.log" 2>&1 &
+  --usdb-url http://127.0.0.1:9 --check "$work/check" --check-part sofa --check-sound --check-seconds 230 --check-youtube-waits 8,8 > "$work/app.log" 2>&1 &
 session=$!
 for _ in {1..450}; do
   [ -f "$work/check/ready.json" ] && break
@@ -52,6 +52,8 @@ if [ "${3:-}" = evening ]; then
   timeout 170 python3 -B "$root/crates/uk-songbook/tools/evening.py" --no-skips --language "${4:-en}" "$base" || result=$?
 elif [ "${3:-}" = parts ]; then
   timeout 170 python3 -B "$root/crates/uk-songbook/tools/parts_check.py" --language "${4:-en}" "$base" "$work/pictures" || result=$?
+elif [ "${3:-}" = making ]; then
+  timeout 170 python3 -B "$here/making_check.py" "$base" "$work/data/creator" 8 || result=$?
 else
   timeout 170 python3 "$root/crates/uk-songbook/tools/sofa_check.py" "$base" "$work/pictures" || result=$?
 fi

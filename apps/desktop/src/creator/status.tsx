@@ -13,7 +13,12 @@ export const stepText = (job: Job) =>
   job.step ? `${t(`step.${job.step}`)}${job.percent === undefined ? "" : ` · ${Math.round(job.percent)} %`}` : t("creator.starts");
 
 /** In plain words; where only the engine knows, its own. */
-export const reasonText = (job: Job) => t(`fix.reason_${job.reason ?? "other"}`);
+export const reasonText = (job: Job) => {
+  const why = job.reason === "download" && WHY.find((code) => code === job.item.reason);
+  return t(why ? `sofa.make_why_${why}` : `fix.reason_${job.reason ?? "other"}`);
+};
+/** Why a download failed, in the words the phone has for it. */
+const WHY = ["bot", "private", "age", "country", "live", "removed", "offline", "disk"] as const;
 export const shortReason = (job: Job) =>
   job.reason === "other" && job.step ? `${t(`step.${job.step}`)}: ${job.error}` : reasonText(job);
 

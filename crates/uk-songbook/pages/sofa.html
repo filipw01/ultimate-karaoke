@@ -114,7 +114,7 @@
   label.mr {overflow-wrap:anywhere}
   #makeSheet {overflow-wrap:anywhere}
   #videos button {white-space:normal;max-width:100%;text-align:left}
-  #makeWords {width:100%;background:var(--soft);color:inherit;border:0;border-radius:12px;padding:12px;font:inherit}
+  #makeWords, #againWords {width:100%;background:var(--soft);color:inherit;border:0;border-radius:12px;padding:12px;font:inherit}
   .gear {border:0;background:transparent;font-size:23px;padding:6px}
   #roomBody {overflow-wrap:anywhere}
   #roomBody .it {justify-content:space-between;font-weight:700}
@@ -465,6 +465,9 @@
       </div>
     </div>
     <div id="makeProgress" aria-live="polite"></div>
+    <div id="makeWhy" class="m" aria-live="polite"></div>
+    <textarea hidden rows="5" id="againWords" data-ta="sofa.make_paste"></textarea>
+    <button class="btn" hidden id="makeAgain" onclick="makeAgain()" data-t="sofa.make_again"></button>
     <button class="btn g" hidden id="makeStop" onclick="stopMaking()" data-t="sofa.make_stop"></button>
     <div class="err" id="makeError"></div>
     <button class="btn g" onclick="document.getElementById('makeSheet').hidden=true" data-t="sofa.back"></button>
@@ -1554,12 +1557,20 @@
   let jobId = sessionStorage.getItem('sofa_job');
   let makingRequest = false;
 
+  function makeButtons(off) { for (const id of ['makeFind', 'makeStart', 'makeStop', 'makeAgain']) el(id).disabled = off; }
+
+  /** In the phone's language; where only the engine knows, its own sentence. */
+  function whyNot({ reason, said }) {
+    if (reason !== 'other') return t('sofa.make_why_' + reason);
+    return said ? t('sofa.make_failed_because', said) : t('sofa.make_failed');
+  }
+
   async function make(body, receive) {
     if (makingRequest) return;
     makingRequest = true;
     el('makeError').dataset.code = '';
     el('makeError').textContent = '';
-    el('makeFind').disabled = el('makeStart').disabled = el('makeStop').disabled = true;
+    makeButtons(true);
     try {
       const answer = await call('/api/make', body);
       const data = await answer.json();
@@ -1567,11 +1578,12 @@
       else {
         if (data.code === 'gone') rememberJob(null);
         showRefusal('make', data.code);
+        if (data.failure) el('makeError').textContent = whyNot(data.failure);
       }
     } catch { el('makeError').textContent = t('sofa.offline'); }
     finally {
       makingRequest = false;
-      el('makeFind').disabled = el('makeStart').disabled = el('makeStop').disabled = false;
+      makeButtons(false);
     }
   }
 
@@ -1587,6 +1599,8 @@
     el('videos').replaceChildren();
     el('makeOptions').hidden = true;
     el('makeProgress').replaceChildren();
+    el('makeProgress').dataset.step = '';
+    showFailure(null);
     make({action:'search', query}, results => {
       if (!results.length) el('makeError').textContent = t('sofa.make_empty');
       for (const video of results) {
@@ -1613,6 +1627,23 @@
   }
   function checkJob() { make({action:'status', id:jobId}, showJob); }
   function stopMaking() { make({action:'stop', id:jobId}, showJob); }
+  // The last job that failed: its video is still known
+  let failedJob = null;
+  function showFailure(job) {
+    const failure = job?.failure;
+    failedJob = failure?.retry ? job.id : null;
+    el('makeWhy').dataset.reason = failure?.reason || '';
+    el('makeWhy').textContent = failure ? whyNot(failure) : '';
+    el('makeAgain').hidden = !failedJob;
+    el('againWords').hidden = !failedJob || !['no_words', 'lyrics_service'].includes(failure.reason);
+    if (!failure) el('againWords').value = '';
+  }
+  function makeAgain() {
+    const words = el('againWords').hidden ? '' : el('againWords').value.trim();
+    // Looked up once more, the same words are not there either
+    if (!words && el('makeWhy').dataset.reason === 'no_words') return el('againWords').focus();
+    make({action:'retry', id:failedJob, words:words || null}, showJob);
+  }
   function rememberJob(id) {
     jobId = id;
     if (id) sessionStorage.setItem('sofa_job', id);
@@ -1623,16 +1654,23 @@
   function showJob(job) {
     const steps = ['download','split','words','notes','check'];
     const current = steps.indexOf(job.step);
-    rememberJob(current < 0 ? null : job.id);
+    const waits = job.step === 'waiting';
+    rememberJob(current < 0 && !waits ? null : job.id);
+    showFailure(job);
     const progress = el('makeProgress');
     progress.dataset.step = job.step;
     progress.replaceChildren(job.title);
     if (!jobId) {
-      progress.append(' · ' + t('sofa.make_' + job.step));
+      if (!job.failure) progress.append(' · ' + t('sofa.make_' + job.step));
       el('makeOptions').hidden = true;
       el('videos').replaceChildren();
       el('makeWords').value = '';
       return;
+    }
+    if (waits) {
+      const at = new Date(Date.now() + job.waitSec * 1000);
+      const time = at.toLocaleTimeString(document.documentElement.lang, { hour:'2-digit', minute:'2-digit' });
+      return el('makeWhy').textContent = t('sofa.make_waiting', time);
     }
     steps.forEach((step,i) => {
       const line = document.createElement('div');

@@ -4,12 +4,15 @@ Its queue, retries, files and answers are the engine's own, so the app is tried 
 the engine: `python main.py --port <n> --data-dir <folder>`, or by the app with `--engine-folder tools/fake-engine`.
 
 A song's name says what happens to it: "Artist - Song that fails at align" fails there the first time, and
-"engine dies" in the name ends the whole engine once, in the middle of the pitch. UK_FAKE_STEP: seconds a step takes (default 0.3).
+"engine dies" in the name ends the whole engine once, in the middle of the pitch. YouTube refuses a video
+called "blocked 2 times" that often, and "private" always. Each download is a line of fake-asked.txt in the data folder: the time and the title.
+UK_FAKE_STEP: seconds a step takes (default 0.3).
 """
 
 import asyncio
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -23,7 +26,7 @@ import main as engine
 import numpy as np
 from fastapi.responses import StreamingResponse
 from services import downloads, generation_steps, lyrics_search, usdb, vocal_separation
-from services.youtube import YouTubeError
+from services.youtube import YouTubeError, explain
 from utils.app_paths import PORT, user_data_dir
 
 STEP_SEC = float(os.environ.get("UK_FAKE_STEP", "0.3"))
@@ -169,8 +172,18 @@ class YouTube:
                  "duration": 180 + i, "song": {"artist": "The Inventors", "title": f"{query} {i}"}, "thumbnail": ""} for i in (1, 2, 3)]
 
     def download_audio(self, vid: str, folder: str, *_, **__) -> str:
-        session = next(s for s in engine.sessions.values() if s.get("youtube_download_id") == vid and not s.get("original_audio"))
+        # Every search finds the same videos: the queue's song that is at its download comes first
+        waiting = [s for s in engine.sessions.values() if s.get("youtube_download_id") == vid and not s.get("original_audio")]
+        session = min(waiting, key=lambda s: (s.get("processing_queue") or {}).get("state") != "downloading")
+        title = session.get("title") or ""
+        with open(Path(user_data_dir(), "fake-asked.txt"), "a") as asked:
+            asked.write(f"{time.time():.2f} {title}\n")
         work(session, "download", "")
+        if blocked := re.search(r"blocked (\d) times", title):
+            if any(once(session["id"], f"blocked {number}") for number in range(int(blocked[1]))):
+                raise explain("ERROR: [youtube] fakeVideo01: Sign in to confirm you\u2019re not a bot.")
+        if "private" in title:
+            raise explain("ERROR: [youtube] fakeVideo01: Private video. Sign in if you've been granted access")
         if vid == "failVideo01":
             raise YouTubeError("This video isn't available in your country.")
         path = os.path.join(folder, "download.wav")
