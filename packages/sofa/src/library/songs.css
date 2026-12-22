@@ -47,7 +47,7 @@
 .uks-songs .catalog > div { min-width: 100%; width: min-content; }
 .uks-songs .catalog [role=row] { display: grid; grid-template-columns: var(--tracks); align-items: center; }
 .uks-songs .book-head { gap: 0; padding: 0; position: sticky; top: 0; z-index: 1; background: var(--solid); height: 40px; }
-.uks-songs .book-head button { background: none; text-align: start; font-size: .89em; white-space: nowrap; padding-inline: .9em; }
+.uks-songs .book-head button { background: none; text-align: start; font-size: .89em; line-height: 1.15; padding-inline: .9em; }
 .uks-songs .records { position: relative; }
 .uks-songs .records [role=row] { position: absolute; width: 100%; border-top: 1px solid var(--line); cursor: pointer; }
 .uks-songs .records [aria-selected=true] { box-shadow: inset 3px 0 var(--accent); }

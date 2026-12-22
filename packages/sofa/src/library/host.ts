@@ -1,7 +1,9 @@
 import type { JSX } from '@solidjs/web';
 import { COLUMNS, type Column } from '../settings-host.ts';
 
-export const columns = ['Title', ...COLUMNS] as const;
+/** What guests did with a song stands beside its name: at the end of the row it would be out of sight on most screens. */
+const FIRST = ['Artist', 'Plays', 'Ratings', 'Liked', 'Accuracy'] as const satisfies readonly Column[];
+export const columns: readonly Field[] = ['Title', ...FIRST, ...COLUMNS.filter(c => !(FIRST as readonly Column[]).includes(c))];
 export type Field = Column | 'Title';
 export type RatingFilter = 'Favourites' | 'Duets' | 'Broken' | 'Blacklisted' | 'Stars1' | 'Stars2' | 'Stars3' | 'Stars4';
 export interface LibraryQuery {

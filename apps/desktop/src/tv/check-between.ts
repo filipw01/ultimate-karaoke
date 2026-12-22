@@ -19,6 +19,15 @@ import { t } from "../texts";
 const state = () => party().stage.state;
 const heard = () => music()?.song?.title;
 const line = () => shown(".tv-music")[0];
+/** A person can only use what is on the screen with nothing over it; a script's click reaches everything. */
+const isInSight = (element: HTMLElement | undefined) => {
+  const box = element?.getBoundingClientRect();
+  return !!box && element!.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+};
+function clickSeen(element: HTMLElement | undefined, what: string) {
+  expect(`in sight: ${what}`, isInSight(element));
+  click(element, what);
+}
 const songNamed = (title: string) => rows().find((song) => song.title === title)!;
 
 /** The sound now, for the tool: seconds of the clock. */
@@ -74,11 +83,11 @@ export async function betweenSteps(report: Record<string, unknown>) {
   press("n");
   await until("N plays another one", () => !!heard() && heard() !== first);
   const second = heard()!;
-  click(shown('[data-do="other-music"]')[0], "another one");
+  clickSeen(shown('[data-do="other-music"]')[0], "another one");
   await until("the button too", () => !!heard() && heard() !== second);
-  click(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  clickSeen(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
   await until("the switch switches it off", () => !music()!.isEnabled && !heard());
-  click(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
+  clickSeen(line()?.querySelector<HTMLElement>("[role=switch]") ?? undefined, "the switch");
   await until("and on", () => !!heard());
 
   await start("Noise 1");
@@ -104,23 +113,23 @@ export async function betweenSteps(report: Record<string, unknown>) {
   setView("songs");
   await until("the songs' table", () => !!one(".uks-songs .song-row"));
   const head = (key: "Ratings" | "Liked" | "Accuracy" | "Plays") => button(t(`column_name.${key}`), ".book-head button");
-  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) expect(`the column ${key}`, !!head(key));
+  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) expect(`the column ${key} is in sight`, isInSight(head(key)));
   const liked = (row: number) => numbers().ratings[songAt(row)?.id ?? ""]?.liked;
-  click(head("Liked"), "sort by how they liked it");
+  clickSeen(head("Liked"), "sort by how they liked it");
   await until("best first", () => query().sortBy === "Liked" && query().descending && liked(0) === 5 && (liked(1) ?? 9) < 5);
   await picture("4-songs-liked");
-  click(head("Liked"), "again");
+  clickSeen(head("Liked"), "again");
   await until("worst first, unrated last", () => !query().descending && (liked(0) ?? 9) < (liked(1) ?? 0) && liked(3) === undefined);
-  click(head("Accuracy"), "sort by how well it fits");
+  clickSeen(head("Accuracy"), "sort by how well it fits");
   await until("best fit first", () => query().sortBy === "Accuracy" && query().descending);
-  click(head("Ratings"), "sort by the number of ratings");
+  clickSeen(head("Ratings"), "sort by the number of ratings");
   await until("most ratings first", () => numbers().ratings[songAt(0)?.id ?? ""]?.count === 3);
-  click(head("Plays"), "sort by how often it was sung");
+  clickSeen(head("Plays"), "sort by how often it was sung");
   await until("most sung first", () => (numbers().plays[songAt(0)?.id ?? ""] ?? 0) >= 2);
-  click(head("Liked"), "by liking again");
+  clickSeen(head("Liked"), "by liking again");
   for (const [scope, hits] of [["library.search_in_all", 4], ["library.search_artist", 1], ["library.search_title", 3]] as const) {
     const at = { "library.search_in_all": 0, "library.search_title": 1, "library.search_artist": 2 }[scope];
-    click(all(".uks-songs .book > header button")[at], scope);
+    clickSeen(all(".uks-songs .book > header button")[at], scope);
     await changeQuery({ search: "noise" });
     await until(`searched in ${scope}`, () => rowsShown() === hits);
     expect(`${scope}: still best first`, liked(0) === undefined || (liked(0) ?? 0) >= (liked(1) ?? 0));
@@ -133,16 +142,17 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("the TV", () => shown(".tv-foot").length > 0);
   const open = shown('.tv-foot [data-do="sessions"]')[0];
   expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
-  click(open, "singing sessions");
+  clickSeen(open, "singing sessions");
   await until("their panel", () => panel() === "Sessions" && !!one("section.popover"));
+  expect("its ✕ is in sight", isInSight(one(".popover > .head .icon-button") ?? undefined));
   expect("the focus is in it", !!document.activeElement?.closest("section.popover"));
   await picture("6-sessions");
-  click(one(".ukd-past") ?? undefined, "a past session");
+  clickSeen(one(".ukd-past") ?? undefined, "a past session");
   await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
   await picture("7-past-summary");
   press("Enter");
   await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
-  click(button(t("session.charts"), "section.popover button"), "the charts");
+  clickSeen(button(t("session.charts"), "section.popover button"), "the charts");
   await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
   await picture("8-charts");
   // The browser's own Escape is what closes a dialog; a made key does not reach it
@@ -160,7 +170,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("the question, with its button in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "end" && !!one("dialog.end-evening[open]"));
   await picture("10-question");
   expect("nothing has ended yet", sessions()?.open?.id === evening);
-  click(one('dialog.end-evening [data-do="end"]') ?? undefined, "end the evening");
+  clickSeen(one('dialog.end-evening [data-do="end"]') ?? undefined, "end the evening");
   await until("its summary comes up by itself", () => openedScores() === evening && !!one("dialog.ukd-summary[open] .ukd-best"));
   expect("the evening is over", !sessions()?.open && sessions()?.past[0]?.id === evening);
   await picture("11-summary");

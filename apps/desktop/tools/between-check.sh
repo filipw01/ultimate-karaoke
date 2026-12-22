@@ -1,7 +1,7 @@
 #!/bin/bash
 # The TV between songs in the real app (src/tv/check-between.ts): the music line, the rating columns, the singing sessions and
 # the end of an evening. In an invisible session and on a sound server of its own; the sound is measured: silence while the
-# music is off, half as loud as a song while it is on, and nothing of it in a song. Pictures in <work folder>/check.
+# music is off, at half of the game's volume while it is on, and nothing of it in a song. Pictures in <work folder>/check.
 #   tools/between-check.sh <program> <work folder, is emptied>
 # AWAKE=<minutes>: instead, one song and then nobody does anything for so long, with the app on the desktop's own session bus,
 # and what KDE's PowerDevil holds is written down every 10 s (awake.log). It asks for nothing but what the app asks.
@@ -61,7 +61,7 @@ except KeyError as gone:
     sys.exit(f"not measured: {gone}")
 print("dB full scale:", {name: round(level, 1) for name, level in levels.items()})
 wrong = [] if levels["off"] < -70 else ["sound while the music is off"]
-wrong += [f"{name}: {levels[name] - levels['song']:.1f} dB beside the song, -6 is half" for name in ("music", "after") if abs(levels[name] - levels["song"] + 6.02) > 1]
-print("\n".join(wrong) or "the music is half as loud as a song, before and after it"); sys.exit(bool(wrong))
+wrong += [f"{name}: {levels[name] - levels['song']:.1f} dB beside the song, -18 is half on mpv's scale" for name in ("music", "after") if abs(levels[name] - levels["song"] + 18.06) > 1]
+print("\n".join(wrong) or "the music plays at half of the game's volume (18 dB less on mpv's scale), before and after a song"); sys.exit(bool(wrong))
 MEASURE
 exit $code

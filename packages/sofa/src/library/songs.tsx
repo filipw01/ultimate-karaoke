@@ -44,8 +44,7 @@ export function Songs(p: Props) {
   const slots = () => slotCount(height());
   const shown = createMemo(() => columns.filter(c => c === 'Title' || h.columns().includes(c)));
   const tracks = () => (p.workshop ? 'minmax(10em,1.6fr) ' : '') + shown().map(c => c === 'Title' ? 'minmax(13em,3fr)' : c === 'Artist' ? 'minmax(10em,2fr)'
-    : ['Year','Bpm'].includes(c) ? '5.2em' : c === 'Media' ? '5.5em' : ['Rating','Plays'].includes(c) ? '8em'
-    : ['Ratings','Accuracy','Liked'].includes(c) ? '13em' : '8em').join(' ');
+    : ['Year','Bpm'].includes(c) ? '5.2em' : c === 'Media' ? '5.5em' : c === 'Ratings' ? '6em' : '8em').join(' ');
   const selected = createMemo(() => h.selectedRow());
   const current = () => h.songAt(selected());
   let table!: HTMLDivElement, search!: HTMLInputElement;

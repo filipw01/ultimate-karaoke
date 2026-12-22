@@ -208,6 +208,16 @@
   max-height: calc(100% - 90px);
 }
 
+/* Its ✕ is where the ☰ is */
+.app[data-view="sing"]:has(> .popover) > .row-button {
+  display: none;
+}
+
+/* Above the line with the music, its switch stays free */
+.app[data-view="sing"] > .toasts:not(.during-song) {
+  bottom: calc(4.6 * clamp(12px, 1.5vw, 40px));
+}
+
 .end-evening .body {
   display: grid;
   gap: var(--space-4);
@@ -545,6 +555,7 @@
   color: var(--on-surface);
   font-size: 18px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .view-row button:hover {
