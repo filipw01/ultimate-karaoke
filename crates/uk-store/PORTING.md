@@ -61,6 +61,7 @@ data folder, when there is one), and the unit tests in
 | Changes in the folders | Found by a rescan | Followed while the app runs | Plan, 5.3 |
 | Switching a source on | Its songs as they were | The same, then a rescan in the background | Nobody watched it while it was off |
 | A rescan that finds nothing new | Writes all rows, raises `Changed` | Neither | Background rescans should not make the interface redraw |
+| Columns Ratings, Liked, Accuracy | Hidden until chosen | Shown; a document that never had one of them gets them once (`ratingColumnsShown`) | Nobody found them (owner, 2026-12-22) |
 | Messages ("Drive removed: …") | Sent by the service | `LibraryEvent`; the app has the texts | `uk-store` has no interface |
 | Staging a backup that breaks off | Half of it is applied at the next start | Only complete ones are | – |
 | Backup manifest | `"app": "Ultrastar DJ"` | `"app": "Ultimate Karaoke"` | Same file name, so each app restores the other's backups |

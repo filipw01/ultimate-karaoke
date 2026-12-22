@@ -36,7 +36,7 @@ fn app() {
             "lightTheme": true, "lyricsOffsetMs": -20.5, "nowPlayingHidden": true, "hideTooltips": true,
             "noteBarStyle": "Black", "hideGridLines": true, "reduceEffects": true, "nowPlayingX": 10.5, "nowPlayingY": 20.0,
             "visibleColumns": ["Artist", "Bpm"], "showTagsColumn": true, "hidePlaysColumn": true, "showRatingsColumn": true,
-            "showLikedColumn": true, "showAccuracyColumn": true, "disableBackgroundMusic": true,
+            "showLikedColumn": true, "showAccuracyColumn": true, "ratingColumnsShown": true, "disableBackgroundMusic": true,
             "showBrokenSongs": true, "hideBlacklistedSongs": true,
             "mainWindow": { "x": 1, "y": 2, "width": 3.0, "height": 4.0, "mode": "Normal", "screenX": 0, "screenY": 0 },
             "language": "pl",
@@ -57,6 +57,7 @@ fn app() {
             show_ratings_column: true,
             show_liked_column: true,
             show_accuracy_column: true,
+            rating_columns_shown: true,
             disable_background_music: true,
             show_broken_songs: true,
             hide_blacklisted_songs: true,
@@ -76,6 +77,28 @@ fn the_columns_ultrastar_dj_may_not_know_are_kept_apart() {
     assert_eq!(vec![Artist, Tags, Bpm, Ratings, Liked, Accuracy], app.columns());
     app.set_columns(&[]);
     assert!(app.columns().is_empty());
+}
+
+/// They were off at first and nobody knew of them (owner, 2026-12-22).
+#[test]
+fn the_rating_columns_show_once_in_a_document_that_never_chose_them() {
+    use LibraryColumn::{Accuracy, Liked, Plays, Ratings};
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    let is_there = |app: &AppDocument| [Plays, Ratings, Liked, Accuracy].map(|column| app.columns().contains(&column));
+    let all = [true; 4];
+    assert_eq!(all, is_there(&AppDocument::load(&store)), "a first start");
+
+    let off = json!({ "showRatingsColumn": false, "showLikedColumn": false, "showAccuracyColumn": false });
+    write(dir.path().join("app.json"), off.to_string());
+    let mut app = AppDocument::load(&store);
+    assert_eq!(all, is_there(&app), "as the owner's document");
+    app.set_columns(&[Plays]);
+    app.save(&store).unwrap();
+    assert_eq!([true, false, false, false], is_there(&AppDocument::load(&store)), "hidden by hand they stay hidden");
+
+    write(dir.path().join("app.json"), json!({ "showLikedColumn": true }).to_string());
+    assert_eq!([true, false, true, false], is_there(&AppDocument::load(&store)), "one was chosen: as it was");
 }
 
 #[test]

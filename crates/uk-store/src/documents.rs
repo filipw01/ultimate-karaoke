@@ -55,6 +55,10 @@ pub struct AppDocument {
     pub show_ratings_column: bool,
     pub show_liked_column: bool,
     pub show_accuracy_column: bool,
+    /// The three were hidden at first, so nobody saw them: a document without this shows them once, unless one of them
+    /// was chosen already (`load`). From then on what is chosen counts.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rating_columns_shown: bool,
     pub disable_background_music: bool,
     pub show_broken_songs: bool,
     pub hide_blacklisted_songs: bool,
@@ -83,6 +87,7 @@ impl Default for AppDocument {
             show_ratings_column: false,
             show_liked_column: false,
             show_accuracy_column: false,
+            rating_columns_shown: false,
             disable_background_music: false,
             show_broken_songs: false,
             hide_blacklisted_songs: false,
@@ -103,8 +108,24 @@ impl Document for AppDocument {
             note_bar_style: NoteBarStyle::Black,
             show_broken_songs: true,
             now_playing_hidden: true,
+            show_ratings_column: true,
+            show_liked_column: true,
+            show_accuracy_column: true,
+            rating_columns_shown: true,
             ..Self::default()
         }
+    }
+
+    fn load(settings: &impl SettingsStore) -> Self {
+        let mut stored = settings.load(Self::NAME, Self::first_start());
+        if !std::mem::replace(&mut stored.rating_columns_shown, true)
+            && !(stored.show_ratings_column || stored.show_liked_column || stored.show_accuracy_column)
+        {
+            stored.show_ratings_column = true;
+            stored.show_liked_column = true;
+            stored.show_accuracy_column = true;
+        }
+        stored
     }
 }
 
