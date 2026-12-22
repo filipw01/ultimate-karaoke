@@ -707,6 +707,28 @@ Open after build H: the Workshop's songs table in the new look, the points above
 DJ, formatting of what was written on 2026-12-19. Untested by anyone: real microphones in a room, a real
 phone, a real TV, sound by ear, Windows and macOS at runtime.
 
+**State on 2026-12-22** (build I from 197921a, install script from 7e2cfb5): the owner's word on the installed
+build: "that works good".
+
+- **Installed for the owner** with `tools/install-local.sh`: the app in `~/.local/share/ultimate-karaoke/`
+  (binary, the engine's source as of the commit, `launch` with the 14 GB memory limit), a menu entry and
+  `~/.local/bin/ultimate-karaoke`. Its data is the app's own folder, `~/.config/UltimateKaraoke`, begun as a
+  copy of the trial's data; `local/owner-trial/` and its backups stay as they were. The engine's Python
+  environment is not copied: it is this checkout's `.venv`, so the checkout must stay where it is.
+- **The repository has a home**: `origin` is the owner's private GitHub repository `filipw01/ultimate-karaoke`
+  (owner, 2026-12-22), and the work is a bb project of its own. Who pushes is in [AGENTS.md](../AGENTS.md).
+- **An evening**: no song for 6 hours ends it, and the first song after that opens a new one; looked at when a
+  song starts and when the app starts.
+- **`crates/check-head.sh` has seven steps**: the engine's load test (`background_gives_way_and_comes_back`)
+  runs alone in the last one, `load`, and `cargo test` leaves it out.
+- Left open on purpose when the round was closed: the Workshop's home page (still the old light look), the
+  engine's own English messages in the Fix dialog, a capital after the colon in the Polish engine status, a
+  name made before a change of language staying until the next song, two skips of "sing again" in
+  `sofa_check.py`, `creator/engine.lock` copied by `--data-from` (empty, harmless).
+- Ultrastar DJ and this app both serve phones on port 4747: whichever starts second has no phone page, and
+  writes that to its log ("The songbook did not start").
+- Next: the owner's earlier requests from other threads that did not come over into this app.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who

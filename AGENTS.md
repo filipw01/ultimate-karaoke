@@ -29,7 +29,9 @@ One checkout, no branches, so:
 - **Commit often**, so little can be lost and HEAD stays buildable. A change that breaks another folder is
   announced before it is committed, and the other side commits right after.
 - Conventional commit messages (`feat(core): …`, `test(engine): …`, `docs(plan): …`).
-- **No remotes, no pushes.** This repository is local until the owner says otherwise.
+- **`origin` is the owner's private GitHub repository** (`filipw01/ultimate-karaoke`, since 2026-12-22). Only the
+  overseeing thread pushes: `main`, never forced. Workers commit locally as before. No other remote, no pull
+  request, issue or release, and nobody changes who can see the repository.
 - Never commit audio, video, session data, models or evaluation songs. Local-only files go in a `local/` folder
   (ignored by git).
 - Each spike is its own project with its own `target/` or `node_modules/` (a Rust spike's `Cargo.toml` has an
