@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The songs for tools/song-check.sh and tools/soak-check.sh: a generated voice sings the notes, a little flat, with a video whose
 picture moves. Needs ffmpeg. Usage:
-    song-check-song.py <folder for it> [--title T] [--seconds N] [--no-video] [--look bright|dark] [--youtube <folder for its two streams>]"""
+    song-check-song.py <folder for it> [--title T] [--seconds N] [--no-video] [--cover] [--look bright|dark] [--youtube <folder for its two streams>]"""
 import argparse
 import math
 import struct
@@ -20,6 +20,7 @@ wanted.add_argument("folder", type=Path)
 wanted.add_argument("--title", default="Twenty seconds")
 wanted.add_argument("--seconds", type=int, default=20)
 wanted.add_argument("--no-video", action="store_true")
+wanted.add_argument("--cover", action="store_true")
 wanted.add_argument("--look", choices=["bright", "dark"])
 wanted.add_argument("--youtube", type=Path)
 wanted = wanted.parse_args()
@@ -64,6 +65,10 @@ else:
         subprocess.run([*ffmpeg, *picture, folder / "song.mp4"], check=True)
         media += "#VIDEO:song.mp4\n"
 voice.unlink()
+if wanted.cover:
+    subprocess.run([*ffmpeg, "-f", "lavfi", "-i", "gradients=size=600x600:nb_colors=3:c0=0xff9a3c:c1=0xc2185b:c2=0x283593", "-frames:v", "1", folder / "cover.jpg"],
+                   check=True)
+    media += "#COVER:cover.jpg\n"
 
 lines = [[(s + again * ROUND_BEATS, n, p) for s, n, p in line] for again in range(rounds) for line in LINES]
 notes = "".join("".join(f": {s} {n} {p} la\n" for s, n, p in line) + f"- {line[-1][0] + line[-1][1] + 1}\n" for line in lines[:-1])

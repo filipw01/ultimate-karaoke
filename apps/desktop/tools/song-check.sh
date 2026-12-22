@@ -8,6 +8,7 @@
 # video, and YouTube is asked for nothing but its streams), TO_END (with YOUTUBE: the video is played to its end),
 # CHECK_ALSO=pl (every picture also in Polish, as pl-<name>.png).
 # LOOK=bright or dark (the made song has a plain video of this kind, for looking at what is drawn over it).
+# COVER=1 (the made song has a cover: with NO_VIDEO it is the ground of the singing screen).
 # NO_VIDEO (the made song without its video: the singing screen shows its ground, and no video is looked for).
 # For soak-check.sh: PROGRAMS (a folder put first on PATH, with a yt-dlp of its own) and MORE_SECONDS (until it gives up).
 set -u
@@ -27,7 +28,7 @@ if [ -n "${YOUTUBE:-}" ]; then
     done
     echo ": 2040 6 0 la"; echo E; } > "$SONGS/Nobody - On YouTube/song.txt"
 fi
-[ -n "${SONGS:-}" ] || { SONGS=$W/songs; python3 "$HERE/song-check-song.py" "$SONGS/Nobody - Twenty seconds" ${LOOK:+--look "$LOOK"}; }
+[ -n "${SONGS:-}" ] || { SONGS=$W/songs; python3 "$HERE/song-check-song.py" "$SONGS/Nobody - Twenty seconds" ${LOOK:+--look "$LOOK"} ${COVER:+--cover}; }
 if [ -n "${NO_VIDEO:-}" ]; then
   made="$SONGS/Nobody - Twenty seconds"; rm -f "$made/song.mp4"; sed -i '/^#VIDEO:/d' "$made/song.txt"
 fi
@@ -95,6 +96,8 @@ ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf KWIN_SCREENSHOT_NO_PERMI
 [ -z "${YOUTUBE:-}" ] || echo "lookups: $(wc -l < "$W/lookups.log")"
 if [ -n "${phone:-}" ]; then wait "$phone" || { cat "$W/phone.log"; exit 1; }; fi
 echo "exit $(cat "$W/exit" 2>/dev/null || echo none)"
+# What the window would show as a report to send, also when the steps went on
+if grep -A3 "Fault in the page" "$W/app.log" "$W"/data/logs/*.log 2>/dev/null; then echo "A FAULT in the page"; echo 1 > "$W/exit"; fi
 pgrep -f -- "--data-dir $W/data" > /dev/null && echo "still running" && exit 1
 # How late the tones came (SOAK.md says what is normal)
 [ ! -e "$W/check/check.json" ] || python3 -c '

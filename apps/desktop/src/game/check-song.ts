@@ -103,6 +103,8 @@ export async function songSteps(report: Record<string, unknown>) {
   await shot("4-countdown");
   await until("it plays", () => state() === "Playing");
   await sleep(2500);
+  // Before any picture is taken: the first words and notes, which `warmUp` drew ahead
+  report.firstSeconds = gameReport(2.5);
   expect("no controls during play", overTheSong().length === 0);
   await shot("5-playing");
   await chooseLanguage("pl");
