@@ -4,6 +4,7 @@ the guests' ratings. The settings are those of somebody who had the music off an
 Usage: tools/between-songs.py <work folder>"""
 import json
 import random
+import shutil
 import sqlite3
 import struct
 import subprocess
@@ -20,20 +21,27 @@ RATE = 48000
 random.seed(1)
 # No pitch in it: no microphone takes it for a singer
 noise = b"".join(struct.pack("<h", int(random.gauss(0, 2500))) for _ in range(RATE * 5))
+with wave.open(str(work / "noise.wav"), "wb") as file:
+    file.setparams((1, 2, RATE, 0, "NONE", ""))
+    file.writeframes(noise * 12)
+# As the songs people have: in a 16-bit file mpv rounds the volume to steps of 1/256, up to 3 dB off where it is low
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", work / "noise.wav", "-b:a", "192k", work / "noise.mp3"], check=True)
 names = [("Hiss", "Noise 1"), ("Hum", "Noise 2"), ("Rain", "Noise 3"), ("Noise makers", "Quiet"), ("Wind", "Storm")]
 for artist, title in names:
     folder = songs / f"{artist} - {title}"
     folder.mkdir()
-    with wave.open(str(folder / "song.wav"), "wb") as file:
-        file.setparams((1, 2, RATE, 0, "NONE", ""))
-        file.writeframes(noise * 12)
-    (folder / "song.txt").write_text(f"#ARTIST:{artist}\n#TITLE:{title}\n#MP3:song.wav\n#BPM:240\n#GAP:100\n: 0 4 5 One \n: 800 4 7 two\nE\n")
+    shutil.copy(work / "noise.mp3", folder / "song.mp3")
+    (folder / "song.txt").write_text(f"#ARTIST:{artist}\n#TITLE:{title}\n#MP3:song.mp3\n#BPM:240\n#GAP:100\n: 0 4 5 One \n: 800 4 7 two\nE\n")
 source = "betweencheck"
 (settings / "sources.json").write_text(json.dumps({"sources": [
     {"id": source, "type": "LocalFolder", "label": "songs", "path": str(songs), "enabled": True}], "usdbHidden": False}))
 (settings / "app.json").write_text(json.dumps({
     "lightTheme": True, "nowPlayingHidden": True, "noteBarStyle": "Black", "showRatingsColumn": False, "showLikedColumn": False,
     "showAccuracyColumn": False, "disableBackgroundMusic": True, "showBrokenSongs": True, "language": "en"}))
+# The one with a voice is not as loud as the noise. What is marked as broken is not played between songs.
+voice = next((songs / "Nobody - Twenty seconds").glob("*.txt"))
+(settings / "marks.json").write_text(json.dumps({"marks": [
+    {"songId": f"{source}::{voice}", "artist": "Nobody", "title": "Twenty seconds", "broken": True}]}))
 
 schema = (here / "../../../crates/uk-store/src/database.rs").resolve().read_text()
 tables = schema[schema.index("CREATE TABLE IF NOT EXISTS song_ratings"):]
