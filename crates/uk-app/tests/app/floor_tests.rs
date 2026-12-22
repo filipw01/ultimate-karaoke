@@ -227,3 +227,15 @@ fn after_the_evening_nobody_holds_a_microphone() {
     floor.prepare(2, vec![], 1);
     assert_eq!(lanes(&floor), [(voice(1), Some(1), false), (voice(2), Some(2), false)], "as on the first evening");
 }
+
+#[test]
+fn a_new_evening_gives_out_the_first_microphone_first() {
+    let mut floor = floor(&[1, 2]);
+    for key in [1, 2] {
+        floor.prepare(key, vec![sings(name("Ola"))], 1);
+        assert_eq!(lanes(&floor), [(named("Ola"), Some(1), false)]);
+        floor.start();
+        floor.ended();
+        floor.end_evening();
+    }
+}

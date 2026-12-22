@@ -253,10 +253,11 @@ impl Floor {
         }
     }
 
-    /// The evening is over: nobody holds a microphone and nobody sang. Not during a song.
+    /// The evening is over: nobody holds a microphone, nobody sang, and the first microphone is the first to be given out
+    /// again. Not during a song.
     pub fn end_evening(&mut self) {
         for now in &mut self.mics {
-            now.holder = None;
+            (now.holder, now.idle_since) = (None, 0);
         }
         self.speaking.clear();
         self.sang.clear();
