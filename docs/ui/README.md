@@ -80,6 +80,12 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
 18. **After a song every phone asks for two ratings**: how you liked it, how well words and notes fit.
 19. **The evening can be ended by hand**, on the TV and on a phone; its summary then shows on the TV until closed.
     The first song still opens an evening, and six hours without a song still end one.
+20. **Names belong to one evening** (owner, 2026-12-22). When an evening ends, by hand or by itself, tonight's singers,
+    who holds which microphone, the last line-up and the queue are emptied. "End the evening" is there whenever any of
+    that is left, also when nothing was sung. A phone keeps its own name and offers it for the next evening. The page
+    that asks for a name also lists tonight's names: **"That's me"** moves a name to this phone, with its points and
+    queued songs, and the phone that had it is asked who it is. Anybody can remove a singer, on a phone and on the TV;
+    points already sung stay in the evening.
 
 ## Not drawn yet
 
