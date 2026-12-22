@@ -1,3 +1,4 @@
+mod defaults_tests;
 mod desk_tests;
 mod diagnostics_tests;
 mod editor_tests;

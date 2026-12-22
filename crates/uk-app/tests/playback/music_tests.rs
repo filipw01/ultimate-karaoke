@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::Duration;
@@ -15,6 +15,8 @@ struct Setup {
     library: Arc<Mutex<Vec<Song>>>,
     is_measuring: Arc<AtomicBool>,
     party: Party,
+    /// How often the page was told to look again.
+    news: Arc<AtomicUsize>,
 }
 
 fn setup(songs: &[&str]) -> Setup {
@@ -23,8 +25,12 @@ fn setup(songs: &[&str]) -> Setup {
     let is_measuring = Arc::new(AtomicBool::new(false));
     let (measuring, offered) = (is_measuring.clone(), library.clone());
     let (asks, songs) = (move || measuring.load(SeqCst), move || offered.lock().unwrap().clone());
-    let music = Music::start(&party.media, &party.playback, true, asks, songs, || {});
-    Setup { music, library, is_measuring, party }
+    let news = Arc::new(AtomicUsize::new(0));
+    let count = news.clone();
+    let music = Music::start(&party.media, &party.playback, true, asks, songs, move || {
+        count.fetch_add(1, SeqCst);
+    });
+    Setup { music, library, is_measuring, party, news }
 }
 
 impl Setup {
@@ -105,6 +111,19 @@ fn another_song_follows_and_never_the_same_twice() {
         // The one on stage is for the singers; before it was loaded it may have been played.
         assert!(round == 0 || last != "sung");
     }
+}
+
+#[test]
+fn between_two_songs_the_title_never_goes() {
+    let setup = setup(&["one", "two"]);
+    let first = setup.wait_for_music();
+    let news = setup.news.load(SeqCst);
+
+    setup.music.skip();
+    wait_for("another song", || setup.heard().is_some_and(|now| now != first));
+
+    sleep(Duration::from_millis(100));
+    assert_eq!(setup.news.load(SeqCst), news + 1, "one title after the other, nothing between them");
 }
 
 #[test]

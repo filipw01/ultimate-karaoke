@@ -202,6 +202,10 @@ impl Inner {
         if self.may_play() && !track.is_library_empty {
             self.start(track);
         }
+        // Not between two songs: the page would lose its title and its button for "another one" for a moment, with the focus.
+        if track.current.is_none() && lock(&self.wishes).song.is_some() {
+            self.show(None);
+        }
     }
 
     fn may_play(&self) -> bool {
@@ -256,7 +260,6 @@ impl Inner {
     fn stop(&self, track: &mut Track) {
         if track.current.take().is_some() {
             self.channel.unload();
-            self.show(None);
         }
     }
 

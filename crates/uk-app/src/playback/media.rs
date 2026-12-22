@@ -6,9 +6,7 @@ use uk_store::documents::ChannelOutput;
 
 use crate::lock;
 use crate::ports::{Channel, Speaker, Speakers};
-
-/// mpv's volume is cubic: half of it is about 18 dB less.
-const MUSIC_OF_GAME: f64 = 0.5;
+use crate::stage::GameDefaults;
 
 /// The channels, for as long as the app runs, all with one factory so that they share YouTube's lookups. It is the desk's
 /// list of speakers.
@@ -32,6 +30,7 @@ pub(super) enum News {
 }
 
 impl Media {
+    /// `gain`: of the songs' volume.
     pub fn between_gain(&self, master: f64, gain: f64) {
         *lock(&self.between) = gain;
         self.music.set_gain(master * gain);
@@ -49,7 +48,7 @@ impl Media {
             editor: channel(ChannelKind::Editor),
             music: channel(ChannelKind::Background),
             received: Mutex::new(Some(received)),
-            between: Mutex::new(MUSIC_OF_GAME),
+            between: Mutex::new(GameDefaults::default().between),
             offered: Mutex::default(),
             news,
         })

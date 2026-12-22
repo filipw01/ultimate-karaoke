@@ -27,5 +27,5 @@ fn songs_play_where_and_as_loud_as_they_are_told() {
     assert_eq!((game.device.as_str(), game.routing, game.volume), ("hall", (4, 0), 0.8));
     assert_eq!((preview.device.as_str(), preview.routing, preview.volume), ("hall", (4, 0), 0.8));
     // The music between the songs: the same speakers, quieter.
-    assert_eq!((party.media.music.device().as_str(), party.media.music.gain()), ("hall", 0.4));
+    assert_eq!((party.media.music.device().as_str(), party.media.music.gain()), ("hall", 0.8 * 0.75));
 }

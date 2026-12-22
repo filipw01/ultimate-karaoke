@@ -36,7 +36,10 @@ pub struct GameDefaults {
     pub voices: f64,
     pub music: f64,
     pub vocals: f64,
+    /// Of the songs' volume, on mpv's cubic scale: at 0.75 the music is 7.5 dB quieter than they are, at any volume.
     pub between: f64,
+    /// Half was the default before: 18 dB less, which nobody heard.
+    pub between_raised: bool,
 }
 impl Default for GameDefaults {
     fn default() -> Self {
@@ -48,7 +51,8 @@ impl Default for GameDefaults {
             voices: 1.,
             music: 1.,
             vocals: 1.,
-            between: 0.5,
+            between: 0.75,
+            between_raised: false,
         }
     }
 }
@@ -58,6 +62,14 @@ impl uk_store::documents::Document for GameDefaults {
 
     fn first_start() -> Self {
         Self::default()
+    }
+
+    fn load(settings: &impl uk_core::settings::SettingsStore) -> Self {
+        let mut stored = settings.load(Self::NAME, Self::first_start());
+        if !std::mem::replace(&mut stored.between_raised, true) && stored.between == 0.5 {
+            stored.between = Self::default().between;
+        }
+        stored
     }
 }
 
