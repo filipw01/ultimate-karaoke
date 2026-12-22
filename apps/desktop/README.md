@@ -80,7 +80,8 @@ models, and both belong before a release and after every change to how songs are
 
 `tools/between-check.sh <program> <work folder>`: the TV between songs. The music line with the mouse and Tab, how loud it is, the
 rating columns, the singing sessions, and an evening ended by hand with its summary. With `AWAKE=<minutes>`: one song, then
-nobody touches anything, and what KDE's PowerDevil holds for the app is written down.
+nobody touches anything, and what KDE's PowerDevil holds for the app is written down. With `NAMES=new`: a start with four names of
+tonight, of which one is removed before the evening is ended; `NAMES=old`: with names of another day, which are gone.
 
 `tools/phones-check.sh <program> <work folder>`: the songbook's phones against the app, silent and with invented songs. The
 DJ's phone gets in without a PIN, then only with the right one, starts a session, loads and plays; a guest's rates the song.

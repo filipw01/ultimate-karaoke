@@ -199,11 +199,12 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await picture("9-row");
   for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("ArrowRight"), flush();
   press("Enter");
-  await until("the question, with its button in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "end" && !!one("dialog.end-evening[open]"));
+  await until("the question, with its button in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "yes" && !!one("dialog.question[open]"));
   await picture("10-question");
   expect("nothing has ended yet", sessions()?.open?.id === evening);
-  clickSeen(one('dialog.end-evening [data-do="end"]') ?? undefined, "end the evening");
+  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end the evening");
   await until("its summary comes up by itself", () => openedScores() === evening && !!one("dialog.ukd-summary[open] .ukd-best"));
+  expect("no name, holder or queue is left", isEmptied());
   expect("the evening is over", !sessions()?.open && sessions()?.past[0]?.id === evening);
   await picture("11-summary");
   // Longer than the result stayed before (14 s)
@@ -226,6 +227,53 @@ export async function awakeSteps(report: Record<string, unknown>, minutes: numbe
   report.leftAloneAt = Date.now() / 1000;
   await sleep(minutes * 60_000);
   report.endedAt = Date.now() / 1000;
+}
+
+const endButton = () => shown('.tv-foot [data-do="end-evening"]')[0];
+const isEmptied = () => !party().evening.length && !party().queue.length && !party().floor.mics.some((mic) => mic.holder);
+
+/** Started with four names of tonight (the tool's party.json), and no session open: rule 20. */
+export async function namesSteps() {
+  await ready();
+  await chooseLanguage("en");
+  await until("the four names are there", () => shown(".tv-chip").length === 4, 20_000);
+  expect("nothing was sung", !sessions()?.open);
+  const past = sessions()?.past.length;
+  await picture("names-1-start");
+  for (const fault of faults()) expect(fault, false);
+
+  const [name] = party().evening;
+  clickSeen(shown(".tv-chip")[0], "the first name");
+  await until("it asks", () => !!one("dialog.question[open]")?.textContent.includes(name!));
+  expect("nobody is removed yet", party().evening.length === 4);
+  await picture("names-2-remove");
+  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "remove");
+  await until("the name is gone, from its microphone too", () => party().evening.length === 3 && !party().evening.includes(name!) && !party().floor.mics.some((mic) => mic.holder?.name === name));
+
+  await commands.enqueue(songNamed("Noise 2").id, null);
+  await until("between songs the end is there too", () => shown(".tv-between").length > 0 && !!endButton(), 20_000);
+  for (const fault of faults()) expect(fault, false);
+  await picture("names-3-between");
+  clickSeen(endButton(), "end the evening");
+  await until("it asks first", () => !!one("dialog.question[open]"));
+  expect("it says that there is no summary", !!one("dialog.question")?.textContent.includes(t("session.end_detail_unsung")));
+  expect("nothing is emptied yet", party().evening.length === 3 && party().queue.length === 1);
+  await picture("names-4-end");
+  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end it");
+  await until("names, holders and queue are empty", isEmptied);
+  await until("the start screen, with nothing left to end", () => shown(".tv-start").length > 0 && !endButton() && !shown(".tv-chip").length);
+  await sleep(1500);
+  expect("no summary, no session", openedScores() === undefined && !one("dialog[open]") && !sessions()?.open && sessions()?.past.length === past);
+  await picture("names-5-empty");
+}
+
+/** The same file, but from another day: that evening is over. */
+export async function oldNamesSteps() {
+  await ready();
+  await until("the start screen", () => shown(".tv-start").length > 0);
+  await sleep(1500);
+  expect("nobody of another day is there, and nothing is left to end", isEmptied() && !shown(".tv-chip").length && !endButton());
+  await picture("names-old");
 }
 
 /** The start screen as full as at a party: four microphones and four singers, who join as phones do (the tool). */

@@ -40,9 +40,9 @@ import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
-import { EndEvening, ScoresOnWindow, SessionsPanel } from "./panels/sessions";
+import { EndEvening, RemoveSinger, ScoresOnWindow, SessionsPanel } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
-import { askEnd, openScores } from "./party/sessions";
+import { askEnd, askRemove, openScores } from "./party/sessions";
 import { isSinging } from "./party/state";
 import { PAGES } from "@uk/sofa";
 import { type Action, type Focus, actionOf } from "./shortcuts";
@@ -64,6 +64,7 @@ export function App() {
       if (!up) return;
       openScores(undefined);
       askEnd(false);
+      askRemove(undefined);
       setPanel(undefined);
       if (view() !== "sing") setView("sing");
     },
@@ -143,6 +144,7 @@ export function App() {
       </Show>
       <ScoresOnWindow />
       <EndEvening />
+      <RemoveSinger />
       <FailureOnWindow />
       <FaultOnWindow />
       <FirstLanguage />

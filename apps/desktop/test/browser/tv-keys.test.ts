@@ -1,4 +1,4 @@
-/** The music between songs without a mouse: Tab and Enter reach it on the TV and on the Songs page, and no letter does. */
+/** What the TV offers between songs without a mouse: Tab and Enter reach it, and no letter does. The music also on the Songs page. */
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { type OpenPage, findChromium } from "../../../../packages/sofa/test/browser/chromium.ts";
@@ -6,13 +6,13 @@ import { openApp } from "./app-page.ts";
 
 const chromium = findChromium();
 
-describe("the music between songs, with real keys", { skip: chromium ? false : "there is no Chromium: give its path in CHROMIUM" }, () => {
+describe("the TV's controls between songs, with real keys", { skip: chromium ? false : "there is no Chromium: give its path in CHROMIUM" }, () => {
   let page: OpenPage;
   before(async () => {
     page = await openApp(chromium!);
     await page.size(1920, 1080);
     await page.js(`window.asked = [];
-      for (const command of ["switch_music", "skip_music", "load_song", "load_next", "transport"]) answers[command] = args => (asked.push(command), null);
+      for (const command of ["switch_music", "skip_music", "load_song", "load_next", "transport", "remove_singer", "end_the_evening"]) answers[command] = args => (asked.push(command), null);
       tell("music-changed", { isEnabled: true, song: { id: "1", title: "Waterloo", artist: "ABBA" } }); 0`);
   });
   after(async () => {
@@ -46,9 +46,38 @@ describe("the music between songs, with real keys", { skip: chromium ? false : "
     await tabTo("row");
   }
 
-  test("on the TV", reaches);
+  test("the music on the TV", reaches);
 
-  test("on the Songs page", async () => {
+  test("removing a name and ending the evening, each after a question", async () => {
+    const tell = (revision: number, evening: string[]) => page.js(`tell("party-changed", ${JSON.stringify({
+      revision, evening, leftOver: evening.length > 0, players: [], newSongsFor: [], queue: [], requests: [], floor: { mics: [], lanes: [], mayStart: false },
+      stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false },
+    })}); 0`);
+    const has = (selector: string) => page.js<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`);
+    const questionFits = () => page.js<boolean>(`(() => { const box = document.querySelector("dialog.question").getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; })()`);
+    await page.key("Escape");
+    assert.equal(await has('.tv [data-do="end-evening"]'), false, "nothing to end");
+    await tell(1, ["Kasia", "Ola"]);
+    for (const [goal, command] of [["remove-singer", "remove_singer"], ["end-evening", "end_the_evening"]] as const) {
+      await page.js("asked.length = 0; document.activeElement?.blur(); 0");
+      await tabTo(goal);
+      await page.key("Enter");
+      assert.equal(await has("dialog.question[open]"), true);
+      assert.equal(await questionFits(), true);
+      await page.click("dialog.question .button:not(.go)");
+      assert.equal(await has("dialog.question"), false);
+      assert.deepEqual(await page.js("asked"), [], "No is no");
+      await page.click(`.tv [data-do="${goal}"]`);
+      await page.js("new Promise(done => setTimeout(done, 50))");
+      await page.key("Enter");
+      assert.equal(await has("dialog.question"), false);
+      assert.deepEqual(await page.js("asked"), [command]);
+    }
+    await tell(2, []);
+    assert.equal(await has('.tv [data-do="end-evening"], .tv-chip'), false);
+  });
+
+  test("the music on the Songs page", async () => {
     await page.key("Escape");
     await page.click(".row-button");
     await page.click('.view-row [data-view="songs"]');

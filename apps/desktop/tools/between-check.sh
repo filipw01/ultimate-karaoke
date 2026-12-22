@@ -6,6 +6,8 @@
 # AWAKE=<minutes>: instead, one song and then nobody does anything for so long, with the app on the desktop's own session bus,
 # and what KDE's PowerDevil holds is written down every 10 s (awake.log). It asks for nothing but what the app asks.
 # START=1: instead, the start screen with four microphones and four singers: nothing may lie over anything else.
+# NAMES=new: instead, a start with four names of tonight and no open session: one is removed, then the evening is ended.
+# NAMES=old: the same names in a file without a time, as the app wrote it before, after an evening of yesterday: they are gone.
 # CHECK_ALSO=pl: every picture also in Polish.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -30,7 +32,19 @@ if [ -n "${START:-}" ]; then
     until curl -fsS --max-time 2 -H 'Content-Type: application/json' -d "{\"action\":\"add\",\"name\":\"$name\"}" http://127.0.0.1:18975/api/singers; do sleep 1; done
   done > "$W/singers.log" 2>&1 & singers=$!
 fi
-part=${START:+start}; part=${part:-between}; seconds=300; program=("$APP") recorder= watcher=
+if [ -n "${NAMES:-}" ]; then
+  python3 - "$W/data/settings/party.json" "$NAMES" <<'PARTY'
+import json, sys
+from datetime import datetime, timezone
+names = ["Kasia", "Maksymilian", "Ola i Tomek", "Wujek Zbyszek"]
+sung = [{"who": {"name": name}, "voice": None} for name in names]
+tonight = {"changedAt": datetime.now(timezone.utc).isoformat()} if sys.argv[2] == "new" else {}
+json.dump({**tonight, "queue": [], "requests": [], "newSongsFor": [], "holders": [[mic, {"name": name}] for mic, name in enumerate(names, 1)],
+           "evening": {"singers": [{"name": name, "clientId": f"phone{mic}"} for mic, name in enumerate(names, 1)],
+                       "lastSung": sung, "lastDuet": [{**one, "voice": n % 2} for n, one in enumerate(sung)]}}, open(sys.argv[1], "w"))
+PARTY
+fi
+part=${START:+start}${NAMES:+names}; [ "${NAMES:-}" = old ] && part=oldnames; part=${part:-between}; seconds=300; program=("$APP") recorder= watcher=
 if [ -n "${AWAKE:-}" ]; then
   part=awake-$AWAKE seconds=$((AWAKE * 60 + 120))
   program=(env "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:?}" "$APP")
@@ -53,7 +67,7 @@ if [ -n "${AWAKE:-}" ]; then
   awk '/Ultimate Karaoke/ {held++; next} {free++} END {print held+0 " looks with the request held, " free+0 " without"}' "$W/awake.log"
   exit $code
 fi
-[ -n "${START:-}" ] && exit $code
+[ -n "${START:-}${NAMES:-}" ] && exit $code
 kill $recorder; wait $recorder 2>/dev/null
 python3 - "$W" <<'MEASURE' || code=1
 import array, json, math, sys

@@ -20,6 +20,8 @@ export async function runCheck(asked: string) {
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "room") await (await import("./tv/check-room")).roomSteps();
     else if (part === "between") await (await import("./tv/check-between")).betweenSteps(report);
+    else if (part === "names") await (await import("./tv/check-between")).namesSteps();
+    else if (part === "oldnames") await (await import("./tv/check-between")).oldNamesSteps();
     else if (part === "start") await (await import("./tv/check-between")).startSteps();
     else if (part.startsWith("awake-")) await (await import("./tv/check-between")).awakeSteps(report, Number(part.slice(6)));
     else if (part === "restart-floor") await (await import("./tv/check-floor")).restartFloor();

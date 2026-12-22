@@ -29,7 +29,7 @@ const lanes = (count: number) =>
   NAMES.slice(0, count).map((name, i) => ({ who: { name }, voice: i % 2, voiceName: null, mic: i + 1, from: { name: NAMES[3 - i] }, keeps: false, heard: i === 0 }));
 const party = (change: object) => ({
   players: COLORS.map((color, i) => ({ id: i + 1, color, active: true, mark: "plain", difficulty: "Medium" })),
-  newSongsFor: [], queue: [], requests: [], evening: [], floor: { mics: [], lanes: [], mayStart: false },
+  newSongsFor: [], queue: [], requests: [], evening: [], floor: { mics: [], lanes: [], mayStart: false }, leftOver: true,
   stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false }, ...change,
 });
 const start = (count: number, evening: string[] = []) => party({ evening, floor: { mics: mics(count, evening.length > 0), lanes: [], mayStart: false } });

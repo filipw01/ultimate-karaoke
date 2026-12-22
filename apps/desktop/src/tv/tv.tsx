@@ -5,6 +5,7 @@
 import { For, Show, createEffect } from "solid-js";
 import { setPanel, setView, tip } from "../app-state";
 import { result, rows } from "../library/state";
+import { askEnd, askRemove, canEnd } from "../party/sessions";
 import { party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
 import { language, t } from "../texts";
@@ -49,7 +50,7 @@ export function Tv() {
   );
 }
 
-/** Along the bottom, whenever no song runs: the music, where the evenings are kept, and the settings. */
+/** Along the bottom, whenever no song runs: the music, the end of the evening, where the evenings are kept, and the settings. */
 function Foot() {
   const songs = () => result()?.total ?? rows().length;
   return (
@@ -58,6 +59,11 @@ function Foot() {
       <span class="tv-foot-end">
         <Show when={isStart()}>
           <span class="tv-foot-songs">{t(songsReady(songs(), language()), songs())}</span>
+        </Show>
+        <Show when={canEnd()}>
+          <button type="button" class="tv-small" data-do="end-evening" onClick={() => askEnd(true)}>
+            {t("session.end")}
+          </button>
         </Show>
         <button type="button" class="tv-small" data-do="sessions" onClick={() => setPanel("Sessions")}>
           <Icon name="leaderboard" /> {t("panel.Sessions")}
@@ -106,13 +112,20 @@ function Start() {
   );
 }
 
-/** Tonight's singers, as the phones joined them. */
+/** Tonight's singers, as the phones joined them. A click removes one, after a question. */
 function Sofa() {
   return (
     <Show when={party().evening.length > 0}>
       <p class="tv-kicker tv-sofa-title">{t("tv.on_the_sofa")}</p>
       <div class="tv-chips">
-        <For each={party().evening}>{(name) => <span class="tv-chip">{name}</span>}</For>
+        <For each={party().evening}>
+          {(name) => (
+            <button type="button" class="tv-chip" data-do="remove-singer" aria-label={t("tv.remove_singer", name)} title={tip(t("tv.remove_singer", name))} onClick={() => askRemove(name)}>
+              <span>{name}</span>
+              <Icon name="close" />
+            </button>
+          )}
+        </For>
       </div>
     </Show>
   );

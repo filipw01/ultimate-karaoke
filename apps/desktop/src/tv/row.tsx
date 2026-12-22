@@ -6,7 +6,7 @@
 import { For, Show, createEffect, onSettled } from "solid-js";
 import { type View, rowOpen, setPanel, setRowOpen, setView, tip, view } from "../app-state";
 import { leaveWorkshop } from "../creator/editor";
-import { askEnd, sessions } from "../party/sessions";
+import { askEnd, canEnd } from "../party/sessions";
 import { gameLayer } from "../game/state";
 import { type TextKey, t } from "../texts";
 import { Icon } from "../ui/icon";
@@ -28,9 +28,9 @@ export const go = (to: View) => {
 /** Never while the game is in front: it has its own keys. */
 const hidden = () => !!gameLayer()?.isUp;
 
-/** The controls at the foot of the TV and of the Songs page, as far as they can be used now. */
+/** The controls of the TV, and those at the foot of the Songs page, as far as they can be used now. */
 const foot = () =>
-  [...document.querySelectorAll<HTMLElement>(".tv-foot button:enabled, .uks-songs:not(.workshop) > .book > footer button:enabled")].filter((button) => button.offsetParent);
+  [...document.querySelectorAll<HTMLElement>(".tv button:enabled, .uks-songs:not(.workshop) > .book > footer button:enabled")].filter((button) => button.offsetParent);
 
 /** From one of them to the next or the one before. False: the focus is not there, or at their end. */
 export function alongFoot(by: 1 | -1) {
@@ -105,7 +105,7 @@ export function Row() {
           </For>
           <i class="view-row-line" aria-hidden="true" />
           <button type="button" data-do="sessions" onClick={() => (setRowOpen(false), setPanel("Sessions"))}>{t("panel.Sessions")}</button>
-          <Show when={sessions()?.open}>
+          <Show when={canEnd()}>
             <button type="button" data-do="end-evening" onClick={() => (setRowOpen(false), askEnd(true))}>{t("session.end")}</button>
           </Show>
         </nav>
