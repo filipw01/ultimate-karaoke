@@ -113,6 +113,7 @@ impl Party {
         self.added.clear();
         self.on_stage = None;
         self.result_open = false;
+        self.rating = None;
     }
 
     /// The song that began a moment ago is over by now.

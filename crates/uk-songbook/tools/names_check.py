@@ -56,6 +56,12 @@ class Names:
         assert not state["soloDefaults"] and not state["duetDefaults"] and not controls["title"], controls["title"]
         assert not self.check.api("tonight")["session"]
 
+    def assert_over(self):
+        self.assert_empty()
+        assert not self.check.api("state")["rating"], "no phone is asked about the last evening's song"
+        for page in (self.first, self.second):
+            page.until("the stars are gone", "refresh().then(() => !" + shown("#rateCard") + ")")
+
     def prepare(self):
         self.assert_empty()
         self.open(self.first)
@@ -127,11 +133,12 @@ class Names:
         assert not page.js(shown("#eveningSheet")), "nothing was sung: no summary"
         assert page.js("el('joinName').value") == self.two
         self.picture(page, "n7-new-evening")
-        self.assert_empty()
+        self.assert_over()
 
     def end_sung(self):
         page = self.first
         self.join(page, self.one)
+        assert not page.js(shown("#rateCard")), "the last evening's song"
         parts = Parts(page, self.check, self.lang, self.pictures)
         song = next(row for row in self.singles if row[1] == "Waterloo")
         entry = self.add(song, {"name": self.one})
@@ -145,7 +152,7 @@ class Names:
         page.until("a new evening", shown("#joinView"))
         self.picture(page, "n9-summary")
         press(page, "#eveningClose")
-        self.assert_empty()
+        self.assert_over()
 
     def run(self):
         for part in (self.prepare, self.claim, self.remove, self.end_unsung, self.end_sung):

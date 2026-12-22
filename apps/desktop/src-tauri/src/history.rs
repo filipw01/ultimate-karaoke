@@ -106,7 +106,10 @@ pub fn sung(app: &AppHandle, desktop: &Desktop, sound: &Sound, sung: Sung) {
 /// A song starts, or a minute has passed: an evening nobody sang in for six hours is over, and the next song opens another.
 pub fn song_starts(app: &AppHandle, desktop: &Desktop, sound: &Sound) {
     match desktop.books.history.end_idle_evening(Utc::now()) {
-        Ok(true) => tell_sessions(app, desktop, sound),
+        Ok(true) => {
+            desktop.books.ratings.evening_ended();
+            tell_sessions(app, desktop, sound);
+        }
         Ok(false) => {}
         Err(e) => log::warn!("The last evening could not be ended: {e}"),
     }
@@ -137,6 +140,7 @@ pub fn end_evening(app: &AppHandle, desktop: &Desktop) -> Answer<Option<i64>> {
 
 fn empty_evening(app: &AppHandle, desktop: &Desktop, sound: &Sound) -> Answer<()> {
     let singers = lock(&desktop.party).evening().clone();
+    desktop.books.ratings.evening_ended();
     sound.playback.cancel_load();
     desktop.change_party(app, |party| {
         party.end_evening();

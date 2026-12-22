@@ -40,6 +40,11 @@ impl Ratings {
         }
     }
 
+    /// The evening is over, by hand or by itself: no phone asks about its last song any more. The stars given stay.
+    pub fn evening_ended(&self) {
+        lock(&self.state).rounds = RatingRounds::default();
+    }
+
     /// What phones may rate now.
     pub fn round(&self) -> Option<RatingRound> {
         lock(&self.state).rounds.open().cloned()

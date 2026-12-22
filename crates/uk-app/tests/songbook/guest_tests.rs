@@ -227,9 +227,12 @@ async fn a_guest_ends_the_evening_and_sees_its_summary() {
     app.host.party(|party| party.playback = PlaybackState::Playing);
     assert_eq!((StatusCode::CONFLICT, json!({ "code": "in_song" })), end().await);
     app.host.party(|party| party.playback = PlaybackState::Score);
+    app.host.ratings.song_sung(&app.host.song("abba"), true);
+    assert_eq!(json!("abba"), app.json("/api/state").await["rating"]["songId"]);
 
     let (status, summary) = end().await;
     assert_eq!(StatusCode::OK, status);
+    assert_eq!(json!(null), app.json("/api/state").await["rating"], "the next evening is not asked about it");
     assert_eq!((&json!("Waterloo"), &json!("Anna")), (&summary["songs"][0]["title"], &summary["singers"][0]["name"]));
     assert_eq!(json!("Waterloo"), summary["bestTitle"]);
     assert_eq!(json!(null), app.json("/api/tonight").await["session"]);

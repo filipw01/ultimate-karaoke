@@ -50,6 +50,22 @@ fn phones_rate_from_a_song_sung_through_until_the_next_one_starts() {
 }
 
 #[test]
+fn after_the_evening_nobody_is_asked_about_its_last_song() {
+    let folder = tempfile::tempdir().unwrap();
+    let (ratings, song) = (open(&folder), song("a"));
+    ratings.song_sung(&song, true);
+    assert!(ratings.rate(&song.id, "phone", Some(5), None));
+    ratings.evening_ended();
+    ratings.stage_changed(Score);
+    ratings.stage_changed(Loaded);
+    assert_eq!(None, ratings.round());
+    assert!(!ratings.rate(&song.id, "phone", Some(1), None), "a late tap");
+    assert_eq!(Some(5), ratings.of(&song.id, "phone").unwrap().liked, "the stars stay");
+    ratings.song_sung(&song, true);
+    assert!(ratings.round().is_some(), "the next evening's songs are asked about");
+}
+
+#[test]
 fn ratings_follow_a_song_whose_folder_moved() {
     let folder = tempfile::tempdir().unwrap();
     let (ratings, before, after) = (open(&folder), song("a"), song("b"));

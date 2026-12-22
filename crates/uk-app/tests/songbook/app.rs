@@ -205,6 +205,7 @@ impl PartyHost for Host {
 
     fn end_evening(&self) -> Result<Option<i64>, String> {
         self.party(|party| party.left_over = false);
+        self.ratings.evening_ended();
         self.history.end_evening(Utc::now())
     }
 
