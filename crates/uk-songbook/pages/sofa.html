@@ -216,7 +216,7 @@
   <section id="queueView" hidden>
     <h1 data-t="sofa.queue">Queue</h1>
     <div class="card" id="nowCard" hidden><div class="m" id="nowState"></div><div class="t" id="nowTitle"></div></div>
-    <button class="btn" id="startNext" onclick="control({ action:'load-next' })" data-t="sofa.start_next" hidden>Start the next song</button>
+    <button class="btn" id="startNext" onclick="startNext()" data-t="sofa.start_next" hidden>Start the next song</button>
     <div class="card music" hidden>
       <div class="sw"><div><b data-t="sofa.music">Music between songs</b></div>
         <button class="toggle" onclick="changeMusic(state.backgroundEnabled ? 'disable' : 'enable')" data-ta="sofa.music"></button></div>
@@ -1701,9 +1701,12 @@
     }
   }
 
+  /** Whether the TV did it. */
   async function control(body) {
+    let done = false;
     try {
       const answer = await call('/api/control', body);
+      done = answer.ok;
       if (!answer.ok && answer.status !== 401 && answer.status !== 429) {
         // A code the phone words in its own language; free text as it is.
         let code = 'later', message = '';
@@ -1714,6 +1717,7 @@
       toast(t('sofa.offline'));
     }
     await refreshControls();
+    return done;
   }
 
   function clock(sec) {
@@ -1747,7 +1751,8 @@
     const c = controls;
     document.getElementById('nowCard').hidden = c.playback === 'idle';
     nowLines('nowState', 'nowTitle');
-    document.getElementById('startNext').hidden = !(c.canLoad && c.queue.length && ['idle', 'score'].includes(c.playback));
+    el('startNext').hidden = !(isReady() || (c.canLoad && c.queue.length && ['idle', 'score'].includes(c.playback)));
+    el('startNext').disabled = startingNext;
     document.getElementById('queued').replaceChildren(...c.queue.map(queued => {
       const row = document.createElement('button');
       row.className = 'song' + (queued.available ? '' : ' off');
@@ -1776,6 +1781,32 @@
       return row;
     }));
     document.getElementById('noQueue').hidden = c.queue.length > 0;
+  }
+
+  /** The TV has the next song and waits for its singers. */
+  const isReady = () => controls.playback === 'loaded' && controls.canPlay;
+
+  // As Enter on the TV: the next song is loaded if it is not yet, and starts as soon as the TV has it.
+  let startingNext = false;
+  async function startNext() {
+    if (startingNext) return;
+    startingNext = true;
+    el('startNext').disabled = true;
+    try {
+      if (!isReady()) {
+        if (!await control({ action:'load-next' })) return;
+        const until = Date.now() + 20000;
+        // Idle or the scores: it is still loading.
+        while (!isReady() && ['idle', 'score', 'loaded'].includes(controls.playback) && Date.now() < until) {
+          await new Promise(done => setTimeout(done, 300));
+          await refreshControls();
+        }
+      }
+      if (isReady()) await control({ action:'play' });
+    } finally {
+      startingNext = false;
+      if (controls) showQueue();
+    }
   }
 
   let queuedOpen = null;

@@ -11,7 +11,7 @@ one at the button's place, so a button that is covered or off the screen fails. 
 
 import sys
 sys.dont_write_bytecode = True
-from phone_check import Check, Rejected, arguments, wait_for
+from phone_check import Check, arguments, wait_for
 from sofa_check import Browser, browser, fits, pick_song, shown, type_into
 
 import json
@@ -250,13 +250,8 @@ class Parts:
     def sing(self, entry):
         """Started from the phone, and sung to its end."""
         page, check = self.page, self.check
-        check.loaded(entry)
-        state = check.api("controls")
-        if not check.active(state):
-            try:
-                check.api("control", action="play")
-            except Rejected:
-                assert check.active(check.api("controls"))
+        wait_for("the button to start " + entry["title"], lambda: check.active(check.api("controls"))
+                 and check.current(check.api("controls"), entry), 25)
         # Only a song with a voice in it counts for the evening.
         voice = None
         if check.voice_command:
