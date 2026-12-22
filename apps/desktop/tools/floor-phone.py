@@ -81,3 +81,7 @@ assert performance["songId"] == song[0], performance
 heard, = performance["singers"]
 assert heard["name"] == "Anna" and heard["voice"] == 0 and heard["score"] > 0, heard
 assert tonight["singers"][0]["score"] == heard["score"], tonight
+
+# "Sing it now" while the TV still shows the result
+wait("sing-now")
+api("control", action="load-queue", songId=api("controls")["queue"][0]["id"])

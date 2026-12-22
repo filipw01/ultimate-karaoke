@@ -112,13 +112,14 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 3 |
   report.result = result();
   await picture("scores");
   await bothLanguages("scores");
-  // docs/ui, rule 14: a changed queue leaves the result, loading a song closes it
+  // docs/ui, rule 14: a changed queue leaves the result, "Sing it now" on a phone closes it (tools/floor-phone.py)
   const isResultUp = () => !!document.querySelector(".game-layer canvas");
-  await commands.clearQueue();
+  await commands.enqueue(rows()[0]!.id, null);
   await sleep(1500);
   expect("a changed queue leaves the result", isResultUp() && party().stage.state === "Score");
-  await commands.loadSong({ Library: rows()[0]!.id }, true);
-  await until("loading a song closes the result", () => !isResultUp() && party().stage.state === "Loaded");
+  await commands.checkReport("sing-now", "{}");
+  await until("a song loaded by a phone closes the result", () => !isResultUp() && party().stage.state === "Loaded");
+  await commands.clearQueue();
 }
 
 export async function restartFloor() {
