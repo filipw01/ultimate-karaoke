@@ -117,7 +117,7 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
   } else {
     drawText(p, points, right, top - 8, 62, 800, color, 'right', room * 0.38);
     nameLine(p, row, left, top - 2, 34, room * 0.6, alpha);
-    label(p, join(rank, share, sangOn), left, top + 43, 21, room * 0.62, MUTED, 600);
+    label(p, join(rank, share, sangOn), left, top + 43, 21, room - widthOf(p, pointsText(row.score), 62, 800) - 20, MUTED, 600);
     ctx.fillStyle = '#ffffff22';
     ctx.fillRect(left, top + 80, room, 1.5);
     // The best line has the longest text
@@ -174,7 +174,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
   const { ctx } = p;
   panel(p, box, '#17142bd9', 28);
   label(p, t('result.graph'), box.x + 28, box.y + 16, 24, box.width - 56, MUTED);
-  const plot = { x: box.x + 118, y: box.y + 66, width: box.width - 118 - 250, height: box.height - 66 - 52 };
+  const plot = { x: box.x + 118, y: box.y + 66, width: box.width - 118 - 300, height: box.height - 66 - 52 };
   const [bottom, end] = [plot.y + plot.height, plot.x + plot.width];
   const length = Math.max(0.001, graph.endSec - graph.startSec);
   const heights = pointTicks(rows);
