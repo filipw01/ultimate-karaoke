@@ -105,16 +105,20 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 4) 
     ["Freddie Mercury", "David Bowie"].every((part) => shownGame?.screen.score?.rows.some((row) => row.voiceName === part)),
   );
   const result = () => shownGame?.screen.score;
-  await until("next and standings", () => !!result()?.nextInSec && result()?.tonight?.[0]?.name === "Anna");
-  const seconds = result()!.nextInSec!;
+  await until("next and standings", () => !!result()?.next && result()?.tonight?.[0]?.name === "Anna");
   await sleep(4500);
-  expect("timer advances", result()!.nextInSec! < seconds);
   expect("actual next singers", result()?.next?.singers?.join() === pairs.map(([name]) => name).join());
   expect("scored rows", result()?.rows.length === count && result()?.rows[0]?.notesHitPercent != null);
   report.result = result();
   await picture("scores");
   await bothLanguages("scores");
+  // docs/ui, rule 14: a changed queue leaves the result, loading a song closes it
+  const isResultUp = () => !!document.querySelector(".game-layer canvas");
   await commands.clearQueue();
+  await sleep(1500);
+  expect("a changed queue leaves the result", isResultUp() && party().stage.state === "Score");
+  await commands.loadSong({ Library: rows()[0]!.id }, true);
+  await until("loading a song closes the result", () => !isResultUp() && party().stage.state === "Loaded");
 }
 
 export async function restartFloor() {

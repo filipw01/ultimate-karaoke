@@ -54,13 +54,16 @@ if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor
 fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
 if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo ]]; then
-  python3 - "$W/songs/Nobody - Twenty seconds/song.txt" <<'DUET'
+  python3 - "$W/songs/Nobody - Twenty seconds/song.txt" "$CHECK_PART" <<'DUET'
 from pathlib import Path
+import re
 import sys
 chart = Path(sys.argv[1])
 headers, notes = chart.read_text().split(": ", 1)
 notes = ": " + notes.removesuffix("E\n")
-chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + notes + "E\n")
+# Two singers have words of their own, four sing the same
+second = re.sub(r"(?m)^([:*F] \S+ \S+ \S+ ).*$", r"\1oh ", notes) if sys.argv[2] == "duo" else notes
+chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + second + "E\n")
 DUET
   echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
   python3 "$HERE/floor-phone.py" "$W/check" "$CHECK_PART" > "$W/phone.log" 2>&1 &

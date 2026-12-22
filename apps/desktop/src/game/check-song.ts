@@ -132,8 +132,12 @@ export async function songSteps(report: Record<string, unknown>) {
   report.scores = scores();
   report.hearing = await commands.songHearing();
   if (!isLong) expect("somebody sang", scores().length === 1 && !scores()[0]!.includes(": 0 of"));
-  await until("the TV comes back by itself", () => !isGameUp() && view() === "sing", 12_000);
+  // Longer than the 14 s after which it once went by itself (docs/ui, rule 14)
+  await sleep(17_000);
+  expect("the result stays", isGameUp() && state() === "Score");
   report.scoresStayedSec = round((performance.now() - sinceScores) / 1000);
+  press("Enter");
+  await until("Enter closes the result", () => !isGameUp() && view() === "sing");
   // --- Once more, with the game's own keys ---
   await commands.transport("Play");
   await until("the game fills the window again", isGameUp);
