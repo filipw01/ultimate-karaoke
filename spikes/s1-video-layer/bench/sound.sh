@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DJ's acceptance items 1 and 2 as one run: a YouTube video in three windows with its sound on output B, while the
+# Acceptance items 1 and 2 of S2 as one run: a YouTube video in three windows with its sound on output B, while the
 # preview plays an mp3 on output A. env: YT=<id> S=<seconds> MPV=<option=value,…>. Both outputs are virtual (nothing is heard) and are recorded at their monitors.
 cd "$(dirname "$(readlink -f "$0")")/.."; media=$PWD/../../local/media; mkdir -p out; n=${1:-sound}
 before=$(pactl get-default-sink); ids=()

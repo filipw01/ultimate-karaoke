@@ -1,4 +1,4 @@
-//! Port of `MonitorMixerTests.cs`: both callbacks are driven by hand, interleaved in time, with drift and bursts.
+//! The monitor mix: both callbacks are driven by hand, interleaved in time, with drift and bursts.
 use s3_mics::monitor::MonitorMixer;
 use s3_mics::pipeline::{ChannelSide, MicInput, MicPipeline};
 use std::f64::consts::TAU;

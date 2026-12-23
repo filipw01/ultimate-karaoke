@@ -1,4 +1,4 @@
-//! Port of `Dsp/SampleRing.cs`.
+//! The samples on their way from the callback to the analysis.
 use std::sync::atomic::{AtomicU32, AtomicUsize, AtomicI64, Ordering::{Acquire, Relaxed, Release}};
 
 /// Single-producer ring; any thread may read. `write` never blocks, an overrun drops the oldest samples.

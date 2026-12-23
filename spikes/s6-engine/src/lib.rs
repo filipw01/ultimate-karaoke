@@ -15,7 +15,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// The owner may be running the real Creator Tool on this port.
+/// Left to an engine that somebody started by hand.
 pub const FORBIDDEN_PORT: u16 = 8001;
 
 #[derive(Clone, Debug)]
@@ -76,7 +76,7 @@ impl std::fmt::Display for Error {
             Self::Died { code, log } => write!(f, "the engine ended (code {code:?}):\n{log}"),
             Self::NotReady(t) => write!(f, "the engine did not answer within {} s", t.as_secs()),
             Self::OtherVersion(r, v) => write!(f, "an engine of version {v} runs on this data folder (process {})", r.pid),
-            Self::ForbiddenPort => write!(f, "port {FORBIDDEN_PORT} belongs to the real Creator Tool"),
+            Self::ForbiddenPort => write!(f, "port {FORBIDDEN_PORT} is left to an engine started by hand"),
         }
     }
 }

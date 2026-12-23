@@ -1,4 +1,4 @@
-//! Port of `SoundServerSinkTests.cs` and `DeviceWatchdogTests.cs`.
+//! The names of the sound server's outputs, and the watchdog.
 use s3_mics::portaudio::{is_sink_pcm, sink_pcm};
 use s3_mics::watchdog::{DeviceWatchdog, OpenError};
 use std::sync::Arc;

@@ -1,6 +1,6 @@
 //! Spike S2: two libmpv players on two output devices at once, YouTube included. See RESULT.md.
 //!   s2-audio-routing devices               mpv's outputs, all and as offered
-//!   s2-audio-routing accept [--drift 180]  DJ's acceptance items on virtual outputs (silent)
+//!   s2-audio-routing accept [--drift 180]  the acceptance items on virtual outputs (silent)
 //!   s2-audio-routing real                  four quiet seconds on the real default output next to a virtual one
 mod bench;
 mod clock;
@@ -336,7 +336,7 @@ fn accept(drift_secs: f64) {
     measure(format!("3 mp3 + local video for {drift_secs:.0} s"), &audio, &visual, &vbus, drift_secs, &mut out);
     drop(visual);
 
-    // Not in DJ's list, but its lesson: the output disappears in the middle of a song.
+    // Not in the list: the output disappears in the middle of a song.
     audio.set_audio_device(&b.mpv());
     sleep(1.0);
     let p0 = exact(&audio);

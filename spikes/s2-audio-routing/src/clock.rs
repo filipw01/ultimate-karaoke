@@ -1,5 +1,4 @@
-//! The game clock and the follower, ported from Ultrastar DJ (`MediaGameClock.cs`, `ClockFollower.cs`) with the
-//! clock's tests. Pure: the caller passes what the player reports and the time.
+//! The game clock and the follower. Pure: the caller passes what the player reports and the time.
 
 /// A smooth song time that never runs backwards. An own timer drives it; mpv's `time-pos` only corrects it.
 pub struct GameClock {

@@ -1,5 +1,4 @@
-//! Tone start → recognised note: computed on generated audio, on a real-time clock, and through a speaker and a mic
-//! (port of `Monitor/LatencyTest.cs`).
+//! Tone start → recognised note: computed on generated audio, on a real-time clock, and through a speaker and a mic.
 use crate::engine::{self, ANALYZE_PERIOD};
 use crate::pipeline::{ChannelSide, MicPipeline};
 use crate::pitch::hz_to_midi;
@@ -11,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 /// Milliseconds of audio between the tone's first sample and the analysis that reports it, in sample time (no clocks).
-/// `phase` shifts the tone against the 33 ms analysis grid. Port of `PitchPathDelayTests`.
+/// `phase` shifts the tone against the 33 ms analysis grid.
 pub fn analysis_delay_ms(rate: f64, block: usize, phase: usize, hz: f64) -> Option<f64> {
     let analyze_every = (rate * 0.033).round() as usize;
     let mut p = MicPipeline::new(1, ChannelSide::Mono, rate);
@@ -93,7 +92,7 @@ pub struct AirOptions<'a> {
     pub input: &'a str,
     pub side: ChannelSide,
     pub input_gain: f64,
-    /// Peak of the tone, 0–1 (DJ plays 0.8; here it stays quiet).
+    /// Peak of the tone, 0–1 (a real calibration plays 0.8; here it stays quiet).
     pub amplitude: f32,
     pub trials: usize,
     /// Output buffer asked for; 0 = the device's low default.
@@ -101,7 +100,7 @@ pub struct AirOptions<'a> {
 }
 
 pub struct AirResult {
-    /// Trigger → recognised A4, as DJ measures it.
+    /// Trigger → recognised A4, as a calibration measures it.
     pub trials_ms: Vec<f64>,
     /// DAC time of the tone's first sample → recognised A4: without the output buffer, as reported by the driver.
     pub from_dac_ms: Vec<f64>,

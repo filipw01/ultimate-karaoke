@@ -1,4 +1,4 @@
-//! Port of `tests/UltrastarDJ.Audio.Tests/DspTests.cs` and the `PitchRingBuffer` tests of `UltrastarDJ.Core.Tests`.
+//! From samples to notes: ring, gate, pitch recognition and the median.
 use s3_mics::pipeline::{ChannelSide, MicPipeline, WINDOW_SIZE};
 use s3_mics::pitch::{PitchRingBuffer, hz_to_midi};
 use s3_mics::ring::SampleRing;
@@ -163,7 +163,7 @@ fn input_gain_lifts_quiet_signal_above_gate() {
 #[test]
 fn tone_onset_is_reported_after_the_analysis_delay() {
     let delay_ms = s3_mics::latency::analysis_delay_ms(RATE, 480, 0, 440.0).expect("tone not recognised");
-    // Window (≈ 43 ms) + up to one analysis period (33 ms) + the median. DJ measured 60 ms.
+    // Window (≈ 43 ms) + up to one analysis period (33 ms) + the median: 60 ms.
     assert!((40.0..=160.0).contains(&delay_ms), "{delay_ms}");
 }
 

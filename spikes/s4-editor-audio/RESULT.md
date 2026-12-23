@@ -98,7 +98,7 @@ The full output is in `local/audio/playhead-600s.txt`, every frame in `local/aud
 
 ## Findings for `uk-audio`
 
-1. **Force a short PipeWire cycle and ask for a 50 ms buffer.** Another program (a browser, libmpv, Ultrastar DJ) can hold
+1. **Force a short PipeWire cycle and ask for a 50 ms buffer.** Another program (a browser, libmpv) can hold
    the audio graph at 2048 frames. PortAudio's default 12 ms buffer then stops after two callbacks. The app sets
    `PIPEWIRE_QUANTUM=512/48000` first thing in `main`. Table in [S3's result](../s3-mics/RESULT.md).
 2. **Messages must carry two times:** when the position is heard (about a buffer ahead of now), and when the last jump is

@@ -1,4 +1,4 @@
-//! Port of `Mics/MicEngine.cs`: one stream per physical device, its channels fanned out to the players' pipelines,
+//! One stream per physical device, its channels fanned out to the players' pipelines,
 //! and a 30 Hz analysis thread.
 use crate::pipeline::{ChannelSide, MicInput, MicPipeline, PitchSample};
 use crate::portaudio::{Backend, Line};

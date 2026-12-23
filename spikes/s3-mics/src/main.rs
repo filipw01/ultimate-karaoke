@@ -74,7 +74,7 @@ fn summary(v: &[f64]) -> String {
 }
 
 fn delay() -> Res {
-    println!("DJ's own test (48 kHz, 480-frame blocks, A4 at sample 48000): {:.1} ms", latency::analysis_delay_ms(48000.0, 480, 0, 440.0).unwrap());
+    println!("Reference test (48 kHz, 480-frame blocks, A4 at sample 48000): {:.1} ms", latency::analysis_delay_ms(48000.0, 480, 0, 440.0).unwrap());
     println!("\nsample time, onset moved across the 33 ms analysis grid in 1 ms steps:");
     for rate in [48000.0, 44100.0] {
         for block in [128, 256, 480, 512, 1024] {

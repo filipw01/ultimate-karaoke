@@ -99,8 +99,7 @@ Rules for the app:
 2. They do nothing while `event.isComposing` or `keyCode === 229`: an input method's keys arrive as "Unidentified".
 3. A button must not keep the focus where Space means "play", or the shortcut ignores Space on buttons.
 4. **No key handlers or menu shortcuts on the GTK side.** WebKit hands every key the page did not consume back to GTK, so
-   GTK sees it twice. This may be where the Creator's double Space came from (its workaround is at
-   `creator/frontend/src/components/Step4Editor.svelte:6910`). In the page itself I could not reproduce a double Space.
+   GTK sees it twice. This may be where a double Space came from that an earlier editor had to work around. In the page itself I could not reproduce a double Space.
 
 Text entry, typed and compared: Japanese "日本語あい" (Anthy) and Korean "한글 " (Hangul), both through GTK's IBus module and
 through KWin; Polish "ąłźŁ" with AltGr; "é ć" with dead keys.

@@ -1,5 +1,5 @@
-//! Port of `Dsp/YinDetector.cs` (YIN, de Cheveigné & Kawahara 2002). Single-precision steps stay single precision, in
-//! the same order, so the results match the C# ones. Allocation-free after construction; for a worker thread.
+//! YIN (de Cheveigné & Kawahara 2002). The order of the single-precision steps matters: another one gives other last
+//! digits. Allocation-free after construction; for a worker thread.
 pub struct YinDetector {
     window_size: usize,
     sample_rate_hz: f64,

@@ -1,4 +1,4 @@
-//! Port of `PortAudio/PortAudioBackend.cs`. PortAudio is loaded at runtime (`libloading`); the declarations are written
+//! PortAudio is loaded at runtime (`libloading`); the declarations are written
 //! by hand from portaudio.h, pa_linux_alsa.h and pa_win_wasapi.h (19.7).
 use crate::rt_alloc::realtime;
 use crate::watchdog::{DeviceWatchdog, OpenError};
@@ -85,7 +85,7 @@ struct PaAlsaStreamInfo {
     device_string: *const c_char,
 }
 
-/// Mirrors DJ's working declaration (PaWasapiStreamInfo, version 1).
+/// `PaWasapiStreamInfo`, version 1.
 #[repr(C)]
 struct PaWasapiStreamInfo {
     size: c_ulong,
@@ -280,7 +280,7 @@ impl Backend {
         self.open_output_buffered(id, channel_offset, 0.0, callback)
     }
 
-    /// With at least `latency_sec` of buffer. On PipeWire the default (DJ's) starves for good while another program
+    /// With at least `latency_sec` of buffer. On PipeWire the default starves for good while another program
     /// holds the graph at a long cycle; see RESULT.md.
     pub fn open_output_buffered(&self, id: &str, channel_offset: usize, latency_sec: f64, callback: OutputFn) -> Result<Line, OpenError<String>> {
         self.open(id, move |b, dev| {
@@ -355,8 +355,7 @@ fn wasapi_host_api(api: &Api) -> c_int {
     if cfg!(windows) { unsafe { (api.Pa_HostApiTypeIdToHostApiIndex)(PA_WASAPI) }.max(-1) } else { -1 }
 }
 
-/// The one host API whose devices are listed; -1 = all. Windows: WASAPI, as in DJ. Linux: ALSA. DJ ships a PortAudio
-/// with ALSA only; a distribution's library may add PulseAudio (Fedora's does), which lists the speakers and mics a
+/// The one host API whose devices are listed; -1 = all. Windows: WASAPI. Linux: ALSA; a distribution's library may add PulseAudio (Fedora's does), which lists the speakers and mics a
 /// second time and folds two dongles of the same model into one device.
 fn listed_host_api(api: &Api) -> c_int {
     if cfg!(target_os = "linux") { unsafe { (api.Pa_HostApiTypeIdToHostApiIndex)(PA_ALSA) }.max(-1) } else { wasapi_host_api(api) }

@@ -103,7 +103,7 @@ impl Drop for Frame {
 
 type Subscriber = Box<dyn Fn(&Arc<Frame>) + Send>;
 
-/// DJ's `FrameBus`: the newest frame, and everyone who wants to know about it.
+/// The newest frame, and everyone who wants to know about it.
 pub struct FrameBus {
     pub pool: Arc<FramePool>,
     latest: Mutex<Option<Arc<Frame>>>,

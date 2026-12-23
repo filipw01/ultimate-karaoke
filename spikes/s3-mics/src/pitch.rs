@@ -1,4 +1,4 @@
-//! Port of `Core/Game/PitchRingBuffer.cs` and the scale of `PitchMatching.cs`.
+//! The MIDI scale, and the median of the last recognised pitches.
 
 /// MIDI scale: A4 = 69, C4 = 60 (UltraStar pitch = MIDI − 60).
 pub fn hz_to_midi(hz: f64) -> f64 {

@@ -1,4 +1,4 @@
-//! Port of `Monitor/MonitorMixer.cs`: the players' gated mics into one stereo pair. The reader keeps a lead behind each
+//! The players' gated mics into one stereo pair. The reader keeps a lead behind each
 //! mic's writer that covers both block sizes and nudges its speed by at most ±0.3 % to hold it.
 use crate::pipeline::MicInput;
 use std::sync::Arc;

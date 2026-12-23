@@ -1,10 +1,10 @@
 # S2: can two libmpv players use two sound devices at once?
 
-**Answer: yes, on this machine (Fedora, PipeWire 1.6, mpv 0.41) and on virtual outputs.** All seven items of DJ's list
+**Answer: yes, on this machine (Fedora, PipeWire 1.6, mpv 0.41) and on virtual outputs.** All seven items of the list
 pass, with the sound measured at the outputs. Two limits: no second real output and no multichannel interface exist here,
 and YouTube served only the first minute of the test video then. A later lookup played a whole song ([S1's result](../s1-video-layer/RESULT.md)).
 
-| DJ's item (`docs/02-media-engine.md`) | Verdict | Measured |
+| Item | Verdict | Measured |
 |---|---|---|
 | 1. YouTube: sound on B, picture in the main and two display windows, one download | **Pass** | 20 s: 1207 of 1207 frames in each of three windows, sound on B, one lookup, one stream each for picture and sound |
 | 2. An mp3 in the preview on A at the same time | **Pass** | The mp3's 330 Hz tone: 0.043 on A, 0.0001 on B. Pausing A leaves B playing |
@@ -18,7 +18,7 @@ and YouTube served only the first minute of the test video then. A later lookup 
 
 Numbers are from mpv's `pipewire` output. The same list on `pulse` also passes, 16 of 16 checks each.
 
-**Use `pipewire`, not `pulse`, on Linux.** DJ's list offers `pulse` first. Sound is equally good, but with `pulse` a third of
+**Use `pipewire`, not `pulse`, on Linux.** Sound is equally good, but with `pulse` a third of
 a 60 frames/s video is never shown ([numbers](../s1-video-layer/RESULT.md#sound-output-and-frame-pace-nested-three-windows-subsurface)).
 Sync is also a little tighter with `pipewire`: over 25 s median 9 against 21 ms. This was measured on virtual outputs; check
 it once on a real one.
@@ -27,8 +27,8 @@ it once on a real one.
 
 A command-line program that shares S1's libmpv wrapper.
 
-- **Clock** ([clock.rs](src/clock.rs)): DJ's `MediaGameClock` and `ClockFollower`, ported with the clock's tests.
-- **Devices** ([devices.rs](src/devices.rs)): DJ's Linux filter with its tests. Here mpv lists 25 devices and the filter offers two.
+- **Clock** ([clock.rs](src/clock.rs)): the song's time, and the follower that keeps the picture with it, with tests.
+- **Devices** ([devices.rs](src/devices.rs)): which outputs to offer on Linux, with tests. Here mpv lists 25 devices and the filter offers two.
 - **Bench** ([bench.rs](src/bench.rs)): makes temporary virtual outputs, records what arrives at them, and looks for the test tone.
 
 13 unit tests pass.
@@ -50,9 +50,9 @@ $lock ../s1-video-layer/bench/sound.sh                                  # item 1
 ## What the app should take over
 
 - **Two separate players**, each with its own `audio-device`. Nothing is shared between them.
-- **Picture follows sound** as in DJ: small speed changes, a seek only for large errors. In three minutes it needed 4 speed changes and no seek.
+- **Picture follows sound**: small speed changes, a seek only for large errors. In three minutes it needed 4 speed changes and no seek.
 - **Meters are polled** every 50 ms from mpv's `astats` filter; change notifications for it are not reliable.
-- **YouTube sound is a second track** (`audio-files`), not DJ's EDL: libmpv does not call our piece-wise reader from inside an EDL.
+- **YouTube sound is a second track** (`audio-files`), not joined in an EDL: libmpv does not call our piece-wise reader from inside an EDL.
 - **An external picture needs `cache=yes`** set by hand, since mpv does not recognise our own address scheme as a network source.
 
 ## What the numbers do not say
@@ -75,5 +75,5 @@ Needs a connected output; a second one (headphones, USB) makes it the real test.
 
 - **Two real outputs, a USB or Bluetooth device, a real multichannel interface.** During the final runs no real output was connected at all, so `real` was not run.
 - `#VIDEOGAP` and the three-minute drift with YouTube, because of the one-minute limit of that lookup. Not repeated since.
-- Windows (WASAPI) and macOS (CoreAudio): device names, channel pairs and switching differ there. DJ passes their device lists through unfiltered, and so does the port.
+- Windows (WASAPI) and macOS (CoreAudio): device names, channel pairs and switching differ there. Their device lists pass through unfiltered.
 - A system without PipeWire.

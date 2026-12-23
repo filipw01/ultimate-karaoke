@@ -1,5 +1,4 @@
-//! libmpv loaded at run time (no headers needed), after Ultrastar DJ's `MpvPlayer` / `LibMpv`: same options, same
-//! software render loop, same shutdown order. Shared by the spikes S1 and S2 (S2 includes this file by path).
+//! libmpv loaded at run time (no headers needed), with its software render loop. Shared by the spikes S1 and S2 (S2 includes this file by path).
 #![allow(dead_code)]
 
 use crate::frames::{FrameBus, MAX_H, MAX_W};
@@ -328,7 +327,7 @@ impl Player {
     /// RMS per channel, 0–1.
     pub fn levels(&self) -> [f64; 2] { [self.s.level[0].get(), self.s.level[1].get()] }
 
-    /// DJ's `AudioDevice` setter: an open output stays on the old device until `ao-reload`; when the old device is
+    /// An open output stays on the old device until `ao-reload`; when the old device is
     /// gone there is no output to reload, so the audio track is selected again.
     pub fn set_audio_device(&self, id: &str) {
         self.set("audio-device", id);
@@ -356,7 +355,7 @@ impl Player {
 }
 
 impl Drop for Player {
-    /// The order is strict (DJ's lessons): render thread → render context → quit → event thread → destroy.
+    /// The order is strict: render thread → render context → quit → event thread → destroy.
     fn drop(&mut self) {
         let a = api();
         self.s.stop.store(true, SeqCst);
@@ -395,7 +394,7 @@ fn event_loop(h: SendPtr, s: Arc<Shared>, name: String, echo: bool) {
     let mut last_meter = Instant::now();
     loop {
         let ev = unsafe { &*(a.mpv_wait_event)(h.0, 0.05) };
-        // af-metadata does not notify reliably: polled, as in DJ.
+        // af-metadata does not notify reliably: polled.
         if last_meter.elapsed() >= Duration::from_millis(50) {
             last_meter = Instant::now();
             poll_meter(h.0, &s);
@@ -508,7 +507,7 @@ fn target_size(w: i64, h: i64) -> (usize, usize) {
 #[derive(Clone, Debug, Default)]
 pub struct Source {
     pub url: String,
-    /// A second stream with the sound. Not joined in an EDL as DJ does: libmpv does not call a stream callback from
+    /// A second stream with the sound. Not joined in an EDL: libmpv does not call a stream callback from
     /// inside an EDL ("No protocol handler found").
     pub audio: Option<String>,
 }
@@ -518,7 +517,7 @@ impl Source {
         Self { url: p.into(), audio: None }
     }
 
-    /// One lookup per video, kept in a file until its addresses expire (DJ's `YouTubeResolver`), so both spikes and
+    /// One lookup per video, kept in a file until its addresses expire so both spikes and
     /// every repeated run use the same answer.
     pub fn youtube(id: &str, cache_dir: &str, video: bool, audio: bool, max_h: i64) -> Result<Self, String> {
         let file = format!("{cache_dir}/yt_{id}.json");

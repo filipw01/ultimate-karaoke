@@ -1,4 +1,4 @@
-//! Which of mpv's outputs to offer, ported from `MpvPlayer.Offered` with its tests.
+//! Which of mpv's outputs to offer.
 
 const LINUX_ROUTES: [&str; 3] = ["pulse", "pipewire", "alsa"];
 

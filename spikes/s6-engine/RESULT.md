@@ -91,7 +91,7 @@ Nothing here needs the owner's eyes or ears.
 ## Proposals
 
 1. **`/api/health` should also give `pid` and `data_dir`** (an addition in `creator/backend`). Then the app can recognise an
-   engine that somebody started by hand, and refuse two engines on one data folder. Today it knows only those it started. The old Creator Tool
+   engine that somebody started by hand, and refuse two engines on one data folder. Today it knows only those it started. An engine started by hand
    on port 8001 may use the same data folder, and the supervisor cannot see that.
 2. While someone sings, use the queue's pause **and** the low priority: the pause stops the next song, the priority covers the one in work.
 3. The app waits at least 3 s for an answer, and treats the engine as dead only when its process is gone, not after one late answer.

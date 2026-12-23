@@ -3,7 +3,7 @@ name = "s3-mics"
 version = "0.0.0"
 edition = "2024"
 publish = false
-description = "Spike S3: microphones through PortAudio, pitch pipeline ported from Ultrastar DJ"
+description = "Spike S3: microphones through PortAudio, and the way from sound to note"
 
 [dependencies]
 libloading = "=0.9.1"

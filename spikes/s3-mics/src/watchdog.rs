@@ -1,4 +1,4 @@
-//! Port of `PortAudio/DeviceWatchdog.cs`: a time limit on driver calls that can block for good. The call runs on its
+//! A time limit on driver calls that can block for good. The call runs on its
 //! own thread; a device whose call is still running is "stuck" and is not opened again until the call returns.
 use std::collections::HashMap;
 use std::fmt;

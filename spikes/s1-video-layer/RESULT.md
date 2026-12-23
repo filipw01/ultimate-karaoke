@@ -31,7 +31,7 @@ Frames in the page (`page`) are the last resort everywhere: they work, but cost 
 
 **Two decisions for the app that came out of the measurements:**
 
-1. **On Linux send mpv's sound to `pipewire`, not to `pulse`.** DJ's device list prefers `pulse`. With it, mpv hands out
+1. **On Linux send mpv's sound to `pipewire`, not to `pulse`.** With `pulse`, mpv hands out
    frames unevenly and a third of a 60 frames/s video is never shown (table below). At 30 frames/s the damage is small.
 2. **Read YouTube in bounded pieces ourselves**, see below. Some addresses refuse mpv's own way of asking, and only our own
    reader can go on with a new address in the middle of a song.
@@ -40,7 +40,7 @@ Frames in the page (`page`) are the last resort everywhere: they work, but cost 
 
 A Tauri 2.13 program with up to three windows, libmpv loaded at runtime, and four interchangeable layers.
 
-- **Decode and frames**: mpv's software renderer draws BGRA into a pool of eight slots, at most 1280×720 (DJ's cap). All windows read the same memory ([frames.rs](src/frames.rs), [mpv.rs](src/mpv.rs)).
+- **Decode and frames**: mpv's software renderer draws BGRA into a pool of eight slots, at most 1280×720. All windows read the same memory ([frames.rs](src/frames.rs), [mpv.rs](src/mpv.rs)).
 - **`subsurface`**: the pool is shared with the compositor, which scales and mixes it itself. Nothing is copied per window, and GTK and WebKit do not redraw for a video frame. It takes no input ([layer_subsurface.rs](src/layer_subsurface.rs)).
 - **`gl`, `cairo`**: a GTK widget under the web view. **`page`**: the frames go into the page and WebGL draws them ([layer_widget.rs](src/layer_widget.rs), [view.js](ui/view.js)).
 - **YouTube reader**: pieces of 1 MB through libmpv's stream callback ([ytstream.rs](src/ytstream.rs)).
@@ -178,7 +178,7 @@ Four lookups in total. The last three used yt-dlp 2026.12.06 (the Creator's copy
 - mpv reads a whole song ahead, so an address that expires (after about 6 hours) matters only after a long pause or a seek.
   An address with a changed expiry time gets 403. A really expired one was not tried.
 
-**What DJ's "retry on 403" has to become.** DJ starts the song again after a failed load. The reader does it itself:
+**After a 403** the song must not start again. The reader handles it itself:
 
 - At the start: 403 or a server error means forget the kept lookup, look up again, at most twice, half a second apart.
 - In mid-song: the same, then go on **at the same byte** with the new address, if it is the same quality and size.
@@ -213,5 +213,5 @@ From `spikes/s1-video-layer`, after the build. Each command closes by itself and
 - S1 on Linux/Wayland: go, with the subsurface. Keep `gl` as the fallback and `--layer` as a setting.
 - Windows next, then macOS; first tests are at the end of [WINDOWS-MACOS.md](WINDOWS-MACOS.md).
 - Keep yt-dlp current: the app should update its own copy, and use a JavaScript runtime where one exists.
-- Prefer `pipewire/` over `pulse/` in the ported device list, after one check on a real sound card.
+- Prefer `pipewire/` over `pulse/` in the device list, after one check on a real sound card.
 - Windows on Wayland cannot be placed at a position. Choose a display with `fullscreen_on_monitor`.

@@ -1,4 +1,4 @@
-//! Port of `Mics/MicPipeline.cs`: channel pick → input gain → RMS gate → level → ring → YIN → median of 5.
+//! Channel pick → input gain → RMS gate → level → ring → YIN → median of 5.
 //! Split in two halves, because Rust wants to know who owns what: [`MicInput`] is shared with the audio callback
 //! (atomics only), [`MicPipeline`] belongs to the analysis thread.
 use crate::pitch::{PitchRingBuffer, hz_to_midi};

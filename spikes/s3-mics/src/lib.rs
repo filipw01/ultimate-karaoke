@@ -1,4 +1,4 @@
-//! Spike S3. Ported from `Ultrastar-DJ/src/UltrastarDJ.Audio`; every module names its source.
+//! Spike S3: microphones through PortAudio. See RESULT.md.
 pub mod engine;
 pub mod latency;
 pub mod monitor;
