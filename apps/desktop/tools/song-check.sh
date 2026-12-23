@@ -128,6 +128,17 @@ print(f"{sys.argv[1]}: {count} pixels of the video in the window")
 sys.exit(count < 2000)' "$step" || { echo "NO VIDEO in $step"; echo 1 > "$W/exit"; }
   done
 fi
+# The made cover is orange, crimson and blue: its crimson is on the singing screen, and none in the app's own dark ground
+if [ -n "${COVER:-}" ] && [ -n "${NO_VIDEO:-}" ] && [ "${CHECK_PART:-song}" = song ]; then
+  for step in 5-playing 7-nothing-over-it; do
+    ffmpeg -v error -i "$W/step-$step.png" -f rawvideo -pix_fmt rgb24 - | python3 -c '
+import sys
+data = sys.stdin.buffer.read()
+count = sum(r > 40 and g < 30 and b > 20 and r > 1.25 * b for r, g, b in zip(data[0::3], data[1::3], data[2::3]))
+print(f"{sys.argv[1]}: {count} pixels of the cover in the window")
+sys.exit(count < 20000)' "$step" || { echo "NO COVER in $step"; echo 1 > "$W/exit"; }
+  done
+fi
 if [ -n "${CLICK:-}" ]; then
   grep -q '"codeClosedByClick": *true' "$W/check/check.json" && echo "a click closes the songbook's code" || { echo "THE CLICK did not close the code"; echo 1 > "$W/exit"; }
 fi

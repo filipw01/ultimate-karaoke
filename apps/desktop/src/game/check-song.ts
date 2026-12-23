@@ -64,12 +64,15 @@ export async function songSteps(report: Record<string, unknown>) {
   // --- Between songs: the loaded song's picture runs behind the TV ---
   setView("sing");
   const between = () => document.querySelector<HTMLElement>(".tv-between")?.dataset.picture;
-  await until("the TV between songs has the song's picture", () => between() === "Shown", 10_000);
-  report.betweenPicture = between();
+  // Without a video the TV keeps its own ground; the cover is the ground of the singing screen only (song-check.sh looks for it)
+  const wanted = song.hasVideo || song.hasYoutube ? "Shown" : "None";
+  await until(`the TV between songs has the song's picture: ${wanted}`, () => between() === wanted, 10_000);
   expect("no empty queue panel", !document.querySelector(".tv-then"));
   expect("microphone sings under its own name once", !document.querySelector(".tv-singer small"));
   // The ground fades in half a second
   await sleep(800);
+  report.betweenPicture = between();
+  expect(`the picture between songs stays: ${wanted}`, between() === wanted);
   await shot("2-between");
   setView("songs");
 
