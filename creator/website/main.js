@@ -25,7 +25,7 @@ for (const button of document.querySelectorAll(`.dl[data-os="${system}"]`)) butt
 
 // Lightbox: the steps' images with their titles and texts, one at a time.
 const lightbox = document.getElementById('lightbox');
-const steps = [...document.querySelectorAll('.step')];
+const steps = [...document.querySelectorAll('.step')].filter((step) => step.querySelector('.shot-button'));   // one step has no picture
 const shown = {
   image: lightbox.querySelector('img'),
   title: lightbox.querySelector('h3'),
@@ -40,7 +40,7 @@ function showStep(index) {
   const image = step.querySelector('img');
   shown.image.src = image.src;
   shown.image.alt = image.alt;
-  shown.title.textContent = `Step ${current + 1}: ${step.querySelector('h3').textContent}`;
+  shown.title.textContent = `Step ${[...step.parentElement.children].indexOf(step) + 1}: ${step.querySelector('h3').textContent}`;
   shown.text.innerHTML = step.querySelector('p').innerHTML;
   shown.position.textContent = `${current + 1} of ${steps.length}`;
 }
