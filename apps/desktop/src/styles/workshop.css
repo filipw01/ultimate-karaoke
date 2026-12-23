@@ -1,0 +1,130 @@
+/* The Workshop's page (docs/ui/tv-workshop-list.html). Its cards are in @uk/creator-panels; here is what the app puts into them. */
+.workshop-list {
+  height: 100%;
+  font-size: var(--tv-size);
+  line-height: 1.3;
+}
+
+/* All songs, to edit: the table, and below it what is being downloaded */
+.workshop-table {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-size: var(--tv-size);
+  line-height: 1.3;
+}
+
+.workshop-table > .ukp-edit {
+  flex: 1;
+  height: auto;
+}
+
+.workshop-downloads:empty {
+  display: none;
+}
+
+/* The theme's sizes, as large as the page */
+.fix-songs {
+  --text-xs: 0.78em;
+  --text-sm: 0.87em;
+  --text-base: 1em;
+  --space-1: 0.25em;
+  --space-2: 0.45em;
+  --space-3: 0.65em;
+  --space-4: 0.9em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  height: 100%;
+  min-height: 0;
+}
+
+.fix-songs > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+.ukc-page .fix-songs h2 {
+  min-width: 0;
+  font-size: 1.25em;
+  overflow-wrap: anywhere;
+}
+
+.fix-songs h2:focus {
+  outline: none;
+}
+
+.fix-songs .fix-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  grid-auto-rows: max-content;
+  gap: 0.65em;
+  height: auto;
+  min-height: 0;
+  margin: 0 -0.6em;
+}
+
+.fix-songs :is(.button, input, select, textarea) {
+  font-size: 0.9em;
+}
+
+.fix-songs .button {
+  height: auto;
+  min-height: 2.2em;
+  padding: 0.35em 1em;
+  border: 0;
+  border-radius: 9em;
+  background: var(--ukc-2);
+  box-shadow: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+.fix-songs .button:hover:not(:disabled) {
+  background: var(--ukc-3);
+}
+
+.fix-songs summary {
+  color: inherit;
+  font-weight: 700;
+}
+
+/* Browsers keep the boxes of what is closed; the check of overlaps would count them */
+.fix-songs details:not([open]) > :not(summary) {
+  display: none;
+}
+
+.fix-songs .icon {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.fix-songs .setting {
+  flex-wrap: wrap;
+}
+
+.fix-songs .steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fix-songs :is(.steps li, .entry) {
+  min-height: 1.7em;
+}
+
+.fix-songs .plan {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.fix-songs pre {
+  margin: 0;
+  max-height: 12em;
+  overflow: auto;
+  font: var(--text-xs) / 1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

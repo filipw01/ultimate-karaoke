@@ -52,6 +52,12 @@
   outline-offset: 0.16em;
 }
 
+/* A question shows its focus also when it was opened with the mouse (rule 24) */
+.ukp-question .ukp-answers button:focus {
+  outline: 0.16em solid #fff;
+  outline-offset: 0.16em;
+}
+
 .ukp-label {
   display: block;
   font-size: 0.78em;
@@ -264,7 +270,7 @@
   min-width: 0;
 }
 
-.ukp-best :is(p, .ukp-label) {
+.ukp-best p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

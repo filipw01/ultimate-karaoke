@@ -1,22 +1,6 @@
-.creator-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--outline-variant);
-}
-
-.creator-bar .button,
 .small-button {
   padding: 4px 12px;
-}
-
-.small-button {
   font-size: var(--text-sm);
-}
-
-.creator-bar .segments button {
-  white-space: nowrap;
 }
 
 .space {
@@ -59,45 +43,6 @@
   opacity: 0.4;
 }
 
-.right-panel .card {
-  padding: var(--space-3);
-}
-
-/* Always in view: here it is said that the engine is gone, and started again */
-.right-panel .engine-card {
-  position: sticky;
-  bottom: 0;
-  margin-top: auto;
-  grid-template-columns: minmax(0, 1fr);
-  box-shadow: 0 var(--space-3) 0 var(--surface-container-low);
-}
-
-.right-panel > * {
-  flex: none;
-}
-
-.engine-card .state {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-
-.engine-card .dot,
-.small-button {
-  flex: none;
-}
-
-.engine-card pre,
-.fix pre {
-  margin: 0;
-  max-height: 200px;
-  overflow: auto;
-  font: var(--text-xs) / 1.5 var(--font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
 .jobs,
 .entries,
 .hits,
@@ -130,7 +75,6 @@
 }
 
 .add-songs,
-.fix,
 .import {
   width: 780px;
 }
@@ -141,8 +85,7 @@
 
 .add-songs .body,
 .offer .body,
-.import .body,
-.fix .body {
+.import .body {
   display: grid;
   align-content: start;
   grid-auto-rows: max-content;
@@ -153,8 +96,7 @@
 
 .add-songs > .foot,
 .offer > .foot,
-.import > .foot,
-.fix > .foot {
+.import > .foot {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
@@ -409,42 +351,4 @@ details > .setting {
 .workshop-frame {
   height: 100%;
   flex-direction: column;
-  background: var(--background);
-}
-.workshop-place .ground {
-  grid-template-columns: minmax(0, 1fr);
-}
-.workshop-place .ground :is(.corner-bar, .right-panel) {
-  display: none;
-}
-.workshop-downloads:empty { display: none; }
-
-/* The Workshop's songs: the Songs page's table, the downloads below it */
-.ground.workshop-table {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.ground.workshop-table > .uks-songs {
-  flex: 1;
-  min-height: 0;
-}
-/* The Workshop's bar inside the sofa table: its look, not the old light one */
-.uks-songs .creator-bar {
-  padding: 0;
-  border: 0;
-  flex-wrap: wrap;
-}
-.uks-songs .creator-bar .segments {
-  background: var(--key);
-  flex: none;
-}
-/* The sofa lets its buttons shrink below their text; the chips keep theirs */
-.uks-songs .creator-bar .segments button {
-  min-width: max-content;
-  background: none;
-}
-.uks-songs .creator-bar .segments button[aria-pressed="true"] {
-  background: var(--choice);
-  color: var(--accent);
 }

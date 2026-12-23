@@ -1,3 +1,4 @@
+import { Question } from "@uk/sofa";
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import { attempt } from "../app-state";
 import { type Voices, type Who, commands } from "../bindings";
@@ -162,23 +163,15 @@ export function ConfirmLoad() {
   return (
     <Show when={toConfirm()}>
       {(wanted) => (
-        <Dialog class="confirm" title={t("window.blacklisted_title", wanted().title)} close={close}>
-          <div class="foot">
-            <button type="button" class="button" onClick={close}>{t("window.cancel")}</button>
-            <button
-              type="button"
-              class="button go"
-              data-do="load-anyway"
-              onClick={() => {
-                const { from } = wanted();
-                close();
-                void load(from, true);
-              }}
-            >
-              {t("window.load_anyway")}
-            </button>
-          </div>
-        </Dialog>
+        <Question
+          title={t("window.blacklisted_title", wanted().title)}
+          about={t("window.blacklisted_about")}
+          no={t("window.cancel")}
+          yes={t("window.load_anyway")}
+          harmless
+          close={close}
+          act={() => void load(wanted().from, true)}
+        />
       )}
     </Show>
   );

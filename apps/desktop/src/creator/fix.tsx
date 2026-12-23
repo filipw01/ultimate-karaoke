@@ -1,10 +1,11 @@
 import type { EngineDownload, ProcessingStep, RetryRequest, StepSettingsChanges } from "@uk/engine-client";
+import { fades } from "@uk/sofa";
 import { For, Show, createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import { attempt, tip } from "../app-state";
+import { attempt, tip, view } from "../app-state";
 import { type AudioFile, commands, tauriEvents } from "../bindings";
+import { onBack } from "../shell/places";
 import { t } from "../texts";
 import { Toggle } from "../ui/controls";
-import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
 import { ask, client, reasonFor } from "./engine";
 import { type Job, STEPS, type StepValues, countSteps, doubtsIn, helpsFor, isEmpty, lacksText, linksIn, seconds, withSetting, withWhisper } from "./jobs";
@@ -19,8 +20,8 @@ const WITH_SETTINGS: readonly ProcessingStep[] = ["separate", "lyrics", "pitch",
 
 type Preview = { rerun: [ProcessingStep, number][]; reused: [ProcessingStep, number][]; error?: string };
 
-/** What went wrong, what can be done otherwise, and what runs again. For one song or for several in the same way. */
-export function FixAndRetry(props: { sessions: readonly string[] }) {
+/** In the right half of the Workshop: what went wrong, what can be done otherwise, and what runs again. For one song or for several in the same way. */
+export function FixSongs(props: { sessions: readonly string[] }) {
   // A song that went on meanwhile is no longer here
   const songs = createMemo(() => jobs().filter((job) => props.sessions.includes(job.item.id) && (job.state === "attention" || job.state === "done")));
   const only = createMemo(() => (songs().length === 1 ? songs()[0] : undefined));
@@ -34,6 +35,17 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   const [toGet, setToGet] = createSignal<readonly EngineDownload[]>([]);
   const [isPicking, setPicking] = createSignal(false);
   const close = () => setFixing(undefined);
+  onBack(() => view() === "workshop" && (close(), true));
+
+  let title!: HTMLHeadingElement;
+  onSettled(() => {
+    // Whoever uses the keyboard goes on here, and back at the song when it closes
+    const before = document.activeElement;
+    title.focus({ preventScroll: true });
+    return () => before instanceof HTMLElement && before.isConnected && before.focus({ preventScroll: true });
+  });
+  // Nothing left to fix
+  createEffect(() => songs().length === 0, (none) => void (none && close()));
 
   // A file dropped here is the audio that could not be downloaded
   onSettled(() => {
@@ -129,8 +141,14 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
   };
 
   return (
-    <Dialog class="fix" title={only() ? only()!.name : t("fix.title_many", songs().length)} close={close}>
-      <div class="body">
+    <section class="fix-songs" aria-label={t("fix.title")}>
+      <header>
+        <h2 tabindex={-1} ref={(element) => (title = element)}>{only() ? only()!.name : t("fix.title_many", songs().length)}</h2>
+        <button type="button" class="ukc-pill ukc-round" data-do="close-fix" aria-label={t("details.close")} title={tip(t("details.close"))} onClick={close}>
+          <Icon name="close" />
+        </button>
+      </header>
+      <div class="fix-body ukc-scroll" ref={fades}>
         <Show when={only()} fallback={<Many songs={songs()} />}>
           {(job) => <One job={job()} />}
         </Show>
@@ -233,14 +251,14 @@ export function FixAndRetry(props: { sessions: readonly string[] }) {
           )}
         </Show>
       </div>
-      <div class="foot">
-        <button type="button" class="button" onClick={close}>{t("window.cancel")}</button>
-        <button type="button" class="button go" data-do="retry" disabled={!ready()} onClick={() => void queueAgain()}>
+      <div class="ukc-acts">
+        <button type="button" class="ukc-pill on" data-do="retry" disabled={!ready()} onClick={() => void queueAgain()}>
           <Icon name="refresh" class="md" />
           {toGet().length ? t("set.accept_queue", sizeOf(toGet())) : only() ? t("fix.queue_retry") : t("fix.queue_retry_n", songs().length)}
         </button>
+        <button type="button" class="ukc-pill" data-do="cancel-fix" onClick={close}>{t("window.cancel")}</button>
       </div>
-    </Dialog>
+    </section>
   );
 }
 

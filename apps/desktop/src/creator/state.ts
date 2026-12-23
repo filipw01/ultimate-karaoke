@@ -2,13 +2,14 @@
 
 import type { ProcessingStep, Queue, QueueItem, RetryRequest } from "@uk/engine-client";
 import { createEffect, createMemo, createRoot, createSignal, flush } from "solid-js";
-import { attempt, workshop, say } from "../app-state";
+import { attempt, say, setView, target, workshop } from "../app-state";
 import { type CreatorDocument, type SongRow, commands } from "../bindings";
 import { latestOnly } from "../latest";
 import { changeQuery, chosenIds, query, rowCount, rowOf, rows, select, setPendingRows, songAt, sources } from "../library/state";
 import { language, t } from "../texts";
 import { ask, client } from "./engine";
 import { got, wanted } from "./fetching";
+import { startYoutubeLine } from "./youtube";
 import { isSongLanguage } from "./languages";
 import { type Job, type Shown, emptyRow, indexSongs, isShown, jobOf, matches, missingFor, pendingId, pendingRow, songOf, sortJobs, withWhisper } from "./jobs";
 
@@ -24,13 +25,26 @@ export { adding, queue, remembered, setShown, shown };
 export type Added = { kind: "file"; path: string; name: string } | { kind: "link"; url: string } | { kind: "song"; song: SongRow };
 /** The dialog for new songs, with these in it already. */
 const [addOpen, openAdd] = createSignal<readonly Added[] | undefined>(undefined);
-/** "Fix and retry" for these sessions. */
-const [fixing, setFixing] = createSignal<readonly string[] | undefined>(undefined);
+/** These sessions are being fixed, in the right half of the Workshop's list. */
+const [fixing, setFixingNow] = createSignal<readonly string[] | undefined>(undefined);
 /** The song that is open for editing; `session` is the engine's, once it has opened it. */
 const [editing, setEditing] = createSignal<{ song: SongRow; session?: string } | undefined>(undefined);
 const [setupOpen, setSetupOpen] = createSignal(false);
-export { addOpen, editing, fixing, openAdd, setFixing, setSetupOpen, setupOpen };
+export { addOpen, editing, fixing, openAdd, setSetupOpen, setupOpen };
 export const closeSong = () => void setEditing(undefined);
+
+/** The table of all songs in the place of the Workshop's list. */
+export const browsing = () => target("workshop").page === "table";
+export const browse = (on: boolean) => setView("workshop", { page: on ? "table" : "list" });
+
+let cameFromTable = false;
+/** Whoever comes from the table is there again afterwards. */
+export function setFixing(sessions: readonly string[] | undefined) {
+  if (sessions && !fixing()) cameFromTable = browsing();
+  setFixingNow(sessions);
+  if (sessions ? browsing() : cameFromTable) browse(!sessions);
+  if (!sessions) cameFromTable = false;
+}
 
 // --- Jobs ---
 
@@ -135,6 +149,7 @@ export const rememberLanguage = (language: string) => (language === remembered()
 
 export async function startCreator() {
   setRemembered(await commands.creatorDocument());
+  void startYoutubeLine();
   const look = async () => {
     await lookAtQueue();
     setTimeout(look, queue().items.some((item) => item.state !== "ready" && item.state !== "failed") ? BUSY_MS : IDLE_MS);

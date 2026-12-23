@@ -13,7 +13,7 @@ import { client } from "./engine";
 const [wanted, setWanted] = createSignal<readonly EngineDownload[]>([]);
 const [got, setGot] = createSignal<ReadonlySet<string>>(new Set());
 const [percent, setPercent] = createSignal(0);
-export { got, wanted };
+export { got, percent, wanted };
 
 let stop: StopStream | undefined;
 const waiting = new Set<() => void>();

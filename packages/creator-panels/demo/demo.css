@@ -1,1 +1,3 @@
 html, body, #app { height: 100%; margin: 0; }
+body { background: #0d0b1a; }
+#app { box-sizing: border-box; padding: 3em; color: #fff; font: 400 1.5vw/1.3 "Inter Variable", system-ui, sans-serif; }

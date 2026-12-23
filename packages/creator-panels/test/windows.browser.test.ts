@@ -25,17 +25,6 @@ describe('the windows, in a browser', { skip: chromium ? false : 'there is no Ch
   const NOTES = '#ARTIST:ABBA\n#TITLE:Honey\n#BPM:300\n#VIDEO:v=dQw4w9WgXcQ\n: 0 4 60 a\nE';
   const FIELDS = '.ukc-names .ukc-field';
 
-  test('Workshop shows progress and delegates actions to the host', async () => {
-    await on.show('workshop');
-    assert.equal(await on.count('.ukc-steps i'), 5);
-    assert.equal(await on.count('.ukc-steps .complete'), 2);
-    assert.equal(await on.page.js('document.querySelector(".ukc-steps").getAttribute("aria-valuenow")'), '2.4');
-    await on.click('.ukc-select-job');
-    await on.click('.ukc-queue header button');
-    await on.click('.ukc-queue > .ukc-actions button');
-    assert.deepEqual(await on.told(), ['select', 'pause', 'add']);
-  });
-
   describe('own files', () => {
     beforeEach(() => on.show('start', { language: 'pl' }));
 

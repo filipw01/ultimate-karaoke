@@ -1,188 +1,185 @@
-import { Workshop, type WorkshopAction, type WorkshopGroup, type WorkshopJob } from "@uk/creator-panels";
-import { Match, Show, Switch, createSignal } from "solid-js";
-import { attempt } from "../app-state";
+/** The place "Workshop" (docs/ui/tv-workshop-list.html): what is made, what needs somebody, and the ways to a new song. */
+import { type PageAction, type PageGroup, type PageJob, type PageLine, WorkshopPage as Page } from "@uk/creator-panels";
+import { fades, moveByArrows } from "@uk/sofa";
+import { createMemo } from "solid-js";
+import { attempt, tip, workshopTheme } from "../app-state";
 import { commands } from "../bindings";
+import { pictureOf } from "../library/picture";
+import { result } from "../library/state";
 import { go } from "../shell/places";
-import { select } from "../library/state";
 import { t } from "../texts";
+import { sizeOf } from "./downloads";
 import { engine } from "./engine";
-import { Fetching } from "./fetching";
-import { type Job, STEPS, doubtsIn, pendingId } from "./jobs";
-import { adding, edit, jobsOf, openAdd, openSession, pause, queue, remove, setFixing, setSetupOpen } from "./state";
+import { percent, stopFetching, wanted } from "./fetching";
+import { FixSongs } from "./fix";
+import { type Job, STEPS, doubtsIn } from "./jobs";
 import { setStartOpen } from "./panels";
 import { missing } from "./setup";
+import { adding, browse, edit, fixing, jobs, jobsOf, openAdd, openSession, pause, queue, remove, setFixing, setSetupOpen } from "./state";
 import { lookText, shortReason, stepText } from "./status";
+import { askNow, justAsked, orderOf, youtubeLine } from "./youtube";
 
-const [browsing, browse] = createSignal(false);
-export { browsing, browse };
+const openInEditor = (job: Job) =>
+  void (job.song ? edit(job.song) : openSession(job.item.id, { artist: job.item.artist ?? "", title: job.item.title || job.name }));
 
-function jobRow(job: Job): WorkshopJob {
-  const id = job.item.id;
-  const choose = () => select(job.song?.id ?? pendingId(id));
-  const open = () => {
-    choose();
-    if (job.state === "attention") setFixing([id]);
-    else if (job.song) void edit(job.song);
-    else openSession(id, { artist: job.item.artist ?? "", title: job.item.title || job.name });
-  };
-  const actions: WorkshopAction[] = [];
-  if (job.state === "done") actions.push({ label: t("book.edit"), run: open });
-  const doubts = doubtsIn(job.item);
-  if (job.state === "attention" || doubts.length) actions.push({ label: t("fix.title"), run: () => setFixing([id]) });
-  if (job.state !== "running") actions.push({ label: t("creator.remove"), run: () => void remove([id]) });
+const removing = (job: Job): PageAction => ({
+  id: "remove", label: t("creator.remove"), icon: "close", round: true, run: () => void remove([job.item.id]),
+});
+
+const jobIn = (job: Job, about: Pick<PageJob, "detail" | "actions"> & Partial<PageJob>): PageJob => ({
+  id: job.item.id,
+  name: job.name,
+  ...(job.song && { cover: pictureOf(job.song.id) }),
+  ...about,
+});
+
+const made = (job: Job) => {
+  const { by, remainingSec } = orderOf(job.item.id) ?? {};
+  return jobIn(job, {
+    detail: [stepText(job), by && t("creator.ordered_by", by)].filter(Boolean).join(" · "),
+    ...(remainingSec && { tag: t("time.minutes", Math.max(1, Math.round(remainingSec / 60))) }),
+    progress: { step: STEPS.indexOf(job.step ?? "download"), count: STEPS.length, percent: job.percent ?? null },
+    actions: [],
+  });
+};
+
+/** The first of the line says why nothing comes, and when it goes on. */
+const refused = (name: { id: string; name: string }, at: number, more: readonly PageAction[]): PageJob => ({
+  ...name,
+  tone: "wait",
+  detail: t("sofa.make_waiting", t("creator.clock", at)),
+  actions: [{ id: "ask-now", label: t("creator.ask_now"), disabled: justAsked(), run: () => askNow() }, ...more],
+});
+
+function groupsOf(): PageGroup[] {
+  const { at, sessions, songs } = youtubeLine();
+  // The engine calls a refused song failed while it waits. When nobody waits, what is worked on is shown as ever
+  const inLine = (job: Job) => sessions.includes(job.item.id) && (at !== undefined || job.state === "attention");
+  const [running, failed, queued, done] = (["running", "attention", "queued", "done"] as const).map((state) => jobsOf(state).filter((job) => !inLine(job))) as [Job[], Job[], Job[], Job[]];
+
+  // In the order YouTube is asked for them
+  const inOrder = [...sessions.flatMap((id) => jobs().filter((job) => job.item.id === id && job.state !== "done" && inLine(job))), ...songs];
+  const [first, behind] = at === undefined ? [undefined, inOrder] : [inOrder[0], inOrder.slice(1)];
+  const named = (one: Job | string, i: number) => (typeof one === "string" ? { id: `line-${i}`, name: one } : jobIn(one, { detail: "", actions: [] }));
+  const outOf = (one: Job | string) => (typeof one === "string" ? [] : [removing(one)]);
+  const isPaused = queue().paused;
+  const waiting = [
+    ...queued.map((job, i) =>
+      jobIn(job, { detail: t(job.reason === "missing" ? "creator.waits_download" : i ? "creator.queued" : "creator.next"), actions: [removing(job)] })),
+    ...behind.map((one, i): PageJob => ({ ...named(one, i + 1), detail: t(at === undefined ? "creator.queued" : "creator.waits_youtube"), actions: outOf(one) })),
+  ];
+
+  const now = [...running.map(made), ...(first !== undefined && at !== undefined ? [refused(named(first, 0), at, outOf(first))] : [])];
+  const notice = engine()?.makesRoom ? t("creator.makes_room") : isPaused && (running.length || queued.length) ? t("creator.paused")
+    : now.length ? undefined : t(queued.length ? "creator.starts" : "creator.nothing");
+  const groups: PageGroup[] = [
+    {
+      kind: "running",
+      title: t("creator.now"),
+      ...(notice && { notice }),
+      jobs: now,
+      actions: running.length || queued.length || isPaused
+        ? [{ id: "pause", label: t(isPaused ? "creator.continue" : "creator.pause"), run: () => void pause(!isPaused) }] : [],
+    },
+    {
+      kind: "attention",
+      title: t("creator.needs_you", failed.length),
+      jobs: failed.map((job, i) => jobIn(job, {
+        tone: "bad",
+        detail: shortReason(job),
+        actions: [{ id: "fix", label: t("creator.fix"), primary: !i, run: () => setFixing([job.item.id]) }, removing(job)],
+      })),
+      actions: failed.length > 1 ? [{ id: "fix-all", label: t("creator.fix_all"), run: () => setFixing(failed.map((job) => job.item.id)) }] : [],
+    },
+    { kind: "queued", title: t("creator.waiting_n", waiting.length), jobs: waiting, actions: [] },
+    {
+      kind: "done",
+      title: t("creator.ready_n", done.length),
+      jobs: done.map((job) => {
+        const doubts = doubtsIn(job.item);
+        return jobIn(job, {
+          detail: doubts.length ? lookText(doubts) : t("creator.done"),
+          actions: [
+            ...(doubts.length ? [{ id: "fix", label: t("creator.fix"), run: () => setFixing([job.item.id]) }] : []),
+            { id: "edit", label: t("book.edit"), run: () => openInEditor(job) },
+            removing(job),
+          ],
+        });
+      }),
+      actions: [{ id: "clear", label: t("creator.clear"), ...(tip(t("creator.clear_tip")) && { tip: t("creator.clear_tip") }), run: () => void remove(done.map((job) => job.item.id)) }],
+    },
+  ];
+  return groups.filter((group) => group.kind === "running" || group.jobs.length);
+}
+
+/** The program that does the work: it starts with the Workshop and can be stopped for its memory. */
+function engineLine(): PageLine {
+  const { state = "Stopped", memoryMb, attached, byHand, error } = engine() ?? {};
+  const isDown = state === "Stopped" || state === "Failed";
+  const log: PageAction = { id: "engine-log", label: t("creator.log"), run: () => void attempt(commands.openEngineLog()) };
+  const about = [t(`engine.state_${state}`), memoryMb ? t("engine.memory", memoryMb) : undefined, attached ? t(byHand ? "engine.by_hand" : "engine.attached") : undefined, error];
   return {
-    id,
-    name: job.name,
-    actions,
-    select: job.state === "attention" || job.state === "done" ? open : choose,
-    detail:
-      job.state === "attention"
-        ? shortReason(job)
-        : job.state === "running"
-          ? stepText(job)
-          : job.state === "queued"
-            ? t(job.reason === "missing" ? "creator.waits_download" : "creator.queued")
-            : doubts.length
-              ? lookText(doubts)
-              : t("creator.done"),
-    ...(job.state === "running"
-      ? { progress: { step: STEPS.indexOf(job.step ?? "download"), count: STEPS.length, percent: job.percent ?? null } }
-      : {}),
+    id: "engine",
+    title: t("engine.title"),
+    about: about.filter(Boolean).join(" · "),
+    state: state === "Failed" ? "bad" : state === "Stopped" ? "off" : state === "Ready" || state === "Busy" ? "good" : "busy",
+    actions: isDown
+      ? [log, { id: "start-engine", label: t(state === "Failed" ? "creator.restart" : "songbook.start"), primary: true, run: () => void attempt(commands.startEngine()) }]
+      : [log, { id: "stop-engine", label: t("songbook.stop"), disabled: state === "Starting" || state === "Stopping", run: () => void attempt(commands.stopEngine()) }],
   };
+}
+
+function linesOf(): PageLine[] {
+  const [part, ...more] = wanted();
+  const files = adding();
+  const lacks = missing().length;
+  return [
+    ...(files ? [{ id: "adding", title: t("creator.adding", files.done + 1, files.of), actions: [] }] : []),
+    {
+      id: "table",
+      title: t("creator.table"),
+      about: t("creator.table_about", result()?.total ?? 0, result()?.drafts ?? 0),
+      actions: [{ id: "table", label: `${t("creator.open")} ›`, run: () => void browse(true) }],
+    },
+    engineLine(),
+    ...(part ? [{
+      id: "download",
+      title: t("creator.downloading", part.name),
+      about: [sizeOf([part]), `${percent()} %`, more.length ? t("creator.more", more.length) : undefined].filter(Boolean).join(" · "),
+      actions: [{ id: "stop-download", label: t("creator.stop_download"), icon: "close" as const, round: true, run: stopFetching }],
+    }] : []),
+    { id: "how", title: t("creator.how"), about: t("creator.how_about"), actions: [{ id: "how", label: `${t("tv.row_settings")} ›`, run: () => go("settings", { page: "making" }) }] },
+    {
+      id: "setup",
+      title: t("creator.installed"),
+      ...(lacks && { about: t("setup.missing_n", lacks), state: "bad" as const }),
+      actions: [{ id: "setup", label: `${t("setup.open")} ›`, run: () => void setSetupOpen(true) }],
+    },
+  ];
 }
 
 export function WorkshopPage() {
-  const groups = (): WorkshopGroup[] => {
-    const running = jobsOf("running"),
-      waiting = jobsOf("queued"),
-      attention = jobsOf("attention"),
-      done = jobsOf("done");
-    const groups: WorkshopGroup[] = [
-      {
-        kind: "running",
-        title: t("creator.now"),
-        jobs: running.map(jobRow),
-        actions:
-          running.length || waiting.length || queue().paused
-            ? [
-                {
-                  label: t(queue().paused ? "creator.continue" : "creator.pause"),
-                  run: () => void pause(!queue().paused),
-                },
-              ]
-            : [],
-        notice: engine()?.makesRoom
-          ? t("creator.makes_room")
-          : running.length
-            ? undefined
-            : t(!waiting.length ? "creator.nothing" : queue().paused ? "creator.paused" : "creator.starts"),
-      },
-    ];
-    if (attention.length)
-      groups.push({
-        kind: "attention",
-        title: t("creator.needs_attention_n", attention.length),
-        jobs: attention.map(jobRow),
-        actions:
-          attention.length > 1 ? [{ label: t("creator.fix_all"), run: () => setFixing(attention.map((j) => j.item.id)) }] : [],
-      });
-    if (waiting.length)
-      groups.push({ kind: "queued", title: t("creator.waiting_n", waiting.length), jobs: waiting.map(jobRow), actions: [] });
-    if (done.length)
-      groups.push({
-        kind: "done",
-        title: t("creator.ready_n", done.length),
-        jobs: done.map(jobRow),
-        actions: [{ label: t("creator.clear"), tip: t("creator.clear_tip"), run: () => void remove(done.map((j) => j.item.id)) }],
-      });
-    return groups;
-  };
+  let root!: HTMLDivElement;
+  const groups = createMemo(groupsOf);
+  const lines = createMemo(linesOf);
   return (
-    <Workshop
-      title={t("tv.row_workshop")}
-      groups={groups()}
-      add={[
-        { label: t("add.title"), primary: true, run: () => openAdd([]) },
-        { label: t("create.start"), run: () => setStartOpen(true) },
-        { label: t("book.edit"), run: () => browse(true) },
-      ]}
-      settings={
-        <>
-          <EngineCard />
-          <Show when={adding()}>{(files) => <p>{t("creator.adding", files().done + 1, files().of)}</p>}</Show>
-          <Fetching />
-          <div class="ukc-actions">
-            <button class="button" type="button" onClick={() => setSetupOpen(true)}>
-              {t("setup.open")}
-            </button>
-            <button class="button" type="button" onClick={() => go("settings", { page: "making" })}>
-              {t("tv.row_settings")}
-            </button>
-          </div>
-        </>
-      }
-    />
-  );
-}
-
-/** The program that does the work: it starts with the Creator and can be stopped for its memory. */
-function EngineCard() {
-  const [open, setOpen] = createSignal(false);
-  const state = () => engine()?.state ?? "Stopped";
-  const down = () => state() === "Stopped" || state() === "Failed";
-  return (
-    <section class="card engine-card">
-      <div class="setting">
-        <button type="button" class="state" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen((now) => !now)}>
-          <span class={["dot", state()]} />
-          <span class="ellipsis">
-            {t("engine.title")}: {t(`engine.state_${state()}`)}
-          </span>
-        </button>
-        <Switch>
-          <Match when={down()}>
-            <button
-              type="button"
-              class="button go small-button"
-              data-do="start-engine"
-              onClick={() => void attempt(commands.startEngine())}
-            >
-              {t(state() === "Failed" ? "creator.restart" : "songbook.start")}
-            </button>
-          </Match>
-          <Match when={open()}>
-            <button
-              type="button"
-              class="button stop small-button"
-              data-do="stop-engine"
-              disabled={state() === "Starting" || state() === "Stopping"}
-              onClick={() => void attempt(commands.stopEngine())}
-            >
-              {t("songbook.stop")}
-            </button>
-          </Match>
-        </Switch>
-      </div>
-      <Show when={!down() && missing().length > 0}>
-        <div class="setting">
-          <span class="small">{t("setup.missing_n", missing().length)}</span>
-          <button type="button" class="button small-button" onClick={() => setSetupOpen(true)}>
-            {t("setup.open")}
-          </button>
-        </div>
-      </Show>
-      <Show when={engine()?.error}>{(error) => <pre>{error()}</pre>}</Show>
-      <Show when={open() || state() === "Failed"}>
-        <Show when={engine()?.memoryMb}>{(mb) => <span class="muted small">{t("engine.memory", mb())}</span>}</Show>
-        <Show when={engine()?.attached}>
-          <span class="muted small">{t(engine()?.byHand ? "engine.by_hand" : "engine.attached")}</span>
-        </Show>
-        <div>
-          <button type="button" class="button plain small-button" onClick={() => void attempt(commands.openEngineLog())}>
-            {t("engine.log")}
-          </button>
-        </div>
-      </Show>
-    </section>
+    <div class="workshop-list" ref={(el) => (root = el)} onKeyDown={(event) => moveByArrows(event, root)}>
+      <Page
+        title={t("tv.row_workshop")}
+        light={workshopTheme() === "light"}
+        list={fades}
+        groups={groups()}
+        make={{
+          title: t("sofa.make_title"),
+          about: t("creator.make_about"),
+          actions: [
+            { id: "add", label: t("add.title"), primary: true, run: () => void openAdd([]) },
+            { id: "own", label: t("create.start"), run: () => void setStartOpen(true) },
+          ],
+        }}
+        lines={lines()}
+        beside={fixing() ? <FixSongs sessions={fixing()!} /> : undefined}
+      />
+    </div>
   );
 }

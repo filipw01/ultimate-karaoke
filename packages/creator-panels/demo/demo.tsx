@@ -9,8 +9,8 @@ import '../../editor/src/style.css';
 import '../src/style.css';
 import './demo.css';
 import { FakeVideoPreview } from '../../editor/demo/fakes.ts';
-import { Workshop, LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, YouTubeSearch } from '../src/index.ts';
-import type { Page, WorkshopGroup, WorkshopJob } from '../src/index.ts';
+import { LyricsVersions, SongFormat, StartSong, Storage, UsdbAccount, WorkshopPage, YouTubeSearch } from '../src/index.ts';
+import type { Page, PageAction, PageGroup, PageJob } from '../src/index.ts';
 import { fillDisk, lyricsOf } from './disk.ts';
 import { FakeEngine, VIDEOS, hostOf } from './fakes.ts';
 
@@ -52,6 +52,14 @@ const [shown, setShown] = createSignal(query.get('window'));
 const close = () => void setShown(null);
 const names = { artist: 'ABBA', title: 'Honey' };
 const WINDOWS: Record<string, () => JSX.Element> = {
+  // What the app puts into windows of its own
+  parts: () => (
+    <dialog class="ukc-dialog" ref={el => queueMicrotask(() => el.showModal())} onClose={close}>
+      <YouTubeSearch page={page} host={host} words="Band Song" choose={found => tell('choose')(found.url)} />
+      <SongFormat page={page} host={host} />
+      <UsdbAccount page={page} host={host} ofApp={{ username: 'singer', use: () => engine.setUsdbAccount('singer', 'secret') }} />
+    </dialog>
+  ),
   start: () => (
     <StartSong
       page={page} host={host} folders={[{ path: '/songs', label: 'Songs' }, { path: '/party', label: 'Party' }]} opened={tell('opened')} queued={tell('queued')} close={close}
@@ -72,59 +80,38 @@ const t = (key: keyof typeof en, n = 0) => app[key].replace('{0}', String(n));
 const [paused, pause] = createSignal(false);
 const [running, start] = createSignal(true);
 const [removed, remove] = createSignal<string[]>([]);
-const action = (label: string, run: () => void, primary = false) => ({ label, run, primary });
+const action = (id: string, label: string, run: () => void, primary = false): PageAction => ({ id, label, run, primary });
 const open = (name: string) => () => setShown(name);
-function job(id: string, name: string, detail: string, more: Partial<WorkshopJob>): WorkshopJob {
-  return { id, name, detail, select: tell('select ' + id), actions: [], ...more };
-}
-function groups(): WorkshopGroup[] {
-  const take = (id: string) => action(t('creator.remove'), () => remove(all => [...all, id]));
-  const jobs: WorkshopGroup[] = [
-    { kind: 'running', title: t('creator.now'), actions: [
-      action(t(paused() ? 'creator.continue' : 'creator.pause'), () => pause(!paused())),
-    ], jobs: [
-      job('1', 'Bohemian Rhapsody · Queen', t('step.notes') + ' · 7 / 8', {
-        tag: !running() ? t('engine.state_Stopped') : paused() ? t('creator.paused') : '60 %',
-        progress: { step: 6, count: 8, percent: 60 },
-      }),
+const job = (id: string, name: string, detail: string, more: Partial<PageJob> = {}): PageJob => ({ id, name, detail, actions: [], ...more });
+function groups(): PageGroup[] {
+  const take = (id: string) => action('remove', t('creator.remove'), () => remove(all => [...all, id]));
+  const all: PageGroup[] = [
+    { kind: 'running', title: t('creator.now'), actions: [action('pause', t(paused() ? 'creator.continue' : 'creator.pause'), () => pause(!paused()))], jobs: [
+      job('1', 'Bohemian Rhapsody · Queen', t('step.notes') + ' · 7 / 8', { progress: { step: 6, count: 8, percent: 60 } }),
     ] },
-    { kind: 'queued', title: t('creator.waiting_n', 1), actions: [], jobs: [
-      job('2', 'Jolka, Jolka pamiętasz · Budka Suflera', t('creator.waits_download'), {
-        actions: [take('2')], progress: { step: 0, count: 8, percent: null },
-      }),
+    { kind: 'attention', title: t('creator.needs_attention'), actions: [], jobs: [
+      job('3', 'Roxanne · The Police', t('step.lyrics'), { tone: 'bad', actions: [action('fix', t('fix.title'), open('lyrics'), true), take('3')] }),
     ] },
-    { kind: 'attention', title: t('creator.needs_attention_n', 1), actions: [], jobs: [
-      job('3', 'Roxanne · The Police', t('step.lyrics'), { actions: [action(t('fix.title'), open('lyrics')), take('3')] }),
-    ] },
-    { kind: 'done', title: t('creator.ready_n', 1), actions: [
-      { ...action(t('creator.clear'), () => remove(all => [...all, '4'])), tip: t('creator.clear_tip') },
-    ], jobs: [
-      job('4', 'Houdini · Dua Lipa', t('creator.done'), { actions: [action(t('creator.edit'), tell('edit'), true), take('4')] }),
-    ] },
+    { kind: 'queued', title: t('creator.waiting_n', 1), actions: [], jobs: [job('2', 'Jolka, Jolka pamiętasz · Budka Suflera', t('creator.waits_download'), { actions: [take('2')] })] },
+    { kind: 'done', title: t('creator.ready_n', 1), actions: [], jobs: [job('4', 'Houdini · Dua Lipa', t('creator.done'), { actions: [action('edit', t('creator.edit'), tell('edit')), take('4')] })] },
   ];
-  return jobs.filter(group => !removed().includes(group.jobs[0]!.id));
+  return all.map(group => ({ ...group, jobs: group.jobs.filter(one => !removed().includes(one.id)) })).filter(group => group.jobs.length);
 }
 
 render(() => (
-  <Workshop title={t('tv.row_workshop')} groups={groups()} add={[
-    action(page.t('create.start'), open('start'), true), action(page.t('create.lyrics'), open('lyrics')),
-  ]} settings={<>
-    <h2>{t('add.title')}</h2>
-    <YouTubeSearch page={page} host={host} words="Band Song" choose={found => tell('choose')(found.url)} />
-    <details open><summary>{page.t('create.format')}</summary><SongFormat page={page} host={host} /></details>
-    <details><summary>{page.t('create.usdb')}</summary>
-      <UsdbAccount page={page} host={host} ofApp={{ username: 'singer', use: () => engine.setUsdbAccount('singer', 'secret') }} />
-    </details>
-    <details open><summary>{t('engine.title')} · {t(running() ? 'engine.state_Busy' : 'engine.state_Stopped')}</summary>
-      <div class="ukc-actions">
-        <button type="button" class="button" onClick={() => start(!running())}>{t(running() ? 'songbook.stop' : 'songbook.start')}</button>
-        <button type="button" class="button" onClick={tell('setup')}>{t('setup.open')}</button>
-        <button type="button" class="button" onClick={tell('log')}>{t('engine.log')}</button>
-        <button type="button" class="button" onClick={open('storage')}>{page.t('create.storage')}</button>
-      </div>
-    </details>
-    <Show when={query.has('calls')}><p class="small">{said()}</p></Show>
-  </>}>
+  <>
+    <WorkshopPage
+      title={t('tv.row_workshop')} light={query.get('theme') === 'light'} groups={groups()}
+      make={{ title: t('add.title'), about: said(), actions: [action('start', page.t('create.start'), open('start'), true), action('lyrics', page.t('create.lyrics'), open('lyrics'))] }}
+      lines={[
+        {
+          id: 'engine', title: t('engine.title'), about: t(running() ? 'engine.state_Busy' : 'engine.state_Stopped'), state: running() ? 'good' : 'off',
+          actions: [action('engine', t(running() ? 'songbook.stop' : 'songbook.start'), () => start(!running())), action('log', t('engine.log'), tell('log'))],
+        },
+        { id: 'storage', title: page.t('create.storage'), actions: [action('storage', page.t('create.storage'), open('storage'))] },
+        { id: 'parts', title: t('setup.open'), actions: [action('parts', t('setup.open'), open('parts'))] },
+      ]}
+    />
     <Show when={shown()} keyed>{name => WINDOWS[name]?.()}</Show>
-  </Workshop>
+  </>
 ), document.getElementById('app')!);

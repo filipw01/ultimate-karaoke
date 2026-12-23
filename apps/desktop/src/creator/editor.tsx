@@ -57,10 +57,14 @@ const host = {
   openSong: (direction: Direction) => void editNeighbour(direction),
   neighbours: () => ({ previous: neighbour("previous") !== undefined, next: neighbour("next") !== undefined }),
   // A song of the queue has its steps to choose from; another one is made again as from the library
-  processAgain: () => {
+  processAgain: async () => {
     const { song } = editing()!;
     const job = jobOfSong(song.id);
-    if (job) setFixing([job.item.id]);
+    if (job) {
+      if (open && !(await open.save())) return;
+      closeSong();
+      setFixing([job.item.id]);
+    }
     else openAdd([{ kind: "song", song }]);
   },
   knownTags: async () => result()?.filters.tags.map((tag) => tag.value) ?? [],

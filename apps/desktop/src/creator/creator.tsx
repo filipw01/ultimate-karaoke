@@ -1,28 +1,14 @@
-import { For, Show, createEffect, createMemo, onSettled } from "solid-js";
+import { Show, createEffect, createMemo, onSettled } from "solid-js";
 import { attempt, workshop } from "../app-state";
 import { commands, tauriEvents } from "../bindings";
-import { chosenIds, result, songById } from "../library/state";
-import { number, type TextKey, t } from "../texts";
-import { Icon } from "../ui/icon";
-import { AddSongs, canRegenerate } from "./add";
+import { AddSongs } from "./add";
 import { EditorPage, startQuitting } from "./editor";
 import { engine, ensureEngine } from "./engine";
 import { DownloadOffer, wanted } from "./fetching";
-import { FixAndRetry } from "./fix";
-import type { Shown } from "./jobs";
 import { ImportProjects, importOpen } from "./old-projects";
-import { browse } from "./panel";
 import { CreatorWindows } from "./panels";
 import { Setup, lookAtSetup } from "./setup";
-import { addOpen, chosenJobs, counts, editing, fixing, lookAtQueue, openAdd, setFixing, setShown, setupOpen, shown } from "./state";
-
-const CHIPS: { shown: Shown; label: TextKey }[] = [
-  { shown: "all", label: "creator.all" },
-  { shown: "drafts", label: "library.filter_drafts" },
-  { shown: "queue", label: "creator.in_queue" },
-  { shown: "attention", label: "creator.needs_attention" },
-  { shown: "look", label: "creator.needs_a_look" },
-];
+import { addOpen, editing, lookAtQueue, openAdd, setupOpen } from "./state";
 
 /** What is open over the window in Creator mode, and what goes on without being seen. */
 export function Creator() {
@@ -48,53 +34,10 @@ export function Creator() {
   return (
     <>
       <Show when={addOpen()}><AddSongs /></Show>
-      <Show when={fixing()}>{(sessions) => <FixAndRetry sessions={sessions()} />}</Show>
       <Show when={importOpen()}><ImportProjects /></Show>
       <CreatorWindows />
       <DownloadOffer />
     </>
-  );
-}
-
-/** Above the table: what is shown, and what is done with the chosen songs. */
-export function CreatorBar() {
-  const count = (of: Shown) => (of === "drafts" ? (result()?.drafts ?? 0) : of === "all" ? undefined : counts()[of]);
-  const chips = createMemo(() => CHIPS.filter((chip) => chip.shown !== "look" || shown() === "look" || counts().look > 0));
-  const failed = createMemo(() => chosenJobs().filter((job) => job.state === "attention"));
-  const again = createMemo(() => chosenIds().map(songById).filter((song) => canRegenerate(song)));
-  return (
-    <div class="creator-bar">
-      <button type="button" class="button" data-do="workshop" onClick={()=>browse(false)}>
-        <Icon name="back" class="md" />{t("tv.row_workshop")}
-      </button>
-      <button type="button" class="button go" data-do="add" onClick={() => openAdd([])}>
-        <Icon name="add" class="md" />
-        {t("add.title")}
-      </button>
-      <div class="segments">
-        <For each={chips()} keyed={(chip) => chip.shown}>
-          {(chip) => (
-            <button type="button" data-shown={chip().shown} aria-pressed={shown() === chip().shown ? "true" : "false"} onClick={() => setShown(chip().shown)}>
-              {t(chip().label)}
-              {count(chip().shown) === undefined ? "" : ` (${number(count(chip().shown)!)})`}
-            </button>
-          )}
-        </For>
-      </div>
-      <span class="space" />
-      <Show when={failed().length}>
-        <button type="button" class="button" data-do="fix" onClick={() => setFixing(failed().map((job) => job.item.id))}>
-          <Icon name="build" class="md" />
-          {t("fix.title_n", failed().length)}
-        </button>
-      </Show>
-      <Show when={again().length > 1}>
-        <button type="button" class="button" onClick={() => openAdd(again().map((song) => ({ kind: "song" as const, song: song! })))}>
-          <Icon name="refresh" class="md" />
-          {t("creator.again_n", again().length)}
-        </button>
-      </Show>
-    </div>
   );
 }
 

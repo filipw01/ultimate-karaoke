@@ -1,0 +1,225 @@
+/* All songs, to edit (docs/ui/tv-workshop-list.html): the search, what is shown, the table, and what is done with the chosen ones. */
+.ukp-edit {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.ukp-edit .ukp-pill[aria-pressed="true"] {
+  background: #fff;
+  color: #0d0b1a;
+}
+
+.ukp-edit .ukp-search input {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ukp-edit .ukp-pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ukp-edit .ukp-pill small {
+  font-size: 0.9em;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+/* The filters of Songs, in the table's place */
+.ukp-edit .ukp-filter-place {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ukp-filter-place .ukp-filters {
+  margin: 0;
+}
+
+.ukp-kinds {
+  margin: 0.6em 0;
+}
+
+.ukp-note {
+  margin-left: 0.6em;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+/* The cards turn light, nothing around them does (docs/ui, rule 23) */
+.ukp-light .ukp-card {
+  --ukp-1: #1a17300d;
+  --ukp-2: #1a17301a;
+  --ukp-3: #1a17302e;
+  --surface-container-low: #f6f4fc;
+  --on-surface: #1a1730;
+  --on-surface-variant: #1a1730c0;
+  --surface-container-high: #1a17302e;
+  --outline-variant: #1a173040;
+  background: #f6f4fc;
+  color: #1a1730;
+  color-scheme: light;
+}
+
+.ukp-light .ukp-card .ukp-pill:is(.on, [aria-pressed="true"]) {
+  background: #1a1730;
+  color: #fff;
+}
+
+.ukp-light .ukp-card :is(button, [tabindex]):focus-visible {
+  outline-color: #1a1730;
+}
+
+.ukp-edit .ukp-table {
+  flex: 1;
+  min-height: 0;
+  padding: 0.3em 0.5em;
+}
+
+.ukp-grid {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+  border-radius: 0.8em;
+  font-size: 0.85em;
+}
+
+.ukp-page.ukp-edit .ukp-grid:focus-visible {
+  outline-offset: -0.1em;
+}
+
+.ukp-grid > div {
+  width: max-content;
+  min-width: 100%;
+}
+
+.ukp-table-head,
+.ukp-rows > .song-row {
+  display: grid;
+  grid-template-columns: var(--tracks);
+  align-items: center;
+  padding: 0 0.6em;
+}
+
+.ukp-table-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  height: 2.6em;
+  background: #1c1a28;
+  font-weight: 700;
+}
+
+.ukp-light .ukp-table-head {
+  background: #f6f4fc;
+}
+
+.ukp-table-head > * {
+  overflow: hidden;
+  padding: 0.3em 0.5em;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+.ukp-table-head button:enabled {
+  cursor: pointer;
+}
+
+.ukp-table-head button:enabled:hover {
+  opacity: 1;
+}
+
+.ukp-rows {
+  position: relative;
+}
+
+.ukp-rows > .song-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 0.6em;
+  cursor: pointer;
+}
+
+.ukp-rows > .song-row:hover {
+  background: var(--ukp-1);
+}
+
+.ukp-rows > .song-row.selected {
+  background: var(--ukp-2);
+}
+
+.ukp-rows > .offline {
+  opacity: 0.5;
+}
+
+.ukp-rows [role="gridcell"] {
+  overflow: hidden;
+  min-width: 0;
+  padding: 0 0.5em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ukp-rows [data-field="Title"] {
+  font-weight: 700;
+}
+
+.ukp-rows .ukp-check {
+  display: grid;
+  height: 100%;
+  padding: 0;
+  place-items: center;
+}
+
+.ukp-check i {
+  display: grid;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 0.35em;
+  box-shadow: inset 0 0 0 0.12em currentColor;
+  opacity: 0.6;
+  place-items: center;
+}
+
+.ukp-check .icon {
+  visibility: hidden;
+}
+
+.selected .ukp-check i {
+  background: #fff;
+  color: #0d0b1a;
+  opacity: 1;
+}
+
+.ukp-light .selected .ukp-check i {
+  background: #1a1730;
+  color: #fff;
+}
+
+.selected .ukp-check .icon {
+  visibility: visible;
+}
+
+.ukp-none {
+  position: sticky;
+  left: 0;
+  padding: 1em;
+}
+
+.ukp-actions {
+  min-height: 2.2em;
+  margin-top: 0.6em;
+}
+
+.ukp-actions b {
+  margin-right: 0.4em;
+  white-space: nowrap;
+}
