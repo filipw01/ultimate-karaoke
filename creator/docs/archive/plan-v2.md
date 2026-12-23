@@ -17,7 +17,7 @@ The v1 codebase had:
 
 - `docs/PIPELINE.md` — Processing pipeline definition (updated below)
 - `frontendTest/test_vocal.wav` — Test vocal audio file
-- `frontendTest/lyrics.txt` — Test lyrics (U2 - Beautiful Day)
+- `frontendTest/lyrics.txt` — Test lyrics (invented)
 - Lessons learned: GAP calculation, BPM detection, syllable splitting logic
 
 ## Competitive Analysis

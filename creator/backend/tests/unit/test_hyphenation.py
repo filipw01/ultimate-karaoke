@@ -44,7 +44,7 @@ def test_words_the_user_split_are_kept_and_the_rest_of_the_line_is_hyphenated():
 
 
 def test_hyphenating_twice_changes_nothing():
-    once = hyphenate("Shoots up through the stony ground, beautiful day")
+    once = hyphenate("Swings out past the stony wall, wonderful hat")
     assert hyphenate(once) == once
 
 

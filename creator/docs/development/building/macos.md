@@ -23,12 +23,12 @@ Output `.dmg` → `frontend/src-tauri/target/release/bundle/dmg/`
 
 Open the DMG folder in Finder:
 ```bash
-open "/Users/retokupfer/projects/SongCreatorGrok/frontend/src-tauri/target/release/bundle/dmg/"
+open ~/projects/SongCreatorGrok/frontend/src-tauri/target/release/bundle/dmg/
 ```
 
 Or mount and install directly:
 ```bash
-open "/Users/retokupfer/projects/SongCreatorGrok/frontend/src-tauri/target/release/bundle/dmg/UltrastarCreatorTool_2.0.0_aarch64.dmg"
+open ~/projects/SongCreatorGrok/frontend/src-tauri/target/release/bundle/dmg/UltrastarCreatorTool_2.0.0_aarch64.dmg
 ```
 
 ---

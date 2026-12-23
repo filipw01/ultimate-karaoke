@@ -2,7 +2,7 @@
 import re, glob, os
 
 # Reference file
-ref_path = '/Users/retokupfer/Music/UltraStar Deluxe/U2 - Beautiful Day [VIDEO]/U2 - Beautiful Day.txt'
+ref_path = os.path.expanduser('~/Music/UltraStar Deluxe/U2 - Beautiful Day [VIDEO]/U2 - Beautiful Day.txt')
 with open(ref_path, encoding='utf-8', errors='replace') as f:
     ref_lines = f.readlines()
 

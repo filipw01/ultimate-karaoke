@@ -38,7 +38,7 @@ brew install python@3.12
 python3.12 --version
 
 # 3. Recreate virtual environment
-cd /Users/retokupfer/projects/SongCreatorGrok
+cd ~/projects/SongCreatorGrok
 rm -rf .venv
 python3.12 -m venv .venv
 

@@ -7,7 +7,7 @@
 Make sure you're in the project root:
 
 ```bash
-cd /Users/retokupfer/projects/SongCreatorGrok
+cd ~/projects/SongCreatorGrok
 ```
 
 ---
@@ -66,18 +66,18 @@ Open two terminal tabs and run:
 
 **Tab 1 — Backend:**
 ```bash
-cd /Users/retokupfer/projects/SongCreatorGrok && .venv/bin/python backend/main.py
+cd ~/projects/SongCreatorGrok && .venv/bin/python backend/main.py
 ```
 
 To run in the background without it getting suspended (output goes to `/tmp/songcreator.log`):
 ```bash
-cd /Users/retokupfer/projects/SongCreatorGrok && .venv/bin/python3 backend/main.py >> /tmp/songcreator.log 2>&1 &
+cd ~/projects/SongCreatorGrok && .venv/bin/python3 backend/main.py >> /tmp/songcreator.log 2>&1 &
 tail -f /tmp/songcreator.log
 ```
 
 **Tab 2 — Frontend:**
 ```bash
-cd /Users/retokupfer/projects/SongCreatorGrok/frontend && npm run dev
+cd ~/projects/SongCreatorGrok/frontend && npm run dev
 ```
 
 ---
@@ -161,7 +161,7 @@ Output goes to `frontend/dist/`.
 ## Full App Build (Tauri + Sidecar)
 
 ```bash
-cd /Users/retokupfer/projects/SongCreatorGrok && ./build_local.sh
+cd ~/projects/SongCreatorGrok && ./build_local.sh
 ```
 
 Output: `frontend/src-tauri/target/release/bundle/` — produces `.app` + `.dmg` on Mac.
