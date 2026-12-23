@@ -13,11 +13,11 @@ const inBackticks = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(m => 
 const EFFECTS = new Set(['tone', 'toneEnd', 'scrub', 'scrubEnd']);
 
 const rows = read('../PARITY.md').split('\n').filter(line => line.startsWith('| ')).map(line => line.split(' | ').map(cell => cell.trim()))
-  .filter(cells => cells[2]?.split(', ').some(kind => kind === 'model' || kind === 'view'));
+  .filter(cells => cells[1]?.split(', ').some(kind => kind === 'model' || kind === 'view'));
 
 test('every model and view row of PARITY.md has its command and its tests', () => {
   assert.ok(rows.length > 90);
-  for (const [feature = '', , kind = '', command = '', tests = ''] of rows) {
+  for (const [feature = '', kind = '', command = '', tests = ''] of rows) {
     const commands = inBackticks(command);
     const named = inBackticks(tests);
     for (const [what, source, isOne] of [
@@ -43,8 +43,8 @@ test('every row says what the whole editor has; what is ticked names tests that 
     .filter(cells => cells.length > 4 && cells[0] !== 'Feature');
   assert.ok(all.length > 100);
   for (const cells of all) {
-    assert.equal(cells.length, 6, cells[0]);
-    const [feature = '', , kind = '', , , state = ''] = cells;
+    assert.equal(cells.length, 5, cells[0]);
+    const [feature = '', kind = '', , , state = ''] = cells;
     assert.match(state, /^(✔|open: |—)/, feature);
     const named = inBackticks(state);
     if (state.startsWith('✔') && !/model|view/.test(kind)) assert.ok(named.length || state.includes('demo'), `${feature}: a test of the editor`);
@@ -65,7 +65,7 @@ test('nothing of the overview is missing', () => {
 });
 
 test('every command is in PARITY.md', () => {
-  const named = new Set(rows.flatMap(cells => inBackticks(cells[3]!)));
+  const named = new Set(rows.flatMap(cells => inBackticks(cells[2]!)));
   const commands = ['edit', 'select', 'clipboard', 'duet', 'timing', 'history', 'markers', 'cleanup'].flatMap(file =>
     [...read(`../src/${file}.ts`).matchAll(/^export (?:function|const) ([a-z]\w*)\((?:\s*)state: EditorState/gm)].map(m => m[1]!));
   assert.ok(commands.length > 40);
@@ -73,7 +73,7 @@ test('every command is in PARITY.md', () => {
 });
 
 test('every gesture is in PARITY.md', () => {
-  const named = new Set(rows.flatMap(cells => inBackticks(cells[3]!)));
+  const named = new Set(rows.flatMap(cells => inBackticks(cells[2]!)));
   const all = [...read('../../editor-view/src/gestures.ts').matchAll(/^export function ([a-z]\w*)\((?:\s*)stage: Stage/gm)].map(m => m[1]!);
   assert.deepEqual(all.filter(name => !named.has(name)), []);
 });

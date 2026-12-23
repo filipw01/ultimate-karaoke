@@ -1,12 +1,12 @@
 # 0001: Keep the Python sidecar
 
-> **Status:** Accepted · **Date:** 2026-10-19
+> **Status:** Accepted · **Date:** 2026-10-19 · The app now starts the engine with a Python of its own, without PyInstaller; keeping it still holds
 
 ## Context
 
 The backend is a Python FastAPI process bundled with PyInstaller and started by the Tauri app. Packaging it is the
 most fragile part of the release build: torch, WhisperX, pyannote, Demucs, librosa and numba all need PyInstaller
-workarounds (`backend/backend.spec`), each architecture needs its own runner, and the artifact is several GB.
+workarounds, each architecture needs its own runner, and the artifact is several GB.
 
 A comparable project ([Tune Studio](https://github.com/ZerNico/tunestudio)) has no Python at runtime: it runs ONNX
 and GGML models from a Rust addon. The same is possible in our Tauri Rust backend (`ort`, `whisper-rs`).

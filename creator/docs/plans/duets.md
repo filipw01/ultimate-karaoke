@@ -36,7 +36,7 @@ singer 2's notes). USDB keeps the names in `#VIDEO` (`p1=…,p2=…`); USDB Sync
 
 ### 1. Reading and writing duet charts ✅
 
-Done: `services/duet.py` and `frontend/src/lib/ultrastar.js` (tests: `test_duet.py`, `ultrastar.test.js`). Round trip
+Done: `services/duet.py` and `packages/chart/src/ultrastar.ts` (tests: `test_duet.py`, `ultrastar.test.ts`). Round trip
 of all 906 USDB duets: each track unchanged in 899; the others only list some notes out of beat order (we sort),
 once golden-rap `G` notes are left aside (now read too, since the golden rap type was added).
 
@@ -66,13 +66,13 @@ asset headers; every save keeps `session["duet"]` up to date (removed when the c
 
 ### 3. The editor (in progress)
 
-First part done: Duet button and modal (`DuetModal.svelte`), singer chips for the active singer, drawing (other
+First part done: Duet button and window, singer chips for the active singer, drawing (other
 singer semi-transparent and dashed, linked notes with an outer border), clicks reach the active singer first, the
-right-click actions; logic in `frontend/src/lib/duet.js` (tests: `duet.test.js`). New notes go to the active singer.
+right-click actions; logic in `packages/chart/src/duet.ts` (tests: `duet.test.ts`). New notes go to the active singer.
 Singer 2 is green (orange is taken by rap notes). Only the active singer's notes (and the linked ones) can be
 clicked, box-selected, selected with Cmd+A or Tab, found and edited; the other singer's are only shown. **D**
 switches the singer; switching drops the other singer's notes from the selection. **Cmd/Ctrl+A** asks which notes
-(`SelectAllModal.svelte`): the singer you edit (checked at first), the other singer, the synced notes; each note
+(in a window): the singer you edit (checked at first), the other singer, the synced notes; each note
 once, so a change moves it once (selecting per singer moved synced notes twice). The choice is kept for the session. Moving notes keeps the active
 singer. Still open: two lyric rows, MIDI per singer, the tools (they act on the selection, so already on the
 active singer).

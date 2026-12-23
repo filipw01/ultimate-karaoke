@@ -1,6 +1,5 @@
-"""Which of the libraries the app needs are there. They are built into the packaged app (backend.spec) and can't be
-downloaded afterwards, so a missing one means the installation is broken: the setup screen says so instead of
-features quietly doing less (numbers not spelled, no translation warning, …)."""
+"""Which of the libraries the engine needs are there. They are installed with it and it doesn't get them by itself, so a
+missing one means the installation is broken: the setup screen says so instead of features quietly doing less (numbers not spelled, no translation warning, …)."""
 
 import importlib.util
 from typing import List

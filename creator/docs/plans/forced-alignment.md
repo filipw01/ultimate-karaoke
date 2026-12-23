@@ -71,7 +71,6 @@ for why). Tune Studio uses the same approach with a singing fine-tune of this mo
 |---|---|---|
 | D1 | The MMS model weights are **CC-BY-NC-4.0** (non-commercial). Acceptable? | **Accepted.** The app is free; credit the model in the README and setup screen; engine stays swappable. See [ADR 0002](../decisions/0002-forced-alignment-of-user-lyrics.md) |
 | D2 | Evaluation songs | Community charts from `~/Music/UltraStar Deluxe/` (local only, not in git): Alicia Keys – Fallin', Chrystal Waters – Gypsy Woman, Lenny Kravitz – I'll Be Waiting, The Cardigans – Lovefool, The Police – Roxanne, U2 – Beautiful Day. Charts made by this tool are excluded. **Gap:** no German song yet |
-| D3 | Old docs | **Archived** in `docs/archive/` |
 
 ## 4. Phases
 
@@ -122,7 +121,7 @@ Goal: measure every later change, and stop regressions.
    - `run_eval.py --engine legacy|ctc`: runs alignment on every song and writes a Markdown report.
    - Metrics per song and overall: median onset error, % syllables within 50 / 100 ms, **gross errors > 500 ms**
      (the hallucination metric), runtime.
-4. **CI** ✅ done 2026-10-19: `.github/workflows/tests.yml` on push and PR: unit tests only (no torch, < 1 min). Kept separate from the
+4. **CI** ✅ done 2026-10-19: unit tests only (no torch, < 1 min). Kept separate from the
    release build.
 5. ✅ Old script-style tests: `test_alignment.py` moved to `backend/scripts/manual_energy_alignment.py`, `test_hyphenation.py` replaced by real tests.
 
@@ -142,7 +141,7 @@ Internal steps (each a small, tested function):
 |---|---|---|
 | 1. Lyrics → words | Reuse `parse_lyrics`; join syllables into words; keep the syllable map | Unit |
 | 2. Normalise | Strip `~`, punctuation; split `oh-oh-oh` vocalise into parts; drop bracketed backing vocals from the alignment text (configurable) | Unit |
-| 3. Language | ISO 639-1 (app) → ISO 639-3 (MMS) table for all languages in `frontend/src/lib/languages.ts` | Unit: every UI language maps |
+| 3. Language | ISO 639-1 (app) → ISO 639-3 (MMS) table for all languages in `packages/editor/src/languages.ts` | Unit: every UI language maps |
 | 4. Emissions | Model over the whole vocal track (30 s windows, 2 s context); **cached per audio file hash** so segment-regenerate and re-generate are fast | Slow test on a short clip |
 | 5. Viterbi | `get_alignments` / `get_spans` over the full text; fails clearly if the text doesn't fit | Unit with **synthetic emissions** (no model needed) |
 | 6. Word + letter times | `postprocess_results`, plus letter spans for syllable splitting | Unit, synthetic |
@@ -162,8 +161,7 @@ the lines that land far from their expected time, inside a padded window.
 - Onset snapping ([onset_snapping.py](../../backend/services/onset_snapping.py)) re-evaluated with the eval harness:
   keep only if it still improves results.
 - Setup screen: download the aligner model (~1.2 GB) like the existing models; storage manager lists it.
-- Packaging: add `ctc_forced_aligner` (and its romanisation data) to `requirements.txt` and `backend.spec`.
-  Remove the `|| echo "continuing"` fallback in `build.yml` for required packages, so a broken install fails the build.
+- Packaging: add `ctc_forced_aligner` (and its romanisation data) to `requirements.txt`.
 - `whisper_words` stay in the session: they still feed segment preview and live words.
 
 ### Phase 4: Better lyric suggestions (Whisper hardening)
@@ -191,49 +189,10 @@ Improves the text the user starts from. Lower priority because alignment no long
 4. Release build still produces a working app on both macOS architectures.
 5. Docs updated: pipeline doc, known issues, model credits/licence.
 
-## 6. Documentation restructure (runs alongside)
-
-The current `docs/` is a flat list mixing current specs, outdated plans (MFA, V2) and build notes. Proposed
-structure:
-
-```
-README.md                     Users: what it is, download, how to use (shortened; changelog moved out)
-CHANGELOG.md                  Release notes (moved from README)
-CONTRIBUTING.md               Dev setup, running app + tests, conventions, PR checklist
-docs/
-├── README.md                 Index: what lives where
-├── architecture/
-│   ├── overview.md           Components (Svelte, Tauri, Python sidecar), data flow, sessions
-│   ├── pipeline.md           The AI pipeline as it IS (replaces PIPELINE.md + PIPELINE_V2.md)
-│   └── ultrastar-format.md   ULTRASTAR_GRID_GAP.md + RECALCULATION.md
-├── features/                 BACKUP_FEATURE, CLEANUP_SECTIONS, SEGMENT_LOCAL_REGENERATE_WORKFLOW,
-│                             VOCAL_TRACE_VS_MIC_LINES, SHORTCUTS
-├── development/
-│   ├── commands.md           COMMANDS.md
-│   ├── testing.md            pytest, markers, eval harness, TEST_CHECKLIST (manual release checks)
-│   └── building/             macos.md (TAURI.md), windows.md, linux.md
-├── decisions/                Short ADRs: context, decision, consequences
-│   ├── 0001-keep-python-sidecar.md
-│   └── 0002-forced-alignment-of-user-lyrics.md
-├── plans/                    Active plans (this file)
-├── known-issues.md
-└── archive/                  PLAN_V2, REFACTORING_SUMMARY, CHECKLIST, superseded designs
-```
-
-Conventions:
-
-- File names lowercase-kebab-case.
-- Each doc starts with a small header: **Status** (current / draft / archived) and **Last reviewed** (date).
-- Docs describe the current state; history goes in `CHANGELOG.md` and git, decisions in `decisions/`.
-- Replace the stale template in `.github/copilot-instructions.md` with a real agent/contributor guide
-  (`AGENTS.md`), linked from `CONTRIBUTING.md`.
-- Moves done with `git mv` so history is kept; links in README updated.
-
 ## 7. Suggested order of work
 
 | Step | Work | Size |
 |---|---|---|
-| 1 | Docs restructure (moves, index, headers, CONTRIBUTING) | S |
 | 2 | Phase 1.1–1.2, 1.4: pytest + characterization tests + CI | M |
 | 3 | Phase 0 spike + Phase 1.3 eval harness (needs D2 songs) | M |
 | 4 | Phase 2 engine | L |

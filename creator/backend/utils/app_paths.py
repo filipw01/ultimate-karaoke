@@ -15,7 +15,6 @@ def parse_options(argv: List[str]) -> argparse.Namespace:
     Unknown arguments are ignored: this module is also imported by the tests and the evaluation, which have their own.
     """
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--browser", action="store_true")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--unload-idle-minutes", type=float, default=0)   # 0: the models stay loaded
@@ -30,7 +29,6 @@ def _is_server_start(argv0: str) -> bool:
 
 
 OPTIONS = parse_options(sys.argv[1:] if sys.argv and _is_server_start(sys.argv[0]) else [])
-BROWSER_MODE: bool = OPTIONS.browser
 PORT: int = OPTIONS.port
 UNLOAD_IDLE_MINUTES: float = OPTIONS.unload_idle_minutes
 ASK_BEFORE_DOWNLOADS: bool = OPTIONS.ask_before_downloads
@@ -49,7 +47,7 @@ def user_data_dir() -> Path:
     if DATA_DIR is not None:
         return DATA_DIR
     frozen = getattr(sys, 'frozen', False)
-    if sys.platform == 'linux' and (BROWSER_MODE or frozen):
+    if sys.platform == 'linux' and frozen:
         return _linux_data_base() / APP_ID
     if frozen:
         if sys.platform == 'win32':

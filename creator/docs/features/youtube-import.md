@@ -10,15 +10,12 @@ plays the video first (see below).
 
 ## Previewing a result
 
-Every list of YouTube results (Step 1, the processing queue, the import panel and **Song files**' **Use video**;
-all `YouTubeSearch.svelte`) can play a result before it is chosen: click its poster (▶), or focus it and press
+Every list of YouTube results (Step 1, the processing queue, the import panel and **Song files**' **Use video**) can play a result before it is chosen: click its poster (▶), or focus it and press
 Enter. The video plays below the result with the usual controls, picture and sound, and the result's button stays
-usable. One preview plays at a time, in all searches on the page (`lib/youtubePreview.js` `claimPreview`). It stops
+usable. One preview plays at a time, in all searches on the page. It stops
 and lets go of the stream when it is closed (■ or **Close preview**), when a new search starts or the query
 changes, when a result is chosen, when **Search YouTube** is collapsed, and when the search goes away (a closed
-dialog, another page). **Open on YouTube** is a `target="_blank"` link: a new tab in a browser; in the app, Tauri's
-shell plugin opens it in the system browser (the `shell:allow-open` permission in
-`src-tauri/capabilities/default.json`).
+dialog, another page). **Open on YouTube** opens it in the system's browser.
 
 Starting takes about 10 seconds: yt-dlp finds the file (about 5 s), then YouTube holds the file back for as long as
 the video's ad would play (yt-dlp's `available_at`: usually 4 s, longer with a longer ad). After 6 s "Loading
@@ -48,10 +45,10 @@ How it works (`services/youtube_preview.py`; the yt-dlp part is `preview_stream`
 ## Songs you already have
 
 While you type, Step 1's search and the processing queue's search list **Already in your songs**: projects and
-song-library charts whose artist and title the query names (`lib/existingSongs.js`; typed words like "abba honey",
+song-library charts whose artist and title the query names (typed words like "abba honey",
 or a whole YouTube title like "ABBA - Honey, Honey (Official Video)"). **Open** opens the project where you left it,
 or the library chart in the editor, instead of downloading and processing the song again. The list of songs is
-loaded when the search box gets focus and kept for 30 seconds (`loadExistingSongs` in `lib/openSong.js`). The
+loaded when the search box gets focus and kept for 30 seconds. The
 import panel and **Song files** don't show it: there a chart already exists.
 
 Uploads and downloads look the same: a window with a spinner and progress blocks the page until the file is there,
@@ -64,7 +61,7 @@ the card removes the file to upload or download another one.
 
 The start screen's **Import** panel offers the same search. Its Full Mix card also has a link field, filled in
 from the chosen .txt's video (`#VIDEO:v=<id>,…` as USDB charts have it, or a `#YOUTUBE` link), and **⬇ Download**
-gets the audio (the same busy window, `TransferModal.svelte`, and stream as above, into a new session); the card then shows the file, ✕
+gets the audio (the same busy window and stream as above, into a new session); the card then shows the file, ✕
 removes it (and that session). **Import Song** sends that `session_id` to `/api/import` instead of an audio file: the
 chart is imported into the session, keeping `youtube_url` (so `#YOUTUBE`) and the thumbnail. Picking a mix file
 instead, or closing the panel, deletes the downloaded session.
@@ -79,7 +76,7 @@ instead, or closing the panel, deletes the downloaded session.
 | `youtube_url` | written as the `#YOUTUBE` header on export |
 | `youtube_thumbnail` | thumbnail URL (for a cover later) |
 
-Artist and title are a proposal: Step 1 then opens "Which song is this?" (`SongNameModal.svelte`), which checks
+Artist and title are a proposal: Step 1 then opens "Which song is this?", which checks
 the video title against lrclib.net (`services/song_identify.py`) and lets the user correct the names and choose the
 language, plus an optional second one (`language2`; written as `#LANGUAGE:English, German` by
 `services/ultrastar.py` `language_header`). Uploaded files

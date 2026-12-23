@@ -177,7 +177,7 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 | `apps/desktop/` | The app: Tauri 2 around a SolidJS 2 page ([README](apps/desktop/README.md)) |
 | `crates/` | The Rust core: library, game, microphones, playback, phones |
 | `packages/` | The TypeScript packages of the page |
-| `creator/` | The Ultrastar Creator Tool, with its history. `creator/backend/` is the song engine, in Python |
+| `creator/` | The song engine, in Python ([README](creator/README.md)) |
 | `docs/` | The [plan](docs/plan.md), decisions, and the [drawings and rules of the interface](docs/ui/README.md) |
 | `fixtures/`, `spikes/` | Shared test data; the first experiments |
 

@@ -72,14 +72,12 @@ from typing import Annotated, Optional
 from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 # Add parent dir to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import ASK_BEFORE_DOWNLOADS, BROWSER_MODE, HOLD_ON_REFUSAL, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
+from utils.app_paths import ASK_BEFORE_DOWNLOADS, HOLD_ON_REFUSAL, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
 from services import downloads, model_memory, model_store
 from services.downloads import DownloadNeeded
 from utils.error_handler import (
@@ -109,10 +107,6 @@ app = FastAPI(title="Ultrastar Song Generator", version="2.0.0")
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "tauri://localhost",
                    "http://tauri.localhost"]
-
-if BROWSER_MODE:
-    ALLOWED_ORIGINS.append(f"http://127.0.0.1:{PORT}")
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
 
 
 def _require_app_origin(origin: Optional[str]) -> None:
@@ -4589,34 +4583,6 @@ async def hyphenate_lyrics(
     }
 
 
-# ────────────────────────────────────────────────────────────
-# Test data endpoints (development mode)
-# ────────────────────────────────────────────────────────────
-@app.get("/api/test-lyrics")
-async def get_test_lyrics():
-    """Load test lyrics from frontendTest/lyrics.txt."""
-    project_root = os.path.dirname(os.path.dirname(__file__))
-    path = os.path.join(project_root, "frontendTest", "lyrics.txt")
-    
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="Test lyrics not found")
-    
-    with open(path, "r") as f:
-        return {"lyrics": f.read()}
-
-
-@app.get("/api/test-vocal")
-async def get_test_vocal():
-    """Serve test vocal audio from frontendTest/test_vocal.wav."""
-    project_root = os.path.dirname(os.path.dirname(__file__))
-    path = os.path.join(project_root, "frontendTest", "test_vocal.wav")
-    
-    if not os.path.exists(path):
-        raise HTTPException(status_code=404, detail="Test vocal not found")
-    
-    return FileResponse(path, media_type="audio/wav")
-
-
 @app.post("/api/resume-last")
 async def resume_last_session():
     """Create a new session cloned from the most recent one.
@@ -4705,50 +4671,6 @@ async def resume_last_session():
         "has_result": last.get("result") is not None,
         "has_vocals": vocal is not None and os.path.exists(vocal),
         "has_original": original is not None and os.path.exists(original),
-    }
-
-
-@app.post("/api/load-test-session")
-async def load_test_session():
-    """Create a session pre-loaded with test files (dev convenience)."""
-    session_id = f"test-{str(uuid.uuid4())[:4]}"
-    project_root = os.path.dirname(os.path.dirname(__file__))
-    
-    vocal_path = os.path.join(project_root, "frontendTest", "test_vocal.wav")
-    lyrics_path = os.path.join(project_root, "frontendTest", "lyrics.txt")
-    
-    if not os.path.exists(vocal_path) or not os.path.exists(lyrics_path):
-        raise HTTPException(status_code=404, detail="Test files not found")
-    
-    with open(lyrics_path, "r") as f:
-        lyrics = f.read()
-    
-    from services.alignment_whisper import parse_lyrics
-    parsed = parse_lyrics(lyrics)
-    
-    sessions[session_id] = {
-        "id": session_id,
-        "original_audio": vocal_path,
-        "vocal_audio": vocal_path,
-        "lyrics": lyrics,
-        "artist": "U2",
-        "title": "Beautiful Day",
-        "language": "en",
-        "parsed_lyrics": parsed,
-        "status": "lyrics_submitted",
-        "created_at": time.time(),
-    }
-    
-    flat_count = sum(len(line) for line in parsed)
-    log_step("TEST", f"Test session {session_id}: {flat_count} syllables loaded")
-    
-    return {
-        "status": "ok",
-        "session_id": session_id,
-        "artist": "U2",
-        "title": "Beautiful Day",
-        "syllable_count": flat_count,
-        "line_count": len(parsed),
     }
 
 
@@ -7314,16 +7236,6 @@ async def save_mic_trail(session_id: str, trail: str = Form(...), audio: UploadF
 
 
 if __name__ == "__main__":
-    if BROWSER_MODE:
-        if getattr(sys, 'frozen', False):
-            frontend_dir = Path(sys.executable).resolve().parent.parent / "frontend"
-        else:
-            frontend_dir = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-        if not (frontend_dir / "index.html").is_file():
-            sys.exit(f"Frontend build not found at {frontend_dir}. Run npm run build in frontend/ first.")
-        # Register after the API routes so media requests and exports reach their handlers.
-        app.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
-
     import uvicorn
 
     # Pre-load essentia (and its bundled libSDL-1.2.0.dylib) on the main thread

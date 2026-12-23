@@ -73,97 +73,6 @@ backups_size = sum(f["size"] for f in backup_files)
 # backup_files is returned as "backup_files" on the session row
 ```
 
-Frontend (StorageManager): render backup files as a nested `<details>` at the bottom of `sm-file-list`, **closed by default**:
-
-```html
-<!-- only rendered when backup_files.length > 0 -->
-<details class="sm-file-details sm-backup-details">
-  <summary>{backup_files.length} backup files · {formatSize(backups_size)}</summary>
-  <div class="sm-file-list sm-backup-list">
-    {#each backup_files as f}
-      <div class="sm-file-row">
-        <span class="sm-file-label">backup</span>
-        <span class="sm-file-name sm-mono">{basename(f.path)}</span>
-        <span class="sm-file-size">{formatSize(f.size)}</span>
-      </div>
-    {/each}
-  </div>
-</details>
-```
-
-The summary shows count + total size so impact is visible without expanding.
-
----
-
-## Frontend
-
-### New file: `frontend/src/lib/autoBackup.js`
-
-Auto-backup timer logic — no Svelte deps, pure JS:
-
-```js
-createAutoBackup({ getIntervalMs, onBackup, isEnabled })
-  // Returns: { markChanged(), destroy() }
-  // - Timer fires every getIntervalMs()
-  // - If changedSinceLastBackup === false → skip (no API call)
-  // - markChanged() sets changedSinceLastBackup = true
-  // - onBackup() is the async callback that calls the API
-  // - destroy() clears the timer
-```
-
-Settings stored in `localStorage`:
-- Key: `backup_interval_min` — values: 5 / 10 / 30 / 60, default: **10**
-- Key: `backup_auto_enabled` — boolean, default: **true**
-
-### New file: `frontend/src/components/BackupModal.svelte`
-
-Props:
-```
-sessionId: string
-onRestore: (txtContent: string) => void   // called after restore; editor applies it
-```
-
-Internal state (all local to component):
-```
-open: boolean
-backups: Array<{ts, label, size_bytes}>
-loading: boolean
-saving: boolean
-autoEnabled: boolean        ← synced to localStorage
-intervalMin: number         ← synced to localStorage
-```
-
-UI layout:
-```
-┌─ Song Backups ─────────────────────────────────────────┐
-│  Auto-backup  [toggle]  every [5 · 10 · 30 · 60 min]  │
-│  [↓ Backup Now]                              [✕ close] │
-│  ──────────────────────────────────────────────────    │
-│  Today 14:32  2.1 KB   [↩ restore]  [🗑 delete]       │
-│  Today 14:01  2.0 KB   [↩ restore]  [🗑 delete]       │
-│  Yesterday 23:45  1.9 KB  [↩ restore]  [🗑 delete]    │
-│  (empty state: "No backups yet")                       │
-└────────────────────────────────────────────────────────┘
-```
-
-- Restore shows a confirm dialog: "Restore this backup? Current unsaved changes will be lost."
-- Delete shows a confirm dialog: "Delete this backup?"
-- After restore: modal closes, `onRestore(txtContent)` is called
-
-### Wire-up in `Step4Editor.svelte`
-
-1. Import `BackupModal` and `createAutoBackup`
-2. Add backup button next to the Notes button:
-   ```svelte
-   <button class="tool-btn" on:click={() => backupModalOpen = true} title="Backups">
-     🕐 Backups
-   </button>
-   ```
-3. In `onMount`: start auto-backup timer via `createAutoBackup`
-4. In `onDestroy`: call `autoBackup.destroy()`
-5. Call `autoBackup.markChanged()` inside `markUnsaved()` (already called on every edit)
-6. `onRestore` callback: call existing `applyRestoredEditorState(txtContent)` or equivalent
-
 ---
 
 ## Auto-backup behaviour
@@ -171,7 +80,7 @@ UI layout:
 - Timer always runs while editor is mounted
 - On each tick: skip if `changedSinceLastBackup === false`
 - `changedSinceLastBackup` resets to `false` after a successful backup
-- `markChanged()` sets it to `true` — called by `markUnsaved()` in Step4Editor
+- `markChanged()` sets it to `true` — called on every edit
 - If auto-backup is **disabled** in the modal, timer still runs but always skips
 - No pause/resume on idle — simpler, and skipping is equivalent
 
@@ -183,7 +92,7 @@ UI layout:
 2. Frontend calls `POST /api/sessions/{id}/backup/{ts}/restore`
 3. Backend reads the `.txt`, parses it, overwrites `session["result"]` and re-saves session JSON
 4. Backend returns `{ txt_content, notes, bpm, gap_ms }` (same shape as `save_editor_state` response)
-5. Frontend calls `onRestore(data)` → Step4Editor applies notes/BPM/GAP exactly like it does on initial load
+5. Frontend calls `onRestore(data)` → the editor applies notes/BPM/GAP exactly like it does on initial load
 
 ---
 
@@ -192,4 +101,3 @@ UI layout:
 - Max 20 backups per session (prune oldest on create)
 - Backup files are plain UTF-8 `.txt` — no compression needed (typically 2–5 KB each)
 - No backup-of-backup: restoring does not auto-create a backup first (user can click "Backup Now" before restoring)
-- Backup button is disabled while `uiModalGuardActive` (same guard as Notes button)

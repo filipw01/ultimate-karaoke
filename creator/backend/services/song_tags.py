@@ -9,7 +9,7 @@ Tags describe the song, so they are carried over whenever its chart is replaced 
 USDB's chart). The status changes only when the user sets it, the app generates a chart (draft) or USDB's chart is
 used instead (not a draft).
 
-Twin of frontend/src/lib/songTags.js.
+Twin of packages/chart/src/songTags.ts.
 """
 
 import re

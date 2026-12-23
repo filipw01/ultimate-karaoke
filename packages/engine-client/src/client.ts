@@ -103,8 +103,6 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
         body: form({ artist, title, language, language2: language2 === undefined ? undefined : language2 || '' }),
       }),
 
-    loadTestSession: () => request<T.TestSession>('POST', '/load-test-session'),
-
     resumeLastSession: () => request<T.ResumedLastSession>('POST', '/resume-last'),
 
     // ─── Song library, output and tags ─────────────
@@ -361,8 +359,6 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
       request<T.HyphenatedLyrics>('POST', '/hyphenate', {
         body: form({ lyrics, language, language2: language2 || undefined }),
       }),
-
-    getTestLyrics: () => request<{ lyrics: string }>('GET', '/test-lyrics'),
 
     // ─── Generation ────────────────────────────────
     /** Generates and answers when the chart is finished (minutes). `pollGenerate` doesn't depend on one connection. */

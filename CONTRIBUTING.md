@@ -19,7 +19,7 @@ A problem in the original [Ultrastar DJ](https://github.com/retotito/Ultrastar-D
 | `apps/desktop/` | The app: windows, commands, the page | [README](apps/desktop/README.md) |
 | `crates/` | The Rust core | [README](crates/README.md) |
 | `packages/` | The TypeScript packages of the page | [README](packages/README.md) |
-| `creator/` | The Ultrastar Creator Tool; `creator/backend/` is the song engine | [CONTRIBUTING](creator/CONTRIBUTING.md) |
+| `creator/` | The song engine, in Python | [README](creator/README.md) |
 | `docs/ui/` | The drawings and rules of the interface | [README](docs/ui/README.md) |
 
 ## Rules for the code

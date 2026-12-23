@@ -1,195 +1,22 @@
-# Server Commands
+# Commands
 
-> **Status:** Current · **Last updated:** 2026-12-16
+> **Status:** Current · **Last updated:** 2026-12-24
 
-## Prerequisites
-
-Make sure you're in the project root:
+From the repository's root, after `tools/setup.sh`:
 
 ```bash
-cd ~/projects/SongCreatorGrok
+.venv/bin/python creator/backend/main.py --port 8011 --data-dir /path/to/data
 ```
 
----
+`/api/health` says which engine answers: its `pid` and `data_dir`. Two engines must not share a data folder. The app starts its
+own engine; give another one its own port and data folder (sessions, uploads, models).
 
-## Backend Server (FastAPI — port 8001)
+| Option | |
+|---|---|
+| `--port <number>` | 8001 without it |
+| `--data-dir <folder>` | Beside the code without it, which is only for development |
+| `--unload-idle-minutes 10` | Gives the memory of the loaded models back after ten minutes without use (off by default, see [Memory of the loaded models](../architecture/pipeline.md#memory-of-the-loaded-models)) |
+| `--ask-before-downloads` | Downloads nothing by itself: a step that needs a model or tool that isn't here fails and says which ([Asking first](../architecture/ai-models.md#asking-first)) |
+| `--hold-on-refusal` | Once YouTube takes this computer for a robot, the queue's other downloads wait until `POST /api/processing-queue/downloads` allows them, one at a time (off by default; the app asks for it) |
 
-```bash
-source .venv/bin/activate
-cd backend
-python main.py
-```
-
-Or in one line from the project root:
-
-```bash
-.venv/bin/python backend/main.py
-```
-
-The API will be available at **http://localhost:8001**. Health check: `http://localhost:8001/api/health`
-
-A second engine next to the installed app, with its own port and data folder (sessions, uploads, models):
-
-```bash
-.venv/bin/python backend/main.py --port 8011 --data-dir /path/to/data
-```
-
-`/api/health` says which engine answers: its `pid` and `data_dir`. Two engines must not share a data folder.
-
-`--unload-idle-minutes 10` gives the memory of the loaded models back after ten minutes without use (off by default, see
-[Memory of the loaded models](../architecture/pipeline.md#memory-of-the-loaded-models)).
-
-`--ask-before-downloads` downloads nothing by itself: a step that needs a model or tool that isn't here fails and says
-which ([Asking first](../architecture/ai-models.md#asking-first)).
-
-`--hold-on-refusal`: once YouTube takes this computer for a robot, the queue's other downloads wait until
-`POST /api/processing-queue/downloads` allows them, one at a time (off by default; the app asks for it).
-
-`--browser` also serves the built UI (`frontend/dist`) on that port.
-
----
-
-## Frontend Dev Server (Vite — port 5173)
-
-```bash
-cd frontend
-npm run dev
-```
-
-The app will be available at **http://localhost:5173**. The Vite proxy automatically forwards `/api/*` requests to the backend on port 8001.
-
----
-
-## Both Servers (quick start)
-
-Open two terminal tabs and run:
-
-**Tab 1 — Backend:**
-```bash
-cd ~/projects/SongCreatorGrok && .venv/bin/python backend/main.py
-```
-
-To run in the background without it getting suspended (output goes to `/tmp/songcreator.log`):
-```bash
-cd ~/projects/SongCreatorGrok && .venv/bin/python3 backend/main.py >> /tmp/songcreator.log 2>&1 &
-tail -f /tmp/songcreator.log
-```
-
-**Tab 2 — Frontend:**
-```bash
-cd ~/projects/SongCreatorGrok/frontend && npm run dev
-```
-
----
-
-## Debugging the Tauri App
-
-**Run the built .app from Terminal** (shows all stdout/stderr live):
-```bash
-"/Applications/UltrastarCreatorTool.app/Contents/MacOS/UltrastarCreatorTool"
-```
-
-**Tail the backend sidecar log** (written by the app on each launch):
-```bash
-tail -f ~/Library/Logs/com.ultrastar.creator/backend.log
-```
-
-**Check if the backend sidecar is running:**
-```bash
-ps aux | grep backend | grep -v grep
-lsof -i :8001
-```
-
-**Check if port 8001 is bound after launch:**
-```bash
-lsof -i :8001
-```
-
-**Verify the sidecar binary is present and executable:**
-```bash
-ls -la "/Applications/UltrastarCreatorTool.app/Contents/MacOS/backend"
-```
-
-**Open macOS Console.app** and filter by process name `UltrastarCreatorTool` for system-level crash logs.
-
----
-
-## Kill Servers
-
-**Kill backend** (if port 8001 is already in use):
-```bash
-pkill -f "python.*main.py"
-```
-
-Or by port:
-```bash
-lsof -ti :8001 | xargs kill -9
-```
-
-**Kill frontend** (port 5173):
-```bash
-lsof -ti :5173 | xargs kill -9
-```
-
-**Kill both:**
-```bash
-pkill -f "python.*main.py"; lsof -ti :5173 | xargs kill -9
-```
-
----
-
-## VS Code Tasks
-
-You can also start the servers using the VS Code task runner (`Cmd+Shift+P` → "Tasks: Run Task"):
-
-- **Start Backend Server** — runs `cd backend && python main.py`
-- **Start Frontend Dev Server** — runs `npm run dev`
-
----
-
-## Build Frontend for Production
-
-```bash
-cd frontend
-npx vite build
-```
-
-Output goes to `frontend/dist/`.
-
----
-
-## Full App Build (Tauri + Sidecar)
-
-```bash
-cd ~/projects/SongCreatorGrok && ./build_local.sh
-```
-
-Output: `frontend/src-tauri/target/release/bundle/` — produces `.app` + `.dmg` on Mac.
-
-> **Platform note for `tauri.conf.json` `targets`:**
-> - **Mac**: keep `"targets": "all"` (produces `.app` + `.dmg`; requires `brew install create-dmg`)
-> - **Windows**: change to `"targets": ["msi"]` — the NSIS `.exe` installer cannot handle the large Python sidecar binary due to file size limits. See [building/windows.md](building/windows.md) for details.
-
----
-
-## Install Dependencies
-
-**Python (backend):**
-```bash
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-```
-
-**Node (frontend):**
-```bash
-cd frontend
-npm install
-```
-
-**Node config file:**
-```bash
-"files.maxMemoryForLargeFilesMB": 4096
-```
-
-
-
+Get the models before the first song: `.venv/bin/python creator/backend/download_models.py`.

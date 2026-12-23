@@ -6,8 +6,8 @@
 
 ## Test Checklist
 
-Notes and breaks are recalculated in `frontend/src/lib/regrid.js` (`requantize`, `regridNotes`, `syncTimings`),
-tested by `regrid.test.js` (`npm test`): GAP and BPM changes keep every note at its moment, many changes back and forth
+Notes and breaks are recalculated in `packages/chart/src/regrid.ts` (`requantize`, `regridNotes`, `syncTimings`),
+tested by its `regrid.test.ts` (`npm test`): GAP and BPM changes keep every note at its moment, many changes back and forth
 don't drift, edits, added notes and duets survive. The items below were checked by hand before that.
 
 - [x] **BPM change** — notes/breaks proportional scale (verified with 218-note song)

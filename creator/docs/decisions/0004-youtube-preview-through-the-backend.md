@@ -10,8 +10,7 @@ web view (WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows) and, in d
 
 YouTube's embedded player (`youtube.com/embed/<id>` in an iframe) is unreliable there. Pages served from Tauri's
 custom scheme (`tauri://localhost`) send no usable Referer, and YouTube answers "Error 153: video player
-configuration error". Uploaders can also turn embedding off. Ultrastar DJ ran into the same limits with embedded
-players. None of this can be tested without the packaged app on each system.
+configuration error". Uploaders can also turn embedding off. None of this can be tested without the packaged app on each system.
 
 ## Decision
 

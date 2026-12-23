@@ -351,7 +351,7 @@ def test_a_queued_song_lands_in_the_songs_folder_as_a_draft(app, monkeypatch, tm
 
 
 def test_genre_and_creator_typed_in_the_editor_survive_its_save(app):
-    # They used to be rewritten from the session right after the save (docs/plans/backlog.md, now fixed)
+    # They used to be rewritten from the session right after the save
     app.sessions["s1"]["genre"] = "Rock"
     run(app.save_editor_state("s1", JsonRequest({
         "notes": [{"startBeat": 0, "duration": 4, "pitch": 60, "syllable": "hey "}], "bpm": 300, "gap_ms": 0,

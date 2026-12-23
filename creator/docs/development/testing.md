@@ -6,27 +6,24 @@ Four levels, from fast to slow:
 
 | Level | What | Needs | Runs |
 |---|---|---|---|
-| **Unit** | Pure logic: lyrics parsing, syllable timing, UltraStar writer and download format, hyphenation, reference parsing | `requirements-dev.txt` (no torch) | Every push / PR in CI, locally in < 1 s |
+| **Unit** | Pure logic: lyrics parsing, syllable timing, UltraStar writer and download format, hyphenation, reference parsing | `requirements-dev.txt` (no torch) | With every change |
 | **Slow** (`-m slow`) | Code that loads AI models | Full AI install + downloaded models | Locally, on demand |
 | **Replay** (`eval.run_eval --replay`) | The whole default path on recorded model answers, byte for byte | A recording (see below) | Locally, after every change to the engine's code |
 | **Eval** (`-m eval`) | Alignment quality on real songs against verified reference charts | Local songs (see below) | Locally, before changing the alignment |
 
-Manual checks before a release are in the [release checklist](release-checklist.md).
-
 ## Running
 
 ```bash
-cd backend
-../.venv/bin/pip install -r requirements-dev.txt   # once
+cd creator/backend
+../../.venv/bin/pip install -r requirements-dev.txt   # once
 
-../.venv/bin/python -m pytest                       # unit tests
-../.venv/bin/python -m pytest tests/unit/test_ultrastar_writer.py -k bpm   # one file / one test
-../.venv/bin/python -m pytest --cov=services        # with coverage
-../.venv/bin/python -m pytest -m slow               # model tests
+../../.venv/bin/python -m pytest                       # unit tests
+../../.venv/bin/python -m pytest tests/unit/test_ultrastar_writer.py -k bpm   # one file / one test
+../../.venv/bin/python -m pytest --cov=services        # with coverage
+../../.venv/bin/python -m pytest -m slow               # model tests
 ```
 
-The frontend's chart reader and writer (`frontend/src/lib/ultrastar.js`, duets included) have their own tests with
-Node's built-in runner, no extra packages: `cd frontend && npm test` (`src/lib/*.test.js`). They mirror the
+The page's chart reader and writer (`packages/chart/src/ultrastar.ts`, duets included) have tests of their own that mirror the
 backend's `tests/unit/test_duet.py`; change both together.
 
 ## Layout
@@ -66,8 +63,8 @@ therefore has two checks, both through the queue's default path, from the audio 
 | **Live** | A new run with the real models against several runs of the old code | within the distance those have to each other |
 
 ```bash
-cd backend
-P=../.venv/bin/python
+cd creator/backend
+P=../../.venv/bin/python
 $P -m eval.run_eval --record base1          # live, 2–5 minutes per song; also base2, base3
 $P -m eval.run_eval --replay base1          # after every refactoring: 10–20 s per song
 $P -m eval.run_eval --replay base1 --retry-from tempo pitch align notes write   # and retries: what is reused is right

@@ -2,7 +2,7 @@
 # Is HEAD whole? Exports the last commit into local/head/tree and builds and tests all of it there, so that nobody's
 # uncommitted work helps or disturbs. Nothing is copied back. Each step goes through tools/heavy.sh by itself, so the
 # script needs none around it. Start it outside a command sandbox. With names of steps only those run: crates packages app-page
-# app engine creator-page load. Exit code 75: there was no room for a step, so it says nothing about HEAD; try later.
+# app engine load. Exit code 75: there was no room for a step, so it says nothing about HEAD; try later.
 #
 #   crates/check-head.sh            # everything; local/head/logs/<step>.log has the details
 #   crates/check-head.sh packages   # HEAD again, but only this
@@ -55,13 +55,12 @@ packages() {
 }
 # The engine's own Python (see AGENTS.md); it must not write its byte code into the real folder.
 engine() { cd "$tree/creator/backend" && heavy 2G "$root/.venv/bin/python" -m pytest -p no:cacheprovider; }
-creator-page() { cd "$tree/creator/frontend" && heavy 1G npm test; }
 
 steps=("$@")
-[ $# = 0 ] && steps=(crates packages app-page app engine creator-page load)
+[ $# = 0 ] && steps=(crates packages app-page app engine load)
 failed=()
 for step in "${steps[@]}"; do
-  [[ " crates packages app-page app engine creator-page load " == *" $step "* ]] || { echo "There is no step $step"; exit 2; }
+  [[ " crates packages app-page app engine load " == *" $step "* ]] || { echo "There is no step $step"; exit 2; }
   log="$head/logs/$step.log"
   (set -o pipefail; "$step") > "$log" 2>&1 < /dev/null
   code=$?

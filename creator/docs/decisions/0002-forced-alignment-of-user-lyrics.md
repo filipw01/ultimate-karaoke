@@ -27,12 +27,9 @@ The implementation plan is in [plans/forced-alignment.md](../plans/forced-alignm
 
 The default model is **Tune Studio's singing fine-tune** of the MMS aligner,
 [`tuneperfect/tunestudio-aligner`](https://huggingface.co/tuneperfect/tunestudio-aligner) (ONNX, pinned revision,
-CC-BY-NC-4.0, same terms as the base model), run with onnxruntime. Because it is a one-person repository, an
-unchanged copy (with FCPE and the syllable-start head `boundary.onnx`) is kept in
-[`Retotito/ultrastar-models`](https://huggingface.co/Retotito/ultrastar-models). Since 2026-10-25 the app downloads
-only from that copy (pinned commit, size and SHA-256 checked); an original already in the cache is still used.
-**Changed on 2026-12-24 in Ultimate Karaoke:** the app downloads the original (pinned revision, same size and SHA-256) into its
-own models folder, and takes over a copy that is already in the cache. Models we train ourselves go into a separate
+CC-BY-NC-4.0, same terms as the base model), run with onnxruntime. **Since 2026-12-24** the app downloads
+it from there (pinned revision, size and SHA-256 checked) into its own models folder, and takes over a copy that is already
+in the cache; before, it used an unchanged copy in a second repository. Models we train ourselves go into a separate
 repository. Measured on 6 reference songs (1,799 syllables),
 share of syllables more than 500 ms off the reference chart:
 
@@ -57,7 +54,7 @@ The stock MMS model stays available for evaluation (`model_name="mms"`).
   Accepted because the app is distributed free of charge. Tune Studio and the base model are credited in the
   README and the setup screen. The app must not be sold while it uses these weights.
 - New model download (about 1.2 GB) in the setup screen. No new Python dependency: onnxruntime comes with
-  faster-whisper (and is now bundled by `backend.spec`).
+  faster-whisper.
 - All 98 app languages can be aligned: lyrics are romanised with uroman (as MMS was trained). Only English is
   measured so far; the singing fine-tune saw English and German charts only, so other languages may be weaker.
 - The alignment engine is swappable (`ULTRASTAR_ALIGNMENT_ENGINE=ctc|legacy`), so a singing-tuned or permissively licensed model can

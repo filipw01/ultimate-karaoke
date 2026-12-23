@@ -249,14 +249,6 @@ export interface ResumedLastSession extends Ok {
   has_original: boolean;
 }
 
-export interface TestSession extends Ok {
-  session_id: string;
-  artist: string;
-  title: string;
-  syllable_count: number;
-  line_count: number;
-}
-
 export interface SessionMetadata extends Ok {
   artist: string;
   title: string;

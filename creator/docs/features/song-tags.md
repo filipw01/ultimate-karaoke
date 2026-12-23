@@ -34,10 +34,10 @@ song"):
 - The chart is the only place they are kept: there is no session field to get out of step with the file, so an
   import or a song-library chart brings its tags and status along, and `list_charts` reads them for the library.
 - `#TAGS` is a newer header than the legacy style the app writes (`#MP3`, no `#VERSION`), as in USDB's own charts. A
-  reader that doesn't know it ignores it (Ultrastar DJ does).
+  reader that doesn't know it ignores it.
 
 `services/song_tags.py` reads and writes the header (`song_tags`, `with_tags`, `carry_tags`);
-`frontend/src/lib/songTags.js` is its twin for the editor and the lists.
+`packages/chart/src/songTags.ts` is its twin for the editor and the lists.
 
 ## Writing them
 
@@ -90,48 +90,16 @@ choosing one later writes the songs the queue has made. If writing fails, the so
 - The USDB `.txt` (`format_for_usdb`) keeps the user's tags and leaves `Draft` out: it is a local status, not
   something to publish.
 
-## Ultrastar DJ
-
-**What it reads today.** `UltraStarParser.ParseHeader` (`src/UltrastarDJ.Core/Songs/UltraStarParser.cs`) reads
-TITLE, ARTIST, BPM, GAP, MP3/AUDIO, VOCALS, INSTRUMENTAL, COVER, BACKGROUND, VIDEO, YOUTUBE, VIDEOGAP, START, END,
-YEAR, LANGUAGE, GENRE, EDITION, CREATOR/AUTHOR, COMMENT, RELATIVE and the duet singers; any other key, `#TAGS`
-included, is skipped. The library filters by rating (with Favourites, Duets, Broken, Blacklisted), language, genre and
-source. Language and genre are comma lists (`ValueList`), each value counted under the other filters
-(`SongFacets`). Edition and creator are sortable columns; the comment and the raw `.txt` are in the details popup. Local
-folders are scanned on request (**Sources → Rescan**, no file watcher), so a changed status shows after a rescan.
-
-So today a song's tags and draft status are visible only in the raw `.txt` of the details popup.
-
-**What a Tags filter needs**, following how Genre works:
-
-1. Parse: `Tags` on `SongHeader` and `Song` (`Songs/UltraStarParser.cs`, `Songs/Song.cs`):
-   `"TAGS" => h with { Tags = value }`, copied in `ParseSong`.
-2. Split: `ValueList.TagSeparators = SearchValues.Create(",")` (`Songs/ValueList.cs`).
-3. Filter and counts: `SongQuery.Tag` with `MatchesTag`, used in `Apply` and in every facet condition;
-   `SongFacets.Tags` and `TagTotal` (`Songs/SongQuery.cs`, `Songs/SongFacets.cs`).
-4. Cache: a `tags TEXT` column in `src/UltrastarDJ.Infrastructure/Library/SqliteSongRepository.cs`, `SchemaVersion` 5
-   with an `ALTER TABLE` and `NeedsRescan = true` (as versions 2–4 did), and the `Row` mapping.
-5. UI: a Tags drop-down next to Genre (`App/Views/LibraryView.axaml`, `App/ViewModels/LibraryViewModel.cs` like
-   `Genres`/`AnyGenre`, `App/ViewModels/FacetConverters.cs`); optionally a Tags column (`App/Library/LibraryColumn.cs`,
-   `LibraryTableLayout.cs`, `LayoutPanelViewModel.cs`, `AppSettingsService.cs`). For drafts: an icon before the title
-   like the duet icon, and "Drafts" in the rating filter like "Duets".
-6. Optionally the phone songbook: tags indexed like genres in `Core/Songbook/SongbookCatalog.cs` and
-   `Infrastructure/Songbook/songbook.html`.
-7. Tests next to `tests/UltrastarDJ.Core.Tests/Songs/UltraStarParserTests.cs` and `ValueListTests.cs`; `docs/04-ui.md`.
-
-Estimate: steps 1–5 without the draft icon, about half a day to a day with tests; the draft icon and filter entry
-2–3 hours more; the songbook 2–3 hours.
-
 ## Alternatives considered
 
-- **`#GENRE`** (`#GENRE:Pop, Christmas, Draft`): Ultrastar DJ's Genre filter would show it today with no change.
+- **`#GENRE`** (`#GENRE:Pop, Christmas, Draft`): every game with a genre filter would show it.
   Rejected: keywords and a status aren't genres, and other games and USDB show them as genres (the USDB upload would
   publish "Draft" as one). A real genre such as "Pop, Christmas" can still be typed as `#GENRE` in the editor's text
   view; the save keeps it (`services/song_metadata.py`).
 - **A title suffix** (`Song [DRAFT]`): every game would show it with no change. Rejected: the title is the song's
   identity, used for the song folder and file names, the USDB lookup, "already in your songs" and sorting. The app
   writes `#TITLE` from the session, and marking a song done would rename its folder and files.
-- **`#COMMENT:Draft`**: Ultrastar DJ shows it in the details popup. Rejected: free text with no defined meaning ("no
+- **`#COMMENT:Draft`**: rejected: free text with no defined meaning ("no
   definition for what this attribute should be used"), often already used ("made with …"), single-valued, and no
   game filters by it.
 - **A custom header** (`#STATUS:Draft`): rejected. It isn't in the format, no game reads it, and the game-ready file

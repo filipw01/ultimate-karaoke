@@ -1,7 +1,7 @@
 # Documentation
 
-Developer documentation for Ultrastar Creator Tool. For what the app does and how to install it, see the
-[project README](../README.md). For setup, tests and conventions, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Documentation of the song engine: how it works and why. How to run and change it is in [its README](../README.md), the rules
+for the whole project in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Where things live
 
@@ -9,10 +9,9 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 |---|---|
 | [architecture/](architecture/) | How the system is built: components, the AI pipeline, UltraStar domain rules |
 | [features/](features/) | Design specs of individual app features |
-| [development/](development/) | Running, testing, building and releasing |
+| [development/](development/) | Running and testing |
 | [decisions/](decisions/) | Architecture Decision Records (ADRs): why things are the way they are |
-| [plans/](plans/) | Active work plans |
-| [archive/](archive/) | Outdated documents, kept for history. Don't rely on them |
+| [plans/](plans/) | How bigger pieces of work were planned, and open ideas |
 | [known-issues.md](known-issues.md) | Known limitations and test cases |
 
 ## Index
@@ -25,7 +24,7 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 - [BPM / GAP change recalculation rules](architecture/recalculation.md)
 
 **Features**
-- [Overview](features/overview.md): everything the app can do
+- [Overview](features/overview.md): what can be done with a song
 - [YouTube import](features/youtube-import.md)
 - [USDB lookup](features/usdb-lookup.md): offering the song's chart from USDB
 - [Song tags and drafts](features/song-tags.md): tags such as Christmas, and the draft status, in `#TAGS`
@@ -39,10 +38,8 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 - [Keyboard shortcuts](features/shortcuts.md)
 
 **Development**
-- [Commands](development/commands.md): start servers, common tasks
+- [Commands](development/commands.md): starting the engine by hand
 - [Testing](development/testing.md): automated tests and the evaluation harness
-- [Release checklist](development/release-checklist.md): manual checks before a release
-- Building: [macOS](development/building/macos.md) · [Windows](development/building/windows.md) · [Linux](development/building/linux.md)
 
 **Decisions**
 - [0001: Keep the Python sidecar](decisions/0001-keep-python-sidecar.md)
@@ -53,16 +50,14 @@ Developer documentation for Ultrastar Creator Tool. For what the app does and ho
 **Plans**
 - [Forced alignment of user lyrics](plans/forced-alignment.md)
 - [Duets](plans/duets.md): two singers, assigned by hand in the editor
-- [Future stack](plans/future-stack.md): a desktop app that improves its own models (vision, draft)
 - [Backlog](plans/backlog.md): open ideas and tasks not planned yet
 
 ## Conventions
 
 - File names are lowercase-kebab-case (`segment-regenerate.md`).
 - Every document starts with its title and a status line:
-  `> **Status:** Current | Draft | Archived · **Last updated:** YYYY-MM-DD`
-- Documents describe the **current** state. History goes in [CHANGELOG.md](../CHANGELOG.md) and git; the reasons
+  `> **Status:** Current | Draft · **Last updated:** YYYY-MM-DD`
+- Documents describe the **current** state. History is in git; the reasons
   for important choices go in `decisions/`.
-- When a document becomes outdated, update it or move it to `archive/` with a note on what replaced it.
-  Move files with `git mv` so their history is kept.
+- When a document becomes outdated, update it or delete it.
 - New decision records: copy [decisions/template.md](decisions/template.md) and use the next number.

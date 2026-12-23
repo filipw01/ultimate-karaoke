@@ -77,7 +77,7 @@ The 🎛️ button in the top bar (editor only) chooses which toolbar controls t
 shown until hidden; the choice is kept for all songs. Hiding only removes the control: shortcuts keep working, and a tool in
 use shows anyway (mic, vocal trace, pitch line, loop, metronome, a speed other than 1x, a START past the first note, Duet
 in a duet song). Not hideable: Play, the time, audio source and volume, MIDI, BPM, GAP. The list is in
-`frontend/src/lib/editorTools.js`.
+`packages/chart/src/editorTools.ts`.
 
 ## Tools & Modes
 

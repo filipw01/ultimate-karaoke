@@ -1,7 +1,7 @@
 """Pre-download AI models so the first "Generate" run doesn't have a long wait.
 
 Usage:
-    python backend/download_models.py
+    python download_models.py
 
 Downloads:
     - WhisperX "medium" model (~1.5GB)
@@ -14,7 +14,7 @@ import os
 
 def main():
     print("=" * 60)
-    print("  Ultrastar Creator Tool — Model Downloader")
+    print("  Ultimate Karaoke — Model Downloader")
     print("=" * 60)
     print()
 

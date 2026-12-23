@@ -4,31 +4,12 @@
 
 ## Components
 
-```
-┌──────────────────────── Tauri app (Rust) ────────────────────────┐
-│  starts / stops the backend sidecar, hosts the web view          │
-│                                                                  │
-│  ┌──────────── Svelte UI ────────────┐      HTTP (localhost:8001)│
-│  │ Project launcher                  │ ───────────────────────┐  │
-│  │ Step 1 Upload    Step 2 Lyrics    │                        │  │
-│  │ Step 3 Generate  Step 4 Editor    │                        ▼  │
-│  │ Song files autosave              │        ┌──── Python sidecar ────┐
-│  └───────────────────────────────────┘        │ FastAPI  (main.py)     │
-│                                               │ services/  AI pipeline │
-└───────────────────────────────────────────────│ sessions/  JSON state  │
-                                                └────────────────────────┘
-```
+The app (`apps/desktop`, Tauri) starts the engine (`backend/main.py`, Python 3.12 with FastAPI), stops it, gives it a port and
+a data folder, and writes its log (`crates/uk-engine`). The page speaks to it only over HTTP, through
+`packages/engine-client`; it doesn't know that the engine is written in Python. The steps are modules in `backend/services/`
+(onnxruntime, librosa, WhisperX, Demucs, pyphen, uroman, mido), one for each stage, see [pipeline.md](pipeline.md).
 
-| Component | Tech | Location | Role |
-|---|---|---|---|
-| Desktop shell | Tauri 2 (Rust) | `frontend/src-tauri/` | Launches the PyInstaller-built backend from the app resources, kills it on exit, writes its log |
-| UI | Svelte + Vite | `frontend/src/` | Wizard steps, piano-roll editor, playback, mic sing-along |
-| API client | JavaScript | `frontend/src/services/api.js` | All backend calls; `http://localhost:8001/api` in Tauri, `/api` (Vite proxy) in the browser |
-| Backend | Python 3.12, FastAPI | `backend/main.py` | HTTP endpoints, session management, orchestration of the pipeline |
-| Pipeline services | onnxruntime, librosa, WhisperX, Demucs, pyphen, uroman, mido | `backend/services/` | One module per stage, see [pipeline.md](pipeline.md) |
-
-The UI only talks to the backend over HTTP. It doesn't know the backend is written in Python.
-See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the backend stays a Python sidecar.
+See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the engine stays in Python.
 
 ## Backend modules
 
@@ -61,14 +42,10 @@ See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the backend sta
 
 ## Data storage
 
-| What | Dev mode | Installed app (macOS) |
-|---|---|---|
-| Sessions, uploads, downloads, references | `backend/` (next to the source) | `~/Library/Application Support/ultimate-karaoke-engine/` |
-| Backend log | console | `~/Library/Logs/com.ultrastar.creator/backend.log` |
-| Aligner, FCPE, GAME, RoFormer | `models/` in the data folder | same |
-| Whisper, Demucs, word models | `~/.cache/huggingface/hub`, `~/.cache/torch/hub/checkpoints` | same |
-
-On Windows the app data lives in `%APPDATA%\ultimate-karaoke-engine`.
+Everything is in the data folder (`--data-dir`; the app gives `creator/` in its own): `sessions/`, `uploads/`, `downloads/`,
+and `models/` with the aligner, FCPE, GAME and RoFormer. Whisper, Demucs and the word models are in the shared caches,
+`~/.cache/huggingface/hub` and `~/.cache/torch/hub/checkpoints`. Without `--data-dir` the data is beside the code, which is
+only for development.
 
 ## Session lifecycle
 

@@ -70,9 +70,10 @@ class TestRomanize:
     def test_every_app_language_has_an_iso_639_3_code(self):
         import re
         from pathlib import Path
-        source = Path(__file__).parents[3] / "frontend" / "src" / "lib" / "languages.ts"
-        codes = re.findall(r'code: "([a-z]+)"', source.read_text())
-        assert codes and not [c for c in codes if c not in fa.ISO_639_3]
+        source = Path(__file__).parents[4] / "packages" / "editor" / "src" / "languages.ts"
+        names = re.search(r"NAMES = `([^`]+)`", source.read_text(encoding="utf-8")).group(1)
+        codes = [entry.split()[0] for entry in names.split("|")]
+        assert len(codes) > 90 and not [c for c in codes if c not in fa.ISO_639_3]
 
 
 class TestForcedAlign:

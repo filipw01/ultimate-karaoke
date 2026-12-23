@@ -52,7 +52,7 @@ const { items } = await engine.getProcessingQueue();
 - An aborted call rejects with an `AbortError`. To stop the engine's work as well, call the `cancel…` method. Only for the
   YouTube downloads closing the stream is enough.
 - `types.ts` is written by hand from `creator/backend/main.py` and the services it calls. Change both together.
-- Not in the client, because no interface uses them: `/transcribe`, `/splice-recording`, `/reference/*`, `/test-vocal`.
+- Not in the client, because no interface uses them: `/transcribe`, `/splice-recording`, `/reference/*`.
 
 ### Different from `api.js`
 
