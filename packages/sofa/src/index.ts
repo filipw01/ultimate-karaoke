@@ -23,3 +23,8 @@ export type { SessionSummaryProps } from './ui/session-summary.tsx';
 export { sessionName, whenText } from './sessions.ts';
 export { SessionPill, Sessions } from './ui/sessions.tsx';
 export type { SessionsProps } from './ui/sessions.tsx';
+export { SessionsPage } from './ui/sessions-page.tsx';
+export type { Evening, SessionsPageProps } from './ui/sessions-page.tsx';
+export { Question } from './ui/question.tsx';
+export type { QuestionProps } from './ui/question.tsx';
+export { moveByArrows } from './ui/arrows.ts';

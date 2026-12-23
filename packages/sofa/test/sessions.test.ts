@@ -6,7 +6,7 @@ import { fill } from '../demo/texts.ts';
 import { formatTime } from '../src/format.ts';
 import { chartOf, drawScoreChart, songAt } from '../src/score-chart.ts';
 import type { ChartLook, ChartModel } from '../src/score-chart.ts';
-import { MAX_SESSION_NAME, MAX_SINGER_NAME, adopted, cleanName, noteOf, percent, sessionName, slotsFor, whenText, withPerson } from '../src/sessions.ts';
+import { MAX_SESSION_NAME, MAX_SINGER_NAME, adopted, cleanName, eveningName, noteOf, percent, sessionName, slotsFor, songsText, whenText, withPerson } from '../src/sessions.ts';
 import type { PersonLine, SessionView } from '../src/sessions-host.ts';
 import en from '../languages/en.json' with { type: 'json' };
 import type { Translate } from '../src/texts.ts';
@@ -45,11 +45,22 @@ describe('times in the formats of the language files', () => {
       ['9 Dec 2026, 20:05', '9 Dec 2026', '9 Dec', '9 Dec, 20:05', '20:05']);
     assert.equal(formatTime(at, 'd MMM', 'de'), '9 Dez');
   });
+  test('a day by its name, and in Polish the month as in a date', () => {
+    assert.deepEqual([['dddd, d MMMM', 'en'], ['dddd, d MMMM yyyy', 'en'], ['dddd, d MMMM', 'pl']].map(([format, language]) => formatTime(at, format!, language!)),
+      ['Wednesday, 9 December', 'Wednesday, 9 December 2026', 'Środa, 9 grudnia']);
+  });
   test('a length in seconds', () => assert.deepEqual([80.9, 0, 3725, -1].map(value => formatTime(value, 'm\\:ss', 'en')), ['1:20', '0:00', '62:05', '0:00']));
   test('other formats are not its business', () => assert.deepEqual(['N0', '0.#', 'F1', ''].map(format => formatTime(1, format, 'en')), [null, null, null, null]));
 });
 
 describe('names', () => {
+  test('an evening is its day, with the year where it is not this one', () => {
+    const on = (year: number, name: string | null = null): SessionView => ({ id: 1, name, startedAtUtc: utc(year, 11, 19, 18, 50), endedAtUtc: null, songs: 1 });
+    const now = new Date(2026, 11, 23).getTime();
+    assert.deepEqual([on(2026), on(2025), on(2025, 'Birthday')].map(session => eveningName(t, session, now)), ['Saturday, 19 December', 'Friday, 19 December 2025', 'Birthday']);
+    assert.deepEqual([1, 2].map(songs => songsText(t, songs)), ['1 song', '2 songs']);
+  });
+
   test('as the core keeps them', () => {
     assert.deepEqual(['  Anna   Maria ', '   ', ''].map(name => cleanName(name, 24)), ['Anna Maria', null, null]);
     assert.equal(cleanName('🎤'.repeat(30), 24), '🎤'.repeat(24));

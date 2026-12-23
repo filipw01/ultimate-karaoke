@@ -1,0 +1,494 @@
+/* The places of the TV (docs/ui/tv-sessions.html). 1em is 1.5 % of the screen's width: whoever shows a page sets it. */
+.ukp-page,
+.ukp-question {
+  --ukp-1: #ffffff0f;
+  --ukp-2: #ffffff1c;
+  --ukp-3: #ffffff30;
+  --ukp-red: #ff4d5e;
+  --ukp-green: #3ddc97;
+  --ukp-gold: #ffd23f;
+  --ukd-grid: #ffffff24;
+  --ukd-chart-1: #338ced;
+  --ukd-chart-2: #e76624;
+  --ukd-chart-3: #00a888;
+  --ukd-chart-4: #d28e05;
+  --ukd-chart-5: #e24d8b;
+  --ukd-chart-6: #0aac23;
+  --ukd-chart-7: #9887ef;
+  --ukd-chart-8: #eb6263;
+  --on-surface: #fff;
+  --on-surface-variant: #ffffffb8;
+  --surface-container-low: #0d0b1a;
+  --surface-container-high: #211c3d;
+  --outline-variant: #ffffff40;
+  color: #fff;
+  color-scheme: dark;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.ukp-page *,
+.ukp-question * {
+  box-sizing: border-box;
+}
+
+:is(.ukp-page, .ukp-question) :is(h2, p, ol) {
+  margin: 0;
+  padding: 0;
+  max-width: none;
+}
+
+:is(.ukp-page, .ukp-question) :is(button, table) {
+  font: inherit;
+  color: inherit;
+}
+
+:is(.ukp-page, .ukp-question) :is(button, [tabindex]):focus {
+  outline: none;
+}
+
+:is(.ukp-page, .ukp-question) :is(button, [tabindex]):focus-visible {
+  outline: 0.16em solid #fff;
+  outline-offset: 0.16em;
+}
+
+.ukp-label {
+  display: block;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.ukp-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42em 1em;
+  border: 0;
+  border-radius: 9em;
+  background: var(--ukp-2);
+  font-size: 0.9em !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ukp-pill:hover {
+  background: var(--ukp-3);
+}
+
+.ukp-pill.on {
+  background: #fff;
+  color: #0d0b1a;
+}
+
+.ukp-pill.ukp-big {
+  padding: 0.5em 1.3em;
+  font-size: 1.1em !important;
+}
+
+/* It takes something away: never the first focus, never green or blue */
+.ukp-pill.ukp-red {
+  background: #ff4d5e26;
+  box-shadow: inset 0 0 0 0.1em var(--ukp-red);
+  color: #ffb3bb;
+}
+
+.ukp-pill.ukp-red:is(:hover, :focus-visible) {
+  background: #c9243b;
+  color: #fff;
+}
+
+:is(.ukp-page, .ukp-question) .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+.ukp-card {
+  min-width: 0;
+  padding: 0.7em 1.1em;
+  border-radius: 1.2em;
+  background: var(--ukp-1);
+}
+
+/* There is more of a list that way: it fades out instead of ending in half a line */
+.ukp-page {
+  --ukp-up: 0em;
+  --ukp-down: 0em;
+}
+
+:is(.ukp-up, .ukp-down) {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ukp-up), #000 calc(100% - var(--ukp-down)), transparent 100%);
+}
+
+.ukp-up {
+  --ukp-up: 2em;
+}
+
+.ukp-down {
+  --ukp-down: 2em;
+}
+
+/* --- Singing sessions --- */
+.ukp-sessions {
+  display: grid;
+  grid-template-columns: 15.5em minmax(0, 1fr);
+  gap: 1.6em;
+  height: 100%;
+  min-height: 0;
+}
+
+.ukp-sessions.ukp-ended {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What scrolls keeps the room its rings need */
+.ukp-evenings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-height: 0;
+  margin: -0.35em;
+  padding: 0.35em;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.ukp-evening {
+  flex: none;
+  padding: 0.5em 1em;
+  border: 0;
+  border-radius: 0.9em;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ukp-evening[data-evening="all"] {
+  margin-bottom: 0.4em;
+}
+
+.ukp-evening:hover {
+  background: var(--ukp-1);
+}
+
+.ukp-evening[aria-current] {
+  background: var(--ukp-2);
+}
+
+.ukp-evening :is(b, small) {
+  display: block;
+}
+
+.ukp-evening small {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.ukp-live {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--ukp-green);
+}
+
+.ukp-one {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ukp-one > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.ukp-one > header h2,
+.ukp-nothing h2 {
+  font-size: 2em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.ukp-one > header p {
+  margin-top: 0.2em;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.ukp-columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 1.6em;
+  min-height: 0;
+}
+
+.ukp-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6em;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ukp-best {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1em;
+}
+
+.ukp-best strong {
+  color: var(--ukp-gold);
+  font-size: 2.2em;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ukp-best > div {
+  min-width: 0;
+}
+
+.ukp-best :is(p, .ukp-label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The canvas takes the room that is left, and gives none of its own size back */
+.ukp-chart {
+  position: relative;
+  flex: 1 1 9em;
+  min-height: 7em;
+  max-height: 20em;
+}
+
+.ukp-chart canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ukp-over .ukp-chart {
+  min-height: 12em;
+}
+
+.ukp-people {
+  flex: 0 1 auto;
+  min-height: 6em;
+  margin: 0 -0.35em;
+  padding: 0 0.35em 0.2em;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 0.6em;
+}
+
+.ukp-people table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ukp-people thead th {
+  font-size: 0.72em;
+  letter-spacing: 0.03em;
+  color: #ffffffb8;
+}
+
+.ukp-people :is(th, td) {
+  padding: 0.11em 0 0.11em 0.8em;
+  border: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ukp-people th:first-child {
+  width: 100%;
+  max-width: 0;
+  padding-left: 0;
+  text-align: left;
+}
+
+.ukp-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  max-width: 100%;
+  vertical-align: middle;
+  padding: 0 0.5em 0 0;
+  border: 0;
+  border-radius: 0.4em;
+  background: none;
+  font-weight: 700 !important;
+}
+
+button.ukp-person {
+  cursor: pointer;
+}
+
+.ukp-person[aria-pressed="false"] {
+  opacity: 0.7;
+}
+
+.ukp-person > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ukp-key {
+  flex: none;
+  width: 1.3em;
+  height: 0.28em;
+  border-radius: 9em;
+  background: var(--ukp-3);
+}
+
+.ukp-sung {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  border-radius: 0.6em;
+  list-style: none;
+}
+
+.ukp-sung li {
+  display: grid;
+  grid-template-columns: 1.8em 3.2em minmax(0, 1fr);
+  gap: 0 0.4em;
+  align-items: baseline;
+  padding: 0.45em 0;
+  border-top: 0.07em solid var(--ukp-2);
+}
+
+.ukp-sung li:first-child {
+  border: 0;
+}
+
+.ukp-sung small {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.ukp-sung p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9em;
+  font-size: 0.85em;
+}
+
+.ukp-sung .ukp-short {
+  opacity: 0.7;
+}
+
+.ukp-page .ukp-cup {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.3em;
+  color: var(--ukp-gold);
+  vertical-align: -0.2em;
+}
+
+.ukp-hint {
+  flex: none;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.ukp-nothing {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.6em;
+}
+
+.ukp-nothing h2 {
+  font-size: 3em;
+}
+
+.ukp-nothing p {
+  max-width: 30em;
+  font-size: 1.15em;
+  opacity: 0.7;
+}
+
+.ukp-nothing button {
+  margin-top: 0.8em;
+}
+
+/* --- A question --- */
+.ukp-question {
+  width: 37em;
+  max-width: calc(100vw - 4em);
+  max-height: calc(100vh - 2em);
+  padding: 1.7em 2em;
+  border: 0;
+  border-radius: 1.6em;
+  background: #17142b;
+  box-shadow: 0 1em 4em #000c;
+  font-size: var(--tv-size, min(1.5vw, 2.667vh));
+}
+
+.ukp-question::backdrop {
+  background: #07060fcc;
+}
+
+.ukp-question h2 {
+  margin-bottom: 0.55em;
+  font-size: 1.9em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.ukp-question p {
+  display: flex;
+  gap: 0.7em;
+  margin-top: 0.55em;
+  font-size: 1.05em;
+}
+
+.ukp-question .ukp-about {
+  opacity: 0.7;
+}
+
+.ukp-question p .icon {
+  margin-top: 0.05em;
+}
+
+.ukp-goes .icon {
+  color: #ff8f9a;
+}
+
+.ukp-stays .icon {
+  color: var(--ukp-green);
+}
+
+.ukp-answers {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  margin-top: 1.5em;
+}

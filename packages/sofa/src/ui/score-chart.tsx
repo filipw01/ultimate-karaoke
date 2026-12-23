@@ -18,16 +18,18 @@ function lookOf(canvas: HTMLCanvasElement): ChartLook {
 }
 
 /** The lines alone. What they mean, and every value, is in the table that belongs to it. */
-export function ScoreChart(props: { model: ChartModel; name: string; height: number }) {
+export function ScoreChart(props: { model: ChartModel; name: string; /** In pixels. Without it the chart fills its box. */ height?: number }) {
   let canvas!: HTMLCanvasElement;
-  const [width, setWidth] = createSignal(0);
+  /** As the drawing sees it, whose smallest type is 12 pixels: on a TV one of its pixels is several of the screen's. */
+  const [box, setBox] = createSignal({ width: 0, height: 0, scale: 1 });
   const [hover, setHover] = createSignal(-1);
   /** Goes up when the colours or the screen's pixels change. */
   const [look, setLook] = createSignal(0);
   onSettled(() => {
     const again = () => setLook(n => n + 1);
     const sizes = new ResizeObserver(() => {
-      setWidth(canvas.clientWidth);
+      const scale = props.height ? 1 : parseFloat(getComputedStyle(canvas).fontSize) / 15;
+      setBox({ width: canvas.clientWidth / scale, height: canvas.clientHeight / scale, scale });
       again();
     });
     sizes.observe(canvas);
@@ -39,9 +41,9 @@ export function ScoreChart(props: { model: ChartModel; name: string; height: num
     };
   });
   createEffect(() => props.model, () => void setHover(-1));
-  createEffect(() => [props.model, width(), props.height, hover(), look()] as const, ([model, across, height, song]) => {
-    if (!across) return;
-    const ratio = devicePixelRatio;
+  createEffect(() => [props.model, box(), hover(), look()] as const, ([model, { width: across, height, scale }, song]) => {
+    if (!across || !height) return;
+    const ratio = devicePixelRatio * scale;
     canvas.width = Math.round(across * ratio);
     canvas.height = Math.round(height * ratio);
     const ctx = canvas.getContext('2d')!;
@@ -50,8 +52,8 @@ export function ScoreChart(props: { model: ChartModel; name: string; height: num
   });
   return (
     <canvas
-      class="ukd-chart" role="img" aria-label={props.name} ref={el => (canvas = el)} style={{ height: `${props.height}px` }}
-      onPointerMove={event => setHover(songAt(props.model, width(), props.height, event.offsetX))} onPointerLeave={() => setHover(-1)}
+      class="ukd-chart" role="img" aria-label={props.name} ref={el => (canvas = el)} style={props.height ? { height: `${props.height}px` } : {}}
+      onPointerMove={event => setHover(songAt(props.model, box().width, box().height, event.offsetX / box().scale))} onPointerLeave={() => setHover(-1)}
     />
   );
 }

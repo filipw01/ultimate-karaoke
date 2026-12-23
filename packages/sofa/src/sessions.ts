@@ -9,6 +9,15 @@ export const MAX_SINGER_NAME = 24;
 
 export const sessionName = (t: Translate, session: SessionView): string => session.name ?? t('session.date_name', Date.parse(session.startedAtUtc));
 
+/** "Saturday, 19 December", with the year where it is another one. */
+export function eveningName(t: Translate, { name, startedAtUtc }: SessionView, now = Date.now()): string {
+  if (name) return name;
+  const started = Date.parse(startedAtUtc);
+  return t(new Date(started).getFullYear() === new Date(now).getFullYear() ? 'session.evening_name' : 'session.evening_name_year', started);
+}
+
+export const songsText = (t: Translate, songs: number): string => (songs === 1 ? t('session.one_song') : t('session.songs', songs));
+
 /** A name as the core keeps it (`clean_name`): trimmed, the spaces in it single, cut. null: blank. */
 export function cleanName(typed: string, longest: number): string | null {
   return [...typed.trim().replace(/\s+/g, ' ')].slice(0, longest).join('').trimEnd() || null;

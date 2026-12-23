@@ -15,6 +15,8 @@ const packages = resolve(import.meta.dirname, '../../..');
 const page = resolve(process.argv[2]!);
 const own = relative(packages, page).split('/')[0]!;
 const read = (path: string) => readFileSync(resolve(packages, path), 'utf8');
+/** With the package's own style sheets that it imports. */
+const readStyle = (path: string): string => read(path).replace(/^@import "(\.\/[^"]+)";$/gm, (_, part: string) => readStyle(`${dirname(path)}/${part}`));
 const needs: object = JSON.parse(read(`${own}/package.json`)).dependencies ?? {};
 const shown = [...Object.keys(needs).map(name => name.replace('@uk/', '')).filter(name => existsSync(resolve(packages, name, 'languages/en.json'))), own];
 const styles = [...['tokens', 'controls', 'layout'].map(name => `../apps/desktop/src/styles/${name}.css`), ...shown.map(name => `${name}/src/style.css`)];
@@ -41,7 +43,7 @@ function add(address: string): string {
 }
 
 const entry = add(page);
-process.stdout.write(`<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><style>${styles.map(read).join('\n')}</style><div id="app"></div>
+process.stdout.write(`<!doctype html><html lang="en" data-theme="dark"><meta charset="utf-8"><style>${styles.map(readStyle).join('\n')}</style><div id="app"></div>
 <script>TEXTS = ${JSON.stringify(texts).replaceAll('</', '<\\/')}</script>
 <script type="importmap">${JSON.stringify({ imports: modules })}</script>
 <script type="module">import ${JSON.stringify(entry)}</script></html>`);
