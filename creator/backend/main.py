@@ -1541,6 +1541,7 @@ def _normalize_audio_to_wav(file_path: str, orig_filename: str) -> tuple[str, st
     the browser playback and the Demucs-separated vocal WAV, and gives sample-exact
     seeking in the editor.
     Returns (final_file_path, final_filename)."""
+    from services.audio_export import convert_audio
     try:
         orig_ext = os.path.splitext(orig_filename)[1].lower()
         needs_convert = orig_ext != '.wav'
@@ -1557,24 +1558,18 @@ def _normalize_audio_to_wav(file_path: str, orig_filename: str) -> tuple[str, st
                 log_step("UPLOAD", f"WAV at {sample_rate}Hz — re-encoding to 44100Hz")
 
         if needs_convert:
-            wav_filename = os.path.splitext(orig_filename)[0] + ".wav"
-            wav_path = os.path.join(os.path.dirname(file_path), wav_filename)
-            result = subprocess.run(
-                ["ffmpeg", "-y", "-i", file_path, "-ar", "44100", "-ac", "2",
-                 "-acodec", "pcm_s16le", wav_path],
-                capture_output=True, text=True, timeout=120
-            )
-            if result.returncode == 0 and os.path.exists(wav_path):
-                if orig_ext != '.wav':
+            if orig_ext == '.wav':
+                wav_path, wav_filename = file_path, orig_filename
+            else:
+                wav_filename = os.path.splitext(orig_filename)[0] + ".wav"
+                wav_path = os.path.join(os.path.dirname(file_path), wav_filename)
+            error = convert_audio(file_path, wav_path, ["-acodec", "pcm_s16le"])
+            if error is None:
+                if not os.path.samefile(file_path, wav_path):
                     os.remove(file_path)
-                else:
-                    os.replace(wav_path, file_path)
-                    wav_path = file_path
-                    wav_filename = orig_filename
                 log_step("UPLOAD", f"Converted → 44100Hz WAV: {wav_filename}")
                 return wav_path, wav_filename
-            else:
-                log_step("UPLOAD", f"Conversion failed, keeping original: {result.stderr[:200]}")
+            log_step("UPLOAD", f"Conversion failed, keeping original: {error[:200]}")
     except Exception as _e:
         log_step("UPLOAD", f"Audio normalization skipped: {_e}")
     return file_path, orig_filename
@@ -1583,6 +1578,7 @@ def _normalize_audio_to_wav(file_path: str, orig_filename: str) -> tuple[str, st
 def _normalize_audio_to_mp3(file_path: str, orig_filename: str) -> tuple[str, str]:
     """Ensure audio file is a 44100 Hz MP3. Converts in-place if needed.
     Returns (final_file_path, final_filename)."""
+    from services.audio_export import convert_audio
     try:
         orig_ext = os.path.splitext(orig_filename)[1].lower()
         needs_convert = orig_ext != '.mp3'
@@ -1599,24 +1595,18 @@ def _normalize_audio_to_mp3(file_path: str, orig_filename: str) -> tuple[str, st
                 log_step("UPLOAD", f"MP3 at {sample_rate}Hz — re-encoding to 44100Hz")
 
         if needs_convert:
-            mp3_filename = os.path.splitext(orig_filename)[0] + ".mp3"
-            mp3_path = os.path.join(os.path.dirname(file_path), mp3_filename)
-            result = subprocess.run(
-                ["ffmpeg", "-y", "-i", file_path, "-ar", "44100", "-ac", "2",
-                 "-codec:a", "libmp3lame", "-q:a", "2", mp3_path],
-                capture_output=True, text=True, timeout=120
-            )
-            if result.returncode == 0 and os.path.exists(mp3_path):
-                if orig_ext != '.mp3':
+            if orig_ext == '.mp3':
+                mp3_path, mp3_filename = file_path, orig_filename
+            else:
+                mp3_filename = os.path.splitext(orig_filename)[0] + ".mp3"
+                mp3_path = os.path.join(os.path.dirname(file_path), mp3_filename)
+            error = convert_audio(file_path, mp3_path, ["-codec:a", "libmp3lame", "-q:a", "2"])
+            if error is None:
+                if not os.path.samefile(file_path, mp3_path):
                     os.remove(file_path)
-                else:
-                    os.replace(mp3_path, file_path)
-                    mp3_path = file_path
-                    mp3_filename = orig_filename
                 log_step("UPLOAD", f"Converted → 44100Hz MP3: {mp3_filename}")
                 return mp3_path, mp3_filename
-            else:
-                log_step("UPLOAD", f"Conversion failed, keeping original: {result.stderr[:200]}")
+            log_step("UPLOAD", f"Conversion failed, keeping original: {error[:200]}")
     except Exception as _e:
         log_step("UPLOAD", f"Audio normalization skipped: {_e}")
     return file_path, orig_filename

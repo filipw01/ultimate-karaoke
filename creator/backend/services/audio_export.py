@@ -7,6 +7,7 @@ The app keeps its audio as WAV, so an export encodes once, whichever format is c
 import os
 import subprocess
 import tempfile
+import uuid
 from typing import List, Optional, Tuple
 
 from services.song_export import ExportTargetError
@@ -39,6 +40,23 @@ def encode_commands(ffmpeg: str, source: str, target: str, fmt: str) -> List[Lis
     """The FFmpeg commands that make `target` from `source` in `fmt`, to try in order: 44.1 kHz stereo, no video."""
     return [[ffmpeg, "-y", "-i", source, "-vn", "-ar", "44100", "-ac", "2", *codec, target]
             for codec in _ENCODERS[audio_format(fmt)]]
+
+
+def convert_audio(source: str, target: str, codec: List[str]) -> Optional[str]:
+    """`source` as `target`, 44.1 kHz stereo; both may be the same file. None, or FFmpeg's error: then whatever was there
+    stays. FFmpeg can't write over the file it reads, so it writes beside it first."""
+    stem, ext = os.path.splitext(target)
+    partial = f"{stem}.{uuid.uuid4().hex[:8]}{ext}"
+    try:
+        result = subprocess.run(["ffmpeg", "-y", "-i", source, "-ar", "44100", "-ac", "2", *codec, partial],
+                                capture_output=True, text=True, timeout=120)
+        if result.returncode != 0 or not os.path.exists(partial):
+            return result.stderr or f"FFmpeg ended with {result.returncode}"
+        os.replace(partial, target)
+        return None
+    finally:
+        if os.path.exists(partial):
+            os.remove(partial)
 
 
 def audio_for_export(path: str, fmt: str, ffmpeg: Optional[str] = None) -> Tuple[str, bool]:
