@@ -4,11 +4,20 @@ import { listen } from "@tauri-apps/api/event";
 import { createSignal } from "solid-js";
 import { EngineError } from "@uk/engine-client";
 import { type AppInfo, type NoticeKind, type Said, type Settings, commands } from "./bindings";
+import type { SettingsPage } from "../../../packages/sofa/src/settings-host";
 import { setTexts, t, type TextKey } from "./texts";
 
-/** What the window shows (docs/ui, rule 1): the TV, the library, the Workshop or the settings. */
-export type View = "sing" | "songs" | "workshop" | "settings";
-type PanelName = "Sessions";
+/** The place that is shown (docs/ui, rule 1). */
+export type View = "sing" | "songs" | "sessions" | "workshop" | "settings";
+/** What can be shown in a place. It stays when one leaves and comes back; only `ended` does not. */
+export type Targets = {
+  sing: Record<never, never>;
+  songs: { song?: string | undefined; /** Nobody chose it: "Another one" is there. */ isSurprise?: boolean | undefined };
+  /** `ended`: it has just ended, and shows without the list until somebody goes elsewhere (rule 19). */
+  sessions: { evening?: number | "all" | undefined; ended?: boolean };
+  workshop: { page?: "list" | "table" };
+  settings: { page?: SettingsPage };
+};
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
@@ -23,31 +32,26 @@ const [settings, setSettings] = createSignal<Settings>({
 });
 const [workshop, setWorkshop] = createSignal(false);
 const [view, setViewNow] = createSignal<View>("sing");
-/** The row "Sing · Songs · Workshop · Settings", hidden until Tab or the ☰. */
-const [rowOpen, setRowOpen] = createSignal(false);
-/** Where the settings were opened from: Esc goes back there. */
-let beforeSettings: View = "sing";
-const [panel, setPanel] = createSignal<PanelName | undefined>(undefined);
-import type { SettingsPage } from "../../../packages/sofa/src/settings-host";
-let firstPage: SettingsPage = "microphones";
-export const settingsStart = () => firstPage;
-export function openSettings(start: SettingsPage) {
-  setView("settings", start);
-}
+const [targets, setTargets] = createSignal<Partial<Targets>>({});
+export const target = <P extends View>(place: P): Targets[P] => targets()[place] ?? ({} as Targets[P]);
+export const openSettings = (page: SettingsPage) => setView("settings", { page });
 const [aboutOpen, setAboutOpen] = createSignal(false);
-export { aboutOpen, info, workshop, panel, rowOpen, setAboutOpen, setPanel, setRowOpen, settings, view };
+export { aboutOpen, info, workshop, setAboutOpen, settings, view };
 
-export function setView(next: View, start: SettingsPage = "microphones") {
-  firstPage = start;
-  if (next === "settings" && view() !== "settings") beforeSettings = view();
+/** For everybody outside the Workshop's editor: `go` of shell/places.ts, which saves first. */
+export function setView<P extends View>(next: P, target?: Targets[P]) {
+  setTargets((all) => ({
+    ...all,
+    sessions: { ...all.sessions, ended: next === "sessions" && view() === "sessions" && !!all.sessions?.ended },
+    ...(target && { [next]: target }),
+  }));
   if (next === "songs") setWorkshop(false);
   if (next === "workshop") setWorkshop(true);
-  setViewNow(next);
-  applyTheme(next, settings().lightTheme);
-  setRowOpen(false);
+  setViewNow(() => next);
 }
 
-export const leaveSettings = () => setView(beforeSettings === "settings" ? "sing" : beforeSettings);
+/** Of what the Workshop puts in its place, and of its windows. The editor's canvas reads it from the page itself. */
+export const workshopTheme = () => (settings().lightTheme ? "light" : "dark");
 
 /** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);
@@ -66,11 +70,7 @@ export async function start(): Promise<AppInfo> {
 
 function showSettings(next: Settings) {
   setSettings(next);
-  applyTheme(view(), next.lightTheme);
-}
-
-function applyTheme(current: View, light: boolean) {
-  document.documentElement.dataset.theme = light && (current === "songs" || current === "workshop") ? "light" : "dark";
+  document.documentElement.dataset.workTheme = next.lightTheme ? "light" : "dark";
 }
 
 /** Shows the change at once, then saves it. */

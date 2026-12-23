@@ -1,7 +1,7 @@
 /** CHECK_PART=room, in the private four-receiver house. */
 import { MIC_COLORS, MIC_MARKS, PAGES } from "../../../../packages/sofa/src/settings-host";
-import { changeSettings, chooseLanguage, panel, setPanel, settings, view } from "../app-state";
-import { all, checkThemes, click, expect, picture, press, until } from "../check-tools";
+import { changeSettings, chooseLanguage, settings, view } from "../app-state";
+import { all, checkThemes, click, expect, picture, press, toPlace, until } from "../check-tools";
 import { party } from "../party/state";
 import { audio } from "../sound/audio";
 import { t } from "../texts";
@@ -9,11 +9,9 @@ import { t } from "../texts";
 export async function roomSteps() {
   for (const language of ["en", "pl"]) {
     await chooseLanguage(language);
-    await until("TV gear", () => !!document.querySelector(".tv-gear"));
+    await until("Sing", () => !!document.querySelector(".tv"));
     await picture(language + "-start");
-    click(".row-button");
-    await picture(language + "-row");
-    click('.view-row [data-view="songs"]');
+    await toPlace("songs");
     await until("catalog", () => !!document.querySelector(".uks-songs .records [role=row]"));
     await checkThemes(language + "-songs", ".uks-songs");
     await picture(language + "-catalog");
@@ -25,20 +23,20 @@ export async function roomSteps() {
     await picture(language + "-details-" + (light ? "dark" : "light"));
     await changeSettings({ lightTheme: light });
     click(".uks-songs dialog .close");
-    setPanel("Sessions");
-    await until("singing sessions", () => panel() === "Sessions" && !!document.querySelector("section.popover"));
+    await toPlace("sessions");
+    await until("singing sessions", () => !!document.querySelector(".sessions-page"));
     await picture(language + "-sessions");
     // Who sings at which microphone is set with the microphones and on the phones, not here as "Player 1" (D22)
-    expect("only the session's name is typed in the singing sessions panel", document.querySelectorAll("section.popover input").length <= 1);
-    setPanel(undefined);
+    expect("only the session's name is typed in the singing sessions", document.querySelectorAll(".sessions-page input").length <= 1);
+    await toPlace("songs");
+    await until("catalog again", () => !!document.querySelector(".uks-songs .records [role=row]"));
+    document.querySelector<HTMLElement>(".uks-songs .catalog")?.focus();
     press("q");
     await until("choose singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
     await picture(language + "-choose");
     click(".uks-songs dialog .close");
-    click(".row-button");
-    click('.view-row [data-view="sing"]');
-    await until("TV returns", () => !!document.querySelector(".tv-gear"));
-    click(".tv-gear");
+    await toPlace("sing");
+    click('.foot [data-do="settings"]');
     const nav = () => all(".uks-window nav button");
     await until("eleven settings pages", () => nav().length === PAGES.length);
     await until("four meters", () => audio()?.input.players.filter((p) => p.open).length === 4);

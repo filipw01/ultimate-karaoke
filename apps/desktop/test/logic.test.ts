@@ -34,7 +34,7 @@ test("no placeholder of the language files is unknown", () => {
 test("a missing key is seen", () => {
   const texts = { language: "pl", texts: { "tv.mics": "Mikrofony" } };
   assert.equal(lookUp(texts, "tv.mics"), "Mikrofony");
-  assert.equal(lookUp(texts, "tv.back"), "⟦tv.back⟧");
+  assert.equal(lookUp(texts, "tv.next_song"), "⟦tv.next_song⟧");
   // Before the first texts are there: nothing, not brackets
   assert.equal(lookUp(undefined, "tv.mics"), "");
 });

@@ -51,7 +51,8 @@ export function Songs(p: Props) {
   onSettled(() => {
     const observer = new ResizeObserver(() => resize(table.clientHeight));
     observer.observe(table);
-    table.focus();
+    // Whoever just chose the place in the row stays there
+    if (document.activeElement === document.body) table.focus({ preventScroll: true });
     return () => observer.disconnect();
   });
   createEffect(() => JSON.stringify(h.query()), () => table.scrollTo({ top: 0 }), { defer: true });

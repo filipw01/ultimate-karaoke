@@ -7,7 +7,6 @@ import { party } from "../party/state";
 import { noSound } from "../sound/audio";
 import { t } from "../texts";
 import { Dialog } from "../ui/dialog";
-import { Panel } from "./panel";
 
 /** A question with two answers. Nothing of it can be undone, so the focus is on the one that keeps everything. */
 function Question(props: { title: string; about?: string; detail: string; no: string; yes: string; close: () => void; act: () => void }) {
@@ -68,8 +67,9 @@ export function RemoveSession() {
   const session = () => sessions()?.past.find((one) => one.id === asksRemoveSession());
   const remove = async (id: number) => {
     await attempt(commands.removeSession(id));
-    // Its button is gone: whoever uses the keyboard goes on in the panel
-    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".popover .ukd-past, .popover .icon-button")?.focus();
+    // Its button goes once the app has told so: whoever uses the keyboard goes on in the page
+    for (let i = 0; i < 20 && sessions()?.past.some((one) => one.id === id); i++) await new Promise((done) => setTimeout(done, 20));
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".sessions-page .ukd-past")?.focus();
   };
   return (
     <Show when={session()}>
@@ -88,13 +88,13 @@ export function RemoveSession() {
   );
 }
 
-export function SessionsPanel() {
+export function SessionsPage() {
   return (
-    <Panel title={t(TITLES.sessions)}>
+    <section class="desk sessions-page" aria-label={t(TITLES.sessions)}>
       <Show when={sessions()} fallback={<p class="muted">{noSound()}</p>}>
         {(view) => <Sessions page={page} view={view()} host={sessionsHost} window={{ openSummary: openScores, openCharts: () => void openScores("charts"), askEnd: () => void askEnd(true), askRemove: (id) => void askRemoveSession(id) }} />}
       </Show>
-    </Panel>
+    </section>
   );
 }
 

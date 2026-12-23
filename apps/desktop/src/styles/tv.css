@@ -1,24 +1,10 @@
-/* The TV (docs/ui: tv-start.html, tv-microphones.html). Sizes follow the window, as the drawings follow their 16:9 box:
-   1em is 1.5 % of its width; in a wider window the height decides. Dark in both looks: it is a TV. */
+/* The place of Sing: the start, what comes next, the paused song (docs/ui: tv-start.html, tv-microphones.html). */
 
-.app {
-  --tv-size: clamp(12px, min(1.5vw, 2.667vh), 40px);
-}
-
-/* What it says, and the foot below it: each has its own place, so neither can lie over the other. What it says gets smaller
-   until it fits (tv/fit.ts). */
+/* In the place between the row and the foot (styles/shell.css). What it says gets smaller until it fits (tv/fit.ts). */
 .tv {
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  --tv-ink: #fff;
-  --tv-night: #0d0b1a;
-
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  color: var(--tv-ink);
-  background: var(--tv-night);
-  font-size: var(--tv-size);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
 }
 
 .tv-kicker {
@@ -55,22 +41,6 @@
   align-items: center;
   gap: 2em;
   min-height: 0;
-  padding: calc(4 * var(--tv-size)) calc(4.5 * var(--tv-size)) calc(1.2 * var(--tv-size));
-}
-
-/* Under the foot too */
-.tv-start::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(60% 80% at 12% 8%, #4a1f8a 0, transparent 62%),
-    radial-gradient(55% 75% at 92% 95%, #0b5a7e 0, transparent 60%),
-    var(--tv-night);
-}
-
-.tv-start > * {
-  position: relative;
 }
 
 .tv-start h1 {
@@ -139,102 +109,8 @@
   background: #fff;
 }
 
-/* Along the bottom of every screen without a song, with the ⚙ at its end */
-.tv-foot {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 1.2em;
-  min-width: 0;
-  padding: 0.4em 2em 1.6em 4.5em;
-}
-
-.tv-foot .tv-gear {
-  position: static;
-  flex: none;
-}
-
-.tv-music > :not(.tv-music-song) {
-  flex: none;
-}
-
-.tv-foot-end,
-.tv-music {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.tv-foot-end {
-  flex: none;
-  margin-left: auto;
-}
-
-.tv-foot-songs,
-.tv-music-name {
-  font-size: 0.85em;
-  opacity: 0.75;
-}
-
-.tv-music-song {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 700;
-}
-
-.tv-small {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.5em;
-  padding: 0.4em 1em;
-  border-radius: 9em;
-  background: #ffffff1c;
-  color: #fff;
-  font-size: 0.85em;
-  font-weight: 700;
-}
-
-.tv-small:hover {
-  background: #ffffff33;
-}
-
-.tv-small:focus-visible {
-  outline: 2px solid #fff;
-}
-
-.tv-small .icon {
-  width: 1.2em;
-  height: 1.2em;
-  fill: currentColor;
-}
-
-/* The same line in the foot of the Songs page, in its colours */
-.uks-songs .tv-music {
-  flex: 1;
-  margin-right: auto;
-}
-
-.uks-songs .tv-music .tv-small {
-  background: var(--hover);
-  color: inherit;
-}
-
-.uks-songs .tv-music .toggle {
-  scale: 0.8;
-}
-
-.view-row-line {
-  width: 1px;
-  margin: 8px 6px;
-  background: var(--outline-variant);
-}
-
-/* What lies over the TV is read from the sofa, the ⚙'s desk-size settings are not (rule 4) */
-.app[data-view="sing"] > :is(.popover, .ukd-summary, .ukd-charts, .question) {
+/* What lies over the TV is read from the sofa */
+.app[data-view="sing"] > :is(.ukd-summary, .ukd-charts, .question) {
   --zoom: 1.4;
   zoom: var(--zoom);
 }
@@ -246,24 +122,9 @@
 }
 
 @media (min-width: 2200px) {
-  .app[data-view="sing"] > :is(.popover, .ukd-summary, .ukd-charts, .question) {
+  .app[data-view="sing"] > :is(.ukd-summary, .ukd-charts, .question) {
     --zoom: 1.7;
   }
-}
-
-.app[data-view="sing"] > .popover {
-  inset: 24px 24px auto auto;
-  max-height: calc(100% - 90px);
-}
-
-/* Its ✕ is where the ☰ is */
-.app[data-view="sing"]:has(> .popover) > .row-button {
-  display: none;
-}
-
-/* Above the line with the music, its switch stays free */
-.app[data-view="sing"] > .toasts:not(.during-song) {
-  bottom: calc(4.6 * var(--tv-size));
 }
 
 .question .body {
@@ -291,39 +152,17 @@
   align-items: start;
   gap: 3em;
   min-height: 0;
-  padding: calc(3.3 * var(--tv-size)) calc(4.5 * var(--tv-size)) calc(1.2 * var(--tv-size));
-}
-
-/* The next song's picture lies below the page: the TV is open for it, and its own ground lies over it until the first
-   frame is out (tv/picture.ts) */
-.tv:has(> .tv-between) {
-  background: none;
-}
-
-.tv-video {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(50% 70% at 0 0, #3a1d6e 0, transparent 70%),
-    radial-gradient(50% 70% at 100% 100%, #0e4a6b 0, transparent 70%),
-    var(--tv-night);
-  transition: opacity 0.5s;
+  padding-top: calc(0.6 * var(--tv-size));
 }
 
 /* Over the picture the words need a shade, as in the drawing */
-.tv-between::before {
+.tv-between[data-picture="Shown"]::before {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background: linear-gradient(90deg, #0d0b1af2 0, #0d0b1acc 45%, #0d0b1ab3 100%);
-}
-
-.tv-between[data-picture="Shown"] .tv-video {
-  opacity: 0;
 }
 
 .tv-next,
@@ -448,48 +287,13 @@
   background: #fff;
 }
 
-/* --- The small ⚙: between songs and on the pause screen, never over a running song --- */
-
-.tv-gear {
-  position: absolute;
-  right: 2em;
-  bottom: 1.6em;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 2.2em;
-  height: 2.2em;
-  border-radius: 50%;
-  background: #151325d9;
-  color: #fff;
-  opacity: 0.94;
-}
-
-.tv-gear:hover,
-.tv-gear:focus-visible {
-  opacity: 1;
-}
-
-.tv-gear .icon {
-  width: 1.3em;
-  height: 1.3em;
-  fill: currentColor;
-}
-
 /* --- Paused --- */
 
 .tv-pause {
-  position: absolute;
-  inset: 0;
   display: grid;
   place-content: center;
   justify-items: center;
   gap: 0.4em;
-  padding: 2em;
-  /* The game draws its own "paused" under it: it must not show through */
-  background: #0d0b1af5;
-  color: #fff;
-  font-size: var(--tv-size);
   text-align: center;
 }
 
@@ -528,102 +332,6 @@
   height: 1.2em;
   fill: currentColor;
 }
-
-/* --- The hidden row and its ☰ --- */
-
-/* As quiet as the settings button: a ghost of its size, in the corner across from it */
-.row-button {
-  position: fixed;
-  top: 1.6em;
-  right: 2em;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  width: 2.2em;
-  height: 2.2em;
-  border-radius: 50%;
-  background: #151325d9;
-  color: #fff;
-  font-size: var(--tv-size);
-  opacity: 0.94;
-}
-
-.row-button .icon {
-  width: 1.3em;
-  height: 1.3em;
-  fill: currentColor;
-}
-
-/* Keep the editor's Tab shortcut. Give navigation its own column outside every workspace. */
-.app:is([data-view="songs"], [data-view="workshop"]) {
-  padding-right: 46px;
-  background: var(--surface-container-low);
-}
-.app:not([data-view="sing"]) > .row-button {
-  top: 8px;
-  right: 5px;
-  font-size: 16px;
-  opacity: 1;
-  background: #211d37;
-  border: 1px solid #ffffff55;
-  color: #fff;
-}
-.app[data-view="settings"] > .row-button { display: none; }
-
-.row-button:hover,
-.row-button:focus-visible,
-.row-button[aria-expanded="true"] {
-  opacity: 1;
-}
-
-.view-row {
-  color-scheme: dark;
-  --surface-container-low: #17142b;
-  --on-surface: white;
-  --outline-variant: #ffffff33;
-  --hover: #ffffff19;
-  --selected: #ffffff30;
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  z-index: 50;
-  display: flex;
-  gap: 4px;
-  padding: 6px;
-  border: 1px solid var(--outline-variant);
-  border-radius: 999px;
-  background: var(--surface-container-low);
-  box-shadow: var(--shadow-overlay);
-  transform: translateX(-50%);
-}
-
-.view-row button {
-  padding: 10px 22px;
-  border-radius: 999px;
-  color: var(--on-surface);
-  font-size: 18px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.view-row button:hover {
-  background: var(--hover);
-}
-
-.view-row button[aria-current="page"] {
-  background: var(--selected);
-}
-
-.view-row button:focus-visible {
-  outline: 2px solid var(--primary);
-}
-
-/* The settings window is also accessible from pause. */
-.app:has(> .game-layer) > .uks-ground,
-.app:has(> .game-layer) > .uks-ground * {
-  visibility: visible !important;
-}
-.app:has(> .game-layer) > .uks-ground { z-index: 110; }
 
 /* The four microphones on the start screen: a voice in one lights it up */
 .tv-mics {
@@ -676,34 +384,3 @@
 .tv-difficulty {
   font-size: 0.75em !important;
 }
-
-/* Keep the work area clear even when several notices arrive together. */
-.app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
-  --notice-height: 64px;
-
-  > :is(.songs-frame, .workshop-frame, .ground) {
-    height: calc(100dvh - var(--notice-height));
-  }
-
-  > .toasts {
-    inset: auto 0 0 0;
-    width: auto;
-    height: var(--notice-height);
-    display: flex;
-    overflow: auto;
-    background: #1c1930;
-  }
-
-  .toast {
-    border: 0;
-    border-radius: 0;
-    flex: 1 0 min(460px, 100%);
-    min-height: min-content;
-    align-self: flex-start;
-    align-items: center;
-    padding: 8px 12px;
-    box-shadow: none;
-  }
-}
-
-.songs-frame { height: 100dvh; }

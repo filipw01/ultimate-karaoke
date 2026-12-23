@@ -1,7 +1,7 @@
 import { type EditorEngine, type EditorHandle, Editor } from "@uk/editor";
 import { type EngineClient, EngineError } from "@uk/engine-client";
 import { Show, createEffect, createMemo } from "solid-js";
-import { type View, info, say, setView } from "../app-state";
+import { type Targets, type View, info, say, setView } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
 import { videoPreview } from "../game/video-preview";
 import { result } from "../library/state";
@@ -112,8 +112,8 @@ export function EditorPage(props: { song: SongRow; session: string | undefined }
  * Out of the Workshop. To Songs the table changes its mode, which closes the editor, so the song is saved first, and stays
  * open in the Workshop. The TV and the settings lie over it: the editor stays as it is.
  */
-export async function leaveWorkshop(to: View) {
-  if (to !== "songs" || !open || (await open.save())) setView(to);
+export async function leaveWorkshop<P extends View>(to: P, target?: Targets[P]) {
+  if (to !== "songs" || !open || (await open.save())) setView(to, target);
 }
 
 

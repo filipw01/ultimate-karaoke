@@ -26,16 +26,33 @@ export function summary(values: number[]) {
   return { n: s.length, mean: round(s.reduce((a, b) => a + b, 0) / (s.length || 1)), p50: at(0.5), p99: at(0.99), max: at(1) };
 }
 
-export const press = (key: string, code = "", ctrlKey = false) =>
-  (document.activeElement ?? document.body).dispatchEvent(
-    new KeyboardEvent("keydown", { key, code, ctrlKey, bubbles: true, cancelable: true }),
-  );
+/** A made key does not do what the browser itself does with a real one: Tab goes on to the next control, Enter presses a button. */
+export function press(key: string, code = "", ctrlKey = false) {
+  const on = document.activeElement ?? document.body;
+  const isLeft = on.dispatchEvent(new KeyboardEvent("keydown", { key, code, ctrlKey, bubbles: true, cancelable: true }));
+  flush();
+  if (!isLeft || ctrlKey) return;
+  if (key === "Enter" && on instanceof HTMLButtonElement) on.click();
+  if (key === "Tab") {
+    const within: ParentNode = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document;
+    const stops = [...within.querySelectorAll<HTMLElement>("button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], summary, [tabindex]")].filter(
+      (one) => one.tabIndex >= 0 && one.getClientRects().length > 0 && getComputedStyle(one).visibility !== "hidden",
+    );
+    stops[(stops.indexOf(on as HTMLElement) + 1) % stops.length]?.focus();
+  }
+  flush();
+}
 export const button = (text: string, where = "button") =>
   [...document.querySelectorAll<HTMLElement>(where)].find(
     (b) => b.textContent.includes(text) || b.title.includes(text) || b.ariaLabel === text,
   );
 
 export const all = <E extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<E>(selector)];
+/** To another place as with the mouse, by the row. */
+export async function toPlace(place: "sing" | "songs" | "sessions" | "workshop" | "settings") {
+  click(`.places [data-view="${place}"]`);
+  await until(`the row leads to ${place}`, () => one(`.places [data-view="${place}"]`)?.ariaCurrent === "page");
+}
 export const one = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector);
 
 /** What of these a person sees: the TV under the game layer is there, but hidden. */
@@ -44,7 +61,7 @@ export const shown = (selector: string) =>
 
 /** The controls a person would see over a running song, by name; none is right (docs/ui, rule 3). */
 export const overTheSong = () =>
-  shown(".game-layer button, .game-bar, .ukd-player, .row-button, .tv-gear, .view-row, .tv-start, .tv-between").map(
+  shown(".game-layer button, .game-bar, .ukd-player, .places, .foot, .tv-start, .tv-between, .tv-pause").map(
     (element) => `${element.tagName.toLowerCase()}.${[...element.classList].join(".")}`,
   );
 
@@ -128,13 +145,12 @@ export async function type(text: string) {
   return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
 }
 
-/** The row has its own strip beside work areas, including the editor where Tab moves among notes. */
+/** A page between the row and the foot, which stay dark in both themes (docs/ui, rule 23). */
 export async function checkThemes(page: string, selector: string) {
   const previous = settings().lightTheme;
   for (const lightTheme of [false, true]) {
     await changeSettings({ lightTheme });
     await painted();
-    const menu = one(".row-button")!;
     const content = one(selector)!;
     if (selector === ".uks-songs") {
       const songs = content.querySelector(".book")!.getBoundingClientRect();
@@ -144,14 +160,14 @@ export async function checkThemes(page: string, selector: string) {
     const status = one(".toasts:has(.toast)");
     if (status) {
       expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
-      expect(page + " notices span the window", status.getBoundingClientRect().right === innerWidth);
+      expect(page + " notices clear of the foot", status.getBoundingClientRect().bottom <= one(".foot")!.getBoundingClientRect().top + 1);
       if (page.startsWith("pl-") && toasts().some((toast) => typeof toast.title === "function" && words(toast.title) === t("net.offline"))) {
         expect("notice follows the current language", status.textContent.includes("Jesteś offline"));
       }
     }
-    expect(page + " has its own menu space", menu.getBoundingClientRect().left >= content.getBoundingClientRect().right);
-    expect(page + " menu is visible", menu.offsetWidth > 0 && getComputedStyle(menu).opacity === "1");
-    expect(page + " has the chosen theme", document.documentElement.dataset.theme === (lightTheme ? "light" : "dark"));
+    const box = content.getBoundingClientRect();
+    expect(page + " is between the row and the foot", box.top >= one(".places")!.getBoundingClientRect().bottom && box.bottom <= one(".foot")!.getBoundingClientRect().top);
+    expect(page + " has the chosen theme", (content.closest<HTMLElement>("[data-theme]")?.dataset.theme === "light") === (lightTheme && !!content.closest(".workshop-place")));
     await picture(page + (lightTheme ? "-light" : "-dark"));
   }
   await changeSettings({ lightTheme: previous });

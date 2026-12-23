@@ -3,16 +3,15 @@
  * and between the songs what comes next and after it. Enter starts the next song.
  */
 import { For, Show, createEffect } from "solid-js";
-import { setPanel, setView, tip } from "../app-state";
-import { result, rows } from "../library/state";
-import { askEnd, askRemove, canEnd } from "../party/sessions";
+import { tip } from "../app-state";
+import { askRemove } from "../party/sessions";
 import { party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
-import { language, t } from "../texts";
-import { songsReady } from "../format";
+import { t } from "../texts";
 import { fitted } from "./fit";
-import { MusicLine } from "./music";
+import { held } from "../shell/places";
 import { Icon } from "../ui/icon";
+import { PauseScreen } from "./pause";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
 import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, startsWhenLoaded, upNext, whoName } from "./next";
@@ -39,47 +38,16 @@ function Code(props: { qr: Squares; name: string; class: string }) {
 /** The address without "http://", as people type it. */
 const address = () => songbook()?.url?.replace(/^https?:\/\//, "");
 
+/** The place of Sing: the start, what comes next, or the paused song. */
 export function Tv() {
   return (
     <div class="tv">
-      <Show when={isStart()} fallback={<Between />}>
-        <Start />
+      <Show when={!held()} fallback={<PauseScreen />}>
+        <Show when={isStart()} fallback={<Between />}>
+          <Start />
+        </Show>
       </Show>
-      <Foot />
     </div>
-  );
-}
-
-/** Along the bottom, whenever no song runs: the music, the end of the evening, where the evenings are kept, and the settings. */
-function Foot() {
-  const songs = () => result()?.total ?? rows().length;
-  return (
-    <footer class="tv-foot">
-      <MusicLine />
-      <span class="tv-foot-end">
-        <Show when={isStart()}>
-          <span class="tv-foot-songs">{t(songsReady(songs(), language()), songs())}</span>
-        </Show>
-        <Show when={canEnd()}>
-          <button type="button" class="tv-small" data-do="end-evening" onClick={() => askEnd(true)}>
-            {t("session.end")}
-          </button>
-        </Show>
-        <button type="button" class="tv-small" data-do="sessions" onClick={() => setPanel("Sessions")}>
-          <Icon name="leaderboard" /> {t("panel.Sessions")}
-        </button>
-      </span>
-      <button
-        type="button"
-        class="tv-gear"
-        data-do="settings"
-        aria-label={t("tv.row_settings")}
-        title={tip(t("tv.row_settings"))}
-        onClick={() => setView("settings")}
-      >
-        <Icon name="settings" />
-      </button>
-    </footer>
   );
 }
 
@@ -166,8 +134,6 @@ function Mics() {
 function Between() {
   return (
     <section class="tv-between" data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
-      {/* The TV's ground, over the next song's picture below the page until its first frame is out */}
-      <div class="tv-video" />
       <div class="tv-next">
         <p class="tv-kicker">{t("tv.up_next")}</p>
         <Show when={upNext()} fallback={<Loading />}>

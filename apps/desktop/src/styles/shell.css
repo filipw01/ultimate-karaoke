@@ -1,0 +1,317 @@
+/* What stays while the pages change (docs/ui/tv-navigation.html): the ground, the row of places, the foot. 1em is 1.5 % of the
+   window's width on every page; in a wider window the height decides. Always dark (rule 23). */
+
+.app {
+  --tv-size: max(12px, min(1.5vw, 2.667vh));
+  isolation: isolate;
+}
+
+.shell {
+  --tv-ink: #fff;
+  --tv-night: #0d0b1a;
+  --w1: #ffffff0f;
+  --w2: #ffffff1c;
+  --w3: #ffffff30;
+
+  position: fixed;
+  inset: 0;
+  /* Not `hidden`: a page that scrolls something into view would move the row too */
+  overflow: clip;
+  color: var(--tv-ink);
+  color-scheme: dark;
+  font-size: var(--tv-size);
+  line-height: 1.3;
+}
+
+.shell-ground {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(50% 70% at 0 0, #3a1d6e 0, transparent 70%),
+    radial-gradient(50% 70% at 100% 100%, #0e4a6b 0, transparent 70%),
+    var(--tv-night);
+}
+
+/* The next song's picture lies below the page: the ground fades away once its first frame is out (tv/picture.ts), and is
+   there again at once when somebody goes elsewhere */
+.shell-ground[data-open] {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+/* A paused song waits below, on every place: it must hardly show through */
+.app[data-held] .shell-ground {
+  background: #0d0b1af5;
+}
+
+.places {
+  position: absolute;
+  z-index: 3;
+  left: 2.4em;
+  right: 3em;
+  top: 1.4em;
+  height: 2.4em;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.places button {
+  flex: none;
+  padding: 0.42em 1em;
+  border-radius: 9em;
+  color: inherit;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0.76;
+}
+
+.places button:hover {
+  background: var(--w2);
+  opacity: 1;
+}
+
+.places button[aria-current="page"] {
+  background: #fff;
+  color: #0d0b1a;
+  opacity: 1;
+}
+
+.places .places-next {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  max-width: 24em;
+  margin-left: auto;
+  background: var(--w2);
+  font-size: 0.85em;
+  opacity: 1;
+}
+
+.places .places-next:hover {
+  background: var(--w3);
+}
+
+.places-next span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell :is(.places, .foot, .pill, .round) .icon,
+.shell .round .icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: currentColor;
+}
+
+/* Where the keyboard is: the same ring on everything */
+.shell :is(.places button, .pill, .round, .foot .toggle, .tv-chip):focus-visible {
+  outline: 0.16em solid #fff;
+  outline-offset: 0.16em;
+}
+
+/* The page. Nothing of it is over the row or the foot */
+.place {
+  position: absolute;
+  left: 3em;
+  right: 3em;
+  top: 5em;
+  bottom: 4.5em;
+  min-width: 0;
+}
+
+.foot {
+  position: absolute;
+  z-index: 2;
+  left: 3em;
+  right: 3em;
+  bottom: 1.3em;
+  height: 2.2em;
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+}
+
+.foot-music,
+.foot-end {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.foot-music > :not(.foot-song) {
+  flex: none;
+}
+
+.foot-end {
+  flex: none;
+  margin-left: auto;
+}
+
+.foot-text {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.foot-song {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.foot .toggle {
+  position: relative;
+  width: 2.1em;
+  height: 1.2em;
+  border: 0;
+  border-radius: 9em;
+  background: var(--w3);
+  font-size: 1em;
+}
+
+.foot .toggle[aria-checked="true"] {
+  background: #3ddc97;
+}
+
+.foot .toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0.16em auto auto 0.16em;
+  width: 0.88em;
+  height: 0.88em;
+  border-radius: 50%;
+  background: #fff;
+  translate: none;
+}
+
+.foot .toggle[aria-checked="true"]::after {
+  left: 1.06em;
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42em 1em;
+  border-radius: 9em;
+  background: var(--w2);
+  color: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  background: var(--w3);
+}
+
+.pill:disabled {
+  opacity: 0.4;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--w2);
+  color: inherit;
+  font-size: 1em;
+}
+
+.round:hover {
+  background: var(--w3);
+}
+
+/* Messages stand in a strip of their own above the foot where one works: the page gets lower for them */
+.app .toasts:not(.during-song) {
+  left: calc(3 * var(--tv-size));
+  bottom: calc(4.1 * var(--tv-size));
+}
+
+.app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
+  --notice-height: 64px;
+
+  .place {
+    bottom: calc(4.5em + var(--notice-height) + 8px);
+  }
+
+  > .toasts {
+    right: calc(3 * var(--tv-size));
+    width: auto;
+    height: var(--notice-height);
+    display: flex;
+    overflow: auto;
+    border-radius: 14px;
+    background: #1c1930;
+  }
+
+  .toast {
+    border: 0;
+    border-radius: 0;
+    flex: 1 0 min(460px, 100%);
+    min-height: min-content;
+    align-self: flex-start;
+    align-items: center;
+    padding: 8px 12px;
+    box-shadow: none;
+  }
+}
+
+/* --- What is not yet drawn anew: in the page's place, in desk-size type --- */
+
+.workshop-place,
+.desk {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  color: var(--on-surface);
+  font-size: var(--text-base);
+}
+
+.workshop-place {
+  color-scheme: dark;
+}
+
+.workshop-place[data-theme="light"] {
+  color-scheme: light;
+}
+
+.workshop-windows {
+  display: contents;
+  color: var(--on-surface);
+}
+
+.desk {
+  overflow: auto;
+}
+
+.sessions-page {
+  max-width: 44em;
+  padding: var(--space-4);
+  background: var(--surface-container-low);
+}
+
+.place > .uks-ground {
+  position: static;
+  height: 100%;
+  background: none;
+}
+
+.place .uks-window {
+  position: static;
+  height: 100%;
+  box-shadow: none;
+}

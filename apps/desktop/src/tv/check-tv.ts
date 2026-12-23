@@ -16,13 +16,14 @@ const stage = () => party().stage;
 const PORT = 18974;
 const isGameUp = () => !!one(".game-layer canvas");
 
-/** Tab, then the arrows to the view, then Enter. */
-async function viaRow(to: "sing" | "songs" | "workshop" | "settings") {
-  press("Tab");
-  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
-  for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.view !== to; i++) press("ArrowRight"), flush();
+/** Tab to the row, then the arrows to the place, then Enter. */
+async function viaRow(to: "sing" | "songs" | "sessions" | "workshop" | "settings") {
+  for (let i = 0; i < 60 && !document.activeElement?.closest(".places"); i++) press("Tab");
+  expect("Tab reaches the row", !!document.activeElement?.closest(".places"));
+  for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.view !== to; i++) press("ArrowRight");
   press("Enter");
-  await until(`the row leads to ${to}`, () => view() === to && !one(".view-row"));
+  await until(`the row leads to ${to}`, () => view() === to);
+  expect("the focus stays on the chosen place", (document.activeElement as HTMLElement | null)?.dataset.view === to);
 }
 
 async function queueSong(title: string) {
@@ -43,19 +44,13 @@ export async function tvSteps(report: Record<string, unknown>) {
   await until("the evening is known", () => party().revision >= 0 && card() !== undefined);
   await chooseLanguage("en");
   await until("the app starts on the TV", () => view() === "sing" && !!one(".tv-start"));
-  expect("it says how many songs there are", !!one(".tv-foot")?.textContent.includes("songs ready"));
+  expect("it says how many songs there are", !!one(".foot")?.textContent.includes("songs ready"));
   // The phone page is on, as it is from the start of the app (D12); a port of the check's own
   await commands.setSongbookPort(PORT);
   await commands.switchSongbook("Running", true);
   await until("the start screen has the code and the address", () =>
     !!one(".tv-start .tv-code") && !!one(".tv-start")?.textContent.includes(`:${PORT}`), 20_000);
   await picture("1-start");
-
-  press("Tab");
-  await until("Tab shows the row", () => !!one(".view-row"));
-  await picture("2-row");
-  press("Escape");
-  await until("Esc hides it", () => !one(".view-row"));
 
   await viaRow("songs");
   await picture("3-songs");
@@ -68,7 +63,7 @@ export async function tvSteps(report: Record<string, unknown>) {
   await until("the first one is loaded by itself, and the TV knows whether it has a picture", () =>
     stage().state === "Loaded" && ["Shown", "None"].includes(one(".tv-between")?.dataset.picture ?? ""), 20_000);
   report.betweenPicture = one(".tv-between")?.dataset.picture;
-  expect("the small settings button is there", !!one(".tv-gear"));
+  expect("the small settings button is there", !!one('.foot [data-do="settings"]'));
   await picture("4-between");
 
   const focused = document.activeElement;
@@ -109,9 +104,11 @@ export async function tvSteps(report: Record<string, unknown>) {
   await until("Workshop queue or first use", () => !!one(".ukc-workshop, .setup"));
   await picture("9-workshop");
   await viaRow("settings");
-  await until("the settings window", () => !!one(".uks-window nav"));
+  await until("the settings", () => !!one(".uks-window nav"));
   await picture("10-settings");
+  await viaRow("sessions");
+  await picture("11-sessions");
   press("Escape");
-  await until("Esc goes back to the Workshop", () => view() === "workshop");
+  await until("Esc leads to Sing", () => view() === "sing");
   report.queue = party().queue.length;
 }

@@ -3,6 +3,7 @@ import { Show } from "solid-js";
 import { attempt } from "../app-state";
 import { commands } from "../bindings";
 import { music } from "../party/state";
+import { held } from "../shell/places";
 import { t } from "../texts";
 import { Toggle } from "../ui/controls";
 
@@ -19,16 +20,16 @@ export function MusicLine() {
   return (
     <Show when={music()}>
       {(now) => (
-        <div class="tv-music">
-          <span class="tv-music-name">♪ {t("volume.between")}</span>
+        <div class="foot-music">
+          <span class="foot-text">♪ {t("volume.between")}</span>
           <Toggle on={now().isEnabled} label={t("volume.between")} change={switchMusic} />
-          <Show when={now().isEnabled && now().song}>
+          <Show when={!held() && now().isEnabled && now().song}>
             {(song) => (
               <>
-                <span class="tv-music-song">
+                <span class="foot-song">
                   {song().artist} – {song().title}
                 </span>
-                <button type="button" class="tv-small" data-do="other-music" onClick={otherMusic}>
+                <button type="button" class="pill" data-do="other-music" onClick={otherMusic}>
                   {t("tv.music_other")}
                 </button>
               </>

@@ -1,7 +1,8 @@
 import { Workshop, type WorkshopAction, type WorkshopGroup, type WorkshopJob } from "@uk/creator-panels";
 import { Match, Show, Switch, createSignal } from "solid-js";
-import { attempt, setView } from "../app-state";
+import { attempt } from "../app-state";
 import { commands } from "../bindings";
+import { go } from "../shell/places";
 import { select } from "../library/state";
 import { t } from "../texts";
 import { engine } from "./engine";
@@ -114,7 +115,7 @@ export function WorkshopPage() {
             <button class="button" type="button" onClick={() => setSetupOpen(true)}>
               {t("setup.open")}
             </button>
-            <button class="button" type="button" onClick={() => setView("settings")}>
+            <button class="button" type="button" onClick={() => go("settings", { page: "making" })}>
               {t("tv.row_settings")}
             </button>
           </div>

@@ -16,7 +16,7 @@ const shownSec = () => {
   return Number(minutes) * 60 + Number(seconds);
 };
 const isOpen = () => !!one(".uke-video.open");
-const ground = () => one(".ground")!.style.clipPath;
+const ground = () => one(".shell")!.style.clipPath;
 
 async function shot(name: string) {
   await commands.checkReport(`step-${name}`, "{}");

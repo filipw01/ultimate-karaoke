@@ -6,7 +6,7 @@
 
 import { emit } from "@tauri-apps/api/event";
 import { flush } from "solid-js";
-import { chooseLanguage, setView, leaveSettings, toasts, words } from "./app-state";
+import { chooseLanguage, setView, toasts, words } from "./app-state";
 import { commands } from "./bindings";
 import { all, checkThemes, click, expect, fill, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
@@ -577,7 +577,7 @@ async function creatorSettings(report: Record<string, unknown>) {
   await picture("8-storage");
   one("dialog.ukc-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
   await until("the storage closes", () => !one("dialog"));
-  leaveSettings();
+  setView("workshop");
   flush();
 }
 

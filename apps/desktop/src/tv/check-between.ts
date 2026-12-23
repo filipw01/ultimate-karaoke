@@ -6,7 +6,7 @@
  */
 import { whenText } from "@uk/sofa";
 import { flush } from "solid-js";
-import { chooseLanguage, panel, setView, view } from "../app-state";
+import { chooseLanguage, setView, view } from "../app-state";
 import { commands } from "../bindings";
 import { button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
 import { gameLayer } from "../game/state";
@@ -21,7 +21,7 @@ import { t } from "../texts";
 
 const state = () => party().stage.state;
 const heard = () => music()?.song?.title;
-const line = () => shown(".tv-music")[0];
+const line = () => shown(".foot-music")[0];
 /** A person can only use what is on the screen with nothing over it; a script's click reaches everything. */
 function inSight(element: HTMLElement | undefined, what: string) {
   if (!element) return expect(`there: ${what}`, false);
@@ -62,7 +62,7 @@ async function start(title: string) {
 
 async function toTheTv() {
   await commands.backToTv();
-  await until("the result is closed", () => gameLayer()?.isUp === false && !!shown(".tv-foot").length);
+  await until("the result is closed", () => gameLayer()?.isUp === false && !!shown(".foot").length);
 }
 
 /** To its end, with the voice in the microphone. */
@@ -105,9 +105,9 @@ export async function betweenSteps(report: Record<string, unknown>) {
   expect("no key beside a control", shown(".tv kbd").length === 0);
   (document.activeElement as HTMLElement | null)?.blur();
   press("Tab");
-  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
-  for (let i = 0; i < 9 && document.activeElement !== musicSwitch(); i++) press("Tab"), flush();
-  expect("and goes on to the music's switch", document.activeElement === musicSwitch() && !one(".view-row"));
+  expect("Tab begins in the row, at Sing", (document.activeElement as HTMLElement | null)?.dataset.view === "sing");
+  for (let i = 0; i < 12 && document.activeElement !== musicSwitch(); i++) press("Tab");
+  expect("and goes on to the music's switch", document.activeElement === musicSwitch());
   press("Tab");
   const other = shown('[data-do="other-music"]')[0];
   expect("then to another one", !!other && document.activeElement === other);
@@ -169,13 +169,11 @@ export async function betweenSteps(report: Record<string, unknown>) {
 
   // --- The singing sessions, for somebody who does not know where they are ---
   setView("sing");
-  await until("the TV", () => shown(".tv-foot").length > 0);
-  const open = shown('.tv-foot [data-do="sessions"]')[0];
+  await until("the TV", () => shown(".foot").length > 0);
+  const open = shown('.foot [data-do="sessions"]')[0];
   expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
   clickSeen(open, "singing sessions");
-  await until("their panel", () => panel() === "Sessions" && !!one("section.popover"));
-  inSight(one(".popover > .head .icon-button") ?? undefined, "the panel's ✕");
-  expect("the focus is in it", !!document.activeElement?.closest("section.popover"));
+  await until("their page", () => view() === "sessions" && !!one(".sessions-page"));
   await picture("6-sessions");
   clickSeen(one(".ukd-past") ?? undefined, "a past session");
   await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
@@ -185,7 +183,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("Page Down scrolls to the songs", () => (one("dialog.ukd-summary .ukd-dialog-body")?.scrollTop ?? 0) > 100);
   press("Enter");
   await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
-  clickSeen(button(t("session.charts"), "section.popover button"), "the charts");
+  clickSeen(button(t("session.charts"), ".sessions-page button"), "the charts");
   await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
   inSight(one("dialog.ukd-charts header .icon-button") ?? undefined, "the charts' ✕");
   await picture("8-charts");
@@ -194,13 +192,10 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("closed", () => openedScores() === undefined);
   await removeThePast(marks);
   press("Escape");
-  await until("Esc closes the panel", () => !panel());
+  await until("Esc leads to Sing", () => view() === "sing");
 
   // --- The end of the evening, with the keyboard ---
-  press("Tab");
-  await until("Tab shows the row", () => !!document.activeElement?.closest(".view-row"));
-  await picture("9-row");
-  for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("ArrowRight"), flush();
+  for (let i = 0; i < 20 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("Tab");
   press("Enter");
   await until("the question, with Not yet in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
   await picture("10-question");
@@ -241,7 +236,12 @@ async function removeThePast(marks: Record<string, number>) {
   const [ratings, tonight] = [allRatings(), plays("Twenty seconds")];
   expect("yesterday's songs were counted", plays("Noise 1") >= 2 && tonight >= 1);
   expect("the open evening cannot be removed here", shown('[data-do="remove-session"]').length === past);
-  const open = () => clickSeen(shown('[data-do="remove-session"]')[0], "remove the past session");
+  const open = () => {
+    const button = shown('[data-do="remove-session"]')[0];
+    // As with the keyboard: the dialog gives the focus back to it, and then it goes
+    button?.focus();
+    clickSeen(button, "remove the past session");
+  };
   open();
   await until("it asks, with Keep in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
   expect("it names the evening and its songs", !!one("dialog.question")?.textContent.includes(whenText(t, sessions()!.past[0]!, 5)));
@@ -258,11 +258,11 @@ async function removeThePast(marks: Record<string, number>) {
   const all = await commands.scoreLines(null);
   expect("the charts have tonight's songs only", all.songs.length > 0 && all.songs.every((song) => Date.parse(song.startedAtUtc) / 1000 > marks.off! - 60));
   await sleep(300);
-  expect("the focus is still in the panel", !!document.activeElement?.closest("section.popover"));
+  expect("the focus is still in the page", !!document.activeElement?.closest(".sessions-page"));
   await picture("8-removed");
 }
 
-const endButton = () => shown('.tv-foot [data-do="end-evening"]')[0];
+const endButton = () => shown('.foot [data-do="end-evening"]')[0];
 const isEmptied = () => !party().evening.length && !party().queue.length && !party().floor.mics.some((mic) => mic.holder);
 
 /** Started with four names of tonight (the tool's party.json), and no session open: rule 20. */

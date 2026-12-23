@@ -1,6 +1,6 @@
 /** The library and queue share their queries, rows and edits with the Workshop and phones. */
 import { Songs, type SongsHost, type WorkshopTable } from "@uk/sofa";
-import { page, settings, setView, setPanel, openSettings } from "../app-state";
+import { page, settings, setView, openSettings } from "../app-state";
 import { type SongRow, commands } from "../bindings";
 import { CreatorBar } from "../creator/creator";
 import { StatusCell } from "../creator/status";
@@ -9,7 +9,6 @@ import { edit } from "../creator/state";
 import { activePlayers, enqueue, failures, party } from "../party/state";
 import { addFolder } from "../panels/sources";
 import { t } from "../texts";
-import { MusicLine } from "../tv/music";
 import { micLabel } from "../tv/next";
 import { pictureOf } from "./picture";
 import {
@@ -74,10 +73,6 @@ const host: SongsHost = {
   acceptRequest: commands.acceptRequest,
   dismissRequest: commands.dismissRequest,
   shortcuts: () => openSettings("shortcuts"),
-  music: () => <MusicLine />,
-  get session() {
-    return { label: t("panel.Sessions"), open: () => setPanel("Sessions") };
-  },
 };
 
 export function SongLibrary() {

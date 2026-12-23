@@ -11,7 +11,7 @@ import {
   type Singer,
   commands,
 } from "../bindings";
-import { panel, view } from "../app-state";
+import { view } from "../app-state";
 import { asksEnd, asksRemove, openedScores } from "../party/sessions";
 import { gameLayer } from "../game/state";
 import { load, loadNext, party, playerColor, playerName } from "../party/state";
@@ -140,7 +140,7 @@ createRoot(() =>
   createEffect(
     () => {
       const { stage, floor } = party();
-      const isCovered = !!panel() || asksEnd() || !!asksRemove() || openedScores() !== undefined;
+      const isCovered = asksEnd() || !!asksRemove() || openedScores() !== undefined;
       return view() === "sing" && !isCovered && stage.state === "Loaded" && !!stage.song && !stage.loading && floor.mayStart && !!card()?.canPlay;
     },
     (ready) => {

@@ -59,10 +59,10 @@ function placeOf(box: Place): Hole {
   return { x, y, width: Math.round(right) - x, height: Math.round(bottom) - y };
 }
 
-/** Leave the native video visible beneath the editor. */
+/** Leave the native video visible beneath the editor's dialog. */
 function cut(holes: Hole[]) {
-  const ground = document.querySelector<HTMLElement>(".ground");
-  if (!ground) return;
+  const shell = document.querySelector<HTMLElement>(".shell");
+  if (!shell) return;
   const each = holes.map(({ x, y, width, height }) => `M${x} ${y}h${width}v${height}h${-width}Z`);
-  ground.style.clipPath = holes.length ? `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z ${each.join(" ")}")` : "";
+  shell.style.clipPath = holes.length ? `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z ${each.join(" ")}")` : "";
 }

@@ -1,7 +1,7 @@
 /** The singing sessions, and whose summary or which charts are open over the window. */
 import type { SessionsHost } from "@uk/sofa";
 import { createSignal, flush } from "solid-js";
-import { attempt, hostOf, setPanel, setView } from "../app-state";
+import { attempt, hostOf, setView } from "../app-state";
 import { type SessionsChanged_Serialize as SessionsChanged, commands, events } from "../bindings";
 import { party } from "./state";
 
@@ -29,7 +29,6 @@ export async function startSessions() {
     askEnd(false);
     askRemove(undefined);
     askRemoveSession(undefined);
-    setPanel(undefined);
     setView("sing");
     openScores(payload);
     flush();

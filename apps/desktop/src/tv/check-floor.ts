@@ -2,7 +2,7 @@
 import { chooseLanguage } from "../app-state";
 import { commands } from "../bindings";
 import { changeBadge } from "./check-room";
-import { all, click, expect, overTheSong, picture, press, sleep, until } from "../check-tools";
+import { all, click, expect, overTheSong, picture, press, sleep, until, toPlace } from "../check-tools";
 import { shownGame } from "../game/game";
 import { rows, scanning } from "../library/state";
 import { language } from "../texts";
@@ -28,7 +28,7 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 3 |
   await until("the generated song is indexed", () => rows().length === 1 && !scanning());
   await chooseLanguage("en");
   await until("four usable microphones", () => all('.tv-mic[data-usable="true"]').length === 4);
-  click(".tv-gear");
+  await toPlace("settings");
   await until("microphone settings", () => all(".uks-swatches").length >= 2);
   await changeBadge("Sky", "violet");
   press("Escape");
@@ -125,8 +125,7 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 3 |
 export async function restartFloor() {
   await until("four microphones again", () => all(".tv-mic").length === 4);
   expect("still marked", all(".tv-mic .mark-striped").length === 1 && party().players[0]?.color === "violet");
-  click(".row-button");
-  click('.view-row [data-view="songs"]');
+  await toPlace("songs");
   await until("singers remembered", () => all(".uks-songs aside .book-players [aria-pressed=true]").length === 4);
   const selected = all(".uks-songs aside .book-players [aria-pressed=true]").map((button) => button.textContent);
   expect("the chosen singers are named", selected.join() === "Anna,Bob,Ola,Jan");
@@ -135,8 +134,7 @@ export async function restartFloor() {
   await until("confirm singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
   click(".uks-songs dialog footer .go");
   await until("song added", () => !!party().queue.length || !!party().stage.song);
-  click(".row-button");
-  click('.view-row [data-view="sing"]');
+  await toPlace("sing");
   await until("same plan", () => all(".tv-singer").length === 4);
   for (const [i, name] of ["Anna", "Bob", "Ola", "Jan"].entries()) {
     expect(

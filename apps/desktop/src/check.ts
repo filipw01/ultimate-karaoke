@@ -17,6 +17,7 @@ export async function runCheck(asked: string) {
   try {
     if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "sofa") await (await import("./check-phones")).sofaSteps();
+    else if (part === "frames") await (await import("./shell/check-frames")).framesSteps(report);
     else if (part === "tv") await (await import("./tv/check-tv")).tvSteps(report);
     else if (part === "room") await (await import("./tv/check-room")).roomSteps();
     else if (part === "between") await (await import("./tv/check-between")).betweenSteps(report);

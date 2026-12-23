@@ -3,9 +3,10 @@
  * song, and Esc or Space here continues.
  */
 import { createEffect, createRoot, createSignal, onSettled } from "solid-js";
-import { attempt, setView, tip } from "../app-state";
+import { attempt } from "../app-state";
 import { commands, events } from "../bindings";
 import { party } from "../party/state";
+import { go } from "../shell/places";
 import { card, playerHost } from "../sound/player";
 import { t } from "../texts";
 import { Icon } from "../ui/icon";
@@ -30,6 +31,9 @@ async function stopThen(next: "back" | "again") {
   if ((await attempt(playerHost.stop())) === undefined) setAfterStop(undefined);
 }
 
+/** The stopped song's result is not shown: until what comes next is there, the pause screen stays. */
+export const leavesTheSong = () => afterStop() === "back";
+
 /** Stop and play: the song's "play again", from its first note. */
 export const restart = () => stopThen("again");
 
@@ -38,16 +42,15 @@ export const skip = () => stopThen("back");
 
 /** A phone asks the song that runs to start again or to be skipped: done as from this screen. */
 export function listenToPhones() {
-  return events.phoneAsked.listen(({ payload }) => void (payload === "Settings" ? setView("settings") : payload === "Restart" ? restart() : skip()));
+  return events.phoneAsked.listen(({ payload }) => void (payload === "Settings" ? go("settings") : payload === "Restart" ? restart() : skip()));
 }
 
 export function PauseScreen() {
   let first!: HTMLButtonElement;
-  // Tab and Enter start from Continue
-  onSettled(() => first.focus());
-  // Clicks here are no clicks on the game
+  // Enter goes on with the song, except for somebody who came along the row
+  onSettled(() => void (document.activeElement?.closest(".places") || first.focus({ preventScroll: true })));
   return (
-    <div class="tv-pause" onClick={(event) => event.stopPropagation()}>
+    <div class="tv-pause">
       <p class="tv-kicker">{t("tv.paused")}</p>
       <h1>{party().stage.song?.title}</h1>
       <p class="tv-lead">{party().stage.song?.artist}</p>
@@ -65,9 +68,6 @@ export function PauseScreen() {
           {t("tv.skip")}
         </button>
       </div>
-      <button type="button" class="tv-gear" data-do="settings" aria-label={t("tv.row_settings")} title={tip(t("tv.row_settings"))} onClick={() => setView("settings")}>
-        <Icon name="settings" />
-      </button>
     </div>
   );
 }

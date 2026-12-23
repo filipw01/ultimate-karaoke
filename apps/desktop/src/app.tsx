@@ -1,21 +1,9 @@
 import { Show, createEffect, onSettled } from "solid-js";
-import {
-  aboutOpen,
-  attempt,
-  leaveSettings,
-  workshop,
-  panel,
-  rowOpen,
-  setPanel,
-  setRowOpen,
-  openSettings,
-  setView,
-  view,
-} from "./app-state";
+import { aboutOpen, attempt, openSettings, setView, view, workshop, workshopTheme } from "./app-state";
 import { commands } from "./bindings";
 import { Creator, CreatorPage, coversTable } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
-import { WorkshopPage, browsing } from "./creator/panel";
+import { WorkshopPage, browse, browsing } from "./creator/panel";
 import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
@@ -40,33 +28,32 @@ import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
-import { EndEvening, RemoveSession, RemoveSinger, ScoresOnWindow, SessionsPanel } from "./panels/sessions";
+import { EndEvening, RemoveSession, RemoveSinger, ScoresOnWindow, SessionsPage } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
 import { askEnd, askRemove, askRemoveSession, openScores } from "./party/sessions";
-import { isSinging } from "./party/state";
 import { PAGES } from "@uk/sofa";
+import { Shell } from "./shell/shell";
+import { goBack, held, onBack, songRuns } from "./shell/places";
 import { type Action, type Focus, actionOf } from "./shortcuts";
 import { FailureOnWindow } from "./sound/failure";
 import { playOrPause, playerHost, turnVolume } from "./sound/player";
 import { gameLayer } from "./game/state";
 import { startNext } from "./tv/next";
-import { alongFoot, Row } from "./tv/row";
 import { RoomWindow } from "./tv/settings-page";
 import { Tv } from "./tv/tv";
 import { Toasts } from "./ui/toasts";
 
 export function App() {
-  // A song that starts, from here or from a phone, is followed by the TV: after it comes what comes next. The settings
-  // lie over the game only when they are opened from the pause screen, after this.
+  // A song that starts or goes on, from here or from a phone, is followed by the TV: after it comes what comes next. The
+  // other places are there again while it is paused.
   createEffect(
-    () => !!gameLayer()?.isUp,
-    (up) => {
-      if (!up) return;
+    () => songRuns() && !!gameLayer()?.isUp,
+    (runs) => {
+      if (!runs) return;
       openScores(undefined);
       askEnd(false);
       askRemove(undefined);
       askRemoveSession(undefined);
-      setPanel(undefined);
       if (view() !== "sing") setView("sing");
     },
   );
@@ -88,58 +75,40 @@ export function App() {
       attributeFilter: ["hidden", "class", "data-view"],
     });
     report();
-    const catalogTab = (event: KeyboardEvent) => {
-      if (event.key === "Tab" && (event.target as Element)?.closest?.(".uks-songs .catalog")) onKey(event);
-    };
-    window.addEventListener("keydown", catalogTab, true);
     window.addEventListener("keydown", onKey);
     return () => {
       observer.disconnect();
-      window.removeEventListener("keydown", catalogTab, true);
       window.removeEventListener("keydown", onKey);
     };
   });
   return (
-    <div class="app" data-view={view()}>
-      {/* Songs and the Workshop. It stays while the TV or the settings are in front, so the editor keeps what it has */}
-      {/* Not while the songs' table is open in its place: it would push the table below the window */}
-      <div class="workshop-frame" style={{ display: view() === "workshop" && (!browsing() || coversTable()) ? "flex" : "none" }}>
-        <Show when={workshop() && !coversTable() && !browsing()}>
-          <WorkshopPage />
+    <div class="app" data-view={view()} data-held={held() ? "true" : undefined}>
+      <Shell>
+        <Show when={view() === "sing"}>
+          <Tv />
         </Show>
-        <Show when={coversTable()}>
-          <CreatorPage />
+        <Show when={view() === "songs"}>
+          <SongLibrary />
         </Show>
-      </div>
-      {/* The Workshop's songs, in the table of the Songs page */}
-      <div class="ground workshop-table" style={{ display: view() === "workshop" && browsing() && !coversTable() ? "" : "none" }}>
-        <WorkshopSongs />
-        <div class="workshop-downloads">
-          <Fetching />
-        </div>
-      </div>
-      <Show when={view() === "songs"}>
-        <SongLibrary />
-      </Show>
-      <Show when={view() === "sing"}>
-        <Tv />
-      </Show>
-      <Show when={view() === "settings"}>
-        <RoomWindow />
-      </Show>
+        <Show when={view() === "sessions"}>
+          <SessionsPage />
+        </Show>
+        <WorkshopPlace />
+        <Show when={view() === "settings"}>
+          <RoomWindow />
+        </Show>
+      </Shell>
 
-      <Creator />
+      {/* The Workshop's windows are as light as its place */}
+      <div class="workshop-windows" data-theme={workshopTheme()}>
+        <Creator />
+        <Show when={menu()} keyed>
+          {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
+        </Show>
+        <Show when={songById(detailsId())}>{(song) => <Details song={song()} />}</Show>
+      </div>
       <WhoSings />
       <ConfirmLoad />
-
-      <Show when={panel() === "Sessions"}>
-        <SessionsPanel />
-      </Show>
-
-      <Show when={menu()} keyed>
-        {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
-      </Show>
-      <Show when={songById(detailsId())}>{(song) => <Details song={song()} />}</Show>
       <Show when={aboutOpen()}>
         <About />
       </Show>
@@ -152,8 +121,40 @@ export function App() {
       <FirstLanguage />
       <CodeOnWindow />
       <Toasts />
-      <Row />
       <GameLayer />
+    </div>
+  );
+}
+
+/** It stays while another place is shown, so the editor keeps what it has. */
+function WorkshopPlace() {
+  onBack(() => {
+    if (view() !== "workshop") return false;
+    if (menu()) setMenu(undefined);
+    else if (setupOpen()) setSetupOpen(false);
+    else if (editing()) closeSong();
+    else if (browsing()) browse(false);
+    else return false;
+    return true;
+  });
+  return (
+    <div class="workshop-place" data-theme={workshopTheme()} style={{ display: view() === "workshop" ? "" : "none" }}>
+      {/* Not while the songs' table is open in its place: it would push the table below the window */}
+      <div class="workshop-frame" style={{ display: !browsing() || coversTable() ? "flex" : "none" }}>
+        <Show when={workshop() && !coversTable() && !browsing()}>
+          <WorkshopPage />
+        </Show>
+        <Show when={coversTable()}>
+          <CreatorPage />
+        </Show>
+      </div>
+      {/* The Workshop's songs, in the table of the Songs page */}
+      <div class="ground workshop-table" style={{ display: browsing() && !coversTable() ? "" : "none" }}>
+        <WorkshopSongs />
+        <div class="workshop-downloads">
+          <Fetching />
+        </div>
+      </div>
     </div>
   );
 }
@@ -164,55 +165,41 @@ function focusNow(): Focus {
   return element instanceof HTMLButtonElement ? "button" : "page";
 }
 
-/** All shortcuts are here, on the window: never on the toolkit's side, which sees keys a text field needs. */
+/** All shortcuts are here, on the window: never on the toolkit's side, which sees keys a text field needs. Tab is the browser's own. */
 function onKey(event: KeyboardEvent) {
-  // A dialog has its own keys, Escape is one of them
-  if (event.defaultPrevented || document.querySelector("dialog[open],.uks-window")) return;
+  // A dialog has its own keys, Escape is one of them; so have the game and the pause screen
+  if (event.defaultPrevented || document.querySelector("dialog[open]") || songRuns() || (held() && view() === "sing")) return;
   const inEditor = view() === "workshop" && coversTable() && !!editing()?.session && !setupOpen();
-  if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey && !inEditor && takesTab()) {
+  // The editor has its own keys, unless the menu is open over it
+  if (inEditor && !(event.key === "Escape" && menu())) return;
+  if (event.key === "Escape" && !event.repeat) {
     event.preventDefault();
-    if (!alongFoot(event.shiftKey ? -1 : 1)) setRowOpen(true);
-    return;
+    return goBack();
   }
-  if (event.key === "Escape" && rowOpen()) return setRowOpen(false);
-  if (view() === "songs" && event.key === "Escape" && panel()) return setPanel(undefined);
-  if (view() === "songs") return; // It owns navigation and the shortcuts inside its table.
   if (view() === "sing") return tvKey(event);
-  if (view() === "settings") return settingsKey(event);
-  // The editor has its own keys, unless a panel is open over it
-  if (inEditor && !(event.key === "Escape" && (panel() || menu()))) return;
   const action = actionOf(event, focusNow());
-  if (!action || (coversTable() && !["panel", "close", "shortcuts"].includes(action.do))) return;
+  if (!action || !keysOf(view()).includes(action.do)) return;
   event.preventDefault();
   run(action);
 }
 
-/** Tab shows the row, and after it goes along the foot of the page; except where it moves between a panel's fields. */
-function takesTab() {
-  const focused = document.activeElement;
-  return !panel() && !menu() && !focused?.closest(".popover, .ukd-player, .view-row");
-}
+/** What the keys do in the other places. The songs' table has its own for what is chosen in it. */
+const IN_PLACE = ["shortcuts", "panel"];
+const IN_SONGS = [...IN_PLACE, "search", "play", "stop", "skipForward", "skipToLyrics", "volume"];
+const IN_WORKSHOP = [...IN_SONGS, "move", "edit", "details", "favourite"];
+const keysOf = (place: string) => (place === "songs" ? IN_SONGS : place === "workshop" && !coversTable() ? IN_WORKSHOP : IN_PLACE);
 
-/** On the TV: Enter starts the next song. The game's keys with Ctrl, the panels by number, ? the shortcuts. */
-const ON_TV = ["shortcuts", "close", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume"];
+/** On the TV: Enter starts the next song, also for somebody who has just chosen Sing in the row. The game's keys with Ctrl, the settings by number, ? the shortcuts. */
+const ON_TV = ["shortcuts", "panel", "play", "stop", "skipForward", "skipToLyrics", "volume"];
 
 function tvKey(event: KeyboardEvent) {
-  if (event.key === "Enter" && !event.repeat && focusNow() !== "button" && !panel()) {
+  if (event.key === "Enter" && !event.repeat && (focusNow() !== "button" || document.activeElement?.matches(".places [aria-current]"))) {
     event.preventDefault();
     return void startNext();
   }
   const action = actionOf(event, focusNow());
-  if (!action || !ON_TV.includes(action.do) || (action.do === "volume" && action.of !== "Game")) return;
+  if (!action || !ON_TV.includes(action.do)) return;
   event.preventDefault();
-  run(action);
-}
-
-/** In the settings: Esc closes the open panel, then goes back. */
-function settingsKey(event: KeyboardEvent) {
-  const action = actionOf(event, focusNow());
-  if (!action || !["shortcuts", "close", "panel"].includes(action.do)) return;
-  event.preventDefault();
-  if (action.do === "close" && !panel() && !menu()) return leaveSettings();
   run(action);
 }
 
@@ -220,7 +207,7 @@ function run(action: Action) {
   const song = selectedId();
   switch (action.do) {
     case "search": {
-      closeAll();
+      setMenu(undefined);
       // The search of the songs' table on screen: the Songs page's or the Workshop's
       const field = [...document.querySelectorAll<HTMLInputElement>('.uks-songs input[type="search"]')].find((el) => el.offsetParent);
       field?.focus();
@@ -233,7 +220,7 @@ function run(action: Action) {
     case "panel": {
       // The settings' pages in the order they are listed.
       const page = PAGES[action.number - 1];
-      if (page && !isSinging()) openSettings(page);
+      if (page) openSettings(page);
       return;
     }
     case "edit":
@@ -245,7 +232,7 @@ function run(action: Action) {
     case "shortcuts":
       return void openSettings("shortcuts");
     case "close":
-      return closeAll();
+      return goBack();
     case "play":
       return playOrPause();
     case "volume":
@@ -253,13 +240,4 @@ function run(action: Action) {
     default:
       return void attempt(playerHost[action.do]());
   }
-}
-
-function closeAll() {
-  if (!menu() && !panel() && coversTable()) {
-    if (setupOpen()) setSetupOpen(false);
-    else if (editing()) closeSong();
-  }
-  setMenu(undefined);
-  setPanel(undefined);
 }

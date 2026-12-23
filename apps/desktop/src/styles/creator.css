@@ -407,14 +407,14 @@ details > .setting {
 }
 
 .workshop-frame {
-  height: 100dvh;
+  height: 100%;
   flex-direction: column;
   background: var(--background);
 }
-.app[data-view="workshop"] .ground {
+.workshop-place .ground {
   grid-template-columns: minmax(0, 1fr);
 }
-.app[data-view="workshop"] .ground :is(.corner-bar, .right-panel) {
+.workshop-place .ground :is(.corner-bar, .right-panel) {
   display: none;
 }
 .workshop-downloads:empty { display: none; }
@@ -423,7 +423,7 @@ details > .setting {
 .ground.workshop-table {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: 100%;
 }
 .ground.workshop-table > .uks-songs {
   flex: 1;

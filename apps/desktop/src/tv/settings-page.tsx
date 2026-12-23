@@ -10,9 +10,10 @@ import {
   type VolumeKey,
   type GameHost,
 } from "@uk/sofa";
-import { settingsStart, attempt, hostOf, changeSettings, leaveSettings, page, settings } from "../app-state";
+import { attempt, hostOf, changeSettings, page, settings, target } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party } from "../party/state";
+import { goBack } from "../shell/places";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
 import { Dialog } from "../ui/dialog";
 import { otherSettings } from "./other-settings";
@@ -231,14 +232,14 @@ export function RoomWindow() {
     setNewSongsFor: c.setNewSongsFor,
   });
   return (
-    <Show when={!!state()} fallback={<button onClick={leaveSettings}>{noSound() || page.t("tv.back")}</button>}>
+    <Show when={!!state()} fallback={<p class="foot-text">{noSound()}</p>}>
       <Show when={naming()} keyed>
         {nameField}
       </Show>
       <SettingsWindow
-        start={settingsStart()}
+        start={target("settings").page ?? "microphones"}
         page={page}
-        host={{ close: leaveSettings }}
+        host={{ close: goBack }}
         {...other}
         microphones={{
           host: micHost,

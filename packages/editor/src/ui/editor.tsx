@@ -99,11 +99,15 @@ function Song(props: EditorProps) {
 function Open(props: EditorProps & { open: Session }) {
   // The component is made anew for another one
   const session = untrackedSession(props);
-  const palette = () => document.documentElement.dataset['theme'] === 'light' ? LIGHT_THEME : DEFAULT_THEME;
+  // A page that is dark around a light editor says so in data-work-theme
+  const palette = () => {
+    const { theme, workTheme } = document.documentElement.dataset;
+    return (workTheme ?? theme) === 'light' ? LIGHT_THEME : DEFAULT_THEME;
+  };
   const [colors, setColors] = createSignal(palette());
   onSettled(() => {
     const observer = new MutationObserver(() => setColors(palette()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-work-theme'] });
     return () => observer.disconnect();
   });
   const [state, setState] = createSignal(session.state);

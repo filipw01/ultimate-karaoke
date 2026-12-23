@@ -1,7 +1,8 @@
 /**
  * The game fills the window for each song, from the countdown until the scores have been seen, and while the sync test
  * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
- * Over a running song there is nothing (docs/ui, rule 2); Esc pauses, and the pause screen has the buttons.
+ * Over a running song there is nothing (docs/ui, rule 2); Esc pauses. Over a paused one lies the shell with the pause screen
+ * (shell/shell.tsx), and only what continues, skips or turns the volume is still a key of the game.
  */
 import { Show, createEffect, onSettled } from "solid-js";
 import { attempt, view } from "../app-state";
@@ -9,8 +10,9 @@ import { commands } from "../bindings";
 import { audio, outputHost } from "../sound/audio";
 import { card, playerHost, turnVolume } from "../sound/player";
 import { isCodeFullScreen } from "../sound/songbook";
+import { held } from "../shell/places";
 import { type TextKey, language, t } from "../texts";
-import { PauseScreen, resume } from "../tv/pause";
+import { resume } from "../tv/pause";
 import { showGame } from "./game";
 import { openWindowForGame } from "./holes";
 import { gameLayer } from "./state";
@@ -45,8 +47,9 @@ function Game() {
   let layer!: HTMLDivElement;
   let canvas!: HTMLCanvasElement;
   function onKey(event: KeyboardEvent) {
-    // The songbook's code over the window has had it already, or a dialog has its own, or the settings lie over it
-    if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]") || view() === "settings") return;
+    // The songbook's code over the window has had it already, or a dialog has its own
+    if (event.defaultPrevented || isCodeFullScreen() || document.querySelector("dialog[open]")) return;
+    if (held() && !isForPause(event)) return;
     // Ctrl and the rest do what they do elsewhere
     if (event.ctrlKey || event.metaKey) return;
     if (isSyncTest() && TEST_KEYS.includes(event.key)) return;
@@ -56,8 +59,6 @@ function Game() {
     if (isSyncTest()) return void (event.key === "Escape" && attempt(commands.stopSyncTest()));
     if (event.key === "Escape" && !event.repeat) escape();
     if (event.key === "Enter" && !event.repeat && state() === "Score") backToTv();
-    // The pause screen's buttons take Tab and Enter
-    if (state() === "Paused" && (event.key === "Tab" || event.key === "Enter")) return void pauseKey(event);
     if (!isSong()) return;
     if (event.key === " " && !event.repeat) void attempt(state() === "Playing" ? playerHost.pause() : playerHost.resume());
     else if (event.key === "ArrowUp" || event.key === "ArrowDown") turnVolume("Game", event.key === "ArrowUp");
@@ -65,13 +66,9 @@ function Game() {
       void attempt(event.shiftKey ? playerHost.skipToLyrics() : playerHost.skipForward());
   }
 
-  /** Tab moves between the pause screen's buttons, Enter presses the one that has the focus. */
-  function pauseKey(event: KeyboardEvent) {
-    const buttons = [...layer.querySelectorAll<HTMLButtonElement>(".tv-pause button")];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === "Enter") return void buttons[Math.max(at, 0)]?.click();
-    buttons[(at + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
-  }
+  /** On the pause screen only. The arrows belong to the row while the focus is in it; Tab and Enter are the buttons' own. */
+  const isForPause = ({ key }: KeyboardEvent) =>
+    view() === "sing" && (key === "Escape" || key === " " || (["ArrowUp", "ArrowDown", "ArrowRight"].includes(key) && !document.activeElement?.closest(".places")));
 
   function click(event: MouseEvent) {
     if (isSyncTest()) return;
@@ -98,7 +95,7 @@ function Game() {
   });
   return (
     <div
-      class={["game-layer", { "hides-pointer": state() !== "Score" && state() !== "Paused" && !isSyncTest() }]}
+      class={["game-layer", { "hides-pointer": state() !== "Score" && !held() && !isSyncTest() }]}
       ref={(element) => (layer = element)}
       onClick={click}
     >
@@ -125,9 +122,6 @@ function Game() {
             </div>
           </div>
         )}
-      </Show>
-      <Show when={!isSyncTest() && state() === "Paused"}>
-        <PauseScreen />
       </Show>
     </div>
   );

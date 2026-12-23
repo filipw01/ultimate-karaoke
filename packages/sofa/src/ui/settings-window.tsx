@@ -38,7 +38,8 @@ function Frame(props: SettingsWindowProps) {
   const settings: Window = { close: () => props.host.close(), open: page => show(page) };
   let box!: HTMLDivElement;
   onSettled(() => {
-    box.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus({ preventScroll: true });
+    // Whoever just chose the place in the row stays there
+    if (document.activeElement === document.body) box.querySelector<HTMLElement>('nav [aria-current="page"]')?.focus({ preventScroll: true });
     // What has a use for Escape (an open list, a name being typed) keeps it from here
     const keys = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
