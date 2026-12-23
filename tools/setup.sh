@@ -24,7 +24,8 @@ done
 
 missing=()
 need() { command -v "$1" > /dev/null || missing+=("$2"); }
-library() { PATH=$PATH:/usr/sbin:/sbin ldconfig -p | grep -qE "$1" || missing+=("$2"); }
+libraries=$(PATH=$PATH:/usr/sbin:/sbin ldconfig -p)
+library() { grep -qE "$1" <<< "$libraries" || missing+=("$2"); }
 [ "$(uname -sm)" = "Linux x86_64" ] || { echo "This script is for Linux on x86_64; this is $(uname -sm)." >&2; exit 1; }
 need cargo "Rust: https://rustup.rs"
 need node "Node.js 22.12 or newer: https://nodejs.org"
