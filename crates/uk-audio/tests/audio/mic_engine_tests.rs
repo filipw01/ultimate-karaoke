@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use uk_audio::mics::{MicEngine, MicEvent, MicSlot, PitchSample};
-use uk_audio::{BlockTime, InputAccess};
+use uk_audio::{BlockTime, InputAccess, LineStats};
 use uk_core::players::MicBinding;
 use uk_core::players::MicChannelSide::{Left, Right};
 
@@ -298,4 +298,47 @@ fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
     sing(&backend, "dongle 1");
     let (_, devices) = until(heard, "heard again");
     assert_eq!([MicEvent::DeviceBack("dongle 1".into())], devices[..]);
+}
+
+/// What the engines of all tests log.
+struct Heard;
+
+static HEARD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+impl log::Log for Heard {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        HEARD.lock().unwrap().push(record.args().to_string());
+    }
+
+    fn flush(&self) {}
+}
+
+#[test]
+fn the_first_block_of_every_stream_is_logged_once() {
+    log::set_logger(&Heard).unwrap();
+    log::set_max_level(log::LevelFilter::Info);
+    let backend = Arc::new(FakeBackend::new(vec![device("first block", 2, 0, 48000.0)]));
+    let (_engine, events) = start(&backend, &[slot(1, "first block", Left)]);
+    let looks = |stats: LineStats| {
+        *backend.stats.lock().unwrap() = stats;
+        // What was analyzed before counts for nothing; two that begin after it do.
+        while events.try_recv().is_ok() {}
+        for _ in 0..3 {
+            events.recv_timeout(WAIT).unwrap();
+        }
+        let heard = HEARD.lock().unwrap();
+        heard.iter().filter(|line| line.contains("first block,")).cloned().collect::<Vec<_>>()
+    };
+    let delivers = |frames, ran_sec, ms| LineStats { frames, ran_sec, first_block_ms: Some(ms), ..LineStats::default() };
+
+    assert!(looks(LineStats::default()).is_empty(), "nothing came yet");
+    let first = "Mic delivers: first block, first block 12 ms after its start, 20 ms ago";
+    assert_eq!([first], *looks(delivers(960, 0.02, 12.0)));
+    assert_eq!([first], *looks(delivers(4800, 0.1, 12.0)));
+    let again = "Mic delivers: first block, first block 7 ms after its start, 10 ms ago";
+    assert_eq!([first, again], *looks(delivers(480, 0.01, 7.0)), "the device was opened again");
 }

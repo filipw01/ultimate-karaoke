@@ -44,6 +44,8 @@ struct Counters {
     output_overflows: AtomicU32,
     largest_block: AtomicUsize,
     frames: AtomicU64,
+    /// When the driver was asked to start.
+    start_us: AtomicU64,
     first_us: AtomicU64,
     last_us: AtomicU64,
     longest_ns: AtomicU64,
@@ -116,6 +118,7 @@ impl Stream {
     /// Starts the callbacks: the call that can block in the driver.
     pub fn start(&self) -> Result<(), AudioError> {
         let pa = self.owner.port_audio;
+        self.counters.start_us.store(now_us().to_bits(), Relaxed);
         // SAFETY: the stream is open.
         pa.check(unsafe { (pa.start_stream)(self.handles.stream) })
             .map_err(|e| AudioError::Failed(format!("{}: {e}", self.device_id)))
@@ -144,6 +147,7 @@ impl AudioLine for Stream {
         let c = &self.counters;
         // First: the time read after it is then never older than these frames.
         let frames = c.frames.load(Acquire);
+        let us = |time: &AtomicU64| f64::from_bits(time.load(Relaxed));
         LineStats {
             callbacks: c.callbacks.load(Relaxed),
             input_underflows: c.input_underflows.load(Relaxed),
@@ -151,8 +155,9 @@ impl AudioLine for Stream {
             output_underflows: c.output_underflows.load(Relaxed),
             output_overflows: c.output_overflows.load(Relaxed),
             largest_block: c.largest_block.load(Relaxed),
-            ran_sec: (f64::from_bits(c.last_us.load(Relaxed)) - f64::from_bits(c.first_us.load(Relaxed))) / 1e6,
+            ran_sec: (us(&c.last_us) - us(&c.first_us)) / 1e6,
             frames,
+            first_block_ms: (frames > 0).then(|| (us(&c.first_us) - us(&c.start_us)) / 1e3),
             longest_ms: c.longest_ns.load(Relaxed) as f64 / 1e6,
             failed: c.failed.load(Relaxed),
         }

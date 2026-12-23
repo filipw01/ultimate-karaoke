@@ -245,6 +245,7 @@ fn analysis(
     let mut told: Vec<bool> =
         devices.upgrade().iter().flat_map(|d| d.iter().map(|d| d.is_heard.load(SeqCst)).collect::<Vec<_>>()).collect();
     let mut streams = vec![StreamPace::default(); pipelines.len()];
+    let mut frames = vec![0; pipelines.len()];
     let mut analyzed_us: Option<f64> = None;
     move || {
         let now_us = clock::now_us();
@@ -253,8 +254,10 @@ fn analysis(
         }
         let Some(all) = devices.upgrade() else { return };
         let (mut samples, mut events) = (vec![], vec![]);
-        for (((device, pipelines), told), stream) in all.iter().zip(&mut pipelines).zip(&mut told).zip(&mut streams) {
+        let own = pipelines.iter_mut().zip(&mut told).zip(&mut streams).zip(&mut frames);
+        for (device, (((pipelines, told), stream), frames)) in all.iter().zip(own) {
             if let Some(line) = &*device.line() {
+                tell_first_block(&device.id, &line.stats(), frames);
                 if !line.is_active() {
                     device.is_heard.store(false, SeqCst);
                 }
@@ -279,6 +282,16 @@ fn analysis(
                 on_event(event);
             }
         }
+    }
+}
+
+/// Once for every stream: when its microphone began to deliver, to be held against the start of the song. `frames` is what
+/// it had at the last look; fewer now: it is another stream.
+fn tell_first_block(id: &str, stats: &LineStats, frames: &mut u64) {
+    let is_new = *frames == 0 || stats.frames < *frames;
+    *frames = stats.frames;
+    if let Some(ms) = stats.first_block_ms.filter(|_| is_new) {
+        log::info!("Mic delivers: {id}, first block {ms:.0} ms after its start, {:.0} ms ago", stats.ran_sec * 1e3);
     }
 }
 

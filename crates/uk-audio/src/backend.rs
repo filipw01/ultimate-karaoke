@@ -103,6 +103,8 @@ pub struct LineStats {
     /// From the first callback to the last, and the frames between them.
     pub ran_sec: f64,
     pub frames: u64,
+    /// From asking the driver to start to the first callback. `None` until the second one.
+    pub first_block_ms: Option<f64>,
     /// The longest time one callback took in our code.
     pub longest_ms: f64,
     /// Our code panicked: the stream plays silence since then.
