@@ -10,6 +10,8 @@
 #
 # HEAVY_MEM      most memory the job and its children may use (default 6G)
 # HEAVY_NEED_GB  free memory that must be available before it starts (default: the limit plus 4)
+#                Also 30 % of the swap must be free, or, with less (owner, 2026-12-23), 14 GB and the limit plus 6
+#                must be available: files other work keeps in /tmp fill the swap while the memory itself is free
 # HEAVY_NO_LOCK  1 = do not take the shared lock (only for jobs under 2 GB and one core)
 # HEAVY_WAIT_MIN how long to wait for room before giving up with exit code 75 (default 45)
 # HEAVY_NORMAL_PRIORITY  1 = the job runs at normal priority, still inside its memory limit. Only for a light
@@ -21,7 +23,7 @@
 set -uo pipefail
 
 if [ "$#" -eq 0 ]; then
-  sed -n '2,21p' "$0" >&2
+  sed -n '2,23p' "$0" >&2
   exit 64
 fi
 
@@ -30,6 +32,7 @@ mem="${HEAVY_MEM:-6G}"
 mem_gb="${mem%[Gg]}"
 need_gb="${HEAVY_NEED_GB:-$((mem_gb + 4))}"
 wait_min="${HEAVY_WAIT_MIN:-45}"
+low_swap_gb=$((mem_gb + 6 > 14 ? mem_gb + 6 : 14))
 
 if [ "${HEAVY_NO_LOCK:-0}" != "1" ] && [ -z "${HEAVY_HELD:-}" ]; then
   mkdir -p "$root/local/locks"
@@ -41,11 +44,11 @@ waited=0
 while :; do
   avail_gb=$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)
   swap_free_pct=$(awk '/^SwapTotal:/{t=$2} /^SwapFree:/{f=$2} END{print (t ? int(100*f/t) : 100)}' /proc/meminfo)
-  if [ "$avail_gb" -ge "$need_gb" ] && [ "$swap_free_pct" -ge 30 ]; then
+  if [ "$avail_gb" -ge "$need_gb" ] && { [ "$swap_free_pct" -ge 30 ] || [ "$avail_gb" -ge "$low_swap_gb" ]; }; then
     break
   fi
   if [ "$waited" -ge "$((wait_min * 60))" ]; then
-    echo "heavy: no room after ${wait_min} min (available ${avail_gb} GB, wanted ${need_gb}; swap free ${swap_free_pct} %)." >&2
+    echo "heavy: no room after ${wait_min} min (available ${avail_gb} GB, wanted ${need_gb}, or ${low_swap_gb} with less than 30 % of the swap free; swap free ${swap_free_pct} %)." >&2
     echo "heavy: do not run the job without this script. Do light work and try again later, or report it." >&2
     exit 75
   fi
