@@ -1,7 +1,8 @@
 # Crates
 
 One Cargo workspace; every folder named `uk-*` is a member. What each crate is for is in its `Cargo.toml`
-(`description`) and `src/lib.rs`; what it took from Ultrastar DJ is in its `PORTING.md`.
+(`description`) and `src/lib.rs`; how to use it and why it is as it is, in its
+`README.md`.
 
 Dependencies between them: `uk-core` and `uk-http` depend on none of ours. The others depend on `uk-core`, and on
 `uk-http` when they speak to a server; `uk-usdb` and `uk-songbook` also on `uk-store`. `uk-app` may depend on all.
@@ -27,7 +28,7 @@ need the bytes as they were sent.
 
 Everybody works in one checkout, so a test run there also sees what others have not committed. `check-head.sh` exports HEAD
 into `local/head/tree` and builds and tests all of it there: the crates, the packages (types and tests), the app's page, the
-app, the engine's unit tests, the Creator's page and, last and alone, the load tests (`#[ignore]`d tests that measure
+app, the engine's unit tests and, last and alone, the load tests (`#[ignore]`d tests that measure
 shares of the machine, such as `uk-engine`'s `background_gives_way_and_comes_back`). Each step goes through `tools/heavy.sh` by itself, with a
 memory limit of its own, so the script needs none around it: start it outside the command sandbox, in the background. It tells
 the most memory each step had. Exit code 75 is "no room for this step" and says nothing about HEAD.

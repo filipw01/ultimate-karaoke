@@ -1,8 +1,8 @@
 # uk-media
 
 Plays a song: its sound on one output, its picture for a layer of the window, and the time the game is scored by. libmpv
-does the work and is loaded at run time, so building needs no headers. What came from Ultrastar DJ and what is
-different: [PORTING.md](PORTING.md).
+does the work and is loaded at run time, so building needs no headers. Why it is as
+it is, is [at the end](#decisions).
 
 ## How the app calls it
 
@@ -63,7 +63,7 @@ Outputs:
 
 ```rust
 let offered = game.list_audio_devices();                       // "auto" first
-let device = outputs::find_saved(&saved_id, &offered);         // also finds DJ's saved `pulse/…`
+let device = outputs::find_saved(&saved_id, &offered);         // also finds a saved `pulse/…`
 game.set_routing(&device.id, 6, 2);                            // channels 3–4 of 6; also in mid-song
 ```
 
@@ -117,7 +117,7 @@ Whether vocals and instrumental stay together is also recorded, on a silent outp
 ../tools/own-sound.sh cargo test -p uk-media --test media -- recorded_ --ignored --test-threads=1
 ```
 
-Ultrastar DJ's seven acceptance items on virtual outputs (Linux, nothing is heard, 5 minutes, ends by itself; inside
+The seven acceptance items on virtual outputs (Linux, nothing is heard, 5 minutes, ends by itself; inside
 `own-sound.sh` too):
 
 ```
@@ -137,3 +137,34 @@ Measured on 2026-12-17 (Bazzite, libmpv 0.41, PipeWire), all passed:
 | another output in mid-song | the song does not stop, 25.0 frames/s |
 | `#VIDEOGAP:19.5` | clock 0.000 at 19.500 s in the file |
 | channels 1–2, 3–4, 5–6 of 6; output unplugged in mid-song | passed |
+
+## Decisions
+
+The experiments [S1](../../spikes/s1-video-layer/RESULT.md) and [S2](../../spikes/s2-audio-routing/RESULT.md) have the
+reasons for most of them.
+
+| What | How | Why |
+|---|---|---|
+| Sound server on Linux | PipeWire first; `find_saved` finds a saved `pulse/…` | Through `pulse` mpv gets the time in coarse steps and hands out frames unevenly: a third of a 60 frames/s video was never shown |
+| YouTube's two streams | The sound is a second track of the picture, not one EDL address | The EDL stopped or failed on addresses that answer bounded requests only |
+| Downloading them | Our reader: pieces of 1 MB; a refused or expired address is replaced, also in mid-song, up to twice a song | The song goes on at the same place, and the rule looks at the HTTP status, not at a log line |
+| mpv's own yt-dlp hook | Off | One lookup per song is only true if nobody else asks |
+| Position | mpv's report and its age (`Report`) | An mp3 reports every 64 ms, a video once per frame. Without the age the clock stood still for 50–150 ms whenever it was read rarely, and the picture followed it |
+| Position of a song whose video is also its sound (only YouTube, or only a local video) | The sound's, `audio-pts` (`SoundPosition`); without one, `time-pos` less what it was last ahead | With a picture `time-pos` is the picture about to be shown, 33 to 42 ms ahead of what is heard (decision D20). **A `#GAP` somebody set by ear in a program that goes by `time-pos` is about 35 ms late here** |
+| A seek | The position is the new one at once; reports before mpv's `PLAYBACK_RESTART` are ignored, and the state is `Buffering` | The picture went back and forth |
+| The follower | Does not correct while either side buffers, nor for 3 steps after a seek | Seeks upon seeks on a slow line |
+| A new load | Ends the one before | Whoever picks another song does not wait 60 s |
+| The song fails to load | The picture's load is ended too | The same |
+| Vocals and instrumental as separate files | One player for both (`LoadOptions::second_audio`): mpv joins the files, and a filter of ours holds a volume for each and mixes them | Two players begin 11 to 64 ms apart and stay so, and each file holds some of the other's sound: it was heard twice. Now they are in step to the sample. A fader is heard after some 0.2 s (mpv's sound buffer), without a click |
+| The picture while the song loads | The load waits 1.5 s more at most; a later picture joins the song. `PictureState` says when it is shown, or that there is none | The TV fades a late video in and shows the cover's colours without one (D21) |
+| Before a song starts | `set_picture_ahead`: the song's own picture plays silent; `play` takes it back to the song's first frame | The between-songs screen shows the next song moving (D21). The sound's player and the clock are not touched |
+| The level of such a song | The mix's, after the faders | It is what is heard, before the volume |
+| Frames | 8 fixed slots of 1280×720 in one shared file | The Wayland compositor reads them where they are |
+| Channel | `load` and `unload` block | No async runtime in this crate |
+
+## Gaps
+
+- **Nothing was run on Windows or macOS**; the Rust code passes `cargo check` for both. On Windows that goes for
+  `windows.rs` above all, whose declarations are by hand: the system's default output (COM) and the kind of a speaker
+  (registry). macOS does not say its default output here; the caller uses PortAudio's.
+- If one of YouTube's streams fails for good, what is cached still plays; then the song ends with an error.

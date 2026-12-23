@@ -1,10 +1,10 @@
 # uk-app
 
-> **Status:** Current · **Last updated:** 2026-12-17
+> **Status:** Current · **Last updated:** 2026-12-24
 
 What the app does besides windows: microphones and outputs, the song on stage, the editor's sound. No Tauri in here, so all
-of it is tested without a window and without a device. This page is for `apps/desktop/src-tauri`, which wraps it. What came
-from where in Ultrastar DJ is in [PORTING.md](PORTING.md).
+of it is tested without a window and without a device. This page is for `apps/desktop/src-tauri`, which wraps it. Why it
+is as it is, is [at the end](#decisions).
 
 Try it: `cargo run -p uk-app --example sing -- ../fixtures/charts/note-types.txt --messages` sings a chart from a WAV file
 through everything but the devices, and says the same score every time.
@@ -46,8 +46,7 @@ field names of the page. Errors are texts for the user in their language.
 
 ## Who owns what
 
-- **The players belong to `show.desk`.** It loads and saves the documents `players`, `outputs` and `dj-mic`. Today
-  `Party` has its own copy and saves it (`stage.rs::change_party`): both would overwrite each other. Take the players from
+- **The players belong to `show.desk`.** It loads and saves the documents `players` and `outputs`. Take the players from
   `desk.players()` on `Event::PlayersChanged`, and let `set_player_active` call `desk.set_active`.
 - **The playback state belongs to `show.stage`.** `Party` keeps the queue, who sings, and loading; its `transport` and
   `set_mode` become the calls below (`set_lyrics_hiding`, `set_speed_round`), and `is_singing` is `stage.view().state.can_stop()`.
@@ -64,7 +63,7 @@ field names of the page. Errors are texts for the user in their language.
 | `StageChanged` | Emits `stage.view()` (`StageView`: plain Rust with `uk-core`'s enums, for the party's message). On `Score`, marks the song as sung |
 | `Notice(Notice)` | Shows it. `Info` or `Warning`, title, detail, and `action` when a button can do something about it (`Calibrate`: to the Audio Input panel) |
 
-## Commands for the DJ's panels
+## Commands for the settings
 
 Not `async`-marked ones return at once. **Slow** ones may take seconds and belong on a blocking thread (`away`).
 
@@ -80,7 +79,6 @@ Not `async`-marked ones return at once. **Slow** ones may take seconds and belon
 | `calibrate(player)`, `stop_calibration()` | `desk.calibrate`, `stop_calibration` | `calibrate` is slow: ten seconds. The view has its progress |
 | `choose_output(channel, key)`, `set_volume(channel, 0–1)`, `set_latency(ms)` | `desk.choose_output`, `set_volume`, `set_latency_ms` | |
 | `start_sync_test()`, `stop_sync_test()` | the same | Refused while a song runs, and a song ends it. The flash is in the game view, so that has to be up while `sync_test_runs` |
-| `set_dj_mic(mic \| null)`, `…_gain(db)`, `…_gate(db)`, `…_volume(0–31.6)`, `toggle_dj_mic(by_test)` | `desk.set_dj_mic…`, `toggle_dj_mic` | The last one is slow |
 
 ## The stage
 
@@ -118,7 +116,7 @@ what it has to answer. Then, once per app:
 | `NewRequest(Notice)` | Show it |
 | The app closes | `stop()` |
 
-`run` gets only commands that the moment allows (`songbook/dj.rs` has checked them), already in range.
+`run` gets only commands that the moment allows (`songbook/controls.rs` has checked them), already in range.
 
 `previews_folder` is for the phones' clips (up to 200 MB, the longest unused go first); it belongs to the cache. `youtube()` is the resolver of
 the stage: a video that was looked up for a song costs a phone nothing. Phones cause at most about 40 lookups an hour, and
@@ -136,7 +134,7 @@ never while a song is loading for the stage.
 
 ## The log, and when something goes wrong
 
-`uk_app::diagnostics` has all of it. It replaces the app's own `log_file.rs`; the files keep their names.
+`uk_app::diagnostics` has all of it. 
 
 | When | Call |
 |---|---|
@@ -177,6 +175,13 @@ commands. The types are in [`messages.rs`](src/editor_audio/messages.rs).
 
 It plays on the game's output. A song on stage and the editor do not know of each other: leave the editor before a party.
 
+## The editor's recorder
+
+A take is placed by two measured things: the mixer says when a moment of the song is at the output's converter, the recorder when
+a sample was at the microphone's. What is left, the speaker's and the microphone's own delay, comes from the player's
+calibration with the same microphone: its total, minus the output's buffer (two blocks of 512) and the pitch analysis
+(`RECOGNITION_MS`, measured by a test), minus the driver's input delay. Without a calibration it is `uk-core`'s estimate (`latency_model`).
+
 ## Texts
 
 New keys for `languages/*.json` (the English ones are in the code until then):
@@ -192,3 +197,22 @@ New keys for `languages/*.json` (the English ones are in the code until then):
 | `mic.taken` | Microphone taken |
 | `mic.taken_detail` | {0}: {1}. Close that program; the mic connects by itself. |
 | `recorder.gaps` | The recording has gaps: the computer was too busy. Sing it once more. |
+
+## Decisions
+
+| What | How | Why |
+|---|---|---|
+| Who tells whom | The desk and the stage only report; `show.rs` passes on what concerns the other | Neither can wait for the other's lock while it holds its own |
+| Linux speakers | `pipewire/…`; settings, latencies and calibrations saved for the same speaker as `pulse/…` count | An earlier version used mpv's other output |
+| Microphone names | Without ALSA's card number; old names are renamed when loading | The number changes with every restart |
+| A microphone that drops out and comes back | `uk-audio`'s engine opens it again; the desk only tells it | It owns the streams |
+| The microphones of a song | Refused to tests and calibration until the song is over; Play while calibrating takes them, and the calibration fails | Two users of one stream |
+| Meters | One event with all open microphones, 20 a second | The page is another process |
+| A song that was sung | `Event::Sung` brings the song and its scores; the app gives it to the history and the ratings | They need nothing of the stage, and can be tested alone |
+| Files a phone hears | Only those really inside the source's folder | A song's text must not choose a file elsewhere |
+| Secrets in the log | Also masked in what other programs say (`secrets.rs`) | ffmpeg, mpv and yt-dlp print YouTube's signed addresses, with this computer's address in them |
+| The memory's line | The app, its pages, and the programs it started | The pages and the engine are programs of their own |
+| A freeze | Not told after the computer slept | Nothing was frozen |
+
+The tests (`tests/app/`) run against `room.rs`, a backend without devices that runs in real time and whose microphones hear its
+speakers. The songbook's (`tests/songbook/`) ask its server over real HTTP, with a party made up for them.

@@ -66,7 +66,7 @@ With the one window (the plan's D18) there is less to do and to find out than S1
 
 ### What to build and run first
 
-In this order; each step decides whether the next is worth doing. Use a machine like the DJ's (a laptop from about 2020).
+In this order; each step decides whether the next is worth doing. Use an ordinary machine (a laptop from about 2020).
 On 2026-12-17, before the display windows went, all our crates and the app passed `cargo check` for
 `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` on Linux, with stand-ins for the C compilers: the types fit, nothing was
 linked or run.
@@ -84,7 +84,7 @@ cargo run --release --manifest-path src-tauri/Cargo.toml -- --data-dir <new fold
 ```
 
 Play a local song with a video. Expected: the game fills the window with sound, lyrics and notes, black where the video
-belongs, the scores, and 14 s later the DJ's page again; in the log `no video layer: not written for windows yet` (or
+belongs, the scores, and 14 s later the app's page again; in the log `no video layer: not written for windows yet` (or
 `macos`). If this fails, repair it first: it says nothing about the video.
 
 **2. One colour under the web view.** A day's work at most. A Tauri window with `transparent: true` and a page that is
