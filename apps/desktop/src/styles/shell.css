@@ -244,6 +244,19 @@
 .app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
   --notice-height: 64px;
 
+  /* A line more for its details, one for its buttons; opened, the details are read in place */
+  &:has(> .toasts .toast-details) {
+    --notice-height: 92px;
+  }
+
+  &:has(> .toasts .row-of-buttons) {
+    --notice-height: 116px;
+  }
+
+  &:has(> .toasts [open]) {
+    --notice-height: 200px;
+  }
+
   .place {
     bottom: calc(4.5em + var(--notice-height) + 8px);
   }

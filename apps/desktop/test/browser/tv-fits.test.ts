@@ -153,5 +153,35 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
         assert.deepEqual(wrong, []);
       });
     }
+
+    test("a message above the foot is whole, also with details and buttons", async () => {
+      const wrong: string[] = [];
+      await page.size(1920, 1080);
+      await press('.places [data-view="songs"]');
+      // The words of an engine's error and the buttons come from the app itself: here only what they take
+      const parts = {
+        plain: "", details: '<details class="toast-details"><summary>Details</summary><pre>500</pre></details>',
+        buttons: '<div class="row-of-buttons wrap"><button type="button" class="button">Open</button></div>',
+      };
+      for (const [name, html] of Object.entries(parts)) {
+        await tell("notice", { kind: "Info", title: { key: null, args: [], after: "", text: `The song engine could not do this: ${name}` }, detail: { key: null, args: [], after: "", text: "Try again; if it happens again, the details below help whoever looks into it." }, duringSong: false });
+        await page.js("new Promise(done => setTimeout(done, 60))");
+        await page.js(`document.querySelector(".toast > div").insertAdjacentHTML("beforeend", ${JSON.stringify(html)}); 0`);
+        for (const [width, height] of SIZES) {
+          await page.size(width, height);
+          await page.js("new Promise(done => setTimeout(done, 40))");
+          const fault = await page.js<string>(`(() => {
+            const strip = document.querySelector(".toasts"), box = strip.getBoundingClientRect();
+            const found = strip.scrollHeight > strip.clientHeight ? [strip.scrollHeight - strip.clientHeight + " px cut off"] : [];
+            if (document.querySelector(".place").getBoundingClientRect().bottom > box.top) found.push("over the page");
+            if (document.querySelector(".foot").getBoundingClientRect().top < box.bottom) found.push("over the foot");
+            return found.join();
+          })()`);
+          if (fault) wrong.push(`${name}, ${width} × ${height}: ${fault}`);
+        }
+        await page.js('document.querySelector(".toast .icon-button").click(); new Promise(done => setTimeout(done, 40))');
+      }
+      assert.deepEqual(wrong, []);
+    });
   });
 });
