@@ -748,11 +748,11 @@ shows. Songs that YouTube holds back wait in one line for phones and Workshop.
 - Known and left: phone orders waiting for YouTube are lost when the app closes; downloads started in the editor do
   not join the line; importing again from Ultrastar DJ brings back a removed session.
 
-**Evening of 2026-12-23** (build app-14 from fd6f033, all checks pass, pushed; not installed yet): the owner's wishes
+**Evening of 2026-12-23** (build app-14 from fd6f033, all checks pass, installed on the owner's word): the owner's wishes
 after trying app-12. On the phone: the end of the queue is the first choice, everybody sings by default and that can be
 changed in the queue and while a song is made, filters. On the TV: the decade filter, a readable points chart. Both: the
 best hits first. The repository is prepared for publishing (README, licences, a setup proven on a clean clone except the
-making of a song); whether and how it goes public is the owner's decision.
+making of a song) and public with its full history since this evening, on the owner's word.
 
 ### Phase 7: Consolidation
 
