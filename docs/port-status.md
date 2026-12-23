@@ -14,9 +14,6 @@ with every deliberate difference, are in the `PORTING.md` of each crate, in
 | ◐ | In work, or half of it is there |
 | ○ | Not started, and nobody has it |
 
-Threads: **core** `thr_8bzchrv33n` · **app** `thr_i3e5ftpb3v` · **audio** `thr_e6djtgefpa` · **media**
-`thr_v7f9e3q6hp` · **editor** `thr_vqu4f562yj`.
-
 ## In short
 
 As of `b86adb3`, with the waiting time after wrong PINs. "On Linux" means: built, tested and run there, mostly in an invisible session and on virtual outputs. The
@@ -48,11 +45,11 @@ old apps, is in [the list of screens](#screens-dialogs-menus-and-keys), with who
 
 ## Which state of Ultrastar DJ is the reference
 
-**Decided (O3, the plan's D11; owner, 2026-12-17):** Ultrastar DJ at **`ff2053f`**, the branch
-`bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`. All of it is followed, but for what the owner decided otherwise: two
+**Decided (O3, the plan's D11; owner, 2026-12-17):** Ultrastar DJ at **`ff2053f`**, a branch
+that joins its sprints 40 to 47. All of it is followed, but for what the owner decided otherwise: two
 languages (D14), how the songbook begins, and no public link for it (D12). How it came to that:
 
-**Read from:** the checkout `~/Projekty/Ultrastar-DJ` on 2026-12-16, `main` at **`da8a41b`**, *with* its uncommitted
+**Read from:** a checkout of Ultrastar DJ on 2026-12-16, `main` at **`da8a41b`**, *with* its uncommitted
 changes. They are one piece of work: background music between songs, and whole songs on the guests' phones in place of the
 YouTube link.
 
@@ -68,7 +65,7 @@ YouTube link.
 | `App/Services/OutputsService.cs` (background music at half the game's volume), `MediaService.cs`, `BackgroundMusicService.cs` (new), `DjWindowViewModel.cs`, `DjWindow.axaml`, `App.axaml.cs` | ✔ `uk-app` `outputs.rs`, `playback/music.rs` |
 
 **Much more than that:** DJ has finished work on another branch that is not on `main`:
-`bb/combined-test-copy-of-sprints-40-47-thr_9pcn3t4bqu`, at **`ff2053f`** (2026-12-16, all committed), 21 commits and
+the same branch, at **`ff2053f`** (2026-12-16, all committed), 21 commits and
 +14,800 lines ahead of `da8a41b`. Its background music is the same work as the uncommitted changes above, later and on top
 of the rest. What it brings is below; what is marked **ported** is in the crates, each feature in commits of its own.
 
