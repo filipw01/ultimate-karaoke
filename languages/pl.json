@@ -593,6 +593,8 @@
   "session.end_question": "Zakończyć ten wieczór?",
   "session.no_past": "Brak zakończonych sesji.",
   "session.past": "POPRZEDNIE SESJE",
+  "session.remove_question": "Usunąć: {0}?",
+  "session.remove_detail": "Znikną też wyniki tych piosenek, także z wykresów, najlepszych wyników, średnich i kolumny „Zaśpiewano”. Piosenki i ich oceny zostają. Tego nie można cofnąć.",
   "session.save_failed": "Nie udało się zapisać wyniku",
   "session.start_failed": "Nie udało się rozpocząć sesji",
   "session.summary": "Podsumowanie",

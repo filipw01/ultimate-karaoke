@@ -593,6 +593,8 @@
   "session.end_question": "End this evening?",
   "session.no_past": "No ended sessions yet.",
   "session.past": "PAST SESSIONS",
+  "session.remove_question": "Remove {0}?",
+  "session.remove_detail": "The scores of these songs go too, also from the charts, the best scores, the averages and the Plays column. The songs and their ratings stay. This cannot be undone.",
   "session.save_failed": "The score could not be saved",
   "session.start_failed": "Could not start the session",
   "session.summary": "Summary",
