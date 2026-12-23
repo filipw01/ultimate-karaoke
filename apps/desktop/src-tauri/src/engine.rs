@@ -93,8 +93,8 @@ impl EngineControl {
         let config = match [&python, &folder.join("main.py")].into_iter().find(|path| !path.exists()) {
             Some(missing) => Err(format!("{} does not exist", missing.display())),
             None => Ok(Config::new(
-                // It downloads nothing that nobody said yes to
-                vec![python.display().to_string(), "main.py".into(), "--ask-before-downloads".into()],
+                // It downloads nothing that nobody said yes to, and after YouTube's refusal waits for `making.rs`
+                [&python.display().to_string(), "main.py", "--ask-before-downloads", "--hold-on-refusal"].map(Into::into).into(),
                 folder,
                 data.join("creator"),
                 env!("CARGO_PKG_VERSION"),

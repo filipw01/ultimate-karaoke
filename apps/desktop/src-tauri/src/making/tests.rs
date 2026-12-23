@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::mpsc;
 
 use serde_json::json;
 use uk_core::songs::youtube_id;
@@ -25,15 +26,126 @@ struct Script {
     /// When YouTube was asked for a video, and for which.
     downloads: Vec<(Instant, String)>,
     posts: Vec<(String, Value)>,
+    /// As the engine's `processing_queue.py` holds downloads.
+    hold_on_refusal: bool,
+    held: bool,
+    allowed: Option<String>,
+    refused: Vec<String>,
+    told: Vec<Value>,
     folder: String,
     search: Option<(u16, Value)>,
     is_off: bool,
     is_dead: bool,
+    /// It takes requests and does not answer.
+    is_stuck: bool,
 }
 
 type Engine = Arc<Mutex<Script>>;
 
+impl Script {
+    fn is_held(&self, item: &Value) -> bool {
+        self.held && item["state"] == "waiting" && item["has_video"] != true && item["id"].as_str() != self.allowed.as_deref()
+    }
+
+    /// One step of the first song's work. A refusal holds the other downloads.
+    fn work(&mut self) {
+        let Some(at) = self.items.iter().position(|it| it["state"] != "ready" && it["state"] != "failed" && !self.is_held(it))
+        else {
+            return;
+        };
+        let Self { items, fails, fails_at, .. } = self;
+        let item = &mut items[at];
+        let (state, url) = (item["state"].as_str().unwrap().to_owned(), item["url"].as_str().unwrap().to_owned());
+        let video = url[url.len() - 1..].to_owned();
+        let mut next = match &*state {
+            "waiting" if item["has_video"] == true => "lyrics",
+            "waiting" => "downloading",
+            "downloading" => "separating",
+            "separating" => "lyrics",
+            "lyrics" => "generating",
+            _ => "ready",
+        };
+        if next == "downloading" {
+            self.downloads.push((Instant::now(), video.clone()));
+        }
+        if state == *fails_at
+            && let Some((reason, error)) = fails.get_mut(&video).and_then(VecDeque::pop_front)
+        {
+            item["reason"] = json!(Some(reason).filter(|reason| !reason.is_empty()));
+            let key = if next == "ready" { "autosave_error" } else { "error" };
+            item[key] = json!(error);
+            next = if next == "ready" { next } else { "failed" };
+        } else if next == "ready" {
+            item["song_path"] = json!("song.txt");
+        }
+        item["state"] = json!(next);
+        item["has_video"] = json!(item["has_video"] == true || !["waiting", "downloading"].contains(&&*state));
+        if state == "downloading" {
+            item["has_video"] = json!(next != "failed");
+            self.allowed = None;
+            if self.hold_on_refusal && item["reason"] == "bot" {
+                self.held = true;
+                self.refused.push(item["id"].as_str().unwrap().into());
+            }
+        }
+    }
+
+    fn tell_held(&mut self, body: &Value) {
+        self.told.push(body.clone());
+        self.hold_on_refusal |= body["hold_on_refusal"] == true;
+        if let Some(sessions) = body["hold"].as_array() {
+            self.held = true;
+            self.refused.extend(sessions.iter().map(|id| id.as_str().unwrap().to_owned()));
+        }
+        if let Some(id) = body["allow"].as_str() {
+            self.allowed = Some(id.into());
+        }
+        self.refused.retain(|id| body["forget"] != **id);
+        if let Some(said) = body["fail"].as_str() {
+            for at in 0..self.items.len() {
+                if self.is_held(&self.items[at]) {
+                    let item = &mut self.items[at];
+                    (item["state"], item["error"], item["reason"]) = (json!("failed"), json!(said), json!("bot"));
+                }
+            }
+        }
+        if body["fail"].is_string() || body["release"] == true {
+            (self.held, self.allowed) = (false, None);
+            self.refused.clear();
+        }
+    }
+
+    fn held(&self) -> Value {
+        let was_refused = |it: &Value| it["state"] == "failed" && self.refused.iter().any(|id| it["id"] == **id);
+        let songs = self.items.iter().filter(|it| self.held && (self.is_held(it) || was_refused(it)));
+        let songs: Vec<_> = songs
+            .map(|it| json!({"id":it["id"], "title":it["title"], "refused":it["error"].as_str().filter(|_| was_refused(it))}))
+            .collect();
+        json!({"hold_on_refusal":self.hold_on_refusal, "held":self.held, "songs":songs})
+    }
+
+    /// Somebody orders a song in the Workshop.
+    fn workshop(&mut self, id: &str, video: char, state: &str) {
+        self.items.push(json!({
+            "id":id, "title":format!("Workshop {id}"), "url":format!("https://youtu.be/abcdefghij{video}"), "state":state,
+            "has_video":state != "waiting", "autosave_error":null, "song_path":null, "error":null, "reason":null
+        }));
+    }
+
+    fn state(&self, id: &str) -> &str {
+        self.items.iter().find(|it| it["id"] == id).and_then(|it| it["state"].as_str()).unwrap_or("gone")
+    }
+}
+
 fn answer(script: &mut Script, method: &str, path: &str, body: Value) -> (u16, Value) {
+    if path == "processing-queue/downloads" {
+        if method == "POST" {
+            script.tell_held(&body);
+        } else {
+            script.work();
+        }
+        return (200, script.held());
+    }
     if method == "POST" {
         script.posts.push((path.into(), body.clone()));
     }
@@ -49,40 +161,17 @@ fn answer(script: &mut Script, method: &str, path: &str, body: Value) -> (u16, V
                 return (404, json!({"detail": "Session not found"}));
             };
             let has_video = at.is_some_and(|at| script.items[at]["has_video"] == true);
-            let state = if has_video { "lyrics" } else { "downloading" };
-            if !has_video {
-                script.downloads.push((Instant::now(), url[url.len() - 1..].into()));
-            }
-            let item = json!({"id":id, "url":url, "state":state, "has_video":has_video, "autosave_error":null, "song_path":null});
+            script.refused.retain(|it| it != id);
+            let item = json!({
+                "id":id, "title":"One", "url":url, "state":"waiting", "has_video":has_video, "autosave_error":null, "song_path":null
+            });
             script.items.retain(|item| item["id"] != *id);
             script.items.push(item);
             (202, json!({}))
         }
         // Each look is one step of the first song's work
         ("GET", ["processing-queue"]) => {
-            let Script { items, fails, fails_at, .. } = script;
-            if let Some(item) = items.iter_mut().find(|item| item["state"] != "ready" && item["state"] != "failed") {
-                let (state, url) = (item["state"].as_str().unwrap().to_owned(), item["url"].as_str().unwrap().to_owned());
-                let mut next = match &*state {
-                    "downloading" => "separating",
-                    "separating" => "lyrics",
-                    "lyrics" => "generating",
-                    _ => "ready",
-                };
-                if state == *fails_at
-                    && let Some((reason, error)) = fails.get_mut(&url[url.len() - 1..]).and_then(VecDeque::pop_front)
-                {
-                    let reason = Some(reason).filter(|reason| !reason.is_empty());
-                    item["reason"] = json!(reason);
-                    let key = if next == "ready" { "autosave_error" } else { "error" };
-                    item[key] = json!(error);
-                    next = if next == "ready" { next } else { "failed" };
-                } else if next == "ready" {
-                    item["song_path"] = json!("song.txt");
-                }
-                item["state"] = json!(next);
-                item["has_video"] = json!(state != "downloading");
-            }
+            script.work();
             (200, json!({"items": script.items, "paused": false}))
         }
         (_, ["song-output", id]) => {
@@ -107,6 +196,9 @@ fn serve(engine: &Engine) -> u16 {
             let mut stream = stream.unwrap();
             let Some((method, path, body)) = read(&mut stream) else { continue };
             let path = path.trim_start_matches("/api/");
+            while lock(&engine).is_stuck {
+                std::thread::sleep(Duration::from_millis(3));
+            }
             let (status, body) = answer(&mut lock(&engine), &method, path, body);
             let body = body.to_string();
             let head = format!(
@@ -136,6 +228,8 @@ fn read(stream: &mut TcpStream) -> Option<(String, String, Value)> {
 }
 
 struct Stage {
+    library: Arc<Mutex<()>>,
+    lines: Arc<Mutex<Vec<YoutubeLine>>>,
     engine: Engine,
     port: u16,
     queued: Arc<Mutex<Vec<String>>>,
@@ -158,15 +252,37 @@ impl Host for Stage {
         if lock(&self.engine).is_off { Err(Reason::FolderOff.into()) } else { Ok(()) }
     }
     fn publish(&self, _: &Path, _: &str, _: &str, singer: &str) -> Result<(), Failure> {
+        let _library = lock(&self.library);
         lock(&self.queued).push(singer.into());
         Ok(())
+    }
+    fn line_changed(&self, line: YoutubeLine) {
+        lock(&self.lines).push(line);
     }
     fn is_closing(&self) -> bool {
         false
     }
 }
 
+/// A test that hangs would hold the lock all heavy jobs share. Its end drops the sender.
+fn limited() -> mpsc::Sender<()> {
+    let (alive, ended) = mpsc::channel();
+    let name = std::thread::current().name().unwrap_or("a test").to_owned();
+    std::thread::spawn(move || {
+        if ended.recv_timeout(Duration::from_secs(30)) == Err(mpsc::RecvTimeoutError::Timeout) {
+            // Not `eprintln!`, which the test's output would swallow
+            let _ = writeln!(std::io::stderr(), "{name} hangs: panicked after 30 s");
+            std::process::exit(101);
+        }
+    });
+    alive
+}
+
 struct Test {
+    _alive: mpsc::Sender<()>,
+    /// Locked: a song is just put into the library.
+    library: Arc<Mutex<()>>,
+    lines: Arc<Mutex<Vec<YoutubeLine>>>,
     orders: Arc<Orders>,
     engine: Engine,
     queued: Arc<Mutex<Vec<String>>>,
@@ -175,12 +291,53 @@ struct Test {
 
 impl Test {
     fn new() -> Self {
+        let alive = limited();
         let folder = tempfile::tempdir().unwrap();
         let script = Script { fails_at: "downloading", folder: folder.path().display().to_string(), ..Script::default() };
-        let (engine, queued) = (Arc::new(Mutex::new(script)), Arc::default());
-        let stage = Stage { port: serve(&engine), engine: engine.clone(), queued: Arc::clone(&queued) };
-        let orders = Orders::new(stage, Pace { poll: Duration::from_millis(5), waits: vec![WAIT, WAIT * 2] });
-        Self { orders, engine, queued, _folder: folder }
+        let (engine, queued, lines) = (Arc::new(Mutex::new(script)), Arc::default(), Arc::default());
+        let library = Arc::new(Mutex::new(()));
+        let stage = Stage {
+            library: library.clone(),
+            lines: Arc::clone(&lines),
+            port: serve(&engine),
+            engine: engine.clone(),
+            queued: Arc::clone(&queued),
+        };
+        let orders = Orders::new(stage, Pace { poll: Duration::from_millis(5), waits: vec![WAIT, WAIT * 2], ask_now: WAIT * 2 });
+        let test = Self { _alive: alive, library, lines, orders, engine, queued, _folder: folder };
+        test.engine_is(|engine| engine.hold_on_refusal);
+        test
+    }
+
+    fn engine_is(&self, so: impl Fn(&Script) -> bool) {
+        let begun = Instant::now();
+        while !so(&lock(&self.engine)) {
+            assert!(begun.elapsed() < Duration::from_secs(10), "{:?}", lock(&self.engine).items);
+            std::thread::sleep(Duration::from_millis(3));
+        }
+    }
+
+    fn waits(&self, sessions: &[&str]) {
+        let begun = Instant::now();
+        loop {
+            let line = self.orders.youtube_line();
+            if line.wait_sec.is_some() && line.sessions == sessions {
+                return;
+            }
+            assert!(begun.elapsed() < Duration::from_secs(10), "{line:?}");
+            std::thread::sleep(Duration::from_millis(3));
+        }
+    }
+
+    /// What the window and a phone may always ask is answered at once.
+    fn answers_at_once(&self, job: &Job) -> YoutubeLine {
+        let (orders, id, (told, answer)) = (self.orders.clone(), job.id.clone(), mpsc::channel());
+        std::thread::spawn(move || {
+            orders.ask_now();
+            assert!(orders.request(Make::Status { id }).is_ok());
+            let _ = told.send(orders.youtube_line());
+        });
+        answer.recv_timeout(Duration::from_secs(2)).expect("an answer at once")
     }
 
     /// The next runs of this video fail like this.
@@ -447,4 +604,222 @@ fn a_search_says_why_it_failed() {
     assert_eq!(failure, Failure::new(Reason::Other, Some("Something new".into())));
     lock(&test.engine).is_dead = true;
     assert_eq!(reason(search().unwrap_err()), Reason::Engine);
+}
+
+#[test]
+fn a_download_of_the_workshop_that_is_refused_waits_and_the_others_behind_it() {
+    let test = Test::new().fails('a', &[BOT, BOT]);
+    for (id, video, state) in [("w1", 'a', "waiting"), ("w2", 'b', "waiting"), ("file", 'f', "separating")] {
+        lock(&test.engine).workshop(id, video, state);
+    }
+    test.waits(&["w1", "w2"]);
+    // A phone's order stands behind them, and is told so
+    let phone = test.order('p').unwrap();
+    assert_eq!(phone.step, Step::Waiting);
+    assert_eq!(test.orders.youtube_line().songs, ["One"], "it has no session yet");
+    // One more in the Workshop; a local file is not held up
+    lock(&test.engine).workshop("w3", 'c', "waiting");
+    test.engine_is(|engine| engine.state("file") == "ready");
+    assert_eq!(test.videos(), "a", "nobody else asked");
+
+    test.engine_is(|engine| ["w1", "w2", "w3"].iter().all(|id| engine.state(id) == "ready"));
+    test.until(&phone, Step::Queued);
+    let downloads = test.downloads();
+    assert_eq!(test.videos(), "aaabpc", "one after the other, in the order they came");
+    assert!(downloads[1].0 - downloads[0].0 >= WAIT);
+    assert!(downloads[2].0 - downloads[1].0 >= WAIT * 2, "slower each time");
+    assert_eq!(*lock(&test.queued), ["singer p"], "a song of the Workshop goes into nobody's queue");
+    test.engine_is(|engine| !engine.held);
+    assert_eq!(test.orders.youtube_line(), YoutubeLine::default());
+}
+
+#[test]
+fn a_phones_refused_order_holds_the_workshops_downloads_too() {
+    let test = Test::new().fails('a', &[BOT]);
+    let phone = test.order('a').unwrap();
+    test.until(&phone, Step::Waiting);
+    lock(&test.engine).workshop("w1", 'b', "waiting");
+    test.until(&phone, Step::Queued);
+    test.engine_is(|engine| engine.state("w1") == "ready");
+    let downloads = test.downloads();
+    assert_eq!(test.videos(), "aab");
+    assert!(downloads[1].0 - downloads[0].0 >= WAIT);
+}
+
+#[test]
+fn after_the_last_try_the_workshops_downloads_fail_and_begin_a_new_line() {
+    let test = Test::new().fails('a', &[BOT, BOT, BOT, BOT]);
+    lock(&test.engine).workshop("w1", 'a', "waiting");
+    lock(&test.engine).workshop("w2", 'b', "waiting");
+    let failed = |engine: &Script| !engine.held && ["w1", "w2"].iter().all(|id| engine.state(id) == "failed");
+    test.engine_is(failed);
+    std::thread::sleep(WAIT);
+    test.engine_is(failed);
+    assert_eq!(test.videos(), "aaa", "the second one never asked, and none asks by itself again");
+    assert_eq!(lock(&test.engine).items[1]["reason"], "bot");
+    assert_eq!(test.orders.youtube_line(), YoutubeLine::default());
+
+    // "Try again" in the Workshop
+    Workshop(test.orders.host.port().unwrap()).again("w1", "en", None, false).unwrap();
+    test.waits(&["w1"]);
+    test.engine_is(|engine| engine.state("w1") == "ready");
+    let downloads = test.downloads();
+    assert_eq!(test.videos(), "aaaaa");
+    let waited = downloads[4].0 - downloads[3].0;
+    assert!(waited >= WAIT && waited < WAIT * 2, "from the shortest wait again: {waited:?}");
+}
+
+#[test]
+fn a_waiting_download_taken_out_in_the_workshop_leaves_the_line() {
+    let test = Test::new().fails('a', &[BOT]);
+    for (id, video) in [("w1", 'a'), ("w2", 'b'), ("w3", 'c')] {
+        lock(&test.engine).workshop(id, video, "waiting");
+    }
+    test.waits(&["w1", "w2", "w3"]);
+    lock(&test.engine).items.retain(|it| it["id"] != "w2");
+    test.waits(&["w1", "w3"]);
+    lock(&test.engine).items.retain(|it| it["id"] != "w1");
+    test.waits(&["w3"]);
+    test.engine_is(|engine| engine.state("w3") == "ready" && !engine.held);
+    let downloads = test.downloads();
+    assert_eq!(test.videos(), "ac");
+    assert!(downloads[1].0 - downloads[0].0 >= WAIT, "the wait goes on without the first one");
+    assert!(lock(&test.engine).posts.is_empty(), "nothing is put back in the queue");
+}
+
+#[test]
+fn another_failure_of_a_waiting_download_stands_and_the_next_one_goes_on() {
+    let private = ("private", "This video is private, so it can't be downloaded.");
+    let test = Test::new().fails('a', &[BOT, private]);
+    lock(&test.engine).workshop("w1", 'a', "waiting");
+    lock(&test.engine).workshop("w2", 'b', "waiting");
+    test.engine_is(|engine| engine.state("w2") == "ready" && !engine.held);
+    test.engine_is(|engine| engine.state("w1") == "failed");
+    assert_eq!(test.videos(), "aab");
+}
+
+#[test]
+fn an_engine_that_began_again_holds_what_waits() {
+    let test = Test::new().fails('a', &[BOT, BOT]);
+    for (id, video) in [("w1", 'a'), ("w2", 'b'), ("w3", 'c')] {
+        lock(&test.engine).workshop(id, video, "waiting");
+    }
+    test.waits(&["w1", "w2", "w3"]);
+    {
+        let mut engine = lock(&test.engine);
+        (engine.held, engine.hold_on_refusal, engine.refused) = (false, true, Vec::new());
+        engine.is_dead = true;
+    }
+    std::thread::sleep(Duration::from_millis(30));
+    lock(&test.engine).is_dead = false;
+    // It begins the first of its waiting downloads before the app has seen it, and no other
+    test.waits(&["w1", "w3"]);
+    test.engine_is(|engine| ["w1", "w2", "w3"].iter().all(|id| engine.state(id) == "ready"));
+    assert_eq!(test.videos(), "abaac");
+}
+
+#[test]
+fn while_a_song_is_put_into_the_library_nobody_else_waits_for_it() {
+    let test = Test::new();
+    let library = lock(&test.library);
+    let job = test.order('a').unwrap();
+    test.engine_is(|engine| engine.items.first().is_some_and(|it| it["state"] == "ready"));
+    std::thread::sleep(Duration::from_millis(40));
+    assert_eq!(test.answers_at_once(&job).orders.len(), 1);
+    // Too late to stop it: said once it is there
+    let (orders, id, (told, stopped)) = (test.orders.clone(), job.id.clone(), mpsc::channel());
+    std::thread::spawn(move || told.send(orders.request(Make::Stop { id })));
+    assert!(stopped.recv_timeout(Duration::from_millis(40)).is_err());
+    drop(library);
+    let Ok(Made::Job(job)) = stopped.recv_timeout(Duration::from_secs(2)).unwrap() else { panic!() };
+    assert_eq!(job.step, Step::Queued);
+    assert_eq!(*lock(&test.queued), ["singer a"]);
+}
+
+#[test]
+fn while_the_engine_does_not_answer_the_line_does() {
+    let test = Test::new().fails('a', &[BOT, BOT]);
+    let (first, second) = (test.order('a').unwrap(), test.order('b').unwrap());
+    test.until(&first, Step::Waiting);
+    lock(&test.engine).is_stuck = true;
+    std::thread::sleep(Duration::from_millis(40));
+    // Asks at once, too: from here on the first one is with the engine that does not answer
+    assert_eq!(test.answers_at_once(&first).songs, ["One"]);
+    std::thread::sleep(Duration::from_millis(40));
+    test.answers_at_once(&second);
+    lock(&test.engine).is_stuck = false;
+    test.until(&first, Step::Queued);
+    test.until(&second, Step::Queued);
+}
+
+#[test]
+fn asked_at_once_the_first_one_tries_and_the_planned_time_stays() {
+    let test = Test::new().fails('a', &[BOT, BOT, BOT]);
+    let (first, second) = (test.order('a').unwrap(), test.order('b').unwrap());
+    test.orders.ask_now();
+    test.until(&first, Step::Waiting);
+    let begun = test.downloads()[0].0;
+    test.orders.ask_now();
+    let asked = Instant::now();
+    while test.downloads().len() < 2 {
+        assert!(asked.elapsed() < WAIT / 2, "not at once");
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    test.until(&first, Step::Waiting);
+    // Again within its minute: nothing
+    test.orders.ask_now();
+    std::thread::sleep(Duration::from_millis(40));
+    assert_eq!(test.videos(), "aa");
+    test.until(&second, Step::Queued);
+    let downloads = test.downloads();
+    assert_eq!(test.videos(), "aaaab", "refused at once, at the planned time, and then once more after the longer wait");
+    assert!(downloads[2].0 - begun >= WAIT, "never sooner than planned");
+    assert!(downloads[2].0 - begun < WAIT * 2, "nor later");
+    assert!(downloads[3].0 - downloads[2].0 >= WAIT * 2, "the extra try did not count");
+}
+
+#[test]
+fn asked_at_once_with_nobody_waiting_nothing_happens() {
+    let test = Test::new();
+    test.orders.ask_now();
+    test.until(&test.order('a').unwrap(), Step::Queued);
+    assert_eq!(test.videos(), "a");
+}
+
+#[test]
+fn the_tv_is_told_when_the_line_changes_and_not_each_second() {
+    let test = Test::new().fails('a', &[BOT]);
+    lock(&test.engine).workshop("w1", 'a', "waiting");
+    lock(&test.engine).workshop("w2", 'b', "waiting");
+    test.engine_is(|engine| engine.state("w2") == "ready" && !engine.held);
+    std::thread::sleep(Duration::from_millis(40));
+    let lines = lock(&test.lines).clone();
+    let waiting: Vec<_> = lines.iter().filter(|line| line.wait_sec.is_some()).collect();
+    assert!(waiting.iter().any(|line| line.wait_sec == Some(1) && line.sessions == ["w1", "w2"]), "{lines:?}");
+    assert_eq!(lines.last(), Some(&YoutubeLine::default()));
+    assert!(lines.len() <= 6, "{lines:?}");
+    let json = serde_json::to_value(waiting[0]).unwrap();
+    assert_eq!(json["waitSec"], 1);
+}
+
+#[test]
+fn the_tv_knows_who_ordered_a_song_until_it_is_made() {
+    let test = Test::new().fails('a', &[BOT]);
+    lock(&test.engine).workshop("w1", 'c', "waiting");
+    let phone = test.order('a').unwrap();
+    test.until(&phone, Step::Waiting);
+    let line = test.orders.youtube_line();
+    let session = lock(&test.engine).items.last().unwrap()["id"].as_str().unwrap().to_owned();
+    assert_eq!(line.orders, [Ordered { session: session.clone(), by: Some("singer a".into()), remaining_sec: None }]);
+    assert!(line.sessions.contains(&session));
+
+    // Also past the download, when nothing waits any more
+    test.until(&phone, Step::Queued);
+    test.engine_is(|engine| !engine.held);
+    std::thread::sleep(Duration::from_millis(40));
+    let lines = lock(&test.lines).clone();
+    assert!(lines.iter().any(|line| line.sessions.is_empty() && line.orders.len() == 1), "{lines:?}");
+    assert_eq!(lines.last(), Some(&YoutubeLine::default()), "a song that is made is nobody's order any more");
+    let order = serde_json::to_value(&line.orders[0]).unwrap();
+    assert_eq!(order, json!({"session":session, "by":"singer a", "remainingSec":null}));
 }

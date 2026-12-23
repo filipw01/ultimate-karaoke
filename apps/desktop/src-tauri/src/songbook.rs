@@ -412,6 +412,7 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
         log::warn!("The phones' texts could not be written: {e}");
     }
     let orders = Orders::new(Tv(app.clone()), Pace::of_options());
+    app.manage(orders.clone());
     let (host, of_news) = (Arc::new(GuestHost { app: app.clone(), orders }), app.clone());
     let sidecars = SidecarLocator::new(&desktop.paths);
     let previews = desktop.paths.cache.join("previews");

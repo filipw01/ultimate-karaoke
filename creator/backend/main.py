@@ -61,6 +61,7 @@ import asyncio
 import time
 import math
 import json
+import logging
 import uuid
 import shutil
 import subprocess
@@ -77,7 +78,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
-from utils.app_paths import ASK_BEFORE_DOWNLOADS, BROWSER_MODE, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
+from utils.app_paths import ASK_BEFORE_DOWNLOADS, BROWSER_MODE, HOLD_ON_REFUSAL, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
 from services import downloads, model_memory
 from services.downloads import DownloadNeeded
 from utils.error_handler import (
@@ -5152,6 +5153,7 @@ processing_queue = ProcessingQueue(sessions, save_session, extract_vocals, lyric
                                    submit_lyrics, _generate_queued, _download_queued_song,
                                    song_autosave.schedule, separate_with=_separate_queued,
                                    lyrics_from=_lyrics_for_queue, before_step=_require_downloads)
+processing_queue.hold_on_refusal = HOLD_ON_REFUSAL
 
 
 @app.on_event("startup")
@@ -5291,6 +5293,33 @@ async def resume_paused_queue(request: Request):
     _require_app_origin(request.headers.get("origin"))
     processing_queue.resume()
     return {"paused": False}
+
+
+@app.get("/api/processing-queue/downloads")
+async def get_held_downloads():
+    """Whether downloads are held since YouTube refused one, and which songs wait for that."""
+    return processing_queue.downloads()
+
+
+@app.post("/api/processing-queue/downloads")
+async def hold_downloads(request: Request):
+    """One or more of: {"hold_on_refusal": true} – from now on YouTube's refusal holds all further downloads; "hold": [ids]
+    – hold them now, these songs were refused; "allow": id – this one may ask; "forget": id – no longer one that was refused;
+    "fail": sentence – all held ones fail with it; "release": true – all may go on."""
+    body = await _retry_request(request)
+    if "hold_on_refusal" in body:
+        processing_queue.hold_on_refusal = body["hold_on_refusal"] is True
+    if isinstance(body.get("hold"), list):
+        processing_queue.hold_downloads(map(str, body["hold"]))
+    if body.get("allow"):
+        processing_queue.allow_download(str(body["allow"]))
+    if body.get("forget"):
+        processing_queue.refused.discard(str(body["forget"]))
+    if body.get("fail"):
+        processing_queue.fail_downloads(str(body["fail"]))
+    if body.get("release") is True:
+        processing_queue.release_downloads()
+    return processing_queue.downloads()
 
 
 @app.post("/api/processing-queue/retry", status_code=202)
@@ -7343,5 +7372,8 @@ if __name__ == "__main__":
         log_step("PRELOAD", f"SDL preload skipped: {_preload_err}")
 
     log_step("SERVER", "Starting Ultrastar Song Generator v2.0")
+    # The app looks at the held downloads all the time: not a line of the log each time
+    logging.getLogger("uvicorn.access").addFilter(
+        lambda record: '"GET /api/processing-queue/downloads ' not in record.getMessage())
     # Only this computer: the export endpoints write to any folder the user chooses
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="info")

@@ -20,6 +20,7 @@ def parse_options(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--unload-idle-minutes", type=float, default=0)   # 0: the models stay loaded
     parser.add_argument("--ask-before-downloads", action="store_true")   # services/downloads.py `asking`
+    parser.add_argument("--hold-on-refusal", action="store_true")   # services/processing_queue.py `hold_on_refusal`
     return parser.parse_known_args(argv)[0]
 
 
@@ -33,6 +34,7 @@ BROWSER_MODE: bool = OPTIONS.browser
 PORT: int = OPTIONS.port
 UNLOAD_IDLE_MINUTES: float = OPTIONS.unload_idle_minutes
 ASK_BEFORE_DOWNLOADS: bool = OPTIONS.ask_before_downloads
+HOLD_ON_REFUSAL: bool = OPTIONS.hold_on_refusal
 DATA_DIR: Optional[Path] = OPTIONS.data_dir and OPTIONS.data_dir.expanduser().resolve()
 
 

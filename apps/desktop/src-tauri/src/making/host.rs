@@ -1,21 +1,41 @@
 //! The orders' way to the engine, the library and the queue of the evening.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager, State};
+use tauri_specta::Event;
 use uk_core::players::{NextSinger, Who};
 use uk_songbook::QueueAdd;
 use uk_songbook::making::{Failure, Reason};
 use uk_store::documents::Document;
 
-use super::Host;
+use super::{Host, Orders, YoutubeLine};
 use crate::creator::CreatorDocument;
-use crate::desktop::{Desktop, lock};
+use crate::desktop::{Desktop, lock, send};
 use crate::engine::EngineState;
 
 pub struct Tv(pub AppHandle);
+
+/// The line has other songs, or waits anew. The seconds are counted down by whoever shows them.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct YoutubeLineChanged(pub YoutubeLine);
+
+// Not on the window's thread, which must never wait for a lock
+#[tauri::command(async)]
+pub fn youtube_line(orders: State<Arc<Orders>>) -> YoutubeLine {
+    orders.youtube_line()
+}
+
+/// The first of the line asks YouTube at once. A second time within a minute does nothing.
+#[tauri::command(async)]
+pub fn ask_youtube_now(orders: State<Arc<Orders>>) {
+    orders.ask_now();
+}
 
 fn other(said: impl std::fmt::Display) -> Failure {
     Failure::new(Reason::Other, Some(said.to_string()))
@@ -82,6 +102,10 @@ impl Host for Tv {
             party.add_from_phone(song, &add).map_err(|e| e.to_string())
         });
         added.map_err(other)
+    }
+
+    fn line_changed(&self, line: YoutubeLine) {
+        send(&self.0, YoutubeLineChanged(line));
     }
 
     fn is_closing(&self) -> bool {

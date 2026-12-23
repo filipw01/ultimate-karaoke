@@ -42,6 +42,9 @@ A second engine next to the installed app, with its own port and data folder (se
 `--ask-before-downloads` downloads nothing by itself: a step that needs a model or tool that isn't here fails and says
 which ([Asking first](../architecture/ai-models.md#asking-first)).
 
+`--hold-on-refusal`: once YouTube takes this computer for a robot, the queue's other downloads wait until
+`POST /api/processing-queue/downloads` allows them, one at a time (off by default; the app asks for it).
+
 `--browser` also serves the built UI (`frontend/dist`) on that port.
 
 ---

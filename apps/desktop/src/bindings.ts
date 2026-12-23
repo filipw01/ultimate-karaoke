@@ -196,6 +196,9 @@ export const commands = {
 	ytDlp: (options?: InvokeOptions) => __TAURI_INVOKE<YtDlpState_Serialize>("yt_dlp", undefined, options),
 	/** Looks for a newer version; with one known, installs it. How it goes is in [`YtDlpChanged`]. */
 	updateYtDlp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("update_yt_dlp", undefined, options),
+	youtubeLine: (options?: InvokeOptions) => __TAURI_INVOKE<YoutubeLine_Serialize>("youtube_line", undefined, options),
+	/** The first of the line asks YouTube at once. A second time within a minute does nothing. */
+	askYoutubeNow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("ask_youtube_now", undefined, options),
 	gameLayer: (options?: InvokeOptions) => __TAURI_INVOKE<GameLayer>("game_layer", undefined, options),
 	/** Enough of the result. */
 	backToTv: (options?: InvokeOptions) => __TAURI_INVOKE<null>("back_to_tv", undefined, options),
@@ -279,6 +282,7 @@ export const events = {
 	songbookChanged: makeEvent<SongbookChanged_Serialize, SongbookChanged_Deserialize>("songbook-changed"),
 	transportStateChanged: makeEvent<TransportStateChanged_Serialize, TransportStateChanged_Deserialize>("transport-state-changed"),
 	usdbChanged: makeEvent<UsdbChanged, UsdbChanged>("usdb-changed"),
+	youtubeLineChanged: makeEvent<YoutubeLineChanged_Serialize, YoutubeLineChanged_Deserialize>("youtube-line-changed"),
 	ytDlpChanged: makeEvent<YtDlpChanged_Serialize, YtDlpChanged_Deserialize>("yt-dlp-changed"),
 };
 
@@ -1108,6 +1112,26 @@ export type Notice_Serialize = {
 export type Opened = {
 	/**  Of the longest source. */
 	durationMs: number,
+};
+
+export type Ordered = Ordered_Serialize | Ordered_Deserialize;
+
+export type Ordered_Deserialize = {
+	/**  The Workshop's. */
+	session: string,
+	/**  The singer with the phone. */
+	by?: string | null,
+	/**  As the phone shows it; `None`: not known. */
+	remainingSec?: number | null,
+};
+
+export type Ordered_Serialize = {
+	/**  The Workshop's. */
+	session: string,
+	/**  The singer with the phone. */
+	by: string | null,
+	/**  As the phone shows it; `None`: not known. */
+	remainingSec: number | null,
 };
 
 export type OutputChannel = "Game";
@@ -2071,6 +2095,42 @@ export type Who_Serialize = {
 	players: number[],
 	/**  The host's choice for a duet. None: the first two take a voice each. */
 	voices?: Voices,
+};
+
+/**  The songs whose video is not there yet, as the TV shows them. */
+export type YoutubeLine = YoutubeLine_Serialize | YoutubeLine_Deserialize;
+
+/**  The line has other songs, or waits anew. The seconds are counted down by whoever shows them. */
+export type YoutubeLineChanged = YoutubeLineChanged_Serialize | YoutubeLineChanged_Deserialize;
+
+/**  The line has other songs, or waits anew. The seconds are counted down by whoever shows them. */
+export type YoutubeLineChanged_Deserialize = YoutubeLine_Deserialize;
+
+/**  The line has other songs, or waits anew. The seconds are counted down by whoever shows them. */
+export type YoutubeLineChanged_Serialize = YoutubeLine_Serialize;
+
+/**  The songs whose video is not there yet, as the TV shows them. */
+export type YoutubeLine_Deserialize = {
+	/**  Until YouTube is asked again; `None`: nobody waits for that. */
+	waitSec?: number | null,
+	/**  The Workshop's sessions in the line, the first one first. The engine may still call the one that was refused failed. */
+	sessions: string[],
+	/**  The titles of those in the line that have no session yet. */
+	songs: string[],
+	/**  The songs phones ordered that are being made, in the line or past it. The Workshop's own are not here. */
+	orders: Ordered_Deserialize[],
+};
+
+/**  The songs whose video is not there yet, as the TV shows them. */
+export type YoutubeLine_Serialize = {
+	/**  Until YouTube is asked again; `None`: nobody waits for that. */
+	waitSec: number | null,
+	/**  The Workshop's sessions in the line, the first one first. The engine may still call the one that was refused failed. */
+	sessions: string[],
+	/**  The titles of those in the line that have no session yet. */
+	songs: string[],
+	/**  The songs phones ordered that are being made, in the line or past it. The Workshop's own are not here. */
+	orders: Ordered_Serialize[],
 };
 
 export type YtDlpChanged = YtDlpChanged_Serialize | YtDlpChanged_Deserialize;

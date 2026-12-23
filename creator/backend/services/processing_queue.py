@@ -59,6 +59,11 @@ class ProcessingQueue:
         self.on_stop = None   # called when the worker stops, paused or with nothing left to do
         self.worker = None
         self.paused = False
+        # YouTube's refusals (below): off unless the app asks for it.
+        self.hold_on_refusal = False
+        self.held = False        # downloads wait, except the one that is allowed
+        self.allowed = None
+        self.refused = set()     # refused since the downloads are held
 
     def enqueue(self, session, filename, language):
         session['language'] = language
@@ -88,6 +93,53 @@ class ProcessingQueue:
         """Called between steps, from the worker or from the thread that generates."""
         if self.paused:
             raise QueuePaused()
+
+    # ── YouTube's refusals ──
+    # YouTube refuses the computer, not the song: each further download would only be refused too. With `hold_on_refusal`
+    # the first refusal holds all downloads, and whoever asked for that allows them one at a time and ends it. Songs that
+    # need no download go on.
+    @staticmethod
+    def needs_download(session):
+        return bool((session.get('youtube_download_id') and not session.get('original_audio'))
+                    or 'download' in (session['processing_queue'].get('rerun') or []))
+
+    def _is_held(self, session):
+        return self.held and session['id'] != self.allowed and self.needs_download(session)
+
+    def downloads(self):
+        """The songs whose download is held, in their order; `refused`: YouTube's answer to the one that asked."""
+        songs = []
+        for session in self.sessions.values():
+            item = session.get('processing_queue')
+            if not item or not self.held:
+                continue
+            was_refused = item['state'] == 'failed' and session['id'] in self.refused
+            if was_refused or (item['state'] == 'waiting' and self._is_held(session)):
+                songs.append((item.get('queued', item['added']),
+                              {'id': session['id'], 'title': session.get('title') or '',
+                               'refused': item.get('error') if was_refused else None}))
+        return {'hold_on_refusal': self.hold_on_refusal, 'held': self.held,
+                'songs': [song for _, song in sorted(songs, key=lambda song: song[0])]}
+
+    def hold_downloads(self, refused=()):
+        self.held = True
+        self.refused.update(refused)
+
+    def allow_download(self, sid):
+        self.allowed = sid
+        self.start()
+
+    def release_downloads(self):
+        self.held, self.allowed = False, None
+        self.refused.clear()
+        self.start()
+
+    def fail_downloads(self, message):
+        """All that are held fail with this, and nothing is held any more."""
+        for session in self.sessions.values():
+            if session.get('processing_queue', {}).get('state') == 'waiting' and self._is_held(session):
+                self._set_state(session, 'failed', message)
+        self.release_downloads()
 
     # ── retry ──
     def plan_retry(self, session, from_step=None, settings=None):
@@ -184,7 +236,7 @@ class ProcessingQueue:
     async def _drain(self):
         while not self.paused:
             # Stage transitions and new submissions all happen on the server's event loop.
-            active = (s for s in self.sessions.values() if queue_active(s))
+            active = (s for s in self.sessions.values() if queue_active(s) and not self._is_held(s))
             session = min(active, key=lambda s: s['processing_queue'].get('queued', s['processing_queue']['added']),
                           default=None)
             if session is None:
@@ -198,10 +250,15 @@ class ProcessingQueue:
                 self._set_state(session, 'waiting')
             except Exception as exc:
                 message = getattr(exc, 'detail', '') or str(exc) or type(exc).__name__
+                downloading = session['processing_queue']['state'] == 'downloading'
+                if self.hold_on_refusal and downloading and reason_of(str(message)) == 'bot':
+                    self.hold_downloads([session['id']])
                 self._set_state(session, 'failed', str(message), getattr(exc, 'downloads', None))
             else:
                 if self.publish:
                     self.publish(session)
+            if self.allowed == session['id'] and not (queue_active(session) and self.needs_download(session)):
+                self.allowed = None
 
     async def _process(self, session):
         sid = session['id']
@@ -209,7 +266,7 @@ class ProcessingQueue:
         settings = {step: effective_settings(step, session.get('step_settings')) for step in ('download', 'separate', 'lyrics')}
         records = StepRecords(session, None, lambda: self.save(sid), rerun, self.before_step)
 
-        if (session.get('youtube_download_id') and not session.get('original_audio')) or 'download' in rerun:
+        if self.needs_download(session):
             self.check_pause()
             self._set_state(session, 'downloading')
             with records.step('download', settings['download'], {'video': session.get('youtube_download_id')}):

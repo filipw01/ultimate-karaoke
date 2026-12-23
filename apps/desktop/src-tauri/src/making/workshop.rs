@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
+use serde::Deserialize;
 use serde_json::{Value, json};
 use uk_core::songs::youtube_id;
 use uk_songbook::making::{Failure, Reason, Refused, Step};
@@ -16,6 +17,23 @@ const YOUTUBE: Duration = Duration::from_secs(150);
 
 /// The engine on this port.
 pub struct Workshop(pub u16);
+
+/// Which downloads the engine holds since YouTube refused one.
+#[derive(Deserialize)]
+pub struct HeldDownloads {
+    /// Whether a refusal holds the others.
+    pub hold_on_refusal: bool,
+    pub held: bool,
+    pub songs: Vec<Held>,
+}
+
+#[derive(Deserialize)]
+pub struct Held {
+    pub id: String,
+    pub title: String,
+    /// What the engine said when YouTube refused this one.
+    pub refused: Option<String>,
+}
 
 /// The engine's code and sentence. A code this app does not know counts as none.
 fn failure(answer: &Value, said: &str) -> Failure {
@@ -56,6 +74,12 @@ pub fn recipe(source: &Source, language: &str, words: Option<String>) -> Value {
         "artist":source.artist, "title":source.title, "from_step":"download",
         "settings":{"download":{"url":source.url}, "lyrics":lyrics(language, words)}
     })
+}
+
+const DOWNLOADS: &str = "processing-queue/downloads";
+
+fn read_held(answer: Value) -> Result<HeldDownloads, Failure> {
+    serde_json::from_value(answer).map_err(|e| Failure::new(Reason::Other, Some(e.to_string())))
 }
 
 impl Workshop {
@@ -108,6 +132,38 @@ impl Workshop {
         Ok(items.into_iter().find(|item| item["id"] == session))
     }
 
+    pub fn held(&self) -> Result<HeldDownloads, Failure> {
+        read_held(self.get(DOWNLOADS)?)
+    }
+
+    fn tell_held(&self, body: Value) -> Result<HeldDownloads, Failure> {
+        read_held(self.post(DOWNLOADS, body, SHORT)?)
+    }
+
+    /// From now on a refusal holds the other downloads. With `refused`, these were refused already.
+    pub fn hold(&self, refused: Option<Vec<String>>) -> Result<HeldDownloads, Failure> {
+        self.tell_held(match refused {
+            Some(sessions) => json!({"hold_on_refusal":true, "hold":sessions}),
+            None => json!({"hold_on_refusal":true}),
+        })
+    }
+
+    pub fn allow(&self, session: &str) -> Result<(), Failure> {
+        self.tell_held(json!({"allow":session})).map(drop)
+    }
+
+    pub fn forget(&self, session: &str) -> Result<(), Failure> {
+        self.tell_held(json!({"forget":session})).map(drop)
+    }
+
+    pub fn fail_held(&self, said: &str) -> Result<(), Failure> {
+        self.tell_held(json!({"fail":said})).map(drop)
+    }
+
+    pub fn release(&self) -> Result<(), Failure> {
+        self.tell_held(json!({"release":true})).map(drop)
+    }
+
     pub fn search(&self, query: &str) -> Result<Vec<Value>, Refused> {
         if query.contains("://") {
             let video = youtube_id::try_extract(query).ok_or(Refused::Gone)?;
@@ -126,8 +182,9 @@ impl Workshop {
         Ok(id.into())
     }
 
-    /// A song that failed goes on at the step it failed at. `false`: the engine has it no more.
-    pub fn again(&self, session: &str, language: &str, words: Option<String>) -> Result<bool, Failure> {
+    /// A song that failed goes on at the step it failed at. `replaces`: also over a chart
+    /// that is done, which somebody has said yes to before. `false`: the engine has it no more.
+    pub fn again(&self, session: &str, language: &str, words: Option<String>, replaces: bool) -> Result<bool, Failure> {
         let item = self.item(session)?;
         match item.as_ref().and_then(|item| item["state"].as_str()) {
             Some("ready") => {
@@ -144,7 +201,7 @@ impl Workshop {
             _ => {
                 let settings = words.map(|words| json!({"lyrics": lyrics(language, Some(words))})).unwrap_or(json!({}));
                 let path = format!("processing-queue/{session}/retry");
-                Ok(self.ask(&path, Some(json!({"settings":settings})), LONG)?.is_some())
+                Ok(self.ask(&path, Some(json!({"settings":settings, "replace_done":replaces})), LONG)?.is_some())
             }
         }
     }
