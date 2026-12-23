@@ -12,7 +12,7 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../src/style.css';
 import './demo.css';
 import { fill } from './texts.ts';
-import { PAGES, SettingsWindow } from '../src/index.ts';
+import { PAGES, SettingsPlace } from '../src/index.ts';
 import type { Page, SettingsPage, TextKey } from '../src/index.ts';
 import { FakeSettings } from './fake-settings.ts';
 
@@ -37,8 +37,7 @@ const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);
 core.onSound(view => setSound(() => view));
-const [open, setOpen] = createSignal(true);
-const host = { close: () => setOpen(false) };
+const [shown, setShown] = createSignal(start as SettingsPage);
 setInterval(() => {
   core.hear(performance.now(), still);
   const calls = core.calls.splice(0);
@@ -52,9 +51,7 @@ if (query.has('library')) {
 } else render(() => (
   <>
     <div class="demo-tv"><p>Houdini</p></div>
-    <Show when={open()} fallback={<button type="button" class="demo-open" onClick={() => setOpen(true)}>⚙</button>}>
-      <SettingsWindow {...room} page={page} host={host} start={start as SettingsPage} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
-    </Show>
+      <div class="demo-place"><SettingsPlace {...room} page={page} shown={shown()} show={setShown} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} /></div>
     <Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show>
   </>
 ), document.getElementById('app')!);

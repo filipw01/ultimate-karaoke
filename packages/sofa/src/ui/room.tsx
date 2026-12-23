@@ -106,13 +106,13 @@ export function Songs(p: RoomPanels['songs']) {
       </>}</For>
       <Show when={p.view.scanning}>{scan => t('sources.scanning', scan().songs, scan().files)}</Show>
     </Box>
-    <Box title={t('room.filter')}>
-      <SwitchRow name={t('room.broken')} on={p.view.showBroken} change={showBroken => p.host.changeSettings({ showBroken })} />
-      <SwitchRow name={t('room.blocked')} on={p.view.showBlacklisted} change={showBlacklisted => p.host.changeSettings({ showBlacklisted })} />
+    <Box title={t('room.filter')} plain>
+      <SwitchRow name={t('room.broken')} hint={t('room.brokenHint')} on={p.view.showBroken} change={showBroken => p.host.changeSettings({ showBroken })} />
+      <SwitchRow name={t('room.blocked')} hint={t('room.blockedHint')} on={p.view.showBlacklisted} change={showBlacklisted => p.host.changeSettings({ showBlacklisted })} />
     </Box>
     <Box title={t('layout.library_columns')}>
-      <div class="uks-columns"><For each={COLUMNS}>{c =>
-        <SwitchRow name={t(labels[c])} on={p.view.columns.includes(c)} change={() => p.host.changeSettings({ columns: toggle(p.view.columns, c) })} />}
+      <div class="uks-choices"><For each={COLUMNS}>{c =>
+        <button type="button" class="uks-choice" data-column={c} aria-pressed={p.view.columns.includes(c) ? 'true' : 'false'} onClick={() => run(async () => void (await p.host.changeSettings({ columns: toggle(p.view.columns, c) })))}>{t(labels[c])}</button>}
       </For></div>
     </Box>
   </>;

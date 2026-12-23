@@ -9,7 +9,7 @@ import { VOLUMES } from '../settings-host.ts';
 import type { SoundHost, SoundView, VolumeKey } from '../settings-host.ts';
 import { LATENCY, VOLUME, volumeDb } from '../slider.ts';
 import { usePage } from './context.tsx';
-import { PageHead, useWindow } from './page-head.tsx';
+import { PageHead, useSettings } from './page-head.tsx';
 import { Box, Button, Toggle } from './parts.tsx';
 import { Slider } from './slider.tsx';
 
@@ -96,7 +96,7 @@ function VolumeRow(props: { which: VolumeKey; view: SoundView; host: SoundHost }
 
 function Delays(props: { view: SoundView }) {
   const { t } = usePage();
-  const settings = useWindow();
+  const settings = useSettings();
   return (
     <Box title={t('sound.delays')}>
       <div class="uks-line">

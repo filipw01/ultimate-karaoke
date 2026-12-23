@@ -142,12 +142,6 @@ export interface SoundHost {
   setHoldPicture(on: boolean): Promise<void>;
 }
 
-/** What the window asks of the app. */
-export interface SettingsWindowHost {
-  /** Close, or Esc. */
-  close(): void;
-}
-
 
 export interface Panel<V, H> { readonly view: V; readonly host: H }
 export interface GameView {

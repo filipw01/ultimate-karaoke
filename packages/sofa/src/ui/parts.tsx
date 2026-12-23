@@ -1,15 +1,15 @@
 /** The small parts every page is made of: a box with a title, a choice of a few, a switch, a microphone's badge, the colour and mark pickers. */
 import type { JSX } from '@solidjs/web';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { MIC_COLORS, MIC_MARKS } from '../settings-host.ts';
 import type { MicColor, MicMark } from '../settings-host.ts';
 import { COLOR_NAMES, MARK_NAMES } from '../names.ts';
 import { usePage } from './context.tsx';
 
-export function Box(props: { title: string; class?: string; children: JSX.Element }) {
+export function Box(props: { title: string; class?: string; plain?: boolean; children: JSX.Element }) {
   return (
     <section class={['uks-box', props.class]} aria-label={props.title}>
-      <h4>{props.title}</h4>
+      <Show when={!props.plain}><h4>{props.title}</h4></Show>
       {props.children}
     </section>
   );

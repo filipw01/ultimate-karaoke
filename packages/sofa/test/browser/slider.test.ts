@@ -101,33 +101,25 @@ describe('in a browser', { skip }, () => {
     });
   });
 
-  describe('the window', () => {
+  describe('the place', () => {
     beforeEach(async () => {
       await page.js('test.open("microphones")');
       await page.js('new Promise(done => setTimeout(done, 50))');
       await page.js('test.calls()');
     });
 
-    test('Esc closes it, but not while a name is typed', async () => {
-      await page.click('.uks-input');
-      await page.key('Escape');
-      assert.deepEqual(await page.js('test.calls()'), []);
-      await page.key('Escape');
-      assert.deepEqual(await page.js('test.calls()'), ['close']);
-    });
-
     test('the pages on the left', async () => {
-      const pages = await page.js<string[]>('[...document.querySelectorAll(".uks-window nav button")].map(b => b.textContent)');
+      const pages = await page.js<string[]>('[...document.querySelectorAll(".uks-settings nav button")].map(b => b.textContent)');
       assert.deepEqual(pages, ['Microphones', 'Sound and timing', 'Game', 'Video and effects', 'Songs and folders', 'YouTube and USDB', 'Phones', 'Making songs', 'Language', 'Shortcuts', 'Log and problems']);
-      await page.click('.uks-window nav button:nth-of-type(2)');
+      await page.click('.uks-settings nav button:nth-of-type(2)');
       assert.equal(await text('.uks-head h3'), 'Sound and timing');
-      await page.click('.uks-window nav button:nth-of-type(3)');
+      await page.click('.uks-settings nav button:nth-of-type(3)');
       assert.equal(await text('.uks-head h3'), 'Game');
       // Opened from elsewhere (a key, a link in a pane): the ring follows to the page that is shown
-      await page.js('document.querySelectorAll(".uks-window nav button")[3].click()');
+      await page.js('document.querySelectorAll(".uks-settings nav button")[3].click()');
       await page.js('new Promise(done => setTimeout(done, 20))');
       assert.equal(await page.js('document.activeElement.textContent'), 'Video and effects');
-      await page.click('.uks-window nav button:nth-of-type(1)');
+      await page.click('.uks-settings nav button:nth-of-type(1)');
       assert.equal(await text('.uks-head h3'), 'Microphones');
     });
 
@@ -200,13 +192,28 @@ describe('in a browser', { skip }, () => {
       assert.deepEqual(await page.js(`[...document.querySelectorAll('.uks-shortcuts kbd')].filter(key => ['M', 'N'].includes(key.textContent)).length`), 0);
     }
   });
+  test('the arrows go from the list of pages into the page, and scroll one with nothing to press', async () => {
+    await visit('shortcuts');
+    const where = await page.js<string>(`(() => {
+      Object.assign(document.querySelector('.demo-place').style, { width: '1165px', height: '538px', fontSize: '19.2px' });
+      const arrow = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      document.querySelector('.uks-settings nav [aria-current]').focus();
+      arrow('ArrowRight');
+      const pane = document.querySelector('.uks-pane');
+      const isThere = document.activeElement === pane;
+      arrow('ArrowDown');
+      return isThere + ' ' + (pane.scrollTop > 0);
+    })()`);
+    assert.equal(where, 'true true');
+  });
   test('Log offers restart after restoring', async () => {
     await visit('log');
     await page.click('.uks-pane section:nth-of-type(2) button:last-child');
     assert.equal(await page.js('test.room.log.view.restartNeeded'), true);
     assert.match(await text('.uks-pane'), /Quit now/);
   });
-  test('each localized pane fits the TV at both sizes', async () => {
+  test('each localized pane fits the width of the TV at both sizes, and what is longer scrolls to its end', async () => {
+    const wrong: string[] = [];
     for (const language of ['en', 'pl']) {
       await page.js(`test.room.language.host.chooseLanguage("${language}")`);
       for (const name of ['microphones','sound','game','video','songs','phones','making','online','language','shortcuts','log']) {
@@ -214,11 +221,20 @@ describe('in a browser', { skip }, () => {
         for (const width of [1280,1920]) {
           const overflow = await page.js(`(() => {
             const pane = document.querySelector('.uks-pane');
-            Object.assign(document.querySelector('.uks-ground').style, { width: '${width}px', height: '${width * 9/16}px' });
-            document.querySelector('.uks-window').style.fontSize = '${width * .0106}px';
-            return [pane, document.querySelector('.uks-window nav')].some(e => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth);
+            // The place between the row and the foot (apps/desktop, shell.css)
+            Object.assign(document.querySelector('.demo-place').style, { width: '${width * 0.91}px', height: '${width * (9 / 16 - 9.5 * 0.015)}px', fontSize: '${width * 0.015}px' });
+            const nav = document.querySelector('.uks-settings nav');
+            const wrong = [pane, nav].filter(e => e.scrollWidth > e.clientWidth).map(e => e.localName + ' ' + (e.scrollWidth - e.clientWidth) + ' px too wide');
+            if (nav.scrollHeight > nav.clientHeight) wrong.push('the list of pages is too long');
+            // The two that are looked at while something is turned stay whole
+            if (pane.matches('.dense') && pane.scrollHeight > pane.clientHeight) wrong.push(pane.scrollHeight - pane.clientHeight + ' px too long');
+            pane.scrollTop = pane.scrollHeight;
+            const end = Math.max(...[...pane.children].map(e => e.getBoundingClientRect().bottom));
+            if (end > pane.getBoundingClientRect().bottom + 1) wrong.push('its end cannot be reached');
+            pane.scrollTop = 0;
+            return wrong.join();
           })()`);
-          assert.equal(overflow, false, name + ' ' + language + ' ' + width);
+          if (overflow) wrong.push(`${name} ${language} ${width}: ${overflow}`);
           const overlaps = await page.js<string[]>(`(() => {
             const marks = [...document.querySelectorAll('.uks-pane .uks-marks')].map(m => [...m.children].map(s => s.getBoundingClientRect()));
             return marks.flatMap(boxes => boxes.slice(1).flatMap((box, i) => box.left < boxes[i].right - 0.5 && box.top < boxes[i].bottom - 0.5 ? [i] : []))
@@ -228,6 +244,7 @@ describe('in a browser', { skip }, () => {
         }
       }
     }
+    assert.deepEqual(wrong, []);
   });
 });
 

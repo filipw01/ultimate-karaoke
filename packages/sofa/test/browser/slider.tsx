@@ -11,7 +11,7 @@ import { INPUT_GAIN, LATENCY, MIX } from '../../src/slider.ts';
 import type { SettingsPage } from '../../src/settings-host.ts';
 import type { Page, TextKey } from '../../src/texts.ts';
 import { Sofa } from '../../src/ui/context.tsx';
-import { SettingsWindow } from '../../src/ui/settings-window.tsx';
+import { SettingsPlace } from '../../src/ui/settings-place.tsx';
 import { Slider } from '../../src/ui/slider.tsx';
 
 declare global {
@@ -39,7 +39,7 @@ const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
 const [sound, setSound] = createSignal(core.soundView);
 core.onSound(view => setSound(() => view));
-const [windowOpen, setWindowOpen] = createSignal<SettingsPage | null>(null);
+const [placeShown, showPlace] = createSignal<SettingsPage | null>(null);
 
 const [library,showLibrary] = createSignal(false);
 const songs = fakeSongs([]);
@@ -52,8 +52,8 @@ render(() => (
       <div id="mix" style={{ display: 'flex' }}><Slider name="Mix" scale={MIX} value={values()['mix']!} onInput={input('mix')} /></div>
       <div id="off" style={{ display: 'flex' }}><Slider name="Off" scale={LATENCY} value={values()['off']!} onInput={input('off')} disabled /></div>
     </div>
-    <Show when={windowOpen()}>
-      <SettingsWindow {...room} page={page} host={core} start={windowOpen()!} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} />
+    <Show when={placeShown()}>
+      <div class="demo-place"><SettingsPlace {...room} page={page} shown={placeShown()!} show={showPlace} microphones={{ view: mics(), host: core }} sound={{ view: sound(), host: core }} /></div>
     </Show>
   </Sofa>
 ), document.getElementById('app')!);
@@ -65,7 +65,7 @@ globalThis.test = {
   inputs: () => inputs.splice(0),
   calls: () => core.calls.splice(0),
   said: () => said.splice(0),
-  open: (start: SettingsPage | null) => setWindowOpen(start),
+  open: (start: SettingsPage | null) => showPlace(start),
   core, room,
 };
 globalThis.ready = true;

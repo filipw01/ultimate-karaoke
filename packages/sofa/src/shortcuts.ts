@@ -16,8 +16,8 @@ export function shortcuts(t: Translate) {
     ],
     'shortcuts.group_song': [
       ['↑  ↓', 'shortcuts.song_move'],
-      [`${t('keys.enter')}  Q`, 'shortcuts.song_queue'],
-      ['I', 'shortcuts.song_details'],
+      ['Q', 'shortcuts.song_queue'],
+      [`${t('keys.enter')}  I`, 'shortcuts.song_details'],
       ['H', 'shortcuts.song_favourite'],
     ],
     'shortcuts.group_game': [

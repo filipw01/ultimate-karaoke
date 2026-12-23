@@ -2,6 +2,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 /* A song's picture behind the window, as on the TV between songs */
 .demo-tv { position: fixed; inset: 0; background: linear-gradient(135deg, #3b1d4a, #12324a 55%, #0d4038); }
 .demo-tv p { position: absolute; left: 4%; bottom: 6%; margin: 0; font: 800 4vw system-ui, sans-serif; color: #ffffffcc; }
-.demo-open { position: fixed; right: 2%; top: 2%; font: 700 1.2vw system-ui, sans-serif; padding: 0.4em 0.8em; border-radius: 0.5em; border: 0; }
+.demo-place { position: fixed; inset: 7.5vw 4.5vw 6.75vw; font: 500 1.5vw / 1.35 system-ui, sans-serif; }
 .demo-calls { position: fixed; left: 3%; right: 3%; bottom: 0.4%; z-index: 60; font: 0.75vw ui-monospace, monospace; color: #ffffffaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #app { height: 100%; }

@@ -1,6 +1,6 @@
 import { createSignal, createEffect, Show } from "solid-js";
 import {
-  SettingsWindow,
+  SettingsPlace,
   type MicColor,
   type MicMark,
   type MicrophonesHost,
@@ -10,10 +10,9 @@ import {
   type VolumeKey,
   type GameHost,
 } from "@uk/sofa";
-import { attempt, hostOf, changeSettings, page, settings, target } from "../app-state";
+import { attempt, hostOf, changeSettings, openSettings, page, settings, target } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party } from "../party/state";
-import { goBack } from "../shell/places";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
 import { Dialog } from "../ui/dialog";
 import { otherSettings } from "./other-settings";
@@ -236,10 +235,10 @@ export function RoomWindow() {
       <Show when={naming()} keyed>
         {nameField}
       </Show>
-      <SettingsWindow
-        start={target("settings").page ?? "microphones"}
+      <SettingsPlace
+        shown={target("settings").page ?? "microphones"}
+        show={openSettings}
         page={page}
-        host={{ close: goBack }}
         {...other}
         microphones={{
           host: micHost,

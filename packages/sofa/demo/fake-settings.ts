@@ -1,7 +1,7 @@
 /** A core that only pretends, set up as the drawing (docs/ui/tv-settings.html): it answers after a moment, changes its views, and "hears" made-up singers. */
 import type { Difficulty, Meter, Mic, MicOption } from '../src/audio-host.ts';
 import type {
-  MicColor, MicDevice, MicMark, MicView, MicrophonesHost, MicrophonesView, SettingsWindowHost, SoundHost, SoundView, StartWhen, VolumeKey,
+  MicColor, MicDevice, MicMark, MicView, MicrophonesHost, MicrophonesView, SoundHost, SoundView, StartWhen, VolumeKey,
 } from '../src/settings-host.ts';
 
 const DEVICES: readonly MicDevice[] = [
@@ -30,7 +30,7 @@ const HEARD: Readonly<Record<number, { readonly level: number; readonly midiNote
   4: { level: 0.12, midiNote: 54, gated: false },
 };
 
-export class FakeSettings implements MicrophonesHost, SoundHost, SettingsWindowHost {
+export class FakeSettings implements MicrophonesHost, SoundHost {
   readonly calls: string[] = [];
   /** The microphones whose receiver hears nothing of them: switched off, or out of reach. */
   missing = new Set([3]);
