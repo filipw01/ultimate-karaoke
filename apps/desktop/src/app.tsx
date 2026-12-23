@@ -3,8 +3,9 @@ import { aboutOpen, attempt, openSettings, setView, view, workshop, workshopThem
 import { commands } from "./bindings";
 import { Creator, CreatorPage, coversTable } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
-import { WorkshopPage, browse, browsing } from "./creator/panel";
-import { closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
+import { WorkshopPage } from "./creator/panel";
+import { AllSongs } from "./creator/table";
+import { browse, browsing, closeSong, edit, editing, setSetupOpen, setupOpen } from "./creator/state";
 import { GameLayer } from "./game/game-layer";
 import { Details } from "./library/details";
 import { SongMenu } from "./library/menu";
@@ -23,14 +24,15 @@ import {
   songById,
 } from "./library/state";
 import { moved } from "./library/window";
-import { SongLibrary, WorkshopSongs } from "./library/songs";
+import { SongsHere } from "./library/place";
+
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
 import { FirstLanguage } from "./panels/first-language";
-import { EndEvening, RemoveSession, RemoveSinger, ScoresOnWindow, SessionsPage } from "./panels/sessions";
+import { EndEvening, RemoveSession, RemoveSinger, SessionsPage } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
-import { askEnd, askRemove, askRemoveSession, openScores } from "./party/sessions";
+import { askEnd, askRemove, askRemoveSession } from "./party/sessions";
 import { PAGES } from "@uk/sofa";
 import { Shell } from "./shell/shell";
 import { goBack, held, onBack, songRuns } from "./shell/places";
@@ -50,7 +52,6 @@ export function App() {
     () => songRuns() && !!gameLayer()?.isUp,
     (runs) => {
       if (!runs) return;
-      openScores(undefined);
       askEnd(false);
       askRemove(undefined);
       askRemoveSession(undefined);
@@ -88,7 +89,7 @@ export function App() {
           <Tv />
         </Show>
         <Show when={view() === "songs"}>
-          <SongLibrary />
+          <SongsHere />
         </Show>
         <Show when={view() === "sessions"}>
           <SessionsPage />
@@ -112,7 +113,6 @@ export function App() {
       <Show when={aboutOpen()}>
         <About />
       </Show>
-      <ScoresOnWindow />
       <EndEvening />
       <RemoveSinger />
       <RemoveSession />
@@ -148,9 +148,9 @@ function WorkshopPlace() {
           <CreatorPage />
         </Show>
       </div>
-      {/* The Workshop's songs, in the table of the Songs page */}
-      <div class="ground workshop-table" style={{ display: browsing() && !coversTable() ? "" : "none" }}>
-        <WorkshopSongs />
+      {/* All songs, to edit */}
+      <div class="workshop-table" style={{ display: browsing() && !coversTable() ? "" : "none" }}>
+        <AllSongs />
         <div class="workshop-downloads">
           <Fetching />
         </div>
@@ -208,8 +208,8 @@ function run(action: Action) {
   switch (action.do) {
     case "search": {
       setMenu(undefined);
-      // The search of the songs' table on screen: the Songs page's or the Workshop's
-      const field = [...document.querySelectorAll<HTMLInputElement>('.uks-songs input[type="search"]')].find((el) => el.offsetParent);
+      // The search on screen: of the page "Songs" or of the Workshop's table
+      const field = [...document.querySelectorAll<HTMLInputElement>('.ukp-edit input[type="search"], .ukp-songs [data-do="search"]')].find((el) => el.offsetParent);
       field?.focus();
       return field?.select();
     }

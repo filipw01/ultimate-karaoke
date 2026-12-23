@@ -20,7 +20,8 @@ const MAX_HEIGHT: u32 = 360;
 const LOOKUPS_AT_ONCE: u32 = 10;
 const LOOKUP_EVERY: TimeDelta = TimeDelta::minutes(3);
 
-/// Native video in the editor’s Song files dialog.
+/// A song somebody listens to on its page, on the room's speakers in place of the music between songs; and the native video
+/// in the editor’s Song files dialog. One at a time.
 pub struct Preview {
     loader: Loader,
     allowance: Mutex<LookupAllowance>,
@@ -66,6 +67,11 @@ impl Preview {
             }
             Ok(video)
         })
+    }
+
+    /// The whole song, played from its beginning. `resolve` makes a song of the library's row that can be played.
+    pub fn listen(&self, song: &Song, resolve: impl FnOnce() -> Result<Song, Problem>) -> Result<(), LoadError> {
+        self.loader.load(self, Some(song.clone()), resolve)
     }
 
     /// The song stops loading; the player is empty then.

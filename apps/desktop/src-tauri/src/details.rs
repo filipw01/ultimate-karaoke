@@ -6,6 +6,8 @@ use serde::Serialize;
 use specta::Type;
 use tauri::http;
 use uk_core::localization::text;
+use uk_core::songbook::preview_clip::{self, PreviewStartReason};
+use uk_core::songs::ultrastar_parser::parse_header;
 use uk_core::songs::{FileExistence, Song, SongPicture, SongSummary, problems};
 use uk_store::{DiskFiles, read_chart, with_notes};
 
@@ -63,6 +65,8 @@ pub struct SongDetails {
     pub usdb_views: Option<i32>,
     pub youtube_id: Option<String>,
     pub has_picture: bool,
+    /// Where the chorus begins, as the phones' previews find it. None: nothing to go by.
+    pub chorus_sec: Option<f64>,
     pub notes: Option<Notes>,
     pub files: Vec<SongFile>,
     pub problems: Vec<String>,
@@ -121,6 +125,10 @@ fn describe(read: &Song, text: Option<String>, text_error: Option<String>) -> So
         usdb_views: read.usdb_views,
         youtube_id: read.youtube_id.clone(),
         has_picture: has_picture(read),
+        chorus_sec: tracks.zip(text.as_deref()).and_then(|(tracks, text)| {
+            let start = preview_clip::start(&parse_header(text), tracks);
+            (start.reason != PreviewStartReason::SongStart).then_some(start.song_time_sec)
+        }),
         notes: tracks.map(|tracks| {
             let summary = SongSummary::of(read, tracks);
             Notes {

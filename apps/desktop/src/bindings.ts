@@ -55,6 +55,13 @@ export const commands = {
 	clearQueue: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_queue", undefined, options),
 	/** `entry_id` null: the song on stage. */
 	setWhoSings: (entryId: number | null, who: Who_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_who_sings", { entryId, who }, options),
+	/**
+	 * Tonight's names and unnamed voices for a song, chosen by the host: of the entry in the queue, or for a new one, `next` or at
+	 * the end. The answer is the entry's id.
+	 */
+	nameSingers: (songId: string, entryId: number | null, singers: NamedSinger_Deserialize[], next: boolean, options?: InvokeOptions) => __TAURI_INVOKE<number>("name_singers", { songId, entryId, singers, next }, options),
+	/** One of tonight's singers without a phone. A name that is there already is that singer. The answer is the name as kept. */
+	addSinger: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("add_singer", { name }, options),
 	acceptRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("accept_request", { requestId }, options),
 	dismissRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dismiss_request", { requestId }, options),
 	/** Puts a song on stage. Takes as long as USDB and the player need. */
@@ -162,6 +169,8 @@ export const commands = {
 	/** The host has seen who sings which voice. */
 	agreeToSingers: (options?: InvokeOptions) => __TAURI_INVOKE<null>("agree_to_singers", undefined, options),
 	preview: (options?: InvokeOptions) => __TAURI_INVOKE<PreviewCard_Serialize | null>("preview", undefined, options),
+	/** A song of the library on its page, on the room's speakers. Returns when it plays. Why it does not is only in the answer. */
+	listenToSong: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("listen_to_song", { songId }, options),
 	togglePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_preview", undefined, options),
 	seekPreview: (sec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("seek_preview", { sec }, options),
 	closePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_preview", undefined, options),
@@ -1636,6 +1645,8 @@ export type SongDetails_Deserialize = {
 	usdbViews?: number | null,
 	youtubeId?: string | null,
 	hasPicture: boolean,
+	/**  Where the chorus begins, as the phones' previews find it. None: nothing to go by. */
+	chorusSec?: number | null,
 	notes?: Notes_Deserialize | null,
 	files: SongFile[],
 	problems: string[],
@@ -1659,6 +1670,8 @@ export type SongDetails_Serialize = {
 	usdbViews: number | null,
 	youtubeId: string | null,
 	hasPicture: boolean,
+	/**  Where the chorus begins, as the phones' previews find it. None: nothing to go by. */
+	chorusSec: number | null,
 	notes: Notes_Serialize | null,
 	files: SongFile[],
 	problems: string[],

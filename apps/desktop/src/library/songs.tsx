@@ -1,8 +1,7 @@
-/** The library and queue share their queries, rows and edits with the Workshop and phones. */
+/** The table with all columns, in the Workshop: it shares its query, rows and edits with the place "Songs". */
 import { Songs, type SongsHost, type WorkshopTable } from "@uk/sofa";
 import { page, settings, setView, openSettings } from "../app-state";
 import { type SongRow, commands } from "../bindings";
-import { CreatorBar } from "../creator/creator";
 import { StatusCell } from "../creator/status";
 import { TextsProgress } from "../panels/usdb";
 import { edit } from "../creator/state";
@@ -75,17 +74,9 @@ const host: SongsHost = {
   shortcuts: () => openSettings("shortcuts"),
 };
 
-export function SongLibrary() {
-  return (
-    <section class="songs-frame">
-      <Songs page={page} host={host} />
-    </section>
-  );
-}
-
 /** The Workshop's songs: the same table, with what the engine does with each song, and the Workshop's bar. */
 const workshopTable: WorkshopTable = {
-  bar: () => <CreatorBar />,
+  bar: () => null,
   status: {
     get label() {
       return t("column.status");

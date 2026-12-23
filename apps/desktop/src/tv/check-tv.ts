@@ -2,11 +2,10 @@
  * `--check-part tv`: an evening with the keyboard alone, from the start screen through Songs to the TV and back, with a
  * picture of each state of the window (docs/ui, rule 1). Started by tools/tv-check.sh, with tools/evening-songs.py.
  */
-import { flush } from "solid-js";
 import { chooseLanguage, view } from "../app-state";
 import { commands } from "../bindings";
-import { click, expect, one, overTheSong, picture, press, type, until } from "../check-tools";
-import { rows, scanning, selectedId, songAt, selectedRow } from "../library/state";
+import { expect, one, overTheSong, picture, press, queueByKey, until } from "../check-tools";
+import { rows, scanning } from "../library/state";
 import { party } from "../party/state";
 import { card } from "../sound/player";
 import { startsWhenLoaded } from "./next";
@@ -26,19 +25,6 @@ async function viaRow(to: "sing" | "songs" | "sessions" | "workshop" | "settings
   expect("the focus stays on the chosen place", (document.activeElement as HTMLElement | null)?.dataset.view === to);
 }
 
-async function queueSong(title: string) {
-  press("/");
-  await type(title);
-  press("ArrowDown");
-  await until(`"${title}" has hits`, () => !!document.activeElement?.matches(".catalog") && selectedId() === songAt(0)?.id);
-  for (let i = 0; i < 20 && songAt(selectedRow())?.title !== title; i++) press("ArrowDown"), flush();
-  const before = party().queue.length;
-  press("q");
-  await until("pick singers",()=>!!one(".uks-songs dialog footer .go"));
-  click(".uks-songs dialog footer .go");
-  await until(`Q queues ${title}`, () => party().queue.length === before + 1);
-}
-
 export async function tvSteps(report: Record<string, unknown>) {
   await until("songs are there", () => rows().length >= 41 && !scanning(), 90_000);
   await until("the evening is known", () => party().revision >= 0 && card() !== undefined);
@@ -54,8 +40,8 @@ export async function tvSteps(report: Record<string, unknown>) {
 
   await viaRow("songs");
   await picture("3-songs");
-  await queueSong("Party song 35");
-  await queueSong("Party song 36");
+  await queueByKey("Party song 35");
+  await queueByKey("Party song 36");
 
   await viaRow("sing");
   await until("between the songs: what comes next and after it", () =>
@@ -101,10 +87,10 @@ export async function tvSteps(report: Record<string, unknown>) {
   await picture("8-start-again");
 
   await viaRow("workshop");
-  await until("Workshop queue or first use", () => !!one(".ukc-workshop, .setup"));
+  await until("Workshop queue or first use", () => !!one(".ukc-page, .setup"));
   await picture("9-workshop");
   await viaRow("settings");
-  await until("the settings", () => !!one(".uks-window nav"));
+  await until("the settings", () => !!one(".uks-settings nav"));
   await picture("10-settings");
   await viaRow("sessions");
   await picture("11-sessions");

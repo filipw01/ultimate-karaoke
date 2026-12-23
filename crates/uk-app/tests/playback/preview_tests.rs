@@ -1,7 +1,8 @@
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use uk_app::playback::{LoadError, PlaybackEvent};
+use uk_app::playback::{LoadError, PlaybackEvent, Problem};
+use uk_core::songs::Song;
 use uk_media::Cancel;
 use uk_media::youtube::{YouTubeResolver, YtDlpAnswer};
 
@@ -23,6 +24,20 @@ fn it_pauses_seeks_and_closes() {
 
     preview.close();
     assert_eq!(preview.view().song_id, None);
+    party.assert_empty();
+}
+
+#[test]
+fn a_song_of_the_library_is_listened_to_until_another_or_its_end() {
+    let party = party();
+    let preview = party.playback.preview();
+    let song = |id: &str| Song { id: id.into(), youtube_id: Some("abcdefghijk".into()), ..Song::default() };
+
+    preview.listen(&song("a"), || Ok(song("a"))).unwrap();
+    assert_eq!((preview.view().song_id.as_deref(), preview.view().is_playing), (Some("a"), true));
+    let refused = preview.listen(&song("b"), || Err(Problem::passing("its drive is away")));
+    assert_eq!(why(refused), "its drive is away");
+    assert_eq!(preview.view().song_id, None, "nothing of the one before goes on");
     party.assert_empty();
 }
 

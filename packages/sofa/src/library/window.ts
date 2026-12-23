@@ -3,16 +3,16 @@
 export const ROW_HEIGHT = 43;
 const OVERSCAN = 8;
 
-export const firstRow = (top: number) => Math.max(0, Math.floor(top / ROW_HEIGHT) - OVERSCAN);
-export const slotCount = (height: number) => Math.ceil(height / ROW_HEIGHT) + 2 * OVERSCAN + 1;
+export const firstRow = (top: number, rowHeight = ROW_HEIGHT) => Math.max(0, Math.floor(top / rowHeight) - OVERSCAN);
+export const slotCount = (height: number, rowHeight = ROW_HEIGHT) => Math.ceil(height / rowHeight) + 2 * OVERSCAN + 1;
 
 /** The one row of the window that slot `slot` shows: the same row keeps its slot while it is in the window. */
 export const rowOfSlot = (slot: number, first: number, slots: number) => first + ((((slot - first) % slots) + slots) % slots);
 
 /** Where to scroll so that the row can be seen; undefined if it can already. `head` covers the top of the view. */
-export function scrollToShow(row: number, top: number, height: number, head: number): number | undefined {
-  const from = row * ROW_HEIGHT;
-  const to = from + ROW_HEIGHT;
+export function scrollToShow(row: number, top: number, height: number, head: number, rowHeight = ROW_HEIGHT): number | undefined {
+  const from = row * rowHeight;
+  const to = from + rowHeight;
   if (from < top) return from;
   if (to > top + height - head) return to - height + head;
   return undefined;

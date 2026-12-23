@@ -40,7 +40,7 @@ async function putOffSetup() {
   // No models here: the first use is offered, and put off
   await sleep(2500);
   if (one(".setup")) click('[data-do="later"]');
-  if (one(".ukc-workshop")) click(all(".ukc-queue > .ukc-actions button").at(-1),"browse charts");
+  if (one(".ukc-page")) click('[data-do="table"]');
   flush();
 }
 
@@ -167,7 +167,7 @@ export async function editorSteps(report: Record<string, unknown>) {
   await until("and the draft again", () => editing()?.song.id === draft.id && !!canvas(), 20_000);
   await leaveWorkshop("songs");
   flush();
-  expect("the Songs page is visible", view() === "songs" && !one(".uk-editor") && !!one(".uks-songs"));
+  expect("the Songs page is visible", view() === "songs" && !one(".uk-editor") && !!one(".ukp-songs"));
   setView("workshop");
   flush();
   await until("the song is still open in the Creator", () => !!canvas(), 20_000);

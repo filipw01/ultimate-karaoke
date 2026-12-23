@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Invented songs for the self-check of an evening: forty with a short tone, three of them duets, and one whose audio is
-missing. Usage: tools/evening-songs.py <empty folder>"""
+missing. Usage: tools/evening-songs.py <empty folder> [--sofa | --also N]. `--also`: N more, each with a cover, no two
+of the same name"""
 
 import math
+import os
 import struct
+import subprocess
 import sys
 import wave
 from pathlib import Path
@@ -47,3 +50,17 @@ for number in range(1, 38):
 for number in range(1, 4):
     song(root, f"Two voices {number}", f"Duet number {number}", duet=True)
 song(root, "Silent", "No audio here", audio=False)
+if sys.argv[2:3] == ["--also"]:
+    cover = root.parent / "cover.jpg"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "gradients=size=600x600:nb_colors=3:c0=0xff9a3c:c1=0xc2185b:c2=0x283593", "-frames:v", "1", cover], check=True)
+    first = ["Neon", "Paper", "Silver", "Midnight", "Winter", "Golden", "Broken", "Quiet", "Electric", "Distant", "Żółty", "Łagodny"]
+    second = ["River", "Lantern", "Umbrella", "Harbour", "Window", "Orchard", "Tram", "Garden", "Signal", "Letter"]
+    for number in range(int(sys.argv[3])):
+        title = f"{first[number % 12]} {second[number // 12 % 10]} {number // 120 + 1}"
+        artist = f"The {second[number % 10]}s"
+        folder = root / f"{artist} - {title}"
+        folder.mkdir()
+        os.link(cover, folder / "cover.jpg")
+        (folder / "song.txt").write_text(
+            f"#ARTIST:{artist}\n#TITLE:{title}\n#LANGUAGE:{['English', 'Polish', 'Spanish'][number % 3]}\n#GENRE:{['Pop', 'Rock'][number % 2]}\n#YEAR:{1970 + number % 55}\n"
+            f"#COVER:cover.jpg\n#MP3:song.wav\n#BPM:240\n#GAP:100\n{NOTES}E\n", encoding="utf-8")

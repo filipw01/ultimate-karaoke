@@ -1,25 +1,20 @@
 /** Two launches on one private folder, with evening-songs.py and the local fake USDB. */
 import { changeSettings, chooseLanguage, setView, settings } from "./app-state";
 import { commands } from "./bindings";
-import { all, click, expect, picture, press, round, summary, until } from "./check-tools";
-import { changeQuery, result, rows, scanning, songAt } from "./library/state";
+import { all, expect, picture, queueByKey, round, summary, until } from "./check-tools";
+import { changeQuery, result, rows, scanning } from "./library/state";
 import { party, usdb } from "./party/state";
 
 const LEFT = "check-evening";
 const queue = () => party().queue;
 const titles = () => queue().map((entry) => entry.song.title);
-const catalog = () => all(".uks-songs .records [role=row]");
-const entries = () => all(".uks-songs aside .book-who");
+const entries = () => all(".ukp-tonight [data-entry]");
 
 async function addTwenty() {
   const started = performance.now();
   for (let n = 1; n <= 20; n++) {
     const title = n === 4 ? "Duet number 1" : "Party song " + String(n).padStart(2, "0");
-    await changeQuery({ search: title });
-    await until(title, () => songAt(0)?.title === title && catalog().length > 0);
-    press("q");
-    await until("choose singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
-    click(".uks-songs dialog footer .go");
+    await queueByKey(title);
     await until("queued " + title, () => queue().length === n && entries().length === n);
   }
   await changeQuery({ search: "" });

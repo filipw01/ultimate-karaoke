@@ -2,7 +2,7 @@
 import { chooseLanguage } from "../app-state";
 import { commands } from "../bindings";
 import { changeBadge } from "./check-room";
-import { all, click, expect, overTheSong, picture, press, sleep, until, toPlace } from "../check-tools";
+import { all, expect, one, overTheSong, picture, press, sleep, until, toPlace } from "../check-tools";
 import { shownGame } from "../game/game";
 import { rows, scanning } from "../library/state";
 import { language } from "../texts";
@@ -126,13 +126,13 @@ export async function restartFloor() {
   await until("four microphones again", () => all(".tv-mic").length === 4);
   expect("still marked", all(".tv-mic .mark-striped").length === 1 && party().players[0]?.color === "violet");
   await toPlace("songs");
-  await until("singers remembered", () => all(".uks-songs aside .book-players [aria-pressed=true]").length === 4);
-  const selected = all(".uks-songs aside .book-players [aria-pressed=true]").map((button) => button.textContent);
-  expect("the chosen singers are named", selected.join() === "Anna,Bob,Ola,Jan");
+  await until("singers remembered", () => !!one('.ukp-tonight [data-do="new-songs"] b'));
+  expect("the chosen singers are named", !!one('.ukp-tonight [data-do="new-songs"] b')?.textContent.startsWith("Anna, Bob, Ola, Jan"));
   await picture("chosen");
+  press("/");
+  press("ArrowDown");
+  await until("a song has the focus", () => !!document.activeElement?.matches(".ukp-song"));
   press("q");
-  await until("confirm singers", () => !!document.querySelector(".uks-songs dialog footer .go"));
-  click(".uks-songs dialog footer .go");
   await until("song added", () => !!party().queue.length || !!party().stage.song);
   await toPlace("sing");
   await until("same plan", () => all(".tv-singer").length === 4);

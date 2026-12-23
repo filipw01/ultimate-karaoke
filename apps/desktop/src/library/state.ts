@@ -10,7 +10,7 @@ import { NO_FILTERS } from "./filters";
 
 const [rows, setRows] = createSignal<readonly SongRow[]>([]);
 const [result, setResult] = createSignal<QueryResult | undefined>(undefined);
-const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, searchIn: "All", creator: null, sortBy: "Artist", descending: false });
+const [query, setQuery] = createSignal<LibraryQuery>({ ...NO_FILTERS, searchIn: "All", creator: null, sortBy: "Title", descending: false });
 const [marks, setMarks] = createSignal<ReadonlyMap<string, Mark>>(new Map());
 /** How often each song was sung, and the guests' stars. */
 const [numbers, setNumbers] = createSignal<SongNumbers>({ plays: {}, ratings: {} });

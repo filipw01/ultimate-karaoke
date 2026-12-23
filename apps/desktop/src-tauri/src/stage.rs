@@ -12,8 +12,10 @@ use specta::Type;
 use tauri::{AppHandle, State};
 use uk_app::playback::{LoadError, Problem};
 use uk_core::localization::text;
+use uk_core::players::{NameRefused, NextSinger};
 use uk_core::songbook::NewRequest;
 use uk_core::songs::Song;
+use uk_songbook::{QueueAdd, QueueRefused, SingerChange, SingerRefused};
 use uk_store::documents::{Document, PlayersDocument};
 
 use crate::check::Check;
@@ -21,7 +23,7 @@ use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
 use crate::game;
 use crate::loading::{Failure, FailuresChanged, resolve};
-use crate::party::{LoadFrom, Party, PartyChanged, Who};
+use crate::party::{LoadFrom, NamedSinger, Party, PartyChanged, Who};
 use crate::player::tell_card;
 use crate::sound::sound;
 use crate::youtube::tell_failure;
@@ -168,6 +170,52 @@ pub async fn clear_queue(app: AppHandle) -> Answer<()> {
 #[tauri::command]
 pub async fn set_who_sings(app: AppHandle, entry_id: Option<u32>, who: Who) -> Answer<()> {
     away(app, move |app, desktop| desktop.change_party(app, |party| party.set_who(entry_id, who))).await?
+}
+
+/// Tonight's names and unnamed voices for a song, chosen by the host: of the entry in the queue, or for a new one, `next` or at
+/// the end. The answer is the entry's id.
+#[tauri::command]
+pub async fn name_singers(
+    app: AppHandle,
+    song_id: String,
+    entry_id: Option<u32>,
+    singers: Vec<NamedSinger>,
+    next: bool,
+) -> Answer<u32> {
+    away(app, move |app, desktop| {
+        let song = desktop.song(&song_id).ok_or("this song is no longer in the library")?;
+        let singers = singers.into_iter().map(NextSinger::from).collect();
+        let add = QueueAdd { song_id, singers, next, client_id: String::new() };
+        desktop.change_party(app, |party| {
+            party.name_singers(song, entry_id, &add).map_err(|why| match why {
+                QueueRefused::UnknownSinger(name) => {
+                    text::format("party.unknown_singer", "{0} is no longer there tonight.", &[name.as_str().into()])
+                }
+                QueueRefused::Singers => text::get("party.singers_do_not_fit", "One to four singers can sing a song."),
+                other => other.to_string(),
+            })
+        })
+    })
+    .await?
+}
+
+/// One of tonight's singers without a phone. A name that is there already is that singer. The answer is the name as kept.
+#[tauri::command]
+pub async fn add_singer(app: AppHandle, name: String) -> Answer<String> {
+    away(app, move |app, desktop| {
+        desktop.change_party(app, |party| {
+            if let Some(there) = party.evening().find(&name) {
+                return Ok(there.name.clone());
+            }
+            party.change_singers(SingerChange::Add { name: name.clone() }).map_err(|why| match why {
+                SingerRefused::Name(NameRefused::MicName) => {
+                    text::format("sofa.refused_mic_name", "“{0}” is the name of a microphone.", &[name.as_str().into()])
+                }
+                other => other.to_string(),
+            })
+        })
+    })
+    .await?
 }
 
 #[tauri::command]

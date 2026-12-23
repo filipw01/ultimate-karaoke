@@ -6,14 +6,14 @@
  */
 import { whenText } from "@uk/sofa";
 import { flush } from "solid-js";
-import { chooseLanguage, setView, view } from "../app-state";
+import { chooseLanguage, setView, target, view } from "../app-state";
 import { commands } from "../bindings";
-import { button, click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
+import { click, expect, one, picture, press, shown, sleep, until } from "../check-tools";
 import { gameLayer } from "../game/state";
 import { faults } from "./check-boxes";
 import { upNext } from "./next";
-import { changeQuery, numbers, query, rows, scanning, songAt } from "../library/state";
-import { openedScores, sessions } from "../party/sessions";
+import { changeQuery, numbers, query, rowCount, rows, scanning, songAt } from "../library/state";
+import { sessions } from "../party/sessions";
 import { music, party } from "../party/state";
 import { audio } from "../sound/audio";
 import { card } from "../sound/player";
@@ -139,31 +139,37 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await until("between songs the line is there too", () => !!shown(".tv-between").length && !!line()?.textContent.includes(heard() ?? "?"), 20_000);
   await picture("3-between-music");
 
-  // --- The Songs page --- (the Workshop has a hidden table of the same kind, hence `shown`)
+  // --- The Songs page ---
   setView("songs");
-  await until("the songs' table", () => shown(".uks-songs .song-row").length > 0);
-  const head = (key: "Ratings" | "Liked" | "Accuracy" | "Plays") => shown(".uks-songs .book-head button").find((head) => head.textContent.trim().startsWith(t(`column_name.${key}`)));
-  for (const key of ["Plays", "Ratings", "Liked", "Accuracy"] as const) inSight(head(key), `the column ${key}`);
+  await until("the list", () => shown(".ukp-song").length > 0);
   const liked = (row: number) => numbers().ratings[songAt(row)?.id ?? ""]?.liked;
-  clickSeen(head("Liked"), "sort by how they liked it");
+  const quick = (key: string) => shown(`.ukp-quick [data-quick="${key}"]`)[0];
+  const sort = (field: string) => shown(`.ukp-filter-rows [data-value="${field}"]`)[0];
+  for (const key of ["all", "liked", "sung", "favourites", "duets"]) inSight(quick(key), `the choice ${key}`);
+  clickSeen(quick("liked"), "best liked");
   await until("best first", () => query().sortBy === "Liked" && query().descending && liked(0) === 5 && (liked(1) ?? 9) < 5);
   await picture("4-songs-liked");
-  clickSeen(head("Liked"), "again");
+  clickSeen(quick("sung"), "most sung");
+  await until("most sung first", () => query().sortBy === "Plays" && (numbers().plays[songAt(0)?.id ?? ""] ?? 0) >= 2);
+  clickSeen(shown('[data-do="filter"]')[0], "filter and sort");
+  await until("the sorting", () => !!sort("Liked"));
+  clickSeen(sort("Liked"), "by liking");
+  clickSeen(sort("Liked"), "again");
   await until("worst first, unrated last", () => !query().descending && (liked(0) ?? 9) < (liked(1) ?? 0) && liked(3) === undefined);
-  clickSeen(head("Accuracy"), "sort by how well it fits");
+  clickSeen(shown('.ukp-filter-rows [data-do="more"]')[0], "the other ten");
+  await until("all of them", () => !!sort("Accuracy"));
+  clickSeen(sort("Accuracy"), "by how well it fits");
   await until("best fit first", () => query().sortBy === "Accuracy" && query().descending);
-  clickSeen(head("Ratings"), "sort by the number of ratings");
+  clickSeen(sort("Ratings"), "by the number of ratings");
   await until("most ratings first", () => numbers().ratings[songAt(0)?.id ?? ""]?.count === 3);
-  clickSeen(head("Plays"), "sort by how often it was sung");
-  await until("most sung first", () => (numbers().plays[songAt(0)?.id ?? ""] ?? 0) >= 2);
-  clickSeen(head("Liked"), "by liking again");
-  for (const [scope, hits] of [["library.search_in_all", 4], ["library.search_artist", 1], ["library.search_title", 3]] as const) {
-    const at = { "library.search_in_all": 0, "library.search_title": 1, "library.search_artist": 2 }[scope];
-    clickSeen(shown(".uks-songs .book > header button")[at], scope);
-    await changeQuery({ search: "noise" });
-    await until(`searched in ${scope}`, () => rowsShown() === hits);
+  clickSeen(sort("Liked"), "by liking again");
+  clickSeen(shown('[data-do="show"]')[0], "show them");
+  await changeQuery({ search: "noise" });
+  for (const [scope, hits] of [["All", 4], ["Artist", 1], ["Title", 3]] as const) {
+    clickSeen(shown(`.ukp-quick [data-scope="${scope}"]`)[0], `search in ${scope}`);
+    await until(`searched in ${scope}`, () => query().searchIn === scope && rowCount() === hits);
     expect(`${scope}: still best first`, liked(0) === undefined || (liked(0) ?? 0) >= (liked(1) ?? 0));
-    if (at === 0) await picture("5-songs-search");
+    if (scope === "All") await picture("5-songs-search");
   }
   await changeQuery({ search: "", searchIn: "All" });
 
@@ -173,23 +179,17 @@ export async function betweenSteps(report: Record<string, unknown>) {
   const open = shown('.foot [data-do="sessions"]')[0];
   expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
   clickSeen(open, "singing sessions");
-  await until("their page", () => view() === "sessions" && !!one(".sessions-page"));
+  await until("their page, with tonight", () => view() === "sessions" && !!one('.ukp-evening[aria-current]'));
   await picture("6-sessions");
-  clickSeen(one(".ukd-past") ?? undefined, "a past session");
-  await until("its summary", () => !!one("dialog.ukd-summary[open] .ukd-scores"));
-  for (const part of ["h3", "header .icon-button"]) inSight(one(`dialog.ukd-summary ${part}`) ?? undefined, `the summary's ${part}`);
-  await picture("7-past-summary");
-  press("PageDown");
-  await until("Page Down scrolls to the songs", () => (one("dialog.ukd-summary .ukd-dialog-body")?.scrollTop ?? 0) > 100);
-  press("Enter");
-  await until("Enter closes it", () => openedScores() === undefined && !one("dialog.ukd-summary"));
-  clickSeen(button(t("session.charts"), ".sessions-page button"), "the charts");
-  await until("the charts of the past", () => !!one("dialog.ukd-charts[open] svg"));
-  inSight(one("dialog.ukd-charts header .icon-button") ?? undefined, "the charts' ✕");
-  await picture("8-charts");
-  // The browser's own Escape is what closes a dialog; a made key does not reach it
-  one("dialog.ukd-charts")!.dispatchEvent(new Event("cancel", { cancelable: true }));
-  await until("closed", () => openedScores() === undefined);
+  clickSeen(shown(".ukp-evening").at(-1), "a past session");
+  await until("its scores", () => target("sessions").evening === sessions()!.past.at(-1)!.id && !!one(".ukp-sessions svg, .ukp-sessions canvas") && !!one(".ukp-sessions h2"));
+  inSight(one(".ukp-sessions h2") ?? undefined, "the evening's name");
+  await picture("7-past-evening");
+  clickSeen(one('.ukp-evening[data-evening="all"]') ?? undefined, "all evenings");
+  await until("the scores over time", () => target("sessions").evening === "all");
+  await sleep(500);
+  await picture("8-over-time");
+  clickSeen(shown(".ukp-evening").at(-1), "the past session again");
   await removeThePast(marks);
   press("Escape");
   await until("Esc leads to Sing", () => view() === "sing");
@@ -197,25 +197,23 @@ export async function betweenSteps(report: Record<string, unknown>) {
   // --- The end of the evening, with the keyboard ---
   for (let i = 0; i < 20 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("Tab");
   press("Enter");
-  await until("the question, with Not yet in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
+  await until("the question, with Not yet in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.ukp-question[open]"));
   await picture("10-question");
   expect("nothing has ended yet", sessions()?.open?.id === evening);
-  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end the evening");
-  await until("its summary comes up by itself", () => openedScores() === evening && !!one("dialog.ukd-summary[open] .ukd-best"));
+  clickSeen(one('dialog.ukp-question [data-do="yes"]') ?? undefined, "end the evening");
+  await until("its page comes up by itself", () => view() === "sessions" && target("sessions").evening === evening && !!one(".ukp-ended"));
   expect("no name, holder or queue is left", isEmptied());
   expect("the evening is over", !sessions()?.open && sessions()?.past[0]?.id === evening);
   await picture("11-summary");
   // Longer than the result stayed before (14 s)
   await sleep(18_000);
-  expect("it stays", !!one("dialog.ukd-summary[open]") && state() !== "Playing" && state() !== "Countdown");
+  expect("it stays", !!one(".ukp-ended") && state() !== "Playing" && state() !== "Countdown");
   press("Enter");
-  await until("until somebody closes it", () => !one("dialog.ukd-summary") && view() === "sing");
+  await until("until somebody says Done", () => !one(".ukp-ended") && view() === "sing");
   await commands.clearQueue();
   await sing("Twenty seconds");
   await until("the next song opens another evening", () => !!sessions()?.open && sessions()!.open!.id !== evening);
 }
-
-const rowsShown = () => Number(shown(".uks-songs .catalog")[0]?.getAttribute("aria-rowcount"));
 
 export async function awakeSteps(report: Record<string, unknown>, minutes: number) {
   await ready();
@@ -235,7 +233,10 @@ async function removeThePast(marks: Record<string, number>) {
   const allRatings = () => JSON.stringify(Object.entries(numbers().ratings).sort(([a], [b]) => (a < b ? -1 : 1)));
   const [ratings, tonight] = [allRatings(), plays("Twenty seconds")];
   expect("yesterday's songs were counted", plays("Noise 1") >= 2 && tonight >= 1);
-  expect("the open evening cannot be removed here", shown('[data-do="remove-session"]').length === past);
+  clickSeen(one('.ukp-evening[data-evening="' + sessions()!.open!.id + '"]') ?? undefined, "tonight");
+  await until("the open evening cannot be removed here", () => target("sessions").evening === sessions()!.open!.id && !shown('[data-do="remove-session"]').length);
+  clickSeen(one('.ukp-evening[data-evening="' + sessions()!.past[0]!.id + '"]') ?? undefined, "the past session");
+  await until("a past one can", () => shown('[data-do="remove-session"]').length === 1);
   const open = () => {
     const button = shown('[data-do="remove-session"]')[0];
     // As with the keyboard: the dialog gives the focus back to it, and then it goes
@@ -243,22 +244,22 @@ async function removeThePast(marks: Record<string, number>) {
     clickSeen(button, "remove the past session");
   };
   open();
-  await until("it asks, with Keep in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
-  expect("it names the evening and its songs", !!one("dialog.question")?.textContent.includes(whenText(t, sessions()!.past[0]!, 5)));
+  await until("it asks, with Keep in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.ukp-question[open]"));
+  expect("it names the evening and its songs", !!one("dialog.ukp-question")?.textContent.includes(whenText(t, sessions()!.past[0]!, 5)));
   await picture("8-remove-question");
-  clickSeen(one('dialog.question [data-do="no"]') ?? undefined, "keep it");
-  await until("kept", () => !one("dialog.question"));
+  clickSeen(one('dialog.ukp-question [data-do="no"]') ?? undefined, "keep it");
+  await until("kept", () => !one("dialog.ukp-question"));
   expect("nothing went", sessions()!.past.length === past && plays("Noise 1") >= 2);
   open();
-  await until("it asks again", () => !!one("dialog.question[open]"));
-  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "remove it");
+  await until("it asks again", () => !!one("dialog.ukp-question[open]"));
+  clickSeen(one('dialog.ukp-question [data-do="yes"]') ?? undefined, "remove it");
   await until("it is gone, and its plays with it", () => sessions()!.past.length === past - 1 && plays("Noise 3") === 0);
   expect("tonight's are as they were", sessions()?.open?.songs !== undefined && plays("Twenty seconds") === tonight);
   expect("the ratings stay", allRatings() === ratings);
   const all = await commands.scoreLines(null);
   expect("the charts have tonight's songs only", all.songs.length > 0 && all.songs.every((song) => Date.parse(song.startedAtUtc) / 1000 > marks.off! - 60));
   await sleep(300);
-  expect("the focus is still in the page", !!document.activeElement?.closest(".sessions-page"));
+  expect("the focus is still in the page", !!document.activeElement?.closest(".ukp-sessions"));
   await picture("8-removed");
 }
 
@@ -277,10 +278,10 @@ export async function namesSteps() {
 
   const [name] = party().evening;
   clickSeen(shown(".tv-chip")[0], "the first name");
-  await until("it asks", () => !!one("dialog.question[open]")?.textContent.includes(name!));
+  await until("it asks", () => !!one("dialog.ukp-question[open]")?.textContent.includes(name!));
   expect("nobody is removed yet", party().evening.length === 4);
   await picture("names-2-remove");
-  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "remove");
+  clickSeen(one('dialog.ukp-question [data-do="yes"]') ?? undefined, "remove");
   await until("the name is gone, from its microphone too", () => party().evening.length === 3 && !party().evening.includes(name!) && !party().floor.mics.some((mic) => mic.holder?.name === name));
 
   await commands.enqueue(songNamed("Noise 2").id, null);
@@ -288,15 +289,15 @@ export async function namesSteps() {
   for (const fault of faults()) expect(fault, false);
   await picture("names-3-between");
   clickSeen(endButton(), "end the evening");
-  await until("it asks first", () => !!one("dialog.question[open]"));
-  expect("it says that there is no summary", !!one("dialog.question")?.textContent.includes(t("session.end_detail_unsung")));
+  await until("it asks first", () => !!one("dialog.ukp-question[open]"));
+  expect("it says that there is no summary", !!one("dialog.ukp-question")?.textContent.includes(t("session.end_unsung")));
   expect("nothing is emptied yet", party().evening.length === 3 && upNext()?.song.title === "Noise 2");
   await picture("names-4-end");
-  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end it");
+  clickSeen(one('dialog.ukp-question [data-do="yes"]') ?? undefined, "end it");
   await until("names, holders and queue are empty", isEmptied);
   await until("the start screen, with nothing left to end", () => shown(".tv-start").length > 0 && !endButton() && !shown(".tv-chip").length);
   await sleep(1500);
-  expect("no summary, no session", openedScores() === undefined && !one("dialog[open]") && !sessions()?.open && sessions()?.past.length === past);
+  expect("no summary, no session", view() === "sing" && !one("dialog[open]") && !sessions()?.open && sessions()?.past.length === past);
   await picture("names-5-empty");
 }
 

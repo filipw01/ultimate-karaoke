@@ -142,6 +142,16 @@ impl From<&NextSinger> for NamedSinger {
     }
 }
 
+impl From<NamedSinger> for NextSinger {
+    fn from(singer: NamedSinger) -> Self {
+        let who = match singer.who {
+            FloorWho::Name(name) => Holder::Name(name),
+            FloorWho::Voice(mic) => Holder::Voice(mic),
+        };
+        Self { who, voice: singer.voice.map(|voice| voice as usize) }
+    }
+}
+
 /// A song in the queue, requested or on stage.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -417,6 +427,26 @@ impl Party {
         }
         self.follow_floor();
         Ok(())
+    }
+
+    /// The host chose names on a song's page; with an entry's id for a song that is queued already. The answer is its id.
+    pub fn name_singers(&mut self, song: Song, entry: Option<u32>, add: &QueueAdd) -> Result<u32, QueueRefused> {
+        let named = add.checked(song.is_duet, &self.evening, &self.players)?;
+        let id = match entry {
+            Some(id) => {
+                let entry = self.queue.iter_mut().find(|entry| entry.id == id).ok_or(QueueRefused::UnknownSong)?;
+                (entry.named, entry.who) = (named, Who::default());
+                id
+            }
+            None => {
+                let id = self.next_id();
+                let at = if add.next { 0 } else { self.queue.len() };
+                self.queue.insert(at, Entry { id, song, who: Who::default(), named });
+                id
+            }
+        };
+        self.follow_floor();
+        Ok(id)
     }
 
     // --- Tonight's singers ---
@@ -1343,6 +1373,28 @@ mod tests {
         // Kept over a restart, names and all
         let again = Party::restore(party.to_save(), party.players.clone(), find);
         assert_eq!(again.queue[1].named, [named("Ola")]);
+    }
+
+    #[test]
+    fn the_host_names_singers_for_a_new_song_and_for_one_in_the_queue() {
+        let mut party = party();
+        give_microphones(&mut party);
+        join(&mut party, "Ola");
+        join(&mut party, "Ben");
+        let by = |names: &[&str], next| QueueAdd {
+            song_id: String::new(),
+            singers: names.iter().map(|name| named(name)).collect(),
+            next,
+            client_id: String::new(),
+        };
+        let one = party.name_singers(song("1"), None, &by(&["Ola"], false)).unwrap();
+        party.name_singers(song("2"), None, &by(&["Ben"], true)).unwrap();
+        assert_eq!(ids(&party), ["2", "1"]);
+        assert_eq!(party.name_singers(song("1"), Some(one), &by(&["Ben", "Ola"], false)), Ok(one));
+        assert_eq!(party.queue[1].named, [named("Ben"), named("Ola")]);
+        assert_eq!(ids(&party), ["2", "1"], "it keeps its place");
+        assert_eq!(party.name_singers(song("1"), Some(99), &by(&["Ola"], false)), Err(QueueRefused::UnknownSong));
+        assert_eq!(party.name_singers(song("1"), None, &by(&["Eva"], false)), Err(QueueRefused::UnknownSinger("Eva".into())));
     }
 
     #[test]

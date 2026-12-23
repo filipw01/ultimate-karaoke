@@ -38,7 +38,7 @@ export interface Rating { count: number; liked?: number | null; accuracy?: numbe
 export interface SongDetails {
   song: SongRow; voice1?: string | null; voice2?: string | null; comment?: string | null;
   usdbId?: number | null; usdbViews?: number | null; youtubeId?: string | null;
-  hasPicture: boolean; text?: string | null; textError?: string | null;
+  hasPicture: boolean; chorusSec?: number | null; text?: string | null; textError?: string | null;
   gapMs: number; videoGapSec?: number | null; startSec?: number | null; endMs?: number | null;
   notes?: { singingEndsSec: number; phrases: number; notes: number; goldenShare: number; rapNotes: number;
     freestyleNotes: number; lowest?: string | null; highest?: string | null } | null;
@@ -102,7 +102,7 @@ const BEST_FIRST: readonly Field[] = ['Plays', 'Ratings', 'Liked', 'Accuracy'];
 export const sortedBy = (now: LibraryQuery, sortBy: Field) => ({
   sortBy, descending: now.sortBy === sortBy ? !now.descending : BEST_FIRST.includes(sortBy),
 });
-export const sourceOf = (host: SongsHost, song: SongRow) => host.sources().find(s => s.id === song.sourceId);
+export const sourceOf = (host: Pick<SongsHost, 'sources'>, song: SongRow) => host.sources().find(s => s.id === song.sourceId);
 export function cell(host: SongsHost, song: SongRow, field: Field) {
   switch (field) {
     case 'Title': return song.title;

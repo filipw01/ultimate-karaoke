@@ -109,41 +109,6 @@
   background: #fff;
 }
 
-/* What lies over the TV is read from the sofa */
-.app[data-view="sing"] > :is(.ukd-summary, .ukd-charts, .question) {
-  --zoom: 1.4;
-  zoom: var(--zoom);
-}
-
-/* A length of the window counts as larger in there too */
-.app[data-view="sing"] > dialog:is(.ukd-summary, .ukd-charts, .question) {
-  max-width: calc((100vw - 80px) / var(--zoom));
-  max-height: calc((100vh - 80px) / var(--zoom));
-}
-
-@media (min-width: 2200px) {
-  .app[data-view="sing"] > :is(.ukd-summary, .ukd-charts, .question) {
-    --zoom: 1.7;
-  }
-}
-
-.question .body {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 34em;
-  padding: 0 var(--space-4) var(--space-4);
-}
-
-.question p {
-  margin: 0;
-}
-
-.question-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
 /* --- Between songs --- */
 
 .tv-between {

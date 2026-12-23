@@ -1,4 +1,4 @@
-//! TV transport and the editor’s native video.
+//! TV transport, listening to a song on its page, and the editor’s native video.
 
 // One line for each command, most of which answer nothing
 #![allow(clippy::unit_arg)]
@@ -9,13 +9,15 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::AppHandle;
 use tauri_specta::Event;
-use uk_app::playback::{Preview, PreviewView};
+use uk_app::playback::{LoadError, Preview, PreviewView};
 
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send};
 use crate::game;
+use crate::loading::resolve;
 use crate::mirrors::{LyricsHiding, PlayButton, PlaybackState};
 use crate::sound::{Sound, sound};
+use crate::stage::LoadAnswer;
 
 /// The page adds the song's title, marks and picture, which it has from the party and the library.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
@@ -195,6 +197,21 @@ pub async fn preview(app: AppHandle) -> Answer<Option<PreviewCard>> {
 
 async fn in_preview(app: AppHandle, call: impl FnOnce(&Preview) + Send + 'static) -> Answer<()> {
     away(app, |app, _| Ok(call(sound(app)?.playback.preview()))).await?
+}
+
+/// A song of the library on its page, on the room's speakers. Returns when it plays. Why it does not is only in the answer.
+#[tauri::command]
+pub async fn listen_to_song(app: AppHandle, song_id: String) -> Answer<LoadAnswer> {
+    away(app, move |app, desktop| {
+        let song = desktop.song(&song_id).ok_or("this song is no longer in the library")?;
+        let listen = sound(app)?.playback.preview().listen(&song, || Ok(resolve(&song, &desktop.library, &desktop.usdb)?));
+        Ok(match listen {
+            Ok(()) => LoadAnswer::Loaded,
+            Err(LoadError::Cancelled) => LoadAnswer::Cancelled,
+            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons.join("\n")),
+        })
+    })
+    .await?
 }
 
 #[tauri::command]

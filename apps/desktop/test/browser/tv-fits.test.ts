@@ -94,4 +94,64 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       assert.deepEqual(wrong, []);
     });
   }
+
+  /** The pages themselves at every size are in packages/sofa/test/browser/songs-place.test.ts; here they stand between the row and the foot. */
+  describe("Songs", () => {
+    const TITLES = ["Waterloo", LONG, "Zanim zgaśnie ostatnia lampa na Piotrkowskiej", "Two Umbrellas"];
+    const rows = Array.from({ length: 671 }, (_, i) => ({
+      id: `s${i}`, sourceId: "home", title: `${TITLES[i % 4]} ${i}`, artist: i % 3 ? "ABBA" : "Queen feat. Everybody Else on the Stage", year: 1970 + (i % 50), language: "English", genre: "Pop",
+      tags: null, edition: null, creator: null, bpm: 240, stars: null, isDuet: i % 5 === 0, isDraft: i % 7 === 0, hasAudio: true, hasVideo: false, hasYoutube: false, chart: `${i}.txt`,
+    }));
+    const text = `${Array.from({ length: 200 }, (_, i) => `: ${i * 4} 3 5  word${i % 6 === 5 ? `\n- ${i * 4 + 3}` : ""}`).join("\n")}\nE\n`;
+    const details = {
+      voice1: null, voice2: null, comment: "Recorded twice", usdbId: 12345, usdbViews: 6789, youtubeId: "abcdefghijk", hasPicture: false, chorusSec: 62, text, textError: null, gapMs: 100, videoGapSec: null,
+      startSec: null, endMs: null, notes: { singingEndsSec: 214, phrases: 46, notes: 318, goldenShare: 0.07, rapNotes: 0, freestyleNotes: 4, lowest: "A2", highest: "E4" },
+      files: [{ kind: "Audio", name: "a song with a long name.mp3", exists: true }, { kind: "Video", name: "video.mp4", exists: false }], problems: ["The video is not there."],
+    };
+    const answers = {
+      songs: { revision: 2, rows }, sources: [{ id: "home", label: "karaoke songs", path: "/songs", enabled: true, available: true }],
+      marks: rows.slice(0, 40).map(({ id }, i) => ({ songId: id, favourite: i % 2 === 0, broken: i % 4 === 1, blacklisted: i % 6 === 2, note: i % 4 === 1 ? "the words come too late" : "" })),
+      song_numbers: { plays: { s0: 9, s1: 1 }, ratings: { s0: { count: 8, liked: 4.7, accuracy: 4.4 } } },
+      query_songs: { revision: 2, order: rows.map((_, i) => i), total: rows.length, filters: {
+        ratings: ["Favourites", "Duets", "Broken", "Blacklisted"].map((value) => ({ value, count: 12 })), ratingTotal: 671, languages: ["English", "Polski", "Español"].map((value) => ({ value, count: 200 })), languageTotal: 671,
+        genres: ["Pop", "Rock", "Disco"].map((value) => ({ value, count: 200 })), genreTotal: 671, tags: [{ value: "Draft", count: 90 }], tagTotal: 671, sources: [{ value: "home", count: 671 }], sourceTotal: 671,
+      } },
+    };
+    const press = (selector: string) => page.js(`document.querySelector(${JSON.stringify(selector)}).click(); new Promise(done => setTimeout(done, 60))`);
+    const scenes: Record<string, () => Promise<unknown>> = {
+      "the list": async () => {},
+      "a queued song opened": () => press(".ukp-track"),
+      "filter and sort": () => press('[data-do="filter"]'),
+      "one song": () => press('[data-song="s1"]'),
+      "its numbers": async () => (await press('[data-song="s0"]'), await press('[data-tab="numbers"]')),
+      "its file": async () => (await press('[data-song="s1"]'), await press('[data-tab="file"]')),
+    };
+    before(async () => {
+      await page.js(`Object.assign(answers, ${JSON.stringify(answers)}, { song_details: ({ songId }) => ({ ...${JSON.stringify(details)}, song: answers.songs.rows.find(one => one.id === songId) }) });
+        tell("library-changed", null); new Promise(done => setTimeout(done, 200))`);
+    });
+    for (const [name, act] of Object.entries(scenes)) {
+      test(name, async () => {
+        const wrong: string[] = [];
+        for (const language of ["en", "pl"]) {
+          await page.size(1920, 1080);
+          await speak(language);
+          await tell("party-changed", { ...between(4, "Waterloo", "ABBA", 9, true), revision: ++revision });
+          await press('.places [data-view="songs"]');
+          assert.ok((await page.js<number>('document.querySelectorAll(".ukp-song").length')) < 40, "671 songs, but only the rows that are seen");
+          await act();
+          for (const [width, height] of SIZES) {
+            await page.size(width, height);
+            await page.js("new Promise(done => setTimeout(done, 40))");
+            for (const fault of await page.js<string[]>("faults()")) wrong.push(`${width} × ${height}, ${language}: ${fault}`);
+          }
+          await page.size(1920, 1080);
+          if (pictures) writeFileSync(join(pictures, `${language}-songs-${name.replaceAll(/[^a-z0-9]+/g, "-")}.png`), await page.picture());
+          // One step back, out of the song or the filters, and to Sing
+          for (let i = 0; i < 3; i++) await page.key("Escape");
+        }
+        assert.deepEqual(wrong, []);
+      });
+    }
+  });
 });

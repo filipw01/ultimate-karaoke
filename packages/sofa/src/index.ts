@@ -1,12 +1,15 @@
 export * from './settings-host.ts';
 export * from './slider.ts';
 export type { Page, TextArg, TextKey, Translate } from './texts.ts';
-export { SettingsWindow } from './ui/settings-window.tsx';
-export type { SettingsWindowProps } from './ui/settings-window.tsx';
+export { SettingsPlace } from './ui/settings-place.tsx';
+export type { SettingsPlaceProps } from './ui/settings-place.tsx';
 export { Slider } from './ui/slider.tsx';
 export type { SliderProps } from './ui/slider.tsx';
 export { GROUPS, type ShortcutGroup } from './shortcuts.ts';
 export type { SongsHost, SongRow, SongDetails, LibraryQuery, Entry } from './library/host.ts';
+export { SongsPlace } from './library/songs-page.tsx';
+export type { OpenSong, SongsPlaceProps } from './library/songs-page.tsx';
+export type { Listening, Named, Person, PlaceHost } from './library/place-host.ts';
 export { Songs } from './library/songs.tsx';
 export type { WorkshopTable } from './library/songs.tsx';
 
@@ -29,3 +32,5 @@ export { Question } from './ui/question.tsx';
 export type { QuestionProps } from './ui/question.tsx';
 export { moveByArrows } from './ui/arrows.ts';
 export { fades } from './ui/fades.ts';
+export { EditTable } from './library/edit-table.tsx';
+export type { EditTableProps } from './library/edit-table.tsx';

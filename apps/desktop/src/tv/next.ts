@@ -12,7 +12,7 @@ import {
   commands,
 } from "../bindings";
 import { view } from "../app-state";
-import { asksEnd, asksRemove, openedScores } from "../party/sessions";
+import { asksEnd, asksRemove } from "../party/sessions";
 import { gameLayer } from "../game/state";
 import { load, loadNext, party, playerColor, playerName } from "../party/state";
 import { card, playOrPause } from "../sound/player";
@@ -124,23 +124,23 @@ createRoot(() =>
   ),
 );
 
-/** The microphones stay open between songs on the TV and in Songs, where singers are chosen. */
+/** The microphones stay open between songs on the TV, in Songs, where singers are chosen, and in Settings, where each shows what it hears. */
 createRoot(() =>
   createEffect(
-    () => view() === "sing" || view() === "songs",
+    () => view() === "sing" || view() === "songs" || view() === "settings",
     (on) => void commands.listenBetweenSongs(on).catch(() => {}),
   ),
 );
 
 /**
  * Every singer was heard in their microphone: the loaded song starts by itself. Once each time it becomes so; Enter and Start
- * on a phone start it without waiting. Not under an evening's summary: they talk about it, and it stays until it is closed.
+ * on a phone start it without waiting. Not over an evening that has just ended: its page stays until somebody goes elsewhere.
  */
 createRoot(() =>
   createEffect(
     () => {
       const { stage, floor } = party();
-      const isCovered = asksEnd() || !!asksRemove() || openedScores() !== undefined;
+      const isCovered = asksEnd() || !!asksRemove();
       return view() === "sing" && !isCovered && stage.state === "Loaded" && !!stage.song && !stage.loading && floor.mayStart && !!card()?.canPlay;
     },
     (ready) => {

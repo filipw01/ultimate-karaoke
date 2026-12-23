@@ -53,7 +53,7 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
       stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false },
     })}); 0`);
     const has = (selector: string) => page.js<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`);
-    const questionFits = () => page.js<boolean>(`(() => { const box = document.querySelector("dialog.question").getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; })()`);
+    const questionFits = () => page.js<boolean>(`(() => { const box = document.querySelector("dialog.ukp-question").getBoundingClientRect(); return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight; })()`);
     await page.key("Escape");
     assert.equal(await has('.foot [data-do="end-evening"]'), false, "nothing to end");
     await tell(1, ["Kasia", "Ola"]);
@@ -61,15 +61,15 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
       await page.js("asked.length = 0; document.activeElement?.blur(); 0");
       await tabTo(goal);
       await page.key("Enter");
-      assert.equal(await has("dialog.question[open]"), true);
+      assert.equal(await has("dialog.ukp-question[open]"), true);
       assert.equal(await questionFits(), true);
       await page.js("new Promise(done => setTimeout(done, 50))");
       await page.key("Enter");
-      assert.equal(await has("dialog.question"), false);
+      assert.equal(await has("dialog.ukp-question"), false);
       assert.deepEqual(await page.js("asked"), [], "the focus is on the answer that keeps everything");
       await page.click(`.shell [data-do="${goal}"]`);
-      await page.click('dialog.question [data-do="yes"]');
-      assert.equal(await has("dialog.question"), false);
+      await page.click('dialog.ukp-question [data-do="yes"]');
+      assert.equal(await has("dialog.ukp-question"), false);
       assert.deepEqual(await page.js("asked"), [command]);
     }
     await tell(2, []);
@@ -86,7 +86,7 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
     await page.key("Enter");
     await page.js("new Promise(done => setTimeout(done, 50))");
     assert.equal(await focused(), "no");
-    assert.equal(await page.js(`(() => { const box = document.querySelector("dialog.question").getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth; })()`), true);
+    assert.equal(await page.js(`(() => { const box = document.querySelector("dialog.ukp-question").getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth; })()`), true);
     await page.key("Tab");
     assert.equal(await focused(), "yes");
     await page.key("Enter");

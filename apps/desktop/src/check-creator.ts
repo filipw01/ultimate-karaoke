@@ -14,12 +14,11 @@ import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
 import { lookAtFolder, setImportOpen } from "./creator/old-projects";
-import { browse, browsing } from "./creator/panel";
-import { adding, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
+import { adding, browse, browsing, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
 import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
 import { language, t } from "./texts";
 
-const workshopButton = (text:string) => all(".ukc-workshop .ukc-actions button").find(b=>b.textContent===text);
+const workshopButton = (text:string) => all(".ukc-page .ukc-pill").find(b=>b.textContent===text);
 const add = () => click(workshopButton(t("add.title")) ?? one<HTMLElement>('[data-do="add"]') ?? undefined,"add songs");
 const beside = (folder: string) => `${sources()[0]!.path}/../${folder}`;
 const drop = (path: string) => emit("tauri://drag-drop", { paths: [path], position: { x: 600, y: 400 } });
@@ -30,26 +29,26 @@ const rowNamed = (part: string) => all(".song-row").find((row) => row.style.disp
 const atWork = () => jobsOf("queued").length + jobsOf("running").length;
 
 async function choose(setting: string, label: string) {
-  click(`dialog [data-setting="${setting}"] .dropdown > button`);
-  const option = all('dialog .list [role="option"]').find((o) => o.textContent.includes(label));
+  click(`:is(dialog, .fix-songs) [data-setting="${setting}"] .dropdown > button`);
+  const option = all(':is(dialog, .fix-songs) .list [role="option"]').find((o) => o.textContent.includes(label));
   click(option, `${setting}: ${label}`);
   await sleep(30);
 }
 
 /** What a list offers, without choosing. */
 async function offered(setting: string): Promise<string[]> {
-  const list = `dialog [data-setting="${setting}"] .dropdown > button`;
+  const list = `:is(dialog, .fix-songs) [data-setting="${setting}"] .dropdown > button`;
   click(list);
-  const texts = all('dialog .list [role="option"]').map((option) => option.textContent);
+  const texts = all(':is(dialog, .fix-songs) .list [role="option"]').map((option) => option.textContent);
   click(list);
   await sleep(30);
   return texts;
 }
 
-/** The steps the dialog says run again, when the engine has answered for what is set now. */
+/** The steps it says run again, when the engine has answered for what is set now. */
 async function promised(): Promise<string[]> {
   await sleep(500);
-  return all("dialog .rerun [data-step]").map((chip) => chip.dataset.step!);
+  return all(":is(dialog, .fix-songs) .rerun [data-step]").map((chip) => chip.dataset.step!);
 }
 
 export async function creatorSteps(report: Record<string, unknown>, part: string) {
@@ -95,7 +94,6 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await until("the finished songs leave the queue", () => queue().items.length === 0);
   expect("and stay in the library", rows().filter((song) => song.creatorSession).length >= 22);
   await idle(report);
-  click(".engine-card .state");
   click('[data-do="stop-engine"]');
   await until("the engine stops", () => engine()?.state === "Stopped");
 }
@@ -169,7 +167,7 @@ async function firstUse() {
   await picture("1-setup-downloading");
   await until("everything is there", () => all(".setup .good").length === 7, 20_000);
   click('[data-do="later"]');
-  expect("then the Workshop is there", !one(".setup") && !!one(".ukc-workshop"));
+  expect("then the Workshop is there", !one(".setup") && !!one(".ukc-page"));
   await picture("2-empty");
 }
 
@@ -228,7 +226,7 @@ async function watch(report: Record<string, unknown>) {
   await picture("workshop-pl");
   await chooseLanguage("en");
   await picture("workshop-en");
-  await checkThemes("workshop",".ukc-workshop");
+  await checkThemes("workshop",".ukc-page");
   click(workshopButton(t(queue().paused ? "creator.continue" : "creator.pause")), "pause or resume");
   await until("it goes on", () => !queue().paused && jobsOf("running").length === 1);
 
@@ -239,12 +237,12 @@ async function watch(report: Record<string, unknown>) {
   await until("after the song it goes on", () => engine()?.makesRoom === false && !queue().paused && jobsOf("running").length === 1);
 
   const waiting = jobNamed("Invented 12")!;
-  click(all('[data-jobs="queued"] .ukc-job').find((e) => e.textContent.includes(waiting.name))?.querySelector<HTMLElement>("button:last-child") ?? undefined, "take out of the queue");
+  click(all('[data-jobs="queued"] [data-job]').find((e) => e.textContent.includes(waiting.name))?.querySelector<HTMLElement>("button:last-child") ?? undefined, "take out of the queue");
   await until("a waiting song can be taken out", () => !jobs().some((job) => job.item.id === waiting.item.id));
   report.removed = waiting.name;
 
-  click(all(".ukc-queue > .ukc-actions button").at(-1),"open the chart list");
-  await until("list filters",()=>!!one(".creator-bar"));
+  click('[data-do="table"]');
+  await until("list filters",()=>!!one(".ukp-edit"));
   click('[data-shown="queue"]');
   await sleep(300);
   expect(`“In queue” shows only such songs: ${rowCount()} / ${atWork()}`, Math.abs(rowCount() - atWork()) <= 1);
@@ -281,11 +279,11 @@ async function fixAll(report: Record<string, unknown>) {
     {
       name: "fails at separate", from: "separate",
       set: async () => {
-        expect("nothing is downloaded for it as it is", !one('dialog .downloads')?.textContent.includes("RoFormer"));
+        expect("nothing is downloaded for it as it is", !one('.fix-songs .downloads')?.textContent.includes("RoFormer"));
         await choose("separate.engine", "RoFormer");
-        expect("with 8 GB it says how much that takes", !!one("dialog [data-memory]")?.textContent.includes("9.4 GB"));
-        await until("what it downloads is said first, with its licence", () => /RoFormer.*MB.*MIT/.test(one("dialog .downloads")?.textContent ?? ""), 5000);
-        expect("only that", all("dialog .downloads li").length === 1);
+        expect("with 8 GB it says how much that takes", !!one(".fix-songs [data-memory]")?.textContent.includes("9.4 GB"));
+        await until("what it downloads is said first, with its licence", () => /RoFormer.*MB.*MIT/.test(one(".fix-songs .downloads")?.textContent ?? ""), 5000);
+        expect("only that", all(".fix-songs .downloads li").length === 1);
         expect("the button is the yes to it", !!one('[data-do="retry"]')?.textContent.includes("464 MB"));
       },
     },
@@ -294,9 +292,9 @@ async function fixAll(report: Record<string, unknown>) {
       set: async () => {
         await choose("lyrics.source", "My own text");
         expect("without a text it cannot be queued", one<HTMLButtonElement>('[data-do="retry"]')!.disabled);
-        fill(one("dialog textarea"), "Wonderful invented melody\nEverybody sings together", "lyrics");
-        click(all("dialog .lyrics-text .button").at(0), "Split into syllables");
-        await until("the engine splits the lyrics", () => (one<HTMLTextAreaElement>("dialog textarea")?.value ?? "").includes("-"));
+        fill(one(".fix-songs textarea"), "Wonderful invented melody\nEverybody sings together", "lyrics");
+        click(all(".fix-songs .lyrics-text .button").at(0), "Split into syllables");
+        await until("the engine splits the lyrics", () => (one<HTMLTextAreaElement>(".fix-songs textarea")?.value ?? "").includes("-"));
         await picture("6-lyrics");
       },
     },
@@ -307,7 +305,7 @@ async function fixAll(report: Record<string, unknown>) {
         await choose("lyrics.source", "Whisper");
         await choose("lyrics.passage_seconds", "At most 8 s");
         await sleep(500);
-        expect("Whisper is there, and its words need no times", !one("dialog .downloads"));
+        expect("Whisper is there, and its words need no times", !one(".fix-songs .downloads"));
       },
     },
     { name: "fails at notes", from: "notes", set: () => choose("notes.engine", "FCPE") },
@@ -315,13 +313,13 @@ async function fixAll(report: Record<string, unknown>) {
     {
       name: "nameless", from: "lyrics",
       set: async () => {
-        fill(one('dialog [data-name="artist"]'), "Named", "artist");
-        fill(one('dialog [data-name="title"]'), "Later", "title");
+        fill(one('.fix-songs [data-name="artist"]'), "Named", "artist");
+        fill(one('.fix-songs [data-name="title"]'), "Later", "title");
       },
     },
     {
       name: jobs().find((job) => job.reason === "download")?.name ?? "", from: "download",
-      set: async () => fill(one('dialog [data-name="link"]'), "https://youtu.be/fakeVideo02", "another link"),
+      set: async () => fill(one('.fix-songs [data-name="link"]'), "https://youtu.be/fakeVideo02", "another link"),
     },
   ];
   for (const { name, from, set } of fixes) {
@@ -332,15 +330,15 @@ async function fixAll(report: Record<string, unknown>) {
     }
     rowNamed(job.name.split(" – ").at(-1)!)?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     flush();
-    await until(`a double-click opens the fix of ${name}`, () => !!one("dialog.fix"), 2000);
-    expect(`${name}: eight steps, the failed one marked`, all("dialog .steps li").length === 8 && one("dialog .steps .failed")?.dataset.step === job.step);
+    await until(`a double-click opens the fix of ${name}`, () => !!one(".fix-songs"), 2000);
+    expect(`${name}: eight steps, the failed one marked`, all(".fix-songs .steps li").length === 8 && one(".fix-songs .steps .failed")?.dataset.step === job.step);
     await set?.();
     const plan = await promised();
     plans[name] = plan;
     expect(`${name}: runs again from ${from}: ${plan}`, plan[0] === from && plan.at(-1) === "write");
     await picture(`6-fix-${from}${name === "nameless" ? "-names" : ""}`);
     click('[data-do="retry"]', `queue ${name} again`);
-    await until(`${name} is queued again`, () => !one("dialog.fix"), 5000);
+    await until(`${name} is queued again`, () => !one(".fix-songs"), 5000);
     if (from === "separate") {
       await until("its download shows its progress", () => !!one('[data-fetching="roformer"]'), 3000);
       await picture("6-downloading");
@@ -359,10 +357,10 @@ async function fixAll(report: Record<string, unknown>) {
   expect("two songs are chosen", all(".song-row.selected").length === 2);
   click('[data-do="fix"]');
   plans["tempo and pitch"] = await promised();
-  expect("the plan is for both", one("dialog .rerun")!.textContent.includes("2"));
+  expect("the plan is for both", one(".fix-songs .rerun")!.textContent.includes("2"));
   await picture("7-fix-two");
   click('[data-do="retry"]');
-  await until("both are queued again", () => !one("dialog.fix"), 5000);
+  await until("both are queued again", () => !one(".fix-songs"), 5000);
   report.plans = plans;
 
   click('[data-shown="all"]');
@@ -370,8 +368,8 @@ async function fixAll(report: Record<string, unknown>) {
   const separated = jobNamed("fails at separate")?.item.steps.find((step) => step.step === "separate")?.settings as Record<string, unknown> | undefined;
   expect("the song that waited for RoFormer was made with it", separated?.engine === "roformer" && got().has("roformer"));
   click('[data-do="workshop"]');
-  const looks = all('[data-jobs="done"] .ukc-select-job small').map(line=>line.textContent);
-  click(all(".ukc-queue > .ukc-actions button").at(-1),"browse charts");
+  const looks = all('[data-jobs="done"] .ukc-detail').map(line=>line.textContent);
+  click('[data-do="table"]');
   report.looks = looks;
   expect("lyrics of another song are told", looks.some((text) => text.includes("Song that works (Live)")));
   expect("and lines the engine was unsure about, not every one", looks.some((text) => /Lines to check: 2$/.test(text)));
@@ -396,10 +394,10 @@ async function declined() {
   const { id } = jobNamed("Invented 01")!.item;
   const job = () => jobs().find((other) => other.item.id === id);
   setFixing([id]);
-  await until("a draft can be made otherwise", () => !!one("dialog.fix"));
+  await until("a draft can be made otherwise", () => !!one(".fix-songs"));
   await choose("lyrics.source", "Whisper");
   await choose("lyrics.model", "Best");
-  await until("the larger model is a download", () => !!one('dialog [data-download="whisper-large-v3"]'), 5000);
+  await until("the larger model is a download", () => !!one('.fix-songs [data-download="whisper-large-v3"]'), 5000);
   click('[data-do="retry"]');
   await until("it comes", () => !!one('[data-fetching="whisper-large-v3"]'), 3000);
   click("[data-fetching] .icon-button");
@@ -407,10 +405,10 @@ async function declined() {
   expect("nothing is fetched", wanted().length === 0);
   await picture("8-declined");
   setFixing([id]);
-  await until("it says what it needs", () => !!one("dialog.fix [data-download]"), 5000);
+  await until("it says what it needs", () => !!one(".fix-songs [data-download]"), 5000);
   await picture("8-fix-missing");
   await choose("lyrics.model", "Balanced");
-  await until("the model that is there needs nothing", () => !one("dialog .downloads"), 5000);
+  await until("the model that is there needs nothing", () => !one(".fix-songs .downloads"), 5000);
   click('[data-do="retry"]');
   await until("and the song gets ready", () => job()?.state === "done", 20_000);
 }
@@ -531,16 +529,16 @@ async function ownFiles() {
   await until("nobody finds its words", () => job()?.state === "attention" && job()?.reason === "no_lyrics", 20_000);
 
   setFixing([job()!.item.id]);
-  await until("the fix offers LRCLIB", () => !!one('dialog.fix [data-do="lrclib"]'));
+  await until("the fix offers LRCLIB", () => !!one('.fix-songs [data-do="lrclib"]'));
   click('[data-do="lrclib"]');
   await until("the versions are listed", () => all(".ukc-version").length === 2, 10_000);
   click(all(".ukc-version input").at(1), "the second version");
   await picture("8-lrclib");
   click(".ukc-dialog.ukc-wide .button.go");
-  await until("its words are in the fix", () => !!one<HTMLTextAreaElement>("dialog.fix textarea")?.value.includes("the long one") && !one(".ukc-versions"), 5000);
+  await until("its words are in the fix", () => !!one<HTMLTextAreaElement>(".fix-songs textarea")?.value.includes("the long one") && !one(".ukc-versions"), 5000);
   await picture("8-fix-lrclib");
   click('[data-do="by-hand"]');
-  await until("by hand: the editor opens with an empty chart", () => !!one(".uk-editor canvas") && !one("dialog.fix"), 15_000);
+  await until("by hand: the editor opens with an empty chart", () => !!one(".uk-editor canvas") && !one(".fix-songs"), 15_000);
   await picture("8-by-hand");
   await closeEditor();
   await until("and it is a song in the library", () => !!inLibrary(name), 15_000);
@@ -551,7 +549,7 @@ async function ownFiles() {
 async function creatorSettings(report: Record<string, unknown>) {
   click('[data-do="workshop"]');
   setView("settings");
-  const nav=()=>all(".uks-window nav button");
+  const nav=()=>all(".uks-settings nav button");
   await until("the Creator has a part in the settings", () => nav().length===11);
   click(nav()[5],"Online");
   const form=()=>all('.uks-pane input[type="password"]').at(-1)?.parentElement;
@@ -609,10 +607,10 @@ async function engineDies(report: Record<string, unknown>) {
   expect("it was made with its own settings", settings("separate").engine === "roformer" && settings("lyrics").language2 === "pl");
 
   await until("the link failed again", () => jobNamed("From a file")?.reason === "download", 15_000);
-  click('[data-jobs="attention"] .ukc-select-job', "fix the download");
-  await until("the fix is open", () => !!one("dialog.fix"));
+  click('[data-jobs="attention"] [data-do="fix"]', "fix the download");
+  await until("the fix is open", () => !!one(".fix-songs"));
   await drop(beside("new-songs/nameless.wav"));
-  await until("a dropped file takes the download's place", () => !!one("dialog.fix .entry"));
+  await until("a dropped file takes the download's place", () => !!one(".fix-songs .entry"));
   expect("everything after the download runs again", (await promised()).join() === STEPS.slice(1).join());
   click('[data-do="retry"]');
   await until("the song is made from the file", () => jobs().find((job) => job.item.id === video.item.id)?.state === "done", 30_000);
@@ -642,13 +640,13 @@ async function oneRealSong(report: Record<string, unknown>) {
       // Not every song is on LRCLIB. Then as a person would: let Whisper listen, once
       if (report.fixed || jobs()[0]?.reason !== "no_lyrics") break;
       report.fixed = jobs()[0]?.error;
-      click('[data-jobs="attention"] .ukc-select-job', "fix");
-      await until("the fix is open", () => !!one("dialog.fix"));
+      click('[data-jobs="attention"] [data-do="fix"]', "fix");
+      await until("the fix is open", () => !!one(".fix-songs"));
       await choose("lyrics.source", "Whisper");
       report.promised = await promised();
       await picture("r3-fix");
       click('[data-do="retry"]');
-      await until("it is queued again", () => !one("dialog.fix"), 10_000);
+      await until("it is queued again", () => !one(".fix-songs"), 10_000);
       continue;
     }
     const step = jobs()[0]?.step;

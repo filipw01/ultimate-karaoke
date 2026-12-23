@@ -4,7 +4,8 @@ import { flush } from "solid-js";
 import { changeSettings, chooseLanguage, settings, toasts, words } from "./app-state";
 import { language, t } from "./texts";
 import { commands } from "./bindings";
-import { changeQuery, result } from "./library/state";
+import { changeQuery, result, songById } from "./library/state";
+import { party } from "./party/state";
 
 export const problems: string[] = [];
 export const expect = (what: string, ok: boolean) => void (ok || problems.push(what));
@@ -121,7 +122,7 @@ export async function scroll(scroller: HTMLElement, step: number, seconds: numbe
     costs.push(performance.now() - before);
     const box = scroller.getBoundingClientRect();
     for (const y of [box.top + 60, box.bottom - 30]) {
-      if (!document.elementFromPoint(box.left + 200, y)?.closest(".song-row")) blank++;
+      if (!document.elementFromPoint(box.left + 200, y)?.closest(".song-row, .ukp-song")) blank++;
     }
   }
   return {
@@ -135,7 +136,7 @@ export async function scroll(scroller: HTMLElement, step: number, seconds: numbe
 
 /** From the key press to the next frame that shows the answer. */
 export async function type(text: string) {
-  const field = document.querySelector<HTMLInputElement>('.uks-songs input[type="search"]')!;
+  const field = document.querySelector<HTMLInputElement>(".ukp-search input")!;
   const start = performance.now();
   field.value = text;
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));
@@ -145,6 +146,19 @@ export async function type(text: string) {
   return { text, hits: result()?.order.length ?? -1, answerMs: round(answered), paintedMs: round(performance.now() - start) };
 }
 
+/** With the keyboard alone: "/" to the search, the title, down into the list to it, Q. */
+export async function queueByKey(title: string) {
+  press("/");
+  await type(title);
+  press("ArrowDown");
+  const row = () => (document.activeElement as HTMLElement | null)?.dataset.song;
+  await until(`"${title}" has hits`, () => !!row());
+  for (let i = 0; i < 20 && songById(row())?.title !== title; i++) press("ArrowDown");
+  const before = party().queue.length;
+  press("q");
+  await until(`Q queues ${title}`, () => party().queue.length === before + 1);
+}
+
 /** A page between the row and the foot, which stay dark in both themes (docs/ui, rule 23). */
 export async function checkThemes(page: string, selector: string) {
   const previous = settings().lightTheme;
@@ -152,9 +166,9 @@ export async function checkThemes(page: string, selector: string) {
     await changeSettings({ lightTheme });
     await painted();
     const content = one(selector)!;
-    if (selector === ".uks-songs") {
-      const songs = content.querySelector(".book")!.getBoundingClientRect();
-      const queue = content.querySelector("aside")!.getBoundingClientRect();
+    if (selector === ".ukp-songs") {
+      const songs = content.querySelector(".ukp-book")!.getBoundingClientRect();
+      const queue = content.querySelector(".ukp-tonight")!.getBoundingClientRect();
       expect(page + " has the queue beside the library", queue.left >= songs.right && songs.height > innerHeight / 2);
     }
     const status = one(".toasts:has(.toast)");

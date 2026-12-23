@@ -270,10 +270,9 @@
   }
 }
 
-/* --- What is not yet drawn anew: in the page's place, in desk-size type --- */
+/* --- The Workshop: its windows and the editor are in desk-size type --- */
 
-.workshop-place,
-.desk {
+.workshop-place {
   height: 100%;
   overflow: hidden;
   border-radius: 14px;
@@ -292,26 +291,4 @@
 .workshop-windows {
   display: contents;
   color: var(--on-surface);
-}
-
-.desk {
-  overflow: auto;
-}
-
-.sessions-page {
-  max-width: 44em;
-  padding: var(--space-4);
-  background: var(--surface-container-low);
-}
-
-.place > .uks-ground {
-  position: static;
-  height: 100%;
-  background: none;
-}
-
-.place .uks-window {
-  position: static;
-  height: 100%;
-  box-shadow: none;
 }

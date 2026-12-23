@@ -1,5 +1,7 @@
 @import "./library/songs.css";
+@import "./library/songs-place.css";
 @import "./pages.css";
+@import "./library/edit-table.css";
 
 .ukd-panel,
 .ukd-dialog {
@@ -382,9 +384,11 @@ label.ukd-person {
   max-width: 140px;
 }
 
-/* The settings window, after docs/ui/tv-settings.html. Sizes in em of the window's type, which follows the screen as the drawing's 1.06 % of its width. */
+/* Settings, after docs/ui/tv-settings.html, in the em of their place */
 
-.uks-ground {
+.uks-settings {
+  --ukp-up: 0em;
+  --ukp-down: 0em;
   --uks-blue: #4da3ff;
   --uks-red: #ff4d5e;
   --uks-green: #3ddc97;
@@ -398,62 +402,59 @@ label.ukd-person {
   --uks-line: #ffffff12;
   --uks-field: #00000050;
   --uks-field-edge: #ffffff22;
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: #07060fcc;
+  display: grid;
+  grid-template-columns: 13em minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1.4em;
+  height: 100%;
   color: #fff;
   color-scheme: dark;
+  font-size: 0.93em;
+  line-height: 1.3;
 }
 
-.uks-window {
-  position: absolute;
-  inset: 3.5% 3%;
-  border-radius: 1.2em;
-  background: #17142b;
-  display: grid;
-  grid-template-columns: 15% minmax(0, 1fr);
-  overflow: hidden;
-  font: 400 clamp(12px, 1.06vw, 30px) / 1.3 system-ui, sans-serif;
-  box-shadow: 0 1em 4em #000a;
-}
-
-.uks-window nav {
-  background: #100e1f;
-  padding: 1.2em 0.7em;
+/* What scrolls keeps the room its rings need */
+.uks-settings nav {
   display: flex;
   flex-direction: column;
   gap: 0.1em;
+  margin: -0.3em;
+  padding: 0.3em;
   overflow-y: auto;
+  scrollbar-width: none;
 }
 
-.uks-window nav h2 {
-  font-size: 1.25em;
-  font-weight: 800;
-  margin: 0 0 0.8em 0.6em;
-}
-
-.uks-window nav button {
-  all: unset;
-  padding: 0.45em 0.7em;
-  border-radius: 0.5em;
+.uks-settings nav button {
+  flex: none;
+  padding: 0.42em 0.9em;
+  border: 0;
+  border-radius: 0.7em;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 600;
-  opacity: 0.6;
+  text-align: left;
+  opacity: 0.8;
   cursor: pointer;
 }
 
-.uks-window nav button:hover { opacity: 0.85; }
-.uks-window nav button[aria-current='page'] { background: #ffffff1c; opacity: 1; }
-.uks-window :focus-visible { outline: 0.14em solid var(--uks-yellow); outline-offset: 0.1em; }
+.uks-settings nav button:hover { background: #ffffff0f; }
+.uks-settings nav button[aria-current='page'] { background: #ffffff1c; opacity: 1; }
+.uks-settings :focus-visible { outline: 0.16em solid #fff; outline-offset: 0.1em; }
 
 .uks-pane {
-  padding: 1.2em 1.6em;
   display: flex;
   flex-direction: column;
   gap: 0.8em;
   min-width: 0;
+  margin: -0.4em;
+  padding: 0.4em;
   overflow-y: auto;
+  scrollbar-width: none;
 }
+
+/* Four microphones side by side, and all that sound has */
+.uks-pane.dense { font-size: 0.76em; }
 
 .uks-head {
   display: flex;
@@ -461,7 +462,7 @@ label.ukd-person {
   gap: 1em;
 }
 
-.uks-head h3 { margin: 0; font-size: 1.5em; font-weight: 800; white-space: nowrap; }
+.uks-head h3 { margin: 0; font-size: 1.7em; font-weight: 800; white-space: nowrap; }
 .uks-description { opacity: 0.55; flex: 1; min-width: 0; }
 
 .uks-button {
@@ -575,13 +576,16 @@ label.ukd-person {
 
 /* The marks sit a quarter of the track apart; a long one wraps instead of running into the next. */
 .uks-marks { position: absolute; top: 0.9em; left: 0; right: 0; font-size: 0.72em; line-height: 1.15; opacity: 0.45; }
+.dense .uks-marks { font-size: 0.66em; }
+.dense .uks-box { padding: 0.65em 1em; }
+.uks-pane.dense > * { flex: none; }
 .uks-marks span { position: absolute; transform: translateX(-50%); width: max-content; max-width: 22%; text-align: center; }
 .uks-marks span:first-child { transform: none; max-width: 11%; text-align: left; }
 .uks-marks span:last-child { transform: translateX(-100%); max-width: 11%; text-align: right; }
 
 /* ── Parts ── */
 
-.uks-box { border-radius: 0.8em; background: #ffffff0a; padding: 0.8em 1em; min-width: 0; }
+.uks-box { border-radius: 0.8em; background: #ffffff0f; padding: 0.8em 1em; min-width: 0; }
 .uks-box h4, .uks-mics .head > span {
   margin: 0 0 0.5em;
   font-size: 0.74em;
@@ -593,8 +597,8 @@ label.ukd-person {
 
 .uks-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.8em; }
 
-.uks-fields { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0.45em 0.8em; align-items: center; }
-.uks-fields.wide { grid-template-columns: 10em minmax(0, 1fr); }
+.uks-fields { display: grid; grid-template-columns: 6.6em minmax(0, 1fr); gap: 0.45em 0.8em; align-items: center; }
+.uks-fields.wide { grid-template-columns: 7.9em minmax(0, 1fr); }
 .uks-fields > span:nth-child(odd):not(.uks-slider) { opacity: 0.6; }
 
 .uks-input {
@@ -677,12 +681,12 @@ label.ukd-person {
   display: grid;
   grid-template-columns: 11em 6.6em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 15em;
   border-radius: 0.8em;
-  background: #ffffff0a;
+  background: #ffffff0f;
   overflow: hidden;
 }
 
 .uks-row { display: contents; }
-.uks-row > span { padding: 0.55em 0.6em; border-top: 0.07em solid var(--uks-line); display: flex; align-items: center; gap: 0.6em; min-width: 0; }
+.uks-row > span { padding: 0.42em 0.6em; border-top: 0.07em solid var(--uks-line); display: flex; align-items: center; gap: 0.6em; min-width: 0; }
 .uks-mics .head > span { border: 0; margin: 0; padding-top: 0.7em; padding-bottom: 0.4em; }
 .uks-row.sel > span { background: #ffffff12; }
 .uks-row.off > span { opacity: 0.45; }
@@ -708,22 +712,30 @@ label.ukd-person {
 .uks-db { opacity: 0.5; width: 4.4em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Dropdown, in the window's type */
-.uks-window .dropdown > button { font: inherit; font-weight: 600; }
-.uks-window .dropdown .list { font-size: 1em; }
+.uks-settings .dropdown > button { font: inherit; font-weight: 600; }
+.uks-settings .dropdown .list { font-size: 1em; }
 
 .uks-setting {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   align-items: center;
   gap: 1em;
-  padding: .48em 0;
+  padding: .38em 0;
   overflow-wrap: anywhere;
 }
 .uks-setting + .uks-setting { border-top: 1px solid #ffffff0f; }
-.uks-setting small { display: block; opacity: .63; }
+.uks-setting > div:first-child { font-weight: 600; }
+.uks-setting small { display: block; font-weight: 400; opacity: .63; }
+.uks-setting > .uks-actions { justify-content: flex-end; }
+/* A folder: its buttons in one line */
+.uks-setting:has(> .uks-actions > .uks-toggle + .uks-button) { grid-template-columns: minmax(8em, 1fr) minmax(0, auto); }
 .uks-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
 .uks-actions > .uks-slider { flex: 1; }
 .uks-actions button[aria-pressed=true] { background: white; color: #17142b; }
+.uks-choices { display: flex; flex-wrap: wrap; gap: .4em; padding: .1em 0; }
+.uks-choice { padding: .36em .95em; border: 0; border-radius: 9em; background: #ffffff1c; color: inherit; font: inherit; font-weight: 700; line-height: 1.3; cursor: pointer; }
+.uks-choice:hover { background: #ffffff30; }
+.uks-choice[aria-pressed=true] { background: #fff; color: #0d0b1a; }
 .uks-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: 2em; }
 .uks-columns .uks-setting { grid-template-columns: 1fr auto; }
 .uks-columns .uks-setting:nth-child(-n+3) { border-top: none; }
@@ -732,5 +744,5 @@ label.ukd-person {
 .uks-shortcuts section > div { display: grid; grid-template-columns: 8em 1fr; gap: .6em; padding: .18em 0; }
 .uks-shortcuts kbd { font: inherit; font-weight: 700; color: var(--uks-yellow); }
 .uks-note + .uks-actions { margin-top: .75em; }
-.uks-making .uks-setting { padding-block: .32em; }
+.uks-making .uks-setting { padding-block: .16em; }
 .uks-setting .dropdown { flex: 1; min-width: 0; }
