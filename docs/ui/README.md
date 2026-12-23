@@ -18,6 +18,11 @@ DJ headphones and no second screen.
 | `tv-editor.html` | The note editor | current |
 | `phones-controls.html` | Controls (sound, game), Microphones, "Is this yours?", Set up a microphone, Make a song, While it is made, Room | current |
 | `phones-basics.html` | Join, Songs, "I'll sing this", Queue, My turn, Tonight | current, with two changes: Join asks for a name only (no colour), and "Remote" is replaced by Controls |
+| `tv-navigation.html` | The row of places (variant A); the pause screen; Settings as a place | current (owner, 2026-12-23), with rule 1: the row also stands on the start, between songs and pause screens |
+| `tv-songs.html` | Songs (variant A), filter and sort, a song opened, "Surprise me", the queue | current (owner, 2026-12-23); variant B is not built |
+| `tv-sessions.html` | Singing sessions, summary, charts; the questions | current (owner, 2026-12-23) |
+| `tv-workshop-list.html` | The Workshop's list: being made, needs you, waiting, ready | current (owner, 2026-12-23), replaces the list in `tv-workshop.html` |
+| `new-pages.html` | Index of the four above, today and new, with where every feature went | current |
 | `tv-start.html` | "TV 1 · Nobody is singing yet" (the code to scan) | current. Its other two screens are replaced by `tv-microphones.html` |
 
 The names, songs, numbers and lyric lines in the drawings are invented. Colours, proportions and wording are meant.
@@ -25,7 +30,11 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
 ## Rules
 
 1. **One window, on the TV.** Its states: start of the evening, between songs, singing, the result, paused. A row
-   "Sing · Songs · Workshop · Settings" is hidden until Tab is pressed (or the small ☰ in a corner is clicked).
+   **"Sing · Songs · Singing sessions · Workshop · Settings"** stands at the top of every screen without a running song,
+   start, between songs and pause included (owner, 2026-12-23: "make sure common navigation don't disappear when
+   changing pages, it's pretty disturbing"). It is one element that stays: on a change of page only the content under it
+   changes, and neither the row, nor the foot with the music, nor the ground moves, blinks or is drawn anew. From the
+   countdown to the end of the result it is away, and comes over the picture on Tab only when the song is paused.
 2. **Singing.** The song's video fills the screen. One to four lanes are stacked in a fixed area and share it:
    one singer has one tall lane, four have four. A lane shows the singer's name, the microphone's badge and the
    points, and is drawn in the microphone's colour and mark. The notes are soft pills with round ends (owner,
@@ -38,8 +47,8 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
    title card, no error. A video that arrives late fades in.
 4. **Settings.** The ⚙ is small and is shown between songs and on the pause screen, never over a running song
-   (Esc, or Pause on a phone, pauses). It opens a window that covers almost the whole screen, in desk-size type,
-   with the pages listed on the left. Every setting the app has is there. The same pages open on a phone under
+   (Esc, or Pause on a phone, pauses). Settings is a place in the row, not a window: the pages are listed on the
+   left, in type that can be read from the sofa. Every setting the app has is there. The same pages open on a phone under
    "Room".
 5. **Sliders in the settings.** Every number is set with a slider that has a small − at its start and a small +
    at its end for single steps. The value is shown in small type beside the slider, or above it where room is tight. Values are
@@ -78,7 +87,8 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
     any place and a jump to the chorus, read its words, see how often it was sung and how it was rated. **Surprise
     me** opens the same sheet for a random song, with "another one"; closing the sheet dismisses it.
 18. **After a song every phone asks for two ratings**: how you liked it, how well words and notes fit.
-19. **The evening can be ended by hand**, on the TV and on a phone; its summary then shows on the TV until closed.
+19. **The evening can be ended by hand**, on the TV and on a phone; its summary then shows on the TV, as that evening's
+    page under Singing sessions, until somebody goes elsewhere.
     The first song still opens an evening, and six hours without a song still end one.
 20. **Names belong to one evening** (owner, 2026-12-22). When an evening ends, by hand or by itself, tonight's singers,
     who holds which microphone, the last line-up and the queue are emptied. "End the evening" is there whenever any of
@@ -90,11 +100,13 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
     for oneself and "Give to…" with tonight's names and a new one; a held one can be passed on the same way.
 22. **A past singing session can be removed** (owner, 2026-12-22), on the TV, after a question that says what goes: its
     songs' scores, also from charts, best scores and the count of plays. Songs and their ratings stay.
+23. **The light theme is for the Workshop only** (owner, 2026-12-23): work at a desk. Everything read from the sofa is dark.
+24. **All questions share one pattern** (owner, 2026-12-23, `tv-sessions.html`): what goes and what stays, the safe answer
+    in focus, the destructive one red.
 
 ## Not drawn yet
 
 - A duet whose two voices have different words at the same time: one lyric line is not enough.
 - The editor's dialogs (tap the BPM, backups, song files, sing it again, split by vibrato, make a duet), the
-  result of a song with four singers, the pause screen, the Songs page on the TV, and the settings pages other
-  than the two drawn. They follow the drawn ones.
+  result of a song with four singers, and the settings pages other than those drawn. They follow the drawn ones.
 - Two people who never give a name and share one microphone during an evening share its points.
