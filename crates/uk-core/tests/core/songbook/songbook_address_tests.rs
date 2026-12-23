@@ -37,7 +37,6 @@ fn garbage_is_ignored() {
     assert_eq!(None, best(&[("fe80::1", true, false), ("300.1.1.1", true, false)]));
 }
 
-/// Not from C#, like those below.
 #[test]
 fn a_cable_in_the_same_network_wins_over_wifi() {
     let (wifi, cable) = (("192.168.88.46", true, false), ("192.168.88.44", false, true));

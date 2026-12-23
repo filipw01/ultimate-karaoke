@@ -103,15 +103,15 @@ describe('effects', () => {
     assert.ok(all.every(v => v >= 0 && v <= 1));
     assert.ok(Math.abs(all.reduce((a, b) => a + b) / 1000 - 0.5) < 0.05);
     assert.equal(scatter(17), scatter(17));
-    // Computed with the C# arithmetic: 32 bits, without a sign.
-    const csharp = (i: number) => {
+    // Computed in 32 bits, without a sign.
+    const unsigned = (i: number) => {
       let h = (BigInt(i >>> 0) * 2654435761n) & 0xffffffffn;
       h ^= h >> 15n;
       h = (h * 2246822519n) & 0xffffffffn;
       h ^= h >> 13n;
       return Number(h & 0xffffn) / 65535;
     };
-    for (const i of [1, 2, 77, 4242, -5]) assert.equal(scatter(i), csharp(i));
+    for (const i of [1, 2, 77, 4242, -5]) assert.equal(scatter(i), unsigned(i));
   });
   test('stars twinkle between nothing and all', () => {
     assert.equal(twinkle(0, 0), 0);

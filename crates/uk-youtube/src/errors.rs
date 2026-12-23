@@ -7,7 +7,7 @@ use crate::{YtDlp, lock};
 
 const PAUSE_EXPLAINED_AGAIN: Duration = Duration::from_secs(30 * 60);
 
-/// What the DJ is told when a song does not load or stops.
+/// What the host is told when a song does not load or stops.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Shown {
     Dialog {

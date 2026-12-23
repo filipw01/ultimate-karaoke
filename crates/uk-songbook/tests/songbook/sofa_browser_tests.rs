@@ -1,4 +1,4 @@
-//! Not from C#: the sofa page in a real browser on a 360 px screen, in both languages (`tools/sofa_check.py`). Its
+//! The sofa page in a real browser on a 360 px screen, in both languages (`tools/sofa_check.py`). Its
 //! pictures stay in `$SOFA_PICTURES` if that is set. Without Python or a headless browser it says so and passes.
 
 use std::path::{Path, PathBuf};

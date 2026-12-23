@@ -1,5 +1,3 @@
-//! Not from C#: Ultrastar DJ leaves this to Serilog and has no tests of it. The limits and names are DJ's.
-
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};

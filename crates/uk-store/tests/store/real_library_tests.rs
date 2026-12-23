@@ -1,4 +1,4 @@
-//! Not from C#: the owner's songs (read only) in `$ULTRASTAR_SONGS`, with times. Skipped without it. The database is in a
+//! The owner's songs (read only) in `$ULTRASTAR_SONGS`, with times. Skipped without it. The database is in a
 //! temporary folder.
 //!
 //! `ULTRASTAR_SONGS=… cargo test --release -p uk-store real_library -- --nocapture`

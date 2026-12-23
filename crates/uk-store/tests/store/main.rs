@@ -1,6 +1,4 @@
-//! The C# tests of `UltrastarDJ.Infrastructure.Tests` that are about storage, one module per file, and the tests of what
-//! is new here. Everything happens in temporary folders; `real_library_tests` and `real_dj_data_tests` also read
-//! `$ULTRASTAR_SONGS` and `$DJ_DATA`.
+//! Everything happens in temporary folders; `real_library_tests` also reads `$ULTRASTAR_SONGS`.
 
 mod app_paths_tests;
 mod chart_file_tests;

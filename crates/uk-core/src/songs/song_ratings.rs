@@ -10,7 +10,7 @@ pub const MIN_STARS: i32 = 1;
 pub const MAX_STARS: i32 = 5;
 
 /// One phone's rating of a song it saw sung: how the guest liked it, and how well its lyrics and notes matched the music,
-/// so the DJ can spot bad files. Either may be missing.
+/// so the host can spot bad files. Either may be missing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SongRating {

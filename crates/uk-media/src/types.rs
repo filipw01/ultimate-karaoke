@@ -106,7 +106,7 @@ impl MediaError {
     }
 }
 
-/// Ends a load from another thread (the DJ closed the song, or loads another one). Clones are the same switch.
+/// Ends a load from another thread (the host closed the song, or loads another one). Clones are the same switch.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<Switch>);
 

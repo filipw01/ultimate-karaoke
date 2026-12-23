@@ -1,5 +1,4 @@
-//! Not from C#: settings documents as Ultrastar DJ's `JsonSettingsStore` writes them (camelCase, enums by name, no nulls)
-//! are read, and written the same way.
+//! Settings documents as they are stored (camelCase, enums by name, no nulls) are read, and written the same way.
 
 use std::fmt::Debug;
 

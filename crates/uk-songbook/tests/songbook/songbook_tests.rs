@@ -1,5 +1,3 @@
-//! Not from C#: this half of `SongbookService` has no tests there.
-
 use uk_http::reqwest::StatusCode;
 
 use crate::party::{Party, http_client};

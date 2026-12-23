@@ -32,7 +32,7 @@ use crate::mirrors;
 
 // --- What is kept ---
 
-/// `party.json` in Ultrastar DJ's format. It ignores the fields that are new here.
+/// `party.json`: [`SavedParty`] and the fields that came later.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PartyDocument {
@@ -52,7 +52,7 @@ struct SavedEntry {
     entry: SavedQueueEntry,
     #[serde(flatten)]
     who: Who,
-    /// The singers a phone chose, by name or as a microphone's voice. Ultrastar DJ ignores them.
+    /// The singers a phone chose, by name or as a microphone's voice.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     named: Vec<NextSinger>,
 }
@@ -1392,7 +1392,7 @@ mod tests {
         assert_eq!(state.queue[2].guest, Some(Guest { name: "Guest".into(), from_before: true }));
         assert_eq!((state.requests.len(), state.requests[0].guest.from_before), (1, true));
         assert_eq!(state.new_songs_for, [1]);
-        // And Ultrastar DJ reads it as its own
+        // The core's part of the file is a party by itself
         let theirs = <SavedParty as Document>::load(&store);
         assert_eq!((theirs.queue.len(), theirs.queue[3].guest.as_deref()), (4, Some("Guest")));
     }

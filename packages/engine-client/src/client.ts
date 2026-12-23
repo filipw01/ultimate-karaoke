@@ -22,8 +22,7 @@ export type GenerationDone = T.FinishedGeneration & { type: 'done' };
 export type EngineClient = ReturnType<typeof createEngineClient>;
 
 /**
- * The engine's HTTP API. The methods have the names and the arguments of the Creator Tool's `services/api.js`; those
- * after "The editor's own calls" were direct `fetch` calls in its components.
+ * The engine's HTTP API, one method for each call.
  *
  * Session ids are the engine's own (short hex strings), so they go into paths as they are.
  */

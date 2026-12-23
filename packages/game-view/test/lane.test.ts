@@ -1,4 +1,4 @@
-/** The first part is ported from `note_lane_geometry_tests` in `crates/uk-core`. */
+/** The first part is the same as `note_lane_geometry_tests` in `crates/uk-core`. */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { stageLayer } from '../src/core.ts';

@@ -1,5 +1,4 @@
-//! What Ultimate Karaoke keeps on disk, ported from Ultrastar DJ's `UltrastarDJ.Infrastructure` and its `LibraryService`
-//! (see `PORTING.md` in `uk-core`): the library database, the song folders and what changes in them, the settings
+//! What Ultimate Karaoke keeps on disk (`README.md`): the library database, the song folders and what changes in them, the settings
 //! documents with backup, and where the sidecar programs are.
 //!
 //! Functions block; the app calls them away from its interface thread. [`Library`] has threads of its own and reports

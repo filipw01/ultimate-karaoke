@@ -1,4 +1,4 @@
-//! Not from C#, which read files with `File.ReadAllText`. The charts of `fixtures/charts/` cover whole files.
+//! What a chart file's bytes are read as. The charts of `fixtures/charts/` cover whole files.
 
 use uk_core::songs::chart_text::decode;
 

@@ -4,7 +4,7 @@ use uk_store::documents::{Document, SongbookDocument};
 use crate::app::App;
 
 #[tokio::test]
-async fn it_starts_with_the_app_if_the_dj_wants_that() {
+async fn it_starts_with_the_app_if_the_host_wants_that() {
     let app = App::with(|document| document.auto_start = false);
     app.service.auto_start().await;
     assert!(!app.service.songbook().status().is_running);

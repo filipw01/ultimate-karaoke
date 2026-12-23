@@ -1,4 +1,4 @@
-//! Not from C#: this half of `SongbookService` has no tests there. The rules for requests are tested in `uk-core`.
+//! The rules for requests are tested in `uk-core`.
 
 use serde_json::json;
 use uk_core::queue::SavedParty;

@@ -197,7 +197,7 @@ impl IntoResponse for Refused {
     }
 }
 
-/// Proof that the phone sent the party PIN, or that none is needed. The PIN is the DJ's too.
+/// Proof that the phone sent the party PIN, or that none is needed. The PIN is the host's too.
 struct Guest;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
@@ -292,7 +292,7 @@ struct GuestAnswer<'a> {
     numbers_version: u64,
     requests_open: bool,
     /// New after each start of the app: a phone that sees another one tells its guest that earlier requests are still
-    /// with the DJ but no longer shown.
+    /// with the host but no longer shown.
     session: &'a str,
     /// Tonight's singers, in the order they came.
     singers: Vec<PhoneSinger>,
@@ -497,7 +497,7 @@ struct Rating {
     accuracy: Option<i32>,
 }
 
-/// Whether or not the DJ takes requests.
+/// Whether or not the host takes requests.
 async fn rate<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<Rating>) -> Response {
     if sent.song_id.is_empty() || !is_client(&sent.client) || !SongRating::is_valid(sent.liked, sent.accuracy) {
         StatusCode::BAD_REQUEST.into_response()

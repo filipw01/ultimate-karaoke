@@ -1,5 +1,3 @@
-//! C#: `SqliteSingingHistoryStoreTests.cs`.
-
 use std::path::Path;
 
 use chrono::{DateTime, TimeDelta, Utc};
@@ -158,7 +156,6 @@ fn shares_the_library_database_a_rescan_keeps_the_history() {
     assert_eq!((1, 1), (store.performances().unwrap().len(), failures.all().unwrap().len()));
 }
 
-// Not from C#.
 #[test]
 fn a_difficulty_of_a_newer_version_is_unknown() {
     let dir = temp_dir();

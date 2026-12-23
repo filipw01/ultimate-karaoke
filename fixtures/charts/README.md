@@ -1,6 +1,6 @@
 # Shared chart fixtures
 
-> **Status:** Current · **Last updated:** 2026-12-16
+> **Status:** Current · **Last updated:** 2026-12-24
 
 The app reads UltraStar charts in three places, so each chart here has its expected result next to it, for all three
 test suites ([plan, risk R10](../../docs/plan.md#10-risks)):
@@ -9,7 +9,7 @@ test suites ([plan, risk R10](../../docs/plan.md#10-risks)):
 |---|---|---|
 | `typescript` | `packages/chart` (`parseUltrastar`, `chartHeaders`, `singerNames`, `songStatus`) | `packages/chart/test/fixtures.test.ts` |
 | `python` | `creator/backend/services/`: `reference_comparison.py` (`parse_ultrastar_file`), `song_library.py`, `ultrastar.py`, `duet.py`, `song_tags.py` | `python3 -B fixtures/charts/check_python.py` |
-| `dj` | Ultrastar DJ's `UltraStarParser.cs`, ported to `crates/uk-core` | `crates/uk-core/tests/core/chart_fixtures_tests.rs` |
+| `game` | `crates/uk-core` (`songs/ultrastar_parser.rs`), what the game sings from | `crates/uk-core/tests/core/chart_fixtures_tests.rs` |
 
 All lyrics, titles and names are invented. The charts test reading only; they are not playable songs.
 
@@ -39,7 +39,7 @@ editor must not "fix" the encoding. `<name>.expected.json` is UTF-8:
     ] }
   ],
   "merged": [],                        // duets only: the editor's one list, shared elements once with singer "both"
-  "differs": { "dj": { "read.bpm": null } }                 // below
+  "differs": { "game": { "read.bpm": null } }                 // below
 }
 ```
 
@@ -47,7 +47,7 @@ editor must not "fix" the encoding. `<name>.expected.json` is UTF-8:
 - **Pitches** are the file's numbers. `midiShift` is 60 for charts relative to C4 = 0 (median pitch below 30), which the
   engine moves to MIDI numbers when it imports them (`to_midi_pitches`), else 0.
 - **Syllables** keep their spaces: they say where words end.
-- **Lines**: Ultrastar DJ groups the notes of a track into lines. An element list gives the same: a line starts after
+- **Lines**: `uk-core` groups the notes of a track into lines. An element list gives the same: a line starts after
   each `break`, and its start beat is the break's `startBeat` (0 for the first line).
 
 ### `differs`
@@ -59,9 +59,9 @@ entries and compares. **When a difference is fixed in a parser, delete its entry
 
 ## Known differences
 
-| Chart | What | `typescript` | `python` | `dj` |
+| Chart | What | `typescript` | `python` | `game` |
 |---|---|---|---|---|
-| `type-with-colon` | `F: 4 4 0 free` | freestyle | **rap** (the Creator Tool's legacy rap; stays so, the owner's decision) | freestyle |
+| `type-with-colon` | `F: 4 4 0 free` | freestyle | **rap** (the engine's legacy rap; stays so, the owner's decision) | freestyle |
 | `type-with-colon` | `G: 12 4 0 shout` | golden rap | note lost | golden rap |
 | `no-space-after-type` | `:0 4 0 la` | read | note lost | read |
 | `line-break-dashes` | `---` | ignored | ignored | a line break at the beat of the one before |
@@ -78,21 +78,20 @@ Differences that every chart shows, so they have no `differs` entry:
 
 - **Python drops the spaces around a syllable** (`parse_ultrastar_file`); `check_python.py` trims before comparing. It
   also returns notes and breaks as two lists. The chart text the editor gets keeps the spaces.
-- **Ultrastar DJ** keeps only the first number of a line break: ignore `endBeat`. It also drops a break that leaves an
+- **`uk-core`** keeps only the first number of a line break: ignore `endBeat`. It also drops a break that leaves an
   empty line. It keeps `#TAGS` as text (`Song.Tags`, `Song.IsDraft`): compare its entries without `Draft`.
-- **A duet without names**: TypeScript and Python say "Singer 1" and "Singer 2", Ultrastar DJ says nothing.
+- **A duet without names**: TypeScript and Python say "Singer 1" and "Singer 2", `uk-core` says nothing.
 - **Bytes to text**: `uk-core` decodes a file itself (`chart_text`: UTF-8, UTF-16 with and without a mark, Windows-1252, CR
-  line ends), which Ultrastar DJ didn't. `packages/chart` gets decoded text; Python reads CR only after `main.py` converts it.
+  line ends). `packages/chart` gets decoded text; Python reads CR only after `main.py` converts it.
 - **What is read at all**: `packages/chart` gives `headers`, `singers`, `tags`, `draft`, `tracks` and `merged`, from
   text (it reads no numbers from headers). Python reads no `startSec`, `endMs` or `relative`
-  here. `merged` doesn't apply to Ultrastar DJ.
+  here. `merged` doesn't apply to `uk-core`.
 - **GAP** with a fraction is read by all, but the engine's import keeps whole milliseconds (1250.5 becomes 1250).
 
 Seen in the code, without a chart here: Python stops at any line that starts with `E`, the others only at `E`
-itself; Ultrastar DJ and Python accept a negative note length, TypeScript doesn't; a header with a space in its
-name (`#TITLE :x`) is read by Ultrastar DJ and the Python song library, not by the other two readers.
+itself; `uk-core` and Python accept a negative note length, TypeScript doesn't; a header with a space in its
+name (`#TITLE :x`) is read by `uk-core` and the Python song library, not by the other two readers.
 
 ## How the expectations were checked
 
-They were written by hand from the format's rules, then compared with the parsers. `typescript` and `python` run against
-them, and `dj` against the Rust port of `UltraStarParser.cs` (there is no .NET on this machine).
+They were written by hand from the format's rules, then compared with the three parsers, whose tests run against them.

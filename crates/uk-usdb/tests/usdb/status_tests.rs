@@ -1,14 +1,12 @@
-//! Not from C#: there the sentences are put together in `UsdbService`.
-
 use uk_usdb::UsdbStatus;
 
 #[test]
-fn status_prints_as_ultrastar_djs_sentences() {
+fn status_prints_as_sentences() {
     let rows = [
         (UsdbStatus::Idle, ""),
         (UsdbStatus::NoInternet, "Offline — no internet connection"),
         (UsdbStatus::Offline { error: "timed out".into() }, "Offline — timed out"),
-        (UsdbStatus::Connected { username: "dj".into() }, "Connected as dj"),
+        (UsdbStatus::Connected { username: "host".into() }, "Connected as host"),
         (UsdbStatus::Downloading { songs: 0 }, "Downloading catalog…"),
         (UsdbStatus::Downloading { songs: 12_300 }, "Downloading catalog… 12,300 songs"),
         (UsdbStatus::Synced { songs: 27_000, updated: None }, "27,000 USDB songs"),

@@ -59,7 +59,7 @@ fn next_is_song_after_active() {
     assert!(q.next().is_none());
 }
 
-/// Not in C#: the active song itself is removed — the one before it counts as active, so `next` is the one after it.
+/// The active song itself is removed — the one before it counts as active, so `next` is the one after it.
 #[test]
 fn removing_the_active_song_keeps_the_place_in_the_queue() {
     let mut q = queue(&["a", "b", "c"]);

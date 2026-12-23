@@ -60,7 +60,7 @@ enum Told {
     Picture(PictureState),
 }
 
-/// One output path: the game's speakers, the DJ's headphones or the background music. It owns the players of its song,
+/// One output path: the game's speakers, the host's headphones or the background music. It owns the players of its song,
 /// the output device, the volume, the level, the [`FrameBus`] of its video and the song's clock. It lives as long as
 /// the app; the players are new for every song.
 ///

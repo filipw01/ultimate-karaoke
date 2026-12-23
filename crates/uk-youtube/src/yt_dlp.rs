@@ -47,7 +47,7 @@ pub struct YtDlpStatus {
 pub enum News {
     /// [`YtDlp::status`] is another now.
     Changed,
-    /// Found at start. A message for the DJ: title and detail.
+    /// Found at start. A message for the host: title and detail.
     NewerAvailable {
         title: String,
         detail: String,

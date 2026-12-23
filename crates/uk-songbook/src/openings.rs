@@ -1,4 +1,4 @@
-//! Not from C#: what the log says about an opened page. The phone tells once whether it has the songs, how long that took,
+//! What the log says about an opened page. The phone tells once whether it has the songs, how long that took,
 //! how often it had to ask and whether it still had the list from before. Silence is told too: such a load never finished.
 
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! The song on stage from Play to the scores: the part of Ultrastar DJ's `PlaybackService` that is not about loading.
+//! The song on stage from Play to the scores: everything but the loading.
 //!
 //! `uk-core`'s [`GameScreens`] decides what happens and what the singers see. This gives it the clock and the microphones,
 //! does what it asks for, and sends its messages. Where the sound and the pitches come from is behind two traits
@@ -94,7 +94,7 @@ pub struct Sung {
     pub performance: Performance,
 }
 
-/// What the DJ's window needs to know. What it may do now is `uk-core`'s `PlaybackState::can_…`.
+/// What the host's window needs to know. What it may do now is `uk-core`'s `PlaybackState::can_…`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StageView {
     /// Higher is newer.
@@ -449,7 +449,7 @@ impl Stage {
         });
     }
 
-    /// The DJ's Stop: the scores. During the countdown nothing was sung yet, so there are none.
+    /// The host's Stop: the scores. During the countdown nothing was sung yet, so there are none.
     pub fn stop(&self) {
         self.inner.change(|inner, state| {
             if !state.screens.cancel_countdown() {

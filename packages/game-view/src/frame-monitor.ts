@@ -1,5 +1,5 @@
 /**
- * How evenly the game is drawn during a song, as Ultrastar DJ's `FrameMonitor`. After a song that this computer could not draw smoothly the DJ
+ * How evenly the game is drawn during a song. After a song that this computer could not draw smoothly the host
  * is told that "Reduce effects" can help. Nothing is switched by itself.
  */
 import type { PlaybackState } from './core.ts';

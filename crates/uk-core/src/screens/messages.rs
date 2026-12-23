@@ -224,7 +224,7 @@ pub struct ScoreMessage {
     pub graph: ScoreGraph,
     /// How long it was sung, if it was stopped early.
     pub stopped_at_sec: Option<f64>,
-    /// The DJ jumped over notes of somebody: they do not count.
+    /// The host jumped over notes of somebody: they do not count.
     pub skipped_notes: bool,
     pub speed: f64,
     /// [`Performance::counts_as_play`](crate::history::Performance::counts_as_play).

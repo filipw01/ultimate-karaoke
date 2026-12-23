@@ -1,5 +1,4 @@
-//! The C# tests of `UltrastarDJ.Media.Tests`, one module per file, and the tests of what is new here. `mpv_player_tests`
-//! uses the system's libmpv (and ffmpeg, to make a video); without them it says so and passes.
+//! `mpv_player_tests` uses the system's libmpv (and ffmpeg, to make a video); without them it says so and passes.
 
 mod audio_device_list_tests;
 mod follow_rule_tests;

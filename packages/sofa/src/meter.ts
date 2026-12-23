@@ -1,5 +1,4 @@
-/** Level meters: where a level is on the scale, and the line that holds the loudest moment. As `uk_core::playback::meter_scale` and Ultrastar
- * DJ's MeterFader. */
+/** Level meters: where a level is on the scale, and the line that holds the loudest moment. As `uk_core::playback::meter_scale`. */
 
 /** In dB. Yellow from `warnDb`, red from `clipDb`. */
 export interface MeterScale {

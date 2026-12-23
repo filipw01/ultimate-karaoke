@@ -202,7 +202,7 @@ fn with_stems() -> SongMedia {
     }
 }
 
-/// Bug in DJ: with a song loaded, switching the game output to the headphones only applied to the next load; play still
+/// Regression: with a song loaded, switching the game output to the headphones only applied to the next load; play still
 /// sounded on the old device.
 #[test]
 fn output_change_reaches_the_loaded_song() {

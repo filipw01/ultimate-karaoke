@@ -52,7 +52,7 @@ pub unsafe fn use_short_pipewire_cycle() {
 }
 
 /// The buffer to ask for on an output through the sound server whose driver would like `low_sec`. PipeWire's plugin says
-/// 8.7 ms, which is less than one block. DJ measured 29 % speed with that, so the singers were not heard. Two blocks keep
+/// 8.7 ms, which is less than one block. An output ran at 29 % of its speed with that, so the singers were not heard. Two blocks keep
 /// up with cycles of 512 and of 1024 frames; one does not with the longer ones (61 %).
 pub fn sink_output_latency_sec(low_sec: f64, rate_hz: f64) -> f64 {
     low_sec.max(LEAST_SINK_BLOCKS * OUTPUT_BLOCK_FRAMES as f64 / rate_hz)
@@ -524,7 +524,7 @@ fn exclusive_mode() -> WasapiStreamInfo {
     }
 }
 
-/// By id, by full name, as an id that DJ saved, or as a sink ([`sink_pcm`]) if its plugin is there.
+/// By id, by full name, as an id from older settings, or as a sink ([`sink_pcm`]) if its plugin is there.
 fn find(devices: &[Device], device_id: &str) -> Option<Device> {
     let by = |matches: &dyn Fn(&AudioDevice) -> bool| devices.iter().find(|d| matches(&d.info)).cloned();
     let stable = stable_id(device_id);

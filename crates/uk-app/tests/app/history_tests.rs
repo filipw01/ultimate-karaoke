@@ -1,5 +1,3 @@
-//! Not from C#: Ultrastar DJ's service has no tests of its own.
-
 use std::sync::Arc;
 
 use chrono::{DateTime, TimeDelta, Utc};

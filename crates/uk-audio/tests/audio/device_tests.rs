@@ -97,7 +97,7 @@ fn assert_clean(line: &dyn AudioLine, what: &str) {
     assert_eq!(0, realtime::allocations(), "{what}");
 }
 
-/// DJ: `PortAudioBackendTests`, there for Windows' five host APIs; here for the two of a distribution's PortAudio.
+/// A distribution's PortAudio has two host APIs; each device is listed once.
 #[test]
 #[ignore = "the owner's real speakers or microphones: only with their word"]
 fn owners_hardware_devices_are_listed_once_with_one_default_per_direction() {
@@ -172,7 +172,6 @@ fn on_own_sound_a_source_that_is_not_there_is_refused() {
     assert!(backend.open_input(&id, 2, Box::new(|_, _, _, _| {})).is_err());
 }
 
-/// DJ: `Linux_EverySinkOpens`.
 #[test]
 #[ignore = "the owner's real speakers or microphones: only with their word"]
 fn owners_hardware_every_sink_opens_and_runs() {
@@ -217,7 +216,7 @@ fn owners_hardware_every_offered_mic_delivers() {
     assert!(count == 0 || (50..=62).contains(&passes.load(Relaxed)), "{passes:?} passes");
 }
 
-/// Through a speaker nobody hears: what DJ's calibration measures, without air.
+/// Through a speaker nobody hears: what the calibration measures, without air.
 #[test]
 #[ignore = "needs tools/own-sound.sh"]
 fn on_own_sound_the_latency_test_hears_its_tone() {
@@ -348,7 +347,7 @@ fn on_own_sound_block_times_of_an_output_and_an_input_agree() {
     assert!((recorded - played).abs() < 60_000.0);
 }
 
-/// DJ measured an output at 29 % of its speed with a buffer of 8.7 ms, less than a block. Ours gets two blocks at least, and
+/// With a buffer of 8.7 ms, less than a block, an output ran at 29 % of its speed. Ours gets two blocks at least, and
 /// keeps up with short PipeWire cycles; without them it gets 50 ms. Every sink and a virtual one, at both usual rates. Run it
 /// also with `PIPEWIRE_QUANTUM=512/48000`, which is what `use_short_pipewire_cycle` sets.
 #[test]

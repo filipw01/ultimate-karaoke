@@ -1,5 +1,3 @@
-//! C#: `SqliteSongRepositoryTests.cs`. Its last test, of the scanner, is in `folder_scanner_tests`.
-
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
@@ -33,7 +31,7 @@ fn repository(path: &Path) -> SqliteSongRepository {
     SqliteSongRepository::new(open(path))
 }
 
-/// A library as `version` of Ultrastar DJ left it, with one song.
+/// A library with the schema of `version`, with one song.
 fn old_library(folder: &Path, version: i32) -> PathBuf {
     let columns: String = [
         (2, ", is_duet INTEGER NOT NULL DEFAULT 0"),
@@ -147,8 +145,6 @@ fn reopen_keeps_data() {
     assert_eq!(1, repository(&db).all().unwrap().len());
 }
 
-// --- Not from C# ---
-
 #[test]
 fn version5_library_gets_the_creator_session_column_and_asks_for_a_rescan() {
     let dir = temp_dir();
@@ -165,7 +161,7 @@ fn columns_that_songs_rarely_have_round_trip() {
     let original = Song {
         genre: Some("Pop".into()),
         edition: Some("Party".into()),
-        creator: Some("dj".into()),
+        creator: Some("host".into()),
         instrumental_path: Some("/x/i.ogg".into()),
         vocals_path: Some("/x/v.ogg".into()),
         video_path: Some("/x/v.mp4".into()),

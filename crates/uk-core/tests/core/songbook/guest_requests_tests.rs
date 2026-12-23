@@ -36,7 +36,7 @@ fn status(g: &GuestRequests, id: &str, view: QueueView) -> GuestRequestStatus {
 }
 
 #[test]
-fn request_waits_until_the_dj_decides() {
+fn request_waits_until_the_host_decides() {
     let g = asked_by_reto(&["song1"]);
 
     assert_eq!(Waiting, status(&g, "song1", EMPTY));
@@ -70,7 +70,7 @@ fn a_guest_may_have_any_number_of_open_requests() {
         g.accept(id);
     }
 
-    // Five of theirs already in the queue, ten more waiting for the DJ: none refused.
+    // Five of theirs already in the queue, ten more waiting for the host: none refused.
     let in_the_queue = QueueView { queue: &queue, active_index: None, loaded_song_id: None };
     for i in 1..=10 {
         assert_eq!(None, ask(&mut g, &format!("w{i}"), "Reto", "phoneA", in_the_queue));
@@ -116,12 +116,12 @@ fn dismissed_or_removed_before_singing_is_declined() {
     g.accept("s2");
 
     assert_eq!(Declined, status(&g, "s1", EMPTY));
-    assert_eq!(Declined, status(&g, "s2", playing(&["x"], 0))); // the DJ took it out of the queue
+    assert_eq!(Declined, status(&g, "s2", playing(&["x"], 0))); // the host took it out of the queue
 }
 
 #[test]
 fn on_stage_ends_when_another_song_is_loaded_even_from_the_library() {
-    // Bug: the request stayed "on stage" after the DJ loaded the next song from the library — the queue's active
+    // Bug: the request stayed "on stage" after the host loaded the next song from the library — the queue's active
     // entry does not move then. On stage = loaded in the Game Player.
     let mut g = asked_by_reto(&["song1"]);
     g.accept("song1");
@@ -137,7 +137,7 @@ fn on_stage_ends_when_another_song_is_loaded_even_from_the_library() {
 
 #[test]
 fn loaded_straight_into_the_player_on_stage_then_sung_without_the_queue() {
-    // The DJ loads a request directly (not via the queue): accepted once it is loaded.
+    // The host loads a request directly (not via the queue): accepted once it is loaded.
     let mut g = asked_by_reto(&["song1"]);
     g.accept("song1");
     g.observe(Some("song1"));

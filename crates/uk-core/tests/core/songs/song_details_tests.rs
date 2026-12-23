@@ -131,7 +131,7 @@ mod song_check_tests {
         assert!(contains(&p, "1 note has length 0"));
     }
 
-    /// Not in C#: the first three overlaps are listed, the rest counted.
+    /// The first three overlaps are listed, the rest counted.
     #[test]
     fn many_overlaps_are_counted() {
         let t = track((0..6).map(|i| note(i * 2, 3)).collect());

@@ -1,5 +1,3 @@
-//! Not from C#.
-
 use std::sync::Arc;
 
 use uk_core::songs::{Song, SongRepository};

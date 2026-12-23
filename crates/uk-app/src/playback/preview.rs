@@ -90,7 +90,7 @@ impl Preview {
         if channel.state() == MediaState::Playing { channel.pause() } else { channel.play() }
     }
 
-    /// Also when the game fills the DJ's window: hidden under it the preview could be neither seen nor stopped, and with
+    /// Also when the game fills the host's window: hidden under it the preview could be neither seen nor stopped, and with
     /// only a laptop both use the same speakers.
     pub fn pause(&self) {
         self.loader.channel.pause();
@@ -129,7 +129,7 @@ impl Preview {
 }
 
 impl Place for Preview {
-    /// The whole song, also what `#START` and `#END` cut off: the DJ looks for a place in it.
+    /// The whole song, also what `#START` and `#END` cut off: the host looks for a place in it.
     fn plan(&self, song: &Song) -> Result<MediaPlan, MediaError> {
         resolve(&SongMedia::of(song), MAX_HEIGHT)
     }

@@ -29,7 +29,7 @@ pub enum UsdbStatus {
         songs: usize,
         updated: Option<usize>,
     },
-    /// Stopped by the DJ. After a full sync the next one starts over, replacing what is there.
+    /// Stopped by the host. After a full sync the next one starts over, replacing what is there.
     Stopped {
         songs: usize,
         full: bool,

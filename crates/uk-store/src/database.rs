@@ -19,7 +19,7 @@ pub struct Database {
 // 2: is_duet (a library from version 1 never checked local songs for a second voice → needs a rescan).
 // 3: instrumental_path, from #INSTRUMENTAL → rescan.
 // 4: vocals_path, from #VOCALS → rescan.
-// 5: tags, from #TAGS → rescan. The last version of Ultrastar DJ.
+// 5: tags, from #TAGS → rescan.
 // 6: creator_session, from the file with the session's id in the song folder → rescan.
 // 7: the same columns, but files under their names on disk, also where the chart writes them in another case → rescan.
 // 8: the two chart part descriptions, available before loading notes → rescan.
@@ -207,11 +207,11 @@ fn create_or_upgrade(database: &Transaction) -> Result<bool, StoreError> {
     }
 
     database.execute_batch(OTHER_TABLES)?;
-    // Ultrastar DJ added it later, without a new version.
+    // Two columns that came later without a new version: they need no rescan.
     if !has_column(database, "performance_singers", "sang")? {
         database.execute_batch("ALTER TABLE performance_singers ADD COLUMN sang INTEGER")?;
     }
-    // The microphone's name (D22): no rescan, and Ultrastar DJ reads past it.
+    // The microphone's name (D22).
     if !has_column(database, "performance_singers", "mic_name")? {
         database.execute_batch("ALTER TABLE performance_singers ADD COLUMN mic_name TEXT")?;
     }
@@ -229,7 +229,7 @@ fn has_column(database: &Connection, table: &str, column: &str) -> rusqlite::Res
     database.query_row(sql, (table, column), |row| row.get(0))
 }
 
-/// Times are ISO 8601 texts, as Ultrastar DJ writes them.
+/// Times are ISO 8601 texts.
 pub(crate) fn utc_text(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::AutoSi, true)
 }

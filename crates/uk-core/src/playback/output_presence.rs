@@ -1,6 +1,6 @@
 //! Whether a channel's chosen output is plugged in, and what replaces one that is gone: the speaker the system plays on
 //! now, chosen for good. Not "System default": the OS makes a returning Bluetooth speaker its default again, and the
-//! game went back to it by itself. When it is back the DJ is told and chooses it again.
+//! game went back to it by itself. When it is back the host is told and chooses it again.
 
 use std::collections::HashSet;
 

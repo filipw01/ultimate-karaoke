@@ -1,5 +1,3 @@
-//! Port of `MonitorMixerTests.cs`.
-
 use std::sync::Arc;
 
 use uk_audio::dsp::SoftLimiter;
@@ -73,7 +71,7 @@ fn shouting_or_several_mics_stay_below_the_ceiling() {
     }
 }
 
-/// Regression in DJ (song replay): the monitor opened 2 ms after the mics, before its lead existed.
+/// Regression (song replay): the monitor opened 2 ms after the mics, before its lead existed.
 #[test]
 fn started_before_enough_mic_data_outputs_silence_then_the_mic() {
     let backend = backend(44100.0);
@@ -159,7 +157,7 @@ fn clicks(samples: &[f32]) -> usize {
     samples.windows(2).filter(|w| (w[1] - w[0]).abs() > 0.1).count()
 }
 
-/// Found live in DJ: 43 jumps in a two-minute song with 64-frame mic blocks. The first unusually large block may still
+/// Found live: 43 jumps in a two-minute song with 64-frame mic blocks. The first unusually large block may still
 /// catch it out; after that the lead covers it.
 #[test]
 fn output_asks_for_varying_amounts_at_most_one_click_while_it_learns() {
@@ -167,7 +165,7 @@ fn output_asks_for_varying_amounts_at_most_one_click_while_it_learns() {
     assert!(clicks(&heard) <= 1, "{}", clicks(&heard));
 }
 
-/// Found live in DJ: one jump per garbage collection. There is none here, but a busy system holds callbacks up too.
+/// A busy system holds callbacks up.
 #[test]
 fn mic_held_up_by_pauses_clicks_only_while_it_learns() {
     let heard = Live { seconds: 60.0, mic_pause: Some((300, 0.015)), ..Live::STEADY }.run();
@@ -208,7 +206,7 @@ fn muted_outputs_silence() {
     assert!(backend.pull(256, 2).iter().all(|v| *v == 0.0));
 }
 
-/// DJ's reason was its garbage collector in the output's callback. An output nobody needs is still better left closed.
+/// An output nobody needs is better left closed.
 #[test]
 fn no_audible_mic_opens_no_output_until_one_is() {
     let backend = backend(44100.0);

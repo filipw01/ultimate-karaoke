@@ -201,7 +201,7 @@ fn reset_clears_score_and_joker() {
     assert!(!s.evaluate(65.0, 1.5).correct);
 }
 
-// ── Skipping ahead: the DJ jumped over a stretch of the song ──
+// ── Skipping ahead: the host jumped over a stretch of the song ──
 
 /// Line 1 sung perfectly, then a jump from beat 8.5 to 14 over all of line 2: full marks, not 2200 of 3400.
 #[test]

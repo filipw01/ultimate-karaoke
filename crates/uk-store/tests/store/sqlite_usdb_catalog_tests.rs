@@ -1,5 +1,3 @@
-//! C#: the two tests of `UsdbTests.cs` that are about the stored catalog.
-
 use std::collections::HashSet;
 
 use uk_core::songs::{UsdbCatalog, UsdbCatalogEntry};
@@ -49,7 +47,6 @@ fn entry_to_song_uses_usdb_id_scheme() {
     assert_eq!(0.0, song.bpm);
 }
 
-// Not from C#.
 #[test]
 fn all_columns_round_trip() {
     let dir = temp_dir();
@@ -58,7 +55,7 @@ fn all_columns_round_trip() {
         genre: Some("Pop".into()),
         year: Some(1999),
         language: Some("English".into()),
-        creator: Some("dj".into()),
+        creator: Some("host".into()),
         edition: Some("Party".into()),
         golden_notes: true,
         rating: 3.5,

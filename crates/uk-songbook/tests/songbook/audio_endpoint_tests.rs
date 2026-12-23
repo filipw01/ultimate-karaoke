@@ -75,7 +75,6 @@ async fn audio_a_file_every_phone_plays_is_sent_as_it_is() {
     assert_eq!(bytes[800..], part.bytes().await.unwrap()[..]);
     assert_eq!(StatusCode::RANGE_NOT_SATISFIABLE, party.part("bytes=1000-").await.status());
 
-    // Not from C#:
     let head = party.ask(Method::HEAD, None, PLAYER).await;
     assert_eq!((StatusCode::OK, "1000"), (head.status(), head.headers()[header::CONTENT_LENGTH].to_str().unwrap()));
     for (tag, status) in [("\"tag\"", StatusCode::PARTIAL_CONTENT), ("\"before\"", StatusCode::OK)] {
@@ -162,7 +161,6 @@ mod with_a_stand_in {
         assert_eq!(2, forgotten.load(Ordering::Relaxed));
     }
 
-    /// Not from C#.
     #[tokio::test]
     async fn stopping_the_songbook_ends_what_phones_listen_to() {
         let party = endless().await;
@@ -176,7 +174,6 @@ mod with_a_stand_in {
         party.until("no encoder is left", || running(&party) == 0).await;
     }
 
-    /// Not from C#.
     #[tokio::test]
     async fn a_ninth_song_waits_for_a_free_place() {
         let party = endless().await;

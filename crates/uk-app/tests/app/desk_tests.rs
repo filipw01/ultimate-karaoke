@@ -80,7 +80,7 @@ impl Setup {
 }
 
 #[test]
-fn a_microphone_saved_by_ultrastar_dj_is_recognised() {
+fn a_microphone_saved_with_its_card_number_is_recognised() {
     let mut player = PlayerConfig::new(1);
     player.mic = Some(MicBinding::new("SingStar (hw:3,0)", MicChannelSide::Right));
     let setup = setup_with(vec![player, PlayerConfig::new(2), PlayerConfig::new(3), PlayerConfig::new(4)], |room, store| {
@@ -116,7 +116,7 @@ fn two_players_cannot_have_the_same_input() {
 }
 
 #[test]
-fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
+fn the_knobs_are_kept_rounded_and_a_boost_apart() {
     let setup = setup();
     setup.desk.set_input_gain_db(1, 6.3).unwrap();
     setup.desk.set_gate_db(1, -44.6).unwrap();
@@ -127,7 +127,7 @@ fn the_knobs_are_kept_as_ultrastar_dj_keeps_them() {
     let saved = setup.saved();
     assert_eq!((2.1135, 0.46, true), (saved[0].input_gain, saved[0].mix_gain, saved[0].mix_muted));
     assert!((saved[0].threshold - 10f64.powf(-45.0 / 20.0)).abs() < 1e-12);
-    assert_eq!((1.0, 10.0), (saved[1].mix_gain, saved[1].mix_boost), "DJ before c2d43ac plays 100 %");
+    assert_eq!((1.0, 10.0), (saved[1].mix_gain, saved[1].mix_boost), "what is above 100 % is kept apart");
     assert!(!saved[2].active, "tonight does not rewrite legacy flags");
     let view = setup.desk.view();
     assert_eq!((0.46, 10.0), (view.input.players[0].mix_gain, view.input.players[1].mix_gain));
@@ -387,7 +387,7 @@ fn an_unplugged_game_speaker_stops_the_song() {
     let events = setup.take();
     assert!(events.contains(&DeskEvent::GameOutputLost("JBL".into())), "{events:?}");
     assert_eq!("pipewire/Built-in", setup.boxes.plays(Channel::Game).unwrap().mpv_device_id);
-    assert_eq!("pipewire/JBL", OutputsDocument::load(&setup.store()).game.mpv_device_id, "the DJ's choice is kept");
+    assert_eq!("pipewire/JBL", OutputsDocument::load(&setup.store()).game.mpv_device_id, "the host's choice is kept");
     let game = setup.desk.view().output.game;
     assert_eq!(("pipewire/JBL|0", "pipewire/Built-in|0"), (game.key.as_str(), game.playing_key.as_str()));
     assert_eq!(Some("JBL is not connected: Built-in plays until it is back.".into()), game.note);

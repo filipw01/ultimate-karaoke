@@ -19,7 +19,7 @@ pub enum UsdbEvent {
     Online(bool),
     /// `Library::refresh_usdb`.
     CatalogChanged,
-    /// Tell the DJ: the internet works but USDB does not, so its songs are greyed.
+    /// Tell the host: the internet works but USDB does not, so its songs are greyed.
     Unreachable { error: String },
 }
 

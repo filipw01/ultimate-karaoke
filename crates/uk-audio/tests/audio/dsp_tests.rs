@@ -1,4 +1,4 @@
-//! Port of `DspTests.cs`: YIN, the sample ring, the pipeline and its delay.
+//! YIN, the sample ring, the pipeline and its delay.
 
 use uk_audio::dsp::{SampleRing, YinDetector};
 use uk_audio::mics::{ANALYSIS_WINDOW, MicPipeline};
@@ -89,7 +89,7 @@ fn read_from_streams_in_order_and_snaps_forward_when_behind() {
     assert_eq!([7.0, 8.0, 9.0, 10.0], read);
 }
 
-/// Regression in DJ: the monitor asked for index -512 right after the mics opened.
+/// Regression: the monitor asked for index -512 right after the mics opened.
 #[test]
 fn read_from_negative_start_reads_from_the_beginning() {
     let ring = SampleRing::new(8);
@@ -162,7 +162,6 @@ fn tone_onset_is_reported_after_the_analysis_delay() {
         }
     };
     let delay_ms = (reported_at - TONE_START) as f64 / RATE * 1000.0;
-    // DJ accepts 40–160; its comment says 60 at 48 kHz, and so it is here.
     assert_eq!(60.0, delay_ms);
 }
 

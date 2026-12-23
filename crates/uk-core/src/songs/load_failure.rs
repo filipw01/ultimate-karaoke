@@ -10,7 +10,7 @@ use super::Song;
 pub struct LoadFailure {
     /// [`Song::id`].
     pub song_id: String,
-    /// The sentence the DJ saw.
+    /// The sentence the host saw.
     pub reason: String,
     pub at_utc: DateTime<Utc>,
     /// The song's version when it failed ([`fingerprint_of`](Self::fingerprint_of)); another version clears the mark.
@@ -39,7 +39,8 @@ impl LoadFailure {
     }
 }
 
-/// `DateTime.Ticks` (100 ns steps since year 1), so the fingerprints in Ultrastar DJ's library database stay valid.
+/// `DateTime.Ticks` (100 ns steps since year 1), the unit of the fingerprints in the library database: another one would make every stored one
+/// invalid.
 fn dotnet_ticks(time: DateTime<Utc>) -> i64 {
     const TICKS_PER_SEC: i64 = 10_000_000;
     const UNIX_EPOCH_TICKS: i64 = 621_355_968_000_000_000;

@@ -38,7 +38,7 @@
     { "type": "golden", "startBeat": 16, "duration": 4, "pitch": 3, "syllable": "hey", "singer": "both" }
   ],
   "differs": {
-    "dj": {
+    "game": {
       "tracks": [
         {
           "singer": 1,

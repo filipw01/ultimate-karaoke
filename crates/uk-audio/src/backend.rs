@@ -48,7 +48,7 @@ impl InputAccess {
     }
 
     /// How much older the sound is when it arrives than from the device itself. Measured with PipeWire at our short cycle:
-    /// 20.2 ms, the same beside a program with a long one (`PORTING.md`).
+    /// 20.2 ms, the same beside a program with a long one (`README.md`).
     pub fn later_ms(&self) -> f64 {
         if matches!(self, Self::Shared { .. }) { 20.0 } else { 0.0 }
     }
@@ -136,7 +136,7 @@ pub trait AudioBackend: Send + Sync {
     /// Reads the list again. Only possible while no stream is open (PortAudio has to start over); false otherwise.
     fn refresh_devices(&self) -> bool;
 
-    /// By id, or by an id or name that Ultrastar DJ stored.
+    /// By id, or by an id or name from older settings.
     fn find(&self, device_id: &str) -> Option<AudioDevice>;
 
     /// The inputs that are plugged in now, read without starting over, so also while streams are open. `None` where the

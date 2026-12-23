@@ -1,4 +1,4 @@
-//! DJ tests its `ClockFollower` by hand; as a pure rule it can be tested.
+//! The follower's rule, without a player.
 
 use uk_media::Correction::{Pause, Play, Seek, Speed};
 use uk_media::{FollowRule, MediaState, Moment};

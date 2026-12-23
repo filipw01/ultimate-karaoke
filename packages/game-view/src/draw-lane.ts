@@ -46,7 +46,7 @@ export function drawLane(
   const paint = painter.players[lane.info.color];
   drawHead(painter, screen, layout, index, t);
   if (line) drawPhrase(painter, screen, layout, index, moment, line, sungBeat, showPlayhead);
-  // Also in an empty lane, after the last phrase or in a long pause. Ultrastar DJ cuts the word off there.
+  // Also in an empty lane, after the last phrase or in a long pause: the word is not cut off.
   drawRating(painter, screen, area, lane, paint, moment.sec, t);
 }
 

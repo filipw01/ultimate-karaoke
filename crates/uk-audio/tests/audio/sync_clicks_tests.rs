@@ -1,5 +1,3 @@
-//! Port of `SyncClicksTests.cs`.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 

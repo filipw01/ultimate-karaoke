@@ -1,5 +1,3 @@
-//! Not from C#: `UsdbService` has no tests there.
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -48,7 +46,7 @@ impl World {
 }
 
 fn account(full_sync_done: bool) -> UsdbDocument {
-    UsdbDocument { username: Some("dj".into()), password: Some("pw".into()), full_sync_done }
+    UsdbDocument { username: Some("host".into()), password: Some("pw".into()), full_sync_done }
 }
 
 #[tokio::test]
@@ -57,12 +55,12 @@ async fn first_connect_stores_the_login_and_fetches_everything() {
     world.client.usdb().pages = vec![vec![entry(1, 10), entry(2, 20)], vec![entry(3, 5)]];
     assert!(!world.usdb.has_credentials());
 
-    assert!(world.usdb.connect("dj", "pw").await.unwrap());
+    assert!(world.usdb.connect("host", "pw").await.unwrap());
 
-    assert_eq!(vec!["login dj", "all"], world.client.take_asked());
+    assert_eq!(vec!["login host", "all"], world.client.take_asked());
     assert_eq!(account(true), world.document());
     assert_eq!(UsdbStatus::Synced { songs: 3, updated: None }, world.usdb.status());
-    assert_eq!((3, Some("dj".into())), (world.usdb.catalog_count(), world.usdb.username()));
+    assert_eq!((3, Some("host".into())), (world.usdb.catalog_count(), world.usdb.username()));
     assert_eq!(vec![UsdbEvent::Online(true), UsdbEvent::CatalogChanged], world.take_events());
 
     // From now on only what changed.
@@ -78,7 +76,7 @@ async fn rejected_login_is_not_stored() {
     let world = World::new(Data::new());
     world.client.usdb().rejects_login = true;
 
-    assert!(!world.usdb.connect("dj", "wrong").await.unwrap());
+    assert!(!world.usdb.connect("host", "wrong").await.unwrap());
 
     assert_eq!(UsdbDocument::default(), world.document());
     assert_eq!(UsdbStatus::LoginRejected, world.usdb.status());
@@ -91,7 +89,7 @@ async fn app_connects_by_itself_with_the_stored_login() {
 
     world.usdb.internet_changed(true).await;
 
-    assert_eq!(vec!["login dj", "updated 10"], world.client.take_asked());
+    assert_eq!(vec!["login host", "updated 10"], world.client.take_asked());
     assert!(world.usdb.is_connected());
 
     let nobody = World::new(Data::new());
@@ -112,7 +110,7 @@ async fn internet_that_goes_greys_the_songs_and_back_they_are_usable() {
     // The session still holds: no new login.
     world.usdb.internet_changed(true).await;
     assert_eq!(vec![UsdbEvent::Online(true)], world.take_events());
-    assert_eq!(UsdbStatus::Connected { username: "dj".into() }, world.usdb.status());
+    assert_eq!(UsdbStatus::Connected { username: "host".into() }, world.usdb.status());
     assert_eq!(Vec::<String>::new(), world.client.take_asked());
 }
 
@@ -143,7 +141,7 @@ async fn stopped_full_sync_keeps_what_it_has_and_starts_over() {
         usdb.stuck_at = Some(1);
     }
     let usdb = world.usdb.clone();
-    let connecting = tokio::spawn(async move { usdb.connect("dj", "pw").await.unwrap() });
+    let connecting = tokio::spawn(async move { usdb.connect("host", "pw").await.unwrap() });
     while world.usdb.status() != (UsdbStatus::Downloading { songs: 1 }) {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
@@ -161,8 +159,8 @@ async fn stopped_full_sync_keeps_what_it_has_and_starts_over() {
     world.client.take_asked();
 
     world.client.usdb().stuck_at = None;
-    world.usdb.connect("dj", "pw").await.unwrap();
-    assert_eq!(vec!["login dj", "all"], world.client.take_asked());
+    world.usdb.connect("host", "pw").await.unwrap();
+    assert_eq!(vec!["login host", "all"], world.client.take_asked());
     assert_eq!((2, account(true)), (world.usdb.catalog_count(), world.document()));
 }
 
@@ -203,7 +201,7 @@ async fn disconnect_forgets_the_account_and_the_catalog_but_no_texts() {
     }
     world.texts.write(1, "text").unwrap();
     let usdb = world.usdb.clone();
-    let connecting = tokio::spawn(async move { usdb.connect("dj", "pw").await });
+    let connecting = tokio::spawn(async move { usdb.connect("host", "pw").await });
     while world.usdb.catalog_count() == 0 {
         tokio::time::sleep(Duration::from_millis(1)).await;
     }
@@ -225,7 +223,7 @@ async fn text_comes_from_usdb_once_and_then_from_disk() {
 
     assert_eq!("#TITLE:a", world.usdb.song_txt(7, Some(100)).await.unwrap());
     // Logged in for it.
-    assert_eq!(vec!["login dj", "text 7"], world.client.take_asked());
+    assert_eq!(vec!["login host", "text 7"], world.client.take_asked());
     assert_eq!(vec![UsdbEvent::Online(true)], world.take_events());
 
     world.client.usdb().unreachable = true;

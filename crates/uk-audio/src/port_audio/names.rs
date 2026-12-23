@@ -31,7 +31,7 @@ pub fn is_sink_pcm(device_id: &str) -> bool {
 }
 
 /// Without ALSA's card and device number: "Mic: USB Audio (hw:4,0)" → "Mic: USB Audio". The number changes with the
-/// order of plugging in, so a saved mic would be gone after a restart. Also for ids DJ saved ("… (hw:1,0) (2)").
+/// order of plugging in, so a saved mic would be gone after a restart. Also for ids in older settings ("… (hw:1,0) (2)").
 pub fn stable_id(name: &str) -> String {
     let without_number = || {
         let (before, rest) = name.split_once(" (hw:")?;

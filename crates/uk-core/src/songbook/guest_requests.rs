@@ -7,16 +7,16 @@ use serde::{Deserialize, Serialize, Serializer};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status")]
 pub enum GuestRequestStatus {
-    /// The DJ has not decided yet; the guest may still cancel.
+    /// The host has not decided yet; the guest may still cancel.
     Waiting,
     /// Accepted, in the queue after the current song. `position` 1 = next.
     Queued { position: usize },
-    /// Loaded in the Game Player — the guest is up. Only while it is loaded: the DJ may load the next song from the
+    /// Loaded in the Game Player — the guest is up. Only while it is loaded: the host may load the next song from the
     /// library, so the queue's active entry alone does not say who is on stage.
     OnStage,
     /// Was on stage and the queue moved on.
     Sung,
-    /// The DJ dismissed it, or removed it from the queue before it was sung.
+    /// The host dismissed it, or removed it from the queue before it was sung.
     Declined,
 }
 
@@ -44,7 +44,7 @@ pub struct GuestRequest {
     was_on_stage: bool,
 }
 
-/// The DJ's side as the requests see it.
+/// The host's side as the requests see it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct QueueView<'a> {
     /// Song ids in queue order.
@@ -121,7 +121,7 @@ impl GuestRequest {
 }
 
 /// The songbook's requests for one party: no song requested twice or while already queued, no cap on how many
-/// open requests a guest has, cancel while waiting, and the status of each request read from the DJ's queue and the song
+/// open requests a guest has, cancel while waiting, and the status of each request read from the host's queue and the song
 /// loaded in the Game Player.
 #[derive(Debug, Clone, Default)]
 pub struct GuestRequests {
@@ -169,7 +169,7 @@ impl GuestRequests {
         Ok(&self.all[added])
     }
 
-    /// Only the guest's own, and only while the DJ has not decided.
+    /// Only the guest's own, and only while the host has not decided.
     pub fn cancel(&mut self, id: &str, client_id: &str) -> bool {
         let index = self.all.iter().position(|r| r.id == id && r.client_id == client_id && r.is_waiting());
         index.map(|i| self.all.remove(i)).is_some()
@@ -206,7 +206,7 @@ impl GuestRequests {
         self.all.iter().filter(move |r| r.client_id == client_id)
     }
 
-    /// Who asked for a queued or on-stage song — shown in the DJ's queue and the Game Player so they can call the singer
+    /// Who asked for a queued or on-stage song — shown in the host's queue and the Game Player so they can call the singer
     /// up.
     pub fn requester_of(&self, song_id: &str, view: QueueView) -> Option<&str> {
         use GuestRequestStatus::{OnStage, Queued};

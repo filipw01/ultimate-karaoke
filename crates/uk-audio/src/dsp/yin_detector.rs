@@ -1,5 +1,5 @@
-/// YIN pitch estimator (de Cheveigné and Kawahara 2002). The single-precision steps stay in single precision and in C#'s
-/// order, so the results are DJ's. Allocates only when created; for a worker thread, not for a callback.
+/// YIN pitch estimator (de Cheveigné and Kawahara 2002). The single-precision steps stay in single precision and in this
+/// order: scores depend on the last bit. Allocates only when created; for a worker thread, not for a callback.
 pub struct YinDetector {
     window_size: usize,
     sample_rate_hz: f64,

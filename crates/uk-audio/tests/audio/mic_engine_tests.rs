@@ -1,4 +1,4 @@
-//! Port of `MicEngineTests.cs` (a wireless receiver drops out and comes back), and what the rest of the code does.
+//! The microphones' engine: a wireless receiver drops out and comes back, and the rest.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering::SeqCst;

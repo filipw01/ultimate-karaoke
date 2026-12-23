@@ -3,7 +3,7 @@ use uk_core::localization::text;
 use crate::player::TOO_SLOW;
 use crate::youtube::{BOT_MARKER, REFUSED_MARKER};
 
-/// A playback failure in words a DJ understands.
+/// A playback failure in words a host understands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaybackError {
     /// One plain sentence for the error dialog.
@@ -13,7 +13,7 @@ pub struct PlaybackError {
     /// The video itself is the problem (removed, private, age-restricted, blocked): it fails again tomorrow, so the
     /// library marks the song. Connection trouble, YouTube refusing streams or a missing yt-dlp are not.
     pub song_problem: bool,
-    /// What a newer yt-dlp usually fixes. The app then points the DJ to Settings → YouTube.
+    /// What a newer yt-dlp usually fixes. The app then points the host to Settings → YouTube.
     pub yt_dlp_may_help: bool,
     /// YouTube's "not a bot" check: it pauses this computer's YouTube for a while after many songs. Not the song's
     /// fault, and a newer yt-dlp does not end it; the app shows it once instead of an error per song.

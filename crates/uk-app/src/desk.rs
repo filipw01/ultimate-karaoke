@@ -1,5 +1,5 @@
-//! The microphones and the outputs: Ultrastar DJ's `PlayersService`, `AudioInputService`, `SyncTestService`,
-//! and the microphone settings.
+//! The microphones and the outputs: who sings into which, what is played where, calibration and the test
+//! sync, and how all of it is kept.
 //!
 //! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
 
@@ -118,7 +118,7 @@ struct State {
     mics: Option<MicEngine>,
     /// Counts the engines opened.
     engine: u64,
-    /// The microphones are a song's, and heard as the DJ mixes them.
+    /// The microphones are a song's, and heard as the host mixes them.
     in_song: bool,
     /// Players whose microphone is being tried out.
     tested: BTreeSet<i32>,
@@ -142,7 +142,7 @@ struct State {
     status: String,
     calibration: Option<CalibrationView>,
     sync: Option<RunningSync>,
-    /// A song runs, counting down included: no test sync, no DJ microphone.
+    /// A song runs, counting down included: no test sync, no announcements.
     song_runs: bool,
     revision: u32,
     events: Vec<DeskEvent>,
@@ -542,7 +542,7 @@ impl AudioDesk {
         lock(&self.inner.voices).voices.reset();
     }
 
-    /// The party gets actual open slots. The stored DJ player count has no bearing on the evening.
+    /// The party gets actual open slots. The stored number of players has no bearing on the evening.
     pub fn floor_players(&self) -> Vec<PlayerConfig> {
         let state = self.inner.state();
         let mut players = state.players.clone();
@@ -1129,7 +1129,7 @@ fn inputs_of(backend: &dyn AudioBackend) -> HashSet<String> {
     offered_inputs(&backend.devices()).map(|d| d.id.clone()).collect()
 }
 
-/// Microphones saved under another name of the same device: Ultrastar DJ's has ALSA's card number in it, which changes.
+/// Microphones saved under another name of the same device: older settings have ALSA's card number in it, which changes.
 fn adopt_ids(players: &mut [PlayerConfig], backend: &dyn AudioBackend) -> bool {
     let mut changed = false;
     for mic in players.iter_mut().filter_map(|p| p.mic.as_mut()) {
@@ -1158,7 +1158,7 @@ fn slot_of(player: &PlayerConfig) -> Option<MicSlot> {
     Some(MicSlot { player_id: player.id, mic, input_gain: player.input_gain, threshold: player.threshold })
 }
 
-/// Four digits, as Ultrastar DJ saves it.
+/// Four digits are kept.
 fn gain_of(db: f64) -> f64 {
     (input_gain_scale::to_gain(input_gain_scale::snap_db(db)) * 1e4).round() / 1e4
 }

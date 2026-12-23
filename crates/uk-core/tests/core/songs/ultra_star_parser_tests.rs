@@ -143,7 +143,6 @@ fn parse_song_resolves_sibling_paths_and_filters_video_extensions() {
     assert_eq!(Some(19.5), song.video_gap_sec);
 }
 
-/// Not from C#: DJ dropped these.
 #[test]
 fn a_divx_video_is_a_video_too() {
     let folder = Path::new("songs").join("A - B");
@@ -198,7 +197,7 @@ fn is_draft_only_for_the_whole_draft_entry() {
     }
 }
 
-/// Not in C#'s tests: what its number and tag reading refuses.
+/// What its number and tag reading refuses.
 #[test]
 fn only_plain_spaces_around_numbers_and_plain_letters_in_tags() {
     assert!(parse_notes(": 0 5 3\u{a0} la\nE\n").is_empty());

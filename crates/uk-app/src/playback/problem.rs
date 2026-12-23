@@ -1,6 +1,6 @@
 use uk_media::{MediaPlan, MediaSource, PlaybackError};
 
-/// Why a song does not load, or stopped, for the DJ.
+/// Why a song does not load, or stopped, for the host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     /// Plain sentences.

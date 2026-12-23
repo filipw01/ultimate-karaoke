@@ -9,7 +9,7 @@ use crate::lock;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoadError {
     Failed(Problem),
-    /// The DJ stopped it, or chose another song meanwhile. Nothing to tell.
+    /// The host stopped it, or chose another song meanwhile. Nothing to tell.
     Cancelled,
 }
 

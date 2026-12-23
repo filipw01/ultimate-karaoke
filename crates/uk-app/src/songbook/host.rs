@@ -88,7 +88,7 @@ pub trait PartyHost: Send + Sync + 'static {
     /// A phone has rated a song: the library shows other stars.
     fn rated(&self) {}
 
-    /// The singing sessions, for the DJ's phone.
+    /// The singing sessions, for the host's phone.
     fn history(&self) -> &History;
 
     /// The result of the last song is on the TV.
@@ -204,7 +204,7 @@ pub struct PartyView<'a> {
 }
 
 pub struct QueueRow<'a> {
-    /// Names the entry in the DJ's commands: the same song may be queued twice.
+    /// Names the entry in the host's commands: the same song may be queued twice.
     pub entry_id: String,
     pub song: &'a Song,
 }

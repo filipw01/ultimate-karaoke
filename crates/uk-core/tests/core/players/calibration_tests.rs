@@ -41,7 +41,7 @@ fn old_settings_never_calibrated_stay_empty() {
 
 #[test]
 fn old_settings_file_reads_and_migrates() {
-    // The exact shape of a players.json entry from Ultrastar DJ 0.2.0-beta.2.
+    // An entry of players.json as older versions wrote it.
     let json = r#"{ "id": 1, "color": "blue", "calibratedTotalMs": 368, "calibrationOutputKey": "wasapi/{jbl}|0" }"#;
     let read: PlayerConfig = serde_json::from_str(json).unwrap();
 

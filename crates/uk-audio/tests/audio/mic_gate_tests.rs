@@ -1,4 +1,4 @@
-//! The noise gate judges 480 frames at a time, whatever the driver delivers (see `PORTING.md`).
+//! The noise gate judges 480 frames at a time, whatever the driver delivers (see `README.md`).
 
 use uk_audio::dsp::SampleRing;
 use uk_audio::mics::{ANALYSIS_WINDOW, GATE_BLOCK, MicPipeline, PitchSample};
@@ -14,8 +14,8 @@ fn bits(samples: &[PitchSample]) -> Vec<[u64; 4]> {
     samples.iter().map(|s| [s.midi_note, s.frequency_hz, s.clarity, s.level_rms].map(f64::to_bits)).collect()
 }
 
-/// DJ's `MicPipeline.Process` as it is: one decision per callback block. Returns what its ring would hold.
-fn gated_as_in_dj(song: &[f32], threshold: f64) -> (Vec<f32>, Vec<f64>) {
+/// The plain way: one decision per callback block. Returns what its ring would hold.
+fn gated_block_by_block(song: &[f32], threshold: f64) -> (Vec<f32>, Vec<f64>) {
     let mut levels = vec![];
     let mut out = Vec::with_capacity(song.len());
     for block in song.chunks(GATE_BLOCK) {
@@ -27,9 +27,9 @@ fn gated_as_in_dj(song: &[f32], threshold: f64) -> (Vec<f32>, Vec<f64>) {
 }
 
 #[test]
-fn in_blocks_of_480_it_gives_what_dj_gives() {
+fn in_blocks_of_480_it_gives_what_the_plain_way_gives() {
     let song = singer(RATE, 12.0);
-    let (gated, levels) = gated_as_in_dj(&song, 0.003);
+    let (gated, levels) = gated_block_by_block(&song, 0.003);
     let cut = gated.iter().zip(&song).filter(|(g, s)| **g == 0.0 && **s != 0.0).count();
     assert!(cut > 48000 && cut < song.len() / 2, "the gate has work to do: {cut}");
 

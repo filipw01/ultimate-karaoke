@@ -1,4 +1,4 @@
-//! C#: the tests of `UsdbClient` in `UsdbTests.cs`, over real HTTP to a server on this computer.
+//! The client over real HTTP to a server on this computer.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -86,8 +86,6 @@ async fn get_song_txt_fails_when_no_textarea() {
     assert!(error.source.is_none());
 }
 
-// --- Not from C# ---
-
 #[tokio::test]
 async fn login_is_kept_with_the_cookie() {
     let site = FakeSite::answering(|request| {
@@ -96,12 +94,12 @@ async fn login_is_kept_with_the_cookie() {
     .await;
     let client = client(&site);
 
-    assert!(client.login("dj & co", "pä=ss").await.unwrap());
+    assert!(client.login("host & co", "pä=ss").await.unwrap());
     assert!(client.is_logged_in());
     assert_eq!("#TITLE:Żółw\nE", client.song_txt(7).await.unwrap());
 
     let requests = site.requests();
-    assert_eq!(("dj & co", "pä=ss"), (requests[0].form["user"].as_str(), requests[0].form["pass"].as_str()));
+    assert_eq!(("host & co", "pä=ss"), (requests[0].form["user"].as_str(), requests[0].form["pass"].as_str()));
     assert_eq!("/index.php?link=gettxt&id=7", requests[1].path);
     assert_eq!("1", requests[1].form["wd"]);
     assert_eq!((None, Some("PHPSESSID=abc".into())), (requests[0].cookie.clone(), requests[1].cookie.clone()));

@@ -1,4 +1,4 @@
-//! Not from C#: `UsdbTextDownloader` has no tests there. Time is Tokio's, which jumps ahead when nothing else is left to
+//! Time is Tokio's, which jumps ahead when nothing else is left to
 //! do, so the real pace is tested without waiting.
 
 use std::sync::{Arc, Mutex};
@@ -27,7 +27,7 @@ impl World {
     /// Connected, songs 1 to `songs` in the catalog with a text on USDB, and the downloader running.
     async fn start(songs: i32, mode: UsdbTextsMode) -> Self {
         let data = Data::with(&(1..=songs).map(|id| entry(id, 100)).collect::<Vec<_>>());
-        UsdbDocument { username: Some("dj".into()), password: Some("pw".into()), full_sync_done: true }
+        UsdbDocument { username: Some("host".into()), password: Some("pw".into()), full_sync_done: true }
             .save(&data.settings())
             .unwrap();
         let client = FakeClient::default();
@@ -191,7 +191,7 @@ async fn many_songs_without_text_in_a_row_mean_a_new_login() {
     let asked = world.client.take_asked();
     assert_eq!(
         (5, 1),
-        (asked.iter().filter(|what| what.starts_with("text")).count(), asked.iter().filter(|what| *what == "login dj").count()),
+        (asked.iter().filter(|what| what.starts_with("text")).count(), asked.iter().filter(|what| *what == "login host").count()),
         "{asked:?}"
     );
 

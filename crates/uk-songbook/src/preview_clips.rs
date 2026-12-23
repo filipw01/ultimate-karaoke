@@ -269,7 +269,6 @@ fn delete(file: &Path) {
 mod tests {
     use super::last_words;
 
-    /// Not from C#.
     #[test]
     fn ffmpegs_last_words_name_no_address() {
         let words = "one\ntwo\n\n  three \n[https @ 0x1] https://a.example/b?sig=c: 403 Forbidden\nError opening 'http://x/y'\n";

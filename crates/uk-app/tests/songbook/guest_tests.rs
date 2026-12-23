@@ -47,7 +47,7 @@ async fn marks_that_change_nothing_for_guests_do_not_bother_the_phones() {
 }
 
 #[tokio::test]
-async fn the_dj_hears_of_a_request() {
+async fn the_host_hears_of_a_request() {
     let app = App::started().await;
     assert_eq!(StatusCode::OK, app.ask_for("abba", "Anna").await.0);
 
@@ -85,7 +85,7 @@ async fn a_phone_follows_its_request() {
 }
 
 #[tokio::test]
-async fn a_guest_may_change_their_mind_until_the_dj_decides() {
+async fn a_guest_may_change_their_mind_until_the_host_decides() {
     let app = App::started().await;
     app.ask_for("abba", "Anna").await;
     assert_eq!(StatusCode::OK, app.cancel("1").await);

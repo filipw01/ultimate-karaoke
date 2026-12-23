@@ -130,7 +130,7 @@ fn of_audio_ends_before_the_last_notes_sung_through_by_the_shared_rule() {
 
 #[test]
 fn of_skipped_to_the_end_not_a_full_play_not_a_best_score() {
-    // One singer hits the first note, then the DJ jumps from 3 s to the end of a 10 s song: 7 s were never sung.
+    // One singer hits the first note, then the host jumps from 3 s to the end of a 10 s song: 7 s were never sung.
     let notes = Some(vec![NoteTrack::new(0, vec![line(8, 0, "la"), line(40, 0, "lo")])]); // the second at 6–7 s
     let mut game = game(Song { notes, ..song() }, &[player(1, 0, Difficulty::Easy)]);
     sing(&mut game, 3.0, |_| 60.0);
@@ -193,7 +193,7 @@ fn person_key_the_name_without_case_an_unnamed_slot_is_its_own_person() {
     assert_eq!("Microphone 2", singer(2, None, 0, 1).display_name());
 }
 
-/// Not from C#: somebody who gave no name sang as the microphone (D22), also in the history.
+/// Somebody who gave no name sang as the microphone (D22), also in the history.
 #[test]
 fn an_unnamed_singer_is_shown_as_the_microphone() {
     let red = SingerResult { mic_name: Some("Red, taped".into()), ..singer(2, None, 0, 1) };
@@ -215,7 +215,7 @@ fn clean_name_trims_and_caps() {
     }
 }
 
-/// C#'s `Session_WithoutName_ShowsItsDay`: here the interface writes the day.
+/// The interface writes the day of one without a name.
 #[test]
 fn session_has_a_clean_name_or_none_and_is_open_until_it_ended() {
     let session = |ended_at_utc| SingingSession { id: 1, name: None, started_at_utc: at(), ended_at_utc };

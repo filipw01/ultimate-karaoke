@@ -1,5 +1,5 @@
-//! Everything that records, plays and measures sound itself, ported from Ultrastar DJ's `UltrastarDJ.Audio` (see
-//! `PORTING.md`) with the editor's mixer added. The song on the stage is libmpv's, not ours.
+//! Everything that records, plays and measures sound itself, with the editor's mixer. `README.md` has the
+//! measurements behind its numbers. The song on the stage is libmpv's, not ours.
 //!
 //! - [`PortAudioBackend`](port_audio::PortAudioBackend): devices and streams, behind the trait [`AudioBackend`].
 //! - [`mics`]: one stream per microphone, a pitch per player, plugging in and out, recording to a file.

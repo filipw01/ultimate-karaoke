@@ -1,4 +1,4 @@
-//! Not from C#: tonight's singers from the phones (D22, step S3 of the plan).
+//! Tonight's singers from the phones (D22, step S3 of the plan).
 
 use serde_json::{Value, json};
 use uk_http::reqwest::StatusCode;

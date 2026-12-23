@@ -1,5 +1,3 @@
-//! C#: `SqliteLoadFailureStoreTests.cs`.
-
 use chrono::{DateTime, Days, TimeZone, Utc};
 use uk_core::songs::{LoadFailure, LoadFailureStore};
 use uk_store::{SqliteLoadFailureStore, SqliteSongRepository};
@@ -42,9 +40,8 @@ fn shares_the_library_database() {
     assert_eq!(1, store.all().unwrap().len());
 }
 
-// Not from C#.
 #[test]
-fn reads_the_time_as_ultrastar_dj_writes_it() {
+fn reads_the_time_as_older_versions_wrote_it() {
     let dir = temp_dir();
     let db = dir.path().join("lib.db");
     let store = SqliteLoadFailureStore::new(open(&db));

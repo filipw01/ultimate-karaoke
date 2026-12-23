@@ -50,7 +50,7 @@ fn mic_delay_not_calibrated_but_speaker_latency_set_only_the_typical_mic() {
 #[test]
 fn scoring_is_independent_of_when_the_latency_was_set() {
     // Calibrated with latency 0 (not set yet) on a 250 ms speaker: total 400 ms measured.
-    // Later the DJ sets the true 250 ms. Scoring time = display − mic delay must not change.
+    // Later the host sets the true 250 ms. Scoring time = display − mic delay must not change.
     let scoring_sec =
         |latency_ms| display_sec(20.0, latency_ms, 1.0) - mic_delay(Some(400.0), latency_ms, OutputKind::Bluetooth).ms / 1000.0;
 

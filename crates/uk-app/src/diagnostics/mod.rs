@@ -1,6 +1,5 @@
 //! What is there when something went wrong: the log with its limits, what is never written into it, and the lines that
-//! explain a computer that ran full or a window that froze. Ported from Ultrastar DJ's `App.axaml.cs` (Serilog's settings,
-//! `CatchUnexpectedErrors`) and `Diagnostics/`.
+//! explain a computer that ran full or a window that froze.
 
 mod hang;
 mod log_file;

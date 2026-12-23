@@ -148,12 +148,12 @@ impl GameScreens {
         self.speed_round
     }
 
-    /// 3, 2, 1 before the song, for the DJ's window; 0 when nothing is counted down.
+    /// 3, 2, 1 before the song, for the host's window; 0 when nothing is counted down.
     pub fn countdown(&self) -> i32 {
         self.countdown.map_or(0, |c| c.left)
     }
 
-    /// 3, 2, 1 in the last real seconds before the speed round's speed drops back, for the DJ's window; 0 when nothing is
+    /// 3, 2, 1 in the last real seconds before the speed round's speed drops back, for the host's window; 0 when nothing is
     /// counted down, also while paused.
     pub fn speed_drop(&self) -> i32 {
         self.speed_drop
@@ -366,7 +366,7 @@ impl GameScreens {
         skip_target(reading.clock_sec, to_sec, self.in_song()?.timeline.end_sec)
     }
 
-    /// The DJ's Stop, a fault, or what [`NextStep::StopSong`] asks for: the scores.
+    /// The host's Stop, a fault, or what [`NextStep::StopSong`] asks for: the scores.
     pub fn stop(&mut self, reading: ClockReading) -> bool {
         self.end(reading, false)
     }

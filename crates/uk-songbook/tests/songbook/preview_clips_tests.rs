@@ -160,7 +160,6 @@ async fn make_real_ffmpeg_file_ending_before_the_chorus_from_its_beginning() {
     assert!(clips.make("song.mp3", &[choice(34.0, &[&short]), choice(0.0, &[&short])]).await.is_some());
 }
 
-/// Not from C#.
 #[tokio::test]
 async fn what_an_earlier_run_did_not_finish_goes_and_without_ffmpeg_there_is_no_clip() {
     let folder = TempDir::new().unwrap();

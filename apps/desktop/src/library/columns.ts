@@ -12,7 +12,7 @@ type ColumnLook = {
   sorts: boolean;
 };
 
-/** In the table's order. The sizes are Ultrastar DJ's. */
+/** In the table's order. */
 export const COLUMNS: Record<ShownColumn, ColumnLook> = {
   Title: { width: "minmax(180px, 3fr)", min: 180, sorts: true },
   Status: { width: "224px", min: 224, sorts: false },

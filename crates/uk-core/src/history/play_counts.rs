@@ -9,7 +9,7 @@ pub type PlayCounts = Arc<HashMap<String, usize>>;
 
 /// How often each library song was played ([`Performance::counts_as_play`]): the library's Plays column. Plays recorded
 /// under a local song's old id (its folder was moved or renamed inside the same source) count for the song of that source
-/// with the same artist and title, as the DJ's marks do. Never across sources: the same song from another source is a song
+/// with the same artist and title, as the host's marks do. Never across sources: the same song from another source is a song
 /// of its own.
 pub fn play_counts<'a>(history: impl IntoIterator<Item = &'a Performance>, library: &[Song]) -> PlayCounts {
     let plays: Vec<&Performance> = history.into_iter().filter(|p| p.counts_as_play()).collect();

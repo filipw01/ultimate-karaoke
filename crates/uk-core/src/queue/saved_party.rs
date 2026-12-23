@@ -13,7 +13,7 @@ pub struct SavedQueueEntry {
     pub guest: Option<String>,
 }
 
-/// A guest's request the DJ had not decided yet when the app closed.
+/// A guest's request the host had not decided yet when the app closed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedRequest {

@@ -1,4 +1,4 @@
-//! Not from C#. What comes out depends on the computer.
+//! What comes out depends on the computer.
 
 use std::net::Ipv4Addr;
 

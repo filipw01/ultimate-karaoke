@@ -35,7 +35,7 @@ pub struct SongbookEntry {
 
 /// The library as guests' phones get it — once, then they search and filter locally, so the party does not send a request
 /// per keystroke. Languages and genres are listed once and referenced by index (the payload stays small: ~30,000 songs ≈
-/// 0.5 MB compressed). Sorted by artist, then title, like the DJ's library.
+/// 0.5 MB compressed). Sorted by artist, then title, like the host's library.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SongbookCatalog {

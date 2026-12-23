@@ -1,6 +1,3 @@
-//! The tests of `UltrastarDJ.Core.Tests`, one module per C# file and one test per C# test (names in snake case).
-//! A C# theory is one test here that goes through its rows.
-
 mod game {
     mod duet_voices_tests;
     mod game_session_tests;
@@ -82,7 +79,7 @@ mod queue {
     mod playlist_tests;
     mod saved_party_tests;
 }
-/// Not from C#: the app layer's part of the singers' screens.
+/// The app layer's part of the singers' screens.
 mod screens {
     mod game_screens_tests;
     mod messages_tests;
@@ -126,7 +123,7 @@ mod updates {
 }
 mod yt_dlp_version_tests;
 
-/// Not from C#: the charts all three parsers of the app are tested with.
+/// The charts all three parsers of the app are tested with.
 mod chart_fixtures_tests;
 mod settings_json_tests;
 mod window_placement_tests;

@@ -1,4 +1,4 @@
-/** Colours and the font. The microphones' colours are those of docs/ui; the rest has Ultrastar DJ's values. */
+/** Colours and the font. The microphones' colours are those of docs/ui. */
 import type { PlayerColor } from './core.ts';
 
 /** `#rrggbb`: the drawing mixes them and makes them see-through. */

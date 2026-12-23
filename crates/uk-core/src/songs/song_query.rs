@@ -79,13 +79,13 @@ pub struct SongQuery {
     pub sort_by: SongSort,
     pub descending: bool,
 
-    /// The DJ's favourites — filtered on with `favourites_only`, counted in the facets.
+    /// The host's favourites — filtered on with `favourites_only`, counted in the facets.
     #[serde(skip)]
     pub favourite_ids: SongIds,
-    /// Songs the DJ marked broken — filtered on with `broken_only`, counted in the facets.
+    /// Songs the host marked broken — filtered on with `broken_only`, counted in the facets.
     #[serde(skip)]
     pub broken_ids: SongIds,
-    /// Songs the DJ blacklisted — filtered on with `blacklisted_only`, counted in the facets.
+    /// Songs the host blacklisted — filtered on with `blacklisted_only`, counted in the facets.
     #[serde(skip)]
     pub blacklisted_ids: SongIds,
     /// Songs left out everywhere, filters and counts included (broken or blacklisted songs while they are not shown).

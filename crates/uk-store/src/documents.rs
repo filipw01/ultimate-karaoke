@@ -1,4 +1,4 @@
-//! The settings documents, in Ultrastar DJ's format. `X::load` gives what is stored or what a first start begins with; a
+//! The settings documents. `X::load` gives what is stored or what a first start begins with; a
 //! field that a stored document does not have (it is from an older version) gets the `Default` of its type.
 
 use std::collections::BTreeMap;
@@ -48,7 +48,7 @@ pub struct AppDocument {
     /// `None`: [`LibraryColumn::DEFAULT_VISIBLE`]. Read and write it with [`columns`](Self::columns).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visible_columns: Option<Vec<LibraryColumn>>,
-    /// The Tags column, apart from the others: Ultrastar DJ versions that do not know the name would reset all settings.
+    /// The Tags column, apart from the others: a version that does not know the name would reset all settings.
     pub show_tags_column: bool,
     /// Plays, Ratings, Liked and Accuracy are apart too, for the same reason: see [`columns`](Self::columns).
     pub hide_plays_column: bool,
@@ -211,7 +211,7 @@ impl LibraryColumn {
     pub const DEFAULT_VISIBLE: [Self; 7] =
         [Self::Artist, Self::Year, Self::Language, Self::Genre, Self::Rating, Self::Source, Self::Media];
 
-    /// Never in [`AppDocument::visible_columns`]: an Ultrastar DJ that does not know the name would reset all settings.
+    /// Never in [`AppDocument::visible_columns`]: a version that does not know the name would reset all settings.
     fn is_kept_apart(self) -> bool {
         matches!(self, Self::Tags | Self::Plays | Self::Ratings | Self::Liked | Self::Accuracy)
     }

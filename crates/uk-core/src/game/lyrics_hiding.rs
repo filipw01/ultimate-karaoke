@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// How much of the lyrics the singers see: a party rule the DJ sets on a slider, before loading or live, kept from song to
+/// How much of the lyrics the singers see: a party rule the host sets on a slider, before loading or live, kept from song to
 /// song. Each step hides at least as many words of a line as the one before; which words:
 /// [`lyrics_mask`](super::lyrics_mask).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

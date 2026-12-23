@@ -1,8 +1,7 @@
-//! What keeps YouTube songs playing, ported from Ultrastar DJ's `YtDlpService`, `YtDlpUpdater` and `ThumbnailService`
-//! (see `PORTING.md`).
+//! What keeps YouTube songs playing. More in `README.md`.
 //!
 //! - [`YtDlp`]: which yt-dlp runs, whether there is a newer one, and the update.
-//! - [`YouTubeErrors`]: what the DJ is told when a song fails: with a hint at the update, and YouTube's pause only once.
+//! - [`YouTubeErrors`]: what the host is told when a song fails: with a hint at the update, and YouTube's pause only once.
 //! - [`Thumbnails`]: YouTube's pictures of the videos, kept on disk.
 //!
 //! `uk-media` runs yt-dlp. It asks [`YtDlp::program`] before every lookup, through the app.

@@ -1,4 +1,4 @@
-//! The game over the app's one window, as in Ultrastar DJ's single-screen mode, and the song's video below its page.
+//! The game over the app's one window, and the song's video below its page.
 //!
 //! - [`awake`]: the screen does not go dark during a party.
 //! - [`rules`]: when the game fills the window.

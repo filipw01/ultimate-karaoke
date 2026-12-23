@@ -1,4 +1,4 @@
-//! USDB (usdb.animux.de), ported from Ultrastar DJ (see `PORTING.md`): login, the song list and its changes, and song
+//! USDB (usdb.animux.de; more in `README.md`): login, the song list and its changes, and song
 //! texts, fetched when a song is loaded and kept on disk, or downloaded ahead at a pace the site can bear.
 //!
 //! Everything here is `async` on Tokio and can be dropped at any time. The app starts [`UsdbTextDownloader::run`] as a

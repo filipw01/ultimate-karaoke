@@ -1,4 +1,4 @@
-//! Not from C#: Tonight on the phones (step S3): who sang how much, every song with its points.
+//! Tonight on the phones (step S3): who sang how much, every song with its points.
 
 use serde_json::{Value, json};
 use uk_http::reqwest::StatusCode;

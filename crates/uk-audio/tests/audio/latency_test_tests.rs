@@ -1,4 +1,4 @@
-//! `LatencyTest.cs` with a loop in place of speaker, air and mic. DJ has no test for it.
+//! The latency test with a loop in place of speaker, air and mic.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};

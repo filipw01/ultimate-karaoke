@@ -30,7 +30,7 @@ pub enum PlaybackEvent {
     },
 }
 
-/// What the DJ's window shows of the loaded song, besides the stage's view.
+/// What the host's window shows of the loaded song, besides the stage's view.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -82,7 +82,7 @@ impl Playback {
         let inner = Arc::new(Inner {
             stage,
             loader: Arc::new(Loader::new(media.game.clone())),
-            // The song as it was recorded. In DJ the instrumental starts at 0.
+            // The song as it was recorded.
             faders: Mutex::new((1.0, 1.0)),
             missing_drive: Box::new(missing_drive),
             tell,

@@ -1,4 +1,4 @@
-//! What phones play on their own speaker: previews and whole songs. Ported from Ultrastar DJ's `PhonePreviewService.cs`.
+//! What phones play on their own speaker: previews and whole songs.
 //!
 //! For a preview it finds the part of the song worth hearing, has the clip made once and keeps it. It guards the party:
 //! YouTube clips are made one at a time and may cause only a few new lookups, as YouTube pausing after too many would stop
@@ -26,7 +26,7 @@ use uk_songbook::{AudioProbe, ClipChoice, ClipInput, PhoneAudio, PhoneTrack, Pre
 use super::host::{PartyHost, SongLibrary};
 use crate::lock;
 
-// About 40 new lookups an hour at most, 10 of them at once. With the DJ's own songs that stays well below what YouTube bore
+// About 40 new lookups an hour at most, 10 of them at once. With the host's own songs that stays well below what YouTube bore
 // in a test of three hours (about 110 an hour).
 const LOOKUPS_AT_ONCE: u32 = 10;
 const LOOKUP_EVERY: TimeDelta = TimeDelta::seconds(90);

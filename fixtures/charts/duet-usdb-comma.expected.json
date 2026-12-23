@@ -53,7 +53,7 @@
     "python": {
       "read.singers": { "p1": "Anna%2C Jr", "p2": "Ben" }
     },
-    "dj": {
+    "game": {
       "read.singers": { "p1": "Anna%2C Jr", "p2": "Ben" }
     }
   }

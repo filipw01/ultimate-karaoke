@@ -2,8 +2,7 @@
 //! When, says `uk_core::playback::keep_screens_awake`.
 //!
 //! Windows: `SetThreadExecutionState`. macOS: an IOKit power assertion. Linux: the desktop, over D-Bus. Every request ends with
-//! the program, also when it crashes. A refusal is a warning in the log, and the app goes on without it. After Ultrastar DJ's
-//! `ScreenWakeLock` and `LinuxIdleInhibitor`.
+//! the program, also when it crashes. A refusal is a warning in the log, and the app goes on without it.
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;

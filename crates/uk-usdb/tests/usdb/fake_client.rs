@@ -17,7 +17,7 @@ pub struct Usdb {
     pub stuck_at: Option<usize>,
     pub updated: Vec<UsdbCatalogEntry>,
     pub texts: HashMap<i32, String>,
-    /// What was asked: "login dj", "all", "updated 20", "text 7".
+    /// What was asked: "login host", "all", "updated 20", "text 7".
     pub asked: Vec<String>,
 }
 

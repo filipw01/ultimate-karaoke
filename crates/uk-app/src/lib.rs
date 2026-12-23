@@ -1,8 +1,8 @@
-//! What the app does besides windows: the non-visual half of Ultrastar DJ's `App/Services`, without Tauri, so that it can
-//! be tested and run without a window. `README.md` says how the app wires it, `PORTING.md` what came from where.
+//! What the app does besides windows: microphones, outputs, the song and its score, the phones. Without Tauri, so that it
+//! can be tested and run without a window. `README.md` says how the app wires it.
 //!
 //! - [`Show`]: everything below, put together and running.
-//! - [`desk`]: the players' microphones, the outputs' settings, calibration, test sync, the DJ's microphone.
+//! - [`desk`]: the players' microphones, the outputs' settings, calibration, test sync, the host's microphone.
 //! - [`diagnostics`]: the log and its limits, what is never written into it, memory, freezes, crash reports.
 //! - [`stage`]: the song on stage from Play to the scores, over `uk-core`'s `GameScreens`.
 //! - [`editor_audio`]: the sound of the editor; its interface is `packages/editor/src/audio.ts`.
@@ -12,7 +12,7 @@
 //! - [`ratings`]: what guests think of the songs, and which one they may rate now.
 //! - [`ports`]: what others put in: the player of the songs, the list of speakers.
 //! - [`playback`]: songs from the files and from YouTube: loading, the preview, the music between them, the pictures.
-//! - [`songbook`]: the songbook for the phones: whether it runs, and what the guests and the DJ phone see and may do.
+//! - [`songbook`]: the songbook for the phones: whether it runs, and what the guests and the host's phone see and may do.
 //! - [`rehearsal`]: singing from files, with a clock of its own. For tests and examples.
 
 pub mod desk;

@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::StoreError;
 
-/// One JSON file per document in the settings folder, as Ultrastar DJ writes them.
+/// One JSON file per document in the settings folder.
 #[derive(Debug, Clone)]
 pub struct JsonSettingsStore {
     folder: PathBuf,

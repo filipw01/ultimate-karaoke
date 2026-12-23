@@ -1,4 +1,4 @@
-//! The points over the song just sung, for its result (docs/ui, rule 15). Not from C#.
+//! The points over the song just sung, for its result (docs/ui, rule 15).
 
 use serde::Serialize;
 

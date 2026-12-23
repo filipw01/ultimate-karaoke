@@ -25,7 +25,7 @@ export interface Surroundings {
   readonly width: number;
   readonly height: number;
   readonly scale: number;
-  /** The text for a key of Ultrastar DJ's language files, with its placeholders. */
+  /** The text for a key of the language files, with its placeholders. */
   readonly t: Translate;
   readonly appName: string;
   readonly pictures: {
@@ -35,7 +35,7 @@ export interface Surroundings {
     readonly blurred: Picture | null;
     readonly background: Picture | null;
   };
-  /** A line through the lane at the song's beat. Ultrastar DJ removed it. */
+  /** A line through the lane at the song's beat. */
   readonly showPlayhead: boolean;
   /** `false`: the app shows its own pause screen, so the view draws no "PAUSED" over the game. Default `true`. */
   readonly showPaused?: boolean;

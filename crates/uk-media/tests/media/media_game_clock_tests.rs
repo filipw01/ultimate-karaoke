@@ -165,8 +165,8 @@ fn is_running_reflects_player() {
     assert!(clock.is_running());
 }
 
-/// The follower looks 20 times a second, and a report may be 60 ms old by then. DJ's clock took the age for being ahead
-/// and stood still again and again.
+/// The follower looks 20 times a second, and a report may be 60 ms old by then. A clock that ignores this takes the age for being ahead
+/// and stands still again and again.
 #[test]
 fn a_report_seen_late_does_not_stop_the_clock() {
     let (hand, clock) = Rig::default().clock();

@@ -71,7 +71,7 @@ pub struct Performance {
     pub title: String,
     /// After the countdown.
     pub started_at_utc: DateTime<Utc>,
-    /// How far it got, less what the DJ jumped over ([`GameSession::skipped_sec`]).
+    /// How far it got, less what the host jumped over ([`GameSession::skipped_sec`]).
     pub sung_sec: f64,
     /// [`SongTimeline::length_sec`].
     pub length_sec: f64,

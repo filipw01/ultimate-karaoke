@@ -1,5 +1,5 @@
-//! The songbook in the app: what guests and the DJ's phone see of the library and the party, and what they may do with
-//! it. Ported from Ultrastar DJ's `SongbookService.cs`; the server and its settings are `uk-songbook`'s.
+//! The songbook in the app: what guests and the host's phone see of the library and the party, and what they may do with
+//! it. The server and its settings are `uk-songbook`'s.
 //!
 //! The app implements [`PartyHost`] over whatever keeps the queue and plays the songs, and tells [`SongbookService`] when
 //! the library or the marks change.
@@ -57,12 +57,12 @@ impl<H: PartyHost> SongbookService<H> {
         Self { backend, songbook }
     }
 
-    /// Its status, addresses and settings, for the DJ's songbook panel.
+    /// Its status, addresses and settings, for the host's songbook panel.
     pub fn songbook(&self) -> &Songbook<Backend<H>> {
         &self.songbook
     }
 
-    /// When the app has started, if the DJ wants that.
+    /// When the app has started, if the host wants that.
     pub async fn auto_start(&self) {
         self.songbook.auto_start().await;
     }

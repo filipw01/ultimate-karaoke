@@ -1,5 +1,3 @@
-//! C#: `Scanner_FindsTxtFilesRecursively` of `SqliteSongRepositoryTests.cs`.
-
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
@@ -27,8 +25,6 @@ fn scanner_finds_txt_files_recursively() {
     assert_eq!(vec!["Title"], titles(&result));
     assert_eq!(Some(folder.join("a.mp3").to_string_lossy().into_owned()), result[0].audio_path);
 }
-
-// --- Not from C# ---
 
 #[test]
 fn hidden_files_are_left_out_and_other_letter_case_is_not() {

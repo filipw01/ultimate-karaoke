@@ -34,7 +34,7 @@ pub struct SongbookStatus {
     pub error: Option<String>,
 }
 
-/// The guests' songbook: its server and its settings. Every phone on the Wi-Fi reaches it, the DJ's page included.
+/// The guests' songbook: its server and its settings. Every phone on the Wi-Fi reaches it, the host's page included.
 pub struct Songbook<B> {
     shared: Arc<Shared<B>>,
     /// Held while it starts or stops.

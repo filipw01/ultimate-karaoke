@@ -389,7 +389,7 @@ impl MpvPlayer {
                 let wanted = LoadOptions { video: picture, ..options.clone() };
                 let streams = SongStreams::open(&self.youtube, id, &wanted, cancel)?;
                 let first = streams.video.as_ref().or(streams.audio.as_ref()).map(|s| s.address());
-                // A second track, not an EDL as in Ultrastar DJ: from inside one mpv does not call our reader.
+                // A second track, not an EDL: from inside one mpv does not call our reader.
                 if let (Some(_), Some(audio)) = (&streams.video, &streams.audio) {
                     self.mpv.command(&["change-list", "audio-files", "append", &audio.address()])?;
                 }

@@ -1,6 +1,6 @@
-//! Playback for Ultimate Karaoke, ported from Ultrastar DJ's `UltrastarDJ.Media` (see `PORTING.md`).
+//! Playback for Ultimate Karaoke. `README.md` says how to use and check it.
 //!
-//! - [`MediaChannel`]: one output path (the game's speakers, the DJ's headphones, background music) with the players of
+//! - [`MediaChannel`]: one output path (the game's speakers, the host's headphones, background music) with the players of
 //!   its song. This is what the app uses.
 //! - [`resolve`]: what plays for a song, the six media cases. Pure.
 //! - [`MediaGameClock`] and [`ClockFollower`]: the time of the song, and what keeps the picture with it.

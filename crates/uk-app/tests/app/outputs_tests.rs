@@ -23,11 +23,11 @@ fn system_default_becomes_the_speaker_it_stands_for() {
     assert_eq!("JBL", outputs.game_name());
     assert_eq!("pipewire/JBL|0", outputs.game_key());
     assert_eq!(vec![Game], news.route);
-    assert!(news.notices.is_empty() && !news.game_moved, "nothing changed for the DJ: {news:?}");
+    assert!(news.notices.is_empty() && !news.game_moved, "nothing changed for the host: {news:?}");
 }
 
 #[test]
-fn what_ultrastar_dj_saved_for_the_other_sound_server_counts() {
+fn what_was_saved_for_the_other_sound_server_counts() {
     let mut document = OutputsDocument { game: on("pulse/JBL"), ..Default::default() };
     document.latency_ms.insert("pulse/JBL|0".into(), 180.0);
     let mut outputs = Outputs::new(document);
@@ -51,7 +51,7 @@ fn an_unplugged_speaker_has_a_stand_in_and_stays_the_choice() {
     assert_eq!("JBL — Built-in plays until it is back.", news.notices[0].detail);
     assert!(news.notices[0].during_song, "the output in use is lost: also told while a song runs");
     assert_eq!(("pipewire/Built-in", 0.4), (outputs.routed(Game).mpv_device_id.as_str(), outputs.routed(Game).gain));
-    assert_eq!("pipewire/JBL", outputs.of(Game).mpv_device_id, "the choice is the DJ's");
+    assert_eq!("pipewire/JBL", outputs.of(Game).mpv_device_id, "the choice is the host's");
     assert_eq!("pipewire/JBL", outputs.document().game.mpv_device_id, "and so is what is saved");
     let (key, note) = outputs.stand_in_note(Game).unwrap();
     assert_eq!(("pipewire/Built-in|0", "JBL is not connected: Built-in plays until it is back."), (key.as_str(), note.as_str()));
@@ -111,7 +111,7 @@ fn the_sound_servers_placeholder_is_no_speaker() {
 }
 
 #[test]
-fn back_after_silence_it_plays_again_but_after_a_stand_in_the_dj_chooses_it() {
+fn back_after_silence_it_plays_again_but_after_a_stand_in_the_host_chooses_it() {
     let mut outputs = Outputs::new(OutputsDocument { game: on("pipewire/HDMI"), ..Default::default() });
     outputs.look(vec![a_box("HDMI")], default_is("HDMI"));
     outputs.look(vec![a_box("auto_null")], default_is("auto_null"));

@@ -1,4 +1,4 @@
-//! Not from C#: the singers of an evening and the rules for their names (D22).
+//! The singers of an evening and the rules for their names (D22).
 
 use uk_core::players::{EveningSinger, EveningSingers, NameRefused, NextSinger, PlayerConfig, Who};
 

@@ -25,7 +25,7 @@
     }
   ],
   "differs": {
-    "dj": {
+    "game": {
       "read.audioFile": "old.mp3"
     }
   }

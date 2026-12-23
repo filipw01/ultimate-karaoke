@@ -1,4 +1,4 @@
-//! Not from C#: a phone adds a song with its singers, directly (step S3, "who sings").
+//! A phone adds a song with its singers, directly (step S3, "who sings").
 
 use serde_json::{Value, json};
 use uk_core::players::{NextSinger, Who};

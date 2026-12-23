@@ -51,7 +51,7 @@ pub trait SongbookBackend: Send + Sync + 'static {
 
     fn request(&self, song_id: &str, guest: &str, client_id: &str) -> impl Future<Output = Result<(), GuestRefusal>> + Send;
 
-    /// Takes back the phone's own request while the DJ has not decided. `false`: too late, or not theirs.
+    /// Takes back the phone's own request while the host has not decided. `false`: too late, or not theirs.
     fn cancel(&self, request_id: &str, client_id: &str) -> impl Future<Output = bool> + Send;
 
     /// Half a minute of a song for the phone's own speaker, made first if it is not kept yet, which may take seconds.
@@ -286,7 +286,7 @@ pub struct GuestState {
 pub enum GuestRefusal {
     /// Not in the library, or not offered now.
     UnknownSong,
-    /// The DJ takes no requests.
+    /// The host takes no requests.
     Closed,
     Refused(Refusal),
 }

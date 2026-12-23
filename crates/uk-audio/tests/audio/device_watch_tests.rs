@@ -1,4 +1,4 @@
-//! The poll of DJ's `AudioInputService`: what is plugged in while nothing is open.
+//! What is plugged in while nothing is open.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering::SeqCst;

@@ -1,6 +1,6 @@
 /**
  * The game fills the window for each song, from the countdown until the scores have been seen, and while the sync test
- * flashes. Its keys and its mouse are its own, as in Ultrastar DJ's `DjWindow`: nothing typed reaches what is below it.
+ * flashes. Its keys and its mouse are its own: nothing typed reaches what is below it.
  * Over a running song there is nothing (docs/ui, rule 2); Esc pauses. Over a paused one lies the shell with the pause screen
  * (shell/shell.tsx), and only what continues, skips or turns the volume is still a key of the game.
  */

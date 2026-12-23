@@ -33,7 +33,6 @@ fn local_only_accepts_existing_media_inside_the_source() {
     assert_eq!(None, local(&root.join("../songs-extra/private.mp3")));
     assert_eq!(None, local(&root.join("missing.mp3")));
     assert_eq!(None, local(Path::new("https://example.org/song.mp3")));
-    // Not from C#:
     assert_eq!(Some(ClipInput::File(file)), local(&root.join("Artist/../Artist/song.mp3")));
     assert_eq!(None, local(&folder));
 }
@@ -81,7 +80,6 @@ fn parse_length_and_format_or_nothing() {
     let film = "Duration: 00:01:00.00, \n Stream #0:0(und): Video: h264\n Stream #0:1[0x2](und): Audio: aac (LC)";
     assert_eq!(Some("aac".to_owned()), codec(film));
     assert_eq!(None, codec("Duration: N/A\n Stream #0:0: Audio: mp3"));
-    // Not from C#:
     assert_eq!(None, codec("Duration: 00:01:00.00, \n Stream #0:0: Video: h264"));
     assert_eq!(None, codec(""));
 }

@@ -181,7 +181,6 @@ fn an_address_is_gone_with_its_song() {
 
 #[test]
 fn what_counts_as_a_refusal() {
-    // DJ read this out of mpv's log (`StreamRetryTests`); here it is the status itself.
     for (status, refused) in [(403, true), (410, true), (503, true), (502, true), (404, false), (206, false), (429, false)] {
         assert_eq!(super::is_refusal(status), refused, "{status}");
     }

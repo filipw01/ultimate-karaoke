@@ -205,7 +205,7 @@ fn apply_tag_matches_one_entry_ignoring_case() {
     assert_eq!(vec!["Draft"], titles_in(&songs, SongQuery { tag: Some("draft".into()), ..query() }));
 }
 
-// Not from C#: `SongOrder` keeps the order between queries.
+// `SongOrder` keeps the order between queries.
 
 /// Beautiful Day and Roxanne both liked 4.5 (by 4 and 2 phones), Lovefool 2 without an accuracy answer; nobody rated
 /// 99 Luftballons.

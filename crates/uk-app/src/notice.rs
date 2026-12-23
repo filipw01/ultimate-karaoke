@@ -4,7 +4,7 @@ use std::ops::Deref;
 use serde::{Deserialize, Serialize};
 use uk_core::localization::text::{self, TextArg};
 
-/// Something to tell the DJ, in the interface's language. It follows a change of language: see [`Said`].
+/// Something to tell the host, in the interface's language. It follows a change of language: see [`Said`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct Notice {
@@ -26,7 +26,7 @@ pub enum NoticeKind {
     Warning,
 }
 
-/// What the DJ can do about it.
+/// What the host can do about it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 pub enum NoticeAction {

@@ -1,5 +1,3 @@
-//! Not from C#: Ultrastar DJ has no tests of its `JsonSettingsStore`.
-
 use std::fs;
 
 use serde_json::json;

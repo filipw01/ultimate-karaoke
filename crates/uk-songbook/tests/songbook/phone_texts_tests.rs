@@ -1,5 +1,3 @@
-//! Not from C#: `SongbookService.GuestTexts` has no tests there.
-
 use std::fs;
 
 use serde_json::Value;

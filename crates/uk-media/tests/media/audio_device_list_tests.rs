@@ -48,7 +48,7 @@ fn mint_without(routes: &[&str]) -> Vec<&'static str> {
     LINUX_MINT_22.into_iter().filter(|id| !routes.iter().any(|route| id.starts_with(&format!("{route}/")))).collect()
 }
 
-/// DJ's test says PulseAudio; here PipeWire comes first, because mpv shows video unevenly through PulseAudio.
+/// PipeWire comes first, because mpv shows video unevenly through PulseAudio.
 #[test]
 fn linux_each_speaker_once_through_pipe_wire() {
     assert_eq!(
@@ -106,9 +106,9 @@ fn sound_server_sinks() {
     }
 }
 
-/// Settings taken over from Ultrastar DJ name the PulseAudio route of a speaker that is now offered through PipeWire.
+/// Older settings name the PulseAudio route of a speaker that is now offered through PipeWire.
 #[test]
-fn saved_output_of_ultrastar_dj_is_found() {
+fn saved_output_of_the_other_sound_server_is_found() {
     let device = |id: &str| OutputDevice { id: id.into(), name: id.into(), kind: OutputKind::Other };
     let offered = [device("auto"), device("pipewire/hall"), device("pipewire/booth")];
     let find = |saved| find_saved(saved, &offered).map(|d| d.id.as_str());

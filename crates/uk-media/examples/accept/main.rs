@@ -1,4 +1,4 @@
-//! Ultrastar DJ's seven acceptance items (`docs/02-media-engine.md`) through this crate, on virtual outputs: nothing is
+//! What playback has to do, seven items, through this crate, on virtual outputs: nothing is
 //! heard, no window opens, and it ends by itself. Linux with PipeWire (`pactl`, `parec`) only, on a sound server of its own:
 //!
 //!     tools/own-sound.sh cargo run --release -p uk-media --example accept -- [--media <folder>] [--youtube <id>] [--drift <seconds>]
@@ -272,7 +272,7 @@ fn main() {
         ),
     );
 
-    // Not in DJ's list, but its lesson: the output disappears in mid-song.
+    // And one more: the output disappears in mid-song.
     game.set_routing(&b.mpv_id(), 2, 0);
     sleep(1.0);
     let at = game.position_sec();

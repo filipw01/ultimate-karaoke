@@ -21,7 +21,7 @@ export function pitchToRow(usPitch: number, average: number, rows: number): numb
   return Math.abs(Math.ceil(rows / 2 + (pitch - average)) - rows) - 1;
 }
 
-/** 3.5 and 4.5 become 4, as in C# and Rust's `round_ties_even`. */
+/** 3.5 and 4.5 become 4, as in Rust's `round_ties_even`. */
 export function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   return value - floor === 0.5 ? floor + (floor % 2 === 0 ? 0 : 1) : Math.round(value);

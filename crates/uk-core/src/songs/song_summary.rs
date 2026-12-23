@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{NoteTrack, NoteType, Song};
 use crate::timing::beat_math;
 
-/// What the Details popup tells the DJ about a song's notes: how long the singing lasts, solo or duet, how much is
+/// What the Details popup tells the host about a song's notes: how long the singing lasts, solo or duet, how much is
 /// golden / rap / freestyle, and the pitch range ("can I sing this?").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

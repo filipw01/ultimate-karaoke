@@ -12,12 +12,12 @@ use uk_core::timing::OutputKind;
 use crate::types::OutputDevice;
 
 /// The same speakers a second time through another audio API: OpenAL's default (Windows, macOS), AVFoundation next to
-/// CoreAudio (macOS), JACK's default (Linux, a server a DJ does not run). Only the native route is offered.
+/// CoreAudio (macOS), JACK's default (Linux, a server a host does not run). Only the native route is offered.
 pub fn is_second_route(id: &str) -> bool {
     matches!(api(id), "openal" | "sdl" | "jack") || id.starts_with("avfoundation/")
 }
 
-/// In order of preference. PipeWire before PulseAudio, unlike Ultrastar DJ: through `pulse` mpv gets the time in coarse
+/// In order of preference. PipeWire before PulseAudio: through `pulse` mpv gets the time in coarse
 /// steps and hands out frames unevenly; a third of a 60 frames/s video was never shown (`spikes/s1-video-layer`).
 const LINUX_ROUTES: [&str; 3] = ["pipewire", "pulse", "alsa"];
 
@@ -47,8 +47,8 @@ pub fn sound_server_sink(id: &str) -> Option<&str> {
     id.strip_prefix("pulse/").or(id.strip_prefix("pipewire/")).filter(|sink| !sink.is_empty())
 }
 
-/// A saved output among the offered ones. The same sink through the other sound server API counts: settings of Ultrastar
-/// DJ say `pulse/…`.
+/// A saved output among the offered ones. The same sink through the other sound server API counts: older
+/// settings say `pulse/…`.
 pub fn find_saved<'a>(saved: &str, offered: &'a [OutputDevice]) -> Option<&'a OutputDevice> {
     offered.iter().find(|d| d.id == saved).or_else(|| {
         let sink = sound_server_sink(saved)?;

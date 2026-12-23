@@ -1,5 +1,4 @@
-//! Not from C#: Ultrastar DJ has this in `PlaybackService`, `BeamerViewModel` and `GameScene` of its app, without tests.
-//! The expectations are what those classes do, and the contract in `packages/README.md`.
+//! What the game view is told and when: the contract in `packages/README.md`.
 
 use chrono::DateTime;
 
@@ -491,7 +490,7 @@ fn settings_video_and_songbook_are_told_when_they_change() {
     assert!(!only!(party.told(), SyncTest)[0].running);
 }
 
-/// Not from C#: blind mode (D24) and the next song are in the song message, sent again once when they change.
+/// Blind mode (D24) and the next song are in the song message, sent again once when they change.
 #[test]
 fn blind_mode_and_the_next_song_are_told_with_the_song() {
     let mut party = Party::loaded(solo(), vec![singer(1, 0)]);
@@ -704,7 +703,7 @@ fn the_song_on_the_score_screen_can_be_recorded_as_it_was_scored() {
     assert_eq!(None, performance(&party));
 }
 
-/// Not from C#: a microphone that changes hands during the song keeps its lane and points with whoever began it; an
+/// A microphone that changes hands during the song keeps its lane and points with whoever began it; an
 /// unnamed voice is recorded with the microphone's name (owner, 2026-12-19).
 #[test]
 fn the_points_are_of_whoever_held_the_microphone_when_the_song_began() {

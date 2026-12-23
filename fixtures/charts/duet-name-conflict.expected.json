@@ -37,7 +37,7 @@
     { "type": "normal", "startBeat": 8, "duration": 4, "pitch": 0, "syllable": "ho ", "singer": 2 }
   ],
   "differs": {
-    "dj": {
+    "game": {
       "read.singers": { "p1": "Old One", "p2": "Old Two" }
     }
   }

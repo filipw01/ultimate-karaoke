@@ -1,5 +1,3 @@
-//! Port of `SoftLimiterTests.cs`.
-
 use uk_audio::dsp::SoftLimiter;
 
 #[test]

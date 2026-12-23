@@ -1,4 +1,4 @@
-/** Each singer's score over time, as Ultrastar DJ's ScoreChart.cs draws it: songs in the order sung along x, 0 to 100 % up. */
+/** Each singer's score over time: songs in the order sung along x, 0 to 100 % up. */
 import { MAX_LINES, percent } from './sessions.ts';
 import type { Slots } from './sessions.ts';
 import type { ScoreLines, ScorePoint } from './sessions-host.ts';

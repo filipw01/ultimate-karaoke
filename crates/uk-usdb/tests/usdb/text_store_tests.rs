@@ -1,4 +1,4 @@
-//! Not from C#: `UsdbTextStore` has no tests there. The file names are tested in `uk-core` (`usdb_text_files_tests`).
+//! The file names are tested in `uk-core` (`usdb_text_files_tests`).
 
 use std::collections::HashMap;
 use std::fs;

@@ -1,5 +1,5 @@
 //! `fixtures/charts/`: the same charts for the app's three parsers (here, TypeScript, Python). Its README describes the
-//! format; `differs.dj` is where Ultrastar DJ, and so this parser, reads something else than the other two.
+//! format; `differs.game` is where this parser reads something else than the other two.
 
 use std::path::{Path, PathBuf};
 
@@ -49,10 +49,10 @@ fn problems(chart: &Path) -> Vec<String> {
     .collect()
 }
 
-/// The shared expectation with the entries of `differs.dj` put in: "read.bpm" is a path, null takes the field out.
+/// The shared expectation with the entries of `differs.game` put in: "read.bpm" is a path, null takes the field out.
 fn expected(path: &Path) -> Value {
     let mut want: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    let Some(differs) = want["differs"]["dj"].as_object().cloned() else { return want };
+    let Some(differs) = want["differs"]["game"].as_object().cloned() else { return want };
     for (dotted, value) in differs {
         let (parent, field) = match dotted.rsplit_once('.') {
             Some((parents, field)) => (want.pointer_mut(&format!("/{}", parents.replace('.', "/"))).unwrap(), field),

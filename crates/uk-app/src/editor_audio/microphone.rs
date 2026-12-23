@@ -11,7 +11,7 @@ use super::{EditorAudio, EditorMessage, Inner, Microphone, MicrophoneMessage};
 use crate::desk::{Mic, Side, not_responding_detail};
 use crate::{Answer, RECOGNITION_MS, lock};
 
-/// As the Creator Tool's meter: speech close to the microphone fills about half of it.
+/// The meter's scale: speech close to the microphone fills about half of it.
 const METER_GAIN: f64 = 3.0;
 const OVERLOADED: f64 = 0.98;
 /// What calibrating adds that the mixer's times already have: the tone waits in the output's buffer.

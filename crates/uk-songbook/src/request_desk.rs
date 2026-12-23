@@ -7,8 +7,8 @@ use uk_core::songs::Song;
 
 use crate::MyRequest;
 
-/// The guests' requests as both sides see them: the DJ's list, the names in the queue, "my requests" on each phone, and
-/// what survives a restart ([`SavedParty`]). Requests from before a restart are no longer tied to a phone: the DJ still
+/// The guests' requests as both sides see them: the host's list, the names in the queue, "my requests" on each phone, and
+/// what survives a restart ([`SavedParty`]). Requests from before a restart are no longer tied to a phone: the host still
 /// has them, and nobody else can ask for the same song, but no phone lists or cancels them.
 ///
 /// The app owns it together with the queue, and after every change of the queue or the loaded song calls
@@ -23,7 +23,7 @@ pub struct RequestDesk {
     taken_down: usize,
 }
 
-/// A request the DJ has to decide.
+/// A request the host has to decide.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeskRequest {
     pub id: String,
@@ -82,12 +82,12 @@ impl RequestDesk {
         self.book.add(self.taken_down.to_string(), new, now, view).map(drop)
     }
 
-    /// The guest changed their mind. `false`: not theirs, or the DJ has decided.
+    /// The guest changed their mind. `false`: not theirs, or the host has decided.
     pub fn cancel(&mut self, id: &str, client_id: &str) -> bool {
         self.book.cancel(id, client_id)
     }
 
-    /// The DJ takes it. Returns the song, which the app then puts into the queue or has just loaded into the Game Player,
+    /// The host takes it. Returns the song, which the app then puts into the queue or has just loaded into the Game Player,
     /// and after that calls [`observe`](Self::observe).
     pub fn accept(&mut self, id: &str) -> Option<String> {
         if let Some(DeskRequest { song_id, guest, .. }) = self.take_from_before(id) {
@@ -115,7 +115,7 @@ impl RequestDesk {
         self.carried.retain(|id, _| is_there(id, view));
     }
 
-    /// What the DJ has to decide: this session's requests in their order, then the ones from before.
+    /// What the host has to decide: this session's requests in their order, then the ones from before.
     pub fn waiting(&self) -> Vec<DeskRequest> {
         let new = self.book.waiting().map(|r| DeskRequest {
             id: r.id.clone(),
@@ -131,7 +131,7 @@ impl RequestDesk {
         self.waiting().into_iter().find(|r| r.id == id)
     }
 
-    /// For the queue and the Game Player, so the DJ can call the singer up.
+    /// For the queue and the Game Player, so the host can call the singer up.
     pub fn requester_of(&self, song_id: &str, view: QueueView) -> Option<Requester<'_>> {
         let guest = self.book.requester_of(song_id, view).map(|guest| Requester { guest, from_before: false });
         guest.or_else(|| {
@@ -141,7 +141,7 @@ impl RequestDesk {
     }
 
     /// For [`GuestState::taken`](crate::GuestState::taken): songs nobody should ask for now, because they wait for the
-    /// DJ, are queued or on stage.
+    /// host, are queued or on stage.
     pub fn taken(&self, view: QueueView) -> HashMap<String, String> {
         let mut taken: HashMap<String, String> =
             self.waiting().into_iter().map(|r| (r.song_id, "requested".to_owned())).collect();

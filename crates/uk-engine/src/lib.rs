@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 pub use log_file::{log_path, log_tail};
 
-/// The owner may be running the Ultrastar Creator Tool on this port.
+/// The engine's own default: an engine that somebody started by hand may be there.
 pub const FORBIDDEN_PORT: u16 = 8001;
 
 /// Tried first for the engine.
@@ -134,7 +134,7 @@ impl std::fmt::Display for Error {
             Self::Died { code: None, log } => write!(f, "the engine ended:\n{log}"),
             Self::NotReady(t) => write!(f, "the engine did not answer within {} s", t.as_secs()),
             Self::OtherVersion(r, v) => write!(f, "an engine of version {v} runs on this data folder (process {})", r.pid),
-            Self::ForbiddenPort => write!(f, "port {FORBIDDEN_PORT} belongs to the Ultrastar Creator Tool"),
+            Self::ForbiddenPort => write!(f, "port {FORBIDDEN_PORT} is left to an engine started by hand"),
         }
     }
 }

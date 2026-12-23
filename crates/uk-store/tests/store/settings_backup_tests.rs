@@ -1,5 +1,3 @@
-//! C#: `SettingsBackupTests.cs`.
-
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,7 +18,7 @@ impl Folders {
         let folders = Self { root: temp_dir() };
         write(folders.file("players.json"), r#"{"players":[]}"#);
         write(folders.file("marks.json"), r#"{"marks":[]}"#);
-        write(folders.file("usdb.json"), r#"{"username":"dj","password":"secret"}"#);
+        write(folders.file("usdb.json"), r#"{"username":"host","password":"secret"}"#);
         write(folders.file("app.json.tmp"), "half written");
         write(folders.file("party.json"), r#"{"queue":[],"requests":[]}"#);
         folders

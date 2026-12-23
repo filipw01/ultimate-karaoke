@@ -53,7 +53,7 @@ fn placeholders_different_not_ok() {
     }
 }
 
-/// Not in C#'s tests: a placeholder that lost its closing brace.
+/// A placeholder that lost its closing brace.
 #[test]
 fn damaged_placeholders_do_not_match() {
     assert!(!placeholders_match("{0} of {1}", "{0 of {1}"));

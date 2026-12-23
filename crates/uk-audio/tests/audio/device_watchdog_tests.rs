@@ -1,4 +1,4 @@
-//! Port of `DeviceWatchdogTests.cs`: a device whose driver never returns must not freeze the caller.
+//! A device whose driver never returns must not freeze the caller.
 
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Arc, mpsc};

@@ -1,5 +1,4 @@
 //! yt-dlp's updates and YouTube's pictures over real HTTP, from a server on this computer: no test asks GitHub or YouTube.
-//! Not from C#: these services have no tests there. `YtDlpVersionTests` are in `uk-core`.
 
 mod errors_tests;
 mod server;

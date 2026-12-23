@@ -1,4 +1,4 @@
-//! Not from C#: the messages as the view reads them, compared with its own types.
+//! The messages as the view reads them, compared with its own types.
 
 use std::collections::BTreeSet;
 

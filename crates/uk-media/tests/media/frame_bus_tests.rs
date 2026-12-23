@@ -91,7 +91,7 @@ fn the_newest_frame_stays_for_a_window_that_joins_later() {
     assert!(bus.latest().is_none(), "the old song's picture is gone");
 }
 
-/// DJ's `FrameBufferTests` are about one buffer that is made anew; here the slots are fixed and handed back.
+/// The slots are fixed and handed back.
 #[test]
 fn a_slot_is_free_again_when_the_last_place_lets_go() {
     let bus = FrameBus::new();

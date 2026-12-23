@@ -1,4 +1,4 @@
-/** Everything that moves by itself, as functions of time. After UltraStar Deluxe, with Ultrastar DJ's numbers. */
+/** Everything that moves by itself, as functions of time. After UltraStar Deluxe. */
 
 const lerp = (from: number, to: number, share: number): number => from + (to - from) * share;
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));

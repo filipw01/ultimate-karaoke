@@ -99,7 +99,6 @@ mod tests {
         assert!(table("en").texts.keys().all(|key| polish.contains_key(key)));
     }
 
-    /// What Ultrastar DJ's own test asks of its files.
     #[test]
     fn translations_have_known_keys_and_the_same_placeholders() {
         let english = read("en");
@@ -127,7 +126,7 @@ mod tests {
             }
         }
         assert!(!creator.keys().any(|key| app.contains_key(key) || panels.contains_key(key) || editor.contains_key(key)));
-        // The panels of Ultrastar DJ use texts the app has as well
+        // The panels use texts the app has as well
         assert!(panels.iter().all(|(key, text)| app.get(key).is_none_or(|of_the_app| of_the_app == text)));
     }
 

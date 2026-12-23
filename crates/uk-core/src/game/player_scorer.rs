@@ -45,7 +45,7 @@ pub struct PlayerScorer {
     correct_at_beat: HashMap<i32, bool>,
     note_at_beat: HashMap<i32, SungNote>,
     joker: bool,
-    /// Stretches of sung beats the DJ jumped over, each up to its second beat (exclusive).
+    /// Stretches of sung beats the host jumped over, each up to its second beat (exclusive).
     skipped: Vec<(f64, f64)>,
 }
 
@@ -141,7 +141,7 @@ impl PlayerScorer {
         self.score
     }
 
-    /// The most this player can score in the song: all of it, less what the DJ jumped over ([`skip`](Self::skip)).
+    /// The most this player can score in the song: all of it, less what the host jumped over ([`skip`](Self::skip)).
     pub fn max_score(&self) -> i32 {
         self.max_score
     }
@@ -151,14 +151,14 @@ impl PlayerScorer {
         !self.correct_at_beat.is_empty()
     }
 
-    /// The DJ jumped over at least one scorable beat of this player's notes.
+    /// The host jumped over at least one scorable beat of this player's notes.
     pub fn has_skipped_notes(&self) -> bool {
         self.max_score < self.full_max_score
     }
 
     /// The most this player could have scored up to `beat` (exclusive): every scorable beat before it, plus the bonus of
     /// every line that ended by then. At or past the last note: [`max_score`](Self::max_score). The score screen shows
-    /// the score as a share of this, so stopping early does not look like a bad performance. Beats the DJ jumped over were
+    /// the score as a share of this, so stopping early does not look like a bad performance. Beats the host jumped over were
     /// never in reach: they and the bonus of a phrase they cut are left out.
     pub fn max_score_until(&self, beat: f64) -> i32 {
         let whole_beat = beat.floor() as i32;
@@ -177,7 +177,7 @@ impl PlayerScorer {
         max
     }
 
-    /// The DJ jumped ahead: this player's sung beats from `from_beat` (as far as their mic had been scored) up to `to_beat`
+    /// The host jumped ahead: this player's sung beats from `from_beat` (as far as their mic had been scored) up to `to_beat`
     /// (where singing along can start again) are out of reach. A beat wholly inside counts neither in the score nor in the
     /// maximum, a phrase with such a beat gets no bonus ([`is_cut`](Self::is_cut)), and what the mic delivers for the
     /// stretch — still the singing from before the jump — is not scored. No forgiven miss carries over.
@@ -190,7 +190,7 @@ impl PlayerScorer {
         }
     }
 
-    /// The DJ jumped over a scorable beat of this phrase: it gets no bonus and no rating.
+    /// The host jumped over a scorable beat of this phrase: it gets no bonus and no rating.
     pub fn is_cut(&self, line: &LyricLine) -> bool {
         !self.skipped.is_empty() && scorable_beats(line).any(|beat| self.is_skipped(beat))
     }

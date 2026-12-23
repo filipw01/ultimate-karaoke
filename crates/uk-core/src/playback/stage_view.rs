@@ -32,7 +32,7 @@ impl StageLayer {
         }
     }
 
-    /// The DJ's small monitor: the song picture whenever a song is loaded, the stage while it runs.
+    /// The host's small monitor: the song picture whenever a song is loaded, the stage while it runs.
     pub fn in_game_player_box(state: PlaybackState, has_video: bool) -> Self {
         match state {
             PlaybackState::Idle => Self::None,

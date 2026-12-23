@@ -1,5 +1,3 @@
-//! C#: `SqliteSongRatingStoreTests.cs`.
-
 use chrono::{DateTime, TimeDelta, Utc};
 use uk_core::songs::{Song, SongRating, SongRatingStore, SongRepository};
 use uk_store::{SqliteSongRatingStore, SqliteSongRepository};

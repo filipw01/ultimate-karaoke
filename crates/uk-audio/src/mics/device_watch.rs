@@ -29,7 +29,6 @@ pub struct DeviceWatch {
 }
 
 impl DeviceWatch {
-    /// DJ polls every three seconds.
     pub const INTERVAL: Duration = Duration::from_secs(3);
 
     /// `on_change` runs on the watch's thread. A change without a device: how one can be had is different now

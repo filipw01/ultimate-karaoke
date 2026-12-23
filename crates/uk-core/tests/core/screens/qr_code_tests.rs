@@ -1,5 +1,3 @@
-//! Not from C#: there the library QRCoder makes the code, and nothing tests it.
-
 use uk_core::screens::{SongbookCode, qr_modules};
 
 const LINK: &str = "https://some-very-long-words-here.songbook.example/";

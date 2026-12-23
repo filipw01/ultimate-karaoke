@@ -45,11 +45,11 @@ fn a_song_goes_on_without_a_microphone_that_drops_out() {
         let events = events.lock().unwrap();
         events.iter().filter_map(|e| if let Event::Notice(n) = e { Some(n.title.clone()) } else { None }).collect::<Vec<_>>()
     };
-    until("the DJ knows", || notices() == ["Microphone disconnected"]);
+    until("the host knows", || notices() == ["Microphone disconnected"]);
     until("its stream is closed", || !room.open().contains(&"SingStar".to_owned()));
     room.plug_in_again("SingStar");
     until("it is open again", || room.open().contains(&"SingStar".to_owned()));
-    until("the DJ knows", || notices() == ["Microphone disconnected", "Microphone back"]);
+    until("the host knows", || notices() == ["Microphone disconnected", "Microphone back"]);
     let view = show.stage.view();
     assert_eq!(PlaybackState::Playing, view.state);
     assert!(show.desk.view().input.players[0].mic.is_some());

@@ -1,4 +1,4 @@
-//! Not from C#: the one page of the sofa (step S3) against the server, read out of the page itself, so neither can
+//! The one page of the sofa (step S3) against the server, read out of the page itself, so neither can
 //! change without the other. What it does in a browser: `tools/sofa_check.py`.
 
 use std::collections::BTreeSet;

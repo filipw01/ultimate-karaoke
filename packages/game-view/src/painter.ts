@@ -216,9 +216,9 @@ export function useBars(painter: Painter, height: number, radius: number, scale:
   painter.marks.clear();
 }
 
-/** Ultrastar DJ draws two shadows, a tight bright one and a wide soft one. */
+/** Two shadows, a tight bright one and a wide soft one. */
 const HALOS = [{ blur: 0.7, alpha: 2.5 }, { blur: 2.2, alpha: 1.4 }];
-/** Avalonia's blur as a canvas counts it (twice the deviation, which is 0.2887 × blur + 0.5). */
+/** A blur's size as a canvas counts it (twice the deviation, which is 0.2887 × blur + 0.5). */
 const shadowBlur = (blur: number): number => (blur > 0 ? 0.5774 * blur + 1 : 0);
 const MIDDLE = 4;
 /** Beyond the canvas, so that only the shadow of a shape is seen. */

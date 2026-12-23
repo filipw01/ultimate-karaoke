@@ -33,7 +33,7 @@ fn duet_three_or_four_players_the_first_two_sing_the_others_sit_out() {
 }
 
 #[test]
-fn duet_the_djs_choice_wins() {
+fn duet_the_hosts_choice_wins() {
     assert_eq!(vec![(4, 0), (2, 1)], sing(2, Some(DuetChoice::one_each(4, 2)), &[1, 2, 3, 4]));
 }
 
@@ -51,8 +51,8 @@ fn nobody_set_up_nobody_sings() {
 }
 
 #[test]
-fn duet_the_dj_picks_one_singer_they_sing_both_voices() {
-    // Several players set up, but the DJ wants one person to sing the whole duet.
+fn duet_the_host_picks_one_singer_they_sing_both_voices() {
+    // Several players set up, but the host wants one person to sing the whole duet.
     assert_eq!(vec![(4, BOTH_VOICES)], sing(2, Some(DuetChoice::solo(4)), &[1, 2, 4]));
 }
 
@@ -61,7 +61,7 @@ fn duet_solo_pick_no_longer_set_up_falls_back_to_the_first_two() {
     assert_eq!(vec![(1, 0), (2, 1)], sing(2, Some(DuetChoice::solo(4)), &[1, 2]));
 }
 
-/// Not in C#: several players may share a voice.
+/// Several players may share a voice.
 #[test]
 fn duet_several_players_share_a_voice() {
     let choice = DuetChoice { voice1_player_ids: vec![3, 1, 3], voice2_player_ids: vec![2] };

@@ -1,4 +1,4 @@
-//! The pure core of Ultimate Karaoke, ported from Ultrastar DJ's `UltrastarDJ.Core` (see `PORTING.md`).
+//! The pure core of Ultimate Karaoke. `README.md` says how an app uses the game view.
 //!
 //! Songs, timing, scoring, playback rules, queue, guest requests, the game view and players — no I/O, no threads and no
 //! clock: whatever touches the outside (files, time, ids) comes in as an argument or through a trait.

@@ -1,4 +1,4 @@
-//! Not from C#: what a phone shows of one song (its words, its chorus, how often it was sung and how it was rated), and the
+//! What a phone shows of one song (its words, its chorus, how often it was sung and how it was rated), and the
 //! end of the evening.
 
 use serde_json::{Value, json};

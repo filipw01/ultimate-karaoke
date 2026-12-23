@@ -24,7 +24,7 @@ fn usdb_fingerprint_is_the_change_time() {
 
 #[test]
 fn local_fingerprint_is_the_txt_modification_time() {
-    // .NET's ticks of 2026-10-06 18:00 UTC, as they are in Ultrastar DJ's database.
+    // .NET's ticks of 2026-10-06 18:00 UTC, as they are in the database.
     assert_eq!("txt:639269064000000000", LoadFailure::fingerprint_of(&local(), |_| Some(t1())));
     assert_eq!("txt:missing", LoadFailure::fingerprint_of(&local(), no_file));
 }

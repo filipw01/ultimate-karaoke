@@ -358,7 +358,7 @@ fn receive(messages: &Receiver<Message>, stop: &Cancel) -> Option<Message> {
 }
 
 /// Asks for one piece. The network is on a thread of its own, which ends by itself when nobody wants the piece any more:
-/// a connection that has died must not hold up a DJ who presses stop.
+/// a connection that has died must not hold up a host who presses stop.
 fn request(format: &YouTubeFormat, at: u64, size: Option<u64>, stop: &Cancel) -> Result<Piece, Failure> {
     let last = size.map_or(at + PIECE, |size| (at + PIECE).min(size)) - 1;
     let format = format.clone();

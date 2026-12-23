@@ -1,4 +1,4 @@
-//! Not from C#: `PhonePreviewService` has no tests there. `programs/ffmpeg.sh` stands in for ffmpeg.
+//! `programs/ffmpeg.sh` stands in for ffmpeg.
 
 use std::path::Path;
 

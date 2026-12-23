@@ -134,7 +134,7 @@ pub fn allowed_typos(length: usize) -> usize {
     }
 }
 
-/// The typed word against a word of the song — or its beginning, while the DJ is still typing it.
+/// The typed word against a word of the song — or its beginning, while the host is still typing it.
 fn is_close(typed: &[char], word: &[char]) -> bool {
     let allowed = allowed_typos(typed.len());
     allowed > 0

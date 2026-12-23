@@ -100,7 +100,7 @@ fn resolve_negative_video_gap_is_clamped_to_zero() {
     assert_eq!(plan.video_gap_sec, 0.0);
 }
 
-/// Without a cover there is nothing to show (DJ's plan says "cover" even then).
+/// Without a cover there is nothing to show.
 #[test]
 fn mp3_alone_has_no_background() {
     let plan = plan(SongMedia { audio_path: Some(MP3.into()), ..Default::default() });

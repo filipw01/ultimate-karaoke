@@ -19,7 +19,7 @@ const VOICES: usize = 24;
 /// The same for tones that are held: a lone one, and those under a dragged playhead with the ones just left.
 const SUSTAINED: usize = 8;
 const ENDLESS: i64 = i64::MAX / 2;
-/// After a note's end, as the Creator Tool's editor.
+/// After a note's end.
 const TONE_RELEASE_SEC: f64 = 0.03;
 /// A tone or click that is interrupted.
 const CUT_SEC: f64 = 0.006;

@@ -1,4 +1,4 @@
-//! Not from C#: the microphones on the phones (step S3): who holds which, Pass and Take, naming a voice, "Is this yours?".
+//! The microphones on the phones (step S3): who holds which, Pass and Take, naming a voice, "Is this yours?".
 
 use serde_json::{Value, json};
 use uk_core::players::{MicCheck, NextSinger, Who, plan_mics};

@@ -83,7 +83,7 @@ impl Floor {
         self.replan();
     }
 
-    /// The next song. `named`: as a phone or the DJ chose them; empty: whoever holds a microphone. `voices`: 2 for a duet.
+    /// The next song. `named`: as a phone or the host chose them; empty: whoever holds a microphone. `voices`: 2 for a duet.
     /// The same again keeps what was heard.
     pub fn prepare(&mut self, key: u32, named: Vec<NextSinger>, voices: usize) {
         if self.next.as_ref().is_some_and(|next| next.key == key && next.named == named && next.voices == voices) {

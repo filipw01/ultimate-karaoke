@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import { valueAfterKey } from '../src/fader.ts';
 import { MAX_DB, MIX_KNOB, UNITY_KNOB, knobOfMix, mixOfKnob, mixText } from '../src/mix.ts';
 
-// As MixScaleTests of Ultrastar DJ.
+// The same cases as `mix_scale_tests` in uk-core.
 describe('the MIX knob', () => {
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-3, `${a}, not ${b}`);
 

@@ -1,5 +1,5 @@
-//! The score history: every song sung is recorded when its score screen opens, into the evening open at that moment. Ported
-//! from Ultrastar DJ's `SingingHistoryService.cs`; what can be read from the history is `uk-core`'s.
+//! The score history: every song sung is recorded when its score screen opens, into the evening open at that moment. What
+//! can be read from the history is `uk-core`'s.
 
 use std::sync::{Arc, Mutex};
 

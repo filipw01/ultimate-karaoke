@@ -276,7 +276,6 @@ fn not_a_bot_no_more_lookups_for_a_while_then_tries_again() {
     assert!(!resolver.is_paused());
 }
 
-/// Not from C#, where also a song whose streams are known waits.
 #[test]
 fn a_kept_answer_is_given_during_the_pause() {
     let (yt, resolver) = fake(None);

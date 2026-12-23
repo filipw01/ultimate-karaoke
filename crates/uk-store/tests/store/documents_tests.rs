@@ -1,4 +1,4 @@
-//! Not from C#: each settings document as Ultrastar DJ writes it is read, and written the same way.
+//! Each settings document as it is stored is read, and written the same way.
 
 use std::fmt::Debug;
 
@@ -68,7 +68,7 @@ fn app() {
 }
 
 #[test]
-fn the_columns_ultrastar_dj_may_not_know_are_kept_apart() {
+fn the_columns_an_older_version_may_not_know_are_kept_apart() {
     use LibraryColumn::{Accuracy, Artist, Bpm, Liked, Plays, Ratings, Tags};
     let mut app = AppDocument::default();
     assert_eq!([&LibraryColumn::DEFAULT_VISIBLE[..], &[Plays]].concat(), app.columns(), "Plays shows by default");
@@ -196,9 +196,9 @@ fn pin_is_four_digits() {
 
 #[test]
 fn usdb() {
-    let document = UsdbDocument { username: Some("dj".into()), password: Some("secret".into()), full_sync_done: true };
+    let document = UsdbDocument { username: Some("host".into()), password: Some("secret".into()), full_sync_done: true };
     assert!(!format!("{document:?}").contains("secret"));
-    assert_document("usdb", json!({ "username": "dj", "password": "secret", "fullSyncDone": true }), document);
+    assert_document("usdb", json!({ "username": "host", "password": "secret", "fullSyncDone": true }), document);
     assert_document("usdb", json!({ "fullSyncDone": false }), UsdbDocument::default());
 }
 
@@ -249,7 +249,7 @@ fn players_are_always_four() {
     assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
 }
 
-/// Not from C#: as written before the microphones had a name, a colour of their own and a mark (D22).
+/// As written before the microphones had a name, a colour of their own and a mark (D22).
 #[test]
 fn players_written_before_the_microphones_had_names_load_unchanged() {
     let slot = |id: i32, color: &str| {
@@ -332,7 +332,6 @@ fn old_calibration_is_moved_to_its_output_and_saved() {
     assert_eq!(None, stored["players"][1].get("calibratedTotalMs"));
 }
 
-/// Not from C#.
 #[test]
 fn the_singers_screens_get_their_settings() {
     let app = AppDocument { note_bar_style: NoteBarStyle::White, hide_grid_lines: true, ..AppDocument::default() };

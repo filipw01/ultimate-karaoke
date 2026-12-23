@@ -441,7 +441,7 @@ describe('helpers', () => {
     assert.deepEqual(wrap('a bcdefgh i'), ['a', 'bcdef', 'gh i']);
     assert.deepEqual(wrap(''), []);
   });
-  test('values in texts, also with C#\'s formats', () => {
+  test('values in texts, also with formats', () => {
     assert.equal(fillIn('Stopped at {0:m\\:ss} — until then', '1:05'), 'Stopped at 1:05 — until then');
     assert.equal(fillIn('PIN {0}', '$&'), 'PIN $&');
   });

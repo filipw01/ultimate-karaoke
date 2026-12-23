@@ -1,6 +1,6 @@
 [package]
 name = "uk-songbook"
-description = "The songbook for Ultimate Karaoke: the pages guests and the DJ open on their phones, and the server behind them."
+description = "The songbook for Ultimate Karaoke: the pages guests and the host open on their phones, and the server behind them."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

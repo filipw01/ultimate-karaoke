@@ -1,5 +1,3 @@
-//! Not from C#: `SongbookServer` has no tests there.
-
 use std::sync::atomic::Ordering;
 
 use serde_json::{Value, json};
@@ -22,7 +20,7 @@ async fn an_open_party_needs_no_pin() {
     assert_eq!(StatusCode::NOT_FOUND, party.status_of("/api/songs").await);
 }
 
-/// The owner's choice (D19), as in Ultrastar DJ: anybody on the network may be the DJ.
+/// The owner's choice (D19): anybody on the network may be the host.
 #[tokio::test]
 async fn without_a_pin_anybody_can_control_playback() {
     for blank in [false, true] {

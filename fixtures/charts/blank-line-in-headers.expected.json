@@ -22,7 +22,7 @@
     }
   ],
   "differs": {
-    "dj": {
+    "game": {
       "read.bpm": null,
       "read.gapMs": null
     }

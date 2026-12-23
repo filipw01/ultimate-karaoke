@@ -29,10 +29,10 @@ pub enum LibraryEvent {
     ChartsChanged(ChartChanges),
     /// A source can be used or cannot any more: the greying of its songs follows ([`Library::is_available`]).
     AvailabilityChanged,
-    /// Tell the DJ: a folder is not there (a drive unplugged) and its songs are greyed. `at_start`: it was missing when
-    /// the app started, so the DJ knows before the party.
+    /// Tell the host: a folder is not there (a drive unplugged) and its songs are greyed. `at_start`: it was missing when
+    /// the app started, so the host knows before the party.
     SourceMissing { label: String, songs: usize, at_start: bool },
-    /// Tell the DJ: a folder is back and its songs can be used. `rescanned`: changes made elsewhere are in the library.
+    /// Tell the host: a folder is back and its songs can be used. `rescanned`: changes made elsewhere are in the library.
     SourceReturned { label: String, songs: usize, rescanned: bool },
     /// Changes in this folder will not show up by themselves (a network drive, or the system's limit of watched folders).
     WatchFailed { label: String },
@@ -476,7 +476,7 @@ impl Shared {
         }
     }
 
-    /// Updates availability and watches without telling the DJ: they caused the change themselves.
+    /// Updates availability and watches without telling the host: they caused the change themselves.
     fn check_quietly(&self) {
         let missing = self.missing_sources();
         let before = std::mem::replace(&mut self.state().unavailable, missing.clone());
@@ -660,7 +660,7 @@ fn usdb_songs(catalog: &dyn UsdbCatalog) -> Result<Vec<Song>, StoreError> {
     Ok(catalog.all()?.iter().map(UsdbCatalogEntry::to_song).collect())
 }
 
-/// 32 hexadecimal digits, as Ultrastar DJ's.
+/// 32 hexadecimal digits.
 fn new_source_id() -> Result<String, StoreError> {
     let mut bytes = [0; 16];
     getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;

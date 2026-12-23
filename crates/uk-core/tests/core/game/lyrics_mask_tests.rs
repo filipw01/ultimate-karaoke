@@ -174,7 +174,6 @@ fn is_word_hidden_steps_one_to_four_hide_the_last_word_and_show_the_first() {
     }
 }
 
-/// Not in C# (there the enum's number is the step).
 #[test]
 fn steps_are_numbered_from_zero_to_five() {
     for (number, hiding) in (0..).zip(LyricsHiding::STEPS) {

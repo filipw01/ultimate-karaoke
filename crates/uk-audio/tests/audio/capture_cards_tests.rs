@@ -1,4 +1,4 @@
-//! Port of `AlsaCaptureCardsTests.cs` and of what `MicPresenceTests.cs` says about card numbers.
+//! Which microphones the kernel has, and their card numbers.
 
 use std::collections::HashSet;
 

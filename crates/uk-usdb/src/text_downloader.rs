@@ -56,7 +56,7 @@ impl TextsProgress {
     }
 }
 
-/// Downloads the song texts the DJ wants offline (favourites, or all) while the app is open, one at a time with a pause
+/// Downloads the song texts the host wants offline (favourites, or all) while the app is open, one at a time with a pause
 /// after each: all 28,000 take about 12 hours. Only what is missing or has changed on USDB is fetched, so it goes on
 /// where it stopped. It waits while offline, logged out, paused, or while the catalog syncs.
 pub struct UsdbTextDownloader<C> {
@@ -87,7 +87,7 @@ impl<C: UsdbClient> UsdbTextDownloader<C> {
         *lock(&self.progress)
     }
 
-    /// The DJ's favourites, of which only the USDB songs count: at the start and whenever a mark changes.
+    /// The host's favourites, of which only the USDB songs count: at the start and whenever a mark changes.
     pub fn set_favourites<'a>(&self, song_ids: impl IntoIterator<Item = &'a str>) {
         let favourites: HashSet<i32> = song_ids.into_iter().filter_map(usdb_id_of).collect();
         if std::mem::replace(&mut *lock(&self.favourites), favourites.clone()) != favourites {

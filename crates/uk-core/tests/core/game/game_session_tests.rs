@@ -118,14 +118,14 @@ fn track_index_beyond_range_falls_back_to_last_track() {
     assert_eq!(16, s.last_beat());
 }
 
-/// Not in C# (it throws there): the notes are loaded on demand, so a song may come without.
+/// The notes are loaded on demand, so a song may come without.
 #[test]
 fn song_without_notes_is_refused() {
     let song = Song { notes: None, ..song() };
     assert_eq!(Some(NoNotes), GameSession::new(song, &[player(1, 0, 0.0)]).err());
 }
 
-/// Not in C#: the score screen's share of what could have been scored when the song is stopped early.
+/// The score screen's share of what could have been scored when the song is stopped early.
 #[test]
 fn possible_score_at_counts_up_to_the_sung_beat() {
     let s = session(&[player(1, 0, 250.0)]);
@@ -167,7 +167,7 @@ fn with_lines(gap_ms: f64, voices: &[&[(i32, i32)]]) -> Song {
 }
 
 /// A singer who hits every note they hear, with a 250 ms mic delay (2 beats). Line A: C at beats 8–16 (2–3 s). Line B: G
-/// at beats 40–48 (6–7 s). The DJ jumps from the middle of line A (2.5 s) into the middle of line B (6.5 s): for 250 ms
+/// at beats 40–48 (6–7 s). The host jumps from the middle of line A (2.5 s) into the middle of line B (6.5 s): for 250 ms
 /// the mic still delivers line A's C while the scorer is at line B's G. None of that may count, nor the notes jumped
 /// over — 100 %.
 #[test]
@@ -243,7 +243,7 @@ fn lyrics_skip_target_duet_looks_at_every_voice_sung() {
     assert_eq!(Some(29.5), session(&[]).lyrics_skip_target(22.0)); // no singers: the lyrics of every voice
 }
 
-/// Not in C#: a jump over an intro leaves the song sung through, one over notes does not, also those nobody sings here.
+/// A jump over an intro leaves the song sung through, one over notes does not, also those nobody sings here.
 #[test]
 fn skipped_notes_are_those_of_any_voice() {
     let mut s = GameSession::new(with_lines(20_000.0, &[&[(0, 0)], &[(100, 7)]]), &[player(1, 0, 0.0)]).unwrap();

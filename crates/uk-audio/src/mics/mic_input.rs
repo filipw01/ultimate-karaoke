@@ -5,7 +5,7 @@ use uk_core::players::MicChannelSide;
 use crate::dsp::SampleRing;
 
 /// The noise gate judges this many frames at a time, counted from the stream's start, whatever amounts the driver
-/// delivers: 10 ms at 48 kHz, the block DJ's tests use. Then the same recording always gives the same score.
+/// delivers: 10 ms at 48 kHz. Then the same recording always gives the same score.
 pub const GATE_BLOCK: usize = 480;
 
 /// The half of a player's signal chain that the audio callback runs: channel → input gain → level → noise gate. Shared

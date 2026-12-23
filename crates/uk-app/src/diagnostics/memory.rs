@@ -8,7 +8,7 @@ use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 const INTERVAL: Duration = Duration::from_secs(30);
 
-/// What the app takes now, in bytes: for a computer that ran full. Ultrastar DJ has this line since macOS ended it at 23 GB.
+/// What the app takes now, in bytes: for a computer that ran full.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Memory {
     pub app: u64,

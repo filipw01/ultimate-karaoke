@@ -1,5 +1,5 @@
-//! Guests' ratings from their phones, and the song they may rate right now. Ported from Ultrastar DJ's
-//! `SongRatingsService.cs`; the rules are `uk-core`'s.
+//! Guests' ratings from their phones, and the song they may rate right now. The rules are
+//! `uk-core`'s.
 
 use std::hash::{BuildHasher, RandomState};
 use std::sync::Mutex;

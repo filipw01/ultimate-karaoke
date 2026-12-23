@@ -16,7 +16,7 @@ fn seven_hundred_and_fifty_a_second_each_the_loudest_of_its_stretch() {
 
 #[test]
 fn a_started_stretch_counts_and_nothing_is_lost() {
-    // As `decodeWaveformPeaks` of the Creator Tool: ceil(duration · 750) peaks over all samples.
+    // ceil(duration · 750) peaks over all samples.
     let samples: Vec<f32> = (0..1000).map(|i| i as f32 / 1000.0).collect();
     let peaks = peaks(&samples, 48000);
     assert_eq!(16, peaks.len());

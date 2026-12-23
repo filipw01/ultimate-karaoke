@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::{Song, SongIds, UsdbCatalogEntry};
 use crate::casing::lower_str;
 
-/// What the DJ marked on a song. `artist` / `title` are kept so a local song's mark finds it again after its folder
+/// What the host marked on a song. `artist` / `title` are kept so a local song's mark finds it again after its folder
 /// moved (a local song's id contains its path).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -18,7 +18,7 @@ pub struct SongMark {
     pub broken: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    /// Never offered to guests, hidden from the DJ's library unless shown, and loading it asks first.
+    /// Never offered to guests, hidden from the host's library unless shown, and loading it asks first.
     pub blacklisted: bool,
 }
 

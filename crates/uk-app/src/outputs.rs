@@ -1,4 +1,4 @@
-//! Where the game is heard, how loud, and how late: Ultrastar DJ's `OutputsService`. The device names
+//! Where the game is heard, how loud, and how late. The device names
 //! come from the program that plays (libmpv), the channel counts from PortAudio; they are joined by name.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -42,7 +42,7 @@ pub struct News {
     pub devices_changed: bool,
 }
 
-/// Where a channel plays while its chosen output is not there. Never saved: the choice is the DJ's.
+/// Where a channel plays while its chosen output is not there. Never saved: the choice is the host's.
 #[derive(Debug, Clone, PartialEq)]
 enum StandIn {
     /// No speaker a person could hear is connected: the channel is silent.
@@ -52,7 +52,7 @@ enum StandIn {
 
 #[derive(Debug)]
 pub struct Outputs {
-    /// The DJ's choices.
+    /// The host's choices.
     document: OutputsDocument,
     /// The selected output.
     stand_ins: [Option<StandIn>; 1],
@@ -168,7 +168,7 @@ impl Outputs {
         }
         news.route =
             CHANNELS.into_iter().zip(played).filter(|(channel, was)| self.routed(*channel) != *was).map(|(c, _)| c).collect();
-        // The first look only learns the name behind "System default": nothing changed for the DJ.
+        // The first look only learns the name behind "System default": nothing changed for the host.
         news.game_moved = self.find_game_key() && before.is_some();
         news
     }
@@ -203,7 +203,7 @@ impl Outputs {
 
     /// The output in use is gone, or the chosen one is not there (also at the start): the speaker the system plays on now
     /// stands in, until the chosen one is chosen again. Not "System default", which the system turns into a speaker that
-    /// comes back. The choice is never overwritten. The id of the one that went, if the DJ is told.
+    /// comes back. The choice is never overwritten. The id of the one that went, if the host is told.
     fn follow(
         &mut self,
         channel: Channel,
@@ -451,8 +451,8 @@ fn is_same_sink(a: &str, b: &str) -> bool {
     sink_of(a).is_some_and(|sink| sink_of(b) == Some(sink))
 }
 
-/// What is kept for an output. Ultrastar DJ reaches a Linux speaker as `pulse/…` and keeps its latencies and calibrations
-/// under that; here it is `pipewire/…`.
+/// What is kept for an output. Older settings reach a Linux speaker as `pulse/…` and keep its latencies and calibrations
+/// under that; now it is `pipewire/…`.
 fn find_by_key(by_key: &BTreeMap<String, f64>, key: &str) -> Option<f64> {
     by_key.get(key).copied().or_else(|| by_key.iter().find(|(k, _)| is_same_sink(k, key)).map(|(_, ms)| *ms))
 }

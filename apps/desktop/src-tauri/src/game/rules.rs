@@ -1,5 +1,5 @@
-//! When the game fills the window, without a window. After Ultrastar DJ's single-screen mode in `DisplayService`, which has
-//! no tests of its own, but the result has no timer: it stays until somebody closes it (docs/ui, rule 14).
+//! When the game fills the window, without a window. The result has no timer: it stays until somebody closes it
+//! (docs/ui, rule 14).
 
 use uk_core::playback::PlaybackState;
 

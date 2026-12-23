@@ -9,7 +9,7 @@ fn is_newer_compares_date_versions() {
         ("2026.08.19", "2026.08.19", false),
         ("2026.08.19", "2026.10.05", false),
         ("2027.01.02", "2026.12.30", true),
-        ("", "2026.08.19", false), // unknown (null in C#)
+        ("", "2026.08.19", false), // unknown
         ("nightly", "2026.08.19", false),
     ] {
         assert_eq!(newer, is_newer(latest, current), "{latest} / {current}");

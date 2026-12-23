@@ -243,7 +243,7 @@ impl Sung {
         let mut praised = None;
         while let Some(line) = scorer.track().lines.get(self.next_to_rate).filter(|l| f64::from(l.end_beat()) <= sung_beat) {
             self.next_to_rate += 1;
-            // Phrases the DJ jumped over or into get none either.
+            // Phrases the host jumped over or into get none either.
             if !self.started || scorer.is_cut(line) {
                 continue;
             }

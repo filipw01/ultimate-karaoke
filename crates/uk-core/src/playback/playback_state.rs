@@ -32,7 +32,7 @@ pub enum PlaybackEvent {
     CountdownCancelled,
     Pause,
     Resume,
-    /// The DJ's Stop, or the end of the song. The player's own end-of-file counts only while playing or paused: one that
+    /// The host's Stop, or the end of the song. The player's own end-of-file counts only while playing or paused: one that
     /// arrives late, in the countdown of a replay, is not a Stop.
     Stop,
 }

@@ -74,8 +74,7 @@ fn play_button_enabled() {
     );
 }
 
-/// Not in C#, where the transitions are in the app's `PlaybackService`: every arrow of the state diagram in Ultrastar
-/// DJ's docs/03-game-engine.md, and nothing else.
+/// Every arrow of the state diagram, and nothing else.
 #[test]
 fn transitions_are_those_of_the_diagram() {
     use uk_core::playback::PlaybackEvent::{self, *};
@@ -121,7 +120,7 @@ fn skip_target_forward_only() {
     assert_eq!(None, skip_target(30.0, 30.5, 200.0)); // a slip on the progress line
     assert_eq!(None, skip_target(30.0, 20.0, 200.0)); // never backwards: notes already scored would be sung again
     assert_eq!(None, skip_target(200.0, 210.0, 200.0)); // already at the end
-    assert_eq!(None, skip_target(30.0, f64::NAN, 200.0)); // not in C#
+    assert_eq!(None, skip_target(30.0, f64::NAN, 200.0));
 }
 
 #[test]
@@ -130,7 +129,7 @@ fn sung_through_to_the_end_of_the_media_or_the_last_note() {
     for (before, reached_end, position_sec, expected) in [
         (Playing, true, 100.0, true),  // reached #END or the end of the media
         (Playing, true, 50.0, true),   // a media shorter than its notes still ended by itself
-        (Playing, false, 181.5, true), // the DJ stopped during the outro, after the last note
+        (Playing, false, 181.5, true), // the host stopped during the outro, after the last note
         (Paused, false, 180.0, true),
         (Playing, false, 90.0, false), // broken off in the middle
         (Paused, false, 120.0, false),
@@ -145,7 +144,7 @@ fn sung_through_to_the_end_of_the_media_or_the_last_note() {
 }
 
 #[test]
-fn sung_through_not_when_the_dj_jumped_over_notes() {
+fn sung_through_not_when_the_host_jumped_over_notes() {
     assert!(!sung_through(Playing, true, 200.0, 180.0, true));
 }
 

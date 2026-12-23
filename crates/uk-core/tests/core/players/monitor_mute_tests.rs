@@ -11,7 +11,7 @@ fn muted_in_the_game_player_is_silent_during_a_song() {
 
 #[test]
 fn muted_in_the_game_player_is_still_heard_in_the_mic_test() {
-    // Regression: the Game Player's mute also silenced the Audio Input test — the DJ could not hear the mic being set up.
+    // Regression: the Game Player's mute also silenced the Audio Input test — the host could not hear the mic being set up.
     assert!(!player(true).muted_in_monitor(false));
 }
 

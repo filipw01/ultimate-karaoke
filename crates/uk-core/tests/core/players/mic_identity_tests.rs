@@ -1,4 +1,4 @@
-//! Not from C#: a slot is a microphone with a name, a colour and a mark (D22).
+//! A slot is a microphone with a name, a colour and a mark (D22).
 
 use uk_core::players::{MicColor, MicMark, PlayerConfig};
 

@@ -1,4 +1,4 @@
-//! C#: `LibraryService` (it has no tests there), and the watcher, which is new.
+//! The library over real folders, and the watcher.
 
 use std::fs;
 use std::path::PathBuf;
@@ -407,7 +407,7 @@ fn empty_mount_point_is_a_missing_drive() {
     a_while();
     assert!(!running.library.is_available(SOURCE));
     assert_eq!(2, running.library.songs().len());
-    // The DJ asks for it: then it is empty.
+    // The host asks for it: then it is empty.
     scan(&running.library).unwrap();
     assert_eq!(0, running.library.songs().len());
     running.wait("availability", |r| r.library.is_available(SOURCE));

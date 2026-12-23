@@ -1,4 +1,4 @@
-//! Not from C#. How texts are decoded is tested in `uk-core` (`chart_text_tests`, `chart_fixtures_tests`).
+//! How texts are decoded is tested in `uk-core` (`chart_text_tests`, `chart_fixtures_tests`).
 
 use std::path::Path;
 

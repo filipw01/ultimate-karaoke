@@ -1,4 +1,4 @@
-//! Guests' and the DJ phone's song previews: which part of the song, made from which media. The app reads the files and
+//! Guests' and the host's phone's song previews: which part of the song, made from which media. The app reads the files and
 //! runs ffmpeg.
 
 use std::collections::HashSet;

@@ -1,4 +1,4 @@
-//! Not from C#. Where the user's data folder is, is not tested: nothing here may touch it.
+//! Where the user's data folder is, is not tested: nothing here may touch it.
 
 use uk_store::AppPaths;
 

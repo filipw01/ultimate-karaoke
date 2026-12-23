@@ -1,5 +1,3 @@
-//! C#: the tests of `UsdbHtml` in `UsdbTests.cs`.
-
 use uk_usdb::html::{extract_song_txt, parse_song_list};
 
 use crate::fake_site::{Row, page};
@@ -49,8 +47,6 @@ fn extract_song_txt_unwraps_textarea_and_decodes_entities() {
     assert_eq!(Some("#TITLE:Rock & Roll\n#BPM:300\n: 0 4 60 Hey\nE".into()), text);
     assert_eq!(None, extract_song_txt("<html><body>Please login</body></html>"));
 }
-
-// --- Not from C# ---
 
 /// The row as the engine's `test_usdb.py` says the site writes it.
 #[test]

@@ -130,7 +130,7 @@ pub struct Song {
     pub voice2: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub comment: Option<String>,
-    /// `#TAGS`: the DJ's own keywords ("Christmas, Party"), split with [`value_list::TAG_SEPARATORS`]. The entry
+    /// `#TAGS`: the host's own keywords ("Christmas, Party"), split with [`value_list::TAG_SEPARATORS`]. The entry
     /// [`Song::DRAFT_TAG`] is reserved: the chart was generated and nobody checked it yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<String>,

@@ -1,5 +1,3 @@
-//! The C# tests of `UsdbTests.cs` (its two about the stored catalog are in `uk-store`) and those of what had none there.
-//!
 //! No test asks the real site: pages come from [`fake_site`] on this computer or from [`fake_client`].
 
 mod client_tests;

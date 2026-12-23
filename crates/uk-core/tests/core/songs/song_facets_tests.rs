@@ -93,7 +93,7 @@ fn counts_match_what_the_filter_would_show() {
     }
 }
 
-/// Not in C#: the decades, and all filters at once.
+/// The decades, and all filters at once.
 #[test]
 fn decades_are_counted_and_all_filters_work_together() {
     let year = |song: Song, year| Song { year, ..song };

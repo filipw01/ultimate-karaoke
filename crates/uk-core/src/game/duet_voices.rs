@@ -1,4 +1,4 @@
-//! Who sings a song, and which voice (note track). Solo: everyone set up, voice 1. Duet: all players the DJ assigned to
+//! Who sings a song, and which voice (note track). Solo: everyone set up, voice 1. Duet: all players the host assigned to
 //! either voice; by default the first two set up take one voice each. A single player sings both voices merged
 //! ([`BOTH_VOICES`]).
 
@@ -11,7 +11,7 @@ use crate::songs::{LyricLine, NoteTrack};
 /// The singer sings both voices, merged into one track.
 pub const BOTH_VOICES: i32 = -1;
 
-/// The DJ's pick for a duet: one or more players may share either voice. One selected player sings both voices merged
+/// The host's pick for a duet: one or more players may share either voice. One selected player sings both voices merged
 /// ([`solo`](Self::solo)).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,7 +41,7 @@ pub struct Singer {
 
 /// - `available`: players set up to sing (mic, on an open display), in player order.
 /// - `tracks`: voices in the song (2 = duet).
-/// - `chosen`: the DJ's pick; ignored when a selected player is no longer set up or appears on both voices.
+/// - `chosen`: the host's pick; ignored when a selected player is no longer set up or appears on both voices.
 pub fn singers(available: &[i32], tracks: usize, chosen: Option<&DuetChoice>) -> Vec<Singer> {
     let on_voice = |ids: &[i32], voice| ids.iter().map(|&player_id| Singer { player_id, voice }).collect::<Vec<_>>();
 

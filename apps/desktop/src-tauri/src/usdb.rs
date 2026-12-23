@@ -31,7 +31,7 @@ pub enum Site {
 /// Nobody listens there.
 const NOWHERE: &str = "http://127.0.0.1:9";
 
-// Ultrastar DJ's: an endpoint without content on the very host the app needs, and its times.
+// An endpoint without content on the very host the app needs.
 const PROBE: &str = "https://www.youtube.com/generate_204";
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 const ONLINE_EVERY: Duration = Duration::from_secs(15);

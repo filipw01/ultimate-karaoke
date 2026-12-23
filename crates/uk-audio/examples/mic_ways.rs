@@ -1,6 +1,6 @@
 //! Records from microphones for a few seconds and says how each stream ran. Nothing is kept, nothing sounds.
 //! `mic_ways <seconds> <device id or pipewire:NODE=source>…`; without ids it lists the microphones and how each can be had.
-//! The numbers in `PORTING.md` ("A microphone in use") are from it.
+//! The numbers in `README.md` ("A microphone in use") are from it.
 
 use std::sync::{Arc, Mutex};
 use std::thread;

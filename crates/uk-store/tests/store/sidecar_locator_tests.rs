@@ -1,5 +1,3 @@
-//! C#: `SidecarLocatorTests.cs`.
-
 use std::env::consts::EXE_SUFFIX;
 use std::fs;
 
@@ -37,7 +35,6 @@ fn find_single_file_is_found() {
     assert_eq!(Some(expected), SidecarLocator::in_folders([dir.path().into()]).find("ffmpeg"));
 }
 
-// Not from C#.
 #[test]
 fn updated_copy_in_the_data_folder_comes_first_and_unknown_programs_are_not_found() {
     let dir = temp_dir();
@@ -50,7 +47,6 @@ fn updated_copy_in_the_data_folder_comes_first_and_unknown_programs_are_not_foun
     assert_eq!(None, sidecars.find("no-such-program-anywhere"));
 }
 
-// Not from C#.
 #[test]
 fn the_javascript_runtime_is_the_apps_own_or_none() {
     let dir = temp_dir();

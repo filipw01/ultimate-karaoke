@@ -1,4 +1,4 @@
-//! Not from C#: what was heard before a song, and Pass and Take (D22, rule 8 of `docs/ui`).
+//! What was heard before a song, and Pass and Take (D22, rule 8 of `docs/ui`).
 
 use super::mic_plan_tests::{mic, name, solo};
 use uk_core::players::{Heard, MicCheck, MicNow, Swap, Who, pass, plan_mics, take};

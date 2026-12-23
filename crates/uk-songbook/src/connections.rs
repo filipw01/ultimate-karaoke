@@ -1,4 +1,4 @@
-//! Not from C#: the phones' connections. A phone that slept or went out of reach may take a connection for alive that is
+//! The phones' connections. A phone that slept or went out of reach may take a connection for alive that is
 //! not, and ask on it into nowhere. So the server ends each one that has been quiet for a while: the phone hears of that and
 //! opens a new one.
 

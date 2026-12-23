@@ -69,7 +69,7 @@ fn song_query_sort_by_plays_never_played_count_as_zero() {
     assert_eq!(vec!["Two", "Three", "One"], titles(most.apply(&songs, str::to_owned)));
     assert_eq!(vec!["One", "Three", "Two"], titles(fewest.apply(&songs, str::to_owned)));
 
-    // Not from C#: a kept order notices that a song was sung.
+    // A kept order notices that a song was sung.
     let mut order = SongOrder::default();
     assert_eq!(vec!["Two", "Three", "One"], titles(order.apply(&most, &songs, str::to_owned)));
     let now = SongQuery { play_counts: counts(0), ..most };

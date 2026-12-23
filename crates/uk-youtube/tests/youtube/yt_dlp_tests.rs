@@ -93,7 +93,7 @@ async fn an_update_also_helps_when_there_was_none() {
 }
 
 #[tokio::test]
-async fn failures_are_said_where_the_dj_asked() {
+async fn failures_are_said_where_the_host_asked() {
     let (github, yt_dlp, heard) = party("2026.10.21", "2026.12.06").await;
     yt_dlp.start(Some(false)).await;
 

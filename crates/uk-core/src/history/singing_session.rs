@@ -11,7 +11,7 @@ use crate::players::clean_name;
 #[serde(rename_all = "camelCase")]
 pub struct SingingSession {
     pub id: i64,
-    /// As the DJ typed it; `None`: the interface shows the day it started.
+    /// As the host typed it; `None`: the interface shows the day it started.
     pub name: Option<String>,
     pub started_at_utc: DateTime<Utc>,
     /// `None` while open.

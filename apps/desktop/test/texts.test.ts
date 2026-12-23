@@ -67,7 +67,7 @@ test("every app text has a reader in the desktop, a crate, a package or the phon
   }
 });
 
-test("the Polish texts say in Polish what the English ones say with a mixer's or the DJ's words", () => {
+test("the Polish texts say in Polish what the English ones say with a mixer's words", () => {
   const english = /\b(GAIN|GATE|MIX|LATENCY|Instrumental|Game Player|Songbook|preview output)\b|(?<!Ultrastar )\bDJ\b/;
   const wrong = ["languages", ...globSync("packages/*/languages", { cwd: ROOT })].flatMap((folder) =>
     Object.entries(JSON.parse(read(`${folder}/pl.json`)) as Record<string, string>)

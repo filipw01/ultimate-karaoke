@@ -12,7 +12,7 @@ use uk_store::{JsonSettingsStore, read_chart};
 use crate::changes::Changes;
 use crate::file_move::move_file;
 
-/// The USDB song texts on this computer: one readable file per song in a folder the DJ can choose, and which of them are
+/// The USDB song texts on this computer: one readable file per song in a folder the host can choose, and which of them are
 /// kept beyond the loaded ones ([`UsdbTextsMode`]). A file's last write is when it was fetched — older than the song's
 /// last change on USDB means stale. The downloader writes here while songs are loaded.
 pub struct UsdbTextStore {
@@ -32,7 +32,7 @@ struct State {
 }
 
 impl UsdbTextStore {
-    /// `default_folder`: where they are unless the DJ chose a folder (`usdb/` in the app's cache).
+    /// `default_folder`: where they are unless the host chose a folder (`usdb/` in the app's cache).
     pub fn new(settings: JsonSettingsStore, default_folder: PathBuf, catalog: Arc<dyn UsdbCatalog>) -> Self {
         let state = State { document: UsdbTextsDocument::load(&settings), files: None, names: None };
         Self { settings, catalog, default_folder, state: Mutex::new(state), changes: Changes::new() }
@@ -58,7 +58,7 @@ impl UsdbTextStore {
         self.state().document.mode
     }
 
-    /// The DJ paused the download in the background.
+    /// The host paused the download in the background.
     pub fn is_paused(&self) -> bool {
         self.state().document.paused
     }

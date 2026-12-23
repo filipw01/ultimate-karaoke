@@ -11,7 +11,7 @@ use libloading::Library;
 use crate::AudioError;
 
 pub const FLOAT32: c_ulong = 1;
-/// Our own mix stays below full scale or is meant to clip in the converter, as DJ's.
+/// Our own mix stays below full scale or is meant to clip in the converter.
 pub const CLIP_OFF: c_ulong = 1;
 pub const ALSA: c_int = 8;
 pub const WASAPI: c_int = 13;
@@ -85,7 +85,7 @@ pub struct AlsaStreamInfo {
     pub device_string: *const c_char,
 }
 
-/// Version 1, as DJ declares it. Copied during `Pa_OpenStream`.
+/// Version 1. Copied during `Pa_OpenStream`.
 #[repr(C)]
 pub struct WasapiStreamInfo {
     pub size: c_ulong,

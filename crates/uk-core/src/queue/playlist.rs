@@ -1,6 +1,6 @@
 use crate::songs::Song;
 
-/// The DJ's ordered playlist. Manually managed, manually started.
+/// The host's ordered playlist. Manually managed, manually started.
 #[derive(Debug, Clone, Default)]
 pub struct Playlist {
     items: Vec<Song>,

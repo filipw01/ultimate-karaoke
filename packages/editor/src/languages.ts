@@ -1,4 +1,4 @@
-/** The song languages of #LANGUAGE: English names in the file, codes for the engine. From the Creator Tool's `languages.ts`. */
+/** The song languages of #LANGUAGE: English names in the file, codes for the engine. The engine's tests read this list. */
 const NAMES = `af Afrikaans|sq Albanian|am Amharic|ar Arabic|hy Armenian|az Azerbaijani|ba Bashkir|eu Basque|be Belarusian
 |bn Bengali|bs Bosnian|br Breton|bg Bulgarian|ca Catalan|zh Chinese|hr Croatian|cs Czech|da Danish|nl Dutch|en English
 |et Estonian|fo Faroese|fi Finnish|fr French|gl Galician|ka Georgian|de German|el Greek|gu Gujarati|ht Haitian Creole

@@ -51,7 +51,7 @@ pub struct GameSession {
     last_beat: i32,
     skipped_sec: f64,
     skipped_notes: bool,
-    /// How much of the lyrics the displays hide. The DJ can change it while the song plays.
+    /// How much of the lyrics the displays hide. The host can change it while the song plays.
     pub lyrics_hiding: LyricsHiding,
     /// Playback speed (1 = normal, 0.5 = half, to practise). The mic delay is real time: slowed down it covers less of
     /// the song.
@@ -125,7 +125,7 @@ impl GameSession {
             .collect()
     }
 
-    /// The DJ jumped ahead. What lies between is out of reach for each player: neither scored nor counted in their
+    /// The host jumped ahead. What lies between is out of reach for each player: neither scored nor counted in their
     /// maximum.
     ///
     /// - `from_position_sec`: the display time when it happened (each player's mic had been scored up to their
@@ -144,7 +144,7 @@ impl GameSession {
         }
     }
 
-    /// Seconds of the song the DJ jumped over: not sung, so not to be counted as sung.
+    /// Seconds of the song the host jumped over: not sung, so not to be counted as sung.
     pub fn skipped_sec(&self) -> f64 {
         self.skipped_sec
     }
@@ -155,7 +155,7 @@ impl GameSession {
         self.skipped_notes
     }
 
-    /// The DJ jumped over notes of at least one player (the score screen says those do not count).
+    /// The host jumped over notes of at least one player (the score screen says those do not count).
     pub fn has_skipped_notes(&self) -> bool {
         self.players.iter().any(|(_, scorer)| scorer.has_skipped_notes())
     }

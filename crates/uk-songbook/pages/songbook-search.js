@@ -1,4 +1,4 @@
-// The library's search rules (Core SongSearch) for the guest page and the mobile DJ page: accents, punctuation and
+// The library's search rules (Core SongSearch) for the phone page: accents, punctuation and
 // word order do not matter; with few songs found, a typo per word from 4 letters (two from 8) is forgiven too. The
 // scope limits it to the artist or the title. The songs that fit best come first (Core Hit); fixtures/song-search.json
 // tests both. Songs are the catalog's arrays (/api/library): s[1] title, s[2] artist.

@@ -1,4 +1,4 @@
-//! What plays for a song: the six media cases of Ultrastar DJ (`docs/02-media-engine.md`). Pure.
+//! What plays for a song: the six cases, by which files and links it has. Pure.
 
 use std::path::PathBuf;
 

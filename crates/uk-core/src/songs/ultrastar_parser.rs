@@ -42,7 +42,7 @@ pub struct SongHeader {
     pub voice2: Option<String>,
 }
 
-/// DJ's list, and "divx": AVI files under their codec's name, which two of the owner's charts name (not in DJ).
+/// "divx": AVI files under their codec's name, as some charts name them.
 const VIDEO_EXTENSIONS: [&str; 11] = ["mp4", "m4v", "webm", "mov", "mpg", "mpeg", "avi", "mkv", "wmv", "flv", "divx"];
 
 const DEFAULT_BPM: f64 = 120.0;

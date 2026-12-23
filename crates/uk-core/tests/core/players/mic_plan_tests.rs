@@ -1,4 +1,4 @@
-//! Not from C#: who takes which microphone before a song (D22, rule 8 of `docs/ui`).
+//! Who takes which microphone before a song (D22, rule 8 of `docs/ui`).
 
 use uk_core::players::{MicNow, MicPlan, MicTake, NextSinger, Who, plan_mics};
 

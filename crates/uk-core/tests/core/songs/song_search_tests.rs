@@ -159,7 +159,6 @@ fn distance_counts_typing_steps() {
     }
 }
 
-/// Not in C#, where the letters after "į" in the table are off by one ("ž" became "o"): see PORTING.md.
 #[test]
 fn fold_gives_the_plain_letter_of_every_alphabet_with_accents() {
     for (text, folded) in [
@@ -174,7 +173,7 @@ fn fold_gives_the_plain_letter_of_every_alphabet_with_accents() {
     }
 }
 
-/// Not in C#: the prepared title is kept with the song and must not outlive a new title.
+/// The prepared title is kept with the song and must not outlive a new title.
 #[test]
 fn matches_follows_a_changed_title() {
     let before = bohemian();
@@ -185,7 +184,7 @@ fn matches_follows_a_changed_title() {
     assert!(SongSearch::new("radio").matches(&after));
 }
 
-/// Not in C#. The songbook's phone pages are tested with the same table (packages/sofa/test/song-search.test.ts).
+/// The songbook's phone pages are tested with the same table (packages/sofa/test/song-search.test.ts).
 #[test]
 fn the_best_hits_come_first() {
     let table = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/song-search.json");
