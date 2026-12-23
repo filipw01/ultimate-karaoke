@@ -733,6 +733,18 @@ build: "that works good".
   rating and play columns, no limit on requests, a screen that stays awake. Good as they are, by the owner's word:
   the QR code, hearing the microphones, skipping, hiding words, the speed round, difficulty per singer.
 
+**State on 2026-12-23** (build app-12 from 8b2ee1d, installed on the owner's word; `crates/check-head.sh` passes on
+it and it is pushed): every place of the row is a page (Songs with tonight's queue beside it, Singing sessions,
+Workshop, Settings); the row, the foot and the ground stay while pages change, which a check watches frame by frame.
+The light theme is only the content of the Workshop. A phone can take a connected microphone whatever place the TV
+shows. Songs that YouTube holds back wait in one line for phones and Workshop.
+
+- Next: "Make this song" opens the add dialog without the words typed; the Microphones page in Settings is dense and
+  its type small.
+- Only the owner can test: real microphones and phones (an iPhone too), a real YouTube song, reading from the sofa.
+- Known and left: phone orders waiting for YouTube are lost when the app closes; downloads started in the editor do
+  not join the line; importing again from Ultrastar DJ brings back a removed session.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
