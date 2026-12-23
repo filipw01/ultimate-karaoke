@@ -132,7 +132,7 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 |---|---|
 | Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
 | Settings, scores, song list, work of the Workshop | `~/.config/UltimateKaraoke` |
-| AI models | `~/.cache/huggingface`, `~/.cache/torch`, and `~/.config/UltimateKaraoke/creator` |
+| AI models | the aligner, FCPE and GAME in `~/.config/UltimateKaraoke/creator/models`; Whisper, Demucs and the word models in `~/.cache/huggingface` and `~/.cache/torch` |
 | The installed app | `~/.local/share/ultimate-karaoke` |
 
 There is no account and no server of ours. The app goes to the internet only for what you use: YouTube, USDB, lyrics, models.
@@ -156,8 +156,8 @@ Remove the app; your data stays:
 tools/install-local.sh --uninstall
 ```
 
-Then delete the folder you cloned. To remove your scores and settings too, delete `~/.config/UltimateKaraoke`. The models are in
-`~/.cache/huggingface` and `~/.cache/torch`, which other programs may use as well.
+Then delete the folder you cloned. To remove your scores and settings too, delete `~/.config/UltimateKaraoke`; three of the AI
+models are in it and go too. The others are in `~/.cache/huggingface` and `~/.cache/torch`, which other programs may use as well.
 
 ## Problems and answers
 

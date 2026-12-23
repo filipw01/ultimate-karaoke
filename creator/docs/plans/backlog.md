@@ -39,7 +39,7 @@ Open ideas and tasks that aren't planned in detail yet. When one is started, it 
 - Compare our pitches with Tune Studio's on more songs.
 - GAME isn't fully deterministic between runs.
 - RoFormer: timing on "Roxanne", and its speed.
-- Try Tune Studio's syllable-start head (`boundary.onnx`, mirrored in Retotito/ultrastar-models) for syllable starts.
+- Try Tune Studio's syllable-start head (`boundary.onnx`, in tuneperfect/tunestudio-aligner) for syllable starts.
 - Later, trained locally on the user's own computer: our own timing head, published in a separate repository
   (not in the mirror).
 

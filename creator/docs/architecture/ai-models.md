@@ -1,20 +1,28 @@
 # AI models
 
-> **Status:** Current · **Last updated:** 2026-12-17
+> **Status:** Current · **Last updated:** 2026-12-24
 
 The models the app uses, and their licences.
 
 | Model | Purpose | Status |
 |-------|---------|--------|
-| [FCPE](https://github.com/CNChTu/FCPE) by CN_ChiTu ([ONNX export](https://huggingface.co/tuneperfect/fcpe-onnx)) | Pitch detection (neural, for singing) | Downloaded in setup (~48 MB) from [our unchanged copy](https://huggingface.co/Retotito/ultrastar-models), MIT licence |
+| [FCPE](https://github.com/CNChTu/FCPE) by CN_ChiTu ([ONNX export](https://huggingface.co/tuneperfect/fcpe-onnx)) | Pitch detection (neural, for singing) | Downloaded in setup (~48 MB), MIT licence |
 | PYIN (librosa) | Pitch detection fallback | Built-in |
-| [Tune Studio aligner](https://huggingface.co/tuneperfect/tunestudio-aligner) by [Tune Studio](https://github.com/ZerNico/tunestudio): Meta's [MMS forced aligner](https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner) fine-tuned on singing | Syllable timing: aligns your lyrics to the vocals | Downloaded in setup from [our unchanged copy](https://huggingface.co/Retotito/ultrastar-models). Weights licensed **CC-BY-NC-4.0** (non-commercial) |
+| [Tune Studio aligner](https://huggingface.co/tuneperfect/tunestudio-aligner) by [Tune Studio](https://github.com/ZerNico/tunestudio): Meta's [MMS forced aligner](https://huggingface.co/MahmoudAshraf/mms-300m-1130-forced-aligner) fine-tuned on singing | Syllable timing: aligns your lyrics to the vocals | Downloaded in setup. Weights licensed **CC-BY-NC-4.0** (non-commercial) |
 | [uroman](https://github.com/isi-nlp/uroman) by Ulf Hermjakob, USC ISI | Romanizes lyrics in any script for the aligner | Bundled. This project uses the universal romanizer software 'uroman' written by Ulf Hermjakob, USC Information Sciences Institute (2015-2020) |
 | WhisperX | Lyric suggestions from the vocals; fallback timing | Optional (falls back to vanilla Whisper, then user lyrics) |
 | openai-whisper | Transcription fallback | Optional (if WhisperX unavailable) |
 | Demucs v4 | Vocal separation | Optional (can upload vocals directly) |
 | [GAME](https://github.com/openvpi/GAME) by openvpi | Finds the sung notes | Downloaded in setup, non-commercial licence |
 | Mel-Band RoFormer vocals model by Kimberley Jensen ([ONNX export by audiojs](https://huggingface.co/audiojs/mel-roformer)) | Better vocal separation | Optional, downloaded on first use |
+
+## Where they are
+
+The aligner, FCPE, GAME and RoFormer are in the data folder's `models/`, one folder each with its version in the name. The
+aligner and FCPE (`services/model_store.py`) come from the makers' repositories at a pinned revision, checked by size and
+SHA-256. A right copy in the Hugging Face cache, from any repository, is taken over at the engine's start or when a song
+needs it, without the network: a hard link, or a copy on another drive. After that the cache can be deleted. Whisper, Demucs
+and the word models stay in the shared caches (`~/.cache/huggingface`, `~/.cache/torch`).
 
 ## What is downloaded, and when
 
@@ -51,7 +59,8 @@ above. `GET /api/health` has `asks_before_downloads`.
   in their error event.
 - `GET /api/setup/downloads/{id}` downloads exactly one, as an event stream: `{phase: "download", percent, done, total}`,
   then `{phase: "done", download}` or `{phase: "error", message}`. A second request for the same one follows the first.
-  Closing the stream stops the download, except for those from Hugging Face: they go on, and a later request follows them.
+  Closing the stream stops the download, except for Whisper and the word models from Hugging Face: they go on, and a later
+  request follows them.
 - A retry without `from_step` then goes on at the failed step.
 - Whisper's words need the language's word model only for their times, which only the alignments `legacy` and WhisperX
   use. `{"lyrics": {"source": "whisper", "word_times": false}}` takes the lyrics without it.

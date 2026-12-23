@@ -75,7 +75,7 @@ $P -m eval.run_eval --spread base1 base2 base3
 $P -m eval.run_eval --record new1 && $P -m eval.run_eval --compare new1 --baseline base1 base2 base3
 ```
 
-- `--songs "Name" …` takes only some songs; `--models-dir` says where GAME is installed (the installed app has it in
+- `--songs "Name" …` takes only some songs; `--models-dir` says where GAME, the aligner and FCPE are installed (the installed app has it in
   its data folder under `models`).
 - **Baseline runs are made with the old code**: from a `git worktree` or an export of the commit before the change.
 - A replay that reports "another input" means the code asked a model something else than before. That is a change of

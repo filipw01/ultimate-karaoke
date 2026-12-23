@@ -20,7 +20,7 @@ None is in this repository. The app shows what a model is for, its size and its 
 | [Whisper medium](https://huggingface.co/Systran/faster-whisper-medium) | hears the words when no lyrics are found | 1.5 GB | MIT |
 | wav2vec2 base, English | times of the words Whisper hears | 378 MB | MIT |
 | [Tune Studio aligner](https://huggingface.co/tuneperfect/tunestudio-aligner) | when each syllable is sung | 1.3 GB | **CC-BY-NC-4.0, non-commercial** |
-| [FCPE](https://github.com/CNChTu/FCPE) | the melody | 48 MB | MIT |
+| [FCPE](https://github.com/CNChTu/FCPE) ([ONNX by Tune Perfect](https://huggingface.co/tuneperfect/fcpe-onnx)) | the melody | 48 MB | MIT |
 | [GAME](https://github.com/openvpi/GAME) | the sung notes | 362 MB | **CC-BY-NC-SA-4.0, non-commercial** |
 
 Other languages and the better separation bring models of their own, some of them non-commercial too:

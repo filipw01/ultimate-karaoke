@@ -104,8 +104,8 @@ the shared corrections (timings only, opt-in) to find where the models fail and 
 
 ### 3. A replaceable model layer and a registry
 
-- Models are files with a version, a size and a SHA-256, from our Hugging Face repository (as
-  `services/model_mirror.py` does today).
+- Models are files with a version, a size and a SHA-256, pinned at their source (as
+  `services/model_store.py` does today).
 - Each model declares its inputs and outputs; the app picks the runtime (ONNX, GGUF, the Python engine).
 - Preprocessing (mel spectrograms, normalisation) goes into the exported model, so the app and the training can't
   compute features differently.

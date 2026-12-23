@@ -63,11 +63,12 @@ See [ADR 0001](../decisions/0001-keep-python-sidecar.md) for why the backend sta
 
 | What | Dev mode | Installed app (macOS) |
 |---|---|---|
-| Sessions, uploads, downloads, references | `backend/` (next to the source) | `~/Library/Application Support/com.ultrastar.creator/` |
+| Sessions, uploads, downloads, references | `backend/` (next to the source) | `~/Library/Application Support/ultimate-karaoke-engine/` |
 | Backend log | console | `~/Library/Logs/com.ultrastar.creator/backend.log` |
-| Whisper / alignment models | `~/.cache/huggingface/hub`, `~/.cache/torch/hub/checkpoints` | same |
+| Aligner, FCPE, GAME, RoFormer | `models/` in the data folder | same |
+| Whisper, Demucs, word models | `~/.cache/huggingface/hub`, `~/.cache/torch/hub/checkpoints` | same |
 
-On Windows the app data lives in `%APPDATA%\com.ultrastar.creator`.
+On Windows the app data lives in `%APPDATA%\ultimate-karaoke-engine`.
 
 ## Session lifecycle
 

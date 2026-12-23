@@ -30,7 +30,9 @@ The default model is **Tune Studio's singing fine-tune** of the MMS aligner,
 CC-BY-NC-4.0, same terms as the base model), run with onnxruntime. Because it is a one-person repository, an
 unchanged copy (with FCPE and the syllable-start head `boundary.onnx`) is kept in
 [`Retotito/ultrastar-models`](https://huggingface.co/Retotito/ultrastar-models). Since 2026-10-25 the app downloads
-only from that copy (pinned commit, size and SHA-256 checked); an original already in the cache is still used. Models we train ourselves go into a separate
+only from that copy (pinned commit, size and SHA-256 checked); an original already in the cache is still used.
+**Changed on 2026-12-24 in Ultimate Karaoke:** the app downloads the original (pinned revision, same size and SHA-256) into its
+own models folder, and takes over a copy that is already in the cache. Models we train ourselves go into a separate
 repository. Measured on 6 reference songs (1,799 syllables),
 share of syllables more than 500 ms off the reference chart:
 
