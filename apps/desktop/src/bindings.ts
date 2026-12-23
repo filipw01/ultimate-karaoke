@@ -262,7 +262,7 @@ export const commands = {
 	 * now; what changes later comes as [`PictureChanged`].
 	 */
 	pictureAhead: (ahead: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Picture>("picture_ahead", { ahead }, options),
-	/** The microphones stay open between songs on the TV, to hear who holds one; closed on the other pages. */
+	/** The microphones stay open between songs, to hear who holds one; the page closes them in the Workshop. */
 	listenBetweenSongs: (on: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("listen_between_songs", { on }, options),
 };
 

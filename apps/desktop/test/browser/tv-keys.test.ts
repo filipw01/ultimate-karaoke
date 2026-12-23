@@ -76,6 +76,19 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
     assert.equal(await has('.foot [data-do="end-evening"], .tv-chip'), false);
   });
 
+  test("the microphones stay open in every place but the Workshop, also under an evening that has just ended", async () => {
+    await page.js("window.listens = []; answers.listen_between_songs = ({ on }) => (listens.push(on), null); 0");
+    const now = () => page.js<boolean[]>("new Promise(done => setTimeout(() => done(listens.splice(0)), 50))");
+    await page.click('.places [data-view="workshop"]');
+    assert.deepEqual(await now(), [false]);
+    await page.js('tell("evening-ended", 7); 0');
+    assert.equal(await page.js(`document.querySelector('.places [data-view="sessions"]').ariaCurrent`), "page", "its page has come");
+    assert.deepEqual(await now(), [true]);
+    for (const place of ["songs", "settings", "sing", "sessions"]) await page.click(`.places [data-view="${place}"]`);
+    assert.ok((await now()).every((on) => on), "nothing closes them on the way");
+    await page.click('.places [data-view="sing"]');
+  });
+
   test("removing a past session from its page, with Tab and Enter", async () => {
     const past = [2, 1].map((id) => ({ id, name: null, startedAtUtc: `2026-12-1${id}T18:00:00Z`, endedAtUtc: `2026-12-1${id}T22:00:00Z`, songs: 3 }));
     const tell = (past: object[]) => page.js(`tell("sessions-changed", ${JSON.stringify({ open: null, past, hasScores: true, singers: [] })}); 0`);

@@ -544,6 +544,54 @@ fn between_songs_every_usable_microphone_listens_for_voices_without_the_monitor(
 }
 
 #[test]
+fn a_connected_microphone_is_usable_also_while_nobody_listens() {
+    let device =
+        |id, name: &str| PlayerConfig { mic: Some(MicBinding::new(name, MicChannelSide::Mono)), ..PlayerConfig::new(id) };
+    let players = vec![device(1, "Headset"), device(2, "Wireless"), device(3, "Broken"), device(4, "Elsewhere")];
+    let setup = setup_with(players, |room, _| {
+        room.plug_in(mic("Wireless", 1));
+        room.plug_in(mic("Broken", 1));
+        room.does_not_answer("Broken");
+    });
+    let desk = &setup.desk;
+    let is = |what: &str, usable: &[i32]| {
+        until(what, || {
+            desk.pump();
+            desk.usable_mics() == usable
+        })
+    };
+    // On the TV: what opened
+    desk.set_listening(true);
+    is("listening", &[1, 2]);
+    // The Workshop on the TV: closed, and still there for a phone
+    desk.set_listening(false);
+    assert!(setup.room.open().is_empty());
+    assert_eq!(desk.usable_mics(), [1, 2], "neither the one that did not open nor the one that is not plugged in");
+    assert_eq!(desk.floor_players().iter().map(|p| p.active).collect::<Vec<_>>(), [true, true, false, false]);
+
+    desk.set_active(1, false).unwrap();
+    assert_eq!(desk.usable_mics(), [2], "switched off for tonight");
+    desk.set_active(1, true).unwrap();
+    assert_eq!(desk.usable_mics(), [1, 2]);
+    // No stream is open that could tell: the list of devices is read again, as the watch does every few seconds
+    setup.room.unplug("Wireless");
+    desk.refresh_devices().unwrap();
+    assert_eq!(desk.usable_mics(), [1], "the unplugged one is gone");
+    setup.room.plug_in_again("Wireless");
+    desk.refresh_devices().unwrap();
+    assert_eq!(desk.usable_mics(), [1, 2], "it is back");
+
+    // A song started from there has them, and they stay usable after it
+    desk.set_song_runs(true);
+    desk.start(&[1, 2]);
+    assert_eq!(["Built-in", "Headset", "Wireless"], setup.room.open()[..], "both, and the speaker they hear themselves on");
+    desk.stop();
+    desk.set_song_runs(false);
+    assert!(setup.room.open().is_empty());
+    assert_eq!(desk.usable_mics(), [1, 2]);
+}
+
+#[test]
 fn old_two_player_limit_does_not_close_channels_after_a_test() {
     let players = (1..=4)
         .map(|id| {

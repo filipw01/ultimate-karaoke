@@ -124,10 +124,13 @@ createRoot(() =>
   ),
 );
 
-/** The microphones stay open between songs on the TV, in Songs, where singers are chosen, and in Settings, where each shows what it hears. */
+/**
+ * The microphones stay open between songs in every place but the Workshop. Also under an evening that has just ended: its page
+ * stays on the TV while the next singers take a microphone and a phone.
+ */
 createRoot(() =>
   createEffect(
-    () => view() === "sing" || view() === "songs" || view() === "settings",
+    () => view() !== "workshop",
     (on) => void commands.listenBetweenSongs(on).catch(() => {}),
   ),
 );

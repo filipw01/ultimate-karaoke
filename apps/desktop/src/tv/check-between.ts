@@ -208,6 +208,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   // Longer than the result stayed before (14 s)
   await sleep(18_000);
   expect("it stays", !!one(".ukp-ended") && state() !== "Playing" && state() !== "Countdown");
+  await until("the microphone can be used while it stays", () => party().floor.mics.some((mic) => mic.usable));
   press("Enter");
   await until("until somebody says Done", () => !one(".ukp-ended") && view() === "sing");
   await commands.clearQueue();

@@ -127,6 +127,10 @@ struct State {
     voices_gain: f64,
     off_tonight: BTreeSet<i32>,
     open_slots: Vec<i32>,
+    /// The microphones that are open now, or should be, by player.
+    asked: HashMap<i32, MicBinding>,
+    /// Whether a player's microphone opened when it was last asked, and which it was.
+    answered: HashMap<i32, (MicBinding, bool)>,
     /// The app wants every usable microphone open between songs, to hear who holds one (D22).
     listening: bool,
     /// The players whose microphones are open for that; empty: the open ones (if any) are a song's or a test's.
@@ -188,6 +192,8 @@ impl AudioDesk {
             voices_gain: 1.,
             off_tonight: BTreeSet::new(),
             open_slots: vec![],
+            asked: HashMap::new(),
+            answered: HashMap::new(),
             listening: false,
             listened: Vec::new(),
             monitor: MonitorMixer::new(backend.clone()),
@@ -546,7 +552,7 @@ impl AudioDesk {
         players
     }
 
-    /// Live slots, excluding receivers the engine is still waiting for.
+    /// Connected and switched on, whatever page the TV shows; without receivers the engine is still waiting for.
     pub fn usable_mics(&self) -> Vec<i32> {
         self.inner.state().open_slots.clone()
     }
@@ -645,9 +651,10 @@ impl Inner {
         let events = lock(&self.events);
         let mut state = self.state();
         let answer = change(&mut state);
+        state.note_answers();
         // Keep the plan through countdown and playback, when only the selected inputs are opened.
         if !state.song_runs && !state.in_song {
-            let open: Vec<_> = state.players.iter().filter(|p| state.is_open(p.id)).map(|p| p.id).collect();
+            let open: Vec<_> = state.players.iter().filter(|p| state.is_usable(p)).map(|p| p.id).collect();
             if state.open_slots != open {
                 state.open_slots = open;
                 state.say(DeskEvent::PlayersChanged);
@@ -763,6 +770,8 @@ impl State {
     fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
         let slots: Vec<MicSlot> = self.players.iter().filter(|p| player_ids.contains(&p.id)).filter_map(slot_of).collect();
         self.engine += 1;
+        let asked = self.players.iter().filter(|p| player_ids.contains(&p.id));
+        self.asked = asked.filter_map(|p| Some((p.id, p.mic.clone()?))).collect();
         let (engine, sender, heard, voices) = (self.engine, inner.inbox.clone(), inner.heard.clone(), inner.voices.clone());
         let mics = MicEngine::start(inner.backend.clone(), &slots, move |event| {
             let change = match event {
@@ -794,7 +803,9 @@ impl State {
     fn close_mics(&mut self, inner: &Inner) {
         self.in_song = false;
         self.monitor.stop();
+        self.note_answers();
         self.mics = None;
+        self.asked.clear();
         if !std::mem::take(&mut self.listened).is_empty() {
             *lock(&inner.voices) = VoiceTap::default();
         }
@@ -862,6 +873,26 @@ impl State {
     /// name, and a wireless one comes back by itself.
     fn is_open(&self, id: i32) -> bool {
         !self.off_tonight.contains(&id) && self.mics.as_ref().is_some_and(|engine| engine.is_open(id))
+    }
+
+    /// Of a microphone that is to be open now: whether it is. Of another one: whether it opened the last time, or, never
+    /// asked, whether it is plugged in. So a phone can claim one also while the desk does not listen.
+    fn is_usable(&self, player: &PlayerConfig) -> bool {
+        let Some(mic) = player.mic.as_ref().filter(|_| !self.off_tonight.contains(&player.id)) else { return false };
+        if self.asked.get(&player.id) == Some(mic) {
+            return self.is_open(player.id);
+        }
+        match self.answered.get(&player.id) {
+            Some((asked, opened)) if asked == mic => *opened,
+            _ => self.present.contains(&mic.device_id),
+        }
+    }
+
+    fn note_answers(&mut self) {
+        for (id, mic) in &self.asked {
+            let opened = self.mics.as_ref().is_some_and(|engine| engine.is_open(*id));
+            self.answered.insert(*id, (mic.clone(), opened));
+        }
     }
 
     fn usable(&self) -> Vec<i32> {
@@ -933,6 +964,11 @@ impl State {
             self.say(DeskEvent::Changed);
             return;
         }
+        // One that is away is not usable, and one that is back may be asked again
+        for (mic, opened) in self.answered.values_mut() {
+            *opened = *opened && !change.removed.contains(&mic.device_id);
+        }
+        self.answered.retain(|_, (mic, _)| !change.added.contains(&mic.device_id));
         let removed: Vec<&str> = change.removed.iter().map(String::as_str).filter(|id| self.present.remove(*id)).collect();
         let added: Vec<&str> = change.added.iter().map(String::as_str).filter(|id| self.present.insert((*id).into())).collect();
         if removed.is_empty() && added.is_empty() {

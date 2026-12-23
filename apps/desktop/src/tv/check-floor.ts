@@ -1,5 +1,5 @@
 /** CHECK_PART=floor (four singers), duo or trio tools/song-check.sh. The phone waits for the TV before speaking into Blue. */
-import { chooseLanguage } from "../app-state";
+import { chooseLanguage, view } from "../app-state";
 import { commands } from "../bindings";
 import { changeBadge } from "./check-room";
 import { all, expect, one, overTheSong, picture, press, sleep, until, toPlace } from "../check-tools";
@@ -122,7 +122,41 @@ export async function floorSteps(report: Record<string, unknown>, count: 2 | 3 |
   await commands.clearQueue();
 }
 
-export async function restartFloor() {
+/** A phone takes a microphone whatever place the TV shows, and what it starts from there is sung and scored. */
+async function phoneTakesEverywhere(report: Record<string, unknown>) {
+  const holder = (mic: number) => party().floor.mics.find((one) => one.mic === mic)?.holder;
+  const isHeldBy = (mic: number, name: string) => {
+    const who = holder(mic);
+    return !!who && "name" in who && who.name === name;
+  };
+  const allUsable = () => party().floor.mics.length === 4 && party().floor.mics.every((mic) => mic.usable);
+  for (const [place, mic, name] of [["sessions", 2, "Ola"], ["workshop", 3, "Bob"]] as const) {
+    await toPlace(place);
+    // The microphones close, if they do, a moment after the page has come
+    await sleep(1500);
+    expect(`all four are usable in ${place}`, allUsable());
+    await commands.checkReport(`take-${place}`, "{}");
+    await until(`${name} takes microphone ${mic} in ${place}`, () => isHeldBy(mic, name));
+  }
+  await commands.endTheEvening();
+  await until("the ended evening's page", () => view() === "sessions" && !!one(".ukp-ended") && !holder(3));
+  await sleep(1500);
+  expect("all four are usable after the evening", allUsable());
+  await commands.checkReport("take-ended", "{}");
+  await until("Zosia takes microphone 1 after the evening", () => isHeldBy(1, "Zosia"));
+
+  await toPlace("workshop");
+  await sleep(1500);
+  await commands.checkReport("sing-from-workshop", "{}");
+  await until("a phone starts a song from the Workshop", () => view() === "sing" && party().stage.state === "Playing" && !!shownGame?.screen.song, 30_000);
+  await commands.checkReport("sung", "{}");
+  const score = () => shownGame?.screen.song?.lanes.find((lane) => lane.info.name === "Zosia")?.score ?? 0;
+  await until("it is scored", () => score() > 0, 15_000);
+  report.fromWorkshop = score();
+  await picture("from-workshop");
+}
+
+export async function restartFloor(report: Record<string, unknown>) {
   await until("four microphones again", () => all(".tv-mic").length === 4);
   expect("still marked", all(".tv-mic .mark-striped").length === 1 && party().players[0]?.color === "violet");
   await toPlace("songs");
@@ -143,4 +177,7 @@ export async function restartFloor() {
     );
   }
   await picture("remembered");
+  await commands.clearQueue();
+  await commands.switchSongbook("Running", true);
+  await phoneTakesEverywhere(report);
 }

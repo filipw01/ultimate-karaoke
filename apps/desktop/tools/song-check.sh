@@ -147,7 +147,10 @@ fi
 if [[ ${CHECK_PART:-} = floor ]]; then
   [[ $(cat "$W/exit") = 0 ]] || exit 1
   mkdir "$W/restart"
-  ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf timeout 80 "$HERE/nested.sh" "$APP" \
+  python3 "$HERE/floor-phone.py" "$W/restart" restart-floor > "$W/phone-restart.log" 2>&1 &
+  phone=$!
+  ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$W/alsa.conf timeout 140 "$HERE/nested.sh" "$APP" \
     --data-dir "$W/data" --songs "$SONGS" --usdb-url http://127.0.0.1:9 --check "$W/restart" \
-    --check-part restart-floor --check-seconds 65 --check-sound "$@" > "$W/restart.log" 2>&1 || exit 1
+    --check-part restart-floor --check-seconds 125 --check-sound "$@" > "$W/restart.log" 2>&1 || { kill $phone; cat "$W/phone-restart.log" "$W/restart/check.json"; exit 1; }
+  wait $phone || { cat "$W/phone-restart.log"; exit 1; }
 fi

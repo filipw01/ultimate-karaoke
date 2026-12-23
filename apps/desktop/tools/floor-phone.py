@@ -41,6 +41,22 @@ if not os.environ.get("UK_OWN_SOUND"):
     sys.exit("Run the floor check under tools/own-sound.sh")
 
 folder = Path(sys.argv[1])
+if sys.argv[2] == "restart-floor":
+    # The microphones on the table, whatever place the TV shows: each is taken with the phone (src/tv/check-floor.ts)
+    for step, mic, name in [("take-sessions", 2, "Ola"), ("take-workshop", 3, "Bob"), ("take-ended", 1, "Zosia")]:
+        wait(step)
+        if name == "Zosia":  # The evening before has ended, and its names with it
+            api("singers", action="join", client="telephone9", name=name)
+        api("mics", action="take", mic=mic, name=name)
+    wait("sing-from-workshop")
+    song, = api(f"library?v={api('state')['libraryVersion']}")["songs"]
+    api("queue", action="add", songId=song[0], singers=[{"name": "Zosia", "voice": 0}], client="telephone9")
+    api("control", action="load-queue", songId=api("controls")["queue"][0]["id"])
+    api("control", action="play")
+    wait("sung")
+    for _ in range(5):
+        subprocess.run(["paplay", "--device=uk_check", str(folder.parent / "voice.wav")], check=True)
+    sys.exit()
 wait("join")
 room = api("room", action="read")
 assert len(room) == 11
