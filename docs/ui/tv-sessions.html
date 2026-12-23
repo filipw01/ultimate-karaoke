@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Singing sessions</title>
+<style>
+:root{--b:#4da3ff;--r:#ff4d5e;--y:#ffd23f;--g:#3ddc97;--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1b1926;color:#f3f1fa;font-family:"Inter Variable",Inter,system-ui,"Noto Sans",sans-serif;font-size:16px;line-height:1.45}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;text-align:left}
+button{cursor:pointer}
+a{color:#9cc9ff}
+.doc{max-width:1900px;margin:0 auto;padding:28px}
+.doc h1{font-size:28px;margin:0 0 6px}.doc h2.sec{font-size:21px;margin:44px 0 4px}
+.doc p{max-width:900px;margin:4px 0;color:#c9c5dc}.doc p b{color:#fff}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,640px),1fr));gap:26px;margin-top:16px}
+.cap{margin:0 0 10px;min-height:70px}.cap b{font-size:16px;color:#fff}.cap span{color:#b9b4cf;display:block;font-size:14.5px;max-width:860px}
+.cap .best,.best{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:9px;background:var(--g);color:#06281b;font-size:12.5px;font-weight:800;vertical-align:1px}
+/* One screen alone, filling the window: file.html#only=name */
+body.only{overflow:hidden;background:#000}
+body.only .doc{padding:0;max-width:none}
+body.only .doc>:not(.pair),body.only .pair>:not(.me),body.only .cap,body.only .pair:not(:has(.me)){display:none}
+body.only .tv{position:fixed;left:50%;top:50%;translate:-50% -50%;width:min(100vw,177.778vh);border-radius:0;box-shadow:none}
+
+.tv{width:100%;aspect-ratio:16/9;container-type:inline-size;border-radius:14px;overflow:hidden;position:relative;background:#0d0b1a;box-shadow:0 8px 30px #0008;outline:none}
+/* 1em is 1.5 % of the screen's width, as in the app and in the approved drawings */
+.s{--ink:#fff;--night:#0d0b1a;--card:#17142b;--on:#fff;--onink:#0d0b1a;--w1:#ffffff0f;--w2:#ffffff1c;--w3:#ffffff30;--line:#ffffff1c;--dim:.7;--bad:#ff8f9a;--warn:#ffd23f;
+position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);background:var(--night);--l:3em;--t:5em}
+.s.light{--ink:#1a1730;--night:#f3f1fa;--card:#fff;--on:#1a1730;--onink:#fff;--w1:#ffffffd9;--w2:#1a17301a;--w3:#1a17302e;--line:#1a173024;--dim:.78;--bad:#b3203a;--warn:#7a5600;color-scheme:light}
+.s.bgp{background:radial-gradient(50% 70% at 0 0,#3a1d6e 0,transparent 70%),radial-gradient(50% 70% at 100% 100%,#0e4a6b 0,transparent 70%),#0d0b1a}
+.s.bgw{background:radial-gradient(60% 80% at 100% 0,#2a1d55 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#10314a 0,transparent 70%),#0d0b1a}
+.s.light.bgw{background:radial-gradient(60% 80% at 100% 0,#ddd3fb 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#cfe9f7 0,transparent 70%),#f3f1fa}
+.s.vid{background:linear-gradient(90deg,#0d0b1af2 0,#0d0b1acc 45%,#0d0b1a66 100%),radial-gradient(40% 60% at 80% 30%,#7b5cff 0,transparent 70%),radial-gradient(40% 60% at 65% 80%,#2ec5ff 0,transparent 70%),#141026}
+.s.play{background:linear-gradient(180deg,#0000 35%,#000a 100%),radial-gradient(45% 60% at 30% 35%,#ff9a3c 0,transparent 70%),radial-gradient(50% 70% at 75% 30%,#c2185b 0,transparent 70%),radial-gradient(60% 60% at 55% 80%,#283593 0,transparent 70%),#1a1030}
+.s svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.2em}
+.s svg.i.f{fill:currentColor}
+/* Where the keyboard is: the same ring on everything */
+.s :focus{outline:none}
+.s :focus-visible,.s .ring{outline:.16em solid var(--ink);outline-offset:.16em}
+.k{opacity:var(--dim);font-size:.78em;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
+.sm{font-size:.85em;opacity:var(--dim)}
+.h{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08;font-size:2.6em}
+.pill{display:inline-flex;align-items:center;gap:.45em;padding:.42em 1em;border-radius:9em;background:var(--w2);font-weight:700;font-size:.9em;white-space:nowrap}
+.pill:hover{background:var(--w3)}
+.pill.on{background:var(--on);color:var(--onink)}
+.pill.no{background:none;opacity:.85}
+/* What cannot be undone: red, never green or blue, and never the first focus */
+.pill.del{background:#ff4d5e26;color:#ffb3bb;box-shadow:inset 0 0 0 .1em #ff4d5e}
+.pill.del:hover,.pill.del.ring,.pill.del:focus-visible{background:#c9243b;color:#fff}
+.pill.big{font-size:1.1em;padding:.5em 1.3em}
+.pill small{font-weight:600;opacity:.7;font-size:.9em}
+.round{display:grid;place-items:center;width:2.2em;height:2.2em;border-radius:50%;background:var(--w2);flex:none}
+.round:hover{background:var(--w3)}
+.mb{display:inline-block;width:1em;height:1em;border-radius:50%;background:var(--c);flex:none;vertical-align:-.12em}
+.mb.t{background:repeating-linear-gradient(135deg,var(--c) 0 .2em,#fff 0 .36em)}
+.card{border-radius:1.2em;background:var(--w1);padding:.9em 1.1em;min-width:0}
+.row{display:flex;align-items:center;gap:.6em;min-width:0}.wrap{flex-wrap:wrap}.sp{flex:1}
+.col{display:flex;flex-direction:column;min-width:0;min-height:0}
+.th{display:block;border-radius:.5em;background:var(--art);flex:none;position:relative;overflow:hidden}
+.th::after{content:"";position:absolute;inset:0;background:linear-gradient(160deg,#fff3,#0000 45%,#0004)}
+/* Whole rows only: a list is as high as a number of its rows */
+.list{overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:.9em}
+.list>*{scroll-snap-align:start}
+
+/* Navigation A: the row, in its approved place */
+.bar{position:absolute;left:2.4em;right:3em;top:1.4em;height:2.4em;display:flex;align-items:center;gap:.3em;z-index:3}
+.bar .pl{padding:.42em 1em;border-radius:9em;font-weight:700;opacity:.76;white-space:nowrap}
+.bar .pl:hover{opacity:1;background:var(--w2)}
+.bar .pl.on{background:var(--on);color:var(--onink);opacity:1}
+.bar .crumb{font-weight:700;opacity:.9;margin-left:.3em;white-space:nowrap}
+.bar .now{margin-left:auto;font-size:.85em}
+.bar.in{left:3.5em}
+/* Navigation B: the rail */
+.b{--l:6.4em;--t:1.6em}
+.rail{position:absolute;left:0;top:0;bottom:0;width:4.6em;padding:1.4em .7em;display:flex;flex-direction:column;gap:.5em;background:#0a0814cc;z-index:4}
+.rail .pl{display:flex;align-items:center;gap:1em;height:3.2em;padding:0 .9em;border-radius:1em;font-weight:700;opacity:.76;white-space:nowrap;overflow:hidden;flex:none}
+.rail .pl svg.i{width:1.4em;height:1.4em}
+.rail .pl.on{background:var(--on);color:var(--onink);opacity:1}
+.rail .pl:hover{opacity:1}
+.rail .pl span{display:none}
+.rail.wide{width:16.5em;background:#0a0814;box-shadow:2em 0 4em #000a}
+.rail.wide .pl span{display:inline}
+
+.page{position:absolute;left:var(--l);right:3em;top:var(--t);bottom:4.5em}
+.page.deep{bottom:1.6em}
+.foot{position:absolute;left:var(--l);right:3em;bottom:1.3em;height:2.2em;display:flex;align-items:center;gap:.9em}
+.sing .foot{left:4.5em;right:2em}
+.s>.menu{position:absolute;right:2em;top:1.6em;z-index:3}
+.tgl{width:2.1em;height:1.2em;border-radius:9em;background:var(--w3);position:relative;display:inline-block;flex:none}
+.tgl::after{content:"";position:absolute;top:.16em;left:.16em;width:.88em;height:.88em;border-radius:50%;background:#fff}
+.tgl.on{background:var(--g)}.tgl.on::after{left:1.06em}
+
+/* Sing, as it is */
+.singp{position:absolute;left:4.5em;right:4.5em;top:3.2em;bottom:4.5em}
+.moved .singp{top:5.2em}
+.hc{border-radius:1.1em;padding:.7em 1.2em;background:#ffffff12;border-left:.35em solid var(--c);min-width:13em}
+.hc b{font-size:1.3em;display:block}
+.then{position:absolute;right:0;top:0;width:16em}
+.then .q{padding:.5em 0;border-bottom:.08em solid var(--line)}
+.lane{position:absolute;left:3em;right:3em;height:31%;border-radius:.8em;background:#0000004d}
+.lane i{position:absolute;height:9%;border-radius:9em;background:#ffffff70}.lane i.f{background:var(--c)}
+.lane .nm{position:absolute;left:1em;top:.6em;font-weight:800}
+
+/* Songs */
+.songs{display:grid;grid-template-columns:minmax(0,1fr) 17em;gap:1.3em;height:100%}
+.search{flex:1;display:flex;align-items:center;gap:.7em;height:2.7em;padding:0 .4em 0 1.1em;border-radius:9em;background:var(--w2);min-width:0}
+.search input{flex:1;min-width:0;width:4em;font-weight:600;outline:none!important}
+.search input::placeholder{color:inherit;opacity:.7}
+.search:focus-within{outline:.16em solid var(--ink)}
+.seg{display:inline-flex;gap:.1em}
+.seg .pl{padding:.32em .7em;border-radius:9em;font-size:.85em;font-weight:700;opacity:.76;white-space:nowrap}
+.seg .pl.on{background:var(--w3);opacity:1}
+.song{display:grid;grid-template-columns:2.4em minmax(0,1fr) 3.3em 5.2em;gap:.7em;align-items:center;height:3.1em;padding:0 .8em 0 .5em;border-radius:.9em;width:100%}
+.song .th{width:2.4em;height:2.4em}
+.song b{display:block;font-size:1em;line-height:1.2}.song .sm{display:block;line-height:1.2}
+.song:hover{background:var(--w1)}
+.song.ring,.song:focus-visible{background:var(--w2);outline-offset:-.16em}
+.song .n{font-size:.9em;font-weight:700;white-space:nowrap;text-align:right}
+.song .n.sm{font-weight:500;font-size:.85em}
+.song.off{opacity:.7}
+.tag{display:inline-block;padding:.14em .6em;border-radius:9em;background:var(--w2);font-size:.8em;font-weight:700;white-space:nowrap}
+.tag.y{background:var(--y);color:#3a2c00}.tag.r{background:#ff4d5e33;color:var(--bad)}
+.ton{padding:.8em .7em;height:100%}
+.ton .e{padding:.42em .6em;border-radius:.8em}
+.ton .e b{display:block;line-height:1.2}
+.ton .e+.e{margin-top:.1em}
+.ton .e.open{background:var(--w2)}
+.ton .who{font-size:.85em;display:flex;flex-wrap:wrap;gap:.1em .8em;opacity:.85}
+.fl{display:grid;grid-template-columns:7em 1fr;gap:.5em .8em;align-items:start}
+.fl .k{padding-top:.7em;letter-spacing:.06em}
+.fl .pill{font-size:.85em;padding:.36em .85em}
+.shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1em;padding:.2em;margin:0 -.2em}
+.shelf button{width:100%;border-radius:.8em;align-self:start}
+.shelf .th{width:100%;height:3.9em;border-radius:.8em;margin-bottom:.3em}
+.shelf b{display:block;font-size:.9em;line-height:1.18}.shelf .sm{display:block;font-size:.8em;line-height:1.25}
+.stat{flex:1}.stat b{font-size:2em;font-weight:800;line-height:1.1;display:block;letter-spacing:-.02em;white-space:nowrap}
+.dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.16em .9em;font-size:.82em;align-content:start}
+.dl span{opacity:var(--dim)}
+.slide{flex:1;height:.4em;border-radius:9em;background:var(--w3);position:relative}
+.slide i{position:absolute;left:0;top:0;bottom:0;width:var(--v);background:var(--ink);border-radius:9em}
+.slide u{position:absolute;left:var(--v);top:50%;width:1em;height:1em;border-radius:50%;background:var(--ink);translate:-50% -50%}
+
+/* Singing sessions */
+.eve{display:grid;grid-template-columns:15.5em minmax(0,1fr);gap:1.6em;height:100%}
+.ev{display:block;width:100%;padding:.5em 1em;border-radius:.9em}
+.ev b{display:block}
+.ev:hover{background:var(--w1)}.ev.on{background:var(--w2)}
+.live{display:inline-block;width:.6em;height:.6em;border-radius:50%;background:var(--g);margin-right:.45em;vertical-align:.08em}
+.tb{display:grid;align-items:center}
+.tb>div{padding:.11em 0}.tb .nr{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key{display:inline-block;width:1.3em;height:.28em;border-radius:9em;background:var(--c);flex:none}
+.key.off{background:var(--w3)}
+.chart{display:block;width:100%;overflow:visible}
+.chart text{fill:var(--ink);font-weight:600}.chart .ax{opacity:.7;font-weight:500}
+.chart line{stroke:var(--ink);stroke-opacity:.14}
+.sung{display:grid;grid-template-columns:1.6em 3.2em minmax(0,1fr);gap:0 .4em;height:3.9em;align-content:center;align-items:baseline;border-top:.07em solid var(--line)}
+.sung:first-child{border:0}
+.sung b{line-height:1.2}.sung.short{opacity:.7}
+.sung .w{grid-column:3;font-size:.85em;display:flex;flex-wrap:wrap;gap:0 .9em}
+
+/* Workshop, Settings: read from a desk */
+.wk{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.4em;height:100%;font-size:.93em}
+.job{display:grid;grid-template-columns:2.5em minmax(0,1fr) auto;gap:.8em;align-items:center;padding:.4em 0;border-top:.07em solid var(--line)}
+.job.first{border:0}.job .th{width:2.5em;height:2.5em}
+.job b{display:block;line-height:1.25}.job .sm{line-height:1.25}
+.job .bad{color:var(--bad);font-size:.88em;font-weight:600;line-height:1.25}
+.job .wait{color:var(--warn);font-size:.88em;font-weight:600;line-height:1.25}
+.steps{display:flex;gap:.25em;margin-top:.3em;max-width:26em}.steps i{height:.3em;flex:1;border-radius:9em;background:var(--w3)}
+.steps i.d{background:var(--g)}.steps i.n{background:linear-gradient(90deg,var(--y) 60%,var(--w3) 60%)}
+.ln{display:flex;gap:.8em;align-items:center;padding:.45em 0;border-top:.07em solid var(--line)}
+.ln:first-child{border:0}
+.tab{font-size:.85em}
+.tab .tr{line-height:1.08;display:grid;grid-template-columns:2em 10.5em minmax(0,3.2fr) minmax(0,2fr) 4.4em 4em 4em 3.4em 5.6em 6em;gap:.5em;align-items:center;height:2.62em;padding:0 .7em;border-radius:.6em;width:100%}
+.tab .tr.hd{opacity:var(--dim);font-weight:700}
+.tab .tr.sel{background:var(--w2)}
+.ck{width:1.3em;height:1.3em;border-radius:.35em;box-shadow:inset 0 0 0 .12em var(--ink);opacity:.6;display:grid;place-items:center}
+.ck.on{background:var(--on);color:var(--onink);opacity:1}
+.ck svg.i{width:1em;height:1em;stroke-width:3.5}
+.set{display:grid;grid-template-columns:13em minmax(0,1fr);gap:1.4em;height:100%;font-size:.93em}
+.set .pl{display:block;width:100%;padding:.42em .9em;border-radius:.7em;font-weight:600;opacity:.8}
+.set .pl.on{background:var(--w2);opacity:1}
+
+/* A question */
+.dimmed{position:absolute;inset:0;background:#07060fcc;z-index:8;display:grid;place-items:center}
+.ask{width:37em;padding:1.7em 2em;border-radius:1.6em;background:#17142b;color:#fff;box-shadow:0 1em 4em #000c}
+.ask .h{font-size:1.9em}
+.ask .what{display:grid;grid-template-columns:1.6em 1fr;gap:.55em .7em;margin:1.1em 0 1.5em;font-size:1.05em}
+.ask .go{color:#ff8f9a}.ask .stay{color:var(--g)}
+</style>
+</head>
+<body>
+<div class="doc">
+<h1>Singing sessions</h1>
+<p>Every screen here works: click, or use Tab, the arrows, Enter and Esc. The white ring shows where the keyboard is. Names, songs and numbers are invented.</p><p>One page instead of three layers. The evenings are listed on the left, the chosen one is on the right. Its summary, its chart and its songs are there at once; nothing opens over anything.</p>
+<h2 class="sec">Evenings</h2>
+<p>Up and Down in the list go through the evenings, Right goes into the chosen one.</p>
+<div class="pair">
+<div id="sess-tonight"><div class="cap"><b>Tonight</b><span>The evening that runs now. This is where it is ended.</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 0, &quot;ring&quot;: &quot;ev0&quot;}"></div></div>
+<div id="sess-past"><div class="cap"><b>A past evening</b><span>“Remove” is red. It belongs to the evening on screen, not to a row of a list.</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 1, &quot;ring&quot;: &quot;ev1&quot;}"></div></div>
+<div id="sess-charts"><div class="cap"><b>Scores over time</b><span>All evenings together. A press on a name hides or shows its line; at most eight at once, as today.</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: -1, &quot;ring&quot;: &quot;ev-1&quot;}"></div></div>
+<div id="sess-ended"><div class="cap"><b>The evening has ended</b><span>The same page, without the list, on the TV until somebody closes it (rule 19).</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 0, &quot;ended&quot;: 1, &quot;queue&quot;: [], &quot;ring&quot;: &quot;done&quot;}"></div></div>
+<div id="sess-empty"><div class="cap"><b>Nothing sung yet</b><span></span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;empty&quot;: 1, &quot;queue&quot;: [], &quot;ring&quot;: &quot;choose&quot;}"></div></div>
+</div>
+<h2 class="sec">The questions</h2>
+<p>One pattern for all: what goes (red), what stays (green), the safe answer on the left, white and in focus. The answer that takes something away is red and stands apart. Esc is the safe answer.</p>
+<div class="pair">
+<div id="ask-end"><div class="cap"><b>End the evening</b><span></span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 0, &quot;ask&quot;: &quot;end&quot;, &quot;ring&quot;: &quot;safe&quot;}"></div></div>
+<div id="ask-session"><div class="cap"><b>Remove a session</b><span></span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 1, &quot;ask&quot;: &quot;session&quot;, &quot;ring&quot;: &quot;safe&quot;}"></div></div>
+<div id="ask-singer"><div class="cap"><b>Remove a singer</b><span>From the start screen, as today.</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;start&quot;, &quot;ask&quot;: &quot;singer&quot;, &quot;ring&quot;: &quot;safe&quot;}"></div></div>
+<div id="ask-yes"><div class="cap"><b>The red answer in focus</b><span>Only after Right: it fills with red.</span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 1, &quot;ask&quot;: &quot;session&quot;, &quot;ring&quot;: &quot;yes&quot;}"></div></div>
+</div>
+<h2 class="sec">In Polish</h2>
+<p>An evening and a question.</p>
+<div class="pair">
+<div id="sess-pl"><div class="cap"><b>A past evening in Polish</b><span></span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 3, &quot;lang&quot;: &quot;pl&quot;, &quot;ring&quot;: &quot;ev3&quot;}"></div></div>
+<div id="ask-pl"><div class="cap"><b>A question in Polish</b><span></span></div>
+<div class="tv" data-state="{&quot;page&quot;: &quot;sessions&quot;, &quot;ev&quot;: 1, &quot;ask&quot;: &quot;session&quot;, &quot;lang&quot;: &quot;pl&quot;, &quot;ring&quot;: &quot;safe&quot;}"></div></div>
+</div>
+
+</div>
+<script>
+/* One small model of the app, drawn into every .tv on this page. Names, songs and numbers are invented. */
+const IC={menu:'M4 7h16M4 12h16M4 17h16',gear:'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 2.9-2 1.7v2.2l2 1.7-1.7 2.9-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-2.9 2-1.7v-2.2l-2-1.7 1.7-2.9 2.5.9 1.9-1.1z',mic:'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',list:'M4 6h11M4 12h11M4 18h7M19 6v10M19 16a2 2 0 1 1-2 2',chart:'M4 4v16h16M8 16v-4M13 16V8M18 16v-6',tool:'M4 20l1-5L16 4l4 4L9 19zM13 7l4 4',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',dice:'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 9h.01M15 15h.01M15 9h.01M9 15h.01',filter:'M4 6h16M7 12h10M10 18h4',up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6',x:'M6 6l12 12M18 6L6 18',bin:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',heart:'M12 20C5 15 3 11.5 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 11.5 19 15 12 20z',back:'M15 5l-7 7 7 7',play:'M7 4l13 8-13 8z',plus:'M12 5v14M5 12h14',check:'M5 13l4 4L19 7',cup:'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8',warn:'M12 4l9 16H3zM12 10v4M12 17h.01',edit:'M4 20l1-5L16 4l4 4L9 19z',swap:'M7 7h12l-3-3M17 17H5l3 3',again:'M20 12a8 8 0 1 1-2.5-5.8L20 9M20 4v5h-5',skip:'M5 5l10 7-10 7zM19 5v14',ban:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12'};
+const I=(n,f)=>`<svg class="i ${f?'f':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+let L='en';const T=(en,pl)=>L==='pl'?pl:en;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/'/g,'&#39;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const dec=n=>n.toFixed(1).replace('.',L==='pl'?',':'.');
+
+// title, artist, year, language, genre, liked, by how many, words fit, sung, duet voices, colours, marks
+const S=[
+['Zanim zgaśnie ostatnia lampa na Piotrkowskiej','Halina Wrona i Nocna Zmiana',1984,'pl','Rock',4.9,9,4.6,14,0,'#ffd23f,#ff3c7d',{heart:1}],
+['Neon River','The Paper Lanterns',1986,'en','Pop',4.8,11,4.7,12,0,'#7b5cff,#2ec5ff',{heart:1}],
+['Two Umbrellas','Mara Quill & Joe Tandy',2011,'en','Pop',4.7,8,4.4,9,['Mara','Joe'],'#3ddc97,#0b5a7e',{}],
+['Nie pytaj mnie o wczoraj, zapytaj mnie o jutro','Czerwone Tramwaje',1997,'pl','Pop',4.6,7,4.2,8,['Ona','On'],'#ff3c3c,#7a1f1f',{}],
+['Midnight Kiosk','Saint Avenue',2004,'en','Indie',4.6,5,4.8,6,0,'#ff9a3c,#c2185b',{}],
+['Ballada o kapitanie, który nie umiał pływać','Stary Port',1979,'pl','Folk',4.5,6,2.1,5,0,'#2ec5ff,#283593',{broken:1}],
+['Sugar on the Radio','Dolly Vance',1965,'en','Soul',4.4,4,4.5,5,0,'#ff5c8a,#ffd23f',{heart:1}],
+['Szczebrzeszyńska kołysanka dla dorosłych','Kwartet Żółć',2016,'pl','Jazz',4.3,3,4.1,3,0,'#b388ff,#3a1d6e',{}],
+['Winter Holiday in Reverse','Glass Orchard',1992,'en','Rock',4.2,5,4.0,4,0,'#9be7ff,#5a2a9a',{off:1}],
+['Kto ukradł mój rower','Poranny Autobus',2008,'pl','Rock',4.1,4,4.3,4,0,'#c6ff3d,#0b5a7e',{}],
+['Paper Moon Hotel','Ruby Falls & The Keys',1974,'en','Soul',4.0,3,4.2,2,['Ruby','The Keys'],'#ffb03c,#5a1f7a',{}],
+['Śnieg w kwietniu','Halina Wrona i Nocna Zmiana',1987,'pl','Pop',3.9,2,4.4,2,0,'#e6f0ff,#4da3ff',{}],
+['Last Train to Anywhere','Northern Platform',1999,'en','Indie',3.8,3,4.6,2,0,'#ff8a3c,#283593',{}],
+['Lato zaczyna się w piątek','Dwa Plus Pies',2021,'pl','Pop',3.7,2,3.9,1,0,'#3ddc97,#ffd23f',{draft:1}],
+].map((a,id)=>({id,t:a[0],a:a[1],y:a[2],l:a[3],g:a[4],liked:a[5],by:a[6],fits:a[7],sung:a[8],duet:a[9],art:`--art:linear-gradient(135deg,${a[10]})`,m:a[11]}));
+const lang=l=>l==='pl'?T('Polish','polski'):T('English','angielski');
+const WHO={Ania:['#4da3ff',0],Tomek:['#ff4d5e',0],Kuba:['#4da3ff',1],Ola:['#ff4d5e',1]};
+const mb=n=>`<span class="mb ${WHO[n]?.[1]?'t':''}" style="--c:${WHO[n]?.[0]??'#fff'}"></span>`;
+const Q=[{s:1,w:['Ania','Tomek']},{s:3,w:['Ola','Kuba']},{s:6,w:['Babcia Zosia']},{s:4,w:['Tomek']},{s:9,w:[]}];
+
+/* --- Parts. A button carries the change it makes to the state in data-a --- */
+let st;
+const ring=k=>st.ring===k?' ring':'';
+const at=(o,k)=>`data-a='${esc(JSON.stringify(o))}' data-k="${k}"`;
+const B=(o,html,c,k)=>`<button class="${c}${ring(k)}" ${at(o,k)}>${html}</button>`;
+const th=s=>`<span class="th" style="${s.art}"></span>`;
+const none=x=>x||T('whoever holds a microphone','kto trzyma mikrofon');
+const kick=(x,s='')=>`<div class="k" style="letter-spacing:.06em;${s}">${x}</div>`;
+
+/* --- Moving between the places --- */
+const PLACES=()=>[['sing',T('Sing','Śpiew'),'mic'],['songs',T('Songs','Piosenki'),'list'],['sessions',T('Singing sessions','Sesje śpiewania'),'chart'],['workshop',T('Workshop','Warsztat'),'tool'],['settings',T('Settings','Ustawienia'),'gear']];
+const HOME={song:'songs',table:'workshop',start:'sing'};
+function nav(){
+  const here=HOME[st.page]??st.page;
+  const tv=here==='sing';
+  if(tv&&!st.bar)return B({bar:1},I('menu'),'round menu','menu');
+  if(st.back)return `<nav class="bar">${B({page:'paused',back:0},`${I('back')} ${T('Back to the song','Wróć do piosenki')}`,'pill on','backtosong')}<span class="crumb">${S[1].t} · ${T('paused','pauza')}</span></nav>`;
+  const go=([p,n,i])=>B({page:tv&&p==='sing'?st.page:p,bar:0,filter:0,ended:0},st.nav==='b'?`${I(i)}<span>${n}</span>`:n,'pl'+(p===here?' on':''),'nav-'+p);
+  if(st.nav==='b')return `<nav class="rail ${st.bar?'wide':''}" data-rail>${PLACES().map(go).join('')}</nav>`;
+  const next=S[st.queue[0]?.s??1].t;
+  return `<nav class="bar ${tv?'in':''}">${PLACES().map(go).join('')}${st.page==='table'?`<span class="crumb">› ${T('All songs','Wszystkie piosenki')}</span>`:''}${tv||!st.queue.length?'':B({page:'sing',bar:0,ended:0},`${I('play',1)} ${T('Next','Następna')}${next.length>24?'':': '+next}`,'pill now','now')}</nav>`;
+}
+const music=(x='')=>`<div class="foot"><span class="sm" style="white-space:nowrap">♪ ${T('Music between songs','Muzyka między piosenkami')}</span>${B({music:!st.music},'','tgl'+(st.music?' on':''),'music')}${st.music?`<b style="white-space:nowrap">Glass Orchard – Slow Lift</b>${B({},T('Another one','Inna'),'pill','other')}`:''}<span class="sp"></span>${x}</div>`;
+
+/* --- Sing: as it is today --- */
+function sing(){
+  const q=st.queue,s=S[q[0]?.s??1];
+  return `<div class="singp"><div class="k">${T('Up next','Następna')}</div><div class="h" style="font-size:3.4em;max-width:11em">${s.t}</div><div class="sm" style="font-size:1.15em;margin-top:.3em">${s.a}</div>
+  <div class="row" style="margin-top:1.3em;gap:1em">${(q[0]?.w??[]).map(n=>`<div class="hc" style="--c:${WHO[n]?.[0]??'#fff'}"><b>${mb(n)} ${n}</b><span class="sm">${n==='Ania'?T('sings into Blue','śpiewa do: Niebieski'):T('takes Red from Ola','bierze: Czerwony, od: Ola')}</span></div>`).join('')}</div>
+  <div class="pill on" style="margin-top:1.6em;font-size:1em;padding:.8em 1.5em;white-space:normal;max-width:32em">${T('Sing a few notes into your microphone and it starts','Zaśpiewaj kilka nut do mikrofonu, a się zacznie')}</div>
+  <div class="then"><div class="k">${T('Then','Potem')}</div>${q.slice(1,4).map(q=>`<div class="q"><b>${S[q.s].t}</b><div class="sm">${none(q.w.join(', '))}</div></div>`).join('')}</div></div>
+  ${music(B({ask:'end'},T('End the evening','Zakończ wieczór'),'pill','end')+B({page:'sessions',ev:0},`${I('chart')} ${T('Singing sessions','Sesje śpiewania')}`,'pill','tosessions')+B({page:'settings'},I('gear'),'round','gear'))}`;
+}
+function singing(){
+  const N=[[4,7,60],[13,5,40],[20,9,25],[31,5,55],[38,8,35],[50,10,20],[63,5,45],[71,7,65],[82,10,30]];
+  const lane=(n,top,p,k)=>`<div class="lane" style="top:${top}%;--c:${WHO[n][0]}"><span class="nm">${mb(n)} ${n} · ${p}</span>${N.map(([x,w,y],i)=>`<i style="left:${x}%;width:${w}%;top:${y}%"></i>${x<48?`<i class="f" style="left:${x}%;width:${w*(i%k?1:.7)}%;top:${y}%"></i>`:''}`).join('')}</div>`;
+  return lane('Ania',6,'4 820',3)+`<div style="position:absolute;left:0;right:0;top:41%;text-align:center"><div style="font-size:2.7em;font-weight:800;line-height:1.15"><span style="color:var(--y)">Lanterns on the water</span> pull me home</div><div style="font-size:1.5em;opacity:.7;font-weight:600">and nobody on the bridge is asleep</div></div>`+lane('Tomek',60,'4 310',2)+
+  `<div style="position:absolute;right:1em;bottom:.45em;font-size:.85em">2:17</div><div style="position:absolute;left:0;bottom:0;height:.25em;width:41%;background:#fff"></div>`;
+}
+const paused=()=>`<div style="position:absolute;inset:0;background:#0d0b1af5;display:grid;place-content:center;justify-items:center;gap:.4em"><div class="k">${T('Paused','Pauza')}</div><div class="h" style="font-size:3em">${S[1].t}</div><div class="sm" style="font-size:1.15em">${S[1].a}</div>
+  <div class="row" style="margin-top:1.8em;gap:1em">${B({page:'singing'},`${I('play',1)} ${T('Continue','Dalej')}`,'pill on big','cont')}${B({page:'singing'},`${I('again')} ${T('From the start','Od początku')}`,'pill big','restart')}${B({page:'sing'},`${I('skip',1)} ${T('Skip the song','Pomiń piosenkę')}`,'pill big','skip')}</div></div><div style="position:absolute;right:2em;bottom:1.3em">${B({page:'settings',back:1},I('gear'),'round','gear')}</div>`;
+/* The start of the evening, as it is: a click on a name asks before it goes */
+const start=()=>`<div class="singp" style="top:6em"><div class="k">Ultimate Karaoke</div><div class="h" style="font-size:4.4em">${T('Scan to sing','Zeskanuj i śpiewaj')}</div><div class="sm" style="font-size:1.15em;margin-top:.4em">${T('or open','albo otwórz')} karaoke.local:4747</div><div class="k" style="margin-top:2em">${T('On the sofa','Na kanapie')}</div><div class="row wrap" style="margin-top:.6em">${['Ania','Tomek','Babcia Zosia'].map((n,i)=>B({ask:'singer'},`${n} ${I('x')}`,'pill','singer'+i)).join('')}</div></div>${music(`<span class="sm">${T('671 songs ready','Piosenek: 671')}</span>`+B({page:'sessions',ev:0},`${I('chart')} ${T('Singing sessions','Sesje śpiewania')}`,'pill','tosessions')+B({page:'settings'},I('gear'),'round','gear'))}`;
+
+/* --- Songs --- */
+const open=s=>({page:'song',song:s.id,surprise:0,tab:'words',added:0,listen:0});
+const songRow=s=>`<button class="song${s.m.off?' off':''}${ring('song-'+s.id)}" ${at(open(s),'song-'+s.id)}>${th(s)}<span><b>${s.t}</b><span class="row" style="gap:.5em"><span class="sm">${s.a}${s.m.off?` · ${T('its drive is not connected','dysk niepodłączony')}`:''}</span>${s.m.broken?`<span class="tag r">${T('broken','wadliwa')}</span>`:''}${s.m.draft?`<span class="tag">${T('draft','szkic')}</span>`:''}${s.duet?`<span class="tag">${T('duet','duet')}</span>`:''}${s.m.heart?`<span style="color:#ff5c8a">${I('heart',1)}</span>`:''}</span></span>
+  <span class="n"><span style="color:var(--y)">★</span> ${dec(s.liked)}</span><span class="n sm">${T('sung '+s.sung+'×',s.sung===1?'raz':s.sung+' razy')}</span></button>`;
+function found(){
+  let r=S.slice();const q=st.q.trim().toLowerCase();
+  if(q)r=r.filter(s=>((st.scope!=='title'?s.a:'')+' '+(st.scope!=='artist'?s.t:'')).toLowerCase().includes(q));
+  if(st.quick==='fav')r=r.filter(s=>s.m.heart);
+  if(st.quick==='duet')r=r.filter(s=>s.duet);
+  if(st.quick==='sung')r.sort((a,b)=>b.sung-a.sung);
+  if(st.quick==='liked')r.sort((a,b)=>b.liked-a.liked);
+  if(st.quick==='all')r.sort((a,b)=>a.t.localeCompare(b.t,'pl'));
+  return r;
+}
+const searchRow=()=>`<div class="row"><label class="search">${I('search')}<input data-k="q" value="${esc(st.q)}" placeholder="${T('Search 671 songs','Szukaj wśród 671 piosenek')}">${st.q?B({q:''},I('x'),'round','qx'):''}</label>
+  ${B({page:'song',song:4,surprise:1,tab:'words',added:0},`${I('dice')} ${T('Surprise me','Zaskocz mnie')}`,'pill','surprise')}${st.view==='shelves'?'':B({filter:!st.filter},`${I('filter')} ${T('Filter and sort','Filtry')}`,'pill'+(st.filter?' on':''),'filter')}</div>`;
+/* While something is searched, where to look stands in the place of the quick views */
+const quick=()=>st.q?`<div class="row" style="gap:.4em;margin:.75em 0 .6em"><span class="sm">${T('Search in','Szukaj w')}</span>${[['all',T('Everywhere','Wszędzie')],['artist',T('Artist','Wykonawca')],['title',T('Title','Tytuł')]].map(([k,n])=>B({scope:k},n,'pill'+(st.scope===k?' on':''),'scope-'+k)).join('')}</div>`:`<div class="row" style="gap:.4em;margin:.75em 0 .6em">${[['all',T('All','Wszystkie')+' <small>671</small>'],['liked',T('Best liked','Lubiane')],['sung',T('Most sung','Najczęściej śpiewane')],['fav',T('Favourites','Ulubione')+' <small>38</small>'],['duet',T('Duets','Duety')+' <small>54</small>']].map(([k,n])=>B({quick:k},n,'pill'+(st.quick===k?' on':''),'quick-'+k)).join('')}</div>`;
+function tonight(){
+  const q=st.queue,names=Object.keys(WHO),most=st.asked?2:st.qwho?3:st.qsel<0?6:5;
+  const entry=(e,i)=>{const o=st.qsel===i;return `<div class="e${o?' open':''}"><button style="width:100%;border-radius:.4em" class="${ring('q'+i)}" ${at({qsel:o?-1:i,qwho:0},'q'+i)}><b>${i+1}. ${S[e.s].t}</b><span class="who">${e.w.length?e.w.map(n=>`<span>${mb(n)} ${n}</span>`).join(''):none()}</span></button>
+    ${o?`<div class="row" style="gap:.35em;margin-top:.4em">${B({do:'up',i},I('up'),'round','up')}${B({do:'down',i},I('down'),'round','down')}${B({qwho:!st.qwho},T('Who sings','Kto śpiewa'),'pill'+(st.qwho?' on':''),'qwho')}${B({do:'del',i},I('x'),'round','qdel')}</div>${st.qwho?`<div class="row wrap" style="gap:.35em;margin-top:.45em">${names.map(n=>B({do:'who',i,n},n,'pill'+(e.w.includes(n)?' on':''),'w'+n)).join('')}</div>`:''}`:''}</div>`};
+  return `<aside class="card ton col"><div class="row" style="padding:0 .5em .5em"><b style="font-size:1.2em;white-space:nowrap">${T('Tonight','Dziś')} · ${q.length}</b><span class="sp"></span>${q.length?B({do:'clear'},T('Clear','Wyczyść'),'pill','clear'):''}</div>
+  ${st.asked?`<div class="e open" style="margin-bottom:.4em">${kick(T('Ola asks for','Ola prosi o'))}<b>${S[12].t}</b><div class="row" style="margin-top:.35em;gap:.4em">${B({do:'take'},T('Add','Dodaj'),'pill','take')}${B({asked:0},T('No','Nie'),'pill no','refuse')}</div></div>`:''}
+  <div>${q.length?q.slice(0,most).map(entry).join('')+(q.length>most?`<div class="sm" style="padding:.3em .7em">${T('and '+(q.length-most)+' more','i jeszcze '+(q.length-most))}</div>`:''):`<div class="sm" style="padding:.6em">${T('Nothing yet. Open a song and add it.','Jeszcze nic. Otwórz piosenkę i ją dodaj.')}</div>`}</div>
+  <span class="sp"></span><button style="padding:.3em .6em;border-radius:.6em" class="${ring('new')}" ${at({newwho:!st.newwho},'new')}>${kick(T('New songs are sung by','Nowe piosenki śpiewa'))}${st.newwho?'':`<b style="display:block">${st.news.join(', ')||T('Everyone','Wszyscy')} ›</b>`}</button>
+  ${st.newwho?`<div class="row wrap" style="gap:.35em;padding:.3em .5em 0">${B({news:[]},T('Everyone','Wszyscy'),'pill'+(st.news.length?'':' on'),'n-all')}${names.map(n=>B({do:'news',n},n,'pill'+(st.news.includes(n)?' on':''),'n-'+n)).join('')}</div>`:''}</aside>`;
+}
+function filters(){
+  const g=(k,l,o)=>`<span class="k">${l}</span><div class="row wrap" style="gap:.35em">${o.map((n,i)=>B({pick:{...st.pick,[k]:st.pick[k]===i?-1:i}},n,'pill'+(st.pick[k]===i?' on':''),`f-${k}-${i}`)).join('')}</div>`;
+  const c=(n,x)=>`${n} <small>${x}</small>`;
+  return `<div class="card col" style="margin-top:.75em;flex:1;padding:.7em 1em .8em"><div class="fl">
+  ${g('sort',T('Sort by','Kolejność'),[T('Best liked','Lubiane'),T('Most sung','Śpiewane'),T('Title','Tytuł'),T('Artist','Wykonawca'),T('Year','Rok'),T('11 more…','11 innych…')])}
+  ${g('show',T('Only','Tylko'),[c(T('Favourites','Ulubione'),38),c(T('Duets','Duety'),54),c(T('Drafts','Szkice'),6),c(T('Broken','Wadliwe'),3),c(T('Blacklisted','Czarna lista'),2)])}
+  ${g('lang',T('Language','Język'),[c(T('English','angielski'),341),c(T('Polish','polski'),236),c(T('Italian','włoski'),31),T('10 more…','10 innych…')])}
+  ${g('genre',T('Genre','Gatunek'),[c('Pop',198),c('Rock',171),c('Soul',42),c('Folk',38),T('23 more…','23 inne…')])}
+  ${g('tag',T('Tags','Tagi'),[c(T('Party','Impreza'),61),c(T('Christmas','Święta'),27),c(T('Films','Filmy'),19),T('8 more…','8 innych…')])}
+  ${g('pop',T('On USDB','W USDB'),['★','★★','★★★','★★★★'])}
+  ${g('from',T('From','Skąd'),[c(T('All my folders','Moje foldery'),655),c(T('Old disk','Stary dysk'),43),c('USDB',16)])}
+  </div><span class="sp"></span><div class="row">${B({filter:0},T('Show 236 songs','Pokaż 236 piosenek'),'pill on','show')}${B({pick:{}},T('Clear all','Wyczyść wszystko'),'pill','clearall')}</div></div>`;
+}
+const nothing=()=>`<div class="col" style="flex:1;justify-content:center;align-items:flex-start;padding:0 1.5em 1em;gap:.5em"><div class="h" style="font-size:2em">${T('No song matches','Nie ma piosenki')} “${esc(st.q)}”</div>
+  <div class="sm" style="font-size:1.05em;max-width:32em">${st.scope==='all'?T('All 671 songs were searched, titles and artists.','Przeszukano tytuły i wykonawców wszystkich 671 piosenek.'):T('Only titles, or only artists, were searched.','Przeszukano tylko tytuły albo tylko wykonawców.')}</div>
+  <div class="row wrap" style="margin-top:.8em">${st.scope==='all'?'':B({scope:'all'},T('Search everywhere','Szukaj wszędzie'),'pill on','everywhere')}${B({page:'workshop'},`${I('plus')} ${T('Make this song','Stwórz tę piosenkę')}`,'pill'+(st.scope==='all'?' on':''),'make')}${B({q:'',quick:'all',pick:{}},T('Clear the search','Wyczyść'),'pill','clearq')}${B({},T('Add a folder with songs','Dodaj folder z piosenkami'),'pill','folder')}</div></div>`;
+function songs(){
+  if(st.view==='shelves')return shelves();
+  const r=found(),n=st.nav==='b'?8:7,all=!st.q&&st.quick==='all';
+  return `<div class="page"><div class="songs"><section class="col">${searchRow()}${st.filter?filters():quick()+(r.length?`<div class="list" data-scroll style="height:${n*3.1}em">${r.map(songRow).join('')}</div><span class="sp"></span>`:nothing())}</section>${tonight()}</div></div>${music(`<span class="sm">${st.filter||!r.length?'':all?T('671 songs, A to Z','671 piosenek, od A do Z'):''}</span>`)}`;
+}
+function shelves(){
+  const card=s=>`<button class="${ring('card-'+s.id)}" ${at(open(s),'card-'+s.id)}>${th(s)}<b>${s.t}</b><span class="sm">${s.a}</span></button>`;
+  const shelf=(n,l)=>`<b style="font-size:1.1em;margin-top:.45em">${n}</b><div class="shelf">${l.map(i=>card(S[i])).join('')}</div>`;
+  const q=st.queue,cut=t=>t.length>26?t.slice(0,t.lastIndexOf(' ',26))+' …':t;
+  return `<div class="page col">${searchRow()}${st.q?(found().length?`<div class="shelf" style="margin-top:1em;grid-template-columns:repeat(6,minmax(0,1fr))">${found().slice(0,6).map(card).join('')}</div>`:nothing()):shelf(T('Best liked','Najlepiej oceniane'),[1,2,4,6,7,9])+shelf(T('Most sung','Najczęściej śpiewane'),[0,3,5,8,10,12])}
+  <span class="sp"></span><div class="row"><b style="white-space:nowrap">${T('Tonight','Dziś wieczorem')} · ${q.length}</b>${q.slice(0,3).map((e,i)=>B({view:'list',qsel:i},cut(S[e.s].t),'pill','strip'+i)).join('')}<span class="sp"></span>${B({view:'list',quick:'all'},T('All 671, A to Z','Wszystkie 671, A–Z'),'pill','atoz')}</div></div>${music()}`;
+}
+/* --- A song opened --- */
+function song(){
+  const s=S[st.song],who=st.who,mark=(m,i,n)=>B({do:'mark',m},`${I(i,m==='heart'&&s.m.heart)} ${n}`,'pill'+(s.m[m]?' on':''),m);
+  const pick=v=>Object.keys(WHO).map(n=>B({do:'sing',v,n},`${mb(n)} ${n}`,'pill'+(who[v].includes(n)?' on':''),`p${v}${n}`)).join('');
+  const tab=(k,n)=>B({tab:k},n,'pill'+(st.tab===k?' on':' no'),'tab-'+k);
+  const words=s.l==='pl'?['Zanim zgaśnie ostatnia lampa,','zdążę jeszcze zawołać cię z bramy.','Tramwaj śpi, a miasto udaje,','że nas nie widzi i że się nie znamy.','','Zostaw mi klucz i pół papierosa,','resztę opowie nam dozorca.']:['Lanterns on the water pull me home,','and nobody on the bridge is asleep.','I counted every window we have known','and gave away the ones we couldn’t keep.','','Hold on, neon river, hold on,','the morning is a rumour from the east.'];
+  const stars=v=>`<span style="color:var(--y)">★</span> ${dec(v)}`;
+  const dl=(a,x='')=>`<div class="dl" style="${x}">${a.map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('')}</div>`;
+  const body={
+  words:()=>`<div style="font-size:1.1em;line-height:1.5">${words.map(w=>w||'&nbsp;').join('<br>')}</div><span class="sp"></span><div>${B({},T('All the words','Cały tekst'),'pill','allwords')}</div>`,
+  numbers:()=>`<div class="row" style="align-items:flex-start;gap:1em"><div class="stat"><b>${stars(s.liked)}</b><div class="sm">${T('how you liked it','jak się podoba')}, ${T('phones','telefony')}: ${s.by}</div></div><div class="stat"><b>${stars(s.fits)}</b><div class="sm">${T('how words and notes fit','jak pasują słowa i nuty')}</div></div><div class="stat"><b>${s.sung}×</b><div class="sm">${T('sung at least half way','śpiewana co najmniej do połowy')}</div></div></div>
+   ${dl([[T('Singing ends','Koniec śpiewu'),'3:41'],[T('Phrases / notes','Frazy / nuty'),'46 / 318'],[T('Golden notes','Złote nuty'),'7 %'],[T('From – to','Od – do'),'A2 – E4'],['Rap / freestyle','0 / 4'],['BPM','118']],'margin-top:1.6em;font-size:.95em;gap:.35em 1.4em')}`,
+  file:()=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1.2em">${dl([[T('Edition','Edycja'),T('Winter evenings','Zimowe wieczory')],[T('Creator','Autor'),'nutka77'],[T('Tags','Tagi'),T('Party','Impreza')],[T('On USDB','W USDB'),'★★★ · 1 240'],['USDB ID','20417'],['YouTube','pL4c3h0ld3r'],[T('Source','Źródło'),T('Songs','Piosenki')],[T('Comment','Komentarz'),T('verse 2 checked','zwrotka 2 sprawdzona')]])}
+   ${dl([[T('Audio','Audio'),'✓ audio.m4a'],[T('Vocals','Wokal'),'✓ vocals.m4a'],[T('Instrumental','Podkład'),'✓ instr.m4a'],[T('Video','Film'),'✓ video.mp4'],[T('Cover','Okładka'),'✓ cover.jpg'],[T('Background','Tło'),'<span style="color:var(--bad);opacity:1">✗ back.jpg</span>'],[T('Problems','Problemy'),T('the background is missing','brakuje obrazu tła')]])}</div>
+   <span class="sp"></span><div class="row wrap" style="gap:.35em">${[T('Show in folder','Pokaż w folderze'),T('Copy the .txt','Kopiuj .txt'),'USDB','YouTube',T('Kept versions','Wersje')+' <small>2</small>'].map((n,i)=>B({},n,'pill','file'+i)).join('')}</div>`}[st.tab]();
+  return `<div class="page deep"><div class="row" style="gap:1.6em;align-items:flex-start;height:9.4em"><span class="th" style="${s.art};width:9em;height:9em;border-radius:1.1em"></span>
+   <div style="flex:1;min-width:0"><div class="k">${st.surprise?T('A surprise','Niespodzianka')+' · ':''}${s.y} · ${lang(s.l)} · ${s.g}${s.duet?' · '+T('duet','duet'):''}</div><div class="h" style="font-size:${s.t.length>30?1.9:3}em;margin-top:.12em">${s.t}</div><div class="sm" style="font-size:1.15em;margin:.15em 0 .5em">${s.a}</div>
+   <div class="row" style="gap:.4em">${mark('heart','heart',T('Favourite','Ulubiona'))}${mark('broken','warn',T('Broken','Wadliwa'))}${mark('black','ban',T('Blacklist','Czarna lista'))}${s.m.broken?`<label class="search" style="height:2.1em;font-size:.9em"><input data-k="note" value="${T('words 1 s late in the chorus','tekst 1 s za późno w refrenie')}"></label>`:''}</div></div>
+   <div class="col" style="gap:.5em;align-items:flex-end">${B({page:'songs',qsel:-1},`${I('back')} ${T('All songs','Wszystkie piosenki')}`,'pill','tosongs')}${st.surprise?B({song:(st.song+3)%S.length},`${I('dice')} ${T('Another one','Inna')}`,'pill','another'):''}</div></div>
+  <div style="display:grid;grid-template-columns:26em minmax(0,1fr);gap:1.6em;position:absolute;top:10.4em;bottom:0;left:0;right:0"><div class="col" style="gap:.9em">
+   <div class="card row" style="gap:.8em">${B({listen:!st.listen},st.listen?'❚❚':I('play',1),'round','listen')}<span class="slide" style="--v:${st.listen?38:0}%"><i></i><u></u></span><span class="sm" style="white-space:nowrap">${st.listen?'1:34':'0:00'} / 4:05</span>${B({listen:1},T('Chorus','Refren'),'pill','chorus')}</div>
+   <div class="card">${!s.duet?`${kick(T('Who sings?','Kto śpiewa?'),'margin-bottom:.5em')}<div class="row wrap" style="gap:.4em">${B({who:[[],[]]},T('Everyone','Wszyscy'),'pill'+(who[0].length?'':' on'),'p-all')}${pick(0)}${B({},'+ '+T('someone else','ktoś inny'),'pill no','else')}</div>`:s.duet.map((v,i)=>`<div class="row" style="margin-bottom:.4em">${kick(`${T('Voice','Głos')} ${i+1} · ${v}`)}<span class="sp"></span>${i?B({do:'swap'},`${I('swap')} ${T('Swap','Zamień')}`,'pill no','swap'):''}</div><div class="row" style="gap:.35em;margin-bottom:${i?0:.5}em">${pick(i)}</div>`).join('')}</div>
+   <div class="row" style="gap:.5em">${st.added?B({page:'songs',qsel:st.queue.length-1},`${I('check')} ${T('Added','Dodana')}`,'pill on big','added'):B({do:'add'},`${I('plus')} ${T('Add to tonight','Dodaj na dziś')}`,'pill on big','add')}${B({page:'sing'},T('Sing it now','Śpiewaj teraz'),'pill big','load')}</div>
+   <div>${B({page:'workshop'},`${I('edit')} ${T('Open in the editor','Otwórz w edytorze')}`,'pill','edit')}</div></div>
+   <div class="card col"><div class="row" style="gap:.3em;margin:-.1em -.4em .8em">${tab('words',T('Words','Słowa'))}${tab('numbers',T('Numbers','Liczby'))}${tab('file',T('File','Plik'))}</div>${body}</div></div></div>`;
+}
+
+/* --- Singing sessions --- */
+const EV=()=>[
+{n:T('Tonight','Dziś wieczorem'),d:T('since 19:42','od 19:42'),c:9,live:1},
+{n:T('Saturday, 19 December','Sobota, 19 grudnia'),d:'18:50 – 00:35',c:23},
+{n:T('Saturday, 5 December','Sobota, 5 grudnia'),d:'20:05 – 23:10',c:14},
+{n:T('Saturday, 21 November','Sobota, 21 listopada'),d:'19:20 – 23:48',c:19},
+{n:T('Friday, 6 November','Piątek, 6 listopada'),d:'21:00 – 23:25',c:11},
+{n:T('Saturday, 31 October','Sobota, 31 października'),d:'18:15 – 01:02',c:31}];
+const PEOPLE=[['Ania',.81,.93],['Tomek',.68,.84],['Ola',.74,.88],['Kuba',.55,.79],['Babcia Zosia',.62,.71]];
+function lines(n,seed,all){
+  const r=(i,j)=>{const x=Math.sin((i+1)*12.9898+(j+1)*78.233+seed*37.719)*43758.5453;return x-Math.floor(x)};
+  return PEOPLE.map(([name,av,best],p)=>{
+    const pts=[];
+    for(let i=0;i<n;i++)if(r(i,p)>(all?.62:.45))pts.push([i,Math.min(best-.02,av+(r(i,p+9)-.5)*.24+(all?(i/n-.5)*.12:0))]);
+    if(!pts.length)pts.push([p%n,av]);
+    pts.reduce((a,b)=>b[1]>a[1]?b:a)[1]=best;
+    return{name,pts,avg:pts.reduce((a,b)=>a+b[1],0)/pts.length,best,last:pts.at(-1)[1],c:`var(--c${p+1})`,p};
+  });
+}
+/* Points over the songs, a name at each line's end; the table under it is its legend */
+function chart(ls,n,h,w,f,ticks){
+  const R=f*7.6,G=f*1.25,X=i=>f*3.2+(w-f*3.2-R-f)*(n>1?i/(n-1):.5),Y=v=>f*.6+(h-f*2.4)*(1-(v-.2)/.8),low=Y(.2);
+  const shown=ls.filter(l=>!st.hide.includes(l.p)),ends=shown.map(l=>({l,y:Y(l.last)})).sort((a,b)=>a.y-b.y);
+  for(let i=1;i<ends.length;i++)ends[i].y=Math.max(ends[i].y,ends[i-1].y+G);
+  for(let i=ends.length-1,m=low;i>=0;i--,m-=G)ends[i].y=Math.min(ends[i].y,m);
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" font-size="${f}" role="img" aria-label="${T('Scores over time','Wyniki w czasie')}">${[.2,.6,1].map(v=>`<line x1="${f*3.2}" x2="${w-R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${f*2.8}" y="${Y(v)+f*.35}" text-anchor="end">${v*100}%</text>`).join('')}
+  ${ticks.map(([i,t])=>`<text class="ax" x="${X(i)}" y="${h-f*.3}" text-anchor="${i===0?'start':'middle'}">${t}</text>`).join('')}
+  ${shown.map(l=>`<path d="M${l.pts.map(([i,v])=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L')}" fill="none" style="stroke:${l.c}" stroke-width="2.4" stroke-linejoin="round"/>${l.pts.map(([i,v])=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" style="fill:${l.c};stroke:#17142b" stroke-width="1.5"><title>${l.name}: ${Math.round(v*100)} %</title></circle>`).join('')}`).join('')}
+  ${ends.map(({l,y})=>`<line x1="${X(l.pts.at(-1)[0])+7}" y1="${Y(l.last)}" x2="${w-R}" y2="${y}" style="stroke:${l.c};stroke-opacity:.5"/><text x="${w-R+f*.4}" y="${y+f*.35}">${l.name}</text>`).join('')}</svg>`;
+}
+const people=(ls,last)=>`<div class="tb" style="grid-template-columns:minmax(0,1fr) repeat(${last?4:3},auto);column-gap:.8em">
+  ${kick(T('Singers','Śpiewający'))}${[T('Songs','Piosenki'),T('Average','Średnia'),T('Best','Rekord'),...(last?[T('Latest','Ostatnio')]:[])].map(x=>`<div class="k nr" style="letter-spacing:.03em">${x}</div>`).join('')}
+  ${ls.map(l=>{const off=st.hide.includes(l.p);return `<div>${B({do:'hide',p:l.p},`<span class="key ${off?'off':''}" style="--c:${l.c}"></span><b style="white-space:nowrap;${off?'opacity:.7':''}">${l.name}</b>`,'row','line'+l.p)}</div><div class="nr">${l.pts.length}</div><div class="nr"><b>${Math.round(l.avg*100)} %</b></div><div class="nr">${Math.round(l.best*100)} %</div>${last?`<div class="nr">${Math.round(l.last*100)} %</div>`:''}`}).join('')}</div>`;
+function sessions(){
+  if(st.empty)return `<div class="page col" style="justify-content:center;align-items:flex-start;gap:.5em;padding-left:1.5em"><div class="k">${T('Singing sessions','Sesje śpiewania')}</div><div class="h" style="font-size:3em">${T('No evening yet','Jeszcze żadnego wieczoru')}</div><div class="sm" style="font-size:1.15em;max-width:30em">${T('The first song you sing opens one. Its scores, its songs and who sang them are kept here.','Pierwsza zaśpiewana piosenka go otworzy. Tu zostaną jego wyniki, piosenki i kto je śpiewał.')}</div><div style="margin-top:1em">${B({page:'songs',empty:0},T('Choose a song','Wybierz piosenkę'),'pill on big','choose')}</div></div>${music()}`;
+  const evs=EV(),i=st.ev,e=evs[i];
+  const side=`<div class="col" style="gap:.15em">${B({ev:-1},`<b>${T('All evenings','Wszystkie wieczory')}</b><span class="sm">${T('scores over time','wyniki w czasie')}</span>`,'ev'+(i<0?' on':''),'ev-1')}<div style="height:.4em"></div>${evs.map((e,j)=>st.gone.includes(j)?'':B({ev:j},`<b>${e.live?'<span class="live"></span>':''}${e.n}</b><span class="sm">${e.live?e.d+' · ':''}${T(e.c+' songs','piosenki: '+e.c)}</span>`,'ev'+(i===j?' on':''),'ev'+j)).join('')}</div>`;
+  let main;
+  if(i<0){
+    const n=30,ls=lines(n,4,1);
+    main=`<div class="h" style="font-size:2em">${T('Scores over time','Wyniki w czasie')}</div><div class="sm">${T('107 songs on 6 evenings. Choose a name to hide its line.','107 piosenek, 6 wieczorów. Wybierz imię, aby ukryć jego linię.')}</div><div style="margin:1em 0 .8em">${chart(ls,n,300,1000,21,[[0,T('31 Oct','31 paź')],[8,T('6 Nov','6 lis')],[14,T('21 Nov','21 lis')],[20,T('5 Dec','5 gru')],[26,T('19 Dec','19 gru')]])}</div>${people(ls,1)}`;
+  }else{
+    const n=Math.min(e.c,12),ls=lines(n,i+1),times=[0,14,31,45,62,80,97],order=[1,2,0,5,6,3,4,9,11,12,10,7],hm=i?e.d.split(' – '):['19:42','22:50'],base=hm[0].split(':')[0]*60+ +hm[0].split(':')[1];
+    const row=(q,j)=>{const m=base+(times[j]??113+(j-7)*17),short=j===3,names=j%3===0?['Ania','Tomek']:j%3===1?['Ola','Kuba']:['Babcia Zosia'];
+      return `<div class="sung ${short?'short':''}"><span class="sm">${j+1}</span><span class="sm">${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}</span><b>${S[q].t}</b><span class="w">${short?`<span>${T('stopped at 1:12','zatrzymano na 1:12')}</span>`:names.map((x,k)=>`<span>${j===0&&!k?`<span style="color:var(--y)">${I('cup')}</span> `:''}${x} <b>${j===0&&!k?93:58+((q*7+k*11+j*5)%31)} %</b></span>`).join('')}</span></div>`};
+    const act=st.ended?B({page:'start',ended:0},T('Done','Gotowe'),'pill on big','done'):e.live?B({ask:'end'},T('End the evening','Zakończ wieczór'),'pill','end'):B({ask:'session'},`${I('bin')} ${T('Remove','Usuń')}`,'pill del','remove');
+    main=`<div class="row" style="align-items:flex-start"><div>${st.ended?`<div class="k">${T('That was the evening','To był wieczór')}</div>`:''}<div class="h" style="font-size:2em">${st.ended?T('Wednesday, 23 December','Środa, 23 grudnia'):e.n}</div><div class="sm" style="margin-top:.2em">${st.ended?'19:42 – 23:16':e.d} · ${T(e.c+' songs sung','zaśpiewane piosenki: '+e.c)}</div></div><span class="sp"></span>${act}</div>
+    <div style="display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:1.6em;margin-top:.7em"><div class="col" style="gap:.7em"><div class="card row" style="gap:1em"><span style="color:var(--y);font-size:2.2em;font-weight:800;line-height:1;white-space:nowrap">93 %</span><div>${kick(T('Best score','Najlepszy wynik'))}<b>Ania</b> <span class="sm">· ${S[1].t} · 9 300 ${T('points','pkt')}</span></div></div>
+    ${chart(ls,n,st.ended?180:215,st.ended?800:560,20,[[0,hm[0]],[n-1,hm[1]]])}${people(ls)}</div>
+    <div>${kick(T('Songs in order','Piosenki po kolei'),'margin-bottom:.2em')}<div class="list" data-scroll style="height:19.5em">${order.slice(0,Math.min(12,e.c)).map(row).join('')}</div><div class="sm" style="margin-top:.4em">${T('Per cent of the points possible. Songs stopped before half way do not count.','Procent możliwych punktów. Piosenki przerwane przed połową się nie liczą.')}</div></div></div>`;
+  }
+  return `<div class="page">${st.ended?main:`<div class="eve">${side}<div>${main}</div></div>`}</div>${music()}`;
+}
+
+/* --- Workshop --- */
+function workshop(){
+  const job=o=>`<div class="job ${o.first?'first':''}"><span class="th" style="--art:linear-gradient(135deg,${o.art})"></span><div><b>${o.n}</b>${o.bad?`<div class="bad">${o.bad}</div>`:o.wait?`<div class="wait">${o.wait}</div>`:`<div class="sm">${o.d}</div>`}${o.steps||''}</div><div class="row" style="gap:.35em">${o.x}</div></div>`;
+  const hd=(n,x='')=>`<div class="row" style="margin:.5em 0 0;min-height:2em"><b style="font-size:1.1em">${n}</b><span class="sp"></span>${x}</div>`;
+  const out=k=>B({},I('x'),'round','out'+k);
+  const left=`<div class="card col" style="padding:.3em 1.2em .5em">${hd(T('Being made','W toku'),B({},T('Pause','Wstrzymaj'),'pill','hold'))}
+   ${job({first:1,art:'#ffd23f,#ff3c7d',n:'Zielone światło dla spóźnionych · Poranny Autobus',d:T('Melody · 60 % · started by Kuba’s phone','Melodia · 60 % · z telefonu: Kuba'),steps:'<div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i></div>',x:'<span class="tag y">3 min</span>'})}
+   ${job({art:'#3ddc97,#0b5a7e',n:'Copper Sky · Glass Orchard',wait:T('YouTube is not letting songs through right now. Asking again by itself at 21:40.','YouTube na razie nie przepuszcza piosenek. Kolejna próba sama o 21:40.'),x:B({},T('Ask now','Spróbuj teraz'),'pill','asknow')+out(1)})}
+   ${hd(T('Needs you','Wymaga uwagi')+' · 2',B({fix:1},T('Fix all','Napraw wszystkie'),'pill','fixall'))}
+   ${job({first:1,art:'#ff3c3c,#7a1f1f',n:'Red Balcony · Saint Avenue',bad:T('YouTube shows this video only to signed-in adults. Choose another one.','YouTube pokazuje ten film tylko zalogowanym dorosłym. Wybierz inny.'),x:B({fix:!st.fix},T('Fix','Napraw'),'pill on','fix')+out(2)})}
+   ${job({art:'#b388ff,#3a1d6e',n:'Kołysanka z trzeciego piętra · Kwartet Żółć',bad:T('No lyrics were found.','Nie znaleziono tekstu.'),x:B({fix:1},T('Fix','Napraw'),'pill','fix2')+out(3)})}
+   ${hd(T('Waiting','Czekają')+' · 1')}${job({first:1,art:'#2ec5ff,#283593',n:'Harbour Lights Again · Stary Port',d:T('Next in line','Następna w kolejce'),x:out(4)})}
+   ${hd(T('Ready','Gotowe')+' · 1',B({},T('Clear','Wyczyść'),'pill','clr'))}
+   ${job({first:1,art:'#7b5cff,#2ec5ff',n:'Two Umbrellas · Mara Quill & Joe Tandy',d:T('Worth a look: lines 14 and 22','Do sprawdzenia: wersy 14 i 22'),x:B({},T('Open in the editor','Otwórz w edytorze'),'pill','ed1')+out(5)})}</div>`;
+  const fix=`<div class="card col" style="gap:.55em"><div class="row"><b style="font-size:1.25em">Red Balcony · Saint Avenue</b><span class="sp"></span>${B({fix:0},I('x'),'round','fixx')}</div><div style="color:var(--bad);font-weight:600">${T('YouTube shows this video only to signed-in adults.','YouTube pokazuje ten film tylko zalogowanym dorosłym.')}</div>
+   ${kick(T('What can help','Co może pomóc'),'margin-top:.4em')}<label class="search" style="flex:none">${I('search')}<input data-k="link" placeholder="${T('Another YouTube link, or a search','Inny link albo szukana fraza')}"></label><div class="row wrap" style="gap:.4em">${B({},T('Use a file…','Użyj pliku…'),'pill','file')}${B({},T('Paste the words','Wklej tekst'),'pill','paste')}${B({},T('Other settings','Inne ustawienia'),'pill','othr')}</div>
+   ${kick(T('Runs again','Zostanie powtórzone'),'margin-top:.6em')}<div class="row wrap" style="gap:.35em">${[T('Download','Pobieranie'),T('Voice and music','Głos i muzyka'),T('Lyrics','Tekst'),T('Melody','Melodia'),T('Notes','Nuty')].map(x=>`<span class="tag">${x}</span>`).join('')}</div><span class="sp"></span><div class="row" style="gap:.4em">${B({fix:0},`${I('again')} ${T('Try again','Spróbuj ponownie')}`,'pill on','again')}${B({fix:0},T('Cancel','Anuluj'),'pill','cancel')}</div></div>`;
+  const ln=(n,d,b)=>`<div class="ln"><div><b>${n}</b>${d?`<div class="sm">${d}</div>`:''}</div><span class="sp"></span>${b}</div>`;
+  const right=`<div class="col" style="gap:.9em"><div class="card col" style="gap:.6em"><b style="font-size:1.25em">${T('Make a song','Stwórz piosenkę')}</b><div class="row wrap" style="gap:.4em">${B({},`${I('plus')} ${T('Add songs','Dodaj piosenki')}`,'pill on','addsongs')}${B({},T('From my own files','Z moich plików'),'pill','own')}</div><span class="sm">${T('A YouTube link or search, audio files, or a song of the library once more. Files can be dropped on the window.','Link lub szukanie w YouTube, pliki audio albo ponownie piosenka z biblioteki. Pliki można upuścić na okno.')}</span></div>
+   <div class="card">${ln(T('All songs, to edit','Wszystkie piosenki, do edycji'),T('671, of them 6 drafts','671, w tym 6 szkiców'),B({page:'table'},T('Open','Otwórz')+' ›','pill','table'))}${ln(T('Song engine','Silnik piosenek'),`<span class="live"></span>${T('working','pracuje')} · ${dec(4.1)} GB`,B({},T('Log','Dziennik'),'pill','log')+B({},T('Stop','Zatrzymaj'),'pill','stop'))}${ln(T('Downloading a voice model','Pobieranie modelu głosu'),`340 MB · 62 %`,B({},I('x'),'round','stopdl'))}${ln(T('How songs are made','Jak powstają piosenki'),T('steps, models, language','kroki, modele, język'),B({page:'settings',set:7},T('Settings','Ustawienia')+' ›','pill','how'))}${ln(T('What is installed','Co jest zainstalowane'),'',B({},T('Set up','Skonfiguruj')+' ›','pill','setup'))}</div></div>`;
+  return `<div class="page deep"><div class="wk">${left}${st.fix?fix:right}</div></div>`;
+}
+function table(){
+  const ok=T('Done','Gotowa'),sts={3:T('Lyrics','Tekst')+' · 40 %',5:T('Failed: Notes','Błąd: Nuty'),7:T('Waiting','Czeka'),13:T('Draft','Szkic')},sel=st.sel,n=st.nav==='b'?10:9;
+  return `<div class="page deep col"><div class="row">${B({page:'workshop'},`${I('back')} ${T('Workshop','Warsztat')}`,'pill','back')}<label class="search" style="height:2.3em">${I('search')}<input data-k="tq" placeholder="${T('Search title or artist','Szukaj tytułu lub wykonawcy')}"></label>${B({},`${I('filter')} ${T('Filter and sort','Filtry')}`,'pill','tf')}</div>
+  <div class="row" style="gap:.4em;margin:.5em 0">${[[T('All','Wszystkie'),671],[T('Drafts','Szkice'),6],[T('In queue','W kolejce'),2],[T('Needs attention','Wymaga uwagi'),2],[T('Needs a look','Do sprawdzenia'),1]].map(([n,c],i)=>B({chip:i},`${n} <small>${c}</small>`,'pill'+(st.chip===i?' on':''),'chip'+i)).join('')}</div>
+  <div class="card tab" style="padding:.4em .6em .5em"><div class="tr hd"><span></span>${[T('Status','Stan'),T('Title','Tytuł'),T('Artist','Wykonawca'),T('Plays','Razy'),T('Liked','Lubią'),T('Fits','Pasuje'),T('Year','Rok'),T('Language','Język'),T('Genre','Gatunek')].map(x=>`<span>${x}</span>`).join('')}</div>
+  ${S.slice(0,n-1).concat(S[13]).map(s=>{const i=s.id,c=sel.includes(i);return `<button class="tr${c?' sel':''}${ring('t'+i)}" ${at({do:'sel',i},'t'+i)}><span class="ck ${c?'on':''}">${c?I('check'):''}</span><span style="${i===5?'color:var(--bad);font-weight:700':''}">${sts[i]??ok}</span><b>${s.t}</b><span>${s.a}</span><span>${s.sung}</span><span>${dec(s.liked)}</span><span>${dec(s.fits)}</span><span>${s.y}</span><span>${lang(s.l)}</span><span>${s.g}</span></button>`}).join('')}</div><span class="sp"></span>
+  <div class="row" style="gap:.5em"><b style="white-space:nowrap">${T('Chosen','Wybrane')}: ${sel.length}</b>${B({},`${I('edit')} ${T('Open in the editor','Edytor')}`,'pill on','te')}${B({},`${I('again')} ${T('Make again','Zrób ponownie')} (${sel.length})`,'pill','ta')}${B({page:'workshop',fix:1},`${T('Fix','Napraw')} (1)`,'pill','tx')}${B({page:'song',song:sel[0]??0,tab:'file'},T('Details, marks, versions','Szczegóły i wersje'),'pill','td')}</div></div>`;
+}
+
+/* --- Settings --- */
+function settings(){
+  const p=[T('Microphones','Mikrofony'),T('Sound and timing','Dźwięk i opóźnienie'),T('Game','Gra'),T('Video and effects','Wideo i efekty'),T('Songs and folders','Piosenki i foldery'),T('YouTube and USDB','YouTube i USDB'),T('Phones','Telefony'),T('Making songs','Tworzenie piosenek'),T('Language','Język'),T('Shortcuts','Skróty'),T('Log and problems','Dziennik i problemy')];
+  const ln=(n,h,k)=>`<div class="ln"><div style="flex:1"><b>${n}</b><div class="sm">${h}</div></div>${B({['sw'+k]:!st['sw'+k]},'','tgl'+(st['sw'+k]?' on':''),'sw'+k)}</div>`;
+  const body={3:()=>`<div class="card">${ln(T('Light theme in the Workshop','Jasny motyw w warsztacie'),T('For work at a desk. Everything that is read from the sofa stays dark.','Do pracy przy biurku. Wszystko, co czyta się z kanapy, zostaje ciemne.'),'l')}${ln(T('Fewer effects','Mniej efektów'),T('For a slow computer.','Dla wolnego komputera.'),'e')}</div>`,
+  4:()=>`<div class="card">${ln(T('Show broken songs','Pokazuj wadliwe piosenki'),T('They are marked in the list.','Są oznaczone na liście.'),'l')}${ln(T('Show blacklisted songs','Pokazuj czarną listę'),T('On phones they are hidden either way.','Na telefonach i tak są ukryte.'),'e')}</div><div class="card">${kick(T('Columns of the table in the Workshop','Kolumny tabeli w warsztacie'))}<div class="row wrap" style="gap:.35em;margin-top:.6em">${[T('Artist','Wykonawca'),T('Plays','Zaśpiewano'),T('Liked','Podoba się'),T('Fits','Dokładność'),T('Year','Rok'),T('Language','Język'),T('Genre','Gatunek'),T('Tags','Tagi'),T('Edition','Edycja'),'BPM',T('Source','Źródło')].map((n,i)=>B({},n,'pill'+(i<7?' on':''),'co'+i)).join('')}</div></div>`}[st.set]
+  ??(()=>`<div class="card sm">${T('This page stays as it is (tv-settings.html). Only its frame changes.','Ta strona zostaje taka, jaka jest (tv-settings.html). Zmienia się tylko rama.')}</div>`);
+  return `<div class="page deep"><div class="set"><div class="col" style="gap:.1em">${p.map((n,i)=>B({set:i},n,'pl'+(st.set===i?' on':''),'set'+i)).join('')}</div><div class="col" style="gap:.9em"><div class="h" style="font-size:1.7em">${p[st.set]}</div>${body()}</div></div></div>`;
+}
+
+/* --- One pattern for every question: what goes, what stays, the safe answer first and focused --- */
+function ask(){
+  const [q,gone,stays,safe,yes,to]={end:[T('End this evening?','Zakończyć ten wieczór?'),T('Tonight’s names, the microphones and the queue are emptied.','Imiona, mikrofony i kolejka zostaną wyczyszczone.'),T('All scores stay. The summary comes up next.','Wszystkie wyniki zostają. Zaraz pojawi się podsumowanie.'),T('Not yet','Jeszcze nie'),T('End the evening','Zakończ wieczór'),{ask:0,page:'sessions',ev:0,ended:1,queue:[],empty:0}],
+  session:[T('Remove Saturday, 19 December?','Usunąć: sobota, 19 grudnia?'),T('The scores of its 23 songs go, also from the charts, the averages and the count of plays. This cannot be undone.','Znikną wyniki jego 23 piosenek, także z wykresów, średnich i liczby zaśpiewań. Tego nie można cofnąć.'),T('The songs and their ratings stay.','Piosenki i ich oceny zostają.'),T('Keep','Zostaw'),T('Remove','Usuń'),{ask:0,gone:[1],ev:0}],
+  singer:[T('Remove Babcia Zosia?','Usunąć: Babcia Zosia?'),T('The name leaves the queue, and the microphone is free again.','Imię zniknie z kolejki, a mikrofon będzie wolny.'),T('Points already sung stay in the evening.','Zdobyte już punkty zostają w tym wieczorze.'),T('Keep','Zostaw'),T('Remove','Usuń'),{ask:0}]}[st.ask];
+  return `<div class="dimmed"><div class="ask" role="alertdialog"><div class="h">${q}</div><div class="what"><span class="go">${I(st.ask==='end'?'x':'bin')}</span><span>${gone}</span><span class="stay">${I('check')}</span><span>${stays}</span></div><div class="row">${B({ask:0},safe,'pill on big','safe')}<span class="sp"></span>${B(to,yes,'pill del big','yes')}</div></div></div>`;
+}
+/* --- Putting it together --- */
+const VIEW={sing,singing,paused,start,songs,song,sessions,workshop,table,settings};
+const BASE={page:'sing',nav:'a',lang:'en',view:'list',q:'',scope:'all',quick:'all',pick:{},queue:Q,qsel:-1,news:['Ania','Tomek'],song:1,tab:'words',who:[['Ania'],['Tomek']],hide:[],gone:[],ev:0,music:1,set:0,sel:[2,5,8],chip:0,swl:1,swe:0};
+function html(state){
+  st=state;L=st.lang;
+  const light=st.light&&(st.page==='workshop'||st.page==='table');
+  const bg={sing:'vid sing',singing:'play',paused:'play',workshop:'bgw',table:'bgw',settings:'bgw',start:'bgp sing'}[st.page]??'bgp';
+  const bare=['singing','paused'].includes(st.page);
+  return `<div class="s ${bg} ${st.nav==='b'?'b':''} ${light?'light':''} ${st.page==='sing'&&st.bar&&st.nav==='a'?'moved':''}" lang="${L}">${bare?'':nav()}${VIEW[st.page]()}${st.ask?ask():''}</div>`;
+}
+const flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x];
+const move=(s,from,to)=>{if(to<0||to>=s.queue.length)return;s.queue=[...s.queue];s.queue.splice(to,0,...s.queue.splice(from,1));s.qsel=to};
+const DO={
+  up:(s,a)=>move(s,a.i,a.i-1),down:(s,a)=>move(s,a.i,a.i+1),
+  del:(s,a)=>{s.queue=s.queue.filter((_,i)=>i!==a.i);s.qsel=-1},clear:s=>{s.queue=[];s.qsel=-1},
+  who:(s,a)=>{s.queue=s.queue.map((e,i)=>i===a.i?{...e,w:flip(e.w,a.n)}:e)},
+  news:(s,a)=>{s.news=flip(s.news,a.n)},
+  take:s=>{s.asked=0;s.queue=[...s.queue,{s:12,w:['Ola']}]},
+  sing:(s,a)=>{s.who=s.who.map((w,v)=>v===a.v?flip(w,a.n):w)},
+  swap:s=>{s.who=[s.who[1],s.who[0]]},
+  add:s=>{s.queue=[...s.queue,{s:s.song,w:S[s.song].duet?s.who.flat():s.who[0]}];s.added=1},
+  mark:(s,a)=>{S[s.song].m[a.m]=!S[s.song].m[a.m]},
+  hide:(s,a)=>{s.hide=flip(s.hide,a.p)},
+  sel:(s,a)=>{s.sel=flip(s.sel,a.i)},
+};
+function mount(el){
+  let s={...BASE,...JSON.parse(el.dataset.state)};
+  const get=k=>k&&el.querySelector(`[data-k="${k}"]`);
+  /* `focus`: the button to stay on; null: the first useful one of a new page; undefined: none */
+  const draw=focus=>{
+    const top=el.querySelector('[data-scroll]')?.scrollTop;
+    el.innerHTML=html(s);
+    const list=el.querySelector('[data-scroll]');if(list&&top)list.scrollTop=top;
+    if(focus===undefined)return;
+    const f=(s.ask&&get('safe'))||get(focus)||get(focus==='add'?'added':'')||el.querySelector('[data-k="add"],[data-k="done"],[data-k="cont"],.page .song,.page .ev.on,.set .on')||el.querySelector('.page button,.menu,button');
+    f?.focus({preventScroll:true});
+  };
+  const act=(a,k)=>{
+    const before=s.page;s={...s,ring:undefined};
+    if(a.do)DO[a.do](s,a);else Object.assign(s,a);
+    draw(a.bar?'nav-'+(HOME[s.page]??s.page):s.page!==before?null:k);
+  };
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(JSON.parse(b.dataset.a),b.dataset.k)});
+  el.addEventListener('input',e=>{if(e.target.dataset.k!=='q')return;const c=e.target.selectionStart;s={...s,q:e.target.value,ring:undefined,filter:0};draw('q');get('q').setSelectionRange(c,c)});
+  // The rail of variant B shows its names while the keyboard or the mouse is in it
+  const wide=e=>{const r=el.querySelector('[data-rail]');if(r&&!s.bar)r.classList.toggle('wide',!!e.target.closest('[data-rail]'))};
+  el.addEventListener('focusin',wide);el.addEventListener('mousemove',wide);
+  el.tabIndex=-1;
+  el.addEventListener('keydown',e=>{
+    const f=document.activeElement,box=el.querySelector('.ask')??el;
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(s.ask)return act({ask:0},null);if(s.bar)return act({bar:0},'menu');if(s.filter)return act({filter:0},'filter');
+      return act({page:{song:'songs',table:'workshop',singing:'paused',paused:'singing',settings:s.back?'paused':'sing'}[s.page]??'sing',back:0,ended:0},null);
+    }
+    if(e.key==='Tab'&&(HOME[s.page]??s.page)==='sing'&&!s.bar&&!s.ask&&!e.shiftKey&&!f?.closest('.foot')){e.preventDefault();return act({bar:1})}
+    const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d||(f?.tagName==='INPUT'&&d[0]))return;
+    e.preventDefault();
+    const all=[...box.querySelectorAll('button,input')].filter(b=>b.offsetParent);
+    if(!box.contains(f)||f===el)return all[0]?.focus();
+    // The nearest control in that direction
+    const R=f.getBoundingClientRect(),mid=r=>d[0]?r.top+r.height/2:r.left+r.width/2;let best,least=1e9;
+    for(const b of all){
+      if(b===f)continue;const r=b.getBoundingClientRect();
+      const along=d[0]>0?r.left-R.right:d[0]?R.left-r.right:d[1]>0?r.top-R.bottom:R.top-r.bottom;if(along<-4)continue;
+      const across=d[0]?Math.max(0,r.top-R.bottom,R.top-r.bottom):Math.max(0,r.left-R.right,R.left-r.right),w=along+across*4+Math.abs(mid(r)-mid(R))*.05;
+      if(w<least){least=w;best=b}
+    }
+    best?.focus();
+  });
+  draw();
+}
+document.querySelectorAll('.tv[data-state]').forEach(mount);
+/* file.html#only=name shows one screen alone, filling the window */
+const only=/only=([\w-]+)/.exec(location.hash)?.[1],alone=only&&document.getElementById(only);
+if(alone){document.body.classList.add('only');alone.classList.add('me');
+  // Keys work before the first click too
+  document.addEventListener('keydown',e=>{if(document.activeElement!==document.body)return;const tv=alone.querySelector('.tv');tv.focus({preventScroll:true});e.preventDefault();tv.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,shiftKey:e.shiftKey,bubbles:true,cancelable:true}))})}
+addEventListener('hashchange',()=>location.reload());
+</script>
+</body>
+</html>
