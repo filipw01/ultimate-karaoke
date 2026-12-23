@@ -114,8 +114,8 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 ## Make a song
 
 1. Open **Workshop** → **Set up**. The app lists the AI models it needs, with size and licence, and downloads them only
-   when you agree: **about 3.7 GB**, once. (This download was not tried from a fresh copy yet. On 23 December 2026 every
-   address answered with the file the app expects.)
+   when you agree: **about 3.7 GB**, once. (Neither this download nor making a song was tried from a fresh copy yet;
+   setting up, singing and installing were. On 23 December 2026 every address answered with a file of the expected size.)
 2. Choose **Add songs**: a YouTube link or search, or audio files. From a phone: **Make a song**.
 3. Wait. A song takes minutes, and longer on a slow computer. While somebody sings, the work pauses by itself.
 4. Listen to the draft and correct it with **Open in editor**. If a step failed, **Fix** tries it again another way.
