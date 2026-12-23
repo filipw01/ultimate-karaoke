@@ -57,6 +57,9 @@ impl<H: PartyHost> Backend<H> {
             let song: &mut SongNumbers = now.entry(id.clone()).or_default();
             (song.rated, song.liked, song.accuracy) = (rating.count, rating.liked, rating.accuracy);
         }
+        for id in self.host.favourites() {
+            now.entry(id).or_default().favourite = true;
+        }
         let mut numbers = lock(&self.numbers);
         if *numbers.told != now {
             numbers.told = Arc::new(now);

@@ -55,6 +55,11 @@ pub trait PartyHost: Send + Sync + 'static {
 
     fn marks(&self) -> Marks;
 
+    /// The ids of the songs marked as favourites.
+    fn favourites(&self) -> HashSet<String> {
+        HashSet::new()
+    }
+
     /// The queue, the requests and the stage at one moment.
     fn look<T>(&self, look: impl FnOnce(&PartyView) -> T) -> T;
 

@@ -7,22 +7,25 @@ use serde::{Serialize, Serializer};
 use uk_core::songs::NoteTrack;
 
 /// How often a song was sung, and its ratings. In JSON an array, as there may be hundreds: times sung, phones that rated
-/// it, how they liked it, how well words and notes fit (averages, 1–5, or null).
+/// it, how they liked it, how well words and notes fit (averages, 1–5, or null), and 1 for a favourite.
+/// Favourites are here and not in the catalog, which every phone would have to load anew with each of them.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct SongNumbers {
     pub plays: usize,
     pub rated: usize,
     pub liked: Option<f64>,
     pub accuracy: Option<f64>,
+    /// Marked at the TV.
+    pub favourite: bool,
 }
 
 impl Serialize for SongNumbers {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (self.plays, self.rated, self.liked, self.accuracy).serialize(serializer)
+        (self.plays, self.rated, self.liked, self.accuracy, u8::from(self.favourite)).serialize(serializer)
     }
 }
 
-/// By song id; a song nobody sang or rated is missing.
+/// By song id; a song nobody sang, rated or marked is missing.
 pub type AllNumbers = HashMap<String, SongNumbers>;
 
 /// One line of the words. In JSON an array: the text, and in a duet whose it is (0 or 1, null: both).

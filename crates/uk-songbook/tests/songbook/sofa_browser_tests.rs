@@ -314,6 +314,8 @@ async fn with_sound() -> Option<Party> {
     {
         let mut p = party.app.party.lock().unwrap();
         (p.simulate_tv, p.live_check, p.sung_through, p.rating) = (true, true, true, None);
+        p.numbers.insert("toto".into(), SongNumbers { favourite: true, ..SongNumbers::default() });
+        p.numbers_version += 1;
     }
     let sound = party.folder.path().join("song.wav");
     tone(&sound, 440.0, 60);
@@ -356,8 +358,19 @@ async fn listening_works_in_webkit() {
 async fn big_library() -> Party {
     let mut app = FakeApp::new();
     app.songs = (0..700).map(|i| song(&format!("id{i}"), &format!("Artist {}", i % 90), &format!("Song {i}"))).collect();
-    let numbers = |i: usize| SongNumbers { plays: i % 13, rated: 1 + i % 4, liked: Some(3.25), accuracy: Some(4.5) };
+    let numbers = |i: usize| SongNumbers {
+        plays: i % 13,
+        rated: 1 + i % 4,
+        liked: Some(3.25),
+        accuracy: Some(4.5),
+        favourite: i.is_multiple_of(9),
+    };
     app.party.get_mut().unwrap().numbers = (0..700).map(|i| (format!("id{i}"), numbers(i))).collect();
+    for (i, song) in app.songs.iter_mut().enumerate() {
+        song.year = Some(1950 + i as i32 % 75);
+        song.language = Some(format!("Language {}, Language {}", i % 23, i % 7));
+        song.genre = Some(format!("Genre {}, Genre {}", i % 60, i % 11));
+    }
     // The check wants a solo and a duet
     app.songs[0].is_duet = true;
     Party::private_session(app).start().await

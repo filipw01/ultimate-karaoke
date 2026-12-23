@@ -47,6 +47,7 @@ pub struct Party {
     pub result_open: bool,
     pub left_over: bool,
     pub marks: Marks,
+    pub favourites: std::collections::HashSet<String>,
     pub background: Background,
     /// What the app was asked to do.
     pub ran: Vec<GameCommand>,
@@ -76,6 +77,7 @@ impl Party {
             result_open: false,
             left_over: false,
             marks: Marks::default(),
+            favourites: Default::default(),
             background: Background::default(),
             ran: Vec::new(),
             refuses: None,
@@ -139,6 +141,10 @@ impl PartyHost for Host {
 
     fn marks(&self) -> Marks {
         self.party(|party| party.marks.clone())
+    }
+
+    fn favourites(&self) -> std::collections::HashSet<String> {
+        self.party(|party| party.favourites.clone())
     }
 
     fn look<T>(&self, look: impl FnOnce(&PartyView) -> T) -> T {

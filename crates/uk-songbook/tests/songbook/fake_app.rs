@@ -187,8 +187,11 @@ impl FakeApp {
         duet.voice1 = Some("Freddie Mercury".into());
         duet.voice2 = Some("David Bowie, the lower voice with a long description <b>&".into());
         duet.usdb_id = Some(7);
+        (duet.year, duet.language, duet.genre) = (Some(2003), Some("Polish, English".into()), Some("Hip-Hop".into()));
+        let mut abba = song("abba", "ABBA", "Waterloo");
+        (abba.year, abba.language, abba.genre) = (Some(1974), Some("english; Swedish".into()), Some("pop".into()));
         Self {
-            songs: vec![queen, duet, song("abba", "ABBA", "Waterloo"), song("toto", "Toto", "Africa")],
+            songs: vec![queen, duet, abba, song("toto", "Toto", "Africa")],
             version: LibraryVersion::new(),
             party: Mutex::new(Party::new()),
             audio: Mutex::new(PhoneAudio::None),

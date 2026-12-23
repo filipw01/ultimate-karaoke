@@ -196,7 +196,16 @@ async fn guests_see_how_often_a_song_was_sung_and_how_it_was_rated() {
 
     assert_ne!(after_singing, version().await);
     let numbers = app.json("/api/numbers").await;
-    assert_eq!(json!({ "abba": [2, 0, null, null], "toto": [0, 2, 3.5, 4.0] }), numbers["songs"]);
+    assert_eq!(json!({ "abba": [2, 0, null, null, 0], "toto": [0, 2, 3.5, 4.0, 0] }), numbers["songs"]);
+
+    // A favourite is news too, and the songs are not sent again for it
+    let state = app.state().await;
+    app.host.party(|party| party.favourites = ids(&["queen", "toto"]));
+    let marked = app.state().await;
+    assert_ne!(state["numbersVersion"], marked["numbersVersion"]);
+    assert_eq!(state["libraryVersion"], marked["libraryVersion"]);
+    let songs = app.json("/api/numbers").await["songs"].clone();
+    assert_eq!((json!([0, 0, null, null, 1]), json!([0, 2, 3.5, 4.0, 1])), (songs["queen"].clone(), songs["toto"].clone()));
 }
 
 #[tokio::test]

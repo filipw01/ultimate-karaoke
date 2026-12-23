@@ -204,13 +204,13 @@ async fn the_catalog_is_packed_and_kept_by_the_phone() {
     let catalog = party.unpacked("/api/library").await;
     let expected = json!({
         "v": party.app.version.get(),
-        "languages": ["English"],
-        "genres": ["Pop", "Rock"],
+        "languages": ["english", "Polish", "Swedish"],
+        "genres": ["Hip-Hop", "pop", "Rock"],
         "songs": [
-            ["abba", "Waterloo", "ABBA", 0, [], [], 0, 0, null, 0],
-            ["queen", "Don't Stop Me Now", "Queen", 1978, [0], [1, 0], 0, 0, null, 0],
+            ["abba", "Waterloo", "ABBA", 1974, [0, 2], [1], 0, 0, null, 0],
+            ["queen", "Don't Stop Me Now", "Queen", 1978, [0], [2, 1], 0, 0, null, 0],
             ["toto", "Africa", "Toto", 0, [], [], 0, 0, null, 0],
-            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 0, [], [], 0, 1, ["Freddie Mercury", "David Bowie, the lower voice with a long description <b>&"], 1],
+            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 2003, [1, 0], [0], 0, 1, ["Freddie Mercury", "David Bowie, the lower voice with a long description <b>&"], 1],
         ],
     });
     assert_eq!(expected, catalog);

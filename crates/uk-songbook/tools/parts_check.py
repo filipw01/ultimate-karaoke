@@ -100,9 +100,101 @@ class Parts:
         press(page, "#scopes [data-scope=all]")
         type_into(page, "#search", "")
 
+    def filters(self):
+        """Every value there is, with its count; of one kind any will do, of several each must fit."""
+        page, catalog = self.page, self.check.api("library")
+        songs, marked = catalog["songs"], self.check.api("numbers")["songs"]
+        values = lambda row: {
+            "language": [catalog["languages"][i].lower() for i in row[4]],
+            "genre": [catalog["genres"][i].lower() for i in row[5]],
+            "decade": [str(row[3] // 10 * 10)] if row[3] else [],
+            "favourite": ["1"] if marked.get(row[0], [0] * 5)[4] else [],
+        }
+        having = {}
+        for row in songs:
+            for kind, ones in values(row).items():
+                for one in ones:
+                    having.setdefault((kind, one), set()).add(row[0])
+        if len({kind for kind, _ in having}) < (4 if self.check.strict else 1):
+            return self.check.skip("filters", "the songs of this library have nothing to filter by")
+        chips = "Object.fromEntries([...document.querySelectorAll('#filterGroups [data-value]')].map(b =>" \
+                " [b.dataset.kind + '|' + b.dataset.value, Number(b.querySelector('small').textContent)]))"
+        shown_counts = lambda: {tuple(key.split("|", 1)): count for key, count in page.js(chips).items()}
+        chip = lambda one: f"#filterGroups [data-kind='{one[0]}'][data-value='{one[1]}']"
+        assert not page.js(shown("#picked"))
+        press(page, "#openFilters")
+        page.until("the filters", shown("#filterSheet"))
+        assert shown_counts() == {one: len(ids) for one, ids in having.items()}, (shown_counts(), having)
+        self.picture("f1-filters")
+
+        # Two of one kind, then one of another
+        kinds = lambda kind: sorted((one for one in having if one[0] == kind), key=lambda one: (len(having[one]), one))
+        first = next(kind for kind in ("language", "genre", "decade", "favourite") if len(kinds(kind)) > 1)
+        one, two = kinds(first)[:2]
+        press(page, chip(one))
+        assert set(self.titles()) == having[one]
+        press(page, chip(two))
+        either = having[one] | having[two]
+        assert set(self.titles()) == either
+        assert page.js("el('filterDone').textContent === counted('sofa.show_songs', %d)" % len(either))
+        wanted, on = either, [one, two]
+        for other in having:
+            if other[0] != first and either & having[other]:
+                assert shown_counts()[other] == len(either & having[other]), other
+        other = next((o for o in having if o[0] != first and either & having[o]), None)
+        if other:
+            press(page, chip(other))
+            wanted, on = either & having[other], [*on, other]
+            assert set(self.titles()) == wanted
+        self.picture("f2-filters-chosen")
+        press(page, "#filterDone")
+        page.until("the list", "!" + shown("#filterSheet"))
+        assert page.js("document.querySelectorAll('#picked [data-kind]').length") == len(on)
+        self.picture("f3-filtered")
+
+        # With the search, the order, "Surprise me", and after the songs came anew
+        for order in page.js("Array.from(el('sort').options, one => one.value)"):
+            choose(page, "#sort", order)
+            assert set(self.titles()) == wanted
+            # The order can be read: as wide as a menu with this one entry
+            cut = page.js("(() => { const one = el('sort').cloneNode(); one.id = ''; one.style.cssText = 'position:absolute;flex:none';"
+                          " one.append(el('sort').selectedOptions[0].cloneNode(true)); el('sort').after(one);"
+                          " const wide = one.offsetWidth; one.remove(); return wide - el('sort').offsetWidth; })()")
+            assert cut <= 0, (order, cut)
+        choose(page, "#sort", "name")
+        some = next(row for row in songs if row[0] in wanted)
+        gone = next((row for row in songs if row[0] not in wanted and row[1] != some[1]), None)
+        type_into(page, "#search", some[1])
+        assert some[0] in self.titles() and set(self.titles()) <= wanted
+        if gone:
+            type_into(page, "#search", gone[1])
+            assert gone[0] not in self.titles()
+        type_into(page, "#search", "")
+        seen = set()
+        for turn in range(len(wanted) + 1):
+            press(page, "#another" if turn and len(wanted) > 1 else "#surprise")
+            seen.add(page.js("song[0]"))
+            if len(wanted) < 2:
+                press(page, "#songClose")
+        assert seen == wanted, (seen, wanted)
+        if len(wanted) > 1:
+            press(page, "#songClose")
+        page.js("loadLibrary(libraryVersion)")
+        page.until("the songs again", "!loadingLibrary")
+        assert set(self.titles()) == wanted
+
+        press(page, f"#picked [data-kind='{on[-1][0]}'][data-value='{on[-1][1]}']")
+        assert page.js("document.querySelectorAll('#picked [data-kind]').length") == len(on) - 1
+        press(page, "#openFilters")
+        press(page, "#filterClear")
+        assert len(self.titles()) == min(100, len(songs)) and not page.js(shown("#filterClear"))
+        press(page, "#filterDone")
+        assert not page.js(shown("#picked"))
+
     def surprise(self):
         page = self.page
         # Few enough to see all of them: none may come twice before that.
+        page.js("surprised.clear()")  # The check of the filters had some already
         text = "" if len(self.singles) + len(self.duets) <= 12 else self.singles[0][2]
         type_into(page, "#search", text)
         listed = page.js("foundSongs().map(row => row[0])")
@@ -440,7 +532,7 @@ class Parts:
 
     def run(self):
         self.join()
-        for part in (self.search, self.surprise, self.listen, self.words, self.everybody, self.many, self.music, self.after_a_song, self.end):
+        for part in (self.search, self.filters, self.surprise, self.listen, self.words, self.everybody, self.many, self.music, self.after_a_song, self.end):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 
@@ -459,6 +551,9 @@ def speed(page, base, slower, most_ms):
         "by name": "el('sort').value = 'name'; showSongs(true)",
         "a song opened": "openSong(library[300])",
         "surprise me": "surpriseMe()",
+        "the filters opened": "closeSong(); openFilters()",
+        "three filters chosen": "clearFilters(); togglePick('language', 'language 1'); togglePick('genre', 'genre 3'); togglePick('decade', 1990)",
+        "a letter with filters": "el('search').value = 's'; el('search').dispatchEvent(new Event('input'))",
     }
     slow = {}
     for name, code in steps.items():

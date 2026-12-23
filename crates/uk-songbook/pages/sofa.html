@@ -142,7 +142,9 @@
   .pickrow { display:flex; align-items:center; gap:8px; } .pickrow .chips { flex:none; }
   .pickrow select { margin-left:auto; min-width:0; border:none; border-radius:99px; background:var(--soft); color:inherit; font-family:inherit; font-size:14px; font-weight:600; padding:8px 10px; }
   .pickrow select option { background:#1b1830; }
-  .surprise { margin:0 0 2px; padding:12px; }
+  #picked { margin:0 0 8px; } #picked button::after { content:' ✕'; opacity:.6; } #picked button.all::after { content:none; }
+  #filterGroups .chips { margin:4px 0 14px; }
+  .surprise { flex:1; margin:0; padding:12px 8px; }
   .song .n { flex:none; color:var(--muted); font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
   /* The song's sheet: listen, read, then sing it. */
   .sheet .top { display:flex; align-items:flex-start; gap:10px; } .sheet .top > div { flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -205,6 +207,11 @@
         <button class="on" data-filter="" onclick="pickFilter(this)" data-t="sofa.all">All</button>
         <button data-filter="duets" onclick="pickFilter(this)" data-t="sofa.duets">Duets</button>
       </div>
+      <div class="chips"><button id="openFilters" onclick="openFilters()">Filter</button></div>
+    </div>
+    <div class="chips" id="picked" role="group" data-ta="sofa.filters_on" hidden></div>
+    <div class="pickrow">
+      <button class="btn g surprise" id="surprise" onclick="surpriseMe()" data-t="sofa.surprise">🎲 Surprise me</button>
       <select id="sort" onchange="showSongs(true)" data-ta="sofa.sort">
         <option value="name" data-t="sofa.sort_name">By name</option>
         <option value="plays" data-t="sofa.sort_plays">Most sung</option>
@@ -212,10 +219,9 @@
         <option value="accuracy" data-t="sofa.sort_accuracy">Best fitting words</option>
       </select>
     </div>
-    <button class="btn g surprise" id="surprise" onclick="surpriseMe()" data-t="sofa.surprise">🎲 Surprise me</button>
     <button class="it" id="makeLink" onclick="openMake()" data-t="sofa.make_link"></button>
     <div id="songs"></div>
-    <div class="empty" id="noSongs" data-t="sofa.no_songs" hidden>No song is called like that.</div>
+    <div class="empty" id="noSongs" hidden>No song is called like that.</div>
     <button class="btn g" id="moreSongs" onclick="shownSongs += 100; showSongs(false)" data-t="sofa.more" hidden>More</button>
   </section>
 
@@ -413,6 +419,16 @@
     </div>
   </div>
 </div>
+<!-- Which songs the list shows, and "Surprise me" picks from. -->
+<div class="sheet" id="filterSheet" hidden onclick="if (event.target === this) closeFilters()">
+  <div>
+    <h2 data-t="sofa.filter">Filter</h2>
+    <div id="filterGroups"></div>
+    <button class="btn" id="filterDone" onclick="closeFilters()"></button>
+    <button class="btn g" id="filterClear" onclick="clearFilters()" data-t="sofa.filter_clear">Clear all</button>
+  </div>
+</div>
+
 <!-- One queued song: start it, move it, take it out. -->
 <div class="sheet" id="queueSheet" hidden onclick="if (event.target === this) closeQueued()">
   <div>
@@ -1037,9 +1053,9 @@
   let library = null, libraryVersion = null, loadingLibrary = false, shownSongs = 100, filter = '', scope = 'all';
 
   // Apart from the catalog: how often each song was sung and its ratings change all evening, the songs do not. By song id:
-  // [times sung, phones that rated it, liked, words and notes fit]; a song without any is missing.
+  // [times sung, phones that rated it, liked, words and notes fit, 1 for a favourite]; a song without any is missing.
   let numbers = {}, numbersVersion = null, loadingNumbers = false;
-  const NO_NUMBERS = [0, 0, null, null];
+  const NO_NUMBERS = [0, 0, null, null, 0];
   const numbersOf = id => numbers[id] || NO_NUMBERS;
   async function loadNumbers(version) {
     if (loadingNumbers) return;
@@ -1049,7 +1065,8 @@
       if (!answer.ok) return;
       numbers = (await answer.json()).songs;
       numbersVersion = version;
-      if (el('sort').value !== 'name') showSongs(false);
+      if (el('sort').value !== 'name' || PICKS.favourite.on.size) showSongs(false);
+      if (!el('filterSheet').hidden) drawFilters();
       if (song) showFacts();
     } catch { /* asked again with the next state */ }
     finally { loadingNumbers = false; }
@@ -1063,14 +1080,130 @@
     accuracy:id => { const [, rated, , accuracy] = numbersOf(id); return accuracy === null ? null : [accuracy, rated, starred(accuracy)]; },
   };
 
-  /** The songs of the list now: search, filter, order. Equal ones, and those without a number, stay in the catalog's order. */
+  // What the filters look at. A song may have several values (`of`): it is there for each of them. `on`: the chosen ones with
+  // how they are called; they stay while the page is open, also when the library changes. Of one kind any will do, of several
+  // kinds each must fit, as on the TV (Core SongQuery, SongFacets). Languages and genres are known without upper case.
+  const kept = { language:[], genre:[] };
+  const known = value => value.toLowerCase();
+  const PICKS = {
+    language:{ title:'sofa.language', on:new Map(), of:row => row[4].map(i => known(kept.language[i])) },
+    genre:{ title:'sofa.genre', on:new Map(), of:row => row[5].map(i => known(kept.genre[i])) },
+    decade:{ title:'sofa.decade', on:new Map(), of:row => row[3] >= 1000 && row[3] <= 9999 ? [Math.floor(row[3] / 10) * 10] : [] },
+    favourite:{ title:null, on:new Map(), of:row => numbersOf(row[0])[4] ? [1] : [] },
+  };
+  function calledIn(kind, value) {
+    if (kind === 'favourite') return t('library.filter_favourites');
+    if (kind === 'decade') return value >= 1910 && value < 2000 ? t('sofa.decade_1900s', value - 1900) : t('sofa.decade_of', value);
+    return kept[kind].find(one => known(one) === value) || PICKS[kind].on.get(value);
+  }
+  /** Whether a song passes the filters, or all but those of one kind. */
+  function passes(row, but) {
+    if (filter === 'duets' && !row[9]) return false;
+    for (const kind in PICKS) if (kind !== but && PICKS[kind].on.size && !PICKS[kind].of(row).some(value => PICKS[kind].on.has(value))) return false;
+    return true;
+  }
+  const picksOn = () => Object.entries(PICKS).flatMap(([kind, pick]) => [...pick.on.keys()].map(value => [kind, value]));
+
+  /** The songs of the list now: filter, order, search. The search puts the best hits first and else keeps the order; equal
+      ones, and those without a number, stay in the catalog's. */
   function foundSongs() {
-    let found = SongSearch.find(library, el('search').value, scope);
-    if (filter === 'duets') found = found.filter(row => row[9]);
+    let found = filter || picksOn().length ? library.filter(row => passes(row)) : library;
     const worth = SORTS[el('sort').value];
-    if (!worth) return found;
-    return found.map(row => ({ row, by:worth(row[0]) || [-1, 0] }))
+    if (worth) found = found.map(row => ({ row, by:worth(row[0]) || [-1, 0] }))
       .sort((a, b) => b.by[0] - a.by[0] || b.by[1] - a.by[1]).map(one => one.row);
+    return SongSearch.find(found, el('search').value, scope);
+  }
+
+  // Kinds whose rare values are shown too
+  const unfolded = new Set();
+  const FEW = 12;
+  function openFilters() {
+    unfolded.clear();
+    drawFilters();
+    el('filterSheet').hidden = false;
+    el('filterSheet').firstElementChild.scrollTop = 0;
+  }
+  function closeFilters() { el('filterSheet').hidden = true; }
+  function clearFilters() {
+    for (const kind in PICKS) PICKS[kind].on.clear();
+    filtersChanged();
+  }
+  function togglePick(kind, value) {
+    const { on } = PICKS[kind];
+    if (!on.delete(value)) on.set(value, calledIn(kind, value));
+    filtersChanged();
+  }
+  function filtersChanged() {
+    showSongs(true);
+    if (!el('filterSheet').hidden) drawFilters();
+  }
+
+  /** Each value of the songs found, with how many have it beside the filters of the other kinds. */
+  function drawFilters() {
+    if (!library) return;
+    const searched = SongSearch.find(library, el('search').value, scope);
+    el('filterGroups').replaceChildren(...Object.entries(PICKS).flatMap(([kind, { title, on, of }]) => {
+      const counts = new Map([...on.keys()].map(value => [value, 0]));
+      for (const row of searched) if (passes(row, kind)) for (const value of of(row)) counts.set(value, (counts.get(value) || 0) + 1);
+      if (!counts.size) return [];
+      let values = [...counts].map(([value, count]) => ({ value, count, name:calledIn(kind, value) }));
+      values.sort(kind === 'decade' ? (a, b) => b.value - a.value : (a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      const folded = values.length > FEW + 1 && kind !== 'decade' && !unfolded.has(kind);
+      const all = values.length;
+      if (folded) values = values.filter((one, i) => i < FEW || on.has(one.value));
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      chips.append(...values.map(({ value, count, name }) => {
+        const chip = document.createElement('button'), number = document.createElement('small');
+        chip.dataset.kind = kind;
+        chip.dataset.value = value;
+        chip.className = on.has(value) ? 'on' : '';
+        chip.setAttribute('aria-pressed', on.has(value));
+        number.textContent = ' ' + count;
+        chip.append(name, number);
+        chip.onclick = () => togglePick(kind, value);
+        return chip;
+      }));
+      if (folded && all > values.length) {
+        const more = document.createElement('button');
+        more.dataset.more = kind;
+        more.textContent = t('sofa.more') + ' ›';
+        more.onclick = () => { unfolded.add(kind); drawFilters(); };
+        chips.append(more);
+      }
+      if (!title) return [chips];
+      const label = document.createElement('div');
+      label.className = 'lbl';
+      label.textContent = t(title);
+      return [label, chips];
+    }));
+    el('filterDone').textContent = counted('sofa.show_songs', foundSongs().length);
+    el('filterClear').hidden = !picksOn().length;
+  }
+
+  /** The filters that are on, above the list. */
+  function showPicked() {
+    const on = picksOn();
+    el('openFilters').textContent = t('sofa.filter') + (on.length ? ' · ' + on.length : '');
+    el('openFilters').className = on.length ? 'on' : '';
+    el('picked').hidden = !on.length;
+    const chips = on.map(([kind, value]) => {
+      const chip = document.createElement('button');
+      chip.dataset.kind = kind;
+      chip.dataset.value = value;
+      chip.textContent = calledIn(kind, value);
+      chip.setAttribute('aria-label', t('sofa.filter_off', chip.textContent));
+      chip.onclick = () => togglePick(kind, value);
+      return chip;
+    });
+    if (on.length > 1) {
+      const all = document.createElement('button');
+      all.className = 'all';
+      all.textContent = t('sofa.filter_clear');
+      all.onclick = clearFilters;
+      chips.push(all);
+    }
+    el('picked').replaceChildren(...chips);
   }
   // Asked for while the page opens, together with the state. Without the PIN there is no answer yet; then it is asked for again.
   let songsAhead = ask('/api/library?v=' + OPENED.library, { headers:{ 'X-Pin':pin } }).catch(() => null);
@@ -1085,11 +1218,13 @@
       const found = await answer.json();
       SongSearch.index(found.songs);
       library = found.songs;
+      [kept.language, kept.genre] = [found.languages, found.genres];
       charts = new Map(library.map(row => [row[0], row]));
       libraryVersion = version;
       if (controls) showQueue();
       showTonight();
       showSongs(false);
+      if (!el('filterSheet').hidden) drawFilters();
       tellOpening(songsCameFrom());
     } catch { /* asked again with the next state */
     } finally {
@@ -1115,6 +1250,8 @@
     document.getElementById('search').placeholder = counted('sofa.search', library.length);
     const found = foundSongs();
     const worth = SORTS[el('sort').value];
+    showPicked();
+    el('noSongs').textContent = t(picksOn().length ? 'sofa.no_songs_filters' : 'sofa.no_songs');
     el('surprise').disabled = !found.length;
     document.getElementById('songs').replaceChildren(...found.slice(0, shownSongs).map(song => {
       const row = document.createElement('button');

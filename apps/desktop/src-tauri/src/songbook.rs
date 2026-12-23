@@ -76,6 +76,10 @@ impl PartyHost for GuestHost {
         }
     }
 
+    fn favourites(&self) -> std::collections::HashSet<String> {
+        self.desktop().marks().into_iter().filter(|mark| mark.favourite).map(|mark| mark.song_id).collect()
+    }
+
     fn look<T>(&self, look: impl FnOnce(&PartyView) -> T) -> T {
         lock(&self.desktop().party).view(look)
     }

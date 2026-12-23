@@ -61,7 +61,7 @@ async fn the_numbers_have_a_version_of_their_own() {
     assert_ne!(state["numbersVersion"], after["numbersVersion"]);
     assert_eq!(state["libraryVersion"], after["libraryVersion"], "the songs are not sent again");
     let numbers = party.unpacked("/api/numbers").await;
-    assert_eq!((&after["numbersVersion"], &json!({ "abba": [0, 1, 5.0, null] })), (&numbers["v"], &numbers["songs"]));
+    assert_eq!((&after["numbersVersion"], &json!({ "abba": [0, 1, 5.0, null, 0] })), (&numbers["v"], &numbers["songs"]));
 }
 
 #[tokio::test]
