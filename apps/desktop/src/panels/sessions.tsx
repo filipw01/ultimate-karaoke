@@ -1,4 +1,4 @@
-import { ScoreCharts, SessionSummary, Sessions, TITLES, sessionName } from "@uk/sofa";
+import { ScoreCharts, SessionSummary, Sessions, TITLES, sessionName, whenText } from "@uk/sofa";
 import { Show } from "solid-js";
 import { attempt, page } from "../app-state";
 import { commands } from "../bindings";
@@ -76,7 +76,7 @@ export function RemoveSession() {
       {(session) => (
         <Question
           title={t("session.remove_question", sessionName(t, session()))}
-          about={t("session.past_detail", Date.parse(session().startedAtUtc), session().songs)}
+          about={whenText(t, session(), session().songs)}
           detail={t("session.remove_detail")}
           no={t("tv.remove_no")}
           yes={t("session.remove")}

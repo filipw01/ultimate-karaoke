@@ -4,6 +4,7 @@
  * evening with its summary. The tool measures the sound at the moments this writes down.
  * `awake`: one song is sung, then nobody does anything for as long as the tool says.
  */
+import { whenText } from "@uk/sofa";
 import { flush } from "solid-js";
 import { chooseLanguage, panel, setView, view } from "../app-state";
 import { commands } from "../bindings";
@@ -235,13 +236,15 @@ export async function awakeSteps(report: Record<string, unknown>, minutes: numbe
 async function removeThePast(marks: Record<string, number>) {
   const past = sessions()!.past.length;
   const plays = (title: string) => numbers().plays[songNamed(title).id] ?? 0;
-  const [ratings, tonight] = [JSON.stringify(numbers().ratings), plays("Twenty seconds")];
+  // The core gives them in any order
+  const allRatings = () => JSON.stringify(Object.entries(numbers().ratings).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const [ratings, tonight] = [allRatings(), plays("Twenty seconds")];
   expect("yesterday's songs were counted", plays("Noise 1") >= 2 && tonight >= 1);
   expect("the open evening cannot be removed here", shown('[data-do="remove-session"]').length === past);
   const open = () => clickSeen(shown('[data-do="remove-session"]')[0], "remove the past session");
   open();
   await until("it asks, with Keep in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
-  expect("it names the evening and its songs", !!one("dialog.question")?.textContent.includes(t("session.past_detail", Date.parse(sessions()!.past[0]!.startedAtUtc), 5)));
+  expect("it names the evening and its songs", !!one("dialog.question")?.textContent.includes(whenText(t, sessions()!.past[0]!, 5)));
   await picture("8-remove-question");
   clickSeen(one('dialog.question [data-do="no"]') ?? undefined, "keep it");
   await until("kept", () => !one("dialog.question"));
@@ -251,7 +254,7 @@ async function removeThePast(marks: Record<string, number>) {
   clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "remove it");
   await until("it is gone, and its plays with it", () => sessions()!.past.length === past - 1 && plays("Noise 3") === 0);
   expect("tonight's are as they were", sessions()?.open?.songs !== undefined && plays("Twenty seconds") === tonight);
-  expect("the ratings stay", JSON.stringify(numbers().ratings) === ratings);
+  expect("the ratings stay", allRatings() === ratings);
   const all = await commands.scoreLines(null);
   expect("the charts have tonight's songs only", all.songs.length > 0 && all.songs.every((song) => Date.parse(song.startedAtUtc) / 1000 > marks.off! - 60));
   await sleep(300);

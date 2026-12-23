@@ -20,6 +20,6 @@ export { ScoreCharts } from './ui/score-charts.tsx';
 export type { ScoreChartsProps } from './ui/score-charts.tsx';
 export { SessionSummary } from './ui/session-summary.tsx';
 export type { SessionSummaryProps } from './ui/session-summary.tsx';
-export { sessionName } from './sessions.ts';
+export { sessionName, whenText } from './sessions.ts';
 export { SessionPill, Sessions } from './ui/sessions.tsx';
 export type { SessionsProps } from './ui/sessions.tsx';
