@@ -62,6 +62,8 @@
   .toast { position:fixed; left:18px; right:18px; top:calc(env(safe-area-inset-top) + 12px); background:#2a2645; border-radius:14px; padding:14px; text-align:center;
            font-weight:600; opacity:0; transform:translateY(-10px); transition:.2s; pointer-events:none; z-index:30; box-shadow:0 8px 28px #0008; }
   .toast.show { opacity:1; transform:none; }
+  .trying { position:fixed; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 6px); width:max-content; max-width:92vw; background:#2a2645; border-radius:16px; padding:6px 14px;
+            font-size:13px; font-weight:600; text-align:center; pointer-events:none; z-index:29; box-shadow:0 4px 16px #0008; }
   /* A microphone: its colour, and its mark for look-alikes (docs/ui/phones-controls.html). */
   .mb { --c:#4da3ff; display:inline-block; width:26px; height:26px; border-radius:50%; background:var(--c); flex:none; }
   .mb.striped { background:repeating-linear-gradient(135deg, var(--c) 0 5px, #fff 0 9px); }
@@ -448,6 +450,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="trying" id="trying" role="status" hidden data-t="sofa.trying">The TV is slow to answer. Trying again…</div>
 
 <div class="sheet" id="makeSheet" hidden>
   <div>
@@ -532,10 +535,44 @@
   }
 
   // ── Talking to the TV. Every call carries the PIN; 401 and 429 open the PIN view. ──
+  // A connection can go silent without an end: a computer with two addresses in one network, a phone that slept. The browser
+  // would wait for minutes. So what may be asked twice is given up when nothing came for so long, and asked again: the
+  // browser drops that connection and takes another. A slow answer that keeps coming is left alone.
+  const PATIENCE_MS = [2000, 2000, 4000, 8000];
+  let openingTold = false, openingTries = 1;
+  async function ask(path, sent) {
+    for (let attempt = 0; ; attempt++) {
+      if (!openingTold) openingTries = Math.max(openingTries, attempt + 1);
+      if (attempt) el('trying').hidden = false;
+      const giveUp = new AbortController();
+      let silence;
+      const heard = () => { clearTimeout(silence); silence = setTimeout(() => giveUp.abort(), PATIENCE_MS[attempt]); };
+      try {
+        heard();
+        const answer = await fetch(path, { ...sent, signal:giveUp.signal });
+        const parts = [], reader = answer.body?.getReader();
+        while (reader) {
+          heard();
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value);
+        }
+        el('trying').hidden = true;
+        return new Response(parts.length ? new Blob(parts) : null, { status:answer.status, headers:answer.headers });
+      } catch (error) {
+        if (attempt === PATIENCE_MS.length - 1) throw error;
+        // Refused or broken off at once
+        if (!giveUp.signal.aborted) await new Promise(later => setTimeout(later, 300 * (attempt + 1)));
+      } finally { clearTimeout(silence); }
+    }
+  }
+
+  /** What only reads is asked again when no answer comes; what changes something is sent once. */
   async function call(path, body) {
     const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) };
     sent.headers = Object.assign(sent.headers || {}, { 'X-Pin':pin });
-    const answer = await fetch(path, sent);
+    const reads = body === undefined || ['status', 'read'].includes(body.action);
+    const answer = await (reads ? ask : fetch)(path, sent);
     if (answer.status === 401 || answer.status === 429) askPin(answer);
     return answer;
   }
@@ -573,17 +610,55 @@
     const answer = await call('/api/verify-pin');
     if (!answer.ok) return;
     sessionStorage.setItem('sofa_pin', pin);
+    // The time spent on the PIN is not the page's
+    if (!openingTold) openingSince = performance.now();
     refresh();
   }
 
+  // ── How the opening went, for the app's log: a slow phone or Wi-Fi, a slow page, a kept list and a load that never
+  // finished can then be told apart. ──
+  let openingSince = 0;
+  function openingWent(from) {
+    return JSON.stringify({ ms:Math.round(performance.now() - openingSince), tries:openingTries, from });
+  }
+  let openingWas = null;
+  function tellOpening(from) {
+    if (openingTold || openingWas) return;
+    const body = openingWas = openingWent(from);
+    // Told a little later: what the songs still load comes first.
+    setTimeout(() => {
+      openingWas = null;
+      if (openingTold) return;
+      openingTold = from !== 'nowhere';
+      ask('/api/opened', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Pin':pin }, body }).catch(() => {});
+    }, 500);
+  }
+  function songsCameFrom() {
+    const loads = performance.getEntriesByType('resource').filter(one => one.name.includes('/api/library'));
+    const size = loads.at(-1)?.transferSize;
+    return size === undefined ? 'unknown' : size ? 'sent' : 'kept';
+  }
+  addEventListener('pagehide', () => {
+    if (openingTold) return;
+    openingTold = true;
+    navigator.sendBeacon('/api/opened?pin=' + encodeURIComponent(pin), new Blob([openingWas || openingWent('left')], { type:'application/json' }));
+  });
+
+  /** Again and again, but never a second time beside one that still waits. */
+  function every(ms, work) {
+    let busy = false;
+    setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      try { await work(); } finally { busy = false; }
+    }, ms);
+  }
+
   // ── The state, every three seconds. ──
-  let readyMs = null;
   async function refresh() {
     try {
-      const ready = readyMs ? '&ready=' + readyMs : '';
-      const answer = await call('/api/state?client=' + client + ready);
+      const answer = await call('/api/state?client=' + client);
       if (!answer.ok) return;
-      if (ready) readyMs = 0;
       state = await answer.json();
       show();
     } catch {
@@ -988,7 +1063,7 @@
       .sort((a, b) => b.by[0] - a.by[0] || b.by[1] - a.by[1]).map(one => one.row);
   }
   // Asked for while the page opens, together with the state. Without the PIN there is no answer yet; then it is asked for again.
-  let songsAhead = fetch('/api/library?v=' + OPENED.library, { headers:{ 'X-Pin':pin } }).catch(() => null);
+  let songsAhead = ask('/api/library?v=' + OPENED.library, { headers:{ 'X-Pin':pin } }).catch(() => null);
   async function loadLibrary(version) {
     if (loadingLibrary) return;
     loadingLibrary = true;
@@ -1005,6 +1080,8 @@
       if (controls) showQueue();
       showTonight();
       showSongs(false);
+      tellOpening(songsCameFrom());
+    } catch { /* asked again with the next state */
     } finally {
       loadingLibrary = false;
     }
@@ -1660,7 +1737,7 @@
     if (words === '') return el('makeWords').focus();
     make({action:'start', client, source, words}, showJob);
   }
-  function checkJob() { make({action:'status', id:jobId}, showJob); }
+  function checkJob() { return make({action:'status', id:jobId}, showJob); }
   function stopMaking() { make({action:'stop', id:jobId}, showJob); }
   // The last job that failed: its video is still known
   let failedJob = null;
@@ -2103,16 +2180,18 @@
     await Promise.all([loadTexts(), refresh()]);
     // The state may have come before the words.
     show();
-    // For the app's log, so that a slow phone or Wi-Fi can be told from a slow page.
-    ahead.then(() => { readyMs = Math.round(performance.now()); });
+    // Without a name the list is there too, only not shown yet. Refused for the PIN: told once it is in.
+    ahead.then(answer => { if (!answer) tellOpening('nowhere'); else if (answer.ok) tellOpening(songsCameFrom()); });
 
-    setInterval(refresh, 3000);
-    setInterval(() => {
+    every(3000, refresh);
+    every(2000, () => {
       if (document.getElementById('tabs').hidden) return;
-      if (jobId && !el('makeSheet').hidden) checkJob();
-      if (['queueView', 'controlsView'].includes(tab)) refreshControls();
-      if (tab === 'homeView') refreshTonight();
-    }, 2000);
+      return Promise.all([
+        jobId && !el('makeSheet').hidden && checkJob(),
+        ['queueView', 'controlsView'].includes(tab) && refreshControls(),
+        tab === 'homeView' && refreshTonight(),
+      ]);
+    });
   })();
 </script>
 </body>

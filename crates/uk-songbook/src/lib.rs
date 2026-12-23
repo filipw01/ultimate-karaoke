@@ -6,12 +6,14 @@
 mod addresses;
 mod backend;
 mod catalog;
+mod connections;
 mod controls;
 mod evening;
 mod game_command;
 pub mod making;
 mod mics;
 mod opened_page;
+mod openings;
 mod phone_texts;
 mod phone_track;
 mod preview_clips;

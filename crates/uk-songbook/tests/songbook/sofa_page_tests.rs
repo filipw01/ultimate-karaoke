@@ -51,7 +51,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
     let party = evening().await;
     assert_eq!(StatusCode::OK, party.status_of("/").await);
 
-    let mut asked = all(r#"(?:call|fetch)\('(/[a-z/-]*)"#, pages::SOFA);
+    let mut asked = all(r#"(?:call|fetch|ask|sendBeacon)\('(/[a-z/-]*)"#, pages::SOFA);
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
     asked.extend(all(r"= '(/api/[a-z]+)\?' \+", pages::SOFA));
 
@@ -68,6 +68,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/make",
         "/api/mics",
         "/api/numbers",
+        "/api/opened",
         "/api/queue",
         "/api/rate",
         "/api/room",
@@ -79,7 +80,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/words",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
-    let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate"];
+    let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate", "opened"];
     for path in asked {
         let status = if sent_to.iter().any(|name| path == format!("/api/{name}")) {
             let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;

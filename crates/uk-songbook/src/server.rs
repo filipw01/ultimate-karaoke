@@ -9,7 +9,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::serve::ListenerExt;
 use axum::{Json, Router};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -19,6 +18,8 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use uk_core::songs::SongRating;
 
 use crate::catalog::gzipped;
+use crate::connections::{Phone, Phones};
+use crate::openings::{Openings, SILENT_AFTER, Told};
 use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
@@ -44,15 +45,10 @@ impl Server {
     pub async fn start<B: SongbookBackend>(songbook: Arc<Shared<B>>, address: SocketAddr) -> io::Result<Self> {
         let listener = TcpListener::bind(address).await?;
         let port = listener.local_addr()?.port();
-        // The end of an answer does not wait until the phone has confirmed what came before it.
-        let listener = listener.tap_io(|phone| {
-            if let Err(e) = phone.set_nodelay(true) {
-                log::debug!("A phone's connection stays with Nagle's delay: {e}");
-            }
-        });
         let stop = CancellationToken::new();
-        let routes = routes(Door { songbook, stopping: stop.clone() }).into_make_service_with_connect_info::<SocketAddr>();
-        let server = axum::serve(listener, routes).with_graceful_shutdown(stop.clone().cancelled_owned());
+        let routes = routes(Door { songbook, openings: Arc::default(), stopping: stop.clone() })
+            .into_make_service_with_connect_info::<Phone>();
+        let server = axum::serve(Phones::new(listener), routes).with_graceful_shutdown(stop.clone().cancelled_owned());
         let task = tokio::spawn(async move {
             if let Err(e) = server.await {
                 log::warn!("The songbook's server failed: {e}");
@@ -73,12 +69,13 @@ impl Server {
 
 struct Door<B> {
     songbook: Arc<Shared<B>>,
+    openings: Arc<Openings>,
     stopping: CancellationToken,
 }
 
 impl<B> Clone for Door<B> {
     fn clone(&self) -> Self {
-        Self { songbook: self.songbook.clone(), stopping: self.stopping.clone() }
+        Self { songbook: self.songbook.clone(), openings: self.openings.clone(), stopping: self.stopping.clone() }
     }
 }
 
@@ -93,6 +90,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/words", get(words))
         .route("/api/chorus", get(chorus))
         .route("/api/state", get(guest_state))
+        .route("/api/opened", post(opened))
         .route("/api/request", post(request))
         .route("/api/cancel", post(cancel))
         .route("/api/preview", get(preview))
@@ -121,14 +119,12 @@ struct Params {
     client: Option<String>,
     id: Option<String>,
     player: Option<String>,
-    /// Once per opened page: after how many milliseconds the songs were there.
-    ready: Option<u32>,
 }
 
 /// The phone keeps the page and asks each time whether it is still the same.
 async fn page<B: SongbookBackend>(
     State(door): State<Door<B>>,
-    ConnectInfo(phone): ConnectInfo<SocketAddr>,
+    ConnectInfo(Phone(phone)): ConnectInfo<Phone>,
     headers: HeaderMap,
 ) -> Response {
     let songbook = &door.songbook;
@@ -139,13 +135,39 @@ async fn page<B: SongbookBackend>(
     };
 
     let had = headers.get(header::IF_NONE_MATCH).is_some_and(|had| had.as_bytes() == page.tag.as_bytes());
-    log::info!("{} opens the songbook{}", phone.ip(), if had { " again" } else { "" });
+    let phone = phone.ip();
+    let (opening, before_silent) = door.openings.opened(phone);
+    log::info!(
+        "{phone} opens the songbook{}{}",
+        if had { " again" } else { "" },
+        if before_silent { "; the page it opened before never told that it had the songs" } else { "" }
+    );
+    tokio::spawn(async move {
+        if door.stopping.run_until_cancelled(tokio::time::sleep(SILENT_AFTER)).await.is_some()
+            && door.openings.still_silent(phone, opening)
+        {
+            let sec = SILENT_AFTER.as_secs();
+            log::warn!("{phone} opened the songbook {sec} s ago and never told that it had the songs: not loaded, or closed");
+        }
+    });
     let kept = [(header::ETAG, page.tag.as_str()), (header::CACHE_CONTROL, "no-cache"), (header::VARY, "Accept-Language")];
     if had {
         return (StatusCode::NOT_MODIFIED, kept).into_response();
     }
     let packed = [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
     (kept, packed, page.gzipped).into_response()
+}
+
+/// How the opening went, as the phone saw it: only for the log.
+async fn opened<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    ConnectInfo(Phone(phone)): ConnectInfo<Phone>,
+    Sent(told): Sent<Told>,
+) -> StatusCode {
+    door.openings.told(phone.ip());
+    log::info!("{} {}", phone.ip(), told.line());
+    StatusCode::OK
 }
 
 /// Why a phone does not get what it asks for.
@@ -182,8 +204,8 @@ impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
 fn check_pin<B>(parts: &Parts, door: &Door<B>) -> Result<(), Refused> {
     let params = Query::<Params>::try_from_uri(&parts.uri).map(|query| query.0).unwrap_or_default();
     let sent = params.pin.or_else(|| Some(parts.headers.get("X-Pin")?.to_str().ok()?.to_owned()));
-    let address = parts.extensions.get::<ConnectInfo<SocketAddr>>();
-    let address = address.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |ConnectInfo(address)| address.ip());
+    let address = parts.extensions.get::<ConnectInfo<Phone>>();
+    let address = address.map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |ConnectInfo(Phone(address))| address.ip());
     match door.songbook.check_pin(address, sent.as_deref()) {
         None | Some(PinCheck::Right) => Ok(()),
         Some(PinCheck::Wrong) => Err(Refused::Pin),
@@ -283,12 +305,8 @@ struct GuestAnswer<'a> {
 async fn guest_state<B: SongbookBackend>(
     State(door): State<Door<B>>,
     _: Guest,
-    ConnectInfo(phone): ConnectInfo<SocketAddr>,
     Query(params): Query<Params>,
 ) -> impl IntoResponse {
-    if let Some(ms) = params.ready {
-        log::info!("{} had the songs {ms} ms after opening the songbook", phone.ip());
-    }
     let songbook = &door.songbook;
     // Read first: a change in between is then seen by the next check.
     let library_version = songbook.app.library_version();

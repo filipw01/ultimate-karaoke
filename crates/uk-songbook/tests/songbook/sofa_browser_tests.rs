@@ -289,6 +289,15 @@ async fn names_belong_to_one_evening_in_a_browser() {
     said_by(command).await;
 }
 
+/// Connections that go silent, end, or stop in the middle of the list.
+#[tokio::test]
+async fn a_page_copes_with_a_connection_that_goes_silent_in_a_browser() {
+    let party = Party::started().await;
+    let mut command = tool("stall_check.py");
+    command.arg("--strict").arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
 /// Every reason in words, the wait for YouTube, and another try.
 #[tokio::test]
 async fn a_phone_says_why_a_song_was_not_made_in_a_browser() {
