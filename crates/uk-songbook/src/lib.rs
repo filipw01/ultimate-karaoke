@@ -43,7 +43,7 @@ pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, PhoneMic, PhonePlan, Ph
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
-pub use queue_add::{MOST_SINGERS, QueueAdd, QueueRefused};
+pub use queue_add::{MOST_SINGERS, QueueAdd, QueueRefused, checked, everybody};
 pub use request_desk::{DeskRequest, RequestDesk, Requester};
 pub use song_facts::{AllNumbers, SongNumbers, SongWords, WordsLine};
 pub use songbook::{OnSongbookChanged, Songbook, SongbookStatus};

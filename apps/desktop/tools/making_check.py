@@ -35,9 +35,16 @@ def asked():
 
 
 check.api("singers", action="join", client=client, name="Ania")
+for name in ("Ben", "Cyd"):
+    check.api("singers", action="add", name=name)
 first, second = order("blocked 2 times"), order("Patience")
 waits = until(first, "waiting")
 assert 0 < waits["waitSec"] <= wait and status(second)["step"] == "waiting", waits
+# Everybody sings, until somebody says otherwise while the song waits; who gets another name or leaves is followed
+assert [one["name"] for one in status(first)["singers"]] == ["Ania", "Ben", "Cyd"], status(first)
+check.api("make", action="singers", id=first, singers=[{"name": "Cyd"}, {"name": "Ben"}])
+check.api("singers", action="rename", name="Ben", new="Benek")
+check.api("singers", action="remove", name="Cyd")
 third = order("Stopped")
 assert status(third)["step"] == "waiting"
 assert check.api("make", action="stop", id=third)["step"] == "stopped"
@@ -47,7 +54,9 @@ times, titles = zip(*asked())
 assert titles == ("blocked 2 times 1",) * 3 + ("Patience 1",), titles
 assert all(b - a >= wait for a, b in zip(times[:2], times[1:3])), times
 assert [row["title"] for row in check.queue()] == ["blocked 2 times 1", "Patience 1"], check.queue()
-print("the line waits for YouTube, and one order asks again", flush=True)
+sung = [[one["name"] for one in check.api("controls")["singers"][row["id"]]] for row in check.queue()]
+assert sung == [["Benek"], ["Ania", "Benek"]], sung
+print("the line waits for YouTube, one order asks again, and the singers chosen meanwhile sing", flush=True)
 
 private, silent = order("private"), order("fails at lyrics")
 failure = until(private, "failed")["failure"]

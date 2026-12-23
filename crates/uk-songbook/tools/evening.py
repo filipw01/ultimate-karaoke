@@ -11,6 +11,10 @@ def make_song(check, client):
     before = check.queue()
     video = check.api("make", action="search", query="Home Song")[0]
     job = check.api("make", action="start", source=video["source"], client=client)
+    # Everybody, the one ordering first; then only that one, changed while it is made
+    assert [one["name"] for one in job["singers"]] == ["Bob", "Anna", "Ola", "Jan"], job
+    job = check.api("make", action="singers", id=job["id"], singers=[{"name": "Bob"}])
+    assert job["singers"] == [{"name": "Bob"}] and job["step"] != "queued", job
 
     def ready():
         status = check.api("make", action="status", id=job["id"])

@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
-use uk_core::players::{NextSinger, Who};
-use uk_songbook::QueueAdd;
+use uk_core::players::NextSinger;
+use uk_songbook::QueueRefused;
 use uk_songbook::making::{Failure, Reason};
 use uk_store::documents::Document;
 
@@ -71,13 +71,26 @@ impl Host for Tv {
         lock(&self.desktop().party).evening().of_phone_own(client).map(|singer| singer.name.clone())
     }
 
+    // The orders are not in the saved file: nothing to save or to tell the page
+    fn name_singers(&self, order: &str, client: &str, singers: &[NextSinger]) -> Result<(), QueueRefused> {
+        lock(&self.desktop().party).name_ordered(order, client, singers)
+    }
+
+    fn singers(&self, order: &str) -> Vec<NextSinger> {
+        lock(&self.desktop().party).ordered(order).to_vec()
+    }
+
+    fn forget_singers(&self, order: &str) {
+        lock(&self.desktop().party).forget_ordered(order);
+    }
+
     fn check_folder(&self, folder: &Path) -> Result<(), Failure> {
         let sources = self.desktop().library.sources();
         let is_off = |s: &uk_core::songs::SongSource| !s.enabled && s.path.as_deref().is_some_and(|p| Path::new(p) == folder);
         if sources.iter().any(is_off) { Err(Reason::FolderOff.into()) } else { Ok(()) }
     }
 
-    fn publish(&self, folder: &Path, chart: &str, client: &str, singer: &str) -> Result<(), Failure> {
+    fn publish(&self, folder: &Path, chart: &str, order: &str, client: &str, singer: &str) -> Result<(), Failure> {
         let desktop = self.desktop();
         let library = &desktop.library;
         let find = || library.songs().iter().find(|s| s.txt_path.as_deref() == Some(chart)).cloned();
@@ -91,16 +104,8 @@ impl Host for Tv {
             .map_err(other)?;
         }
         let song = find().ok_or_else(|| other("The chart is not in the library"))?;
-        let added = desktop.change_party(&self.0, |party| {
-            let name = party.evening().of_phone_own(client).map_or_else(|| singer.to_owned(), |s| s.name.clone());
-            let add = QueueAdd {
-                song_id: song.id.clone(),
-                client_id: client.to_owned(),
-                next: false,
-                singers: vec![NextSinger { who: Who::Name(name), voice: song.is_duet.then_some(0) }],
-            };
-            party.add_from_phone(song, &add).map_err(|e| e.to_string())
-        });
+        let added =
+            desktop.change_party(&self.0, |party| party.queue_ordered(song, order, client, singer).map_err(|e| e.to_string()));
         added.map_err(other)
     }
 

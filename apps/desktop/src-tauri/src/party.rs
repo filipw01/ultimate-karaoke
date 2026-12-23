@@ -256,6 +256,15 @@ struct Stage {
     loading: Option<(u32, Loading)>,
 }
 
+impl Stage {
+    /// The song of this key, loaded and not yet counted down. A finished one is still here, under its old key.
+    fn waiting(&mut self, key: u32) -> Option<&mut OnStage> {
+        let (is_loaded, is_over) = (self.state == PlaybackState::Loaded, self.state.can_stop());
+        // Ahead: it may be there before the stage says so
+        self.on.as_mut().filter(|on| on.key == key && !is_over && (is_loaded || on.ahead))
+    }
+}
+
 #[derive(Default)]
 pub struct Party {
     pub defaults: uk_app::stage::GameDefaults,
@@ -269,6 +278,9 @@ pub struct Party {
     revision: u32,
     /// Tonight's singers (D22). They go when the evening ends (rule 20 of docs/ui).
     evening: EveningSingers,
+    /// Who will sing the songs phones ordered that are still being made, by the order's id. Not kept over a restart, as the
+    /// orders are not.
+    ordered: HashMap<String, Vec<NextSinger>>,
     floor: Floor,
     changed_at: Option<DateTime<Utc>>,
 }
@@ -356,6 +368,7 @@ impl Party {
     /// the stage goes too ([`discard_stale_preload`](Self::discard_stale_preload)). Not during a song.
     pub fn end_evening(&mut self) {
         self.evening = EveningSingers::default();
+        self.ordered.clear();
         self.new_songs_for.clear();
         self.floor.end_evening();
         self.desk.end_evening();
@@ -433,11 +446,7 @@ impl Party {
     pub fn name_singers(&mut self, song: Song, entry: Option<u32>, add: &QueueAdd) -> Result<u32, QueueRefused> {
         let named = add.checked(song.is_duet, &self.evening, &self.players)?;
         let id = match entry {
-            Some(id) => {
-                let entry = self.queue.iter_mut().find(|entry| entry.id == id).ok_or(QueueRefused::UnknownSong)?;
-                (entry.named, entry.who) = (named, Who::default());
-                id
-            }
+            Some(id) => self.set_singers(id, &named, &Who::default()).then_some(id).ok_or(QueueRefused::UnknownSong)?,
             None => {
                 let id = self.next_id();
                 let at = if add.next { 0 } else { self.queue.len() };
@@ -447,6 +456,81 @@ impl Party {
         };
         self.follow_floor();
         Ok(id)
+    }
+
+    /// From a phone: others sing a queued song, which keeps its place. Also the one that waits on the stage, until its
+    /// countdown.
+    pub fn name_queued(&mut self, id: u32, singers: &[NextSinger]) -> Result<(), QueueRefused> {
+        let queued = self.queue.iter().find(|entry| entry.id == id).map(|entry| &entry.song);
+        let song = queued.or_else(|| self.stage.waiting(id).map(|on| &on.song)).ok_or(QueueRefused::UnknownSong)?;
+        let named = uk_songbook::checked(singers, song.is_duet, &self.evening, &self.players)?;
+        self.set_singers(id, &named, &Who::default());
+        Ok(())
+    }
+
+    /// Of the queue's entry, and of the same song where it already waits on the stage. False: it is in neither.
+    fn set_singers(&mut self, id: u32, named: &[NextSinger], who: &Who) -> bool {
+        let entry = self.queue.iter_mut().find(|entry| entry.id == id).map(|entry| (&mut entry.named, &mut entry.who));
+        let waiting = self.stage.waiting(id).map(|on| (&mut on.named, &mut on.who));
+        let mut found = false;
+        for (its_named, its_who) in entry.into_iter().chain(waiting) {
+            (*its_named, *its_who, found) = (named.to_vec(), who.clone(), true);
+        }
+        if found {
+            self.follow_floor();
+        }
+        found
+    }
+
+    // --- Songs phones ordered, while they are made ---
+
+    /// Who will sing it. Empty: everybody.
+    pub fn name_ordered(&mut self, order: &str, client: &str, singers: &[NextSinger]) -> Result<(), QueueRefused> {
+        let everybody;
+        let singers = if singers.is_empty() {
+            let me = self.evening.of_phone_own(client).map(|own| own.name.as_str());
+            everybody = uk_songbook::everybody(me, false, &self.evening, &self.microphones());
+            &everybody
+        } else {
+            singers
+        };
+        let named = uk_songbook::checked(singers, false, &self.evening, &self.players)?;
+        self.ordered.insert(order.to_owned(), named);
+        Ok(())
+    }
+
+    pub fn ordered(&self, order: &str) -> &[NextSinger] {
+        self.ordered.get(order).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn forget_ordered(&mut self, order: &str) {
+        self.ordered.remove(order);
+    }
+
+    /// The finished song goes to the end of the queue. With nobody left of its singers it is for the phone that ordered it,
+    /// which was `singer` then.
+    pub fn queue_ordered(&mut self, song: Song, order: &str, client: &str, singer: &str) -> Result<(), QueueRefused> {
+        let mut who: Vec<Holder> = Vec::new();
+        for one in self.ordered(order) {
+            let is_there = match &one.who {
+                Holder::Name(name) => self.evening.find(name).is_some(),
+                Holder::Voice(mic) => self.players.iter().any(|player| player.id == *mic),
+            };
+            // A voice may have got the name of somebody who is in it already
+            if is_there && !who.iter().any(|before| before.is(&one.who)) {
+                who.push(one.who.clone());
+            }
+        }
+        if who.is_empty() {
+            let own = self.evening.of_phone_own(client).map_or(singer, |own| &own.name);
+            who.push(Holder::Name(own.to_owned()));
+        }
+        let voiced = |(index, who)| NextSinger { who, voice: song.is_duet.then_some(index % 2) };
+        let singers = who.into_iter().enumerate().map(voiced).collect();
+        let add = QueueAdd { song_id: song.id.clone(), singers, next: false, client_id: client.to_owned() };
+        self.add_from_phone(song, &add)?;
+        self.forget_ordered(order);
+        Ok(())
     }
 
     // --- Tonight's singers ---
@@ -487,6 +571,7 @@ impl Party {
             before == 0 || !named.is_empty()
         };
         self.queue.retain_mut(|entry| without(&mut entry.named));
+        self.ordered.retain(|_, named| without(named));
         let waits = self.stage.state == PlaybackState::Loaded;
         if let Some(on) = self.stage.on.as_mut().filter(|_| !self.stage.state.can_stop())
             && !without(&mut on.named)
@@ -500,7 +585,7 @@ impl Party {
     fn rename(&mut self, from: &Holder, to: &Holder) {
         self.floor.rename(from, to);
         let named = self.queue.iter_mut().map(|entry| &mut entry.named).chain(self.stage.on.as_mut().map(|on| &mut on.named));
-        for singer in named.flatten().filter(|singer| singer.who.is(from)) {
+        for singer in named.chain(self.ordered.values_mut()).flatten().filter(|singer| singer.who.is(from)) {
             singer.who = to.clone();
         }
     }
@@ -647,23 +732,16 @@ impl Party {
 
     /// `entry_id` None: the song on stage, as long as nobody sings it yet.
     pub fn set_who(&mut self, entry_id: Option<u32>, who: Who) -> Result<(), Refused> {
-        let running = self.stage.state.can_stop();
-        let target = match entry_id {
-            Some(id) => self.queue.iter_mut().find(|entry| entry.id == id).map(|entry| {
-                // The host's choice is the last word
-                entry.named.clear();
-                &mut entry.who
-            }),
-            None => self.stage.on.as_mut().filter(|_| !running).map(|on| &mut on.who),
-        };
-        *target.ok_or_else(gone)? = who.tidy();
-        if entry_id.is_none() {
-            if let Some(on) = &mut self.stage.on {
-                on.named.clear();
-            }
-            self.follow_floor();
-            self.agree();
+        // The host's choice is the last word: nobody stays named
+        if let Some(id) = entry_id {
+            return self.set_singers(id, &[], &who.tidy()).then_some(()).ok_or_else(gone);
         }
+        let running = self.stage.state.can_stop();
+        let on = self.stage.on.as_mut().filter(|_| !running).ok_or_else(gone)?;
+        on.who = who.tidy();
+        on.named.clear();
+        self.follow_floor();
+        self.agree();
         Ok(())
     }
 
@@ -1446,6 +1524,102 @@ mod tests {
         assert!(floor.lanes[0].keeps);
         party.hear(&held(2));
         assert!(look(&mut party).floor.may_start);
+    }
+
+    fn planned(party: &Party) -> Vec<NextSinger> {
+        party.floor.plan().unwrap().takes.iter().map(|take| take.singer.clone()).collect()
+    }
+
+    #[test]
+    fn others_sing_a_queued_song_that_the_tv_has_ready() {
+        let mut party = an_evening();
+        let (first, second) = (party.queue[0].id, party.queue[1].id);
+        party.name_queued(second, &[named("ben")]).unwrap();
+        assert_eq!((ids(&party), &party.queue[1].named), (vec!["1", "2", "3"], &vec![named("Ben")]), "in its place");
+        assert_eq!(party.name_queued(first, &[named("Zosia")]), Err(QueueRefused::UnknownSinger("Zosia".into())));
+        assert_eq!(party.name_queued(first, &[]), Err(QueueRefused::Singers));
+        assert_eq!(party.name_queued(9999, &[named("Ben")]), Err(QueueRefused::UnknownSong));
+
+        // Ready on the TV, still in the queue, and started there
+        assert!(load(&mut party, LoadFrom::Ahead(first)));
+        party.stage_is(PlaybackState::Loaded);
+        party.name_queued(first, &[named("Ben")]).unwrap();
+        assert_eq!(planned(&party), [named("Ben")]);
+        party.stage_is(PlaybackState::Countdown);
+        assert_eq!(planned(&party), [named("Ben")]);
+        assert_eq!(ids(&party), ["2", "3"]);
+        for state in [PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Score] {
+            party.stage_is(state);
+            assert_eq!(party.name_queued(first, &[named("Ola")]), Err(QueueRefused::UnknownSong), "{state:?}");
+            assert_eq!(party.stage.on.as_ref().unwrap().named, [named("Ben")]);
+        }
+
+        // "Sing it now": no longer in the queue, but its singers are still awaited
+        assert!(load(&mut party, LoadFrom::Queue(second)));
+        party.stage_is(PlaybackState::Loaded);
+        party.name_queued(second, &[named("Ola"), named("Ben")]).unwrap();
+        assert_eq!(planned(&party), [named("Ola"), named("Ben")]);
+    }
+
+    #[test]
+    fn the_hosts_choice_reaches_the_song_the_tv_has_ready() {
+        let mut party = an_evening();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(first)));
+        party.stage_is(PlaybackState::Loaded);
+        let add = QueueAdd { song_id: "1".into(), singers: vec![named("Ben")], next: false, client_id: String::new() };
+        assert_eq!(party.name_singers(song("1"), Some(first), &add), Ok(first));
+        assert_eq!(planned(&party), [named("Ben")]);
+        party.set_who(Some(first), Who::just(&[2])).unwrap();
+        party.stage_is(PlaybackState::Countdown);
+        assert_eq!(planned(&party), [NextSinger { who: Holder::Voice(2), voice: None }]);
+    }
+
+    #[test]
+    fn a_duet_that_was_agreed_asks_again_when_others_sing_it() {
+        let mut party = an_evening();
+        let voiced = |name: &str, voice| NextSinger { voice: Some(voice), ..named(name) };
+        add(&mut party, "duet", vec![voiced("Ola", 0), voiced("Ben", 1)], true).unwrap();
+        let duet = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(duet)));
+        party.stage_is(PlaybackState::Loaded);
+        party.agree();
+        assert_eq!(party.is_duet_open(), Some(false));
+        party.name_queued(duet, &[voiced("Ola", 1), voiced("Ben", 0)]).unwrap();
+        assert_eq!(party.is_duet_open(), Some(true));
+        assert_eq!(party.name_queued(duet, &[named("Ola")]), Err(QueueRefused::Singers), "a voice for everybody");
+    }
+
+    #[test]
+    fn a_song_that_was_made_is_for_the_singers_chosen_meanwhile() {
+        let mut party = an_evening();
+        let made = |party: &mut Party, id: &str, order: &str| {
+            party.queue_ordered(song(id), order, "phone of Ola", "Ola")?;
+            Ok::<_, QueueRefused>(party.queue.last().unwrap().named.clone())
+        };
+        join(&mut party, "Jan");
+        party.name_ordered("a", "phone of Ola", &[]).unwrap();
+        assert_eq!(party.ordered("a"), ["Ola", "Ben", "Jan"].map(named), "everybody");
+        party.name_ordered("a", "phone of Ola", &[named("Ben"), named("Jan"), named("Ola")]).unwrap();
+        assert_eq!(party.name_ordered("a", "phone of Ola", &[named("Zosia")]), Err(QueueRefused::UnknownSinger("Zosia".into())));
+        // One has another name now, one has left
+        party.change_singers(SingerChange::Rename { old: "Ben".into(), new: "Benek".into() }).unwrap();
+        party.change_singers(SingerChange::Remove { name: "Jan".into() }).unwrap();
+        assert_eq!(made(&mut party, "4", "a").unwrap(), [named("Benek"), named("Ola")]);
+        assert!(party.ordered("a").is_empty());
+
+        party.name_ordered("b", "phone of Ola", &[named("Ola"), named("Benek")]).unwrap();
+        let voices: Vec<_> = made(&mut party, "duet", "b").unwrap().iter().map(|singer| singer.voice).collect();
+        assert_eq!(voices, [Some(0), Some(1)]);
+
+        // Nobody left of them: for the phone that ordered it, if it is still there
+        party.name_ordered("c", "phone of Ola", &[named("Benek")]).unwrap();
+        party.change_singers(SingerChange::Remove { name: "Benek".into() }).unwrap();
+        assert_eq!(made(&mut party, "5", "c").unwrap(), [named("Ola")]);
+        party.name_ordered("d", "phone of Ola", &[]).unwrap();
+        party.end_evening();
+        assert_eq!(made(&mut party, "6", "d"), Err(QueueRefused::UnknownSinger("Ola".into())));
+        assert!(party.queue.is_empty());
     }
 
     #[test]

@@ -187,6 +187,94 @@ class Parts:
         press(page, "#songClose")
         type_into(page, "#search", "")
 
+    def chosen(self):
+        return self.page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)")
+
+    def saved(self, entry):
+        return self.check.api("controls")["singers"][entry["id"]]
+
+    def everybody(self):
+        """All of tonight's singers are chosen from the start; who sings a queued song can be changed until it is gone."""
+        page, check, me = self.page, self.check, PHONES[self.lang]
+        others = ["Bea", "Cyd", "Dot", "Eve"]
+        look = lambda count: page.until("the singers", f"refresh().then(() => state.singers.length === {count})")
+        single, duet = self.singles[0], self.duets[0]
+        pick_song(page, single)
+        assert self.chosen() == [me]
+        press(page, "#songClose")
+        for name in others[:3]:
+            check.api("singers", action="add", name=name)
+        look(4)
+        pick_song(page, single)
+        assert self.chosen() == [me, *others[:3]]
+        press(page, "#songClose")
+        pick_song(page, duet)
+        voices = page.js("Array.from(document.querySelectorAll('#voices button.on'), b => [b.dataset.singer, b.dataset.voice])")
+        assert dict(voices) == {me: "0", "Bea": "1", "Cyd": "0", "Dot": "1"}, voices
+        self.picture("w1-duet")
+        press(page, "#songClose")
+
+        # One more than can sing: who holds a microphone is in
+        check.api("singers", action="add", name="Eve")
+        mic = wait_for("a microphone", lambda: next((m["mic"] for m in check.api("state")["mics"] if m["usable"]), None))
+        check.api("mics", action="take", mic=mic, name="Eve")
+        look(5)
+        pick_song(page, single)
+        assert self.chosen() == [me, "Bea", "Cyd", "Eve"], self.chosen()
+        press(page, "#voices [data-singer=Dot]")
+        assert page.js("el('songError').textContent === t('sofa.most_singers', 4)")
+        press(page, "#voices [data-singer=Bea]")
+        press(page, "#voices [data-singer=Dot]")
+        assert self.chosen() == [me, "Cyd", "Dot", "Eve"]
+        before = check.queue()
+        press(page, "#singLater")
+        page.until("added", "!" + shown("#songSheet"))
+        first = check.added(before, single)
+        assert {one["name"] for one in self.saved(first)} == {me, "Cyd", "Dot", "Eve"}
+        second = self.queue_from_page(duet)
+
+        # In the queue
+        def open_entry(entry):
+            tab(page, "queueView")
+            row = f"#queued [data-id={json.dumps(entry['id'])}]"
+            page.until("it is in the queue", "refreshControls().then(() => " + shown(row) + ")")
+            press(page, row)
+            page.until("its sheet", shown("#queueSheet") + " && " + shown("#queuedSingers #voices"))
+        order = [row["id"] for row in check.queue()]
+        open_entry(first)
+        assert self.chosen() == [me, "Cyd", "Dot", "Eve"] and not page.js(shown("#queuedSave"))
+        press(page, "#voices [data-singer=Eve]")
+        press(page, "#voices [data-singer=Dot]")
+        page.js("refresh()")
+        self.picture("w2-queued")
+        press(page, "#queuedSave")
+        page.until("saved", "!" + shown("#queueSheet"))
+        assert {one["name"] for one in self.saved(first)} == {me, "Cyd"}
+        open_entry(second)
+        page.until("both voices", "document.querySelectorAll('#voices .lbl').length === 2")
+        press(page, "#voices [data-singer=Bea][data-voice='0']" if {"name": "Bea", "voice": 1} in self.saved(second)
+              else "#voices [data-singer=Bea][data-voice='1']")
+        was = self.saved(second)
+        press(page, "#queuedSave")
+        page.until("saved", "!" + shown("#queueSheet"))
+        now = self.saved(second)
+        assert now != was and any(one["name"] == "Bea" for one in now), (was, now)
+        assert [row["id"] for row in check.queue()] == order, "each keeps its place"
+
+        # Gone meanwhile
+        open_entry(first)
+        press(page, f"#voices [data-singer={me}]")
+        check.api("control", action="remove-queue", songId=first["id"])
+        press(page, "#queuedSave")
+        page.until("it says so", f"!{shown('#queueSheet')} && el('toast').textContent === t('sofa.singers_late', {json.dumps(first['title'])})")
+        self.picture("w3-gone")
+        check.api("control", action="remove-queue", songId=second["id"])
+        for name in others:
+            check.api("singers", action="remove", name=name)
+        look(1)
+        tab(page, "songsView")
+        type_into(page, "#search", "")
+
     def many(self):
         """One phone queues many, also the same song again, and twice in a row."""
         page, check = self.page, self.check
@@ -352,7 +440,7 @@ class Parts:
 
     def run(self):
         self.join()
-        for part in (self.search, self.surprise, self.listen, self.words, self.many, self.music, self.after_a_song, self.end):
+        for part in (self.search, self.surprise, self.listen, self.words, self.everybody, self.many, self.music, self.after_a_song, self.end):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 

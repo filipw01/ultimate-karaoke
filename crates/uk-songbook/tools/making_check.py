@@ -78,8 +78,37 @@ def check_language(page, check, lang, pictures):
     press(page, "#makeStop")
     page.until("stopped", shown("#makeProgress[data-step=stopped]"))
 
-    order(page, "waiting")
+    # Everybody is chosen, and can be changed before it is ordered and while it is made
+    me = page.js("state.me")
+    chosen = "Array.from(document.querySelectorAll('#makeSheet #voices button.on'), b => b.dataset.singer)"
+    for name in ("Bea", "Cyd"):
+        check.api("singers", action="add", name=name)
+    page.until("the singers", "refresh().then(() => state.singers.length === 3)")
+    press(page, "#makeSheet > div > button:last-child")
+    press(page, "#makeLink")
+    type_into(page, "#makeQuery", "why waiting")
+    press(page, "#makeFind")
+    page.until("who sings", shown("#makeNew #voices"))
+    assert page.js(chosen) == [me, "Bea", "Cyd"], page.js(chosen)
+    press(page, "#voices [data-singer=Bea]")
+    assert not page.js(shown("#makeSave")), "nothing to save before it is ordered"
+    picture("who-sings-new")
+    press(page, "#makeStart")
     page.until("it waits", shown("#makeProgress[data-step=waiting]"))
+    saved = lambda: [one["name"] for one in check.api("make", action="status", id="one")["singers"]]
+    assert saved() == [me, "Cyd"] == page.js(chosen) and not page.js(shown("#makeSave")), saved()
+    press(page, "#voices [data-singer=Cyd]")
+    page.js("checkJob()")
+    page.until("the choice outlives a look at the job", f"!makingRequest && {chosen}.length === 1 && " + shown("#makeSave"))
+    press(page, f"#voices [data-singer={me}]")
+    assert page.js("el('makeSave').disabled"), "nobody is not an answer"
+    press(page, "#voices [data-singer=Bea]")
+    picture("who-sings-made")
+    press(page, "#makeSave")
+    page.until("saved", "!" + shown("#makeSave"))
+    assert saved() == ["Bea"], saved()
+    for name in ("Bea", "Cyd"):
+        check.api("singers", action="remove", name=name)
     said = re.escape(texts["sofa.make_waiting"]).replace(re.escape("{0}"), r"\d\d:\d\d( [AP]M)?")
     assert re.fullmatch(said, text(page, "#makeWhy")), text(page, "#makeWhy")
     assert page.js(shown("#makeStop")) and not page.js(shown("#makeForm"))
@@ -91,6 +120,7 @@ def check_language(page, check, lang, pictures):
     page.until("it waits", shown("#makeProgress[data-step=waiting]") + " && " + shown("#makeStop"))
     press(page, "#makeStop")
     page.until("stopped", shown("#makeProgress[data-step=stopped]") + " && " + shown("#makeForm"))
+    check.api("singers", action="remove", name=me)
     print(f"{lang}: {len(reasons) + 1} reasons, the waiting and another try work", flush=True)
 
 

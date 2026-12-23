@@ -20,8 +20,10 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
+use uk_core::players::NextSinger;
 use uk_core::songs::youtube_id;
 use uk_songbook::making::{Failure, Job, Made, Make, Reason, Refused, Step, Video};
+use uk_songbook::{PhoneNamed, QueueRefused};
 
 pub use host::Tv;
 use workshop::{Held, Workshop, failure_of, step};
@@ -37,10 +39,15 @@ pub trait Host: Send + Sync + 'static {
     fn language(&self) -> String;
     /// The name of the singer with this phone.
     fn singer(&self, client: &str) -> Option<String>;
+    /// Who will sing this order's song, until it is in the queue. Empty: everybody.
+    fn name_singers(&self, order: &str, client: &str, singers: &[NextSinger]) -> Result<(), QueueRefused>;
+    fn singers(&self, order: &str) -> Vec<NextSinger>;
+    fn forget_singers(&self, order: &str);
     /// Whether songs from this folder get into the library.
     fn check_folder(&self, folder: &Path) -> Result<(), Failure>;
-    /// The finished chart goes into the library, and its song into the queue for this singer.
-    fn publish(&self, folder: &Path, chart: &str, client: &str, singer: &str) -> Result<(), Failure>;
+    /// The finished chart goes into the library, and its song into the queue for the order's singers, or with
+    /// none of them left for the phone that ordered it.
+    fn publish(&self, folder: &Path, chart: &str, order: &str, client: &str, singer: &str) -> Result<(), Failure>;
     fn line_changed(&self, line: YoutubeLine);
     fn is_closing(&self) -> bool;
 }
@@ -186,6 +193,14 @@ struct Order {
 fn token() -> String {
     use std::hash::{BuildHasher, RandomState};
     format!("{:016x}{:016x}", RandomState::new().hash_one(0_u8), RandomState::new().hash_one(1_u8))
+}
+
+fn new_job(id: String, title: String) -> Job {
+    Job { id, title, step: Step::Download, remaining_sec: None, wait_sec: None, failure: None, singers: Vec::new() }
+}
+
+fn next_singers(sent: Vec<PhoneNamed>) -> Vec<NextSinger> {
+    sent.into_iter().filter_map(PhoneNamed::singer).collect()
 }
 
 fn is_over(step: Step) -> bool {
@@ -346,7 +361,7 @@ impl Orders {
                 }
                 Ok(self.videos(results?))
             }
-            Make::Start { source, client, words } => {
+            Make::Start { source, client, words, singers } => {
                 let singer = self.host.singer(&client).ok_or(Refused::Gone)?;
                 if let Some(port) = self.host.port()
                     && let Err(failure) = self.folder(&Workshop(port))
@@ -354,12 +369,16 @@ impl Orders {
                     log_failure("A phone's order", &failure);
                     return Err(failure.into());
                 }
+                let id = token();
+                self.host.name_singers(&id, &client, &next_singers(singers)).map_err(Refused::Singers)?;
                 let mut known = lock(&self.sources);
-                let at = known.iter().position(|(id, _)| id == &source).ok_or(Refused::Gone)?;
-                let (_, source) = known.remove(at).ok_or(Refused::Gone)?;
+                let source = known.iter().position(|(id, _)| id == &source).and_then(|at| known.remove(at));
                 drop(known);
-                let title = source.title.clone();
-                let job = Job { id: token(), title, step: Step::Download, remaining_sec: None, wait_sec: None, failure: None };
+                let Some((_, source)) = source else {
+                    self.host.forget_singers(&id);
+                    return Err(Refused::Gone);
+                };
+                let job = new_job(id, source.title.clone());
                 let order = Arc::new(Order {
                     guest: Some(Guest { client, singer }),
                     language: self.host.language(),
@@ -377,6 +396,20 @@ impl Orders {
                 jobs.push_back(order.clone());
                 drop(jobs);
                 Ok(self.begin(order))
+            }
+            Make::Singers { id, singers } => {
+                let order = self.order(&id)?;
+                // Just going into the queue
+                let _publishing = order.publishing.try_lock().map_err(|_| Refused::Busy)?;
+                if let Some(guest) = &order.guest
+                    && !matches!(order.step(), Step::Queued | Step::Stopped)
+                {
+                    if singers.is_empty() {
+                        return Err(Refused::Singers(QueueRefused::Singers));
+                    }
+                    self.host.name_singers(&id, &guest.client, &next_singers(singers)).map_err(Refused::Singers)?;
+                }
+                Ok(Made::Job(self.view(&order)))
             }
             Make::Status { id } => Ok(Made::Job(self.view(&*self.order(&id)?))),
             Make::Stop { id } => {
@@ -418,6 +451,7 @@ impl Orders {
     /// As the phone sees it.
     fn view(&self, order: &Order) -> Job {
         let mut job = lock(&order.job).clone();
+        job.singers = self.host.singers(&job.id).iter().map(PhoneNamed::from).collect();
         let line = lock(&self.line);
         let is_in_line = !is_over(job.step) && line.orders.iter().any(|it| std::ptr::eq(&**it, order));
         if let Some(wait_sec) = line.wait_sec().filter(|_| is_in_line) {
@@ -465,6 +499,9 @@ impl Orders {
                 // Out of the line first: "Try again" may bring it back at once
                 self.leave(order);
                 self.forget(order);
+                if !failure.retry {
+                    self.host.forget_singers(&order.id());
+                }
                 return order.fail(failure);
             }
             if !self.refused(order, failure, &lock(&self.holding)) {
@@ -472,6 +509,9 @@ impl Orders {
             }
         }
         self.leave(order);
+        if is_over(order.step()) {
+            self.host.forget_singers(&order.id());
+        }
     }
 
     /// Waits. `false`: it was stopped, or the app closes.
@@ -607,7 +647,7 @@ impl Orders {
                 // Not stopped in the middle of it
                 let _publishing = lock(&order.publishing);
                 if !is_over(order.step()) {
-                    self.host.publish(folder, chart, &guest.client, &guest.singer)?;
+                    self.host.publish(folder, chart, &order.id(), &guest.client, &guest.singer)?;
                     order.reach(Step::Queued);
                 }
                 return Ok(());
@@ -621,8 +661,7 @@ impl Orders {
 impl Order {
     fn of_workshop(song: &Held) -> Self {
         let title = song.title.clone();
-        let job =
-            Job { id: token(), title: title.clone(), step: Step::Download, remaining_sec: None, wait_sec: None, failure: None };
+        let job = new_job(token(), title.clone());
         Self {
             guest: None,
             language: String::new(),
@@ -633,6 +672,10 @@ impl Order {
             publishing: Mutex::default(),
             job: Mutex::new(job),
         }
+    }
+
+    fn id(&self) -> String {
+        lock(&self.job).id.clone()
     }
 
     fn step(&self) -> Step {

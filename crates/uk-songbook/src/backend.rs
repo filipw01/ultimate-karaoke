@@ -126,6 +126,15 @@ pub trait SongbookBackend: Send + Sync + 'static {
         }
     }
 
+    /// Other singers for a queued song, by its id in the queue ([`QueueSong::id`]); it keeps its place. Until its countdown:
+    /// then, or when it is gone, [`QueueRefused::UnknownSong`]. As [`crate::checked`] has them.
+    fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> impl Future<Output = Result<(), QueueRefused>> + Send {
+        async move {
+            drop((id, singers));
+            Err(QueueRefused::Later)
+        }
+    }
+
     /// The microphones: as set up, who holds which, and the plan of the next song.
     fn microphones(&self) -> impl Future<Output = MicsNow> + Send {
         async { MicsNow::default() }

@@ -5,8 +5,26 @@ use std::fmt;
 
 use uk_core::players::{EveningSingers, NextSinger, PlayerConfig, Who};
 
+use crate::MicsNow;
+
 /// The most who sing one song: one microphone each.
 pub const MOST_SINGERS: usize = PlayerConfig::MAX_PLAYERS as usize;
+
+/// Who sings a song unless somebody says otherwise: everybody (owner, 2026-12-23). More than [`MOST_SINGERS`]: `me`, the one
+/// ordering, first, then who holds a microphone, then the others as they came. Without any names, all usable microphones.
+pub fn everybody(me: Option<&str>, is_duet: bool, evening: &EveningSingers, mics: &MicsNow) -> Vec<NextSinger> {
+    let mut all: Vec<Who> = evening.all().iter().map(|singer| Who::Name(singer.name.clone())).collect();
+    let me = me.map(|name| Who::Name(name.to_owned()));
+    all.sort_by_key(|who| {
+        let holds = mics.now.iter().any(|mic| mic.usable && mic.holder.as_ref().is_some_and(|holder| holder.is(who)));
+        (!me.as_ref().is_some_and(|me| me.is(who)), !holds)
+    });
+    if all.is_empty() {
+        all = mics.now.iter().filter(|mic| mic.usable).map(|mic| Who::Voice(mic.mic)).collect();
+    }
+    let voiced = |(index, who)| NextSinger { who, voice: is_duet.then_some(index % 2) };
+    all.into_iter().take(MOST_SINGERS).enumerate().map(voiced).collect()
+}
 
 /// A song for the queue, as a phone asks for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,26 +82,36 @@ impl QueueAdd {
         } else {
             &self.singers
         };
-        let count_fits = (1..=MOST_SINGERS).contains(&singers.len());
-        let voices_fit = singers.iter().all(|s| if is_duet { matches!(s.voice, Some(0 | 1)) } else { s.voice.is_none() });
-        let twice = singers.iter().enumerate().any(|(i, s)| singers[..i].iter().any(|before| before.who.is(&s.who)));
-        if !count_fits || !voices_fit || twice {
-            return Err(QueueRefused::Singers);
-        }
-
-        singers
-            .iter()
-            .map(|singer| {
-                let who = match &singer.who {
-                    Who::Name(name) => {
-                        let found = evening.find(name).ok_or_else(|| QueueRefused::UnknownSinger(name.clone()))?;
-                        Who::Name(found.name.clone())
-                    }
-                    Who::Voice(mic) if mics.iter().any(|m| m.id == *mic) => Who::Voice(*mic),
-                    Who::Voice(mic) => return Err(QueueRefused::UnknownMic(*mic)),
-                };
-                Ok(NextSinger { who, voice: singer.voice })
-            })
-            .collect()
+        checked(singers, is_duet, evening, mics)
     }
+}
+
+/// Of a song that is queued already, or still being made: nobody is not an answer. Otherwise as [`QueueAdd::checked`].
+pub fn checked(
+    singers: &[NextSinger],
+    is_duet: bool,
+    evening: &EveningSingers,
+    mics: &[PlayerConfig],
+) -> Result<Vec<NextSinger>, QueueRefused> {
+    let count_fits = (1..=MOST_SINGERS).contains(&singers.len());
+    let voices_fit = singers.iter().all(|s| if is_duet { matches!(s.voice, Some(0 | 1)) } else { s.voice.is_none() });
+    let twice = singers.iter().enumerate().any(|(i, s)| singers[..i].iter().any(|before| before.who.is(&s.who)));
+    if !count_fits || !voices_fit || twice {
+        return Err(QueueRefused::Singers);
+    }
+
+    singers
+        .iter()
+        .map(|singer| {
+            let who = match &singer.who {
+                Who::Name(name) => {
+                    let found = evening.find(name).ok_or_else(|| QueueRefused::UnknownSinger(name.clone()))?;
+                    Who::Name(found.name.clone())
+                }
+                Who::Voice(mic) if mics.iter().any(|m| m.id == *mic) => Who::Voice(*mic),
+                Who::Voice(mic) => return Err(QueueRefused::UnknownMic(*mic)),
+            };
+            Ok(NextSinger { who, voice: singer.voice })
+        })
+        .collect()
 }

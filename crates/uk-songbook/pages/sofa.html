@@ -147,7 +147,7 @@
   /* The song's sheet: listen, read, then sing it. */
   .sheet .top { display:flex; align-items:flex-start; gap:10px; } .sheet .top > div { flex:1; min-width:0; overflow-wrap:anywhere; }
   .facts { color:var(--muted); font-size:13px; margin:0 0 4px; }
-  #songSheet .chips button { padding:10px 14px; }
+  #songSheet .chips button, #who .chips button { padding:10px 14px; }
   .player { background:var(--soft); border-radius:14px; padding:10px 12px; margin:6px 0; }
   .player .line { display:flex; align-items:center; gap:10px; } .player .line > div { flex:1; min-width:0; }
   .player .play { flex:none; width:48px; height:48px; border-radius:50%; border:none; background:#fff; color:var(--bg); font-size:16px; }
@@ -352,12 +352,17 @@
     </div>
     <div class="m" id="listenError" role="status"></div>
     <div class="words" id="words" tabindex="0" hidden></div>
+    <div id="songSingers">
+    <!-- "Who sings?": one for all, it moves into the sheet that asks (pickSingers). -->
+    <div id="who">
     <div id="voices"></div>
     <div class="inline" id="someoneRow" hidden>
       <input type="text" id="someoneName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') addSomeone()">
       <button class="btn" onclick="addSomeone()" data-t="sofa.add">Add</button>
     </div>
     <div class="err" id="songError"></div>
+    </div>
+    </div>
     <button class="btn" id="singLater" onclick="addSong(false)" data-t="sofa.sing_later">Add to the end of the queue</button>
     <button class="btn g" id="singNext" onclick="addSong(true)" data-t="sofa.sing_next">Sing it next</button>
   </div>
@@ -413,6 +418,8 @@
   <div>
     <p class="st" id="queuedTitle"></p>
     <p class="sa" id="queuedWho"></p>
+    <div id="queuedSingers"></div>
+    <button class="btn" id="queuedSave" onclick="saveQueued()" data-t="sofa.save_singers" hidden>Save who sings</button>
     <button class="btn" onclick="queuedDo('load-queue')" data-t="sofa.sing_now">Sing it now</button>
     <div class="row">
       <button class="btn g" onclick="queuedDo('move-up')" data-t="sofa.move_up">Move up</button>
@@ -460,7 +467,8 @@
       <button id="makeFind" class="btn g" onclick="findVideo()" data-t="sofa.make_find"></button>
       <div id="videos" class="chips"></div>
       <div id="makeOptions" hidden>
-        <div class="chips">
+        <div id="makeNew"></div>
+        <div class="chips" id="wordsFrom">
           <button class="on" onclick="pasteWords(false)" data-t="sofa.make_auto"></button>
           <button onclick="pasteWords(true)" data-t="sofa.make_paste"></button>
         </div>
@@ -471,6 +479,8 @@
     </div>
     <div id="makeProgress" aria-live="polite"></div>
     <div id="makeWhy" class="m" aria-live="polite"></div>
+    <div id="makeSingers" hidden></div>
+    <button class="btn" id="makeSave" onclick="saveMaking()" data-t="sofa.save_singers" hidden></button>
     <textarea hidden rows="5" id="againWords" data-ta="sofa.make_paste"></textarea>
     <button class="btn" hidden id="makeAgain" onclick="makeAgain()" data-t="sofa.make_again"></button>
     <button class="btn g" hidden id="makeStop" onclick="stopMaking()" data-t="sofa.make_stop"></button>
@@ -698,7 +708,7 @@
     showRating();
     showMusic();
     el('closeResult').hidden = !state.resultOpen;
-    if (!document.getElementById('songSheet').hidden && !document.activeElement.matches('.level')) showVoices();
+    if (picking && el('who').checkVisibility() && !document.activeElement.matches('.level')) showVoices();
     const list = document.getElementById('singers');
     list.replaceChildren(...state.singers.map(singer => {
       const row = document.createElement('button');
@@ -1148,6 +1158,29 @@
   // A chosen singer is { name } or { mic }, with its voice. ──
   const MOST = 4;
   let song = null, chosen = [];
+  // What the chips are for: `duet`, the names of its `parts`, the singers it came with (`from`, `saved`); a song being made: `job`.
+  let picking = null;
+  function pickSingers(slot, singers, duet = false, parts = null, job = null) {
+    chosen = singers.map(one => ({ ...one, voice:one.voice ?? null }));
+    picking = { duet, parts, job, from:JSON.stringify(singers) };
+    picking.saved = JSON.stringify(sentSingers());
+    el(slot).append(el('who'));
+    el('songError').textContent = '';
+    el('someoneRow').hidden = true;
+    showVoices();
+  }
+  /** As the server takes them. */
+  function sentSingers() {
+    return chosen.map(pick => Object.assign(pick.mic ? { mic:pick.mic } : { name:pick.name }, pick.voice === null ? {} : { voice:pick.voice }));
+  }
+  const singersChanged = () => JSON.stringify(sentSingers()) !== picking.saved;
+  /** Whoever left meanwhile drops out. */
+  function forgetGone() { chosen = chosen.filter(pick => pick.mic || state.singers.some(one => one.name === pick.name)); }
+  async function singersRefused(code) {
+    const [kind, value] = String(code).split('|');
+    if (kind === 'unknown_singer') { await refresh(); showVoices(); }
+    el('songError').textContent = t('sofa.queue_' + kind, value);
+  }
   function openSong(picked, surprise = false) {
     stopListening();
     song = picked;
@@ -1156,17 +1189,9 @@
     el('words').hidden = true;
     el('readWords').classList.remove('on');
     showFacts();
-    // Every previous singer stays selected, including when several share one part.
-    const defaults = picked[9] ? state.duetDefaults : state.soloDefaults;
-    chosen = defaults.filter(one => one.name ? state.singers.some(s => s.name === one.name)
-      : state.mics.some(m => m.mic === one.mic && m.usable && m.unnamedVoice))
-      .map(one => ({ ...one, voice:one.voice ?? null }));
-    if (!chosen.length && state.me) chosen.push({ name:state.me, voice:picked[9] ? 0 : null });
     document.getElementById('songTitle').textContent = picked[1];
     document.getElementById('songArtist').textContent = picked[2] + (picked[9] ? ' · ' + t('sofa.duet') : '');
-    document.getElementById('songError').textContent = '';
-    document.getElementById('someoneRow').hidden = true;
-    showVoices();
+    pickSingers('songSingers', picked[9] ? state.duetDefaults : state.soloDefaults, Boolean(picked[9]), picked[8]);
     document.getElementById('songSheet').hidden = false;
     el('songSheet').firstElementChild.scrollTop = 0;
   }
@@ -1419,16 +1444,17 @@
     setTimeout(refresh, 1000);
   }
   function showVoices() {
-    const voices = song[9] ? [0, 1] : [null];
+    forgetGone();
+    const voices = picking.duet ? [0, 1] : [null];
     const box = document.getElementById('voices');
     box.replaceChildren(...voices.flatMap(voice => {
       const label = document.createElement('div');
       label.className = voice === null ? 'lbl' : 'lbl part';
-      label.title = label.textContent = voice === null ? t('sofa.who_sings') : partName(song[8], voice);
+      label.title = label.textContent = voice === null ? t('sofa.who_sings') : partName(picking.parts, voice);
       const chips = document.createElement('div');
       chips.className = 'chips';
       const who = state.singers.map(singer => ({ name:singer.name }))
-        .concat((state.mics || []).filter(mic => mic.usable && mic.unnamedVoice).map(mic => ({ mic:mic.mic })));
+        .concat((state.mics || []).filter(mic => mic.usable && mic.unnamedVoice || chosen.some(pick => pick.mic === mic.mic)).map(mic => ({ mic:mic.mic })));
       for (const one of who) {
         const chip = document.createElement('button');
         const at = chosen.findIndex(pick => same(pick, one));
@@ -1458,7 +1484,7 @@
       label.className = 'mr';
       const caption = document.createElement('span');
       caption.className = 'who';
-      if (pick.voice !== null) caption.append(partLine(t('sofa.duet_line', person.name, partName(song[8], pick.voice))));
+      if (pick.voice !== null) caption.append(partLine(t('sofa.duet_line', person.name, partName(picking.parts, pick.voice))));
       caption.append((pick.voice === null ? person.name + ' · ' : '') + t('difficulty.title'));
       label.append(caption);
       const level = document.createElement('select');
@@ -1474,7 +1500,7 @@
           const answer = await call('/api/singers', {action:'difficulty', name:person.name, difficulty:level.value || null});
           if (!answer.ok) error.textContent = await refusal(answer, person.name);
           await refresh();
-          if (song) showVoices();
+          showVoices();
         } catch { error.textContent = t('sofa.offline'); level.value = person.difficulty || ''; }
         finally { level.disabled = false; }
       };
@@ -1483,6 +1509,9 @@
     }
     const nobody = chosen.length === 0;
     document.getElementById('singNext').disabled = document.getElementById('singLater').disabled = nobody;
+    el('queuedSave').disabled = el('makeSave').disabled = el('makeStart').disabled = nobody;
+    el('queuedSave').hidden = !singersChanged();
+    el('makeSave').hidden = !picking.job || !singersChanged();  // A song that is only being ordered has nothing to save yet
   }
 
   function same(a, b) { return a.mic ? a.mic === b.mic : a.name === b.name; }
@@ -1506,21 +1535,20 @@
       document.getElementById('someoneName').value = '';
       document.getElementById('someoneRow').hidden = true;
       await refresh();
-      if (song) choose({ name:kept }, song[9] ? (chosen.length % 2) : null);
+      if (!chosen.some(pick => pick.name === kept)) choose({ name:kept }, picking.duet ? (chosen.length % 2) : null);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
     }
   }
 
   async function addSong(next) {
-    const singers = chosen.map(pick => Object.assign(pick.mic ? { mic:pick.mic } : { name:pick.name }, pick.voice === null ? {} : { voice:pick.voice }));
+    const singers = sentSingers();
     try {
       const answer = await call('/api/queue', { action:'add', songId:song[0], singers, next, client });
       if (answer.ok) { toast(t(next ? 'sofa.added_next' : 'sofa.added', song[1])); closeSong(); refresh(); return; }
       let code = 'gone';
       if (answer.status !== 404) { try { code = (await answer.json()).message; } catch { code = 'later'; } }
-      const [kind, value] = String(code).split('|');
-      document.getElementById('songError').textContent = t('sofa.queue_' + kind, value);
+      await singersRefused(code);
     } catch {
       document.getElementById('songError').textContent = t('sofa.offline');
     }
@@ -1669,7 +1697,7 @@
   let jobId = sessionStorage.getItem('sofa_job');
   let makingRequest = false;
 
-  function makeButtons(off) { for (const id of ['makeFind', 'makeStart', 'makeStop', 'makeAgain']) el(id).disabled = off; }
+  function makeButtons(off) { for (const id of ['makeFind', 'makeStart', 'makeStop', 'makeAgain', 'makeSave']) el(id).disabled = off || (['makeStart', 'makeSave'].includes(id) && !chosen.length); }
 
   /** In the phone's language; where only the engine knows, its own sentence. */
   function whyNot({ reason, said }) {
@@ -1687,6 +1715,7 @@
       const answer = await call('/api/make', body);
       const data = await answer.json();
       if (answer.ok) receive(data);
+      else if (data.code === 'singers') await singersRefused(data.message);
       else {
         if (data.code === 'gone') rememberJob(null);
         showRefusal('make', data.code);
@@ -1703,7 +1732,10 @@
     el('makeSheet').hidden = false;
     rememberJob(jobId);
     if (jobId) checkJob();
-    else el('makeQuery').value ||= el('search').value;
+    else {
+      el('makeQuery').value ||= el('search').value;
+      pickSingers('makeNew', state.soloDefaults);
+    }
   }
   function findVideo() {
     const query = el('makeQuery').value.trim();
@@ -1726,16 +1758,25 @@
         el('videos').append(button);
       }
       if (results.length) el('videos').firstChild.click();
+      if (!el('makeNew').contains(el('who'))) pickSingers('makeNew', state.soloDefaults);
     });
   }
   function pasteWords(on) {
     el('makeWords').hidden = !on;
-    el('makeOptions').querySelectorAll('.chips button').forEach((button,i) => button.classList.toggle('on', Boolean(i) === on));
+    el('wordsFrom').querySelectorAll('button').forEach((button,i) => button.classList.toggle('on', Boolean(i) === on));
   }
   function startMaking() {
     const words = el('makeWords').hidden ? null : el('makeWords').value.trim();
     if (words === '') return el('makeWords').focus();
-    make({action:'start', client, source, words}, showJob);
+    make({action:'start', client, source, words, singers:sentSingers()}, showJob);
+  }
+  function saveMaking() {
+    make({action:'singers', id:jobId, singers:sentSingers()}, job => {
+      picking.job = null;
+      showJob(job);
+      if (jobId) toast(t('sofa.singers_saved', job.title));
+      else if (job.step === 'queued') toast(t('sofa.singers_in_queue'));
+    });
   }
   function checkJob() { return make({action:'status', id:jobId}, showJob); }
   function stopMaking() { make({action:'stop', id:jobId}, showJob); }
@@ -1761,7 +1802,8 @@
     if (id) sessionStorage.setItem('sofa_job', id);
     else sessionStorage.removeItem('sofa_job');
     el('makeForm').hidden = Boolean(id);
-    el('makeStop').hidden = !id;
+    el('makeStop').hidden = el('makeSingers').hidden = !id;
+    if (!id) el('makeSave').hidden = true;
   }
   function showJob(job) {
     const steps = ['download','split','words','notes','check'];
@@ -1779,6 +1821,9 @@
       el('makeWords').value = '';
       return;
     }
+    // What somebody is just choosing stays
+    const other = picking.job !== job.id || !el('makeSingers').contains(el('who'));
+    if (other || (!singersChanged() && picking.from !== JSON.stringify(job.singers))) pickSingers('makeSingers', job.singers, false, null, job.id);
     if (waits) {
       const at = new Date(Date.now() + job.waitSec * 1000);
       const time = at.toLocaleTimeString(document.documentElement.lang, { hour:'2-digit', minute:'2-digit' });
@@ -2051,6 +2096,8 @@
     queuedOpen = queued;
     document.getElementById('queuedTitle').textContent = queued.title;
     document.getElementById('queuedWho').replaceChildren(queued.artist + ' · ', ...whoSings(controls.singers[queued.id], queued.songId));
+    const chart = charts.get(queued.songId), singers = controls.singers[queued.id] || [];
+    pickSingers('queuedSingers', singers, Boolean(chart ? chart[9] : singers.some(one => one.voice !== undefined)), chart?.[8]);
     document.getElementById('queueSheet').hidden = false;
   }
 
@@ -2059,8 +2106,33 @@
     queuedOpen = null;
   }
 
-  function queuedDo(action) {
+  /** Whether the song has them now. */
+  async function saveQueued() {
+    const { id, title } = queuedOpen;
+    let saved = false;
+    try {
+      const answer = await call('/api/queue', { action:'singers', songId:id, singers:sentSingers(), client });
+      saved = answer.ok;
+      if (!saved && answer.status !== 404) {
+        let code = 'later';
+        try { code = (await answer.json()).message; } catch { /* later */ }
+        await singersRefused(code);
+        return false;
+      }
+      toast(t(saved ? 'sofa.singers_saved' : 'sofa.singers_late', title));
+    } catch {
+      el('songError').textContent = t('sofa.offline');
+      return false;
+    }
+    closeQueued();
+    await refreshControls();
+    return saved;
+  }
+
+  async function queuedDo(action) {
     const id = queuedOpen.id;
+    // Chosen and not saved: it counts for "Sing it now" too
+    if (action !== 'remove-queue' && chosen.length && singersChanged() && !await saveQueued()) return;
     closeQueued();
     return control({ action, songId:id });
   }

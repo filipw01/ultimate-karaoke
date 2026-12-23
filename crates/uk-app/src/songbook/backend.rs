@@ -259,4 +259,8 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         let song = self.playable(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
         self.host.add_to_queue(song, add)
     }
+
+    async fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> Result<(), QueueRefused> {
+        self.host.name_queued(id, singers)
+    }
 }

@@ -56,7 +56,8 @@ class Names:
         state, controls = self.check.api("state"), self.check.api("controls")
         assert not state["singers"] and not state["canEnd"] and not controls["queue"], (state, controls["queue"])
         assert not any(mic["holder"] or mic["unnamedVoice"] for mic in state["mics"]), state["mics"]
-        assert not state["soloDefaults"] and not state["duetDefaults"] and not controls["title"], controls["title"]
+        assert not any("name" in one for one in state["soloDefaults"] + state["duetDefaults"]), state["soloDefaults"]
+        assert not controls["title"], controls["title"]
         assert not self.check.api("tonight")["session"]
 
     def assert_over(self):

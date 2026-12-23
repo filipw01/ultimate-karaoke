@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uk_core::players::{NextSinger, Who};
 
 /// The switches of [`crate::GameCommand`] as they are.
@@ -18,9 +18,9 @@ impl Default for GameSwitches {
     }
 }
 
-/// One singer of a queued song, as the page shows them: a name of tonight's, or a microphone's unnamed voice.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// One singer of a song, as the page shows and sends them: a name of tonight's, or a microphone's (1–4) unnamed voice.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PhoneNamed {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -29,6 +29,18 @@ pub struct PhoneNamed {
     /// In a duet: 0 or 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub voice: Option<usize>,
+}
+
+impl PhoneNamed {
+    /// `None`: a phone sent neither a name nor a microphone, or both.
+    pub fn singer(self) -> Option<NextSinger> {
+        let who = match (self.name, self.mic) {
+            (Some(name), None) if !name.is_empty() && name.len() <= 200 => Who::Name(name),
+            (None, Some(mic)) => Who::Voice(mic),
+            _ => return None,
+        };
+        Some(NextSinger { who, voice: self.voice })
+    }
 }
 
 impl From<&NextSinger> for PhoneNamed {

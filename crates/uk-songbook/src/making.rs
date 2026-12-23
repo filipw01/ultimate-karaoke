@@ -1,6 +1,8 @@
 //! Phone requests only. The app resolves searches, owns Workshop jobs and queues each finished song once.
 use serde::{Deserialize, Serialize};
 
+use crate::{PhoneNamed, QueueRefused};
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum Make {
@@ -13,6 +15,14 @@ pub enum Make {
         source: String,
         client: String,
         words: Option<String>,
+        /// Empty: everybody ([`crate::everybody`]).
+        #[serde(default)]
+        singers: Vec<PhoneNamed>,
+    },
+    /// Others will sing it. Of a song that is in the queue by now this changes nothing: the answer says where it is.
+    Singers {
+        id: String,
+        singers: Vec<PhoneNamed>,
     },
     Status {
         id: String,
@@ -45,6 +55,8 @@ pub struct Job {
     pub wait_sec: Option<u32>,
     /// With [`Step::Failed`].
     pub failure: Option<Failure>,
+    /// Who will sing it; whoever leaves drops out.
+    pub singers: Vec<PhoneNamed>,
 }
 
 /// Why something could not be made. The page words the reason.
@@ -149,6 +161,8 @@ pub enum Refused {
     Later,
     Gone,
     Busy,
+    /// Who sings does not fit.
+    Singers(QueueRefused),
     Failed(Failure),
 }
 
@@ -160,11 +174,13 @@ impl From<Failure> for Refused {
 
 impl Refused {
     /// `{"code": "failed", "failure": {"reason": "bot", …}}`
+    /// `{"code": "singers", "message": "unknown_singer|Ania"}`
     pub fn body(&self) -> serde_json::Value {
         let (code, failure) = match self {
             Self::Later => ("later", None),
             Self::Gone => ("gone", None),
             Self::Busy => ("busy", None),
+            Self::Singers(refused) => return serde_json::json!({ "code": "singers", "message": refused.to_string() }),
             Self::Failed(failure) => ("failed", Some(failure)),
         };
         serde_json::json!({ "code": code, "failure": failure })

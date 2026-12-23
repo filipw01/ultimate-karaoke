@@ -289,6 +289,7 @@ struct GuestAnswer<'a> {
     session: &'a str,
     /// Tonight's singers, in the order they came.
     singers: Vec<PhoneSinger>,
+    /// Who is chosen for a song this phone opens.
     solo_defaults: Vec<PhoneNamed>,
     duet_defaults: Vec<PhoneNamed>,
     difficulty: uk_core::game::Difficulty,
@@ -314,6 +315,8 @@ async fn guest_state<B: SongbookBackend>(
     let evening = songbook.app.evening().await;
     let me = client.as_deref().and_then(|client| evening.of_phone_own(client)).map(|own| own.name.clone());
     let mics = songbook.app.microphones().await;
+    let everybody =
+        |is_duet| crate::everybody(me.as_deref(), is_duet, &evening, &mics).iter().map(PhoneNamed::from).collect::<Vec<_>>();
     Json(GuestAnswer {
         state: songbook.app.guest_state(client.as_deref()).await,
         library_version,
@@ -322,8 +325,8 @@ async fn guest_state<B: SongbookBackend>(
         session: &songbook.session,
         difficulty: songbook.app.difficulty(),
         singers: PhoneSinger::all(&evening),
-        solo_defaults: evening.default_singers(1).iter().map(PhoneNamed::from).collect(),
-        duet_defaults: evening.default_singers(2).iter().map(PhoneNamed::from).collect(),
+        solo_defaults: everybody(false),
+        duet_defaults: everybody(true),
         ask_mine: me.as_deref().and_then(|me| mics.ask_mine(me)),
         me,
         mics: mics.phone_mics(),
@@ -530,43 +533,28 @@ struct QueueChange {
     #[serde(default)]
     song_id: String,
     #[serde(default)]
-    singers: Vec<SentSinger>,
+    singers: Vec<PhoneNamed>,
     #[serde(default)]
     next: bool,
     #[serde(default)]
     client: String,
 }
 
-/// A name of tonight's singers, or a microphone (1–4) for its unnamed voice; in a duet with its voice.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SentSinger {
-    name: Option<String>,
-    mic: Option<i32>,
-    voice: Option<usize>,
-}
-
-impl SentSinger {
-    fn singer(self) -> Option<NextSinger> {
-        let who = match (self.name, self.mic) {
-            (Some(name), None) if !name.is_empty() && name.len() <= 200 => Who::Name(name),
-            (None, Some(mic)) => Who::Voice(mic),
-            _ => return None,
-        };
-        Some(NextSinger { who, voice: self.voice })
-    }
-}
-
-/// The queue. 404: the song is gone; 409 with a code the page words: "unknown_singer|Ania", "unknown_mic|3", "singers".
+/// The queue: a song joins it, or a queued one (`songId` is its id in the queue) gets other singers. 404: the song is gone; 409 with a code the page words: "unknown_singer|Ania", "unknown_mic|3", "singers".
 async fn queue<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<QueueChange>) -> Response {
     let QueueChange { action, song_id, singers, next, client } = sent;
-    let singers: Option<Vec<NextSinger>> = singers.into_iter().map(SentSinger::singer).collect();
-    let (Some(singers), "add") = (singers, action.as_str()) else { return StatusCode::BAD_REQUEST.into_response() };
-    if song_id.is_empty() || !is_client(&client) {
+    let singers: Option<Vec<NextSinger>> = singers.into_iter().map(PhoneNamed::singer).collect();
+    let Some(singers) = singers.filter(|_| !song_id.is_empty() && is_client(&client)) else {
         return StatusCode::BAD_REQUEST.into_response();
-    }
+    };
 
-    match door.songbook.app.add_to_queue(QueueAdd { song_id, singers, next, client_id: client }).await {
+    let app = &door.songbook.app;
+    let done = match action.as_str() {
+        "add" => app.add_to_queue(QueueAdd { song_id, singers, next, client_id: client }).await,
+        "singers" => app.name_queued(&song_id, singers).await,
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    match done {
         Ok(()) => StatusCode::OK.into_response(),
         Err(QueueRefused::UnknownSong) => StatusCode::NOT_FOUND.into_response(),
         Err(refused @ QueueRefused::Later) => {
@@ -583,7 +571,7 @@ struct MicChange {
     mic: i32,
     #[serde(default)]
     name: String,
-    to: Option<SentSinger>,
+    to: Option<PhoneNamed>,
 }
 
 /// Take, Pass, Give to somebody else, naming a voice, "Is this yours?". 409 with a code the page words: "unknown_mic|3", "unknown_singer|Ania",
@@ -593,7 +581,7 @@ async fn mics<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(se
     let named = (!name.is_empty() && name.len() <= 200).then(|| Who::Name(name.clone()));
     let command = match (action.as_str(), named) {
         ("take", Some(who)) => MicCommand::Take { mic, who },
-        ("pass", _) => match to.and_then(SentSinger::singer) {
+        ("pass", _) => match to.and_then(PhoneNamed::singer) {
             Some(NextSinger { who, voice: None }) => MicCommand::Pass { mic, to: who },
             _ => return StatusCode::BAD_REQUEST.into_response(),
         },
@@ -651,11 +639,13 @@ async fn room<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(re
 async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::making::Make>) -> Response {
     use crate::making::Make;
     let valid = |s: &str, max| !s.trim().is_empty() && s.len() <= max;
+    let are_singers = |singers: &[PhoneNamed]| singers.iter().all(|one| one.clone().singer().is_some());
     if !match &request {
         Make::Search { query } => valid(query, 2048),
-        Make::Start { source, client, words } => {
-            valid(source, 512) && is_client(client) && words.as_ref().is_none_or(|s| valid(s, 100_000))
+        Make::Start { source, client, words, singers } => {
+            valid(source, 512) && is_client(client) && words.as_ref().is_none_or(|s| valid(s, 100_000)) && are_singers(singers)
         }
+        Make::Singers { id, singers } => valid(id, 512) && are_singers(singers),
         Make::Status { id } | Make::Stop { id } => valid(id, 512),
         Make::Retry { id, words } => valid(id, 512) && words.as_ref().is_none_or(|s| valid(s, 100_000)),
     } {

@@ -145,6 +145,12 @@ pub trait PartyHost: Send + Sync + 'static {
         Err(QueueRefused::Later)
     }
 
+    /// Other singers for the queue's entry `id`, as [`SongbookBackend::name_queued`](uk_songbook::SongbookBackend::name_queued).
+    fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> Result<(), QueueRefused> {
+        drop((id, singers));
+        Err(QueueRefused::Later)
+    }
+
     /// The microphones as set up, who holds which, the next song's check while the TV listens, and the song's.
     fn microphones(&self) -> MicsNow {
         MicsNow::default()

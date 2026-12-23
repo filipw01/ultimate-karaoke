@@ -142,6 +142,19 @@ impl PartyHost for GuestHost {
         answer
     }
 
+    fn name_queued(&self, id: &str, singers: Vec<uk_core::players::NextSinger>) -> Result<(), QueueRefused> {
+        let id = entry(id).map_err(|_| QueueRefused::UnknownSong)?;
+        let mut answer = Err(QueueRefused::Later);
+        let told = self.desktop().change_party(&self.app, |party| {
+            answer = party.name_queued(id, &singers);
+            Ok(())
+        });
+        if let Err(e) = told {
+            log::warn!("The queue could not be saved: {e}");
+        }
+        answer
+    }
+
     fn queue_singers(&self) -> std::collections::HashMap<String, Vec<uk_core::players::NextSinger>> {
         lock(&self.desktop().party).queue_singers()
     }

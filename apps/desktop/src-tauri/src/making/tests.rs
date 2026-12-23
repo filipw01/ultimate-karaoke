@@ -6,6 +6,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc;
 
 use serde_json::json;
+use uk_core::players::Who;
 use uk_core::songs::youtube_id;
 
 use super::workshop::recipe;
@@ -233,6 +234,7 @@ struct Stage {
     engine: Engine,
     port: u16,
     queued: Arc<Mutex<Vec<String>>>,
+    singers: Mutex<HashMap<String, Vec<NextSinger>>>,
 }
 
 impl Host for Stage {
@@ -251,9 +253,29 @@ impl Host for Stage {
     fn check_folder(&self, _: &Path) -> Result<(), Failure> {
         if lock(&self.engine).is_off { Err(Reason::FolderOff.into()) } else { Ok(()) }
     }
-    fn publish(&self, _: &Path, _: &str, _: &str, singer: &str) -> Result<(), Failure> {
+    /// Nobody is the phone's own singer.
+    fn name_singers(&self, order: &str, client: &str, singers: &[NextSinger]) -> Result<(), QueueRefused> {
+        let own = [NextSinger { who: Who::Name(client.into()), voice: None }];
+        let singers = if singers.is_empty() { &own } else { singers };
+        if singers.iter().any(|one| one.who == Who::Name("Zosia".into())) {
+            return Err(QueueRefused::UnknownSinger("Zosia".into()));
+        }
+        lock(&self.singers).insert(order.into(), singers.into());
+        Ok(())
+    }
+    fn singers(&self, order: &str) -> Vec<NextSinger> {
+        lock(&self.singers).get(order).cloned().unwrap_or_default()
+    }
+    fn forget_singers(&self, order: &str) {
+        lock(&self.singers).remove(order);
+    }
+    fn publish(&self, _: &Path, _: &str, order: &str, _: &str, _: &str) -> Result<(), Failure> {
         let _library = lock(&self.library);
-        lock(&self.queued).push(singer.into());
+        let named = Host::singers(self, order).into_iter().map(|one| match one.who {
+            Who::Name(name) => name,
+            Who::Voice(mic) => mic.to_string(),
+        });
+        lock(&self.queued).push(named.collect::<Vec<_>>().join(" + "));
         Ok(())
     }
     fn line_changed(&self, line: YoutubeLine) {
@@ -302,6 +324,7 @@ impl Test {
             port: serve(&engine),
             engine: engine.clone(),
             queued: Arc::clone(&queued),
+            singers: Mutex::default(),
         };
         let orders = Orders::new(stage, Pace { poll: Duration::from_millis(5), waits: vec![WAIT, WAIT * 2], ask_now: WAIT * 2 });
         let test = Self { _alive: alive, library, lines, orders, engine, queued, _folder: folder };
@@ -357,7 +380,7 @@ impl Test {
             unreachable!()
         };
         let source = videos[0].source.clone();
-        self.ask(Make::Start { source, client: format!("singer {video}"), words: None })
+        self.ask(Make::Start { source, client: format!("singer {video}"), words: None, singers: vec![] })
     }
 
     fn ask(&self, request: Make) -> Result<Job, Refused> {
@@ -728,7 +751,7 @@ fn while_a_song_is_put_into_the_library_nobody_else_waits_for_it() {
     assert_eq!(test.answers_at_once(&job).orders.len(), 1);
     // Too late to stop it: said once it is there
     let (orders, id, (told, stopped)) = (test.orders.clone(), job.id.clone(), mpsc::channel());
-    std::thread::spawn(move || told.send(orders.request(Make::Stop { id })));
+    std::thread::spawn(move || drop(told.send(orders.request(Make::Stop { id }))));
     assert!(stopped.recv_timeout(Duration::from_millis(40)).is_err());
     drop(library);
     let Ok(Made::Job(job)) = stopped.recv_timeout(Duration::from_secs(2)).unwrap() else { panic!() };
@@ -813,7 +836,11 @@ fn the_tv_knows_who_ordered_a_song_until_it_is_made() {
     assert_eq!(line.orders, [Ordered { session: session.clone(), by: Some("singer a".into()), remaining_sec: None }]);
     assert!(line.sessions.contains(&session));
 
-    // Also past the download, when nothing waits any more
+    // Also past the download, when nothing waits any more: held there until the TV has looked
+    let library = lock(&test.library);
+    test.engine_is(|engine| engine.state(&session) == "ready" && engine.state("w1") == "ready");
+    std::thread::sleep(Duration::from_millis(40));
+    drop(library);
     test.until(&phone, Step::Queued);
     test.engine_is(|engine| !engine.held);
     std::thread::sleep(Duration::from_millis(40));
@@ -822,4 +849,23 @@ fn the_tv_knows_who_ordered_a_song_until_it_is_made() {
     assert_eq!(lines.last(), Some(&YoutubeLine::default()), "a song that is made is nobody's order any more");
     let order = serde_json::to_value(&line.orders[0]).unwrap();
     assert_eq!(order, json!({"session":session, "by":"singer a", "remainingSec":null}));
+}
+
+#[test]
+fn who_sings_is_changed_while_the_song_waits_and_not_once_it_is_queued() {
+    let test = Test::new().fails('a', &[BOT]);
+    let job = test.order('a').unwrap();
+    let sung = |names: &[&str]| -> Vec<_> {
+        names.iter().map(|name| PhoneNamed { name: Some((*name).into()), mic: None, voice: None }).collect()
+    };
+    let change = |names: &[&str]| test.ask(Make::Singers { id: job.id.clone(), singers: sung(names) });
+    assert_eq!(job.singers, sung(&["singer a"]));
+    test.until(&job, Step::Waiting);
+    assert_eq!(change(&["Ania", "Ben"]).unwrap().singers, sung(&["Ania", "Ben"]));
+    assert!(matches!(change(&["Zosia"]), Err(Refused::Singers(QueueRefused::UnknownSinger(_)))));
+    assert!(matches!(change(&[]), Err(Refused::Singers(QueueRefused::Singers))));
+    test.until(&job, Step::Queued);
+    assert_eq!(*lock(&test.queued), ["Ania + Ben"]);
+    assert_eq!(change(&["Ola"]).unwrap().step, Step::Queued, "the phone is told where it is");
+    assert_eq!(*lock(&test.queued), ["Ania + Ben"]);
 }

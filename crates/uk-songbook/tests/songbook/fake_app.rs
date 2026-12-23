@@ -13,9 +13,9 @@ use uk_core::songs::Song;
 use uk_songbook::making::{Failure, Job, Made, Make, Reason, Refused, Step, Video};
 use uk_songbook::{
     AllNumbers, BackgroundAction, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneLane, PhoneRefused, PhoneSession,
-    PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueAdd, QueueRefused,
-    QueueSong, RatingCard, RequestDesk, SingerChange, SingerRefused, SongWords, SongbookBackend, WordsLine,
+    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneLane, PhoneNamed, PhoneRefused,
+    PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueAdd,
+    QueueRefused, QueueSong, RatingCard, RequestDesk, SingerChange, SingerRefused, SongWords, SongbookBackend, WordsLine,
 };
 
 /// How long a song takes in an app where they are [sung through](Party::sung_through).
@@ -104,6 +104,11 @@ impl Party {
         }
     }
 
+    fn checked(&self, sent: Vec<PhoneNamed>, is_duet: bool) -> Result<Vec<NextSinger>, QueueRefused> {
+        let singers: Vec<_> = sent.into_iter().filter_map(PhoneNamed::singer).collect();
+        uk_songbook::checked(&singers, is_duet, &self.singers, &mics())
+    }
+
     fn left_over(&self) -> bool {
         !self.singers.is_empty() || self.mics.now.iter().any(|mic| mic.holder.is_some()) || !self.queue.items().is_empty()
     }
@@ -161,6 +166,10 @@ impl Party {
         let view = QueueView { queue: &ids, active_index: self.queue.active_index(), loaded_song_id: self.loaded.as_deref() };
         with(&mut self.desk, view)
     }
+}
+
+fn named(singers: &[NextSinger]) -> Vec<PhoneNamed> {
+    singers.iter().map(PhoneNamed::from).collect()
 }
 
 pub fn song(id: &str, artist: &str, title: &str) -> Song {
@@ -517,12 +526,17 @@ impl SongbookBackend for FakeApp {
             Make::Search { .. } => {
                 Ok(Made::Videos(vec![Video { source: "fixture".into(), title: "Home Song".into(), duration_sec: 210 }]))
             }
-            Make::Start { source, client, words } => {
+            Make::Start { source, client, words, singers } => {
                 let reason = source.strip_prefix("why ");
                 if source != "fixture" && reason.is_none() {
                     return Err(Refused::Gone);
                 }
                 let name = party.singers.of_phone_own(&client).ok_or(Refused::Gone)?.name.clone();
+                let singers = if singers.is_empty() {
+                    uk_songbook::everybody(Some(&name), false, &party.singers, &party.mics)
+                } else {
+                    party.checked(singers, false).map_err(Refused::Singers)?
+                };
                 let mut job = Job {
                     id: "one".into(),
                     title: "Home Song".into(),
@@ -530,6 +544,7 @@ impl SongbookBackend for FakeApp {
                     remaining_sec: Some(180),
                     wait_sec: None,
                     failure: None,
+                    singers: named(&singers),
                 };
                 match reason {
                     None => {}
@@ -539,27 +554,33 @@ impl SongbookBackend for FakeApp {
                 party.job = Some((job.clone(), name, words.is_none()));
                 Ok(Made::Job(job))
             }
+            Make::Singers { id, singers } => {
+                party.job.as_ref().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
+                let singers = party.checked(singers, false).map_err(Refused::Singers)?;
+                let (job, ..) = party.job.as_mut().unwrap();
+                if !matches!(job.step, Step::Queued | Step::Stopped) {
+                    job.singers = named(&singers);
+                }
+                Ok(Made::Job(job.clone()))
+            }
             Make::Retry { id, words } => {
                 let (job, _, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
                 (job.step, job.failure, *ready) = (Step::Notes, None, words.is_none());
                 Ok(Made::Job(job.clone()))
             }
             Make::Status { id } | Make::Stop { id } => {
-                let (job, name, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
+                let (job, _, ready) = party.job.as_mut().filter(|(j, ..)| j.id == id).ok_or(Refused::Gone)?;
                 if !matches!(job.step, Step::Notes | Step::Waiting) || (job.step == Step::Waiting && !stop) || (!stop && !*ready)
                 {
                     return Ok(Made::Job(job.clone()));
                 }
                 job.remaining_sec = None;
                 job.step = if stop { Step::Stopped } else { Step::Queued };
-                let (job, name) = (job.clone(), name.clone());
+                let job = job.clone();
                 if !stop {
                     party.queue.add(song("made", "Fixture", &job.title));
-                    party.added.push((
-                        "made".into(),
-                        vec![NextSinger { who: uk_core::players::Who::Name(name), voice: None }],
-                        false,
-                    ));
+                    let singers = job.singers.iter().cloned().filter_map(PhoneNamed::singer).collect();
+                    party.added.push(("made".into(), singers, false));
                 }
                 Ok(Made::Job(job))
             }
@@ -654,6 +675,18 @@ impl SongbookBackend for FakeApp {
         }
         party.added.push((song.id.clone(), singers, add.next));
         party.queue.add(song);
+        Ok(())
+    }
+
+    async fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> Result<(), QueueRefused> {
+        let party = &mut *self.party.lock().unwrap();
+        let sings = party.on_stage.as_deref() == Some(id) && !party.mics.singing.is_empty();
+        let song = party.queue.items().iter().find(|song| song.id == id && !sings).ok_or(QueueRefused::UnknownSong)?;
+        let singers = uk_songbook::checked(&singers, song.is_duet, &party.singers, &mics())?;
+        match party.added.iter_mut().rev().find(|(added, ..)| added == id) {
+            Some(entry) => entry.1 = singers,
+            None => party.added.push((id.to_owned(), singers, false)),
+        }
         Ok(())
     }
 

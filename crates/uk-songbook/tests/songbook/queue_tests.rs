@@ -112,3 +112,106 @@ async fn an_unassigned_entry_uses_the_last_performance_until_somebody_sings_agai
     assert_eq!(added[1].1, last);
     assert_eq!(added[2].1, [name("Tomek", None), name("Ania", None)]);
 }
+
+/// Everybody of `singers` has come, in this order; the phone is the first one's.
+async fn evening_of(singers: &[&str]) -> Party {
+    let party = Party::started().await;
+    let mut evening = uk_core::players::EveningSingers::default();
+    for (at, name) in singers.iter().enumerate() {
+        evening.add(name, (at == 0).then_some(CLIENT), &crate::fake_app::mics()).unwrap();
+    }
+    party.app.party.lock().unwrap().singers = evening;
+    party
+}
+
+async fn chosen(party: &Party, of: &str) -> Vec<(String, Option<u64>)> {
+    let state = party.json(&format!("/api/state?client={CLIENT}")).await;
+    let row = |one: &Value| (one["name"].as_str().map_or_else(|| one["mic"].to_string(), str::to_owned), one["voice"].as_u64());
+    state[of].as_array().unwrap().iter().map(row).collect()
+}
+
+fn solo(names: &[&str]) -> Vec<(String, Option<u64>)> {
+    names.iter().map(|name| ((*name).to_owned(), None)).collect()
+}
+
+#[tokio::test]
+async fn everybody_sings_unless_somebody_says_otherwise() {
+    assert_eq!(solo(&["Ania"]), chosen(&evening_of(&["Ania"]).await, "soloDefaults").await);
+
+    let four = evening_of(&["Ania", "Tomek", "Ola", "Ben"]).await;
+    // Not the last line-up, and no voice without a name while anybody has one
+    four.app.party.lock().unwrap().singers.remember_sung(&[name("Tomek", None)]);
+    four.app.party.lock().unwrap().mics.now[2].holder = Some(Who::Voice(3));
+    assert_eq!(solo(&["Ania", "Tomek", "Ola", "Ben"]), chosen(&four, "soloDefaults").await);
+    let duet = [("Ania", 0), ("Tomek", 1), ("Ola", 0), ("Ben", 1)].map(|(name, voice)| (name.to_owned(), Some(voice)));
+    assert_eq!(duet.to_vec(), chosen(&four, "duetDefaults").await);
+
+    assert_eq!(solo(&["1", "2", "3"]), chosen(&evening_of(&[]).await, "soloDefaults").await, "all usable microphones");
+}
+
+#[tokio::test]
+async fn of_more_than_four_the_one_ordering_comes_first_then_who_holds_a_microphone() {
+    let party = evening_of(&["Ania", "Tomek", "Ola", "Ben", "Ewa", "Jan"]).await;
+    let body = json!({ "action": "join", "client": "fedcba9876543210", "name": "Zosia" });
+    assert_eq!(StatusCode::OK, party.sent("/api/singers", body).await);
+    party.app.party.lock().unwrap().mics.now[1].holder = Some(Who::Name("Jan".into()));
+    // Not usable: as good as none
+    party.app.party.lock().unwrap().mics.now[3].holder = Some(Who::Name("Ewa".into()));
+
+    assert_eq!(solo(&["Ania", "Jan", "Tomek", "Ola"]), chosen(&party, "soloDefaults").await);
+    let last = party.json("/api/state?client=fedcba9876543210").await;
+    let names: Vec<_> = last["soloDefaults"].as_array().unwrap().iter().map(|one| one["name"].as_str().unwrap()).collect();
+    assert_eq!(["Zosia", "Jan", "Ania", "Tomek"], names[..]);
+}
+
+async fn rename(party: &Party, entry: &str, singers: Value) -> (StatusCode, Value) {
+    let body = json!({ "action": "singers", "songId": entry, "singers": singers, "client": CLIENT });
+    let answer = party.post("/api/queue", &body).send().await.unwrap();
+    let status = answer.status();
+    (status, answer.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn a_queued_song_gets_other_singers_and_keeps_its_place() {
+    let party = evening().await;
+    assert_eq!(StatusCode::OK, add(&party, "queen", json!([{ "name": "Ania" }]), false).await.0);
+    assert_eq!(StatusCode::OK, add(&party, "duet", json!([{ "name": "Ania", "voice": 0 }]), false).await.0);
+
+    assert_eq!(StatusCode::OK, rename(&party, "queen", json!([{ "name": "tomek" }, { "mic": 2 }])).await.0);
+    let both = json!([{ "name": "Tomek", "voice": 0 }, { "name": "Ania", "voice": 1 }]);
+    assert_eq!(StatusCode::OK, rename(&party, "duet", both.clone()).await.0);
+
+    let controls = party.json("/api/controls").await;
+    assert_eq!((&json!("queen"), &json!("duet")), (&controls["queue"][0]["id"], &controls["queue"][1]["id"]));
+    assert_eq!(json!([{ "name": "Tomek" }, { "mic": 2 }]), controls["singers"]["queen"]);
+    assert_eq!(both, controls["singers"]["duet"]);
+
+    for (singers, code) in [
+        (json!([]), "singers"),
+        (json!([{ "name": "Zosia" }]), "unknown_singer|Zosia"),
+        (json!([{ "name": "Ania", "voice": 0 }]), "singers"),
+    ] {
+        assert_eq!((StatusCode::CONFLICT, json!({ "message": code })), rename(&party, "queen", singers).await);
+    }
+    assert_eq!(StatusCode::NOT_FOUND, rename(&party, "abba", json!([{ "name": "Ania" }])).await.0, "gone");
+}
+
+#[tokio::test]
+async fn a_song_that_is_made_has_everybody_until_somebody_changes_it() {
+    let party = evening().await;
+    let make = async |body: Value| {
+        let answer = party.post("/api/make", &body).send().await.unwrap();
+        (answer.status(), answer.json::<Value>().await.unwrap())
+    };
+    let start = json!({ "action": "start", "client": CLIENT, "source": "fixture", "words": null });
+    assert_eq!(json!([{ "name": "Ania" }, { "name": "Tomek" }]), make(start).await.1["singers"]);
+    let gone = json!({ "action": "singers", "id": "one", "singers": [{ "name": "Zosia" }] });
+    let refused = json!({ "code": "singers", "message": "unknown_singer|Zosia" });
+    assert_eq!((StatusCode::CONFLICT, refused), make(gone).await);
+    let change = json!({ "action": "singers", "id": "one", "singers": [{ "name": "Tomek" }] });
+    assert_eq!(json!([{ "name": "Tomek" }]), make(change).await.1["singers"]);
+    assert_eq!("queued", make(json!({ "action": "status", "id": "one" })).await.1["step"]);
+    assert_eq!(json!([{ "name": "Tomek" }]), party.json("/api/controls").await["singers"]["made"]);
+    let bad = json!({ "action": "singers", "id": "one", "singers": [{}] });
+    assert_eq!(StatusCode::BAD_REQUEST, party.sent("/api/make", bad).await);
+}

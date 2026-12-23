@@ -264,7 +264,7 @@ def run(page, check, lang, words, pictures):
 
 
 def choose_only_me(page, words, duet):
-    # The second phone inherits the first phone's last performance.
+    # Everybody is chosen at first.
     page.js("document.querySelectorAll('#voices button.on').forEach(() => document.querySelector('#voices button.on').click())")
     voice = '[data-voice="0"]' if duet else ''
     tap(page, f'#voices button[data-singer="{words["me"]}"]{voice}')
@@ -274,16 +274,20 @@ def last_sung(page, words, pictures, lang, solo, duet):
     tap(page, "nav.tabs button[data-tab=songsView]")
     page.js("refresh()")
     pick_song(page, duet)
-    first = f'#voices button[data-singer="{words["heard"]}"][data-voice="0"]'
-    second = f'#voices button[data-singer="{words["other"]}"][data-voice="1"]'
-    page.until("both singers in their previous parts", shown(first + ".on") + " && " + shown(second + ".on"))
+    # Not the last line-up: everybody, one voice after the other
+    on = "Array.from(document.querySelectorAll('#voices button.on'), b => [b.dataset.singer, Number(b.dataset.voice)]).sort()"
+    wanted = page.js("state.duetDefaults.map(one => one.name)")
+    assert wanted[0] == words["heard"] and len(wanted) == page.js("Math.min(MOST, state.singers.length)") > 2, wanted
+    assert dict(page.js(on)).keys() == set(wanted), page.js(on)
+    assert sorted(voice for _, voice in page.js(on)) == sorted(at % 2 for at in range(len(wanted)))
+    assert dict(page.js(on))[words["heard"]] == 0
     fits(page, "last duet")
     page.picture(os.path.join(pictures, f"14-last-duet-{lang}.png"))
-    tap(page, second)
-    assert page.js("document.querySelectorAll('#voices button.on').length") == 1
+    tap(page, "#voices button.on")
+    assert page.js("document.querySelectorAll('#voices button.on').length") == len(wanted) - 1
     page.js("closeSong()")
     pick_song(page, solo)
-    assert page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)") == [words["heard"], words["other"]]
+    assert page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer).sort()") == sorted(wanted)
     page.js("closeSong()")
 
 
@@ -382,6 +386,8 @@ def unnamed_voice(page, check, singles, pictures, lang):
     mark = ".striped" if check.strict else ""
     target = "#voices .chips button .mb" + mark
     page.until("a voice with its badge", shown("#songSheet") + " && " + shown(target))
+    if page.js("chosen.length === MOST"):
+        tap(page, "#voices .chips button.on")
     page.js(f"document.querySelector({json.dumps(target)}).parentElement.closest('button:not(.on)')?.click()")
     page.until("the voice chosen", shown("#voices .chips button.on .mb" + mark))
     fits(page, "who sings, a voice")

@@ -197,7 +197,7 @@ async fn every_action_the_page_sends_is_understood() {
         ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "give", "name", "mine", "not_mine"]
             .map(str::to_owned),
     );
-    expected.extend(["search", "start", "status", "stop", "retry"].map(str::to_owned));
+    expected.extend(["search", "start", "singers", "status", "stop", "retry"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
     expected.insert("end".to_owned());
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
