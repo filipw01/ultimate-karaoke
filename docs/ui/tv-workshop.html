@@ -151,7 +151,7 @@ if(on)h+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#0d0b1a"/>'}docum
 (function(){const el=document.getElementById('roll');let h='';
 for(let i=1;i<10;i++)h+='<span class="gl" style="top:'+(i*8.2)+'%"></span>';
 for(let i=1;i<16;i++)h+='<span class="bl" style="left:'+(i*6.25)+'%;'+(i%4==0?'background:#ffffff30':'')+'"></span>';
-const N=[[2,7,5,'I',''],[10,5,4,'come',''],[16,5,4,'and',''],[22,9,2,'I',''],[32,5,3,'go','low'],[39,8,1,'Hou·','sel'],[48,5,2,'di·',''],[54,9,3,'ni','gold'],[66,5,5,'tell',''],[72,5,4,'me','low'],[78,6,6,'all',''],[86,10,4,'the ways','']];
+const N=[[2,7,5,'Down',''],[10,5,4,'by',''],[16,5,4,'the',''],[22,9,2,'old',''],[32,5,3,'mill','low'],[39,8,1,'Hou·','sel'],[48,5,2,'di·',''],[54,9,3,'ni','gold'],[66,5,5,'near',''],[72,5,4,'the','low'],[78,6,6,'last',''],[86,10,4,'tram light','']];
 N.forEach(([x,w,r,t,c])=>{h+='<span class="n '+c+'" style="left:'+x+'%;width:'+w+'%;top:'+(10+r*9.5)+'%">'+t+'</span>'});
 h+='<span class="ph"></span><div class="wave">';let s=3;for(let i=0;i<110;i++){s=(s*1103515245+12345)&0x7fffffff;h+='<i style="height:'+(15+(s>>8)%80)+'%"></i>'}
 el.innerHTML=h+'</div>'})();

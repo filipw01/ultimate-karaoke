@@ -25,7 +25,7 @@ DJ headphones and no second screen.
 | `new-pages.html` | Index of the four above, today and new, with where every feature went | current |
 | `tv-start.html` | "TV 1 · Nobody is singing yet" (the code to scan) | current. Its other two screens are replaced by `tv-microphones.html` |
 
-The names, songs, numbers and lyric lines in the drawings are invented. Colours, proportions and wording are meant.
+The names, numbers and lyric lines in the drawings are invented; some titles are those of real songs. Colours, proportions and wording are meant.
 
 ## Rules
 

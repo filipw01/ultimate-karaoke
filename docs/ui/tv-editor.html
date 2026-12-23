@@ -144,10 +144,10 @@ names.forEach((n,i)=>{h+='<span style="top:'+((i+.5)/rows*100)+'%">'+n+'</span>'
 for(let i=0;i<=rows;i++)h+='<span class="gl" style="top:'+(top0+i*rh)+'%"></span>';
 for(let i=0;i<=32;i++)h+='<span class="bl" style="left:'+X(i*3.125)+'%;'+(i%4==0?'background:#ffffff2e':'')+'"></span>';
 h+='<span class="loop" style="left:'+X(31)+'%;width:'+(27*.964)+'%"></span>';
-const N=[[1,5,7,'I',''],[7,4,6,'come',''],[12,4,6,'and',''],[17,7,4,'I',''],[25,4,5,'go','unsure'],
+const N=[[1,5,7,'Down',''],[7,4,6,'by',''],[12,4,6,'the',''],[17,7,4,'old',''],[25,4,5,'mill','unsure'],
 [33,6,3,'Hou','sel'],[40,4,4,'di',''],[45,8,5,'ni','gold'],[55,3,8,'(ah)','free'],
-[60,4,9,'tell','p'],[65,4,8,'me','p'],[70,5,10,'all','p'],[76,7,8,'the ways','p'],[85,5,6,'you','bo'],[91,7,5,'need me','bo'],
-[60,3,2,'catch','rap'],[64,3,2,'me','rap']];
+[60,4,9,'under','p'],[65,4,8,'the','p'],[70,5,10,'last','p'],[76,7,8,'tram light','p'],[85,5,6,'she','bo'],[91,7,5,'waited','bo'],
+[60,3,2,'mind','rap'],[64,3,2,'it','rap']];
 N.forEach(([x,w,r,t,c])=>{h+='<span class="n '+c+'" style="left:'+X(x)+'%;width:'+(w*.964)+'%;top:'+(top0+r*rh+.5)+'%;height:'+(rh-1)+'%">'+t+'</span>'});
 h+='<span class="brk" style="left:'+X(31)+'%"><b>line break</b></span><span class="brk" style="left:'+X(58.5)+'%"><b>line break · both singers</b></span>';
 h+='<span class="flag" style="left:'+X(33)+'%">! not sure when this line is sung</span>';
@@ -157,7 +157,7 @@ tr.forEach(([x,r])=>{pts+=X(x)+','+(top0+r*rh+rh/2)+' '});
 [[33,4.4],[35,3.8],[37,3.5],[39,3.7],[40,4.7],[43,4.5]].forEach(([x,r])=>{pts2+=X(x)+','+(top0+r*rh+rh/2)+' '});
 h+='<svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="'+pts+'" fill="none" stroke="#ffffffb0" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-dasharray="1 0"/><polyline points="'+pts2+'" fill="none" stroke="#3ddc97" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>';
 h+='<span class="playh" style="left:'+X(41.5)+'%"></span>';
-h+='<div class="lyr"><span style="left:1%">I come and I go</span><span style="left:32%"><b>Hou·di</b>·ni (ah)</span><span style="left:59%">tell me all the ways you need me</span></div>';
+h+='<div class="lyr"><span style="left:1%">Down by the old mill</span><span style="left:32%"><b>Hou·di</b>·ni (ah)</span><span style="left:59%">under the last tram light she waited</span></div>';
 h+='<div class="wav">';for(let i=0;i<220;i++){const q=(i>120&&i<140)?6:14+R()*.8;h+='<i style="height:'+q+'%"></i>'}h+='</div>';
 h+='<span class="sil" style="left:'+X(55)+'%;width:'+(9*.964)+'%"><b>silenced</b></span><span class="wl">Vocals</span>';
 h+='<div class="ctx" style="left:'+X(40.5)+'%;top:21%"><div class="on">Play its pitch<small>P</small></div><div>Split<small>S</small></div><div>Split by vibrato…</div><div>Join with the previous</div><div>Join with the next<small>J</small></div><hr><div>Syllable…<small>Enter</small></div><div>End of a word</div><div>Kind of note<small>Normal ▸</small></div><hr><div>Give to Tomek</div><div>Also for Tomek<small>sung by both</small></div><hr><div>Add a line break</div><div>Add a flag</div><div>Cut · Copy · Delete</div></div>';
