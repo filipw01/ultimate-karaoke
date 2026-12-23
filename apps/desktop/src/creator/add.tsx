@@ -13,7 +13,7 @@ import { Downloads, sizeOf } from "./downloads";
 import { agree, withOffer } from "./fetching";
 import { Videos, setStartOpen } from "./panels";
 import { LanguageField, StepFields } from "./settings-fields";
-import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, startLanguage } from "./state";
+import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, startLanguage, wordsToFind } from "./state";
 
 type Entry =
   | { id: number; kind: "file"; path: string; name: string }
@@ -29,7 +29,7 @@ let lastId = 0;
 /** The one way songs come in: files, YouTube, or songs of the library once more. */
 export function AddSongs() {
   const [entries, setEntries] = createSignal<readonly Entry[]>([]);
-  const [text, setText] = createSignal("");
+  const [text, setText] = createSignal(wordsToFind());
   const [found, setFound] = createSignal<readonly YouTubeVideo[] | undefined>(undefined);
   const [searching, setSearching] = createSignal(false);
   const [songLanguage, setSongLanguage] = createSignal(startLanguage());
@@ -143,6 +143,8 @@ export function AddSongs() {
           <input
             class="text wide"
             placeholder={t("add.search_or_paste")}
+            data-do="find"
+            autofocus={wordsToFind() !== ""}
             spellcheck={false}
             value={text()}
             onInput={(event) => onText(event.currentTarget.value)}

@@ -11,7 +11,7 @@ export function Dialog(props: { class: string; title: string; close: () => void;
   onSettled(() => {
     dialog.showModal();
     // Else the close button would have the focus, with its ring
-    title.focus();
+    if (!dialog.querySelector("[autofocus]")) title.focus();
     return () => dialog.close();
   });
   return (

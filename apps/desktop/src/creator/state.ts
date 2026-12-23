@@ -23,14 +23,21 @@ export { adding, queue, remembered, setShown, shown };
 // --- What is open ---
 
 export type Added = { kind: "file"; path: string; name: string } | { kind: "link"; url: string } | { kind: "song"; song: SongRow };
-/** The dialog for new songs, with these in it already. */
-const [addOpen, openAdd] = createSignal<readonly Added[] | undefined>(undefined);
+const [addOpen, setAddOpen] = createSignal<readonly Added[] | undefined>(undefined);
+let words = "";
+/** What its search field starts with. */
+export const wordsToFind = () => words;
+/** The dialog for new songs, with these in it already, and with these words ready to be searched for; undefined closes it. */
+export function openAdd(songs: readonly Added[] | undefined, toFind = "") {
+  words = toFind;
+  setAddOpen(songs);
+}
 /** These sessions are being fixed, in the right half of the Workshop's list. */
 const [fixing, setFixingNow] = createSignal<readonly string[] | undefined>(undefined);
 /** The song that is open for editing; `session` is the engine's, once it has opened it. */
 const [editing, setEditing] = createSignal<{ song: SongRow; session?: string } | undefined>(undefined);
 const [setupOpen, setSetupOpen] = createSignal(false);
-export { addOpen, editing, fixing, openAdd, setSetupOpen, setupOpen };
+export { addOpen, editing, fixing, setSetupOpen, setupOpen };
 export const closeSong = () => void setEditing(undefined);
 
 /** The table of all songs in the place of the Workshop's list. */

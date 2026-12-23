@@ -223,7 +223,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await page.js(`answers.sources = [{ id: "local", label: "Songs", path: "/songs", enabled: true, available: true, songs: 300 }];
         answers.songs = { revision: 2, rows: ${JSON.stringify(rows)} };
         const none = answers.query_songs;
-        answers.query_songs = ({ query }) => (window.lastQuery = query, { ...none, revision: 2, total: 300, drafts: 60, order: Array.from({ length: 300 }, (_, n) => n).filter(n => query.search !== "nothing" && (query.creator !== "Drafts" || n % 5 === 0)) });
+        answers.query_songs = ({ query }) => (window.lastQuery = query, { ...none, revision: 2, total: 300, drafts: 60, order: Array.from({ length: 300 }, (_, n) => n).filter(n => !query.search.startsWith("nothing") && (query.creator !== "Drafts" || n % 5 === 0)) });
         queue = ${JSON.stringify({ items: BUSY, paused: false })}; 0`);
       await tell("library-changed", null);
       await page.key("Escape");
@@ -301,6 +301,40 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await wait(100);
       assert.equal(await page.js(`document.querySelector(".workshop-list").offsetParent !== null`), true);
     });
+  });
+
+  test("a song that is not found: the words are in the add dialog's search, which waits for Enter", async () => {
+    await page.js(`window.sent = []; { const before = window.fetch; window.fetch = (address, init) => {
+      if (String(address).endsWith("/youtube/search")) sent.push(JSON.parse(init.body).query);
+      return before(address, init);
+    }; } 0`);
+    const wanted = "nothing: Żółć & gęśl";
+    for (const language of ["en", "pl"]) {
+      await speak(language);
+      await goTo("songs");
+      await page.js(`{ const field = document.querySelector(".ukp-search input"); field.value = ${JSON.stringify(`${wanted} `)}; field.dispatchEvent(new Event("input", { bubbles: true })); } 0`);
+      await wait(200);
+      await press('[data-do="make"]');
+      await wait(300);
+      assert.equal(await count("dialog.add-songs[open]"), 1);
+      assert.deepEqual([await page.js(`document.querySelector('[data-do="find"]').value`), await focused()], [wanted, "find"], language);
+      assert.deepEqual(await page.js("sent"), [], "nothing is sent by itself");
+      assert.deepEqual(await page.js<string[]>("faults()"), []);
+      await page.key("Enter");
+      await wait(100);
+      assert.deepEqual(await page.js("sent"), [wanted]);
+      await page.js("sent.length = 0; 0");
+      await page.key("Escape");
+      await wait();
+      assert.equal(await count("dialog[open]"), 0);
+      // Opened in the Workshop, it is empty again
+      await press('[data-do="add"]');
+      assert.equal(await page.js(`document.querySelector('[data-do="find"]').value`), "");
+      await page.key("Escape");
+      await wait();
+    }
+    await goTo("songs");
+    await press('[data-do="clear-search"]');
   });
 
   describe("Singing sessions", () => {

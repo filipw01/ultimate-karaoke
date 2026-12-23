@@ -27,7 +27,7 @@ export interface PlaceHost extends Pick<SongsHost,
   songById(id: string): SongRow | undefined;
   /** Any song that can be sung now and is not marked; not this one again. */
   anySong(not?: string): string | undefined;
-  /** The Workshop, to make a song that is not there. */
+  /** The Workshop, to make a song that is not there: its search has the typed words, but does not start by itself. */
   make(search: string): unknown;
   /** Tonight's names, and the voices of microphones nobody has named. */
   people(): readonly Person[];

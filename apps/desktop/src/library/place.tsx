@@ -108,9 +108,9 @@ const host: PlaceHost = {
     const songs = rows().filter((song) => song.id !== not && isAvailable(song) && !markOf(song.id).broken && !markOf(song.id).blacklisted && !song.isDraft);
     return songs[Math.floor(Math.random() * songs.length)]?.id;
   },
-  make() {
+  make(search) {
     go("workshop", { page: "list" });
-    openAdd([]);
+    openAdd([], search);
   },
   people,
   addPerson: commands.addSinger,
