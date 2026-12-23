@@ -1,5 +1,4 @@
-import { fakeSongs } from './songs.ts';
-import { Songs } from '../src/library/songs.tsx';
+import { fakePlace } from './place.ts';
 import { fakeRoom } from './room.ts';
 /**
  * The settings window over a TV picture, with a core that only pretends. Nothing is heard.
@@ -12,8 +11,8 @@ import '../../../apps/desktop/src/styles/controls.css';
 import '../src/style.css';
 import './demo.css';
 import { fill } from './texts.ts';
-import { PAGES, SettingsPlace } from '../src/index.ts';
-import type { Page, SettingsPage, TextKey } from '../src/index.ts';
+import { PAGES, SettingsPlace, SongsPlace } from '../src/index.ts';
+import type { OpenSong, Page, SettingsPage, TextKey } from '../src/index.ts';
 import { FakeSettings } from './fake-settings.ts';
 
 const languages = import.meta.glob<Record<TextKey, string>>('../languages/*.json', { import: 'default', eager: true });
@@ -45,9 +44,9 @@ setInterval(() => {
 }, 50);
 
 if (query.has('library')) {
-  document.documentElement.dataset['theme'] = query.get('theme') === 'light' ? 'light' : 'dark';
-  const library = fakeSongs(core.calls,initial);
-  render(() => <><Songs page={page} host={library} /><Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show></>, document.getElementById('app')!);
+  const place = fakePlace(core.calls);
+  const [opened, open] = createSignal<OpenSong | undefined>(undefined);
+  render(() => <><div class="demo-place"><SongsPlace page={page} host={place.host} opened={opened()} open={song => open(song)} onBack={() => {}} /></div><Show when={query.has('calls')}><p class="demo-calls">{said()}</p></Show></>, document.getElementById('app')!);
 } else render(() => (
   <>
     <div class="demo-tv"><p>Houdini</p></div>

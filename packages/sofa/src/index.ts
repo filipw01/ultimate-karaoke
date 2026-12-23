@@ -10,8 +10,6 @@ export type { SongsHost, SongRow, SongDetails, LibraryQuery, Entry } from './lib
 export { SongsPlace } from './library/songs-page.tsx';
 export type { OpenSong, SongsPlaceProps } from './library/songs-page.tsx';
 export type { Listening, Named, Person, PlaceHost } from './library/place-host.ts';
-export { Songs } from './library/songs.tsx';
-export type { WorkshopTable } from './library/songs.tsx';
 
 export * from './sessions-host.ts';
 export * from './songbook-host.ts';
@@ -19,13 +17,7 @@ export { formatTime } from './format.ts';
 export { TITLES } from './texts.ts';
 export { FullScreenCode } from './ui/qr-code.tsx';
 export type { FullScreenCodeProps } from './ui/qr-code.tsx';
-export { ScoreCharts } from './ui/score-charts.tsx';
-export type { ScoreChartsProps } from './ui/score-charts.tsx';
-export { SessionSummary } from './ui/session-summary.tsx';
-export type { SessionSummaryProps } from './ui/session-summary.tsx';
 export { sessionName, whenText } from './sessions.ts';
-export { SessionPill, Sessions } from './ui/sessions.tsx';
-export type { SessionsProps } from './ui/sessions.tsx';
 export { SessionsPage } from './ui/sessions-page.tsx';
 export type { Evening, SessionsPageProps } from './ui/sessions-page.tsx';
 export { Question } from './ui/question.tsx';
