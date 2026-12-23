@@ -1,5 +1,8 @@
 # Plan: The great unification (Creator Tool and Ultrastar DJ in one app)
 
+> **This is a working diary**, kept while the app was built. To install and use the app, read the
+> [README](../README.md); to change it, [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 > **Status:** Current · **Last updated:** 2026-12-16
 
 | | |
@@ -7,7 +10,7 @@
 | **Approved** | 2026-12-16 (direction). Nothing is built yet; the stack is confirmed at the Phase 0 gate |
 | **Goal** | One desktop app to create, review and sing UltraStar songs: Ultrastar DJ's library and party features, the Creator Tool's AI pipeline and editor, one interface |
 | **Stack** | Tauri 2 + SolidJS 2 for the interface, a Rust core for media, audio, library and game, the existing Python backend for all AI processing |
-| **Code** | A new repository of its own, `~/Projekty/ultimate_karaoke`. This repository and its sibling `Ultrastar-DJ` are the sources and are not changed |
+| **Code** | A new repository of its own. The Creator Tool's and Ultrastar DJ's repositories are the sources and are not changed |
 
 ## 1. What we are building
 
@@ -716,7 +719,7 @@ build: "that works good".
   copy of the trial's data; `local/owner-trial/` and its backups stay as they were. The engine's Python
   environment is not copied: it is this checkout's `.venv`, so the checkout must stay where it is.
 - **The repository has a home**: `origin` is the owner's private GitHub repository `filipw01/ultimate-karaoke`
-  (owner, 2026-12-22), and the work is a bb project of its own. Who pushes is in [AGENTS.md](../AGENTS.md).
+  (owner, 2026-12-22), and the work is a bb project of its own. The overseer pushes.
 - **An evening**: no song for 6 hours ends it, and the first song after that opens a new one; looked at when a
   song starts and when the app starts.
 - **`crates/check-head.sh` has seven steps**: the engine's load test (`background_gives_way_and_comes_back`)
@@ -744,6 +747,12 @@ shows. Songs that YouTube holds back wait in one line for phones and Workshop.
 - Only the owner can test: real microphones and phones (an iPhone too), a real YouTube song, reading from the sofa.
 - Known and left: phone orders waiting for YouTube are lost when the app closes; downloads started in the editor do
   not join the line; importing again from Ultrastar DJ brings back a removed session.
+
+**Evening of 2026-12-23** (build app-14 from fd6f033, all checks pass, pushed; not installed yet): the owner's wishes
+after trying app-12. On the phone: the end of the queue is the first choice, everybody sings by default and that can be
+changed in the queue and while a song is made, filters. On the TV: the decade filter, a readable points chart. Both: the
+best hits first. The repository is prepared for publishing (README, licences, a setup proven on a clean clone except the
+making of a song); whether and how it goes public is the owner's decision.
 
 ### Phase 7: Consolidation
 
