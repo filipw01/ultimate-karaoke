@@ -31,6 +31,7 @@ mod texts;
 mod tv;
 mod usdb;
 mod usdb_commands;
+mod window_icon;
 mod youtube;
 
 use std::{path::PathBuf, sync::mpsc, thread, time::Duration};
@@ -381,6 +382,7 @@ fn open(
         // A check does not take the keyboard from whoever works here.
         .focused(!quiet)
         .build()?;
+    window_icon::set(&window);
     placement::restore(&window, placement.as_ref())?;
     window.show()?;
     game::start(app, &window);

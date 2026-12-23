@@ -8,10 +8,11 @@ trap 'rm -rf "$work"' EXIT
 draw() { magick -background none -density "$3" "$1" -resize "$2x$2" -depth 8 -strip "PNG32:$4"; }
 
 draw icon.svg 512 384 icon.png
-for size in 16 24 32; do draw icon-small.svg "$size" 1200 "$work/$size.png"; done
-for size in 48 64 128 256; do draw icon.svg "$size" 384 "$work/$size.png"; done
+# The sizes of a Linux icon theme: tools/install-local.sh installs them, and the window has them itself
+for size in 16 24 32; do draw icon-small.svg "$size" 1200 "icon-$size.png"; done
+for size in 48 64 128 256; do draw icon.svg "$size" 384 "icon-$size.png"; done
 # 256 stays a PNG inside the file, which is what keeps it small
-icotool --create --output=icon.ico "$work"/{16,24,32,48,64,128}.png --raw="$work/256.png"
+icotool --create --output=icon.ico icon-{16,24,32,48,64,128}.png --raw=icon-256.png
 
 # The phone page. iPhones round the corners themselves and show black where a picture is see-through: ground up to the edge.
 cp icon-small.svg "$pages/favicon.svg"

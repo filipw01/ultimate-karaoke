@@ -13,9 +13,10 @@
 #   .local/share/ultimate-karaoke/   the binary, backend/ (the engine's source from HEAD), icon.png, VERSION, launch
 #   .local/share/ultimate-karaoke.prev/   the install before this one (one generation)
 #   .local/share/applications/ultimate-karaoke.desktop   the launcher
+#   .local/share/icons/hicolor/<size>/apps/ultimate-karaoke.png   its icon, 16 to 512
 #   .local/bin/ultimate-karaoke   a link to launch
 # The engine's Python environment (.venv, about 3 GB) stays in this checkout and is not copied. --uninstall removes the
-# app folder, its .prev, the launcher and the link, never the data.
+# app folder, its .prev, the launcher, the icons and the link, never the data.
 set -euo pipefail
 checkout=$(cd "$(dirname "$0")/.." && pwd)
 prefix= binary= data_from= uninstall=
@@ -41,6 +42,7 @@ fi
 app=$share/ultimate-karaoke
 launcher=$share/applications/ultimate-karaoke.desktop
 link=$home/.local/bin/ultimate-karaoke
+icons=$share/icons/hicolor
 data=$config/UltimateKaraoke
 
 # The link is removed only when it is ours
@@ -50,9 +52,21 @@ remove_link() {
   fi
 }
 
+# Folders go only when nothing else is in them
+remove_icons() {
+  local icon
+  for icon in "$icons"/*/apps/ultimate-karaoke.png; do
+    [ -e "$icon" ] || continue
+    rm "$icon"
+    rmdir "$(dirname "$icon")" "$(dirname "$(dirname "$icon")")" 2> /dev/null || true
+  done
+  rmdir "$icons" "$share/icons" 2> /dev/null || true
+}
+
 if [ -n "$uninstall" ]; then
   rm -rf "$app" "$app.prev" "$app.new"
   rm -f "$launcher"
+  remove_icons
   remove_link
   echo "Removed Ultimate Karaoke from $share."
   [ -d "$data" ] && echo "Your data stays in $data."
@@ -80,6 +94,9 @@ mkdir -p "$new/backend"
 cp "$binary" "$new/ultimate-karaoke"
 git -C "$checkout" archive HEAD creator/backend | tar x -C "$new/backend" --strip-components=2
 git -C "$checkout" show HEAD:apps/desktop/src-tauri/icons/icon.png > "$new/icon.png"
+sizes="16 24 32 48 64 128 256"
+mkdir "$new/icons"
+for size in $sizes; do git -C "$checkout" show "HEAD:apps/desktop/src-tauri/icons/icon-$size.png" > "$new/icons/$size.png"; done
 {
   echo "binary $(basename "$binary") sha256 $(sha256sum "$binary" | cut -d' ' -f1)"
   echo "engine from commit $commit"
@@ -111,6 +128,13 @@ if [ -e "$app" ]; then
 fi
 mv "$new" "$app"
 
+# A desktop takes the nearest size, and the 512 one for everything larger
+remove_icons
+for size in $sizes; do install -Dm644 "$app/icons/$size.png" "$icons/${size}x$size/apps/ultimate-karaoke.png"; done
+install -Dm644 "$app/icon.png" "$icons/512x512/apps/ultimate-karaoke.png"
+# Tells a desktop that keeps a list of the icons that it is old
+touch "$icons"
+
 # GTK names the window after the program (the app does not set an application id): ultimate-karaoke
 mkdir -p "$(dirname "$launcher")" "$(dirname "$link")"
 cat > "$launcher" <<DESKTOP
@@ -119,7 +143,7 @@ Type=Application
 Name=Ultimate Karaoke
 Comment=Karaoke for the TV, with phones as remotes
 Exec=$app/launch
-Icon=$app/icon.png
+Icon=ultimate-karaoke
 Terminal=false
 Categories=AudioVideo;Audio;Game;
 StartupWMClass=ultimate-karaoke
