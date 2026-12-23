@@ -105,32 +105,53 @@ export function intoPage() {
   (usable.find((one) => one.closest("[data-first]")) ?? usable[0])?.focus();
 }
 
-/** Along the bottom: the music, and at its end what the page puts there. */
+/**
+ * Along the bottom: the music, and at its end what the page puts there. On every page the end keeps the room that Sing's
+ * buttons take: else a long title of the music would have another length on Sing, and what stands after it would move.
+ */
 function Foot() {
-  const songs = () => result()?.total ?? rows().length;
   return (
     <footer class="foot">
       <MusicLine />
-      <span class="foot-end">
-        <Show when={view() === "sing"} fallback={footEnd()?.()}>
-          <Show when={!held()}>
-            <Show when={isStart()}>
-              <span class="foot-text">{t(songsReady(songs(), language()), songs())}</span>
-            </Show>
-            <Show when={canEnd()}>
-              <button type="button" class="pill" data-do="end-evening" onClick={() => askEnd(true)}>
-                {t("session.end")}
-              </button>
-            </Show>
-            <button type="button" class="pill" data-do="sessions" onClick={() => go("sessions")}>
-              <Icon name="leaderboard" /> {t("panel.Sessions")}
-            </button>
-          </Show>
-          <button type="button" class="round" data-do="settings" aria-label={t("tv.row_settings")} title={tip(t("tv.row_settings"))} onClick={() => go("settings")}>
-            <Icon name="settings" />
+      <Show
+        when={view() === "sing"}
+        fallback={
+          <span class="foot-end">
+            <span class="foot-room" aria-hidden="true">
+              <SingsEnd />
+            </span>
+            <span class="foot-page">{footEnd()?.()}</span>
+          </span>
+        }
+      >
+        <span class="foot-end">
+          <SingsEnd />
+        </span>
+      </Show>
+    </footer>
+  );
+}
+
+function SingsEnd() {
+  const songs = () => result()?.total ?? rows().length;
+  return (
+    <>
+      <Show when={!held()}>
+        <Show when={isStart()}>
+          <span class="foot-text">{t(songsReady(songs(), language()), songs())}</span>
+        </Show>
+        <Show when={canEnd()}>
+          <button type="button" class="pill" data-do="end-evening" onClick={() => askEnd(true)}>
+            {t("session.end")}
           </button>
         </Show>
-      </span>
-    </footer>
+        <button type="button" class="pill" data-do="sessions" onClick={() => go("sessions")}>
+          <Icon name="leaderboard" /> {t("panel.Sessions")}
+        </button>
+      </Show>
+      <button type="button" class="round" data-do="settings" aria-label={t("tv.row_settings")} title={tip(t("tv.row_settings"))} onClick={() => go("settings")}>
+        <Icon name="settings" />
+      </button>
+    </>
   );
 }

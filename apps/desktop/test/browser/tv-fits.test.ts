@@ -154,6 +154,30 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       });
     }
 
+    test("the music's line stands still from page to page, also with a title too long for it", async () => {
+      const wrong: string[] = [];
+      const parts = () => page.js<string>(`[...document.querySelectorAll(".foot-music > *")].map(part => { const box = part.getBoundingClientRect(); return [box.x, box.width].map(Math.round).join(" "); }).join(", ")`);
+      await tell("music-changed", { isEnabled: true, song: song(LONG, "Queen feat. Everybody Else on the Stage") });
+      for (const language of ["en", "pl"]) {
+        await speak(language);
+        for (const [state, now] of Object.entries({ start: start(4), between: between(4, "Waterloo", "ABBA", 9, true) })) {
+          await tell("party-changed", { ...now, revision: ++revision });
+          for (const [width, height] of SIZES) {
+            await page.size(width, height);
+            await press('.places [data-view="sing"]');
+            const before = await parts();
+            assert.equal(before.split(",").length, 4, "the title and Another one are there");
+            for (const place of ["songs", "sessions", "workshop", "settings"]) {
+              await press(`.places [data-view="${place}"]`);
+              const there = await parts();
+              if (there !== before) wrong.push(`${state}, ${language}, ${width} × ${height}, ${place}: ${there}, on Sing ${before}`);
+            }
+          }
+        }
+      }
+      assert.deepEqual(wrong, []);
+    });
+
     test("a message above the foot is whole, also with details and buttons", async () => {
       const wrong: string[] = [];
       await page.size(1920, 1080);
