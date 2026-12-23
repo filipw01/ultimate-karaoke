@@ -293,6 +293,9 @@ impl SingingHistoryStore for Full {
     fn end_session(&self, _: i64, _: DateTime<Utc>) -> Result<(), StoreError> {
         Err(full())
     }
+    fn remove_session(&self, _: i64) -> Result<bool, StoreError> {
+        Err(full())
+    }
 }
 
 fn full() -> StoreError {
@@ -308,4 +311,55 @@ fn a_score_that_cannot_be_saved_stays_until_the_app_closes() {
     assert_eq!(1, history.score_lines(None).songs.len());
     history.record_tonight(sung("Fernando", 2, vec![singer(1, None, 10)]));
     assert!(history.open_session().is_none(), "no evening on a full disk");
+}
+
+#[test]
+fn a_removed_session_is_in_no_chart_average_or_count_and_the_other_is_as_it_was() {
+    let folder = tempfile::tempdir().unwrap();
+    let history = open_at(&folder, at(0));
+    history.record_tonight(voiced("Waterloo", at(1)));
+    history.record_tonight(voiced("SOS", at(1) + minutes(5)));
+    history.end_evening(at(2)).unwrap();
+    history.record_tonight(Performance { singers: vec![singer(1, Some("Ala"), 9000)], ..voiced("Waterloo", at(20)) });
+    // Their ids are their titles, as in what was sung
+    let library = Arc::new(["Waterloo", "SOS"].map(|title| Song { id: title.into(), ..song(title) }).to_vec());
+    let plays = |history: &History| {
+        let counts = history.play_counts(&library);
+        library.iter().map(|song| counts.get(&song.title).copied().unwrap_or(0)).collect::<Vec<_>>()
+    };
+    assert_eq!([2, 1], plays(&history)[..]);
+    let (open, past) = (history.open_session().unwrap(), history.view(&[]).past[0].clone());
+    let other = (history.summary_of(open.id), history.score_lines(Some(open.id)));
+
+    assert_eq!(Ok(false), history.remove_session(open.id), "an open one can only be ended");
+    assert_eq!(Ok(true), history.remove_session(past.id));
+    assert_eq!(Ok(false), history.remove_session(past.id), "it goes once");
+
+    let check = |history: &History| {
+        assert_eq!([1, 0], plays(history)[..]);
+        assert!(history.view(&[]).past.is_empty() && history.summary_of(past.id).songs.is_empty());
+        assert_eq!(other, (history.summary_of(open.id), history.score_lines(Some(open.id))));
+        let all = history.score_lines(None);
+        assert_eq!((1, 1, 0.9, 0.9), (all.songs.len(), all.people[0].points.len(), all.people[0].average, all.people[0].best));
+    };
+    check(&history);
+    drop(history);
+    check(&open_at(&folder, at(21)));
+}
+
+#[test]
+fn a_session_without_a_song_can_be_removed_and_leaves_no_scores() {
+    let folder = tempfile::tempdir().unwrap();
+    let database = Arc::new(Database::open(&folder.path().join("library.db")).unwrap());
+    let store = SqliteSingingHistoryStore::new(database);
+    let empty = store.start_session(None, at(0)).unwrap();
+    store.end_session(empty.id, at(1)).unwrap();
+    let history = open_at(&folder, at(2));
+
+    assert_eq!(Ok(true), history.remove_session(empty.id as i32));
+
+    let view = history.view(&[]);
+    assert!(view.past.is_empty() && !view.has_scores);
+    drop(history);
+    assert!(open_at(&folder, at(3)).view(&[]).past.is_empty());
 }

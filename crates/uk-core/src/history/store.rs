@@ -13,4 +13,6 @@ pub trait SingingHistoryStore: Send + Sync {
     fn add(&self, performance: &Performance) -> Result<i64, StoreError>;
     fn start_session(&self, name: Option<&str>, started_at_utc: DateTime<Utc>) -> Result<SingingSession, StoreError>;
     fn end_session(&self, session_id: i64, ended_at_utc: DateTime<Utc>) -> Result<(), StoreError>;
+    /// An ended one with everything sung in it, all or nothing. `false`: there is none, or it is open.
+    fn remove_session(&self, session_id: i64) -> Result<bool, StoreError>;
 }

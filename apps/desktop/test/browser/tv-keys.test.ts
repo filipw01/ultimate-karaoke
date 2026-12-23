@@ -12,7 +12,7 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
     page = await openApp(chromium!);
     await page.size(1920, 1080);
     await page.js(`window.asked = [];
-      for (const command of ["switch_music", "skip_music", "load_song", "load_next", "transport", "remove_singer", "end_the_evening"]) answers[command] = args => (asked.push(command), null);
+      for (const command of ["switch_music", "skip_music", "load_song", "load_next", "transport", "remove_singer", "end_the_evening", "remove_session"]) answers[command] = args => (asked.push(command), null);
       tell("music-changed", { isEnabled: true, song: { id: "1", title: "Waterloo", artist: "ABBA" } }); 0`);
   });
   after(async () => {
@@ -64,17 +64,38 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
       await page.key("Enter");
       assert.equal(await has("dialog.question[open]"), true);
       assert.equal(await questionFits(), true);
-      await page.click("dialog.question .button:not(.go)");
-      assert.equal(await has("dialog.question"), false);
-      assert.deepEqual(await page.js("asked"), [], "No is no");
-      await page.click(`.tv [data-do="${goal}"]`);
       await page.js("new Promise(done => setTimeout(done, 50))");
       await page.key("Enter");
+      assert.equal(await has("dialog.question"), false);
+      assert.deepEqual(await page.js("asked"), [], "the focus is on the answer that keeps everything");
+      await page.click(`.tv [data-do="${goal}"]`);
+      await page.click('dialog.question [data-do="yes"]');
       assert.equal(await has("dialog.question"), false);
       assert.deepEqual(await page.js("asked"), [command]);
     }
     await tell(2, []);
     assert.equal(await has('.tv [data-do="end-evening"], .tv-chip'), false);
+  });
+
+  test("removing a past session from the panel, with Tab and Enter", async () => {
+    const past = [2, 1].map((id) => ({ id, name: null, startedAtUtc: `2026-12-1${id}T18:00:00Z`, endedAtUtc: `2026-12-1${id}T22:00:00Z`, songs: 3 }));
+    const tell = (past: object[]) => page.js(`tell("sessions-changed", ${JSON.stringify({ open: null, past, hasScores: true, singers: [] })}); 0`);
+    await tell(past);
+    await page.click('.tv [data-do="sessions"]');
+    for (let i = 0; i < 8 && (await focused()) !== "remove-session"; i++) await page.key("Tab");
+    assert.equal(await focused(), "remove-session");
+    await page.key("Enter");
+    await page.js("new Promise(done => setTimeout(done, 50))");
+    assert.equal(await focused(), "no");
+    assert.equal(await page.js(`(() => { const box = document.querySelector("dialog.question").getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight && box.right <= innerWidth; })()`), true);
+    await page.key("Tab");
+    assert.equal(await focused(), "yes");
+    await page.key("Enter");
+    assert.deepEqual(await page.js("asked"), ["remove_session"]);
+    await tell(past.slice(1));
+    assert.equal(await page.js(`document.querySelectorAll('[data-do="remove-session"]').length`), 1);
+    await page.key("Escape");
+    assert.equal(await page.js(`!!document.querySelector("section.popover")`), false);
   });
 
   test("the music on the Songs page", async () => {

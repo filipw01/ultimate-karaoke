@@ -126,6 +126,20 @@ impl History {
         Ok(Some(id))
     }
 
+    /// A past one with its songs' scores (docs/ui, rule 22): they are in no chart, average or count of plays any more. The
+    /// open one can only be ended. `false`: there is no such past session.
+    pub fn remove_session(&self, session_id: i32) -> Answer<bool> {
+        let mut state = lock(&self.state);
+        let id = i64::from(session_id);
+        if !self.store.remove_session(id).map_err(|e| e.to_string())? {
+            return Ok(false);
+        }
+        state.sessions.retain(|session| session.id != id);
+        state.performances.retain(|sung| sung.session_id != Some(id));
+        state.counted = None;
+        Ok(true)
+    }
+
     fn end(&self, state: &mut State, id: i64, at: DateTime<Utc>) -> Answer<()> {
         self.store.end_session(id, at).map_err(|e| e.to_string())?;
         if let Some(open) = state.sessions.iter_mut().find(|s| s.id == id) {

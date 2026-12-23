@@ -408,6 +408,8 @@
   "session.past": "POPRZEDNIE SESJE",
   "session.past_detail": "{0:d MMM yyyy} · Zaśpiewane piosenki: {1}",
   "session.points": "{0:N0} pkt",
+  "session.remove": "Usuń",
+  "session.remove_named": "Usuń: {0}",
   "session.running_tip": "Trwa sesja śpiewania „{0}” — zaśpiewane piosenki: {1}. Kliknij, aby ją otworzyć.",
   "session.summary": "Podsumowanie",
   "session.summary_average": "ŚREDNIA",

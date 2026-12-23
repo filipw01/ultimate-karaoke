@@ -408,6 +408,8 @@
   "session.past": "PAST SESSIONS",
   "session.past_detail": "{0:d MMM yyyy} · Songs sung: {1}",
   "session.points": "{0:N0} points",
+  "session.remove": "Remove",
+  "session.remove_named": "Remove {0}",
   "session.running_tip": "Singing session “{0}” is running — songs sung: {1}. Click to open it.",
   "session.summary": "Summary",
   "session.summary_average": "AVERAGE",

@@ -12,9 +12,11 @@ const [openedScores, openScores] = createSignal<"charts" | number | undefined>(u
 const [asksEnd, askEnd] = createSignal(false);
 /** The question before this singer is removed. */
 const [asksRemove, askRemove] = createSignal<string | undefined>(undefined);
+/** The question before this past session is removed. */
+const [asksRemoveSession, askRemoveSession] = createSignal<number | undefined>(undefined);
 /** Something an evening leaves behind is still there (docs/ui, rule 20), also when nothing was sung. */
 export const canEnd = () => party().leftOver || !!sessions()?.open;
-export { askEnd, askRemove, asksEnd, asksRemove, openScores, openedScores, sessions };
+export { askEnd, askRemove, askRemoveSession, asksEnd, asksRemove, asksRemoveSession, openScores, openedScores, sessions };
 
 export async function startSessions() {
   const show = (next: SessionsChanged | null) => {
@@ -26,6 +28,7 @@ export async function startSessions() {
   await events.eveningEnded.listen(({ payload }) => {
     askEnd(false);
     askRemove(undefined);
+    askRemoveSession(undefined);
     setPanel(undefined);
     setView("sing");
     openScores(payload);

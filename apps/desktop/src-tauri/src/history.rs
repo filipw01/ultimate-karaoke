@@ -205,6 +205,19 @@ pub async fn end_the_evening(app: AppHandle) -> Answer<Option<i32>> {
     away(app, |app, desktop| end_evening(app, desktop).map(|ended| ended.map(|id| id as i32))).await?
 }
 
+/// A past evening and its scores. Songs and ratings stay.
+#[tauri::command]
+pub async fn remove_session(app: AppHandle, session_id: i32) -> Answer<()> {
+    change(app.clone(), move |desktop, _| {
+        // Not there: somebody removed it already, as asked
+        if desktop.books.history.remove_session(session_id)? {
+            send(&app, desktop.numbers());
+        }
+        Ok(())
+    })
+    .await
+}
+
 /// Off tonight's singers, their microphone and the queue; their points stay.
 #[tauri::command]
 pub async fn remove_singer(app: AppHandle, name: String) -> Answer<()> {

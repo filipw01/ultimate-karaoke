@@ -191,6 +191,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   // The browser's own Escape is what closes a dialog; a made key does not reach it
   one("dialog.ukd-charts")!.dispatchEvent(new Event("cancel", { cancelable: true }));
   await until("closed", () => openedScores() === undefined);
+  await removeThePast(marks);
   press("Escape");
   await until("Esc closes the panel", () => !panel());
 
@@ -200,7 +201,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   await picture("9-row");
   for (let i = 0; i < 6 && (document.activeElement as HTMLElement).dataset.do !== "end-evening"; i++) press("ArrowRight"), flush();
   press("Enter");
-  await until("the question, with its button in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "yes" && !!one("dialog.question[open]"));
+  await until("the question, with Not yet in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
   await picture("10-question");
   expect("nothing has ended yet", sessions()?.open?.id === evening);
   clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "end the evening");
@@ -228,6 +229,34 @@ export async function awakeSteps(report: Record<string, unknown>, minutes: numbe
   report.leftAloneAt = Date.now() / 1000;
   await sleep(minutes * 60_000);
   report.endedAt = Date.now() / 1000;
+}
+
+/** The evening of yesterday goes with its scores; tonight's stay (rule 22). */
+async function removeThePast(marks: Record<string, number>) {
+  const past = sessions()!.past.length;
+  const plays = (title: string) => numbers().plays[songNamed(title).id] ?? 0;
+  const [ratings, tonight] = [JSON.stringify(numbers().ratings), plays("Twenty seconds")];
+  expect("yesterday's songs were counted", plays("Noise 1") >= 2 && tonight >= 1);
+  expect("the open evening cannot be removed here", shown('[data-do="remove-session"]').length === past);
+  const open = () => clickSeen(shown('[data-do="remove-session"]')[0], "remove the past session");
+  open();
+  await until("it asks, with Keep in focus", () => (document.activeElement as HTMLElement | null)?.dataset.do === "no" && !!one("dialog.question[open]"));
+  expect("it names the evening and its songs", !!one("dialog.question")?.textContent.includes(t("session.past_detail", Date.parse(sessions()!.past[0]!.startedAtUtc), 5)));
+  await picture("8-remove-question");
+  clickSeen(one('dialog.question [data-do="no"]') ?? undefined, "keep it");
+  await until("kept", () => !one("dialog.question"));
+  expect("nothing went", sessions()!.past.length === past && plays("Noise 1") >= 2);
+  open();
+  await until("it asks again", () => !!one("dialog.question[open]"));
+  clickSeen(one('dialog.question [data-do="yes"]') ?? undefined, "remove it");
+  await until("it is gone, and its plays with it", () => sessions()!.past.length === past - 1 && plays("Noise 3") === 0);
+  expect("tonight's are as they were", sessions()?.open?.songs !== undefined && plays("Twenty seconds") === tonight);
+  expect("the ratings stay", JSON.stringify(numbers().ratings) === ratings);
+  const all = await commands.scoreLines(null);
+  expect("the charts have tonight's songs only", all.songs.length > 0 && all.songs.every((song) => Date.parse(song.startedAtUtc) / 1000 > marks.off! - 60));
+  await sleep(300);
+  expect("the focus is still in the panel", !!document.activeElement?.closest("section.popover"));
+  await picture("8-removed");
 }
 
 const endButton = () => shown('.tv-foot [data-do="end-evening"]')[0];

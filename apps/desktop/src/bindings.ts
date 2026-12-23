@@ -227,6 +227,8 @@ export const commands = {
 	endTheEvening: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("end_the_evening", undefined, options),
 	/** Off tonight's singers, their microphone and the queue; their points stay. */
 	removeSinger: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_singer", { name }, options),
+	/** A past evening and its scores. Songs and ratings stay. */
+	removeSession: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_session", { sessionId }, options),
 	/** Blank: "Player 1" again. */
 	setSingerName: (playerId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_singer_name", { playerId, name }, options),
 	sessionSummary: (sessionId: number, options?: InvokeOptions) => __TAURI_INVOKE<SessionSummaryView_Serialize>("session_summary", { sessionId }, options),

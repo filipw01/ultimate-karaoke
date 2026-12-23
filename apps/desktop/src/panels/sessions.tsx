@@ -1,24 +1,25 @@
-import { ScoreCharts, SessionSummary, Sessions, TITLES } from "@uk/sofa";
+import { ScoreCharts, SessionSummary, Sessions, TITLES, sessionName } from "@uk/sofa";
 import { Show } from "solid-js";
 import { attempt, page } from "../app-state";
 import { commands } from "../bindings";
-import { askEnd, askRemove, asksEnd, asksRemove, canEnd, openScores, openedScores, sessions, sessionsHost } from "../party/sessions";
+import { askEnd, askRemove, askRemoveSession, asksEnd, asksRemove, asksRemoveSession, canEnd, openScores, openedScores, sessions, sessionsHost } from "../party/sessions";
 import { party } from "../party/state";
 import { noSound } from "../sound/audio";
 import { t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Panel } from "./panel";
 
-/** A question with two answers; the focus is on the one that does it. */
-function Question(props: { title: string; detail: string; no: string; yes: string; close: () => void; act: () => void }) {
+/** A question with two answers. Nothing of it can be undone, so the focus is on the one that keeps everything. */
+function Question(props: { title: string; about?: string; detail: string; no: string; yes: string; close: () => void; act: () => void }) {
   return (
     <Dialog class="question" title={props.title} close={props.close}>
       <div class="body">
+        <Show when={props.about}><p><strong>{props.about}</strong></p></Show>
         <p>{props.detail}</p>
         <div class="question-buttons">
-          <button type="button" class="button" onClick={() => props.close()}>{props.no}</button>
           {/* After the dialog has given the focus to its title */}
-          <button type="button" class="button go" data-do="yes" ref={(element) => setTimeout(() => element.focus())} onClick={() => (props.close(), props.act())}>
+          <button type="button" class="button" data-do="no" ref={(element) => setTimeout(() => element.focus())} onClick={() => props.close()}>{props.no}</button>
+          <button type="button" class="button go" data-do="yes" onClick={() => (props.close(), props.act())}>
             {props.yes}
           </button>
         </div>
@@ -62,11 +63,36 @@ export function RemoveSinger() {
   );
 }
 
+/** Its scores go with it (docs/ui, rule 22). */
+export function RemoveSession() {
+  const session = () => sessions()?.past.find((one) => one.id === asksRemoveSession());
+  const remove = async (id: number) => {
+    await attempt(commands.removeSession(id));
+    // Its button is gone: whoever uses the keyboard goes on in the panel
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(".popover .ukd-past, .popover .icon-button")?.focus();
+  };
+  return (
+    <Show when={session()}>
+      {(session) => (
+        <Question
+          title={t("session.remove_question", sessionName(t, session()))}
+          about={t("session.past_detail", Date.parse(session().startedAtUtc), session().songs)}
+          detail={t("session.remove_detail")}
+          no={t("tv.remove_no")}
+          yes={t("session.remove")}
+          close={() => void askRemoveSession(undefined)}
+          act={() => void remove(session().id)}
+        />
+      )}
+    </Show>
+  );
+}
+
 export function SessionsPanel() {
   return (
     <Panel title={t(TITLES.sessions)}>
       <Show when={sessions()} fallback={<p class="muted">{noSound()}</p>}>
-        {(view) => <Sessions page={page} view={view()} host={sessionsHost} window={{ openSummary: openScores, openCharts: () => void openScores("charts"), askEnd: () => void askEnd(true) }} />}
+        {(view) => <Sessions page={page} view={view()} host={sessionsHost} window={{ openSummary: openScores, openCharts: () => void openScores("charts"), askEnd: () => void askEnd(true), askRemove: (id) => void askRemoveSession(id) }} />}
       </Show>
     </Panel>
   );

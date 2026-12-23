@@ -168,3 +168,29 @@ fn a_difficulty_of_a_newer_version_is_unknown() {
 
     assert_eq!(None, store(&db).performances().unwrap()[0].difficulty);
 }
+
+#[test]
+fn a_session_goes_with_everything_sung_in_it_and_nothing_else_does() {
+    let dir = temp_dir();
+    let db = dir.path().join("lib.db");
+    let kept = store(&db);
+    let ids: Vec<i64> = (0..3).map(|day| kept.start_session(None, at() + TimeDelta::days(day)).unwrap().id).collect();
+    for (title, session_id) in [("a", Some(ids[0])), ("b", Some(ids[0])), ("c", Some(ids[1])), ("d", None)] {
+        kept.add(&Performance { session_id, ..sung(title, at()) }).unwrap();
+    }
+    kept.end_session(ids[0], at() + TimeDelta::hours(1)).unwrap();
+    kept.end_session(ids[1], at() + TimeDelta::hours(30)).unwrap();
+    let others = kept.performances().unwrap().split_off(2);
+
+    assert!(kept.remove_session(ids[0]).unwrap());
+
+    let after = store(&db);
+    assert_eq!(others, after.performances().unwrap());
+    assert_eq!(ids[1..], after.sessions().unwrap().iter().map(|s| s.id).collect::<Vec<_>>());
+    let singers = "SELECT count(*) FROM performance_singers WHERE performance_id NOT IN (SELECT id FROM performances)";
+    let orphans: i64 = rusqlite::Connection::open(&db).unwrap().query_row(singers, [], |row| row.get(0)).unwrap();
+    assert_eq!(0, orphans);
+    assert!(!kept.remove_session(ids[0]).unwrap(), "it is gone");
+    assert!(!kept.remove_session(ids[2]).unwrap(), "it is open");
+    assert_eq!(2, kept.sessions().unwrap().len());
+}

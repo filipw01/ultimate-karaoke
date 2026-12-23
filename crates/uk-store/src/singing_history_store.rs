@@ -141,6 +141,20 @@ impl SingingHistoryStore for SqliteSingingHistoryStore {
         self.database.connection().execute(sql, (session_id, utc_text(ended_at_utc)))?;
         Ok(())
     }
+
+    fn remove_session(&self, session_id: i64) -> Result<bool, StoreError> {
+        let mut connection = self.database.connection();
+        let transaction = connection.transaction()?;
+        let sql = "DELETE FROM singing_sessions WHERE id = ?1 AND ended_utc IS NOT NULL";
+        if transaction.execute(sql, [session_id])? == 0 {
+            return Ok(false);
+        }
+        let sql = "DELETE FROM performance_singers WHERE performance_id IN (SELECT id FROM performances WHERE session_id = ?1)";
+        transaction.execute(sql, [session_id])?;
+        transaction.execute("DELETE FROM performances WHERE session_id = ?1", [session_id])?;
+        transaction.commit()?;
+        Ok(true)
+    }
 }
 
 const DIFFICULTIES: [(Difficulty, &str); 3] =

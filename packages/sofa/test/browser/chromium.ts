@@ -124,7 +124,7 @@ export async function openHtml(chromium: string, html: string | Buffer): Promise
       async key(key) {
         // A key with a text presses a button, as the space bar does
         const text = key === ' ' ? ' ' : key === 'Enter' ? '\r' : undefined;
-        const windowsVirtualKeyCode = ({ ' ': 32, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39 } as Record<string, number>)[key] ?? 0;
+        const windowsVirtualKeyCode = ({ ' ': 32, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39 } as Record<string, number>)[key] ?? 0;
         await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: key === ' ' ? 'Space' : key, text, windowsVirtualKeyCode });
         await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode });
         await settled();

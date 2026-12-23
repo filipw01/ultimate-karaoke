@@ -17,6 +17,8 @@ export interface SessionsProps {
     readonly openCharts: () => void;
     /** The question first, then the evening ends and its summary comes up. */
     readonly askEnd: () => void;
+    /** The question first, then a past session is removed with its scores. */
+    readonly askRemove: (sessionId: number) => void;
   };
 }
 
@@ -54,13 +56,21 @@ function Panel(props: SessionsProps) {
         <div>
           <For each={props.view.past} keyed={session => session.id} fallback={<p class="muted ukd-artist">{t('session.no_past')}</p>}>
             {session => (
-              <button type="button" class="ukd-past" title={tip(t('session.open_summary_tip'))} onClick={() => props.window.openSummary(session().id)}>
-                <span class="ukd-grow">
-                  <span class="ukd-strong ellipsis">{sessionName(t, session())}</span>
-                  <span class="muted small ellipsis">{t('session.past_detail', Date.parse(session().startedAtUtc), session().songs)}</span>
-                </span>
-                <Icon name="trophy" class="md" />
-              </button>
+              <div class="ukd-row">
+                <button type="button" class="ukd-past" title={tip(t('session.open_summary_tip'))} onClick={() => props.window.openSummary(session().id)}>
+                  <span class="ukd-grow">
+                    <span class="ukd-strong ellipsis">{sessionName(t, session())}</span>
+                    <span class="muted small ellipsis">{t('session.past_detail', Date.parse(session().startedAtUtc), session().songs)}</span>
+                  </span>
+                  <Icon name="trophy" class="md" />
+                </button>
+                <button
+                  type="button" class="button ukd-small" data-do="remove-session" aria-label={t('session.remove_named', sessionName(t, session()))}
+                  onClick={() => props.window.askRemove(session().id)}
+                >
+                  {t('session.remove')}
+                </button>
+              </div>
             )}
           </For>
         </div>
