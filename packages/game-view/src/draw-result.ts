@@ -136,6 +136,11 @@ const GRID = '#ffffff1f';
 const LINE = 7;
 /** Between the middles of two lines that would lie on each other: both are seen. */
 const APART = 11;
+/** The points' labels: their size, how far one is from the next in text sizes, and how many steps look calm at most. */
+const POINTS_SIZE = 21;
+const POINTS_APART = 1.6;
+const MOST_STEPS = 5;
+const NAMES_APART = 1.45;
 
 /** One singer's line: in the microphone's colour, with its mark as on the bars: white stripes or dots, or a hole. */
 function strokeLine(p: Painter, row: ScoreRow, path: () => void, isSkipped: boolean) {
@@ -174,10 +179,13 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
   const { ctx } = p;
   panel(p, box, '#17142bd9', 28);
   label(p, t('result.graph'), box.x + 28, box.y + 16, 24, box.width - 56, MUTED);
-  const plot = { x: box.x + 118, y: box.y + 66, width: box.width - 118 - 300, height: box.height - 66 - 52 };
+  const height = box.height - 66 - 52;
+  const heights = pointTicks(rows, Math.min(MOST_STEPS, Math.floor(height / (POINTS_SIZE * POINTS_APART))));
+  // More for a label from a million on
+  const left = Math.max(118, 14 + widthOf(p, pointsText(heights.at(-1)!), POINTS_SIZE, 600) + 20);
+  const plot = { x: box.x + left, y: box.y + 66, width: box.width - left - 300, height };
   const [bottom, end] = [plot.y + plot.height, plot.x + plot.width];
   const length = Math.max(0.001, graph.endSec - graph.startSec);
-  const heights = pointTicks(rows);
   const xAt = (sec: number) => plot.x + (plot.width * (sec - graph.startSec)) / length;
   const yAt = (points: number) => bottom - (plot.height * points) / heights.at(-1)!;
 
@@ -191,7 +199,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
   for (const points of heights) {
     ctx.fillStyle = GRID;
     ctx.fillRect(plot.x, yAt(points) - 0.75, plot.width, 1.5);
-    drawText(p, pointsText(points), plot.x - 14, yAt(points) - 13, 21, 600, MUTED, 'right');
+    drawText(p, pointsText(points), plot.x - 14, yAt(points) - 13, POINTS_SIZE, 600, MUTED, 'right');
   }
   for (const sec of ticks(length, TIME_STEPS, 8)) {
     const x = xAt(graph.startSec + sec);
@@ -224,8 +232,9 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
 
   const alpha = settledAlpha(since);
   if (alpha <= 0) return;
-  const size = 28;
-  const apart = Math.min(size * 1.45, plot.height / Math.max(1, rows.length - 1));
+  // In a low graph smaller names, with their badges, rather than one over the other
+  const size = Math.min(28, plot.height / Math.max(1, rows.length - 1) / NAMES_APART);
+  const apart = size * NAMES_APART;
   const ends = drawn.map(heights => heights.at(-1) ?? bottom);
   const places = spread(ends, apart, plot.y, bottom);
   ctx.globalAlpha = alpha;

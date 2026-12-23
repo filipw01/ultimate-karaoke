@@ -31,11 +31,20 @@ describe('the score screen', () => {
 
 describe('the graph of the song just sung', () => {
   test('the points\' axis: round steps up to the highest line', () => {
-    const upTo = (...points: number[]) => pointTicks([{ ...scoreOf([0, 0]).rows[0]!, points }]);
+    const upTo = (...points: number[]) => pointTicks([{ ...scoreOf([0, 0]).rows[0]!, points }], 5);
     assert.deepEqual(upTo(0, 8100), [0, 2000, 4000, 6000, 8000, 10_000]);
     assert.deepEqual(upTo(0, 100, 90), [0, 50, 100]);
     assert.deepEqual(upTo(0), [0, 50], 'nobody sang anything');
-    assert.deepEqual(pointTicks([]), [0, 50]);
+    assert.deepEqual(pointTicks([], 5), [0, 50]);
+    assert.deepEqual(upTo(0, 26_000), [0, 10_000, 20_000, 30_000]);
+    assert.deepEqual(upTo(0, 121_000), [0, 25_000, 50_000, 75_000, 100_000, 125_000]);
+  });
+  test('the points\' axis has no more steps than there is room for, however many points', () => {
+    for (const most of [0, 1, 2, 3, 5]) for (const top of [0, 51, 999, 14_200, 121_000, 9_999_999]) {
+      const labels = pointTicks([{ ...scoreOf([0, 0]).rows[0]!, points: [0, top] }], most);
+      assert.ok(labels.length >= 2 && labels.length <= Math.max(1, most) + 1, `${top} in ${most}: ${labels}`);
+      assert.ok(labels[0] === 0 && labels.at(-1)! >= top);
+    }
   });
   test('the time\'s axis: a few round times, however long the song', () => {
     assert.deepEqual(ticks(187, TIME_STEPS, 8), [0, 30, 60, 90, 120, 150, 180]);

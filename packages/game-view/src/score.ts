@@ -30,13 +30,19 @@ export function ticks(to: number, steps: readonly number[], most: number): numbe
   return Array.from({ length: Math.floor(to / step + 1e-9) + 1 }, (_, i) => i * step);
 }
 export const TIME_STEPS = [5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
-const POINT_STEPS = [50, 100, 250, 500, 1000, 2000, 2500, 5000];
+const POINT_STEPS = [50, 100, 250, 500];
 
-/** The points' axis: its labels, the last one at or above every line. */
-export function pointTicks(rows: readonly ScoreRow[]): number[] {
+/**
+ * The points' axis: its labels from 0, the last one at or above every line, with at most `most` steps. Points have no upper
+ * limit (a whole song gives about 120 000), so the steps have none either: 1000, 2000, 2500, 5000, 10 000 and so on.
+ */
+export function pointTicks(rows: readonly ScoreRow[], most: number): number[] {
   const highest = Math.max(POINT_STEPS[0]!, ...rows.flatMap(row => row.points));
-  const step = POINT_STEPS.find(s => highest / s <= 5) ?? POINT_STEPS.at(-1)!;
-  return Array.from({ length: Math.ceil(highest / step) + 1 }, (_, i) => i * step);
+  const fits = (step: number) => highest / step <= Math.max(1, most);
+  let step = POINT_STEPS.find(fits);
+  for (let ten = 1000; !step; ten *= 10) step = [ten, 2 * ten, 2.5 * ten, 5 * ten].find(fits);
+  const chosen = step!;
+  return Array.from({ length: Math.ceil(highest / chosen) + 1 }, (_, i) => i * chosen);
 }
 
 /** Pieces of the times' list, first and last index, that were sung or jumped over in one go. They share their ends. */

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { createPainter, drawScreen, isCodeAt, receive, warmUp } from '../src/index.ts';
 import type { DisplayMessage, GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
@@ -315,6 +316,13 @@ describe('the other screens', () => {
       rating: 6, voice: 1 as const, voiceName: 'David Bowie', notesHitPercent: 100, goldenHit: 12, goldenTotal: 12, bestLine: 34, bestLineRating: 8,
     })),
   }, stageOf('Score'));
+  const textBoxes = (ctx: FakeContext) => ctx.painted.filter(p => p.call === 'fillText').map(p => {
+    const size = Number(/(\d+(\.\d+)?)px/.exec(p.font)![1]);
+    const [text, x, base, most] = p.args as [string, number, number, number?];
+    const width = Math.min([...text].length * size / 2, most ?? Infinity);
+    const left = p.align === 'right' ? x - width : p.align === 'center' ? x - width / 2 : x;
+    return { text, size, base, align: p.align, left, right: left + width, top: base - size * 0.72, bottom: base + size * 0.2 };
+  });
   const longLines = (ctx: FakeContext, color: string) => ctx.painted.filter(p => p.call === 'stroke' && p.color === color && p.points.length === 4);
 
   test('one graph: a line for each singer over the time of the song, also when the points were hidden', () => {
@@ -357,18 +365,49 @@ describe('the other screens', () => {
       const boxes = [...cards, graph];
       assert.ok(boxes.every((a, i) => boxes.every((b, k) => i === k || a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)));
       const ctx = frame(resultOf(count, { ...rest, next: { title: 'Houdini', artist: 'Dua Lipa', singers: ['Ola'] } }), 20);
-      const texts = ctx.painted.filter(p => p.call === 'fillText').map(p => {
-        const size = Number(/(\d+(\.\d+)?)px/.exec(p.font)![1]);
-        const [text, x, base, most] = p.args as [string, number, number, number?];
-        const width = Math.min([...text].length * size / 2, most ?? Infinity);
-        const left = p.align === 'right' ? x - width : p.align === 'center' ? x - width / 2 : x;
-        return { text, left, right: left + width, top: base - size * 0.72, bottom: base + size * 0.2 };
-      });
+      const texts = textBoxes(ctx);
       for (const [i, a] of texts.entries()) {
         assert.ok(a.left >= 0 && a.right <= 1920 && a.top >= 0 && a.bottom <= 1080, a.text);
         for (const b of texts.slice(i + 1))
           assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top || b.bottom <= a.top, `${count}: "${a.text}" and "${b.text}"`);
       }
+    }
+  });
+  /** Points have no upper limit: 100 a beat and 1000 a line, so about 120 000 for a whole song. */
+  const TOPS = [0, 40, 900, 8000, 25_000, 26_000, 121_000, 268_000, 1_400_000];
+  const langTexts = (lang: string): Record<string, string> => Object.assign({}, ...['../../../languages/', '../languages/'].map(folder =>
+    JSON.parse(readFileSync(new URL(`${folder}${lang}.json`, import.meta.url), 'utf8'))));
+
+  test('no label of the result lies on another: any points, one to four singers, small and large screens, both languages', () => {
+    const tonight = SINGERS.map(([color, mark], i) => ({ name: `Singer number ${i}`, score: 41_000, color, mark }));
+    for (const lang of ['en', 'pl']) {
+      const texts = langTexts(lang);
+      for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1080], [3840, 2160]] as const)
+        for (const count of [1, 2, 3, 4]) for (const top of TOPS) for (const spreadOut of [0, 0.01, 0.9]) for (const rest of [{}, { tonight }]) {
+          const s = resultOf(count, rest);
+          const sung = s.score!;
+          // Four is the most a duet can have: two for each voice, or all on one
+          receive(s, { ...sung, rows: sung.rows.map((row, i) => {
+            const points = Math.round(top * (1 - (spreadOut * i) / 4));
+            return { ...row, voice: (i % 2) as 0 | 1, score: points, points: [0, points / 3, points / 2, points].map(Math.round) };
+          }) });
+          const where = `${lang} ${width}×${height}, ${count} singers, ${top} points, ${spreadOut}`;
+          const ctx = frame(s, 20, { width, height, t: key => texts[key] ?? key });
+          const boxes = textBoxes(ctx);
+          for (const [i, a] of boxes.entries()) {
+            assert.ok(a.left >= 0 && a.right <= 1920, `${where}: "${a.text}" leaves the screen`);
+            for (const b of boxes.slice(i + 1))
+              assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top || b.bottom <= a.top, `${where}: "${a.text}" and "${b.text}"`);
+          }
+          const { graph } = resultLayout(count, { x: 82, y: 126, width: 1280, height: 804 });
+          const axis = boxes.filter(b => b.align === 'right' && b.left > graph.x && b.right < graph.x + 200 && b.top > graph.y);
+          assert.equal(axis[0]!.text, '0', where);
+          assert.ok(axis.length >= 2 && Number(axis.at(-1)!.text.replace(/\D/g, '')) >= top, `${where}: the top is named`);
+          for (const [i, b] of axis.slice(1).entries()) assert.ok(axis[i]!.base - b.base >= 1.6 * b.size, `${where}: "${b.text}" is too near`);
+          const names = boxes.filter(b => b.text.startsWith('A rather') && b.top > graph.y).sort((a, b) => a.base - b.base);
+          assert.equal(names.length, count, where);
+          for (const [i, b] of names.slice(1).entries()) assert.ok(b.base - names[i]!.base >= 1.2 * b.size, `${where}: the names`);
+        }
     }
   });
   test('what is on the songbook\'s code, for a click', () => {
