@@ -98,6 +98,43 @@ async fn a_microphone_switched_off_or_a_stranger_is_refused_with_a_code() {
 }
 
 #[tokio::test]
+async fn a_free_microphone_is_given_to_somebody_else_by_name() {
+    let party = evening().await;
+
+    // Somebody new, without a phone
+    assert_eq!(StatusCode::OK, sent(&party, json!({ "action": "give", "mic": 1, "name": "Kasia" })).await.0);
+    let one = state(&party).await;
+    assert_eq!("Kasia", one["mics"][0]["holder"]);
+    assert!(one["singers"].as_array().unwrap().contains(&json!({ "name": "Kasia", "hasPhone": false })));
+
+    // Somebody of tonight, by their spelling; then they move to another one, and the first is free
+    assert_eq!(StatusCode::OK, sent(&party, json!({ "action": "give", "mic": 2, "name": "ANIA" })).await.0);
+    assert_eq!("Ania", state(&party).await["mics"][1]["holder"]);
+    assert_eq!(StatusCode::OK, sent(&party, json!({ "action": "give", "mic": 3, "name": "Ania" })).await.0);
+    let moved = state(&party).await;
+    assert_eq!(json!([null, "Ania"]), json!([moved["mics"][1]["holder"], moved["mics"][2]["holder"]]));
+    assert_eq!(3, moved["singers"].as_array().unwrap().len(), "nobody twice");
+
+    // A held one goes to somebody new the same way
+    assert_eq!(StatusCode::OK, sent(&party, json!({ "action": "give", "mic": 1, "name": "Ola" })).await.0);
+    assert_eq!("Ola", state(&party).await["mics"][0]["holder"]);
+}
+
+#[tokio::test]
+async fn a_microphone_is_not_given_to_a_refused_name_or_when_switched_off() {
+    let party = evening().await;
+
+    assert_eq!(refused("unknown_mic|4"), sent(&party, json!({ "action": "give", "mic": 4, "name": "Kasia" })).await);
+    assert_eq!(refused("empty"), sent(&party, json!({ "action": "give", "mic": 1, "name": "  " })).await);
+    assert_eq!(refused("mic_name"), sent(&party, json!({ "action": "give", "mic": 2, "name": "Red, taped" })).await);
+    assert_eq!(StatusCode::BAD_REQUEST, sent(&party, json!({ "action": "give", "mic": 1 })).await.0);
+
+    let after = state(&party).await;
+    assert_eq!(2, after["singers"].as_array().unwrap().len());
+    assert!(after["mics"].as_array().unwrap().iter().all(|mic| mic["holder"].is_null()));
+}
+
+#[tokio::test]
 async fn a_voice_gets_a_name_and_a_new_name_joins_tonight_without_a_phone() {
     let party = evening().await;
     unnamed_on_three(&party);

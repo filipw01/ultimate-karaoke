@@ -193,7 +193,8 @@ async fn every_action_the_page_sends_is_understood() {
     actions.extend(all(r"c\.canResume \? '(\w+)' : '(?:\w+)'", pages::SOFA));
     actions.extend(all(r"c\.canResume \? '(?:\w+)' : '(\w+)'", pages::SOFA));
     let mut expected = BTreeSet::from(
-        ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "name", "mine", "not_mine"].map(str::to_owned),
+        ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "give", "name", "mine", "not_mine"]
+            .map(str::to_owned),
     );
     expected.extend(["search", "start", "status", "stop", "retry"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
@@ -215,6 +216,7 @@ async fn every_action_the_page_sends_is_understood() {
     for body in [
         json!({ "action": "take", "mic": 2, "name": "Anna" }),
         json!({ "action": "pass", "mic": 2, "to": { "name": "Zosia" } }),
+        json!({ "action": "give", "mic": 1, "name": "Kasia" }),
         json!({ "action": "name", "mic": 3, "name": "Ola" }),
     ] {
         assert_eq!(StatusCode::OK, party.sent("/api/mics?pin=1234", body.clone()).await, "{body}");

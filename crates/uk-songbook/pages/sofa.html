@@ -72,6 +72,7 @@
   .mr { display:flex; gap:12px; align-items:center; padding:11px 0; border-bottom:1px solid var(--line); }
   .mr .who { flex:1; min-width:0; } .mr b { display:block; } .mr small { color:var(--muted); font-size:13px; }
   .mr.off { opacity:.55; }
+  .mr .x.w { order:1; }
   .x { margin-left:auto; flex:none; border:none; font-size:13px; font-weight:800; padding:8px 13px; border-radius:99px; background:var(--soft2); }
   .x.w { background:#fff; color:var(--bg); }
   .it .score { font-weight:800; font-variant-numeric:tabular-nums; flex:none; }
@@ -420,16 +421,17 @@
   </div>
 </div>
 
-<!-- Pass a microphone, or name the voice that holds it. -->
+<!-- Give a microphone to somebody, pass it on, or name the voice that holds it. -->
 <div class="sheet" id="micSheet" hidden onclick="if (event.target === this) closeMic()">
   <div>
     <h2 id="micTitle"></h2>
     <div id="micNaming">
-      <input type="text" id="micName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') nameVoice(this.value)">
+      <input type="text" id="micName" maxlength="40" data-tp="sofa.a_name" placeholder="A name" onkeydown="if (event.key === 'Enter') micNamed(this.value)">
     </div>
     <div class="chips" id="micPeople"></div>
+    <div class="m" id="micMoves" data-t="sofa.give_moves">Whoever already has another one puts it down, and that one is free.</div>
     <div class="err" id="micError"></div>
-    <button class="btn" id="micSave" onclick="nameVoice(document.getElementById('micName').value)" data-t="sofa.save_name">Save the name</button>
+    <button class="btn" id="micSave" onclick="micNamed(document.getElementById('micName').value)" data-t="sofa.save_name">Save the name</button>
     <button class="btn g" id="micClose" onclick="closeMic()" data-t="sofa.cancel">Cancel</button>
   </div>
 </div>
@@ -644,7 +646,7 @@
     showMics();
   }
 
-  // ── Microphones: who holds which; Take for me, Pass to anybody, a name for a voice. ──
+  // ── Microphones: who holds which; Take for me, Give or Pass to anybody, a name for a voice. ──
   function micOf(slot) { return (state.mics || []).find(mic => mic.mic === slot); }
   function micName(mic) { return mic.name || t('sofa.mic_n', mic.mic); }
 
@@ -685,6 +687,14 @@
         else if (mic.holder) { button.textContent = t('sofa.pass'); button.onclick = () => openMic(mic, 'pass'); }
         else { button.textContent = t('sofa.take'); button.onclick = () => micCommand({ action:'take', mic:mic.mic, name:state.me }); }
         row.append(button);
+        if (!holder) {
+          const give = document.createElement('button');
+          give.className = 'x';
+          give.dataset.give = mic.mic;
+          give.textContent = t('sofa.give');
+          give.onclick = () => openMic(mic, 'give');
+          row.append(give);
+        }
       }
       return row;
     });
@@ -702,21 +712,43 @@
     if (!document.getElementById('micSheet').hidden && micOpen) openMic(micOf(micOpen.mic.mic), micOpen.what, true);
   }
 
+  // `what`: 'give' a free one, 'pass' a held one, 'name' the voice that holds it.
   let micOpen = null;
   function openMic(mic, what, again) {
     if (!mic || !mic.usable) return closeMic();
-    micOpen = { mic, what };
+    micOpen = { mic, what, newName:!!again && micOpen.newName };
     const naming = what === 'name';
     document.getElementById('micTitle').textContent = naming ? t('sofa.who_is_that') : t('sofa.pass_title', micName(mic));
-    document.getElementById('micNaming').hidden = document.getElementById('micSave').hidden = !naming;
+    document.getElementById('micNaming').hidden = document.getElementById('micSave').hidden = !naming && !micOpen.newName;
+    document.getElementById('micSave').textContent = naming ? t('sofa.save_name') : t('sofa.give_new');
     document.getElementById('micClose').textContent = naming ? t('sofa.leave_as', micName(mic)) : t('sofa.cancel');
+    let moves = false;
     const people = state.singers.filter(singer => singer.name !== mic.holder).map(singer => {
       const chip = document.createElement('button');
       chip.textContent = singer.name === state.me ? (naming ? t('sofa.its_me') : t('sofa.me', singer.name)) : singer.name;
       chip.dataset.singer = singer.name;
-      chip.onclick = () => naming ? nameVoice(singer.name) : micCommand({ action:'pass', mic:mic.mic, to:{ name:singer.name } });
+      chip.onclick = () => naming ? micNamed(singer.name) : micCommand({ action:'pass', mic:mic.mic, to:{ name:singer.name } });
+      const has = !naming && state.mics.find(other => other.holder === singer.name);
+      if (has) {
+        const small = document.createElement('small');
+        small.textContent = ' · ' + micName(has);
+        chip.append(small);
+        moves = true;
+      }
       return chip;
     });
+    document.getElementById('micMoves').hidden = !moves;
+    if (!naming && !micOpen.newName) {
+      const other = document.createElement('button');
+      other.id = 'micOther';
+      other.textContent = t('sofa.add_someone');
+      other.onclick = () => {
+        micOpen.newName = true;
+        openMic(micOpen.mic, what, true);
+        document.getElementById('micName').focus();
+      };
+      people.push(other);
+    }
     document.getElementById('micPeople').replaceChildren(...people);
     if (again) return;
     document.getElementById('micError').textContent = '';
@@ -729,8 +761,11 @@
     micOpen = null;
   }
 
-  function nameVoice(name) {
-    return micCommand({ action:'name', mic:micOpen.mic.mic, name }, name.trim());
+  // A typed name: the voice is called so, or the microphone goes to them (somebody new needs no phone).
+  function micNamed(name) {
+    const mic = micOpen.mic.mic;
+    if (!name.trim()) return el('micError').textContent = micRefusal('empty');
+    return micCommand(micOpen.what === 'name' ? { action:'name', mic, name } : { action:'give', mic, name }, name.trim());
   }
 
   // A refusal is a code; "unknown_mic|4" carries what it is about.

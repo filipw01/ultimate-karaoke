@@ -568,7 +568,7 @@ struct MicChange {
     to: Option<SentSinger>,
 }
 
-/// Take, Pass, naming a voice, "Is this yours?". 409 with a code the page words: "unknown_mic|3", "unknown_singer|Ania",
+/// Take, Pass, Give to somebody else, naming a voice, "Is this yours?". 409 with a code the page words: "unknown_mic|3", "unknown_singer|Ania",
 /// "taken", "mic_name", "empty", "named", "no_swap".
 async fn mics<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<MicChange>) -> Response {
     let MicChange { action, mic, name, to } = sent;
@@ -579,6 +579,7 @@ async fn mics<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(se
             Some(NextSinger { who, voice: None }) => MicCommand::Pass { mic, to: who },
             _ => return StatusCode::BAD_REQUEST.into_response(),
         },
+        ("give", Some(_)) => MicCommand::Give { mic, name },
         ("name", Some(_)) => MicCommand::Name { mic, name },
         ("mine", Some(who)) => MicCommand::Mine { who },
         ("not_mine", Some(who)) => MicCommand::NotMine { who },

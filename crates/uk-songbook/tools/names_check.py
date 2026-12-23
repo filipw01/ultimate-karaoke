@@ -6,7 +6,8 @@
 
 A name that has a phone asks before it moves, and its songs and microphone stay with it; the phone that had it is asked who it
 is. Somebody removed leaves the queue. The evening ends before a song, without a summary, and after one, with it; each
-time nothing is left. Every tap is a real one at the button's place.
+time nothing is left. A free microphone goes from one phone to somebody without a phone and to somebody with one, who moves
+when they had another (rule 21). Every tap is a real one at the button's place.
 """
 
 import sys
@@ -20,6 +21,7 @@ import os
 import tempfile
 
 RUNS = {"en": ("Ania", "Tomek"), "pl": ("Ola", "Kuba")}
+WITHOUT_PHONE = {"en": "Kasia", "pl": "Zosia"}
 
 
 class Names:
@@ -135,6 +137,56 @@ class Names:
         self.picture(page, "n7-new-evening")
         self.assert_over()
 
+    def give(self):
+        first, second, check = self.first, self.second, self.check
+        guest = WITHOUT_PHONE[self.lang]
+        self.join(first, self.one)
+        self.join(second, self.two)
+        one, two = [mic["mic"] for mic in check.api("state")["mics"] if mic["usable"]][:2]
+        holder = lambda slot: next(mic["holder"] for mic in check.api("state")["mics"] if mic["mic"] == slot)
+        row = lambda slot: f"document.querySelector('#mics [data-slot=\"{slot}\"]')"
+        for page in (first, second):
+            tab(page, "homeView")
+        first.until("both choices", shown(f"#mics [data-mic='{one}']") + " && " + shown(f"#mics [data-give='{one}']"))
+        first.js("el('mics').scrollIntoView({ block:'center', behavior:'instant' })")
+        self.picture(first, "g1-free")
+        # Somebody without a phone: a new name
+        press(first, f"#mics [data-give='{one}']")
+        first.until("the sheet", shown("#micSheet"))
+        assert not first.js(shown("#micName")) and not first.js(shown("#micMoves")), "names first"
+        self.picture(first, "g2-give")
+        press(first, "#micOther")
+        first.until("a new name", shown("#micName"))
+        press(first, "#micSave")
+        first.until("an empty name is refused", "el('micError').textContent === t('sofa.refused_empty')")
+        type_into(first, "#micName", guest)
+        first.js("refresh()")
+        assert first.js("el('micName').value") == guest, "the page's own look at the state keeps what is typed"
+        self.picture(first, "g3-new-name")
+        press(first, "#micSave")
+        first.until("given", f"{row(one)}.dataset.holder === {json.dumps(guest)} && !" + shown("#micSheet"))
+        assert {"name": guest, "hasPhone": False} in check.api("state")["singers"]
+        # Somebody with a phone, who sees it there
+        press(first, f"#mics [data-give='{two}']")
+        press(first, f"#micPeople [data-singer='{self.two}']")
+        second.until("the other phone has it", f"{row(two)}.dataset.holder === {json.dumps(self.two)}")
+        # They already hold one: they move, the old one is free
+        check.api("singers", action="remove", name=guest)
+        first.until("free again", shown(f"#mics [data-give='{one}']"))
+        press(first, f"#mics [data-give='{one}']")
+        first.until("what happens", shown("#micMoves"))
+        self.picture(first, "g4-moves")
+        press(first, f"#micPeople [data-singer='{self.two}']")
+        second.until("moved", f"{row(one)}.dataset.holder === {json.dumps(self.two)} && !{row(two)}.dataset.holder")
+        assert (holder(one), holder(two)) == (self.two, None)
+        second.js("el('mics').scrollIntoView({ block:'center', behavior:'instant' })")
+        self.picture(second, "g5-moved")
+        press(first, "#endEvening")
+        press(first, "#eveningEnd")
+        for page in (first, second):
+            page.until("the end", shown("#joinView"))
+        self.assert_over()
+
     def end_sung(self):
         page = self.first
         self.join(page, self.one)
@@ -155,7 +207,7 @@ class Names:
         self.assert_over()
 
     def run(self):
-        for part in (self.prepare, self.claim, self.remove, self.end_unsung, self.end_sung):
+        for part in (self.prepare, self.claim, self.remove, self.end_unsung, self.give, self.end_sung):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 

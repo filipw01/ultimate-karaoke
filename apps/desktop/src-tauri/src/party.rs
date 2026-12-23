@@ -505,7 +505,7 @@ impl Party {
         self.evening = evening;
         let holder = |mic: i32| mics.now.iter().find(|now| now.mic == mic).and_then(|now| now.holder.clone());
         match command {
-            MicCommand::Take { mic, .. } | MicCommand::Pass { mic, .. } => {
+            MicCommand::Take { mic, .. } | MicCommand::Pass { mic, .. } | MicCommand::Give { mic, .. } => {
                 if let Some(who) = holder(mic) {
                     self.floor.take(mic, who);
                 }
@@ -1463,6 +1463,38 @@ mod tests {
         assert_eq!(party.microphones().next.unwrap().plan.takes[0].singer.who, Holder::Name("Ben".into()));
         assert_eq!(party.mic_command(MicCommand::Mine { who: Holder::Name("Ben".into()) }), Err(MicRefused::NoSwap));
     }
+
+    #[test]
+    fn a_free_microphone_is_given_to_somebody_else_before_between_and_during_songs() {
+        let mut party = party();
+        give_microphones(&mut party);
+        join(&mut party, "Ola");
+        let give = |party: &mut Party, mic: i32, name: &str| party.mic_command(MicCommand::Give { mic, name: name.into() });
+        let holders = |party: &Party| party.microphones().now.iter().map(|m| m.holder.clone()).collect::<Vec<_>>();
+        let held_by = |name: &str| Some(Holder::Name(name.into()));
+
+        // Before a song: somebody without a phone, who joins, then somebody with one.
+        give(&mut party, 1, "Zosia").unwrap();
+        give(&mut party, 2, "ola").unwrap();
+        assert_eq!(party.evening().find("Zosia").map(|s| s.client_id.is_some()), Some(false));
+        assert_eq!(holders(&party)[..2], [held_by("Zosia"), held_by("Ola")]);
+
+        // Between songs, with a plan: who holds another one moves, and the old one is free.
+        add(&mut party, "1", vec![named("Zosia")], false).unwrap();
+        party.change_singers(SingerChange::Remove { name: "Ola".into() }).unwrap();
+        give(&mut party, 2, "Zosia").unwrap();
+        assert_eq!(holders(&party)[..2], [None, held_by("Zosia")]);
+        assert_eq!(party.microphones().next.unwrap().plan.takes[0].mic, Some(2));
+
+        // During the song: the free one goes to Ben, the song goes on with Zosia's.
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Ahead(id)));
+        let singing = party.floor.singing();
+        give(&mut party, 1, "Ben").unwrap();
+        assert_eq!(holders(&party)[..2], [held_by("Ben"), held_by("Zosia")]);
+        assert_eq!(party.floor.singing(), singing);
+    }
+
     fn at(minutes: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(1_800_000_000 + 60 * minutes, 0).unwrap()
     }

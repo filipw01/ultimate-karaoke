@@ -27,6 +27,9 @@ pub enum MicCommand {
     Take { mic: i32, who: Who },
     /// The holder of `mic` hands it to `to`.
     Pass { mic: i32, to: Who },
+    /// `mic`, free or held, goes to `name`: a phone does it for somebody else. A new name joins tonight's singers without a
+    /// phone; a microphone the person held before is put down.
+    Give { mic: i32, name: String },
     /// Whoever holds `mic` without a name is called so; a new name joins tonight's singers without a phone.
     Name { mic: i32, name: String },
     /// "Is this yours?" – "Yes": the TV's swap stays.
@@ -80,6 +83,11 @@ impl MicCommand {
         let usable = |mic: i32, mics: &MicsNow| {
             mics.now.iter().any(|m| m.mic == mic && m.usable).then_some(()).ok_or(MicRefused::UnknownMic(mic))
         };
+        // Somebody of tonight by their spelling, or somebody new without a phone.
+        let tonight = |name: &str, evening: &mut EveningSingers, mics: &MicsNow| match evening.find(name) {
+            Some(singer) => Ok(singer.name.clone()),
+            None => evening.add(name, None, &mics.players).map_err(MicRefused::Name),
+        };
         match self {
             Self::Take { mic, who } => {
                 usable(mic, mics)?;
@@ -91,16 +99,18 @@ impl MicCommand {
                 let to = known(&to, evening, mics)?;
                 mics.now = pass(&mics.now, mic, to, now);
             }
+            Self::Give { mic, name } => {
+                usable(mic, mics)?;
+                let name = tonight(&name, evening, mics)?;
+                mics.now = take(&mics.now, mic, Who::Name(name), now);
+            }
             Self::Name { mic, name } => {
                 usable(mic, mics)?;
                 let held = mics.now.iter().find(|m| m.mic == mic).and_then(|m| m.holder.clone());
                 if matches!(held, Some(Who::Name(_))) {
                     return Err(MicRefused::Named);
                 }
-                let name = match evening.find(&name) {
-                    Some(singer) => singer.name.clone(),
-                    None => evening.add(&name, None, &mics.players).map_err(MicRefused::Name)?,
-                };
+                let name = tonight(&name, evening, mics)?;
                 mics.now = take(&mics.now, mic, Who::Name(name.clone()), now);
                 if let Some(next) = &mut mics.next {
                     let voice = Who::Voice(mic);
