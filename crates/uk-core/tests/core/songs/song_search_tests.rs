@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use uk_core::songs::SearchScope::{All, Artist, Title};
-use uk_core::songs::{SearchScope, Song, SongQuery, SongSearch, allowed_typos, distance, fold};
+use uk_core::songs::{SearchScope, Song, SongOrder, SongQuery, SongSearch, SongSort, allowed_typos, distance, fold};
 
 fn song(title: &str, artist: &str) -> Song {
     Song {
@@ -102,7 +104,7 @@ fn query_search_in_lists_only_that_field_typo_matches_too() {
     };
     assert_eq!(["Bohemian Rhapsody", "Killer Queen", "Queen of the Night"], titles("queen", All)[..]);
     assert_eq!(["Bohemian Rhapsody", "Killer Queen"], titles("queen", Artist)[..]);
-    assert_eq!(["Killer Queen", "Queen of the Night"], titles("queen", Title)[..]);
+    assert_eq!(["Queen of the Night", "Killer Queen"], titles("queen", Title)[..], "one that starts with it first");
     // A typo: nothing found plainly, so the songs that match with one are listed, still only in that field.
     assert_eq!(["Bohemian Rhapsody", "Killer Queen"], titles("qeen", Artist)[..]);
     assert_eq!(["Killer Queen", "Queen of the Night"], titles("qeen", Title)[..]);
@@ -181,4 +183,39 @@ fn matches_follows_a_changed_title() {
     let after = Song { title: "Radio Ga Ga".into(), ..before };
     assert!(!SongSearch::new("bohemian").matches(&after));
     assert!(SongSearch::new("radio").matches(&after));
+}
+
+/// Not in C#. The songbook's phone pages are tested with the same table (packages/sofa/test/song-search.test.ts).
+#[test]
+fn the_best_hits_come_first() {
+    let table = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/song-search.json");
+    let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(table).unwrap()).unwrap();
+    let text = |value: &serde_json::Value| value.as_str().unwrap().to_owned();
+    let name = |s: &Song| format!("{} – {}", s.artist, s.title);
+    let songs = table["songs"].as_array().unwrap().iter().map(|s| song(&text(&s["title"]), &text(&s["artist"])));
+    let library: Arc<Vec<Song>> = Arc::new(songs.collect());
+    let mut order = SongOrder::default();
+    for case in table["searches"].as_array().unwrap() {
+        let search_in = match case["in"].as_str() {
+            Some("title") => Title,
+            Some("artist") => Artist,
+            _ => All,
+        };
+        let expected: Vec<String> = case["found"].as_array().unwrap().iter().map(text).collect();
+        let query = SongQuery { search: text(&case["search"]), search_in, ..SongQuery::default() };
+        let found: Vec<String> = query.apply(&library, str::to_owned).into_iter().map(name).collect();
+        assert_eq!(expected, found, "{case}");
+        let found: Vec<String> = order.apply(&query, &library, str::to_owned).into_iter().map(name).collect();
+        assert_eq!(expected, found, "again {case}");
+    }
+}
+
+#[test]
+fn the_chosen_sort_stays_inside_the_same_hit() {
+    let year = |title: &str, year| Song { year: Some(year), ..song(title, "Band") };
+    let library =
+        [year("Glove", 2020), year("Love Story", 1970), year("Crazy Love", 2010), year("Love Hurts", 1975), year("Love", 1960)];
+    let query = SongQuery { search: "love".into(), sort_by: SongSort::Year, descending: true, ..SongQuery::default() };
+    let titles: Vec<&str> = query.apply(&library, str::to_owned).into_iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(["Love", "Love Hurts", "Love Story", "Crazy Love", "Glove"], titles[..]);
 }

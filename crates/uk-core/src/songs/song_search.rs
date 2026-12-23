@@ -25,11 +25,39 @@ pub enum SearchScope {
 /// 4. [`matches_similar`](Self::matches_similar) also forgives typos: one per word from 4 letters, two from 8
 ///    ("bohemain"). The library adds those matches only when the plain search finds few songs.
 ///
-/// The songbook's phone pages (songbook-search.js) run the same rules.
+/// How well a song fits is its [`Hit`]: the best ones are listed first.
+///
+/// The songbook's phone pages (songbook-search.js) run the same rules; `fixtures/song-search.json` tests both.
 #[derive(Debug, Clone)]
 pub struct SongSearch {
     tokens: Vec<Token>,
+    /// All words as one: "ac dc" → "acdc".
+    phrase: String,
     scope: SearchScope,
+}
+
+/// Where a song has the typed words, the best first. All of them together are looked for first, in the title and in the
+/// artist; only where they do not begin a word there, each for itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Hit {
+    /// They are the title, the artist, or both.
+    Whole,
+    /// Title or artist starts with them: "love" in "Love Me Do" …
+    Start,
+    /// … and in "Lovely Day".
+    StartOfLongerWord,
+    /// Further on: "love" in "Crazy Love" …
+    Word,
+    /// … and in "My Lovely".
+    WordStart,
+    /// Each is a word somewhere: "queen bohemian".
+    EachWord,
+    /// Each begins a word somewhere: "queen bohem".
+    EachWordStart,
+    /// One is only inside a word: "love" in "Glove".
+    Middle,
+    /// With a typo.
+    Similar,
 }
 
 #[derive(Debug, Clone)]
@@ -40,8 +68,9 @@ struct Token {
 
 impl SongSearch {
     pub fn new(query: &str) -> Self {
-        let tokens = words(&fold(query)).map(|w| Token { text: w.to_owned(), chars: w.chars().collect() }).collect();
-        Self { tokens, scope: SearchScope::All }
+        let tokens: Vec<Token> = words(&fold(query)).map(|w| Token { text: w.to_owned(), chars: w.chars().collect() }).collect();
+        let phrase = tokens.iter().map(|t| t.text.as_str()).collect();
+        Self { tokens, phrase, scope: SearchScope::All }
     }
 
     pub fn only_in(self, scope: SearchScope) -> Self {
@@ -54,8 +83,36 @@ impl SongSearch {
 
     /// Every typed word appears in the scope's fields (accents, punctuation and order ignored).
     pub fn matches(&self, song: &Song) -> bool {
-        self.is_empty()
-            || song.search_key.with(song, |key| self.tokens.iter().all(|t| key.compact_in(self.scope).contains(&t.text)))
+        self.is_empty() || song.search_key.with(song, |key| self.is_in(key))
+    }
+
+    /// How well a song [`matches`](Self::matches); `None` if it does not. Without words all songs are the same.
+    pub fn hit(&self, song: &Song) -> Option<Hit> {
+        if self.is_empty() {
+            return Some(Hit::Whole);
+        }
+        song.search_key.with(song, |key| self.is_in(key).then(|| self.judge(key)))
+    }
+
+    fn is_in(&self, key: &SearchKey) -> bool {
+        self.tokens.iter().all(|t| key.compact_in(self.scope).contains(&t.text))
+    }
+
+    fn judge(&self, key: &SearchKey) -> Hit {
+        let title = (self.scope != SearchScope::Artist).then(|| key.title());
+        let artist = (self.scope != SearchScope::Title).then(|| key.artist());
+        let best = |text: &str| title.iter().chain(&artist).filter_map(|field| field.hit(text)).min();
+        if self.scope == SearchScope::All && key.is_both(&self.phrase) {
+            return Hit::Whole;
+        }
+        best(&self.phrase).unwrap_or_else(|| {
+            let each = self.tokens.iter().map(|t| match best(&t.text) {
+                Some(Hit::StartOfLongerWord | Hit::WordStart) => Hit::EachWordStart,
+                Some(_) => Hit::EachWord,
+                None => Hit::Middle,
+            });
+            each.max().unwrap_or(Hit::Middle)
+        })
     }
 
     /// Like [`matches`](Self::matches), but each word may also be a word of the fields with a typo or two.
@@ -163,6 +220,15 @@ fn words(folded: &str) -> impl Iterator<Item = &str> {
     folded.split(' ').filter(|w| !w.is_empty())
 }
 
+/// Where each word begins once the spaces are gone.
+fn word_starts(folded: &str) -> impl Iterator<Item = usize> {
+    words(folded).scan(0, |end, word| {
+        let start = *end;
+        *end += word.len();
+        Some(start)
+    })
+}
+
 #[derive(Debug, Clone)]
 struct SearchKey {
     title: String,
@@ -174,6 +240,32 @@ struct SearchKey {
     /// The title's first.
     words: Vec<Vec<char>>,
     title_words: usize,
+    /// Where each of the words begins in its field's part of `compact`.
+    starts: Vec<usize>,
+}
+
+/// The title or the artist, letters and digits only.
+struct Field<'a> {
+    text: &'a str,
+    starts: &'a [usize],
+}
+
+impl Field<'_> {
+    /// The best place where `text` begins a word.
+    fn hit(&self, text: &str) -> Option<Hit> {
+        let places = self.starts.iter().filter(|&&start| self.text[start..].starts_with(text)).map(|&start| {
+            let end = start + text.len();
+            let ends_word = end == self.text.len() || self.starts.contains(&end);
+            match (start, ends_word) {
+                (0, _) if end == self.text.len() => Hit::Whole,
+                (0, true) => Hit::Start,
+                (0, false) => Hit::StartOfLongerWord,
+                (_, true) => Hit::Word,
+                (_, false) => Hit::WordStart,
+            }
+        });
+        places.min()
+    }
 }
 
 impl SearchKey {
@@ -188,7 +280,21 @@ impl SearchKey {
             compact: title_compact + &compact(&artist),
             words: words(&title).chain(words(&artist)).map(|w| w.chars().collect()).collect(),
             title_words: words(&title).count(),
+            starts: word_starts(&title).chain(word_starts(&artist)).collect(),
         }
+    }
+
+    fn title(&self) -> Field<'_> {
+        Field { text: &self.compact[..self.title_bytes], starts: &self.starts[..self.title_words] }
+    }
+
+    fn artist(&self) -> Field<'_> {
+        Field { text: &self.compact[self.title_bytes..], starts: &self.starts[self.title_words..] }
+    }
+
+    /// Title and artist one after the other, in either order.
+    fn is_both(&self, text: &str) -> bool {
+        text == self.compact || text.strip_prefix(self.artist().text) == Some(self.title().text)
     }
 
     fn compact_in(&self, scope: SearchScope) -> &str {

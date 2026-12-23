@@ -132,6 +132,7 @@ by two review agents that had not written the port; what they found is fixed or 
 | What | C# | Here | Why |
 |---|---|---|---|
 | Search, letters after `į` in the accent table | One entry of `SongSearch.AccentedLetters` ("i̇") is two characters, so every later letter maps to its neighbour: `ž`→`o`, `ť`→`u`, `ň`→`o`, `ő`→`r`, `ư`→`a`; `ỹ` is past the end and throws | Each letter maps to its own base letter, and `İ`→`i` | A bug in DJ: "Zizek" does not find "Žižek" there |
+| Search, order of what is found | The chosen sort only | The best hits first (`Hit`): title or artist is the query, starts with it, a word starts with it, in the middle, with a typo; the chosen sort inside each. What is found is the same | Owner, 2026-12-23; `fixtures/song-search.json` tests this and `songbook-search.js` |
 | `LyricLine.start_beat` of the second voice's first line | The beat of the first voice's last line break | 0, as the property's comment says and the chart fixtures expect | Nothing in DJ reads it |
 | `Note::end_beat` with absurd numbers | Wraps | Saturates | No panic on a broken file |
 | A note with a negative length | `PlayerScorer.MaxScoreUntil` throws | Counts as 0 beats there | The same |

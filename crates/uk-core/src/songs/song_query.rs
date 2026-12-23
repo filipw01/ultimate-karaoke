@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::value_list::{self, GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS};
-use super::{RatingSummaries, RatingSummary, SearchScope, Song, SongSearch};
+use super::{Hit, RatingSummaries, RatingSummary, SearchScope, Song, SongSearch};
 use crate::casing::cmp_ignore_case;
 use crate::history::PlayCounts;
 
@@ -44,7 +44,7 @@ impl SongSort {
 pub type SongIds = Arc<HashSet<String>>;
 
 /// Library search, filters and sort. Text comparisons ignore case. Ties break by artist (or by title when sorting by
-/// artist), always ascending.
+/// artist), always ascending. With a search the best [`Hit`]s come first; the sort orders the songs of the same hit.
 ///
 /// The interface sends the choices; the sets of marked songs are the backend's and are not part of the JSON.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -140,13 +140,14 @@ impl SongQuery {
     /// The songs to list, in order. `source_label` is the display name of a source id; sorting by source orders by
     /// this, not by the id. For one query after another over the same songs, [`SongOrder::apply`] is faster.
     pub fn apply<'a>(&self, songs: &'a [Song], source_label: impl Fn(&str) -> String) -> Vec<&'a Song> {
-        let mut found: Vec<&Song> = songs.iter().zip(self.find(songs)).filter(|(_, found)| *found).map(|(s, _)| s).collect();
-        self.sort(&mut found, source_label);
-        found
+        let hits = self.find(songs);
+        let mut sorted: Vec<&Song> = songs.iter().zip(&hits).filter(|(_, hit)| hit.is_some()).map(|(s, _)| s).collect();
+        self.sort(&mut sorted, source_label);
+        best_first(sorted.into_iter().filter_map(|song| Some((hits[songs.element_offset(song)?]?, song))).collect())
     }
 
-    /// For each song whether to list it.
-    fn find(&self, songs: &[Song]) -> Vec<bool> {
+    /// For each song how well it fits the search; `None`: it is not listed.
+    fn find(&self, songs: &[Song]) -> Vec<Option<Hit>> {
         let search = SongSearch::new(&self.search).only_in(self.search_in);
         let filters = |s: &Song| {
             !self.is_hidden(s)
@@ -156,13 +157,14 @@ impl SongQuery {
                 && self.matches_stars(s)
                 && self.matches_source(s)
         };
-        let found: Vec<bool> = songs.iter().map(|s| filters(s) && search.matches(s)).collect();
+        let found: Vec<Option<Hit>> = songs.iter().map(|s| if filters(s) { search.hit(s) } else { None }).collect();
         // Few songs found: a typo is likely — songs that match with one are added (never when the search found plenty).
-        if search.is_empty() || found.iter().filter(|&&found| found).count() >= Self::SIMILAR_BELOW {
+        if search.is_empty() || found.iter().flatten().count() >= Self::SIMILAR_BELOW {
             return found;
         }
 
-        songs.iter().zip(found).map(|(s, found)| found || (filters(s) && search.matches_similar(s))).collect()
+        let similar = |s: &Song| (filters(s) && search.matches_similar(s)).then_some(Hit::Similar);
+        songs.iter().zip(found).map(|(s, found)| found.or_else(|| similar(s))).collect()
     }
 
     fn sort(&self, songs: &mut [&Song], source_label: impl Fn(&str) -> String) {
@@ -260,8 +262,14 @@ impl SongOrder {
 
         // Searched in the order of the library: hopping through the memory in the order of the list takes twice as long.
         let found = query.find(songs);
-        self.order.iter().filter(|&&i| found[i]).map(|&i| &songs[i]).collect()
+        best_first(self.order.iter().filter_map(|&i| Some((found[i]?, &songs[i]))).collect())
     }
+}
+
+/// Songs of the same hit stay in their order.
+fn best_first(mut found: Vec<(Hit, &Song)>) -> Vec<&Song> {
+    found.sort_by_key(|(hit, _)| *hit);
+    found.into_iter().map(|(_, song)| song).collect()
 }
 
 fn labels(songs: &[Song], source_label: impl Fn(&str) -> String) -> BTreeMap<String, String> {
