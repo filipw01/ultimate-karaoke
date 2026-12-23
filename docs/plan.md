@@ -201,7 +201,7 @@ recordings), and locally on the golden songs.
 
 ### 5.2 Repository layout
 
-The app is built in a new repository, `~/Projekty/ultimate_karaoke` ([decision D8](#11-decisions)). The two
+The app is built in a new repository, `ultimate-karaoke` ([decision D8](#11-decisions)). The two
 existing repositories are read as sources and stay as they are, so both old apps keep working whatever happens
 there.
 
@@ -842,7 +842,7 @@ making of a song); whether and how it goes public is the owner's decision.
 | D5 | The library is DJ's SQLite library; chart state is `#TAGS`; job state comes live from the engine |
 | D6 | The Creator workflow is built first (Phases 1–4), singing second (5–6) |
 | D7 | No algorithm, model or default changes as part of this plan |
-| D8 | The code lives in a new repository, `~/Projekty/ultimate_karaoke` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
+| D8 | The code lives in a new repository, `ultimate-karaoke` (owner, 2026-12-16). The Creator Tool comes in as a git subtree; Ultrastar DJ is read as the specification and ported, not copied |
 | D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
 | D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
