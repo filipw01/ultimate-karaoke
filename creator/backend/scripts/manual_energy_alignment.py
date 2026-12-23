@@ -6,15 +6,15 @@ from services.alignment import align_lyrics_to_audio
 
 vocals_path = "uploads/be3676fb/U2 - Beautiful Day_vocals.mp3"
 
-# First verse lyrics (hyphenated)
-lyrics = """The heart is a bloom
-Shoots up through the sto-ny ground
-But there's no room
-No space to rent in this town
-You're out of luck
-And the rea-son that you had to care
-The traf-fic is stuck
-And you're not mov-ing a-ny-where"""
+# Invented words (hyphenated): put those of the vocals file here
+lyrics = """The lamp is a moon
+Swings out past the gar-den wall
+But there's no wind
+No boat to catch from this shore
+You're late for tea
+And the ket-tle that you left to sing
+The ba-ker is shut
+And you're still count-ing bread-crumbs now"""
 
 print("Running MFA alignment on Beautiful Day vocals...")
 results = align_lyrics_to_audio(vocals_path, lyrics)

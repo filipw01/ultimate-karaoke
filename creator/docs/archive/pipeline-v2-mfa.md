@@ -88,10 +88,10 @@ Output: Transcribed lyrics auto-filled in the text area
 
 Example:
   Whisper hears:
-    "the heart is a bloom"
-    "shoots up through the stony ground"
-    "there's no room"
-    "no space to rent in this town"
+    "the lamp is a moon"
+    "swings out past the garden wall"
+    "there's no wind"
+    "no boat to catch from this shore"
     ...
 ```
 
@@ -136,13 +136,13 @@ Input:  Corrected lyrics text (from Step 2)
 Output: Hyphenated lyrics with syllable markers
 
 Example:
-  The heart is a bloom        →  The heart is a bloom
-  Shoots up through the       →  Shoots up through the
-  stony ground                →  sto-ny ground
-  There's no room             →  There's no room
-  No space to rent            →  No space to rent
-  in this town                →  in this town
-  Beautiful day               →  Beau-ti-ful day
+  The lamp is a moon          →  The lamp is a moon
+  Swings out past the         →  Swings out past the
+  garden wall                 →  gar-den wall
+  There's no wind             →  There's no wind
+  No boat to catch            →  No boat to catch
+  from this shore             →  from this shore
+  Wonderful hat               →  Won-der-ful hat
 ```
 
 - Uses `pyphen` library (backend endpoint `/api/hyphenate`)
@@ -153,8 +153,8 @@ Example:
 
 **Syllable count preview:**
 ```
-  Line 1: "The heart is a bloom"           → 5 syllables
-  Line 2: "Shoots up through the sto-ny ground" → 7 syllables
+  Line 1: "The lamp is a moon"               → 5 syllables
+  Line 2: "Swings out past the gar-den wall" → 7 syllables
   ...
   Total: 329 syllables → 329 Ultrastar notes
 ```
@@ -169,12 +169,12 @@ Output: Start time + end time for each syllable
 
 Example:
   "The"   → 14.20s - 14.75s  (duration: 0.55s)
-  "heart" → 14.80s - 15.25s  (duration: 0.45s)
+  "lamp"  → 14.80s - 15.25s  (duration: 0.45s)
   "is"    → 15.30s - 15.45s  (duration: 0.15s)
   "a"     → 15.50s - 15.65s  (duration: 0.15s)
-  "bloom" → 15.70s - 16.80s  (duration: 1.10s)
+  "moon"  → 15.70s - 16.80s  (duration: 1.10s)
   [silence gap 2.5s]
-  "Shoots" → 19.30s - 19.75s (duration: 0.45s)
+  "Swings" → 19.30s - 19.75s (duration: 0.45s)
   ...
 ```
 
@@ -222,10 +222,10 @@ Output: MIDI note number for each syllable
 
 Example:
   "The"   (14.20s - 14.75s) → analyze pitch in this window → E4 (MIDI 64)
-  "heart" (14.80s - 15.25s) → analyze pitch in this window → E4 (MIDI 64)
+  "lamp"  (14.80s - 15.25s) → analyze pitch in this window → E4 (MIDI 64)
   "is"    (15.30s - 15.45s) → analyze pitch in this window → B3 (MIDI 59)
   "a"     (15.50s - 15.65s) → analyze pitch in this window → E4 (MIDI 64)
-  "bloom" (15.70s - 16.80s) → analyze pitch in this window → E4 (MIDI 64)
+  "moon"  (15.70s - 16.80s) → analyze pitch in this window → E4 (MIDI 64)
 ```
 
 **How it works:**
@@ -275,10 +275,10 @@ Formula:
 
 Example (BPM=272.56, GAP=14200ms):
   "The"   start=14.20s → beat 0,  duration = 0.55s × 4.54 = 2.5 → 3 beats
-  "heart" start=14.80s → beat 3,  duration = 0.45s × 4.54 = 2.0 → 2 beats
+  "lamp"  start=14.80s → beat 3,  duration = 0.45s × 4.54 = 2.0 → 2 beats
   "is"    start=15.30s → beat 5,  duration = 0.15s × 4.54 = 0.7 → 1 beat
   "a"     start=15.50s → beat 6,  duration = 0.15s × 4.54 = 0.7 → 1 beat
-  "bloom" start=15.70s → beat 7,  duration = 1.10s × 4.54 = 5.0 → 5 beats
+  "moon"  start=15.70s → beat 7,  duration = 1.10s × 4.54 = 5.0 → 5 beats
 ```
 
 ---
@@ -294,9 +294,9 @@ Rule:
   → Insert break line: "- break_beat"
 
 Example:
-  "bloom" ends at 16.80s (beat 12)
-  "Shoots" starts at 19.30s (beat 23)
-  Gap = 2.5s → Insert: "- 14" (2 beats after "bloom" ends)
+  "moon" ends at 16.80s (beat 12)
+  "Swings" starts at 19.30s (beat 23)
+  Gap = 2.5s → Insert: "- 14" (2 beats after "moon" ends)
 ```
 
 - Break beat = last_note_end + 2 beats (padding)
@@ -310,21 +310,21 @@ Example:
 ```
 Output format:
 
-#ARTIST:U2
-#TITLE:Beautiful Day
+#ARTIST:Nobody
+#TITLE:Wonderful Hat
 #BPM:272.56
 #GAP:14200
 #LANGUAGE:English
 #MP3:song.mp3
 
 : 0 3 64 The
-: 3 2 64  heart
+: 3 2 64  lamp
 : 5 1 59  is
 : 6 1 64  a
-: 7 5 64  bloom
+: 7 5 64  moon
 - 14
-: 23 2 58 Shoots
-: 25 2 58  up
+: 23 2 58 Swings
+: 25 2 58  out
 ...
 E
 ```
@@ -340,7 +340,7 @@ Output: Note-by-note diff with statistics
 Comparison:
   Syllable | Ref Start | Gen Start | Diff | Ref Pitch | Gen Pitch | Diff
   "The"    | 0         | 0         | 0    | 52        | 64        | +12
-  "heart"  | 16        | 3         | -13  | 52        | 64        | +12
+  "lamp"   | 16        | 3         | -13  | 52        | 64        | +12
   ...
 
 Summary:

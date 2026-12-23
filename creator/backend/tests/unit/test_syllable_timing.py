@@ -95,8 +95,8 @@ class TestDistributeSyllables:
 
 class TestAlignWhisper:
     def test_every_syllable_gets_a_timing_when_whisper_heard_every_word(self):
-        lyrics = "the heart is a bloom\nshoots up through the sto-ny ground"
-        heard = "the heart is a bloom shoots up through the stony ground".split()
+        lyrics = "the lamp is a moon\nswings out past the gar-den wall"
+        heard = "the lamp is a moon swings out past the garden wall".split()
         whisper_words = [word(w, 1.0 + i * 0.5, 1.4 + i * 0.5) for i, w in enumerate(heard)]
         results = align_whisper(lyrics, whisper_words)
         assert len(results) == 12
