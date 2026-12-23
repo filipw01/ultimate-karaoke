@@ -27,10 +27,9 @@ body.only .tv{position:fixed;left:50%;top:50%;translate:-50% -50%;width:min(100v
 /* 1em is 1.5 % of the screen's width, as in the app and in the approved drawings */
 .s{--ink:#fff;--night:#0d0b1a;--card:#17142b;--on:#fff;--onink:#0d0b1a;--w1:#ffffff0f;--w2:#ffffff1c;--w3:#ffffff30;--line:#ffffff1c;--dim:.7;--bad:#ff8f9a;--warn:#ffd23f;
 position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);background:var(--night);--l:3em;--t:5em}
-.s.light{--ink:#1a1730;--night:#f3f1fa;--card:#fff;--on:#1a1730;--onink:#fff;--w1:#ffffffd9;--w2:#1a17301a;--w3:#1a17302e;--line:#1a173024;--dim:.78;--bad:#b3203a;--warn:#7a5600;color-scheme:light}
+.lit .card{background:#f6f4fc;color:#1a1730;--ink:#1a1730;--on:#1a1730;--onink:#fff;--w1:#1a17300d;--w2:#1a17301a;--w3:#1a17302e;--line:#1a173024;--dim:.78;--bad:#b3203a;--warn:#7a5600;color-scheme:light}
 .s.bgp{background:radial-gradient(50% 70% at 0 0,#3a1d6e 0,transparent 70%),radial-gradient(50% 70% at 100% 100%,#0e4a6b 0,transparent 70%),#0d0b1a}
 .s.bgw{background:radial-gradient(60% 80% at 100% 0,#2a1d55 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#10314a 0,transparent 70%),#0d0b1a}
-.s.light.bgw{background:radial-gradient(60% 80% at 100% 0,#ddd3fb 0,transparent 70%),radial-gradient(50% 70% at 0 100%,#cfe9f7 0,transparent 70%),#f3f1fa}
 .s.vid{background:linear-gradient(90deg,#0d0b1af2 0,#0d0b1acc 45%,#0d0b1a66 100%),radial-gradient(40% 60% at 80% 30%,#7b5cff 0,transparent 70%),radial-gradient(40% 60% at 65% 80%,#2ec5ff 0,transparent 70%),#141026}
 .s.play{background:linear-gradient(180deg,#0000 35%,#000a 100%),radial-gradient(45% 60% at 30% 35%,#ff9a3c 0,transparent 70%),radial-gradient(50% 70% at 75% 30%,#c2185b 0,transparent 70%),radial-gradient(60% 60% at 55% 80%,#283593 0,transparent 70%),#1a1030}
 .s svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.2em}
@@ -376,7 +375,7 @@ function song(){
    ${dl([[T('Audio','Audio'),'✓ audio.m4a'],[T('Vocals','Wokal'),'✓ vocals.m4a'],[T('Instrumental','Podkład'),'✓ instr.m4a'],[T('Video','Film'),'✓ video.mp4'],[T('Cover','Okładka'),'✓ cover.jpg'],[T('Background','Tło'),'<span style="color:var(--bad);opacity:1">✗ back.jpg</span>'],[T('Problems','Problemy'),T('the background is missing','brakuje obrazu tła')]])}</div>
    <span class="sp"></span><div class="row wrap" style="gap:.35em">${[T('Show in folder','Pokaż w folderze'),T('Copy the .txt','Kopiuj .txt'),'USDB','YouTube',T('Kept versions','Wersje')+' <small>2</small>'].map((n,i)=>B({},n,'pill','file'+i)).join('')}</div>`}[st.tab]();
   return `<div class="page deep"><div class="row" style="gap:1.6em;align-items:flex-start;height:8em"><span class="th" style="${s.art};width:7.6em;height:7.6em;border-radius:1.1em"></span>
-   <div style="flex:1;min-width:0"><div class="k">${st.surprise?T('A surprise','Niespodzianka')+' · ':''}${s.y} · ${lang(s.l)} · ${s.g}${s.duet?' · '+T('duet','duet'):''}</div><div class="h" style="font-size:${s.t.length>30?1.9:2.5}em;margin-top:.12em">${s.t}</div><div class="sm" style="font-size:1.15em;margin:.1em 0 .4em">${s.a}</div>
+   <div style="flex:1;min-width:0"><div class="k">${st.surprise?T('A surprise','Niespodzianka')+' · ':''}${s.y} · ${lang(s.l)} · ${s.g}${s.duet?' · '+T('duet','duet'):''}</div><div class="h" style="font-size:${s.t.length>30?1.6:2.5}em;margin-top:.12em">${s.t}</div><div class="sm" style="font-size:1.15em;margin:.1em 0 .4em">${s.a}</div>
    <div class="row" style="gap:.4em">${mark('heart','heart',T('Favourite','Ulubiona'))}${mark('broken','warn',T('Broken','Wadliwa'))}${mark('black','ban',T('Blacklist','Czarna lista'))}${s.m.broken?`<label class="search" style="height:2.1em;font-size:.9em"><input data-k="note" value="${T('words 1 s late in the chorus','tekst 1 s za późno w refrenie')}"></label>`:''}</div></div>
    <div class="col" style="gap:.5em;align-items:flex-end">${B({page:'songs',qsel:-1},`${I('back')} ${T('All songs','Wszystkie piosenki')}`,'pill','tosongs')}${st.surprise?B({song:(st.song+3)%S.length},`${I('dice')} ${T('Another one','Inna')}`,'pill','another'):''}${B({page:'workshop'},`${I('edit')} ${T('Open in the editor','Otwórz w edytorze')}`,'pill','edit')}</div></div>
   <div style="display:grid;grid-template-columns:26em minmax(0,1fr);gap:1.6em;position:absolute;top:8.9em;bottom:0;left:0;right:0"><div class="col" style="gap:.9em">
@@ -475,7 +474,7 @@ function table(){
 function settings(){
   const p=[T('Microphones','Mikrofony'),T('Sound and timing','Dźwięk i opóźnienie'),T('Game','Gra'),T('Video and effects','Wideo i efekty'),T('Songs and folders','Piosenki i foldery'),T('YouTube and USDB','YouTube i USDB'),T('Phones','Telefony'),T('Making songs','Tworzenie piosenek'),T('Language','Język'),T('Shortcuts','Skróty'),T('Log and problems','Dziennik i problemy')];
   const ln=(n,h,k)=>`<div class="ln"><div style="flex:1"><b>${n}</b><div class="sm">${h}</div></div>${B({['sw'+k]:!st['sw'+k]},'','tgl'+(st['sw'+k]?' on':''),'sw'+k)}</div>`;
-  const body={3:()=>`<div class="card">${ln(T('Light theme in the Workshop','Jasny motyw w warsztacie'),T('For work at a desk. Everything that is read from the sofa stays dark.','Do pracy przy biurku. Wszystko, co czyta się z kanapy, zostaje ciemne.'),'l')}${ln(T('Fewer effects','Mniej efektów'),T('For a slow computer.','Dla wolnego komputera.'),'e')}</div>`,
+  const body={3:()=>`<div class="card">${ln(T('Light theme in the Workshop','Jasny motyw w warsztacie'),T('For work at a desk. Everything else stays dark.','Do pracy przy biurku. Cała reszta zostaje ciemna.'),'l')}${ln(T('Fewer effects','Mniej efektów'),T('For a slow computer.','Dla wolnego komputera.'),'e')}</div>`,
   4:()=>`<div class="card">${ln(T('Show broken songs','Pokazuj wadliwe piosenki'),T('They are marked in the list.','Są oznaczone na liście.'),'l')}${ln(T('Show blacklisted songs','Pokazuj czarną listę'),T('On phones they are hidden either way.','Na telefonach i tak są ukryte.'),'e')}</div><div class="card">${kick(T('Columns of the table in the Workshop','Kolumny tabeli w warsztacie'))}<div class="row wrap" style="gap:.35em;margin-top:.6em">${[T('Artist','Wykonawca'),T('Plays','Zaśpiewano'),T('Liked','Podoba się'),T('Fits','Dokładność'),T('Year','Rok'),T('Language','Język'),T('Genre','Gatunek'),T('Tags','Tagi'),T('Edition','Edycja'),'BPM',T('Source','Źródło')].map((n,i)=>B({},n,'pill'+(i<7?' on':''),'co'+i)).join('')}</div></div>`}[st.set]
   ??(()=>`<div class="card sm">${T('This page stays as it is (tv-settings.html). Only its frame changes.','Ta strona zostaje taka, jaka jest (tv-settings.html). Zmienia się tylko rama.')}</div>`);
   return `<div class="page deep"><div class="set"><div class="col" style="gap:.1em">${p.map((n,i)=>B({set:i},n,'pl'+(st.set===i?' on':''),'set'+i)).join('')}</div><div class="col" style="gap:.9em"><div class="h" style="font-size:1.7em">${p[st.set]}</div>${body()}</div></div></div>${music()}`;
@@ -495,8 +494,8 @@ function html(state){
   st=state;L=st.lang;
   const light=st.light&&(st.page==='workshop'||st.page==='table');
   const bg={sing:'vid sing',singing:'play',paused:'play',workshop:'bgw',table:'bgw',settings:'bgw',start:'bgp sing'}[st.page]??'bgp';
-  const bare=st.page==='singing',held=st.back||st.page==='paused',one=light?'bgw':held?'play held':st.page==='singing'?'play':'bgp';
-  return `<div class="s ${st.nav==='b'?bg:one} ${st.nav==='b'?'b':''} ${light?'light':''}" lang="${L}">${bare?'':nav()}${VIEW[st.page]()}${st.ask?ask():''}</div>`;
+  const bare=st.page==='singing',held=st.back||st.page==='paused',one=held?'play held':st.page==='singing'?'play':'bgp';
+  return `<div class="s ${st.nav==='b'?bg:one} ${st.nav==='b'?'b':''} ${light?'lit':''}" lang="${L}">${bare?'':nav()}${VIEW[st.page]()}${st.ask?ask():''}</div>`;
 }
 const flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x];
 const move=(s,from,to)=>{if(to<0||to>=s.queue.length)return;s.queue=[...s.queue];s.queue.splice(to,0,...s.queue.splice(from,1));s.qsel=to};
