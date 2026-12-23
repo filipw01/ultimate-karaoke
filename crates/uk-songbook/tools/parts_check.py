@@ -12,7 +12,7 @@ one at the button's place, so a button that is covered or off the screen fails. 
 import sys
 sys.dont_write_bytecode = True
 from phone_check import Check, arguments, wait_for
-from sofa_check import Browser, browser, fits, pick_song, shown, type_into
+from sofa_check import Browser, browser, end_of_the_queue_first, fits, pick_song, shown, type_into
 
 import json
 import os
@@ -113,6 +113,7 @@ class Parts:
                 page.until("a song", shown("#songSheet"))
                 seen.append(page.js("song[0]"))
             assert sorted(seen) == sorted(listed), (seen, listed)
+        end_of_the_queue_first(page)
         self.picture("p2-surprise")
         press(page, "#songClose")
         type_into(page, "#search", "")
@@ -124,6 +125,7 @@ class Parts:
         # An ordinary song has no "Another one"
         pick_song(page, self.singles[0])
         assert not page.js(shown("#another"))
+        end_of_the_queue_first(page)
         press(page, "#songClose")
         type_into(page, "#search", "")
 

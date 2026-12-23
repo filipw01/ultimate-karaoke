@@ -334,6 +334,18 @@ def make_song(page, pictures, lang):
     page.until("stopped", "!" + shown("#makeStop") + " && " + shown("#makeProgress[data-step=stopped]"))
 
 
+def end_of_the_queue_first(page):
+    """The end of the queue is the first choice, in the highlighted colour; singing it next is below, in the plain one."""
+    look = page.js("""['singLater', 'singNext'].map(id => {
+        const button = el(id), style = getComputedStyle(button), plain = getComputedStyle(el('surprise'));
+        return { text:button.textContent === t(button.dataset.t), top:button.getBoundingClientRect().top,
+                 colour:style.backgroundColor, plain:style.backgroundColor === plain.backgroundColor };
+    })""")
+    later, following = look
+    assert later["text"] and following["text"] and later["top"] < following["top"], look
+    assert later["colour"] == "rgb(255, 255, 255)" and not later["plain"] and following["plain"], look
+
+
 def scores(page, words, pictures, lang, check):
     """Tonight's scores; one of my songs again."""
     tap(page, "nav.tabs button[data-tab=homeView]")
@@ -346,6 +358,7 @@ def scores(page, words, pictures, lang, check):
             return
         tap(page, "#mySongs .x")
         page.until("the song again", shown("#songSheet"))
+        end_of_the_queue_first(page)
         page.js("closeSong()")
         return
     page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .it').length === 4"
@@ -358,6 +371,7 @@ def scores(page, words, pictures, lang, check):
     page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
     page.js("[...document.querySelectorAll('#mySongs .it')].find(row => row.querySelector('.x')).querySelector('.x').click()")
     page.until("the song again", shown("#songSheet") + " && " + shown(f'#voices button.on[data-singer="{words["heard"]}"]'))
+    end_of_the_queue_first(page)
     tap(page, "#songSheet")
     page.js("closeSong()")
 
