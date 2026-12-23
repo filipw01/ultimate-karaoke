@@ -1,19 +1,202 @@
-# Ultimate Karaoke
+<p align="center">
+  <img src="docs/pictures/singing.png" alt="Two singers on the TV: their notes above and below, the words between them" width="900">
+</p>
 
-One desktop app to create, review and sing UltraStar songs: Ultrastar DJ's library and party features with the
-Ultrastar Creator Tool's AI pipeline and editor, on Tauri 2 + SolidJS 2, a Rust core and the Creator Tool's
-Python engine.
+<h1 align="center">Ultimate Karaoke</h1>
 
-- The plan and its progress: [docs/plan.md](docs/plan.md)
-- Rules for everyone working here (people and agents): [AGENTS.md](AGENTS.md)
+<p align="center"><b>Karaoke for the couch: one TV, a few microphones, and everybody's phone.</b></p>
+
+Ultimate Karaoke joins two projects by **[Reto Küpfer](https://github.com/retotito)** in one app for the living room.
+Both were the great inspiration for it, and both are its base:
+
+- **[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ)**, the karaoke party with a DJ booth on a laptop
+- **[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool)**, which makes UltraStar songs with the help of AI
+
+Do you run parties from a DJ booth, or want an installer for Windows or a Mac? Take those two: they have one, this has not.
+
+> [!IMPORTANT]
+> **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
+> untested. There is no ready-made download yet: you build it yourself, with one script.
+
+## What it does
+
+- **Sing UltraStar songs** with one to four microphones: notes, words, points, duets, and the song's video behind them.
+- **Everybody's phone is a remote.** Scan the code on the TV, give a name, choose a song. No app and no account.
+- **Nobody has to sign in to sing.** Pick up a microphone and sing a few notes: the song starts.
+- **Make a song that is missing** from a YouTube link or an audio file. The computer separates the voice, finds the words
+  and the melody, and writes the notes. You correct them in the note editor.
+- **[USDB](https://usdb.animux.de)**, the large collection of UltraStar song texts, with your own free account there.
+- **Every evening is kept**: who sang what, the best scores, and how they change over time.
+- In **English and Polish**.
+
+| | |
+|---|---|
+| ![The start of the evening: a code to scan and the microphones](docs/pictures/start.png) | ![The songs, with tonight's queue beside them](docs/pictures/songs.png) |
+| The start of the evening: scan the code, or just pick up a microphone | All your songs, and what is sung tonight |
+| ![The Workshop: songs that are being made](docs/pictures/workshop.png) | <img src="docs/pictures/phone.png" alt="The queue on a phone" height="230"> |
+| The Workshop makes new songs | The same evening on a phone |
+
+Every song and singer in these pictures is invented.
+
+## What you need
+
+**A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
+and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
+
+**Microphones**: one to four, USB or a USB receiver. Two microphones on one receiver work when each has its own channel.
+
+**Wi-Fi** that the computer and the phones share.
+
+**These programs**, from your distribution:
+
+| | Fedora | Debian, Ubuntu (names not tried) |
+|---|---|---|
+| Plays, records, converts | `mpv-libs portaudio ffmpeg` | `libmpv2 libportaudio2 ffmpeg` |
+| Builds the app | `gcc pkgconf-pkg-config webkit2gtk4.1-devel gtk3-devel` | `build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev` |
+| Prepares Python | `python3` | `python3-venv` |
+
+On Fedora, `ffmpeg` with all formats comes from [RPM Fusion](https://rpmfusion.org).
+
+**Rust** from [rustup.rs](https://rustup.rs) (tested with 1.100) and **Node.js** 22.12 or newer from
+[nodejs.org](https://nodejs.org) (tested with 26).
+
+You do not need Python 3.12 (the setup brings its own, into this folder only) or yt-dlp (the app fetches it when you first use
+YouTube).
+
+## Install
+
+1. Get the code:
+
+   ```sh
+   git clone https://github.com/filipw01/ultimate-karaoke.git
+   cd ultimate-karaoke
+   ```
+
+2. Build it. The script first says what is missing, if anything. It never asks for your password.
+
+   ```sh
+   tools/setup.sh
+   ```
+
+   It fetches what it needs from the internet and builds the app: a few minutes on a fast computer with 16 cores, longer
+   on others. Only want to sing songs you already have? `tools/setup.sh --no-engine` is much smaller.
+
+3. Put it in your programs menu:
+
+   ```sh
+   tools/install-local.sh apps/desktop/src-tauri/target/release/ultimate-karaoke
+   ```
+
+   Then start **Ultimate Karaoke** from the menu. Keep the folder you cloned: the part that makes songs runs from there.
+   To try the app without installing it, start `apps/desktop/src-tauri/target/release/ultimate-karaoke`.
+
+## The first evening
+
+1. **Songs.** Settings → **Songs and folders** → **Add folder**: a folder of UltraStar songs, each with its `.txt`, audio and
+   perhaps a video. Your files stay where they are. No songs yet? This makes one of twenty seconds, with a computer's voice
+   and no real words, to try everything:
+
+   ```sh
+   python3 apps/desktop/tools/song-check-song.py ~/karaoke-test/"Twenty seconds"
+   ```
+
+2. **Microphones.** Settings → **Microphones**: choose a device for each, and its channel if two share a receiver. Give it a
+   name and a colour. Then **Calibrate**: hold it in front of the speakers for five tones. The app learns how late it hears
+   you, so the points are fair.
+3. **The TV.** Move the window to the TV and make it full screen with your desktop (in KDE: right-click the title bar →
+   More Actions → Full Screen).
+4. **Phones.** Scan the code on the TV with the phone's camera, or type the address below it. Give a name, choose a song, done.
+5. **Sing.** The TV says who takes which microphone. The song starts when everyone was heard, or with Enter, or with
+   **Start** on a phone.
+
+Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses, Esc goes back, and `?` shows every key.
+
+## Make a song
+
+1. Open **Workshop** → **Set up**. The app lists the AI models it needs, with size and licence, and downloads them only
+   when you agree: **about 3.7 GB**, once. (This download was not tried from a fresh copy yet. On 23 December 2026 every
+   address answered with the file the app expects.)
+2. Choose **Add songs**: a YouTube link or search, or audio files. From a phone: **Make a song**.
+3. Wait. A song takes minutes, and longer on a slow computer. While somebody sings, the work pauses by itself.
+4. Listen to the draft and correct it with **Open in editor**. If a step failed, **Fix** tries it again another way.
+
+> [!NOTE]
+> Two of the models, and so the songs you make with them, are for **non-commercial use only**. A private evening is fine. Use only
+> music you have the right to use, and mind YouTube's terms.
+
+## Where your data is
+
+| | |
+|---|---|
+| Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
+| Settings, scores, song list, work of the Workshop | `~/.config/UltimateKaraoke` |
+| AI models | `~/.cache/huggingface`, `~/.cache/torch`, and `~/.config/UltimateKaraoke/creator` |
+| The installed app | `~/.local/share/ultimate-karaoke` |
+
+There is no account and no server of ours. The app goes to the internet only for what you use: YouTube, USDB, lyrics, models.
+Anyone on your Wi-Fi can open the phone page; Settings → **Phones** has a PIN for it. **Your USDB password is stored as plain
+text** in the settings folder, so use one you use nowhere else. If you have used Ultrastar DJ on this computer, its settings are
+read once and taken over.
+
+## Update and remove
+
+Update, in the folder you cloned:
+
+```sh
+git pull
+tools/setup.sh
+tools/install-local.sh apps/desktop/src-tauri/target/release/ultimate-karaoke
+```
+
+Remove the app; your data stays:
+
+```sh
+tools/install-local.sh --uninstall
+```
+
+Then delete the folder you cloned. To remove your scores and settings too, delete `~/.config/UltimateKaraoke`. The models are in
+`~/.cache/huggingface` and `~/.cache/torch`, which other programs may use as well.
+
+## Problems and answers
+
+| Problem | Answer |
+|---|---|
+| The phone does not open the page | Is it on the same Wi-Fi, not a guest network and not mobile data? A firewall may block port 4747. Fedora: `sudo firewall-cmd --add-port=4747/tcp` (add `--permanent` to keep it). Ultrastar DJ uses the same port: close it first |
+| The points are too low although the singing is right | Calibrate the microphone again, with the speakers you sing with. Every speaker has its own delay, Bluetooth the longest |
+| A microphone is not heard | Settings → Microphones: does its bar move? If not, choose the device again, or the other channel |
+| A YouTube song does not play or download | YouTube changes often: Settings → YouTube and USDB, look for a new yt-dlp. If YouTube refuses for a while, the app waits and asks again by itself |
+| "Song engine" says it failed | Run `tools/setup.sh` again. If you moved the cloned folder, delete `.venv` in it first, then set up and install again |
+| The computer gets slow while a song is made | Making songs needs several GB of memory. Close other programs, or pause the Workshop |
+| Something else | Settings → **Log and problems** has the logs. Look through them before you share them: they can name your songs and folders |
+
+## For developers
 
 | Folder | Contents |
 |---|---|
-| `creator/` | The Ultrastar Creator Tool, merged in with its history. `creator/backend/` is the engine |
-| `spikes/` | Phase 0 prototypes: one folder per question, each with a `RESULT.md` |
-| `crates/` | The Rust core |
-| `packages/` | TypeScript packages shared by the interface |
-| `fixtures/` | Test data shared by the Rust, TypeScript and Python tests |
-| `apps/` | The desktop app (from Phase 2) |
+| `apps/desktop/` | The app: Tauri 2 around a SolidJS 2 page ([README](apps/desktop/README.md)) |
+| `crates/` | The Rust core: library, game, microphones, playback, phones |
+| `packages/` | The TypeScript packages of the page |
+| `creator/` | The Ultrastar Creator Tool, with its history. `creator/backend/` is the song engine, in Python |
+| `docs/` | The [plan](docs/plan.md), decisions, and the [drawings and rules of the interface](docs/ui/README.md) |
+| `fixtures/`, `spikes/` | Shared test data; the first experiments |
 
-Licence: GPL-3.0, as both source projects.
+## Licence
+
+[GPL-3.0](LICENSE), like both source projects. The AI models have licences of their own, two of them non-commercial.
+[THIRD-PARTY.md](THIRD-PARTY.md) lists everything this stands on.
+
+## Thanks
+
+This app would not exist without **[Reto Küpfer](https://github.com/retotito)** and everyone who helped on his projects.
+
+- From **[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ)** come the library, the game and its points, the microphones
+  and their calibration, the queue, the phones by QR code, USDB and the singing sessions. They were ported here together with
+  their tests.
+- From **[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool)** come the whole song engine, which runs here
+  as it is, and the note editor.
+
+New here is the couch: no DJ and no second screen, the phones as remotes for everything, and both halves in one window.
+
+Thanks also to [Tune Perfect](https://huggingface.co/tuneperfect) for the aligner, to [openvpi](https://github.com/openvpi) for GAME,
+to the people of [USDB](https://usdb.animux.de) and [LRCLIB](https://lrclib.net), and to everyone behind
+[UltraStar Deluxe](https://usdx.eu), with which all of this began.
