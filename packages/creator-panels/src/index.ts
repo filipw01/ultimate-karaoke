@@ -18,3 +18,5 @@ export { UsdbAccount } from './ui/usdb-account.tsx';
 export type { UsdbAccountProps } from './ui/usdb-account.tsx';
 export { Workshop } from './ui/workshop.tsx';
 export type { WorkshopProps, WorkshopGroup, WorkshopJob, WorkshopAction } from './ui/workshop.tsx';
+export { WorkshopPage } from './ui/workshop-page.tsx';
+export type { PageAction, PageGroup, PageJob, PageLine, WorkshopPageProps } from './ui/workshop-page.tsx';

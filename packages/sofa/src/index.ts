@@ -28,3 +28,4 @@ export type { Evening, SessionsPageProps } from './ui/sessions-page.tsx';
 export { Question } from './ui/question.tsx';
 export type { QuestionProps } from './ui/question.tsx';
 export { moveByArrows } from './ui/arrows.ts';
+export { fades } from './ui/fades.ts';

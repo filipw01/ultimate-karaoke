@@ -1,0 +1,291 @@
+/* The Workshop as a page of the TV (docs/ui/tv-workshop-list.html). 1em is 1.5 % of the screen's width: whoever shows it sets it. In the light
+   theme only the cards turn light (docs/ui, rule 23). */
+.ukc-page {
+  --ukc-ink: light-dark(#1a1730, #fff);
+  --ukc-paper: light-dark(#fff, #0d0b1a);
+  --ukc-1: light-dark(#f6f4fc, #ffffff0f);
+  --ukc-2: light-dark(#1a17301a, #ffffff1c);
+  --ukc-3: light-dark(#1a17302e, #ffffff30);
+  --ukc-bad: light-dark(#b3203a, #ff8f9a);
+  --ukc-wait: light-dark(#7a5600, #ffd23f);
+  --ukc-good: light-dark(#0b8a5f, #3ddc97);
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.4em;
+  height: 100%;
+  min-height: 0;
+  color: #fff;
+  color-scheme: dark;
+  font-size: 0.93em;
+  line-height: 1.3;
+}
+
+.ukc-page * {
+  box-sizing: border-box;
+}
+
+.ukc-page.ukc-light .ukc-card {
+  color-scheme: light;
+}
+
+.ukc-page .ukc-card {
+  min-width: 0;
+  padding: 0.7em 1.2em;
+  border-radius: 1.2em;
+  background: var(--ukc-1);
+  color: var(--ukc-ink);
+}
+
+.ukc-page :is(h2, p, ul) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ukc-page h2 {
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* The card stands still, what is in it scrolls; the room at its sides is for the rings */
+.ukc-page .ukc-jobs {
+  min-height: 0;
+  padding: 0.3em 0.6em;
+}
+
+.ukc-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  padding: 0.1em 0.6em;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ukc-up, 0em), #000 calc(100% - var(--ukc-down, 0em)), transparent 100%);
+}
+
+/* There is more of it that way (`fades` of @uk/sofa) */
+.ukc-scroll.ukp-up {
+  --ukc-up: 2em;
+}
+
+.ukc-scroll.ukp-down {
+  --ukc-down: 2em;
+}
+
+.ukc-scroll header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  min-height: 2em;
+}
+
+.ukc-scroll section + section {
+  margin-top: 0.15em;
+}
+
+.ukc-line {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.22em 0;
+}
+
+.ukc-line + .ukc-line {
+  border-top: 0.07em solid var(--ukc-2);
+}
+
+.ukc-about {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.ukc-about b {
+  display: block;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ukc-detail {
+  display: block;
+  color: color-mix(in srgb, var(--ukc-ink) 76%, transparent);
+  font-size: 0.87em;
+  line-height: 1.3;
+}
+
+.ukc-detail.bad {
+  color: var(--ukc-bad);
+  font-weight: 600;
+}
+
+.ukc-detail.wait {
+  color: var(--ukc-wait);
+  font-weight: 600;
+}
+
+.ukc-cover {
+  flex: none;
+  width: 2.5em;
+  height: 2.5em;
+  border-radius: 0.5em;
+  background: center / cover linear-gradient(135deg, #ffd23f, #ff3c7d);
+}
+
+[data-jobs="queued"] .ukc-cover {
+  background-image: linear-gradient(135deg, #2ec5ff, #283593);
+}
+
+[data-jobs="attention"] .ukc-cover {
+  background-image: linear-gradient(135deg, #ff3c3c, #7a1f1f);
+}
+
+[data-jobs="done"] .ukc-cover {
+  background-image: linear-gradient(135deg, #7b5cff, #2ec5ff);
+}
+
+.ukc-bar {
+  display: flex;
+  gap: 0.25em;
+  max-width: 26em;
+  margin-top: 0.3em;
+}
+
+.ukc-bar i {
+  flex: 1;
+  height: 0.3em;
+  border-radius: 9em;
+  background: var(--ukc-3);
+}
+
+.ukc-bar .done {
+  background: var(--ukc-good);
+}
+
+.ukc-bar .now {
+  background: linear-gradient(90deg, light-dark(#b98200, #ffd23f) var(--percent), var(--ukc-3) var(--percent));
+}
+
+.ukc-tag {
+  flex: none;
+  padding: 0.14em 0.6em;
+  border-radius: 9em;
+  background: #ffd23f;
+  color: #3a2c00;
+  font-size: 0.8em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ukc-dot {
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--ukc-3);
+}
+
+.ukc-dot.good {
+  background: var(--ukc-good);
+}
+
+.ukc-dot.busy {
+  background: var(--ukc-wait);
+}
+
+.ukc-dot.bad {
+  background: var(--ukc-bad);
+}
+
+.ukc-acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.ukc-page .ukc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42em 1em;
+  border: 0;
+  border-radius: 9em;
+  background: var(--ukc-2);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ukc-page .ukc-pill:hover {
+  background: var(--ukc-3);
+}
+
+.ukc-page .ukc-pill.on {
+  background: var(--ukc-ink);
+  color: var(--ukc-paper);
+}
+
+.ukc-page .ukc-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ukc-page .ukc-pill:focus {
+  outline: none;
+}
+
+.ukc-page .ukc-pill:focus-visible {
+  outline: 0.16em solid var(--ukc-ink);
+  outline-offset: 0.16em;
+}
+
+.ukc-page .ukc-pill .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+.ukc-page .ukc-round {
+  justify-content: center;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+}
+
+.ukc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9em;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ukc-lines .ukc-line {
+  padding-block: 0.4em;
+}
+
+.ukc-page .ukc-make {
+  display: grid;
+  gap: 0.6em;
+  padding-block: 0.9em 1em;
+}
+
+.ukc-make h2 {
+  font-size: 1.25em;
+}
+
+.ukc-make .ukc-acts {
+  flex-wrap: wrap;
+}
+
+.ukc-page .ukc-beside {
+  flex: 1;
+  min-height: 0;
+}
