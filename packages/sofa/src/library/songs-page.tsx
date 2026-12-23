@@ -6,7 +6,7 @@ import { fades } from '../ui/fades.ts';
 import { Icon } from '../ui/icon.tsx';
 import { labels } from '../ui/room.tsx';
 import { Art } from './art.tsx';
-import { NO_FILTERS, listOptions, ratingOptions, sourceIdsOf, sourceOptions, tagOptions, type Option } from './filters.ts';
+import { NO_FILTERS, decadeOptions, filtersOn, hasFilters, listOptions, ratingOptions, sourceIdsOf, sourceOptions, tagOptions, type Option } from './filters.ts';
 import { columns, sortedBy, sourceOf } from './host.ts';
 import type { Field, FilterChoices, LibraryQuery, RatingFilter, SongRow } from './host.ts';
 import type { PlaceHost } from './place-host.ts';
@@ -90,7 +90,7 @@ const QUICK: { key: string; label: TextKey; query: Partial<LibraryQuery>; count?
 const SCOPES = [['All', 'songs.everywhere'], ['Artist', 'column_name.Artist'], ['Title', 'library.search_in_title']] as const;
 
 const isQuick = (query: LibraryQuery, quick: Partial<LibraryQuery>) =>
-  [query.language, query.genre, query.tag, query.sourceIds].every(one => one == null)
+  [query.language, query.genre, query.decade, query.tag, query.sourceIds].every(one => one == null)
   && (query.rating ?? null) === quick.rating && query.sortBy === quick.sortBy && query.descending === quick.descending;
 
 type ListProps = SongsPlaceProps & { entry: number | undefined; openEntry: (entry: number | undefined) => void; returnTo: () => string | undefined };
@@ -100,11 +100,14 @@ function List(props: ListProps) {
   const run = useRun();
   const h = props.host;
   const [filters, showFilters] = createSignal(false);
+  let root!: HTMLDivElement;
   let search!: HTMLInputElement;
   let list: HTMLDivElement | undefined;
   let look = () => {};
   const total = () => h.result()?.total ?? 0;
   const change = (query: Partial<LibraryQuery>) => run(async () => void (await h.changeQuery(query)));
+  /** What is on and not said by the choices above the list. */
+  const on = () => (!h.query().search && QUICK.some(quick => isQuick(h.query(), quick.query)) ? [] : filtersOn(h.query(), h.sources(), t));
   const quickCount = (count: RatingFilter | 'all') => (count === 'all' ? total() : h.result()?.filters.ratings.find(one => one.value === count)?.count ?? 0);
 
   // --- The rows: some twenty elements, however many songs there are ---
@@ -204,13 +207,19 @@ function List(props: ListProps) {
     else return;
     event.preventDefault();
   };
+  /** Its button goes away with it: the focus goes to the next one, else to "Filter and sort". */
+  const turnOff = (off: Partial<LibraryQuery>) => run(async () => {
+    await h.changeQuery(off);
+    flush();
+    (root.querySelector<HTMLElement>('.ukp-on button') ?? root.querySelector<HTMLElement>('[data-do="filter"]'))?.focus();
+  });
   const surprise = () => {
     const id = h.anySong();
     if (id) props.open({ id, isSurprise: true });
   };
 
   return (
-    <div class="ukp-both" onKeyDown={keys}>
+    <div class="ukp-both" ref={el => (root = el)} onKeyDown={keys}>
       <section class="ukp-book" aria-label={t('book.title')}>
         <div class="ukp-search-row" data-first>
           <label class="ukp-search">
@@ -234,7 +243,7 @@ function List(props: ListProps) {
             </Show>
           </label>
           <button type="button" class="ukp-pill" data-do="surprise" disabled={!total()} onClick={surprise}><Icon name="dice" />{t('songs.surprise')}</button>
-          <button type="button" class="ukp-pill" data-do="filter" aria-pressed={filters() ? 'true' : 'false'} onClick={() => showFilters(open => !open)}>
+          <button type="button" class="ukp-pill" data-do="filter" aria-pressed={filters() || hasFilters({ ...h.query(), search: '' }) ? 'true' : 'false'} onClick={() => showFilters(open => !open)}>
             <Icon name="tune" />{t('songs.filter')}
           </button>
         </div>
@@ -267,6 +276,18 @@ function List(props: ListProps) {
               </For>
             </Show>
           </div>
+          <Show when={on().length}>
+            <div class="ukp-pills ukp-on" role="group" aria-label={t('songs.filters_on')}>
+              <For each={on()} keyed={one => one.key}>
+                {one => (
+                  <button type="button" class="ukp-pill" data-on={one().key} aria-label={t('songs.filter_off', one().label)} onClick={() => turnOff(one().off)}>
+                    <span>{one().label}</span><Icon name="close" />
+                  </button>
+                )}
+              </For>
+              <button type="button" class="ukp-pill" data-do="clear-filters" onClick={() => turnOff({ ...NO_FILTERS, search: h.query().search })}>{t('songs.clear_filters')}</button>
+            </div>
+          </Show>
           <Show when={h.rowCount()} fallback={<Show when={h.result()}><Nothing host={h} total={total()} change={change} search={() => search.focus()} /></Show>}>
             <div class="ukp-list-box">
               <div class="ukp-list" ref={showList} onScroll={onScroll}>
@@ -407,6 +428,10 @@ export function Filters(props: FiltersProps) {
             <span class="ukp-label">{t('column_name.Genre')}</span>
             <Choices options={listOptions('', 0, filters().genres).slice(1)} isOn={value => query().genre === value} choose={pick('genre')} />
           </Show>
+          <Show when={filters().decades.length}>
+            <span class="ukp-label">{t('songs.years')}</span>
+            <Choices options={decadeOptions(filters(), t)} few={12} isOn={value => query().decade === Number(value)} choose={value => props.change({ decade: query().decade === Number(value) ? null : Number(value) })} />
+          </Show>
           <Show when={filters().tags.some(one => !isDraft(one.value))}>
             <span class="ukp-label">{t('column_name.Tags')}</span>
             <Choices options={tagOptions(filters(), t).slice(1).filter(one => !isDraft(one.value))} isOn={value => query().tag === value} choose={pick('tag')} />
@@ -426,11 +451,12 @@ export function Filters(props: FiltersProps) {
 }
 
 /** Some as buttons; "10 more…" shows all of them in the same place. What is chosen is always there. */
-function Choices(props: { options: readonly Option[]; isOn: (value: string) => boolean; choose: (value: string) => void }) {
+function Choices(props: { options: readonly Option[]; few?: number; isOn: (value: string) => boolean; choose: (value: string) => void }) {
   const { t } = usePage();
   const [all, setAll] = createSignal(false);
   let row!: HTMLDivElement;
-  const shown = () => (all() || props.options.length <= FEW + 1 ? props.options : props.options.filter((one, i) => i < FEW || props.isOn(one.value)));
+  const few = () => props.few ?? FEW;
+  const shown = () => (all() || props.options.length <= few() + 1 ? props.options : props.options.filter((one, i) => i < few() || props.isOn(one.value)));
   return (
     <div class="ukp-pills" ref={el => (row = el)}>
       <For each={shown()} keyed={one => one.value}>

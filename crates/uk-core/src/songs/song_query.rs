@@ -60,6 +60,8 @@ pub struct SongQuery {
     pub language: Option<String>,
     /// `None` = any genre. One entry of the song's list, like `language`.
     pub genre: Option<String>,
+    /// `None` = any year. Else [`Song::decade`]; songs without a year are dropped.
+    pub decade: Option<i32>,
     /// `None` = any tag. One entry of the song's tags; [`Song::DRAFT_TAG`] finds the drafts.
     pub tag: Option<String>,
     /// Song sources to keep ([`Song::source_id`]); `None` = all sources.
@@ -111,6 +113,10 @@ impl SongQuery {
         matches_entry(&self.genre, &song.genre, GENRE_SEPARATORS)
     }
 
+    pub fn matches_decade(&self, song: &Song) -> bool {
+        self.decade.is_none() || song.decade() == self.decade
+    }
+
     pub fn matches_tag(&self, song: &Song) -> bool {
         matches_entry(&self.tag, &song.tags, TAG_SEPARATORS)
     }
@@ -153,6 +159,7 @@ impl SongQuery {
             !self.is_hidden(s)
                 && self.matches_language(s)
                 && self.matches_genre(s)
+                && self.matches_decade(s)
                 && self.matches_tag(s)
                 && self.matches_stars(s)
                 && self.matches_source(s)

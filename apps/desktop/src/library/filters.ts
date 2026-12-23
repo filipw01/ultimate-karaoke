@@ -75,7 +75,7 @@ export function sourceOptions(filters: FilterChoices, sources: readonly SongSour
 export const sourceIdsOf = (choice: string, sources: readonly SongSource[]): string[] | null =>
   choice === "" ? null : choice === LOCAL ? sources.filter((s) => s.path !== null).map((s) => s.id) : [choice];
 
-export const NO_FILTERS = { search: "", rating: null, language: null, genre: null, tag: null, sourceIds: null } as const;
+export const NO_FILTERS = { search: "", rating: null, language: null, genre: null, decade: null, tag: null, sourceIds: null } as const;
 
 export const hasFilters = (q: LibraryQuery) =>
-  q.search !== "" || q.rating !== null || q.language !== null || q.genre !== null || q.tag !== null || q.sourceIds !== null;
+  q.search !== "" || q.rating !== null || q.language !== null || q.genre !== null || q.decade !== null || q.tag !== null || q.sourceIds !== null;

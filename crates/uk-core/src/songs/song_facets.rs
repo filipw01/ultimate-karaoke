@@ -4,7 +4,7 @@ use serde::ser::{Serialize, Serializer};
 
 use super::value_list::{self, GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS};
 use super::{Song, SongQuery, SongSearch};
-use crate::casing::case_key;
+use crate::casing::{case_key, cmp_ignore_case};
 
 /// How many songs each filter entry would show — given the search and all the *other* filters (faceted search).
 /// "French (1,812)" means: with this search, rating and source, picking French shows 1,812 songs. One pass over the
@@ -17,6 +17,9 @@ pub struct SongFacets {
     pub language_total: usize,
     pub genres: CountsByText,
     pub genre_total: usize,
+    /// By [`Song::decade`].
+    pub decades: BTreeMap<i32, usize>,
+    pub decade_total: usize,
     pub tags: CountsByText,
     pub tag_total: usize,
     pub stars: BTreeMap<i32, usize>,
@@ -41,26 +44,27 @@ impl SongFacets {
 
             let language = query.matches_language(s);
             let genre = query.matches_genre(s);
+            let decade = query.matches_decade(s);
             let tag = query.matches_tag(s);
             let stars = query.matches_stars(s);
             let source = query.matches_source(s);
 
-            if genre && tag && stars && source {
+            if genre && decade && tag && stars && source {
                 f.language_total += 1;
                 f.languages.count(s.language.as_deref(), LANGUAGE_SEPARATORS);
             }
 
-            if language && tag && stars && source {
+            if language && decade && tag && stars && source {
                 f.genre_total += 1;
                 f.genres.count(s.genre.as_deref(), GENRE_SEPARATORS);
             }
 
-            if language && genre && stars && source {
+            if language && genre && decade && stars && source {
                 f.tag_total += 1;
                 f.tags.count(s.tags.as_deref(), TAG_SEPARATORS);
             }
 
-            if language && genre && tag && source {
+            if language && genre && decade && tag && source {
                 f.stars_total += 1;
                 if let Some(n) = s.stars() {
                     *f.stars.entry(n).or_default() += 1;
@@ -72,7 +76,14 @@ impl SongFacets {
                 f.duets += usize::from(s.is_duet);
             }
 
-            if language && genre && tag && stars {
+            if language && genre && tag && stars && source {
+                f.decade_total += 1;
+                if let Some(decade) = s.decade() {
+                    *f.decades.entry(decade).or_default() += 1;
+                }
+            }
+
+            if language && genre && decade && tag && stars {
                 f.sources_total += 1;
                 match f.sources.get_mut(&s.source_id) {
                     Some(n) => *n += 1,
@@ -102,6 +113,13 @@ impl CountsByText {
     /// In the order the texts were first seen.
     pub fn iter(&self) -> impl Iterator<Item = (&str, usize)> {
         self.entries.iter().map(|(text, n)| (text.as_str(), *n))
+    }
+
+    /// The texts most songs have first, those of as many songs by name.
+    pub fn most_first(&self) -> Vec<String> {
+        let mut entries: Vec<&(String, usize)> = self.entries.iter().collect();
+        entries.sort_by(|(a, of_a), (b, of_b)| of_b.cmp(of_a).then_with(|| cmp_ignore_case(a, b)));
+        entries.into_iter().map(|(text, _)| text.clone()).collect()
     }
 
     /// Counts a song for every entry of its list. "English, english" counts once for English.

@@ -12,6 +12,8 @@ export interface LibraryQuery {
   rating?: RatingFilter | null;
   language?: string | null;
   genre?: string | null;
+  /** Its first year. */
+  decade?: number | null;
   tag?: string | null;
   sourceIds?: string[] | null;
   sortBy: Field;
@@ -22,6 +24,7 @@ export interface FilterChoices {
   ratings: Choice<RatingFilter>[]; ratingTotal: number;
   languages: Choice[]; languageTotal: number;
   genres: Choice[]; genreTotal: number;
+  decades: Choice<number>[]; decadeTotal: number;
   tags: Choice[]; tagTotal: number;
   sources: Choice[]; sourceTotal: number;
 }

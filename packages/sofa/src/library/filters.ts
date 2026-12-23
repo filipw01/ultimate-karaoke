@@ -43,6 +43,13 @@ export function listOptions(label: string, total: number, choices: { value: stri
   return [{ value: '', label, count: total }, ...choices.map((c) => ({ ...c, label: c.value, opacity: faded(c.count) }))];
 }
 
+/** "1980s"; in Polish those of the 20th century are "lata 80.". */
+export const decadeLabel = (decade: number, t: Translate) =>
+  decade > 1900 && decade < 2000 ? t('songs.decade_1900s', decade % 100) : t('songs.decade', String(decade));
+
+export const decadeOptions = (filters: FilterChoices, t: Translate): Option[] =>
+  filters.decades.map(({ value, count }) => ({ value: String(value), count, label: decadeLabel(value, t), opacity: faded(count) }));
+
 /** The drafts first: they are what the Creator still has to check. */
 export function tagOptions(filters: FilterChoices, t: Translate): Option[] {
   const isDraft = (c: { value: string }) => c.value.toLowerCase() === 'draft';
@@ -75,7 +82,21 @@ export function sourceOptions(filters: FilterChoices, sources: readonly SongSour
 export const sourceIdsOf = (choice: string, sources: readonly SongSource[]): string[] | null =>
   choice === '' ? null : choice === LOCAL ? sources.filter((s) => s.path != null).map((s) => s.id) : [choice];
 
-export const NO_FILTERS = { search: '', rating: null, language: null, genre: null, tag: null, sourceIds: null } as const;
+export const NO_FILTERS = { search: '', rating: null, language: null, genre: null, decade: null, tag: null, sourceIds: null } as const;
 
 export const hasFilters = (q: LibraryQuery) =>
-  q.search !== '' || q.rating != null || q.language != null || q.genre != null || q.tag != null || q.sourceIds != null;
+  q.search !== '' || q.rating != null || q.language != null || q.genre != null || q.decade != null || q.tag != null || q.sourceIds != null;
+
+/** The filters that are on, each with what turns it off. The search is not one of them. */
+export function filtersOn(q: LibraryQuery, sources: readonly SongSource[], t: Translate): { key: string; label: string; off: Partial<LibraryQuery> }[] {
+  const rating = q.rating && RATING_LABELS[q.rating];
+  const [source, ...more] = q.sourceIds ?? [];
+  return [
+    { key: 'rating', label: rating && (rating.startsWith('★') ? rating : t(rating as TextKey)), off: { rating: null } },
+    { key: 'language', label: q.language, off: { language: null } },
+    { key: 'genre', label: q.genre, off: { genre: null } },
+    { key: 'decade', label: q.decade == null ? null : decadeLabel(q.decade, t), off: { decade: null } },
+    { key: 'tag', label: q.tag?.toLowerCase() === 'draft' ? t('library.filter_drafts') : q.tag, off: { tag: null } },
+    { key: 'source', label: more.length ? t('library.filter_local_folders') : source && (sources.find(s => s.id === source)?.label ?? source), off: { sourceIds: null } },
+  ].flatMap(({ key, label, off }) => (label ? [{ key, label, off }] : []));
+}

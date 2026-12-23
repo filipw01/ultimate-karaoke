@@ -208,6 +208,11 @@ impl Song {
         value_list::contains(self.tags.as_deref(), Self::DRAFT_TAG, value_list::TAG_SEPARATORS)
     }
 
+    /// The first year of its decade: 1980 for 1984. `None` without a year, or with one that cannot be meant.
+    pub fn decade(&self) -> Option<i32> {
+        self.year.filter(|year| (1000..=9999).contains(year)).map(|year| year / 10 * 10)
+    }
+
     /// Popularity 0–4 from USDB views (100/500/1000/2000+); `None` for local songs. USDB's own rating column is not
     /// used: the song list renders it as images, so the scraper only sees 0.
     pub fn stars(&self) -> Option<i32> {

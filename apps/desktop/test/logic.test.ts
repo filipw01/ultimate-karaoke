@@ -153,7 +153,7 @@ test("moving stays in the list", () => {
 
 const t = (key: string, ...args: (string | number)[]) => [key, ...args].join(" ");
 const NONE: FilterChoices = {
-  ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
+  ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
 };
 const folder = (id: string, more: Partial<SongSource> = {}): SongSource => ({
   id, label: id.toUpperCase(), path: `/${id}`, enabled: true, available: true, songs: 1, ...more,
@@ -185,6 +185,7 @@ test("filters: what counts as set", () => {
   const query: LibraryQuery = { ...NO_FILTERS, searchIn: "All", creator: null, sortBy: "Artist", descending: true };
   assert.equal(hasFilters(query), false, "the order is not a filter");
   assert.equal(hasFilters({ ...query, genre: "Pop" }), true);
+  assert.equal(hasFilters({ ...query, decade: 1980 }), true);
 });
 
 test("ready songs agree with English and Polish counts",()=>{

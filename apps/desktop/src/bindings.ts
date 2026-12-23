@@ -660,6 +660,9 @@ export type FilterChoices = {
 	languageTotal: number,
 	genres: Choice<string>[],
 	genreTotal: number,
+	/**  By their first year, the oldest first. */
+	decades: Choice<number>[],
+	decadeTotal: number,
 	tags: Choice<string>[],
 	tagTotal: number,
 	/**  By source id, only sources with songs to show. */
@@ -843,6 +846,8 @@ export type LibraryQuery_Deserialize = {
 	rating?: RatingFilter | null,
 	language?: string | null,
 	genre?: string | null,
+	/**  Its first year: 1980. */
+	decade?: number | null,
 	tag?: string | null,
 	sourceIds?: string[] | null,
 	creator?: CreatorFilter | null,
@@ -856,6 +861,8 @@ export type LibraryQuery_Serialize = {
 	rating: RatingFilter | null,
 	language: string | null,
 	genre: string | null,
+	/**  Its first year: 1980. */
+	decade: number | null,
 	tag: string | null,
 	sourceIds: string[] | null,
 	creator: CreatorFilter | null,

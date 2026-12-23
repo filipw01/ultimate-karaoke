@@ -178,6 +178,21 @@
   margin: 0.75em 0 0.6em;
 }
 
+.ukp-on {
+  margin: 0 0 0.6em;
+}
+
+.ukp-on .ukp-pill {
+  max-width: 16em;
+  padding: 0.36em 0.85em;
+}
+
+.ukp-on .ukp-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ukp-list-box {
   flex: 1;
   min-height: 0;

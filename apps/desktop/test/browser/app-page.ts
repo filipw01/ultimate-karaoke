@@ -57,7 +57,7 @@ function bundled(): string {
     // An empty library; a test gives another and tells "library-changed"
     songs: { revision: 1, rows: [] }, sources: [], marks: [], song_numbers: { plays: {}, ratings: {} },
     query_songs: { revision: 1, order: [], total: 0, filters: {
-      ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
+      ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
     } },
     creator_document: { language: null, unfinished: false }, save_creator_document: null,
     app_info: { version: "0", languages: [], language_chosen: true, restored: false, has_ultrastar_dj: false, memory_gb: 32, check: null,

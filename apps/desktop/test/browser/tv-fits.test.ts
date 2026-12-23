@@ -77,7 +77,7 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       const wrong: string[] = [];
       for (const language of ["en", "pl"]) {
         await speak(language);
-        await tell("songbook-changed", { status: { isRunning: scene.phones }, urls: [], qr: scene.phones ? qr : null, url: scene.phones ? "http://192.168.188.146:4747" : null });
+        await tell("songbook-changed", { status: { isRunning: scene.phones }, urls: [], qr: scene.phones ? qr : null, url: scene.phones ? "http://198.51.100.146:47470" : null });
         await tell("party-changed", { ...scene.party, revision: ++revision });
         for (const isEnabled of [false, true]) {
           await tell("music-changed", { isEnabled, song: isEnabled ? song(LONG, "Queen feat. Everybody Else on the Stage") : null });
@@ -114,7 +114,7 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       song_numbers: { plays: { s0: 9, s1: 1 }, ratings: { s0: { count: 8, liked: 4.7, accuracy: 4.4 } } },
       query_songs: { revision: 2, order: rows.map((_, i) => i), total: rows.length, filters: {
         ratings: ["Favourites", "Duets", "Broken", "Blacklisted"].map((value) => ({ value, count: 12 })), ratingTotal: 671, languages: ["English", "Polski", "Español"].map((value) => ({ value, count: 200 })), languageTotal: 671,
-        genres: ["Pop", "Rock", "Disco"].map((value) => ({ value, count: 200 })), genreTotal: 671, tags: [{ value: "Draft", count: 90 }], tagTotal: 671, sources: [{ value: "home", count: 671 }], sourceTotal: 671,
+        genres: ["Pop", "Rock", "Disco"].map((value) => ({ value, count: 200 })), genreTotal: 671, decades: [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((value) => ({ value, count: 80 })), decadeTotal: 671, tags: [{ value: "Draft", count: 90 }], tagTotal: 671, sources: [{ value: "home", count: 671 }], sourceTotal: 671,
       } },
     };
     const press = (selector: string) => page.js(`document.querySelector(${JSON.stringify(selector)}).click(); new Promise(done => setTimeout(done, 60))`);
@@ -125,6 +125,12 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       "one song": () => press('[data-song="s1"]'),
       "its numbers": async () => (await press('[data-song="s0"]'), await press('[data-tab="numbers"]')),
       "its file": async () => (await press('[data-song="s1"]'), await press('[data-tab="file"]')),
+      "filters that are on": async () => {
+        await press('[data-do="filter"]');
+        await press('.ukp-filters [data-do="clear-all"]');
+        for (const value of ["Duets", "English", "Rock", "1980", "Draft"]) await press(`.ukp-filter-rows [data-value="${value}"]`);
+        await press('[data-do="show"]');
+      },
     };
     before(async () => {
       await page.js(`Object.assign(answers, ${JSON.stringify(answers)}, { song_details: ({ songId }) => ({ ...${JSON.stringify(details)}, song: answers.songs.rows.find(one => one.id === songId) }) });

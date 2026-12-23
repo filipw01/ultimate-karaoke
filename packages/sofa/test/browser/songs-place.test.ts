@@ -19,6 +19,7 @@ const SCENES: Record<string, string> = {
   'songs, searched': 'await type("a")',
   'songs, nothing found': 'await type("Przedostatni pociąg do Koluszek")',
   'songs, filter': 'press(\'[data-do="filter"]\')',
+  'songs, filters on': 'for (const value of ["Duets", "Polski", "Soul", "1990", "Party", "home"]) { press(\'[data-do="filter"]\'); await wait(); press(`.ukp-filter-rows [data-value="${value}"]`); await wait(); press(\'[data-do="show"]\'); await wait(); }',
   'songs, queue': 'press(".ukp-track")',
   'songs, queue, who sings': 'press(".ukp-track"); await wait(); press(\'[data-do="who"]\')',
   'song, words': 'test.open({ id: "7" })',
@@ -113,6 +114,35 @@ describe('the places Songs and Settings, in a browser', { skip: chromium ? false
       await page.js('wait()');
       assert.equal(await page.js('document.querySelector(".ukp-search input").value'), '');
       assert.equal(await page.js('test.back()'), false);
+    });
+
+    test('filters work together, are seen on the page while they are on, and go with one press', async () => {
+      const shown = () => page.js<number>('test.host.rowCount()');
+      const on = () => page.js<string[]>(`[...document.querySelectorAll('.ukp-on [data-on]')].map(b => b.textContent.trim())`);
+      const all = await shown();
+      assert.deepEqual(await on(), []);
+      await run(`press('[data-do="filter"]')`);
+      const counts = [all];
+      for (const value of ['English', '1990', 'Pop']) {
+        await run(`press('.ukp-filter-rows [data-value="${value}"]')`);
+        counts.push(await shown());
+      }
+      assert.ok(counts.every((n, i) => n > 0 && (!i || n < counts[i - 1]!)), counts.join());
+      await run(`press('[data-do="show"]')`);
+      assert.deepEqual(await on(), ['English', 'Pop', '1990s']);
+      assert.equal(await page.js(`document.querySelector('[data-do="filter"]').ariaPressed`), 'true');
+      await run('await type("e")');
+      assert.deepEqual(await on(), ['English', 'Pop', '1990s'], 'also during a search');
+      await run(`press('[data-on="genre"]')`);
+      assert.deepEqual([await on(), await focused()], [['English', '1990s'], await page.js('document.querySelector(".ukp-on button").className')]);
+      await run(`press('[data-do="clear-filters"]')`);
+      assert.deepEqual([await on(), await focused(), await page.js('test.host.query().search')], [[], 'filter', 'e'], 'the typed words stay');
+      await run('await type("")');
+      assert.equal(await shown(), all);
+      await run(`press('[data-quick="duets"]')`);
+      assert.deepEqual(await on(), [], 'the choice above the list says it');
+      await run('await type("e")');
+      assert.deepEqual(await on(), ['Duets'], 'which a search hides');
     });
 
     test('a song that is not there can be made', async () => {

@@ -7,7 +7,6 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uk_core::history::PlayCounts;
-use uk_core::songs::value_list::{GENRE_SEPARATORS, LANGUAGE_SEPARATORS, TAG_SEPARATORS, distinct};
 use uk_core::songs::{RatingSummaries, Song, SongFacets, SongIds, SongMarks, SongOrder, SongQuery, SongSort};
 use uk_store::documents::LibraryColumn;
 
@@ -180,6 +179,8 @@ pub struct LibraryQuery {
     pub rating: Option<RatingFilter>,
     pub language: Option<String>,
     pub genre: Option<String>,
+    /// Its first year: 1980.
+    pub decade: Option<i32>,
     pub tag: Option<String>,
     pub source_ids: Option<Vec<String>>,
     pub creator: Option<CreatorFilter>,
@@ -203,6 +204,9 @@ pub struct FilterChoices {
     pub language_total: u32,
     pub genres: Vec<Choice<String>>,
     pub genre_total: u32,
+    /// By their first year, the oldest first.
+    pub decades: Vec<Choice<i32>>,
+    pub decade_total: u32,
     pub tags: Vec<Choice<String>>,
     pub tag_total: u32,
     /// By source id, only sources with songs to show.
@@ -249,11 +253,13 @@ pub struct LibraryView {
     order: SongOrder,
 }
 
-/// Every language, genre and tag of the songs that are not hidden: an entry stays in its list at zero songs.
+/// Every language, genre, decade and tag of the songs that are not hidden: an entry stays in its list at zero songs, and in
+/// its place. What most songs have comes first, since only the first ones are seen at once.
 struct Values {
     hidden: SongIds,
     languages: Vec<String>,
     genres: Vec<String>,
+    decades: Vec<i32>,
     tags: Vec<String>,
 }
 
@@ -292,6 +298,7 @@ impl LibraryView {
             search_in: query.search_in.into(),
             language: query.language,
             genre: query.genre,
+            decade: query.decade,
             tag: query.tag,
             source_ids: query.source_ids.map(|ids| ids.into_iter().collect()),
             stars: match rating {
@@ -342,11 +349,12 @@ fn left_out(songs: &[Song], filter: &CreatorFilter, hidden: &SongIds) -> SongIds
 
 impl Values {
     fn of(songs: &[Song], hidden: SongIds) -> Self {
-        let shown = || songs.iter().filter(|s| !hidden.contains(&s.id));
+        let all = SongFacets::of(songs, &SongQuery { hidden: hidden.clone(), ..SongQuery::default() });
         Self {
-            languages: distinct(shown().map(|s| s.language.as_deref()), LANGUAGE_SEPARATORS),
-            genres: distinct(shown().map(|s| s.genre.as_deref()), GENRE_SEPARATORS),
-            tags: distinct(shown().map(|s| s.tags.as_deref()), TAG_SEPARATORS),
+            languages: all.languages.most_first(),
+            genres: all.genres.most_first(),
+            decades: all.decades.into_keys().collect(),
+            tags: all.tags.most_first(),
             hidden,
         }
     }
@@ -378,6 +386,12 @@ fn choices(facets: &SongFacets, values: &Values, rules: &MarkRules) -> FilterCho
         language_total: facets.language_total as u32,
         genres: counted(&values.genres, &|v| facets.genres.get(v)),
         genre_total: facets.genre_total as u32,
+        decades: values
+            .decades
+            .iter()
+            .map(|d| Choice { value: *d, count: facets.decades.get(d).copied().unwrap_or(0) as u32 })
+            .collect(),
+        decade_total: facets.decade_total as u32,
         tags: counted(&values.tags, &|v| facets.tags.get(v)),
         tag_total: facets.tag_total as u32,
         sources: facets.sources.iter().map(|(id, n)| Choice { value: id.clone(), count: *n as u32 }).collect(),
@@ -421,6 +435,7 @@ mod tests {
             rating: None,
             language: None,
             genre: None,
+            decade: None,
             tag: None,
             source_ids: None,
             creator: None,
@@ -462,6 +477,27 @@ mod tests {
         assert_eq!(counts, [("English", 1), ("French", 0), ("Spanish", 0)]);
         assert_eq!(result.filters.language_total, 1);
         assert_eq!(result.filters.tags.len(), 2);
+    }
+
+    #[test]
+    fn what_most_songs_have_is_offered_first_and_nothing_empty() {
+        let song = |id: &str, language: &str, year| Song { year, ..song(id, "Band", id, language) };
+        let mut view = LibraryView::default();
+        view.update(Arc::new(vec![
+            song("1", "Danish", Some(2003)),
+            song("2", "Polish, Korean", Some(1984)),
+            song("3", "polish", Some(1980)),
+            song("4", " ", None),
+            song("5", "Korean; Polish", Some(1991)),
+        ]));
+        let query = LibraryQuery { decade: Some(1980), language: Some("Polish".into()), ..everything() };
+        let result = ask(&mut view, query);
+        assert_eq!(result.order, [1, 2]);
+        let counts: Vec<(&str, u32)> = result.filters.languages.iter().map(|c| (c.value.as_str(), c.count)).collect();
+        assert_eq!(counts, [("Polish", 2), ("Korean", 1), ("Danish", 0)]);
+        let counts: Vec<(i32, u32)> = result.filters.decades.iter().map(|c| (c.value, c.count)).collect();
+        assert_eq!(counts, [(1980, 2), (1990, 1), (2000, 0)]);
+        assert_eq!(result.filters.decade_total, 3);
     }
 
     #[test]

@@ -55,7 +55,7 @@ globalThis.test = {
     open(undefined);
     setShown(false);
     steps.splice(0);
-    void place.host.changeQuery({ search: '', searchIn: 'All', rating: null, language: null, genre: null, tag: null, sourceIds: null, sortBy: 'Title', descending: false });
+    void place.host.changeQuery({ search: '', searchIn: 'All', rating: null, language: null, genre: null, decade: null, tag: null, sourceIds: null, sortBy: 'Title', descending: false });
     setTimeout(() => setShown(true));
   },
 };

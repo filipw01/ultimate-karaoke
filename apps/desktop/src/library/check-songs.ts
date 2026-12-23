@@ -4,7 +4,7 @@
  */
 import { flush } from "solid-js";
 import { chooseLanguage, view } from "../app-state";
-import { commands } from "../bindings";
+import { type SongRow, commands } from "../bindings";
 import { all, click, expect, fill, frame, one, painted, picture, press, queueByKey, scroll, sleep, summary, toPlace, type, until } from "../check-tools";
 import { party } from "../party/state";
 import { card, heard } from "../sound/player";
@@ -53,6 +53,27 @@ export async function songsSteps(report: Record<string, unknown>) {
   report.searchPaintedMs = summary(searches.map((one) => one.paintedMs));
   expect("every letter is answered within 60 ms", searches.every((one) => one.paintedMs < 60));
   expect("without the Polish signs too", searches[4]!.hits > 0);
+
+  // --- Filters together ---
+  click('[data-do="filter"]');
+  await until("the decades", () => all('.ukp-filter-rows [data-value="1980"]').length === 1);
+  const fits = (count: number, those: (song: SongRow) => boolean) => count > 0 && rowCount() === count && rows().filter(those).length === count;
+  const said = (value: string) => Number(one(`.ukp-filter-rows [data-value="${value}"] small`)?.textContent);
+  for (const [value, those] of [
+    ["Polish", (song) => song.language === "Polish"],
+    ["1980", (song) => song.language === "Polish" && Math.floor((song.year ?? 0) / 10) === 198],
+    ["Rock", (song) => song.language === "Polish" && Math.floor((song.year ?? 0) / 10) === 198 && song.genre === "Rock"],
+  ] satisfies [string, (song: SongRow) => boolean][]) {
+    const promised = said(value);
+    click(`.ukp-filter-rows [data-value="${value}"]`);
+    await until(`${value}: the ${promised} songs its button said`, () => fits(promised, those));
+  }
+  await picture("filters");
+  click('[data-do="show"]');
+  await until("what is on is said above the list", () => all(".ukp-on [data-on]").map((button) => button.textContent.trim()).join() === "Polish,Rock,1980s");
+  await picture("filters-on");
+  click('[data-do="clear-filters"]');
+  await until("one press clears them", () => rowCount() === 671 && !one(".ukp-on"));
 
   // --- With the keys ---
   press("/");

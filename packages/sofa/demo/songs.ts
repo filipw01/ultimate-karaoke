@@ -26,10 +26,11 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
   const ratings: RatingFilter[] = ['Favourites','Duets','Broken','Blacklisted','Stars1','Stars2','Stars3','Stars4'];
   const matches = (s:SongRow,r:RatingFilter) => r==='Duets' ? s.isDuet : r==='Favourites' ? markOf(s.id).favourite :
     r==='Broken' ? markOf(s.id).broken : r==='Blacklisted' ? markOf(s.id).blacklisted : s.stars === Number(r.at(-1));
+  const decadeOf = (s:SongRow) => Math.floor(s.year!/10)*10;
   const sorted = () => {
     const q=query();
     const filtered=rows.filter(s => (!q.rating || matches(s,q.rating)) && (!q.language || s.language===q.language) &&
-      (!q.tag || s.tags===q.tag) && (!q.genre || s.genre===q.genre) && (!q.sourceIds || q.sourceIds.includes(s.sourceId)) &&
+      (!q.tag || s.tags===q.tag) && (!q.genre || s.genre===q.genre) && (!q.decade || decadeOf(s)===q.decade) && (!q.sourceIds || q.sourceIds.includes(s.sourceId)) &&
       (q.searchIn==='Title'?s.title:q.searchIn==='Artist'?s.artist:s.title+' '+s.artist).toLowerCase().includes(q.search.toLowerCase()));
     return filtered.sort((a,b) => (q.descending?-1:1)*String(cell(host,a,q.sortBy)??'').localeCompare(String(cell(host,b,q.sortBy)??''),lang,{numeric:true}));
   };
@@ -47,7 +48,7 @@ export function fakeSongs(calls: string[], lang = 'en'): SongsHost {
     columns:()=>['Artist','Year','Language','Genre','Media','Plays'],sources:()=>sources,scanning:()=>undefined,
     rowCount:()=>order().length,songAt:i=>order()[i],numbers:()=>numbers,failures:()=>new Map(),
     result:createMemo(()=>({total,filters:{ratings:ratings.map(value=>({value,count:rows.filter(s=>matches(s,value)).length})),
-      languages:choices('language'),genres:choices('genre'),tags:choices('tags'),sources:choices('sourceId'),
+      languages:choices('language'),genres:choices('genre'),decades:[1990,2000,2010,2020].map(value=>({value,count:rows.filter(s=>decadeOf(s)===value).length})),decadeTotal:total,tags:choices('tags'),sources:choices('sourceId'),
       ratingTotal:total,languageTotal:total,genreTotal:total,tagTotal:total,sourceTotal:total}})),
     markOf,changeMark:(id,m)=>mark({...marks(),[id]:{...markOf(id),...m}}),
     async songDetails(id){

@@ -93,6 +93,36 @@ fn counts_match_what_the_filter_would_show() {
     }
 }
 
+/// Not in C#: the decades, and all filters at once.
+#[test]
+fn decades_are_counted_and_all_filters_work_together() {
+    let year = |song: Song, year| Song { year, ..song };
+    let songs = [
+        year(song("One", "a", "English, Korean", "Pop", None), Some(1980)),
+        year(song("Two", "a", "Korean", "Pop, Rock", None), Some(1989)),
+        year(song("Three", "a", "English", "Rock", None), Some(1990)),
+        year(song("Four", "b", "Korean", "Pop", None), None),
+        year(song("Five", "a", " , ", "", None), Some(0)),
+    ];
+
+    let all = SongFacets::of(&songs, &SongQuery::default());
+    assert_eq!(vec![(&1980, &2), (&1990, &1)], all.decades.iter().collect::<Vec<_>>(), "no year is no decade");
+    assert_eq!(5, all.decade_total);
+    assert_eq!((Some(2), Some(3)), (all.languages.get("English"), all.languages.get("Korean")), "a song counts for each");
+    assert_eq!(2, all.languages.iter().count(), "nothing empty is offered");
+
+    let query = SongQuery { decade: Some(1980), genre: Some("Pop".into()), ..language("Korean") };
+    let titles: Vec<&str> = query.apply(&songs, str::to_owned).into_iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(["One", "Two"], titles[..]);
+    let f = SongFacets::of(&songs, &query);
+    assert_eq!((Some(1), Some(2)), (f.languages.get("English"), f.languages.get("Korean")));
+    assert_eq!((Some(2), Some(1)), (f.genres.get("Pop"), f.genres.get("Rock")));
+    assert_eq!((Some(&2), None, 3), (f.decades.get(&1980), f.decades.get(&1990), f.decade_total));
+    assert_eq!((Some(&2), None), (f.sources.get("a"), f.sources.get("b")));
+    let too_much = SongQuery { search: "one".into(), decade: Some(1990), ..SongQuery::default() };
+    assert!(too_much.apply(&songs, str::to_owned).is_empty());
+}
+
 #[test]
 fn favourites_are_counted_under_the_other_filters() {
     let q = SongQuery { favourite_ids: ids(&["a::One", "a::Two", "usdb::Four"]), ..language("English") };
