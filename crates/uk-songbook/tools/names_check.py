@@ -12,13 +12,14 @@ when they had another (rule 21). Every tap is a real one at the button's place.
 
 import sys
 sys.dont_write_bytecode = True
-from phone_check import Check, arguments
+from phone_check import Check, arguments, wait_for
 from parts_check import Parts, press, tab
 from sofa_check import Browser, browser, fits, shown, type_into
 
 import json
 import os
 import tempfile
+import time
 
 RUNS = {"en": ("Ania", "Tomek"), "pl": ("Ola", "Kuba")}
 WITHOUT_PHONE = {"en": "Kasia", "pl": "Zosia"}
@@ -72,7 +73,11 @@ class Names:
         self.check.api("singers", action="add", name=self.two)
         self.own = self.add(self.singles[0], {"name": self.one})
         self.both = self.add(self.duets[0], {"name": self.one, "voice": 0}, {"name": self.two, "voice": 1})
-        self.mic = next(mic["mic"] for mic in self.check.api("state")["mics"] if mic["usable"])
+        # After a song the app closes the singers' microphones and opens all of them again: a moment without any
+        begun = time.monotonic()
+        self.mic = wait_for("a microphone", lambda: next(
+            (mic["mic"] for mic in self.check.api("state")["mics"] if mic["usable"]), None), 5)
+        print(f"{self.lang}: a microphone after {time.monotonic() - begun:.2f} s", flush=True)
         self.check.api("mics", action="take", mic=self.mic, name=self.one)
 
     def claim(self):
