@@ -3,8 +3,8 @@
 Approved by the owner on 2026-12-18, screen by screen. This folder is what the interface is built from: the
 drawings are HTML files (open them in a browser), and the rules below say what the drawings cannot.
 
-The app is for a few friends on a sofa in front of a TV. Phones drive it. There is no DJ, no DJ microphone, no
-DJ headphones and no second screen.
+The app is for a few friends on a sofa in front of a TV. Phones drive it. There is no host at a desk, no microphone for
+announcements, no headphones and no second screen.
 
 ## Drawings
 
@@ -74,7 +74,7 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
 11. **Workshop.** Making songs and the note editor are in the same window, behind the hidden row, in the same
     look, in desk-size type, with every feature they have today. A song started from a phone shows up there;
     when it is ready the TV says so between songs and it joins the queue.
-12. **One sound output.** The preview player, its output and everything else that served a DJ are gone.
+12. **One sound output.** The preview player, its output and everything else for a host at a desk are gone.
 13. **English and Polish** for every text, as everywhere.
 
 14. **The result stays until somebody closes it** (owner, 2026-12-22): Enter, Esc or a click on the TV, a button on

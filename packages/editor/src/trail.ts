@@ -8,7 +8,7 @@ import type { SungTrack, Tolerance } from './voices.ts';
 const rounded = (value: number, digits: number): number => Number(value.toFixed(digits));
 const hertz = (pitch: number): number => 440 * 2 ** ((pitch - 69) / 12);
 
-/** The fields of the old editor's file. Its clarity is missing: the core judges that itself and only tells of what is clear enough. */
+/** The fields of the engine's file. Its clarity is missing: the core judges that itself and only tells of what is clear enough. */
 export function trailFile(editor: EditorState, notes: readonly ChartNote[], sung: SungTrack, tolerance: Tolerance, now = new Date()) {
   const samples = sung.timesMs.map((ms, i) => ({ beat: beatAt(editor, ms), sungPitch: sung.pitches[i]! }));
   const noteHits = Object.fromEntries(notes.flatMap(note => {

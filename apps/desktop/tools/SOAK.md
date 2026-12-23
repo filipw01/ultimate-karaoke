@@ -71,7 +71,7 @@ numbers did not, and the fault is elsewhere.
 
 Only YouTube, or only a local video: one mpv plays picture and sound, and the clock read its `time-pos`. With a picture that is the
 time of the picture about to be shown, one or two pictures ahead of the sound: 33 ms at 30 or 60 pictures a second, 40 at 25 or 50, 42 at
-24. Without a picture it is exact. Ultrastar DJ has the same offset. Now the clock reads the position of the sound.
+24. Without a picture it is exact. Now the clock reads the position of the sound.
 
 The same 36 s of sound in five songs, 2026-12-17, quiet machine:
 

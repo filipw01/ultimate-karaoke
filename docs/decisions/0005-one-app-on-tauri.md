@@ -4,7 +4,7 @@
 
 ## Context
 
-The [plan](../plan.md) joins the Creator Tool and Ultrastar DJ into one app: Tauri 2, SolidJS 2, a Rust core, and
+The [plan](../plan.md) joins singing and making songs in one app: Tauri 2, SolidJS 2, a Rust core, and
 the Python engine as it is. Phase 0 had to prove the hard parts before anything depended on them: video under a
 transparent web view, two sound devices at once, microphones, the editor's own mixer, the web view itself, and
 running the engine from Rust. The plan's gate asks for a pass on Windows, macOS, Fedora and Ubuntu.
@@ -34,14 +34,14 @@ outcomes are prepared:
 - the proposed native layer works: nothing changes;
 - it does not, but frames drawn in the page do: that system ships with the page layer (it works on Linux at about
   twice the processor time, with the 720p cap);
-- neither works on a system: that system keeps the Avalonia app, and the plan's no-go row applies to it alone.
+- neither works on a system: that system gets no version of this app, and the plan's no-go row applies to it alone.
 
 ## Alternatives considered
 
-- **Wait for all four systems before building anything**: the owner's system is the one where both old apps had
-  web view trouble, and it passes. The engine work, the chart and editor packages, the Rust port of DJ's core and
+- **Wait for all four systems before building anything**: the owner's system is the one where web views
+  had given trouble before, and it passes. The engine work, the chart and editor packages, the Rust core and
   the library do not depend on the video layer. Waiting would stop work that every outcome needs.
-- **Plan B now (Avalonia stays the host and gets a Creator mode)**: nothing measured argues for it. It stays the
+- **Plan B now (a native interface in Avalonia in place of web views)**: nothing measured argues for it. It stays the
   fallback for a system where the layer fails.
 - **Draw the game natively as well**: the canvas held 60 frames a second over playing 1080p video on the weak
   integrated GPU, so the reason for it is gone on Linux.
@@ -56,6 +56,6 @@ app pass a type check for Windows and macOS; nothing was linked or run there.
 
 - Windows and macOS are a known gap until they are run. The video layer and the device code sit behind small
   interfaces, so a system can get its own implementation or the fallback without touching the rest.
-- The app has to keep its own yt-dlp current, as both old apps do.
+- The app has to keep its own yt-dlp current.
 - `pipewire` instead of `pulse` for mpv's sound has to be confirmed on a real sound card.
 - The owner's checks by eye and ear decide whether "pass by numbers" is a pass.

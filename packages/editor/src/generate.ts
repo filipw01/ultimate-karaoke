@@ -30,7 +30,7 @@ export interface Regenerate {
 
 export type Sensitivity = 'subtle' | 'balanced' | 'strict';
 
-/** As the old editor asked for them. */
+/** What each choice asks of the engine. */
 const SENSITIVITY = {
   subtle: { min_duration_sec: 0.55, target_slice_sec: 0.1, max_segments: 12, min_pitch_span: 1, min_run_frames: 1 },
   balanced: { min_duration_sec: 0.8, target_slice_sec: 0.16, max_segments: 8, min_pitch_span: 2, min_run_frames: 2 },

@@ -24,18 +24,17 @@ app's `tsconfig.json` needs `allowImportingTsExtensions` and `noEmit`, as in Vit
 
 ## `@uk/chart`
 
-### Different from the Creator Tool's JavaScript
+### Worth knowing
 
-`test/original.test.ts` compares both on random charts; all else is the same.
+`test/random-charts.test.ts` compares every function on random charts with recorded results (`RECORD=1` records them anew).
 
-- **Reading** (`parseUltrastar`), as Ultrastar DJ reads: `F:` is freestyle (was rap). `G:`, no space after the type, a tab
-  before the text and a note without text are read (were lost). Reading stops at `E`. A `-` without a beat (`---`)
-  is ignored (was a line break at beat 0).
+- **Reading** (`parseUltrastar`), as the game reads: `F:` is freestyle. `G:`, no space after the type, a tab before the text
+  and a note without text are read. Reading stops at `E`. A `-` without a beat (`---`) is ignored.
 - **Singer names** in USDB's `#VIDEO` form: `%2C` is a comma.
 - **`mergePlaceholderNotes`** leaves the notes it is given as they were.
 - **`trimPlaceholdersAgainstNotes`, `splitPlaceholderNotesByPitchRuns`** take and return the next free id: the parts after the
-  first get their own (all had the same). No part ends after its placeholder.
-- **`requantize`** does the same, but adds no empty `endBeat` to notes or `duration` to breaks.
+  first get their own. No part ends after its placeholder.
+- **`requantize`** adds no empty `endBeat` to notes or `duration` to breaks.
 
 ## `@uk/engine-client`
 
@@ -44,7 +43,6 @@ const engine = createEngineClient({ baseUrl: 'http://127.0.0.1:8001/api' });
 const { items } = await engine.getProcessingQueue();
 ```
 
-- The methods have the names and arguments of the Creator Tool's `services/api.js`.
 - A failed request throws an `EngineError` with `status` and `detail` (the engine's explanation, fit to show).
 - An engine started with `--ask-before-downloads` refuses what needs something it doesn't have (409): the error's `downloads`
   names it, with size and licence, and `streamDownload` fetches it. `@uk/editor` has the question for the user.
@@ -54,10 +52,7 @@ const { items } = await engine.getProcessingQueue();
 - `types.ts` is written by hand from `creator/backend/main.py` and the services it calls. Change both together.
 - Not in the client, because no interface uses them: `/transcribe`, `/splice-recording`, `/reference/*`.
 
-### Different from `api.js`
-
-- `saveAssetsMeta` takes an object instead of nine values; `streamGenerate` returns a function that stops it.
-- `saveMicTrail` sends the form the endpoint needs (JSON is refused).
+- `streamGenerate` returns a function that stops it. `saveMicTrail` sends a form: the endpoint refuses JSON.
 - `pollGenerate` gives up when the session is gone or the engine doesn't answer five times in a row, and asks one question
   at a time.
 - Every stream ends itself with its last event, so the server closing it isn't reported as a lost connection. An error in
@@ -81,8 +76,7 @@ const { notes, bpm, gapMs, extraHeaders, cleanupSegments } = saveRequest(state);
 - **A key**: `keyName(event)`, `lookUpKey`, `runKey`. `runKey` returns null for what the view or the audio has to do.
 - **Cleanup ranges**: after each change, undo too, send the engine `audioEdits(before, after)`.
 - **Saving**: `unsaved(state)` says what to save. Call `markSaved` with the state that was sent: what changed meanwhile stays unsaved.
-- [PARITY.md](editor-model/PARITY.md) lists everything the old editor does, who does it in the new one, and where the
-  model differs.
+- [PARITY.md](editor-model/PARITY.md) lists everything the editor does, and who does it: the model, the view, the app or the engine.
 - `UK_SONGS=<folder> npm test -w editor-model` opens and saves every chart in a folder of songs as well. It only reads.
 
 ## `@uk/editor-view`
@@ -115,7 +109,7 @@ What the app gives:
 - **Sound as numbers**, all optional: the `peaks` (0 to 1, with how many a second), and the pitch line, the vocal trace and the
   microphone as `PitchTrack`s: times in ms in song order, and MIDI pitches as they were sung. The view compares them with
   the notes. A track can grow in place; after a jump back take out what comes later.
-- **The theme**: `DEFAULT_THEME` has the old editor's colours and fonts. Any CSS colour works. Heights are in `view.sizes`.
+- **The theme**: `DEFAULT_THEME` has the editor's own colours and fonts. Any CSS colour works. Heights are in `view.sizes`.
 
 And after a command that isn't the pointer's (a key, a button, undo): `settle`, for arrow keys then `showSelection`, after a
 jump `showPlayhead`. No keys but Escape while `stage.gesture` is there. What answers later (`markSaved`) goes through
@@ -172,7 +166,7 @@ What the app gives:
   ```
   After a no it throws `DownloadDeclined`: the user knows, so say nothing. `downloads.ask(list)` asks for a list one has already.
 - **Styles**: `tokens.css` and `controls.css` of the app; the editor's own classes begin with `uke-`.
-- **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, as in the old editor, also when the app is light.
+- **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, also when the app is light.
 - **Vite**: `resolve: { dedupe: ['solid-js', '@solidjs/web'] }`, or there are two Solids.
 
 While the editor is open it listens for keys on the window, except when the app has a `dialog` of its own open.
@@ -212,7 +206,7 @@ JSON, one `type` each; the fields are explained in `src/messages.ts`. Songs, not
 | `settings` | at first, and when one changes | `noteBarStyle`, `hideGridLines`, `reduceEffects` |
 | `display` | at first; players, microphones or songbook change | `players` with a microphone, `songbook` (`qr` as rows of booleans with the white edge, `pin`) or `null` |
 | `song` | a song is loaded, and again before every round | `title`, `artist`, `bpm`, `gapMs`, `timeline`, `voices`, `lanes` (who sings here, which voice, `micDelayMs`) |
-| `lyrics` | the DJ hides more or less of them | `hiding`: which words; the view does it as `lyrics_mask` |
+| `lyrics` | more or less of them is hidden | `hiding`: which words; the view does it as `lyrics_mask` |
 | `stage` | state, a countdown or video changes | `state`, `countdown` (3, 2, 1), `speedDrop` (3, 2, 1 before the speed of a speed round falls back), `hasVideo` |
 | **`tick`** | 20 to 60 times a second while playing; once on pause and continue | `atCoreSec`, `displaySec`, `clockSec`, `speed`, `running`, `scores`, `levels`, `beats` |
 | `phrase` | a lane's phrase ended with a rating from 6 up, or full | `lane`, `atSec`, `rating`, `full` |
@@ -234,7 +228,7 @@ A tick for two players has about 200 bytes:
   beat (`displaySec` minus `micDelayMs`, as `sung_beat_at`), so the fill glides.
 - **Order for a round**: `song`, `stage` with `Playing`, `tick`. A jump inside a song: `song` again, then a `tick` with
   what still counts. It only goes forwards.
-- The core counts the 3-2-1. In Ultrastar DJ the view did and told the core when it was over.
+- The core counts the 3-2-1.
 - A single singer of a duet sings the merged track. Send it as one more entry of `voices`.
 - In the speed round the core changes `speed` in the ticks; the view has nothing to do for it.
 
@@ -246,7 +240,7 @@ A tick for two players has about 200 bytes:
 - **The fonts first**: wait for `document.fonts.load` of the theme's font in weights 600 and 700 before the first `song`.
   Then call `warmUp` when a `song` arrives before its start (it waits on the start view), and after a change of size too.
 - What a click does: `isCodeAt` says whether it is on the songbook's code. The app then shows the code over the whole window.
-- `showPlayhead`: a line at the song's beat. Off in Ultrastar DJ since its commit 43a96a2.
+- `showPlayhead`: a line at the song's beat, for looking for faults. The game leaves it off.
 
 `FrameMonitor` gets every message and every frame, and tells after each song how evenly it was drawn. When `struggled(counts)`, the app
 offers "Reduce effects".
@@ -254,15 +248,13 @@ offers "Reduce effects".
 While a video plays the canvas is transparent but for what is drawn. `hasVideo` turns true with the first frame of the
 video, so the picture stays until then.
 
-### Different from Ultrastar DJ
+### How it draws
 
 - A line of lyrics is drawn in one piece and swept by width, so Hindi, Arabic and others keep their joined letters. Scripts
   read from the right are swept from the right. A line too long for the screen gets smaller.
 - The word for a phrase also shows in an empty lane: after the last phrase, and before a pause of more than three seconds.
-  DJ's lane empties 0.1 seconds after the phrase, and the word with it.
-- The stars of a full phrase fly from other places (C#'s random numbers are not repeated). The cup is drawn here, not taken
-  from an icon font.
-- Windows below 1200 × 720 get smaller start, "get ready" and score screens, where DJ cuts them off.
+- The cup is drawn here, not taken from an icon font.
+- Windows below 1200 × 720 get smaller start, "get ready" and score screens: nothing is cut off.
 - The glows are pictures made once for each colour and size, in 15 steps for a flare.
 
 ### Speed

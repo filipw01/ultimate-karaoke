@@ -9,9 +9,6 @@ Say what you did, what happened, what you expected, and your Linux distribution,
 problems** has the logs. Read them before you attach them: they can name your songs and folders. **Never attach songs,
 recordings or lyrics** that are not yours to share.
 
-A problem in the original [Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ) or
-[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool) belongs there.
-
 ## Where things are
 
 | Folder | Contents | Read |
@@ -30,8 +27,7 @@ A problem in the original [Ultrastar DJ](https://github.com/retotito/Ultrastar-D
 - **The song engine (`creator/backend/`) is not rewritten.** Changes are additions: new functions in
   `creator/backend/services/` with unit tests, new endpoints next to the old ones, new parameters whose default behaves as
   before. No change of models, versions or defaults.
-- **Behaviour from Ultrastar DJ comes with its tests**: port the tests first, then the code that makes them pass. Where its
-  documents and its code disagree, the code and its tests win.
+- Where a document and the code disagree, the code and its tests win; correct the document.
 - Units in names (`gap_ms`, `video_gap_sec`). Nothing in an audio callback allocates, locks or logs.
 - **Which crate may use which**: `uk-core` uses no other crate of ours and does no I/O. The others use `uk-core` only;
   `uk-usdb` and `uk-songbook` also `uk-store`. `uk-http` uses none of ours, and every crate that speaks to a server uses it.

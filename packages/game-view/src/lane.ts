@@ -1,4 +1,4 @@
-/** A lane shows one phrase at a time. Ported from `uk-core`'s `note_lane_geometry`; the shares (0 to 1) become pixels later. */
+/** A lane shows one phrase at a time. The same rules as `uk-core`'s `note_lane_geometry`; the shares (0 to 1) become pixels later. */
 import { endBeat, endBeatOf, firstNoteBeat, isScorable } from './core.ts';
 import type { LyricLine, LyricsHiding, Note, NoteTrack } from './core.ts';
 import { maskedSyllables } from './words.ts';

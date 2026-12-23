@@ -149,7 +149,7 @@ function readFlags(state: EditorState, json: string | null | undefined): readonl
   return regridMarkers({ flags, loop: null }, { bpm: 0, gapMs: 0 }, gridOf(state.chart)).flags;
 }
 
-/** The flags to store, in the format of the old editor. */
+/** The flags to store, in the format of the files that projects have. */
 export function flagsJson(state: EditorState): string {
   return JSON.stringify({ flags: state.flags, counter: Math.max(0, ...state.flags.map(f => f.id)) });
 }

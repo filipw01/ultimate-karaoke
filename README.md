@@ -183,7 +183,9 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 
 ## Licence
 
-[GPL-3.0](LICENSE), like both source projects. The AI models have licences of their own, two of them non-commercial.
+[GPL-3.0](LICENSE), like both source projects. Ultimate Karaoke is a changed version of
+[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ) and
+[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool), both under the GPL-3.0, changed since 2026. The AI models have licences of their own, two of them non-commercial.
 [THIRD-PARTY.md](THIRD-PARTY.md) lists everything this stands on.
 
 ## Thanks

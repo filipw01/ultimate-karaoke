@@ -1,6 +1,6 @@
 # Playback
 
-Songs from Load to the scores, the preview in the DJ's headphones, the music between the songs and their pictures. The
+Songs from Load to the scores, the preview, the music between the songs and their pictures. The
 round itself is [`stage`](../stage.rs); this puts a song on it and tells it what happened to the file.
 
 ## How the app starts it
@@ -49,23 +49,12 @@ One pass per hole, for all songs. Drop it before the layer. A hole that comes in
 The stage's message says `hasVideo` from the first picture on; until then, and for songs without a video, the page draws
 `view().backdrop` (its background, else its cover).
 
-## Ported from Ultrastar DJ
+## Decisions
 
-| DJ (`App/Services`) | Here |
-|---|---|
-| `PlaybackService.cs`, the loading half | `loader.rs`, `on_stage.rs`, `song.rs` |
-| `MediaService.cs` | `media.rs` |
-| `LoadFailureService.cs`, the words | `problem.rs` |
-| the player of `PreviewViewModel.cs` | `preview.rs` |
-| `BackgroundMusicService.cs` (`ff2053f`) | `music.rs` |
-| which frames go to which hole | `screens.rs` |
-
-DJ has no tests for these, so all in `tests/playback` are new. Different on purpose:
-
-- A song with separate tracks starts with both faders at 1, as it was recorded. In DJ the instrumental starts at 0.
-- A song that is sung again starts at its `#START`; DJ goes to 0.
+- A song with separate tracks starts with both faders at 1, as it was recorded.
+- A song that is sung again starts at its `#START`, not at 0.
 - A song that is loading cannot come back after another one was chosen, not even when the old one is just being rewound.
-- The music looks ten times a second whether it may play, instead of listening to five services.
+- The music looks ten times a second whether it may play: simpler than being told by everything that can change it.
 
 `examples/playback.rs` plays a song with the real player and a recorded voice, compares the scores of several rounds and
 checks that nothing is left after a stop in every state.

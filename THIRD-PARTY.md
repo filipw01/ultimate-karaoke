@@ -5,10 +5,12 @@ by it. **The GPL does not cover the AI models:** some of them may not be used to
 
 ## Code taken over
 
+Ultimate Karaoke is a changed version of these two projects. The changes were made in 2026; git has each one with its date.
+
 | From | By | What | Licence |
 |---|---|---|---|
 | [Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ) | Reto Küpfer and contributors | Behaviour, rules and tests of the library, the game, microphones, playback, USDB, phones; ported from C# to Rust and TypeScript | GPL-3.0 |
-| [Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool) | Reto Küpfer and contributors | `creator/`: the song engine as it is, with its history; the note editor, ported to TypeScript | GPL-3.0 |
+| [Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool) | Reto Küpfer and contributors | `creator/`: the song engine, with additions, and its documents; the note editor, ported to TypeScript | GPL-3.0 |
 
 ## AI models
 

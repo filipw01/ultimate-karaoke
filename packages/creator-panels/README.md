@@ -2,7 +2,7 @@
 
 > **Status:** Current · **Last updated:** 2026-12-17
 
-The Creator's windows outside the editor as Solid 2 components, after the Creator Tool's Svelte app. They speak to the engine through
+The Creator's windows outside the editor as Solid 2 components. They speak to the engine through
 `CreatorHost.ask`; nothing here is heard, recorded or timed by the page.
 
 | Component | What it is | Where it goes |
@@ -60,11 +60,11 @@ it, and nothing has to be done for it.
   into the page.
 - **`Storage`**: `open` is the session in the editor, which can't be deleted. `deleted(session)`: look at the queue again.
 
-## What differs from the Creator Tool
+## Decisions
 
 - **Storage says what is lost** before a project is deleted: where its song stays in the library, or that its notes are nowhere else.
-  The engine never deletes a song's folder. No model can be deleted while a song is being made. The commands for wiping the folders
-  by hand are left out: they delete what projects still use.
+  The engine never deletes a song's folder. No model can be deleted while a song is being made. There are no commands for wiping the folders
+  by hand: they would delete what projects still use.
 - **Lyrics**: the text of a version is read before it is taken, and the song of the present lyrics is named when it isn't the one
   asked for.
 - The song folder is chosen in the app's Song Sources, not here.

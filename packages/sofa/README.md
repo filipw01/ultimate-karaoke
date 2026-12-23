@@ -101,12 +101,12 @@ The view also has these new fields:
 
 There are four places today:
 
-- the former DJ panels (**AI** Audio Input, **AO** Audio Output, **GP** Game Player card, **PP** Preview Player, **SB** Songbook)
+- the panels of the app's first interface (**AI** Audio Input, **AO** Audio Output, **GP** Game Player card, **PP** Preview Player, **SB** Songbook)
 - the app's panels in `apps/desktop/src` (**SP** `panels/settings.tsx`, plus `panels/layout.tsx`, `panels/sources.tsx`, `panels/usdb.tsx`, `panels/youtube.tsx`, `party/panel.tsx`)
 - the Creator's settings and dialogs (`packages/creator-panels`, `apps/desktop/src/creator`)
 - the editor (`packages/editor`)
 
-"Built" means the control is in this package now. **Drop** means it only served the DJ.
+"Built" means the control is in this package now. **Drop** means it only served somebody at a desk with headphones, and the app has no such place.
 
 ### Microphones
 
@@ -115,14 +115,14 @@ There are four places today:
 | Device and channel of each microphone | AI dropdown | `players` → `PlayerConfig.mic` | Microphones | Built (card: Device, Left/Right/Mono) |
 | GAIN | AI fader | `PlayerConfig.input_gain` | Microphones | Built (table) |
 | GATE | AI fader | `PlayerConfig.threshold` | Microphones | Built (table, with the gate as a tick on the meter) |
-| MIX | AI; GP; phone DJ page | `PlayerConfig.mix_gain` + `mix_boost` | Microphones | Built (table) |
-| Mute a microphone during a song | GP; phone DJ page | `PlayerConfig.mix_muted` | Microphones: no control | It is a live control, not a setting. It belongs on the pause screen and the phone (S5); here MIX at 0 % does the same |
-| Difficulty | AI, per player; phone DJ page | `PlayerConfig.difficulty` | Microphones, All microphones | Default for singers who have not chosen |
+| MIX | AI; GP; phone | `PlayerConfig.mix_gain` + `mix_boost` | Microphones | Built (table) |
+| Mute a microphone during a song | GP; phone | `PlayerConfig.mix_muted` | Microphones: no control | It is a live control, not a setting. It belongs on the pause screen and the phone (S5); here MIX at 0 % does the same |
+| Difficulty | AI, per player; phone | `PlayerConfig.difficulty` | Microphones, All microphones | Default for singers who have not chosen |
 | Delay calibration | AI Calibrate | `PlayerConfig.calibrations` (per output) | Microphones | Built (Calibrate, Calibrate all, the slider, the card's line) |
 | Players tonight (1–4) | `party/panel.tsx` −/+ | `PlayerConfig.active` | Microphones | Becomes "Off for tonight" on each microphone |
 | Name, colour, mark of a microphone | not in the interface | `PlayerConfig.mic_name`, `color`, `mark` | Microphones | Built (card). Needs commands. |
 | Singer's name on a microphone | Sessions panel; phones | `PlayerConfig.singer_name` | Phones (the queue) | Who sings, not how the microphone is set up: S2/S3 already do it on the phone |
-| DJ microphone: device, gain, gate, volume, on/off | AI DJ card; PP | `dj-mic` → `DjMicConfig` | **Drop** | Only for the DJ's announcements |
+| Microphone for announcements: device, gain, gate, volume, on/off | AI card; PP | a document of its own | **Drop** | Everybody has a singer's microphone |
 | New: start a song when everyone was heard | | | Microphones | **New**, control built |
 | New: a microphone goes away (song goes on or pauses) | | | Microphones | Deferred, unmounted in `later.tsx` |
 | New: ask on the TV to name a new microphone | | | Microphones | **New**, control built |
@@ -134,9 +134,9 @@ There are four places today:
 | Setting | Where today | Stored in | Page | Note |
 |---|---|---|---|---|
 | Game output device | AO Game card | `outputs.game` | Sound and timing | Built (device list, channel list, Refresh) |
-| Preview output (DJ headphones) | AO Preview card | `outputs.preview` | **Drop** | Only for the DJ |
+| Preview output (headphones) | AO Preview card | `outputs.preview` | **Drop** | One sound output |
 | Game volume | GP; game bar; phone; volume key | `outputs.game.gain` | Sound and timing: "Everything" | Built |
-| Preview volume | PP | `outputs.preview.gain` | **Drop** | Only for the DJ |
+| Preview volume | PP | `outputs.preview.gain` | **Drop** | The same |
 | LATENCY (per output) | AO; sync test bar | `outputs.latency_ms` | Sound and timing | Built with the bent scale, 0–800 ms |
 | Vocals and instrumental gains | GP; phone | memory only, kept for the following songs | Sound and timing: "Original singer", "Music" | Saved starting volumes |
 | Music between songs | `party/panel.tsx` toggle; phones | `app.disable_background_music` | Sound and timing: "Music between songs" | Volume, 0 % is off |
@@ -235,14 +235,14 @@ There are four places today:
 |---|---|---|---|---|
 | Today's log, log folder, data folder, crash reports, engine log | SP; Creator panel | none | Log and problems | Actions |
 | Back up, restore | SP | all documents but `usdb` and `party` | Log and problems | Actions |
-| Take over Ultrastar DJ, import Creator Tool projects | SP | none | Log and problems | Actions |
+| Projects from another data folder | SP | none | Log and problems | An action |
 
 ### Kept without a control
 
 | Setting | Stored in | Note |
 |---|---|---|
-| Place and size of the main window | `app.dj_window` | Kept by itself on close; no control, as today |
-| Place of the Game Player card, shown or hidden | `app.now_playing_*` | **Drop** with the card (S6): only for the DJ |
+| Place and size of the main window | `app.main_window` | Kept by itself on close; no control, as today |
+| Place of the Game Player card, shown or hidden | `app.now_playing_*` | **Drop** with the card (S6) |
 | Engine choices by environment variable (`ULTRASTAR_*`, model caches) | environment | For developers, not the room |
 | Old fields moved on start (`lyrics_offset_ms`, `app.difficulty`, `calibrated_total_ms`, `calibration_output_key`), `creator.unfinished` | documents | Internal |
 
@@ -254,7 +254,7 @@ There are four places today:
 4. Music between songs is a volume; 0 % is off.
 5. `setHeard` stays; the app and audio threads build it.
 6. Of the new switches only "Start a song when" is built underneath. Off the pages, code kept in `src/ui/later.tsx` (mounted nowhere): "A microphone goes away", "If it goes away", "When it is back", "Volumes from a phone", "Songs without separate tracks".
-7. Dropped as DJ-only: the preview output and its volume, the DJ microphone, the Game Player card's place. The library columns stay (Songs and folders). The light theme stays for Workshop and Songs.
+7. Dropped: the preview output and its volume, the microphone for announcements, the Game Player card's place. The library columns stay (Songs and folders). The light theme stays for Workshop and Songs.
 8. `npm test` starts no browser; browser tests are `npm run test:browser` (`test/browser/*.test.ts`), run through `tools/heavy.sh`.
 
 

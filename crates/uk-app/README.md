@@ -134,7 +134,7 @@ never while a song is loading for the stage.
 
 ## The log, and when something goes wrong
 
-`uk_app::diagnostics` has all of it. 
+`uk_app::diagnostics` has all of it.
 
 | When | Call |
 |---|---|

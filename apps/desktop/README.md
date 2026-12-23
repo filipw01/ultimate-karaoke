@@ -1,7 +1,7 @@
 # The desktop app
 
-One window for the DJ and the Creator: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
-the page draws. What is built: the main window in English and Polish and two themes, the library, the DJ's bookkeeping
+One window for singing and for making songs: Tauri 2, SolidJS 2 and Rust. Rust keeps the library, the settings and the engine;
+the page draws. What is built: the main window in English and Polish and two themes, the library, the evening's bookkeeping
 (singing queue, players, guest requests, who sings, USDB, settings) and the Creator (adding songs, the processing queue,
 Fix and retry, downloads, the editor), the game with its player card, microphones and outputs, the preview, the
 songbook for the guests' phones, singing sessions with their scores, and yt-dlp for YouTube songs.
@@ -22,7 +22,7 @@ Options of the program:
 | `--songs <folder>` | Add this song folder at the start (it is only read) |
 | `--engine-python <file>`, `--engine-folder <folder>` | Another Python or engine than `.venv` and `creator/backend` of this repository |
 | `--check <folder>` | The app drives itself, writes `check.json` and pictures to the folder and closes. Exit code 1: something was not as expected |
-| `--check-part evening`, `creator`, `editor` or `real` | With `--check`: the DJ's evening, the Creator with invented work, the editor, or one song with the real engine (see Test) |
+| `--check-part evening`, `creator`, `editor` or `real` | With `--check`: an evening of singing, the Creator with invented work, the editor, or one song with the real engine (see Test) |
 | `--check-sound` | With `--check`: the sound starts too, without the background music. Set both outputs to gain 0 first (`settings/outputs.json`) |
 | `--check-seconds <n>` | With `--check`: when it gives up, instead of 170 |
 | `--usdb-url <url>` | Another server than the real USDB site. Every check uses it: none may ask the real one |
@@ -82,7 +82,7 @@ nobody touches anything, and what KDE's PowerDevil holds for the app is written 
 tonight, of which one is removed before the evening is ended; `NAMES=old`: with names of another day, which are gone.
 
 `tools/phones-check.sh <program> <work folder>`: the songbook's phones against the app, silent and with invented songs. The
-DJ's phone gets in without a PIN, then only with the right one, starts a session, loads and plays; a guest's rates the song.
+host's phone gets in without a PIN, then only with the right one, starts a session, loads and plays; a guest's rates the song.
 `tools/phone.py` is both phones.
 
 `--check-part download` fetches yt-dlp and QuickJS (45 MB) with the real engine after the question, and searches YouTube once.
@@ -161,3 +161,12 @@ attention". `tools/fake-engine` with `UK_FAKE_SETUP=1` has none of the downloads
 Settings, "Import projects…" (`src/creator/import-projects.tsx`): the engine lists the projects of another data folder and
 copies the chosen ones one by one. The folder is chosen by hand: the `creator` folder of another data folder. The app shows only songs of the library or
 of the queue, so a chart that was never saved is written to the chosen song folder, and an unfinished project is queued.
+
+## Open
+
+- **A package and updates of the app**: the plan's phase 7. `bundle` is off in `tauri.conf.json`.
+- **Windows and macOS**: the code compiles there and was never run. No picture under the page yet
+  ([what to build and run first](../../crates/uk-video-layer/README.md#what-to-build-and-run-first)), no name for macOS's
+  default output, no menu for macOS.
+- **With real things**: receivers that drop out, two dongles of one model, the sound of the monitor, phones other than made-up
+  ones, and by eye and ear whether flash and click of the sync test meet, once for each kind of speaker.
