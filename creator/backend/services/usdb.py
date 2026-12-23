@@ -22,7 +22,7 @@ from typing import List, Optional
 from services.lyrics_search import base_title, normalize
 
 BASE_URL = "https://usdb.animux.de/"
-USER_AGENT = "UltrastarCreatorTool (https://github.com/retotito/UltrastarCreatorTool)"
+USER_AGENT = "UltimateKaraoke (https://github.com/filipw01/ultimate-karaoke)"
 TIMEOUT_SEC = 15
 SEARCH_LIMIT = 50
 

@@ -23,7 +23,7 @@ from typing import Callable, Dict, Optional
 
 from utils.logger import log_step
 
-USER_AGENT = "UltrastarCreatorTool (https://github.com/retotito/UltrastarCreatorTool)"
+USER_AGENT = "UltimateKaraoke (https://github.com/filipw01/ultimate-karaoke)"
 TIMEOUT_SEC = 30
 
 

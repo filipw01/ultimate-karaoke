@@ -11,7 +11,7 @@ def test_linux_data_dir_uses_absolute_xdg_path(monkeypatch, tmp_path, frozen, br
     monkeypatch.setattr(sys, "frozen", frozen, raising=False)
     monkeypatch.setattr(app_paths, "BROWSER_MODE", browser)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    assert app_paths.user_data_dir() == tmp_path / "com.ultrastar.creator"
+    assert app_paths.user_data_dir() == tmp_path / "ultimate-karaoke-engine"
 
 
 @pytest.mark.parametrize("configured", [None, "", "relative/data"])
@@ -23,7 +23,7 @@ def test_linux_data_dir_falls_back_to_home(monkeypatch, tmp_path, configured):
         monkeypatch.delenv("XDG_DATA_HOME", raising=False)
     else:
         monkeypatch.setenv("XDG_DATA_HOME", configured)
-    assert app_paths.user_data_dir() == tmp_path / ".local/share/com.ultrastar.creator"
+    assert app_paths.user_data_dir() == tmp_path / ".local/share/ultimate-karaoke-engine"
 
 
 def test_server_options_default_to_todays_port_and_folder():

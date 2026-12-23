@@ -18,7 +18,7 @@ from utils.logger import log_step
 
 API = "https://lrclib.net/api/search"
 # LRCLIB asks clients to identify themselves.
-USER_AGENT = "UltrastarCreatorTool (https://github.com/retotito/UltrastarCreatorTool)"
+USER_AGENT = "UltimateKaraoke (https://github.com/filipw01/ultimate-karaoke)"
 TIMEOUT_SEC = 10
 # LRCLIB answers 503 "ServerOverloaded" (with Retry-After) or 429 when busy: wait and try again.
 RETRY_STATUSES = {429, 502, 503, 504}

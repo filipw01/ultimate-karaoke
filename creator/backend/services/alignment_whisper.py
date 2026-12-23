@@ -629,17 +629,17 @@ def _dump_alignment_debug(word_groups: list, matches: list, whisper_words: list,
     import os
     import sys
     # Write alongside backend.log so there is one place to look for all debug files.
-    # Installed app (frozen): %LOCALAPPDATA%\com.ultrastar.creator\logs\
+    # Installed app (frozen): %LOCALAPPDATA%\ultimate-karaoke-engine\logs\
     # Dev mode (unfrozen):    backend/downloads/
     # With --data-dir:        its downloads/
     from utils import app_paths
     if getattr(sys, 'frozen', False) and app_paths.DATA_DIR is None:
         _localappdata = os.environ.get("LOCALAPPDATA", "")
         if _localappdata:
-            debug_dir = os.path.join(_localappdata, "com.ultrastar.creator", "logs")
+            debug_dir = os.path.join(_localappdata, app_paths.APP_ID, "logs")
         else:
             import tempfile
-            debug_dir = os.path.join(tempfile.gettempdir(), "ultrastar_creator_debug")
+            debug_dir = os.path.join(tempfile.gettempdir(), f"{app_paths.APP_ID}-debug")
     else:
         debug_dir = app_paths.debug_dir()
     os.makedirs(debug_dir, exist_ok=True)

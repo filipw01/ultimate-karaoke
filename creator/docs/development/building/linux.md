@@ -76,5 +76,5 @@ has none. The
 ## Data and logs
 
 Browser mode and the packaged Linux backend store sessions and downloads under
-`$XDG_DATA_HOME/com.ultrastar.creator`, defaulting to `~/.local/share/com.ultrastar.creator`.
+`$XDG_DATA_HOME/ultimate-karaoke-engine`, defaulting to `~/.local/share/ultimate-karaoke-engine`.
 Backend logs are printed in the terminal.

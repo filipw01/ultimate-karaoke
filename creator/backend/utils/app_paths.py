@@ -6,7 +6,7 @@ from typing import List, Optional
 
 
 DEFAULT_PORT = 8001
-APP_ID = "com.ultrastar.creator"
+APP_ID = "ultimate-karaoke-engine"   # only without --data-dir, which the app always gives
 
 
 def parse_options(argv: List[str]) -> argparse.Namespace:
