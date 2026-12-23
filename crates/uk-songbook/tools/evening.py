@@ -64,6 +64,8 @@ def evening(check, page):
 
     if page:
         page.go(check.base + "/")
+        # A phone without a name begins with the songs, so it forgets its tab when it learns that it has none: first that
+        page.until("the join view", shown("#joinView"))
         page.js("localStorage.setItem('sofa_client','telephone0');sessionStorage.setItem('sofa_tab','queueView')")
         page.go(check.base + "/")
         page.until("queue", shown("#queueView"))

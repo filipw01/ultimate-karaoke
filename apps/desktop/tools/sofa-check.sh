@@ -24,6 +24,9 @@ modules=("$(pactl load-module module-remap-source master=uk_check.monitor source
 # For the audio layer a microphone is one of ALSA's: the real ones and those with a name of their own
 printf 'pcm.uk_check_mic {\n type pipewire\n playback_node "-1"\n capture_node "uk_check_mic"\n hint { show on description "uk_check_mic" }\n}\n' > "$W/alsa.conf"
 source "$here/four-mics.sh"
+# The app opens a song's microphones as the song begins. A made-up one, with nobody else listening, sleeps for a moment then
+# and loses the voice, up to all of a two-second song: somebody always listens.
+for i in "" 2 3 4; do parec --device="uk_check_mic$i" > /dev/null 2>&1 & done
 export ALSA_CONFIG_PATH=/usr/share/alsa/alsa.conf:$work/alsa.conf
 export SOFA_VOICE_COMMAND="bash '$here/sofa-voice.sh' '$work/voice.wav'"
 # Keep the application's output separate from all four microphone signals.
