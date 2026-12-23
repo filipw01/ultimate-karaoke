@@ -6,8 +6,9 @@ use uk_core::eq_ignore_case;
 use uk_core::songs::ultrastar_parser::{parse_header, parse_notes, parse_song};
 use uk_core::songs::{FileExistence, Song, chart_text};
 
-/// The engine writes the id of its session into each song folder it makes.
-pub(crate) const CREATOR_SESSION_FILE: &str = ".ultrastar-creator";
+/// The engine writes the id of its session into each song folder it makes, in a file of the first name. Folders made before
+/// 2026-12-24 have it under the second, and keep it.
+pub(crate) const CREATOR_SESSION_FILES: [&str; 2] = [".ultimate-karaoke", ".ultrastar-creator"];
 
 /// A chart's text, whatever its encoding and line ends.
 pub fn read_chart(path: &Path) -> io::Result<String> {
@@ -57,7 +58,7 @@ fn in_another_case(file: &Path, chart: &Path) -> Option<PathBuf> {
 }
 
 fn creator_session_of(folder: &Path) -> Option<String> {
-    let id = std::fs::read_to_string(folder.join(CREATOR_SESSION_FILE)).ok()?;
+    let id = CREATOR_SESSION_FILES.iter().find_map(|name| std::fs::read_to_string(folder.join(name)).ok())?;
     Some(id.trim().to_owned()).filter(|id| !id.is_empty())
 }
 

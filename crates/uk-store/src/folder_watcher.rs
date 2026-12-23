@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use notify::event::{ModifyKind, RemoveKind};
 use notify::{Config, Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::chart_file::CREATOR_SESSION_FILE;
+use crate::chart_file::CREATOR_SESSION_FILES;
 use crate::folder_scanner::{is_hidden_name, is_text_file};
 
 /// How long to collect what happens in the song folders before acting on it: one save is many events (a temporary file,
@@ -80,7 +80,7 @@ fn to_look_at(path: &Path, kind: &EventKind, root: &Path) -> Option<PathBuf> {
         return None;
     }
 
-    if name == OsStr::new(CREATOR_SESSION_FILE) {
+    if CREATOR_SESSION_FILES.iter().any(|file| name == OsStr::new(file)) {
         return path.parent().map(Path::to_owned);
     }
 
@@ -182,7 +182,9 @@ mod tests {
 
     #[test]
     fn creator_session_file_counts_for_its_folder() {
-        assert_eq!(touched(&["/songs/a"]), news(WRITTEN, &["/songs/a/.ultrastar-creator"]));
+        for name in CREATOR_SESSION_FILES {
+            assert_eq!(touched(&["/songs/a"]), news(WRITTEN, &[&format!("/songs/a/{name}")]));
+        }
     }
 
     #[test]

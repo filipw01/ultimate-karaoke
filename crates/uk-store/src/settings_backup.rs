@@ -4,7 +4,7 @@
 //! party's queue and requests.
 //!
 //! A restore is staged and applied at the next start, before anything loads its settings: the running app would otherwise
-//! save over the restored files on its way out. Ultrastar DJ's backups can be restored here, and the other way round.
+//! save over the restored files on its way out.
 
 use std::fmt;
 use std::fs;
@@ -18,11 +18,12 @@ use zip::{ZipArchive, ZipWriter};
 
 use crate::settings_store::{write_atomically, write_private};
 
-pub const MANIFEST_NAME: &str = "ultrastar-dj-backup.json";
+/// The file that makes a zip a backup: what is written, and the name in backups made before 2026-12-24.
+pub const MANIFEST_NAMES: [&str; 2] = ["ultimate-karaoke-backup.json", "ultrastar-dj-backup.json"];
 const PENDING_FOLDER: &str = "restore-pending";
 const EXCLUDED: [&str; 2] = ["usdb.json", "party.json"];
 
-/// Why a file cannot be restored; prints as a sentence for the DJ.
+/// Why a file cannot be restored; prints as a sentence for the host.
 #[derive(Debug)]
 pub enum RestoreError {
     NotABackup,
@@ -34,7 +35,7 @@ pub enum RestoreError {
 impl fmt::Display for RestoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&match self {
-            Self::NotABackup => text::get("backup.not_a_backup", "This zip is not an Ultrastar DJ backup."),
+            Self::NotABackup => text::get("backup.not_a_backup", "This zip is not a backup of Ultimate Karaoke."),
             Self::UnexpectedFiles => text::get("backup.unexpected_files", "This backup holds unexpected files."),
             Self::Unreadable(why) => {
                 text::format("backup.unreadable", "The backup could not be read: {0}", &[why.as_str().into()])
@@ -58,7 +59,7 @@ pub fn create(settings_folder: &Path, zip_path: &Path) -> io::Result<usize> {
             zip.write_all(&fs::read(path)?)?;
         }
 
-        zip.start_file(MANIFEST_NAME, SimpleFileOptions::default())?;
+        zip.start_file(MANIFEST_NAMES[0], SimpleFileOptions::default())?;
         let manifest = serde_json::json!({
             "app": "Ultimate Karaoke",
             "createdUtc": Utc::now().to_rfc3339_opts(SecondsFormat::Micros, true),
@@ -76,7 +77,7 @@ pub fn stage(zip_path: &Path, settings_folder: &Path) -> Result<(), RestoreError
     let unreadable = |e: &dyn fmt::Display| RestoreError::Unreadable(e.to_string());
     let file = fs::File::open(zip_path).map_err(|e| unreadable(&e))?;
     let mut zip = ZipArchive::new(file).map_err(|e| unreadable(&e))?;
-    if zip.index_for_name(MANIFEST_NAME).is_none() {
+    if MANIFEST_NAMES.iter().all(|name| zip.index_for_name(name).is_none()) {
         return Err(RestoreError::NotABackup);
     }
 
@@ -84,7 +85,7 @@ pub fn stage(zip_path: &Path, settings_folder: &Path) -> Result<(), RestoreError
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index).map_err(|e| unreadable(&e))?;
         let name = entry.name().map_err(|e| unreadable(&e))?.into_owned();
-        if name == MANIFEST_NAME {
+        if MANIFEST_NAMES.contains(&name.as_str()) {
             continue;
         }
 

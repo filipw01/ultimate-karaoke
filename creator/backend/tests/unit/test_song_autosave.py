@@ -51,6 +51,17 @@ def test_same_title_uses_new_folder_and_never_replaces_unowned_chart(tmp_path):
         output_folder("", "", "another-session", output)
 
 
+def test_a_song_folder_from_before_keeps_its_file_and_its_session(tmp_path):
+    folder = tmp_path / "Artist - Song"
+    folder.mkdir()
+    (folder / ".ultrastar-creator").write_text("session")
+    assert output_folder("", "", "session", folder) == folder
+    with pytest.raises(ValueError, match="moved or changed"):
+        output_folder("", "", "another-session", folder)
+    assert [path.name for path in folder.iterdir()] == [".ultrastar-creator"]
+    assert [path.name for path in output_folder(tmp_path, "New", "session").iterdir()] == [".ultimate-karaoke"]
+
+
 def test_library_chart_autosaves_in_its_existing_song_directory(tmp_path, monkeypatch):
     library = tmp_path / "Songs"
     song_dir = library / "Existing Song"

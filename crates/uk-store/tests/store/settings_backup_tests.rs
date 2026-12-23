@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
-use uk_store::settings_backup::{self, MANIFEST_NAME, RestoreError};
+use uk_store::settings_backup::{self, MANIFEST_NAMES, RestoreError};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
@@ -70,7 +70,7 @@ fn create_zips_the_settings_without_the_usdb_password_or_the_last_partys_queue()
     let zip = ZipArchive::new(File::open(folders.zip()).unwrap()).unwrap();
     let mut names: Vec<String> = zip.file_names().map(|name| name.unwrap().into_owned()).collect();
     names.sort();
-    assert_eq!(vec!["marks.json", "players.json", MANIFEST_NAME], names);
+    assert_eq!(vec!["marks.json", "players.json", MANIFEST_NAMES[0]], names);
     assert_eq!(2, files);
 }
 
@@ -113,7 +113,7 @@ fn stage_entry_with_a_path_fails() {
     // "../" or folders in a zip must never write outside the settings folder.
     let folders = Folders::new();
     for evil in ["../evil.json", "folder/evil.json", "..\\evil.json", "C:evil.json", "evil.exe", "folder/"] {
-        zip_with(&folders.zip(), &[MANIFEST_NAME, evil]);
+        zip_with(&folders.zip(), &[MANIFEST_NAMES[0], evil]);
 
         assert!(matches!(folders.stage(), Err(RestoreError::UnexpectedFiles)), "{evil}");
         assert_eq!(0, folders.apply(), "{evil}");
@@ -128,13 +128,22 @@ fn stage_not_a_zip_fails() {
     assert!(matches!(folders.stage(), Err(RestoreError::Unreadable(_))));
 }
 
-// Not from C#.
+#[test]
+fn a_backup_from_before_the_manifests_new_name_is_restored() {
+    let folders = Folders::new();
+    zip_with(&folders.zip(), &["app.json", "ultrastar-dj-backup.json"]);
+
+    folders.stage().unwrap();
+
+    assert_eq!(1, folders.apply());
+}
+
 #[test]
 fn stage_replaces_what_was_staged_before() {
     let folders = Folders::new();
     folders.create();
     folders.stage().unwrap();
-    zip_with(&folders.zip(), &[MANIFEST_NAME, "app.json"]);
+    zip_with(&folders.zip(), &[MANIFEST_NAMES[0], "app.json"]);
 
     folders.stage().unwrap();
 

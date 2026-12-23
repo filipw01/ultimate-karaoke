@@ -26,11 +26,24 @@ fn creator_session_comes_from_the_folder() {
     let path = write(dir.path().join("a/a.txt"), chart("A", "T"));
     assert_eq!(None, parse_chart("s", &path).unwrap().unwrap().creator_session);
 
-    write(dir.path().join("a/.ultrastar-creator"), "0123456789ab\n");
+    write(dir.path().join("a/.ultimate-karaoke"), "0123456789ab\n");
     assert_eq!(Some("0123456789ab".into()), parse_chart("s", &path).unwrap().unwrap().creator_session);
 
-    write(dir.path().join("a/.ultrastar-creator"), " \n");
+    write(dir.path().join("a/.ultimate-karaoke"), " \n");
     assert_eq!(None, parse_chart("s", &path).unwrap().unwrap().creator_session);
+}
+
+/// Song folders made before the file had its name of today.
+#[test]
+fn creator_session_under_its_old_name_counts() {
+    let dir = temp_dir();
+    let path = write(dir.path().join("a/a.txt"), chart("A", "T"));
+    let old = write(dir.path().join("a/.ultrastar-creator"), "0123456789ab");
+    assert_eq!(Some("0123456789ab".into()), parse_chart("s", &path).unwrap().unwrap().creator_session);
+    assert!(old.is_file(), "it stays as it is");
+
+    write(dir.path().join("a/.ultimate-karaoke"), "ba9876543210");
+    assert_eq!(Some("ba9876543210".into()), parse_chart("s", &path).unwrap().unwrap().creator_session);
 }
 
 #[test]

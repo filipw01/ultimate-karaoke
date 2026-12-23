@@ -168,7 +168,7 @@ fn upgraded_library_is_rescanned() {
         .execute_batch("UPDATE songs SET tags = NULL; ALTER TABLE songs DROP COLUMN creator_session; ALTER TABLE songs DROP COLUMN voice1; ALTER TABLE songs DROP COLUMN voice2; PRAGMA user_version = 5;")
         .unwrap();
     drop(database);
-    write(world.path("Abba/.ultrastar-creator"), "0123456789ab");
+    write(world.path("Abba/.ultimate-karaoke"), "0123456789ab");
 
     let upgraded = world.start();
 
@@ -312,7 +312,7 @@ fn export_that_gets_its_name_at_the_end_arrives_whole() {
     let running = world.start_with_two_songs();
 
     let hidden = world.path(".Cher - Believe.export-1234");
-    write(hidden.join(".ultrastar-creator"), "0123456789ab");
+    write(hidden.join(".ultimate-karaoke"), "0123456789ab");
     write(hidden.join("Cher - Believe.txt"), chart("Cher", "Believe"));
     a_while();
     assert_eq!(2, running.library.songs().len());
@@ -327,10 +327,29 @@ fn creator_session_file_updates_the_songs_of_its_folder() {
     let world = World::new();
     let running = world.start_with_two_songs();
 
-    write(world.path("Blur/.ultrastar-creator"), "0123456789ab");
+    write(world.path("Blur/.ultimate-karaoke"), "0123456789ab");
 
     running.wait("the session", |r| r.library.songs()[1].creator_session.is_some());
     assert_eq!(None, running.library.songs()[0].creator_session);
+}
+
+/// A library and its song folders from before the session's file had its name of today.
+#[test]
+fn songs_from_before_keep_their_session() {
+    let world = World::new();
+    let old = write(world.path("Abba/.ultrastar-creator"), "0123456789ab");
+    let session = |r: &Running| r.library.songs()[0].creator_session.as_deref() == Some("0123456789ab");
+    let before = world.start_with_two_songs();
+    before.wait("the session", session);
+    drop(before);
+
+    let after = world.start();
+    assert!(session(&after), "as the database has it");
+    after.wait("the watcher", |r| r.library.is_watched(SOURCE));
+    world.write("Abba/Abba.txt", chart("Abba", "Waterloo again"));
+    after.wait("the changed chart", |r| r.library.songs()[0].title == "Waterloo again");
+    assert!(session(&after), "and as the folder has it");
+    assert!(old.is_file());
 }
 
 #[test]

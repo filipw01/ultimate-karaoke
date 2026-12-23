@@ -18,6 +18,10 @@ from services.ultrastar import format_for_download
 from services.youtube import VIDEO_HEIGHTS, video_id
 from utils.app_paths import user_data_dir
 
+# The file with the session's id in each song folder the engine makes. Folders made before 2026-12-24 have it under the
+# second name, and keep it.
+SESSION_FILES = (".ultimate-karaoke", ".ultrastar-creator")
+
 DEFAULT_SETTINGS = {"folder": "", "video_height": 720, "audio_format": "mp3"}
 
 _MEDIA = {
@@ -66,7 +70,7 @@ def output_folder(root, stem, session_id, previous=None, library_chart=None):
         return target
     if previous:
         target = Path(previous)
-        marker = target / ".ultrastar-creator"
+        marker = next((path for path in map(target.joinpath, SESSION_FILES) if path.exists()), target / SESSION_FILES[0])
         if target.is_symlink() or marker.is_symlink() or not marker.is_file() or marker.read_text() != session_id:
             raise ValueError("The song's output folder was moved or changed. Restore it to resume autosaving.")
         return target
@@ -79,7 +83,7 @@ def output_folder(root, stem, session_id, previous=None, library_chart=None):
         except FileExistsError:
             number += 1
             continue
-        (target / ".ultrastar-creator").write_text(session_id)
+        (target / SESSION_FILES[0]).write_text(session_id)
         return target
 
 
