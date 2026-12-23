@@ -2,7 +2,6 @@
 //! guests thought of it. The rules are `uk-core`'s, the books are kept by `uk-app`.
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,7 +18,7 @@ use uk_core::history::PlayCounts;
 use uk_core::localization::text;
 use uk_core::songs::{RatingSummaries, RatingSummary, StoreError};
 use uk_songbook::SingerChange;
-use uk_store::{Database, SqliteSingingHistoryStore, SqliteSongRatingStore, import_ultrastar_dj_history};
+use uk_store::{Database, SqliteSingingHistoryStore, SqliteSongRatingStore};
 
 use crate::commands::{Answer, away};
 use crate::desktop::{Desktop, lock, send, send_notice};
@@ -29,31 +28,15 @@ use crate::sound::{Sound, sound};
 pub struct Books {
     pub history: History,
     pub ratings: Ratings,
-    database: Arc<Database>,
 }
 
 impl Books {
-    /// `ultrastar_dj`: on the first start of all, its sessions, scores and ratings come along.
-    pub fn open(database: &Arc<Database>, ultrastar_dj: Option<&Path>) -> Result<Self, StoreError> {
-        if let Some(dj) = ultrastar_dj {
-            match import_ultrastar_dj_history(dj, database) {
-                Ok(came) => log::info!("From Ultrastar DJ: {came:?}"),
-                Err(e) => log::warn!("Ultrastar DJ's score history could not be taken over: {e}"),
-            }
-        }
+    pub fn open(database: &Arc<Database>) -> Result<Self, StoreError> {
         Ok(Self {
-            database: database.clone(),
             history: History::open(SqliteSingingHistoryStore::new(database.clone()))?,
             ratings: Ratings::open(SqliteSongRatingStore::new(database.clone()))?,
         })
     }
-}
-
-/// What Ultrastar DJ has and is not here yet. It is seen from the next start on, as its settings are.
-pub fn take_over(desktop: &Desktop, ultrastar_dj: &Path) -> Answer<()> {
-    let came = import_ultrastar_dj_history(ultrastar_dj, &desktop.books.database).map_err(|e| e.to_string())?;
-    log::info!("From Ultrastar DJ: {came:?}");
-    Ok(())
 }
 
 /// How often each song was sung, and the guests' stars. Songs without any are left out.

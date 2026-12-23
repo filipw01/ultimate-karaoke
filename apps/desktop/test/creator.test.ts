@@ -6,7 +6,7 @@ import {
   STEPS, countSteps, doubtsIn, helpsFor, indexSongs, isEmpty, isShown, isUsed, jobOf, lacksText, linksIn, matches, nameOf, pendingRow, reasonOf, seconds, songOf,
   sortJobs, withSetting, withWhisper,
 } from "../src/creator/jobs.ts";
-import { type OldProject, isChosenFirst, isNotInLibrary, kindOf, needsFolder } from "../src/creator/old-projects-list.ts";
+import { type ImportProject, isChosenFirst, isNotInLibrary, kindOf, needsFolder } from "../src/creator/import-projects-list.ts";
 import { isSongLanguage, languageOptions } from "../src/creator/languages.ts";
 
 type Change = Partial<Omit<QueueItem, "steps">> & { failed?: ProcessingStep; running?: ProcessingStep };
@@ -186,8 +186,8 @@ test("Whisper's other settings go along when it is named again", () => {
   assert.deepEqual(withWhisper({ lyrics: { source: "whisper" } }, byWords), { lyrics: { source: "whisper" } });
 });
 
-test("old projects: charts are chosen, work is not started unasked", () => {
-  const project = (change: Partial<OldProject>): OldProject => ({
+test("imported projects: charts are chosen, work is not started unasked", () => {
+  const project = (change: Partial<ImportProject>): ImportProject => ({
     id: "x", artist: "A", title: "T", state: "generated", bytes: 1, draft: false, song_folder: "/songs/x", song_folder_exists: true,
     missing: [], already_here: false, ...change,
   });

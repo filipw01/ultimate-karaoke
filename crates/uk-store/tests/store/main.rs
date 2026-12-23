@@ -5,13 +5,10 @@
 mod app_paths_tests;
 mod chart_file_tests;
 mod database_tests;
-mod dj_history_import_tests;
-mod dj_import_tests;
 mod documents_tests;
 mod folder_scanner_tests;
 mod json_settings_store_tests;
 mod library_tests;
-mod real_dj_data_tests;
 mod real_library_tests;
 mod settings_backup_tests;
 mod sidecar_locator_tests;

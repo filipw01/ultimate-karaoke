@@ -1,6 +1,6 @@
 /**
  * `--check-part editor-look` and `editor-edit`: with the real engine, on copies of songs, every song is opened and left
- * without a change, or with one note a semitone higher. `editor-import`: the same look after the projects of `old-tool/`
+ * without a change, or with one note a semitone higher. `editor-import`: the same look after the projects of `other-data/`
  * beside the songs were imported. `editor-restore`: the first kept version of every song is put back, in its details.
  * Nothing but the edited note may differ on the disk: tools/editor-check.sh compares.
  *
@@ -14,7 +14,7 @@ import { view, setView } from "./app-state";
 import { type SongRow, commands } from "./bindings";
 import { all, click, expect, frame, one, picture, press, problems, round, sleep, until } from "./check-tools";
 import { leaveWorkshop } from "./creator/editor";
-import { lookAtFolder, setImportOpen } from "./creator/old-projects";
+import { lookAtFolder, setImportOpen } from "./creator/import-projects";
 import { editNeighbour, editing, neighbour } from "./creator/state";
 import { openDetails, rowCount, rows, songAt } from "./library/state";
 
@@ -87,7 +87,7 @@ export async function restoreAll(report: Record<string, unknown>) {
   }
 }
 
-/** All projects of an old data folder that can be copied. */
+/** All projects of another data folder that can be copied. */
 export async function importAll(folder: string, report: Record<string, unknown>) {
   await putOffSetup();
   setImportOpen(true);

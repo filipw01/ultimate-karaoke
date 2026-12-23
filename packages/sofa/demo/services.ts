@@ -25,11 +25,10 @@ export function services(calls: string[], initial: LanguageCode): Pick<RoomPanel
     language: { get view() { return { language: language(), tooltips: tooltips() }; }, host: {
       async chooseLanguage(code) { choose(code); }, async changeSettings(change) { tips(change.tooltips); },
     } },
-    log: { get view() { return { crashes: 2, canTakeOver: true, restartNeeded: restart() }; }, host: {
+    log: { get view() { return { crashes: 2, restartNeeded: restart() }; }, host: {
       openTodaysLog: () => say('openTodaysLog'), openLogFolder: () => say('openLogFolder'), openDataFolder: () => say('openDataFolder'),
       openCrashReports: () => say('openCrashReports'), openEngineLog: () => say('openEngineLog'), backUp: () => say('backUp'),
       async restore() { requireRestart(true); await say('restore'); },
-      async takeOverUltrastarDj() { requireRestart(true); await say('takeOverUltrastarDj'); },
       importProjects: () => say('importProjects'), quit: () => say('quit'),
     } },
     making: { get view() {

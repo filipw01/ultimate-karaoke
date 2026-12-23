@@ -12,7 +12,6 @@ use uk_core::songs::StoreError;
 /// `library.db`: the song headers and the USDB song list, which a scan and a sync can build again, and what cannot be had
 /// again: the score history, the guests' ratings and the songs that failed to load. One connection, shared by the stores.
 pub struct Database {
-    path: PathBuf,
     connection: Mutex<Connection>,
     needs_rescan: bool,
 }
@@ -21,7 +20,7 @@ pub struct Database {
 // 3: instrumental_path, from #INSTRUMENTAL → rescan.
 // 4: vocals_path, from #VOCALS → rescan.
 // 5: tags, from #TAGS → rescan. The last version of Ultrastar DJ.
-// 6: creator_session, from the song folder's .ultrastar-creator file → rescan.
+// 6: creator_session, from the file with the session's id in the song folder → rescan.
 // 7: the same columns, but files under their names on disk, also where the chart writes them in another case → rescan.
 // 8: the two chart part descriptions, available before loading notes → rescan.
 const SCHEMA_VERSION: i64 = 8;
@@ -141,7 +140,7 @@ const OTHER_TABLES: &str = "
 ";
 
 impl Database {
-    /// Opens the file, creating it or upgrading an older one (also Ultrastar DJ's). A damaged file is put aside
+    /// Opens the file, creating it or upgrading an older one. A damaged file is put aside
     /// (`library.db.damaged`) and a new library begun: losing it must never prevent the start.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
         match Self::open_existing(path) {
@@ -161,16 +160,12 @@ impl Database {
         let upgrade = connection.transaction()?;
         let needs_rescan = create_or_upgrade(&upgrade)?;
         upgrade.commit()?;
-        Ok(Self { path: path.to_owned(), connection: Mutex::new(connection), needs_rescan })
+        Ok(Self { connection: Mutex::new(connection), needs_rescan })
     }
 
     /// Upgraded just now: the new columns are only filled by scanning the files again.
     pub fn needs_rescan(&self) -> bool {
         self.needs_rescan
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
     }
 
     pub(crate) fn connection(&self) -> MutexGuard<'_, Connection> {
@@ -213,11 +208,11 @@ fn create_or_upgrade(database: &Transaction) -> Result<bool, StoreError> {
 
     database.execute_batch(OTHER_TABLES)?;
     // Ultrastar DJ added it later, without a new version.
-    if !has_column(database, "main", "performance_singers", "sang")? {
+    if !has_column(database, "performance_singers", "sang")? {
         database.execute_batch("ALTER TABLE performance_singers ADD COLUMN sang INTEGER")?;
     }
     // The microphone's name (D22): no rescan, and Ultrastar DJ reads past it.
-    if !has_column(database, "main", "performance_singers", "mic_name")? {
+    if !has_column(database, "performance_singers", "mic_name")? {
         database.execute_batch("ALTER TABLE performance_singers ADD COLUMN mic_name TEXT")?;
     }
 
@@ -229,9 +224,9 @@ fn create_or_upgrade(database: &Transaction) -> Result<bool, StoreError> {
 }
 
 /// False also without the table.
-pub(crate) fn has_column(database: &Connection, schema: &str, table: &str, column: &str) -> rusqlite::Result<bool> {
-    let sql = "SELECT count(*) > 0 FROM pragma_table_info(?1, ?2) WHERE name = ?3";
-    database.query_row(sql, (table, schema, column), |row| row.get(0))
+fn has_column(database: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
+    let sql = "SELECT count(*) > 0 FROM pragma_table_info(?1) WHERE name = ?2";
+    database.query_row(sql, (table, column), |row| row.get(0))
 }
 
 /// Times are ISO 8601 texts, as Ultrastar DJ writes them.

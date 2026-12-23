@@ -90,8 +90,6 @@ export const commands = {
 	backUp: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<Backup | null>("back_up", { title }, options),
 	/** Asks for a backup; it takes the place of the settings at the next start. False: the host chose none. */
 	restore: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("restore", { title }, options),
-	/** Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its scores join these. Its USDB login stays there. */
-	takeOverUltrastarDj: (options?: InvokeOptions) => __TAURI_INVOKE<null>("take_over_ultrastar_dj", undefined, options),
 	openDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_data_folder", undefined, options),
 	/** With today's log chosen, if there is one. */
 	openLogFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_log_folder", undefined, options),
@@ -120,8 +118,6 @@ export const commands = {
 	chooseAudio: (title: string, folder: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AudioFile[]>("choose_audio", { title, folder }, options),
 	/** Asks for a folder. */
 	chooseFolder: (title: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("choose_folder", { title }, options),
-	/** Where the installed Ultrastar Creator Tool keeps its projects, if it was used on this computer. */
-	oldCreatorFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("old_creator_folder", undefined, options),
 	/**
 	 * Sends a file to the engine as a new song and gives its session. With a language the song is queued at once; without
 	 * one it waits for `retry` with settings of its own.
@@ -359,8 +355,6 @@ export type AppInfo_Deserialize = {
 	settings: Settings,
 	/**  A backup took the place of the settings at this start. */
 	restored: boolean,
-	/**  Ultrastar DJ has settings here that can be taken over. */
-	has_ultrastar_dj: boolean,
 	/**  What the computer has, if it says so. */
 	memory_gb?: number | null,
 	/**  The self-check runs (`--check`): the part it goes through. */
@@ -375,8 +369,6 @@ export type AppInfo_Serialize = {
 	settings: Settings,
 	/**  A backup took the place of the settings at this start. */
 	restored: boolean,
-	/**  Ultrastar DJ has settings here that can be taken over. */
-	has_ultrastar_dj: boolean,
 	/**  What the computer has, if it says so. */
 	memory_gb: number | null,
 	/**  The self-check runs (`--check`): the part it goes through. */

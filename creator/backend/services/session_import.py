@@ -1,4 +1,4 @@
-"""Bringing the projects of another data folder (the old Creator Tool's) into this engine's.
+"""Bringing the projects of another data folder (another computer's, a copy) into this engine's.
 
 The other folder is only read. Copied is what belongs to a project: its JSON, `uploads/<id>/`, `sessions/<id>/`, its
 backups, and its files in `downloads/` and `sessions/` named in the JSON. The JSON's paths are changed to the copies;
@@ -32,7 +32,7 @@ def check_folder(source: str, own: str) -> str:
         raise CannotImport("Give the full path of the data folder.")
     source = os.path.realpath(source)
     if not os.path.isdir(os.path.join(source, "sessions")):
-        raise CannotImport("This isn't a data folder of the Creator Tool: it has no sessions folder.")
+        raise CannotImport("This isn't a data folder with projects: it has no sessions folder.")
     own = os.path.realpath(own)
     if _within(source, own) or _within(own, source):
         raise CannotImport("This is the folder this engine works in itself.")

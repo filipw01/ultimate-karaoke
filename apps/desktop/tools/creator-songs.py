@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Invented songs for the Creator's self-check: `library/` with finished charts and drafts, `old-tool/` as the data folder
-of the old Creator Tool with three projects, and beside them `new-songs/`
+"""Invented songs for the Creator's self-check: `library/` with finished charts and drafts, `other-data/` as the data folder
+of another engine with three projects, and beside them `new-songs/`
 with short tones whose names tell tools/fake-engine where to fail. Usage: tools/creator-songs.py <empty folder>"""
 
 import json
@@ -47,21 +47,21 @@ for number in range(12):
 
 
 def project(id: str, title: str, **more) -> None:
-    old = root / "old-tool"
+    other = root / "other-data"
     for name in ("original", "vocals", "instrumental"):
-        tone(old / "uploads" / id / f"{name}.wav")
-    audio = {f"{key}_audio": str(old / "uploads" / id / f"{name}.wav")
+        tone(other / "uploads" / id / f"{name}.wav")
+    audio = {f"{key}_audio": str(other / "uploads" / id / f"{name}.wav")
              for key, name in (("original", "original"), ("vocal", "vocals"), ("instrumental", "instrumental"))}
-    session = {"id": id, "artist": "Old Tool", "title": title, "language": "en", "created_at": 1_760_000_000, "status": "vocals_extracted",
+    session = {"id": id, "artist": "Other Data", "title": title, "language": "en", "created_at": 1_760_000_000, "status": "vocals_extracted",
                "original_filename": f"{title}.wav", **audio, **more}
-    (old / "sessions").mkdir(parents=True, exist_ok=True)
-    (old / "sessions" / f"{id}.json").write_text(json.dumps(session), encoding="utf-8")
+    (other / "sessions").mkdir(parents=True, exist_ok=True)
+    (other / "sessions" / f"{id}.json").write_text(json.dumps(session), encoding="utf-8")
 
 
-CHART = "#ARTIST:Old Tool\n#TITLE:Never Saved\n#LANGUAGE:English\n#TAGS:Draft\n#BPM:240\n#GAP:100\n: 0 4 5 One \n: 6 4 7 two\nE\n"
+CHART = "#ARTIST:Other Data\n#TITLE:Never Saved\n#LANGUAGE:English\n#TAGS:Draft\n#BPM:240\n#GAP:100\n: 0 4 5 One \n: 6 4 7 two\nE\n"
 project("0ld00001", "Never Saved", status="completed", result={"ultrastar_content": CHART, "txt_file": "0ld00001.txt"})
-(root / "old-tool" / "downloads").mkdir()
-(root / "old-tool" / "downloads" / "0ld00001.txt").write_text(CHART, encoding="utf-8")
+(root / "other-data" / "downloads").mkdir()
+(root / "other-data" / "downloads" / "0ld00001.txt").write_text(CHART, encoding="utf-8")
 project("0ld00002", "Left Halfway")
-(root / "old-tool" / "sessions" / "0ld00003.json").write_text("{", encoding="utf-8")
+(root / "other-data" / "sessions" / "0ld00003.json").write_text("{", encoding="utf-8")
 tone(root / "last-song" / "Last - The engine dies.wav")

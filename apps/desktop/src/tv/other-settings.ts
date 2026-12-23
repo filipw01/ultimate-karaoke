@@ -8,12 +8,12 @@ import type {
   SongsHost as FolderHost,
 } from "../../../../packages/sofa/src/settings-host";
 import { GROUPS } from "../../../../packages/sofa/src/shortcuts";
-import { attempt, changeSettings, chooseLanguage, hostOf, info, settings, setView, say } from "../app-state";
+import { attempt, changeSettings, chooseLanguage, hostOf, settings, setView, say } from "../app-state";
 import { commands as c, events, type YtDlpState } from "../bindings";
 import { client, engine, ensureEngine } from "../creator/engine";
 import { languageOptions } from "../creator/languages";
 import { quit } from "../creator/editor";
-import { setImportOpen } from "../creator/old-projects";
+import { setImportOpen } from "../creator/import-projects";
 import { setStorageOpen } from "../creator/panels";
 import { lookAtSetup } from "../creator/setup";
 import { pause, queue, rememberLanguage, saveFolder, setSetupOpen, startLanguage } from "../creator/state";
@@ -163,10 +163,6 @@ export function otherSettings() {
     async restore() {
       if (await c.restore(t("settings.restore_title"))) wait(true);
     },
-    async takeOverUltrastarDj() {
-      await c.takeOverUltrastarDj();
-      wait(true);
-    },
     async importProjects() {
       setImportOpen(true);
     },
@@ -201,7 +197,7 @@ export function otherSettings() {
     log: {
       host: log,
       get view() {
-        return { crashes: crashes(), restartNeeded: restart(), canTakeOver: !!info()?.has_ultrastar_dj };
+        return { crashes: crashes(), restartNeeded: restart() };
       },
     },
     online: {

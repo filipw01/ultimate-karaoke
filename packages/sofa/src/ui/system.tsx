@@ -57,10 +57,7 @@ export function Log(p: RoomPanels['log']) {
       </Row>
     </Box>
     <Box title={t('room.transfer')}>
-      <Show when={p.view.canTakeOver}><Row name={t('room.dj')} hint={t('party.take_over_about')}>
-        <Action name={t('party.take_over')} run={() => p.host.takeOverUltrastarDj()} />
-      </Row></Show>
-      <Row name={t('room.creator')} hint={t('import.about')}><Action name={t('import.open')} run={() => p.host.importProjects()} /></Row>
+      <Row name={t('room.projects')} hint={t('import.about')}><Action name={t('import.open')} run={() => p.host.importProjects()} /></Row>
       <Show when={p.view.restartNeeded}><Row name={t('party.restart_needed')}><Action name={t('settings.quit_now')} run={() => p.host.quit()} /></Row></Show>
     </Box>
   </>;

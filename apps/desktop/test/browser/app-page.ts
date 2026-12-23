@@ -60,7 +60,7 @@ function bundled(): string {
       ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
     } },
     creator_document: { language: null, unfinished: false }, save_creator_document: null,
-    app_info: { version: "0", languages: [], language_chosen: true, restored: false, has_ultrastar_dj: false, memory_gb: 32, check: null,
+    app_info: { version: "0", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
       settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
   });
 </script>

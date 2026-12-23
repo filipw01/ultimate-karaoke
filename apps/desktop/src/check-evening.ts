@@ -69,7 +69,6 @@ export async function eveningSteps(report: Record<string, unknown>) {
     await until("queue cleared", () => !entries().length && !queue().length);
     await commands.disconnectUsdb();
     await until("credentials removed", () => !usdb()?.hasLogin && rows().length === 41);
-    await commands.takeOverUltrastarDj();
     await commands.saveEditorSetting(LEFT, "");
     return;
   }

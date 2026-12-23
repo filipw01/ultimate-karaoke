@@ -1,8 +1,8 @@
-/** Projects of the old Creator Tool: chosen from its data folder, which is only read, and copied one by one. */
+/** Projects from another data folder of the engine, such as another computer's: it is only read, and they are copied one by one. */
 
 import { createRequest } from "@uk/engine-client";
 import { For, Show, createEffect, createMemo, createSignal, flush, onSettled } from "solid-js";
-import { attempt, info } from "../app-state";
+import { attempt } from "../app-state";
 import { commands } from "../bindings";
 import { t } from "../texts";
 import { Dropdown } from "../ui/controls";
@@ -10,7 +10,7 @@ import { Dialog } from "../ui/dialog";
 import { size } from "./setup";
 import { ask, engine } from "./engine";
 import { folders, lookAtQueue, saveFolder } from "./state";
-import { type OldProject, type Skipped, isChosenFirst, isNotInLibrary, kindOf, needsFolder } from "./old-projects-list";
+import { type ImportProject, type Skipped, isChosenFirst, isNotInLibrary, kindOf, needsFolder } from "./import-projects-list";
 
 const [importOpen, setImportOpen] = createSignal(false);
 export { importOpen, setImportOpen };
@@ -27,7 +27,7 @@ const post = <T,>(path: string, body: object) =>
 
 export function ImportProjects() {
   const [folder, setFolder] = createSignal("");
-  const [projects, setProjects] = createSignal<readonly OldProject[] | undefined>(undefined);
+  const [projects, setProjects] = createSignal<readonly ImportProject[] | undefined>(undefined);
   const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set());
   const [saveIn, setSaveIn] = createSignal(folders()[0]?.path ?? "");
   const [plan, setPlan] = createSignal<Plan | undefined>(undefined);
@@ -39,7 +39,7 @@ export function ImportProjects() {
   look = async (path) => {
     setFolder(path);
     setProjects(undefined);
-    const found = await post<{ folder: string; sessions: OldProject[] }>("/session-import/list", { folder: path });
+    const found = await post<{ folder: string; sessions: ImportProject[] }>("/session-import/list", { folder: path });
     if (!found) return;
     setFolder(found.folder);
     setProjects(found.sessions);
@@ -49,13 +49,9 @@ export function ImportProjects() {
     const path = await attempt(commands.chooseFolder(t("import.choose")));
     if (path) await look?.(path);
   };
-  onSettled(() => {
-    // A check looks only where it was told to
-    if (!info()?.check) void commands.oldCreatorFolder().then((path) => void (path && look?.(path)));
-    return () => void (stopped = true);
-  });
+  onSettled(() => () => void (stopped = true));
 
-  const isHere = (project: OldProject) => project.already_here || copied().has(project.id);
+  const isHere = (project: ImportProject) => project.already_here || copied().has(project.id);
   const todo = createMemo(() => projects()?.filter((project) => chosen().has(project.id) && !isHere(project)) ?? []);
   const toggle = (id: string) => setChosen((all) => new Set(all.has(id) ? [...all].filter((other) => other !== id) : [...all, id]));
 
@@ -171,9 +167,9 @@ export function ImportProjects() {
   );
 }
 
-const nameOf = ({ artist, title, id }: OldProject) => [artist, title].filter(Boolean).join(" – ") || id;
+const nameOf = ({ artist, title, id }: ImportProject) => [artist, title].filter(Boolean).join(" – ") || id;
 
-function aboutOf(project: OldProject, here: boolean): string {
+function aboutOf(project: ImportProject, here: boolean): string {
   if (here) return t("import.here");
   return [
     t(`import.kind_${kindOf(project)}`),

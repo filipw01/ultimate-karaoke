@@ -47,8 +47,6 @@ pub struct AppInfo {
     pub settings: Settings,
     /// A backup took the place of the settings at this start.
     pub restored: bool,
-    /// Ultrastar DJ has settings here that can be taken over.
-    pub has_ultrastar_dj: bool,
     /// What the computer has, if it says so.
     pub memory_gb: Option<f64>,
     /// The self-check runs (`--check`): the part it goes through.
@@ -63,7 +61,6 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
         restored: desktop.restored,
-        has_ultrastar_dj: desktop.ultrastar_dj.is_some(),
         memory_gb: memory_gb(),
         check: check.is_on().then(|| check.part.clone().unwrap_or_else(|| "library".into())),
     }

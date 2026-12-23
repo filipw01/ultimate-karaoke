@@ -5186,7 +5186,7 @@ def _import_folder(folder) -> str:
 
 @app.post("/api/session-import/list")
 async def list_importable_sessions(request: Request):
-    """The projects in another data folder ({"folder"}), such as the old Creator Tool's. It is only read."""
+    """The projects in another data folder ({"folder"}), such as another computer's. It is only read."""
     _require_this_app(request)
     from services import session_import
     folder = _import_folder((await request.json()).get("folder"))

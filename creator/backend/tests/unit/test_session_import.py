@@ -30,7 +30,7 @@ def put(path, text="x"):
 
 @pytest.fixture
 def old(tmp_path):
-    """Three projects as the old app leaves them: finished and saved in the library, waiting in the queue, unfinished."""
+    """Three projects as an engine leaves them: finished and saved in the library, waiting in the queue, unfinished."""
     old, library = tmp_path / "old", tmp_path / "songs" / "Singer - Done"
     library.mkdir(parents=True)
 

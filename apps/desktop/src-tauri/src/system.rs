@@ -1,4 +1,4 @@
-//! Backup and restore of the settings, what Ultrastar DJ has, and where the app keeps things.
+//! Backup and restore of the settings, and where the app keeps things.
 
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -13,8 +13,7 @@ use uk_core::localization::text;
 use uk_store::settings_backup;
 
 use crate::commands::{Answer, away, open};
-use crate::desktop::{Desktop, TAKEN_OVER};
-use crate::history;
+use crate::desktop::Desktop;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 pub struct Backup {
@@ -56,32 +55,6 @@ pub async fn restore(app: AppHandle, title: String) -> Answer<bool> {
         Ok(true)
     })
     .await?
-}
-
-/// Copies Ultrastar DJ's settings and marks; they take the place of these at the next start. Its scores join these. Its USDB login stays there.
-#[tauri::command]
-pub async fn take_over_ultrastar_dj(app: AppHandle) -> Answer<()> {
-    away(app, |_, desktop| {
-        let dj = desktop.ultrastar_dj.as_ref().ok_or("Ultrastar DJ has no settings here")?;
-        stage_settings_of(dj, &desktop.paths.settings, &desktop.paths.cache)?;
-        history::take_over(desktop, dj)
-    })
-    .await?
-}
-
-fn stage_settings_of(dj: &Path, settings: &Path, cache: &Path) -> Answer<()> {
-    let copy = cache.join("ultrastar-dj.zip");
-    back_up_to(&dj.join("settings"), &copy)?;
-    let staged = settings_backup::stage(&copy, settings).map_err(|e| e.to_string());
-    if staged.is_ok()
-        && let Err(e) = std::fs::write(cache.join(TAKEN_OVER), "")
-    {
-        log::warn!("{}: {e}", cache.display());
-    }
-    if let Err(e) = std::fs::remove_file(&copy) {
-        log::warn!("{} stays behind: {e}", copy.display());
-    }
-    staged
 }
 
 #[tauri::command]
@@ -130,32 +103,4 @@ pub fn wait_for_the_page(app: &AppHandle) -> bool {
 #[tauri::command]
 pub fn quit(app: AppHandle) {
     app.exit(0);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ultrastar_djs_settings_come_at_the_next_start_and_its_login_does_not() {
-        let (dj, ours) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let theirs = dj.path().join("settings");
-        std::fs::create_dir(&theirs).unwrap();
-        for (name, content) in [("app", r#"{"language":"pl"}"#), ("usdb", r#"{"username":"invented"}"#)] {
-            std::fs::write(theirs.join(format!("{name}.json")), content).unwrap();
-        }
-        let (settings, cache) = (ours.path().join("settings"), ours.path().join("cache"));
-        std::fs::create_dir(&settings).unwrap();
-        std::fs::create_dir(&cache).unwrap();
-        std::fs::write(settings.join("app.json"), r#"{"language":"de"}"#).unwrap();
-
-        stage_settings_of(dj.path(), &settings, &cache).unwrap();
-        let language = || std::fs::read_to_string(settings.join("app.json")).unwrap();
-        assert!(language().contains("de"), "the running app keeps its own");
-        assert_eq!(settings_backup::apply_pending(&settings).unwrap(), 1);
-        assert!(language().contains("pl") && !settings.join("usdb.json").exists());
-        let left: Vec<_> = std::fs::read_dir(&cache).unwrap().map(|entry| entry.unwrap().file_name()).collect();
-        assert_eq!(left, [TAKEN_OVER], "the copy is gone; the next start knows that this is no backup");
-        assert_eq!(std::fs::read_dir(&theirs).unwrap().count(), 2, "nothing changed there");
-    }
 }

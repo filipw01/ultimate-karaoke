@@ -198,7 +198,7 @@ export interface LanguageHost {
   chooseLanguage(code: LanguageCode): Promise<void>;
   changeSettings(change: { tooltips: boolean }): Promise<void>;
 }
-export interface LogView { crashes: number; canTakeOver: boolean; restartNeeded: boolean }
+export interface LogView { crashes: number; restartNeeded: boolean }
 export interface LogHost {
   openTodaysLog(): Promise<void>;
   openLogFolder(): Promise<void>;
@@ -207,7 +207,6 @@ export interface LogHost {
   openEngineLog(): Promise<void>;
   backUp(): Promise<void>;
   restore(): Promise<void>;
-  takeOverUltrastarDj(): Promise<void>;
   importProjects(): Promise<void>;
   quit(): Promise<void>;
 }

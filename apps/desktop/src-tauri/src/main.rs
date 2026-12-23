@@ -103,7 +103,6 @@ fn specta_builder() -> Builder<tauri::Wry> {
             usdb_commands::open_song_on_usdb,
             system::back_up,
             system::restore,
-            system::take_over_ultrastar_dj,
             system::open_data_folder,
             system::open_log_folder,
             system::open_todays_log,
@@ -121,7 +120,6 @@ fn specta_builder() -> Builder<tauri::Wry> {
             creator::find_audio,
             creator::choose_audio,
             creator::choose_folder,
-            creator::old_creator_folder,
             creator::upload_song,
             creator::upload_mix,
             creator::give_engine_usdb_login,
@@ -286,8 +284,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(folder) => AppPaths::below(&std::path::absolute(folder)?)?,
         None => AppPaths::of_user()?,
     };
-    // Not into a folder for tests
-    let ultrastar_dj = option("--ultrastar-dj").or_else(|| data.is_none().then(AppPaths::ultrastar_dj).flatten());
     let site = match option("--usdb-url") {
         Some(url) => Site::At(url.display().to_string()),
         // A check never asks the real site
@@ -330,7 +326,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.manage(check);
             diagnostics::watch(app.handle(), faults);
             let _ = tell_app.send(app.handle().clone());
-            open(app.handle(), paths, site, ultrastar_dj, quiet)?;
+            open(app.handle(), paths, site, quiet)?;
             Ok(())
         })
         .build(tauri::generate_context!())?
@@ -352,16 +348,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn open(
-    app: &AppHandle,
-    paths: AppPaths,
-    site: Site,
-    ultrastar_dj: Option<PathBuf>,
-    quiet: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn open(app: &AppHandle, paths: AppPaths, site: Site, quiet: bool) -> Result<(), Box<dyn std::error::Error>> {
     let idle = option("--engine-idle-seconds").and_then(|s| s.to_str()?.parse().ok()).map(Duration::from_secs);
     let engine = EngineControl::new(&paths.data, option("--engine-python"), option("--engine-folder"), idle);
-    let desktop = Desktop::open(app, paths, engine, site, ultrastar_dj).map_err(|e| e.to_string())?;
+    let desktop = Desktop::open(app, paths, engine, site).map_err(|e| e.to_string())?;
     let placement = desktop.document().main_window;
     let usdb = desktop.usdb.clone();
     app.manage(desktop);

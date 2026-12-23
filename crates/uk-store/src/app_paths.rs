@@ -13,7 +13,6 @@ pub struct AppPaths {
 
 impl AppPaths {
     pub const APP_FOLDER: &str = "UltimateKaraoke";
-    const ULTRASTAR_DJ_FOLDER: &str = "UltrastarDJ";
 
     /// The folders in their usual place, created if missing.
     pub fn of_user() -> io::Result<Self> {
@@ -38,11 +37,6 @@ impl AppPaths {
     /// Updated copies of the sidecar programs, found before the ones that came with the app.
     pub fn sidecars(&self) -> PathBuf {
         self.data.join("sidecars")
-    }
-
-    /// Ultrastar DJ's data folder, if this user has one.
-    pub fn ultrastar_dj() -> Option<PathBuf> {
-        user_data_folder().ok().map(|folder| folder.join(Self::ULTRASTAR_DJ_FOLDER)).filter(|folder| folder.is_dir())
     }
 }
 

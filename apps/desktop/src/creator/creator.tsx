@@ -5,7 +5,7 @@ import { AddSongs } from "./add";
 import { EditorPage, startQuitting } from "./editor";
 import { engine, ensureEngine } from "./engine";
 import { DownloadOffer, wanted } from "./fetching";
-import { ImportProjects, importOpen } from "./old-projects";
+import { ImportProjects, importOpen } from "./import-projects";
 import { CreatorWindows } from "./panels";
 import { Setup, lookAtSetup } from "./setup";
 import { addOpen, editing, lookAtQueue, openAdd, setupOpen } from "./state";

@@ -40,16 +40,16 @@ run() {
   done <<< "$files"
 }
 
-# old_tool <set> <data folder> <its song folder>: that data folder as an old tool's, its songs being those of the set
-old_tool() {
+# other_data <set> <data folder> <its song folder>: that data folder as another computer's, its songs being those of the set
+other_data() {
   # With their times: by these the engine knows that a file is still the one of the song folder
-  cp -a "$2" "$W/$1/old-tool"; rm -rf "$W/$1/old-tool/models" "$W/$1/old-tool/tools"
-  sed -i "s#$3/#$W/$1/library/#g" "$W/$1"/old-tool/sessions/*.json
+  cp -a "$2" "$W/$1/other-data"; rm -rf "$W/$1/other-data/models" "$W/$1/other-data/tools"
+  sed -i "s#$3/#$W/$1/library/#g" "$W/$1"/other-data/sessions/*.json
 }
 
 run direct editor-look
 mkdir -p "$W/imported"; cp -a "$W/direct/library" "$W/imported/library"
-old_tool imported "$W/direct/data/creator" "$W/direct/library"
+other_data imported "$W/direct/data/creator" "$W/direct/library"
 cp "$W/direct/sums-before.txt" "$W/direct/sums-original.txt"
 run direct editor-edit
 run direct editor-restore
@@ -60,7 +60,7 @@ run imported editor-edit
 
 made=$(python3 -c 'import glob,json,sys; print(json.load(open(glob.glob(sys.argv[1] + "/creator/sessions/*.json")[0]))["song_output"]["directory"])' "$MADE")
 cp -a "$made" "$W/generated/library/"
-old_tool generated "$MADE/creator" "$(dirname "$made")"
+other_data generated "$MADE/creator" "$(dirname "$made")"
 run generated editor-import
 run generated editor-edit
 [ $FAILED = 0 ] && echo "NOTHING BUT THE EDITS CHANGED" || echo "FAILED"

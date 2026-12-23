@@ -26,13 +26,11 @@ Options of the program:
 | `--check-sound` | With `--check`: the sound starts too, without the background music. Set both outputs to gain 0 first (`settings/outputs.json`) |
 | `--check-seconds <n>` | With `--check`: when it gives up, instead of 170 |
 | `--usdb-url <url>` | Another server than the real USDB site. Every check uses it: none may ask the real one |
-| `--ultrastar-dj <folder>` | Where Ultrastar DJ's documents are taken from at a first start, also with `--data-dir` |
 | `--engine-idle-seconds <n>` | Stop an engine without work after this time, instead of 180 |
 | `--memory-gb <n>` | Behave as a computer with this much memory |
 | `--export-bindings` | Write `src/bindings.ts` from the Rust commands (`npm run bindings`) |
 
-On a first start without `--data-dir`, the settings of Ultrastar DJ are taken over (they are only read). That includes
-the USDB login, and the app then signs in by itself: use `--data-dir` for anything that is a test.
+Without `--data-dir` the app opens your own settings and signs in to USDB by itself: use it for anything that is a test.
 
 ## Test
 
@@ -132,7 +130,7 @@ Read [`SOLID2-NOTES.md`](../../spikes/s5-webview/SOLID2-NOTES.md) before writing
 The page talks to the engine itself (`@uk/engine-client`, port 8011 or the next free one); only audio files go through
 Rust, which streams them from the disk. Entering the Creator starts the engine; the app starts it by itself when songs
 were still waiting last time (`creator.json`). The queue is asked every 0.7 s while songs are worked on, else every 3 s.
-A queue row belongs to the library song with its `song_path`, its `library_chart`, or its session (`.ultrastar-creator`
+A queue row belongs to the library song with its `song_path`, its `library_chart`, or its session (`.ultimate-karaoke`
 in the song's folder); without one it is a pending row above the library's.
 
 **The engine does not stay without a reason.** Once loaded, its models keep their memory. So an engine with nothing
@@ -158,9 +156,8 @@ YouTube search or a button of the editor, opens the question in `src/creator/fet
 their way waits and goes on by itself. The yes is not remembered over a restart: then the song stands under "Needs
 attention". `tools/fake-engine` with `UK_FAKE_SETUP=1` has none of the downloads at first and fetches them from nowhere.
 
-## Projects of the old Creator Tool
+## Projects from another data folder
 
-Settings, "Import projects…" (`src/creator/old-projects.tsx`): the engine lists the projects of another data folder and
-copies the chosen ones one by one. The app suggests the installed tool's folder (`com.ultrastar.creator` in the user's
-data folder); the folder of a source checkout (`backend/`) is chosen by hand. The app shows only songs of the library or
+Settings, "Import projects…" (`src/creator/import-projects.tsx`): the engine lists the projects of another data folder and
+copies the chosen ones one by one. The folder is chosen by hand: the `creator` folder of another data folder. The app shows only songs of the library or
 of the queue, so a chart that was never saved is written to the chosen song folder, and an unfinished project is queued.

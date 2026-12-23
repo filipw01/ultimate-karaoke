@@ -102,13 +102,6 @@ pub async fn choose_folder(app: AppHandle, title: String) -> Answer<Option<Strin
     .await?
 }
 
-/// Where the installed Ultrastar Creator Tool keeps its projects, if it was used on this computer.
-#[tauri::command]
-pub fn old_creator_folder(app: AppHandle) -> Option<String> {
-    let folder = app.path().data_dir().ok()?.join("com.ultrastar.creator");
-    folder.join("sessions").is_dir().then(|| folder.display().to_string())
-}
-
 /// The songs among what was dropped on the window: files as they are, folders with everything in them.
 #[tauri::command]
 pub async fn find_audio(app: AppHandle, paths: Vec<String>) -> Answer<Vec<AudioFile>> {

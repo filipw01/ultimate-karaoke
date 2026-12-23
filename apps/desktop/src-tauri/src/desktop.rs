@@ -1,6 +1,6 @@
 //! What the running app holds: library, marks, settings, engine.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
     atomic::{AtomicBool, Ordering},
@@ -16,7 +16,7 @@ use uk_core::songs::{Song, SongMark, SongMarks, StoreError, UsdbCatalog};
 use uk_store::documents::{AppDocument, Document, MarksDocument};
 use uk_store::{
     AppPaths, Database, JsonSettingsStore, Library, LibraryEvent, LibraryTiming, SqliteLoadFailureStore, SqliteSongRepository,
-    SqliteUsdbCatalog, import_ultrastar_dj, settings_backup,
+    SqliteUsdbCatalog, settings_backup,
 };
 
 use crate::engine::EngineControl;
@@ -45,8 +45,6 @@ pub struct Desktop {
     /// What the engine was told last.
     pub told_singing: Mutex<bool>,
     pub paths: AppPaths,
-    /// Its data folder, where there is one.
-    pub ultrastar_dj: Option<PathBuf>,
     /// A backup took the place of the settings at this start.
     pub restored: bool,
     pub engine: EngineControl,
@@ -156,16 +154,8 @@ impl From<&SongMark> for Mark {
 }
 
 impl Desktop {
-    pub fn open(
-        app: &AppHandle,
-        paths: AppPaths,
-        engine: EngineControl,
-        site: Site,
-        ultrastar_dj: Option<PathBuf>,
-    ) -> Result<Self, StoreError> {
-        let Start { is_first, has_restored } = prepare_settings(&paths.settings, ultrastar_dj.as_deref());
-        // Taking over Ultrastar DJ's settings goes the same way
-        let is_backup = std::fs::remove_file(paths.cache.join(TAKEN_OVER)).is_err();
+    pub fn open(app: &AppHandle, paths: AppPaths, engine: EngineControl, site: Site) -> Result<Self, StoreError> {
+        let restored = restore_pending(&paths.settings);
         let store = JsonSettingsStore::new(&paths.settings);
         let database = Arc::new(Database::open(&paths.library_database())?);
         let catalog: Arc<dyn UsdbCatalog> = Arc::new(SqliteUsdbCatalog::new(database.clone()));
@@ -180,7 +170,7 @@ impl Desktop {
             }),
         )?;
         let usdb = Arc::new(Usdb::open(app, site, store.clone(), catalog, paths.cache.join("usdb"))?);
-        let books = Books::open(&database, ultrastar_dj.as_deref().filter(|_| is_first))?;
+        let books = Books::open(&database)?;
         let party = open_party(&store, &library.songs(), books.history.last_evening());
         let marks = SongMarks::new(MarksDocument::load(&store).marks);
         usdb.set_favourites(marks.favourite_ids().iter().map(String::as_str));
@@ -194,8 +184,7 @@ impl Desktop {
             named_lanes: Mutex::default(),
             told_singing: Mutex::new(false),
             paths,
-            ultrastar_dj,
-            restored: has_restored && is_backup,
+            restored,
             document: Mutex::new(AppDocument::load(&store)),
             marks: Mutex::new(marks),
             view: Mutex::default(),
@@ -310,31 +299,16 @@ impl Desktop {
     }
 }
 
-/// In the cache folder: what waits for the next start are Ultrastar DJ's settings, no backup.
-pub const TAKEN_OVER: &str = "taken-over";
-
-struct Start {
-    is_first: bool,
-    has_restored: bool,
-}
-
-/// Before anything reads the settings: a backup the host chose to restore comes first, and the first start of all takes over
-/// what Ultrastar DJ has. Neither may keep the app from starting.
-fn prepare_settings(folder: &Path, ultrastar_dj: Option<&Path>) -> Start {
+/// Before anything reads the settings: a backup the host chose to restore takes their place. True: there was one. It may not
+/// keep the app from starting.
+fn restore_pending(folder: &Path) -> bool {
     let restored = settings_backup::apply_pending(folder);
     match &restored {
         Ok(0) => {}
         Ok(count) => log::info!("{count} settings documents restored from a backup"),
         Err(e) => log::warn!("The backup could not be restored: {e}"),
     }
-    let is_first = std::fs::read_dir(folder).is_ok_and(|mut entries| entries.next().is_none());
-    if let Some(dj) = ultrastar_dj.filter(|_| is_first) {
-        match import_ultrastar_dj(dj, folder) {
-            Ok(import) => log::info!("From Ultrastar DJ: {:?}, unreadable: {:?}", import.imported, import.unreadable),
-            Err(e) => log::warn!("Ultrastar DJ's settings could not be taken over: {e}"),
-        }
-    }
-    Start { is_first, has_restored: restored.is_ok_and(|count| count > 0) }
+    restored.is_ok_and(|count| count > 0)
 }
 
 /// Waits for whoever has it; a panic elsewhere must not end the party.
@@ -448,17 +422,22 @@ mod tests {
     use uk_store::documents::LibraryColumn;
 
     #[test]
-    fn the_first_start_takes_over_ultrastar_djs_settings() {
-        let (dj, ours) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        std::fs::create_dir(dj.path().join("settings")).unwrap();
-        std::fs::write(dj.path().join("settings/app.json"), r#"{"language": "pl"}"#).unwrap();
-        let language = || AppDocument::load(&JsonSettingsStore::new(ours.path())).language;
+    fn a_backup_waits_for_the_next_start() {
+        let folder = tempfile::tempdir().unwrap();
+        let settings = folder.path().join("settings");
+        std::fs::create_dir(&settings).unwrap();
+        std::fs::write(settings.join("app.json"), r#"{"language": "pl"}"#).unwrap();
+        let language = || AppDocument::load(&JsonSettingsStore::new(&settings)).language;
+        let backup = folder.path().join("backup.zip");
+        settings_backup::create(&settings, &backup).unwrap();
+        std::fs::write(settings.join("app.json"), r#"{"language": "de"}"#).unwrap();
 
-        prepare_settings(ours.path(), Some(dj.path()));
+        assert!(!restore_pending(&settings));
+        settings_backup::stage(&backup, &settings).unwrap();
+        assert_eq!(language().as_deref(), Some("de"), "the running app keeps its own");
+        assert!(restore_pending(&settings));
         assert_eq!(language().as_deref(), Some("pl"));
-        std::fs::write(ours.path().join("app.json"), r#"{"language": "de"}"#).unwrap();
-        prepare_settings(ours.path(), Some(dj.path()));
-        assert_eq!(language().as_deref(), Some("de"), "only once");
+        assert!(!restore_pending(&settings), "only once");
     }
 
     #[test]

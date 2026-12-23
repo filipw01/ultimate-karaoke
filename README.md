@@ -137,8 +137,7 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 
 There is no account and no server of ours. The app goes to the internet only for what you use: YouTube, USDB, lyrics, models.
 Anyone on your Wi-Fi can open the phone page; Settings → **Phones** has a PIN for it. **Your USDB password is stored as plain
-text** in the settings folder, so use one you use nowhere else. If you have used Ultrastar DJ on this computer, its settings are
-read once and taken over.
+text** in the settings folder, so use one you use nowhere else.
 
 ## Update and remove
 
@@ -163,7 +162,7 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 
 | Problem | Answer |
 |---|---|
-| The phone does not open the page | Is it on the same Wi-Fi, not a guest network and not mobile data? A firewall may block port 4747. Fedora: `sudo firewall-cmd --add-port=4747/tcp` (add `--permanent` to keep it). Ultrastar DJ uses the same port: close it first |
+| The phone does not open the page | Is it on the same Wi-Fi, not a guest network and not mobile data? A firewall may block port 4747. Fedora: `sudo firewall-cmd --add-port=4747/tcp` (add `--permanent` to keep it). Another program may use the port: close it first |
 | The points are too low although the singing is right | Calibrate the microphone again, with the speakers you sing with. Every speaker has its own delay, Bluetooth the longest |
 | A microphone is not heard | Settings → Microphones: does its bar move? If not, choose the device again, or the other channel |
 | A YouTube song does not play or download | YouTube changes often: Settings → YouTube and USDB, look for a new yt-dlp. If YouTube refuses for a while, the app waits and asks again by itself |

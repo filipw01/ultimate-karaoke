@@ -13,7 +13,7 @@ import { editorSteps, everySong, importAll, restoreAll } from "./check-editor";
 import { client, engine } from "./creator/engine";
 import { got, wanted } from "./creator/fetching";
 import { STEPS } from "./creator/jobs";
-import { lookAtFolder, setImportOpen } from "./creator/old-projects";
+import { lookAtFolder, setImportOpen } from "./creator/import-projects";
 import { adding, browse, browsing, editing, jobs, jobsOf, queue, setFixing } from "./creator/state";
 import { pendingRows, result, rowCount, rows, scanning, sources } from "./library/state";
 import { language, t } from "./texts";
@@ -65,7 +65,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   if (part === "editor") return await editorSteps(report);
   if (part === "download") return await oneDownload(report);
   if (part === "editor-restore") return await restoreAll(report);
-  if (part === "editor-import") await importAll(beside("old-tool"), report);
+  if (part === "editor-import") await importAll(beside("other-data"), report);
   if (part.startsWith("editor-")) return await everySong(report, part === "editor-edit");
 
   await firstUse();
@@ -74,7 +74,7 @@ export async function creatorSteps(report: Record<string, unknown>, part: string
   await fixAll(report);
   await declined();
   browse(false);
-  await importsOld(report);
+  await importsProjects(report);
   await editorOpens();
   await ownFiles();
   await creatorSettings(report);
@@ -413,12 +413,12 @@ async function declined() {
   await until("and the song gets ready", () => job()?.state === "done", 20_000);
 }
 
-/** Projects of the old Creator Tool, from an invented data folder of it. */
-async function importsOld(report: Record<string, unknown>) {
+/** Projects from another data folder, an invented one. */
+async function importsProjects(report: Record<string, unknown>) {
   setImportOpen(true);
   await until("the import opens", () => !!one("dialog.import"));
-  await lookAtFolder(beside("old-tool"));
-  await until("the old projects are listed", () => all("dialog [data-project]").length === 3, 10_000);
+  await lookAtFolder(beside("other-data"));
+  await until("the projects are listed", () => all("dialog [data-project]").length === 3, 10_000);
   const box = (id: string) => one<HTMLInputElement>(`[data-project="${id}"] input`)!;
   expect("the finished one is chosen, the others are not", box("0ld00001").checked && !box("0ld00002").checked && box("0ld00003").disabled);
   click('[data-project="0ld00002"] input');
@@ -428,7 +428,7 @@ async function importsOld(report: Record<string, unknown>) {
   await until("both are copied", () => all("dialog.import input:checked:disabled").length === 2 && !one("dialog.import .foot .small"), 20_000);
   await picture("8-imported");
   one("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
-  const inLibrary = (title: string) => rows().find((song) => song.artist === "Old Tool" && song.title === title);
+  const inLibrary = (title: string) => rows().find((song) => song.artist === "Other Data" && song.title === title);
   await until("the one that was never saved is in the library", () => inLibrary("Never Saved")?.creatorSession === "0ld00001", 20_000);
   await until("the one left halfway was finished", () => jobNamed("Left Halfway")?.state === "done" && !!inLibrary("Left Halfway"), 30_000);
   const steps = jobNamed("Left Halfway")!.item.steps;
