@@ -5,10 +5,10 @@ use uk_audio::port_audio::{
     STAY_ON_THE_DEVICE, Source, capture_channels, has_to_stay, is_sound_server, not_listed, owner_of, sources,
 };
 
-/// `LC_ALL=C pactl list sources` of the owner's computer, shortened: a wireless receiver, and what a speaker plays.
+/// `LC_ALL=C pactl list sources`, shortened, with invented numbers: a wireless receiver, and what a speaker plays.
 const SOURCES: &str = r#"Source #9148
 	State: IDLE
-	Name: alsa_input.usb-Nam_Tai_E_E_Products_Ltd._Wireless_Mic__013027464-00.analog-stereo
+	Name: alsa_input.usb-Nam_Tai_E_E_Products_Ltd._Wireless_Mic__000123456-00.analog-stereo
 	Description: Sony Wireless SingStar Analogowe stereo
 	Driver: PipeWire
 	Sample Specification: s16le 2ch 48000Hz
@@ -16,7 +16,7 @@ const SOURCES: &str = r#"Source #9148
 	Properties:
 		api.alsa.pcm.card = "4"
 		alsa.card = "4"
-		alsa.card_name = "Wireless Mic #013027464"
+		alsa.card_name = "Wireless Mic #000123456"
 		alsa.device = "0"
 
 Source #9149
@@ -29,7 +29,7 @@ Source #9149
 		alsa.device = "0"
 
 Source #9150
-	Name: bluez_input.60:FD:A6:0F:BF:A2
+	Name: bluez_input.00:11:22:33:44:55
 	Sample Specification: s16le 1ch 16000Hz
 	Monitor of Sink: n/a
 	Properties:
@@ -39,7 +39,7 @@ Source #9150
 #[test]
 fn a_sound_cards_source_is_found_by_its_card() {
     let receiver = Source {
-        name: "alsa_input.usb-Nam_Tai_E_E_Products_Ltd._Wireless_Mic__013027464-00.analog-stereo".into(),
+        name: "alsa_input.usb-Nam_Tai_E_E_Products_Ltd._Wireless_Mic__000123456-00.analog-stereo".into(),
         card: 4,
         device: 0,
         channels: 2,

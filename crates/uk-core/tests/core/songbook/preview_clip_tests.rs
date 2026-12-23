@@ -89,10 +89,10 @@ fn start_first_chorus_ordered_a_little_differently_still_the_first_chorus() {
     assert_sec(10.0 + 2.0 * 4.0 - 2.0, start);
 }
 
-/// As in Bajm's "Ta sama chwila": sung twice at first, three times in a row later, so the longest repeat is late.
+/// As in a real song (the words are invented): sung twice at first, three times in a row later: the longest repeat is late.
 #[test]
 fn start_short_first_chorus_long_repeats_at_the_end_still_the_first_chorus() {
-    let (a, b) = ("nie odnajdzie wiecej nas", "ta sama chwila");
+    let (a, b) = ("nie odjedzie czwarty woz", "ta cicha szafa");
     #[rustfmt::skip]
     let lines = [
         "walking down the street", "nothing on my mind",
@@ -108,7 +108,7 @@ fn start_short_first_chorus_long_repeats_at_the_end_still_the_first_chorus() {
 /// One chorus line in the first verse (under 20 letters) is not where the chorus starts.
 #[test]
 fn start_a_lone_early_chorus_line_is_no_chorus_yet() {
-    let (a, b) = ("nie odnajdzie wiecej nas", "ta sama chwila");
+    let (a, b) = ("nie odjedzie czwarty woz", "ta cicha szafa");
     let lines = ["walking down the street", b, "nothing on my mind", a, b, "talking to a stranger", a, b];
     assert_sec(10.0 + 3.0 * 4.0 - 2.0, start(&txt("", &lines)));
 }

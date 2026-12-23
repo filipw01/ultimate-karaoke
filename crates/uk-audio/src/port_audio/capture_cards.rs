@@ -23,7 +23,7 @@ pub fn capture_names(cards: &str, pcm: &str) -> HashSet<String> {
     devices.filter_map(|(card, device, name)| Some(format!("{}: {name} (hw:{card},{device})", cards.get(&card)?))).collect()
 }
 
-/// " 4 [Mic013027464   ]: USB-Audio - Wireless Mic #013027464": the number, and the name after the driver's.
+/// " 4 [Mic000123456   ]: USB-Audio - Wireless Mic #000123456": the number, and the name after the driver's.
 fn card_of(line: &str) -> Option<(u32, &str)> {
     let (number, rest) = line.split_once(" [")?;
     let (_, name) = rest.split_once("]: ")?.1.split_once(" - ")?;

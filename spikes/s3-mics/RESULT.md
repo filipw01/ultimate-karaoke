@@ -29,9 +29,9 @@ cargo test --release
 cargo run --release -- devices
 cargo run --release -- delay
 cargo run --release -- replay
-cargo run --release -- capture 3 "#121053668"      # part of a device name is enough
-cargo run --release -- engine 5 "#121053668" "#013027464"
-cargo run --release -- air pipewire:NODE=$(pactl get-default-sink) "#121053668" left 1 0.1 5
+cargo run --release -- capture 3 "#000654321"      # part of a device name is enough
+cargo run --release -- engine 5 "#000654321" "#000123456"
+cargo run --release -- air pipewire:NODE=$(pactl get-default-sink) "#000654321" left 1 0.1 5
 ```
 
 The last two numbers of `air` are the trials and, optionally, the output buffer in ms (`… left 1 0.1 5 100`).
@@ -60,7 +60,7 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
 
 | Device | PortAudio | Tested |
 |---|---|---|
-| Two Sony wireless SingStar receivers (`1415:0020`), one per USB port, 2 channels each, 8–48 kHz | `Wireless Mic #121053668: USB Audio (hw:0,0)` and `#013027464 … (hw:4,0)`, 44.1 kHz by default | Both at once, left and right to four players; noise floor −74 to −78 dBFS, two 0.3 s tones at 0.06 not heard: mics off |
+| Two Sony wireless SingStar receivers (`1415:0020`), one per USB port, 2 channels each, 8–48 kHz | `Wireless Mic #000654321: USB Audio (hw:0,0)` and `#000123456 … (hw:4,0)`, 44.1 kHz by default | Both at once, left and right to four players; noise floor −74 to −78 dBFS, two 0.3 s tones at 0.06 not heard: mics off |
 | Onboard ALC897, line/mic and second input | `hw:3,0`, `hw:3,2` | Open; nothing plugged in |
 | HDMI output (default sink) | by name: `pipewire:NODE=<sink>` | Yes |
 
@@ -109,8 +109,8 @@ what DJ's calibration would show for a speaker and a mic without delay of their 
 
 **Mics, 5 minutes, Linux.** Switch on both mics of one receiver and run, from `spikes/s3-mics`:
 
-1. `cargo run --release -- engine 8 "#121053668"`. Sing into one mic only. Only one player should show voiced
-   analyses. Repeat with the other mic. Then the other receiver (`#013027464`).
+1. `cargo run --release -- engine 8 "#000654321"`. Sing into one mic only. Only one player should show voiced
+   analyses. Repeat with the other mic. Then the other receiver (`#000123456`).
 2. Hold a mic near the speaker and run the `air` command above. Expect 5 of 5 tones and a median near 100 ms plus the
    speaker's own delay. DJ's **Calibrate** with the same speaker and mic should agree within about 20 ms. If it says
    "heard 0", raise the gain (the `1`) or the loudness (the `0.1`).

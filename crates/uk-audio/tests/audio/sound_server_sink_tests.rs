@@ -45,7 +45,7 @@ fn recognises_sink_pcms() {
 #[test]
 fn a_card_number_is_not_part_of_an_id() {
     let rows = [
-        ("Wireless Mic #121053668: USB Audio (hw:4,0)", "Wireless Mic #121053668: USB Audio"),
+        ("Wireless Mic #000654321: USB Audio (hw:4,0)", "Wireless Mic #000654321: USB Audio"),
         ("USB Audio (hw:1,0) (2)", "USB Audio (2)"),
         ("Built-in Microphone", "Built-in Microphone"),
         ("pipewire", "pipewire"),

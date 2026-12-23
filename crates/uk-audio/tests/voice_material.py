@@ -1,6 +1,7 @@
 """Material for the voice tests (`voice_tests`, `device_tests::on_own_sound_two_microphones_…`): raw f32 LE mono 48 kHz files
 in local/audio/voice, or the folder given as the first argument (never committed). Needs numpy, ffmpeg, espeak-ng, flite and
-the owner's songs (read only): local/snapshot/.venv/bin/python -I crates/uk-audio/tests/voice_material.py
+the owner's songs (read only), whose folder is in SONGS:
+    SONGS=… local/snapshot/.venv/bin/python -I crates/uk-audio/tests/voice_material.py
 Close-talk sounds are scaled to an active level of -20 dBFS: normal speech into a handheld microphone at a singing gain.
 The table microphone, one metre from the talker, is simulated: the direct sound 26 dB lower (inverse square law, 5 cm
 against 1 m) plus a living room's diffuse reverberation (RT60 0.5 s) of the same energy as the direct sound (critical
@@ -9,7 +10,7 @@ import os, subprocess, sys, numpy as np
 R = 48000
 here = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../local/audio/voice")
 os.makedirs(here, exist_ok=True)
-songs = "/var/home/filip/Muzyka/karaoke songs"
+songs = os.environ["SONGS"]
 rng = np.random.default_rng(7)
 
 def decode(args):

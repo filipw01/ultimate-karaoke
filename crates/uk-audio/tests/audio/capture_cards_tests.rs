@@ -5,14 +5,14 @@ use std::collections::HashSet;
 use uk_audio::port_audio::{capture_names, hw_name, locate};
 
 /// `/proc/asound` of the owner's computer: two wireless receivers, HDMI outputs, sound on the board.
-const CARDS: &str = " 0 [Mic121053668   ]: USB-Audio - Wireless Mic #121053668
-                      Nam Tai E&E Products Ltd. Wireless Mic #121053668 at usb-0000:0e:00.3-2, full s
+const CARDS: &str = " 0 [Mic000654321   ]: USB-Audio - Wireless Mic #000654321
+                      Nam Tai E&E Products Ltd. Wireless Mic #000654321 at usb-0000:0e:00.3-2, full s
  1 [HDMI           ]: HDA-Intel - HDA ATI HDMI
                       HDA ATI HDMI at 0xdfca0000 irq 105
  3 [Generic_1      ]: HDA-Intel - HD-Audio Generic
                       HD-Audio Generic at 0xdf780000 irq 106
- 4 [Mic013027464   ]: USB-Audio - Wireless Mic #013027464
-                      Nam Tai E&E Products Ltd. Wireless Mic #013027464 at usb-0000:0c:00.0-8, full s
+ 4 [Mic000123456   ]: USB-Audio - Wireless Mic #000123456
+                      Nam Tai E&E Products Ltd. Wireless Mic #000123456 at usb-0000:0c:00.0-8, full s
 ";
 const PCM: &str = "00-00: USB Audio : USB Audio : capture 1
 01-03: HDMI 0 : HDMI 0 : playback 1
@@ -21,9 +21,9 @@ const PCM: &str = "00-00: USB Audio : USB Audio : capture 1
 04-00: USB Audio : USB Audio : capture 1
 ";
 
-const A4: &str = "Wireless Mic #013027464: USB Audio (hw:4,0)";
-const A5: &str = "Wireless Mic #013027464: USB Audio (hw:5,0)";
-const B0: &str = "Wireless Mic #121053668: USB Audio (hw:0,0)";
+const A4: &str = "Wireless Mic #000123456: USB Audio (hw:4,0)";
+const A5: &str = "Wireless Mic #000123456: USB Audio (hw:5,0)";
+const B0: &str = "Wireless Mic #000654321: USB Audio (hw:0,0)";
 
 fn set(names: &[&str]) -> HashSet<String> {
     names.iter().map(|n| (*n).to_owned()).collect()

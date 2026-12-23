@@ -28,7 +28,7 @@ rough, use `audio-stretch` 0.1.0 and accept beats that are a few milliseconds of
 
 ```
 cargo test --release -p editor-audio
-S="/var/home/filip/Muzyka/karaoke songs/ABBA - Dancing Queen"
+S="$SONGS/ABBA - Dancing Queen"      # SONGS: the folder with the songs
 cargo run --release --bin s4 -- prove "$S"
 cargo run --release --bin s4 -- render "$S" out.wav 0.7 60 20      # speed, from second, length
 cargo run --release --bin s4-playhead -- "$S" --seconds 600        # silent; closes by itself
