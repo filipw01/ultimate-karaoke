@@ -79,7 +79,7 @@ export function createEngineClient({ baseUrl, mediaBaseUrl = baseUrl, log = cons
     },
 
     /** Downloads exactly this one, after somebody said yes to it. A second stream for the same follows the first. Stopping it stops the
-     * download, except one from Hugging Face: that goes on, and a later stream follows it. */
+     * download, except Whisper and most word models: that goes on, and a later stream follows it. */
     streamDownload: (id: string, onEvent: (event: T.DownloadEvent) => void): StopStream =>
       openStream<T.DownloadEvent>(`${baseUrl}/setup/downloads/${encodeURIComponent(id)}`, {
         onEvent,

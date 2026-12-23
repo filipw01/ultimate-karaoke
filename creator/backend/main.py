@@ -66,6 +66,7 @@ import uuid
 import shutil
 import subprocess
 import tempfile
+import threading
 from typing import Annotated, Optional
 
 from fastapi import FastAPI, File, Form, Header, UploadFile, HTTPException, Request
@@ -79,7 +80,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from utils.logger import log, log_step
 from utils.app_paths import ASK_BEFORE_DOWNLOADS, BROWSER_MODE, HOLD_ON_REFUSAL, PORT, UNLOAD_IDLE_MINUTES, debug_dir as app_debug_dir, user_data_dir
-from services import downloads, model_memory
+from services import downloads, model_memory, model_store
 from services.downloads import DownloadNeeded
 from utils.error_handler import (
     global_exception_handler,
@@ -138,7 +139,7 @@ UPLOAD_DIR = os.path.join(_DATA_DIR, "uploads")
 REFERENCE_DIR = os.path.join(_DATA_DIR, "reference_songs")
 SESSIONS_DIR = os.path.join(_DATA_DIR, "sessions")
 TOOLS_DIR = os.path.join(_DATA_DIR, "tools")  # yt-dlp and QuickJS, downloaded on first use
-MODELS_DIR = os.path.join(_DATA_DIR, "models")  # GAME note model (services/game_notes.py)
+MODELS_DIR = os.path.join(_DATA_DIR, "models")  # GAME, RoFormer, and the aligner and FCPE (services/model_store.py)
 
 os.makedirs(DOWNLOADS_DIR, exist_ok=True)
 os.makedirs(CORRECTIONS_DIR, exist_ok=True)
@@ -656,8 +657,8 @@ async def setup_downloads(language: Optional[str] = None, language2: Optional[st
 async def download_one(download_id: str, request: Request):
     """SSE: download exactly this entry of the list above, for somebody who said yes to it. Events: {phase: "download",
     percent, done, total} in bytes, then {phase: "done", download} with the entry, or {phase: "error", message}. Asking
-    again for one that is being downloaded follows it. Closing the stream stops it, except for models from Hugging Face,
-    which go on."""
+    again for one that is being downloaded follows it. Closing the stream stops it, except for Whisper and the word models
+    from Hugging Face, which go on."""
     _require_app_origin(request.headers.get("origin"))
     try:
         running = await asyncio.to_thread(downloads.start, download_id, MODELS_DIR, TOOLS_DIR)
@@ -886,24 +887,14 @@ async def setup_download():
             yield send("progress", "aligner", "Downloading lyrics aligner (~1.2 GB)…", percent=0)
             await asyncio.sleep(0.05)
             try:
-                from services.forced_alignment import download_model, SUNG_MODEL_BYTES
-                ALIGNER_TOTAL_BYTES = SUNG_MODEL_BYTES
-                try:
-                    from huggingface_hub.constants import HF_HUB_CACHE as _hf_cache
-                except ImportError:
-                    _hf_cache = os.path.expanduser("~/.cache/huggingface/hub")
-                from services.model_mirror import MODEL_REPO
-                _aligner_dir = os.path.join(_hf_cache, "models--" + MODEL_REPO.replace("/", "--"))
-
-                loop = asyncio.get_event_loop()
-                fut = loop.run_in_executor(None, download_model)
+                from services.forced_alignment import download_model
+                got = {"done": 0, "total": 1}
+                fut = asyncio.get_event_loop().run_in_executor(
+                    None, lambda: download_model(lambda d, t: got.update(done=d, total=t)))
                 while not fut.done():
-                    await asyncio.sleep(2.0)
-                    downloaded = _dir_bytes_accurate(_aligner_dir)
-                    pct = min(99, int(downloaded * 100 / ALIGNER_TOTAL_BYTES))
-                    yield send("progress", "aligner",
-                               f"Downloading… {downloaded / 1_000_000:.0f} / {ALIGNER_TOTAL_BYTES / 1_000_000:.0f} MB",
-                               percent=pct)
+                    await asyncio.sleep(1.0)
+                    yield send("progress", "aligner", f"Downloading… {got['done'] / 1_000_000:.0f} / "
+                               f"{got['total'] / 1_000_000:.0f} MB", percent=min(99, int(got["done"] * 100 / got["total"])))
                 await fut
                 yield send("done", "aligner", "Lyrics aligner ready")
             except ImportError as e:
@@ -1179,15 +1170,19 @@ def _get_model_info() -> list:
         add(f"Alignment model — {repo} (wav2vec2)", d,
             "WhisperX: Generate Lyrics from Vocals, and the fallback when forced alignment fails")
 
-    # Forced alignment and pitch (services/model_mirror.py): our copy, or the originals from older installs
-    from services.model_mirror import MODEL_REPO
-    ours = os.path.exists(hf(MODEL_REPO))
-    add("Lyrics aligner + pitch model (Tune Studio aligner, FCPE)", hf(MODEL_REPO),
-        "Syllable timing of your lyrics; pitch detection")
-    add("Lyrics aligner (original download)", hf("tuneperfect/tunestudio-aligner"),
-        "Used only while the copy above isn't downloaded", in_use=not ours)
-    add("Pitch model FCPE (original download)", hf("tuneperfect/fcpe-onnx"),
-        "Used only while the copy above isn't downloaded", in_use=not ours)
+    # Forced alignment and pitch (services/model_store.py): the app's own files, and copies in the Hugging Face cache
+    store = model_store
+    own = (("Lyrics aligner (Tune Studio)", "Syllable timing of your lyrics", store.ALIGNER),
+           ("Pitch model (FCPE)", "Pitch detection", store.FCPE))
+    left_over = {}   # folder in the cache → whether something in it still has to be taken over
+    for name, use, model in own:
+        if store.own_file(model):
+            add(name, os.path.dirname(store.model_path(model)), use)
+        for repo in store.cache_repos(model):
+            left_over[repo] = left_over.get(repo, False) or not store.own_file(model)
+    for repo, waits in sorted(left_over.items()):
+        add("Lyrics aligner or pitch model, copy in the Hugging Face cache", repo,
+            "Taken over into the app's own folder with the next song" if waits else "The app has its own; not needed", in_use=waits)
     add("Stock MMS aligner", hf("MahmoudAshraf/mms-300m-1130-forced-aligner"),
         "Only for evaluating the aligner (not used by the app)", in_use=False)
     add("Tune Studio note correctors", hf("tuneperfect/tunestudio-note-refiners"),
@@ -1227,7 +1222,7 @@ async def delete_model_cache(request: Request):
     allowed_roots = [
         os.path.abspath(os.path.join(_torch_home, "hub", "checkpoints")),
         os.path.abspath(_hf_hub),
-        os.path.abspath(MODELS_DIR),   # GAME, RoFormer
+        os.path.abspath(MODELS_DIR),   # GAME, RoFormer, the aligner, FCPE
         os.path.abspath(TOOLS_DIR),    # yt-dlp, QuickJS
     ]
     if not any(abs_path.startswith(root + os.sep) or abs_path == root for root in allowed_roots):
@@ -5159,6 +5154,12 @@ def _release_if_wanted():
 
 
 processing_queue.on_stop = _release_if_wanted
+
+
+@app.on_event("startup")
+async def take_over_cached_models():
+    """In a thread: the checksum of the aligner takes seconds, once. A song that needs it meanwhile waits for it."""
+    threading.Thread(target=model_store.take_over_all, name="take-over-models", daemon=True).start()
 
 
 @app.on_event("startup")

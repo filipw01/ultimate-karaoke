@@ -9,6 +9,7 @@ import os
 from typing import Callable, List, Optional, Tuple
 
 from services.downloads import DownloadNeeded
+from services.model_store import ModelUnavailable
 from utils.logger import log_step
 
 ENGINES = ("ctc", "legacy")
@@ -50,7 +51,7 @@ def align_syllables(
             if timings:
                 return timings, "ctc"
             log_step("ALIGN", "Forced alignment returned nothing, falling back to WhisperX matching")
-        except DownloadNeeded:   # somebody can say yes to it: no worse engine in its place
+        except (DownloadNeeded, ModelUnavailable):   # somebody can help: no worse engine in its place
             raise
         except ImportError as error:
             log_step("ALIGN", f"Forced alignment unavailable ({error}), falling back to WhisperX matching")

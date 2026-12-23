@@ -22,21 +22,15 @@ from typing import Callable, List, Optional
 
 import numpy as np
 
+from services import model_store
 from services.model_memory import Models
 from services.alignment_whisper import _build_word_groups, parse_lyrics
 from utils.logger import log_step
 
 # Default aligner: Tune Studio's singing fine-tune of Meta's MMS-300m forced aligner (ONNX, CC-BY-NC-4.0,
 # see ADR 0002). Pinned revision. Runs on onnxruntime; no torch needed.
-SUNG_MODEL_ID = "tuneperfect/tunestudio-aligner"
-SUNG_MODEL_REVISION = "4c6edce202fae335e6239c09ea17ecddcf29b42e"
-SUNG_MODEL_FILE = "aligner.onnx"
-SUNG_MODEL_BYTES = 1262284621
-# Downloaded from our copy (services/model_mirror); the original is named for credit and for older caches.
-SUNG_MODEL = {"path": "aligner/aligner.onnx", "bytes": SUNG_MODEL_BYTES,
-              "original_repo": SUNG_MODEL_ID, "original_file": SUNG_MODEL_FILE,
-              "original_revision": SUNG_MODEL_REVISION,
-              "sha256": "597a1d775df8f7fe3c94310568751ef9253645b4d8cdf21bb7a3da1ab80225a1"}
+# The file is services/model_store.py's.
+SUNG_MODEL = model_store.ALIGNER
 
 # The stock speech model it was fine-tuned from (torch + transformers). Kept for evaluation (`model_name="mms"`).
 MODEL_ID = "MahmoudAshraf/mms-300m-1130-forced-aligner"
@@ -490,15 +484,13 @@ def _load_model(device: str):
 
 
 def is_model_downloaded() -> bool:
-    """Whether the default (sung) aligner is in the Hugging Face cache (no network access)."""
-    from services.model_mirror import cached_path
-    return cached_path(SUNG_MODEL) is not None
+    """Whether the default (sung) aligner is on this computer (no network access)."""
+    return model_store.is_here(SUNG_MODEL)
 
 
-def download_model() -> None:
-    """Download the pinned default aligner into the Hugging Face cache (from our mirror if the original is gone)."""
-    from services.model_mirror import download
-    download(SUNG_MODEL)
+def download_model(on_progress: Optional[Callable[[int, int], None]] = None) -> None:
+    """Bring the pinned default aligner into the app's models folder."""
+    model_store.download(SUNG_MODEL, on_progress)
 
 
 def _cache_key(audio_path: str, revision: str) -> str:
@@ -510,9 +502,8 @@ def _cache_key(audio_path: str, revision: str) -> str:
 def _sung_session():
     def load():
         import onnxruntime
-        from services.model_mirror import fetch
-        path = fetch(SUNG_MODEL)
-        log_step("CTC_ALIGN", f"Loading sung aligner (copy of {SUNG_MODEL_ID}) from {path}")
+        path = model_store.fetch(SUNG_MODEL)
+        log_step("CTC_ALIGN", f"Loading sung aligner ({SUNG_MODEL['repo']}) from {path}")
         return onnxruntime.InferenceSession(path, providers=["CPUExecutionProvider"])
     return _model_cache.load("sung", load)
 
@@ -527,7 +518,7 @@ def compute_emissions(audio_path: str, device: str = "cpu", cache_dir: Optional[
     (default, the singing fine-tune) or "mms" (the stock speech model, for comparison). `on_progress(done, total)`
     follows the windows; a cached result calls it not at all.
     """
-    revision = SUNG_MODEL_REVISION if model_name == "sung" else MODEL_REVISION
+    revision = SUNG_MODEL["revision"] if model_name == "sung" else MODEL_REVISION
     cache_path = None
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)

@@ -26,8 +26,8 @@ describe('storage', () => {
   test('the engine\'s names of its models', () => {
     const names: [string, boolean | undefined, string | null][] = [
       ['Demucs (htdemucs vocal separation)', undefined, 'separate'], ['WhisperX (faster-whisper-medium)', undefined, 'hear'],
-      ['Alignment model — English (wav2vec2)', true, 'hear'], ['Lyrics aligner + pitch model (Tune Studio aligner, FCPE)', true, 'align'],
-      ['Lyrics aligner (original download)', false, 'spare'], ['Pitch model FCPE (original download)', true, 'align'], ['Stock MMS aligner', false, 'spare'],
+      ['Alignment model — English (wav2vec2)', true, 'hear'], ['Lyrics aligner (Tune Studio)', true, 'align'],
+      ['Lyrics aligner or pitch model, copy in the Hugging Face cache', false, 'spare'], ['Pitch model (FCPE)', true, 'align'], ['Stock MMS aligner', false, 'spare'],
       ['Note model (GAME)', true, 'notes'], ['Vocal separation (Mel-Band RoFormer)', true, 'separate2'], ['YouTube download tool (yt-dlp)', true, 'youtube'],
       ['JavaScript runtime for yt-dlp (QuickJS)', true, 'youtube'], ['YouTube tool cache', false, 'rebuilt'], ['Something new', true, null],
     ];

@@ -64,11 +64,11 @@ def _nltk_zip():
 
 def model_files(models_dir: str) -> list:
     from huggingface_hub import scan_cache_dir
-    from services import forced_alignment as fa, game_notes as game, pitch_detection as pitch, roformer_separation as rs
-    from services.model_mirror import MODEL_REPO, MODEL_REVISION, cached_path
+    from services import game_notes as game, model_store as store, roformer_separation as rs
+    store.MODELS_DIR = models_dir
     out = []
-    for model, used_for in ((fa.SUNG_MODEL, "alignment (ctc)"), (pitch.FCPE_MODEL, "pitch (fcpe)")):
-        out.append(describe(f"{MODEL_REPO}/{model['path']}", used_for, MODEL_REVISION, cached_path(model),
+    for model, used_for in ((store.ALIGNER, "alignment (ctc)"), (store.FCPE, "pitch (fcpe)")):
+        out.append(describe(f"{model['repo']}/{model['file']}", used_for, model["revision"], store.find(model),
                             (model["bytes"], model["sha256"])))
     for name, expected in game.MODEL_FILES.items():
         out.append(describe(f"GAME-{game.MODEL_VERSION}/{name}", "notes (game)", f"v{game.MODEL_VERSION}",

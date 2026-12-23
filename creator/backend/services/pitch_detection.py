@@ -1,10 +1,11 @@
 """Pitch detection: FCPE (neural, default) or librosa PYIN, and the pitch of each syllable."""
 
 import time
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import librosa
+from services import model_store
 from services.downloads import DownloadNeeded
 from services.model_memory import Models
 from utils.logger import log_step
@@ -47,7 +48,7 @@ def detect_pitches(audio_path: str, engine: Optional[str] = None) -> dict:
     if (engine or configured_engine()) != "pyin":
         try:
             return detect_pitches_fcpe(audio_path)
-        except DownloadNeeded:   # somebody can say yes to it: no worse engine in its place
+        except (DownloadNeeded, model_store.ModelUnavailable):   # somebody can help: no worse engine in its place
             raise
         except Exception as error:  # model can't be downloaded/loaded, audio too short, ...
             log_step("PITCH", f"FCPE failed ({type(error).__name__}: {error}), using PYIN")
@@ -104,37 +105,25 @@ detect_pitches_crepe = detect_pitches
 
 # FCPE: a neural pitch estimator for singing (MIT), ONNX export with its mel spectrogram and decoding
 # inside the graph. Input 16 kHz mono, output Hz every 10 ms (0 = unvoiced). Pinned revision.
-FCPE_MODEL_ID = "tuneperfect/fcpe-onnx"
-FCPE_MODEL_REVISION = "f99224c40e48c8c84fa9935ff2cc6c3e92ec6ccf"
-FCPE_MODEL_FILE = "fcpe.onnx"
-FCPE_MODEL_BYTES = 47_805_126
+# The file is services/model_store.py's.
+FCPE_MODEL = model_store.FCPE
 FCPE_SAMPLE_RATE = 16_000
 FCPE_HOP = 160
 _fcpe_cache = Models("FCPE")
 
 
-# Downloaded from our copy (services/model_mirror); the original is named for credit and for older caches.
-FCPE_MODEL = {"path": "fcpe/fcpe.onnx", "bytes": FCPE_MODEL_BYTES,
-              "original_repo": FCPE_MODEL_ID, "original_file": FCPE_MODEL_FILE,
-              "original_revision": FCPE_MODEL_REVISION,
-              "sha256": "09c5717de92ddd5e4efc5177104f973d205102b2b5596ba91eeb19711cb90d12"}
-
-
 def fcpe_model_downloaded() -> bool:
-    from services.model_mirror import cached_path
-    return cached_path(FCPE_MODEL) is not None
+    return model_store.is_here(FCPE_MODEL)
 
 
-def download_fcpe_model() -> None:
-    from services.model_mirror import download
-    download(FCPE_MODEL)
+def download_fcpe_model(on_progress: Optional[Callable[[int, int], None]] = None) -> None:
+    model_store.download(FCPE_MODEL, on_progress)
 
 
 def _fcpe_session():
     def load():
         import onnxruntime
-        from services.model_mirror import fetch
-        return onnxruntime.InferenceSession(fetch(FCPE_MODEL), providers=["CPUExecutionProvider"])
+        return onnxruntime.InferenceSession(model_store.fetch(FCPE_MODEL), providers=["CPUExecutionProvider"])
     return _fcpe_cache.load("session", load)
 
 

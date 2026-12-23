@@ -192,22 +192,20 @@ def demucs() -> dict:
 
 
 def aligner() -> dict:
-    from services import forced_alignment as fa
-    from services.model_mirror import MODEL_REPO
-    return _entry("aligner", "Tune Studio aligner", "Times of the syllables", f"https://huggingface.co/{MODEL_REPO}",
-                  fa.SUNG_MODEL["bytes"], "CC-BY-NC-4.0", fa.is_model_downloaded(), setup=True)
+    from services import model_store as store
+    return _entry("aligner", "Tune Studio aligner", "Times of the syllables", f"https://huggingface.co/{store.ALIGNER['repo']}",
+                  store.ALIGNER["bytes"], "CC-BY-NC-4.0", store.is_here(store.ALIGNER), setup=True)
 
 
 def fcpe() -> dict:
-    from services import pitch_detection as pitch
-    from services.model_mirror import MODEL_REPO
-    return _entry("fcpe", "FCPE", "Pitch of the voice", f"https://huggingface.co/{MODEL_REPO}", pitch.FCPE_MODEL["bytes"],
-                  "MIT", pitch.fcpe_model_downloaded(), setup=True)
+    from services import model_store as store
+    return _entry("fcpe", "FCPE", "Pitch of the voice", f"https://huggingface.co/{store.FCPE['repo']}", store.FCPE["bytes"],
+                  "MIT", store.is_here(store.FCPE), setup=True)
 
 
-def require_mirrored(model: dict) -> None:
-    """For services/model_mirror.py, which has only these two."""
-    require(lambda: [fcpe() if "fcpe" in model["path"] else aligner()])
+def require_model(model: dict) -> None:
+    """For services/model_store.py, which has only these two."""
+    require(lambda: [fcpe() if model["id"] == "fcpe" else aligner()])
 
 
 def game(models_dir: str) -> dict:
@@ -306,7 +304,7 @@ class Download:
         return self
 
     def leave(self) -> None:
-        """A follower goes. With the last one it is cancelled, where that can be done (not for Hugging Face: those go on,
+        """A follower goes. With the last one it is cancelled, where that can be done (not in the Hugging Face cache: those go on,
         and the next request follows them)."""
         self.followers -= 1
         if self.followers <= 0:
@@ -338,7 +336,6 @@ def _how(id: str, models_dir: str, tools_dir: str) -> Callable:
     """The function that downloads an entry; it is given on_progress(done, total)."""
     from services import forced_alignment, game_notes, pitch_detection, roformer_separation
     from services.download_tools import Tools
-    from services.model_mirror import MODEL_REPO
     if id.startswith("words-") and id[6:] in WORD_MODELS:
         language = id[6:]
         name, _, _ = WORD_MODELS[language]
@@ -350,8 +347,8 @@ def _how(id: str, models_dir: str, tools_dir: str) -> Callable:
         return lambda on_progress: _watched(repo, lambda: _fetch_whisper(repo), on_progress)
     return {
         "demucs": lambda on_progress: _fetch_file(demucs()["source"], _torch_file("955717e8-8726e21a.th"), on_progress, "8726e21a"),
-        "aligner": lambda on_progress: _watched(MODEL_REPO, forced_alignment.download_model, on_progress),
-        "fcpe": lambda on_progress: _watched(MODEL_REPO, pitch_detection.download_fcpe_model, on_progress),
+        "aligner": forced_alignment.download_model,
+        "fcpe": pitch_detection.download_fcpe_model,
         "game": lambda on_progress: game_notes.download(models_dir, on_progress),
         "roformer": lambda on_progress: roformer_separation.download(models_dir, on_progress),
         "punkt_tab": _fetch_sentence_data,

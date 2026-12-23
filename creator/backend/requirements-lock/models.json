@@ -1,16 +1,16 @@
 [
  {
-  "file": "Retotito/ultrastar-models/aligner/aligner.onnx",
+  "file": "tuneperfect/tunestudio-aligner/aligner.onnx",
   "used_for": "alignment (ctc)",
-  "revision": "75854108a364f01f8ee0a3df0db9ce8eb902beca",
+  "revision": "4c6edce202fae335e6239c09ea17ecddcf29b42e",
   "bytes": 1262284621,
   "sha256": "597a1d775df8f7fe3c94310568751ef9253645b4d8cdf21bb7a3da1ab80225a1",
   "checked": true
  },
  {
-  "file": "Retotito/ultrastar-models/fcpe/fcpe.onnx",
+  "file": "tuneperfect/fcpe-onnx/fcpe.onnx",
   "used_for": "pitch (fcpe)",
-  "revision": "75854108a364f01f8ee0a3df0db9ce8eb902beca",
+  "revision": "f99224c40e48c8c84fa9935ff2cc6c3e92ec6ccf",
   "bytes": 47805126,
   "sha256": "09c5717de92ddd5e4efc5177104f973d205102b2b5596ba91eeb19711cb90d12",
   "checked": true

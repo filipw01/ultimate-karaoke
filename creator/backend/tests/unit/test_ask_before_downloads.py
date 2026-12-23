@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 
 import main as app
-from services import downloads, model_mirror
+from services import downloads, model_store
 from services.downloads import DownloadNeeded
 from tests.unit.test_processing_retry import FIRST_RUN, request, studio   # noqa: F401 (studio is a fixture)
 from utils import app_paths
@@ -22,7 +22,7 @@ def empty(tmp_path, monkeypatch):
     monkeypatch.setattr(downloads, "_hf_hub", lambda: str(tmp_path / "hub"))
     monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
     monkeypatch.setattr(downloads, "sentence_data", lambda: downloads._entry("punkt_tab", "p", "u", "https://x", 1, "l", False))
-    monkeypatch.setattr(model_mirror, "cached_path", lambda model: None)
+    monkeypatch.setattr(model_store, "MODELS_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(app, "MODELS_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(app, "TOOLS_DIR", str(tmp_path / "tools"))
     return tmp_path

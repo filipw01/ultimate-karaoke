@@ -303,9 +303,9 @@ def run_song(main, song: dict, audio_path: str, out_dir: str, tape_dir: str, rec
 
 
 def engine_for_runs(models_dir: Optional[str]):
-    """The engine on an empty temporary data folder, with GAME taken from `models_dir`."""
+    """The engine on an empty temporary data folder, with GAME, the aligner and FCPE taken from `models_dir`."""
     data = tempfile.mkdtemp(prefix="ultrastar-eval-")
     main = load_engine(data)
     if models_dir:
-        main.MODELS_DIR = os.path.expanduser(models_dir)
+        main.MODELS_DIR = main.model_store.MODELS_DIR = os.path.expanduser(models_dir)
     return main, data

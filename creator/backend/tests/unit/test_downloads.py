@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException
 
 import main
-from services import downloads
+from services import downloads, model_store
 from services.pipeline_steps import WHISPER_MODELS
 
 
@@ -19,6 +19,7 @@ def nothing_here(tmp_path, monkeypatch):
     monkeypatch.setattr(downloads, "_hf_hub", lambda: str(tmp_path / "hub"))
     monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch"))
     monkeypatch.setattr(main, "MODELS_DIR", str(tmp_path / "models"))
+    monkeypatch.setattr(model_store, "MODELS_DIR", str(tmp_path / "models"))
     monkeypatch.setattr(main, "TOOLS_DIR", str(tmp_path / "tools"))
     return tmp_path
 

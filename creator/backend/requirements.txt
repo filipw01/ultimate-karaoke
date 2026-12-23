@@ -25,7 +25,7 @@ numpy>=1.24.0
 # openai-whisper
 
 # Lyrics forced alignment (services/forced_alignment.py) runs on onnxruntime (installed with
-# faster-whisper/whisperx). Model: copy of tuneperfect/tunestudio-aligner in Retotito/ultrastar-models (CC-BY-NC-4.0).
+# faster-whisper/whisperx). Model: tuneperfect/tunestudio-aligner (CC-BY-NC-4.0), services/model_store.py.
 # uroman romanizes every script for the aligner (without it, only Latin script is aligned).
 uroman==1.3.1.1
 # num2words spells numbers for the aligner ("12" → "twelve"; LGPL, used as a library).
@@ -33,7 +33,7 @@ num2words==0.5.14
 # langdetect tells which language subtitles are written in (a translation warning; MIT).
 langdetect==1.0.9
 
-# Model downloads from Hugging Face (services/model_mirror.py)
+# Whisper and the word models from Hugging Face (services/downloads.py)
 huggingface_hub==0.36.2
 
 # MIDI
