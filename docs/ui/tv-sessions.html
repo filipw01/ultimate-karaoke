@@ -70,7 +70,7 @@ position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);back
 .bar .pl.on{background:var(--on);color:var(--onink);opacity:1}
 .bar .crumb{font-weight:700;opacity:.9;margin-left:.3em;white-space:nowrap}
 .bar .now{margin-left:auto;font-size:.85em}
-.bar.in{left:3.5em}
+
 /* Navigation B: the rail */
 .b{--l:6.4em;--t:1.6em}
 .rail{position:absolute;left:0;top:0;bottom:0;width:4.6em;padding:1.4em .7em;display:flex;flex-direction:column;gap:.5em;background:#0a0814cc;z-index:4}
@@ -82,18 +82,19 @@ position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);back
 .rail.wide{width:16.5em;background:#0a0814;box-shadow:2em 0 4em #000a}
 .rail.wide .pl span{display:inline}
 
+.held::before{content:"";position:absolute;inset:0;background:#0d0b1af5}
 .page{position:absolute;left:var(--l);right:3em;top:var(--t);bottom:4.5em}
-.page.deep{bottom:1.6em}
+.page.deep{bottom:4.5em}
 .foot{position:absolute;left:var(--l);right:3em;bottom:1.3em;height:2.2em;display:flex;align-items:center;gap:.9em}
-.sing .foot{left:4.5em;right:2em}
+
 .s>.menu{position:absolute;right:2em;top:1.6em;z-index:3}
 .tgl{width:2.1em;height:1.2em;border-radius:9em;background:var(--w3);position:relative;display:inline-block;flex:none}
 .tgl::after{content:"";position:absolute;top:.16em;left:.16em;width:.88em;height:.88em;border-radius:50%;background:#fff}
 .tgl.on{background:var(--g)}.tgl.on::after{left:1.06em}
 
 /* Sing, as it is */
-.singp{position:absolute;left:4.5em;right:4.5em;top:3.2em;bottom:4.5em}
-.moved .singp{top:5.2em}
+.singp{position:absolute;left:3em;right:3em;top:5.6em;bottom:4.5em}
+
 .hc{border-radius:1.1em;padding:.7em 1.2em;background:#ffffff12;border-left:.35em solid var(--c);min-width:13em}
 .hc b{font-size:1.3em;display:block}
 .then{position:absolute;right:0;top:0;width:16em}
@@ -161,7 +162,7 @@ position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);back
 
 /* Workshop, Settings: read from a desk */
 .wk{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.4em;height:100%;font-size:.93em}
-.job{display:grid;grid-template-columns:2.5em minmax(0,1fr) auto;gap:.8em;align-items:center;padding:.4em 0;border-top:.07em solid var(--line)}
+.job{display:grid;grid-template-columns:2.5em minmax(0,1fr) auto;gap:.8em;align-items:center;padding:.22em 0;border-top:.07em solid var(--line)}
 .job.first{border:0}.job .th{width:2.5em;height:2.5em}
 .job b{display:block;line-height:1.25}.job .sm{line-height:1.25}
 .job .bad{color:var(--bad);font-size:.88em;font-weight:600;line-height:1.25}
@@ -171,7 +172,7 @@ position:absolute;inset:0;font-size:1.5cqw;line-height:1.3;color:var(--ink);back
 .ln{display:flex;gap:.8em;align-items:center;padding:.45em 0;border-top:.07em solid var(--line)}
 .ln:first-child{border:0}
 .tab{font-size:.85em}
-.tab .tr{line-height:1.08;display:grid;grid-template-columns:2em 10.5em minmax(0,3.2fr) minmax(0,2fr) 4.4em 4em 4em 3.4em 5.6em 6em;gap:.5em;align-items:center;height:2.62em;padding:0 .7em;border-radius:.6em;width:100%}
+.tab .tr{line-height:1.08;display:grid;grid-template-columns:2em 10.5em minmax(0,3.2fr) minmax(0,2fr) 4.4em 4em 4em 3.4em 5.6em 6em;gap:.5em;align-items:center;height:2.52em;padding:0 .7em;border-radius:.6em;width:100%}
 .tab .tr.hd{opacity:var(--dim);font-weight:700}
 .tab .tr.sel{background:var(--w2)}
 .ck{width:1.3em;height:1.3em;border-radius:.35em;box-shadow:inset 0 0 0 .12em var(--ink);opacity:.6;display:grid;place-items:center}
@@ -274,14 +275,14 @@ const HOME={song:'songs',table:'workshop',start:'sing'};
 function nav(){
   const here=HOME[st.page]??st.page;
   const tv=here==='sing';
-  if(tv&&!st.bar)return B({bar:1},I('menu'),'round menu','menu');
-  if(st.back)return `<nav class="bar">${B({page:'paused',back:0},`${I('back')} ${T('Back to the song','Wróć do piosenki')}`,'pill on','backtosong')}<span class="crumb">${S[1].t} · ${T('paused','pauza')}</span></nav>`;
-  const go=([p,n,i])=>B({page:tv&&p==='sing'?st.page:p,bar:0,filter:0,ended:0},st.nav==='b'?`${I(i)}<span>${n}</span>`:n,'pl'+(p===here?' on':''),'nav-'+p);
+  if(st.nav==='b'&&tv&&!st.bar)return B({bar:1},I('menu'),'round menu','menu');
+  const held=st.back||st.page==='paused';
+  const go=([p,n,i])=>B({page:p==='sing'?tv?st.page:held?'paused':'sing':p,back:held&&p!=='sing'?1:0,bar:0,filter:0,ended:0},st.nav==='b'?`${I(i)}<span>${n}</span>`:n,'pl'+(p===here?' on':''),'nav-'+p);
   if(st.nav==='b')return `<nav class="rail ${st.bar?'wide':''}" data-rail>${PLACES().map(go).join('')}</nav>`;
   const next=S[st.queue[0]?.s??1].t;
-  return `<nav class="bar ${tv?'in':''}">${PLACES().map(go).join('')}${st.page==='table'?`<span class="crumb">› ${T('All songs','Wszystkie piosenki')}</span>`:''}${tv||!st.queue.length?'':B({page:'sing',bar:0,ended:0},`${I('play',1)} ${T('Next','Następna')}${next.length>24?'':': '+next}`,'pill now','now')}</nav>`;
+  return `<nav class="bar">${PLACES().map(go).join('')}${st.page==='table'?`<span class="crumb">› ${T('All songs','Wszystkie piosenki')}</span>`:''}${tv?'':held?B({page:'paused',back:0},`${I('play',1)} ${T('Back to the song','Wróć do piosenki')}`,'pill now','backtosong'):!st.queue.length?'':B({page:'sing',bar:0,ended:0},`${I('play',1)} ${T('Next','Następna')}${next.length>24?'':': '+next}`,'pill now','now')}</nav>`;
 }
-const music=(x='')=>`<div class="foot"><span class="sm" style="white-space:nowrap">♪ ${T('Music between songs','Muzyka między piosenkami')}</span>${B({music:!st.music},'','tgl'+(st.music?' on':''),'music')}${st.music?`<b style="white-space:nowrap">Glass Orchard – Slow Lift</b>${B({},T('Another one','Inna'),'pill','other')}`:''}<span class="sp"></span>${x}</div>`;
+const music=(x='')=>`<div class="foot"><span class="sm" style="white-space:nowrap">♪ ${T('Music between songs','Muzyka między piosenkami')}</span>${B({music:!st.music},'','tgl'+(st.music?' on':''),'music')}${st.music&&!st.back&&st.page!=='paused'?`<b style="white-space:nowrap">Glass Orchard – Slow Lift</b>${B({},T('Another one','Inna'),'pill','other')}`:''}<span class="sp"></span>${x}</div>`;
 
 /* --- Sing: as it is today --- */
 function sing(){
@@ -298,10 +299,10 @@ function singing(){
   return lane('Ania',6,'4 820',3)+`<div style="position:absolute;left:0;right:0;top:41%;text-align:center"><div style="font-size:2.7em;font-weight:800;line-height:1.15"><span style="color:var(--y)">Lanterns on the water</span> pull me home</div><div style="font-size:1.5em;opacity:.7;font-weight:600">and nobody on the bridge is asleep</div></div>`+lane('Tomek',60,'4 310',2)+
   `<div style="position:absolute;right:1em;bottom:.45em;font-size:.85em">2:17</div><div style="position:absolute;left:0;bottom:0;height:.25em;width:41%;background:#fff"></div>`;
 }
-const paused=()=>`<div style="position:absolute;inset:0;background:#0d0b1af5;display:grid;place-content:center;justify-items:center;gap:.4em"><div class="k">${T('Paused','Pauza')}</div><div class="h" style="font-size:3em">${S[1].t}</div><div class="sm" style="font-size:1.15em">${S[1].a}</div>
-  <div class="row" style="margin-top:1.8em;gap:1em">${B({page:'singing'},`${I('play',1)} ${T('Continue','Dalej')}`,'pill on big','cont')}${B({page:'singing'},`${I('again')} ${T('From the start','Od początku')}`,'pill big','restart')}${B({page:'sing'},`${I('skip',1)} ${T('Skip the song','Pomiń piosenkę')}`,'pill big','skip')}</div></div><div style="position:absolute;right:2em;bottom:1.3em">${B({page:'settings',back:1},I('gear'),'round','gear')}</div>`;
+const paused=()=>`<div style="position:absolute;inset:4em 0;display:grid;place-content:center;justify-items:center;gap:.4em"><div class="k">${T('Paused','Pauza')}</div><div class="h" style="font-size:3em">${S[1].t}</div><div class="sm" style="font-size:1.15em">${S[1].a}</div>
+  <div class="row" style="margin-top:1.8em;gap:1em">${B({page:'singing'},`${I('play',1)} ${T('Continue','Dalej')}`,'pill on big','cont')}${B({page:'singing'},`${I('again')} ${T('From the start','Od początku')}`,'pill big','restart')}${B({page:'sing'},`${I('skip',1)} ${T('Skip the song','Pomiń piosenkę')}`,'pill big','skip')}</div></div>${music(B({page:'settings',back:1},I('gear'),'round','gear'))}`;
 /* The start of the evening, as it is: a click on a name asks before it goes */
-const start=()=>`<div class="singp" style="top:6em"><div class="k">Ultimate Karaoke</div><div class="h" style="font-size:4.4em">${T('Scan to sing','Zeskanuj i śpiewaj')}</div><div class="sm" style="font-size:1.15em;margin-top:.4em">${T('or open','albo otwórz')} karaoke.local:4747</div><div class="k" style="margin-top:2em">${T('On the sofa','Na kanapie')}</div><div class="row wrap" style="margin-top:.6em">${['Ania','Tomek','Babcia Zosia'].map((n,i)=>B({ask:'singer'},`${n} ${I('x')}`,'pill','singer'+i)).join('')}</div></div>${music(`<span class="sm">${T('671 songs ready','Piosenek: 671')}</span>`+B({page:'sessions',ev:0},`${I('chart')} ${T('Singing sessions','Sesje śpiewania')}`,'pill','tosessions')+B({page:'settings'},I('gear'),'round','gear'))}`;
+const start=()=>`<div class="singp"><div class="k">Ultimate Karaoke</div><div class="h" style="font-size:4.4em">${T('Scan to sing','Zeskanuj i śpiewaj')}</div><div class="sm" style="font-size:1.15em;margin-top:.4em">${T('or open','albo otwórz')} karaoke.local:4747</div><div class="k" style="margin-top:2em">${T('On the sofa','Na kanapie')}</div><div class="row wrap" style="margin-top:.6em">${['Ania','Tomek','Babcia Zosia'].map((n,i)=>B({ask:'singer'},`${n} ${I('x')}`,'pill','singer'+i)).join('')}</div></div>${music(`<span class="sm">${T('671 songs ready','Piosenek: 671')}</span>`+B({page:'sessions',ev:0},`${I('chart')} ${T('Singing sessions','Sesje śpiewania')}`,'pill','tosessions')+B({page:'settings'},I('gear'),'round','gear'))}`;
 
 /* --- Songs --- */
 const open=s=>({page:'song',song:s.id,surprise:0,tab:'words',added:0,listen:0});
@@ -374,16 +375,15 @@ function song(){
   file:()=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:1.2em">${dl([[T('Edition','Edycja'),T('Winter evenings','Zimowe wieczory')],[T('Creator','Autor'),'nutka77'],[T('Tags','Tagi'),T('Party','Impreza')],[T('On USDB','W USDB'),'★★★ · 1 240'],['USDB ID','20417'],['YouTube','pL4c3h0ld3r'],[T('Source','Źródło'),T('Songs','Piosenki')],[T('Comment','Komentarz'),T('verse 2 checked','zwrotka 2 sprawdzona')]])}
    ${dl([[T('Audio','Audio'),'✓ audio.m4a'],[T('Vocals','Wokal'),'✓ vocals.m4a'],[T('Instrumental','Podkład'),'✓ instr.m4a'],[T('Video','Film'),'✓ video.mp4'],[T('Cover','Okładka'),'✓ cover.jpg'],[T('Background','Tło'),'<span style="color:var(--bad);opacity:1">✗ back.jpg</span>'],[T('Problems','Problemy'),T('the background is missing','brakuje obrazu tła')]])}</div>
    <span class="sp"></span><div class="row wrap" style="gap:.35em">${[T('Show in folder','Pokaż w folderze'),T('Copy the .txt','Kopiuj .txt'),'USDB','YouTube',T('Kept versions','Wersje')+' <small>2</small>'].map((n,i)=>B({},n,'pill','file'+i)).join('')}</div>`}[st.tab]();
-  return `<div class="page deep"><div class="row" style="gap:1.6em;align-items:flex-start;height:9.4em"><span class="th" style="${s.art};width:9em;height:9em;border-radius:1.1em"></span>
-   <div style="flex:1;min-width:0"><div class="k">${st.surprise?T('A surprise','Niespodzianka')+' · ':''}${s.y} · ${lang(s.l)} · ${s.g}${s.duet?' · '+T('duet','duet'):''}</div><div class="h" style="font-size:${s.t.length>30?1.9:3}em;margin-top:.12em">${s.t}</div><div class="sm" style="font-size:1.15em;margin:.15em 0 .5em">${s.a}</div>
+  return `<div class="page deep"><div class="row" style="gap:1.6em;align-items:flex-start;height:8em"><span class="th" style="${s.art};width:7.6em;height:7.6em;border-radius:1.1em"></span>
+   <div style="flex:1;min-width:0"><div class="k">${st.surprise?T('A surprise','Niespodzianka')+' · ':''}${s.y} · ${lang(s.l)} · ${s.g}${s.duet?' · '+T('duet','duet'):''}</div><div class="h" style="font-size:${s.t.length>30?1.9:2.5}em;margin-top:.12em">${s.t}</div><div class="sm" style="font-size:1.15em;margin:.1em 0 .4em">${s.a}</div>
    <div class="row" style="gap:.4em">${mark('heart','heart',T('Favourite','Ulubiona'))}${mark('broken','warn',T('Broken','Wadliwa'))}${mark('black','ban',T('Blacklist','Czarna lista'))}${s.m.broken?`<label class="search" style="height:2.1em;font-size:.9em"><input data-k="note" value="${T('words 1 s late in the chorus','tekst 1 s za późno w refrenie')}"></label>`:''}</div></div>
-   <div class="col" style="gap:.5em;align-items:flex-end">${B({page:'songs',qsel:-1},`${I('back')} ${T('All songs','Wszystkie piosenki')}`,'pill','tosongs')}${st.surprise?B({song:(st.song+3)%S.length},`${I('dice')} ${T('Another one','Inna')}`,'pill','another'):''}</div></div>
-  <div style="display:grid;grid-template-columns:26em minmax(0,1fr);gap:1.6em;position:absolute;top:10.4em;bottom:0;left:0;right:0"><div class="col" style="gap:.9em">
+   <div class="col" style="gap:.5em;align-items:flex-end">${B({page:'songs',qsel:-1},`${I('back')} ${T('All songs','Wszystkie piosenki')}`,'pill','tosongs')}${st.surprise?B({song:(st.song+3)%S.length},`${I('dice')} ${T('Another one','Inna')}`,'pill','another'):''}${B({page:'workshop'},`${I('edit')} ${T('Open in the editor','Otwórz w edytorze')}`,'pill','edit')}</div></div>
+  <div style="display:grid;grid-template-columns:26em minmax(0,1fr);gap:1.6em;position:absolute;top:8.9em;bottom:0;left:0;right:0"><div class="col" style="gap:.9em">
    <div class="card row" style="gap:.8em">${B({listen:!st.listen},st.listen?'❚❚':I('play',1),'round','listen')}<span class="slide" style="--v:${st.listen?38:0}%"><i></i><u></u></span><span class="sm" style="white-space:nowrap">${st.listen?'1:34':'0:00'} / 4:05</span>${B({listen:1},T('Chorus','Refren'),'pill','chorus')}</div>
    <div class="card">${!s.duet?`${kick(T('Who sings?','Kto śpiewa?'),'margin-bottom:.5em')}<div class="row wrap" style="gap:.4em">${B({who:[[],[]]},T('Everyone','Wszyscy'),'pill'+(who[0].length?'':' on'),'p-all')}${pick(0)}${B({},'+ '+T('someone else','ktoś inny'),'pill no','else')}</div>`:s.duet.map((v,i)=>`<div class="row" style="margin-bottom:.4em">${kick(`${T('Voice','Głos')} ${i+1} · ${v}`)}<span class="sp"></span>${i?B({do:'swap'},`${I('swap')} ${T('Swap','Zamień')}`,'pill no','swap'):''}</div><div class="row" style="gap:.35em;margin-bottom:${i?0:.5}em">${pick(i)}</div>`).join('')}</div>
-   <div class="row" style="gap:.5em">${st.added?B({page:'songs',qsel:st.queue.length-1},`${I('check')} ${T('Added','Dodana')}`,'pill on big','added'):B({do:'add'},`${I('plus')} ${T('Add to tonight','Dodaj na dziś')}`,'pill on big','add')}${B({page:'sing'},T('Sing it now','Śpiewaj teraz'),'pill big','load')}</div>
-   <div>${B({page:'workshop'},`${I('edit')} ${T('Open in the editor','Otwórz w edytorze')}`,'pill','edit')}</div></div>
-   <div class="card col"><div class="row" style="gap:.3em;margin:-.1em -.4em .8em">${tab('words',T('Words','Słowa'))}${tab('numbers',T('Numbers','Liczby'))}${tab('file',T('File','Plik'))}</div>${body}</div></div></div>`;
+   <div class="row" style="gap:.5em">${st.added?B({page:'songs',qsel:st.queue.length-1},`${I('check')} ${T('Added','Dodana')}`,'pill on big','added'):B({do:'add'},`${I('plus')} ${T('Add to tonight','Dodaj na dziś')}`,'pill on big','add')}${B({page:'sing'},T('Sing it now','Śpiewaj teraz'),'pill big','load')}</div></div>
+   <div class="card col"><div class="row" style="gap:.3em;margin:-.1em -.4em .8em">${tab('words',T('Words','Słowa'))}${tab('numbers',T('Numbers','Liczby'))}${tab('file',T('File','Plik'))}</div>${body}</div></div></div>${music()}`;
 }
 
 /* --- Singing sessions --- */
@@ -443,9 +443,9 @@ function sessions(){
 /* --- Workshop --- */
 function workshop(){
   const job=o=>`<div class="job ${o.first?'first':''}"><span class="th" style="--art:linear-gradient(135deg,${o.art})"></span><div><b>${o.n}</b>${o.bad?`<div class="bad">${o.bad}</div>`:o.wait?`<div class="wait">${o.wait}</div>`:`<div class="sm">${o.d}</div>`}${o.steps||''}</div><div class="row" style="gap:.35em">${o.x}</div></div>`;
-  const hd=(n,x='')=>`<div class="row" style="margin:.5em 0 0;min-height:2em"><b style="font-size:1.1em">${n}</b><span class="sp"></span>${x}</div>`;
+  const hd=(n,x='')=>`<div class="row" style="margin:.15em 0 0;min-height:1.8em"><b style="font-size:1.05em">${n}</b><span class="sp"></span>${x}</div>`;
   const out=k=>B({},I('x'),'round','out'+k);
-  const left=`<div class="card col" style="padding:.3em 1.2em .5em">${hd(T('Being made','W toku'),B({},T('Pause','Wstrzymaj'),'pill','hold'))}
+  const left=`<div class="card col" style="padding:.2em 1.2em .3em">${hd(T('Being made','W toku'),B({},T('Pause','Wstrzymaj'),'pill','hold'))}
    ${job({first:1,art:'#ffd23f,#ff3c7d',n:'Zielone światło dla spóźnionych · Poranny Autobus',d:T('Melody · 60 % · started by Kuba’s phone','Melodia · 60 % · z telefonu: Kuba'),steps:'<div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i></div>',x:'<span class="tag y">3 min</span>'})}
    ${job({art:'#3ddc97,#0b5a7e',n:'Copper Sky · Glass Orchard',wait:T('YouTube is not letting songs through right now. Asking again by itself at 21:40.','YouTube na razie nie przepuszcza piosenek. Kolejna próba sama o 21:40.'),x:B({},T('Ask now','Spróbuj teraz'),'pill','asknow')+out(1)})}
    ${hd(T('Needs you','Wymaga uwagi')+' · 2',B({fix:1},T('Fix all','Napraw wszystkie'),'pill','fixall'))}
@@ -460,15 +460,15 @@ function workshop(){
   const ln=(n,d,b)=>`<div class="ln"><div><b>${n}</b>${d?`<div class="sm">${d}</div>`:''}</div><span class="sp"></span>${b}</div>`;
   const right=`<div class="col" style="gap:.9em"><div class="card col" style="gap:.6em"><b style="font-size:1.25em">${T('Make a song','Stwórz piosenkę')}</b><div class="row wrap" style="gap:.4em">${B({},`${I('plus')} ${T('Add songs','Dodaj piosenki')}`,'pill on','addsongs')}${B({},T('From my own files','Z moich plików'),'pill','own')}</div><span class="sm">${T('A YouTube link or search, audio files, or a song of the library once more. Files can be dropped on the window.','Link lub szukanie w YouTube, pliki audio albo ponownie piosenka z biblioteki. Pliki można upuścić na okno.')}</span></div>
    <div class="card">${ln(T('All songs, to edit','Wszystkie piosenki, do edycji'),T('671, of them 6 drafts','671, w tym 6 szkiców'),B({page:'table'},T('Open','Otwórz')+' ›','pill','table'))}${ln(T('Song engine','Silnik piosenek'),`<span class="live"></span>${T('working','pracuje')} · ${dec(4.1)} GB`,B({},T('Log','Dziennik'),'pill','log')+B({},T('Stop','Zatrzymaj'),'pill','stop'))}${ln(T('Downloading a voice model','Pobieranie modelu głosu'),`340 MB · 62 %`,B({},I('x'),'round','stopdl'))}${ln(T('How songs are made','Jak powstają piosenki'),T('steps, models, language','kroki, modele, język'),B({page:'settings',set:7},T('Settings','Ustawienia')+' ›','pill','how'))}${ln(T('What is installed','Co jest zainstalowane'),'',B({},T('Set up','Skonfiguruj')+' ›','pill','setup'))}</div></div>`;
-  return `<div class="page deep"><div class="wk">${left}${st.fix?fix:right}</div></div>`;
+  return `<div class="page deep"><div class="wk">${left}${st.fix?fix:right}</div></div>${music()}`;
 }
 function table(){
-  const ok=T('Done','Gotowa'),sts={3:T('Lyrics','Tekst')+' · 40 %',5:T('Failed: Notes','Błąd: Nuty'),7:T('Waiting','Czeka'),13:T('Draft','Szkic')},sel=st.sel,n=st.nav==='b'?10:9;
+  const ok=T('Done','Gotowa'),sts={3:T('Lyrics','Tekst')+' · 40 %',5:T('Failed: Notes','Błąd: Nuty'),7:T('Waiting','Czeka'),13:T('Draft','Szkic')},sel=st.sel,n=st.nav==='b'?9:8;
   return `<div class="page deep col"><div class="row">${B({page:'workshop'},`${I('back')} ${T('Workshop','Warsztat')}`,'pill','back')}<label class="search" style="height:2.3em">${I('search')}<input data-k="tq" placeholder="${T('Search title or artist','Szukaj tytułu lub wykonawcy')}"></label>${B({},`${I('filter')} ${T('Filter and sort','Filtry')}`,'pill','tf')}</div>
   <div class="row" style="gap:.4em;margin:.5em 0">${[[T('All','Wszystkie'),671],[T('Drafts','Szkice'),6],[T('In queue','W kolejce'),2],[T('Needs attention','Wymaga uwagi'),2],[T('Needs a look','Do sprawdzenia'),1]].map(([n,c],i)=>B({chip:i},`${n} <small>${c}</small>`,'pill'+(st.chip===i?' on':''),'chip'+i)).join('')}</div>
   <div class="card tab" style="padding:.4em .6em .5em"><div class="tr hd"><span></span>${[T('Status','Stan'),T('Title','Tytuł'),T('Artist','Wykonawca'),T('Plays','Razy'),T('Liked','Lubią'),T('Fits','Pasuje'),T('Year','Rok'),T('Language','Język'),T('Genre','Gatunek')].map(x=>`<span>${x}</span>`).join('')}</div>
   ${S.slice(0,n-1).concat(S[13]).map(s=>{const i=s.id,c=sel.includes(i);return `<button class="tr${c?' sel':''}${ring('t'+i)}" ${at({do:'sel',i},'t'+i)}><span class="ck ${c?'on':''}">${c?I('check'):''}</span><span style="${i===5?'color:var(--bad);font-weight:700':''}">${sts[i]??ok}</span><b>${s.t}</b><span>${s.a}</span><span>${s.sung}</span><span>${dec(s.liked)}</span><span>${dec(s.fits)}</span><span>${s.y}</span><span>${lang(s.l)}</span><span>${s.g}</span></button>`}).join('')}</div><span class="sp"></span>
-  <div class="row" style="gap:.5em"><b style="white-space:nowrap">${T('Chosen','Wybrane')}: ${sel.length}</b>${B({},`${I('edit')} ${T('Open in the editor','Edytor')}`,'pill on','te')}${B({},`${I('again')} ${T('Make again','Zrób ponownie')} (${sel.length})`,'pill','ta')}${B({page:'workshop',fix:1},`${T('Fix','Napraw')} (1)`,'pill','tx')}${B({page:'song',song:sel[0]??0,tab:'file'},T('Details, marks, versions','Szczegóły i wersje'),'pill','td')}</div></div>`;
+  <div class="row" style="gap:.5em"><b style="white-space:nowrap">${T('Chosen','Wybrane')}: ${sel.length}</b>${B({},`${I('edit')} ${T('Open in the editor','Edytor')}`,'pill on','te')}${B({},`${I('again')} ${T('Make again','Zrób ponownie')} (${sel.length})`,'pill','ta')}${B({page:'workshop',fix:1},`${T('Fix','Napraw')} (1)`,'pill','tx')}${B({page:'song',song:sel[0]??0,tab:'file'},T('Details, marks, versions','Szczegóły i wersje'),'pill','td')}</div></div>${music()}`;
 }
 
 /* --- Settings --- */
@@ -478,7 +478,7 @@ function settings(){
   const body={3:()=>`<div class="card">${ln(T('Light theme in the Workshop','Jasny motyw w warsztacie'),T('For work at a desk. Everything that is read from the sofa stays dark.','Do pracy przy biurku. Wszystko, co czyta się z kanapy, zostaje ciemne.'),'l')}${ln(T('Fewer effects','Mniej efektów'),T('For a slow computer.','Dla wolnego komputera.'),'e')}</div>`,
   4:()=>`<div class="card">${ln(T('Show broken songs','Pokazuj wadliwe piosenki'),T('They are marked in the list.','Są oznaczone na liście.'),'l')}${ln(T('Show blacklisted songs','Pokazuj czarną listę'),T('On phones they are hidden either way.','Na telefonach i tak są ukryte.'),'e')}</div><div class="card">${kick(T('Columns of the table in the Workshop','Kolumny tabeli w warsztacie'))}<div class="row wrap" style="gap:.35em;margin-top:.6em">${[T('Artist','Wykonawca'),T('Plays','Zaśpiewano'),T('Liked','Podoba się'),T('Fits','Dokładność'),T('Year','Rok'),T('Language','Język'),T('Genre','Gatunek'),T('Tags','Tagi'),T('Edition','Edycja'),'BPM',T('Source','Źródło')].map((n,i)=>B({},n,'pill'+(i<7?' on':''),'co'+i)).join('')}</div></div>`}[st.set]
   ??(()=>`<div class="card sm">${T('This page stays as it is (tv-settings.html). Only its frame changes.','Ta strona zostaje taka, jaka jest (tv-settings.html). Zmienia się tylko rama.')}</div>`);
-  return `<div class="page deep"><div class="set"><div class="col" style="gap:.1em">${p.map((n,i)=>B({set:i},n,'pl'+(st.set===i?' on':''),'set'+i)).join('')}</div><div class="col" style="gap:.9em"><div class="h" style="font-size:1.7em">${p[st.set]}</div>${body()}</div></div></div>`;
+  return `<div class="page deep"><div class="set"><div class="col" style="gap:.1em">${p.map((n,i)=>B({set:i},n,'pl'+(st.set===i?' on':''),'set'+i)).join('')}</div><div class="col" style="gap:.9em"><div class="h" style="font-size:1.7em">${p[st.set]}</div>${body()}</div></div></div>${music()}`;
 }
 
 /* --- One pattern for every question: what goes, what stays, the safe answer first and focused --- */
@@ -495,8 +495,8 @@ function html(state){
   st=state;L=st.lang;
   const light=st.light&&(st.page==='workshop'||st.page==='table');
   const bg={sing:'vid sing',singing:'play',paused:'play',workshop:'bgw',table:'bgw',settings:'bgw',start:'bgp sing'}[st.page]??'bgp';
-  const bare=['singing','paused'].includes(st.page);
-  return `<div class="s ${bg} ${st.nav==='b'?'b':''} ${light?'light':''} ${st.page==='sing'&&st.bar&&st.nav==='a'?'moved':''}" lang="${L}">${bare?'':nav()}${VIEW[st.page]()}${st.ask?ask():''}</div>`;
+  const bare=st.page==='singing',held=st.back||st.page==='paused',one=light?'bgw':held?'play held':st.page==='singing'?'play':'bgp';
+  return `<div class="s ${st.nav==='b'?bg:one} ${st.nav==='b'?'b':''} ${light?'light':''}" lang="${L}">${bare?'':nav()}${VIEW[st.page]()}${st.ask?ask():''}</div>`;
 }
 const flip=(l,x)=>l.includes(x)?l.filter(y=>y!==x):[...l,x];
 const move=(s,from,to)=>{if(to<0||to>=s.queue.length)return;s.queue=[...s.queue];s.queue.splice(to,0,...s.queue.splice(from,1));s.qsel=to};
@@ -528,7 +528,7 @@ function mount(el){
   const act=(a,k)=>{
     const before=s.page;s={...s,ring:undefined};
     if(a.do)DO[a.do](s,a);else Object.assign(s,a);
-    draw(a.bar?'nav-'+(HOME[s.page]??s.page):s.page!==before?null:k);
+    draw(k?.startsWith('nav-')?k:a.bar?'nav-'+(HOME[s.page]??s.page):s.page!==before?null:k);
   };
   el.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(JSON.parse(b.dataset.a),b.dataset.k)});
   el.addEventListener('input',e=>{if(e.target.dataset.k!=='q')return;const c=e.target.selectionStart;s={...s,q:e.target.value,ring:undefined,filter:0};draw('q');get('q').setSelectionRange(c,c)});
@@ -541,9 +541,9 @@ function mount(el){
     if(e.key==='Escape'){
       e.preventDefault();
       if(s.ask)return act({ask:0},null);if(s.bar)return act({bar:0},'menu');if(s.filter)return act({filter:0},'filter');
-      return act({page:{song:'songs',table:'workshop',singing:'paused',paused:'singing',settings:s.back?'paused':'sing'}[s.page]??'sing',back:0,ended:0},null);
+      return act({page:{song:'songs',table:'workshop',singing:'paused',paused:'singing'}[s.page]??(s.back?'paused':'sing'),back:['song','table'].includes(s.page)?s.back:0,ended:0},null);
     }
-    if(e.key==='Tab'&&(HOME[s.page]??s.page)==='sing'&&!s.bar&&!s.ask&&!e.shiftKey&&!f?.closest('.foot')){e.preventDefault();return act({bar:1})}
+    if(e.key==='Tab'&&s.nav==='b'&&(HOME[s.page]??s.page)==='sing'&&!s.bar&&!s.ask&&!e.shiftKey&&!f?.closest('.foot')){e.preventDefault();return act({bar:1})}
     const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
     if(!d||(f?.tagName==='INPUT'&&d[0]))return;
     e.preventDefault();
