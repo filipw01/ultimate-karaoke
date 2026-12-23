@@ -1,4 +1,4 @@
-"""Structured logger for the Ultrastar Song Generator backend."""
+"""Structured logger for the song engine."""
 
 import logging
 import sys

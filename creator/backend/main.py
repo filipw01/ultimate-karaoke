@@ -1,4 +1,4 @@
-"""Ultrastar Song Generator — FastAPI Backend Server.
+"""Ultimate Karaoke's song engine — FastAPI server.
 
 Thin route layer. All processing logic lives in services/.
 """
@@ -103,7 +103,7 @@ downloads.asking = ASK_BEFORE_DOWNLOADS
 # ────────────────────────────────────────────────────────────
 # App setup
 # ────────────────────────────────────────────────────────────
-app = FastAPI(title="Ultrastar Song Generator", version="2.0.0")
+app = FastAPI(title="Ultimate Karaoke song engine", version="2.0.0")
 
 ALLOWED_ORIGINS = ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "tauri://localhost",
                    "http://tauri.localhost"]
@@ -7274,7 +7274,7 @@ if __name__ == "__main__":
     except Exception as _preload_err:
         log_step("PRELOAD", f"SDL preload skipped: {_preload_err}")
 
-    log_step("SERVER", "Starting Ultrastar Song Generator v2.0")
+    log_step("SERVER", "Starting the song engine v2.0")
     # The app looks at the held downloads all the time: not a line of the log each time
     logging.getLogger("uvicorn.access").addFilter(
         lambda record: '"GET /api/processing-queue/downloads ' not in record.getMessage())
