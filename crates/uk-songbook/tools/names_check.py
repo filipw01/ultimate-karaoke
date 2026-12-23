@@ -205,9 +205,15 @@ class Names:
         tab(page, "queueView")
         press(page, "#startNext")
         parts.sing(entry)
+        assert self.check.api("tonight")["session"], "the song does not count: the voice was not heard in it"
+        # The page's own look at the state may be answered before the end of the evening is: the summary is there all the same
+        page.js("(() => { const real = window.fetch; window.fetch = async (url, how) => { const answer = await real(url, how);"
+                " if (String(url).includes('/api/evening')) { window.fetch = real; await refresh();"
+                " window.stateFirst = !el('joinView').hidden; } return answer; }; })()")
         self.ask_the_end("n8-end-question-sung")
         page.until("the summary", shown("#eveningSummary") + " && document.querySelectorAll('#eveningSongs .it').length === 1")
         page.until("a new evening", shown("#joinView"))
+        assert page.js("window.stateFirst"), "the state came first"
         self.picture(page, "n9-summary")
         press(page, "#eveningClose")
         self.assert_over()

@@ -2103,6 +2103,8 @@
       [sung.artist, ...sung.singers.flatMap(one => [' · ', ...scorer(one), ' ' + number(one.score)])], '')));
     el('eveningAsk').hidden = true;
     el('eveningSummary').hidden = false;
+    // The state may have come first and closed it: nobody has a name any more
+    el('eveningSheet').hidden = false;
     el('eveningSheet').firstElementChild.scrollTop = 0;
   }
 
