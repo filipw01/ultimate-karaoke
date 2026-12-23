@@ -58,7 +58,7 @@ echo; echo "1. The page"
 (cd apps/desktop && npm ci --no-audit --no-fund && npm run build)
 
 echo; echo "2. The program (the first time takes a while)"
-cargo build --release --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+cargo build --release --locked --features tauri/custom-protocol --manifest-path apps/desktop/src-tauri/Cargo.toml
 
 if [ -n "$engine" ]; then
   echo; echo "3. The song engine"
