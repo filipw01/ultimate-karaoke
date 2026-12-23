@@ -101,6 +101,8 @@ The names, songs, numbers and lyric lines in the drawings are invented. Colours,
 22. **A past singing session can be removed** (owner, 2026-12-22), on the TV, after a question that says what goes: its
     songs' scores, also from charts, best scores and the count of plays. Songs and their ratings stay.
 23. **The light theme is for the Workshop only** (owner, 2026-12-23): work at a desk. Everything read from the sofa is dark.
+    Only the Workshop's own content turns light: the row, the foot and the ground stay dark there too, so that changing
+    pages changes nothing around them. This goes before the drawing `work-light`.
 24. **All questions share one pattern** (owner, 2026-12-23, `tv-sessions.html`): what goes and what stays, the safe answer
     in focus, the destructive one red.
 
