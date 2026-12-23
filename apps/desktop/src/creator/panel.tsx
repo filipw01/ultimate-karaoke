@@ -71,7 +71,7 @@ function groupsOf(): PageGroup[] {
 
   const now = [...running.map(made), ...(first !== undefined && at !== undefined ? [refused(named(first, 0), at, outOf(first))] : [])];
   const notice = engine()?.makesRoom ? t("creator.makes_room") : isPaused && (running.length || queued.length) ? t("creator.paused")
-    : now.length ? undefined : t(queued.length ? "creator.starts" : "creator.nothing");
+    : now.length ? undefined : !queued.length ? t("creator.nothing") : isDown() ? `${t("engine.title")}: ${t(`engine.state_${engine()?.state ?? "Stopped"}`)}` : t("creator.starts");
   const groups: PageGroup[] = [
     {
       kind: "running",
@@ -112,18 +112,25 @@ function groupsOf(): PageGroup[] {
   return groups.filter((group) => group.kind === "running" || group.jobs.length);
 }
 
+const isDown = () => ["Stopped", "Failed"].includes(engine()?.state ?? "Stopped");
+
+/** What it died of, if that is the last thing it said. Killed, it says nothing, and the end of its log is about something else. */
+const lastWords = (error: string | null | undefined) => {
+  const last = error?.trimEnd().split("\n").at(-1)?.trim();
+  return last && !/^(\[[\d:]+\] )?(INFO|DEBUG)\b/.test(last) ? last : undefined;
+};
+
 /** The program that does the work: it starts with the Workshop and can be stopped for its memory. */
 function engineLine(): PageLine {
   const { state = "Stopped", memoryMb, attached, byHand, error } = engine() ?? {};
-  const isDown = state === "Stopped" || state === "Failed";
   const log: PageAction = { id: "engine-log", label: t("creator.log"), run: () => void attempt(commands.openEngineLog()) };
-  const about = [t(`engine.state_${state}`), memoryMb ? t("engine.memory", memoryMb) : undefined, attached ? t(byHand ? "engine.by_hand" : "engine.attached") : undefined, error];
+  const about = [t(`engine.state_${state}`), memoryMb ? t("engine.memory", memoryMb) : undefined, attached ? t(byHand ? "engine.by_hand" : "engine.attached") : undefined, lastWords(error)];
   return {
     id: "engine",
     title: t("engine.title"),
     about: about.filter(Boolean).join(" · "),
     state: state === "Failed" ? "bad" : state === "Stopped" ? "off" : state === "Ready" || state === "Busy" ? "good" : "busy",
-    actions: isDown
+    actions: isDown()
       ? [log, { id: "start-engine", label: t(state === "Failed" ? "creator.restart" : "songbook.start"), primary: true, run: () => void attempt(commands.startEngine()) }]
       : [log, { id: "stop-engine", label: t("songbook.stop"), disabled: state === "Starting" || state === "Stopping", run: () => void attempt(commands.stopEngine()) }],
   };

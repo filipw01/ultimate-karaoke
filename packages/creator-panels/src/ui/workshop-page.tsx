@@ -82,7 +82,7 @@ function Actions(props: { items: readonly PageAction[] }) {
 function Job(props: { job: PageJob }) {
   return (
     <li class="ukc-line" data-job={props.job.id}>
-      <span class="ukc-cover" style={props.job.cover ? { 'background-image': `url(${JSON.stringify(props.job.cover)})` } : {}} />
+      <span class="ukc-cover" style={props.job.cover ? { '--ukc-picture': `url(${JSON.stringify(props.job.cover)})` } : {}} />
       <div class="ukc-about">
         <b><bdi>{props.job.name}</bdi></b>
         <span class={['ukc-detail', props.job.tone]}>{props.job.detail}</span>

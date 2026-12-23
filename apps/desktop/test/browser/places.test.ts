@@ -172,6 +172,31 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.deepEqual(await page.js("asked"), ["open_engine_log", "stop_engine"]);
     });
 
+    test("the engine has died: its button is in view, however long the error", async () => {
+      const status = { pid: null, port: null, version: null, attached: false, byHand: false, canSwitchPriority: true, memoryMb: null, makesRoom: false };
+      const error = [...Array.from({ length: 40 }, (_, n) => `[13:41:55] INFO ultrastar | ffmpeg version 9.0.2 --enable-part-${n}`), "RuntimeError: " + "the last line is long as well ".repeat(12)].join("\n");
+      await fill([BUSY[4]!]);
+      await tell("engine-changed", { ...status, state: "Failed", error });
+      await fits("workshop-died", async () => {});
+      for (const [width, height] of SIZES) {
+        await page.size(width, height);
+        const inView = await page.js<boolean>(`(() => {
+          const [button, card] = ['[data-do="start-engine"]', ".ukc-lines"].map(one => document.querySelector(one).getBoundingClientRect());
+          return button.width > 0 && button.bottom <= card.bottom && card.bottom <= document.querySelector(".place").getBoundingClientRect().bottom + 1;
+        })()`);
+        assert.ok(inView, `${width} × ${height}`);
+      }
+      await speak("en");
+      assert.match(await text('[data-line="engine"] .ukc-detail'), /RuntimeError/);
+      assert.match(await text('[data-jobs="running"] .ukc-detail'), /stopped with an error/);
+      await tell("engine-changed", { ...status, state: "Failed", error: 'Traceback\nINFO:     127.0.0.1:40858 - "GET /api/processing-queue HTTP/1.1" 200 OK' });
+      await wait();
+      assert.equal(await text('[data-line="engine"] .ukc-detail'), "It stopped with an error", "what has nothing to do with it is not shown");
+      await press('[data-do="start-engine"]');
+      assert.deepEqual(await page.js("asked"), ["start_engine"]);
+      await tell("engine-changed", { ...status, state: "Ready", pid: 1, port: 1, version: "1", memoryMb: 4100, error: null });
+    });
+
     test("the arrows reach the songs and the ways to a new one", async () => {
       await fill(BUSY);
       await page.js(`document.querySelector('[data-do="add"]').focus(); 0`);

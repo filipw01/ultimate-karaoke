@@ -125,24 +125,26 @@
   font-weight: 600;
 }
 
+/* Without a picture, or until it is there, the colours of its group */
 .ukc-cover {
+  --ukc-colours: linear-gradient(135deg, #ffd23f, #ff3c7d);
   flex: none;
   width: 2.5em;
   height: 2.5em;
   border-radius: 0.5em;
-  background: center / cover linear-gradient(135deg, #ffd23f, #ff3c7d);
+  background: var(--ukc-picture, none) center / cover, var(--ukc-colours);
 }
 
 [data-jobs="queued"] .ukc-cover {
-  background-image: linear-gradient(135deg, #2ec5ff, #283593);
+  --ukc-colours: linear-gradient(135deg, #2ec5ff, #283593);
 }
 
 [data-jobs="attention"] .ukc-cover {
-  background-image: linear-gradient(135deg, #ff3c3c, #7a1f1f);
+  --ukc-colours: linear-gradient(135deg, #ff3c3c, #7a1f1f);
 }
 
 [data-jobs="done"] .ukc-cover {
-  background-image: linear-gradient(135deg, #7b5cff, #2ec5ff);
+  --ukc-colours: linear-gradient(135deg, #7b5cff, #2ec5ff);
 }
 
 .ukc-bar {
@@ -269,6 +271,15 @@
 
 .ukc-lines .ukc-line {
   padding-block: 0.4em;
+}
+
+/* However much there is to say, the buttons of all lines stay in view */
+.ukc-lines .ukc-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .ukc-page .ukc-make {
