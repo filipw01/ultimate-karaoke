@@ -54,4 +54,8 @@ pub mod pages {
     pub const SOFA: &str = include_str!("../pages/sofa.html");
     /// Search: the rules of `uk_core::songs::SongSearch`.
     pub const SEARCH: &str = include_str!("../pages/songbook-search.js");
+    /// Both drawn by `apps/desktop/src-tauri/icons/make.sh`.
+    pub const ICON: &str = include_str!("../pages/favicon.svg");
+    /// For the home screen of an iPhone, which takes no SVG.
+    pub const TOUCH_ICON: &[u8] = include_bytes!("../pages/apple-touch-icon.png");
 }

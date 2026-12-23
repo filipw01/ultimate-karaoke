@@ -26,7 +26,7 @@ use crate::wrong_pins::PinCheck;
 use crate::{
     AskMine, BackgroundAction, ClipInput, ControlAction, EveningNotEnded, GameCommand, GameSwitches, GuestRefusal, GuestState,
     MicCommand, MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview,
-    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores,
+    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -83,6 +83,8 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/sofa", get(page))
+        .route("/favicon.svg", get(async || icon("image/svg+xml", pages::ICON.as_bytes())))
+        .route("/apple-touch-icon.png", get(async || icon("image/png", pages::TOUCH_ICON)))
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/library", get(library))
@@ -156,6 +158,11 @@ async fn page<B: SongbookBackend>(
     }
     let packed = [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
     (kept, packed, page.gzipped).into_response()
+}
+
+/// Files of their own and not in the page: a phone asks for them when it has everything else, and then keeps them.
+fn icon(kind: &'static str, picture: &'static [u8]) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=604800")], picture)
 }
 
 /// How the opening went, as the phone saw it: only for the log.

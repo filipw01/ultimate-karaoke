@@ -58,6 +58,21 @@ async fn unpacked_page(response: uk_http::reqwest::Response) -> String {
     std::io::read_to_string(flate2::read::GzDecoder::new(&packed[..])).unwrap()
 }
 
+/// A browser asks for them on its own, without the PIN.
+#[tokio::test]
+async fn the_page_names_its_icons_and_both_are_there() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    for (path, kind, starts) in
+        [("/favicon.svg", "image/svg+xml", &b"<svg "[..]), ("/apple-touch-icon.png", "image/png", b"\x89PNG")]
+    {
+        assert!(uk_songbook::pages::SOFA.contains(&format!("href=\"{path}\"")), "{path}");
+        let icon = party.get(path).await;
+        assert_eq!((StatusCode::OK, kind), (icon.status(), icon.headers()[header::CONTENT_TYPE].to_str().unwrap()));
+        let icon = icon.bytes().await.unwrap();
+        assert!(icon.starts_with(starts) && icon.len() < 10_000, "{path}: {} bytes", icon.len());
+    }
+}
+
 /// Each further question before the songs are there costs a slow Wi-Fi a round trip.
 #[tokio::test]
 async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {

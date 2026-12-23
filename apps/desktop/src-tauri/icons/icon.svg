@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A microphone leans on the sofa. Drawn for this project. 16 to 32 px: icon-small.svg -->
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a3fd6"/><stop offset="1" stop-color="#2c1569"/></linearGradient>
+    <clipPath id="above-seat"><path d="M0 0h512v328H0z"/></clipPath>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#ground)"/>
+  <path d="M124 328v-56a44 44 0 0 1 44-44h88v100z" fill="#4f8ef7"/>
+  <path d="M388 328v-56a44 44 0 0 0-44-44h-88v100z" fill="#f75f5f"/>
+  <g clip-path="url(#above-seat)">
+    <g transform="rotate(24 256 300) translate(17.92 21) scale(.93)">
+      <path d="M222 160h68l-4 260h-60z" fill="none" stroke="#fff" stroke-width="22"/>
+      <path d="M256 28c40 0 66 26 66 62 0 26-10 44-24 58h-84c-14-14-24-32-24-58 0-36 26-62 66-62z" fill="#fff" stroke="#fff" stroke-width="22"/>
+      <rect x="202" y="140" width="108" height="36" rx="12" fill="#fff" stroke="#fff" stroke-width="22"/>
+      <path d="M222 160h68l-4 260h-60z" fill="#241546"/>
+      <rect x="244" y="212" width="24" height="48" rx="12" fill="#c9cbd9"/>
+      <path d="M256 28c40 0 66 26 66 62 0 26-10 44-24 58h-84c-14-14-24-32-24-58 0-36 26-62 66-62z" fill="#c9cbd9"/>
+      <clipPath id="head"><path d="M256 28c40 0 66 26 66 62 0 26-10 44-24 58h-84c-14-14-24-32-24-58 0-36 26-62 66-62z"/></clipPath>
+      <path clip-path="url(#head)" d="M170 60l110 110M206 20l130 130M342 60l-110 110M306 20l-130 130" fill="none" stroke="#54566e" stroke-width="12"/>
+      <rect x="202" y="140" width="108" height="36" rx="12" fill="#f7c84f"/>
+    </g>
+  </g>
+  <path d="M56 300a42 42 0 0 1 84 0v44h232v-44a42 42 0 0 1 84 0v92a36 36 0 0 1-36 36h-12v8a16 16 0 0 1-32 0v-8H136v8a16 16 0 0 1-32 0v-8H92a36 36 0 0 1-36-36z" fill="#fff"/>
+</svg>

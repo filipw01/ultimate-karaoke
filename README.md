@@ -1,10 +1,12 @@
-<p align="center">
-  <img src="docs/pictures/singing.png" alt="Two singers on the TV: their notes above and below, the words between them" width="900">
-</p>
+<p align="center"><img src="apps/desktop/src-tauri/icons/icon.svg" alt="A microphone leaning on a sofa" width="112"></p>
 
 <h1 align="center">Ultimate Karaoke</h1>
 
 <p align="center"><b>Karaoke for the couch: one TV, a few microphones, and everybody's phone.</b></p>
+
+<p align="center">
+  <img src="docs/pictures/singing.png" alt="Two singers on the TV: their notes above and below, the words between them" width="900">
+</p>
 
 Ultimate Karaoke joins two projects by **[Reto Küpfer](https://github.com/retotito)** in one app for the living room.
 Both were the great inspiration for it, and both are its base:
