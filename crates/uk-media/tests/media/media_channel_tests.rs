@@ -401,12 +401,12 @@ fn a_late_picture_does_not_hold_the_song_and_joins_it_when_it_comes() {
     channel.play();
     let picture = factory.player("game-picture");
     wait_until("the picture comes and plays with the song", || picture.state() == MediaState::Playing);
-    assert_eq!(*told.lock().unwrap(), [PictureState::Shown]);
+    wait_until("shown is told", || *told.lock().unwrap() == [PictureState::Shown]);
 }
 
 #[test]
 fn another_song_ends_a_late_picture_and_hears_nothing_of_it() {
-    let (factory, channel, _) = game();
+    let (factory, channel, heard) = game();
     let told = pictures_told(&channel);
     channel.load(plan(with_video("/songs/late.mp4")), &Cancel::default()).unwrap();
     let late = factory.player("game-picture");
@@ -414,7 +414,14 @@ fn another_song_ends_a_late_picture_and_hears_nothing_of_it() {
 
     // Held by the factory and here only: the channel let it go when its load ended.
     wait_until("the late picture's load ends", || Arc::strong_count(&late) == 2);
-    assert_eq!(*told.lock().unwrap(), [PictureState::None]);
+    wait_until("none is told", || *told.lock().unwrap() == [PictureState::None]);
+    // The late load's thread has one step left when it lets its player go. What it told would come before this event: the
+    // channel tells everything on one thread, in order.
+    std::thread::sleep(Duration::from_millis(50));
+    let last = PlayerEvent::Error("the last one".into());
+    (factory.player("game-audio").events)(last.clone());
+    wait_until("the last event is told", || heard.lock().unwrap().contains(&last));
+    assert_eq!(*told.lock().unwrap(), [PictureState::None], "nothing of the late picture");
     assert!(!channel.frames().has_source());
 }
 
