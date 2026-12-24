@@ -7,8 +7,9 @@ rules for requests, the catalog and the choice of address are in [`uk-core`](../
 library and the queue, and whether the moment allows a command, is in [`uk-app`](../uk-app/README.md#the-songbook).
 
 The page is joined from its parts by `pages/sofa.rs`, at `/` and `/sofa`; `opened_page.rs` puts `songbook-search.js`, the
-words and the catalog's version into it and leaves out indents, empty lines, comments that have their lines to themselves, and
-the style sheet's blanks. Of the app's own words a phone gets only those it can show (`phone_texts.rs`).
+words and the catalog's version into it and leaves out indents, empty lines, comments that have their lines to themselves, the
+style sheet's blanks, and the English in the HTML where the phone's own words take its place. Of the app's own words a phone
+gets only those it can show (`phone_texts.rs`).
 
 ## Routes
 
@@ -132,4 +133,5 @@ a shell script (`tests/songbook/programs/`); they run on Linux and macOS only.
 | Bridges of virtual machines and containers (Linux) | Come last among the addresses | They are not where the phones are |
 | Covers for phones | Made with ffmpeg in two widths, kept in `cache/covers`, 200 MB at most, those not used longest go first | No image library: ffmpeg is there for the clips |
 | Whose cover | Only the file the song names as its cover: no YouTube picture, no background | Phones may have no internet |
+| The page a phone gets | Packed with zopfli beside, once per language and version of the library; until then flate2's | Ordinary gzip, 3 KB smaller; it takes 0.2 s, and nobody waits for it |
 | ffmpeg | At the lowest priority (`process.rs`) | The game goes first |

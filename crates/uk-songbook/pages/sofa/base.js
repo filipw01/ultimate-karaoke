@@ -105,17 +105,24 @@ function counted(key, count) {
 /** "Ania, Ola and Kuba" */
 const listed = names => new Intl.ListFormat(language(), { type:'conjunction' }).format(names);
 
+/** The page brings the words of the phone's own language. They stay until those of the picked one are here. */
 async function loadTexts() {
   const picked = onPhone.get('sofa_lang');
+  if (!Object.keys(T).length) useTexts(OPENED.texts);
+  if (picked === OPENED.texts.lang) return useTexts(OPENED.texts);
+  if (!picked || picked === language()) return;
   try {
-    // The page brings the words of the phone's own language.
-    const isHere = !picked || picked === OPENED.texts.lang;
-    const found = isHere ? OPENED.texts : await (await fetch('/api/texts?lang=' + encodeURIComponent(picked))).json();
-    T = found.texts || {};
-    document.documentElement.lang = found.lang || 'en';
-    el('langPick').replaceChildren(...(found.languages || []).map(one => new Option(one.name, one.code, false, one.code === found.lang)));
-    el('langName').textContent = (found.languages || []).find(one => one.code === found.lang)?.name || '';
-  } catch { /* the page's English stays */ }
+    const answer = await fetch('/api/texts?lang=' + encodeURIComponent(picked));
+    const found = answer.ok ? await answer.json() : null;
+    if (found?.texts && found.lang) return useTexts(found);
+  } catch { /* the words that are here stay */ }
+  el('langPick').value = language();
+}
+function useTexts(found) {
+  T = found.texts;
+  document.documentElement.lang = found.lang;
+  el('langPick').replaceChildren(...found.languages.map(one => new Option(one.name, one.code, false, one.code === found.lang)));
+  el('langName').textContent = found.languages.find(one => one.code === found.lang)?.name || '';
   for (const one of document.querySelectorAll('[data-t]')) if (T[one.dataset.t]) one.textContent = T[one.dataset.t];
   for (const one of document.querySelectorAll('[data-tp]')) if (T[one.dataset.tp]) one.placeholder = T[one.dataset.tp];
   for (const one of document.querySelectorAll('[data-ta]')) if (T[one.dataset.ta]) one.setAttribute('aria-label', T[one.dataset.ta]);

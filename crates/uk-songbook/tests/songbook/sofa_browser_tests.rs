@@ -323,6 +323,15 @@ async fn a_page_copes_with_a_connection_that_goes_silent_in_a_browser() {
     said_by(command).await;
 }
 
+/// The words of the phone's own language stay, and nothing is empty or a key.
+#[tokio::test]
+async fn a_language_whose_words_do_not_come_leaves_the_page_readable_in_a_browser() {
+    let party = Party::started().await;
+    let mut command = tool("words_check.py");
+    command.arg(party.url(""));
+    said_by(command).await;
+}
+
 /// Every reason in words, the wait for YouTube, and another try.
 #[tokio::test]
 async fn a_phone_says_why_a_song_was_not_made_in_a_browser() {
@@ -412,8 +421,11 @@ async fn the_page_stays_quick_with_a_big_library() {
 /// Four phones at once on a slow Wi-Fi: the page, the state, the catalog and the numbers, and nothing else.
 #[tokio::test]
 async fn the_songs_are_there_after_few_and_small_answers() {
-    let party = big_library().await;
-    let mut command = tool("load_check.py");
-    command.arg(party.url("")).args(["--phones", "4", "--list", "--most", "4,70000"]);
-    said_by(command).await;
+    for language in ["en", "pl"] {
+        let party = big_library().await;
+        let mut command = tool("load_check.py");
+        command.arg(party.url("")).args(["--phones", "4", "--list", "--most", "4,68500", "--language", language]);
+        println!("{language}:");
+        said_by(command).await;
+    }
 }

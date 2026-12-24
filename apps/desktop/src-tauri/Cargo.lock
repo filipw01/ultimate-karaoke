@@ -4902,6 +4902,7 @@ dependencies = [
  "tokio-util",
  "uk-core",
  "uk-store",
+ "zopfli",
 ]
 
 [[package]]

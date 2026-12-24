@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """How long a phone takes from opening the address until its songs can be searched: a slow Wi-Fi, a slow processor.
 
-    load_check.py <address of a private songbook> [--mbit 5] [--delay 100] [--phones 1] [--cpu 4] [--list] [--limits 1000,500] [--most 4,65000]
+    load_check.py <address of a private songbook> [--mbit 5] [--delay 100] [--phones 1] [--cpu 4] [--language en] [--list] [--limits 1000,500]
+                  [--most 4,65000]
 
 Each phone is a browser with an empty cache, that loads the page once without a name (the join view), joins, forgets its cache,
 loads it as a known guest ("first") and once more with its cache ("second"). All phones share one Wi-Fi: a proxy here lets
 through --mbit in all, and delays each way by half of --delay, also for opening a connection, with TCP's slow start. What it does
 not have: lost packets. --list: every request of the first phone, with the time the server itself needed. --limits: the most
 milliseconds for the first and the second load. --most: the most requests and bytes until the songs and their numbers
-are there. Exit code 2: no browser here.
+are there. --language: the phone's own, whose words come inside the page. Exit code 2: no browser here.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -102,12 +103,15 @@ class Wifi:
 
 
 class Phone:
-    def __init__(self, number, base, program, cpu):
+    def __init__(self, number, base, program, cpu, language):
         self.name, self.base = f"Phone {number} {os.getpid()}", base
         self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.page = Browser(program, self.folder.name)
         self.page.open_page()
         self.page.send("Network.enable")
+        if language:
+            self.page.send("Network.setExtraHTTPHeaders", {"headers": {"Accept-Language": language}})
+        self.language = language
         self.page.send("Emulation.setCPUThrottlingRate", {"rate": cpu})
         # The moment the songs, or the join view, are there and drawn, on the page's own clock.
         self.page.send("Page.addScriptToEvaluateOnNewDocument", {"source": f"""
@@ -132,6 +136,7 @@ class Phone:
         # The numbers belong to it, even when the list was drawn before they were asked for. What is
         # asked for once the list is there does not, whichever comes first: that question or the drawing.
         listed = max((r[4] for r in requests if r[0] == "/api/library"), default=0)
+        assert not self.language or page.js("document.documentElement.lang") == self.language
         early = [r[0] for r in requests if r[0].startswith(AFTER_LIST) and r[1] < listed]
         assert until != "songsAt" or not early, f"asked for before the songs: {early}"
         return {"ms": took, "paint": paint, "requests": [r for r in requests if (r[1] < took or r[0] == "/api/numbers") and not r[0].startswith(AFTER_LIST)]}
@@ -174,6 +179,7 @@ def main():
     parser.add_argument("--delay", type=float, default=100)
     parser.add_argument("--phones", type=int, default=1)
     parser.add_argument("--cpu", type=float, default=4)
+    parser.add_argument("--language")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--limits")
     parser.add_argument("--most")
@@ -185,7 +191,7 @@ def main():
     if not program:
         return 2
     wifi = Wifi(address.port, args.mbit, args.delay)
-    phones = [Phone(i + 1, f"http://127.0.0.1:{wifi.port}", program, args.cpu) for i in range(args.phones)]
+    phones = [Phone(i + 1, f"http://127.0.0.1:{wifi.port}", program, args.cpu, args.language) for i in range(args.phones)]
     failed = []
     try:
         start = threading.Barrier(len(phones), action=wifi.cut)

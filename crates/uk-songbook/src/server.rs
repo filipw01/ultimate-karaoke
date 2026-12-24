@@ -139,10 +139,14 @@ async fn page<B: SongbookBackend>(
 ) -> Response {
     let songbook = &door.songbook;
     let accepted = headers.get(header::ACCEPT_LANGUAGE).and_then(|languages| languages.to_str().ok());
-    let page = match songbook.pages.get(&songbook.texts, accepted, songbook.app.library_version()) {
-        Ok(page) => page,
+    let (page, loose) = match songbook.pages.get(&songbook.texts, accepted, songbook.app.library_version()) {
+        Ok(found) => found,
         Err(e) => return failed(e).into_response(),
     };
+    if let Some(loose) = loose {
+        let songbook = songbook.clone();
+        tokio::task::spawn_blocking(move || songbook.pages.pack(&loose));
+    }
 
     let had = headers.get(header::IF_NONE_MATCH).is_some_and(|had| had.as_bytes() == page.tag.as_bytes());
     let phone = phone.ip();
