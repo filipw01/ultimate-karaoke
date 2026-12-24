@@ -9,3 +9,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - A song that did not work says why, and goes on from the step that failed.
 - The note editor opens any song of the library and changes only what you edit.
 - Parties: the game, microphones, the queue, the songbook on the guests' phones, USDB.
+- The phone page is new: start, rate and queue songs without changing tabs, with covers.

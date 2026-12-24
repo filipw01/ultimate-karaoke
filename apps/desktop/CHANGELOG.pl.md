@@ -9,3 +9,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Gdy piosenka się nie uda, widać dlaczego, i można ją wznowić od kroku, który się nie powiódł.
 - Edytor nut otwiera każdą piosenkę z biblioteki i zmienia tylko to, co edytujesz.
 - Imprezy: gra, mikrofony, kolejka, śpiewnik na telefonach gości, USDB.
+- Nowa strona na telefon: start, oceny i kolejka bez zmieniania zakładek, z okładkami.

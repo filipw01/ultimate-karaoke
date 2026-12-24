@@ -16,8 +16,8 @@ announcements, no headphones and no second screen.
 | `tv-settings.html` | Settings: Microphones; Sound and timing | current, and the pattern for every other settings page |
 | `tv-workshop.html` | "Workshop: making songs" | current. Its first screen is replaced by `tv-microphones.html`, its last by `tv-editor.html` |
 | `tv-editor.html` | The note editor | current |
-| `phones-controls.html` | Controls (sound, game), Microphones, "Is this yours?", Set up a microphone, Make a song, While it is made, Room | current |
-| `phones-basics.html` | Join, Songs, "I'll sing this", Queue, My turn, Tonight | current, with two changes: Join asks for a name only (no colour), and "Remote" is replaced by Controls |
+| `phones-controls.html` | Controls (sound, game), Microphones, "Is this yours?", Set up a microphone, Make a song, While it is made, Room | what a phone can do is current; look and places are replaced by rule 25 |
+| `phones-basics.html` | Join, Songs, "I'll sing this", Queue, My turn, Tonight | current, with two changes: Join asks for a name only (no colour); look and places are replaced by rule 25 |
 | `tv-navigation.html` | The row of places (variant A); the pause screen; Settings as a place | current (owner, 2026-12-23), with rule 1: the row also stands on the start, between songs and pause screens |
 | `tv-songs.html` | Songs (variant A), filter and sort, a song opened, "Surprise me", the queue | current (owner, 2026-12-23); variant B is not built |
 | `tv-sessions.html` | Singing sessions, summary, charts; the questions | current (owner, 2026-12-23) |
@@ -49,7 +49,7 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
 4. **Settings.** The ⚙ is small and is shown between songs and on the pause screen, never over a running song
    (Esc, or Pause on a phone, pauses). Settings is a place in the row, not a window: the pages are listed on the
    left, in type that can be read from the sofa. Every setting the app has is there. The same pages open on a phone under
-   "Room".
+   Tonight, Settings.
 5. **Sliders in the settings.** Every number is set with a slider that has a small − at its start and a small +
    at its end for single steps. The value is shown in small type beside the slider, or above it where room is tight. Values are
    not typed.
@@ -86,7 +86,7 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
 17. **A song on a phone** can be looked at before it is chosen: listen to all of it on the phone with a slider to
     any place and a jump to the chorus, read its words, see how often it was sung and how it was rated. **Surprise
     me** opens the same sheet for a random song, with "another one"; closing the sheet dismisses it.
-18. **After a song every phone asks for two ratings**: how you liked it, how well words and notes fit.
+18. **After a song every phone asks for two ratings**: how you liked it, how well words and notes fit. No points there.
 19. **The evening can be ended by hand**, on the TV and on a phone; its summary then shows on the TV, as that evening's
     page under Singing sessions, until somebody goes elsewhere.
     The first song still opens an evening, and six hours without a song still end one.
@@ -105,6 +105,19 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     pages changes nothing around them. This goes before the drawing `work-light`.
 24. **All questions share one pattern** (owner, 2026-12-23, `tv-sessions.html`): what goes and what stays, the safe answer
     in focus, the destructive one red.
+25. **The phone page: from song to song without changing tabs** (owner, 2026-12-24). Its drawings hold real covers, so they are not
+    here; the page itself and [the table of its functions](../../crates/uk-songbook/tools/phone_functions.md) are the reference.
+    - Three tabs: Songs, Queue, Tonight. Above them, on every page after joining, **the stage**: one line while somebody sings
+      (cover, title, who is next and with which microphone, pause); between songs a card with the next song and Start; after
+      a song both ratings beside the next Start. It is one line while somebody scrolls or types, over an open sheet, and on
+      the pages below Tonight. It never names one song beside a Start that starts another.
+    - What is needed for every song is on the stage. What is needed often is one tap away (search, + with Undo, who sings,
+      the opened song). What is rare is under Tonight: people and microphones, sung tonight, making a song, settings, the end.
+    - Start can be taken back for three seconds. Restart and end are held, or pressed and confirmed without holding.
+      "Sing now" is offered only between songs, "Sing next" always.
+    - The look: plum ground, one tangerine button for the main thing to do, the stage in the colour of the song's cover.
+    - Nothing moves from under a finger when an answer comes late, no message covers a button, and a button without an answer is
+      free again after a while and says so. The first opening stays under 68,500 bytes in both languages.
 
 ## Not drawn yet
 

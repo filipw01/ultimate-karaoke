@@ -760,6 +760,12 @@ Creator Tool is gone, and so are the Creator Tool's own desktop app, website and
 README's thanks, in THIRD-PARTY.md, in this diary, and in two file names that are still read: `.ultrastar-creator` in song
 folders and `ultrastar-dj-backup.json` in backups. Documents this diary mentions without a link were removed that day.
 
+**The phone page, 2026-12-24:** built anew, because going from song to song needed two tabs (owner). Four rounds of drawings;
+the first two were arranged around controls and turned down, the third began with what an evening needs and how often. Its rules
+are in [docs/ui](ui/README.md), rule 25. New in the program: covers for phones, a start that can be taken back, Undo after adding,
+"Sing now" in one step. The page is joined from parts in `crates/uk-songbook/pages/sofa/`. So that nothing was left out, a
+second agent listed all 161 things the old page did before it saw the design, and checked the new page against that list.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
