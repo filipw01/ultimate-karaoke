@@ -171,7 +171,9 @@ async function ask(path, sent) {
     if (!openingTold) openingTries = Math.max(openingTries, attempt + 1);
     if (attempt) trying('sofa.trying');
     try {
-      const answer = await askOnce(path, sent, PATIENCE_MS[attempt]);
+      // Asked again, it goes past the browser's cache: that may still be writing down the answer given up a moment ago, and
+      // would let this question wait for the rest of it, on the silent connection
+      const answer = await askOnce(path, attempt ? { ...sent, cache:'reload' } : sent, PATIENCE_MS[attempt]);
       trying(null);
       return answer;
     } catch (error) {

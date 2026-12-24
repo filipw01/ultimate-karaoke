@@ -11,7 +11,7 @@ purpose. Whoever moves or drops something changes its row.
 | A1 | Title, icons, dark theme colour, safe areas, at most 520 px wide | the same, in `head.html` and `look.css` | icons: `server_tests` the_page_names_its_icons_and_both_are_there. No browser test for the safe areas: the headless browser has no notch; read in the style sheet |
 | A2 | Words in the phone's language come with the page; the songs are asked for ahead of the state | the same | `server_tests` the_page_brings_the_search_the_words_and_the_version_of_the_catalog, `load_check.py` |
 | A3 | A page kept from before works on; the catalog is kept by its version | the same | `server_tests` a_phone_that_has_the_page_is_told_only_that, `load_check.py` ("second"), `stall_check.py` run ("kept") |
-| A4 | A read without an answer is asked again, and a line says so | the line at the top of the page | `stall_check.py` load |
+| A4 | A read without an answer is asked again, and a line says so | the line at the top of the page | `stall_check.py` load, also with a browser that ends the given-up request late |
 | A5 | A slow answer that keeps coming is not cut off | the same | `stall_check.py` run covers one that stops in the middle. No browser test for one that is only slow: seen on the slow line of `load_check.py` |
 | A6 | A change is sent once, never again by itself | the same; new: without an answer it is given up after 10 s, the buttons are free, the page says so and asks for the state | `stall_check.py` once and given_up, `people_check.py` offline and silences |
 | A7 | "The TV does not answer" | the message above the stage; in an open sheet, at the button that was pressed | `stage_check.py` refused and not_added, `people_check.py` offline, `tonight_check.py` refused |

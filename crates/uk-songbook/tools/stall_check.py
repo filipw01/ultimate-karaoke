@@ -25,6 +25,18 @@ from urllib.parse import urlsplit
 SONGS = "typeof library !== 'undefined' && library !== null && document.querySelectorAll('#songs .song').length > 0"
 WITHIN_MS = 4000
 
+# The page gives the list up, but the browser ends that request only half a second later: on a busy phone the next question
+# can be there before the end of the one given up. Until then the browser's cache still writes the first answer down.
+ENDS_LATE = """(() => { const real = window.fetch; window.fetch = (path, how) => {
+    if (!how?.signal || !String(path).startsWith('/api/library')) return real(path, how);
+    const late = new AbortController();
+    const givenUp = new Promise((_, no) => how.signal.addEventListener('abort', () => { no(how.signal.reason); setTimeout(() => late.abort(), 500); }));
+    givenUp.catch(() => {});
+    return Promise.race([real(path, { ...how, signal:late.signal }), givenUp]).then(answer => {
+        const reader = answer.body.getReader();
+        return { status:answer.status, headers:answer.headers, body:{ getReader:() => ({ read:() => Promise.race([reader.read(), givenUp]) }) } };
+    }); }; })()"""
+
 
 class Line:
     """A TCP proxy. `faults`: path -> list of 'silent', 'closed' or 'half', one for each question to that path."""
@@ -227,6 +239,9 @@ class Stalls:
                   picture="t1-trying", limit=6000)
         self.load("the first connection closed", {"/api/library": ["closed"], "/api/state": ["closed"]}, 2)
         self.load("silent in the middle of the list", {"/api/library": ["half"]}, 2)
+        late = self.page.send("Page.addScriptToEvaluateOnNewDocument", {"source": ENDS_LATE})["identifier"]
+        self.load("silent in the middle, and the browser ends it late", {"/api/library": ["half"]}, 2)
+        self.page.send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": late})
         self.pocket()
         self.once()
         self.given_up()
