@@ -354,6 +354,10 @@ class Stage:
         page.until("it is over", "refreshControls().then(() => refresh()).then(() => stageKind() === 'rate')", 20)
         # What the TV answers now is still about the song before
         assert page.js("state.next?.takes.some(one => one.name === state.me) && state.next.entryId !== songToCome().entry"), page.js("state.next")
+        # "Is Blue yours?" is about the song before too
+        self.bend("state", "it.askMine = { planned:2, now:1 };")
+        assert page.js("stageKind()") == "rate", "asked over the result"
+        self.bend("state")
         said = "[...document.querySelectorAll('#stage :is(.you, .wn, .lack, .who, .mb), #opened .mb')].filter(one => one.checkVisibility()).map(one => one.textContent)"
         for how, where in (("null", "the stars"), ("openSound()", "one line"), ("(closeSheets(), openStage())", "opened")):
             page.js(f"void {how}")
