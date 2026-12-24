@@ -375,7 +375,7 @@ function measureDock() {
   const view = window.visualViewport, isTyping = document.activeElement?.matches('input:not([type=range]), textarea');
   const hiddenBelow = view && isTyping ? root.clientHeight - view.height - view.offsetTop : 0;
   const up = hiddenBelow > 120 ? hiddenBelow - (isJoined() ? 60 : 0) : 0;
-  const isGrown = isJoined() && !el('stage').classList.contains('small');
+  const isGrown = isJoined() && (isBrief || !el('stage').classList.contains('small'));
   const now = [dock.height, up, isGrown].join();
   if (now === dockWas) return;
   dockWas = now;

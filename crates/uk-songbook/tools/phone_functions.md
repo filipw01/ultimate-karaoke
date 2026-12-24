@@ -102,7 +102,7 @@ purpose. Whoever moves or drops something changes its row.
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| F1 | What is on, and its state | the stage, on every page | `stage_check.py` flow, for_this_song and idle |
+| F1 | What is on, and its state | the stage, on every page; one line on the pages below Tonight, large there only for stars, "Is Blue yours?" and no microphone | `stage_check.py` flow, for_this_song, idle and below_tonight |
 | F2 | Start the next song | the stage: one tap; it can be taken back while it counts down | `stage_check.py` flow, `start_tests` a_start_is_taken_back_once_and_never_another_one |
 | F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue; new: under the queue, the covers of what was sung tonight (`stage_check.py` sung_tonight) | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
 | F4 | "next"; not available | the next one stands on the stage; the other is dimmed and says so | the stage: `parts_check.py` queue; dimmed: no browser test, read in `queue.js` |
@@ -164,7 +164,7 @@ purpose. Whoever moves or drops something changes its row.
 | K1 | Scores by points, me marked, a singer without a name as their microphone; text before the first song | Tonight, ranking with a line in the microphone's colour | `tonight_check.py` home |
 | K2 | What I sang: title, points, % of the notes, my part of a duet; again | Tonight, Sung tonight, Only mine; "Again" is a + that adds it at once, with Undo; a tap on the song opens its sheet. New: Everybody shows what all sang. Without a song it says so instead of hiding | `tonight_check.py` sung, `sofa_check.py` scores |
 | K3 | Again only while the song is in the library | Sung tonight: such a row has no + | `tonight_check.py` sung |
-| K4 | End the evening, only if there is something to end; the question; no | Tonight, last row; "Not yet", X or Escape | `tonight_check.py` home and end |
+| K4 | End the evening, only if there is something to end; the question; no | Tonight, last row; "Not yet", X or Escape | `tonight_check.py` home, end and late (scores that come late move no row from under the finger) |
 | K5 | A song is running; could not be ended | the row is off and says "After this song"; both refusals stand in the question | `tonight_check.py` end, `parts_check.py` sing (the server's refusal) |
 | K6 | Nothing sung: a message | the same, on the join page | `tonight_check.py` end |
 | K7 | Summary: number of songs, best score, average and songs per singer, every song with singers and points; stays | a page of its own instead of a sheet, without tabs, until Close; then the join page | `tonight_check.py` end, `parts_check.py` end, `names_check.py` end_sung |

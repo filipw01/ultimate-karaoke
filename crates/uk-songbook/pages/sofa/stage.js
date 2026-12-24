@@ -93,6 +93,11 @@ addEventListener('scroll', () => {
 }, { passive:true });
 for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => { showStage(); measureDock(); }));
 
+// Below Tonight the page needs the room: one line there too, but for what wants an answer, until it is put away.
+let isAway = false, isBrief = false;
+const wantsAnswer = kind => ['rate', 'mine'].includes(kind) || kind === 'next' && myTake(state.next)?.mic === null;
+const awayButton = () => SUBPAGES.includes(tab) && h('button.ib', { id:'stageAway', 'aria-label':t('sofa.close'), onclick() { isAway = true; showStage(); } }, icon('x'));
+
 const MIC_TINTS = { blue:'#3d7fd0', red:'#c03a48', green:'#23805a', yellow:'#8a6d14', white:'#5c6070', orange:'#a55c1b', violet:'#6d56b8', pink:'#a8497a' };
 function showStage() {
   const box = el('stage'), kind = stageKind();
@@ -109,9 +114,11 @@ function showStage() {
       aloud(stageAloud(kind, about));
     }
     stageWas = now;
+    isAway = false;
     if (kind === 'idle') refreshTonight();
   }
-  const isSmall = isScrolled || isTyping() || openSheets().length > 0;
+  isBrief = SUBPAGES.includes(tab) && (isAway || !wantsAnswer(kind));
+  const isSmall = isBrief || isScrolled || isTyping() || openSheets().length > 0;
   box.classList.toggle('small', isSmall || ['singing', 'starting'].includes(kind));
   box.dataset.kind = kind;
   const tint = kind === 'mine' ? MIC_TINTS[micOf(state.askMine.now)?.color] || '#3d7fd0' : tintOf(about);
@@ -203,7 +210,7 @@ const STAGE = {
     const who = small(about.singers.length ? t(isWaiting() ? 'sofa.ready_who' : 'sofa.next_who', namesOf(about.singers)) : t(isWaiting() ? 'sofa.ready' : 'sofa.next_up'));
     if (isSmall) return line(opener(about, mine?.mic ? mineLine(mine) : lacks ? h('small.wn', null, counted('sofa.without_mic', lacks)) : who), startButton(true));
     const dots = !mine && plan?.takes.length > 0 && h('span.who', null, plan.takes.map(take => h('span', null, take.mic ? badge(micOf(take.mic)) : h('span.mb.no'), h('em', null, takerName(take)))));
-    return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, who, mine ? mineLine(mine) : dots || small(about.artist)), soundButton()), lackLine(plan),
+    return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, who, mine ? mineLine(mine) : dots || small(about.artist)), awayButton() || soundButton()), lackLine(plan),
       mine && !mine.mic ? h('div.two', null, h('button.btn', { id:'takeOne', onclick:openMics }, icon('mic'), t('sofa.take_one')), startButton()) : startButton(),
       quiet());
   },
@@ -233,7 +240,7 @@ const STAGE = {
     const disc = badge(now, isSmall ? 'l' : 'xl'), title = h('b', { id:'mineTitle' }, t('sofa.mine_title', now ? micName(now) : ask.now));
     const had = small(t('sofa.mine_planned', planned ? micName(planned) : ask.planned));
     if (isSmall) return h('div.ln', { id:'mine' }, disc, h('span.tx', null, title, had), no, yes);
-    return h('div.big', { id:'mine' }, h('div.top', null, disc, h('span.tx', null, had, title)), h('div.two', null, no, yes));
+    return h('div.big', { id:'mine' }, h('div.top', null, disc, h('span.tx', null, had, title), awayButton()), h('div.two', null, no, yes));
   },
 };
 const whatNext = () => h('span.tx', null, small(t('sofa.queue_is_empty')), h('b', null, t('sofa.what_next')));

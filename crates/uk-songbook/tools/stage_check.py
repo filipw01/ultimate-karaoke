@@ -484,6 +484,43 @@ class Stage:
         self.readable("next")
         self.bend("state")
 
+    def below_tonight(self):
+        """One line on the pages that open from Tonight; only what wants an answer is large there, and X makes it small."""
+        page = self.page
+        page.js("closeOpened(), closeSheets()")
+        small, no_mic = "el('stage').classList.contains('small')", "it.next = { takes:[{ name:%s, mic:null }] };" % json.dumps(NAMES[self.lang])
+        rated = "it.rating = { round:'below-%s', songId:'queen', title:'Song', artist:'Somebody', liked:null, accuracy:null };"
+        for number, view in enumerate(("peopleView", "sungView", "makeView", "roomView")):
+            self.bend("state", "it.rating = null; it.next = null;")
+            self.bend("controls", READY)
+            page.js(f"openTab('{view}'), scrollTo(0, 0)")
+            page.until(view, f"{shown('#' + view)} && {small} && {shown('#startNext')}")
+            # A line, and the page ends right above it
+            assert page.js("el('stage').offsetHeight") <= 82, (view, page.js("el('stage').offsetHeight"))
+            assert page.js("parseFloat(document.documentElement.style.getPropertyValue('--tall')) - el('dock').offsetHeight") == 0, view
+            self.picture("s15-below-" + view)
+            for code, button in ((no_mic, "#takeOne"), ("it.askMine = { planned:2, now:1 };", "#mineYes")):
+                self.bend("state", "it.rating = null; it.next = null; " + code)
+                page.until("large", f"!{small} && {shown(button)}")
+                self.picture("s15-asked-" + button[1:])
+                settled(page)
+                press(page, "#stageAway")
+                page.until("put away", small + " && !" + shown("#stageAway"))
+                page.js("Promise.all([refresh(), refreshControls()])")
+                assert page.js(small), "it stays put away"
+                # Its answer is still there
+                assert button == "#takeOne" or page.js(shown(button))
+            self.bend("state", "it.next = null; " + rated % number)
+            self.bend("controls", READY)
+            page.until("the stars", f"!{small} && {shown('#rateLiked')}")
+            settled(page)
+            press(page, "#rateClose")
+            page.until("a line again", small + " && " + shown("#startNext"))
+        for view in ("homeView", "queueView", "songsView"):
+            page.js(f"openTab('{view}'), scrollTo(0, 0)")
+            page.until(view + " as before", f"!{small} && !{shown('#stageAway')}")
+        self.bend("state")
+
     def says_whole(self):
         """Which microphone is mine is never cut short, also under a running song."""
         line = "document.querySelector('#stage .you > span:last-child')"
@@ -623,7 +660,7 @@ class Stage:
     def run(self):
         self.open()
         for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.refreshes, self.is_it_yours,
-                     self.microphones, self.refused, self.idle, self.covers, self.remembered, self.blocked):
+                     self.microphones, self.below_tonight, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 
