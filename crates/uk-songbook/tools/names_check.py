@@ -221,11 +221,12 @@ class Names:
                 " if (String(url).includes('/api/evening')) { window.fetch = real; await refresh();"
                 " window.stateFirst = !el('joinView').hidden; } return answer; }; })()")
         self.ask_the_end("n8-end-question-sung")
-        page.until("the summary", shown("#eveningSummary") + " && document.querySelectorAll('#eveningSongs .it').length === 1")
-        page.until("a new evening", shown("#joinView"))
+        page.until("the summary", shown("#overView") + " && document.querySelectorAll('#overSongs .song').length === 1")
         assert page.js("window.stateFirst"), "the state came first"
+        assert page.js("!state.me && el('tabs').hidden && el('stage').hidden"), "a name is asked for once the summary is closed"
         self.picture(page, "n9-summary")
         press(page, "#eveningClose")
+        page.until("a new evening", shown("#joinView"))
         self.assert_over()
 
     def run(self):

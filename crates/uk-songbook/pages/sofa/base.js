@@ -291,7 +291,7 @@ async function refresh() {
 }
 
 // The pages of the three tabs, and those that open from Tonight: each keeps the tabs and the stage.
-const SUBPAGES = ['peopleView', 'sungView', 'makeView', 'roomView', 'overView'].filter(view => el(view));
+const SUBPAGES = ['peopleView', 'sungView', 'makeView', 'roomView'];
 const TABS = ['songsView', 'queueView', 'homeView', ...SUBPAGES];
 /** What a page does each time it is opened: `PAGE_OPENS.roomView = readRoom`. */
 const PAGE_OPENS = {};
@@ -299,7 +299,7 @@ let tab = inTab.get('sofa_tab');
 if (!TABS.includes(tab)) tab = 'songsView';
 const isJoined = () => !el('tabs').hidden;
 function showOnly(view) {
-  for (const id of ['pinView', 'joinView', ...TABS]) el(id).hidden = id !== view;
+  for (const id of ['pinView', 'joinView', 'overView', ...TABS]) el(id).hidden = id !== view;
   el('tabs').hidden = !TABS.includes(view);
   el('langRow').hidden = !['pinView', 'joinView', 'roomView'].includes(view);
   const lit = SUBPAGES.includes(view) ? 'homeView' : view;
@@ -329,12 +329,13 @@ function tapTab(view) {
 }
 
 function show() {
-  if (!state) return;
+  // The summary of an evening stays until it is closed
+  if (!state || !el('overView').hidden) return;
   if (!state.me) return showJoin();
   // Offered at the next evening
   onPhone.set('sofa_name', state.me);
   was = state.me;
-  el('endEvening').hidden = !state.canEnd;
+  showHome();
   if (!TABS.some(view => !el(view).hidden)) openTab(tab);
   if (library === null || libraryVersion !== state.libraryVersion) loadLibrary(state.libraryVersion);
   if (numbersVersion !== state.numbersVersion) loadNumbers(state.numbersVersion);

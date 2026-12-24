@@ -13,8 +13,8 @@
   every(3000, refresh);
   every(2000, () => isJoined() && Promise.all([
     library && refreshControls(),
-    jobId && !el('makeSheet').hidden && checkJob(),
-    tab === 'homeView' && refreshTonight(),
+    ['homeView', 'makeView'].includes(tab) && checkJob(),
+    ['homeView', 'sungView'].includes(tab) && refreshTonight(),
   ]));
   // Back from another app: at once, not with the next turn.
   document.addEventListener('visibilitychange', () => {

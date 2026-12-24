@@ -58,6 +58,10 @@ def check_language(page, check, lang, pictures):
         assert page.js(shown("#againWords")) == (why in WITH_WORDS), why
         assert not page.js(shown("#makeStop")), why
         picture(f"why-{why}")
+        # The way back to what the search found; the main one where trying again is no use
+        assert page.js("el('makeOther').classList.contains('go')") == (why in OF_THE_VIDEO), why
+        press(page, "#makeOther")
+        page.until("the search again", shown("#makeForm") + " && " + shown("#makeStart"))
 
     # A search that is refused says the same
     type_into(page, "#makeQuery", "why search bot")
@@ -73,7 +77,7 @@ def check_language(page, check, lang, pictures):
     assert page.js("document.activeElement.id") == "againWords"
     type_into(page, "#againWords", "La la la")
     press(page, "#makeAgain")
-    page.until("it goes on", shown("#makeStop") + " && document.querySelectorAll('#makeProgress .mr').length === 5")
+    page.until("it goes on", shown("#makeStop") + " && document.querySelectorAll('#makeProgress .ev-stp').length === 5")
     assert not page.js(shown("#makeAgain")) and not text(page, "#makeWhy")
     press(page, "#makeStop")
     page.until("stopped", shown("#makeProgress[data-step=stopped]"))
@@ -119,10 +123,8 @@ def check_language(page, check, lang, pictures):
     assert re.fullmatch(said, text(page, "#makeWhy")), text(page, "#makeWhy")
     assert page.js(shown("#makeStop")) and not page.js(shown("#makeForm"))
     picture("waiting")
-    # Still so after the page was closed and opened
+    # Still so after the page was closed and opened, on the page it was left on
     page.go(check.base + "/")
-    page.until("the songs", shown("#songsView"))
-    press(page, "#makeLink")
     page.until("it waits", shown("#makeProgress[data-step=waiting]") + " && " + shown("#makeStop"))
     press(page, "#makeStop")
     page.until("stopped", shown("#makeProgress[data-step=stopped]") + " && " + shown("#makeForm"))

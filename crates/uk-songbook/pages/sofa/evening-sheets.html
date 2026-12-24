@@ -1,50 +1,23 @@
-<!-- "End the evening": asked first, then its summary, as the TV shows it. -->
+<!-- "End the evening": asked first. -->
 <div class="sheet" id="eveningSheet" hidden onclick="if (event.target === this) closeEvening()">
   <div role="dialog" aria-modal="true" aria-labelledby="eveningTitle" tabindex="-1">
-    <div id="eveningAsk">
-      <div class="hd"><h2 id="eveningTitle" data-t="sofa.end_evening_title">End the evening?</h2></div>
-      <div class="m" data-t="sofa.end_evening_hint">Tonight's names, the microphones and the queue are emptied. If somebody sang, the TV shows the summary.</div>
-      <div class="err" id="eveningError" role="status"></div>
-      <div class="stk"><button class="btn bad" id="eveningEnd" onclick="endEvening()" data-t="sofa.end_evening">End the evening</button>
-        <button class="btn" id="eveningNo" onclick="closeEvening()" data-t="sofa.cancel">Cancel</button></div>
-    </div>
-    <div id="eveningSummary" hidden>
-      <div class="hd"><h2 data-t="sofa.evening_over">That was the evening</h2></div>
-      <div class="m" id="eveningCount"></div>
-      <div id="eveningBest"></div>
-      <div class="lbl" data-t="sofa.evening_singers">Average per singer</div>
-      <div id="eveningSingers"></div>
-      <div class="lbl" data-t="sofa.tab_songs">Songs</div>
-      <div id="eveningSongs"></div>
-      <div class="stk"><button class="btn go" id="eveningClose" onclick="closeEvening()" data-t="sofa.close">Close</button></div>
-    </div>
+    <div class="hd"><h2 id="eveningTitle" data-t="sofa.end_evening_title">End the evening?</h2><button class="ib" onclick="closeEvening()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <p data-t="sofa.end_evening_hint">Tonight's names, the microphones and the queue are emptied. If somebody sang, the TV shows the summary.</p>
+    <div class="err" id="eveningError" role="status"></div>
+    <div class="stk"><button class="btn bad" id="eveningEnd" onclick="endEvening()" data-t="sofa.end_evening">End the evening</button>
+      <button class="btn" id="eveningNo" onclick="closeEvening()" data-t="sofa.not_yet">Not yet</button></div>
   </div>
 </div>
-<div class="sheet" id="makeSheet" hidden onclick="if (event.target === this) hideSheet('makeSheet')">
-  <div role="dialog" aria-modal="true" aria-labelledby="makeTitle" tabindex="-1">
-    <div class="hd"><h2 id="makeTitle" data-t="sofa.make_new">Make a new song</h2><button class="ib" id="makeClose" onclick="hideSheet('makeSheet')" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <div id="makeForm">
-      <input id="makeQuery" type="text" maxlength="512" data-tp="sofa.make_query" data-ta="sofa.make_query" onkeydown="if (event.key === 'Enter') findVideo()">
-      <button id="makeFind" class="btn" onclick="findVideo()" data-t="sofa.make_find"></button>
-      <div id="videos" class="wrap" style="margin:8px 0"></div>
-      <div id="makeOptions" hidden>
-        <div class="seg" id="wordsFrom">
-          <button class="on" onclick="pasteWords(false)" data-t="sofa.make_auto"></button>
-          <button onclick="pasteWords(true)" data-t="sofa.make_paste"></button>
-        </div>
-        <textarea hidden rows="5" id="makeWords" data-ta="sofa.make_paste"></textarea>
-      </div>
-    </div>
-    <div id="makeProgress" aria-live="polite"></div>
-    <div id="makeWhy" class="m" aria-live="polite"></div>
-    <div class="stk">
-      <button class="btn" id="makeWho" onclick="openWho()" hidden><svg class="i"><use href="#i-users"/></svg><span></span></button>
-      <button class="btn go" id="makeStart" onclick="startMaking()" data-t="sofa.make_start" hidden></button>
-      <div class="m" id="makeHint" data-t="sofa.make_hint" hidden></div>
-      <textarea hidden rows="5" id="againWords" data-ta="sofa.make_paste"></textarea>
-      <button class="btn go" hidden id="makeAgain" onclick="makeAgain()" data-t="sofa.make_again"></button>
-      <button class="btn" hidden id="makeStop" onclick="stopMaking()" data-t="sofa.make_stop"></button>
-    </div>
-    <div class="err" id="makeError" role="status"></div>
-  </div>
-</div>
+<!-- Outlines only these pages use. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="m15 9-6 6"/><path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z"/><path d="m9 9 6 6"/></symbol>
+</svg>

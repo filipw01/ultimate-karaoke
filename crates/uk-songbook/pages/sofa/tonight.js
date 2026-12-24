@@ -1,6 +1,6 @@
-// ── Tonight: who sang how much, and what I sang, to sing it again. ──
-let tonight = null;
-PAGE_OPENS.homeView = () => { showTonight(); refreshTonight(); };
+// ── Tonight: who sang how much, what was sung, to sing it again, and the end of the evening. ──
+let tonight = null, onlyMine = false, sungWas = '';
+PAGE_OPENS.homeView = PAGE_OPENS.sungView = () => { showTonight(); refreshTonight(); };
 async function refreshTonight() {
   try {
     const answer = await call('/api/tonight');
@@ -9,62 +9,111 @@ async function refreshTonight() {
     showTonight();
   } catch { /* the line at the top says it */ }
 }
+/** A page of Tonight's: from its top, with "Back" at hand for a keyboard. */
+function openSub(view) {
+  delete places[view];
+  openTab(view);
+  el(view).querySelector('.sub button').focus({ preventScroll:true });
+}
 /** A singer of a score: their name, or the microphone that sang without one. */
 function scorer(one) {
-  const slot = one.mic || one.playerId, mic = one.name ? null : micOf(slot);
-  return one.name ? [one.name === state.me ? t('sofa.me', one.name) : one.name] : [badge(mic), ' ', mic ? micName(mic) : t('sofa.mic_n', slot)];
+  const slot = one.mic || one.playerId;
+  return one.name ? (one.name === state.me ? t('sofa.me', one.name) : one.name) : micOf(slot) ? micName(micOf(slot)) : t('sofa.mic_n', slot);
+}
+function percent(share) { return share === null ? '–' : Math.round(share * 100) + ' %'; }
+/** A line in the colour of a microphone, so long. */
+function bar(mic, part) {
+  const made = badge(mic || { color:'white' }, 'ev-bar');
+  made.style.setProperty('--at', 100 * part + '%');
+  return made;
 }
 function showTonight() {
-  if (!tonight || !state) return;
-  renew(el('scores'), tonight.singers.map(ranked => h('div.it', { data:{ key:ranked.name || 'm' + ranked.mic },
-    class:ranked.name && ranked.name === state.me ? 'me' : '' }, h('span.t', null, scorer(ranked)), h('span.score', null, number(ranked.score)))));
-  el('noScores').hidden = tonight.singers.length > 0;
-  const mySung = tonight.songs.flatMap(song => song.singers.filter(one => one.name === state.me).map(one => ({ song, one })));
-  el('mySongsBox').hidden = !mySung.length;
-  renew(el('mySongs'), mySung.map(({ song, one }) => {
-    const again = charts.get(song.songId) || library?.find(found => found[1] === song.title && found[2] === song.artist);
-    const share = one.share === null ? '–' : Math.round(one.share * 100), parts = !again?.[9] ? [] : one.voice === -1 ? [0, 1] : [one.voice];
-    return h('div.it', null, h('span.meta', null, h('span.t', null, song.title), h('small', null, song.artist + ' · ' + t('sofa.song_points', number(one.score), share)),
-      parts.map(voice => partLine(partName(again[8], voice)))), again && h('button.x', { onclick:() => openSong(again) }, t('sofa.again')));
-  }));
+  if (!state) return;
+  showHome();
+  if (tonight && !el('sungView').hidden) showSung();
+}
+/** Tonight itself: the ranking, and what the rows below lead to. */
+function showHome() {
+  const isSinging = Boolean(controls) && isRunning(), usable = state.mics.filter(mic => mic.usable), free = usable.filter(mic => !mic.holder && !mic.unnamedVoice);
+  say(el('peopleNow'), free.length ? t('sofa.mics_free', listed(free.map(micName))) : usable.length ? t('sofa.mics_taken') : '');
+  say(el('makeNow'), makingNow());
+  el('endEvening').hidden = !state.canEnd;
+  el('endEvening').disabled = isSinging;
+  say(el('endNow'), isSinging ? t('sofa.after_song') : '');
+  if (!tonight) return;
+  const { singers, songs } = tonight;
+  // The microphone somebody holds, or sang with last
+  const micFor = ranked => micOf(ranked.mic) || state.mics.find(mic => ranked.name && mic.holder === ranked.name)
+    || micOf(songs.flatMap(song => song.singers).find(one => one.name === ranked.name)?.playerId);
+  say(el('sungCount'), songs.length ? counted('sofa.evening_songs', songs.length) : '');
+  el('noScores').hidden = singers.length > 0;
+  renew(el('scores'), singers.map((ranked, i) => h('div.ev-rank', { data:{ key:ranked.name || 'm' + ranked.mic }, class:ranked.name && ranked.name === state.me ? 'me' : '' },
+    h('em', null, i ? i + 1 : icon('crown')),
+    h('div.tx', null, h('div.ev-nm', null, h('b', null, scorer(ranked)), h('b', null, number(ranked.score))), bar(micFor(ranked), ranked.score / (singers[0].score || 1))))));
+}
+
+/** Everybody's songs, the latest first, or only mine. Drawn when something changed, so the tick of an added song stays. */
+function showSung() {
+  const now = JSON.stringify([tonight.songs, onlyMine, state.me, state.mics.map(mic => [mic.name, mic.color, mic.mark]), libraryVersion, language()]);
+  if (now === sungWas) return;
+  sungWas = now;
+  renew(el('sungWho'), [false, true].map(is => h('button', { data:{ key:'only' + is }, class:is === onlyMine ? 'on' : '', 'aria-pressed':is === onlyMine,
+    onclick() { onlyMine = is; showSung(); } }, t(is ? 'sofa.only_mine' : 'sofa.all_of_us'))));
+  const found = tonight.songs.filter(song => !onlyMine || song.singers.some(one => one.name === state.me));
+  renew(el('sungSongs'), found.map(song => sungRow(song, true)));
+  el('noSung').hidden = found.length > 0;
+  say(el('noSung'), t(tonight.songs.length ? 'sofa.none_mine' : 'sofa.no_scores'));
+}
+/** A song that was sung, with everybody's points or, among mine, what I got in which voice; `isAgain`: it can be sung again. */
+function sungRow(song, isAgain) {
+  const row = charts.get(song.songId) || library?.find(found => found[1] === song.title && found[2] === song.artist);
+  const isMine = isAgain && onlyMine, points = isMine
+    ? song.singers.filter(one => one.name === state.me).map(one => [small(t('sofa.song_points', number(one.score), one.share === null ? '–' : Math.round(one.share * 100))),
+      Boolean(row?.[9]) && (one.voice === -1 ? [0, 1] : [one.voice]).map(voice => partLine(partName(row[8], voice)))])
+    : h('span.ev-pts', null, song.singers.map(one => h('span', null, badge(micOf(one.playerId)), scorer(one), h('span', null, number(one.score)))));
+  const inside = [cover(row, { title:song.title, artist:song.artist }), h('span.tx', null, h('b', null, song.title), points)];
+  return h('div.song', { data:{ key:song.startedAt + song.songId } }, isAgain && row
+    ? [h('button.open', { onclick:() => openSong(row) }, inside), h('button.add', { 'aria-label':t('sofa.add_song', song.title), onclick:event => quickAdd(row, event.currentTarget) }, icon('plus'))]
+    : h('span.open', null, inside));
 }
 
 // ── The end of the evening: a question, then its summary, as on the TV. ──
 function askEvening() {
-  el('eveningError').textContent = '';
-  el('eveningAsk').hidden = false;
-  el('eveningSummary').hidden = true;
+  say(el('eveningError'), '');
   showSheet('eveningSheet');
 }
 function closeEvening() { hideSheet('eveningSheet'); }
 async function endEvening() {
-  const error = el('eveningError');
-  error.textContent = '';
+  say(el('eveningError'), '');
   el('eveningEnd').disabled = true;
   try {
     const answer = await call('/api/evening', { action:'end' }), found = await answer.json();
     if (answer.ok) {
-      if (found) showEvening(found);
-      else { closeEvening(); toast(t('sofa.evening_cleared')); }
+      closeEvening();
+      if (found) showOver(found); else toast(t('sofa.evening_cleared'));
       refreshTonight();
       refresh();
-    } else error.textContent = t('sofa.evening_' + found.code);
-  } catch { error.textContent = t('sofa.offline'); }
+    } else say(el('eveningError'), t('sofa.evening_' + found.code));
+  } catch { say(el('eveningError'), t('sofa.offline')); }
   finally { el('eveningEnd').disabled = false; }
 }
-function percent(share) { return share === null ? '–' : Math.round(share * 100) + ' %'; }
-function summaryRow(big, small, right) {
-  return h('div.it', null, h('span.meta', null, h('span.t', null, big), h('small', null, small)), h('span.score', null, right));
+/** Nobody has a name any more: the summary stays until it is closed, then this phone is asked for one. */
+function showOver(over) {
+  const best = over.best && over.songs.find(sung => sung.title === over.bestTitle && sung.artist === over.bestArtist);
+  renew(el('overBest'), over.best ? [cover(charts.get(best?.songId), { title:over.bestTitle, artist:over.bestArtist }),
+    h('div.tx', null, small(counted('sofa.best_of', over.songs.length)), h('h1', null, number(over.best.score)),
+      h('p', null, badge(micOf(over.best.playerId)), scorer(over.best) + ', ' + over.bestTitle))] : small(counted('sofa.songs_sung', over.songs.length)));
+  renew(el('overSingers'), over.singers.map(who => h('div', null, h('span', null, badge(micOf(who.playerId)), h('span', null, scorer(who))),
+    h('b', null, percent(who.average)), bar(micOf(who.playerId), who.average || 0), small(counted('sofa.evening_songs', who.songs)))));
+  renew(el('overSongs'), over.songs.map(sung => sungRow(sung, false)));
+  closeSheets();
+  closeOpened();
+  showOnly('overView');
+  scrollTo(0, 0);
+  el('overTitle').focus({ preventScroll:true });
 }
-function showEvening(over) {
-  el('eveningCount').textContent = counted('sofa.evening_songs', over.songs.length);
-  renew(el('eveningBest'), over.best && [h('div.lbl', null, t('sofa.evening_best')),
-    summaryRow(scorer(over.best), over.bestTitle + ' · ' + over.bestArtist, number(over.best.score))]);
-  renew(el('eveningSingers'), over.singers.map(who => summaryRow(scorer(who), counted('sofa.evening_songs', who.songs), percent(who.average))));
-  renew(el('eveningSongs'), over.songs.map(sung => summaryRow(sung.title, [sung.artist, sung.singers.map(one => [' · ', scorer(one), ' ' + number(one.score)])], '')));
-  el('eveningAsk').hidden = true;
-  el('eveningSummary').hidden = false;
-  // The state may have come first and closed it: nobody has a name any more
-  showSheet('eveningSheet');
-  el('eveningSheet').firstElementChild.scrollTop = 0;
+function closeOver() {
+  el('overView').hidden = true;
+  tab = 'songsView';
+  show();
 }

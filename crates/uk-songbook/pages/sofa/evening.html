@@ -1,27 +1,72 @@
-  <!-- Tonight's singers. -->
+  <!-- Tonight: the ranking, and the way to everything rare. -->
   <section id="homeView" hidden>
-    <div class="h"><h1 data-t="sofa.tonight">Tonight</h1></div>
+    <div class="h"><h1 data-t="sofa.tonight">Tonight</h1><small id="sungCount"></small></div>
     <div class="pad">
       <div id="scores"></div>
       <div class="m" id="noScores" data-t="sofa.no_scores">Scores show up after the first song.</div>
     </div>
     <div class="grp">
-      <button class="lrow" id="peopleOpen" onclick="openTab('peopleView')"><svg class="i"><use href="#i-mic"/></svg><span class="tx"><b data-t="sofa.people">People and microphones</b></span><svg class="i"><use href="#i-next"/></svg></button>
-      <button class="lrow" id="makeOpen" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_new">Make a new song</b></span><svg class="i"><use href="#i-next"/></svg></button>
-      <button class="lrow" id="roomOpen" onclick="openTab('roomView')"><svg class="i"><use href="#i-settings"/></svg><span class="tx"><b data-t="sofa.room">Settings</b><small data-t="sofa.room_hint">Sound, microphones, language</small></span><svg class="i"><use href="#i-next"/></svg></button>
-      <button class="lrow" id="endEvening" onclick="askEvening()" hidden><svg class="i"><use href="#i-moon"/></svg><span class="tx"><b data-t="sofa.end_evening">End the evening</b></span><svg class="i"><use href="#i-next"/></svg></button>
-    </div>
-    <div class="pad">
-      <div id="mySongsBox" hidden>
-        <div class="lbl" data-t="sofa.my_songs">What I sang</div>
-        <div id="mySongs"></div>
-      </div>
+      <button class="lrow" id="peopleOpen" onclick="openTab('peopleView')"><svg class="i"><use href="#i-mic"/></svg><span class="tx"><b data-t="sofa.people">People and microphones</b><small id="peopleNow"></small></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="sungOpen" onclick="openSub('sungView')"><svg class="i"><use href="#i-history"/></svg><span class="tx"><b data-t="sofa.sung_tonight">Sung tonight</b><small data-t="sofa.sung_hint">Points, and sing one again</small></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="makeOpen" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_new">Make a new song</b><small id="makeNow"></small></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="roomOpen" onclick="openSub('roomView')"><svg class="i"><use href="#i-settings"/></svg><span class="tx"><b data-t="sofa.room">Settings</b><small data-t="sofa.room_hint">Sound, microphones, language</small></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="endEvening" onclick="askEvening()" hidden><svg class="i"><use href="#i-moon"/></svg><span class="tx"><b data-t="sofa.end_evening">End the evening</b><small id="endNow"></small></span><svg class="i"><use href="#i-next"/></svg></button>
     </div>
   </section>
-  <section id="roomView" hidden>
-    <div class="h"><h1 data-t="sofa.room">Settings</h1></div>
-    <div class="pad">
-      <div id="roomError" class="err" role="status"></div>
-      <div id="roomBody"></div>
+
+  <section id="sungView" hidden>
+    <div class="sub"><button class="ib" onclick="openTab('homeView')" data-ta="sofa.back"><svg class="i"><use href="#i-back"/></svg></button><h1 data-t="sofa.sung_tonight">Sung tonight</h1></div>
+    <div class="pad"><div class="seg" id="sungWho" role="group"></div></div>
+    <div id="sungSongs"></div>
+    <div class="empty" id="noSung" hidden></div>
+  </section>
+
+  <!-- A song that is not here: ordered, watched, or why it failed. -->
+  <section id="makeView" hidden>
+    <div class="sub"><button class="ib" id="makeClose" onclick="openTab(makeFrom)" data-ta="sofa.back"><svg class="i"><use href="#i-back"/></svg></button><h1 data-t="sofa.make_new">Make a new song</h1></div>
+    <div id="makeProgress" aria-live="polite"></div>
+    <div class="ev-why" id="makeWhy" aria-live="polite" hidden></div>
+    <div id="makeForm">
+      <div class="pad"><div class="field"><svg class="i"><use href="#i-search"/></svg>
+        <input id="makeQuery" type="text" enterkeyhint="search" autocomplete="off" maxlength="512" data-tp="sofa.make_query" data-ta="sofa.make_query" oninput="showMake()" onkeydown="if (event.key === 'Enter') findVideo()">
+        <button class="ib" id="makeClear" onclick="clearQuery()" data-ta="sofa.search_clear" hidden><svg class="i"><use href="#i-x"/></svg></button></div>
+        <button id="makeFind" class="btn go" onclick="findVideo()"></button></div>
+      <div id="videos" role="radiogroup" data-ta="sofa.make_query"></div>
+      <div class="pad" id="makeOptions" hidden>
+        <div class="lbl" data-t="sofa.make_the_words">The words</div>
+        <div class="seg" id="wordsFrom">
+          <button class="on" aria-pressed="true" onclick="pasteWords(false)" data-t="sofa.make_auto"></button>
+          <button aria-pressed="false" onclick="pasteWords(true)" data-t="sofa.make_paste"></button>
+        </div>
+        <textarea hidden rows="5" id="makeWords" data-ta="sofa.make_paste_here" data-tp="sofa.make_paste_here"></textarea>
+      </div>
     </div>
+    <div class="grp" hidden><button class="lrow" id="makeWho" onclick="openMakers()"><svg class="i"><use href="#i-users"/></svg><svg class="i"><use href="#i-next"/></svg><span class="tx"><b id="makeWhoIs"></b></span></button>
+      <div class="m" id="makeWhoHint" data-t="sofa.make_who_hint">Can be changed until it is ready</div></div>
+    <div class="m" id="makeHint" data-t="sofa.make_hint" hidden></div>
+    <div class="pad stk">
+      <textarea hidden rows="5" id="againWords" data-ta="sofa.make_paste_here" data-tp="sofa.make_paste_here"></textarea>
+      <div class="err" id="makeError" role="status"></div>
+      <button class="btn go" id="makeStart" onclick="startMaking()" data-t="sofa.make_start" hidden></button>
+      <button class="btn go" id="makeAgain" onclick="makeAgain()" data-t="sofa.make_again" hidden></button>
+      <button class="btn" id="makeOther" onclick="makeOther()" data-t="sofa.make_other" hidden></button>
+      <button class="btn" id="makeStop" onclick="stopMaking()" hidden><svg class="i"><use href="#i-stop"/></svg><span data-t="sofa.make_stop"></span></button>
+    </div>
+  </section>
+
+  <section id="roomView" hidden>
+    <div class="sub"><button class="ib" id="roomBack" onclick="roomBack()" data-ta="sofa.back"><svg class="i"><use href="#i-back"/></svg></button><h1 id="roomTitle"></h1></div>
+    <div id="roomError" class="err pad" role="status"></div>
+    <div id="roomBody"></div>
+  </section>
+
+  <!-- The summary of an evening that is over: nobody has a name, so no tabs. It stays until it is closed. -->
+  <section id="overView" hidden>
+    <div class="h"><h1 id="overTitle" tabindex="-1" data-t="sofa.evening_over">That was the evening</h1></div>
+    <div id="overBest"></div>
+    <h2 class="lbl pad" data-t="sofa.evening_singers">Average per singer</h2>
+    <div id="overSingers"></div>
+    <h2 class="lbl pad" data-t="sofa.tab_songs">Songs</h2>
+    <div id="overSongs"></div>
+    <div class="ev-close"><button class="btn go" id="eveningClose" onclick="closeOver()" data-t="sofa.close">Close</button></div>
   </section>

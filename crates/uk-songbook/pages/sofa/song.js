@@ -41,8 +41,8 @@ function whoLabel(singers) { return singers.length ? t('sofa.sings', namesOf(sin
 function showWho() {
   if (!picking) return;
   forgetGone();
-  for (const id of ['whoSings', 'makeWho']) say(el(id).lastElementChild, whoLabel(chosen));
-  el('singNext').disabled = el('singLater').disabled = el('whoAdd').disabled = el('makeStart').disabled = !chosen.length;
+  say(el('whoSings').lastElementChild, whoLabel(chosen));
+  el('singNext').disabled = el('singLater').disabled = el('whoAdd').disabled = !chosen.length;
   if (!el('whoSheet').hidden) showVoices();
 }
 function openWho() {

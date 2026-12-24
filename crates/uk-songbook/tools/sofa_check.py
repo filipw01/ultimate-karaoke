@@ -353,8 +353,7 @@ def room(page, pictures, lang):
     fits(page, "room")
     page.picture(os.path.join(pictures, f"13-room-{lang}.png"))
     tap(page, "[data-page=microphones]")
-    tap(page, "#roomBody summary")
-    page.until("microphone setup", shown("[data-setting='1.room_color'] select"))
+    page.until("microphone setup", shown("[data-setting='1.room_color'] [role=radio][aria-checked=true]"))
     fits(page, "microphone setup")
     page.js("""var markPick = document.querySelector("[data-setting='1.room_mark'] select");
                markPick.value = "ring"; markPick.dispatchEvent(new Event("change"))""")
@@ -371,9 +370,9 @@ def room(page, pictures, lang):
     tap(page, "#roomBack")
     page.until("back to room", "document.querySelector('[data-page=game]') !== null")
     tap(page, "[data-page=game]")
-    was_on = page.js("document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === 'true'")
-    tap(page, "#roomBody .card button")
-    page.until("toggle saved", "document.querySelector('#roomBody .card button').getAttribute('aria-pressed') === '" + ("true" if not was_on else "false") + "'")
+    was_on = page.js("document.querySelector('#roomBody .sw').getAttribute('aria-pressed') === 'true'")
+    tap(page, "#roomBody .sw")
+    page.until("toggle saved", "!roomBusy && document.querySelector('#roomBody .sw').getAttribute('aria-pressed') === '" + ("true" if not was_on else "false") + "'")
 
 
 def make_song(page, pictures, lang):
@@ -386,7 +385,7 @@ def make_song(page, pictures, lang):
     type_into(page, "#makeWords", "A test line")
     fits(page, "make a song")
     tap(page, "#makeStart")
-    page.until("making", shown("#makeStop") + " && document.querySelectorAll('#makeProgress .mr').length === 5")
+    page.until("making", shown("#makeStop") + " && document.querySelectorAll('#makeProgress .ev-stp').length === 5")
     fits(page, "making")
     page.picture(os.path.join(pictures, f"15-making-{lang}.png"))
     tap(page, "#makeStop")
@@ -411,23 +410,29 @@ def scores(page, words, pictures, lang, check):
         page.js("refreshTonight()")
         fits(page, "tonight")
         page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
-        if not page.js("document.querySelector('#mySongs .x') !== null"):
+        tap(page, "#sungOpen")
+        page.until("what was sung", shown("#sungView") + " && document.querySelector('#sungWho button') !== null")
+        fits(page, "sung tonight")
+        if not page.js("document.querySelector('#sungSongs button.open') !== null"):
             check.skip("sing again", "no matching scored song after skipping")
             return
-        tap(page, "#mySongs .x")
+        tap(page, "#sungSongs button.open")
         page.until("the song again", shown("#songSheet"))
         end_of_the_queue_first(page)
         page.js("closeSong()")
         return
-    page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .it').length === 4"
-               " && document.querySelector('#scores .it.me') !== null"
+    page.until("the scores", shown("#homeView") + " && document.querySelectorAll('#scores .ev-rank').length === 4"
+               " && document.querySelector('#scores .ev-rank.me') !== null"
                f" && state.me === {json.dumps(words['heard'])}"
-               " && document.querySelector('#scores .mb.striped') !== null"
-               " && document.querySelectorAll('#mySongs .it').length === 2")
-    assert page.js("document.querySelector('#mySongs .part')?.textContent") == check.songs()[1][0][8][0 if lang == "en" else 1]
-    fits(page, "tonight")
+               " && document.querySelector('#scores .mb.striped') !== null")
     page.picture(os.path.join(pictures, f"12-tonight-{lang}.png"))
-    page.js("[...document.querySelectorAll('#mySongs .it')].find(row => row.querySelector('.x')).querySelector('.x').click()")
+    tap(page, "#sungOpen")
+    page.until("the songs", shown("#sungWho"))
+    tap(page, "#sungWho button:last-child")
+    page.until("only mine", "document.querySelectorAll('#sungSongs .song').length === 2")
+    assert page.js("document.querySelector('#sungSongs .part')?.textContent") == check.songs()[1][0][8][0 if lang == "en" else 1]
+    fits(page, "only mine")
+    tap(page, "#sungSongs button.open")
     page.until("the song again", shown("#songSheet") + f" && chosen.some(pick => pick.name === {json.dumps(words['heard'])})")
     end_of_the_queue_first(page)
     tap(page, "#songSheet")

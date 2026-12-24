@@ -628,7 +628,7 @@ class Parts:
         assert check.api("tonight")["session"], "a question first"
         press(page, "#endEvening")
         press(page, "#eveningEnd")
-        page.until("the summary", shown("#eveningSummary") + " && document.querySelectorAll('#eveningSongs .it').length > 0")
+        page.until("the summary", shown("#overView") + " && document.querySelectorAll('#overSongs > *').length > 0")
         self.picture("p14-evening-summary")
         press(page, "#eveningClose")
         page.until("a new evening asks for names", shown("#joinView") + " && !state.canEnd")

@@ -95,6 +95,8 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 @keyframes turn { to { transform:rotate(360deg); } }
 .pad { padding:0 16px; }
 .h { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:4px 16px 12px; }
+/* The head of a page opened from Tonight: an arrow and its name */
+.sub { display:flex; align-items:center; padding:0 16px 8px 4px; } .sub h1 { flex:1; min-width:0; font-size:20px; line-height:24px; }
 .sh { display:flex; align-items:center; gap:4px; width:100%; min-height:44px; margin-top:12px; padding:0 16px; }
 .sh .i { width:20px; height:20px; color:var(--dim); } .sh small { margin-left:auto; padding-left:12px; white-space:nowrap; }
 .lbl { font-weight:600; padding:16px 0 8px; }
