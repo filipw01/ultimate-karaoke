@@ -215,7 +215,8 @@ def run(page, check, lang, words, pictures):
     tap(page, "#joinSend")
     page.until("the songs, the home screen", shown("#songsView"))
     tap(page, "nav.tabs button[data-tab=homeView]")
-    page.until("the singers", shown("#homeView") + " && " + shown(f'#singers .me[data-singer="{words["me"]}"]'))
+    tap(page, "#peopleOpen")
+    page.until("the singers", shown("#peopleView") + " && " + shown(f'#singers .me[data-singer="{words["me"]}"]'))
 
     tap(page, "#addSinger")
     page.until("the sheet", shown("#sheet"))
@@ -505,6 +506,7 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
             check.loaded(entry)
             tap(page, "nav.tabs button[data-tab=homeView]")
             page.js("refresh()")
+            tap(page, "#peopleOpen")
             page.until("my named part in the plan", shown("#myPlan .part"))
             assert duets[0][8][0] in page.js("el('myPlan').textContent")
             page.js("scrollTo(0, 0)")
@@ -608,6 +610,7 @@ def microphones(page, words, pictures, lang, check, slots):
         check.api("mics", action="pass", mic=mic, to={"mic": to})
     page.js("refresh()")
     tap(page, "nav.tabs button[data-tab=homeView]")
+    tap(page, "#peopleOpen")
     free = f'#mics [data-slot="{second}"][data-holder=""][data-unnamed=false]'
     nameless = f'#mics [data-slot="{third}"][data-unnamed=true]'
     page.until("a free microphone and a voice", shown(free) + " && " + shown(nameless))

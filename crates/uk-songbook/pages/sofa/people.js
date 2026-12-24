@@ -27,8 +27,8 @@ function showMics() {
 /** From the stage: to the microphones, to take or give one. */
 function openMics() {
   closeSheets();
-  openTab('homeView');
-  scrollTo({ top:el('micsHead').getBoundingClientRect().top + scrollY - 16, behavior:'instant' });
+  openTab('peopleView');
+  scrollTo({ top:0, behavior:'instant' });
 }
 
 // `what`: 'give' a free one, 'pass' a held one, 'name' the voice that holds it.

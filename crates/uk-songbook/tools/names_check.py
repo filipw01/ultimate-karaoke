@@ -25,6 +25,13 @@ RUNS = {"en": ("Ania", "Tomek"), "pl": ("Ola", "Kuba")}
 WITHOUT_PHONE = {"en": "Kasia", "pl": "Zosia"}
 
 
+def people(page):
+    """People and microphones, by its row in Tonight."""
+    tab(page, "homeView")
+    press(page, "#peopleOpen")
+    page.until("people and microphones", shown("#peopleView"))
+
+
 class Names:
     def __init__(self, phones, check, lang, pictures):
         self.first, self.second = phones
@@ -112,7 +119,7 @@ class Names:
 
     def remove(self):
         first, second, check = self.first, self.second, self.check
-        tab(first, "homeView")
+        people(first)
         first.until("the names", shown("#singersHint"))
         first.js("el('singersHint').scrollIntoView({ block:'center', behavior:'instant' })")
         self.picture(first, "n4-names")
@@ -152,7 +159,7 @@ class Names:
         holder = lambda slot: next(mic["holder"] for mic in check.api("state")["mics"] if mic["mic"] == slot)
         row = lambda slot: f"document.querySelector('#mics [data-slot=\"{slot}\"]')"
         for page in (first, second):
-            tab(page, "homeView")
+            people(page)
         first.until("both choices", shown(f"#mics [data-mic='{one}']") + " && " + shown(f"#mics [data-give='{one}']"))
         first.js("el('mics').scrollIntoView({ block:'center', behavior:'instant' })")
         self.picture(first, "g1-free")
@@ -187,6 +194,7 @@ class Names:
         assert (holder(one), holder(two)) == (self.two, None)
         second.js("el('mics').scrollIntoView({ block:'center', behavior:'instant' })")
         self.picture(second, "g5-moved")
+        tab(first, "homeView")
         press(first, "#endEvening")
         press(first, "#eveningEnd")
         for page in (first, second):

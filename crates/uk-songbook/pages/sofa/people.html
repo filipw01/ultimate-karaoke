@@ -20,3 +20,20 @@
     </div>
   </section>
 
+  <!-- Who has which microphone, and everybody who sings tonight. -->
+  <section id="peopleView" hidden>
+    <div class="sub"><button class="ib" onclick="openTab('homeView')" data-ta="sofa.back"><svg class="i"><use href="#i-back"/></svg></button><h1 data-t="sofa.people">People and microphones</h1></div>
+    <div class="pad">
+      <h2 class="lbl" id="micsHead" data-t="sofa.mics">Microphones</h2>
+      <div id="mics"></div>
+      <div class="plan" id="myPlan" hidden></div>
+      <div class="m" style="margin-top:8px" data-t="sofa.mics_hint">No need to tap at all: before each song the TV says who takes which, and listens to check.</div>
+      <h2 class="lbl" data-t="sofa.singers">Tonight's singers</h2>
+      <div class="m" id="singersHint" data-t="sofa.singers_hint">Tap a name to change or remove it.</div>
+      <div id="singers"></div>
+      <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
+      <button class="btn" id="addSinger" style="margin:12px 0" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
+      <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
+    </div>
+  </section>
+
