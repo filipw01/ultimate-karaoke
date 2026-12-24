@@ -115,7 +115,7 @@ async fn the_page_gets_every_field_it_reads() {
 
     assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::SOFA), &state));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bsinger\.(\w+)", pages::SOFA), &state["singers"][1]));
-    assert_eq!(Vec::<String>::new(), missing(all(r"\bmic\.(\w+)", pages::SOFA), &state["mics"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"[^\w-]mic\.(\w+)", pages::SOFA), &state["mics"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bmine\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bask\.(\w+)", pages::SOFA), &state["askMine"]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bplan\?*\.(\w+)", pages::SOFA), &state["next"]));
@@ -307,6 +307,8 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
 
     // A refusal from the desktop backend is already a complete text key.
     keys.insert("sofa.no_song_runs".into());
+    // The TV app's own page for making a song (`apps/desktop/src/creator/panel.tsx`).
+    keys.insert("sofa.make_title".into());
     // counted(): the plural forms of a text with a count
     for counted in all(r"counted\('([\w.]+)'", pages::SOFA) {
         keys.extend(["", "_one", "_few"].map(|form| format!("{counted}{form}")));

@@ -39,6 +39,7 @@ function queueActions(queued, about) {
 }
 /** Who sings a queued song: the microphone each of them holds, and the name; in a duet whose part. */
 function whoSings(about) {
+  if (!about.singers.length) return h('em', null, t('sofa.anybody'));
   return about.singers.map(one => {
     const mic = one.mic ? micOf(one.mic) : state.mics.find(slot => slot.usable && slot.holder === one.name);
     const who = one.name || (mic ? micName(mic) : t('sofa.mic_n', one.mic));
@@ -51,9 +52,13 @@ function whoQueued(about) {
   const { row, entry, title, singers } = about;
   const send = async now => {
     const answer = await call('/api/queue', { action:'singers', songId:entry, singers:now, client });
-    if (answer.status === 404) { closeWho(); toast(t('sofa.singers_late', title)); }
-    else if (!answer.ok) return singersRefused(await codeOf(answer));
+    if (answer.status === 404) {
+      // Closed only where it is still this song's list
+      if (picking?.send === send) closeWho();
+      toast(t('sofa.singers_late', title));
+    } else if (!answer.ok) await singersRefused(await codeOf(answer));
     await refreshControls();
+    return answer.ok;
   };
   pickSingers(singers, { duet:Boolean(row ? row[9] : singers.some(one => one.voice !== undefined)), parts:row?.[8], send });
   picking.isAlone = true;
@@ -91,8 +96,9 @@ function startDrag(event, id) {
   drag.timer = setInterval(scrollWhileDragging, 16);
 }
 function placeDrag() {
-  const { row, all, from, tops, tall } = drag, by = drag.y + scrollY - drag.startY, middle = tops[from] + by + tall / 2;
-  const to = drag.to = all.filter((other, i) => i !== from && middle > tops[i] + other.offsetHeight / 2).length;
+  const { row, all, from, tops, tall } = drag, by = drag.y + scrollY - drag.startY, top = tops[from] + by;
+  // Another one makes room once the edge that comes first is over its middle
+  const to = drag.to = all.filter((other, i) => i !== from && (i > from ? top + tall : top) > tops[i] + other.offsetHeight / 2).length;
   row.style.transform = `translateY(${by}px)`;
   all.forEach((other, i) => {
     if (i !== from) other.style.transform = i > from && i <= to ? `translateY(${-tall}px)` : i < from && i >= to ? `translateY(${tall}px)` : '';

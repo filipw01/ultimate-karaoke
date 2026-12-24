@@ -534,6 +534,9 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
         sound(page, running, seen, pictures, lang)
         if entry is duet:
             game(page, pictures, lang)
+            if check.strict:
+                lines = page.js("openMore(), Array.from(document.querySelectorAll('#duetLine .part'), b => b.textContent)")
+                assert len(lines) == 2 and all(part in line for part, line in zip(duets[0][8], lines)), lines
         page.js("closeSheets(); closeOpened()")
         check.stop(entry)
 

@@ -291,6 +291,29 @@ async fn names_belong_to_one_evening_in_a_browser() {
     said_by(command).await;
 }
 
+/// The stage on every page: a song chosen, started, taken back, sung, rated and the next one started without changing a tab, and what
+/// must hold in each of its states.
+async fn stage_check(language: &str) {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.live_check, p.sung_through, p.rating) = (true, true, true, None);
+    }
+    let mut command = tool("stage_check.py");
+    command.args(["--strict", "--language", language]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
+#[tokio::test]
+async fn the_stage_is_enough_for_an_evening_in_a_browser() {
+    stage_check("en").await;
+}
+
+#[tokio::test]
+async fn the_stage_is_enough_for_an_evening_in_a_browser_in_polish() {
+    stage_check("pl").await;
+}
+
 /// Connections that go silent, end, or stop in the middle of the list.
 #[tokio::test]
 async fn a_page_copes_with_a_connection_that_goes_silent_in_a_browser() {

@@ -184,7 +184,14 @@ async function codeOf(answer, otherwise = 'later') {
 }
 
 let toastTimer = null;
-/** A message just above the stage; `also`: a button in it, { label, act }. */
+/** The room a message takes over the sheets: they get that much shorter, and what is in them stays where it was. */
+function makeRoom(height) {
+  const inside = openSheets().map(sheet => [sheet.firstElementChild, sheet.firstElementChild.clientHeight]);
+  document.documentElement.style.setProperty('--msg', height + 'px');
+  for (const [box, was] of inside) box.scrollTop += was - box.clientHeight;
+}
+/** A message just above the stage, or at the top while something is open: it lies over no button of a sheet. `also`: a button in
+    it, { label, act }. */
 function toast(text, also = null) {
   el('toastText').textContent = text;
   const button = el('toastDo');
@@ -192,11 +199,13 @@ function toast(text, also = null) {
   button.textContent = also?.label || '';
   button.onclick = () => { hideToast(); also.act(); };
   el('toast').classList.add('show');
+  makeRoom(openSheets().length ? el('toast').offsetHeight + 8 : 0);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, also ? 6000 : 3500);
 }
 function hideToast() {
   el('toast').classList.remove('show');
+  makeRoom(0);
   toastHidden();
 }
 
@@ -206,6 +215,8 @@ const openSheets = () => [...document.querySelectorAll('.sheet:not([hidden])')];
 function showSheet(id) {
   const sheet = el(id);
   if (!sheet.hidden) return;
+  // A message would lie over the sheet's buttons; whoever goes on has read it
+  hideToast();
   focusBefore.set(id, document.activeElement);
   sheet.hidden = false;
   sheet.firstElementChild.scrollTop = 0;
@@ -301,6 +312,7 @@ const isJoined = () => !el('tabs').hidden;
 function showOnly(view) {
   for (const id of ['pinView', 'joinView', 'overView', ...TABS]) el(id).hidden = id !== view;
   el('tabs').hidden = !TABS.includes(view);
+  el('dock').classList.toggle('bare', el('tabs').hidden);
   el('langRow').hidden = !['pinView', 'joinView', 'roomView'].includes(view);
   const lit = SUBPAGES.includes(view) ? 'homeView' : view;
   for (const button of document.querySelectorAll('nav.tabs button')) {

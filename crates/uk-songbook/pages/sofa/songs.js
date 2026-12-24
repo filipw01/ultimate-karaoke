@@ -235,6 +235,9 @@ function findQuickPicks() {
 function showPicked() {
   const on = picksOn();
   el('openFilters').classList.toggle('on', on.length > 0 || sort !== 'name');
+  el('openFilters').setAttribute('aria-label', t('sofa.filter') + (on.length ? ' · ' + on.length : ''));
+  el('filterCount').hidden = !on.length;
+  say(el('filterCount'), String(on.length));
   el('picked').hidden = !on.length;
   renew(el('picked'), on.map(([kind, value]) => h('button.chip.on', { data:{ key:kind + value, kind, value },
     'aria-label':t('sofa.filter_off', calledIn(kind, value)), onclick:() => togglePick(kind, value) }, calledIn(kind, value), icon('x', 'xs'))),
@@ -326,6 +329,8 @@ function showSongs(fromTop) {
   if (!el('search').hasAttribute('aria-label')) el('search').setAttribute('aria-label', t('sofa.tab_songs'));
   el('searchClear').hidden = !typed;
   showPicked();
+  const place = el(typed ? 'makeEnd' : 'makeTop');
+  if (el('makeRow').parentNode !== place) place.append(el('makeRow'));
   showShelves(!typed && !on && sort === 'name');
   el('noSongs').hidden = found.length > 0;
   say(el('noSongs'), t(on ? 'sofa.no_songs_filters' : 'sofa.no_songs'));

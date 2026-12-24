@@ -2,8 +2,8 @@
 // A chosen singer is { name } or { mic }, with its voice. ──
 const MOST = 4;
 let song = null, chosen = [];
-// What is chosen for: `duet`, the names of its `parts`; `send`: keeps a choice at once (a song in the queue or being made),
-// null for a song that is not added yet; `isLate`: said when it is too late.
+// What is chosen for: `duet`, the names of its `parts`; `send`: keeps a choice at once (a song in the queue or being made) and
+// says whether it did, null for a song that is not added yet; `isLate`: said when it is too late.
 let picking = null;
 function pickSingers(singers, { duet = false, parts = null, send = null } = {}) {
   chosen = singers.map(one => ({ ...one, voice:one.voice ?? null }));
@@ -29,9 +29,8 @@ async function singersRefused(code) {
 }
 
 function nameOf(one) { return one.name ? (one.name === state.me ? t('sofa.you') : one.name) : micOf(one.mic) ? micName(micOf(one.mic)) : t('sofa.mic_n', one.mic); }
-/** "Everybody", or "you and Kuba": me first. */
+/** "you and Kuba": me first. */
 function namesOf(singers) {
-  if (singers.length > 2 && state.singers.every(person => singers.some(one => one.name === person.name))) return t('sofa.everybody');
   const isMe = one => Boolean(one.name) && one.name === state.me;
   return listed([...singers.filter(isMe), ...singers.filter(one => !isMe(one))].map(nameOf));
 }
@@ -99,6 +98,8 @@ async function changeLevel(name, pick) {
 function isOne(a, b) { return a.mic ? a.mic === b.mic : a.name === b.name; }
 function choose({ name, mic }) {
   const one = mic ? { mic } : { name }, at = chosen.findIndex(pick => isOne(pick, one));
+  // A song that has its singers keeps at least one
+  if (at >= 0 && chosen.length === 1 && picking.send) return whoError(t('sofa.queue_singers'));
   if (at >= 0) chosen.splice(at, 1);
   else if (chosen.length >= MOST) return whoError(t('sofa.most_singers', MOST));
   else chosen.push({ ...one, voice:picking.duet ? fewerIn() : null });
@@ -117,20 +118,27 @@ function swapChosen() {
   for (const pick of chosen) pick.voice = 1 - pick.voice;
   singersChanged();
 }
-let sendingSingers = false, changedAgain = false;
-/** A song that waits somewhere already has the choice at once: one after another, the last one counts. */
+/** A song that waits somewhere already has the choice at once: one after another, the last one counts, also when the list was
+    closed or opened for another song meanwhile. */
 async function singersChanged() {
   whoError('');
   showWho();
-  const { send } = picking;
-  if (!send) return;
-  if (!chosen.length) return whoError(t('sofa.queue_singers'));
-  if (sendingSingers) { changedAgain = true; return; }
-  sendingSingers = true;
+  const of = picking;
+  if (!of.send || !chosen.length) return;
+  of.wanted = sentSingers();
+  if (of.isSending) return;
+  of.isSending = true;
+  let isKept = false;
   try {
-    do { changedAgain = false; await send(sentSingers()); } while (changedAgain && picking?.send === send);
-  } catch { whoError(t('sofa.offline')); }
-  finally { sendingSingers = false; }
+    while (of.wanted) {
+      const singers = of.wanted;
+      of.wanted = null;
+      isKept = await of.send(singers);
+    }
+    if (isKept && picking === of) aloud(t('sofa.saved'));
+  } catch {
+    if (picking === of) whoError(t('sofa.offline')); else toast(t('sofa.offline'));
+  } finally { of.isSending = false; }
 }
 
 async function addSomeone() {
@@ -251,7 +259,7 @@ function stopListening() {
   }
   draggingSong = false;
   chorusSec = jumpTo = null;
-  el('chorus').hidden = false;
+  el('chorus').hidden = true;
   cannotListen(null);
   showListening();
 }
@@ -259,7 +267,6 @@ function stopListening() {
 function cannotListen(why) {
   el('listenError').hidden = !why;
   el('listenTime').hidden = Boolean(why);
-  if (why) el('chorus').hidden = true;
   el('listenError').textContent = why ? t(why) : '';
 }
 
@@ -280,7 +287,7 @@ async function findChorus(id) {
     const { sec } = await answer.json();
     if (song?.[0] !== id) return;
     chorusSec = sec;
-    if (sec === null) el('chorus').hidden = true;
+    el('chorus').hidden = sec === null;
   } catch { /* it plays without the button */ }
 }
 
@@ -325,12 +332,10 @@ function jump(sec) {
 }
 listening.addEventListener('loadedmetadata', () => { if (jumpTo !== null) jump(jumpTo.part !== undefined ? jumpTo.part * listening.duration : jumpTo); });
 
-async function toChorus() {
-  const id = song[0];
+function toChorus() {
   if (!listening.hasAttribute('src')) listen();
   else if (listening.paused) listening.play().catch(() => {});
-  if (chorusSec === null) await findChorus(id);
-  if (song?.[0] === id && chorusSec !== null) jump(chorusSec);
+  jump(chorusSec);
 }
 
 // The thumb shows where the song will go on; it goes there when let go, so a drag is one request. Moved before anything

@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""The stage of the phone page: the song on the TV and the next one, on every page of it, in a real browser on a phone's screen.
+
+    stage_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl]
+
+A song is chosen, started, taken back, started again, sung, rated, and the next one started without changing a tab. Then what
+must hold in every state: buttons that are held, the time line, a refresh under a finger or an open sheet, "Is Blue yours?" over
+everything, nobody without a microphone unnoticed, refusals, blocked storage, few covers at a time, text that can be read
+on a white cover, and buttons as large as a finger. Works against the test's own app only (tests/songbook/fake_app.rs, songs that
+are sung through); states it does not have are put into its answers on their way to the page (`BEND`).
+"""
+
+import sys
+sys.dont_write_bytecode = True
+from phone_check import Check, arguments, wait_for
+from parts_check import mouse, place, press
+from sofa_check import Browser, browser, fits, open_stage, open_who, person, pick_song, settled, shown, stage, type_into
+
+import json
+import os
+import tempfile
+import time
+
+NAMES = {"en": "Ania", "pl": "Ola"}
+WIDTH, HEIGHT = 360, 640
+# Before the page's own scripts: answers can be changed or refused, and what was sent is kept.
+BENT = """
+window.BEND = {}; window.REFUSE = {}; window.SENT = []; window.ERRORS = [];
+addEventListener('error', event => ERRORS.push(event.message));
+addEventListener('unhandledrejection', event => ERRORS.push(String(event.reason)));
+const real = window.fetch;
+window.fetch = async (path, how) => {
+  const name = String(path).match(/api\\/([a-z-]+)/)?.[1];
+  if (how?.method === 'POST') {
+    SENT.push([name, JSON.parse(typeof how.body === 'string' ? how.body : '{}')]);
+    if (REFUSE[name] === 'offline') throw new TypeError('no connection');
+    if (REFUSE[name]) return new Response(JSON.stringify(REFUSE[name][1]), { status:REFUSE[name][0] });
+  }
+  const answer = await real(path, how);
+  if (!BEND[name] || !answer.ok) return answer;
+  const data = await answer.json();
+  BEND[name](data);
+  return new Response(JSON.stringify(data), { status:200 });
+};
+"""
+# As a strict browser does it: even the name throws.
+BLOCKED = """
+for (const name of ['localStorage', 'sessionStorage'])
+  Object.defineProperty(window, name, { get() { throw new DOMException('blocked', 'SecurityError'); } });
+"""
+# Text that is shown in `where`, with its colour and place; long text counts for its first line.
+TEXTS = """(where => {
+  const found = [], walk = document.createTreeWalker(document.querySelector(where), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode, box = text.parentElement;
+    if (!text.data.trim() || !box.checkVisibility() || box.closest('.sr') || box.closest('button:disabled')) continue;
+    const range = document.createRange(); range.selectNodeContents(text);
+    const r = range.getClientRects()[0], over = box.getBoundingClientRect();
+    if (r && r.width > 1) found.push({ text:text.data, colour:getComputedStyle(box).color, x:r.x, y:r.y, w:Math.min(r.right, over.right) - r.x, h:r.height });
+  }
+  return found;
+})(%s)"""
+# The least contrast of each text with the picture behind it, `picture`: the same screen without its text.
+CONTRAST = """((async (texts, picture) => {
+  const image = new Image(); image.src = 'data:image/png;base64,' + picture; await image.decode();
+  const canvas = document.createElement('canvas'); [canvas.width, canvas.height] = [image.width, image.height];
+  const draw = canvas.getContext('2d'); draw.drawImage(image, 0, 0);
+  const by = image.width / innerWidth, light = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  return texts.map(one => {
+    const [r, g, b, a = 1] = one.colour.match(/[\\d.]+/g).map(Number);
+    const seen = draw.getImageData(one.x * by, one.y * by, Math.max(1, one.w * by), Math.max(1, one.h * by)).data;
+    let least = 99;
+    for (let i = 0; i < seen.length; i += 40) {
+      const under = [seen[i], seen[i + 1], seen[i + 2]], text = light([r, g, b].map((v, k) => v * a + under[k] * (1 - a))), ground = light(under);
+      least = Math.min(least, (Math.max(text, ground) + .05) / (Math.min(text, ground) + .05));
+    }
+    return [one.text, Math.round(least * 100) / 100];
+  });
+})(%s, %s))"""
+
+
+# checkVisibility() takes a message that is faded out for one that is there
+MESSAGE = "(getComputedStyle(el('toast')).visibility === 'visible')"
+
+
+class Stage:
+    def __init__(self, page, check, lang, pictures):
+        self.page, self.check, self.lang, self.pictures = page, check, lang, pictures
+        self.singles, self.duets = check.songs()
+
+    def picture(self, name):
+        fits(self.page, name)
+        self.finger_sized(name)
+        self.page.picture(os.path.join(self.pictures, f"{name}-{self.lang}.png"))
+
+    def finger_sized(self, where):
+        small = self.page.js("""[...document.querySelectorAll('button, select, input, a')].filter(one => one.checkVisibility() && !one.closest('[inert]'))
+            .map(one => [one.id || one.textContent.trim().slice(0, 20) || one.className, one.getBoundingClientRect()])
+            .filter(([, box]) => box.width < 43.5 || box.height < 43.5).map(([name, box]) => `${name} ${Math.round(box.width)}x${Math.round(box.height)}`)""")
+        assert not small, (where, small)
+
+    def sent(self, name, action=None):
+        return [body for path, body in self.page.js("SENT") if path == name and action in (None, body.get("action"))]
+
+    def bend(self, name="state", code=None):
+        """`code` changes each answer (`it`); None: as the app gives it."""
+        self.page.js(f"void (BEND['{name}'] = {'null' if code is None else f'it => {{ {code} }}'})")
+        self.page.js("Promise.all([refresh(), refreshControls()])")
+
+    def open(self):
+        page = self.page
+        page.go(self.check.base + "/")
+        page.js(f"localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sofa_lang', '{self.lang}')")
+        page.go(self.check.base + "/")
+        page.until("the join view", shown("#joinView") + f" && document.documentElement.lang === '{self.lang}'")
+        type_into(page, "#joinName", NAMES[self.lang])
+        press(page, "#joinSend")
+        page.until("the songs", shown("#songs .song"))
+
+    def flow(self):
+        """Chosen, started, taken back, started, sung, rated, and the next one started: no tab is touched."""
+        page, check = self.page, self.check
+        page.js("window.TABBED = 0; for (const one of document.querySelectorAll('nav.tabs button')) one.addEventListener('click', () => TABBED++)")
+        first, second = (next(row for row in self.singles if row[1] == name) for name in ("Waterloo", "Africa"))
+        assert page.js("stageKind()") == "empty"
+        self.picture("s1-empty")
+        for song in (first, second):
+            pick_song(page, song)
+            press(page, "#singLater")
+            page.until("added", "!" + shown("#songSheet"))
+        type_into(page, "#search", "")
+        page.js("el('search').blur(); scrollTo(0, 0)")
+        stage(page, "next")
+        self.picture("s2-next")
+        press(page, "#startNext")
+        page.until("it counts down", shown("#cancelStart"))
+        settled(page)
+        self.picture("s3-cancel")
+        press(page, "#cancelStart")
+        stage(page, "next")
+        assert [row["title"] for row in check.queue()] == ["Waterloo", "Africa"], "it waits as the next one again"
+        assert page.js("songToCome().title") == "Waterloo"
+        press(page, "#startNext")
+        stage(page, "singing")
+        self.picture("s4-singing")
+        page.until("it can be rated", "stageKind() === 'rate'", 20)
+        settled(page)
+        for card, stars in (("rateLiked", 4), ("rateAccuracy", 5)):
+            press(page, f"#{card} [data-stars='{stars}']")
+        page.until("both kept", "refresh().then(() => state.rating.liked === 4 && state.rating.accuracy === 5)")
+        self.picture("s5-rate")
+        self.readable("rate")
+        press(page, "#rateCard #startNext")
+        page.until("the next one runs", "refreshControls().then(() => isRunning() && controls.title === 'Africa')")
+        assert page.js("TABBED") == 0 and page.js("tab") == "songsView"
+        page.until("and is over", "stageKind() === 'rate'", 20)
+
+    def rating(self):
+        """The own stars come back, a refused one goes back, and the closed card stays closed."""
+        page = self.page
+        settled(page)
+        press(page, "#rateLiked [data-stars='3']")
+        page.until("kept", "refresh().then(() => state.rating.liked === 3)")
+        page.go(self.check.base + "/")
+        on = "document.querySelectorAll('#rateLiked button.on').length"
+        page.until("the stars came back", shown("#rateLiked") + f" && {on} === 3")
+        settled(page)
+        page.js("void (REFUSE.rate = [409, {}])")
+        press(page, "#rateLiked [data-stars='5']")
+        page.until("back, and why", f"{on} === 3 && el('toastText').textContent === t('sofa.rate_closed')")
+        page.js("void (REFUSE.rate = null)")
+        press(page, "#rateClose")
+        page.until("closed", "stageKind() !== 'rate'")
+        page.go(self.check.base + "/")
+        page.until("the stage", shown("#stage"))
+        assert page.js("stageKind()") == "empty", "closed for good on this phone"
+
+    def running(self, code=""):
+        """A song that runs for as long as the check needs it."""
+        self.bend("controls", "it.playback = 'playing'; it.canPause = true; it.canResume = false; it.start = null; it.title = 'Song'; it.artist = 'Somebody';"
+                  " it.onStage = { songId:'queen', entryId:'x' }; it.time = { startSec:0, endSec:200, positionSec:60, playing:true, canSkipToLyrics:false }; " + code)
+
+    def holding(self):
+        page = self.page
+        self.running()
+        open_stage(page)
+        settled(page)
+        for button, action, again in (("#restart", "restart", "sofa.again_restart"), ("#skipSong", "skip-song", "sofa.again_end")):
+            before = len(self.sent("control", action))
+            # Let go too early
+            at = place(page, button)
+            mouse(page, "mousePressed", at)
+            page.until("it shows that it is held", f"document.querySelector('{button}').dataset.live === 'holding'")
+            page.js("Promise.all([refresh(), refreshControls()])")
+            assert page.js(f"document.querySelector('{button}').dataset.live") == "holding", "a refresh lets go"
+            time.sleep(0.3)
+            filled = page.js(f"parseFloat(getComputedStyle(document.querySelector('{button} .fg')).strokeDashoffset)")
+            assert filled < 170, "the ring closes"
+            mouse(page, "mouseReleased", at)
+            assert not page.js(f"document.querySelector('{button}').dataset.live")
+            page.until("let go, it asks", f"document.querySelector('{button}').textContent === t('{again}')")
+            assert len(self.sent("control", action)) == before
+            if button == "#restart":
+                self.picture("s6-hold")
+            # The second tap does it; a double tap does not
+            page.js("forgetArmed(); showStage()")
+            press(page, button)
+            press(page, button)
+            time.sleep(0.1)
+            assert len(self.sent("control", action)) == before, "a double tap"
+            time.sleep(0.6)
+            press(page, button)
+            page.until("done in two steps", f"SENT.filter(one => one[1].action === '{action}').length === {before + 1}")
+            # The same with the keyboard
+            time.sleep(0.8)
+            page.js(f"document.querySelector('{button}').focus()")
+            for _ in range(2):
+                for kind in ("keyDown", "keyUp"):
+                    page.send("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, **({"text": "\r"} if kind == "keyDown" else {})})
+                time.sleep(0.7)
+            assert len(self.sent("control", action)) == before + 2, "with the keyboard"
+            # Held to its end
+            at = place(page, button)
+            mouse(page, "mousePressed", at)
+            page.until("held long enough", f"SENT.filter(one => one[1].action === '{action}').length === {before + 3}", 3)
+            mouse(page, "mouseReleased", at)
+            time.sleep(0.2)
+            assert len(self.sent("control", action)) == before + 3 and page.js("armed") is None, "letting go does nothing more"
+            time.sleep(0.6)
+
+    def time_line(self):
+        page = self.page
+        start, end = place(page, "#seek", 0.3), place(page, "#seek", 0.75)
+        before = len(self.sent("control", "seek-to"))
+        mouse(page, "mousePressed", start)
+        mouse(page, "mouseMoved", end)
+        there = page.js("Number(el('seek').value)")
+        page.js("Promise.all([refresh(), refreshControls()])")
+        time.sleep(0.6)
+        now = page.js("[Number(el('seek').value), held.has('seek'), el('seek').max, controls.time.positionSec]")
+        assert now[0] == there and 140 < there < 160, (there, now)
+        assert page.js("el('pos').textContent") == page.js(f"clock({there})"), "it says where the song will go on"
+        assert len(self.sent("control", "seek-to")) == before, "only when it is let go"
+        mouse(page, "mouseReleased", end)
+        page.until("one request", f"SENT.filter(one => one[1].action === 'seek-to').length === {before + 1}")
+        assert self.sent("control", "seek-to")[-1]["value"] == there
+
+    def duet(self):
+        """Who sings which voice, while it is sung; swapped under More."""
+        page = self.page
+        parts = ["Freddie", "David"]
+        self.running("it.isDuet = true; it.voiceNames = %s; it.players = [0, 1].map(i => ({ id:i + 1, name:['Ann', 'Bo'][i], selected:true, voice:i, mixGain:.5, mixKnob:.5 }));" % json.dumps(parts))
+        lines = page.js("[...document.querySelectorAll('#opened .takes [data-key^=p]')].map(one => one.textContent)")
+        assert lines == ["AnnFreddie", "BoDavid"], lines
+        press(page, "#openMore")
+        page.until("the duet's row", shown("#duetSwap"))
+        press(page, "#duetSwap")
+        page.until("swapped", "SENT.some(one => one[1].action === 'duet-voices')")
+        assert self.sent("control", "duet-voices")[-1] == {"action": "duet-voices", "voice1PlayerIds": [2], "voice2PlayerIds": [1]}
+        self.picture("s7-more-duet")
+        press(page, "#moreClose")
+
+    def sound(self):
+        """A slider under a finger stays there; music and the first singer only for a song that has them apart."""
+        page = self.page
+        sliders = "document.querySelectorAll('#volumes input').length"
+        self.running("it.hasTrackMix = false;")
+        press(page, "#openSound")
+        page.until("two sliders", f"{sliders} === 2")
+        assert not page.js(shown("#music .mus")), "music between songs while one runs"
+        self.running("it.hasTrackMix = true;")
+        page.until("four", f"{sliders} === 4")
+        first = "#volumes .sl:first-child input"
+        mouse(page, "mousePressed", place(page, first, 0.3))
+        mouse(page, "mouseMoved", place(page, first, 0.6))
+        there = page.js(f"document.querySelector({json.dumps(first)}).value")
+        page.js("Promise.all([refresh(), refreshControls()])")
+        assert page.js(f"document.querySelector({json.dumps(first)}).value") == there, "a refresh moved it"
+        mouse(page, "mouseReleased", place(page, first, 0.6))
+        page.until("sent", "SENT.some(one => one[1].action === 'volume')")
+        press(page, "#soundClose")
+
+    def for_this_song(self):
+        """Pause and on again, the intro, and everything under More: each asks the TV for what it says."""
+        page = self.page
+        sent = lambda action: self.sent("control", action)[-1]
+        self.running("it.time.canSkipToLyrics = true; it.speed = 1.1; it.lyricsHiding = 2; it.isSpeedRound = false;")
+        page.js("closeOpened(); scrollTo(0, 0)")
+        settled(page)
+        press(page, "#skipIntro")
+        page.until("the intro", "SENT.some(one => one[1].action === 'skip-lyrics')")
+        press(page, "#playPause")
+        page.until("a pause", "SENT.some(one => one[1].action === 'pause')")
+        self.running("it.playback = 'paused'; it.canPause = false; it.canResume = true;")
+        stage(page, "paused")
+        settled(page)
+        self.picture("s12-paused")
+        self.readable("paused")
+        press(page, "#playPause")
+        page.until("on again", "SENT.some(one => one[1].action === 'resume')")
+        self.running("it.speed = 1.1; it.lyricsHiding = 2; it.isSpeedRound = false;")
+        assert not page.js(shown("#skipIntro")), "only while there is one"
+        open_stage(page)
+        press(page, "#openMore")
+        speeds = page.js("[...document.querySelectorAll('#speeds button')].map(one => [Number(one.dataset.speed), one.getAttribute('aria-pressed')])")
+        assert speeds == [[0.75, "false"], [1, "false"], [1.1, "true"], [1.25, "false"], [1.5, "false"]], speeds
+        press(page, "#speeds [data-speed='1.5']")
+        page.until("the speed", "SENT.some(one => one[1].action === 'speed')")
+        assert sent("speed")["value"] == 1.5
+        for button, action in (("speedRound", "speed-round"), ("hideNotes", "hide-notes"), ("hidePoints", "hide-points"), ("keep", "keep")):
+            wanted = page.js(f"el('{button}').getAttribute('aria-pressed') !== 'true'")
+            press(page, "#" + button)
+            page.until(action, f"SENT.some(one => one[1].action === '{action}')")
+            assert sent(action)["enabled"] == wanted, action
+        # What a step hides is said while the finger is still on it
+        page.js("el('hiding').value = 4, el('hiding').dispatchEvent(new Event('input'))")
+        page.js("Promise.all([refresh(), refreshControls()])")
+        assert page.js("[el('hiding').value, el('hidingAbout').textContent === t('sofa.hide_4_about')]") == ["4", True]
+        assert not self.sent("control", "lyrics-hiding"), "only when it is let go"
+        page.js("el('hiding').dispatchEvent(new Event('change'))")
+        page.until("hidden", "SENT.some(one => one[1].action === 'lyrics-hiding' && one[1].value === 4) && !held.has('hiding')")
+        press(page, "#moreClose")
+
+    def not_added(self):
+        """Nobody sings: no way into the queue. What the TV refuses is said in the open sheet, and the choice stays."""
+        page, me = self.page, NAMES[self.lang]
+        page.js("closeOpened()")
+        pick_song(page, self.singles[0])
+        open_who(page)
+        for name in page.js("chosen.map(one => one.name)"):
+            press(page, person(name) + " .pick")
+        assert page.js("['singLater', 'singNext'].every(id => el(id).disabled)"), "nobody chosen"
+        press(page, person(me) + " .pick")
+        press(page, "#whoClose")
+        assert not page.js("el('singLater').disabled")
+        for code, text in (("unknown_mic|3", "t('sofa.queue_unknown_mic', 3)"), ("singers", "t('sofa.queue_singers')"), ("later", "t('sofa.queue_later')")):
+            page.js(f"void (REFUSE.queue = [409, {{ message:'{code}' }}])")
+            press(page, "#singLater")
+            page.until(code, f"document.querySelector('#songSheet').textContent.includes({text})")
+            assert page.js(shown("#songSheet")) and page.js("chosen.map(one => one.name)") == [me], "nothing is lost"
+        for refusal, text in (("[404, {}]", "sofa.queue_gone"), ("'offline'", "sofa.offline")):
+            page.js(f"void (REFUSE.queue = {refusal})")
+            press(page, "#singLater")
+            page.until(text, f"document.querySelector('#songSheet').textContent.includes(t('{text}'))")
+        self.picture("s13-not-added")
+        page.js("void (REFUSE.queue = null, closeSheets())")
+        # The + beside a song: the same, in the message
+        page.js("void (REFUSE.queue = [404, {}])")
+        press(page, "#songs .song .add")
+        page.until("why", "el('toastText').textContent === t('sofa.queue_gone')")
+        page.js("void (REFUSE.queue = null, hideToast())")
+        type_into(page, "#search", "")
+        page.js("el('search').blur()")
+
+    def refreshes(self):
+        """What somebody types, where a list was left and what has the focus: all as before."""
+        page = self.page
+        page.js("closeOpened()")
+        pick_song(page, self.singles[0])
+        open_who(page)
+        type_into(page, "#someoneName", "Zo")
+        page.js("document.querySelector('#whoSheet > div').scrollTop = 40")
+        before = page.js("document.querySelector('#whoSheet > div').scrollTop")
+        self.check.api("singers", action="add", name="Bea")
+        page.until("somebody came", "refresh().then(() => document.querySelector('#voices [data-person=Bea]') !== null)")
+        assert page.js("[document.activeElement.id, el('someoneName').value, document.querySelector('#whoSheet > div').scrollTop]") == ["someoneName", "Zo", before]
+        # Whoever leaves drops out of the choice by themselves
+        press(page, person("Bea") + " .pick")
+        self.check.api("singers", action="remove", name="Bea")
+        page.until("gone", "refresh().then(() => !chosen.some(one => one.name === 'Bea'))")
+        page.js("closeSheets()")
+        type_into(page, "#search", "")
+
+    def is_it_yours(self):
+        """Over an opened song, over a sheet and over a sheet on a sheet; both microphones named."""
+        page = self.page
+        asked = "it.askMine = { planned:2, now:1 };"
+        for opening in ("openStage()", "closeOpened(); openSound()", "closeSheets(); openSong(library[0]); openWho()", "closeSheets()"):
+            self.bend("state")
+            self.bend("controls", "it.playback = 'loaded'; it.title = 'Song'; it.artist = 'Somebody'; it.canPlay = true; it.onStage = { songId:'queen', entryId:'x' };")
+            page.js(f"void ({opening.replace('; ', ', ')})")
+            self.bend("state", asked)
+            page.until("asked", shown("#mineYes"))
+            for button in ("#mineYes", "#mineNo"):
+                place(page, button)
+            said = page.js("el('mine').textContent")
+            assert "Red, taped" in said and page.js("micName(micOf(2))") in said, said
+            if "openWho" in opening:
+                self.picture("s8-is-this-yours")
+        settled(page)
+        press(page, "#mineYes")
+        page.until("answered", "SENT.some(one => one[0] === 'mics' && one[1].action === 'mine')")
+        self.bend("state")
+        page.js("hideToast()")
+
+    def microphones(self):
+        """I have none; somebody else has none."""
+        page, me = self.page, NAMES[self.lang]
+        take = "{ name:%s, mic:%s, voice:null, voiceName:null, keeps:false, from:null, voiceOf:null, heard:false }"
+        self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), "null") + "] };")
+        page.until("a way to one", shown("#takeOne"))
+        self.picture("s9-no-microphone")
+        self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), 2) + "," + take % ('"Bo"', "null") + "] };")
+        page.until("who lacks one", shown("#giveMic") + " && document.querySelector('.lack').textContent.includes('Bo')")
+        self.picture("s10-somebody-without")
+        self.readable("next")
+        self.bend("state")
+
+    def refused(self):
+        """What the TV refuses is said in the phone's words, also over a sheet; a song of the blocked list can be sung anyway."""
+        page = self.page
+        for code, text in (("in_song", "sofa.in_song"), ("loading", "sofa.loading"), ("too_late", "sofa.too_late"), ("later", "sofa.control_later")):
+            page.js(f"void (REFUSE.control = [409, {{ code:'{code}', message:'x' }}])")
+            page.js("control({ action:'play' })")
+            page.until(code, f"el('toastText').textContent === t('{text}')")
+        page.js("void (REFUSE.control = [409, { code:'library.blacklisted_tip', message:'x' }], openSound())")
+        page.js("control({ action:'sing-now', songId:'x', confirmBlacklisted:false })")
+        page.until("the way out", MESSAGE + " && !el('toastDo').hidden")
+        page.js("void (REFUSE.control = [409, { code:'loading' }])")
+        self.covers_nothing()
+        # It slides in
+        time.sleep(0.4)
+        press(page, "#toastDo")
+        page.until("asked again", "SENT.some(one => one[1].action === 'sing-now' && one[1].confirmBlacklisted === true)")
+        page.js("void (REFUSE.control = null, closeSheets())")
+
+    def covers_nothing(self):
+        """A message, also a long one with a button, lies over no button of what is open; what was under a finger stays there."""
+        page = self.page
+        lies = """(() => { const at = el('toast').getBoundingClientRect(); return [...document.querySelectorAll('.sheet:not([hidden]) button, .sheet:not([hidden]) input, #openedClose')]
+            .filter(one => one.checkVisibility()).filter(one => { const r = one.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+              return x > at.left && x < at.right && y > at.top && y < at.bottom && el('toast').contains(document.elementFromPoint(x, y)); }).map(one => one.id || one.textContent); })()"""
+        page.js("closeSheets()")
+        # The long list of a sheet, scrolled; a short sheet; an opened song
+        page.js("openSong(library[0]), openWho(), document.querySelector('#whoSheet > div').scrollTo(0, 60)")
+        for opening in ("null", "(closeSheets(), openFilters())", "(closeSheets(), openStage())"):
+            page.js(f"void {opening}")
+            button = "document.querySelector('.sheet:not([hidden]):not([inert]) button.btn, #opened .btn')"
+            before = page.js(f"hideToast(), {button}.getBoundingClientRect().top")
+            page.js("toast('A long message that takes three lines on a phone of this width, as some of them do in Polish', { label:'Undo', act() {} })")
+            time.sleep(0.4)
+            assert page.js(lies) == [], (opening, page.js(lies))
+            assert abs(page.js(f"{button}.getBoundingClientRect().top") - before) < 1.5, opening
+        # The next song's sheet: the message of the last one is gone
+        page.js("closeOpened(), toast('x', { label:'Undo', act() {} }), openSong(library[1])")
+        place(page, "#singLater")
+        page.until("the message gone from the next song's buttons", f"!{MESSAGE}", 1)
+        page.js("closeSheets(), toast(t('library.blacklisted_tip'), { label:t('sofa.anyway'), act:() => singNow('x', true) })")
+
+    def idle(self):
+        page = self.page
+        self.bend("controls", "it.playback = 'idle'; it.title = null; it.queue = []; it.onStage = null;")
+        self.bend("state", "it.idleSec = 1799; it.canEnd = true; it.rating = null;")
+        assert page.js("stageKind()") == "empty"
+        self.bend("state", "it.idleSec = 1800; it.canEnd = true; it.rating = null;")
+        page.until("half an hour", "stageKind() === 'idle' && " + shown("#endFromStage"))
+        settled(page)
+        self.picture("s11-idle")
+        press(page, "#endFromStage")
+        page.until("asked first", shown("#eveningSheet"))
+        page.js("closeSheets()")
+        self.bend("state")
+        self.bend("controls")
+
+    def readable(self, kind):
+        """Every text of the stage with a white cover behind it: 4.5 to 1."""
+        page = self.page
+        page.js("""(async () => { const white = document.createElement('canvas'); white.width = white.height = 8;
+            const draw = white.getContext('2d'); draw.fillStyle = '#fff'; draw.fillRect(0, 0, 8, 8);
+            const image = new Image(); image.src = white.toDataURL(); await image.decode();
+            document.querySelector('#stage .back .cv').replaceChildren(image); el('stage').style.setProperty('--t', '#fff'); })()""")
+        texts = page.js(TEXTS % "'#stage'")
+        # Pictures and text away, the ground stays; at once, so that no refresh comes between
+        page.js("void document.head.append(Object.assign(document.createElement('style'), { id:'noText', textContent:'#stage * { color:transparent !important; } #stage .i, #stage .mb { visibility:hidden; }' }))")
+        picture = page.send("Page.captureScreenshot", {"format": "png"})["data"]
+        page.js("el('noText').remove()")
+        found = page.js(CONTRAST % (json.dumps(texts), json.dumps(picture)))
+        assert len(found) > 3 and all(ratio >= 4.5 for _, ratio in found), (kind, found)
+        print(f"{self.lang}: {kind} on white: at least {min(ratio for _, ratio in found)}", flush=True)
+        page.js("showStage()")
+
+    def covers(self):
+        """Three at a time, and only those near the screen."""
+        page = self.page
+        self.bend("library", "const some = it.songs; it.songs = Array.from({ length:600 }, (_, i) => { const row = [...some[i % some.length]];"
+                  " row[0] = 'c' + i; row[1] = 'Song ' + i; row[10] = 'tag' + i; return row; });")
+        page.js("""void (window.coversMost = 0, window.coversAsked = new Set(), setInterval(() => { coversMost = Math.max(coversMost, comingCovers.size);
+            for (const one of comingCovers.values()) coversAsked.add(one.src); }, 2))""")
+        page.js("(async () => { loadingLibrary = false; await loadLibrary(-1); })()")
+        page.until("many songs", "library.length === 600 && document.querySelectorAll('#songs .song').length === 100")
+        time.sleep(1.5)
+        asked = page.js("coversAsked.size")
+        assert 0 < asked < 60 and page.js("coversMost") <= 3, (asked, page.js("coversMost"))
+        page.js("scrollTo(0, 100000)")
+        page.until("the list goes on by itself", "document.querySelectorAll('#songs .song').length > 100")
+        assert page.js("coversMost") <= 3
+        self.bend("library")
+
+    def remembered(self):
+        """A tab of the old page is not there any more: the songs."""
+        page = self.page
+        page.js("sessionStorage.setItem('sofa_tab', 'controlsView')")
+        page.go(self.check.base + "/")
+        page.until("the songs", shown("#songsView") + " && " + shown("#songs .song"))
+        errors = page.js("ERRORS")
+        assert not errors, errors
+
+    def blocked(self):
+        """Nothing can be kept: everything works while the page is open."""
+        page = self.page
+        script = page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BLOCKED})["identifier"]
+        page.go(self.check.base + "/")
+        page.until("the join view", shown("#joinView"))
+        page.js("pickLanguage('pl')")
+        assert page.js("document.documentElement.lang") == "pl"
+        type_into(page, "#joinName", "Iga")
+        press(page, "#joinSend")
+        page.until("the songs", shown("#songs .song"))
+        press(page, "nav.tabs button[data-tab=queueView]")
+        pick_song_after_tab = shown("#queueView")
+        page.until("another page", pick_song_after_tab)
+        press(page, "nav.tabs button[data-tab=songsView]")
+        pick_song(page, self.singles[0])
+        press(page, "#singLater")
+        page.until("added", "!" + shown("#songSheet"))
+        self.bend("state", "it.rating = { round:'r1', songId:'abba', title:'Waterloo', artist:'ABBA', liked:null, accuracy:null };")
+        type_into(page, "#search", "")
+        page.js("el('search').blur(); scrollTo(0, 0)")
+        page.until("a song to rate", shown("#rateClose"))
+        settled(page)
+        press(page, "#rateClose")
+        page.until("closed while the page is open", "refresh().then(() => stageKind() !== 'rate')")
+        assert not page.js("ERRORS"), page.js("ERRORS")
+        page.send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": script})
+        self.check.api("singers", action="remove", name="Iga")
+
+    def run(self):
+        self.open()
+        for part in (self.flow, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.not_added, self.refreshes, self.is_it_yours,
+                     self.microphones, self.refused, self.idle, self.covers, self.remembered, self.blocked):
+            part()
+            print(f"{self.lang}: {part.__name__} works", flush=True)
+
+
+def main():
+    args = arguments(pictures=True)
+    program = browser()
+    if not program:
+        print("no headless browser here: set SOFA_BROWSER", file=sys.stderr)
+        return 2
+    os.makedirs(args.pictures, exist_ok=True)
+    lang = args.language or "en"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        page = Browser(program, profile)
+        try:
+            page.open_page()
+            page.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
+            page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BENT})
+            Stage(page, Check(args), lang, args.pictures).run()
+        except Exception:
+            page.picture(os.path.join(args.pictures, f"failed-stage-{lang}.png"))
+            print("errors in the page:", page.js("window.ERRORS"), file=sys.stderr)
+            raise
+        finally:
+            page.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

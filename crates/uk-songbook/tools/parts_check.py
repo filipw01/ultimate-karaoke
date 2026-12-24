@@ -97,6 +97,11 @@ class Parts:
             assert page.js("el('listName').textContent") == page.js(f"t('sofa.group_{group}')")
             assert page.js(shown("#searchClear")) and not page.js(shown("#shelves"))
         self.picture("p1-search")
+        # Some words in the title, some in the artist: a group of its own
+        type_into(page, "#search", f"{song[2]} {song[1]}")
+        page.until("both together", f"el('listName').textContent === t('sofa.group_other') && document.querySelectorAll('#songs .song').length === 1")
+        # "Make a new song" stands under what was found, else above the list
+        assert page.js("el('songs').compareDocumentPosition(el('makeLink')) & Node.DOCUMENT_POSITION_FOLLOWING")
         # "a" begins a title (Africa) and an artist (ABBA)
         type_into(page, "#search", "a")
         page.until("two groups", "document.querySelectorAll('#songs .sh[data-group]').length >= 2")
@@ -105,6 +110,7 @@ class Parts:
         self.picture("p1-search-groups")
         press(page, "#searchClear")
         assert page.js("el('search').value === '' && document.activeElement === el('search')")
+        assert page.js("el('songs').compareDocumentPosition(el('makeLink')) & Node.DOCUMENT_POSITION_PRECEDING")
 
     def filters(self):
         """Every value there is, with its count; of one kind any will do, of several each must fit."""
@@ -158,6 +164,7 @@ class Parts:
         press(page, "#filterDone")
         page.until("the list", "!" + shown("#filterSheet"))
         assert page.js("document.querySelectorAll('#picked [data-kind]').length") == len(on)
+        assert page.js("el('filterCount').textContent") == str(len(on)) and page.js(shown("#filterCount"))
         page.js("scrollTo(0, 0)")
         self.picture("f3-filtered")
 
@@ -322,7 +329,8 @@ class Parts:
             check.api("singers", action="add", name=name)
         look(4)
         pick_song(page, single)
-        assert page.js("el('whoSings').textContent.trim() === t('sofa.sings', t('sofa.everybody'))")
+        # Who really sings is named, never "everybody": there may be more people than microphones
+        assert all(name in page.js("el('whoSings').textContent") for name in others[:3])
         open_who(page)
         assert self.chosen() == [me, *others[:3]]
         page.js("closeSong()")
@@ -381,8 +389,9 @@ class Parts:
         self.pick("Dot")
         page.js("refresh()")
         self.picture("w2-queued")
-        wait_for("both changes kept", lambda: names_of(first) == {me, "Cyd"})
+        # Closed while the last change is still on its way: it is kept
         press(page, "#whoClose")
+        wait_for("both changes kept", lambda: names_of(first) == {me, "Cyd"})
         page.js("closeOpened()")
         open_entry(second)
         was = next(one["voice"] for one in self.saved(second) if one["name"] == "Bea")
@@ -490,7 +499,8 @@ class Parts:
 
     def music(self):
         page = self.page
-        page.js("scrollTo(0, 0)")
+        # While somebody types, the stage is small
+        page.js("document.activeElement.blur(); scrollTo(0, 0)")
         settled(page)
         press(page, "#openSound")
         page.until("the music between songs", shown("#soundSheet #music .mus"))
@@ -546,6 +556,8 @@ class Parts:
         assert not page.js(shown("#rateCard")), "the card goes when the next song starts"
         # The real songs take two seconds: this one may be over by now.
         assert not page.js(f"state.nowPlaying !== null && isRunning() && {shown('#startNext')}"), "a way to start while a song runs"
+        assert not page.js(f"openSound(), isRunning() && {shown('#music .mus')}"), "music between songs while one runs"
+        page.js("hideSheet('soundSheet')")
         if check.strict and not self.refused_while_singing:
             code = page.js("fetch('/api/evening', { method:'POST', headers:{ 'Content-Type':'application/json' },"
                                 " body:'{\"action\":\"end\"}' }).then(r => r.json()).then(r => r.code)")
@@ -561,6 +573,7 @@ class Parts:
         page, check = self.page, self.check
         short = [row for row in self.singles if row[1] in ("Waterloo", "Africa")]
         first, second = (self.queue_from_page(song) for song in short)
+        sung_before = page.js(f"numbersOf({json.dumps(short[0][0])})[0]")
         # From here to the second song no tab is changed
         page.js("scrollTo(0, 0)")
         stage(page, "next")
@@ -597,7 +610,7 @@ class Parts:
         self.sort_by("name")
         pick_song(page, short[0])
         facts = page.js("el('songFacts').textContent")
-        assert all(part in facts for part in page.js("[decimal(4), decimal(3), '1×']")), facts
+        assert all(part in facts for part in page.js(f"[decimal(4), decimal(3), '{sung_before + 1}×']")), facts
         self.picture("p11-numbers")
         press(page, "#songClose")
         type_into(page, "#search", "")

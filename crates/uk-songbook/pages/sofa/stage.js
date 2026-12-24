@@ -118,8 +118,8 @@ function showStage() {
   box.style.setProperty('--t', tint);
   el('glow').style.setProperty('--t', tint);
   if (!el('opened').hidden) showOpened();
-  // Opened, the song has the stage's buttons itself
-  const isOpened = !el('opened').hidden;
+  // Opened, the song has the stage's buttons itself; "Is Blue yours?" stands over everything
+  const isOpened = !el('opened').hidden && kind !== 'mine';
   box.hidden = isOpened;
   renew(box, !isOpened && [about && kind !== 'mine' && h('div.back', { data:{ key:'back' } }, coverOf(about)), STAGE[kind](about, isSmall)]);
   measureDock();
@@ -200,7 +200,7 @@ const STAGE = {
   },
   next(about, isSmall) {
     const plan = state.next, mine = myTake(plan), lacks = plan?.takes.filter(take => !take.mic).length;
-    const who = small(about.singers.length ? t('sofa.next_who', namesOf(about.singers)) : t('sofa.next_up'));
+    const who = small(about.singers.length ? t(isWaiting() ? 'sofa.ready_who' : 'sofa.next_who', namesOf(about.singers)) : t(isWaiting() ? 'sofa.ready' : 'sofa.next_up'));
     if (isSmall) return line(opener(about, mine?.mic ? mineLine(mine) : lacks ? h('small.wn', null, counted('sofa.without_mic', lacks)) : who), startButton(true));
     const dots = !mine && plan?.takes.length > 0 && h('span.who', null, plan.takes.map(take => h('span', null, take.mic ? badge(micOf(take.mic)) : h('span.mb.no'), h('em', null, takerName(take)))));
     return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, who, mine ? mineLine(mine) : dots || small(about.artist)), soundButton()), lackLine(plan),
@@ -231,8 +231,9 @@ const STAGE = {
     const no = h('button.btn', { id:'mineNo', class:look, onclick:() => answerMine('not_mine') }, t('sofa.mine_no'));
     const yes = h('button.btn.go', { id:'mineYes', class:look, onclick:() => answerMine('mine') }, t('sofa.mine_yes'));
     const disc = badge(now, isSmall ? 'l' : 'xl'), title = h('b', { id:'mineTitle' }, t('sofa.mine_title', now ? micName(now) : ask.now));
-    if (isSmall) return h('div.ln', { id:'mine' }, disc, h('span.tx', null, title), no, yes);
-    return h('div.big', { id:'mine' }, h('div.top', null, disc, h('span.tx', null, small(t('sofa.mine_planned', planned ? micName(planned) : ask.planned)), title)), h('div.two', null, no, yes));
+    const had = small(t('sofa.mine_planned', planned ? micName(planned) : ask.planned));
+    if (isSmall) return h('div.ln', { id:'mine' }, disc, h('span.tx', null, title, had), no, yes);
+    return h('div.big', { id:'mine' }, h('div.top', null, disc, h('span.tx', null, had, title)), h('div.two', null, no, yes));
   },
 };
 const whatNext = () => h('span.tx', null, small(t('sofa.queue_is_empty')), h('b', null, t('sofa.what_next')));
@@ -379,7 +380,7 @@ function runningParts() {
     return h('div', { data:{ key:'p' + player.id } }, mic && badge(mic, 'l'), h('span.tx', null, h('b', null, player.name), sings && small(sings)));
   });
   return [people.length > 0 && h('div.takes', { data:{ key:'takes' } }, people),
-    c.time && h('div.time', { data:{ key:'time' } }, h('input', { type:'range', id:'seek', step:1, 'aria-label':t('sofa.seek'), oninput:dragTime, onchange:seekTo }), h('div.times', null, h('span', { id:'pos' }), h('span', { id:'end' }))),
+    c.time && h('div.time', { data:{ key:'time' } }, h('input', { type:'range', id:'seek', min:Math.floor(c.time.startSec), max:Math.ceil(c.time.endSec), step:1, 'aria-label':t('sofa.seek'), oninput:dragTime, onchange:seekTo }), h('div.times', null, h('span', { id:'pos' }), h('span', { id:'end' }))),
     h('div.ctl', { data:{ key:'ctl' } }, holdButton('restart', '', ring('restart')),
       c.start ? h('button.main', { id:'cancelStart', 'aria-label':t('sofa.cancel'), disabled:c.start.cancelMs <= 0, onclick:() => cancelStart(controls.start?.id) }, icon('x')) : pauseButton('main'),
       holdButton('skipSong', '', ring('square'))),
@@ -396,7 +397,7 @@ function ring(name) {
     for (const [key, value] of [['cx', 28], ['cy', 28], ['r', 26], ['class', part]]) circle.setAttribute(key, value);
     round.append(circle);
   }
-  return h('span.ring', null, round, icon(name));
+  return h('span.rim', null, round, icon(name));
 }
 
 function nextParts(about) {
@@ -422,7 +423,9 @@ function nextParts(about) {
 // ── The time in the song: it goes on by itself between two answers; a finger on it keeps it. ──
 const held = new Set();
 // A slider moved and put back where it was tells nothing: it is let go anyway
-for (const type of ['pointerup', 'pointercancel', 'touchend']) addEventListener(type, () => setTimeout(() => held.clear(), 4000));
+let clearing = 0;
+for (const type of ['pointerup', 'pointercancel', 'touchend']) addEventListener(type, () => { clearTimeout(clearing); clearing = setTimeout(() => held.clear(), 4000); });
+addEventListener('pointerdown', () => clearTimeout(clearing));
 function showTime() {
   const time = controls?.time, seek = el('seek');
   if (!time || !seek) return;
@@ -481,7 +484,8 @@ function slider(key, name, value, act) {
 function showSound() {
   if (el('soundSheet').hidden || !controls || !state) return;
   const c = controls, singing = c.players.filter(player => player.selected), voices = singing.length ? singing : c.players;
-  renew(el('music'), musicRow());
+  // Between the songs only: while one runs there is none
+  renew(el('music'), !isRunning() && [musicRow(), h('div.sep')]);
   // Music and the original singer only for a song that has them apart; a song with one track is as loud as "Everything"
   // (the app's output) makes it, against "Our voices".
   renew(el('volumes'), slider('sofa.vol_all', 'volume', c.switches.volume, value => control({ action:'volume', value })),
@@ -515,9 +519,8 @@ function showMore() {
   }
   for (const [id, is] of [['speedRound', c.isSpeedRound], ['hideNotes', c.switches.notesHidden], ['hidePoints', c.switches.pointsHidden], ['keep', c.switches.keep]])
     el(id).setAttribute('aria-pressed', is);
-  // For a song of the queue it is under "Who sings"; one that was loaded on the TV has no entry there.
   const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.name).join(', ') || '–';
-  el('duetRow').hidden = !c.isDuet || !isWaiting() || Boolean(c.onStage?.entryId);
+  el('duetRow').hidden = !c.isDuet || !(isRunning() || isWaiting());
   if (!el('duetRow').hidden) renew(el('duetLine'), [0, 1].map(voice => partLine(t('sofa.duet_line', names(voice), partName(c.voiceNames, voice)))));
 }
 function showHiding(step) {
