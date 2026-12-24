@@ -1,0 +1,36 @@
+  <!-- Tonight's singers. -->
+  <section id="homeView" hidden>
+    <div class="h"><h1 data-t="sofa.tonight">Tonight</h1></div>
+    <div class="pad">
+      <div id="scores"></div>
+      <div class="m" id="noScores" data-t="sofa.no_scores">Scores show up after the first song.</div>
+    </div>
+    <div class="grp">
+      <button class="lrow" id="makeOpen" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_new">Make a new song</b></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="roomOpen" onclick="openTab('roomView')"><svg class="i"><use href="#i-settings"/></svg><span class="tx"><b data-t="sofa.room">Settings</b><small data-t="sofa.room_hint">Sound, microphones, language</small></span><svg class="i"><use href="#i-next"/></svg></button>
+      <button class="lrow" id="endEvening" onclick="askEvening()" hidden><svg class="i"><use href="#i-moon"/></svg><span class="tx"><b data-t="sofa.end_evening">End the evening</b></span><svg class="i"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="pad">
+      <div id="mySongsBox" hidden>
+        <div class="lbl" data-t="sofa.my_songs">What I sang</div>
+        <div id="mySongs"></div>
+      </div>
+      <h2 class="lbl" id="micsHead" data-t="sofa.mics">Microphones</h2>
+      <div id="mics"></div>
+      <div class="plan" id="myPlan" hidden></div>
+      <div class="m" style="margin-top:8px" data-t="sofa.mics_hint">No need to tap at all: before each song the TV says who takes which, and listens to check.</div>
+      <h2 class="lbl" data-t="sofa.singers">Tonight's singers</h2>
+      <div class="m" id="singersHint" data-t="sofa.singers_hint">Tap a name to change or remove it.</div>
+      <div id="singers"></div>
+      <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
+      <button class="btn" id="addSinger" style="margin:12px 0" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
+      <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
+    </div>
+  </section>
+  <section id="roomView" hidden>
+    <div class="h"><h1 data-t="sofa.room">Settings</h1></div>
+    <div class="pad">
+      <div id="roomError" class="err" role="status"></div>
+      <div id="roomBody"></div>
+    </div>
+  </section>

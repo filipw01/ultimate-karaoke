@@ -7,9 +7,9 @@ search "why bot" finds a video that fails for this reason.
 
 import sys
 sys.dont_write_bytecode = True
-from phone_check import Check, arguments
+from phone_check import Check, arguments, wait_for
 from parts_check import press
-from sofa_check import Browser, browser, fits, shown, type_into
+from sofa_check import CHOSEN_NAMES, Browser, browser, fits, person, shown, type_into
 
 import json
 import os
@@ -80,33 +80,39 @@ def check_language(page, check, lang, pictures):
 
     # Everybody is chosen, and can be changed before it is ordered and while it is made
     me = page.js("state.me")
-    chosen = "Array.from(document.querySelectorAll('#makeSheet #voices button.on'), b => b.dataset.singer)"
+    who = lambda: (press(page, "#makeWho"), page.until("who sings", shown("#whoSheet")))
     for name in ("Bea", "Cyd"):
         check.api("singers", action="add", name=name)
     page.until("the singers", "refresh().then(() => state.singers.length === 3)")
-    press(page, "#makeSheet > div > button:last-child")
+    press(page, "#makeClose")
     press(page, "#makeLink")
     type_into(page, "#makeQuery", "why waiting")
     press(page, "#makeFind")
-    page.until("who sings", shown("#makeNew #voices"))
-    assert page.js(chosen) == [me, "Bea", "Cyd"], page.js(chosen)
-    press(page, "#voices [data-singer=Bea]")
-    assert not page.js(shown("#makeSave")), "nothing to save before it is ordered"
+    page.until("a video", shown("#makeWho"))
+    who()
+    assert page.js(CHOSEN_NAMES) == [me, "Bea", "Cyd"], page.js(CHOSEN_NAMES)
+    press(page, person("Bea") + " .pick")
     picture("who-sings-new")
+    press(page, "#whoClose")
     press(page, "#makeStart")
     page.until("it waits", shown("#makeProgress[data-step=waiting]"))
     saved = lambda: [one["name"] for one in check.api("make", action="status", id="one")["singers"]]
-    assert saved() == [me, "Cyd"] == page.js(chosen) and not page.js(shown("#makeSave")), saved()
-    press(page, "#voices [data-singer=Cyd]")
+    assert saved() == [me, "Cyd"], saved()
+    # Now each choice is kept at once; nobody is not an answer
+    who()
+    assert page.js(CHOSEN_NAMES) == [me, "Cyd"]
+    press(page, person("Cyd") + " .pick")
+    wait_for("the choice kept", lambda: saved() == [me])
     page.js("checkJob()")
-    page.until("the choice outlives a look at the job", f"!makingRequest && {chosen}.length === 1 && " + shown("#makeSave"))
-    press(page, f"#voices [data-singer={me}]")
-    assert page.js("el('makeSave').disabled"), "nobody is not an answer"
-    press(page, "#voices [data-singer=Bea]")
+    page.until("the choice outlives a look at the job", f"!makingRequest && {CHOSEN_NAMES}.length === 1")
+    press(page, person(me) + " .pick")
+    page.until("somebody has to sing", "el('whoError').textContent === t('sofa.queue_singers')")
+    assert saved() == [me], saved()
+    press(page, person("Bea") + " .pick")
+    wait_for("Bea alone", lambda: saved() == ["Bea"])
+    assert not page.js("el('whoError').textContent")
     picture("who-sings-made")
-    press(page, "#makeSave")
-    page.until("saved", "!" + shown("#makeSave"))
-    assert saved() == ["Bea"], saved()
+    press(page, "#whoClose")
     for name in ("Bea", "Cyd"):
         check.api("singers", action="remove", name=name)
     said = re.escape(texts["sofa.make_waiting"]).replace(re.escape("{0}"), r"\d\d:\d\d( [AP]M)?")

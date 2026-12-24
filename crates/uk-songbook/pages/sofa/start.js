@@ -7,6 +7,9 @@
   // Without a name the list is there too, only not shown yet. Refused for the PIN: told once it is in.
   ahead.then(answer => { if (!answer) tellOpening('nowhere'); else if (answer.ok) tellOpening(songsCameFrom()); });
 
+  // On the page where a name is asked for there are no songs to wait for.
+  ahead.then(loadFonts);
+
   every(3000, refresh);
   every(2000, () => isJoined() && Promise.all([
     library && refreshControls(),

@@ -14,7 +14,7 @@ import sys
 sys.dont_write_bytecode = True
 from phone_check import Check, arguments, wait_for
 from parts_check import Parts, press, tab
-from sofa_check import Browser, browser, fits, shown, type_into
+from sofa_check import Browser, browser, fits, shown, stage, type_into
 
 import json
 import os
@@ -91,7 +91,7 @@ class Names:
         press(second, "#joinSend")
         second.until("the question", shown("#claimSheet"))
         assert second.js("el('joinError').textContent")
-        press(second, "#claimSheet .btn.g")
+        press(second, "#claimSheet .stk .btn:last-child")
         press(second, f"#joinNames [data-claim='{self.one}']")
         second.until("the question", shown("#claimSheet"))
         self.picture(second, "n2-claim")
@@ -202,7 +202,7 @@ class Names:
         entry = self.add(song, {"name": self.one})
         entry = next(row for row in self.check.queue() if row["id"] == entry)
         self.add(next(row for row in self.singles if row != song), {"name": self.one})
-        tab(page, "queueView")
+        stage(page, "next")
         press(page, "#startNext")
         parts.sing(entry)
         assert self.check.api("tonight")["session"], "the song does not count: the voice was not heard in it"

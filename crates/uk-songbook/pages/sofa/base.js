@@ -226,6 +226,7 @@ function sheetsChanged() {
   el('main').inert = open.length > 0 || !el('opened').hidden;
   el('opened').inert = open.length > 0;
   document.documentElement.style.overflow = open.length || !el('opened').hidden ? 'hidden' : '';
+  el('dock').classList.toggle('flat', open.length > 0 || !el('opened').hidden);
   const over = open.filter(sheet => ['whoSheet', 'micSheet'].includes(sheet.id)).pop();
   for (const sheet of open) sheet.inert = Boolean(over) && sheet !== over;
   showStage();
@@ -319,7 +320,11 @@ async function refresh() {
   } catch { /* the line at the top says it */ }
 }
 
-const TABS = ['songsView', 'queueView', 'homeView', 'roomView'];
+// The pages of the three tabs, and those that open from Tonight: each keeps the tabs and the stage.
+const SUBPAGES = ['peopleView', 'sungView', 'makeView', 'roomView', 'overView'].filter(view => el(view));
+const TABS = ['songsView', 'queueView', 'homeView', ...SUBPAGES];
+/** What a page does each time it is opened: `PAGE_OPENS.roomView = readRoom`. */
+const PAGE_OPENS = {};
 let tab = inTab.get('sofa_tab');
 if (!TABS.includes(tab)) tab = 'songsView';
 const isJoined = () => !el('tabs').hidden;
@@ -327,7 +332,7 @@ function showOnly(view) {
   for (const id of ['pinView', 'joinView', ...TABS]) el(id).hidden = id !== view;
   el('tabs').hidden = !TABS.includes(view);
   el('langRow').hidden = !['pinView', 'joinView', 'roomView'].includes(view);
-  const lit = view === 'roomView' ? 'homeView' : view;
+  const lit = SUBPAGES.includes(view) ? 'homeView' : view;
   for (const button of document.querySelectorAll('nav.tabs button')) {
     button.classList.toggle('on', button.dataset.tab === lit);
     if (button.dataset.tab === lit) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
@@ -345,9 +350,7 @@ function openTab(view) {
   closeOpened();
   showOnly(view);
   scrollTo({ top:isAgain ? 0 : places[view] || 0, behavior:'instant' });
-  if (view === 'queueView') refreshControls();
-  if (view === 'homeView' || view === 'queueView') { showTonight(); refreshTonight(); }
-  if (view === 'roomView') readRoom();
+  PAGE_OPENS[view]?.();
 }
 /** A tab also closes what lies over the page. */
 function tapTab(view) {

@@ -1,0 +1,31 @@
+<div id="trying" role="status" hidden><svg class="i spin"><use href="#i-loader"/></svg><span id="tryingText"></span></div>
+<main id="main">
+  <div id="langRow" hidden><label class="lang"><svg class="i"><use href="#i-languages"/></svg><span id="langName">English</span><svg class="i"><use href="#i-down"/></svg><select id="langPick" onchange="pickLanguage(this.value)" data-ta="sofa.language"></select></label></div>
+
+  <!-- Songs: the library, searched on the phone. -->
+  <section id="songsView" hidden>
+    <h1 class="sr" data-t="sofa.tab_songs">Songs</h1>
+    <div class="tops"><div class="field"><svg class="i"><use href="#i-search"/></svg>
+      <input id="search" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" oninput="showSongs(true)" onkeydown="if (event.key === 'Enter') this.blur()">
+      <button class="ib" id="searchClear" onclick="clearSearch()" data-ta="sofa.search_clear" hidden><svg class="i"><use href="#i-x"/></svg></button>
+      <button class="ib" id="openFilters" onclick="openFilters()" data-ta="sofa.filter"><svg class="i"><use href="#i-sliders"/></svg></button></div></div>
+    <div class="chips">
+      <button class="chip" id="surprise" onclick="surpriseMe()"><svg class="i s"><use href="#i-shuffle"/></svg><span data-t="sofa.surprise">Surprise me</span></button>
+      <div id="picked" role="group" data-ta="sofa.filters_on" hidden></div>
+      <div id="quick"></div>
+    </div>
+    <div id="shelves"></div>
+    <div class="sh" id="listHead"><h2 id="listName"></h2><small id="listCount"></small></div>
+    <div id="songs" onclick="tapSong(event)"></div>
+    <div class="empty" id="noSongs" hidden></div>
+    <div id="moreSongs" aria-hidden="true"></div>
+    <div class="grp"><button class="lrow" id="makeLink" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_not_here">Not here?</b><small data-t="sofa.make_new">Make a new song</small></span><svg class="i"><use href="#i-next"/></svg></button></div>
+  </section>
+
+  <!-- The queue: anybody moves, removes or starts a song. -->
+  <section id="queueView" hidden>
+    <div class="h"><h1 data-t="sofa.queue">Queue</h1><small id="queueCount"></small></div>
+    <div id="queued"></div>
+    <div class="empty" id="noQueue" data-t="sofa.queue_empty" hidden>The queue is empty. Pick a song under Songs.</div>
+  </section>
+

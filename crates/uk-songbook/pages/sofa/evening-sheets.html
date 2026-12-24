@@ -1,0 +1,50 @@
+<!-- "End the evening": asked first, then its summary, as the TV shows it. -->
+<div class="sheet" id="eveningSheet" hidden onclick="if (event.target === this) closeEvening()">
+  <div role="dialog" aria-modal="true" aria-labelledby="eveningTitle" tabindex="-1">
+    <div id="eveningAsk">
+      <div class="hd"><h2 id="eveningTitle" data-t="sofa.end_evening_title">End the evening?</h2></div>
+      <div class="m" data-t="sofa.end_evening_hint">Tonight's names, the microphones and the queue are emptied. If somebody sang, the TV shows the summary.</div>
+      <div class="err" id="eveningError" role="status"></div>
+      <div class="stk"><button class="btn bad" id="eveningEnd" onclick="endEvening()" data-t="sofa.end_evening">End the evening</button>
+        <button class="btn" id="eveningNo" onclick="closeEvening()" data-t="sofa.cancel">Cancel</button></div>
+    </div>
+    <div id="eveningSummary" hidden>
+      <div class="hd"><h2 data-t="sofa.evening_over">That was the evening</h2></div>
+      <div class="m" id="eveningCount"></div>
+      <div id="eveningBest"></div>
+      <div class="lbl" data-t="sofa.evening_singers">Average per singer</div>
+      <div id="eveningSingers"></div>
+      <div class="lbl" data-t="sofa.tab_songs">Songs</div>
+      <div id="eveningSongs"></div>
+      <div class="stk"><button class="btn go" id="eveningClose" onclick="closeEvening()" data-t="sofa.close">Close</button></div>
+    </div>
+  </div>
+</div>
+<div class="sheet" id="makeSheet" hidden onclick="if (event.target === this) hideSheet('makeSheet')">
+  <div role="dialog" aria-modal="true" aria-labelledby="makeTitle" tabindex="-1">
+    <div class="hd"><h2 id="makeTitle" data-t="sofa.make_new">Make a new song</h2><button class="ib" id="makeClose" onclick="hideSheet('makeSheet')" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div id="makeForm">
+      <input id="makeQuery" type="text" maxlength="512" data-tp="sofa.make_query" data-ta="sofa.make_query" onkeydown="if (event.key === 'Enter') findVideo()">
+      <button id="makeFind" class="btn" onclick="findVideo()" data-t="sofa.make_find"></button>
+      <div id="videos" class="wrap" style="margin:8px 0"></div>
+      <div id="makeOptions" hidden>
+        <div class="seg" id="wordsFrom">
+          <button class="on" onclick="pasteWords(false)" data-t="sofa.make_auto"></button>
+          <button onclick="pasteWords(true)" data-t="sofa.make_paste"></button>
+        </div>
+        <textarea hidden rows="5" id="makeWords" data-ta="sofa.make_paste"></textarea>
+      </div>
+    </div>
+    <div id="makeProgress" aria-live="polite"></div>
+    <div id="makeWhy" class="m" aria-live="polite"></div>
+    <div class="stk">
+      <button class="btn" id="makeWho" onclick="openWho()" hidden><svg class="i"><use href="#i-users"/></svg><span></span></button>
+      <button class="btn go" id="makeStart" onclick="startMaking()" data-t="sofa.make_start" hidden></button>
+      <div class="m" id="makeHint" data-t="sofa.make_hint" hidden></div>
+      <textarea hidden rows="5" id="againWords" data-ta="sofa.make_paste"></textarea>
+      <button class="btn go" hidden id="makeAgain" onclick="makeAgain()" data-t="sofa.make_again"></button>
+      <button class="btn" hidden id="makeStop" onclick="stopMaking()" data-t="sofa.make_stop"></button>
+    </div>
+    <div class="err" id="makeError" role="status"></div>
+  </div>
+</div>

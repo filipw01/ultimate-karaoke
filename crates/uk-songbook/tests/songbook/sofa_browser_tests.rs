@@ -118,11 +118,13 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
         assert!(pictures.join(format!("15-making-{lang}.png")).exists());
     }
     let p = party.app.party.lock().unwrap();
-    // English declines the swap and starts automatically on load. Polish confirms and
-    // starts before the phone even opens Queue. Only the two duets need Start.
-    assert_eq!(p.auto_started, 2);
+    // English declines the swap and starts the solo from the stage: "Start" loads and starts in one step, so nothing is loaded
+    // for it first. Polish confirms, and it starts before the phone even opens Queue. The two duets are loaded by the TV
+    // and started from the stage.
+    assert_eq!(p.auto_started, 1);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::SingNow { .. })).count(), 1);
     assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::Play)).count(), 2);
-    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::LoadQueued { .. })).count(), 3);
+    assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::LoadQueued { .. })).count(), 2);
     assert_eq!(p.commands.iter().filter(|cmd| matches!(cmd, uk_songbook::GameCommand::SkipSong)).count(), 4);
 }
 

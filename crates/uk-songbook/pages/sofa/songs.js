@@ -70,7 +70,7 @@ function cover(row, { title = row?.[1] || '', artist = row?.[2] || '', big = fal
   box.dataset.initials = initialsOf(artist);
   box.setAttribute('aria-hidden', 'true');
   let corner = 0;
-  for (const c of title) corner += c.charCodeAt(0);
+  for (const letter of title) corner += letter.charCodeAt(0);
   box.style.setProperty('--h', hueOf(artist));
   box.style.setProperty('--x', corner % 4 % 2 ? '0%' : '100%');
   box.style.setProperty('--y', corner % 4 > 1 ? '100%' : '0%');

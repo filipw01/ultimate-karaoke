@@ -1,0 +1,106 @@
+</main>
+
+<!-- The song on the TV, or the next one, with everything about it. -->
+<section class="opened" id="opened" tabindex="-1" hidden></section>
+
+<div class="dock" id="dock">
+  <div class="glow" id="glow"></div>
+  <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="toastDo" hidden></button></div>
+  <section class="stage" id="stage" data-ta="sofa.stage" hidden></section>
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="songsView" onclick="tapTab('songsView')"><em><svg class="i"><use href="#i-disc"/></svg></em><span data-t="sofa.tab_songs">Songs</span></button>
+    <button data-tab="queueView" onclick="tapTab('queueView')"><em><svg class="i"><use href="#i-queue"/></svg><u id="queueBadge" hidden></u></em><span data-t="sofa.tab_queue">Queue</span></button>
+    <button data-tab="homeView" onclick="tapTab('homeView')"><em><svg class="i"><use href="#i-tonight"/></svg></em><span data-t="sofa.tab_tonight">Tonight</span></button>
+  </nav>
+</div>
+<div class="sr" id="said" role="status"></div>
+
+<!-- One song: listen, read, then sing it. -->
+<div class="sheet" id="songSheet" hidden onclick="if (event.target === this) closeSong()">
+  <div role="dialog" aria-modal="true" aria-labelledby="songTitle" tabindex="-1">
+    <div class="back" id="songBack"></div>
+    <div class="in">
+      <div class="shd"><span id="songCover"></span>
+        <div class="tx"><h2 id="songTitle"></h2><p id="songArtist"></p><div class="facts" id="songFacts"></div></div>
+        <button class="ib" id="songClose" onclick="closeSong()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <button class="btn sm" style="width:100%" id="another" onclick="surpriseMe()" hidden><svg class="i"><use href="#i-shuffle"/></svg><span data-t="sofa.another">Another one</span></button>
+      <div class="pl" id="listenBox">
+        <button class="ib" id="listen" onclick="toggleListening()" data-ta="sofa.listen"><svg class="i"><use href="#i-headphones"/></svg></button>
+        <div id="listenTime"><input type="range" id="listenSeek" min="0" max="1" step="any" value="0" data-ta="sofa.seek">
+          <div class="times"><span id="listenAt">0:00</span><span id="listenTotal">–:––</span></div></div>
+        <div class="m" id="listenError" role="status" hidden></div>
+        <button class="btn sm" id="chorus" onclick="toChorus()" data-t="sofa.chorus">Chorus</button>
+      </div>
+      <div class="two wide">
+        <button class="btn" id="readWords" onclick="readWords()" aria-pressed="false"><svg class="i"><use href="#i-text"/></svg><span data-t="sofa.words">Words</span></button>
+        <button class="btn" id="whoSings" onclick="openWho()"><svg class="i"><use href="#i-users"/></svg><span></span></button>
+      </div>
+      <div class="words" id="words" tabindex="0" hidden></div>
+    </div>
+    <div class="foot">
+      <div class="err" id="songError" role="status"></div>
+      <div class="two wide">
+        <button class="btn" id="singNext" onclick="addSong(true)" data-t="sofa.sing_next">Sing next</button>
+        <button class="btn go" id="singLater" onclick="addSong(false)"><svg class="i"><use href="#i-plus"/></svg><span data-t="sofa.sing_later">Add to the queue</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- "Who sings?": for a song to add, one in the queue, the next one, or one that is being made. -->
+<div class="sheet" id="whoSheet" hidden onclick="if (event.target === this) closeWho()">
+  <div role="dialog" aria-modal="true" aria-labelledby="whoTitle" tabindex="-1">
+    <div class="hd"><h2 id="whoTitle" data-t="sofa.who_sings">Who sings?</h2><button class="ib" id="whoClose" onclick="closeWho()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="err" id="whoError" role="status"></div>
+    <div id="voices"></div>
+    <div class="lbl" data-t="sofa.add_someone_title">Somebody without a phone</div>
+    <div class="inline"><input type="text" id="someoneName" maxlength="40" data-tp="sofa.a_name" data-ta="sofa.a_name" onkeydown="if (event.key === 'Enter') addSomeone()">
+      <button class="btn" id="someoneAdd" onclick="addSomeone()" data-t="sofa.add">Add</button></div>
+    <p class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</p>
+    <button class="lrow" style="padding:8px 0" id="swapVoices" onclick="swapChosen()"><svg class="i"><use href="#i-swap"/></svg><span class="tx"><b data-t="sofa.swap_voices">Swap the two voices</b></span></button>
+    <div class="foot" id="whoFoot"><button class="btn go" id="whoAdd" onclick="addSong(false)"><svg class="i"><use href="#i-plus"/></svg><span data-t="sofa.sing_later">Add to the queue</span></button></div>
+  </div>
+</div>
+
+<!-- Which songs the list shows, in which order, and what "Surprise me" picks from. -->
+<div class="sheet" id="filterSheet" hidden onclick="if (event.target === this) closeFilters()">
+  <div role="dialog" aria-modal="true" aria-labelledby="filterTitle" tabindex="-1">
+    <div class="hd"><h2 id="filterTitle" data-t="sofa.filter">Filter and sort</h2><button class="ib" id="filterClose" onclick="closeFilters()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="seg sorts" id="sorts" role="group" data-ta="sofa.sort"></div>
+    <div class="fl" id="filterGroups"></div>
+    <div class="foot two wide"><button class="btn" id="filterClear" onclick="clearFilters()" data-t="sofa.filter_clear">Clear all</button><button class="btn go" id="filterDone" onclick="closeFilters()"></button></div>
+  </div>
+</div>
+
+<div class="sheet" id="soundSheet" hidden onclick="if (event.target === this) hideSheet('soundSheet')">
+  <div role="dialog" aria-modal="true" aria-labelledby="soundTitle" tabindex="-1">
+    <div class="hd"><h2 id="soundTitle" data-t="sofa.sound">Sound</h2><button class="ib" id="soundClose" onclick="hideSheet('soundSheet')" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div id="music"></div>
+    <div class="sep"></div>
+    <div id="volumes"></div>
+  </div>
+</div>
+
+<!-- What is changed almost never: speed, and what the TV hides. -->
+<div class="sheet" id="moreSheet" hidden onclick="if (event.target === this) hideSheet('moreSheet')">
+  <div role="dialog" aria-modal="true" aria-labelledby="moreTitle" tabindex="-1">
+    <div class="hd"><h2 id="moreTitle" data-t="sofa.more_song">More for this song</h2><button class="ib" id="moreClose" onclick="hideSheet('moreSheet')" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="lbl" data-t="sofa.speed">Speed</div>
+    <div class="seg" id="speeds" role="group" data-ta="sofa.speed"></div>
+    <div class="swr"><svg class="i"><use href="#i-gauge"/></svg><div><b data-t="sofa.speed_round">Speed round</b><small data-t="sofa.speed_round_hint">Three ramps, 0.75× to 1.5×</small></div>
+      <button class="sw" id="speedRound" onclick="flip(this, 'speed-round')" data-ta="sofa.speed_round"></button></div>
+    <div class="lbl" data-t="sofa.hide_words">Hide the words</div>
+    <input type="range" id="hiding" min="0" max="5" step="1" data-ta="sofa.hide_words" oninput="held.add('hiding'); showHiding(Number(this.value))"
+           onchange="control({ action:'lyrics-hiding', value:Number(this.value) }).finally(() => held.delete('hiding'))">
+    <div class="m" id="hidingAbout"></div>
+    <div class="swr"><svg class="i"><use href="#i-eye-off"/></svg><div><b data-t="sofa.hide_notes">Hide the notes</b><small data-t="sofa.hide_notes_hint">Words only, still scored</small></div>
+      <button class="sw" id="hideNotes" onclick="flip(this, 'hide-notes')" data-ta="sofa.hide_notes"></button></div>
+    <div class="swr"><svg class="i"><use href="#i-trophy"/></svg><div><b data-t="sofa.hide_points">Hide the points</b><small data-t="sofa.hide_points_hint">Shown only at the end</small></div>
+      <button class="sw" id="hidePoints" onclick="flip(this, 'hide-points')" data-ta="sofa.hide_points"></button></div>
+    <div class="swr"><svg class="i"><use href="#i-repeat"/></svg><div><b data-t="sofa.keep">Keep for the next songs</b><small data-t="sofa.keep_hint">Otherwise speed and hiding go back with every new song.</small></div>
+      <button class="sw" id="keep" onclick="flip(this, 'keep')" data-ta="sofa.keep"></button></div>
+    <div class="swr" id="duetRow"><svg class="i"><use href="#i-swap"/></svg><div><b data-t="sofa.duet_voices">Duet voices</b><small id="duetLine"></small></div>
+      <button class="btn sm" id="duetSwap" onclick="swapVoices()" data-t="sofa.swap">Swap</button></div>
+  </div>
+</div>
+

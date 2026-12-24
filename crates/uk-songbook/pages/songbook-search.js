@@ -111,6 +111,7 @@ var SongSearch = (function () {
   }
 
   // Where a found song has the typed words: all of them in its 'title', all in its 'artist', or 'other': some here, some there.
+  // Where they begin words goes before where they are inside one.
   function where(s, query) {
     var tokens = words(fold(query)).map(compact).filter(function (t) { return t; });
     function has(field) { return tokens.every(function (t) { return field.key.indexOf(t) >= 0; }); }
@@ -118,7 +119,8 @@ var SongSearch = (function () {
       return tokens.every(function (t) { return field.key.indexOf(t) >= 0 || field.words.some(function (w) { return close(t, w); }); });
     }
     var title = s.search.title, artist = s.search.artist;
-    return has(title) ? 'title' : has(artist) ? 'artist' : similar(title) ? 'title' : similar(artist) ? 'artist' : 'other';
+    function begins(field) { return tokens.every(function (t) { return place(field, t) !== undefined; }); }
+    return begins(title) ? 'title' : begins(artist) ? 'artist' : has(title) ? 'title' : has(artist) ? 'artist' : similar(title) ? 'title' : similar(artist) ? 'artist' : 'other';
   }
 
   return { index: index, find: find, where: where };

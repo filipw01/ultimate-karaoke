@@ -63,6 +63,8 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/chorus",
         "/api/control",
         "/api/controls",
+        "/api/cover",
+        "/api/cover-color",
         "/api/evening",
         "/api/library",
         "/api/make",
@@ -88,9 +90,18 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         } else {
             party.status_of(&format!("{path}?pin=1234")).await
         };
-        // Without a song there is no sound.
-        let is_there = status == StatusCode::BAD_REQUEST || (path == "/api/audio" && status == StatusCode::NOT_FOUND);
+        // Without a song there is no sound and no cover.
+        let of_a_song = ["/api/audio", "/api/cover", "/api/cover-color"].contains(&path.as_str());
+        let is_there = status == StatusCode::BAD_REQUEST || (of_a_song && status == StatusCode::NOT_FOUND);
         assert!(status.is_success() || is_there, "{path} {status}");
+    }
+
+    // The letters are asked for by family and part, before any PIN.
+    assert!(pages::SOFA.contains("`url(/fonts/${file}${part}.woff2)`"), "the page's fonts");
+    for file in all(r"\['(?:Figtree|Bricolage)', '(\w+)'\]", pages::SOFA) {
+        for part in ["", "-ext"] {
+            assert_eq!(StatusCode::OK, party.status_of(&format!("/fonts/{file}{part}.woff2")).await, "{file}{part}");
+        }
     }
 }
 
@@ -98,6 +109,8 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
 async fn the_page_gets_every_field_it_reads() {
     let party = evening().await;
     microphones_in_use(&party);
+    let choice = json!({ "action": "difficulty", "name": "Tomek", "difficulty": "Hard" });
+    assert_eq!(StatusCode::OK, party.sent("/api/singers?pin=1234", choice).await);
     let state = party.json(&format!("/api/state?pin=1234&client={CLIENT}")).await;
 
     assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::SOFA), &state));
@@ -105,7 +118,8 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(Vec::<String>::new(), missing(all(r"\bmic\.(\w+)", pages::SOFA), &state["mics"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bmine\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bask\.(\w+)", pages::SOFA), &state["askMine"]));
-    assert_eq!(Vec::<String>::new(), missing(all(r"\bnext\.(\w+)", pages::SOFA), &state["next"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bplan\?*\.(\w+)", pages::SOFA), &state["next"]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\btake\.(\w+)", pages::SOFA), &state["next"]["takes"][0]));
     assert_eq!(Vec::<String>::new(), missing(all(r"\bcard\.(\w+)", pages::SOFA), &state["rating"]));
 
     let queen = json!({ "action": "add", "songId": "queen", "singers": [{ "name": "Ania" }], "client": CLIENT });
@@ -144,10 +158,13 @@ async fn the_page_gets_every_field_it_reads() {
     assert_eq!(json!(1), duet[9], "the page reads a duet from column 9");
 }
 
-/// What the page sends under Queue and Controls, with a body as it sends it.
-const CONTROLS: [(&str, &str); 24] = [
-    ("load-next", "{}"),
-    ("load-queue", r#"{ "songId": "queen" }"#),
+/// What the page sends to the TV, with a body as it sends it. "load-next" and "load-queue" are gone from the page: "Start" and
+/// "Sing now" load and start in one step ("sing-now").
+const CONTROLS: [(&str, &str); 26] = [
+    ("sing-now", r#"{ "songId": "queen", "confirmBlacklisted": false }"#),
+    ("cancel-start", r#"{ "startId": "gone" }"#),
+    ("move-next", r#"{ "songId": "queen" }"#),
+    ("move-to", r#"{ "songId": "queen", "before": null }"#),
     ("move-up", r#"{ "songId": "queen" }"#),
     ("move-down", r#"{ "songId": "queen" }"#),
     ("remove-queue", r#"{ "songId": "queen" }"#),
@@ -175,11 +192,18 @@ const CONTROLS: [(&str, &str); 24] = [
 #[tokio::test]
 async fn every_control_the_page_sends_is_understood() {
     let party = evening().await;
+    let queen = json!({ "action": "add", "songId": "queen", "singers": [{ "name": "Ania" }], "client": CLIENT });
 
     for (action, body) in CONTROLS {
+        // "Sing now" and "Remove" take it out of the queue; there is one at a time.
+        if body.contains("queen") {
+            assert!(party.sent("/api/queue?pin=1234", queen.clone()).await.is_success());
+        }
         let mut body: Value = serde_json::from_str(body).unwrap();
         body["action"] = json!(action);
-        assert_eq!(StatusCode::OK, party.sent("/api/control?pin=1234", body).await, "{action}");
+        // Understood, and too late: no such start counts down.
+        let answer = if action == "cancel-start" { StatusCode::CONFLICT } else { StatusCode::OK };
+        assert_eq!(answer, party.sent("/api/control?pin=1234", body).await, "{action}");
     }
 }
 
@@ -188,11 +212,9 @@ async fn every_action_the_page_sends_is_understood() {
     let party = evening().await;
     let mut actions = all(r"action:'([\w-]+)'", pages::SOFA);
     actions.extend(all(r"answerMine\('(\w+)'\)", pages::SOFA));
-    actions.extend(all(r"queuedDo\('([\w-]+)'\)", pages::SOFA));
     actions.extend(all(r"flip\(this, '([\w-]+)'\)", pages::SOFA));
     actions.extend(all(r"action:c\.canPause \? '(\w+)'", pages::SOFA));
-    actions.extend(all(r"c\.canResume \? '(\w+)' : '(?:\w+)'", pages::SOFA));
-    actions.extend(all(r"c\.canResume \? '(?:\w+)' : '(\w+)'", pages::SOFA));
+    actions.extend(all(r"action:c\.canPause \? '\w+' : '(\w+)'", pages::SOFA));
     let mut expected = BTreeSet::from(
         ["difficulty", "add", "join", "claim", "remove", "rename", "take", "pass", "give", "name", "mine", "not_mine"]
             .map(str::to_owned),
@@ -270,11 +292,11 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
     );
     keys.remove("difficulty.");
     keys.extend(["Easy", "Medium", "Hard"].map(|v| format!("difficulty.{v}")));
-    keys.remove("sofa.playback_");
+    keys.remove("sofa.group_");
+    keys.extend(["title", "artist", "other"].map(|group| format!("sofa.group_{group}")));
     keys.extend(all(r"slider\('([\w.]+)'", pages::SOFA));
+    // The short names are the TV app's (`packages/sofa/src/room.ts`).
     keys.extend((0..=5).flat_map(|step| [format!("sofa.hide_{step}"), format!("sofa.hide_{step}_about")]));
-    let playback = ["idle", "loaded", "countdown", "playing", "paused", "score"];
-    keys.extend(playback.map(|state| format!("sofa.playback_{state}")));
     // Including alternatives inside a conditional, such as play/pause and added/added_next.
     keys.extend(all(r"'(sofa\.\w*[a-z0-9])'", pages::SOFA));
     keys.extend(["gone", "unknown_singer", "unknown_mic", "singers", "later"].map(|code| format!("sofa.queue_{code}")));

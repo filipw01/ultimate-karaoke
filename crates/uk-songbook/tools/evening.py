@@ -109,9 +109,8 @@ def evening(check, page):
         assert api("state")["next"] is None
         if page:
             page.js("refreshControls()")
-            assert page.js("controls.playback === 'playing' && document.querySelector('#nowCard').checkVisibility()")
-            assert not page.js("""[...document.querySelectorAll('#nowCard :is(button,input,select,a,[role=button]),#startNext')]
-                                .some(node => node.checkVisibility())""")
+            assert page.js("controls.playback === 'playing' && document.querySelector('#stage[data-kind=singing]').checkVisibility()")
+            assert not page.js(shown("#startNext"))
         if index == 0 and full:
             state = api("controls")
             if check.current(state, entry) and state["playback"] == "playing":
@@ -151,7 +150,7 @@ if __name__ == "__main__":
                 if check.language:
                     in_language(phone, check)
             elif not check.strict:
-                check.skip("Now card", "no Chromium")
+                check.skip("the stage", "no Chromium")
             evening(check, phone)
         finally:
             if phone:

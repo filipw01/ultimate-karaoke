@@ -1,0 +1,22 @@
+  <!-- The party PIN, if one is set (D23). -->
+  <section id="pinView" class="join" hidden>
+    <h1 data-t="sofa.pin_title">Party PIN</h1>
+    <p class="m" data-t="sofa.pin_hint">It is on the TV, under the code.</p>
+    <input id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" data-ta="sofa.pin_title" onkeydown="if (event.key === 'Enter') sendPin()">
+    <div class="err" id="pinError" role="status"></div>
+    <button class="btn go" id="pinSend" onclick="sendPin()" data-t="sofa.pin_open">Open</button>
+  </section>
+
+  <!-- Join: a name only. -->
+  <section id="joinView" class="join" hidden>
+    <h1 data-t="sofa.who">Who is singing?</h1>
+    <p class="m" data-t="sofa.join_hint">A name is all it takes.</p>
+    <input type="text" id="joinName" autocomplete="nickname" maxlength="40" data-tp="sofa.your_name" data-ta="sofa.your_name" onkeydown="if (event.key === 'Enter') join()">
+    <div class="err" id="joinError" role="status"></div>
+    <button class="btn go" id="joinSend" onclick="join()" data-t="sofa.join">Come in</button>
+    <div id="joinTonight" hidden>
+      <div class="lbl" data-t="sofa.join_tonight">Already on tonight's list?</div>
+      <div id="joinNames"></div>
+    </div>
+  </section>
+

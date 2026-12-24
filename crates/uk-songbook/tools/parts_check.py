@@ -12,7 +12,8 @@ one at the button's place, so a button that is covered or off the screen fails. 
 import sys
 sys.dont_write_bytecode = True
 from phone_check import Check, arguments, wait_for
-from sofa_check import Browser, browser, end_of_the_queue_first, fits, pick_song, shown, type_into
+from sofa_check import (CHOSEN_NAMES, CHOSEN_VOICES, Browser, browser, end_of_the_queue_first, find_song, fits, open_stage, open_who, person,
+                        pick_song, queue_action, settled, shown, stage, type_into)
 
 import json
 import os
@@ -58,11 +59,6 @@ def tab(page, view):
     page.until(view, shown("#" + view))
 
 
-def choose(page, selector, value):
-    page.js(f"(() => {{ const el = document.querySelector({json.dumps(selector)}); el.value = {json.dumps(value)};"
-            " el.dispatchEvent(new Event('change', { bubbles:true })); })()")
-
-
 class Parts:
     def __init__(self, page, check, lang, pictures):
         self.page, self.check, self.lang, self.pictures = page, check, lang, pictures
@@ -86,19 +82,29 @@ class Parts:
         press(page, "#joinSend")
         page.until("the songs", shown("#songsView") + " && " + shown("#songs .song"))
 
+    def groups(self):
+        """The songs shown, by the group they are under."""
+        return self.page.js("(() => { let group = ''; const found = {}; for (const row of el('songs').children)"
+                            " if (row.dataset.group) group = row.dataset.group; else (found[group] ||= []).push(row.dataset.id); return found; })()")
+
     def search(self):
-        """The artist's name finds nothing among the titles, and the title nothing among the artists."""
+        """The artist's name and the title find the song; found by both, titles and artists stand apart. (The buttons Everywhere,
+        Artist and Title are gone: the groups say it.)"""
         page, song = self.page, next(row for row in self.singles if row[1] == "Waterloo")
-        for text, scope, there in [(song[2], "all", True), (song[2], "artist", True), (song[2], "title", False),
-                                   (song[1], "title", True), (song[1], "artist", False)]:
-            press(page, f"#scopes [data-scope={scope}]")
+        for text, group in [(song[2], "artist"), (song[1], "title")]:
             type_into(page, "#search", text)
-            page.until(f"{text} in {scope}", f"[...document.querySelectorAll('#songs .song')]"
-                       f".some(row => row.dataset.id === {json.dumps(song[0])}) === {json.dumps(there)}")
-            if scope == "artist" and there:
-                self.picture("p1-search-artist")
-        press(page, "#scopes [data-scope=all]")
-        type_into(page, "#search", "")
+            page.until(f"{text} as the {group}", f"[...document.querySelectorAll('#songs .song')].some(row => row.dataset.id === {json.dumps(song[0])})")
+            assert page.js("el('listName').textContent") == page.js(f"t('sofa.group_{group}')")
+            assert page.js(shown("#searchClear")) and not page.js(shown("#shelves"))
+        self.picture("p1-search")
+        # "a" begins a title (Africa) and an artist (ABBA)
+        type_into(page, "#search", "a")
+        page.until("two groups", "document.querySelectorAll('#songs .sh[data-group]').length >= 2")
+        groups = self.groups()
+        assert "toto" in groups["title"] and "abba" in groups["artist"], groups
+        self.picture("p1-search-groups")
+        press(page, "#searchClear")
+        assert page.js("el('search').value === '' && document.activeElement === el('search')")
 
     def filters(self):
         """Every value there is, with its count; of one kind any will do, of several each must fit."""
@@ -109,6 +115,8 @@ class Parts:
             "genre": [catalog["genres"][i].lower() for i in row[5]],
             "decade": [str(row[3] // 10 * 10)] if row[3] else [],
             "favourite": ["1"] if marked.get(row[0], [0] * 5)[4] else [],
+            "duet": ["1"] if row[9] else [],
+            "fresh": [] if marked.get(row[0], [0] * 5)[0] else ["1"],
         }
         having = {}
         for row in songs:
@@ -150,18 +158,14 @@ class Parts:
         press(page, "#filterDone")
         page.until("the list", "!" + shown("#filterSheet"))
         assert page.js("document.querySelectorAll('#picked [data-kind]').length") == len(on)
+        page.js("scrollTo(0, 0)")
         self.picture("f3-filtered")
 
         # With the search, the order, "Surprise me", and after the songs came anew
-        for order in page.js("Array.from(el('sort').options, one => one.value)"):
-            choose(page, "#sort", order)
+        for order in page.js("Object.keys(SORTS)"):
+            self.sort_by(order)
             assert set(self.titles()) == wanted
-            # The order can be read: as wide as a menu with this one entry
-            cut = page.js("(() => { const one = el('sort').cloneNode(); one.id = ''; one.style.cssText = 'position:absolute;flex:none';"
-                          " one.append(el('sort').selectedOptions[0].cloneNode(true)); el('sort').after(one);"
-                          " const wide = one.offsetWidth; one.remove(); return wide - el('sort').offsetWidth; })()")
-            assert cut <= 0, (order, cut)
-        choose(page, "#sort", "name")
+        self.sort_by("name")
         some = next(row for row in songs if row[0] in wanted)
         gone = next((row for row in songs if row[0] not in wanted and row[1] != some[1]), None)
         type_into(page, "#search", some[1])
@@ -187,9 +191,24 @@ class Parts:
         assert page.js("document.querySelectorAll('#picked [data-kind]').length") == len(on) - 1
         press(page, "#openFilters")
         press(page, "#filterClear")
-        assert len(self.titles()) == min(100, len(songs)) and not page.js(shown("#filterClear"))
+        assert len(self.titles()) == min(100, len(songs)) and page.js("el('filterClear').disabled")
         press(page, "#filterDone")
         assert not page.js(shown("#picked"))
+
+        # The same without opening the filters: a quick one, and off again
+        press(page, "#quick [data-quick=duet]")
+        assert set(self.titles()) == {row[0] for row in songs if row[9]}
+        press(page, "#picked [data-kind=duet]")
+        assert len(self.titles()) == min(100, len(songs))
+
+    def sort_by(self, order):
+        """Every order can be read, none is cut off."""
+        page = self.page
+        press(page, "#openFilters")
+        press(page, f"#sorts [data-sort={order}]")
+        cut = page.js("[...document.querySelectorAll('#sorts button')].filter(one => one.scrollWidth > one.clientWidth).map(one => one.textContent)")
+        assert not cut, cut
+        press(page, "#filterDone")
 
     def surprise(self):
         page = self.page
@@ -209,11 +228,11 @@ class Parts:
         self.picture("p2-surprise")
         press(page, "#songClose")
         type_into(page, "#search", "")
-        press(page, "#filters [data-filter=duets]")
+        press(page, "#quick [data-quick=duet]")
         press(page, "#surprise")
         assert page.js("song[9]") == 1, "a duet from the duets"
         press(page, "#songClose")
-        press(page, "#filters [data-filter='']")
+        press(page, "#picked [data-kind=duet]")
         # An ordinary song has no "Another one"
         pick_song(page, self.singles[0])
         assert not page.js(shown("#another"))
@@ -246,9 +265,9 @@ class Parts:
             page.until("the chorus", "!listening.seeking && Math.abs(listening.currentTime - chorusSec) < 3", 20)
         else:
             self.check.skip("Chorus", "nothing in this song says where it is")
-        press(page, "#listenToggle")
+        press(page, "#listen")
         page.until("a pause", "listening.paused")
-        press(page, "#listenToggle")
+        press(page, "#listen")
         page.until("it plays on", "!listening.paused")
         press(page, "#songClose")
         page.until("silence with the sheet closed", "listening.paused && !listening.hasAttribute('src')")
@@ -280,7 +299,10 @@ class Parts:
         type_into(page, "#search", "")
 
     def chosen(self):
-        return self.page.js("Array.from(document.querySelectorAll('#voices button.on'), b => b.dataset.singer)")
+        return self.page.js(CHOSEN_NAMES)
+
+    def pick(self, name):
+        press(self.page, person(name) + " .pick")
 
     def saved(self, entry):
         return self.check.api("controls")["singers"][entry["id"]]
@@ -292,19 +314,26 @@ class Parts:
         look = lambda count: page.until("the singers", f"refresh().then(() => state.singers.length === {count})")
         single, duet = self.singles[0], self.duets[0]
         pick_song(page, single)
+        open_who(page)
         assert self.chosen() == [me]
+        press(page, "#whoClose")
         press(page, "#songClose")
         for name in others[:3]:
             check.api("singers", action="add", name=name)
         look(4)
         pick_song(page, single)
+        assert page.js("el('whoSings').textContent.trim() === t('sofa.sings', t('sofa.everybody'))")
+        open_who(page)
         assert self.chosen() == [me, *others[:3]]
-        press(page, "#songClose")
+        page.js("closeSong()")
         pick_song(page, duet)
-        voices = page.js("Array.from(document.querySelectorAll('#voices button.on'), b => [b.dataset.singer, b.dataset.voice])")
-        assert dict(voices) == {me: "0", "Bea": "1", "Cyd": "0", "Dot": "1"}, voices
+        open_who(page)
+        voices = page.js(CHOSEN_VOICES)
+        assert dict(voices) == {me: 0, "Bea": 1, "Cyd": 0, "Dot": 1}, voices
+        press(page, "#swapVoices")
+        assert dict(page.js(CHOSEN_VOICES)) == {me: 1, "Bea": 0, "Cyd": 1, "Dot": 0}
         self.picture("w1-duet")
-        press(page, "#songClose")
+        page.js("closeSong()")
 
         # One more than can sing: who holds a microphone is in
         check.api("singers", action="add", name="Eve")
@@ -312,60 +341,131 @@ class Parts:
         check.api("mics", action="take", mic=mic, name="Eve")
         look(5)
         pick_song(page, single)
+        open_who(page)
         assert self.chosen() == [me, "Bea", "Cyd", "Eve"], self.chosen()
-        press(page, "#voices [data-singer=Dot]")
-        assert page.js("el('songError').textContent === t('sofa.most_singers', 4)")
-        press(page, "#voices [data-singer=Bea]")
-        press(page, "#voices [data-singer=Dot]")
+        self.pick("Dot")
+        assert page.js("el('whoError').textContent === t('sofa.most_singers', 4)")
+        self.pick("Bea")
+        self.pick("Dot")
         assert self.chosen() == [me, "Cyd", "Dot", "Eve"]
+        # Somebody new, from here
+        self.pick("Eve")
+        type_into(page, "#someoneName", "Fay")
+        press(page, "#someoneAdd")
+        page.until("Fay is chosen", f"{CHOSEN_NAMES}.includes('Fay')")
+        self.pick("Fay")
+        check.api("singers", action="remove", name="Fay")
+        look(5)
+        self.pick("Eve")
         before = check.queue()
-        press(page, "#singLater")
-        page.until("added", "!" + shown("#songSheet"))
+        press(page, "#whoAdd")
+        page.until("added", "!" + shown("#songSheet") + " && !" + shown("#whoSheet"))
         first = check.added(before, single)
         assert {one["name"] for one in self.saved(first)} == {me, "Cyd", "Dot", "Eve"}
         second = self.queue_from_page(duet)
 
-        # In the queue
+        # In the queue; the next one is on the stage. Each choice is kept at once: there is no button to save.
         def open_entry(entry):
-            tab(page, "queueView")
-            row = f"#queued [data-id={json.dumps(entry['id'])}]"
-            page.until("it is in the queue", "refreshControls().then(() => " + shown(row) + ")")
-            press(page, row)
-            page.until("its sheet", shown("#queueSheet") + " && " + shown("#queuedSingers #voices"))
+            if page.js(f"['next', 'rate'].includes(stageKind()) && songToCome()?.entry === {json.dumps(entry['id'])}"):
+                open_stage(page)
+                open_who(page, "#nextWho")
+            else:
+                tab(page, "queueView")
+                queue_action(page, entry["id"], "who")
+                page.until("who sings", shown("#whoSheet"))
         order = [row["id"] for row in check.queue()]
+        names_of = lambda entry: {one["name"] for one in self.saved(entry)}
         open_entry(first)
-        assert self.chosen() == [me, "Cyd", "Dot", "Eve"] and not page.js(shown("#queuedSave"))
-        press(page, "#voices [data-singer=Eve]")
-        press(page, "#voices [data-singer=Dot]")
+        assert set(self.chosen()) == {me, "Cyd", "Dot", "Eve"}, self.chosen()
+        self.pick("Eve")
+        self.pick("Dot")
         page.js("refresh()")
         self.picture("w2-queued")
-        press(page, "#queuedSave")
-        page.until("saved", "!" + shown("#queueSheet"))
-        assert {one["name"] for one in self.saved(first)} == {me, "Cyd"}
+        wait_for("both changes kept", lambda: names_of(first) == {me, "Cyd"})
+        press(page, "#whoClose")
+        page.js("closeOpened()")
         open_entry(second)
-        page.until("both voices", "document.querySelectorAll('#voices .lbl').length === 2")
-        press(page, "#voices [data-singer=Bea][data-voice='0']" if {"name": "Bea", "voice": 1} in self.saved(second)
-              else "#voices [data-singer=Bea][data-voice='1']")
-        was = self.saved(second)
-        press(page, "#queuedSave")
-        page.until("saved", "!" + shown("#queueSheet"))
-        now = self.saved(second)
-        assert now != was and any(one["name"] == "Bea" for one in now), (was, now)
+        was = next(one["voice"] for one in self.saved(second) if one["name"] == "Bea")
+        press(page, person("Bea") + f" [data-voice='{1 - was}']")
+        wait_for("the other voice kept", lambda: {"name": "Bea", "voice": 1 - was} in self.saved(second))
+        press(page, "#whoClose")
         assert [row["id"] for row in check.queue()] == order, "each keeps its place"
 
         # Gone meanwhile
         open_entry(first)
-        press(page, f"#voices [data-singer={me}]")
         check.api("control", action="remove-queue", songId=first["id"])
-        press(page, "#queuedSave")
-        page.until("it says so", f"!{shown('#queueSheet')} && el('toast').textContent === t('sofa.singers_late', {json.dumps(first['title'])})")
+        self.pick(me)
+        page.until("it says so", f"!{shown('#whoSheet')} && el('toastText').textContent === t('sofa.singers_late', {json.dumps(first['title'])})")
         self.picture("w3-gone")
         check.api("control", action="remove-queue", songId=second["id"])
         for name in others:
             check.api("singers", action="remove", name=name)
         look(1)
+        page.js("closeOpened()")
         tab(page, "songsView")
         type_into(page, "#search", "")
+
+    def queue(self):
+        """The + adds with one tap, for whom the app proposes, and is taken back; a song is moved by its handle, by a key, to the top;
+        removed, it comes back where it was."""
+        page, check = self.page, self.check
+        rows = [*self.singles[:3], self.duets[0]]
+        before, start = check.queue(), len(check.queue())
+        for row in rows:
+            find_song(page, row)
+            press(page, f"#songs .song[data-id='{row[0]}'] .add")
+            page.until("a tick, and a way back", f"document.querySelector(\"#songs .song[data-id='{row[0]}'] .add.done\") !== null && " + shown("#toastDo"))
+        type_into(page, "#search", "")
+        added = check.queue()[start:]
+        assert [row["songId"] for row in added] == [row[0] for row in rows], added
+        assert all(one["name"] == PHONES[self.lang] for one in self.saved(added[0]))
+        press(page, "#toastDo")
+        wait_for("the last one taken back", lambda: len(check.queue()) == start + 3)
+        page.until("said", "el('toastText').textContent === t('sofa.undone')")
+        ids = [row["id"] for row in check.queue()]
+        assert not before, before
+        a, b, c = ids
+        now = lambda *wanted: wait_for(f"the order {wanted}", lambda: [row["id"] for row in check.queue()] == list(wanted))
+
+        # `a` is the next one and on the stage; the queue shows what comes after it
+        tab(page, "queueView")
+        listed = "[...document.querySelectorAll('#queued .entry')].map(row => row.dataset.id)"
+        page.until("two rows", f"refreshControls().then(() => {listed}.length === 2)")
+        grip = lambda entry: f"#queued .entry[data-id={json.dumps(entry)}] .grip"
+        end = place(page, grip(c))
+        at = place(page, grip(b))
+        mouse(page, "mousePressed", at)
+        for part in (0.3, 0.7, 1):
+            mouse(page, "mouseMoved", {"x": at["x"], "y": at["y"] + part * (end["y"] - at["y"])})
+        # The TV's answers in the meantime take nothing from under the finger
+        page.js("Promise.all([refresh(), refreshControls()])")
+        assert page.js("drag !== null && document.querySelector('#queued .moving') !== null"), "still held"
+        self.picture("q1-dragged")
+        mouse(page, "mouseReleased", end)
+        now(a, c, b)
+        page.js(f"document.querySelector({json.dumps(grip(b))}).focus()")
+        for key in ("ArrowUp", "ArrowDown"):
+            page.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": key, "code": key, "windowsVirtualKeyCode": 38 if key == "ArrowUp" else 40})
+            page.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": key, "code": key})
+            now(*([a, b, c] if key == "ArrowUp" else [a, c, b]))
+            page.until("the handle keeps the focus", f"document.activeElement === document.querySelector({json.dumps(grip(b))})")
+        queue_action(page, b, "top")
+        now(b, a, c)
+        self.picture("q2-queue")
+        queue_action(page, a, "remove")
+        now(b, c)
+        press(page, "#toastDo")
+        wait_for("back where it was", lambda: [row["songId"] for row in check.queue()] == [rows[1][0], rows[0][0], rows[2][0]])
+        # The next one leaves from the stage
+        open_stage(page)
+        settled(page)
+        press(page, "#nextRemove")
+        wait_for("the next one is gone", lambda: len(check.queue()) == 2)
+        for entry in check.queue():
+            check.api("control", action="remove-queue", songId=entry["id"])
+        page.js("closeOpened(); refreshControls()")
+        page.until("nothing left", shown("#noQueue") + " && el('stage').dataset.kind === 'empty'")
+        tab(page, "songsView")
 
     def many(self):
         """One phone queues many, also the same song again, and twice in a row."""
@@ -376,15 +476,12 @@ class Parts:
         for song in wanted:
             before = check.queue()
             pick_song(page, song)
-            page.until("who sings", shown("#songSheet"))
-            if not page.js("document.querySelector('#voices button.on') !== null"):
-                press(page, f'#voices button[data-singer="{PHONES[self.lang]}"]')
             press(page, "#singLater")
             page.until(f"{song[1]} added", "!" + shown("#songSheet"))
             entries.append(check.added(before, song))
         assert len({entry["id"] for entry in entries}) == MANY, "each is an entry of its own"
         tab(page, "queueView")
-        page.until("all of them in the queue", f"document.querySelectorAll('#queued .song').length >= {MANY}")
+        page.until("all of them in the queue", f"document.querySelectorAll('#queued .entry').length >= {MANY - 1}")
         self.picture("p6-many")
         for entry in entries:
             check.api("control", action="remove-queue", songId=entry["id"])
@@ -393,12 +490,12 @@ class Parts:
 
     def music(self):
         page = self.page
-        for view, name in [("queueView", "p7-music-queue"), ("controlsView", "p8-music-controls")]:
-            tab(page, view)
-            card = f"#{view} .music"
-            page.until("the music between songs", shown(card))
-            self.picture(name)
-        toggle = "#controlsView .music .toggle"
+        page.js("scrollTo(0, 0)")
+        settled(page)
+        press(page, "#openSound")
+        page.until("the music between songs", shown("#soundSheet #music .mus"))
+        self.picture("p7-music")
+        toggle = "#music .toggle"
         page.until("the switch", "!changingMusic")
         was = page.js("state.backgroundEnabled")
         for wanted in (not was, was):
@@ -414,17 +511,15 @@ class Parts:
             self.check.skip("another piece of music", "this session has none")
             return
         before = page.js("state.backgroundTrack")
-        assert before in page.js("document.querySelector('#controlsView .music .track').textContent")
-        press(page, "#controlsView .music .x")
+        assert before in page.js("document.querySelector('#music .track').textContent")
+        press(page, "#music .another")
         page.until("another one", f"!changingMusic && state.backgroundTrack && state.backgroundTrack !== {json.dumps(before)}")
+        press(page, "#soundClose")
 
     def queue_from_page(self, song):
         before = self.check.queue()
         tab(self.page, "songsView")
         pick_song(self.page, song)
-        self.page.until("who sings", shown("#songSheet"))
-        if not self.page.js("document.querySelector('#voices button.on') !== null"):
-            press(self.page, f'#voices button[data-singer="{PHONES[self.lang]}"]')
         press(self.page, "#singLater")
         self.page.until("added", "!" + shown("#songSheet"))
         type_into(self.page, "#search", "")
@@ -449,10 +544,8 @@ class Parts:
             voice.start()
         page.until("the song is on", "refresh().then(() => state.nowPlaying !== null)")
         assert not page.js(shown("#rateCard")), "the card goes when the next song starts"
-        for view in ("queueView", "controlsView"):
-            tab(page, view)
-            # The real songs take two seconds: this one may be over by now.
-            assert not page.js(f"state.nowPlaying !== null && {shown(f'#{view} .music')}"), "music card while a song runs"
+        # The real songs take two seconds: this one may be over by now.
+        assert not page.js(f"state.nowPlaying !== null && isRunning() && {shown('#startNext')}"), "a way to start while a song runs"
         if check.strict and not self.refused_while_singing:
             code = page.js("fetch('/api/evening', { method:'POST', headers:{ 'Content-Type':'application/json' },"
                                 " body:'{\"action\":\"end\"}' }).then(r => r.json()).then(r => r.code)")
@@ -468,9 +561,15 @@ class Parts:
         page, check = self.page, self.check
         short = [row for row in self.singles if row[1] in ("Waterloo", "Africa")]
         first, second = (self.queue_from_page(song) for song in short)
-        tab(page, "queueView")
+        # From here to the second song no tab is changed
+        page.js("scrollTo(0, 0)")
+        stage(page, "next")
+        self.picture("p8-next")
         press(page, "#startNext")
         self.sing(first)
+        page.js("scrollTo(0, 0)")
+        page.until("the whole card", shown("#rateLiked"))
+        settled(page)
         assert short[0][1] in page.js("el('rateSong').textContent")
         assert page.js("document.querySelectorAll('#rateCard [data-stars]').length") == 10
         for card, stars in [("rateLiked", 5), ("rateAccuracy", 3), ("rateLiked", 4)]:
@@ -479,38 +578,43 @@ class Parts:
         page.until("kept on the TV's computer", "fetch('/api/state?client=' + client).then(r => r.json())"
                    ".then(s => s.rating.liked === 4 && s.rating.accuracy === 3)")
         self.picture("p9-rate")
-        for view in ("homeView", "queueView", "controlsView", "songsView"):
+        for view in ("homeView", "queueView", "songsView"):
             tab(page, view)
             assert page.js(shown("#rateCard")), view
 
         # The numbers followed: in the sheet, and in each order of the list.
         song_id = short[0][0]
         page.until("the new numbers", f"numbersOf({json.dumps(song_id)})[2] === 4")
+        assert page.js(shown("#rateCard #startNext")), "the next song from the card itself"
         press(page, "#rateClose")
         page.until("the card closed", "!" + shown("#rateCard"))
         for order in ("plays", "liked", "accuracy"):
-            choose(page, "#sort", order)
+            self.sort_by(order)
             assert self.titles()[0] == song_id, order
             assert page.js("document.querySelector('#songs .song .n').textContent")
             if order == "liked":
                 self.picture("p10-sorted")
-        choose(page, "#sort", "name")
+        self.sort_by("name")
         pick_song(page, short[0])
         facts = page.js("el('songFacts').textContent")
-        assert facts.count("·") == 3 and "4" in facts and "3" in facts, facts
+        assert all(part in facts for part in page.js("[decimal(4), decimal(3), '1×']")), facts
         self.picture("p11-numbers")
         press(page, "#songClose")
         type_into(page, "#search", "")
 
         # The next song from the result, without closing it first.
-        assert page.js(shown("#closeResult"))
-        tab(page, "queueView")
+        page.js("scrollTo(0, 0)")
+        page.until("the result on the TV", shown("#closeResult"))
+        settled(page)
         self.picture("p12-next-from-result")
         press(page, "#startNext")
         page.until("the result closed by itself", "!" + shown("#closeResult"))
         self.sing(second)
+        page.js("scrollTo(0, 0)")
+        settled(page)
         press(page, "#closeResult")
         page.until("the scores closed", "!state.resultOpen && !" + shown("#closeResult"))
+        settled(page)
         press(page, "#rateClose")
 
     def end(self):
@@ -520,7 +624,7 @@ class Parts:
         page.until("tonight's evening", shown("#endEvening"))
         press(page, "#endEvening")
         self.picture("p13-end-question")
-        press(page, "#eveningAsk button:last-child")
+        press(page, "#eveningNo")
         assert check.api("tonight")["session"], "a question first"
         press(page, "#endEvening")
         press(page, "#eveningEnd")
@@ -532,7 +636,7 @@ class Parts:
 
     def run(self):
         self.join()
-        for part in (self.search, self.filters, self.surprise, self.listen, self.words, self.everybody, self.many, self.music, self.after_a_song, self.end):
+        for part in (self.search, self.filters, self.surprise, self.listen, self.words, self.everybody, self.queue, self.many, self.music, self.after_a_song, self.end):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 
@@ -546,9 +650,9 @@ def speed(page, base, slower, most_ms):
     steps = {
         "a letter in the search": "el('search').value = 'song 1'; el('search').dispatchEvent(new Event('input'))",
         "search emptied": "el('search').value = ''; el('search').dispatchEvent(new Event('input'))",
-        "most sung": "el('sort').value = 'plays'; showSongs(true)",
-        "best liked": "el('sort').value = 'liked'; showSongs(true)",
-        "by name": "el('sort').value = 'name'; showSongs(true)",
+        "most sung": "sortBy('plays')",
+        "best liked": "sortBy('liked')",
+        "by name": "sortBy('name')",
         "a song opened": "openSong(library[300])",
         "surprise me": "surpriseMe()",
         "the filters opened": "closeSong(); openFilters()",

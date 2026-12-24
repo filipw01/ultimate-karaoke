@@ -1,5 +1,6 @@
 // ── The queue: tapped, a song shows what can be done with it; dragged by its handle, it moves. ──
 let openedEntry = null, drag = null;
+PAGE_OPENS.queueView = refreshControls;
 function showQueue() {
   if (!controls) return;
   const c = controls;
@@ -20,7 +21,7 @@ function queueRow(queued) {
   const isDuet = about.singers.some(one => one.voice !== undefined);
   return h('div.entry', { data:{ key:queued.id, id:queued.id, duet:isDuet }, class:(queued.available ? '' : 'off ') + (isOpen ? 'picked' : '') },
     h('div.line', null, h('button.open', { 'aria-expanded':isOpen, onclick:() => { openedEntry = isOpen ? null : queued.id; showQueue(); } }, coverOf(about),
-      h('span.tx', null, h('b', null, queued.title), h('span.aw', { class:isDuet ? 'duet' : '' }, h('span', null, queued.available ? queued.artist : t('sofa.unavailable')), h('span.who', null, whoSings(about))))),
+      h('span.tx', null, h('b', null, queued.title), h('span.aw', { class:isDuet ? 'duet' : about.singers.length > 2 ? 'many' : '' }, h('span', null, queued.available ? queued.artist : t('sofa.unavailable')), h('span.who', null, whoSings(about))))),
     h('button.grip', { 'aria-label':t('sofa.move', queued.title), onpointerdown:event => startDrag(event, queued.id), onkeydown:event => moveByKey(event, queued.id), oncontextmenu:event => event.preventDefault() }, icon('grip'))),
     isOpen && queueActions(queued, about));
 }

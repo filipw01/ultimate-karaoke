@@ -32,8 +32,8 @@ function nameOf(one) { return one.name ? (one.name === state.me ? t('sofa.you') 
 /** "Everybody", or "you and Kuba": me first. */
 function namesOf(singers) {
   if (singers.length > 2 && state.singers.every(person => singers.some(one => one.name === person.name))) return t('sofa.everybody');
-  const mine = singers.filter(one => one.name && one.name === state.me), others = singers.filter(one => !mine.includes(one));
-  return listed([...mine, ...others].map(nameOf));
+  const isMe = one => Boolean(one.name) && one.name === state.me;
+  return listed([...singers.filter(isMe), ...singers.filter(one => !isMe(one))].map(nameOf));
 }
 function whoLabel(singers) { return singers.length ? t('sofa.sings', namesOf(singers)) : t('sofa.who_sings'); }
 

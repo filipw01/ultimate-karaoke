@@ -45,7 +45,8 @@ function songOf(id, title, artist, entry) {
 }
 function songOnStage() {
   const c = controls;
-  return c.title ? songOf(c.onStage?.songId, c.title, c.artist || '', c.onStage?.entryId ?? null) : null;
+  // One that runs is there, whatever else is known of it
+  return c.title || isRunning() ? songOf(c.onStage?.songId, c.title || '', c.artist || '', c.onStage?.entryId ?? null) : null;
 }
 const isRunning = () => ['countdown', 'playing', 'paused'].includes(controls.playback);
 const isWaiting = () => !isRunning() && !['idle', 'score'].includes(controls.playback) && Boolean(controls.title);
@@ -133,7 +134,7 @@ function stageAloud(kind, about) {
 }
 
 // ── The stage's parts. ──
-const line = (...inside) => h('div.ln', { data:{ key:'line' } }, inside);
+const line = (...inside) => h('div.ln', { class:controls.time?.canSkipToLyrics ? 'intro' : '', data:{ key:'line' } }, inside);
 const small = (...text) => h('small', null, text);
 function opener(about, ...lines) {
   return h('button.open', { data:{ key:'open' }, 'aria-describedby':'stageOpens', onclick:openStage }, coverOf(about), h('span.tx', null, h('b', null, about.title), lines));
@@ -167,9 +168,9 @@ const soundButton = () => h('button.ib', { id:'openSound', 'aria-label':t('sofa.
 const surpriseButton = (look = 'sm') => h('button.btn.go', { id:'stageSurprise', class:look, onclick:surpriseMe }, icon('shuffle', 's'), t('sofa.surprise'));
 const endButton = () => h('button', { id:'endFromStage', onclick:askEvening }, icon('moon', 's'), t('sofa.end_evening'));
 /** Under the card, small: what is wanted now and then. */
-function quiet(withSound) {
+function quiet(withSound, withEnd = true) {
   const inside = [state.resultOpen && h('button', { id:'closeResult', onclick:closeResult }, icon('tv', 's'), t('sofa.close_result')),
-    isLongIdle() && endButton(), withSound && h('button', { id:'openSound', onclick:openSound }, icon('volume', 's'), t('sofa.sound'))].filter(Boolean);
+    withEnd && isLongIdle() && endButton(), withSound && h('button', { id:'openSound', onclick:openSound }, icon('volume', 's'), t('sofa.sound'))].filter(Boolean);
   return inside.length > 0 && h('div.quiet', { data:{ key:'quiet' } }, inside);
 }
 /** Somebody of the next song has no microphone, and it is not me. */
@@ -216,14 +217,14 @@ const STAGE = {
     h('div.nxt', null, about ? [opener(about, small(t('sofa.next_up'))), startButton(true)] : [whatNext(), surpriseButton()]), quiet(true));
   },
   empty(about, isSmall) {
-    const inside = [h('span.disc', null, icon('disc')), whatNext(), surpriseButton()];
-    return isSmall ? line(inside) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, inside), quiet(true));
+    const inside = [h('span.disc', null, icon('disc')), whatNext()];
+    return isSmall ? line(inside, surpriseButton()) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, inside, soundButton()), surpriseButton(''), quiet());
   },
   idle(about, isSmall) {
     const count = tonight?.songs.length;
     const text = [h('span.disc', null, icon('tonight')), h('span.tx', null, h('b', null, t('sofa.done_for_tonight')), small(count ? counted('sofa.songs_sung', count) : t('sofa.queue_is_empty')))];
     const end = h('button.btn', { id:'endFromStage', class:isSmall ? 'sm' : '', onclick:askEvening }, t('sofa.end_evening'));
-    return isSmall ? line(text, end) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, text, soundButton()), h('div.two', null, surpriseButton(''), end), quiet());
+    return isSmall ? line(text, end) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, text, soundButton()), h('div.two', null, surpriseButton(''), end), quiet(false, false));
   },
   mine(about, isSmall) {
     const ask = state.askMine, planned = micOf(ask.planned), now = micOf(ask.now), look = isSmall ? 'sm' : '';
