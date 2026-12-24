@@ -1,13 +1,45 @@
 // ── Tonight: who sang how much, what was sung, to sing it again, and the end of the evening. ──
 let tonight = null, onlyMine = false, sungWas = '';
-PAGE_OPENS.homeView = PAGE_OPENS.sungView = () => { showTonight(); refreshTonight(); };
+// The scores come after the page and would push its rows away under a finger. So each time it opens the rows wait for them,
+// two seconds at most; nothing is drawn while a finger is down; and when rows did move, a tap meant for another one does
+// nothing for a moment.
+let isHomeKnown = false, isTouched = false, homeTimer = null;
+PAGE_OPENS.sungView = () => { isTouched = false; showTonight(); refreshTonight(); };
+PAGE_OPENS.homeView = () => {
+  // As tall as it was, so that it stays where it was scrolled to
+  el('homeView').style.minHeight = el('homeView').offsetHeight + 'px';
+  isHomeKnown = false;
+  clearTimeout(homeTimer);
+  homeTimer = setTimeout(knowHome, 2000);
+  PAGE_OPENS.sungView();
+};
+function knowHome() {
+  isHomeKnown = true;
+  showTonight();
+}
+for (const view of ['homeView', 'sungView']) el(view).addEventListener('pointerdown', () => isTouched = true);
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => {
+  // The click comes a little after the finger has left
+  if (isTouched) setTimeout(() => { isTouched = false; showTonight(); }, 100);
+});
+let calmTimer = null;
+function drawCalmly(view, draw) {
+  if (isTouched) return;
+  const before = view.hidden ? [] : [...view.querySelectorAll('button')].map(one => [one, one.getBoundingClientRect().top]);
+  draw();
+  if (!before.some(([one, top]) => top && one.checkVisibility() && Math.abs(one.getBoundingClientRect().top - top) > 4)) return;
+  view.style.pointerEvents = 'none';
+  clearTimeout(calmTimer);
+  calmTimer = setTimeout(() => { for (const id of ['homeView', 'sungView']) el(id).style.pointerEvents = ''; }, 400);
+}
 async function refreshTonight() {
   try {
     const answer = await call('/api/tonight');
     if (!answer.ok) return;
     tonight = await answer.json();
-    showTonight();
-  } catch { /* the line at the top says it */ }
+  } catch { /* the line at the top says it */ } finally {
+    knowHome();
+  }
 }
 /** A page of Tonight's: from its top, with "Back" at hand for a keyboard. */
 function openSub(view) {
@@ -30,23 +62,26 @@ function bar(mic, part) {
 function showTonight() {
   if (!state) return;
   showHome();
-  if (tonight && !el('sungView').hidden) showSung();
+  if (tonight && !el('sungView').hidden) drawCalmly(el('sungView'), showSung);
 }
 /** Tonight itself: the ranking, and what the rows below lead to. */
-function showHome() {
+function showHome() { drawCalmly(el('homeView'), drawHome); }
+function drawHome() {
   const isSinging = Boolean(controls) && isRunning(), usable = state.mics.filter(mic => mic.usable), free = usable.filter(mic => !mic.holder && !mic.unnamedVoice);
   say(el('peopleNow'), free.length ? t('sofa.mics_free', listed(free.map(micName))) : usable.length ? t('sofa.mics_taken') : '');
   say(el('makeNow'), makingNow());
   el('endEvening').hidden = !state.canEnd;
   el('endEvening').disabled = isSinging;
   say(el('endNow'), isSinging ? t('sofa.after_song') : '');
-  if (!tonight) return;
+  el('homeRows').hidden = !isHomeKnown;
+  if (isHomeKnown) el('homeView').style.minHeight = '';
+  el('noScores').hidden = !isHomeKnown || tonight?.singers.length > 0;
+  if (!tonight) return renew(el('scores'), !isHomeKnown && icon('loader', 'spin'));
   const { singers, songs } = tonight;
   // The microphone somebody holds, or sang with last
   const micFor = ranked => micOf(ranked.mic) || state.mics.find(mic => ranked.name && mic.holder === ranked.name)
     || micOf(songs.flatMap(song => song.singers).find(one => one.name === ranked.name)?.playerId);
   say(el('sungCount'), songs.length ? counted('sofa.evening_songs', songs.length) : '');
-  el('noScores').hidden = singers.length > 0;
   renew(el('scores'), singers.map((ranked, i) => h('div.ev-rank', { data:{ key:ranked.name || 'm' + ranked.mic }, class:ranked.name && ranked.name === state.me ? 'me' : '' },
     h('em', null, i ? i + 1 : icon('crown')),
     h('div.tx', null, h('div.ev-nm', null, h('b', null, scorer(ranked)), h('b', null, number(ranked.score))), bar(micFor(ranked), ranked.score / (singers[0].score || 1))))));

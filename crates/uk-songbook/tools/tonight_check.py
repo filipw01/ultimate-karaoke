@@ -19,6 +19,12 @@ import json
 import os
 import tempfile
 
+# The answers of `HOLD`, a part of the server, wait until it is null again.
+HELD = """
+window.HOLD = null; { const go = window.fetch; window.fetch = async (path, how) => {
+  while (HOLD && String(path).includes('/api/' + HOLD)) await new Promise(later => setTimeout(later, 10));
+  return go(path, how); }; }
+"""
 PAGES = ["microphones", "sound", "game", "video", "songs", "online", "phones", "making", "language", "shortcuts", "log"]
 
 
@@ -73,6 +79,10 @@ class Tonight(Stage):
             self.page.send("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key, "windowsVirtualKeyCode": code,
                                                       **({"text": "\r"} if key == "Enter" and kind == "keyDown" else {})})
 
+    def calm(self):
+        """Rows that have just moved take no tap for a moment."""
+        self.page.until("the rows can be tapped", "el('homeView').style.pointerEvents === ''")
+
     # ── Tonight ──
     def home(self):
         page = self.page
@@ -99,6 +109,7 @@ class Tonight(Stage):
         page.js("refreshTonight()")
         page.until("no scores yet", shown("#noScores") + " && !document.querySelector('#scores .ev-rank') && !el('sungCount').textContent")
         self.picture("e2-nobody-sang")
+        self.calm()
         press(page, "#sungOpen")
         page.until("nothing sung", shown("#noSung") + " && el('noSung').textContent === t('sofa.no_scores')")
         press(page, "#sungView .sub button")
@@ -109,6 +120,60 @@ class Tonight(Stage):
         page.until("nothing to end", "!" + shown("#endEvening") + " && el('peopleNow').textContent === t('sofa.mics_taken')")
         self.bend("state")
         page.until("something to end", shown("#endEvening"))
+
+    def late(self):
+        """The scores of a slow TV push no row away from under a finger."""
+        page = self.page
+        sheet, ranks = shown("#eveningSheet"), "document.querySelectorAll('.ev-rank').length"
+        def fresh():
+            page.js("inTab.set('sofa_tab', 'songsView')")
+            page.go(self.check.base + "/")
+            page.until("the songs", shown("#songsView"))
+            page.js("HOLD = 'tonight'")
+            press(page, "nav.tabs button[data-tab=homeView]")
+        # They come soon: the rows wait for them
+        fresh()
+        assert not page.js(shown("#endEvening")), "a row that is about to move"
+        page.js("HOLD = null")
+        page.until("both at once", f"{ranks} === 4 && " + shown("#endEvening"))
+        # They come late, while the finger is down: the row under it stays, and does what it says
+        fresh()
+        page.until("the rows without the scores", shown("#endEvening") + f" && {ranks} === 0", 5)
+        at = place(page, "#endEvening")
+        mouse(page, "mousePressed", at)
+        page.js("HOLD = null")
+        page.until("the answer", "tonight !== null")
+        assert page.js(ranks) == 0, "drawn under the finger"
+        mouse(page, "mouseReleased", at)
+        page.until("the question", sheet)
+        page.until("then the scores", f"{ranks} === 4")
+        # What was on its way when the sheet opened does not close it
+        page.js("Promise.all([refresh(), refreshControls(), refreshTonight()])")
+        assert page.js(sheet), "an answer closed the sheet"
+        press(page, "#eveningNo")
+        # Opened again it waits for them again, and stays where it was scrolled to
+        page.js("el('endEvening').scrollIntoView({ block:'center', behavior:'instant' })")
+        place_was = page.js("scrollY")
+        press(page, "nav.tabs button[data-tab=songsView]")
+        page.js("HOLD = 'tonight'")
+        press(page, "nav.tabs button[data-tab=homeView]")
+        assert not page.js(shown("#endEvening")), "old scores: the rows may move"
+        page.js("HOLD = null")
+        page.until("the rows again", shown("#endEvening"))
+        assert abs(page.js("scrollY") - place_was) < 2, (page.js("scrollY"), place_was)
+        # They come between the look and the tap: the row that is there now is not meant
+        met = page.js("""(() => {
+          const was = tonight, meets = () => document.elementFromPoint(180, y)?.closest('#homeRows button')?.id || null;
+          tonight = { singers:[], songs:[] }; showTonight(); scrollTo(0, 0); el('homeView').style.pointerEvents = '';
+          const box = el('peopleOpen').getBoundingClientRect(), y = box.top + box.height / 2, before = meets();
+          tonight = was; showTonight();
+          return [before, meets(), box.top !== el('peopleOpen').getBoundingClientRect().top];
+        })()""")
+        assert met == ["peopleOpen", None, True], met
+        self.calm()
+        press(page, "#endEvening")
+        page.until("the question again", sheet)
+        press(page, "#eveningNo")
 
     # ── Sung tonight ──
     def sung(self):
@@ -523,7 +588,7 @@ class Tonight(Stage):
 
     def run(self):
         self.open()
-        for part in (self.home, self.sung, self.make, self.settings, self.end):
+        for part in (self.home, self.late, self.sung, self.make, self.settings, self.end):
             part()
             assert not self.page.js("ERRORS"), self.page.js("ERRORS")
             print(f"{self.lang}: {part.__name__} works", flush=True)
@@ -542,7 +607,7 @@ def main():
         try:
             page.open_page()
             page.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
-            page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BENT})
+            page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BENT + HELD})
             Tonight(page, Check(args), lang, args.pictures).run()
         except Exception:
             page.picture(os.path.join(args.pictures, f"failed-tonight-{lang}.png"))

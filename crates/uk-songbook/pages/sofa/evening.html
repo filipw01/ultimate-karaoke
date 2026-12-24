@@ -3,9 +3,9 @@
     <div class="h"><h1 data-t="sofa.tonight">Tonight</h1><small id="sungCount"></small></div>
     <div class="pad">
       <div id="scores"></div>
-      <div class="m" id="noScores" data-t="sofa.no_scores">Scores show up after the first song.</div>
+      <div class="m" id="noScores" hidden data-t="sofa.no_scores">Scores show up after the first song.</div>
     </div>
-    <div class="grp">
+    <div class="grp" id="homeRows" hidden>
       <button class="lrow" id="peopleOpen" onclick="openTab('peopleView')"><svg class="i"><use href="#i-mic"/></svg><span class="tx"><b data-t="sofa.people">People and microphones</b><small id="peopleNow"></small></span><svg class="i"><use href="#i-next"/></svg></button>
       <button class="lrow" id="sungOpen" onclick="openSub('sungView')"><svg class="i"><use href="#i-history"/></svg><span class="tx"><b data-t="sofa.sung_tonight">Sung tonight</b><small data-t="sofa.sung_hint">Points, and sing one again</small></span><svg class="i"><use href="#i-next"/></svg></button>
       <button class="lrow" id="makeOpen" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_new">Make a new song</b><small id="makeNow"></small></span><svg class="i"><use href="#i-next"/></svg></button>
