@@ -6,7 +6,7 @@ use std::time::Duration;
 use uk_core::players::MicMark;
 
 use crate::party::Party;
-use crate::sofa_browser_tests::{pictures_of, said_by, tool};
+use crate::sofa_browser_tests::{pictures_of, said_by_phones, tool};
 
 /// What no phone can do: the script asks for it with a file, which goes when it is done.
 fn done(party: &Party, folder: &Path) {
@@ -41,7 +41,7 @@ async fn people_check(language: &str) {
     std::fs::create_dir_all(&folder).unwrap();
     let mut command = tool("people_check.py");
     command.args(["--strict", "--language", language]).arg(party.url("")).arg(&folder);
-    let checks = said_by(command);
+    let checks = said_by_phones(command, 2);
     tokio::pin!(checks);
     loop {
         tokio::select! {

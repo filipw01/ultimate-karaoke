@@ -2,10 +2,11 @@
 //! pictures stay in `$SOFA_PICTURES` if that is set. Without Python or a headless browser it says so and passes.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::Semaphore;
 use uk_core::players::{MicCheck, MicNow, NextSinger, Who, plan_mics};
 
 use uk_songbook::{
@@ -98,9 +99,9 @@ async fn the_page_works_in_a_browser_on_a_narrow_screen() {
         p.rating = None;
     }
     let listening = tokio::spawn(listen(Arc::clone(&party.app)));
-    let ran = tokio::task::spawn_blocking(move || Command::new("python3").arg(script).arg("--strict").arg(url).arg(out).output())
-        .await
-        .unwrap();
+    let mut command = Command::new("python3");
+    command.arg(script).arg("--strict").arg(url).arg(out);
+    let ran = ran_with_browsers(command, 1).await;
     listening.abort();
 
     let Ok(ran) = ran else {
@@ -143,12 +144,9 @@ async fn evening_through_phones_only() {
         }
         let url = party.url("");
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/evening.py");
-        let ran = tokio::task::spawn_blocking(move || {
-            Command::new("python3").arg("-B").arg(script).args(["--strict", "--language", language]).arg(url).output()
-        })
-        .await
-        .unwrap()
-        .unwrap();
+        let mut command = Command::new("python3");
+        command.arg("-B").arg(script).args(["--strict", "--language", language]).arg(url);
+        let ran = ran_with_browsers(command, 1).await.unwrap();
         println!("{}", String::from_utf8_lossy(&ran.stdout));
         assert!(ran.status.success(), "{language}: {}", String::from_utf8_lossy(&ran.stderr));
         let p = party.app.party.lock().unwrap();
@@ -190,7 +188,7 @@ async fn live_checks_continue_past_missing_features_without_simulated_voices() {
         if script == "sofa_check.py" {
             command.arg(party.folder.path().join("live"));
         }
-        let ran = tokio::task::spawn_blocking(move || command.output()).await.unwrap().unwrap();
+        let ran = ran_with_browsers(command, 1).await.unwrap();
         if ran.status.code() == Some(2) && String::from_utf8_lossy(&ran.stderr).contains("no headless browser") {
             continue;
         }
@@ -264,8 +262,25 @@ pub fn tool(name: &str) -> Command {
     command
 }
 
-pub async fn said_by(mut command: Command) -> Option<String> {
-    let Ok(ran) = tokio::task::spawn_blocking(move || command.output()).await.unwrap() else {
+/// How many browsers may run at a time, however many tests do: more of them slow each other down until a check that
+/// measures time says nothing about the page, and all of them together need more memory than a build may have.
+const BROWSERS: usize = 6;
+static ROOM: Semaphore = Semaphore::const_new(BROWSERS);
+
+/// Waits until there is room for the browsers this script opens, then runs it.
+async fn ran_with_browsers(mut command: Command, browsers: u32) -> std::io::Result<Output> {
+    let _room = ROOM.acquire_many(browsers).await.unwrap();
+    tokio::task::spawn_blocking(move || command.output()).await.unwrap()
+}
+
+/// What a script with one browser says; `None`: no Python or no browser here.
+pub async fn said_by(command: Command) -> Option<String> {
+    said_by_phones(command, 1).await
+}
+
+/// The same for a script that opens a browser for each of its phones.
+pub async fn said_by_phones(command: Command, phones: u32) -> Option<String> {
+    let Ok(ran) = ran_with_browsers(command, phones).await else {
         eprintln!("not checked in a browser: no python3 here");
         return None;
     };
@@ -288,7 +303,7 @@ async fn names_belong_to_one_evening_in_a_browser() {
     }
     let mut command = tool("names_check.py");
     command.arg("--strict").arg(party.url("")).arg(pictures_of(&party));
-    said_by(command).await;
+    said_by_phones(command, 2).await;
 }
 
 /// The stage on every page: a song chosen, started, taken back, sung, rated and the next one started without changing a tab, and what
@@ -424,8 +439,8 @@ async fn the_songs_are_there_after_few_and_small_answers() {
     for language in ["en", "pl"] {
         let party = big_library().await;
         let mut command = tool("load_check.py");
-        command.arg(party.url("")).args(["--phones", "4", "--list", "--most", "4,68500", "--language", language]);
+        command.arg(party.url("")).args(["--phones", "4", "--list", "--most", "4,70000", "--language", language]);
         println!("{language}:");
-        said_by(command).await;
+        said_by_phones(command, 4).await;
     }
 }

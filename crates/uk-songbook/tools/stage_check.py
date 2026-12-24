@@ -134,7 +134,7 @@ class Stage:
         page, check = self.page, self.check
         page.js("window.TABBED = 0; for (const one of document.querySelectorAll('nav.tabs button')) one.addEventListener('click', () => TABBED++)")
         first, second = (next(row for row in self.singles if row[1] == name) for name in ("Waterloo", "Africa"))
-        assert page.js("stageKind()") == "empty"
+        stage(page, "empty")
         self.picture("s1-empty")
         for song in (first, second):
             pick_song(page, song)
