@@ -27,4 +27,5 @@ mod sofa_page_tests;
 mod song_facts_tests;
 mod songbook_tests;
 mod start_tests;
+mod tonight_browser_tests;
 mod tonight_tests;
