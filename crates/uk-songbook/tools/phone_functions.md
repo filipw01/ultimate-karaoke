@@ -236,7 +236,7 @@ purpose. Whoever moves or drops something changes its row.
 | # | What | Where it is now | Test |
 |---|---|---|---|
 | P1 | English or Polish, everything at once | on the join and PIN pages, and in Tonight | `people_check.py` pin, `stage_check.py` blocked |
-| P2 | The phone's own language first | the same | `phone_texts_tests` |
+| P2 | The phone's own language first | the same; if another one was picked and cannot be fetched, the one shown stays | `phone_texts_tests`, `words_check.py` |
 | P3 | Plurals, numbers and times in that language | the same | `parts_check.py` after_a_song and filters; every check runs in English and Polish |
 | P4 | Names for buttons without text | the same | `sofa_page_tests` every_text_of_the_page_is_there_in_both_languages; not heard with a real screen reader |
 | P5 | Pressed or not; sliders say their value | the same | `stage_check.py` for_this_song, `parts_check.py` music, `sofa_check.py` game |
