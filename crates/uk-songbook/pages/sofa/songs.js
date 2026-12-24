@@ -326,7 +326,6 @@ function showSongs(fromTop) {
   if (typed !== typedBefore) { openGroup = null; typedBefore = typed; }
   if (fromTop) shownSongs = 100;
   el('search').placeholder = counted('sofa.search', library.length);
-  if (!el('search').hasAttribute('aria-label')) el('search').setAttribute('aria-label', t('sofa.tab_songs'));
   el('searchClear').hidden = !typed;
   showPicked();
   // Without a search or a list there is the chip

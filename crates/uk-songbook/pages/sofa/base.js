@@ -248,11 +248,14 @@ function hideSheet(id) {
   if (sheet.hidden) return;
   sheet.hidden = true;
   sheetsChanged();
-  const before = focusBefore.get(id);
+  let before = focusBefore.get(id);
   focusBefore.delete(id);
+  // The stage may have drawn its button anew
+  if (before?.id && !before.isConnected) before = el(before.id);
   if (before?.isConnected && before !== document.body) before.focus({ preventScroll:true });
 }
 function sheetsChanged() {
+  isUnfolded = false;
   const open = openSheets();
   el('main').inert = open.length > 0 || !el('opened').hidden;
   el('opened').inert = open.length > 0;

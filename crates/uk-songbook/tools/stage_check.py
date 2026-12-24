@@ -93,11 +93,17 @@ class Stage:
     def __init__(self, page, check, lang, pictures):
         self.page, self.check, self.lang, self.pictures = page, check, lang, pictures
         self.singles, self.duets = check.songs()
+        self.size, self.width = "", WIDTH
 
     def picture(self, name):
-        fits(self.page, name)
+        fits(self.page, name, self.width)
         self.finger_sized(name)
-        self.page.picture(os.path.join(self.pictures, f"{name}-{self.lang}.png"))
+        self.page.picture(os.path.join(self.pictures, f"{name}-{self.lang}{self.size}.png"))
+
+    def screen(self, width, height):
+        self.width = width
+        self.size = "" if width == WIDTH else f"-{width}"
+        self.page.send("Emulation.setDeviceMetricsOverride", {"width": width, "height": height, "deviceScaleFactor": 2, "mobile": True})
 
     def finger_sized(self, where):
         small = self.page.js("""[...document.querySelectorAll('button, select, input, a')].filter(one => one.checkVisibility() && !one.closest('[inert]'))
@@ -545,9 +551,19 @@ class Stage:
             for button in ("#mineYes", "#mineNo"):
                 place(page, button)
             said = page.js("el('mine').textContent")
-            assert "Red, taped" in said and page.js("micName(micOf(2))") in said, said
+            # With a sheet open only the question is there
+            assert "Red, taped" in said and (page.js("micName(micOf(2))") in said) == (page.js("openSheets().length") == 0), said
             if "openWho" in opening:
                 self.picture("s8-is-this-yours")
+        # However long the name: all of it can be read, on the page, over a sheet and scrolled
+        self.bend("state", asked + " it.mics.find(one => one.mic === 1).name = 'The red one with the long black cable, 2';")
+        for how in ("closeSheets(), scrollTo(0, 0)", "openSound()", "closeSheets(), scrollTo(0, 400)"):
+            page.js(how)
+            page.until("the long name", "el('mineTitle').textContent.includes('long black cable, 2') && isSettled()")
+            assert page.js("""[...document.querySelectorAll('#mine .tx > *')].every(one => one.scrollWidth <= one.clientWidth && one.scrollHeight <= one.clientHeight + 1)"""), (how, "cut")
+            self.picture("s8-long-name")
+        page.js("closeSheets(), scrollTo(0, 0)")
+        self.bend("state", asked)
         settled(page)
         press(page, "#mineYes")
         page.until("answered", "SENT.some(one => one[0] === 'mics' && one[1].action === 'mine')")
@@ -583,6 +599,98 @@ class Stage:
         self.picture("s10-somebody-without")
         self.readable("next")
         self.bend("state")
+
+    def stars_in_one_line(self):
+        """Beside Start stands the song it starts; the stars are one tap away, also with a sheet open, and say who sang it."""
+        page, me = self.page, NAMES[self.lang]
+        page.js("closeOpened(), closeSheets(), openTab('songsView'), scrollTo(0, 0)")
+        self.bend("controls", READY)
+        self.bend("state", "it.rating = { round:'line-1', songId:'abba', title:'Waterloo', artist:'ABBA', liked:null, accuracy:null }; it.next = { takes:[{ name:%s, mic:null }] };" % json.dumps(me))
+        page.until("the card", shown("#rateCard"))
+        # The artist is back, and that I have no microphone is said here too
+        no_mic = "document.querySelector('#stage .you.wn')?.textContent === t('sofa.no_mic')"
+        assert page.js("document.querySelector('#rateCard .top').textContent.includes('ABBA') && " + no_mic), "the card"
+        self.picture("s18-stars-no-microphone")
+        page.js("openSound()")
+        line = "document.querySelector('#stage .ln')"
+        page.until("one line", line + " !== null")
+        assert page.js(f"{line}.querySelector('b').textContent") == "Song" and page.js(shown("#startNext") + " && " + no_mic), "another song beside Start"
+        settled(page)
+        self.picture("s18-stars-in-one-line")
+        press(page, "#rateLine")
+        page.until("the stars over a sheet", shown("#rateLiked") + " && " + shown("#soundSheet"))
+        self.picture("s18-stars-over-a-sheet")
+        press(page, "#rateLiked [data-stars='4']")
+        page.until("sent", "SENT.some(one => one[0] === 'rate' && one[1].liked === 4)")
+        page.js("el('songsView').style.minHeight = '3000px', hideSheet('soundSheet'), scrollTo(0, 400)")
+        page.until("a line again", f"isScrolled && {line} !== null")
+        settled(page)
+        press(page, "#rateLine")
+        page.until("where the list is", shown("#rateLiked") + " && scrollY > 300")
+        page.js("scrollBy(0, 200)")
+        page.until("and away with the list", f"{line} !== null")
+        page.js("el('songsView').style.minHeight = '', scrollTo(0, 0), hideToast()")
+        self.bend("state")
+
+    def only_gone(self):
+        """Songs wait, but none of them can be sung: the stage does not say that the queue is empty."""
+        page = self.page
+        self.bend("controls", "it.playback = 'idle'; it.title = null; it.onStage = null; it.queue = [{ id:'g', songId:'gone', title:'Gone', artist:'Nobody', available:false }];")
+        for idle in (0, 1800):
+            self.bend("state", f"it.idleSec = {idle}; it.canEnd = true; it.rating = null;")
+            for how in ("closeSheets()", "openSound()"):
+                page.js(how + ", showStage()")
+                said = page.js("el('stage').textContent")
+                assert page.js("t('sofa.queue_only_gone')") in said and page.js("t('sofa.queue_is_empty')") not in said, (idle, how, said)
+                assert page.js("[...document.querySelectorAll('#stage .wraps')].every(one => one.scrollWidth <= one.clientWidth)"), "cut"
+                self.picture(f"s19-only-gone-{idle}")
+        page.js("closeSheets()")
+
+    def always_more(self):
+        """With an empty queue too: speed, hiding and Keep, beside the sound; a step of hiding has its short name."""
+        page = self.page
+        self.bend("controls", "it.playback = 'idle'; it.title = null; it.onStage = null; it.queue = []; it.speed = 1; it.lyricsHiding = 2;")
+        self.bend("state", "it.rating = null; it.askMine = null;")
+        page.js("scrollTo(0, 0)")
+        page.until("nothing waits", "stageKind() === 'empty'")
+        settled(page)
+        press(page, "#stage #openSound")
+        page.until("the sound", shown("#soundSheet"))
+        self.picture("s20-sound-and-more")
+        press(page, "#soundMore")
+        page.until("more", shown("#moreSheet") + " && !" + shown("#soundSheet") + " && el('moreTitle').textContent === t('sofa.more')")
+        assert page.js("el('hidingStep').textContent === t('sofa.hide_2') && el('hiding').getAttribute('aria-valuetext').startsWith(t('sofa.hide_2'))"), "the step's name"
+        self.picture("s20-more")
+        for button, action in (("#speeds [data-speed='1.25']", "speed"), ("#keep", "keep")):
+            before = len(self.sent("control", action))
+            press(page, button)
+            page.until(action, f"SENT.filter(one => one[1].action === '{action}').length > {before}")
+        page.js("closeSheets(), hideToast()")
+
+    def read_out(self):
+        """What a screen reader needs: another track is told, the search is named in the new language, the focus comes back."""
+        page = self.page
+        self.bend("state", "it.backgroundEnabled = true; it.backgroundTrack = 'One'; it.rating = null;")
+        page.js("openSound()")
+        page.until("the track", "document.querySelector('#music .track')?.textContent === 'One'")
+        page.js("void (window.TRACK = document.querySelector('#music .track'))")
+        self.bend("state", "it.backgroundEnabled = true; it.backgroundTrack = 'Two'; it.rating = null;")
+        page.until("the next track, told", "TRACK.isConnected && TRACK.textContent === 'Two' && TRACK.getAttribute('role') === 'status'")
+        page.js("closeSheets()")
+        name = "el('search').getAttribute('aria-label')"
+        for lang in ("pl" if self.lang == "en" else "en", self.lang):
+            page.js(f"pickLanguage('{lang}')")
+            page.until(lang, f"language() === '{lang}'")
+            assert page.js(name + " === t('sofa.tab_songs')"), page.js(name)
+        self.bend("state")
+        self.bend("controls", READY)
+        for close in ("el('openedClose').click()", "dispatchEvent(new KeyboardEvent('keydown', { key:'Escape' }))"):
+            page.js("scrollTo(0, 0)")
+            settled(page)
+            page.js("document.querySelector('#stage .open').focus(), openStage()")
+            page.until("opened", "el('opened').contains(document.activeElement)")
+            page.js(close)
+            assert page.js("document.activeElement === document.querySelector('#stage .open')"), close
 
     def below_tonight(self):
         """One line on the pages that open from Tonight; only what wants an answer is large there, and X makes it small."""
@@ -757,10 +865,18 @@ class Stage:
         page.send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": script})
         self.check.api("singers", action="remove", name="Iga")
 
+    def wider(self):
+        """The same on a larger phone: what must never be cut or out of reach."""
+        self.screen(412, 915)
+        for part in (self.whole_names, self.is_it_yours, self.stars_in_one_line, self.only_gone, self.always_more, self.below_tonight):
+            part()
+        self.screen(WIDTH, HEIGHT)
+
     def run(self):
+        self.screen(WIDTH, HEIGHT)
         self.open()
         for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.who_left, self.one_tap, self.undone, self.whole_names, self.refreshes, self.is_it_yours,
-                     self.microphones, self.below_tonight, self.refused, self.idle, self.covers, self.remembered, self.blocked):
+                     self.microphones, self.stars_in_one_line, self.only_gone, self.always_more, self.read_out, self.below_tonight, self.wider, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 
@@ -777,7 +893,6 @@ def main():
         page = Browser(program, profile)
         try:
             page.open_page()
-            page.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
             page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BENT})
             Stage(page, Check(args), lang, args.pictures).run()
         except Exception:

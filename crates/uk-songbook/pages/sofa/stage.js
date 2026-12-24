@@ -95,10 +95,19 @@ for (const id of ['stage', 'opened']) for (const type of ['click', 'pointerdown'
 
 // One line while somebody looks for something, types or has a sheet open; all of it at the top of a page.
 let isScrolled = false;
+// The stars, asked for from the one line: large until something else opens, or the page is scrolled on
+let isUnfolded = false, unfoldedAt = 0;
+function unfoldStars() {
+  if (isTyping()) document.activeElement.blur();
+  [isUnfolded, unfoldedAt] = [true, scrollY];
+  showStage();
+}
 const isTyping = () => document.activeElement?.matches('input:not([type=range]), textarea') || false;
 addEventListener('scroll', () => {
   const now = isScrolled ? scrollY > 20 : scrollY > 60;
-  if (now !== isScrolled) { isScrolled = now; showStage(); }
+  const isLeft = isUnfolded && Math.abs(scrollY - unfoldedAt) > 60;
+  if (isLeft) isUnfolded = false;
+  if (now !== isScrolled || isLeft) { isScrolled = now; showStage(); }
 }, { passive:true });
 for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => { showStage(); measureDock(); }));
 
@@ -123,11 +132,11 @@ function showStage() {
       aloud(stageAloud(kind, about));
     }
     stageWas = now;
-    isAway = false;
+    isAway = isUnfolded = false;
     if (kind === 'idle') refreshTonight();
   }
   isBrief = SUBPAGES.includes(tab) && (isAway || !wantsAnswer(kind));
-  const isSmall = isBrief || isScrolled || isTyping() || openSheets().length > 0;
+  const isSmall = isBrief || !isUnfolded && (isScrolled || isTyping() || openSheets().length > 0);
   box.classList.toggle('small', isSmall || ['singing', 'starting'].includes(kind));
   box.dataset.kind = kind;
   const tint = kind === 'mine' ? MIC_TINTS[micOf(state.askMine.now)?.color] || '#3d7fd0' : tintOf(about);
@@ -197,6 +206,13 @@ function lackLine(plan) {
 }
 const takerName = take => take.name || (micOf(take.voiceOf) ? micName(micOf(take.voiceOf)) : t('sofa.mic_n', take.voiceOf));
 
+const whoNext = about => small(about.singers.length ? t(isWaiting() ? 'sofa.ready_who' : 'sofa.next_who', namesOf(about.singers)) : t(isWaiting() ? 'sofa.ready' : 'sofa.next_up'));
+/** Under the next song: my microphone or that I have none, else how many are without one, else who sings. */
+function underNext(about) {
+  const plan = state.next, mine = myTake(plan), lacks = plan?.takes.filter(take => !take.mic).length;
+  return mine ? mineLine(mine) : lacks ? h('small.wn', null, counted('sofa.without_mic', lacks)) : whoNext(about);
+}
+
 const STAGE = {
   singing(about) {
     const coming = songToCome(), mine = myTake(state.afterThis), isMine = coming?.singers.some(one => one.name === state.me);
@@ -215,22 +231,23 @@ const STAGE = {
       h('button.btn.go', { id:'playPause', disabled:!controls.canResume, onclick:playPause }, icon('play', 's'), t('sofa.resume')));
   },
   next(about, isSmall) {
-    const plan = state.next, mine = myTake(plan), lacks = plan?.takes.filter(take => !take.mic).length;
-    const who = small(about.singers.length ? t(isWaiting() ? 'sofa.ready_who' : 'sofa.next_who', namesOf(about.singers)) : t(isWaiting() ? 'sofa.ready' : 'sofa.next_up'));
-    if (isSmall) return line(opener(about, mine?.mic ? mineLine(mine) : lacks ? h('small.wn', null, counted('sofa.without_mic', lacks)) : who), startButton(true));
+    if (isSmall) return line(opener(about, underNext(about)), startButton(true));
+    const plan = state.next, mine = myTake(plan);
     const dots = !mine && plan?.takes.length > 0 && h('span.who', null, plan.takes.map(take => h('span', null, take.mic ? badge(micOf(take.mic)) : h('span.mb.no'), h('em', null, takerName(take)))));
-    return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, who, mine ? mineLine(mine) : dots || small(about.artist)), awayButton() || soundButton()), lackLine(plan),
+    return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, whoNext(about), mine ? mineLine(mine) : dots || small(about.artist)), awayButton() || soundButton()), lackLine(plan),
       mine && !mine.mic ? h('div.two', null, h('button.btn', { id:'takeOne', onclick:openMics }, icon('mic'), t('sofa.take_one')), startButton()) : startButton(),
       quiet());
   },
   rate(about, isSmall) {
     const card = state.rating, rated = songOf(card.songId, card.title, card.artist, null);
-    if (isSmall) return line(h('button.open', { id:'rateLine', onclick:() => scrollTo({ top:0 }) }, coverOf(rated), h('span.tx', null, h('b', null, card.title), small(t('sofa.rate')))),
-      about ? startButton(true) : surpriseButton());
-    return h('div.big.rate', { id:'rateCard' }, h('div.top', null, coverOf(rated), h('span.tx', null, h('b', { id:'rateSong' }, card.title), small(t('sofa.rate'))),
+    // Beside Start stands the song it starts
+    if (isSmall && about) return h('div.ln.intro', { data:{ key:'line' } }, opener(about, underNext(about)),
+      h('button.ib', { id:'rateLine', 'aria-label':card.title + ': ' + t('sofa.rate'), onclick:unfoldStars }, icon('star')), startButton(true));
+    if (isSmall) return line(h('button.open', { id:'rateLine', onclick:unfoldStars }, coverOf(rated), h('span.tx', null, h('b', null, card.title), small(t('sofa.rate')))), surpriseButton());
+    return h('div.big.rate', { id:'rateCard' }, h('div.top', null, coverOf(rated), h('span.tx', null, h('b', { id:'rateSong' }, card.title), small(card.artist), small(t('sofa.rate'))),
       h('button.ib', { id:'rateClose', 'aria-label':t('sofa.close'), onclick:closeRating }, icon('x'))),
     starRow('rateLiked', 'liked', 'sofa.rate_liked'), starRow('rateAccuracy', 'accuracy', 'sofa.rate_accuracy'),
-    h('div.nxt', null, about ? [opener(about, small(t('sofa.next_up'))), startButton(true)] : [whatNext(), surpriseButton()]), quiet(true));
+    h('div.nxt', null, about ? [opener(about, underNext(about)), startButton(true)] : [whatNext(), surpriseButton()]), quiet(true));
   },
   empty(about, isSmall) {
     const inside = [h('span.disc', null, icon('disc')), whatNext()];
@@ -238,21 +255,21 @@ const STAGE = {
   },
   idle(about, isSmall) {
     const count = tonight?.songs.length;
-    const text = [h('span.disc', null, icon('tonight')), h('span.tx', null, h('b', null, t('sofa.done_for_tonight')), small(count ? counted(isSmall ? 'sofa.evening_songs' : 'sofa.songs_sung', count) : t('sofa.queue_is_empty')))];
+    const text = [h('span.disc', null, icon('tonight')), h('span.tx', null, h('b', null, t('sofa.done_for_tonight')), count && !controls.queue.length ? small(counted(isSmall ? 'sofa.evening_songs' : 'sofa.songs_sung', count)) : queueSays())];
     const end = h('button.btn', { id:'endFromStage', class:isSmall ? 'sm' : '', onclick:askEvening }, t('sofa.end_evening'));
     return isSmall ? line(text, end) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, text, soundButton()), h('div.two', null, surpriseButton(''), end), quiet(false, false));
   },
   mine(about, isSmall) {
-    const ask = state.askMine, planned = micOf(ask.planned), now = micOf(ask.now), look = isSmall ? 'sm' : '';
-    const no = h('button.btn', { id:'mineNo', class:look, onclick:() => answerMine('not_mine') }, t('sofa.mine_no'));
-    const yes = h('button.btn.go', { id:'mineYes', class:look, onclick:() => answerMine('mine') }, t('sofa.mine_yes'));
-    const disc = badge(now, isSmall ? 'l' : 'xl'), title = h('b', { id:'mineTitle' }, t('sofa.mine_title', now ? micName(now) : ask.now));
-    const had = small(t('sofa.mine_planned', planned ? micName(planned) : ask.planned));
-    if (isSmall) return h('div.ln', { id:'mine' }, disc, h('span.tx', null, title, had), no, yes);
-    return h('div.big', { id:'mine' }, h('div.top', null, disc, h('span.tx', null, had, title), awayButton()), h('div.two', null, no, yes));
+    // Which microphone is asked for is always there in full, so small it is two lines
+    const ask = state.askMine, planned = micOf(ask.planned), now = micOf(ask.now);
+    return h('div.big', { id:'mine', class:isSmall ? 'less' : '' }, h('div.top', null, badge(now, isSmall ? 'l' : 'xl'),
+      h('span.tx', null, !isSmall && small(t('sofa.mine_planned', planned ? micName(planned) : ask.planned)), h('b', { id:'mineTitle' }, t('sofa.mine_title', now ? micName(now) : ask.now))), !isSmall && awayButton()),
+    h('div.two', null, h('button.btn', { id:'mineNo', onclick:() => answerMine('not_mine') }, t('sofa.mine_no')), h('button.btn.go', { id:'mineYes', onclick:() => answerMine('mine') }, t('sofa.mine_yes'))));
   },
 };
-const whatNext = () => h('span.tx', null, small(t('sofa.queue_is_empty')), h('b', null, t('sofa.what_next')));
+/** Nothing can be sung: nothing waits, or only songs that are gone. */
+const queueSays = () => h('small.wraps', null, t(controls.queue.length ? 'sofa.queue_only_gone' : 'sofa.queue_is_empty'));
+const whatNext = () => h('span.tx', null, queueSays(), h('b', null, t('sofa.what_next')));
 
 // ── What the stage's buttons do. ──
 function playPause() {
@@ -372,15 +389,18 @@ function openStage() {
   el('opened').focus({ preventScroll:true });
 }
 function closeOpened() {
-  if (el('opened').hidden) return;
-  el('opened').hidden = true;
-  el('opened').replaceChildren();
+  const box = el('opened'), hasFocus = box.contains(document.activeElement);
+  if (box.hidden) return;
+  box.hidden = true;
+  box.replaceChildren();
   sheetsChanged();
+  // Back to the line that opened it
+  if (hasFocus) document.querySelector('#stage .open')?.focus({ preventScroll:true });
 }
 function showOpened() {
   const box = el('opened'), runs = isRunning(), about = runs ? songOnStage() : songToCome();
   // The song is over, or the next one is gone
-  if (!about || box.dataset.runs === 'true' && !runs) { box.hidden = true; box.replaceChildren(); return setTimeout(sheetsChanged); }
+  if (!about || box.dataset.runs === 'true' && !runs) return setTimeout(closeOpened);
   box.dataset.runs = runs;
   box.style.setProperty('--t', tintOf(about));
   const head = [h('div.bar', null, h('button.ib', { id:'openedClose', 'aria-label':t('sofa.close'), onclick:closeOpened }, icon('down')), small(t(runs ? 'sofa.on_the_tv' : 'sofa.next_on_the_tv')), h('span')),
@@ -472,7 +492,7 @@ function openSound() {
 let changingMusic = false;
 function musicRow() {
   const track = !state.backgroundEnabled ? t('sofa.music_off') : state.backgroundTrack || t('sofa.music_none');
-  return h('div.mus', { data:{ key:'mus' } }, icon('headphones'), h('span.tx', null, h('b', { class:'track' }, track), small(t('sofa.music'))),
+  return h('div.mus', { data:{ key:'mus' } }, icon('headphones'), h('span.tx', null, h('b', { class:'track', role:'status' }, track), small(t('sofa.music'))),
     state.backgroundEnabled && h('button.ib', { class:'another', data:{ key:'another' }, 'aria-label':t('sofa.another'), disabled:changingMusic, onclick:() => changeMusic('skip') }, icon('skip')),
     h('button.sw', { class:'toggle', data:{ key:'toggle' }, 'aria-label':t('sofa.music'), 'aria-pressed':state.backgroundEnabled, disabled:changingMusic, onclick:() => changeMusic(state.backgroundEnabled ? 'disable' : 'enable') }));
 }
@@ -527,6 +547,7 @@ function openMore() {
 function showMore() {
   if (el('moreSheet').hidden || !controls) return;
   const c = controls, speeds = [0.75, 1, 1.25, 1.5];
+  say(el('moreTitle'), t(isRunning() || songToCome() ? 'sofa.more_song' : 'sofa.more'));
   if (!speeds.includes(c.speed)) speeds.push(c.speed);
   renew(el('speeds'), speeds.sort((a, b) => a - b).map(speed => h('button', { data:{ key:speed, speed }, class:speed === c.speed ? 'on' : '', 'aria-pressed':speed === c.speed,
     onclick:() => control({ action:'speed', value:speed }) }, speed.toLocaleString(language()) + '×')));
@@ -542,8 +563,9 @@ function showMore() {
 }
 function showHiding(step) {
   filled(el('hiding'));
+  say(el('hidingStep'), t('sofa.hide_' + step));
   say(el('hidingAbout'), t('sofa.hide_' + step + '_about'));
-  el('hiding').setAttribute('aria-valuetext', el('hidingAbout').textContent);
+  el('hiding').setAttribute('aria-valuetext', el('hidingStep').textContent + '. ' + el('hidingAbout').textContent);
 }
 function flip(button, action) {
   return control({ action, enabled:button.getAttribute('aria-pressed') !== 'true' });

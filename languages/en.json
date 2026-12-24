@@ -943,6 +943,7 @@
   "sofa.queue_gone": "This song is not in the library any more.",
   "sofa.queue_is_empty": "The queue is empty",
   "sofa.queue_later": "The TV does not take songs from here yet.",
+  "sofa.queue_only_gone": "The waiting songs are not available",
   "sofa.queue_singers": "Choose who sings: at least one, at most four.",
   "sofa.queue_unknown_mic": "Microphone {0} is not set up.",
   "sofa.queue_unknown_singer": "{0} is not among tonight's singers any more.",

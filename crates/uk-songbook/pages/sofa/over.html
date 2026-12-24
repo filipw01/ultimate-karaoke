@@ -77,6 +77,8 @@
     <div class="hd"><h2 id="soundTitle" data-t="sofa.sound">Sound</h2><button class="ib" id="soundClose" onclick="hideSheet('soundSheet')" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div id="music"></div>
     <div id="volumes"></div>
+    <!-- Here too, as with an empty queue there is no song to open -->
+    <button class="lrow" style="padding:8px 0" id="soundMore" onclick="openMore()"><svg class="i"><use href="#i-tune"/></svg><span class="tx"><b data-t="sofa.more">More</b><small><span data-t="sofa.speed">Speed</span> · <span data-t="sofa.hide_words">Hide the words</span></small></span><svg class="i"><use href="#i-next"/></svg></button>
   </div>
 </div>
 
@@ -88,7 +90,7 @@
     <div class="seg" id="speeds" role="group" data-ta="sofa.speed"></div>
     <div class="swr"><svg class="i"><use href="#i-gauge"/></svg><div><b data-t="sofa.speed_round">Speed round</b><small data-t="sofa.speed_round_hint">Three ramps, 0.75× to 1.5×</small></div>
       <button class="sw" id="speedRound" onclick="flip(this, 'speed-round')" data-ta="sofa.speed_round"></button></div>
-    <div class="lbl" data-t="sofa.hide_words">Hide the words</div>
+    <div class="lbl"><small id="hidingStep"></small><span data-t="sofa.hide_words">Hide the words</span></div>
     <input type="range" id="hiding" min="0" max="5" step="1" data-ta="sofa.hide_words" oninput="held.add('hiding'); showHiding(Number(this.value))"
            onchange="control({ action:'lyrics-hiding', value:Number(this.value) }).finally(() => held.delete('hiding'))">
     <div class="m" id="hidingAbout"></div>

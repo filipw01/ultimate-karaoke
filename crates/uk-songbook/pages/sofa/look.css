@@ -99,7 +99,7 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 .sub { display:flex; align-items:center; padding:0 16px 8px 4px; } .sub h1 { flex:1; min-width:0; font-size:20px; line-height:24px; }
 .sh { display:flex; align-items:center; gap:4px; width:100%; min-height:44px; margin-top:12px; padding:0 16px; }
 .sh .i { width:20px; height:20px; color:var(--dim); } .sh small { margin-left:auto; padding-left:12px; white-space:nowrap; }
-.lbl { font-weight:600; padding:16px 0 8px; }
+.lbl { font-weight:600; padding:16px 0 8px; } .lbl small { float:right; line-height:24px; }
 .lang { position:relative; display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 14px; border-radius:22px; background:var(--s2); font-size:13px; font-weight:550; }
 .lang .i { width:18px; height:18px; } .lang select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; }
 .lang:focus-within { outline:2px solid var(--tx); outline-offset:2px; }
@@ -168,8 +168,9 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 .stage .top { display:flex; align-items:center; gap:8px; } .stage .top .open { gap:16px; } .stage .top .cv { --s:72px; }
 .stage .top .tx > b { font:700 20px/24px var(--d); letter-spacing:-.02em; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
 .stage .top .ib { align-self:flex-start; margin:-4px -4px 0 0; }
-.you { display:flex; align-items:center; gap:8px; min-width:0; color:#fff; font-weight:600; line-height:22px; } .ln .you { font-size:13px; line-height:18px; font-weight:500; gap:6px; }
+.you { display:flex; align-items:center; gap:8px; min-width:0; color:#fff; font-weight:600; line-height:22px; } :is(.ln, .nxt) .you { font-size:13px; line-height:18px; font-weight:500; gap:6px; }
 .you > span:last-child { min-width:0; overflow-wrap:anywhere; } .you.wn, .wn { color:var(--warn) !important; }
+#mine .tx > *, .stage .wraps { white-space:normal; overflow-wrap:anywhere; -webkit-line-clamp:none; } .less#mine { gap:8px; } .less#mine b { font-size:16px; line-height:20px; }
 .lack { display:flex; align-items:center; gap:12px; color:var(--warn); } .lack .tx { line-height:20px; } .lack .btn { color:var(--tx); }
 .rate { display:grid; gap:4px; } .rate .top .cv { --s:40px; } .rate .top .tx > b { font:600 16px/22px var(--f); letter-spacing:0; -webkit-line-clamp:1; }
 .stars { display:flex; align-items:center; margin-right:-12px; } .stars > span { flex:1; min-width:0; font-weight:500; line-height:18px; }

@@ -197,9 +197,9 @@ def tap(page, selector):
     page.js(f"document.querySelector({json.dumps(selector)}).click()")
 
 
-def fits(page, step):
+def fits(page, step, width=WIDTH):
     wide = page.js("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)")
-    assert wide <= WIDTH, f"{step}: {wide} px wide on a {WIDTH} px screen"
+    assert wide <= width, f"{step}: {wide} px wide on a {width} px screen"
 
 
 def run(page, check, lang, words, pictures):

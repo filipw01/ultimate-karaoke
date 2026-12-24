@@ -943,6 +943,7 @@
   "sofa.queue_gone": "Tej piosenki nie ma już w bibliotece.",
   "sofa.queue_is_empty": "Kolejka jest pusta",
   "sofa.queue_later": "Telewizor jeszcze nie przyjmuje stąd piosenek.",
+  "sofa.queue_only_gone": "Czekają tylko niedostępne piosenki",
   "sofa.queue_singers": "Wybierz, kto śpiewa: co najmniej jedna osoba, najwyżej cztery.",
   "sofa.queue_unknown_mic": "Mikrofon {0} nie jest ustawiony.",
   "sofa.queue_unknown_singer": "{0} nie ma już wśród dzisiejszych śpiewających.",

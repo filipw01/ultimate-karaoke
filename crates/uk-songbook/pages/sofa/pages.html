@@ -6,7 +6,7 @@
   <section id="songsView" hidden>
     <h1 class="sr" data-t="sofa.tab_songs">Songs</h1>
     <div class="tops"><div class="field"><svg class="i"><use href="#i-search"/></svg>
-      <input id="search" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" oninput="showSongs(true)" onkeydown="if (event.key === 'Enter') this.blur()">
+      <input id="search" data-ta="sofa.tab_songs" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" oninput="showSongs(true)" onkeydown="if (event.key === 'Enter') this.blur()">
       <button class="ib" id="searchClear" onclick="clearSearch()" data-ta="sofa.search_clear" hidden><svg class="i"><use href="#i-x"/></svg></button>
       <button class="ib" id="openFilters" onclick="openFilters()" ><svg class="i"><use href="#i-sliders"/></svg><u id="filterCount" hidden></u></button></div></div>
     <div class="chips">

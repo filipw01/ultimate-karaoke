@@ -13,7 +13,7 @@ purpose. Whoever moves or drops something changes its row.
 | A3 | A page kept from before works on; the catalog is kept by its version | the same | `server_tests` a_phone_that_has_the_page_is_told_only_that, `load_check.py` ("second"), `stall_check.py` run ("kept") |
 | A4 | A read without an answer is asked again, and a line says so | the line at the top of the page | `stall_check.py` load |
 | A5 | A slow answer that keeps coming is not cut off | the same | `stall_check.py` run covers one that stops in the middle. No browser test for one that is only slow: seen on the slow line of `load_check.py` |
-| A6 | A change is sent once, never again by itself | the same | `stall_check.py` once, `people_check.py` offline |
+| A6 | A change is sent once, never again by itself | the same; new: without an answer it is given up after 10 s, the buttons are free, the page says so and asks for the state | `stall_check.py` once and given_up, `people_check.py` offline and silences |
 | A7 | "The TV does not answer" | the message above the stage; in an open sheet, at the button that was pressed | `stage_check.py` refused and not_added, `people_check.py` offline, `tonight_check.py` refused |
 | A8 | Goes on with what it knows, recovers by itself | the same | `stall_check.py` pocket and load |
 | A9 | State every 3 s, the open page every 2 s, never two questions at once | the same; the stage asks on every page | no browser test for the pace: read in `base.js` and `start.js`; the refresh itself is met in every check |
@@ -78,7 +78,7 @@ purpose. Whoever moves or drops something changes its row.
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| E1 | Title, artist, close | with the cover | `parts_check.py` surprise |
+| E1 | Title, artist, close | with the cover; the title is never cut | `parts_check.py` surprise, `stage_check.py` whole_names |
 | E2 | Sung how often, liked, words, not rated yet | the same; how many rated it is gone, agreed | `parts_check.py` after_a_song |
 | E3 | Listen on this phone, with a time line | the same | `parts_check.py` listen; on an iPhone: not tested, `listening_works_in_webkit` needs a display and is run by hand |
 | E4 | A jump before the length is known is done later; one drag, one request | the same | one drag: `parts_check.py` listen; the waiting jump: no browser test, read in `song.js` |
@@ -93,24 +93,24 @@ purpose. Whoever moves or drops something changes its row.
 | E13 | Four at most | the same | `parts_check.py` everybody |
 | E14 | Someone else, by name | the same | `parts_check.py` everybody |
 | E15 | How hard, for each singer | the same | `sofa_check.py` run |
-| E16 | Nobody chosen: no way to add | the same | `stage_check.py` not_added |
-| E17 | Whoever left drops out of the choice | the same | `stage_check.py` refreshes |
-| E18 | To the end of the queue, or next | the same; new: Undo in the message, and a + beside every song | `parts_check.py` queue, `sofa_check.py` run, `start_tests` undo_takes_out_what_was_added_and_twice_does_no_harm |
-| E19 | Why the TV did not take it | above the two buttons; nothing chosen is lost | `stage_check.py` not_added |
+| E16 | Nobody chosen: no way to add | changed: the list of who sings opens and says why | `stage_check.py` not_added and who_left |
+| E17 | Whoever left drops out of the choice | the same, also with only the song's sheet open; nobody left: as E16, with the name of who left | `stage_check.py` refreshes and who_left |
+| E18 | To the end of the queue, or next | the same; new: Undo in the message, a + beside every song, and one tap adds one song however slow the line | `stage_check.py` one_tap, `parts_check.py` queue, `sofa_check.py` run, `start_tests` undo_takes_out_what_was_added_and_twice_does_no_harm |
+| E19 | Why the TV did not take it | above the two buttons; the choice stays, but for a singer the TV does not know any more: the next tap adds for the others | `stage_check.py` not_added and who_left |
 
 ## F. Queue
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| F1 | What is on, and its state | the stage, on every page; one line on the pages below Tonight, large there only for stars, "Is Blue yours?" and no microphone | `stage_check.py` flow, for_this_song, idle and below_tonight |
-| F2 | Start the next song | the stage: one tap; it can be taken back while it counts down | `stage_check.py` flow, `start_tests` a_start_is_taken_back_once_and_never_another_one |
+| F1 | What is on, and its state | the stage, on every page; one line on the pages below Tonight, large there only for stars, "Is Blue yours?" and no microphone. New: it says when all the songs that wait are not available | `stage_check.py` flow, for_this_song, idle, below_tonight and only_gone |
+| F2 | Start the next song | the stage: one tap; it can be taken back while it counts down. Beside Start stands the song it starts, also while the stars are open | `stage_check.py` flow, one_tap and stars_in_one_line, `start_tests` a_start_is_taken_back_once_and_never_another_one |
 | F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue; new: under the queue, the covers of what was sung tonight (`stage_check.py` sung_tonight) | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
 | F4 | "next"; not available | the next one stands on the stage; the other is dimmed and says so | the stage: `parts_check.py` queue; dimmed: no browser test, read in `queue.js` |
 | F5 | The queue is empty | the same | `parts_check.py` queue |
 | F6 | The same song twice | two entries | `parts_check.py` many |
 | F7 | Who sings a queued song | a tap on the row, Who sings; the next one: from the stage | `parts_check.py` everybody |
 | F8 | "Save who sings" | gone, agreed: every tap is kept at once; "Saved" is read out | `parts_check.py` everybody |
-| F9 | Sing it now, up, down, remove, cancel | drag by the handle or its arrow keys, To the top, Remove with Undo; Sing now between songs only, agreed | `parts_check.py` queue, `sofa_check.py` queue_and_controls and move_and_restore |
+| F9 | Sing it now, up, down, remove, cancel | drag by the handle or its arrow keys, To the top, Remove with Undo, which says where the song came back; Sing now between songs only, agreed | `parts_check.py` queue, `sofa_check.py` queue_and_controls and move_and_restore, `stage_check.py` undone |
 | F10 | Unsaved singers are saved first | nothing is left unsaved | `parts_check.py` everybody (closed while saving) |
 | F11 | Why the TV refused | the message, in the phone's words; a blocked song: "Sing it anyway" | `stage_check.py` refused |
 
@@ -131,12 +131,12 @@ purpose. Whoever moves or drops something changes its row.
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| H1 | Speed; another one than the four gets its own button | More | `stage_check.py` for_this_song |
-| H2 | Speed round | More | `stage_check.py` for_this_song |
-| H3 | Hide the words, in steps, each explained | More | `stage_check.py` for_this_song, `sofa_check.py` game |
+| H1 | Speed; another one than the four gets its own button | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song and always_more |
+| H2 | Speed round | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song |
+| H3 | Hide the words, in steps, each named and explained | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song and always_more, `sofa_check.py` game |
 | H4 | Hide the notes, the points | More | `stage_check.py` for_this_song, `sofa_check.py` game |
 | H5 | Duet: who sings which voice, swap | the opened song names them, More swaps them | `stage_check.py` duet |
-| H6 | Keep for the next songs | More | `stage_check.py` for_this_song |
+| H6 | Keep for the next songs | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song and always_more |
 | H7 | Sound or Game | gone, agreed: Sound and More | – |
 
 ## I. Music between songs
@@ -144,14 +144,14 @@ purpose. Whoever moves or drops something changes its row.
 | # | What | Where it is now | Test |
 |---|---|---|---|
 | I1 | Only while no song runs | Sound | `stage_check.py` sound, `parts_check.py` music and sing |
-| I2 | On, off, what plays | the same | `parts_check.py` music |
+| I2 | On, off, what plays | the same | `parts_check.py` music, `stage_check.py` read_out (another track is told) |
 | I3 | Another one; locked while it changes | the same | `parts_check.py` music |
 
 ## J. After a song
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| J1 | I liked it, words and notes fit, each alone | the stage, on every page | `stage_check.py` flow, `parts_check.py` after_a_song |
+| J1 | I liked it, words and notes fit, each alone | the stage, on every page, with title and artist; as one line, also with a sheet open, a star opens it | `stage_check.py` flow and stars_in_one_line, `parts_check.py` after_a_song |
 | J2 | Own stars come back and can be changed | the same | `stage_check.py` rating |
 | J3 | A refused star goes back | the same, and the message says why | `stage_check.py` rating |
 | J4 | Closed for good on this phone | the same | `stage_check.py` rating |
@@ -179,10 +179,10 @@ purpose. Whoever moves or drops something changes its row.
 | L4 | Give and Pass: the others, who puts which microphone down, somebody else with a new name | sheet "Who gets …?" | `people_check.py` mics; `names_check.py` give |
 | L5 | Naming a voice: "Who is that?", "It's me", names, a new name, Save, "Leave it as …" | sheet "Who is that?" | `people_check.py` voice ("It's me", "Leave it as …"); saving another name there: `people_check.py` voice, refused only; saved: no browser test: the same command as "It's me"; read in the code |
 | L6 | Refusals: empty, name of a microphone, no such singer, not set up, named already, TV does not answer | in the sheet, as a message if none is open | `people_check.py` mics, voice; taken, "not yet": no browser test: the same function shows them; read in the code |
-| L7 | My next microphone: keep it, who passes it, from the table, none free; my part in a duet | the stage, before and during a song; the part in the opened song. New: "Take one" when I have none | `stage_check.py` microphones |
+| L7 | My next microphone: keep it, who passes it, from the table, none free; my part in a duet | the stage, before and during a song and beside the stars; that it is me who has none is said in its one line too. The part in the opened song. New: "Take one" when I have none | `stage_check.py` microphones and stars_in_one_line |
 | L8 | Hint: no need to tap at all | under the microphones | no browser test: fixed text; seen in the pictures of `people_check.py` mics |
 | L9 | Sheet follows the state while open, closes if the microphone is switched off | both microphone sheets | `people_check.py` mics, voice |
-| L10 | "Is Blue in your hand?", with the planned and the heard one | the stage, also over an opened song and over sheets | `stage_check.py` is_it_yours, `sofa_check.py` microphones; that a refused answer is said there: no browser test, read in `answerMine` |
+| L10 | "Is Blue in your hand?", with the planned and the heard one | the stage, also over an opened song and over sheets, where only the heard one is named; its name is never cut | `stage_check.py` is_it_yours, `sofa_check.py` microphones; that a refused answer is said there: no browser test, read in `answerMine` |
 
 ## M. Singers
 
@@ -238,9 +238,9 @@ purpose. Whoever moves or drops something changes its row.
 | P1 | English or Polish, everything at once | on the join and PIN pages, and in Tonight | `people_check.py` pin, `stage_check.py` blocked |
 | P2 | The phone's own language first | the same; if another one was picked and cannot be fetched, the one shown stays | `phone_texts_tests`, `words_check.py` |
 | P3 | Plurals, numbers and times in that language | the same | `parts_check.py` after_a_song and filters; every check runs in English and Polish |
-| P4 | Names for buttons without text | the same | `sofa_page_tests` every_text_of_the_page_is_there_in_both_languages; not heard with a real screen reader |
+| P4 | Names for buttons without text | the same | `sofa_page_tests` every_text_of_the_page_is_there_in_both_languages, `stage_check.py` read_out (the search after a change of language); not heard with a real screen reader |
 | P5 | Pressed or not; sliders say their value | the same | `stage_check.py` for_this_song, `parts_check.py` music, `sofa_check.py` game |
-| P6 | Read out by itself | the same places | no browser test: needs a screen reader; the elements have `role=status` or `aria-live` |
+| P6 | Read out by itself | the same places | the music track: `stage_check.py` read_out; the others: no browser test: needs a screen reader; the elements have `role=status` or `aria-live` |
 | P7 | Messages and refusals were not read out | changed: they are | as P6 |
-| P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet and the focus goes back | `stage_check.py` with_keys and holding, `parts_check.py` queue, `people_check.py` pin |
+| P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet or the opened song and the focus goes back | `stage_check.py` with_keys, holding and read_out, `parts_check.py` queue, `people_check.py` pin |
 | P9 | The phone's Back button leaves the page | the same | – |
