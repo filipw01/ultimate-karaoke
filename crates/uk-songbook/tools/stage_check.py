@@ -460,6 +460,7 @@ class Stage:
         take = "{ name:%s, mic:%s, voice:null, voiceName:null, keeps:false, from:null, voiceOf:null, heard:false }"
         self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), "null") + "] };")
         page.until("a way to one", shown("#takeOne"))
+        self.says_whole()
         self.picture("s9-no-microphone")
         # Kept, passed on by somebody, from the table; the same under a running song. In a duet, whose part it is.
         mine = "{ name:%s, mic:2, voice:0, voiceName:'Freddie', keeps:%s, from:%s, voiceOf:null, heard:false }"
@@ -468,18 +469,25 @@ class Stage:
             said = lambda key: "t('sofa." + key + "', " + ("'Bo', " if how == "from" else "") + "micName(micOf(2)))"
             self.bend("state", "it.next = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
             page.until(how, f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(during)}")
+            self.says_whole()
             page.js("openStage()")
             page.until("my part", "document.querySelector('#opened .takes').textContent.includes('Freddie')")
             page.js("closeOpened()")
             self.bend("state", "it.afterThis = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
             self.running()
             page.until(how + " after this song", f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(after)}")
+            self.says_whole()
             self.bend("controls", READY)
         self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), 2) + "," + take % ('"Bo"', "null") + "] };")
         page.until("who lacks one", shown("#giveMic") + " && document.querySelector('.lack').textContent.includes('Bo')")
         self.picture("s10-somebody-without")
         self.readable("next")
         self.bend("state")
+
+    def says_whole(self):
+        """Which microphone is mine is never cut short, also under a running song."""
+        line = "document.querySelector('#stage .you > span:last-child')"
+        assert self.page.js(f"{line}.scrollWidth <= {line}.clientWidth && getComputedStyle({line}).textOverflow === 'clip'"), self.page.js(line + ".textContent")
 
     def refused(self):
         """What the TV refuses is said in the phone's words, also over a sheet; a song of the blocked list can be sung anyway."""
