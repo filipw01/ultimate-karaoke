@@ -244,7 +244,7 @@ const STAGE = {
     if (isSmall && about) return h('div.ln.intro', { data:{ key:'line' } }, opener(about, underNext(about)),
       h('button.ib', { id:'rateLine', 'aria-label':card.title + ': ' + t('sofa.rate'), onclick:unfoldStars }, icon('star')), startButton(true));
     if (isSmall) return line(h('button.open', { id:'rateLine', onclick:unfoldStars }, coverOf(rated), h('span.tx', null, h('b', null, card.title), small(t('sofa.rate')))), surpriseButton());
-    return h('div.big.rate', { id:'rateCard' }, h('div.top', null, coverOf(rated), h('span.tx', null, h('b', { id:'rateSong' }, card.title), small(card.artist), small(t('sofa.rate'))),
+    return h('div.big.rate', { id:'rateCard' }, h('div.top', null, coverOf(rated), h('span.tx', null, h('b', { id:'rateSong' }, card.title), small([t('sofa.rate'), card.artist].filter(Boolean).join(' · '))),
       h('button.ib', { id:'rateClose', 'aria-label':t('sofa.close'), onclick:closeRating }, icon('x'))),
     starRow('rateLiked', 'liked', 'sofa.rate_liked'), starRow('rateAccuracy', 'accuracy', 'sofa.rate_accuracy'),
     h('div.nxt', null, about ? [opener(about, underNext(about)), startButton(true)] : [whatNext(), surpriseButton()]), quiet(true));

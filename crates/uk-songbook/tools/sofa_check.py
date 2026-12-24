@@ -290,8 +290,7 @@ def run(page, check, lang, words, pictures):
         assert page.js(parts) == expected, page.js(parts)
     if check.strict:
         assert all(descriptions)
-        assert page.js("Array.from(document.querySelectorAll('#voices [data-voice]'))"
-                       ".some(b => b.scrollWidth > b.clientWidth && getComputedStyle(b).textOverflow === 'ellipsis')")
+        assert page.js("Array.from(document.querySelectorAll('#voices [data-voice]')).every(b => b.scrollWidth <= b.clientWidth)"), "a part's name is cut"
     fits(page, "who sings")
     page.picture(os.path.join(pictures, f"5-who-sings-{lang}.png"))
     tap(page, "#whoClose")
