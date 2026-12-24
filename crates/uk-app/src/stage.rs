@@ -282,6 +282,13 @@ impl Stage {
         StageView { position, ..state.view(reading) }
     }
 
+    /// The microphones somebody sang into, in the song that runs or the last one.
+    pub fn sung_into(&self) -> Vec<i32> {
+        let state = lock(&self.inner.state);
+        let Some(session) = state.screens.session() else { return Vec::new() };
+        session.player_ids().filter(|id| session.scorer(*id).is_some_and(|scorer| scorer.has_sung())).collect()
+    }
+
     /// How late the first singer's microphone hears the song and how steady the microphones are, so far or of the last song.
     /// `None` before the first one, and if nobody sings. For checks with a generated voice.
     pub fn hearing(&self) -> Option<Hearing> {

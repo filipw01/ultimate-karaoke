@@ -620,6 +620,7 @@ impl Party {
             players: self.players.clone(),
             now: self.floor.mics().to_vec(),
             next: self.floor.check().cloned(),
+            next_entry_id: self.floor.next_key().map(|key| key.to_string()).unwrap_or_default(),
             after_this: self.after_this(),
             singing: self.floor.singing(),
         }
@@ -630,7 +631,8 @@ impl Party {
         let entry = self.queue.first().filter(|_| self.is_singing())?;
         let voices = if entry.song.is_duet { 2 } else { 1 };
         let check = self.floor.check_after(self.named_of(&entry.named, &entry.who, voices), voices)?;
-        Some(NextPlan { check, voice_names: std::array::from_fn(|i| entry.song.voice_name(i).map(str::to_owned)) })
+        let voice_names = std::array::from_fn(|i| entry.song.voice_name(i).map(str::to_owned));
+        Some(NextPlan { entry_id: entry.id.to_string(), check, voice_names })
     }
 
     /// Take, Pass, naming a voice, "Is this yours?" ([`MicCommand::apply`]) on copies; what it changed is kept.
@@ -779,6 +781,22 @@ impl Party {
         on.who = who.tidy();
         on.named.clear();
         self.follow_floor();
+        self.agree();
+        Ok(())
+    }
+
+    /// From a phone: who sings which part of the duet on stage, by microphone. The singers stay who they are.
+    pub fn set_voices(&mut self, choice: &DuetChoice) -> Result<(), Refused> {
+        self.follow_floor();
+        let part = |mics: &[i32], voice| mics.iter().map(move |mic| (*mic, voice)).collect::<Vec<_>>();
+        let voices = [part(&choice.voice1_player_ids, 0), part(&choice.voice2_player_ids, 1)].concat();
+        let on = self.stage.on.as_mut().ok_or_else(gone)?;
+        let named = self.floor.set_voices(&voices).ok_or_else(gone)?;
+        // Ready on the TV, it is still in the queue
+        for entry in self.queue.iter_mut().filter(|entry| entry.id == on.key) {
+            (entry.named, entry.who) = (named.clone(), Who::default());
+        }
+        (on.named, on.who) = (named, Who::default());
         self.agree();
         Ok(())
     }
@@ -993,11 +1011,6 @@ impl Party {
         self.stage.on.as_ref().map(|on| self.singers_of(&on.who, self.voices_on_stage())).unwrap_or_default()
     }
 
-    /// Who would sing the song on stage; without one, the songs that are queued from now on.
-    pub fn next_singers(&self) -> Vec<Singer> {
-        if self.stage.on.is_some() { self.singers_on_stage() } else { self.singers_of(&Who::just(&self.new_songs_for), 1) }
-    }
-
     /// One lookup for both the between-songs label and the stage's scorer.
     fn lane_difficulty(&self, mic: i32) -> Difficulty {
         let default = self.defaults.difficulty;
@@ -1031,6 +1044,17 @@ impl Party {
         let Some(plan) = self.floor.plan().filter(|_| self.stage.on.is_some()) else { return Vec::new() };
         let name = |who: &Holder| if let Holder::Name(name) = who { Some(name.clone()) } else { None };
         plan.takes.iter().filter_map(|take| Some((take.mic?, name(&take.singer.who)))).collect()
+    }
+
+    /// Who sings the song on stage, for phones: [`placed`](Self::placed) with their names. While it runs and after it, an
+    /// unnamed voice is there only if it was heard before the start or in the song (`sung_into`): the microphones nobody
+    /// named are all in the plan.
+    pub fn phone_singers(&self, sung_into: &[i32]) -> Vec<(Singer, Option<String>)> {
+        let began = self.is_singing() || self.stage.state == PlaybackState::Score;
+        let takes = self.floor.plan().map(|plan| plan.takes.as_slice()).unwrap_or_default();
+        let heard = |mic| sung_into.contains(&mic) || takes.iter().any(|take| take.mic == Some(mic) && take.heard);
+        let singers = self.placed().into_iter().zip(self.lane_names()).map(|(singer, (_, name))| (singer, name));
+        singers.filter(|(singer, name)| !began || name.is_some() || heard(singer.player_id)).collect()
     }
 
     /// The host has seen who sings which voice of the duet on stage.
@@ -1694,6 +1718,108 @@ mod tests {
         let second = party.queue[0].id;
         assert!(load(&mut party, LoadFrom::Queue(second)));
         assert_eq!(party.floor.plan(), Some(&promised), "and it comes so");
+    }
+
+    /// (microphone, voice, name) of everybody a phone sees singing.
+    fn lanes(party: &Party, sung_into: &[i32]) -> Vec<(i32, i32, Option<String>)> {
+        party.phone_singers(sung_into).into_iter().map(|(singer, name)| (singer.player_id, singer.voice, name)).collect()
+    }
+
+    #[test]
+    fn a_plan_says_which_entry_it_is_for() {
+        let mut party = an_evening();
+        let [first, second] = [0, 1].map(|at| party.queue[at].id.to_string());
+        let on_stage = |party: &Party| party.entry_on_stage().unwrap().0.to_string();
+        party.follow_floor();
+        assert_eq!(party.microphones().phone_plan().unwrap().entry_id, first, "nothing is on the stage");
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(id)));
+        party.stage_is(PlaybackState::Loaded);
+        assert_eq!((party.microphones().phone_plan().unwrap().entry_id, on_stage(&party)), (first.clone(), first.clone()));
+        party.stage_is(PlaybackState::Playing);
+        let said = party.microphones();
+        assert_eq!((said.phone_plan(), said.phone_plan_after().unwrap().entry_id), (None, second));
+        party.stage_is(PlaybackState::Score);
+        assert_eq!(party.microphones().phone_plan().unwrap().entry_id, first, "still of the song just sung");
+
+        // Never queued
+        assert!(load(&mut party, LoadFrom::Library("9".into())));
+        assert_eq!(party.microphones().phone_plan().unwrap().entry_id, on_stage(&party));
+    }
+
+    #[test]
+    fn phones_see_who_really_sings_under_their_names() {
+        let mut party = an_evening();
+        let [first, second] = [0, 1].map(|at| party.queue[at].id);
+        assert!(lanes(&party, &[]).is_empty(), "nothing is on the stage");
+        assert!(load(&mut party, LoadFrom::Queue(second)));
+        let both = [(2, 0, Some("Ola".into())), (1, 0, Some("Ben".into()))];
+        for state in [PlaybackState::Loaded, PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Score] {
+            party.stage_is(state);
+            assert_eq!(lanes(&party, &[]), both, "{state:?}");
+        }
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        assert_eq!(lanes(&party, &[]), both[..1]);
+    }
+
+    #[test]
+    fn an_unnamed_microphone_sings_only_if_it_was_heard() {
+        let mut party = party();
+        give_microphones(&mut party);
+        assert!(load(&mut party, LoadFrom::Library("1".into())));
+        party.stage_is(PlaybackState::Loaded);
+        assert_eq!(lanes(&party, &[]), [(1, 0, None), (2, 0, None)], "either may be taken");
+        party.hear(&held(2));
+        party.stage_is(PlaybackState::Countdown);
+        assert_eq!(lanes(&party, &[]), [(2, 0, None)], "heard before the start");
+        party.stage_is(PlaybackState::Playing);
+        assert_eq!(lanes(&party, &[]), [(2, 0, None)]);
+        assert_eq!(lanes(&party, &[1]), [(1, 0, None), (2, 0, None)], "heard in the song");
+        party.stage_is(PlaybackState::Score);
+        assert_eq!(lanes(&party, &[1]), [(1, 0, None)]);
+    }
+
+    #[test]
+    fn a_swap_of_the_voices_keeps_the_singers() {
+        let mut party = an_evening();
+        let voiced = |name: &str, voice| NextSinger { voice: Some(voice), ..named(name) };
+        add(&mut party, "duet", vec![voiced("Ola", 0), voiced("Ben", 1)], true).unwrap();
+        let duet = party.queue[0].id;
+        let swap = DuetChoice { voice1_player_ids: vec![1], voice2_player_ids: vec![2] };
+        assert!(party.set_voices(&swap).is_err(), "nothing is on the stage");
+        assert!(load(&mut party, LoadFrom::Ahead(duet)));
+        party.stage_is(PlaybackState::Loaded);
+        party.hear(&held(2));
+        assert_eq!(lanes(&party, &[]), [(2, 0, Some("Ola".into())), (1, 1, Some("Ben".into()))]);
+
+        party.set_voices(&swap).unwrap();
+        let swapped = [(2, 1, Some("Ola".into())), (1, 0, Some("Ben".into()))];
+        assert_eq!(lanes(&party, &[]), swapped);
+        assert_eq!(who(&party.placed()), [(2, 1), (1, 0)], "what the stage scores");
+        assert_eq!(party.is_duet_open(), Some(false));
+        party.follow_floor();
+        assert!(party.floor.plan().unwrap().takes[0].heard, "Ola need not be heard again");
+        // The phone's Start takes the singers from the queue
+        assert!(party.use_preload(duet));
+        assert_eq!(lanes(&party, &[]), swapped);
+        party.stage_is(PlaybackState::Countdown);
+        assert!(party.set_voices(&swap).is_err(), "too late");
+        party.stage_is(PlaybackState::Playing);
+        assert_eq!(lanes(&party, &[]), swapped);
+    }
+
+    #[test]
+    fn a_swap_among_unnamed_microphones() {
+        let mut party = party();
+        give_microphones(&mut party);
+        assert!(load(&mut party, LoadFrom::Library("duet".into())));
+        party.stage_is(PlaybackState::Loaded);
+        assert_eq!(lanes(&party, &[]), [(1, 0, None), (2, 1, None)]);
+        party.set_voices(&DuetChoice { voice1_player_ids: vec![2], voice2_player_ids: vec![1] }).unwrap();
+        give_microphones(&mut party);
+        assert_eq!(lanes(&party, &[]), [(1, 1, None), (2, 0, None)]);
+        assert!(load(&mut party, LoadFrom::Library("1".into())));
+        assert!(party.set_voices(&DuetChoice::solo(1)).is_err(), "not a duet");
     }
 
     fn planned(party: &Party) -> Vec<NextSinger> {

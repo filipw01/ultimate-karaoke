@@ -533,7 +533,14 @@ impl SongbookBackend for FakeApp {
                 .iter()
                 .map(|s| QueueSong { song_id: Some(party.song_of(&s.id).to_owned()), ..row(&s.id, s) })
                 .collect(),
-            players: vec![PhoneLane { id: 1, name: "Anna".to_owned(), selected: true, mix_gain: 0.5, voice: Some(-2) }],
+            players: vec![PhoneLane {
+                id: 1,
+                name: "Anna".to_owned(),
+                selected: true,
+                singer: None,
+                mix_gain: 0.5,
+                voice: Some(-2),
+            }],
             ..PhoneControls::default()
         }
     }
@@ -894,7 +901,7 @@ impl SongbookBackend for FakeApp {
         {
             let check = uk_core::players::MicCheck::new(uk_core::players::plan_mics(people, &p.mics.now));
             let voice_names = std::array::from_fn(|i| first.voice_name(i).map(str::to_owned));
-            snapshot.after_this = Some(uk_songbook::NextPlan { check, voice_names });
+            snapshot.after_this = Some(uk_songbook::NextPlan { entry_id: first.id.clone(), check, voice_names });
         }
         if p.start_after_plan && snapshot.next.is_some() {
             p.start_after_plan = false;

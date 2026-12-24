@@ -225,6 +225,7 @@ fn three_two_one_and_to_the_end() {
     assert_eq!(["pause", "mics off"], setup.log()[..]);
     let scores = scores(&setup.sent());
     assert!(scores.len() == 2 && scores[0] > 0 && scores[1] == 0, "{scores:?}");
+    assert_eq!([1], setup.stage.sung_into()[..], "nobody sang into the other one");
     assert!(setup.notices().is_empty());
 }
 

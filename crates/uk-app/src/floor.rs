@@ -137,6 +137,26 @@ impl Floor {
         self.next.as_ref().map(|next| &next.check.plan)
     }
 
+    /// The party's name for the song of the [`plan`](Self::plan).
+    pub fn next_key(&self) -> Option<u32> {
+        self.next.as_ref().map(|next| next.key)
+    }
+
+    /// These microphones sing these parts of the next song, a duet. Its singers, their microphones and what was heard stay:
+    /// the answer is all of them, as [`prepare`](Self::prepare) takes them for the same plan. Not during a song.
+    pub fn set_voices(&mut self, voices: &[(i32, usize)]) -> Option<Vec<NextSinger>> {
+        let next = self.next.as_mut().filter(|next| !self.in_song && next.voices > 1)?;
+        for take in &mut next.check.plan.takes {
+            if let Some((_, voice)) = voices.iter().find(|(mic, _)| take.mic == Some(*mic)) {
+                take.singer.voice = Some(*voice);
+            }
+        }
+        next.singers = next.check.plan.takes.iter().map(|take| take.singer.clone()).collect();
+        next.named = next.singers.clone();
+        next.everyone = false;
+        Some(next.singers.clone())
+    }
+
     /// Every singer with a microphone was heard.
     pub fn may_start(&self) -> bool {
         self.next.as_ref().is_some_and(|next| next.check.may_start())

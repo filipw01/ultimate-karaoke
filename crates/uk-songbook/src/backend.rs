@@ -352,8 +352,12 @@ pub struct QueueSong {
 #[serde(rename_all = "camelCase")]
 pub struct PhoneLane {
     pub id: i32,
+    /// The microphone's.
     pub name: String,
+    /// They sing the song on stage. While it runs and after it, an unnamed voice does so only if it was heard.
     pub selected: bool,
+    /// Who sings into it; `None`: nobody, or a voice without a name.
+    pub singer: Option<String>,
     /// How loud their voice is in the speakers. In JSON the place of the MIX knob, 0–1
     /// ([`mix_scale`](uk_core::players::mix_scale)).
     #[serde(rename = "mixKnob", serialize_with = "as_knob")]

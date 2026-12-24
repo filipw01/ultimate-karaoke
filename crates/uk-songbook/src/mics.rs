@@ -16,6 +16,8 @@ pub struct MicsNow {
     pub now: Vec<MicNow>,
     /// The plan of the next song while the TV listens; `None` while a song runs or nothing is next.
     pub next: Option<MicCheck>,
+    /// The entry `next` is for, as [`OnStageSong::entry_id`](crate::OnStageSong::entry_id).
+    pub next_entry_id: String,
     /// While a song runs: the first of the queue, with the microphones as they will be when it is over.
     pub after_this: Option<NextPlan>,
     /// The microphones of the song that runs.
@@ -25,6 +27,8 @@ pub struct MicsNow {
 /// Who would sing a song into which microphone.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NextPlan {
+    /// The queue's entry.
+    pub entry_id: String,
     pub check: MicCheck,
     /// Of a duet's two parts.
     pub voice_names: [Option<String>; 2],
@@ -183,6 +187,8 @@ pub struct PhoneTake {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhonePlan {
+    /// The entry it is for: a song on the stage also after it is over, until the next one is there.
+    pub entry_id: String,
     pub takes: Vec<PhoneTake>,
     pub may_start: bool,
 }
@@ -220,12 +226,14 @@ impl MicsNow {
     }
 
     pub fn phone_plan(&self) -> Option<PhonePlan> {
-        self.next.as_ref().map(|next| PhonePlan::of(next, &self.voice_names))
+        self.next.as_ref().map(|next| PhonePlan::of(next, &self.next_entry_id, &self.voice_names))
     }
 
     /// Of the song after the one that runs.
     pub fn phone_plan_after(&self) -> Option<PhonePlan> {
-        self.after_this.as_ref().map(|after| PhonePlan { may_start: false, ..PhonePlan::of(&after.check, &after.voice_names) })
+        self.after_this
+            .as_ref()
+            .map(|after| PhonePlan { may_start: false, ..PhonePlan::of(&after.check, &after.entry_id, &after.voice_names) })
     }
 
     /// The question for the phone of `singer`, if the TV swapped their microphone and they have not answered.
@@ -237,7 +245,7 @@ impl MicsNow {
 }
 
 impl PhonePlan {
-    fn of(check: &MicCheck, voice_names: &[Option<String>; 2]) -> Self {
+    fn of(check: &MicCheck, entry_id: &str, voice_names: &[Option<String>; 2]) -> Self {
         let name = |who: &Who| match who {
             Who::Name(name) => Some(name.clone()),
             Who::Voice(_) => None,
@@ -255,6 +263,6 @@ impl PhonePlan {
             keeps: take.keeps,
             heard: take.heard,
         });
-        Self { takes: takes.collect(), may_start: check.may_start() }
+        Self { entry_id: entry_id.to_owned(), takes: takes.collect(), may_start: check.may_start() }
     }
 }

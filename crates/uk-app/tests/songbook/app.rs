@@ -61,7 +61,7 @@ pub struct Party {
 
 impl Party {
     fn new() -> Self {
-        let player = |id, selected| PhoneLane { id, name: String::new(), selected, mix_gain: 1.0, voice: None };
+        let player = |id, selected| PhoneLane { id, name: String::new(), selected, singer: None, mix_gain: 1.0, voice: None };
         let controls = PhoneControls {
             can_load: true,
             speed: 1.0,

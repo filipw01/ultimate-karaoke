@@ -34,7 +34,7 @@ use crate::commands::Answer;
 use crate::desktop::{Desktop, lock, send, send_notice};
 use crate::game;
 use crate::making::{Orders, Pace, Tv};
-use crate::party::{LoadFrom, Voices, Who};
+use crate::party::LoadFrom;
 use crate::sound::{set_music, sound};
 use crate::stage::LoadAnswer;
 
@@ -273,26 +273,26 @@ impl PartyHost for GuestHost {
         let desktop = self.desktop();
         let Ok(sound) = sound(&self.app) else { return PhoneControls::default() };
         let (stage, playback, audio) = (sound.show.stage.view(), sound.playback.view(), sound.show.desk.view());
+        let sung_into = sound.show.stage.sung_into();
         let party = lock(&desktop.party);
         let state = stage.state;
         let song = party.on_stage();
         let on_stage =
             party.entry_on_stage().map(|(id, song)| OnStageSong { song_id: song.id.clone(), entry_id: id.to_string() });
         let is_there = song.is_some() && !stage.busy;
-        let singers = party.next_singers();
+        let singers = party.phone_singers(&sung_into);
         let is_duet = party.is_duet_open().is_some();
-        let voice = |id: i32| singers.iter().find(|s| s.player_id == id).map(|s| s.voice.max(0)).unwrap_or(-2);
+        let lane = |id: i32| singers.iter().find(|(s, _)| s.player_id == id);
         let configured = sound.show.desk.floor_players();
         let players =
-            audio.input.players.iter().filter(|player| player.open || singers.iter().any(|s| s.player_id == player.id)).map(
-                |player| PhoneLane {
-                    id: player.id,
-                    name: configured.iter().find(|p| p.id == player.id).map_or_else(|| player.name.clone(), |p| p.mic_label()),
-                    selected: singers.iter().any(|s| s.player_id == player.id),
-                    mix_gain: player.mix_gain,
-                    voice: is_duet.then(|| voice(player.id)),
-                },
-            );
+            audio.input.players.iter().filter(|player| player.open || lane(player.id).is_some()).map(|player| PhoneLane {
+                id: player.id,
+                name: configured.iter().find(|p| p.id == player.id).map_or_else(|| player.name.clone(), |p| p.mic_label()),
+                selected: lane(player.id).is_some(),
+                singer: lane(player.id).and_then(|(_, name)| name.clone()),
+                mix_gain: player.mix_gain,
+                voice: is_duet.then(|| lane(player.id).map_or(-2, |(s, _)| s.voice.max(0))),
+            });
         PhoneControls {
             voice_names: party.voice_names(),
             playback: state,
@@ -405,10 +405,7 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
             let id = entry(&song_id)?;
             desktop.change_party(app, |party| Ok(party.move_by(id, 1)))
         }
-        GameCommand::SetDuetVoices(choice) => {
-            let voices = Voices { voice1: choice.voice1_player_ids, voice2: choice.voice2_player_ids };
-            desktop.change_party(app, |party| party.set_who(None, Who { players: Vec::new(), voices: Some(voices) }))
-        }
+        GameCommand::SetDuetVoices(choice) => desktop.change_party(app, |party| party.set_voices(&choice)),
         GameCommand::SetSpeed(speed) => Ok(stage.set_speed(speed)),
         GameCommand::SetLyricsHiding(hiding) => Ok(stage.set_lyrics_hiding(hiding)),
         GameCommand::SetSpeedRound(on) => Ok(stage.set_speed_round(on)),
