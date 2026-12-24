@@ -7,7 +7,8 @@ Each phone is a browser with an empty cache, that loads the page once without a 
 loads it as a known guest ("first") and once more with its cache ("second"). All phones share one Wi-Fi: a proxy here lets
 through --mbit in all, and delays each way by half of --delay, also for opening a connection, with TCP's slow start. What it does
 not have: lost packets. --list: every request of the first phone, with the time the server itself needed. --limits: the most
-milliseconds for the first and the second load. --most: the most requests and bytes until the songs are there. Exit code 2: no browser here.
+milliseconds for the first and the second load. --most: the most requests and bytes until the songs and their numbers
+are there. Exit code 2: no browser here.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -120,11 +121,18 @@ class Phone:
         page.events.clear()
         page.send("Page.navigate", {"url": self.base + "/"})
         page.until(until, f"window.{until} > 0", 60)
+        if until == "songsAt":
+            page.until("the numbers", "performance.getEntriesByType('resource').some(e => e.name.includes('/api/numbers') && e.responseEnd > 0)", 60)
         took = page.js(f"window.{until}")
         paint = page.js("performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0")
         requests = page.js("""[performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')].map(e =>
             [new URL(e.name).pathname, e.startTime, e.requestStart, e.responseStart, e.responseEnd, e.transferSize, e.decodedBodySize])""")
-        return {"ms": took, "paint": paint, "requests": [r for r in requests if r[1] < took]}
+        # The numbers belong to it, even when the list was drawn before they were asked for. The letters do not: the page asks for
+        # them once the list is there.
+        listed = max((r[4] for r in requests if r[0] == "/api/library"), default=0)
+        early = [r[0] for r in requests if r[0].startswith("/fonts/") and r[1] < listed]
+        assert until != "songsAt" or not early, f"asked for before the songs: {early}"
+        return {"ms": took, "paint": paint, "requests": [r for r in requests if (r[1] < took or r[0] == "/api/numbers") and not r[0].startswith("/fonts/")]}
 
     def run(self, start):
         # A phone's browser is already running when the QR code is read.
