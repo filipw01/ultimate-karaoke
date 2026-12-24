@@ -5,7 +5,7 @@ const sources = [
   "apps/desktop/src/**/*.{ts,tsx}",
   "apps/desktop/src-tauri/src/**/*.rs",
   "crates/*/src/**/*.rs",
-  "crates/uk-songbook/pages/*.html",
+  "crates/uk-songbook/pages/**/*.{html,js}",
   "packages/{editor,game-view,sofa,creator-panels}/{src,demo}/**/*.{ts,tsx}",
 ];
 
