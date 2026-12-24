@@ -125,7 +125,7 @@ purpose. Whoever moves or drops something changes its row.
 | G5 | Skip the intro, while there is one | the stage | `stage_check.py` for_this_song |
 | G6 | Everything, music, original singer, our voices | Sound | `stage_check.py` sound, `sofa_check.py` sound |
 | G7 | A held slider is not moved by a refresh | the same | `stage_check.py` sound and time_line |
-| G8 | Why a command was refused | the message | `stage_check.py` refused |
+| G8 | Why a command was refused | the message; new: why a song does not load is in the phone's language too, not the TV's | `stage_check.py` refused, `reason_check.py` |
 
 ## H. For this song
 

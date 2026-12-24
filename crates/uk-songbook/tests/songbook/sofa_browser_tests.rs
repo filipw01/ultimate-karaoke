@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::Semaphore;
+use uk_core::localization::{Said, SaidArg};
 use uk_core::players::{MicCheck, MicNow, NextSinger, Who, plan_mics};
 
 use uk_songbook::{
@@ -358,6 +359,34 @@ async fn a_slow_tv_is_not_taken_for_one_that_is_gone_in_a_browser() {
 #[tokio::test]
 async fn a_slow_tv_is_not_taken_for_one_that_is_gone_in_a_browser_in_polish() {
     slow_check("pl").await;
+}
+
+/// Why a song does not load, on a phone in one language while the TV says it in the other.
+async fn reason_check(language: &str, on_the_tv: [&str; 2]) {
+    let party = Party::started().await;
+    {
+        let [video, file] = on_the_tv.map(str::to_owned);
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.rating) = (true, None);
+        let name = SaidArg::Text("a.mp3".to_owned());
+        let why = [Said::keyed(video, "error.unavailable", vec![]), Said::keyed(file, "check.audio_missing", vec![name])];
+        p.cannot_load = Some(why.into());
+    }
+    let mut command = tool("reason_check.py");
+    command.args(["--strict", "--language", language]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
+#[tokio::test]
+async fn a_phone_says_in_its_own_language_why_a_song_does_not_load_in_a_browser() {
+    let polish = ["Ten film nie jest już dostępny na YouTube.", "Nie znaleziono pliku audio: a.mp3"];
+    reason_check("en", polish).await;
+}
+
+#[tokio::test]
+async fn a_phone_says_in_its_own_language_why_a_song_does_not_load_in_a_browser_in_polish() {
+    let english = ["This video is no longer available on YouTube.", "Audio file not found: a.mp3"];
+    reason_check("pl", english).await;
 }
 
 /// The words of the phone's own language stay, and nothing is empty or a key.

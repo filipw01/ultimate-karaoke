@@ -188,7 +188,7 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 .dock.flat .toast { bottom:auto; top:calc(var(--dock) - 100dvh + var(--in-t) + 8px); }
 /* The opened song keeps its button to close it */
 .opened:not([hidden]) ~ .dock.flat .toast { left:60px; right:12px; }
-.toast.show { opacity:1; visibility:visible; transform:none; } .toast > span { flex:1; min-width:0; overflow-wrap:anywhere; padding:6px 16px 6px 0; } .toast button { min-height:44px; padding:0 16px; font-weight:750; }
+.toast.show { opacity:1; visibility:visible; transform:none; } .toast > span { flex:1; white-space:pre-line; min-width:0; overflow-wrap:anywhere; padding:6px 16px 6px 0; } .toast button { min-height:44px; padding:0 16px; font-weight:750; }
 
 /* To hold: the ring or the ground fills while the finger is on it. */
 .hold { position:relative; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }

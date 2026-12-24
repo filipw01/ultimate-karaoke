@@ -196,7 +196,8 @@ const isThere = () => Promise.race([Promise.all([refresh(), refreshControls()]).
 /** What only reads is asked again when no answer comes; what changes something is sent once. Both throw in the end. `busy`:
     called while the TV is long at it; false: what it shows says the end already. */
 async function call(path, body, busy = () => {}) {
-  const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) };
+  // In the language picked here, which need not be the browser's: the TV words some answers itself
+  const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json', 'Accept-Language':language() }, body:JSON.stringify(body) };
   sent.headers = Object.assign(sent.headers || {}, { 'X-Pin':pin });
   const reads = body === undefined || ['status', 'read'].includes(body.action);
   const answer = await (reads ? ask(path, sent) : isSlow(path, body) ? askSlowly(path, sent, body.action === 'search' ? SEARCH_MS : slowMs, busy)
