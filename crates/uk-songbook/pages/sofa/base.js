@@ -148,39 +148,50 @@ function trying(why) {
   el('trying').hidden = !why;
   if (why) say(el('tryingText'), t(why));
 }
+/** One question and its whole answer. Throws when nothing came for `patience` ms. */
+async function askOnce(path, sent, patience) {
+  const giveUp = new AbortController();
+  let silence;
+  const heard = () => { clearTimeout(silence); silence = setTimeout(() => giveUp.abort(), patience); };
+  try {
+    heard();
+    const answer = await fetch(path, { ...sent, signal:giveUp.signal });
+    const parts = [], reader = answer.body?.getReader();
+    while (reader) {
+      heard();
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+    }
+    return new Response(parts.length ? new Blob(parts) : null, { status:answer.status, headers:answer.headers });
+  } finally { clearTimeout(silence); }
+}
 async function ask(path, sent) {
   for (let attempt = 0; ; attempt++) {
     if (!openingTold) openingTries = Math.max(openingTries, attempt + 1);
     if (attempt) trying('sofa.trying');
-    const giveUp = new AbortController();
-    let silence;
-    const heard = () => { clearTimeout(silence); silence = setTimeout(() => giveUp.abort(), PATIENCE_MS[attempt]); };
     try {
-      heard();
-      const answer = await fetch(path, { ...sent, signal:giveUp.signal });
-      const parts = [], reader = answer.body?.getReader();
-      while (reader) {
-        heard();
-        const { done, value } = await reader.read();
-        if (done) break;
-        parts.push(value);
-      }
+      const answer = await askOnce(path, sent, PATIENCE_MS[attempt]);
       trying(null);
-      return new Response(parts.length ? new Blob(parts) : null, { status:answer.status, headers:answer.headers });
+      return answer;
     } catch (error) {
       if (attempt === PATIENCE_MS.length - 1) { trying('sofa.offline'); throw error; }
       // Refused or broken off at once
-      if (!giveUp.signal.aborted) await new Promise(later => setTimeout(later, 300 * (attempt + 1)));
-    } finally { clearTimeout(silence); }
+      if (error.name !== 'AbortError') await new Promise(later => setTimeout(later, 300 * (attempt + 1)));
+    }
   }
 }
 
-/** What only reads is asked again when no answer comes; what changes something is sent once. */
+// A change that is not answered may have been made or not, so it is given up and never sent again: whoever sent it frees its
+// buttons, says so and asks for the state, without waiting for that. A search on YouTube takes the TV up to 150 s.
+let changeMs = 10000;
+const SEARCH_MS = 155000;
+/** What only reads is asked again when no answer comes; what changes something is sent once. Both throw in the end. */
 async function call(path, body) {
   const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) };
   sent.headers = Object.assign(sent.headers || {}, { 'X-Pin':pin });
   const reads = body === undefined || ['status', 'read'].includes(body.action);
-  const answer = await (reads ? ask : fetch)(path, sent);
+  const answer = await (reads ? ask(path, sent) : askOnce(path, sent, body.action === 'search' ? SEARCH_MS : changeMs));
   if (answer.status === 401 || answer.status === 429) askPin(answer);
   return answer;
 }

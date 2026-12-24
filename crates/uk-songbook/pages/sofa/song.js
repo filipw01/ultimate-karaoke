@@ -91,7 +91,7 @@ async function changeLevel(name, pick) {
     if (!answer.ok) whoError(await refusal(answer, name));
     pick.blur();
     await refresh();
-  } catch { whoError(t('sofa.offline')); }
+  } catch { noAnswer(whoError); }
   finally { pick.disabled = false; showVoices(); }
 }
 
@@ -137,7 +137,7 @@ async function singersChanged() {
     }
     if (isKept && picking === of) aloud(t('sofa.saved'));
   } catch {
-    if (picking === of) whoError(t('sofa.offline')); else toast(t('sofa.offline'));
+    noAnswer(picking === of ? whoError : toast);
   } finally { of.isSending = false; }
 }
 
@@ -150,7 +150,7 @@ async function addSomeone() {
     el('someoneName').value = '';
     await refresh();
     if (!chosen.some(pick => pick.name === added)) choose({ name:added });
-  } catch { whoError(t('sofa.offline')); }
+  } catch { noAnswer(whoError); }
 }
 
 // ── One song. ──
@@ -368,9 +368,9 @@ async function undoAdding(id) {
     const answer = await call('/api/queue', { action:'remove', songId:id, client });
     const isGone = answer.ok && (await answer.json()).removed;
     toast(t(isGone ? 'sofa.undone' : 'sofa.undo_late'));
-  } catch { toast(t('sofa.offline')); }
-  refresh();
-  refreshControls();
+    refresh();
+    refreshControls();
+  } catch { noAnswer(); }
 }
 async function addSong(next) {
   const picked = song;

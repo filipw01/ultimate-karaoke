@@ -10,7 +10,7 @@ something must be sent once only.
 """
 import sys
 sys.dont_write_bytecode = True
-from phone_check import Check, arguments
+from phone_check import Check, arguments, wait_for
 from parts_check import press, tab
 from sofa_check import Browser, browser, fits, shown
 
@@ -200,6 +200,23 @@ class Stalls:
         assert line.count("/api/singers") == 1, line.asked
         print(f"{self.lang}: a change is sent once", flush=True)
 
+    def given_up(self):
+        """A change without an answer: its buttons are free after its time, the page says so and asks for the state again."""
+        page, line = self.page, self.line
+        assert page.js("changeMs") <= 10000
+        page.js("void (changeMs = 600)")
+        for path, act, free in (("/api/control", "starting(() => control({ action:'play' }))", "!isStarting"),
+                                ("/api/background", "changeMusic('skip')", "!changingMusic"),
+                                ("/api/rate", "(given.liked = 2, givenFor = 'r', state.rating = { round:'r' }, rate('liked', 5))", "given.liked === 2")):
+            line.asked, line.faults = [], {path: ["silent"]}
+            page.js(f"hideToast(), void {act}")
+            assert not page.js(free), path
+            page.until(f"{path}: free, and it is said", f"{free} && el('toast').classList.contains('show') && el('toastText').textContent === t('sofa.offline')", 3)
+            changed = next(i for i, asked in enumerate(line.asked) if asked[1] == path)
+            wait_for("a new look at the state", lambda: any(asked[1] == "/api/state" for asked in line.asked[changed + 1:]))
+            assert line.count(path) == 1, line.asked
+        print(f"{self.lang}: a change without an answer is given up", flush=True)
+
     def run(self):
         self.join()
         self.load("a good connection", {}, 1)
@@ -212,6 +229,7 @@ class Stalls:
         self.load("silent in the middle of the list", {"/api/library": ["half"]}, 2)
         self.pocket()
         self.once()
+        self.given_up()
         self.left()
 
 

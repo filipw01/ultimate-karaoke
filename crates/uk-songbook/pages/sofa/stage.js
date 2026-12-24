@@ -18,6 +18,12 @@ async function refreshControls() {
 }
 
 const REFUSED = { later:'sofa.control_later', in_song:'sofa.in_song', loading:'sofa.loading', other_song:'sofa.other_song', too_late:'sofa.too_late' };
+/** To a change nobody knows more: said, and what the TV shows now is asked for. */
+function noAnswer(say = toast) {
+  say(t('sofa.offline'));
+  refresh();
+  refreshControls();
+}
 /** Whether the TV did it. */
 async function control(body) {
   let isDone = false;
@@ -32,7 +38,10 @@ async function control(body) {
         toast(t(code), { label:t('sofa.anyway'), act:() => singNow(body.songId, true) });
       else toast(REFUSED[code] ? t(REFUSED[code]) : T[code] || message || code);
     }
-  } catch { toast(t('sofa.offline')); }
+  } catch {
+    noAnswer();
+    return false;
+  }
   await refreshControls();
   return isDone;
 }
@@ -337,6 +346,7 @@ async function rate(part, value) {
   } catch { failed = 'sofa.offline'; }
   if (failed) {
     if (givenFor === card.round && given[part] === value) given[part] = before;
+    showStage();
     toast(t(failed));
   }
   refresh();
@@ -474,8 +484,8 @@ async function changeMusic(action) {
   try {
     const answer = await call('/api/background', { action });
     if (!answer.ok) toast(t('sofa.offline'));
-  } catch { toast(t('sofa.offline')); }
-  await refresh();
+    await refresh();
+  } catch { noAnswer(); }
   changingMusic = false;
   redraw();
   // The next song takes a moment to begin.
