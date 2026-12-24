@@ -43,6 +43,8 @@ Other languages and the better separation bring models of their own, some of the
 |---|---|
 | [Inter](https://github.com/rsms/inter), the typeface | OFL-1.1 |
 | [Material Symbols](https://github.com/google/material-design-icons), the icons | Apache-2.0 |
+| [Figtree](https://github.com/erikdkennedy/figtree) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), the typefaces on the phones ([licence](crates/uk-songbook/pages/fonts/OFL.txt)) | OFL-1.1 |
+| [Lucide](https://github.com/lucide-icons/lucide), the icons on the phones | ISC; those from [Feather](https://github.com/feathericons/feather) MIT |
 | [SolidJS](https://github.com/solidjs/solid) | MIT |
 
 ## In the program
