@@ -1,0 +1,246 @@
+# What the phone page can do, and what tests it
+
+Every entry of an inventory of the page as it was before the new look, where it is now, and the check that does it in a browser
+(`tools/*.py`, started by `tests/songbook/*_browser_tests.rs`) or against the server (`tests/songbook/`). "Agreed": taken away on
+purpose. Whoever moves or drops something changes its row.
+
+## A. Opening, connection, storage
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| A1 | Title, icons, dark theme colour, safe areas, at most 520 px wide | the same, in `head.html` and `look.css` | icons: `server_tests` the_page_names_its_icons_and_both_are_there. No browser test for the safe areas: the headless browser has no notch; read in the style sheet |
+| A2 | Words in the phone's language come with the page; the songs are asked for ahead of the state | the same | `server_tests` the_page_brings_the_search_the_words_and_the_version_of_the_catalog, `load_check.py` |
+| A3 | A page kept from before works on; the catalog is kept by its version | the same | `server_tests` a_phone_that_has_the_page_is_told_only_that, `load_check.py` ("second"), `stall_check.py` run ("kept") |
+| A4 | A read without an answer is asked again, and a line says so | the line at the top of the page | `stall_check.py` load |
+| A5 | A slow answer that keeps coming is not cut off | the same | `stall_check.py` run covers one that stops in the middle. No browser test for one that is only slow: seen on the slow line of `load_check.py` |
+| A6 | A change is sent once, never again by itself | the same | `stall_check.py` once, `people_check.py` offline |
+| A7 | "The TV does not answer" | the message above the stage; in an open sheet, at the button that was pressed | `stage_check.py` refused and not_added, `people_check.py` offline, `tonight_check.py` refused |
+| A8 | Goes on with what it knows, recovers by itself | the same | `stall_check.py` pocket and load |
+| A9 | State every 3 s, the open page every 2 s, never two questions at once | the same; the stage asks on every page | no browser test for the pace: read in `base.js` and `start.js`; the refresh itself is met in every check |
+| A10 | The app's log hears how the opening went | the same | `stall_check.py` told and left |
+| A11 | Kept on the phone: id, language, last name, closed rating | the same names of the keys | `stage_check.py` rating, `people_check.py` join and pin |
+| A12 | Kept until the tab closes: PIN, page, song being made | the same names of the keys | `people_check.py` pin and old_tab, `tonight_check.py` make |
+| A13 | Not kept over a refresh: search, filters, order | the same | no browser test: nothing writes them; read in the source |
+| A14 | Blocked storage stopped the old page | changed: the page goes on without it | `stage_check.py` blocked, `people_check.py` blocked_storage |
+| A15 | A message on top, the newest replaces the last | above the stage, at the top while something is open; never over a button of what is open; read out | `stage_check.py` covers_nothing |
+| A16 | Words missing: the page's English stays | the same | no browser test: read in `loadTexts` |
+
+## B. PIN
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| B1 | PIN page: title, "It is on the TV, under the code.", number keyboard, at most 8, Enter or Open sends | PIN page; no tabs, no stage | `people_check.py` pin; number keyboard and length: no browser test: attributes of the field; read in `people.html` |
+| B2 | "Wrong PIN", only if one was sent | under the PIN field; also "The TV does not answer" there (new) | `people_check.py` pin |
+| B3 | "Too many wrong PINs. Try again in 0:30": counts down, Open disabled meanwhile | under the PIN field | `people_check.py` pin_wait |
+| B4 | PIN switched on or changed in the evening: every phone falls to the PIN page, sheets close, sound stops | PIN page | `people_check.py` pin_wait (page, sheets, tabs and stage); sound: no browser test there: nothing plays in this check; read in the code |
+| B5 | Language can be changed on the PIN page | button at the top right of the PIN and the join page | `people_check.py` pin |
+
+## C. Joining and the own name
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| C1 | "Who is singing?", name field, Come in, Enter joins | join page. Changed: the line "You are on the living-room TV" is gone (not in the new design); the field takes 24 characters, the server's limit, instead of 40 | `people_check.py` join; nickname autofill: no browser test: an attribute; read in `people.html` |
+| C2 | Name field filled with the last name of this phone | join page | `names_check.py` claim, end_unsung; `people_check.py` names |
+| C3 | Hint: no account needed, singing works without a phone | join page, under the title | no browser test: fixed text; seen in the pictures of `people_check.py` join |
+| C4 | Tonight's names to tap, hidden when there are none, refreshed while open | join page, "Already here? Tap your name.", with the microphone each one holds | `people_check.py` join, `names_check.py` claim; refreshed while open: no browser test: drawn with every state; read in the code |
+| C5 | Name without a phone: claimed at once. Name on another phone: asked first | join page, sheet "Are you …?" | `names_check.py` claim |
+| C6 | It got a phone meanwhile: the question comes then | the same sheet | `people_check.py` join |
+| C7 | Typing a taken name: refusal and the question at once, own text when it is only on the list | join page and the same sheet | `people_check.py` join, `names_check.py` claim |
+| C8 | Refusals: empty, taken, name of a microphone, unknown any more, TV does not answer | under the name field, or in the sheet if it is open; typing clears them | `people_check.py` join; "later": no browser test: the same function shows it; read in the code |
+| C9 | Join button disabled while waiting | join page | no browser test: over within milliseconds here; read in the code |
+| C10 | Name taken over by another phone: "… is on another phone now. Who are you?"; sheets close, listening stops | join page | `names_check.py` claim (page and text); listening stops: no browser test: nothing plays in this check; read in the code |
+| C11 | Removed by somebody, or evening ended: back to joining, begins at Songs; the summary stays until it is closed | join page | `people_check.py` names, end; `names_check.py` remove, end_unsung, end_sung |
+| C12 | Change my own name; no Remove there | People and microphones, own row with the pencil | `people_check.py` names |
+
+## D. Songs
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| D1 | Search over title and artist, forgiving, best first, a button to empty it | Songs, grouped: in the title, by the artist, title and artist together | `parts_check.py` search, `song-search.test.ts` |
+| D2 | How many songs, in the field | the same | `sofa_page_tests` every_text_of_the_page_is_there_in_both_languages; seen in the pictures |
+| D3 | Everywhere, Artist, Title | gone, agreed: the groups say it | `parts_check.py` search |
+| D4 | All or duets | a quick filter under the search, and in the filters | `parts_check.py` filters |
+| D5 | Language, genre, decade, favourites, with counts | Filter and sort, also "Not sung yet" | `parts_check.py` filters |
+| D6 | Twelve of a kind, more on request, chosen ones always there | the same | no browser test: the stand-in has fewer than twelve of a kind; read in `drawFilters` |
+| D7 | Show so many songs, clear all, a tap outside closes | the same | `parts_check.py` filters; the tap outside: `sofa_check.py` scores, on the song's sheet, which has the same line |
+| D8 | How many filters are on, each as a chip that turns it off | a number on the filter button, chips above the list | `parts_check.py` filters |
+| D9 | Filters stay when the songs come anew | the same | `parts_check.py` filters |
+| D10 | Order by name, most sung, best liked, best fit | in Filter and sort | `parts_check.py` after_a_song, filters and sort_by |
+| D11 | Title, artist, duet, + | with a cover, or drawn rings and initials | `parts_check.py` queue; `stage_check.py` covers |
+| D12 | A hundred at a time, "More songs" | gone, agreed: the list goes on by itself | `stage_check.py` covers |
+| D13 | Nothing found, with or without filters | the same two texts | no browser test: read in `showSongs`, both texts checked by `sofa_page_tests` |
+| D14 | Surprise me, no repeats, another one | first quick filter; the stage's button when the queue is empty | `parts_check.py` surprise and filters |
+| D15 | Make a song | "Not here? Make a new song": above the list, under the hits while searching | `parts_check.py` search |
+| D16 | List and numbers renew without losing the search | the same | `parts_check.py` filters and after_a_song |
+| D17 | Another tab begins at the top | changed: each tab comes back where it was left, a second tap goes to the top | no browser test: read in `openTab` |
+
+## E. The song's sheet
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| E1 | Title, artist, close | with the cover | `parts_check.py` surprise |
+| E2 | Sung how often, liked, words, not rated yet | the same; how many rated it is gone, agreed | `parts_check.py` after_a_song |
+| E3 | Listen on this phone, with a time line | the same | `parts_check.py` listen; on an iPhone: not tested, `listening_works_in_webkit` needs a display and is run by hand |
+| E4 | A jump before the length is known is done later; one drag, one request | the same | one drag: `parts_check.py` listen; the waiting jump: no browser test, read in `song.js` |
+| E5 | Chorus, only when it is known | the same | `parts_check.py` listen |
+| E6 | Why it cannot be heard | under the time line | `parts_check.py` listen |
+| E7 | Silence with the sheet closed, another song, without a name | the same | the sheet: `parts_check.py` listen; the others call the same `stopListening` |
+| E8 | The words; in a duet, whose line it is | the same | `parts_check.py` words |
+| E9 | Why there are no words | the same | `parts_check.py` listen |
+| E10 | Who sings, all of tonight, up to four chosen | a sheet of its own, behind a button that names them | `parts_check.py` everybody |
+| E11 | A microphone's voice without a name | the same, with its mark | `sofa_check.py` unnamed_voice |
+| E12 | Duet: each in a voice | the voice's button beside the name; new: Swap | `parts_check.py` everybody, `sofa_check.py` run |
+| E13 | Four at most | the same | `parts_check.py` everybody |
+| E14 | Someone else, by name | the same | `parts_check.py` everybody |
+| E15 | How hard, for each singer | the same | `sofa_check.py` run |
+| E16 | Nobody chosen: no way to add | the same | `stage_check.py` not_added |
+| E17 | Whoever left drops out of the choice | the same | `stage_check.py` refreshes |
+| E18 | To the end of the queue, or next | the same; new: Undo in the message, and a + beside every song | `parts_check.py` queue, `sofa_check.py` run, `start_tests` undo_takes_out_what_was_added_and_twice_does_no_harm |
+| E19 | Why the TV did not take it | above the two buttons; nothing chosen is lost | `stage_check.py` not_added |
+
+## F. Queue
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| F1 | What is on, and its state | the stage, on every page | `stage_check.py` flow, for_this_song and idle |
+| F2 | Start the next song | the stage: one tap; it can be taken back while it counts down | `stage_check.py` flow, `start_tests` a_start_is_taken_back_once_and_never_another_one |
+| F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
+| F4 | "next"; not available | the next one stands on the stage; the other is dimmed and says so | the stage: `parts_check.py` queue; dimmed: no browser test, read in `queue.js` |
+| F5 | The queue is empty | the same | `parts_check.py` queue |
+| F6 | The same song twice | two entries | `parts_check.py` many |
+| F7 | Who sings a queued song | a tap on the row, Who sings; the next one: from the stage | `parts_check.py` everybody |
+| F8 | "Save who sings" | gone, agreed: every tap is kept at once; "Saved" is read out | `parts_check.py` everybody |
+| F9 | Sing it now, up, down, remove, cancel | drag by the handle or its arrow keys, To the top, Remove with Undo; Sing now between songs only, agreed | `parts_check.py` queue, `sofa_check.py` queue_and_controls and move_and_restore |
+| F10 | Unsaved singers are saved first | nothing is left unsaved | `parts_check.py` everybody (closed while saving) |
+| F11 | Why the TV refused | the message, in the phone's words; a blocked song: "Sing it anyway" | `stage_check.py` refused |
+
+## G. Sound and the running song
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| G1 | State and title; nothing plays | the stage | `stage_check.py` flow and idle |
+| G2 | Play, pause, go on | the stage's button | `stage_check.py` for_this_song |
+| G3 | Start again, skip | the opened song, and the stage while paused: held for a second, or two taps, also with the keyboard | `stage_check.py` holding |
+| G4 | Time line, moved with a finger | the opened song | `stage_check.py` time_line |
+| G5 | Skip the intro, while there is one | the stage | `stage_check.py` for_this_song |
+| G6 | Everything, music, original singer, our voices | Sound | `stage_check.py` sound, `sofa_check.py` sound |
+| G7 | A held slider is not moved by a refresh | the same | `stage_check.py` sound and time_line |
+| G8 | Why a command was refused | the message | `stage_check.py` refused |
+
+## H. For this song
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| H1 | Speed; another one than the four gets its own button | More | `stage_check.py` for_this_song |
+| H2 | Speed round | More | `stage_check.py` for_this_song |
+| H3 | Hide the words, in steps, each explained | More | `stage_check.py` for_this_song, `sofa_check.py` game |
+| H4 | Hide the notes, the points | More | `stage_check.py` for_this_song, `sofa_check.py` game |
+| H5 | Duet: who sings which voice, swap | the opened song names them, More swaps them | `stage_check.py` duet |
+| H6 | Keep for the next songs | More | `stage_check.py` for_this_song |
+| H7 | Sound or Game | gone, agreed: Sound and More | – |
+
+## I. Music between songs
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| I1 | Only while no song runs | Sound | `stage_check.py` sound, `parts_check.py` music and sing |
+| I2 | On, off, what plays | the same | `parts_check.py` music |
+| I3 | Another one; locked while it changes | the same | `parts_check.py` music |
+
+## J. After a song
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| J1 | I liked it, words and notes fit, each alone | the stage, on every page | `stage_check.py` flow, `parts_check.py` after_a_song |
+| J2 | Own stars come back and can be changed | the same | `stage_check.py` rating |
+| J3 | A refused star goes back | the same, and the message says why | `stage_check.py` rating |
+| J4 | Closed for good on this phone | the same | `stage_check.py` rating |
+| J5 | Close the scores on the TV | under the card on the stage | `parts_check.py` after_a_song; "closed already": no browser test, the text is checked by `sofa_page_tests` |
+
+## K. Tonight
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| K1 | Scores by points, me marked, a singer without a name as their microphone; text before the first song | Tonight, ranking with a line in the microphone's colour | `tonight_check.py` home |
+| K2 | What I sang: title, points, % of the notes, my part of a duet; again | Tonight, Sung tonight, Only mine; "Again" is a + that adds it at once, with Undo; a tap on the song opens its sheet. New: Everybody shows what all sang. Without a song it says so instead of hiding | `tonight_check.py` sung, `sofa_check.py` scores |
+| K3 | Again only while the song is in the library | Sung tonight: such a row has no + | `tonight_check.py` sung |
+| K4 | End the evening, only if there is something to end; the question; no | Tonight, last row; "Not yet", X or Escape | `tonight_check.py` home and end |
+| K5 | A song is running; could not be ended | the row is off and says "After this song"; both refusals stand in the question | `tonight_check.py` end, `parts_check.py` sing (the server's refusal) |
+| K6 | Nothing sung: a message | the same, on the join page | `tonight_check.py` end |
+| K7 | Summary: number of songs, best score, average and songs per singer, every song with singers and points; stays | a page of its own instead of a sheet, without tabs, until Close; then the join page | `tonight_check.py` end, `parts_check.py` end, `names_check.py` end_sung |
+
+## L. Microphones
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| L1 | All microphones: colour, mark (plain, striped, dot, ring), own name or "Microphone n" | Tonight > People and microphones | `people_check.py` mics (striped, dot, ring); plain: no browser test: the stand-in app has none; it is the disc without a mark |
+| L2 | Free; holder ("(me)"); singing now; somebody without a name; switched off, without buttons | second line of each microphone | `people_check.py` mics |
+| L3 | Take, Give, Pass, Name | buttons of each microphone | `people_check.py` mics, voice; `names_check.py` give |
+| L4 | Give and Pass: the others, who puts which microphone down, somebody else with a new name | sheet "Who gets …?" | `people_check.py` mics; `names_check.py` give |
+| L5 | Naming a voice: "Who is that?", "It's me", names, a new name, Save, "Leave it as …" | sheet "Who is that?" | `people_check.py` voice ("It's me", "Leave it as …"); saving another name there: `people_check.py` voice, refused only; saved: no browser test: the same command as "It's me"; read in the code |
+| L6 | Refusals: empty, name of a microphone, no such singer, not set up, named already, TV does not answer | in the sheet, as a message if none is open | `people_check.py` mics, voice; taken, "not yet": no browser test: the same function shows them; read in the code |
+| L7 | My next microphone: keep it, who passes it, from the table, none free; my part in a duet | the stage, before and during a song; the part in the opened song. New: "Take one" when I have none | `stage_check.py` microphones |
+| L8 | Hint: no need to tap at all | under the microphones | no browser test: fixed text; seen in the pictures of `people_check.py` mics |
+| L9 | Sheet follows the state while open, closes if the microphone is switched off | both microphone sheets | `people_check.py` mics, voice |
+| L10 | "Is Blue in your hand?", with the planned and the heard one | the stage, also over an opened song and over sheets | `stage_check.py` is_it_yours, `sofa_check.py` microphones; that a refused answer is said there: no browser test, read in `answerMine` |
+
+## M. Singers
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| M1 | Everybody of tonight, me marked, "No phone" | People and microphones, Tonight's singers | `people_check.py` names |
+| M2 | Rename or remove anybody; what removing does is said before | sheet of a name | `people_check.py` names, `names_check.py` remove. Changed: "Tap a name to change or remove it" is now the pencil, and read out by a screen reader |
+| M3 | Add somebody without a phone; hint | row "Somebody else", hint under the list | `people_check.py` names |
+| M4 | "Nobody yet. Pick up a microphone and say something, or add a name." | Gone: whoever sees the page is on the list, so it is never empty | none needed |
+| M5 | Refusals in the sheet; name field focused, Enter saves | sheet of a name | `people_check.py` names (empty, taken, unknown, TV does not answer); focus and Enter: no browser test: read in the code |
+
+## N. Making a song
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| N1 | YouTube link or words, filled with the song search; Search; No results | Make a new song, a page instead of a sheet | `tonight_check.py` make |
+| N2 | Results with title and length, the first chosen, another by a tap | the same | `tonight_check.py` make |
+| N3 | Who sings it, with levels and someone else | the same, row "Who sings", the list of every song | `making_check.py` check_language; levels and someone else: the same list, `sofa_check.py` run and `people_check.py` |
+| N4 | Find the words, or paste them | the same; pasted words may not be empty | `tonight_check.py` make |
+| N5 | Singing continues meanwhile; Make it and add it to the queue | the same | `tonight_check.py` make (the button); the sentence: seen in the pictures |
+| N6 | Title, five steps, minutes left; read out | the same, with a line; also in its row in Tonight | `tonight_check.py` make; read out: no browser test: needs a screen reader; `aria-live` is on it |
+| N7 | YouTube holds back, asks again by itself at a time | the same, also in its row in Tonight | `making_check.py` check_language, `tonight_check.py` make |
+| N8 | Change who sings while it is made; too late when it is ready | the same; changed: each tap is kept at once, no Save | `making_check.py` check_language, `tonight_check.py` make |
+| N9 | Stop making it, Stopped; Ready and in the queue | the same, also in its row in Tonight | `tonight_check.py` make, `sofa_check.py` make_song |
+| N10 | Why it failed (15 reasons and the engine's own sentence); Try again only where it helps; words field, needed for missing words | the same, also in its row in Tonight. New: Choose another video goes back to what was found | `making_check.py` check_language (all of them) |
+| N11 | Busy, no longer available, unavailable, who sings refused | under the buttons | `tonight_check.py` make |
+| N12 | Goes on when the page is closed; found again after a refresh in the same tab | the same; a failed one is found again too | `tonight_check.py` make, `making_check.py` check_language |
+| N13 | Closes only with Back | a page now; Back goes to where it was opened, Songs or Tonight | `tonight_check.py` make |
+| N14 | Progress does not overwrite what somebody is choosing | the same | `making_check.py` check_language |
+| N15 | One request at a time, buttons off | the same | `tonight_check.py` make |
+
+## O. Settings
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| O1 | The 11 pages | Tonight, Settings | `tonight_check.py` settings |
+| O2 | Open settings on the TV; not in a song | Settings, last row; new: a message says it is done | `tonight_check.py` settings |
+| O3 | Microphones: default difficulty; name, colour, mark, device, channel, gain, gate, mix, delay, calibrate, off for tonight, forget (twice) | Settings, Microphones: a tab for each microphone, colours as dots | `tonight_check.py` microphones and every_row; channel and calibrate only as switched off: no browser test for a tap: the stand-in has no device; same kinds of rows |
+| O4 | Channel and Calibrate off without a device, Calibrate also in a song | the same | `tonight_check.py` microphones; in a song: no browser test: the server decides it, the page shows any row that is off |
+| O5 | Sound: delay, hold the picture back, five volumes, output device, refresh the list | Settings, Sound and timing | `tonight_check.py` sound and every_row |
+| O6 | Game: hide notes, points, words; speed round | Settings, Game | `tonight_check.py` settings and every_row |
+| O7 | Effects, scan folders, USDB, PIN, backups, TV language, pause key, log | Settings, a page each; "Language" is now "Language of the TV" | `tonight_check.py` every_row; the pause key is only shown |
+| O8 | Sliders with − and +, value, off at the ends | the same; new: quick taps all count | `tonight_check.py` sound |
+| O9 | Text with Save, list, switch, button, Tap again to confirm | the same; Save is there once the text differs | `tonight_check.py` microphones and every_row |
+| O10 | One change at a time; then what the TV really has | changed: the page is not locked, further changes wait their turn, so focus and quick taps are kept | `tonight_check.py` sound and refused |
+| O11 | Unavailable; changed; between songs; could not apply; TV does not answer | above the rows, and the row shows what the TV has | `tonight_check.py` refused |
+| O12 | The open microphone stays open; back to the pages | the same | `tonight_check.py` microphones |
+
+## P. Language, accessibility
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| P1 | English or Polish, everything at once | on the join and PIN pages, and in Tonight | `people_check.py` pin, `stage_check.py` blocked |
+| P2 | The phone's own language first | the same | `phone_texts_tests` |
+| P3 | Plurals, numbers and times in that language | the same | `parts_check.py` after_a_song and filters; every check runs in English and Polish |
+| P4 | Names for buttons without text | the same | `sofa_page_tests` every_text_of_the_page_is_there_in_both_languages; not heard with a real screen reader |
+| P5 | Pressed or not; sliders say their value | the same | `stage_check.py` for_this_song, `parts_check.py` music, `sofa_check.py` game |
+| P6 | Read out by itself | the same places | no browser test: needs a screen reader; the elements have `role=status` or `aria-live` |
+| P7 | Messages and refusals were not read out | changed: they are | as P6 |
+| P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet and the focus goes back | `stage_check.py` with_keys and holding, `parts_check.py` queue, `people_check.py` pin |
+| P9 | The phone's Back button leaves the page | the same | – |

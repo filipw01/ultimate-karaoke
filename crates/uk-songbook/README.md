@@ -110,9 +110,9 @@ stage because it is first in the queue is in `queue` too, under the same id. `si
 ## Tests
 
 Over real HTTP, on a port the system picks. Those that make sound need `ffmpeg` and are skipped without it. `sofa_page_tests`
-reads every address, field, text and command out of the page's JavaScript and checks the server has it, and `sofa_check.py` and
-`parts_check.py` use the page in a headless browser. In some tests `ffmpeg` is a shell script (`tests/songbook/programs/`); they
-run on Linux and macOS only.
+reads every address, field, text and command out of the page's JavaScript and checks the server has it. The page is used in a headless
+browser by the checks in `tools/`; `tools/phone_functions.md` says which one does what a phone can do. In some tests `ffmpeg` is
+a shell script (`tests/songbook/programs/`); they run on Linux and macOS only.
 
 ## Decisions
 
