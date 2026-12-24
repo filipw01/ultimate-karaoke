@@ -93,13 +93,18 @@ function stageKind() {
   return isLongIdle() ? 'idle' : 'empty';
 }
 
-// ── A tap meant for the button that was there a moment ago does nothing: after each change the stage waits a second. ──
-const SETTLES_MS = 1000;
-let stageWas = '', stageSince = -SETTLES_MS;
+// ── A tap meant for the button that was there a moment ago does nothing: after each change the stage waits a second. But
+// "Cancel" of a start from this phone is wanted at once: there only the second tap of a double tap on Start does nothing. ──
+const SETTLES_MS = 1000, TWICE_MS = 500;
+let stageWas = '', stageSince = -SETTLES_MS, startTapped = -TWICE_MS, isOwnStart = false, isTooSoon = false;
 const isSettled = () => performance.now() - stageSince >= SETTLES_MS;
 for (const id of ['stage', 'opened']) for (const type of ['click', 'pointerdown'])
   el(id).addEventListener(type, event => {
-    if (isSettled() || event.target.closest('.bar')) return;
+    const now = performance.now(), isSoon = isOwnStart && event.target.closest('#cancelStart') ? now - startTapped < TWICE_MS : !isSettled();
+    // A press that came too soon is still that when it is let go; a key has no press
+    isTooSoon = isSoon || type === 'click' && event.detail > 0 && isTooSoon;
+    if (event.target.closest('#startNext')) startTapped = now;
+    if (!isTooSoon || event.target.closest('.bar')) return;
     event.stopPropagation();
     event.preventDefault();
   }, true);
@@ -142,6 +147,7 @@ function showStage() {
   const about = ['singing', 'paused', 'starting'].includes(kind) ? songOnStage() : songToCome();
   const now = JSON.stringify([kind, about?.title, about?.artist, controls.canPause]);
   if (now !== stageWas) {
+    isOwnStart = kind === 'starting' && isStarting && (controls.onStage?.entryId ?? null) === startingEntry;
     if (stageWas) {
       stageSince = performance.now();
       forgetArmed();
@@ -315,7 +321,7 @@ function cancelStart(startId) { return control({ action:'cancel-start', startId 
 
 // ── To hold: what ends or restarts a song for everybody. A tap, a key or a screen reader does it too, in two steps: the
 // first one only asks. ──
-const HOLD_MS = 900, ARMED_MS = 5000, TWICE_MS = 500;
+const HOLD_MS = 900, ARMED_MS = 5000;
 const HOLDS = {
   restart:{ hold:'sofa.hold_restart', again:'sofa.again_restart', act:() => control({ action:'restart' }) },
   skipSong:{ hold:'sofa.hold_end', again:'sofa.again_end', act:() => control({ action:'skip-song' }) },

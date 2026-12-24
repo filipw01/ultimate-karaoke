@@ -146,12 +146,29 @@ class Stage:
         self.picture("s2-next")
         press(page, "#startNext")
         page.until("it counts down", shown("#cancelStart"))
-        settled(page)
+        # The second tap of a double tap on Start takes nothing back. The moments are set here: the computer may be slow
+        page.js("void (startTapped = performance.now())")
+        press(page, "#cancelStart")
+        assert not self.sent("control", "cancel-start"), "a double tap"
         self.picture("s3-cancel")
+        # But no more than that: the stage has only just changed
+        page.until("no double tap any more", "performance.now() - startTapped >= TWICE_MS")
+        page.js("void (stageSince = performance.now())")
         press(page, "#cancelStart")
         stage(page, "next")
-        assert [row["title"] for row in check.queue()] == ["Waterloo", "Africa"], "it waits as the next one again"
+        again = [row["title"] for row in check.queue()]
+        assert again == ["Waterloo", "Africa"], "it waits as the next one again"
         assert page.js("songToCome().title") == "Waterloo"
+        # A start from another phone comes under a finger that means something else: there the stage's second counts
+        check.api("control", action="sing-now", songId=check.queue()[0]["id"])
+        page.until("it counts down", f"refreshControls().then(() => {shown('#cancelStart')})")
+        page.js("void (stageSince = performance.now())")
+        press(page, "#cancelStart")
+        assert len(self.sent("control", "cancel-start")) == 1, "not meant"
+        settled(page)
+        press(page, "#cancelStart")
+        stage(page, "next")
+        assert len(self.sent("control", "cancel-start")) == 2 and [row["title"] for row in check.queue()] == again
         press(page, "#startNext")
         stage(page, "singing")
         self.picture("s4-singing")
