@@ -19,7 +19,7 @@ the style sheet's blanks. Of the app's own words a phone gets only those it can 
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |
 | `GET /api/library?v=` | Yes | The catalog, gzipped, to be kept for good: the version is in the address |
-| `GET /api/state?client=` | Yes | Now playing, queue, the phone's requests |
+| `GET /api/state?client=` | Yes | Now playing, queue, the phone's requests. Like the controls and tonight's results gzipped if the phone takes that |
 | `GET /api/numbers` | Yes | How often each song was sung and its ratings, gzipped: `{ v, songs: { id: [sung, rated, liked, words fit] } }`. Asked again when `numbersVersion` in the state is another one, so the catalog is not |
 | `GET /api/words?id=` | Yes | The song's words, `{ lines: [[text, voice]] }`, voice `null`: both; 404 no chart that can be read; 503 not now |
 | `GET /api/cover?id=&v=&w=` | Yes | A song's cover as a JPEG, see [below](#covers) |

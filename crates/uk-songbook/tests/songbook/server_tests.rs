@@ -105,6 +105,28 @@ async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {
     }
 }
 
+/// Every phone asks for these again and again.
+#[tokio::test]
+async fn what_phones_ask_again_and_again_is_packed_for_whoever_takes_that() {
+    let party = Party::started().await;
+    for path in ["/api/state", "/api/controls", "/api/tonight"] {
+        let ask = async |takes: &'static str| {
+            http_client().get(party.url(path)).header(header::ACCEPT_ENCODING, takes).send().await.unwrap()
+        };
+        let plain = party.json(path).await;
+        for takes in ["gzip, deflate", "br;q=1.0, GZIP;q=0.5"] {
+            let answer = ask(takes).await;
+            assert_eq!("application/json", answer.headers()[header::CONTENT_TYPE]);
+            assert_eq!(plain, serde_json::from_str::<Value>(&unpacked_page(answer).await).unwrap(), "{path}");
+        }
+        for takes in ["identity", "gzip;q=0, br"] {
+            let answer = ask(takes).await;
+            assert!(!answer.headers().contains_key(header::CONTENT_ENCODING), "{path} {takes}");
+            assert_eq!(plain, answer.json::<Value>().await.unwrap());
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_phone_that_has_the_page_is_told_only_that() {
     let party = Party::started().await;

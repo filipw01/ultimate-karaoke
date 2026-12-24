@@ -373,7 +373,8 @@ async fn guest_state<B: SongbookBackend>(
     State(door): State<Door<B>>,
     _: Guest,
     Query(params): Query<Params>,
-) -> impl IntoResponse {
+    request: HeaderMap,
+) -> Response {
     let songbook = &door.songbook;
     // Read first: a change in between is then seen by the next check.
     let library_version = songbook.app.library_version();
@@ -383,7 +384,7 @@ async fn guest_state<B: SongbookBackend>(
     let mics = songbook.app.microphones().await;
     let everybody =
         |is_duet| crate::everybody(me.as_deref(), is_duet, &evening, &mics).iter().map(PhoneNamed::from).collect::<Vec<_>>();
-    Json(GuestAnswer {
+    let answer = GuestAnswer {
         state: songbook.app.guest_state(client.as_deref()).await,
         library_version,
         numbers_version: songbook.app.numbers_version(),
@@ -399,8 +400,24 @@ async fn guest_state<B: SongbookBackend>(
         next: mics.phone_plan(),
         after_this: mics.phone_plan_after(),
         start: songbook.app.start().await,
-    })
-    .into_response()
+    };
+    packed(&request, &answer)
+}
+
+/// JSON, gzipped for whoever takes that: phones ask for these every few seconds, over one Wi-Fi.
+fn packed(request: &HeaderMap, answer: &impl Serialize) -> Response {
+    let takes_gzip = request.get_all(header::ACCEPT_ENCODING).iter().filter_map(|value| value.to_str().ok()).any(|value| {
+        value.split(',').any(|one| {
+            let (name, weight) = one.split_once(';').unwrap_or((one, ""));
+            let is_refused = weight.trim().strip_prefix("q=").and_then(|q| q.parse().ok()) == Some(0.0);
+            name.trim().eq_ignore_ascii_case("gzip") && !is_refused
+        })
+    });
+    if !takes_gzip {
+        return Json(answer).into_response();
+    }
+    let headers = [(header::CONTENT_TYPE, "application/json"), (header::CONTENT_ENCODING, "gzip")];
+    gzipped(answer, flate2::Compression::default()).map(|answer| (headers, answer)).map_err(failed).into_response()
 }
 
 #[derive(Deserialize)]
@@ -688,7 +705,7 @@ struct ControlsAnswer {
     start: Option<PhoneStart>,
 }
 
-async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
+async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, request: HeaderMap) -> impl IntoResponse {
     let app = &door.songbook.app;
     let library_version = app.library_version();
     let state = app.controls().await;
@@ -701,7 +718,7 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> 
         singers: singers.collect(),
         start: app.start().await,
     };
-    ([NEVER_KEPT], Json(answer))
+    ([NEVER_KEPT], packed(&request, &answer))
 }
 
 async fn room<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::room::Request>) -> Response {
@@ -732,8 +749,8 @@ async fn make<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(re
     }
 }
 
-async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
-    ([NEVER_KEPT], Json(TonightScores::of(door.songbook.app.tonight().await)))
+async fn tonight<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, request: HeaderMap) -> impl IntoResponse {
+    ([NEVER_KEPT], packed(&request, &TonightScores::of(door.songbook.app.tonight().await)))
 }
 
 #[derive(Deserialize)]

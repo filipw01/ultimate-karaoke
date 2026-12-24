@@ -52,7 +52,8 @@ fn opened_page(texts: &[u8], library: u64) -> String {
     // "<" could end the script.
     let texts = String::from_utf8_lossy(texts).replace('<', "\\u003c");
     let search = without_notes(pages::SEARCH);
-    let scripts = format!("<script>\n{search}</script>\n<script>const OPENED = {{ library:{library}, texts:{texts} }};</script>");
+    // The words first: near the same ones in the page's HTML they pack better
+    let scripts = format!("<script>const OPENED = {{ library:{library}, texts:{texts} }};</script>\n<script>\n{search}</script>");
     let page = without_notes(pages::SOFA);
     let page = match page.split_once(STYLE).and_then(|(head, rest)| Some((head, rest.split_once(STYLE_END)?))) {
         Some((head, (style, body))) => [head, STYLE, &squeezed(style), STYLE_END, body].concat(),
