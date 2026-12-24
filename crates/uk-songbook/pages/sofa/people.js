@@ -165,8 +165,7 @@ async function showWall() {
 let was = null, claiming = null;
 function showJoin() {
   if (el('joinView').hidden) {
-    const isSummary = el('eveningSummary')?.hidden === false;
-    for (const sheet of openSheets()) if (sheet.id !== 'eveningSheet' || !isSummary) closeOne(sheet);
+    closeSheets();
     closeOpened();
     el('joinName').value = onPhone.get('sofa_name') || '';
     const isElsewhere = was && state.singers.some(singer => singer.name === was);

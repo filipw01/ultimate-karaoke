@@ -109,6 +109,8 @@ class People:
             page.js(f"el('langPick').value = '{code}'; el('langPick').dispatchEvent(new Event('change'))")
             page.until("the language " + code, f"document.documentElement.lang === '{code}' && el('pinSend').textContent === t('sofa.pin_open')")
         self.look(page, "pp01-pin")
+        over = page.js("document.documentElement.scrollHeight - innerHeight")
+        assert over <= 0, f"the PIN page is {over} px taller than the screen"
         type_into(page, "#pinInput", "99")
         press(page, "#pinSend")
         self.text(page, "#pinError", "sofa.pin_wrong")
