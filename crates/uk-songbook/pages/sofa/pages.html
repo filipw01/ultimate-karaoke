@@ -11,16 +11,16 @@
       <button class="ib" id="openFilters" onclick="openFilters()" ><svg class="i"><use href="#i-sliders"/></svg><u id="filterCount" hidden></u></button></div></div>
     <div class="chips">
       <button class="chip" id="surprise" onclick="surpriseMe()"><svg class="i s"><use href="#i-shuffle"/></svg><span data-t="sofa.surprise">Surprise me</span></button>
+      <button class="chip" id="makeChip" onclick="openMake()"><svg class="i s"><use href="#i-wand"/></svg><span data-t="sofa.make_title">Make a song</span></button>
       <div id="picked" role="group" data-ta="sofa.filters_on" hidden></div>
       <div id="quick"></div>
     </div>
-    <!-- Above the list; while somebody searches, under what was found. -->
-    <div id="makeTop"><div class="grp" id="makeRow"><button class="lrow" id="makeLink" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_not_here">Not here?</b><small data-t="sofa.make_new">Make a new song</small></span><svg class="i"><use href="#i-next"/></svg></button></div></div>
     <div id="shelves"></div>
     <div class="sh" id="listHead"><h2 id="listName"></h2><small id="listCount"></small></div>
     <div id="songs" onclick="tapSong(event)"></div>
     <div class="empty" id="noSongs" hidden></div>
-    <div id="makeEnd"></div>
+    <!-- While somebody searches, under what was found. -->
+    <div class="grp" id="makeRow" hidden><button class="lrow" id="makeLink" onclick="openMake()"><svg class="i"><use href="#i-wand"/></svg><span class="tx"><b data-t="sofa.make_not_here">Not here?</b><small data-t="sofa.make_new">Make a new song</small></span><svg class="i"><use href="#i-next"/></svg></button></div>
     <div id="moreSongs" aria-hidden="true"></div>
   </section>
 
@@ -29,5 +29,6 @@
     <div class="h"><h1 data-t="sofa.queue">Queue</h1><small id="queueCount"></small></div>
     <div id="queued"></div>
     <div class="empty" id="noQueue" data-t="sofa.queue_empty" hidden>The queue is empty. Pick a song under Songs.</div>
+    <div id="sungShelf"></div>
   </section>
 

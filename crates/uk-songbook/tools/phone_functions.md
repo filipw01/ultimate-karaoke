@@ -68,9 +68,9 @@ purpose. Whoever moves or drops something changes its row.
 | D10 | Order by name, most sung, best liked, best fit | in Filter and sort | `parts_check.py` after_a_song, filters and sort_by |
 | D11 | Title, artist, duet, + | with a cover, or drawn rings and initials | `parts_check.py` queue; `stage_check.py` covers |
 | D12 | A hundred at a time, "More songs" | gone, agreed: the list goes on by itself | `stage_check.py` covers |
-| D13 | Nothing found, with or without filters | the same two texts | no browser test: read in `showSongs`, both texts checked by `sofa_page_tests` |
+| D13 | Nothing found, with or without filters | the same two texts | `parts_check.py` search; the one with filters: no browser test, read in `showSongs` |
 | D14 | Surprise me, no repeats, another one | first quick filter; the stage's button when the queue is empty | `parts_check.py` surprise and filters |
-| D15 | Make a song | "Not here? Make a new song": above the list, under the hits while searching | `parts_check.py` search |
+| D15 | Make a song | the chip "Make a song" after "Surprise me"; "Not here? Make a new song" under the hits, and when nothing is found | `parts_check.py` search |
 | D16 | List and numbers renew without losing the search | the same | `parts_check.py` filters and after_a_song |
 | D17 | Another tab begins at the top | changed: each tab comes back where it was left, a second tap goes to the top | no browser test: read in `openTab` |
 
@@ -104,7 +104,7 @@ purpose. Whoever moves or drops something changes its row.
 |---|---|---|---|
 | F1 | What is on, and its state | the stage, on every page | `stage_check.py` flow, for_this_song and idle |
 | F2 | Start the next song | the stage: one tap; it can be taken back while it counts down | `stage_check.py` flow, `start_tests` a_start_is_taken_back_once_and_never_another_one |
-| F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
+| F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue; new: under the queue, the covers of what was sung tonight (`stage_check.py` sung_tonight) | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
 | F4 | "next"; not available | the next one stands on the stage; the other is dimmed and says so | the stage: `parts_check.py` queue; dimmed: no browser test, read in `queue.js` |
 | F5 | The queue is empty | the same | `parts_check.py` queue |
 | F6 | The same song twice | two entries | `parts_check.py` many |

@@ -1,6 +1,6 @@
 // ── The queue: tapped, a song shows what can be done with it; dragged by its handle, it moves. ──
 let openedEntry = null, drag = null;
-PAGE_OPENS.queueView = refreshControls;
+PAGE_OPENS.queueView = () => { refreshControls(); refreshTonight().then(showSungShelf); };
 function showQueue() {
   if (!controls) return;
   const c = controls;
@@ -15,6 +15,14 @@ function showQueue() {
   say(el('queueCount'), !shown.length ? '' : onStage ? t('sofa.after_this', shown.length) : counted('sofa.evening_songs', shown.length));
   renew(el('queued'), shown.map(queueRow));
   el('noQueue').hidden = c.queue.length > 0;
+  showSungShelf();
+}
+/** Under the queue: the covers of what was sung, each song once, the latest first. */
+function showSungShelf() {
+  if (!tonight || !library || !controls) return;
+  const rows = [...new Set(tonight.songs.map(song => songOf(song.songId, song.title, song.artist).row).filter(Boolean))].slice(0, 12);
+  renew(el('sungShelf'), rows.length > 0 && [h('button.sh', { onclick:() => openSub('sungView') }, h('h2', null, t('sofa.sung_tonight')), icon('next')),
+    h('div.shelf.covers', null, rows.map(row => h('button.open', { data:{ key:row[0], id:row[0] }, 'aria-label':row[1] + ' · ' + row[2], onclick:() => openSong(row) }, cover(row))))]);
 }
 function queueRow(queued) {
   const about = songOf(queued.songId, queued.title, queued.artist, queued.id), isOpen = openedEntry === queued.id;

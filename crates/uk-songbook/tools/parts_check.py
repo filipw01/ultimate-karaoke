@@ -100,7 +100,8 @@ class Parts:
         # Some words in the title, some in the artist: a group of its own
         type_into(page, "#search", f"{song[2]} {song[1]}")
         page.until("both together", f"el('listName').textContent === t('sofa.group_other') && document.querySelectorAll('#songs .song').length === 1")
-        # "Make a new song" stands under what was found, else above the list
+        # "Make a new song" stands under what was found, or found not; else it is a chip, on the screen without scrolling
+        assert page.js(shown("#makeLink"))
         assert page.js("el('songs').compareDocumentPosition(el('makeLink')) & Node.DOCUMENT_POSITION_FOLLOWING")
         # "a" begins a title (Africa) and an artist (ABBA)
         type_into(page, "#search", "a")
@@ -110,7 +111,14 @@ class Parts:
         self.picture("p1-search-groups")
         press(page, "#searchClear")
         assert page.js("el('search').value === '' && document.activeElement === el('search')")
-        assert page.js("el('songs').compareDocumentPosition(el('makeLink')) & Node.DOCUMENT_POSITION_PRECEDING")
+        assert not page.js(shown("#makeLink"))
+        page.js("document.querySelector('.chips').scrollLeft = 0")
+        chip = page.js("(box => [box.left, box.right, innerWidth])(el('makeChip').getBoundingClientRect())")
+        assert 0 <= chip[0] < chip[1] <= chip[2], chip
+        type_into(page, "#search", "qqqq zzzz")
+        page.until("nothing found", shown("#noSongs") + " && " + shown("#makeLink"))
+        self.picture("p1-search-nothing")
+        press(page, "#searchClear")
 
     def filters(self):
         """Every value there is, with its count; of one kind any will do, of several each must fit."""

@@ -43,7 +43,7 @@ def check_language(page, check, lang, pictures):
     type_into(page, "#joinName", {"en": "Ania", "pl": "Ola"}[lang])
     press(page, "#joinSend")
     page.until("the songs", shown("#songsView"))
-    press(page, "#makeLink")
+    press(page, "#makeChip")
 
     def picture(name):
         fits(page, name)
@@ -89,7 +89,7 @@ def check_language(page, check, lang, pictures):
         check.api("singers", action="add", name=name)
     page.until("the singers", "refresh().then(() => state.singers.length === 3)")
     press(page, "#makeClose")
-    press(page, "#makeLink")
+    press(page, "#makeChip")
     type_into(page, "#makeQuery", "why waiting")
     press(page, "#makeFind")
     page.until("a video", shown("#makeWho"))

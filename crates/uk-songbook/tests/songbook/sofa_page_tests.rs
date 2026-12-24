@@ -307,8 +307,6 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
 
     // A refusal from the desktop backend is already a complete text key.
     keys.insert("sofa.no_song_runs".into());
-    // The TV app's own page for making a song (`apps/desktop/src/creator/panel.tsx`).
-    keys.insert("sofa.make_title".into());
     // counted(): the plural forms of a text with a count
     for counted in all(r"counted\('([\w.]+)'", pages::SOFA) {
         keys.extend(["", "_one", "_few"].map(|form| format!("{counted}{form}")));

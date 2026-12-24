@@ -329,8 +329,8 @@ function showSongs(fromTop) {
   if (!el('search').hasAttribute('aria-label')) el('search').setAttribute('aria-label', t('sofa.tab_songs'));
   el('searchClear').hidden = !typed;
   showPicked();
-  const place = el(typed ? 'makeEnd' : 'makeTop');
-  if (el('makeRow').parentNode !== place) place.append(el('makeRow'));
+  // Without a search or a list there is the chip
+  el('makeRow').hidden = !typed && found.length > 0;
   showShelves(!typed && !on && sort === 'name');
   el('noSongs').hidden = found.length > 0;
   say(el('noSongs'), t(on ? 'sofa.no_songs_filters' : 'sofa.no_songs'));

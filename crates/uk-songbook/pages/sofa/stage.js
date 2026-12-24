@@ -222,7 +222,7 @@ const STAGE = {
   },
   idle(about, isSmall) {
     const count = tonight?.songs.length;
-    const text = [h('span.disc', null, icon('tonight')), h('span.tx', null, h('b', null, t('sofa.done_for_tonight')), small(count ? counted('sofa.songs_sung', count) : t('sofa.queue_is_empty')))];
+    const text = [h('span.disc', null, icon('tonight')), h('span.tx', null, h('b', null, t('sofa.done_for_tonight')), small(count ? counted(isSmall ? 'sofa.evening_songs' : 'sofa.songs_sung', count) : t('sofa.queue_is_empty')))];
     const end = h('button.btn', { id:'endFromStage', class:isSmall ? 'sm' : '', onclick:askEvening }, t('sofa.end_evening'));
     return isSmall ? line(text, end) : h('div.big', { data:{ key:'big' } }, h('div.nxt.only', null, text, soundButton()), h('div.two', null, surpriseButton(''), end), quiet(false, false));
   },

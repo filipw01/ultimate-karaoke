@@ -376,7 +376,7 @@ def room(page, pictures, lang):
 
 
 def make_song(page, pictures, lang):
-    tap(page, "#makeLink")
+    tap(page, "#makeChip")
     type_into(page, "#makeQuery", "Home Song")
     tap(page, "#makeFind")
     page.until("search reply", "!makingRequest", seconds=30)

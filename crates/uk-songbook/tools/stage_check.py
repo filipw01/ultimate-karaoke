@@ -160,6 +160,26 @@ class Stage:
         assert page.js("TABBED") == 0 and page.js("tab") == "songsView"
         page.until("and is over", "stageKind() === 'rate'", 20)
 
+    def sung_tonight(self):
+        """Under the queue, the covers of what was sung, the latest first; the heading leads to all of it."""
+        page = self.page
+        # The latest first, one of them sung twice, and one that is not in the library any more
+        self.bend("tonight", "const one = it.songs[0], also = (songId, title, artist) => ({ ...one, songId, title, artist });"
+                  " it.songs = [also('toto', 'Africa', 'Toto'), also('gone', 'Gone', 'Nobody'), one, also('toto', 'Africa', 'Toto')];")
+        press(page, "nav.tabs button[data-tab=queueView]")
+        covers = "[...document.querySelectorAll('#sungShelf .open')].map(one => one.getAttribute('aria-label'))"
+        page.until("both songs", f"{covers}.length === 2")
+        assert page.js(covers) == ["Africa · Toto", "Waterloo · ABBA"], page.js(covers)
+        settled(page)
+        self.picture("s15-sung-tonight")
+        press(page, "#sungShelf .open")
+        page.until("to sing it again", shown("#songSheet") + " && el('songTitle').textContent === 'Africa'")
+        press(page, "#songClose")
+        press(page, "#sungShelf .sh")
+        page.until("all of it", shown("#sungView"))
+        self.bend("tonight")
+        press(page, "nav.tabs button[data-tab=songsView]")
+
     def rating(self):
         """The own stars come back, a refused one goes back, and the closed card stays closed."""
         page = self.page
@@ -330,6 +350,7 @@ class Stage:
         """Small, the stage still says it whole when there is no song to name; one without a title is not left blank."""
         page = self.page
         page.js("closeOpened(), closeSheets()")
+        page.until("what was sung", "refreshTonight().then(() => tonight?.songs.length > 0)")
         cut = "[...document.querySelectorAll('#stage .ln .tx > *')].filter(one => one.scrollWidth > one.clientWidth).map(one => one.textContent)"
         for kind, idle in (("empty", 0), ("idle", 1800)):
             self.bend("controls", "it.playback = 'idle'; it.title = null; it.queue = []; it.onStage = null;")
@@ -593,7 +614,7 @@ class Stage:
 
     def run(self):
         self.open()
-        for part in (self.flow, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.refreshes, self.is_it_yours,
+        for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.refreshes, self.is_it_yours,
                      self.microphones, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
