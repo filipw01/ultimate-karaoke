@@ -13,8 +13,8 @@ use uk_core::songs::Song;
 use uk_core::players::{EveningSingers, NextSinger};
 
 use crate::{
-    AllNumbers, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd, QueueRefused, SingerChange,
-    SingerRefused, SongWords,
+    AllNumbers, Cover, CoverWidth, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd,
+    QueueRefused, SingerChange, SingerRefused, SongWords,
 };
 
 /// What the server needs from the app. Called from the server's tasks, several at once.
@@ -44,6 +44,17 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// Where the song's chorus starts in what [`phone_audio`](Self::phone_audio) plays: where its preview would.
     fn chorus_sec(&self, _song_id: &str) -> impl Future<Output = Option<f64>> + Send {
         async { None }
+    }
+
+    /// A song's cover, small. Its tag is the one of the catalog's row while the picture is the same. Dropped when the phone
+    /// gives up.
+    fn cover(&self, _song_id: &str, _width: CoverWidth) -> impl Future<Output = Cover<PathBuf>> + Send {
+        async { Cover::None }
+    }
+
+    /// The cover's main colour, dark enough for white text: "#7a2b3c".
+    fn cover_color(&self, _song_id: &str) -> impl Future<Output = Cover<String>> + Send {
+        async { Cover::None }
     }
 
     /// `client_id`: the phone's random id, for its own requests.
@@ -118,12 +129,24 @@ pub trait SongbookBackend: Send + Sync + 'static {
         }
     }
 
-    /// Adds a song to the queue with its singers, as [`QueueAdd::checked`] has them; nobody has to accept it.
-    fn add_to_queue(&self, add: QueueAdd) -> impl Future<Output = Result<(), QueueRefused>> + Send {
+    /// Adds a song to the queue with its singers, as [`QueueAdd::checked`] has them; nobody has to accept it. The new
+    /// entry's [`QueueSong::id`].
+    fn add_to_queue(&self, add: QueueAdd) -> impl Future<Output = Result<String, QueueRefused>> + Send {
         async move {
             drop(add);
             Err(QueueRefused::Later)
         }
+    }
+
+    /// Takes an entry out of the queue by its [`QueueSong::id`], also one that waits on the stage. `false`: it is gone
+    /// already, or being sung.
+    fn remove_from_queue(&self, _id: &str) -> impl Future<Output = bool> + Send {
+        async { false }
+    }
+
+    /// The song being counted down.
+    fn start(&self) -> impl Future<Output = Option<PhoneStart>> + Send {
+        async { None }
     }
 
     /// Other singers for a queued song, by its id in the queue ([`QueueSong::id`]); it keeps its place. Until its countdown:
@@ -277,6 +300,8 @@ pub struct GuestState {
     pub background_enabled: bool,
     /// The TV shows the result of a song: any phone may close it.
     pub result_open: bool,
+    /// Seconds since the last song of the open evening ended. `None`: one runs, or nothing was sung.
+    pub idle_sec: Option<u64>,
     /// Somebody is there, something is queued or an evening is open: it can be ended.
     pub can_end: bool,
 }
@@ -413,6 +438,25 @@ pub struct PhoneTime {
     pub can_skip_to_lyrics: bool,
 }
 
+/// A song that counts down: any phone can take it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhoneStart {
+    /// Another one for each start, so that a late tap does not take back the next.
+    pub id: String,
+    /// For so long it can.
+    pub cancel_ms: u32,
+}
+
+/// The song on the stage: loaded, counted down, sung, or its scores are shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnStageSong {
+    pub song_id: String,
+    /// Its [`QueueSong::id`], also after it left the queue.
+    pub entry_id: String,
+}
+
 /// Playback, lanes and queue shared by all phones.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -422,6 +466,7 @@ pub struct PhoneControls {
     pub playback: PlaybackState,
     pub title: Option<String>,
     pub artist: Option<String>,
+    pub on_stage: Option<OnStageSong>,
     pub is_duet: bool,
     /// In JSON its step, 0–5.
     #[serde(serialize_with = "as_step")]
@@ -472,6 +517,11 @@ impl PhoneRefused {
     /// A text the language files have; `english` while they are not loaded.
     pub fn new(key: &str, english: &str) -> Self {
         Self { code: key.to_owned(), message: text::get(key, english) }
+    }
+
+    /// A code that the page has words for; `english` is only the fallback.
+    pub fn coded(code: &str, english: &str) -> Self {
+        Self { code: code.to_owned(), message: english.to_owned() }
     }
 
     /// Free text, in no language file.

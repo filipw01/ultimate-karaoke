@@ -4,7 +4,7 @@ use uk_app::Sung;
 use uk_app::hearing::Hearing;
 use uk_app::ports::{Microphones, SongPlayer};
 use uk_app::rehearsal::{SilentPlayer, VirtualClock};
-use uk_app::stage::{Stage, StageEvent};
+use uk_app::stage::{Stage, StageEvent, StartCancel};
 use uk_audio::mics::MicPace;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::playback::{GameClock, PlaybackState};
@@ -350,6 +350,30 @@ fn again_from_the_scores_means_rewinding() {
     setup.stage.home();
     assert_eq!((PlaybackState::Score, false), (setup.state(), setup.stage.view().busy));
     assert_eq!(["Song cannot be played again"], setup.notices()[..]);
+}
+
+#[test]
+fn a_start_is_taken_back_only_while_it_counts_down_and_only_that_one() {
+    let setup = setup();
+    assert_eq!((None, StartCancel::TooLate), (setup.stage.start(), setup.stage.cancel_start(0)), "nothing has started");
+    setup.stage.play();
+    let first = setup.stage.start().unwrap();
+    assert_eq!(3.0, first.left_sec);
+    setup.pass(1.0);
+    assert!((1.9..=2.1).contains(&setup.stage.start().unwrap().left_sec));
+    assert_eq!(StartCancel::Done, setup.stage.cancel_start(first.id));
+    assert_eq!((None, PlaybackState::Loaded), (setup.stage.start(), setup.state()));
+
+    setup.stage.play();
+    let second = setup.stage.start().unwrap();
+    assert_ne!(first.id, second.id);
+    assert_eq!(StartCancel::Already, setup.stage.cancel_start(first.id), "a second phone");
+    assert_eq!(PlaybackState::Countdown, setup.state());
+    setup.pass(4.0);
+    assert_eq!(PlaybackState::Playing, setup.state());
+    assert_eq!((None, StartCancel::TooLate), (setup.stage.start(), setup.stage.cancel_start(second.id)));
+    assert_eq!(PlaybackState::Playing, setup.state());
+    assert!(setup.sung().is_empty(), "nothing for the history");
 }
 
 /// The rewound one belongs to a song that is no longer there.

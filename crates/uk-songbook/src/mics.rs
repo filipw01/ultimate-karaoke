@@ -16,8 +16,18 @@ pub struct MicsNow {
     pub now: Vec<MicNow>,
     /// The plan of the next song while the TV listens; `None` while a song runs or nothing is next.
     pub next: Option<MicCheck>,
+    /// While a song runs: the first of the queue, with the microphones as they will be when it is over.
+    pub after_this: Option<NextPlan>,
     /// The microphones of the song that runs.
     pub singing: Vec<i32>,
+}
+
+/// Who would sing a song into which microphone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NextPlan {
+    pub check: MicCheck,
+    /// Of a duet's two parts.
+    pub voice_names: [Option<String>; 2],
 }
 
 /// What a phone does with a microphone. Every phone may do each of them.
@@ -210,15 +220,32 @@ impl MicsNow {
     }
 
     pub fn phone_plan(&self) -> Option<PhonePlan> {
-        let next = self.next.as_ref()?;
+        self.next.as_ref().map(|next| PhonePlan::of(next, &self.voice_names))
+    }
+
+    /// Of the song after the one that runs.
+    pub fn phone_plan_after(&self) -> Option<PhonePlan> {
+        self.after_this.as_ref().map(|after| PhonePlan { may_start: false, ..PhonePlan::of(&after.check, &after.voice_names) })
+    }
+
+    /// The question for the phone of `singer`, if the TV swapped their microphone and they have not answered.
+    pub fn ask_mine(&self, singer: &str) -> Option<AskMine> {
+        let who = Who::Name(singer.to_owned());
+        let swap = self.next.as_ref()?.swaps().find(|swap| swap.who.is(&who))?;
+        Some(AskMine { planned: swap.planned, now: swap.now })
+    }
+}
+
+impl PhonePlan {
+    fn of(check: &MicCheck, voice_names: &[Option<String>; 2]) -> Self {
         let name = |who: &Who| match who {
             Who::Name(name) => Some(name.clone()),
             Who::Voice(_) => None,
         };
-        let takes = next.plan.takes.iter().map(|take| PhoneTake {
+        let takes = check.plan.takes.iter().map(|take| PhoneTake {
             name: name(&take.singer.who),
             voice: take.singer.voice,
-            voice_name: take.singer.voice.and_then(|i| self.voice_names.get(i)?.clone()),
+            voice_name: take.singer.voice.and_then(|i| voice_names.get(i)?.clone()),
             voice_of: match take.singer.who {
                 Who::Voice(mic) => Some(mic),
                 Who::Name(_) => None,
@@ -228,13 +255,6 @@ impl MicsNow {
             keeps: take.keeps,
             heard: take.heard,
         });
-        Some(PhonePlan { takes: takes.collect(), may_start: next.may_start() })
-    }
-
-    /// The question for the phone of `singer`, if the TV swapped their microphone and they have not answered.
-    pub fn ask_mine(&self, singer: &str) -> Option<AskMine> {
-        let who = Who::Name(singer.to_owned());
-        let swap = self.next.as_ref()?.swaps().find(|swap| swap.who.is(&who))?;
-        Some(AskMine { planned: swap.planned, now: swap.now })
+        Self { takes: takes.collect(), may_start: check.may_start() }
     }
 }

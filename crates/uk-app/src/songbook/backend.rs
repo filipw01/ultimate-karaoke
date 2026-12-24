@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
@@ -7,9 +7,10 @@ use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::{NewRequest, RatingRound, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::{
-    AllNumbers, BackgroundAction, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneRefused, PhoneSessionSummary, Preview,
-    QueueAdd, QueueRefused, RatingCard, SingerChange, SingerRefused, SongNumbers, SongWords, SongbookBackend,
+    AllNumbers, BackgroundAction, COVERS_CAP_BYTES, Cover, CoverFile, CoverWidth, Covers, EveningNotEnded, GameCommand,
+    GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio,
+    PhoneControls, PhoneRefused, PhoneSessionSummary, PhoneStart, Preview, QueueAdd, QueueRefused, RatingCard, SingerChange,
+    SingerRefused, SongNumbers, SongWords, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
@@ -26,6 +27,7 @@ pub struct Backend<H> {
     pub(super) host: Arc<H>,
     pub(super) offer: Offer,
     pub(super) sounds: Arc<PhoneSounds<H>>,
+    covers: Arc<Covers>,
     on_news: OnNews,
     numbers: Mutex<Numbers>,
 }
@@ -38,9 +40,10 @@ struct Numbers {
 }
 
 impl<H: PartyHost> Backend<H> {
-    pub(super) fn new(host: Arc<H>, ffmpeg: Option<PathBuf>, previews: PathBuf, on_news: OnNews) -> Self {
-        let sounds = Arc::new(PhoneSounds::new(host.clone(), ffmpeg, previews));
-        Self { offer: Offer::new(&host.marks()), host, sounds, on_news, numbers: Mutex::default() }
+    pub(super) fn new(host: Arc<H>, ffmpeg: Option<PathBuf>, cache: &Path, on_news: OnNews) -> Self {
+        let covers = Arc::new(Covers::open(ffmpeg.clone(), cache.join("covers"), COVERS_CAP_BYTES));
+        let sounds = Arc::new(PhoneSounds::new(host.clone(), ffmpeg, cache.join("previews")));
+        Self { offer: Offer::new(&host.marks()), host, sounds, covers, on_news, numbers: Mutex::default() }
     }
 
     pub(super) fn playable(&self, song_id: &str) -> Option<Song> {
@@ -77,6 +80,22 @@ impl<H: PartyHost> Backend<H> {
         GuestSong::new(song, self.host.library().source_label(&song.source_id))
     }
 
+    /// After a restart the history knows when the evening's last song ended.
+    fn idle_sec(&self) -> Option<u64> {
+        if self.host.controls().playback.can_stop() {
+            return None;
+        }
+        let history = self.host.history();
+        let ended = self.host.song_ended_at().or_else(|| history.open_on_phone().and_then(|_| history.last_evening()))?;
+        Some((Utc::now() - ended).num_seconds().max(0) as u64)
+    }
+
+    /// Of a song guests are offered. The disk may be slow, so it is asked away from the server's tasks.
+    async fn cover_file(&self, song_id: &str) -> Option<CoverFile> {
+        let song = self.playable(song_id)?;
+        tokio::task::spawn_blocking(move || cover_of(&song)).await.ok().flatten()
+    }
+
     /// The song phones may rate, with this one's earlier stars.
     pub(super) fn rating_card(&self, client_id: Option<&str>) -> Option<RatingCard> {
         let ratings = self.host.ratings();
@@ -93,19 +112,45 @@ impl<H: PartyHost> Backend<H> {
     }
 }
 
+fn cover_of(song: &Song) -> Option<CoverFile> {
+    CoverFile::of(Path::new(song.cover_path.as_deref().filter(|path| !path.is_empty())?))
+}
+
 impl<H: PartyHost> SongbookBackend for Backend<H> {
     fn library_version(&self) -> u64 {
         self.offer.version()
     }
 
     fn catalog(&self) -> SongbookCatalog {
-        self.offer.catalog(self.host.library())
+        let mut catalog = self.offer.catalog(self.host.library());
+        if self.covers.is_available() {
+            let songs = self.offer.songs(self.host.library());
+            for entry in &mut catalog.songs {
+                entry.cover = songs.find(&entry.id).and_then(cover_of).map(|cover| cover.tag().to_owned());
+            }
+        }
+        catalog
+    }
+
+    async fn cover(&self, song_id: &str, width: CoverWidth) -> Cover<PathBuf> {
+        match self.cover_file(song_id).await {
+            Some(file) => self.covers.picture(file, width).await,
+            None => Cover::None,
+        }
+    }
+
+    async fn cover_color(&self, song_id: &str) -> Cover<String> {
+        match self.cover_file(song_id).await {
+            Some(file) => self.covers.color(file).await,
+            None => Cover::None,
+        }
     }
 
     async fn guest_state(&self, client_id: Option<&str>) -> GuestState {
         let songs = self.offer.songs(self.host.library());
         let (background, rating) = (self.host.background(), self.rating_card(client_id));
         let result_open = self.host.result_open();
+        let idle_sec = self.idle_sec();
         let can_end = self.host.left_over() || self.host.history().open_on_phone().is_some();
         self.host.look(|party| {
             party.viewed(|view| GuestState {
@@ -119,6 +164,7 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
                 background_track: background.track,
                 background_enabled: background.enabled,
                 result_open,
+                idle_sec,
                 can_end,
             })
         })
@@ -258,9 +304,17 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
     }
 
     /// Only songs guests are offered.
-    async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {
+    async fn add_to_queue(&self, add: QueueAdd) -> Result<String, QueueRefused> {
         let song = self.playable(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
         self.host.add_to_queue(song, add)
+    }
+
+    async fn remove_from_queue(&self, id: &str) -> bool {
+        self.host.remove_from_queue(id.to_owned()).await
+    }
+
+    async fn start(&self) -> Option<PhoneStart> {
+        self.host.start()
     }
 
     async fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> Result<(), QueueRefused> {

@@ -5,8 +5,9 @@
 #![allow(clippy::unit_arg)]
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, TryLockError};
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
@@ -15,15 +16,17 @@ use uk_app::history::History;
 use uk_app::playback::MusicView;
 use uk_app::ports::Channel;
 use uk_app::ratings::Ratings;
-use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService};
+use uk_app::songbook::{Background, Marks, PartyHost, PartyView, SongbookNews, SongbookService, in_song};
+use uk_app::stage::StartCancel;
+use uk_core::playback::PlaybackState;
 use uk_core::players::EveningSingers;
 use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_songbook::making::{Failure, Reason};
 use uk_songbook::{
-    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneLane, PhoneRefused,
-    PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, OnStageSong, PhoneControls, PhoneLane,
+    PhoneRefused, PhoneStart, PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
 
@@ -134,16 +137,33 @@ impl PartyHost for GuestHost {
         answer
     }
 
-    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<(), QueueRefused> {
+    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<String, QueueRefused> {
         let mut answer = Err(QueueRefused::Later);
         let told = self.desktop().change_party(&self.app, |party| {
-            answer = party.add_from_phone(song, &add);
+            answer = party.add_from_phone(song, &add).map(|id| id.to_string());
             Ok(())
         });
         if let Err(e) = told {
             log::warn!("The queue could not be saved: {e}");
         }
         answer
+    }
+
+    async fn remove_from_queue(&self, id: String) -> bool {
+        let Ok(id) = entry(&id) else { return false };
+        self.away(move |app, desktop| remove(app, desktop, id)).await.unwrap_or_else(|refused| {
+            log::warn!("A song could not be taken out of the queue: {}", refused.message);
+            false
+        })
+    }
+
+    fn start(&self) -> Option<PhoneStart> {
+        let start = sound(&self.app).ok()?.show.stage.start()?;
+        Some(PhoneStart { id: start.id.to_string(), cancel_ms: (start.left_sec * 1000.0) as u32 })
+    }
+
+    fn song_ended_at(&self) -> Option<DateTime<Utc>> {
+        lock(&self.desktop().party).song_ended_at()
     }
 
     fn name_queued(&self, id: &str, singers: Vec<uk_core::players::NextSinger>) -> Result<(), QueueRefused> {
@@ -187,6 +207,22 @@ impl PartyHost for GuestHost {
                 stage()?.close_result();
                 return Ok(());
             }
+            GameCommand::SingNow { song_id, confirm_blacklisted } => {
+                game::party_acted(&self.app);
+                let id = entry(&song_id).map_err(|_| gone())?;
+                return self.away(move |app, desktop| Ok(sing_now(app, desktop, id, confirm_blacklisted))).await?;
+            }
+            GameCommand::CancelStart { start_id } => {
+                let cancelled = match start_id.parse() {
+                    Ok(id) => stage()?.cancel_start(id),
+                    Err(_) => StartCancel::TooLate,
+                };
+                return match cancelled {
+                    StartCancel::Done => self.away(start_taken_back).await,
+                    StartCancel::Already => Ok(()),
+                    StartCancel::TooLate => Err(PhoneRefused::coded("too_late", "The song has started already.")),
+                };
+            }
             GameCommand::Restart => crate::tv::TvAction::Restart,
             GameCommand::SkipSong => crate::tv::TvAction::Skip,
             other => {
@@ -229,6 +265,8 @@ impl PartyHost for GuestHost {
         let party = lock(&desktop.party);
         let state = stage.state;
         let song = party.on_stage();
+        let on_stage =
+            party.entry_on_stage().map(|(id, song)| OnStageSong { song_id: song.id.clone(), entry_id: id.to_string() });
         let is_there = song.is_some() && !stage.busy;
         let singers = party.next_singers();
         let is_duet = party.is_duet_open().is_some();
@@ -249,6 +287,7 @@ impl PartyHost for GuestHost {
             playback: state,
             title: song.map(|song| song.title.clone()),
             artist: song.map(|song| song.artist.clone()),
+            on_stage,
             is_duet,
             lyrics_hiding: stage.lyrics_hiding,
             is_speed_round: stage.speed_round,
@@ -335,7 +374,15 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
         GameCommand::LoadQueued { song_id, confirm_blacklisted } => load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted),
         GameCommand::RemoveFromQueue { song_id } => {
             let id = entry(&song_id)?;
-            desktop.change_party(app, |party| Ok(party.remove(id)))
+            remove(app, desktop, id).map(drop)
+        }
+        GameCommand::MoveNext { song_id } => {
+            let id = entry(&song_id)?;
+            desktop.change_party(app, |party| Ok(party.move_to(id, 0)))
+        }
+        GameCommand::MoveTo { song_id, before } => {
+            let (id, before) = (entry(&song_id)?, before.as_deref().map(entry).transpose()?);
+            desktop.change_party(app, |party| party.move_before(id, before).then_some(()).ok_or_else(crate::party::gone))
         }
         GameCommand::MoveUp { song_id } => {
             let id = entry(&song_id)?;
@@ -365,6 +412,8 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
         GameCommand::SkipToLyrics => Ok(_ = stage.skip_to_lyrics()),
         GameCommand::SeekTo(sec) => Ok(_ = stage.skip_to(sec)),
         GameCommand::LoadNext { .. }
+        | GameCommand::SingNow { .. }
+        | GameCommand::CancelStart { .. }
         | GameCommand::Restart
         | GameCommand::SkipSong
         | GameCommand::CloseResult
@@ -373,6 +422,63 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
         | GameCommand::SetVolume(_)
         | GameCommand::Keep(_) => Err(crate::party::gone()),
     }
+}
+
+/// Not the song that counts down or is sung, also when the party has not heard of its start yet.
+fn remove(app: &AppHandle, desktop: &Desktop, id: u32) -> Answer<bool> {
+    let stage = sound(app)?.show.stage.clone();
+    desktop.change_party(app, |party| {
+        let is_sung = stage.view().state.can_stop() && party.entry_on_stage().is_some_and(|(on, _)| on == id);
+        Ok(!is_sung && party.remove(id))
+    })
+}
+
+/// Loads an entry of the queue and starts it. Of two phones at once one is refused, so exactly one song starts.
+fn sing_now(app: &AppHandle, desktop: &Desktop, id: u32, confirmed: bool) -> Result<(), PhoneRefused> {
+    let _turn = match desktop.sing_now.try_lock() {
+        Ok(turn) => turn,
+        Err(TryLockError::Poisoned(turn)) => turn.into_inner(),
+        Err(TryLockError::WouldBlock) => return Err(PhoneRefused::coded("loading", "Another song is about to start.")),
+    };
+    let stage = sound(app).map_err(PhoneRefused::said)?.show.stage.clone();
+    let other = || PhoneRefused::coded("other_song", "Another song was chosen meanwhile.");
+    let loaded = desktop.load(app, &LoadFrom::Queue(id), confirmed);
+    if stage.view().state.can_stop() {
+        return Err(in_song());
+    }
+    match loaded {
+        Ok(LoadAnswer::Loaded) => {}
+        Ok(LoadAnswer::Cancelled) => return Err(other()),
+        Ok(LoadAnswer::Blacklisted(title)) => return Err(PhoneRefused::coded("library.blacklisted_tip", &title)),
+        Err(why) if why == crate::party::gone() => return Err(gone()),
+        Ok(LoadAnswer::Failed(why)) | Err(why) => return Err(PhoneRefused::said(why)),
+    }
+    // Under the party's lock, which every load takes first: no other song can come between
+    let starts = desktop.change_party(app, |party| {
+        let is_there = party.entry_on_stage().is_some_and(|(on, _)| on == id);
+        if is_there {
+            // The phone shows who sings what beside the button
+            party.agree();
+            stage.play();
+        }
+        Ok(is_there)
+    });
+    if starts.map_err(PhoneRefused::said)? { Ok(()) } else { Err(other()) }
+}
+
+/// After the stage went back to the loaded song. If another phone started it again at once, it is being sung.
+fn start_taken_back(app: &AppHandle, desktop: &Desktop) -> Answer<()> {
+    let stage = sound(app)?.show.stage.clone();
+    desktop.change_party(app, |party| {
+        if stage.view().state == PlaybackState::Loaded {
+            party.start_taken_back();
+        }
+        Ok(())
+    })
+}
+
+fn gone() -> PhoneRefused {
+    PhoneRefused::new("transport.gone", "This song is no longer available")
 }
 
 // --- For the host's panel ---
@@ -432,8 +538,8 @@ pub fn start(app: &AppHandle, languages: &Path, may_start: bool) {
     app.manage(orders.clone());
     let (host, of_news) = (Arc::new(GuestHost { app: app.clone(), orders }), app.clone());
     let sidecars = SidecarLocator::new(&desktop.paths);
-    let previews = desktop.paths.cache.join("previews");
-    let service = Service::new(host, desktop.store.clone(), sidecars, languages, previews, move |news| tell(&of_news, news));
+    let service =
+        Service::new(host, desktop.store.clone(), sidecars, languages, &desktop.paths.cache, move |news| tell(&of_news, news));
     app.manage(service);
     crate::history::end_by_itself(app);
     if may_start {

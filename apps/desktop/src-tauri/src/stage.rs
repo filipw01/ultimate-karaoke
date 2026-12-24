@@ -152,7 +152,7 @@ pub async fn enqueue(app: AppHandle, song_id: String, players: Option<Vec<i32>>)
 
 #[tauri::command]
 pub async fn remove_from_queue(app: AppHandle, entry_id: u32) -> Answer<()> {
-    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(party.remove(entry_id)))).await?
+    away(app, move |app, desktop| desktop.change_party(app, |party| Ok(_ = party.remove(entry_id)))).await?
 }
 
 /// `place` 0 is the next song.
@@ -253,7 +253,17 @@ impl Desktop {
         if !confirmed && self.is_blacklisted(&song.id) {
             return Ok(LoadAnswer::Blacklisted(song.title));
         }
+        let mut is_too_late = false;
         let ticket = self.change_party(app, |party| {
+            // The party hears of a start a moment later than the stage
+            let state = sound.show.stage.view().state;
+            is_too_late = matches!(from, LoadFrom::Ahead(_)) && !party.may_load_ahead(state);
+            if is_too_late {
+                return Ok(None);
+            }
+            if state.can_stop() {
+                return Err(text::get("transport.load_blocked", "A song is playing — stop it (⏹) to load another one"));
+            }
             if let LoadFrom::Queue(id) = from
                 && party.use_preload(*id)
             {
@@ -261,6 +271,9 @@ impl Desktop {
             }
             party.begin_loading(&song).map(Some)
         })?;
+        if is_too_late {
+            return Ok(LoadAnswer::Cancelled);
+        }
         let Some(ticket) = ticket else { return Ok(LoadAnswer::Loaded) };
         let mut full = None;
         let loaded = sound.playback.load(&song, || {

@@ -167,7 +167,8 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
             }
             if was != Some(now) {
                 // Tells the card as well
-                change(&|party| party.stage_is(now));
+                // As it is by now: a phone may have taken the start back meanwhile
+                change(&|party| party.stage_is(sound.show.stage.view().state));
             } else {
                 tell_card(app, desktop);
             }

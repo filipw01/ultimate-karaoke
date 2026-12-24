@@ -7,7 +7,7 @@ mod qr_code;
 mod round;
 mod score_graph;
 
-pub use game_screens::{ClockReading, GameScreens, NextStep, SKIP_STEP_SEC, SyncTest};
+pub use game_screens::{COUNTDOWN_SEC, ClockReading, GameScreens, NextStep, SKIP_STEP_SEC, SyncTest};
 pub use messages::{
     DisplayMessage, GameMessage, Lane, LyricsMessage, NextSong, NoteBarStyle, PhraseMessage, ScoreMessage, ScoreRow,
     ScreenPlayer, ScreenSettings, SongMessage, SongbookCode, StageMessage, Standing, SungBeat, SyncTestMessage, TickMessage,

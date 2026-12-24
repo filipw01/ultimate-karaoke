@@ -70,8 +70,9 @@ struct Payload<'a> {
 }
 
 /// An array, not an object, as there are thousands: id, title, artist, year, languages, genres, stars, USDB (0/1), duet
-/// part descriptions (null for solo), duet (0/1). The pages read them by position.
-type Row<'a> = (&'a str, &'a str, &'a str, i32, &'a [usize], &'a [usize], i32, u8, Option<&'a [Option<String>; 2]>, u8);
+/// part descriptions (null for solo), duet (0/1), cover's tag (or null). The pages read them by position.
+type Row<'a> =
+    (&'a str, &'a str, &'a str, i32, &'a [usize], &'a [usize], i32, u8, Option<&'a [Option<String>; 2]>, u8, Option<&'a str>);
 
 fn row(e: &SongbookEntry) -> Row<'_> {
     (
@@ -85,6 +86,7 @@ fn row(e: &SongbookEntry) -> Row<'_> {
         e.usdb.into(),
         e.duet.then_some(&e.voice_names),
         e.duet.into(),
+        e.cover.as_deref(),
     )
 }
 

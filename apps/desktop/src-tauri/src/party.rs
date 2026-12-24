@@ -24,7 +24,7 @@ use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songbook::{NewRequest, QueueView};
 use uk_core::songs::Song;
 use uk_songbook::{
-    DeskRequest, MicCommand, MicRefused, MicsNow, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    DeskRequest, MicCommand, MicRefused, MicsNow, NextPlan, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::documents::Document;
 
@@ -283,6 +283,10 @@ pub struct Party {
     ordered: HashMap<String, Vec<NextSinger>>,
     floor: Floor,
     changed_at: Option<DateTime<Utc>>,
+    /// The last song of this evening. Not kept over a restart: the history has it.
+    song_ended_at: Option<DateTime<Utc>>,
+    /// A phone took this song's start back: it does not start by itself again.
+    taken_back: Option<u32>,
 }
 
 /// Where a song for the stage comes from.
@@ -374,9 +378,15 @@ impl Party {
         self.desk.end_evening();
         self.queue.clear();
         self.stage.loading = None;
+        self.song_ended_at = None;
+        self.taken_back = None;
         if let Some(on) = &mut self.stage.on {
             on.ahead = true;
         }
+    }
+
+    pub fn song_ended_at(&self) -> Option<DateTime<Utc>> {
+        self.song_ended_at
     }
 
     // --- Players ---
@@ -428,8 +438,8 @@ impl Party {
         self.add(song, who, named);
     }
 
-    /// From a phone, with its singers checked against tonight's and the microphones; next or at the end.
-    pub fn add_from_phone(&mut self, song: Song, add: &QueueAdd) -> Result<(), QueueRefused> {
+    /// From a phone, with its singers checked against tonight's and the microphones; next or at the end. The entry's id.
+    pub fn add_from_phone(&mut self, song: Song, add: &QueueAdd) -> Result<u32, QueueRefused> {
         let named = add.checked(song.is_duet, &self.evening, &self.players)?;
         let id = self.next_id();
         let entry = Entry { id, song, who: Who::default(), named };
@@ -439,7 +449,7 @@ impl Party {
             self.queue.push(entry)
         }
         self.follow_floor();
-        Ok(())
+        Ok(id)
     }
 
     /// The host chose names on a song's page; with an entry's id for a song that is queued already. The answer is its id.
@@ -590,10 +600,11 @@ impl Party {
         }
     }
 
-    /// The singers phones named for each queued song, by its entry id.
+    /// The singers phones named for each queued song and the one on the stage, by its entry id.
     pub fn queue_singers(&self) -> HashMap<String, Vec<NextSinger>> {
-        let named = self.queue.iter().filter(|entry| !entry.named.is_empty());
-        named.map(|entry| (entry.id.to_string(), entry.named.clone())).collect()
+        let on_stage = self.stage.on.iter().map(|on| (on.key, &on.named));
+        let all = on_stage.chain(self.queue.iter().map(|entry| (entry.id, &entry.named)));
+        all.filter(|(_, named)| !named.is_empty()).map(|(id, named)| (id.to_string(), named.clone())).collect()
     }
 
     // --- The microphones as phones see them ---
@@ -609,8 +620,17 @@ impl Party {
             players: self.players.clone(),
             now: self.floor.mics().to_vec(),
             next: self.floor.check().cloned(),
+            after_this: self.after_this(),
             singing: self.floor.singing(),
         }
+    }
+
+    /// While a song runs: who takes which microphone for the first of the queue.
+    fn after_this(&self) -> Option<NextPlan> {
+        let entry = self.queue.first().filter(|_| self.is_singing())?;
+        let voices = if entry.song.is_duet { 2 } else { 1 };
+        let check = self.floor.check_after(self.named_of(&entry.named, &entry.who, voices), voices)?;
+        Some(NextPlan { check, voice_names: std::array::from_fn(|i| entry.song.voice_name(i).map(str::to_owned)) })
     }
 
     /// Take, Pass, naming a voice, "Is this yours?" ([`MicCommand::apply`]) on copies; what it changed is kept.
@@ -707,8 +727,26 @@ impl Party {
         self.queue.iter().position(|entry| entry.id == entry_id)
     }
 
-    pub fn remove(&mut self, entry_id: u32) {
+    /// Also the one that waits on the stage: it is unloaded ([`discard_stale_preload`](Self::discard_stale_preload)). False: it
+    /// is in neither, or somebody sings it.
+    pub fn remove(&mut self, entry_id: u32) -> bool {
+        let before = self.queue.len();
         self.queue.retain(|entry| entry.id != entry_id);
+        let waited = self.stage.waiting(entry_id).map(|on| on.ahead = true).is_some();
+        waited || self.queue.len() < before
+    }
+
+    /// In front of another entry; `None`: to the end. False: one of them is gone, and nothing moves.
+    pub fn move_before(&mut self, entry_id: u32, before: Option<u32>) -> bool {
+        if self.at(entry_id).is_none() || before.is_some_and(|before| self.at(before).is_none()) {
+            return false;
+        }
+        if before != Some(entry_id) {
+            let entry = self.at(entry_id).map(|at| self.queue.remove(at));
+            let place = before.and_then(|before| self.at(before)).unwrap_or(self.queue.len());
+            self.queue.splice(place..place, entry);
+        }
+        true
     }
 
     /// To this place, 0 is the next song; a place behind the end is the end.
@@ -828,14 +866,19 @@ impl Party {
         let (was, is) = (self.stage.state.can_stop(), state.can_stop());
         let started =
             state == PlaybackState::Playing && !matches!(self.stage.state, PlaybackState::Playing | PlaybackState::Paused);
+        let was_counting = self.stage.state == PlaybackState::Countdown;
         self.stage.state = state;
         if !was && is {
+            self.taken_back = None;
             if let Some(on) = &mut self.stage.on {
                 on.ahead = false;
                 self.queue.retain(|entry| entry.id != on.key);
             }
             self.floor.start();
         } else if was && !is {
+            if !was_counting {
+                self.song_ended_at = Some(Utc::now());
+            }
             self.floor.ended();
             // Somebody may have left during the song
             if let Some(on) = &mut self.stage.on {
@@ -858,6 +901,32 @@ impl Party {
             }
         }
         self.follow_floor();
+    }
+
+    /// A phone took the start back, and the stage has the song loaded again: it is the first of the queue, as the same entry
+    /// with the same singers, and stays ready on the stage. Twice is as once.
+    pub fn start_taken_back(&mut self) {
+        // The news of the countdown may still be on its way
+        self.stage_is(PlaybackState::Loaded);
+        let Some(on) = &mut self.stage.on else { return };
+        on.ahead = true;
+        let song = Song { notes: None, ..on.song.clone() };
+        let entry = Entry { id: on.key, song, who: on.who.clone(), named: on.named.clone() };
+        self.taken_back = Some(on.key);
+        self.queue.retain(|queued| queued.id != entry.id);
+        self.queue.insert(0, entry);
+        self.follow_floor();
+    }
+
+    /// What is on the stage, by its entry's id.
+    pub fn entry_on_stage(&self) -> Option<(u32, &Song)> {
+        self.stage.on.as_ref().map(|on| (on.key, &on.song))
+    }
+
+    /// Nothing is loading, waiting or sung on the stage, whose own state is `stage`: a song may be loaded ahead. Else that
+    /// would take the place of one somebody chose, as the TV asks for it a moment after it saw an empty stage.
+    pub fn may_load_ahead(&self, stage: PlaybackState) -> bool {
+        self.stage.loading.is_none() && !stage.can_stop() && !(stage == PlaybackState::Loaded && self.stage.on.is_some())
     }
 
     /// The old song leaves the stage. The ticket is for [`loaded`](Self::loaded): a later load makes it worthless.
@@ -1078,6 +1147,8 @@ impl Party {
             lane.voice_name = lane.voice.and_then(|i| names.get(i as usize).cloned().flatten());
         }
         view.may_start &= !self.defaults.manual_start;
+        // Somebody wanted it not to start: the voices around the microphones do not start it either
+        view.may_start &= self.taken_back.is_none() || self.taken_back != self.stage.on.as_ref().map(|on| on.key);
         // An automatic start would erase the phone's swap question before it could answer.
         // Manual Start remains available, and a singer without a phone never has to confirm.
         if let Some(check) = self.floor.check() {
@@ -1279,6 +1350,20 @@ mod tests {
     }
 
     #[test]
+    fn a_song_is_not_loaded_ahead_over_one_somebody_chose() {
+        let mut party = party();
+        party.enqueue(song("1"), None);
+        assert!(party.may_load_ahead(PlaybackState::Idle));
+        let ticket = party.begin_loading(&song("2")).unwrap();
+        assert!(!party.may_load_ahead(PlaybackState::Idle), "it loads");
+        let from = LoadFrom::Library("2".into());
+        assert!(party.loaded(ticket, song("2"), Who::default(), &from));
+        assert!(!party.may_load_ahead(PlaybackState::Loaded), "it waits");
+        assert!(!party.may_load_ahead(PlaybackState::Countdown), "it starts");
+        assert!(party.may_load_ahead(PlaybackState::Score), "it was sung");
+    }
+
+    #[test]
     fn moving_another_song_to_the_front_cancels_only_automatic_preloads() {
         let mut party = party();
         party.enqueue(song("1"), None);
@@ -1424,7 +1509,7 @@ mod tests {
 
     fn add(party: &mut Party, song_id: &str, singers: Vec<NextSinger>, next: bool) -> Result<(), QueueRefused> {
         let add = QueueAdd { song_id: song_id.into(), singers, next, client_id: "phone".into() };
-        party.add_from_phone(song(song_id), &add)
+        party.add_from_phone(song(song_id), &add).map(drop)
     }
 
     #[test]
@@ -1524,6 +1609,91 @@ mod tests {
         assert!(floor.lanes[0].keeps);
         party.hear(&held(2));
         assert!(look(&mut party).floor.may_start);
+    }
+
+    #[test]
+    fn a_start_taken_back_is_the_first_of_the_queue_again_with_its_singers() {
+        for from in [LoadFrom::Ahead, LoadFrom::Queue] {
+            for hears_of_the_countdown in [true, false] {
+                let mut party = an_evening();
+                let first = party.queue[0].id;
+                assert!(load(&mut party, from(first)));
+                party.stage_is(PlaybackState::Loaded);
+                if hears_of_the_countdown {
+                    party.stage_is(PlaybackState::Countdown);
+                    assert_eq!(ids(&party), ["2", "3"]);
+                }
+                let other = party.queue.last().unwrap().id;
+                party.move_to(other, 0);
+                party.start_taken_back();
+                party.start_taken_back();
+                party.stage_is(PlaybackState::Loaded);
+                assert_eq!((ids(&party), party.queue[0].id), (vec!["1", "3", "2"], first));
+                assert_eq!(party.queue[0].named, [named("Ola")]);
+                assert!(!party.discard_stale_preload(), "it stays ready");
+                assert_eq!(party.song_ended_at(), None, "nobody sang");
+
+                // The voices around the microphones do not start it again, a hand does
+                party.hear(&held(1));
+                party.hear(&held(2));
+                assert!(!look(&mut party).floor.may_start);
+                party.stage_is(PlaybackState::Countdown);
+                party.stage_is(PlaybackState::Playing);
+                party.stage_is(PlaybackState::Score);
+                assert_eq!(ids(&party), ["3", "2"]);
+                assert!(party.song_ended_at().is_some());
+                party.end_evening();
+                assert_eq!(party.song_ended_at(), None);
+            }
+        }
+    }
+
+    #[test]
+    fn undo_removes_an_entry_also_from_the_stage_but_not_from_under_a_singer() {
+        let mut party = an_evening();
+        let (first, second) = (party.queue[0].id, party.queue[1].id);
+        assert!(party.remove(second) && !party.remove(second));
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        party.stage_is(PlaybackState::Loaded);
+        assert!(party.remove(first) && party.discard_stale_preload(), "it waited there");
+
+        let mut party = an_evening();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        party.stage_is(PlaybackState::Playing);
+        assert!(!party.remove(first) && !party.discard_stale_preload());
+    }
+
+    #[test]
+    fn a_song_is_put_in_front_of_another() {
+        let mut party = an_evening();
+        let [one, two, three] = [0, 1, 2].map(|at| party.queue[at].id);
+        assert!(party.move_before(three, Some(one)));
+        assert_eq!(ids(&party), ["3", "1", "2"]);
+        assert!(party.move_before(three, None));
+        assert!(party.move_before(one, Some(one)));
+        assert_eq!(ids(&party), ["1", "2", "3"]);
+        assert!(party.move_before(one, Some(three)));
+        assert_eq!(ids(&party), ["2", "1", "3"]);
+        assert!(!party.move_before(two, Some(99)) && !party.move_before(99, None));
+        assert_eq!(ids(&party), ["2", "1", "3"]);
+    }
+
+    #[test]
+    fn during_a_song_phones_know_the_plan_of_the_next() {
+        let mut party = an_evening();
+        let first = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(first)));
+        party.stage_is(PlaybackState::Loaded);
+        assert_eq!(party.microphones().after_this, None);
+        party.stage_is(PlaybackState::Playing);
+        let said = party.microphones();
+        assert_eq!(said.next, None);
+        let promised = said.after_this.unwrap().check.plan;
+        party.stage_is(PlaybackState::Score);
+        let second = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(second)));
+        assert_eq!(party.floor.plan(), Some(&promised), "and it comes so");
     }
 
     fn planned(party: &Party) -> Vec<NextSinger> {

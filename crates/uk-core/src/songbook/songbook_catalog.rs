@@ -31,6 +31,9 @@ pub struct SongbookEntry {
     pub duet: bool,
     #[serde(default)]
     pub voice_names: [Option<String>; 2],
+    /// Names its cover's present picture. `None`: it has none, or the app has not looked ([`SongbookCatalog::build`] does not).
+    #[serde(default)]
+    pub cover: Option<String>,
 }
 
 /// The library as guests' phones get it — once, then they search and filter locally, so the party does not send a request
@@ -70,6 +73,7 @@ impl SongbookCatalog {
                 youtube_id: s.youtube_id.clone().filter(|id| !id.is_empty()),
                 duet: s.is_duet,
                 voice_names: std::array::from_fn(|i| s.voice_name(i).map(str::to_owned)),
+                cover: None,
             })
             .collect();
         Self { languages, genres, songs }

@@ -206,6 +206,17 @@ impl Floor {
         }
     }
 
+    /// During a song: the plan of the one after it, as the microphones will be then.
+    pub fn check_after(&self, named: Vec<NextSinger>, voices: usize) -> Option<MicCheck> {
+        self.in_song.then(|| {
+            let mut then = self.clone();
+            then.ended();
+            // No entry has it
+            then.prepare(0, named, voices);
+            then.next.map(|next| next.check)
+        })?
+    }
+
     /// The microphones of the song that runs.
     pub fn singing(&self) -> Vec<i32> {
         let plan = self.plan().filter(|_| self.in_song);

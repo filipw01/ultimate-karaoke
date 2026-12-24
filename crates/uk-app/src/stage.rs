@@ -15,8 +15,8 @@ use uk_core::history::{Performance, PerformanceTracker};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
 use uk_core::screens::{
-    ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, SKIP_STEP_SEC, ScreenPlayer, ScreenSettings,
-    SongbookCode, SyncTest,
+    COUNTDOWN_SEC, ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, SKIP_STEP_SEC, ScreenPlayer,
+    ScreenSettings, SongbookCode, SyncTest,
 };
 use uk_core::songs::Song;
 use uk_core::timing::SongTimeline;
@@ -130,6 +130,23 @@ pub struct StagePosition {
     pub timeline: SongTimeline,
 }
 
+/// A song that is counted down.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Start {
+    /// Another one for each start.
+    pub id: u32,
+    pub left_sec: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartCancel {
+    Done,
+    /// Somebody else took the same start back.
+    Already,
+    /// The song runs, or it is another start.
+    TooLate,
+}
+
 /// Where the game view gets its messages. It must return at once and not call the stage.
 pub type SendMessage = Box<dyn FnMut(&GameMessage) + Send>;
 
@@ -164,6 +181,11 @@ struct State {
     loaded_once: bool,
     /// Somebody has closed the result of the song in `Score`.
     result_closed: bool,
+    /// Counts the countdowns.
+    starts: u32,
+    started_core_sec: f64,
+    /// The last start that was taken back.
+    taken_back: Option<u32>,
 }
 
 /// Blind mode (D24), as phones switched it. Scoring does not change; kept from song to song.
@@ -200,6 +222,9 @@ impl Stage {
             keep: false,
             loaded_once: false,
             result_closed: false,
+            starts: 0,
+            started_core_sec: 0.0,
+            taken_back: None,
             send,
             events: Box::new(events),
             player: None,
@@ -386,7 +411,37 @@ impl Stage {
 
     /// Three, two, one. After a song: the same once more.
     pub fn play(&self) {
-        self.rewind_then(|state, now_sec| state.screens.play(now_sec));
+        self.rewind_then(|state, now_sec| {
+            let starts = state.screens.play(now_sec);
+            if starts {
+                state.starts += 1;
+                state.started_core_sec = now_sec;
+            }
+            starts
+        });
+    }
+
+    /// The countdown that runs.
+    pub fn start(&self) -> Option<Start> {
+        let state = lock(&self.inner.state);
+        let left_sec = COUNTDOWN_SEC - ((self.inner.now_sec)() - state.started_core_sec);
+        let counts = state.screens.state() == PlaybackState::Countdown;
+        counts.then(|| Start { id: state.starts, left_sec: left_sec.clamp(0.0, COUNTDOWN_SEC) })
+    }
+
+    /// Back to the loaded song, as long as the start with this [`Start::id`] still counts down: never another start, and
+    /// never a song that runs. Whoever comes second is told so.
+    pub fn cancel_start(&self, id: u32) -> StartCancel {
+        self.inner.change(|_, state| {
+            if state.taken_back == Some(id) {
+                StartCancel::Already
+            } else if state.starts == id && state.screens.cancel_countdown() {
+                state.taken_back = Some(id);
+                StartCancel::Done
+            } else {
+                StartCancel::TooLate
+            }
+        })
     }
 
     /// After a song it is rewound first. That can take as long as loading it, so it is not done under the lock. If another

@@ -45,6 +45,7 @@ pub struct Party {
     pub controls: PhoneControls,
     pub loading: bool,
     pub result_open: bool,
+    pub song_ended_at: Option<chrono::DateTime<Utc>>,
     pub left_over: bool,
     pub marks: Marks,
     pub favourites: std::collections::HashSet<String>,
@@ -75,6 +76,7 @@ impl Party {
             controls,
             loading: false,
             result_open: false,
+            song_ended_at: None,
             left_over: false,
             marks: Marks::default(),
             favourites: Default::default(),
@@ -205,6 +207,10 @@ impl PartyHost for Host {
         self.party(|party| party.result_open)
     }
 
+    fn song_ended_at(&self) -> Option<chrono::DateTime<Utc>> {
+        self.party(|party| party.song_ended_at)
+    }
+
     fn left_over(&self) -> bool {
         self.party(|party| party.left_over)
     }
@@ -311,7 +317,7 @@ impl App {
             settings,
             SidecarLocator::in_folders([folder.path().to_owned()]),
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../languages"),
-            folder.path().join("previews"),
+            folder.path(),
             {
                 let news = news.clone();
                 move |one| news.lock().unwrap().push(one)
@@ -409,6 +415,7 @@ fn library(database: &Arc<Database>, songs: &Path, settings: JsonSettingsStore) 
         artist: artist.to_owned(),
         title: title.to_owned(),
         audio_path: Some(songs.join(format!("{id}.mp3")).to_string_lossy().into_owned()),
+        cover_path: Some(songs.join(format!("{id}.jpg")).to_string_lossy().into_owned()),
         ..Song::default()
     };
     let repository = SqliteSongRepository::new(database.clone());

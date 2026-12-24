@@ -246,3 +246,16 @@ async fn a_guest_ends_the_evening_and_sees_its_summary() {
     assert_eq!(json!("Waterloo"), summary["bestTitle"]);
     assert_eq!(json!(null), app.json("/api/tonight").await["session"]);
 }
+
+#[tokio::test]
+async fn the_time_since_the_last_song_counts_from_its_end_and_not_during_one() {
+    let app = App::started().await;
+    assert_eq!(json!(null), app.state().await["idleSec"], "nothing was sung");
+    app.host.party(|party| party.song_ended_at = Some(chrono::Utc::now() - chrono::TimeDelta::minutes(20)));
+    let idle = app.state().await["idleSec"].as_u64().unwrap();
+    assert!((1200..1210).contains(&idle), "{idle}");
+    for playback in [PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Paused] {
+        app.host.party(|party| party.playback = playback);
+        assert_eq!(json!(null), app.state().await["idleSec"], "{playback:?}");
+    }
+}

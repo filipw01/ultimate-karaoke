@@ -1,5 +1,6 @@
 use serde_json::json;
-use uk_songbook::GameCommand;
+use uk_core::playback::PlaybackState;
+use uk_songbook::{GameCommand, OnStageSong};
 
 use crate::app::{App, USDB, ids};
 
@@ -84,4 +85,49 @@ async fn a_phone_closes_the_result_only_while_it_is_open() {
     assert_eq!(json!(true), app.state().await["resultOpen"]);
     app.control(json!({"action":"close-result"})).await.unwrap();
     assert_eq!([GameCommand::CloseResult], app.host.ran()[..]);
+}
+
+#[tokio::test]
+async fn sing_now_is_for_a_queued_song_between_songs() {
+    let app = App::started().await;
+    app.host.enqueue(&["toto", "abba"]);
+    let now = |id: &str| json!({ "action": "sing-now", "songId": id });
+    assert_eq!(Err(GONE.to_owned()), app.control(now("9")).await);
+    app.host.party(|party| party.marks.blacklisted = ids(&["abba"]));
+    assert!(app.control(now("2")).await.unwrap_err().starts_with("Blacklisted"));
+    for playback in [PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Paused] {
+        app.host.party(|party| party.playback = playback);
+        let (status, answer) = app.post("/api/control", &now("1")).await;
+        assert_eq!((409, &json!("in_song")), (status.as_u16(), &answer["code"]), "{playback:?}");
+    }
+    assert!(app.host.ran().is_empty());
+    app.host.party(|party| party.playback = PlaybackState::Score);
+    app.control(now("1")).await.unwrap();
+    assert_eq!([GameCommand::SingNow { song_id: "1".to_owned(), confirm_blacklisted: false }], app.host.ran()[..]);
+
+    // Loaded from the queue already: it only has to start
+    app.host.party(|party| {
+        party.playback = PlaybackState::Loaded;
+        party.controls.can_play = true;
+        party.controls.on_stage = Some(OnStageSong { song_id: "queen".into(), entry_id: "7".into() });
+    });
+    app.control(now("7")).await.unwrap();
+    app.control(json!({ "action": "remove-queue", "songId": "7" })).await.unwrap();
+    assert_eq!([GameCommand::Play, GameCommand::RemoveFromQueue { song_id: "7".to_owned() }], app.host.ran()[..]);
+    app.host.party(|party| party.playback = PlaybackState::Playing);
+    assert_eq!(Err(GONE.to_owned()), app.control(json!({ "action": "remove-queue", "songId": "7" })).await);
+}
+
+#[tokio::test]
+async fn a_song_is_moved_only_among_queued_ones() {
+    let app = App::started().await;
+    app.host.enqueue(&["toto", "abba"]);
+    let to = |id: &str, before: Option<&str>| json!({ "action": "move-to", "songId": id, "before": before });
+    for body in [to("9", None), to("1", Some("9")), json!({ "action": "move-next", "songId": "9" })] {
+        assert_eq!(Err(GONE.to_owned()), app.control(body).await);
+    }
+    assert!(app.host.ran().is_empty());
+    app.control(to("2", Some("1"))).await.unwrap();
+    app.control(json!({ "action": "move-next", "songId": "2" })).await.unwrap();
+    assert_eq!(2, app.host.ran().len());
 }

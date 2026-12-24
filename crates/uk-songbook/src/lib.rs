@@ -8,6 +8,7 @@ mod backend;
 mod catalog;
 mod connections;
 mod controls;
+mod covers;
 mod evening;
 mod game_command;
 pub mod making;
@@ -31,15 +32,16 @@ mod wrong_pins;
 
 pub use addresses::local_addresses;
 pub use backend::{
-    BackgroundAction, EveningNotEnded, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest, PhoneControls, PhoneLane,
-    PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview,
-    QueueSong, RatingCard, SongbookBackend,
+    BackgroundAction, EveningNotEnded, GuestRating, GuestRefusal, GuestSong, GuestState, MyRequest, OnStageSong, PhoneControls,
+    PhoneLane, PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
+    PhoneStart, PhoneTime, Preview, QueueSong, RatingCard, SongbookBackend,
 };
 pub use catalog::LibraryVersion;
 pub use controls::{GameSwitches, PhoneNamed};
+pub use covers::{COVERS_CAP_BYTES, Cover, CoverFile, CoverWidth, Covers};
 pub use evening::{PhoneSinger, SingerChange, SingerRefused};
 pub use game_command::{ControlAction, GameCommand};
-pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, PhoneMic, PhonePlan, PhoneTake};
+pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, NextPlan, PhoneMic, PhonePlan, PhoneTake};
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};

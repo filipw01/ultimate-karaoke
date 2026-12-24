@@ -232,10 +232,10 @@ async fn the_catalog_is_packed_and_kept_by_the_phone() {
         "languages": ["english", "Polish", "Swedish"],
         "genres": ["Hip-Hop", "pop", "Rock"],
         "songs": [
-            ["abba", "Waterloo", "ABBA", 1974, [0, 2], [1], 0, 0, null, 0],
-            ["queen", "Don't Stop Me Now", "Queen", 1978, [0], [2, 1], 0, 0, null, 0],
-            ["toto", "Africa", "Toto", 0, [], [], 0, 0, null, 0],
-            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 2003, [1, 0], [0], 0, 1, ["Freddie Mercury", "David Bowie, the lower voice with a long description <b>&"], 1],
+            ["abba", "Waterloo", "ABBA", 1974, [0, 2], [1], 0, 0, null, 0, "00000bad"],
+            ["queen", "Don't Stop Me Now", "Queen", 1978, [0], [2, 1], 0, 0, null, 0, "9f2c01ab"],
+            ["toto", "Africa", "Toto", 0, [], [], 0, 0, null, 0, null],
+            ["duet", "Nie pytaj nas <b>\"'&", "Łona & Webber", 2003, [1, 0], [0], 0, 1, ["Freddie Mercury", "David Bowie, the lower voice with a long description <b>&"], 1, "0a1b2c3d"],
         ],
     });
     assert_eq!(expected, catalog);

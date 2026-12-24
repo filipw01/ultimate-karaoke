@@ -3,14 +3,15 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
 use uk_core::playback::PlaybackState;
 use uk_core::players::{EveningSingers, NextSinger};
 use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{
-    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneRefused, QueueAdd,
-    QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneRefused, PhoneStart,
+    QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::Library;
 
@@ -145,9 +146,27 @@ pub trait PartyHost: Send + Sync + 'static {
     }
 
     /// A song from a phone, with its singers ([`QueueAdd::checked`]), next or at the end. `song` is offered to guests.
-    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<(), QueueRefused> {
+    fn add_to_queue(&self, song: Song, add: QueueAdd) -> Result<String, QueueRefused> {
         drop((song, add));
         Err(QueueRefused::Later)
+    }
+
+    /// As [`SongbookBackend::remove_from_queue`](uk_songbook::SongbookBackend::remove_from_queue).
+    fn remove_from_queue(&self, id: String) -> impl Future<Output = bool> + Send {
+        async move {
+            drop(id);
+            false
+        }
+    }
+
+    /// The song that counts down.
+    fn start(&self) -> Option<PhoneStart> {
+        None
+    }
+
+    /// When the last song of this evening ended, sung through or not. `None`: the history knows.
+    fn song_ended_at(&self) -> Option<DateTime<Utc>> {
+        None
     }
 
     /// Other singers for the queue's entry `id`, as [`SongbookBackend::name_queued`](uk_songbook::SongbookBackend::name_queued).

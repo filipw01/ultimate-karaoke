@@ -10,6 +10,10 @@ use crate::PhoneRefused;
 pub struct ControlAction {
     pub action: Option<String>,
     pub song_id: Option<String>,
+    /// "move-to": the entry it goes in front of; none: to the end.
+    pub before: Option<String>,
+    /// "cancel-start": the start it means.
+    pub start_id: Option<String>,
     pub player_id: Option<i32>,
     pub confirm_blacklisted: Option<bool>,
     pub enabled: Option<bool>,
@@ -35,6 +39,24 @@ pub enum GameCommand {
     },
     RemoveFromQueue {
         song_id: String,
+    },
+    /// To the top of the queue.
+    MoveNext {
+        song_id: String,
+    },
+    /// In front of the entry `before`; `None`: to the end.
+    MoveTo {
+        song_id: String,
+        before: Option<String>,
+    },
+    /// Loads an entry of the queue and starts it, between songs only.
+    SingNow {
+        song_id: String,
+        confirm_blacklisted: bool,
+    },
+    /// Takes the start back that has this [`PhoneStart::id`](crate::PhoneStart::id), while it counts down.
+    CancelStart {
+        start_id: String,
     },
     MoveUp {
         song_id: String,
@@ -92,6 +114,10 @@ impl TryFrom<ControlAction> for GameCommand {
             "load-next" => Self::LoadNext { confirm_blacklisted },
             "load-queue" => Self::LoadQueued { song_id: song_id()?, confirm_blacklisted },
             "remove-queue" => Self::RemoveFromQueue { song_id: song_id()? },
+            "move-next" => Self::MoveNext { song_id: song_id()? },
+            "move-to" => Self::MoveTo { song_id: song_id()?, before: sent.before.clone().filter(|id| !id.trim().is_empty()) },
+            "sing-now" => Self::SingNow { song_id: song_id()?, confirm_blacklisted },
+            "cancel-start" => Self::CancelStart { start_id: sent.start_id.clone().ok_or_else(not_understood)? },
             "move-up" => Self::MoveUp { song_id: song_id()? },
             "move-down" => Self::MoveDown { song_id: song_id()? },
             "duet-voices" => Self::SetDuetVoices(duet_choice(sent.voice1_player_ids, sent.voice2_player_ids)?),

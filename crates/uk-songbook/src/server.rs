@@ -24,9 +24,10 @@ use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
 use crate::{
-    AskMine, BackgroundAction, ClipInput, ControlAction, EveningNotEnded, GameCommand, GameSwitches, GuestRefusal, GuestState,
-    MicCommand, MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused, PhoneSinger, Preview,
-    QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend, TonightScores, pages,
+    AskMine, BackgroundAction, ClipInput, ControlAction, Cover, CoverWidth, EveningNotEnded, GameCommand, GameSwitches,
+    GuestRefusal, GuestState, MicCommand, MicRefused, PhoneAudio, PhoneControls, PhoneMic, PhoneNamed, PhonePlan, PhoneRefused,
+    PhoneSinger, PhoneStart, Preview, QueueAdd, QueueRefused, SingerChange, SingerRefused, SongWords, SongbookBackend,
+    TonightScores, pages,
 };
 use uk_core::players::{NextSinger, Who};
 
@@ -92,6 +93,8 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/numbers", get(numbers))
         .route("/api/words", get(words))
         .route("/api/chorus", get(chorus))
+        .route("/api/cover", get(cover))
+        .route("/api/cover-color", get(cover_color))
         .route("/api/state", get(guest_state))
         .route("/api/opened", post(opened))
         .route("/api/request", post(request))
@@ -122,6 +125,10 @@ struct Params {
     client: Option<String>,
     id: Option<String>,
     player: Option<String>,
+    /// A cover's tag, as the catalog has it.
+    v: Option<String>,
+    /// A cover's width.
+    w: Option<String>,
 }
 
 /// The phone keeps the page and asks each time whether it is still the same.
@@ -291,6 +298,47 @@ async fn chorus<B: SongbookBackend>(
     Ok(([NEVER_KEPT], Json(serde_json::json!({ "sec": sec }))))
 }
 
+/// 404: the song has none, or none that can be read. 503: not now.
+async fn cover<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Query(params): Query<Params>,
+    request: HeaderMap,
+) -> Result<Response, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::BAD_REQUEST)?;
+    let width = params.w.as_deref().and_then(CoverWidth::of).ok_or(StatusCode::BAD_REQUEST)?;
+    let (tag, file) = ready(&door, door.songbook.app.cover(&song_id, width)).await?;
+    let picture = send_file(&request, &file, "image/jpeg", None).await.map_err(failed)?;
+    Ok(kept(picture, cover_kept(params.v, &tag)))
+}
+
+async fn cover_color<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Query(params): Query<Params>,
+) -> Result<Response, StatusCode> {
+    let song_id = params.id.filter(|id| !id.is_empty()).ok_or(StatusCode::BAD_REQUEST)?;
+    let (tag, color) = ready(&door, door.songbook.app.cover_color(&song_id)).await?;
+    Ok(kept(Json(serde_json::json!({ "color": color })).into_response(), cover_kept(params.v, &tag)))
+}
+
+async fn ready<B, T>(door: &Door<B>, cover: impl Future<Output = Cover<T>>) -> Result<(String, T), StatusCode> {
+    let cover = tokio::select! {
+        cover = cover => cover,
+        () = door.stopping.cancelled() => Cover::Later,
+    };
+    match cover {
+        Cover::Ready { tag, cover } => Ok((tag, cover)),
+        Cover::None => Err(StatusCode::NOT_FOUND),
+        Cover::Later => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
+}
+
+/// For good under its own tag: another picture has another address. Under an old one the phone must ask again.
+fn cover_kept(asked: Option<String>, tag: &str) -> &'static str {
+    if asked.as_deref() == Some(tag) { "private, max-age=31536000, immutable" } else { "no-store" }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GuestAnswer<'a> {
@@ -314,6 +362,9 @@ struct GuestAnswer<'a> {
     mics: Vec<PhoneMic>,
     /// The next song's plan while the TV listens.
     next: Option<PhonePlan>,
+    /// While a song runs: the plan of the first song in the queue, as the microphones will be then.
+    after_this: Option<PhonePlan>,
+    start: Option<PhoneStart>,
     /// The TV swapped this phone's singer to another microphone: "Is this yours?".
     ask_mine: Option<AskMine>,
 }
@@ -346,6 +397,8 @@ async fn guest_state<B: SongbookBackend>(
         me,
         mics: mics.phone_mics(),
         next: mics.phone_plan(),
+        after_this: mics.phone_plan_after(),
+        start: songbook.app.start().await,
     })
     .into_response()
 }
@@ -555,7 +608,7 @@ struct QueueChange {
     client: String,
 }
 
-/// The queue: a song joins it, or a queued one (`songId` is its id in the queue) gets other singers. 404: the song is gone; 409 with a code the page words: "unknown_singer|Ania", "unknown_mic|3", "singers".
+/// The queue: a song joins it, or a queued one (`songId` is its id in the queue) gets other singers or leaves. 404: the song is gone; 409 with a code the page words: "unknown_singer|Ania", "unknown_mic|3", "singers".
 async fn queue<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<QueueChange>) -> Response {
     let QueueChange { action, song_id, singers, next, client } = sent;
     let singers: Option<Vec<NextSinger>> = singers.into_iter().map(PhoneNamed::singer).collect();
@@ -565,12 +618,17 @@ async fn queue<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(s
 
     let app = &door.songbook.app;
     let done = match action.as_str() {
-        "add" => app.add_to_queue(QueueAdd { song_id, singers, next, client_id: client }).await,
-        "singers" => app.name_queued(&song_id, singers).await,
+        "add" => {
+            let added = app.add_to_queue(QueueAdd { song_id, singers, next, client_id: client }).await;
+            added.map(|id| Json(serde_json::json!({ "id": id })).into_response())
+        }
+        "singers" => app.name_queued(&song_id, singers).await.map(|()| StatusCode::OK.into_response()),
+        // Undo: the entry may be gone, or be sung by now
+        "remove" => Ok(Json(serde_json::json!({ "removed": app.remove_from_queue(&song_id).await })).into_response()),
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
     match done {
-        Ok(()) => StatusCode::OK.into_response(),
+        Ok(answer) => answer,
         Err(QueueRefused::UnknownSong) => StatusCode::NOT_FOUND.into_response(),
         Err(refused @ QueueRefused::Later) => {
             (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "message": refused.to_string() }))).into_response()
@@ -627,6 +685,7 @@ struct ControlsAnswer {
     switches: GameSwitches,
     /// By the queued song's id; a song nobody named is missing.
     singers: HashMap<String, Vec<PhoneNamed>>,
+    start: Option<PhoneStart>,
 }
 
 async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> impl IntoResponse {
@@ -640,6 +699,7 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> 
         library_version,
         switches: app.game_switches().await,
         singers: singers.collect(),
+        start: app.start().await,
     };
     ([NEVER_KEPT], Json(answer))
 }
@@ -699,11 +759,17 @@ async fn evening<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
 }
 
 async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<ControlAction>) -> Response {
-    let done = match GameCommand::try_from(sent) {
-        Ok(command) => door.songbook.app.game_command(command).await,
-        Err(refused) => Err(refused),
+    let app = &door.songbook.app;
+    let (starts, done) = match GameCommand::try_from(sent) {
+        Ok(command) => {
+            let starts = matches!(command, GameCommand::Play | GameCommand::SingNow { .. });
+            (starts, app.game_command(command).await)
+        }
+        Err(refused) => (false, Err(refused)),
     };
     match done {
+        // What it needs to take the start back
+        Ok(()) if starts => Json(serde_json::json!({"ok": true, "message": null, "start": app.start().await})).into_response(),
         Ok(()) => Json(serde_json::json!({"ok": true, "message": null})).into_response(),
         Err(PhoneRefused { code, message }) => {
             (StatusCode::CONFLICT, Json(serde_json::json!({ "ok": false, "code": code, "message": message }))).into_response()

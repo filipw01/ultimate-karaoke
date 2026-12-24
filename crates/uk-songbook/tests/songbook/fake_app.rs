@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -12,14 +13,18 @@ use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
 use uk_songbook::making::{Failure, Job, Made, Make, Reason, Refused, Step, Video};
 use uk_songbook::{
-    AllNumbers, BackgroundAction, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState,
-    LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio, PhoneControls, PhoneLane, PhoneNamed, PhoneRefused,
-    PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore, PhoneTime, Preview, QueueAdd,
-    QueueRefused, QueueSong, RatingCard, RequestDesk, SingerChange, SingerRefused, SongWords, SongbookBackend, WordsLine,
+    AllNumbers, BackgroundAction, Cover, CoverWidth, EveningNotEnded, GameCommand, GameSwitches, GuestRating, GuestRefusal,
+    GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, OnStageSong, PhoneAudio, PhoneControls, PhoneLane,
+    PhoneNamed, PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
+    PhoneStart, PhoneTime, Preview, QueueAdd, QueueRefused, QueueSong, RatingCard, RequestDesk, SingerChange, SingerRefused,
+    SongWords, SongbookBackend, WordsLine,
 };
 
 /// How long a song takes in an app where they are [sung through](Party::sung_through).
 const SONG_TAKES: Duration = Duration::from_secs(4);
+const COUNTDOWN: Duration = Duration::from_secs(3);
+/// "abba" has a cover that cannot be read, "queen" and "duet" have one, "toto" has none.
+const COVER_TAGS: [(&str, &str); 3] = [("queen", "9f2c01ab"), ("duet", "0a1b2c3d"), ("abba", "00000bad")];
 
 pub type Rated = (String, String, Option<i32>, Option<i32>);
 
@@ -52,6 +57,16 @@ pub struct Party {
     pub auto_started: usize,
     /// Deterministic countdown for one observation, then playing.
     pub countdown: bool,
+    /// Play counts down for three seconds too, as "Sing now" does: it can be taken back.
+    pub counts_down: bool,
+    pub starts: usize,
+    /// The start that counts down.
+    pub start: Option<(String, Instant)>,
+    pub taken_back: Option<String>,
+    pub paused: bool,
+    /// How long ago the last song ended, as a test sets it.
+    pub idle_sec: Option<u64>,
+    pub ended_at: Option<Instant>,
     /// The desktop during S3. Queue ids differ from song ids, loading removes the entry,
     /// and Room and Workshop still answer Later.
     pub live_check: bool,
@@ -104,6 +119,80 @@ impl Party {
         }
     }
 
+    fn is_singing(&self) -> bool {
+        !self.mics.singing.is_empty()
+    }
+
+    /// Three seconds later nothing can be taken back.
+    fn counting(&self) -> Option<PhoneStart> {
+        let (id, since) = self.start.as_ref()?;
+        let left = COUNTDOWN.checked_sub(since.elapsed()).filter(|left| !left.is_zero())?;
+        Some(PhoneStart { id: id.clone(), cancel_ms: left.as_millis() as u32 })
+    }
+
+    fn count_down(&mut self) {
+        self.starts += 1;
+        self.start = Some((self.starts.to_string(), Instant::now()));
+        self.paused = false;
+        if self.sung_through {
+            self.started_at = Some(Instant::now());
+            self.rating = None;
+        }
+    }
+
+    fn move_before(&mut self, id: &str, before: Option<&str>) {
+        let song = self.queue.items().iter().find(|song| song.id == id).cloned();
+        let Some(song) = song.filter(|_| before != Some(id)) else { return };
+        self.queue.remove(id);
+        self.queue.add(song);
+        while let Some(before) = before
+            && let Some(at) = self.queue.items().iter().position(|song| song.id == id)
+            && self.queue.items()[..at].iter().any(|song| song.id == before)
+        {
+            self.queue.move_up(id);
+        }
+    }
+
+    fn sing_now(&mut self, id: &str) -> Result<(), PhoneRefused> {
+        if self.is_singing() {
+            return Err(PhoneRefused::coded("in_song", "A song is running."));
+        }
+        if !self.queue.remove(id) {
+            return Err(PhoneRefused::new("transport.gone", "This song is no longer available"));
+        }
+        let people = self.added.iter().rev().find(|(added, ..)| added == id).map(|(_, people, _)| people.clone());
+        let plan = uk_core::players::plan_mics(&people.unwrap_or_default(), &self.mics.now);
+        self.mics.singing = plan.takes.iter().filter_map(|take| take.mic).collect();
+        if self.mics.singing.is_empty() {
+            self.mics.singing.push(1);
+        }
+        self.mics.next = None;
+        (self.on_stage, self.result_open) = (Some(id.to_owned()), false);
+        self.count_down();
+        Ok(())
+    }
+
+    /// `song`: the one on the stage.
+    fn cancel_start(&mut self, start: &str, song: Option<Song>) -> Result<(), PhoneRefused> {
+        if self.taken_back.as_deref() == Some(start) {
+            return Ok(());
+        }
+        let song = song.filter(|_| self.counting().is_some_and(|now| now.id == start));
+        let song = song.ok_or_else(|| PhoneRefused::coded("too_late", "The song has started already."))?;
+        (self.start, self.started_at, self.taken_back) = (None, None, Some(start.to_owned()));
+        self.mics.singing.clear();
+        let id = song.id.clone();
+        if !self.queue.items().iter().any(|queued| queued.id == id) {
+            self.queue.add(song);
+        }
+        let first = self.queue.items()[0].id.clone();
+        self.move_before(&id, Some(&first));
+        let people = self.added.iter().rev().find(|(added, ..)| *added == id).map(|(_, people, _)| people.clone());
+        let plan = uk_core::players::plan_mics(&people.unwrap_or_default(), &self.mics.now);
+        self.mics.next = Some(uk_core::players::MicCheck::new(plan));
+        Ok(())
+    }
+
     fn checked(&self, sent: Vec<PhoneNamed>, is_duet: bool) -> Result<Vec<NextSinger>, QueueRefused> {
         let singers: Vec<_> = sent.into_iter().filter_map(PhoneNamed::singer).collect();
         uk_songbook::checked(&singers, is_duet, &self.singers, &mics())
@@ -115,6 +204,7 @@ impl Party {
 
     fn end_evening(&mut self) {
         self.evening_over = true;
+        (self.idle_sec, self.ended_at) = (None, None);
         self.singers = EveningSingers::default();
         self.mics.now.iter_mut().for_each(|mic| mic.holder = None);
         self.mics.next = None;
@@ -129,7 +219,7 @@ impl Party {
     /// The song that began a moment ago is over by now.
     fn time_passes(&mut self) {
         if self.started_at.is_some_and(|at| at.elapsed() >= SONG_TAKES) {
-            self.started_at = None;
+            (self.started_at, self.start, self.ended_at) = (None, None, Some(Instant::now()));
             self.mics.singing.clear();
             self.result_open = true;
             // The first song after the end opens the next evening
@@ -221,7 +311,20 @@ impl SongbookBackend for FakeApp {
 
     fn catalog(&self) -> SongbookCatalog {
         self.catalogs_built.fetch_add(1, Ordering::Relaxed);
-        SongbookCatalog::build(&self.songs, &Default::default())
+        let mut catalog = SongbookCatalog::build(&self.songs, &Default::default());
+        for song in &mut catalog.songs {
+            song.cover = COVER_TAGS.iter().find(|(id, _)| *id == song.id).map(|(_, tag)| (*tag).to_owned());
+        }
+        catalog
+    }
+
+    async fn cover(&self, song_id: &str, _: CoverWidth) -> Cover<PathBuf> {
+        let picture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/songbook/picture.jpg");
+        cover(song_id, picture)
+    }
+
+    async fn cover_color(&self, song_id: &str) -> Cover<String> {
+        cover(song_id, "#7a2b3c".to_owned())
     }
 
     async fn guest_state(&self, client_id: Option<&str>) -> GuestState {
@@ -235,6 +338,8 @@ impl SongbookBackend for FakeApp {
             Some(Song { title, artist, .. }) => RatingCard { title, artist, ..card },
             None => card,
         });
+        let since = party.ended_at.map(|at| at.elapsed().as_secs());
+        let idle_sec = party.idle_sec.or(since).filter(|_| !party.is_singing());
         let can_end = party.left_over() || !party.evening_over;
         let (background_enabled, result_open) = (!party.background_off, party.result_open);
         let track = ["Chill – Waves", "Rain – Drops"][party.background_skips % 2];
@@ -248,6 +353,7 @@ impl SongbookBackend for FakeApp {
             background_track: background_enabled.then(|| track.to_owned()),
             background_enabled,
             result_open,
+            idle_sec,
             can_end,
         })
     }
@@ -366,6 +472,12 @@ impl SongbookBackend for FakeApp {
             is_duet: on_stage.as_ref().is_some_and(|s| s.is_duet),
             title: on_stage.as_ref().map(|song| song.title.clone()),
             artist: on_stage.as_ref().map(|song| song.artist.clone()),
+            on_stage: party
+                .on_stage
+                .as_ref()
+                .map(|id| OnStageSong { song_id: party.queued_ids.get(id).unwrap_or(id).clone(), entry_id: id.clone() }),
+            can_pause: party.simulate_tv && party.is_singing() && !party.paused && party.counting().is_none(),
+            can_resume: party.simulate_tv && party.is_singing() && party.paused,
             can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
             can_load: party.simulate_tv && party.mics.singing.is_empty(),
             has_track_mix: on_stage
@@ -373,7 +485,11 @@ impl SongbookBackend for FakeApp {
                 .is_some_and(|song| if party.live_check { song.has_instrumental() } else { song.is_duet }),
             vocals_gain: 0.35,
             instrumental_gain: 0.8,
-            playback: if counting || !party.simulate_tv {
+            playback: if party.counting().is_some() {
+                PlaybackState::Countdown
+            } else if party.simulate_tv && party.paused && party.is_singing() {
+                PlaybackState::Paused
+            } else if counting || !party.simulate_tv {
                 PlaybackState::Countdown
             } else if !party.mics.singing.is_empty() {
                 PlaybackState::Playing
@@ -385,7 +501,13 @@ impl SongbookBackend for FakeApp {
                 PlaybackState::Idle
             },
             lyrics_hiding: party.hiding.unwrap_or(LyricsHiding::EveryOtherWord),
-            time: Some(PhoneTime { position_sec: 12.5, start_sec: 0.0, end_sec: 200.0, playing: true, can_skip_to_lyrics: true }),
+            time: Some(PhoneTime {
+                position_sec: 12.5,
+                start_sec: 0.0,
+                end_sec: 200.0,
+                playing: !party.paused,
+                can_skip_to_lyrics: true,
+            }),
             speed: party.speed.unwrap_or(1.0),
             queue: party
                 .queue
@@ -412,7 +534,29 @@ impl SongbookBackend for FakeApp {
             other => other,
         };
 
+        let queued = |party: &Party, id: &str| party.queue.items().iter().any(|song| song.id == id);
+        let gone = || PhoneRefused::new("transport.gone", "This song is no longer available");
         match &command {
+            GameCommand::SingNow { song_id, .. } => party.sing_now(song_id)?,
+            GameCommand::CancelStart { start_id } => {
+                let song = party.on_stage.clone().and_then(|id| {
+                    let of = party.queued_ids.get(&id).unwrap_or(&id);
+                    Some(Song { id: id.clone(), ..self.find(of)? })
+                });
+                party.cancel_start(start_id, song)?;
+            }
+            GameCommand::MoveNext { song_id } => {
+                queued(&party, song_id).then_some(()).ok_or_else(gone)?;
+                let first = party.queue.items()[0].id.clone();
+                party.move_before(song_id, Some(&first));
+            }
+            GameCommand::MoveTo { song_id, before } => {
+                let both = queued(&party, song_id) && before.as_ref().is_none_or(|before| queued(&party, before));
+                both.then_some(()).ok_or_else(gone)?;
+                party.move_before(song_id, before.as_deref());
+            }
+            GameCommand::Pause => party.paused = true,
+            GameCommand::Resume => party.paused = false,
             GameCommand::CloseResult => party.result_open = false,
             GameCommand::RemoveFromQueue { song_id } => _ = party.queue.remove(song_id),
             GameCommand::MoveUp { song_id } => party.queue.move_up(song_id),
@@ -444,6 +588,9 @@ impl SongbookBackend for FakeApp {
             }
             GameCommand::Play if party.simulate_tv => {
                 party.start_planned(false);
+                if party.counts_down {
+                    party.count_down();
+                }
                 if party.sung_through {
                     party.started_at = Some(Instant::now());
                     party.rating = None;
@@ -667,7 +814,20 @@ impl SongbookBackend for FakeApp {
         Ok(kept)
     }
 
-    async fn add_to_queue(&self, add: QueueAdd) -> Result<(), QueueRefused> {
+    async fn start(&self) -> Option<PhoneStart> {
+        self.party.lock().unwrap().counting()
+    }
+
+    async fn remove_from_queue(&self, id: &str) -> bool {
+        let mut party = self.party.lock().unwrap();
+        if party.is_singing() && party.on_stage.as_deref() == Some(id) {
+            return false;
+        }
+        let waited = party.on_stage.take_if(|on| on == id).is_some();
+        party.queue.remove(id) || waited
+    }
+
+    async fn add_to_queue(&self, add: QueueAdd) -> Result<String, QueueRefused> {
         let mut song = self.find(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
         let mut party = self.party.lock().unwrap();
         let singers = add.checked(song.is_duet, &party.singers, &mics())?;
@@ -677,8 +837,13 @@ impl SongbookBackend for FakeApp {
             song.id = id;
         }
         party.added.push((song.id.clone(), singers, add.next));
+        let id = song.id.clone();
         party.queue.add(song);
-        Ok(())
+        if add.next {
+            let first = party.queue.items()[0].id.clone();
+            party.move_before(&id, Some(&first));
+        }
+        Ok(id)
     }
 
     async fn name_queued(&self, id: &str, singers: Vec<NextSinger>) -> Result<(), QueueRefused> {
@@ -695,7 +860,14 @@ impl SongbookBackend for FakeApp {
 
     async fn microphones(&self) -> MicsNow {
         let mut p = self.party.lock().unwrap();
-        let snapshot = p.mics.clone();
+        let mut snapshot = p.mics.clone();
+        if let Some(first) = p.queue.items().iter().find(|song| Some(&song.id) != p.on_stage.as_ref()).filter(|_| p.is_singing())
+            && let Some((_, people, _)) = p.added.iter().rev().find(|(id, ..)| *id == first.id)
+        {
+            let check = uk_core::players::MicCheck::new(uk_core::players::plan_mics(people, &p.mics.now));
+            let voice_names = std::array::from_fn(|i| first.voice_name(i).map(str::to_owned));
+            snapshot.after_this = Some(uk_songbook::NextPlan { check, voice_names });
+        }
         if p.start_after_plan && snapshot.next.is_some() {
             p.start_after_plan = false;
             p.start_planned(true);
@@ -714,6 +886,13 @@ impl SongbookBackend for FakeApp {
             party.start_planned(true);
         }
         Ok(())
+    }
+}
+
+fn cover<T>(song_id: &str, cover: T) -> Cover<T> {
+    match COVER_TAGS.iter().find(|(id, _)| *id == song_id && song_id != "abba") {
+        Some((_, tag)) => Cover::Ready { tag: (*tag).to_owned(), cover },
+        None => Cover::None,
     }
 }
 

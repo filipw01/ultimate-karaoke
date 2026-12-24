@@ -12,6 +12,8 @@ use crate::songs::Song;
 use crate::timing::{SongTimeline, latency_model, speed_round};
 
 const COUNTDOWN_FROM: i32 = 3;
+/// From Play to the song.
+pub const COUNTDOWN_SEC: f64 = COUNTDOWN_FROM as f64;
 
 /// At most 60 ticks a second for the view. A little less than a sixtieth, so that a pass every 16 ms always sends one.
 const MIN_TICK_SEC: f64 = 0.015;

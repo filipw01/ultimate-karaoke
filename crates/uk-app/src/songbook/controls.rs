@@ -1,4 +1,5 @@
 //! Validate phone actions against the current stage and queue.
+use uk_core::playback::PlaybackState;
 use uk_songbook::{GameCommand, PhoneControls, PhoneRefused, QueueSong};
 
 use super::backend::Backend;
@@ -35,6 +36,12 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
     let a_load = || allow(now.can_load, "transport.load_blocked", "A song is playing — stop it (⏹) to load another one");
     let player = |id: &i32| now.players.iter().find(|player| player.id == *id);
 
+    let is_queued = |entry_id: &str| backend.host.look(|party| party.queue.iter().any(|row| row.entry_id == entry_id));
+    // On the stage, not yet counted down
+    let waits = |entry_id: &str| {
+        now.playback == PlaybackState::Loaded && now.on_stage.as_ref().is_some_and(|song| song.entry_id == entry_id)
+    };
+
     match &command {
         GameCommand::Load { song_id } => {
             offered(song_id)?;
@@ -61,9 +68,25 @@ pub fn settle<H: PartyHost>(backend: &Backend<H>, command: GameCommand) -> Resul
             allow(confirmed, "library.blacklisted_tip", english)?;
             a_load()?;
         }
+        GameCommand::SingNow { song_id: entry_id, confirm_blacklisted } => {
+            if singing {
+                return Err(in_song());
+            }
+            if waits(entry_id) && !is_queued(entry_id) {
+                return settle(backend, GameCommand::Play);
+            }
+            let load = GameCommand::LoadQueued { song_id: entry_id.clone(), confirm_blacklisted: *confirm_blacklisted };
+            settle(backend, load)?;
+        }
+        // The stage says whether it is too late
+        GameCommand::CancelStart { .. } => {}
         GameCommand::RemoveFromQueue { song_id: entry_id } => {
-            let is_there = backend.host.look(|party| party.queue.iter().any(|row| row.entry_id == *entry_id));
-            is_there.then_some(()).ok_or_else(song_gone)?;
+            (is_queued(entry_id) || waits(entry_id)).then_some(()).ok_or_else(song_gone)?;
+        }
+        GameCommand::MoveNext { song_id: entry_id } => is_queued(entry_id).then_some(()).ok_or_else(song_gone)?,
+        GameCommand::MoveTo { song_id: entry_id, before } => {
+            let both = is_queued(entry_id) && before.as_ref().is_none_or(|before| is_queued(before));
+            both.then_some(()).ok_or_else(song_gone)?;
         }
         GameCommand::MoveUp { .. } | GameCommand::MoveDown { .. } => {}
         GameCommand::SetDuetVoices(choice) => {
@@ -107,6 +130,11 @@ fn skip(is_allowed: bool) -> Result<(), PhoneRefused> {
 
 fn refused(key: &str, english: &str) -> PhoneRefused {
     PhoneRefused::new(key, english)
+}
+
+/// "Sing now" while somebody sings, or is about to.
+pub fn in_song() -> PhoneRefused {
+    PhoneRefused::coded("in_song", "A song is running.")
 }
 
 fn song_gone() -> PhoneRefused {

@@ -104,7 +104,7 @@ export async function startNext() {
 /**
  * Between songs the first of the queue is loaded by itself, so its picture runs behind the TV and it starts at once with
  * Enter, a phone or, later, the singers' voices. Only on the TV, with nothing on the stage; an entry that did not load is not
- * tried again.
+ * tried again, unless another song took its place.
  */
 let triedEntry: number | null = null;
 
@@ -119,7 +119,11 @@ createRoot(() =>
     (first) => {
       if (first === null || first === triedEntry) return;
       triedEntry = first;
-      void load({ Ahead: first });
+      void load({ Ahead: first }).then((answer) => {
+        const { stage } = party();
+        const isOther = !!stage.loading || (stage.state !== "Idle" && stage.state !== "Score");
+        if (answer === "Cancelled" && isOther && triedEntry === first) triedEntry = null;
+      });
     },
   ),
 );

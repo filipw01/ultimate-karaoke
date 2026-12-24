@@ -26,10 +26,13 @@ const RECIPE: &str = "30s-mp3-96k-fade-1";
 ///   video's id.
 /// - `file_start_sec`: where the clip starts in that media (kept to a tenth).
 pub fn file_name(source_identity: &str, file_start_sec: f64) -> String {
-    // FNV-1a: it has to be the same in every version of the app, nobody has to be kept from guessing it.
+    format!("{:032x}.mp3", stable_hash(&format!("{RECIPE}|{source_identity}|{file_start_sec:.1}")))
+}
+
+/// FNV-1a: it is the same in every version of the app, and nobody has to be kept from guessing it.
+pub fn stable_hash(text: &str) -> u128 {
     let mix = |hash: u128, byte: u8| (hash ^ u128::from(byte)).wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
-    let text = format!("{RECIPE}|{source_identity}|{file_start_sec:.1}");
-    format!("{:032x}.mp3", text.bytes().fold(0x6c62_272e_07bb_0142_62b8_2175_6295_c58d, mix))
+    text.bytes().fold(0x6c62_272e_07bb_0142_62b8_2175_6295_c58d, mix)
 }
 
 /// Which clips to delete so the rest fit under `cap_bytes`: the ones used longest ago first. The most recently used clip

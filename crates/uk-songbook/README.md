@@ -97,6 +97,9 @@ stage because it is first in the queue is in `queue` too, under the same id. `si
 
 - `idleSec` in `GET /api/state`: whole seconds since the last song of the open evening ended, however it ended. `null`: a song
   is counted down, sung or paused, or nothing was sung this evening. A start that was taken back changes nothing.
+- `afterThis` in `GET /api/state`: while a song runs, the plan of the first song in the queue in the shape of `next`, with the
+  microphones as they will be when the song is over ("take Green", "keep Green", "Kuba passes Green"). `mayStart` is always
+  `false`. `null` between songs and with an empty queue. It follows the queue, so it may still change.
 - "Not sung yet": a song of the catalog that is missing in `/api/numbers` or has 0 as its first number. "Sung often here": the
   highest first numbers. Both count what was ever sung on this computer; no other request is needed.
 - "Sung tonight": `/api/tonight` is enough. `songs` is in the order they were sung, each with `songId` (to add it again) and
