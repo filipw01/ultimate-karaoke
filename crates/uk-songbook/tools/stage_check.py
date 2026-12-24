@@ -295,19 +295,87 @@ class Stage:
         assert self.sent("control", "seek-to")[-1]["value"] == there
 
     def duet(self):
-        """Who sings which voice, while it is sung; swapped under More."""
-        page = self.page
-        parts = ["Freddie", "David"]
-        self.running("it.isDuet = true; it.voiceNames = %s; it.players = [0, 1].map(i => ({ id:i + 1, name:['Ann', 'Bo'][i], selected:true, voice:i, mixGain:.5, mixKnob:.5 }));" % json.dumps(parts))
+        """Who sings which voice, while it is sung; swapped under More, until it starts."""
+        page, me = self.page, NAMES[self.lang]
+        # The second voice has a microphone and no name; the third microphone was put down
+        code = ("it.isDuet = true; it.voiceNames = ['Freddie', 'David']; it.players = [0, 1, 2].map(i => ({ id:i + 1, name:['Red', 'Blue', 'Green'][i],"
+                " singer:[%s, null, null][i], selected:i < 2, voice:[0, 1, -2][i], mixGain:.5, mixKnob:.5 }));" % json.dumps(me))
+        self.running(code)
         lines = page.js("[...document.querySelectorAll('#opened .takes [data-key^=p]')].map(one => one.textContent)")
-        assert lines == ["AnnFreddie", "BoDavid"], lines
+        # An unnamed microphone is named in the phone's language, not in the TV's
+        assert lines == page.js("[t('sofa.me', state.me) + ' · ' + micName(micOf(1)) + 'Freddie', micName(micOf(2)) + 'David']"), lines
         press(page, "#openMore")
-        page.until("the duet's row", shown("#duetSwap"))
+        page.until("the duet's row", shown("#duetRow"))
+        assert not page.js(shown("#duetSwap")), "the TV refuses it once the song counts down"
+        press(page, "#moreClose")
+        self.bend("controls", READY + code)
+        page.js("openMore()")
+        page.until("before it starts", shown("#duetSwap"))
+        assert page.js("el('duetLine').textContent.includes(state.me)"), "who, not which microphone"
         press(page, "#duetSwap")
         page.until("swapped", "SENT.some(one => one[1].action === 'duet-voices')")
         assert self.sent("control", "duet-voices")[-1] == {"action": "duet-voices", "voice1PlayerIds": [2], "voice2PlayerIds": [1]}
         self.picture("s7-more-duet")
         press(page, "#moreClose")
+        self.running()
+        page.js("openStage()")
+        settled(page)
+
+    def whose_microphones(self):
+        """The TV's own answers, only held still: a song names those who sing it, and the next one nobody of the song before."""
+        page, me = self.page, NAMES[self.lang]
+        page.js("closeOpened(), closeSheets(), openTab('songsView'), scrollTo(0, 0)")
+        self.bend("state")
+        self.bend("controls")
+        for name in ("Bo", "Cy"):
+            self.check.api("singers", action="add", name=name)
+        first, second = json.dumps(self.duets[0][0]), json.dumps(self.singles[0][0])
+        page.js(f"(async () => {{ await enqueue(charts.get({first}), [{{ name:state.me, voice:0 }}, {{ name:'Bo', voice:1 }}], false);"
+                f" await enqueue(charts.get({second}), [{{ name:'Cy' }}], false); await Promise.all([refresh(), refreshControls()]); hideToast(); }})()")
+        # Before it starts: which microphone is mine
+        page.until("mine", "document.querySelector('#stage [data-take]') !== null")
+        settled(page)
+        names = "[...document.querySelectorAll('#opened .takes [data-key^=p] b')].map(one => one.textContent.split(' · '))"
+        # The stand-in's song is over in seconds: what the TV says of it while it runs is kept
+        hold = ("void (window.KEPT = window.AFTER = null, BEND.controls = it => { if (['countdown', 'playing'].includes(it.playback) && it.title) window.KEPT ??= { ...it, start:null, playback:'playing' }; Object.assign(it, KEPT); },"
+                " BEND.state = it => { window.AFTER ??= it.afterThis; if (AFTER) Object.assign(it, { afterThis:AFTER, next:null, rating:null }); })")
+        page.js(hold)
+        press(page, "#startNext")
+        page.until("it runs", "Promise.all([refresh(), refreshControls()]).then(() => KEPT !== null && AFTER !== null && stageKind() === 'singing')")
+        page.js("openStage()")
+        settled(page)
+        found, mics = page.js(names), page.js("state.mics.map(micName)")
+        assert [one[0] for one in found] == [page.js("t('sofa.me', state.me)"), "Bo"] and all(one[1] in mics for one in found), (found, mics)
+        self.picture("s21-who-sings")
+        page.js("closeOpened()")
+        assert page.js("document.querySelector('#stage [data-take]') === null && state.afterThis.entryId === songToCome().entry"), "somebody else sings the next one"
+        self.bend("state")
+        self.bend("controls")
+        page.until("it is over", "refreshControls().then(() => refresh()).then(() => stageKind() === 'rate')", 20)
+        # What the TV answers now is still about the song before
+        assert page.js("state.next?.takes.some(one => one.name === state.me) && state.next.entryId !== songToCome().entry"), page.js("state.next")
+        said = "[...document.querySelectorAll('#stage :is(.you, .wn, .lack, .who, .mb), #opened .mb')].filter(one => one.checkVisibility()).map(one => one.textContent)"
+        for how, where in (("null", "the stars"), ("openSound()", "one line"), ("(closeSheets(), openStage())", "opened")):
+            page.js(f"void {how}")
+            page.js("showStage()")
+            settled(page)
+            assert page.js(said) == [], (where, page.js(said))
+            assert "Cy" in page.js("el('opened').checkVisibility() ? el('opened').textContent : el('stage').textContent"), where
+            self.picture("s21-after-" + where.replace(" ", "-"))
+        page.js("closeOpened(), closeSheets()")
+        settled(page)
+        page.js(hold)
+        press(page, "#stage #startNext")
+        page.until("it runs", "refreshControls().then(() => KEPT !== null && stageKind() === 'singing')")
+        page.js("openStage()")
+        assert [one[0] for one in page.js(names)] == ["Cy"], page.js(names)
+        page.js("closeOpened()")
+        self.bend("state")
+        self.bend("controls")
+        page.until("over too", "refreshControls().then(() => refresh()).then(() => stageKind() === 'rate')", 20)
+        press(page, "#rateClose")
+        for name in ("Bo", "Cy"):
+            self.check.api("singers", action="remove", name=name)
 
     def sound(self):
         """A slider under a finger stays there; music and the first singer only for a song that has them apart."""
@@ -591,7 +659,7 @@ class Stage:
         """I have none; somebody else has none."""
         page, me = self.page, NAMES[self.lang]
         take = "{ name:%s, mic:%s, voice:null, voiceName:null, keeps:false, from:null, voiceOf:null, heard:false }"
-        self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), "null") + "] };")
+        self.bend("state", "it.next = { entryId:'x', takes:[" + take % (json.dumps(me), "null") + "] };")
         page.until("a way to one", shown("#takeOne"))
         self.says_whole()
         self.picture("s9-no-microphone")
@@ -600,18 +668,21 @@ class Stage:
         for how, keeps, giver, during, after in (("keep", "true", "null", "take_keep", "after_keep"), ("from", "false", "'Bo'", "take_from", "after_from"),
                                                  ("take", "false", "null", "take_table", "after_take")):
             said = lambda key: "t('sofa." + key + "', " + ("'Bo', " if how == "from" else "") + "micName(micOf(2)))"
-            self.bend("state", "it.next = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
+            self.bend("state", "it.next = { entryId:'x', takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
             page.until(how, f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(during)}")
             self.says_whole()
             page.js("openStage()")
             page.until("my part", "document.querySelector('#opened .takes').textContent.includes('Freddie')")
             page.js("closeOpened()")
-            self.bend("state", "it.afterThis = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
-            self.running()
+            self.bend("state", "it.afterThis = { entryId:'after', takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
+            self.running("it.queue = [{ id:'after', songId:'abba', title:'Waterloo', artist:'ABBA', available:true, singers:[] }];")
             page.until(how + " after this song", f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(after)}")
             self.says_whole()
+            # Planned for a song that is not the next one any more
+            self.running("it.queue = [{ id:'other', songId:'abba', title:'Waterloo', artist:'ABBA', available:true, singers:[] }];")
+            assert page.js("document.querySelector('#stage [data-take]')") is None, "a plan of another song"
             self.bend("controls", READY)
-        self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), 2) + "," + take % ('"Bo"', "null") + "] };")
+        self.bend("state", "it.next = { entryId:'x', takes:[" + take % (json.dumps(me), 2) + "," + take % ('"Bo"', "null") + "] };")
         page.until("who lacks one", shown("#giveMic") + " && document.querySelector('.lack').textContent.includes('Bo')")
         self.picture("s10-somebody-without")
         self.readable("next")
@@ -622,7 +693,7 @@ class Stage:
         page, me = self.page, NAMES[self.lang]
         page.js("closeOpened(), closeSheets(), openTab('songsView'), scrollTo(0, 0)")
         self.bend("controls", READY)
-        self.bend("state", "it.rating = { round:'line-1', songId:'abba', title:'Waterloo', artist:'ABBA', liked:null, accuracy:null }; it.next = { takes:[{ name:%s, mic:null }] };" % json.dumps(me))
+        self.bend("state", "it.rating = { round:'line-1', songId:'abba', title:'Waterloo', artist:'ABBA', liked:null, accuracy:null }; it.next = { entryId:'x', takes:[{ name:%s, mic:null }] };" % json.dumps(me))
         page.until("the card", shown("#rateCard"))
         # The artist is back, and that I have no microphone is said here too
         no_mic = "document.querySelector('#stage .you.wn')?.textContent === t('sofa.no_mic')"
@@ -718,7 +789,7 @@ class Stage:
         """One line on the pages that open from Tonight; only what wants an answer is large there, and X makes it small."""
         page = self.page
         page.js("closeOpened(), closeSheets()")
-        small, no_mic = "el('stage').classList.contains('small')", "it.next = { takes:[{ name:%s, mic:null }] };" % json.dumps(NAMES[self.lang])
+        small, no_mic = "el('stage').classList.contains('small')", "it.next = { entryId:'x', takes:[{ name:%s, mic:null }] };" % json.dumps(NAMES[self.lang])
         rated = "it.rating = { round:'below-%s', songId:'queen', title:'Song', artist:'Somebody', liked:null, accuracy:null };"
         for number, view in enumerate(("peopleView", "sungView", "makeView", "roomView")):
             self.bend("state", "it.rating = null; it.next = null;")
@@ -898,7 +969,7 @@ class Stage:
         self.screen(WIDTH, HEIGHT)
         self.open()
         for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.who_left, self.one_tap, self.undone, self.whole_names, self.refreshes, self.is_it_yours,
-                     self.microphones, self.stars_in_one_line, self.only_gone, self.always_more, self.read_out, self.below_tonight, self.wider, self.refused, self.idle, self.covers, self.remembered, self.blocked):
+                     self.microphones, self.whose_microphones, self.stars_in_one_line, self.only_gone, self.always_more, self.read_out, self.below_tonight, self.wider, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 

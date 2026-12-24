@@ -84,7 +84,8 @@ const isLongIdle = () => state.idleSec >= LONG_IDLE_SEC && state.canEnd;
 /** What the stage is about: one thing at a time. */
 function stageKind() {
   if (!controls || !state?.me) return null;
-  if (state.askMine && !isRunning()) return 'mine';
+  // The TV's result asks about the song before
+  if (state.askMine && !isRunning() && controls.playback !== 'score') return 'mine';
   if (controls.start) return 'starting';
   if (controls.playback === 'paused') return 'paused';
   if (isRunning()) return 'singing';
@@ -134,7 +135,7 @@ for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTime
 
 // Below Tonight the page needs the room: one line there too, but for what wants an answer, until it is put away.
 let isAway = false, isBrief = false;
-const wantsAnswer = kind => ['rate', 'mine'].includes(kind) || kind === 'next' && myTake(state.next)?.mic === null;
+const wantsAnswer = (kind, about) => ['rate', 'mine'].includes(kind) || kind === 'next' && myTake(planOf(state.next, about))?.mic === null;
 const awayButton = () => SUBPAGES.includes(tab) && h('button.ib', { id:'stageAway', 'aria-label':t('sofa.close'), onclick() { isAway = true; showStage(); } }, icon('x'));
 
 const MIC_TINTS = { red:'#c03a48', green:'#23805a', yellow:'#8a6d14', white:'#5c6070', orange:'#a55c1b', violet:'#6d56b8', pink:'#a8497a' };
@@ -157,7 +158,7 @@ function showStage() {
     isAway = isUnfolded = false;
     if (kind === 'idle') refreshTonight();
   }
-  isBrief = SUBPAGES.includes(tab) && (isAway || !wantsAnswer(kind));
+  isBrief = SUBPAGES.includes(tab) && (isAway || !wantsAnswer(kind, about));
   const isSmall = isBrief || !isUnfolded && (isScrolled || isTyping() || openSheets().length > 0);
   box.classList.toggle('small', isSmall || ['singing', 'starting'].includes(kind));
   box.dataset.kind = kind;
@@ -186,6 +187,8 @@ const small = (...text) => h('small', null, text);
 function opener(about, ...lines) {
   return h('button.open', { data:{ key:'open' }, 'aria-describedby':'stageOpens', onclick:openStage }, coverOf(about), h('span.tx', null, h('b', null, about.title || t('sofa.on_the_tv')), lines));
 }
+/** The TV plans who takes which microphone for one song: after a song that may still be the one just sung. */
+const planOf = (plan, about) => plan && about && plan.entryId === about.entry ? plan : null;
 const myTake = plan => plan?.takes.find(take => take.name && take.name === state.me);
 /** Which microphone is mine in the next song: "Take Green from the table"; while another one runs, "You are next: take Green". */
 function mineLine(mine, isAfter) {
@@ -231,13 +234,13 @@ const takerName = take => take.name || (micOf(take.voiceOf) ? micName(micOf(take
 const whoNext = about => small(about.singers.length ? t(isWaiting() ? 'sofa.ready_who' : 'sofa.next_who', namesOf(about.singers)) : t(isWaiting() ? 'sofa.ready' : 'sofa.next_up'));
 /** Under the next song: my microphone or that I have none, else how many are without one, else who sings. */
 function underNext(about) {
-  const plan = state.next, mine = myTake(plan), lacks = plan?.takes.filter(take => !take.mic).length;
+  const plan = planOf(state.next, about), mine = myTake(plan), lacks = plan?.takes.filter(take => !take.mic).length;
   return mine ? mineLine(mine) : lacks ? h('small.wn', null, counted('sofa.without_mic', lacks)) : whoNext(about);
 }
 
 const STAGE = {
   singing(about) {
-    const coming = songToCome(), mine = myTake(state.afterThis), isMine = coming?.singers.some(one => one.name === state.me);
+    const coming = songToCome(), mine = myTake(planOf(state.afterThis, coming)), isMine = coming?.singers.some(one => one.name === state.me);
     const under = mine ? mineLine(mine, true) : small(coming ? t(isMine ? 'sofa.you_next' : 'sofa.next_is', coming.title) : about.artist);
     return [line(opener(about, under), skipIntro('sm'), pauseButton()), progress(about)];
   },
@@ -254,7 +257,7 @@ const STAGE = {
   },
   next(about, isSmall) {
     if (isSmall) return line(opener(about, underNext(about)), startButton(true));
-    const plan = state.next, mine = myTake(plan);
+    const plan = planOf(state.next, about), mine = myTake(plan);
     const dots = !mine && plan?.takes.length > 0 && h('span.who', null, plan.takes.map(take => h('span', null, take.mic ? badge(micOf(take.mic)) : h('span.mb.no'), h('em', null, takerName(take)))));
     return h('div.big', { data:{ key:'big' } }, h('div.top', null, opener(about, whoNext(about), mine ? mineLine(mine) : dots || small(about.artist)), awayButton() || soundButton()), lackLine(plan),
       mine && !mine.mic ? h('div.two', null, h('button.btn', { id:'takeOne', onclick:openMics }, icon('mic'), t('sofa.take_one')), startButton()) : startButton(),
@@ -435,11 +438,13 @@ function showOpened() {
 }
 const pill = (id, name, text, act) => h('button.btn', { id, onclick:act }, icon(name), t(text));
 
+/** The name in the controls is in the TV's language. */
+const laneName = player => micOf(player.id) ? micName(micOf(player.id)) : player.name;
 function runningParts() {
   const c = controls, coming = songToCome(), singing = c.players.filter(player => player.selected);
   const people = singing.map(player => {
     const mic = micOf(player.id), sings = c.isDuet && player.voice >= 0 && partName(c.voiceNames, player.voice);
-    return h('div', { data:{ key:'p' + player.id } }, mic && badge(mic, 'l'), h('span.tx', null, h('b', null, player.name), sings && small(sings)));
+    return h('div', { data:{ key:'p' + player.id } }, mic && badge(mic, 'l'), h('span.tx', null, h('b', null, [player.singer === state.me ? t('sofa.me', state.me) : player.singer, laneName(player)].filter(Boolean).join(' · ')), sings && small(sings)));
   });
   return [people.length > 0 && h('div.takes', { data:{ key:'takes' } }, people),
     c.time && h('div.time', { data:{ key:'time' } }, h('input', { type:'range', id:'seek', min:Math.floor(c.time.startSec), max:Math.ceil(c.time.endSec), step:1, 'aria-label':t('sofa.seek'), oninput:dragTime, onchange:seekTo }), h('div.times', null, h('span', { id:'pos' }), h('span', { id:'end' }))),
@@ -463,7 +468,7 @@ function ring(name) {
 }
 
 function nextParts(about) {
-  const plan = state.next, chart = about.row;
+  const plan = planOf(state.next, about), chart = about.row;
   const part = (voice, name) => voice === null || voice === undefined ? '' : name || partName(chart?.[8], voice);
   const takes = plan?.takes.length ? plan.takes.map(take => {
     const mic = take.mic && micOf(take.mic), isMe = Boolean(take.name) && take.name === state.me, sings = part(take.voice, take.voiceName);
@@ -582,8 +587,10 @@ function showMore() {
   }
   for (const [id, is] of [['speedRound', c.isSpeedRound], ['hideNotes', c.switches.notesHidden], ['hidePoints', c.switches.pointsHidden], ['keep', c.switches.keep]])
     el(id).setAttribute('aria-pressed', is);
-  const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.name).join(', ') || '–';
+  const names = voice => c.players.filter(player => player.selected && player.voice === voice).map(player => player.singer || laneName(player)).join(', ') || '–';
   el('duetRow').hidden = !c.isDuet || !(isRunning() || isWaiting());
+  // Once it counts down the voices stay
+  el('duetSwap').hidden = isRunning();
   if (!el('duetRow').hidden) renew(el('duetLine'), [0, 1].map(voice => partLine(t('sofa.duet_line', names(voice), partName(c.voiceNames, voice)))));
 }
 function showHiding(step) {

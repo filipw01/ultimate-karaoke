@@ -135,7 +135,7 @@ purpose. Whoever moves or drops something changes its row.
 | H2 | Speed round | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song |
 | H3 | Hide the words, in steps, each named and explained | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song and always_more, `sofa_check.py` game |
 | H4 | Hide the notes, the points | More | `stage_check.py` for_this_song, `sofa_check.py` game |
-| H5 | Duet: who sings which voice, swap | the opened song names them, More swaps them | `stage_check.py` duet |
+| H5 | Duet: who sings which voice, swap | the opened song names who sings, with the microphone and the part; one without a name only if somebody sings into it. More swaps the voices until the song counts down | `stage_check.py` duet and whose_microphones |
 | H6 | Keep for the next songs | More: from the opened song, and from Sound, so with an empty queue too | `stage_check.py` for_this_song and always_more |
 | H7 | Sound or Game | gone, agreed: Sound and More | – |
 
@@ -179,7 +179,7 @@ purpose. Whoever moves or drops something changes its row.
 | L4 | Give and Pass: the others, who puts which microphone down, somebody else with a new name | sheet "Who gets …?" | `people_check.py` mics; `names_check.py` give |
 | L5 | Naming a voice: "Who is that?", "It's me", names, a new name, Save, "Leave it as …" | sheet "Who is that?" | `people_check.py` voice ("It's me", "Leave it as …"); saving another name there: `people_check.py` voice, refused only; saved: no browser test: the same command as "It's me"; read in the code |
 | L6 | Refusals: empty, name of a microphone, no such singer, not set up, named already, TV does not answer | in the sheet, as a message if none is open | `people_check.py` mics, voice; taken, "not yet": no browser test: the same function shows them; read in the code |
-| L7 | My next microphone: keep it, who passes it, from the table, none free; my part in a duet | the stage, before and during a song and beside the stars; that it is me who has none is said in its one line too. The part in the opened song. New: "Take one" when I have none | `stage_check.py` microphones and stars_in_one_line |
+| L7 | My next microphone: keep it, who passes it, from the table, none free; my part in a duet | the stage, before and during a song and beside the stars; that it is me who has none is said in its one line too. The part in the opened song. New: "Take one" when I have none. After a song nothing is said about microphones until the TV has planned the next one | `stage_check.py` microphones, whose_microphones and stars_in_one_line |
 | L8 | Hint: no need to tap at all | under the microphones | no browser test: fixed text; seen in the pictures of `people_check.py` mics |
 | L9 | Sheet follows the state while open, closes if the microphone is switched off | both microphone sheets | `people_check.py` mics, voice |
 | L10 | "Is Blue in your hand?", with the planned and the heard one | the stage, also over an opened song and over sheets, where only the heard one is named; its name is never cut | `stage_check.py` is_it_yours, `sofa_check.py` microphones; that a refused answer is said there: no browser test, read in `answerMine` |

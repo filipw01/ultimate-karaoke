@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
 use uk_core::localization::Said;
 use uk_core::playback::PlaybackState;
-use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig, Who};
+use uk_core::players::{EveningSingers, MicCheck, MicMark, MicNow, NextSinger, PlayerConfig, Who, plan_mics};
 use uk_core::queue::Playlist;
 use uk_core::songbook::{NewRequest, QueueView, SongbookCatalog};
 use uk_core::songs::Song;
@@ -86,6 +86,10 @@ pub struct Party {
     pub added: Vec<(String, Vec<NextSinger>, bool)>,
     /// Set up as [`mics`]: 1–3 connected and switched on, 4 off; nobody holds one.
     pub mics: MicsNow,
+    /// Who sings the song that runs, or that is over and still on the stage.
+    pub sung: Option<MicCheck>,
+    /// The song on the stage is over. As in the app it stays there until another one is loaded, and the plan stays its own.
+    pub is_over: bool,
     /// The clock of who put a microphone down when.
     pub clock: u64,
     pub switches: GameSwitches,
@@ -114,7 +118,7 @@ impl Party {
         let check = self.mics.next.take().expect("cannot start twice");
         let sung: Vec<_> = check.plan.takes.iter().filter(|t| t.mic.is_some()).map(|t| t.singer.clone()).collect();
         self.singers.remember_sung(&sung);
-        self.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
+        self.sings(check);
         if automatic {
             self.auto_started += 1;
             self.countdown = true;
@@ -123,6 +127,52 @@ impl Party {
         if let Some(id) = &self.on_stage {
             self.queue.remove(id);
         }
+    }
+
+    /// The song on the stage begins: its singers hold their microphones.
+    fn sings(&mut self, check: MicCheck) {
+        for take in &check.plan.takes {
+            if let Some(mic) = take.mic {
+                self.clock += 1;
+                self.mics.now = uk_core::players::take(&self.mics.now, mic, take.singer.who.clone(), self.clock);
+            }
+        }
+        self.mics.singing = check.plan.takes.iter().filter_map(|take| take.mic).collect();
+        (self.sung, self.mics.next, self.is_over) = (Some(check), None, false);
+    }
+
+    /// Who sings an entry, over the microphones as they are now; `None`: nobody was named.
+    fn plan_for(&self, id: &str) -> Option<MicCheck> {
+        let (_, people, _) = self.added.iter().rev().find(|(added, ..)| added == id)?;
+        Some(MicCheck::new(plan_mics(people, &self.mics.now)))
+    }
+
+    /// The app plans the song on its stage, also when it is over; with nothing there the first of the queue.
+    fn planned_entry(&self) -> Option<String> {
+        self.on_stage.clone().or_else(|| self.queue.items().first().map(|song| song.id.clone()))
+    }
+
+    /// Each microphone, and who sings into it: an unnamed voice in a song only if it was heard.
+    fn lanes(&self, is_duet: bool) -> Vec<PhoneLane> {
+        let plan = self.sung.as_ref().filter(|_| self.is_singing() || self.is_over).or(self.mics.next.as_ref());
+        let takes = plan.map(|check| check.plan.takes.as_slice()).unwrap_or_default();
+        let lane = |player: &PlayerConfig| {
+            let take = takes.iter().find(|take| take.mic == Some(player.id));
+            let singer = take.and_then(|take| match &take.singer.who {
+                Who::Name(name) => Some(name.clone()),
+                Who::Voice(_) => None,
+            });
+            let is_before = !self.is_singing() && !self.is_over;
+            PhoneLane {
+                id: player.id,
+                name: player.mic_label(),
+                selected: take.is_some_and(|take| is_before || take.heard || singer.is_some()),
+                singer,
+                mix_gain: 0.5,
+                voice: is_duet.then(|| take.and_then(|take| take.singer.voice).map_or(-2, |voice| voice as i32)),
+            }
+        };
+        self.mics.players.iter().map(lane).collect()
     }
 
     /// The song of an entry of the queue; without entries of their own the two have the same id.
@@ -171,13 +221,11 @@ impl Party {
         if !self.queue.remove(id) {
             return Err(PhoneRefused::new("transport.gone", "This song is no longer available"));
         }
-        let people = self.added.iter().rev().find(|(added, ..)| added == id).map(|(_, people, _)| people.clone());
-        let plan = uk_core::players::plan_mics(&people.unwrap_or_default(), &self.mics.now);
-        self.mics.singing = plan.takes.iter().filter_map(|take| take.mic).collect();
+        let plan = self.plan_for(id).unwrap_or_else(|| MicCheck::new(plan_mics(&[], &self.mics.now)));
+        self.sings(plan);
         if self.mics.singing.is_empty() {
             self.mics.singing.push(1);
         }
-        self.mics.next = None;
         (self.on_stage, self.result_open) = (Some(id.to_owned()), false);
         self.count_down();
         Ok(())
@@ -199,8 +247,8 @@ impl Party {
         let first = self.queue.items()[0].id.clone();
         self.move_before(&id, Some(&first));
         let people = self.added.iter().rev().find(|(added, ..)| *added == id).map(|(_, people, _)| people.clone());
-        let plan = uk_core::players::plan_mics(&people.unwrap_or_default(), &self.mics.now);
-        self.mics.next = Some(uk_core::players::MicCheck::new(plan));
+        let plan = plan_mics(&people.unwrap_or_default(), &self.mics.now);
+        self.mics.next = Some(MicCheck::new(plan));
         Ok(())
     }
 
@@ -223,7 +271,7 @@ impl Party {
         self.queue.clear();
         self.added.clear();
         self.on_stage = None;
-        self.result_open = false;
+        (self.result_open, self.is_over) = (false, false);
         self.rating = None;
     }
 
@@ -235,7 +283,8 @@ impl Party {
             self.result_open = true;
             // The first song after the end opens the next evening
             self.evening_over = false;
-            let entry = self.on_stage.take().unwrap();
+            let entry = self.on_stage.clone().unwrap();
+            (self.is_over, self.mics.next) = (true, self.plan_for(&entry));
             let id = self.song_of(&entry).to_owned();
             self.numbers.entry(id.clone()).or_default().plays += 1;
             self.numbers_version += 1;
@@ -511,10 +560,10 @@ impl SongbookBackend for FakeApp {
                 PlaybackState::Countdown
             } else if !party.mics.singing.is_empty() {
                 PlaybackState::Playing
+            } else if party.is_over {
+                PlaybackState::Score
             } else if on_stage.is_some() {
                 PlaybackState::Loaded
-            } else if party.result_open {
-                PlaybackState::Score
             } else {
                 PlaybackState::Idle
             },
@@ -533,14 +582,7 @@ impl SongbookBackend for FakeApp {
                 .iter()
                 .map(|s| QueueSong { song_id: Some(party.song_of(&s.id).to_owned()), ..row(&s.id, s) })
                 .collect(),
-            players: vec![PhoneLane {
-                id: 1,
-                name: "Anna".to_owned(),
-                selected: true,
-                singer: None,
-                mix_gain: 0.5,
-                voice: Some(-2),
-            }],
+            players: party.lanes(on_stage.as_ref().is_some_and(|song| song.is_duet)),
             ..PhoneControls::default()
         }
     }
@@ -598,12 +640,13 @@ impl SongbookBackend for FakeApp {
             GameCommand::MoveDown { song_id } => party.queue.move_down(song_id),
             GameCommand::SetSpeed(speed) => party.speed = Some(*speed),
             GameCommand::Load { song_id } if party.live_check => {
+                party.is_over = false;
                 party.on_stage = Some(song_id.clone());
                 let people = [NextSinger { who: uk_core::players::Who::Voice(1), voice: None }];
-                party.mics.next = Some(uk_core::players::MicCheck::new(uk_core::players::plan_mics(&people, &party.mics.now)));
+                party.mics.next = Some(MicCheck::new(plan_mics(&people, &party.mics.now)));
             }
             GameCommand::LoadQueued { song_id, .. } => {
-                party.result_open = false;
+                (party.result_open, party.is_over) = (false, false);
                 party.on_stage = Some(song_id.clone());
                 if party.live_check {
                     party.on_stage = party.queued_ids.get(song_id).cloned();
@@ -613,9 +656,9 @@ impl SongbookBackend for FakeApp {
                     let chart = party.on_stage.as_deref().and_then(|id| self.find(id));
                     party.mics.voice_names = std::array::from_fn(|i| chart.as_ref()?.voice_name(i).map(str::to_owned));
                     let (_, people, _) = party.added.iter().rev().find(|(id, _, _)| id == song_id).unwrap();
-                    let plan = uk_core::players::plan_mics(people, &party.mics.now);
+                    let plan = plan_mics(people, &party.mics.now);
                     let auto = party.auto_solos && people.len() == 1;
-                    party.mics.next = Some(uk_core::players::MicCheck::new(plan));
+                    party.mics.next = Some(MicCheck::new(plan));
                     if auto {
                         party.start_planned(true)
                     }
@@ -635,6 +678,7 @@ impl SongbookBackend for FakeApp {
             GameCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
             GameCommand::SkipSong if party.simulate_tv => {
                 party.mics.singing.clear();
+                party.is_over = false;
                 if let Some(id) = party.on_stage.take() {
                     party.queue.remove(&id);
                 }
@@ -896,14 +940,20 @@ impl SongbookBackend for FakeApp {
     async fn microphones(&self) -> MicsNow {
         let mut p = self.party.lock().unwrap();
         let mut snapshot = p.mics.clone();
+        if let Some(entry) = p.planned_entry().filter(|_| p.simulate_tv) {
+            if snapshot.next.is_none() && p.on_stage.is_none() {
+                snapshot.next = p.plan_for(&entry);
+            }
+            snapshot.next_entry_id = entry;
+        }
         if let Some(first) = p.queue.items().iter().find(|song| Some(&song.id) != p.on_stage.as_ref()).filter(|_| p.is_singing())
             && let Some((_, people, _)) = p.added.iter().rev().find(|(id, ..)| *id == first.id)
         {
-            let check = uk_core::players::MicCheck::new(uk_core::players::plan_mics(people, &p.mics.now));
+            let check = MicCheck::new(plan_mics(people, &p.mics.now));
             let voice_names = std::array::from_fn(|i| first.voice_name(i).map(str::to_owned));
             snapshot.after_this = Some(uk_songbook::NextPlan { entry_id: first.id.clone(), check, voice_names });
         }
-        if p.start_after_plan && snapshot.next.is_some() {
+        if p.start_after_plan && p.mics.next.is_some() {
             p.start_after_plan = false;
             p.start_planned(true);
         }

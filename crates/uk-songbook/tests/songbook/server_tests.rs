@@ -396,7 +396,7 @@ async fn the_mix_knob_stands_where_its_gain_is() {
     let party = Party::started().await;
     let player = &party.json("/api/controls").await["players"][0];
     assert_eq!(uk_core::players::mix_scale::to_knob(0.5), player["mixKnob"].as_f64().unwrap());
-    assert_eq!("Anna", player["name"]);
+    assert_eq!("Red, taped", player["name"]);
 }
 
 #[tokio::test]
