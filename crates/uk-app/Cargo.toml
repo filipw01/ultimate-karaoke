@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 # The types of this crate for `tauri-specta`. The version moves together with the one in `apps/desktop/src-tauri`.
-specta = ["dep:specta"]
+specta = ["dep:specta", "uk-core/specta"]
 
 [[test]]
 name = "app"

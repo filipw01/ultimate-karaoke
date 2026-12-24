@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Emitter, Manager, async_runtime};
 use tauri_specta::Event;
-use uk_app::Said;
+use uk_core::localization::Said;
 use uk_core::songs::{UsdbCatalog, UsdbCatalogEntry};
 use uk_http::reqwest::Client;
 use uk_store::{JsonSettingsStore, Library};
@@ -156,7 +156,7 @@ impl Usdb {
     }
 
     /// From disk, else from the site. Blocks.
-    pub fn song_text(&self, usdb_id: i32, mtime: Option<i64>) -> Result<String, String> {
+    pub fn song_text(&self, usdb_id: i32, mtime: Option<i64>) -> Result<String, Said> {
         async_runtime::block_on(self.service.song_txt(usdb_id, mtime)).map_err(|e| e.message)
     }
 

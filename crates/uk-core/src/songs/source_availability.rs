@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use crate::localization::text;
+use crate::localization::Said;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AvailabilityChange {
@@ -25,6 +25,6 @@ fn sorted<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
 }
 
 /// What the host is told when a song from an unreachable folder cannot be loaded.
-pub fn not_connected(source_label: &str) -> String {
-    text::format("source.not_connected", "{0} is not connected — plug in the drive.", &[source_label.into()])
+pub fn not_connected(source_label: &str) -> Said {
+    Said::format("source.not_connected", "{0} is not connected — plug in the drive.", &[source_label.into()])
 }

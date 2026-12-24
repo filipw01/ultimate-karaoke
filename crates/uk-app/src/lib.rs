@@ -32,9 +32,10 @@ mod show;
 pub mod songbook;
 pub mod stage;
 
-pub use notice::{Notice, NoticeAction, NoticeKind, Said, SaidArg};
+pub use notice::{Notice, NoticeAction, NoticeKind};
 pub use show::{Event, Parts, Show};
 pub use stage::Sung;
+pub use uk_core::localization::{Said, SaidArg};
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

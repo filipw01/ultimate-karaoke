@@ -1,10 +1,11 @@
+use uk_core::localization::Said;
 use uk_media::{MediaPlan, MediaSource, PlaybackError};
 
 /// Why a song does not load, or stopped, for the host.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Problem {
     /// Plain sentences.
-    pub reasons: Vec<String>,
+    pub reasons: Vec<Said>,
     /// What was played and what the player said, word for word, for "Show details". The app adds its version, yt-dlp's and
     /// the time.
     pub details: Option<String>,
@@ -17,13 +18,18 @@ pub struct Problem {
 }
 
 impl Problem {
+    /// The reasons in the interface's language, one line each.
+    pub fn text(&self) -> String {
+        self.reasons.iter().map(Said::as_str).collect::<Vec<_>>().join("\n")
+    }
+
     /// Something that passes: a drive that is not plugged in, no connection.
-    pub fn passing(reason: impl Into<String>) -> Self {
+    pub fn passing(reason: impl Into<Said>) -> Self {
         let reasons = vec![reason.into()];
         Self { reasons, details: None, is_of_the_song: false, yt_dlp_may_help: false, youtube_paused: false }
     }
 
-    pub fn of_the_song(reason: impl Into<String>) -> Self {
+    pub fn of_the_song(reason: impl Into<Said>) -> Self {
         Self { is_of_the_song: true, ..Self::passing(reason) }
     }
 

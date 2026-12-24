@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::fmt;
 
 use super::{Song, StoreError};
+use crate::localization::Said;
 use serde::{Deserialize, Serialize};
 
 /// One row of the USDB song list. Notes and YouTube id live in the song txt, fetched on load.
@@ -70,7 +71,7 @@ pub struct UsdbSyncProgress {
 /// USDB rejected or failed a request (network, not logged in, song deleted).
 #[derive(Debug)]
 pub struct UsdbError {
-    pub message: String,
+    pub message: Said,
     pub source: Option<StoreError>,
 }
 

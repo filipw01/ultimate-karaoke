@@ -63,7 +63,7 @@ impl From<f64> for TextArg {
 
 /// A placeholder without a value, or with a format not known here, must never break a text: the first stays visible,
 /// the second shows the plain value.
-fn fill(template: &str, args: &[TextArg]) -> String {
+pub(super) fn fill(template: &str, args: &[TextArg]) -> String {
     let mut filled = String::with_capacity(template.len());
     let mut rest = template;
     while let Some(at) = rest.find(['{', '}']) {

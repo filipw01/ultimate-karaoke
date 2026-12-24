@@ -73,7 +73,7 @@ impl SongPlayer for ChannelSong {
         log::info!("The song's file has ended: loading it again");
         self.loader.load_again(self.number).map_err(|error| match error {
             LoadError::Cancelled => String::new(),
-            LoadError::Failed(problem) => problem.reasons.join("\n"),
+            LoadError::Failed(problem) => problem.text(),
         })?;
         if let Some(clock) = channel.clock() {
             *lock(&self.clock) = clock;

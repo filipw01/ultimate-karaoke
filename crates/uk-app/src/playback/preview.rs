@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use chrono::{TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
-use uk_core::localization::text;
+use uk_core::localization::Said;
 use uk_core::songbook::LookupAllowance;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
@@ -59,11 +59,11 @@ impl Preview {
             }
             if stage_is_loading {
                 let english = "A song is being loaded for the stage. Try again in a moment.";
-                return Err(Problem::passing(text::get("preview.video_stage_loads", english)));
+                return Err(Problem::passing(Said::get("preview.video_stage_loads", english)));
             }
             if !lock(&self.allowance).try_take(Utc::now()) {
                 let english = "Too many new videos in a short time: YouTube would stop answering. Try again in a few minutes.";
-                return Err(Problem::passing(text::get("preview.video_not_now", english)));
+                return Err(Problem::passing(Said::get("preview.video_not_now", english)));
             }
             Ok(video)
         })

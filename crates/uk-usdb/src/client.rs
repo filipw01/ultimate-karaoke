@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use uk_core::localization::text;
+use uk_core::localization::Said;
 use uk_core::songs::{UsdbCatalogEntry, UsdbClient, UsdbError, UsdbSyncProgress, UsdbWatermark};
 use uk_http::reqwest;
 
@@ -170,27 +170,27 @@ impl UsdbClient for HttpUsdbClient {
         let page = self.post_logged_in(&format!("/index.php?link=gettxt&id={song_id}"), &[("wd", "1")]).await?;
         html::extract_song_txt(&page).ok_or_else(|| {
             let english = "USDB returned no song text for #{0} (deleted, or not logged in)";
-            answered(text::format("usdb.no_text", english, &[song_id.into()]))
+            answered(Said::format("usdb.no_text", english, &[song_id.into()]))
         })
     }
 }
 
 /// An error in what USDB answered. One with a `source` says that there was no (good) answer.
-pub(crate) fn answered(message: String) -> UsdbError {
-    UsdbError { message, source: None }
+pub(crate) fn answered(message: impl Into<Said>) -> UsdbError {
+    UsdbError { message: message.into(), source: None }
 }
 
 pub(crate) fn not_connected() -> UsdbError {
-    answered(text::get("usdb.not_connected", "Not connected to USDB — connect under Song Sources"))
+    answered(Said::get("usdb.not_connected", "Not connected to USDB — connect under Song Sources"))
 }
 
 pub(crate) fn login_rejected() -> UsdbError {
-    answered(text::get("usdb.login_rejected_sources", "USDB login rejected — check the credentials under Song Sources"))
+    answered(Said::get("usdb.login_rejected_sources", "USDB login rejected — check the credentials under Song Sources"))
 }
 
 fn request_failed(error: reqwest::Error) -> UsdbError {
     let message = if error.is_timeout() {
-        text::get("usdb.timeout", "USDB request timed out")
+        Said::get("usdb.timeout", "USDB request timed out")
     } else {
         // "error sending request" only; its innermost cause says what is wrong ("connection refused").
         let mut cause: &dyn Error = &error;
@@ -198,7 +198,7 @@ fn request_failed(error: reqwest::Error) -> UsdbError {
             cause = deeper;
         }
 
-        text::format("usdb.request_failed", "USDB request failed: {0}", &[cause.to_string().as_str().into()])
+        Said::format("usdb.request_failed", "USDB request failed: {0}", &[cause.to_string().as_str().into()])
     };
     UsdbError { message, source: Some(error.into()) }
 }

@@ -189,7 +189,7 @@ impl Library {
         if song.usdb_id.is_some() {
             text::get("library.usdb_offline", "Offline — USDB songs need the internet")
         } else {
-            source_availability::not_connected(&self.source_label(&song.source_id))
+            source_availability::not_connected(&self.source_label(&song.source_id)).text
         }
     }
 

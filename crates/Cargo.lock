@@ -3014,6 +3014,7 @@ dependencies = [
  "rqrr",
  "serde",
  "serde_json",
+ "specta",
  "unicode-general-category",
 ]
 

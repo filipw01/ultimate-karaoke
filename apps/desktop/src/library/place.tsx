@@ -122,7 +122,7 @@ const host: PlaceHost = {
   listening,
   async listen(songId, fromSec) {
     const answer = await commands.listenToSong(songId);
-    if (typeof answer === "object" && answer.Failed !== undefined) throw new Error(answer.Failed);
+    if (typeof answer === "object" && answer.Failed !== undefined) throw new Error(answer.Failed.map((why) => why.text).join("\n"));
     if (answer === "Loaded" && fromSec) await commands.seekPreview(fromSec);
   },
   pauseOrPlay: () => void commands.togglePreview(),

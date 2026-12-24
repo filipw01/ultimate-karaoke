@@ -166,7 +166,7 @@ impl<C: UsdbClient> UsdbTextDownloader<C> {
                     if in_a_row.len() >= SUSPICIOUS {
                         without_text.retain(|id| !in_a_row.contains(id));
                         self.usdb.auto_connect().await;
-                        return Err(answered("no texts for several songs in a row, logged in again".to_owned()).into());
+                        return Err(answered("no texts for several songs in a row, logged in again").into());
                     }
                 }
                 Err(e) => return Err(e.into()),

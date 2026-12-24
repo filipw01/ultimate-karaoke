@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Song;
 use crate::casing::starts_with_ignore_case;
-use crate::localization::text;
+use crate::localization::Said;
 
 /// The file system as the song checks see it.
 pub trait FileExistence {
@@ -11,11 +11,11 @@ pub trait FileExistence {
     fn read_text(&self, path: &str) -> Option<String>;
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SongValidationError {
     pub field: String,
-    pub message: String,
+    pub message: Said,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,23 +36,23 @@ impl SongValidation {
 /// resolver's fallback chain applies; only a song with nothing left to play is rejected.
 pub fn validate(song: &Song, files: &impl FileExistence) -> SongValidation {
     let mut errors = Vec::new();
-    let mut error = |field: &str, message: String| errors.push(SongValidationError { field: field.to_owned(), message });
+    let mut error = |field: &str, message: Said| errors.push(SongValidationError { field: field.to_owned(), message });
     let mut patched = song.clone();
 
     if song.title.trim().is_empty() {
-        error("title", "Missing required tag: #TITLE".to_owned());
+        error("title", Said::get("check.no_title", "Missing required tag: #TITLE"));
     }
 
     if song.artist.trim().is_empty() {
-        error("artist", "Missing required tag: #ARTIST".to_owned());
+        error("artist", Said::get("check.no_artist", "Missing required tag: #ARTIST"));
     }
 
     if song.bpm <= 0.0 || !song.bpm.is_finite() {
-        error("bpm", "Missing or invalid #BPM — notes cannot be timed".to_owned());
+        error("bpm", Said::get("check.no_bpm", "Missing or invalid #BPM — notes cannot be timed"));
     }
 
     if song.txt_path.as_deref().and_then(|txt| files.read_text(txt)).is_some_and(|text| !has_note_line(&text)) {
-        error("notes", "Song has no singable notes".to_owned());
+        error("notes", Said::get("check.no_notes", "Song has no singable notes"));
     }
 
     let missing = |path: &Option<String>| path.clone().filter(|p| !is_remote(p) && !files.exists(p));
@@ -61,7 +61,7 @@ pub fn validate(song: &Song, files: &impl FileExistence) -> SongValidation {
         if song.has_vocal_stem() || song.has_instrumental() || song.has_local_video() || song.has_youtube() {
             patched.audio_path = None;
         } else {
-            error("audioPath", text::format("check.audio_missing", "Audio file not found: {0}", &[audio.into()]));
+            error("audioPath", Said::format("check.audio_missing", "Audio file not found: {0}", &[audio.into()]));
         }
     }
 
@@ -77,7 +77,7 @@ pub fn validate(song: &Song, files: &impl FileExistence) -> SongValidation {
         if !song.has_local_audio() && !song.has_youtube() {
             error(
                 "videoPath",
-                text::format("check.video_missing", "Video file not found (sole audio source): {0}", &[video.into()]),
+                Said::format("check.video_missing", "Video file not found (sole audio source): {0}", &[video.into()]),
             );
         } else {
             patched.video_path = None;
@@ -92,7 +92,7 @@ pub fn validate(song: &Song, files: &impl FileExistence) -> SongValidation {
     }
 
     if !patched.has_local_audio() && !patched.has_instrumental() && !patched.has_local_video() && !patched.has_youtube() {
-        error("audio", "No playable audio source — all files are missing".to_owned());
+        error("audio", Said::get("check.no_audio", "No playable audio source — all files are missing"));
     }
 
     SongValidation { errors, song: patched }

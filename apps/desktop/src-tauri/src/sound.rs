@@ -14,7 +14,6 @@ use uk_app::stage::GameDefaults;
 use uk_app::{Parts, Show};
 use uk_audio::port_audio::PortAudioBackend;
 use uk_core::songs::Song;
-use uk_core::songs::source_availability::not_connected;
 use uk_media::mpv::MpvPlayerFactory;
 use uk_media::youtube::YouTubeResolver;
 use uk_store::documents::Document;
@@ -119,7 +118,7 @@ fn missing_drive(app: &AppHandle) -> impl Fn(&Song) -> Option<String> + Send + S
     move |song| {
         let library = &app.state::<Desktop>().library;
         let is_gone = song.usdb_id.is_none() && !library.is_reachable_now(&song.source_id);
-        is_gone.then(|| not_connected(&library.source_label(&song.source_id)))
+        is_gone.then(|| library.source_label(&song.source_id))
     }
 }
 

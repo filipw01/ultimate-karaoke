@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use uk_core::game::{Difficulty, LyricsHiding};
+use uk_core::localization::Said;
 use uk_core::playback::PlaybackState;
 use uk_core::players::{EveningSingers, MicMark, MicNow, NextSinger, PlayerConfig, Who};
 use uk_core::queue::Playlist;
@@ -78,6 +79,8 @@ pub struct Party {
     pub background: Vec<BackgroundAction>,
     /// The answer to the next commands.
     pub refuses: Option<String>,
+    /// Why no song loads: the text as the TV says it, with its key.
+    pub cannot_load: Option<Vec<Said>>,
     pub singers: EveningSingers,
     /// What phones added to the queue, with the singers as checked.
     pub added: Vec<(String, Vec<NextSinger>, bool)>,
@@ -539,6 +542,16 @@ impl SongbookBackend for FakeApp {
         let mut party = self.party.lock().unwrap();
         if let Some(reason) = party.refuses.clone() {
             return Err(PhoneRefused::said(reason));
+        }
+        let loads = matches!(
+            command,
+            GameCommand::SingNow { .. }
+                | GameCommand::Load { .. }
+                | GameCommand::LoadQueued { .. }
+                | GameCommand::LoadNext { .. }
+        );
+        if let Some(why) = party.cannot_load.clone().filter(|_| loads) {
+            return Err(PhoneRefused::not_loaded(why));
         }
 
         let command = match command {

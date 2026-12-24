@@ -127,7 +127,7 @@ impl<C: UsdbClient> UsdbService<C> {
             log::warn!("USDB auto-connect failed: {e}");
             let internet = self.state().internet;
             if internet == Some(true) {
-                self.tell(UsdbEvent::Unreachable { error: e.message });
+                self.tell(UsdbEvent::Unreachable { error: e.message.text });
             }
         }
     }
@@ -147,7 +147,7 @@ impl<C: UsdbClient> UsdbService<C> {
                 return Ok(false);
             }
             Err(e) => {
-                self.set_status(UsdbStatus::Offline { error: e.message.clone() });
+                self.set_status(UsdbStatus::Offline { error: e.message.text.clone() });
                 return Err(e);
             }
         }
@@ -189,7 +189,7 @@ impl<C: UsdbClient> UsdbService<C> {
             None => UsdbStatus::Stopped { songs, full },
             Some(Err(e)) => {
                 log::warn!("USDB sync failed: {e}");
-                UsdbStatus::SyncFailed { error: e.message }
+                UsdbStatus::SyncFailed { error: e.message.text }
             }
         };
         self.state().stop_sync = None;
@@ -262,7 +262,7 @@ impl<C: UsdbClient> UsdbService<C> {
     pub async fn download_txt(&self, song_id: i32) -> Result<String, UsdbError> {
         self.ensure_logged_in().await?;
         let text = self.client.song_txt(song_id).await?;
-        self.texts.write(song_id, &text).map_err(|e| UsdbError { message: e.to_string(), source: Some(e.into()) })?;
+        self.texts.write(song_id, &text).map_err(|e| UsdbError { message: e.to_string().into(), source: Some(e.into()) })?;
         Ok(text)
     }
 
@@ -311,7 +311,7 @@ impl<C: UsdbClient> UsdbService<C> {
 }
 
 fn catalog_failed(error: uk_core::songs::StoreError) -> UsdbError {
-    UsdbError { message: error.to_string(), source: Some(error) }
+    UsdbError { message: error.to_string().into(), source: Some(error) }
 }
 
 struct ScopeEnd<F: FnMut()>(F);

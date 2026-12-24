@@ -8,11 +8,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# The texts of this crate for `tauri-specta`. The version moves together with the one in `apps/desktop/src-tauri`.
+specta = ["dep:specta"]
+
 [dependencies]
 # Without the `clock` and `now` features: the time always comes in from outside.
 chrono = { version = "0.4.44", default-features = false, features = ["std", "serde"] }
 qrcodegen = "1.8.0"
 serde = { version = "1.0.228", features = ["derive"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive"], optional = true }
 unicode-general-category = "1.1.0"
 
 [dev-dependencies]

@@ -208,7 +208,7 @@ pub async fn listen_to_song(app: AppHandle, song_id: String) -> Answer<LoadAnswe
         Ok(match listen {
             Ok(()) => LoadAnswer::Loaded,
             Err(LoadError::Cancelled) => LoadAnswer::Cancelled,
-            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons.join("\n")),
+            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons),
         })
     })
     .await?

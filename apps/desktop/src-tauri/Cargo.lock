@@ -4850,6 +4850,7 @@ dependencies = [
  "chrono",
  "qrcodegen",
  "serde",
+ "specta",
  "unicode-general-category",
 ]
 

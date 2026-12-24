@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use serde::{Deserialize, Serialize};
-use uk_core::localization::text;
+use uk_core::localization::{Said, text};
 use uk_core::songs::Song;
 use uk_media::{ChannelKind, MediaError, MediaPlan, PlayerEvent, SongMedia, StaticBackground, resolve};
 
@@ -189,7 +189,7 @@ impl Place for Inner {
         // Does nothing while a song runs.
         self.stage.unload();
         if self.stage.view().state.can_stop() {
-            return Err(Problem::passing(text::get("sync.not_while_song", "Not while a song is running")));
+            return Err(Problem::passing(Said::get("sync.not_while_song", "Not while a song is running")));
         }
         Ok(())
     }
@@ -210,7 +210,7 @@ impl Place for Inner {
         let Some(drive) = Some(song).filter(|song| song.usdb_id.is_none()).and_then(|song| (self.missing_drive)(song)) else {
             return problem;
         };
-        let reason = text::format("playback.drive_removed", "The drive with this song was removed ({0}).", &[drive.into()]);
+        let reason = Said::format("playback.drive_removed", "The drive with this song was removed ({0}).", &[drive.into()]);
         Problem { details: problem.details, ..Problem::passing(reason) }
     }
 

@@ -131,6 +131,10 @@ struct Params {
     w: Option<String>,
 }
 
+fn accepted_languages(headers: &HeaderMap) -> Option<&str> {
+    headers.get(header::ACCEPT_LANGUAGE).and_then(|languages| languages.to_str().ok())
+}
+
 /// The phone keeps the page and asks each time whether it is still the same.
 async fn page<B: SongbookBackend>(
     State(door): State<Door<B>>,
@@ -138,7 +142,7 @@ async fn page<B: SongbookBackend>(
     headers: HeaderMap,
 ) -> Response {
     let songbook = &door.songbook;
-    let accepted = headers.get(header::ACCEPT_LANGUAGE).and_then(|languages| languages.to_str().ok());
+    let accepted = accepted_languages(&headers);
     let (page, loose) = match songbook.pages.get(&songbook.texts, accepted, songbook.app.library_version()) {
         Ok(found) => found,
         Err(e) => return failed(e).into_response(),
@@ -779,7 +783,12 @@ async fn evening<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
     }
 }
 
-async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(sent): Sent<ControlAction>) -> Response {
+async fn control<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    headers: HeaderMap,
+    Sent(sent): Sent<ControlAction>,
+) -> Response {
     let app = &door.songbook.app;
     let (starts, done) = match GameCommand::try_from(sent) {
         Ok(command) => {
@@ -792,7 +801,9 @@ async fn control<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent
         // What it needs to take the start back
         Ok(()) if starts => Json(serde_json::json!({"ok": true, "message": null, "start": app.start().await})).into_response(),
         Ok(()) => Json(serde_json::json!({"ok": true, "message": null})).into_response(),
-        Err(PhoneRefused { code, message }) => {
+        Err(PhoneRefused { code, message, reasons }) => {
+            let accepted = accepted_languages(&headers).filter(|_| !reasons.is_empty());
+            let message = accepted.map_or(message, |accepted| door.songbook.texts.say(accepted, &reasons));
             (StatusCode::CONFLICT, Json(serde_json::json!({ "ok": false, "code": code, "message": message }))).into_response()
         }
     }

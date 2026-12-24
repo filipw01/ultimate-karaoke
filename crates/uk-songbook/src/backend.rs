@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 use uk_core::game::{Difficulty, LyricsHiding};
-use uk_core::localization::text;
+use uk_core::localization::{Said, text};
 use uk_core::playback::PlaybackState;
 use uk_core::songbook::{Refusal, SongbookCatalog};
 use uk_core::songs::Song;
@@ -501,36 +501,45 @@ fn in_lower_case<S: serde::Serializer>(state: &PlaybackState, serializer: S) -> 
 }
 
 /// Why a tap on a phone did nothing.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PhoneRefused {
     /// What the sofa page words in the phone's language: a text key ("transport.skip_not_now"), [`Self::LATER`], or
     /// free text that it shows as it is.
     pub code: String,
     /// Fallback in the app's language.
     pub message: String,
+    /// Why a song did not load. If there are any, a phone gets them as `message`, in its own language, one line each.
+    pub reasons: Vec<Said>,
 }
 
 impl PhoneRefused {
     /// The code for what the app does not do yet.
     pub const LATER: &str = "later";
+    /// The code for a song that does not load: `message` says why.
+    pub const NOT_LOADED: &str = "not_loaded";
 
     /// A text the language files have; `english` while they are not loaded.
     pub fn new(key: &str, english: &str) -> Self {
-        Self { code: key.to_owned(), message: text::get(key, english) }
+        Self { code: key.to_owned(), message: text::get(key, english), reasons: Vec::new() }
     }
 
     /// A code that the page has words for; `english` is only the fallback.
     pub fn coded(code: &str, english: &str) -> Self {
-        Self { code: code.to_owned(), message: english.to_owned() }
+        Self { code: code.to_owned(), message: english.to_owned(), reasons: Vec::new() }
     }
 
     /// Free text, in no language file.
     pub fn said(text: impl Into<String>) -> Self {
         let text = text.into();
-        Self { code: text.clone(), message: text }
+        Self { code: text.clone(), message: text, reasons: Vec::new() }
     }
 
     pub fn later() -> Self {
-        Self { code: Self::LATER.to_owned(), message: text::get("sofa.control_later", "The TV cannot do this yet.") }
+        Self { code: Self::LATER.to_owned(), ..Self::new("sofa.control_later", "The TV cannot do this yet.") }
+    }
+
+    pub fn not_loaded(reasons: Vec<Said>) -> Self {
+        let message = reasons.iter().map(Said::as_str).collect::<Vec<_>>().join("\n");
+        Self { code: Self::NOT_LOADED.to_owned(), message, reasons }
     }
 }

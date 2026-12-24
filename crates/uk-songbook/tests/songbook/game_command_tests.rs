@@ -67,7 +67,7 @@ fn duet_voices_need_somebody_and_nobody_twice() {
 #[test]
 fn the_texts_are_those_of_the_language_files() {
     let english: HashMap<String, String> = serde_json::from_slice(&std::fs::read(languages().join("en.json")).unwrap()).unwrap();
-    let call = Regex::new(r#"(?:refused|gain|text::get|text::format)\(\s*"([^"]+)",\s*"([^"]+)""#).unwrap();
+    let call = Regex::new(r#"(?:refused|gain|Self::new|text::get|text::format)\(\s*"([^"]+)",\s*"([^"]+)""#).unwrap();
     let mut found = 0;
     for file in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap() {
         let path = file.unwrap().path();

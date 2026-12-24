@@ -9,7 +9,7 @@ const MAX_OVERLAPS_LISTED: usize = 3;
 /// Problems with a song's file, for the Details popup: what [`validate`] rejects (the song won't play) plus things
 /// that play but are wrong (missing pictures, overlapping notes, a `#VIDEOGAP` without video …).
 pub fn problems(song: &Song, tracks: Option<&[NoteTrack]>, files: &impl FileExistence) -> Vec<String> {
-    let mut problems: Vec<String> = validate(song, files).errors.into_iter().map(|e| e.message).collect();
+    let mut problems: Vec<String> = validate(song, files).errors.into_iter().map(|e| e.message.text).collect();
 
     let referenced = [
         (text::get("check.audio_file", "Audio file"), song.vocals_path.as_deref().or(song.audio_path.as_deref())),

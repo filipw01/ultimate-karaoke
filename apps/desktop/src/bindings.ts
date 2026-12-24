@@ -65,7 +65,7 @@ export const commands = {
 	acceptRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("accept_request", { requestId }, options),
 	dismissRequest: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dismiss_request", { requestId }, options),
 	/** Puts a song on stage. Takes as long as USDB and the player need. */
-	loadSong: (from: LoadFrom, confirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("load_song", { from, confirmed }, options),
+	loadSong: (from: LoadFrom, confirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer_Serialize>("load_song", { from, confirmed }, options),
 	cancelLoading: (options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_loading", undefined, options),
 	loadFailures: (options?: InvokeOptions) => __TAURI_INVOKE<Failure[]>("load_failures", undefined, options),
 	usdbState: (options?: InvokeOptions) => __TAURI_INVOKE<UsdbState_Serialize>("usdb_state", undefined, options),
@@ -166,7 +166,7 @@ export const commands = {
 	agreeToSingers: (options?: InvokeOptions) => __TAURI_INVOKE<null>("agree_to_singers", undefined, options),
 	preview: (options?: InvokeOptions) => __TAURI_INVOKE<PreviewCard_Serialize | null>("preview", undefined, options),
 	/** A song of the library on its page, on the room's speakers. Returns when it plays. Why it does not is only in the answer. */
-	listenToSong: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("listen_to_song", { songId }, options),
+	listenToSong: (songId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer_Serialize>("listen_to_song", { songId }, options),
 	togglePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_preview", undefined, options),
 	seekPreview: (sec: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("seek_preview", { sec }, options),
 	closePreview: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_preview", undefined, options),
@@ -225,7 +225,7 @@ export const commands = {
 	 * Play a video in the editor's Song files dialog. Wait until it plays. Why it does
 	 * not is only in the answer: the editor shows it.
 	 */
-	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer>("preview_video", { videoId }, options),
+	previewVideo: (videoId: string, options?: InvokeOptions) => __TAURI_INVOKE<LoadAnswer_Serialize>("preview_video", { videoId }, options),
 	songDrift: (options?: InvokeOptions) => __TAURI_INVOKE<SongDrift>("song_drift", undefined, options),
 	/** Of the song that runs, or of the last one until the next starts. */
 	songHearing: (options?: InvokeOptions) => __TAURI_INVOKE<SongHearing | null>("song_hearing", undefined, options),
@@ -862,11 +862,21 @@ export type LibraryQuery_Serialize = {
 	descending: boolean,
 };
 
-export type LoadAnswer = "Loaded" | 
+export type LoadAnswer = LoadAnswer_Serialize | LoadAnswer_Deserialize;
+
+export type LoadAnswer_Deserialize = "Loaded" | 
 /**  Nothing happened: the host has to confirm this song's title first. */
 ({ Blacklisted: string }) & { Failed?: never } | 
 /**  Why, for a phone. The page hears it from [`crate::youtube::SongFailed`]. */
-({ Failed: string }) & { Blacklisted?: never } | 
+({ Failed: Said_Deserialize[] }) & { Blacklisted?: never } | 
+/**  Another song was chosen meanwhile, or the host stopped it. */
+"Cancelled";
+
+export type LoadAnswer_Serialize = "Loaded" | 
+/**  Nothing happened: the host has to confirm this song's title first. */
+({ Blacklisted: string }) & { Failed?: never } | 
+/**  Why, for a phone. The page hears it from [`crate::youtube::SongFailed`]. */
+({ Failed: Said_Serialize[] }) & { Blacklisted?: never } | 
 /**  Another song was chosen meanwhile, or the host stopped it. */
 "Cancelled";
 

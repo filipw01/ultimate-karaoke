@@ -124,7 +124,8 @@ fn tell(app: &AppHandle, news: News) {
 pub fn tell_failure(app: &AppHandle, title: &str, problem: &Problem) {
     let youtube = app.state::<YouTube>();
     let Problem { reasons, details, yt_dlp_may_help, youtube_paused, .. } = problem;
-    let shown = youtube.errors.show(title, reasons.clone(), *yt_dlp_may_help, *youtube_paused, &youtube.yt_dlp, Instant::now());
+    let reasons = reasons.iter().map(|reason| reason.text.clone()).collect();
+    let shown = youtube.errors.show(title, reasons, *yt_dlp_may_help, *youtube_paused, &youtube.yt_dlp, Instant::now());
     match shown {
         Shown::Dialog { title, reasons } => {
             let version = youtube.yt_dlp.status().version;

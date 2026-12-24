@@ -1,13 +1,13 @@
-use uk_core::localization::text;
+use uk_core::localization::Said;
 
 use crate::player::TOO_SLOW;
 use crate::youtube::{BOT_MARKER, REFUSED_MARKER};
 
 /// A playback failure in words a host understands.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlaybackError {
     /// One plain sentence for the error dialog.
-    pub reason: String,
+    pub reason: Said,
     /// The raw message, verbatim, for "Show details" and bug reports.
     pub details: String,
     /// The video itself is the problem (removed, private, age-restricted, blocked): it fails again tomorrow, so the
@@ -22,7 +22,7 @@ pub struct PlaybackError {
 
 struct Known {
     patterns: &'static [&'static str],
-    /// Key of the translation; empty: English only.
+    /// Key of the translation.
     key: &'static str,
     english: &'static str,
     song_problem: bool,
@@ -52,7 +52,7 @@ const KNOWN: [Known; 11] = [
         "YouTube has paused playback from this computer for a while (a \"not a bot\" check after many songs). It passes by itself, usually within an hour or two — the app tries again every few minutes. Songs from your own folders still work."),
     of_the_song(known(&["private video", "this video is private"], "error.private", "This video is private on YouTube.")),
     of_the_song(known(&["in your country", "geo restrict"], "error.country", "This video is blocked in your country.")),
-    of_the_song(known(&["copyright"], "", "This video was blocked on YouTube for copyright reasons.")),
+    of_the_song(known(&["copyright"], "error.copyright", "This video was blocked on YouTube for copyright reasons.")),
     of_the_song(known(&["video unavailable", "this video is unavailable", "has been removed", "account associated with this video has been terminated"],
         "error.unavailable", "This video is no longer available on YouTube.")),
     known(&["unable to download webpage", "nodename nor servname", "failed to resolve", "getaddrinfo", "network is unreachable", "timed out"],
@@ -71,7 +71,7 @@ impl PlaybackError {
         let lower = raw.to_lowercase();
         let Some(k) = KNOWN.iter().find(|k| k.patterns.iter().any(|p| lower.contains(&p.to_lowercase()))) else {
             return Self {
-                reason: text::get("error.generic", "The media could not be played."),
+                reason: Said::get("error.generic", "The media could not be played."),
                 details: raw.into(),
                 song_problem: false,
                 yt_dlp_may_help: false,
@@ -79,7 +79,7 @@ impl PlaybackError {
             };
         };
         Self {
-            reason: if k.key.is_empty() { k.english.into() } else { text::get(k.key, k.english) },
+            reason: Said::get(k.key, k.english),
             details: raw.into(),
             song_problem: k.song_problem,
             yt_dlp_may_help: k.yt_dlp_may_help,

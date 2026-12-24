@@ -11,7 +11,7 @@ use serde::Serialize;
 use specta::Type;
 use tauri::{AppHandle, State};
 use uk_app::playback::{LoadError, Problem};
-use uk_core::localization::text;
+use uk_core::localization::{Said, text};
 use uk_core::players::{NameRefused, NextSinger};
 use uk_core::songbook::NewRequest;
 use uk_core::songs::Song;
@@ -47,7 +47,7 @@ impl Desktop {
             (answer, news, is_other, unload)
         };
         if unload {
-            sound(app)?.playback.unload().map_err(|e| e.reasons.join("\n"))?;
+            sound(app)?.playback.unload().map_err(|e| e.text())?;
         }
         send(app, news);
         if is_other {
@@ -234,7 +234,7 @@ pub enum LoadAnswer {
     /// Nothing happened: the host has to confirm this song's title first.
     Blacklisted(String),
     /// Why, for a phone. The page hears it from [`crate::youtube::SongFailed`].
-    Failed(String),
+    Failed(Vec<Said>),
     /// Another song was chosen meanwhile, or the host stopped it.
     Cancelled,
 }
@@ -296,7 +296,7 @@ impl Desktop {
                 mark(app, self, &song, &problem);
                 if was_wanted {
                     tell_failure(app, &text::get("transport.cannot_load", "Song cannot be loaded"), &problem);
-                    LoadAnswer::Failed(problem.reasons.join("\n"))
+                    LoadAnswer::Failed(problem.reasons)
                 } else {
                     LoadAnswer::Cancelled
                 }
@@ -308,7 +308,7 @@ impl Desktop {
 
 /// Logs why a song did not load or broke off. A song at fault is marked in the library.
 pub fn mark(app: &AppHandle, desktop: &Desktop, song: &Song, problem: &Problem) {
-    let reasons = problem.reasons.join("\n");
+    let reasons = problem.text();
     log::warn!("{}: {reasons}\n{}", song.id, problem.details.as_deref().unwrap_or_default());
     if problem.is_of_the_song {
         desktop.failures.failed(song, &reasons);

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri_specta::Event;
 use uk_app::playback::Problem;
-use uk_core::localization::text;
+use uk_core::localization::Said;
 use uk_core::songs::ultrastar_parser::{parse_header, parse_notes};
 use uk_core::songs::{LoadFailure, LoadFailureStore, Song, source_availability, validate};
 use uk_store::{DiskFiles, Library, SqliteLoadFailureStore, last_write_utc, with_notes};
@@ -20,25 +20,24 @@ use crate::usdb::Usdb;
 /// Why a song cannot be sung.
 #[derive(Debug, PartialEq)]
 pub struct LoadError {
-    pub message: String,
+    pub reasons: Vec<Said>,
     /// It is the song, not the connection or the drive.
     pub is_of_the_song: bool,
 }
 
 impl LoadError {
-    fn of_the_song(message: String) -> Self {
-        Self { message, is_of_the_song: true }
+    fn of_the_song(reason: impl Into<Said>) -> Self {
+        Self { reasons: vec![reason.into()], is_of_the_song: true }
     }
 
-    fn passing(message: String) -> Self {
-        Self { message, is_of_the_song: false }
+    fn passing(reason: impl Into<Said>) -> Self {
+        Self { reasons: vec![reason.into()], is_of_the_song: false }
     }
 }
 
 impl From<LoadError> for Problem {
     fn from(error: LoadError) -> Self {
-        let reasons = error.message.lines().map(String::from).collect();
-        Self { reasons, is_of_the_song: error.is_of_the_song, ..Self::passing(error.message) }
+        Self { reasons: error.reasons, is_of_the_song: error.is_of_the_song, ..Self::passing("") }
     }
 }
 
@@ -55,7 +54,7 @@ pub fn resolve(song: &Song, library: &Library, usdb: &Usdb) -> Result<Song, Load
     let song = with_usdb_text(song, &text);
     if !song.has_youtube() {
         let english = "This USDB song has no YouTube link — nothing to play.";
-        return Err(LoadError::of_the_song(text::get("load.no_youtube", english)));
+        return Err(LoadError::of_the_song(Said::get("load.no_youtube", english)));
     }
     checked(&song)
 }
@@ -63,12 +62,12 @@ pub fn resolve(song: &Song, library: &Library, usdb: &Usdb) -> Result<Song, Load
 fn checked(song: &Song) -> Result<Song, LoadError> {
     let check = validate(song, &DiskFiles);
     if !check.is_valid() {
-        let reasons: Vec<_> = check.errors.into_iter().map(|error| error.message).collect();
-        return Err(LoadError::of_the_song(reasons.join("\n")));
+        let reasons = check.errors.into_iter().map(|error| error.message).collect();
+        return Err(LoadError { reasons, is_of_the_song: true });
     }
     let song = with_notes(&check.song).map_err(|e| LoadError::of_the_song(e.to_string()))?;
     if song.notes.as_ref().is_none_or(Vec::is_empty) {
-        return Err(LoadError::of_the_song(text::get("load.no_notes", "Song has no notes.")));
+        return Err(LoadError::of_the_song(Said::get("load.no_notes", "Song has no notes.")));
     }
     Ok(song)
 }
@@ -193,7 +192,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let song = chart(folder.path(), ": 0 4 0 One\n");
         let missing = checked(&song).unwrap_err();
-        assert!(missing.is_of_the_song && missing.message.contains("song.mp3"), "{missing:?}");
+        assert!(missing.is_of_the_song && missing.reasons[0].contains("song.mp3"), "{missing:?}");
         std::fs::write(folder.path().join("song.mp3"), "x").unwrap();
         assert_eq!(checked(&song).unwrap().notes.unwrap().len(), 1);
         assert!(checked(&chart(folder.path(), "")).unwrap_err().is_of_the_song);

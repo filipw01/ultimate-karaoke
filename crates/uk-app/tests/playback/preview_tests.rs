@@ -50,7 +50,7 @@ pub(crate) fn youtube_that_says(error: &'static str) -> YouTubeResolver {
 fn why(refused: Result<(), LoadError>) -> String {
     let Err(LoadError::Failed(problem)) = refused else { panic!("{refused:?}") };
     assert!(!problem.is_of_the_song);
-    problem.reasons.join(" ")
+    problem.text()
 }
 
 #[test]

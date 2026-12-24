@@ -6,7 +6,7 @@ use uk_media::{Cancel, MediaChannel, MediaError, MediaPlan};
 use super::Problem;
 use crate::lock;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum LoadError {
     Failed(Problem),
     /// The host stopped it, or chose another song meanwhile. Nothing to tell.

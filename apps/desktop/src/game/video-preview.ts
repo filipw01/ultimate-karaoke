@@ -42,13 +42,13 @@ export const videoPreview: VideoPreviewHost = {
       tell("loading");
       await before.catch(() => {});
       if (isStopped) return;
-      const answer = await commands.previewVideo(videoId).catch((error): { Failed: string } => ({ Failed: String(error) }));
+      const answer = await commands.previewVideo(videoId).catch((error) => ({ Failed: [{ text: String(error) }] }));
       // Stopped before the player had heard of it
       if (isStopped) return void (answer === "Loaded" && (await commands.closePreview()));
       if (answer === "Loaded") {
         editorVideoBox(box);
         hear(await commands.preview());
-      } else if (typeof answer === "object" && "Failed" in answer) tell("failed", answer.Failed);
+      } else if (typeof answer === "object" && "Failed" in answer) tell("failed", answer.Failed?.map((why) => why.text).join("\n"));
     };
     let playing = play(free);
 

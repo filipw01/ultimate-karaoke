@@ -51,9 +51,9 @@ impl GuestHost {
     /// Away from the server's tasks: a song may take seconds to load.
     async fn away<T: Send + 'static>(
         &self,
-        work: impl FnOnce(&AppHandle, &Desktop) -> Answer<T> + Send + 'static,
+        work: impl FnOnce(&AppHandle, &Desktop) -> Result<T, PhoneRefused> + Send + 'static,
     ) -> Result<T, PhoneRefused> {
-        crate::commands::away(self.app.clone(), work).await.and_then(|answer| answer).map_err(PhoneRefused::said)
+        crate::commands::away(self.app.clone(), work).await.map_err(PhoneRefused::said)?
     }
 }
 
@@ -151,7 +151,7 @@ impl PartyHost for GuestHost {
 
     async fn remove_from_queue(&self, id: String) -> bool {
         let Ok(id) = entry(&id) else { return false };
-        self.away(move |app, desktop| remove(app, desktop, id)).await.unwrap_or_else(|refused| {
+        self.away(move |app, desktop| remove(app, desktop, id).map_err(PhoneRefused::said)).await.unwrap_or_else(|refused| {
             log::warn!("A song could not be taken out of the queue: {}", refused.message);
             false
         })
@@ -210,7 +210,7 @@ impl PartyHost for GuestHost {
             GameCommand::SingNow { song_id, confirm_blacklisted } => {
                 game::party_acted(&self.app);
                 let id = entry(&song_id).map_err(|_| gone())?;
-                return self.away(move |app, desktop| Ok(sing_now(app, desktop, id, confirm_blacklisted))).await?;
+                return self.away(move |app, desktop| sing_now(app, desktop, id, confirm_blacklisted)).await;
             }
             GameCommand::CancelStart { start_id } => {
                 let cancelled = match start_id.parse() {
@@ -218,16 +218,27 @@ impl PartyHost for GuestHost {
                     Err(_) => StartCancel::TooLate,
                 };
                 return match cancelled {
-                    StartCancel::Done => self.away(start_taken_back).await,
+                    StartCancel::Done => {
+                        self.away(|app, desktop| start_taken_back(app, desktop).map_err(PhoneRefused::said)).await
+                    }
                     StartCancel::Already => Ok(()),
                     StartCancel::TooLate => Err(PhoneRefused::coded("too_late", "The song has started already.")),
                 };
+            }
+            GameCommand::Load { song_id } => {
+                game::party_acted(&self.app);
+                return self.away(move |app, desktop| load(app, desktop, &LoadFrom::Library(song_id), false)).await;
+            }
+            GameCommand::LoadQueued { song_id, confirm_blacklisted } => {
+                game::party_acted(&self.app);
+                let id = entry(&song_id).map_err(PhoneRefused::said)?;
+                return self.away(move |app, desktop| load(app, desktop, &LoadFrom::Queue(id), confirm_blacklisted)).await;
             }
             GameCommand::Restart => crate::tv::TvAction::Restart,
             GameCommand::SkipSong => crate::tv::TvAction::Skip,
             other => {
                 game::party_acted(&self.app);
-                return self.away(move |app, desktop| run(app, desktop, other)).await;
+                return self.away(move |app, desktop| run(app, desktop, other).map_err(PhoneRefused::said)).await;
             }
         };
         let runs = sound(&self.app).is_ok_and(|sound| sound.show.stage.view().state.can_stop());
@@ -357,7 +368,15 @@ impl PartyHost for GuestHost {
     }
 
     async fn usdb_text(&self, usdb_id: i32, mtime: Option<i64>) -> Option<String> {
-        self.away(move |_, desktop| desktop.usdb.song_text(usdb_id, mtime)).await.ok()
+        self.away(move |_, desktop| Ok(desktop.usdb.song_text(usdb_id, mtime).ok())).await.ok()?
+    }
+}
+
+fn load(app: &AppHandle, desktop: &Desktop, from: &LoadFrom, confirmed: bool) -> Result<(), PhoneRefused> {
+    match desktop.load(app, from, confirmed).map_err(PhoneRefused::said)? {
+        LoadAnswer::Loaded | LoadAnswer::Cancelled => Ok(()),
+        LoadAnswer::Failed(why) => Err(PhoneRefused::not_loaded(why)),
+        LoadAnswer::Blacklisted(title) => Err(PhoneRefused::said(title)),
     }
 }
 
@@ -365,13 +384,7 @@ impl PartyHost for GuestHost {
 fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
     let sound = sound(app)?;
     let (stage, desk) = (&sound.show.stage, &sound.show.desk);
-    let load = |from, confirmed| match desktop.load(app, &from, confirmed)? {
-        LoadAnswer::Loaded | LoadAnswer::Cancelled => Ok(()),
-        LoadAnswer::Failed(why) | LoadAnswer::Blacklisted(why) => Err(why),
-    };
     match command {
-        GameCommand::Load { song_id } => load(LoadFrom::Library(song_id), false),
-        GameCommand::LoadQueued { song_id, confirm_blacklisted } => load(LoadFrom::Queue(entry(&song_id)?), confirm_blacklisted),
         GameCommand::RemoveFromQueue { song_id } => {
             let id = entry(&song_id)?;
             remove(app, desktop, id).map(drop)
@@ -411,7 +424,9 @@ fn run(app: &AppHandle, desktop: &Desktop, command: GameCommand) -> Answer<()> {
         GameCommand::Resume => Ok(stage.resume()),
         GameCommand::SkipToLyrics => Ok(_ = stage.skip_to_lyrics()),
         GameCommand::SeekTo(sec) => Ok(_ = stage.skip_to(sec)),
-        GameCommand::LoadNext { .. }
+        GameCommand::Load { .. }
+        | GameCommand::LoadQueued { .. }
+        | GameCommand::LoadNext { .. }
         | GameCommand::SingNow { .. }
         | GameCommand::CancelStart { .. }
         | GameCommand::Restart
@@ -451,7 +466,8 @@ fn sing_now(app: &AppHandle, desktop: &Desktop, id: u32, confirmed: bool) -> Res
         Ok(LoadAnswer::Cancelled) => return Err(other()),
         Ok(LoadAnswer::Blacklisted(title)) => return Err(PhoneRefused::coded("library.blacklisted_tip", &title)),
         Err(why) if why == crate::party::gone() => return Err(gone()),
-        Ok(LoadAnswer::Failed(why)) | Err(why) => return Err(PhoneRefused::said(why)),
+        Ok(LoadAnswer::Failed(why)) => return Err(PhoneRefused::not_loaded(why)),
+        Err(why) => return Err(PhoneRefused::said(why)),
     }
     // Under the party's lock, which every load takes first: no other song can come between
     let starts = desktop.change_party(app, |party| {

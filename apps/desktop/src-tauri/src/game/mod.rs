@@ -344,7 +344,7 @@ pub async fn preview_video(app: AppHandle, video_id: String) -> Answer<LoadAnswe
         Ok(match sound.playback.preview().load_video(&video_id, &sound.youtube, stage_is_loading) {
             Ok(()) => LoadAnswer::Loaded,
             Err(LoadError::Cancelled) => LoadAnswer::Cancelled,
-            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons.join("\n")),
+            Err(LoadError::Failed(problem)) => LoadAnswer::Failed(problem.reasons),
         })
     })
     .await?

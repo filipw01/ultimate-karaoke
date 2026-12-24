@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use serde::Serialize;
+use uk_core::localization::Said;
 
 const ENGLISH: &str = "en";
 
@@ -40,6 +42,8 @@ type Texts = BTreeMap<String, String>;
 pub struct PhoneTexts {
     /// What a phone gets, by language.
     answers: HashMap<&'static str, Bytes>,
+    /// All texts of the app, by language.
+    texts: Arc<HashMap<&'static str, Texts>>,
 }
 
 #[derive(Serialize)]
@@ -75,12 +79,21 @@ impl PhoneTexts {
             serde_json::to_vec(&Answer { lang: code, texts: texts.collect(), languages }).unwrap_or_default()
         };
         let answers = all.iter().map(|(code, _, texts)| (*code, answer(code, texts).into())).collect();
-        Self { answers }
+        let mut texts: HashMap<_, _> = all.into_iter().map(|(code, _, texts)| (code, texts)).collect();
+        texts.insert(ENGLISH, english);
+        Self { answers, texts: Arc::new(texts) }
     }
 
     /// The JSON for a phone. `accepted`: what it asks for ("pl-PL,pl,en;q=0.8"). The first that the app has, else English.
     pub fn answer(&self, accepted: Option<&str>) -> Bytes {
         self.answers[self.language(accepted)].clone()
+    }
+
+    /// What the app said, in a phone's language, one line each. A text without a key, or that is not in the files, as it is.
+    pub(crate) fn say(&self, accepted: &str, said: &[Said]) -> String {
+        let texts = &self.texts[self.language(Some(accepted))];
+        let lines = said.iter().map(|one| one.in_language(|key| texts.get(key).filter(|text| !text.trim().is_empty()).cloned()));
+        lines.collect::<Vec<_>>().join("\n")
     }
 
     pub(crate) fn language(&self, accepted: Option<&str>) -> &'static str {

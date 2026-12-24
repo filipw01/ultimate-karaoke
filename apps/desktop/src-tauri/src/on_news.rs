@@ -191,7 +191,11 @@ fn pass(app: &AppHandle, desktop: &Desktop, sound: &Sound, news: News, state: &m
         }
         News::Stopped(stopped) => {
             let (title, problem) = *stopped;
-            log::warn!("{title} broke off: {}\n{}", problem.reasons.join(" "), problem.details.as_deref().unwrap_or_default());
+            log::warn!(
+                "{title} broke off: {}\n{}",
+                problem.text().replace('\n', " "),
+                problem.details.as_deref().unwrap_or_default()
+            );
             tell_failure(app, &text::get("playback.stopped", "Playback stopped"), &problem);
         }
     }

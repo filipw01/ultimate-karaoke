@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use uk_core::localization::{Said, SaidArg};
 use uk_core::players::{NextSinger, Who};
 use uk_http::reqwest::StatusCode;
 use uk_songbook::{GameCommand, GameSwitches};
@@ -111,6 +112,37 @@ async fn a_refusal_comes_back_with_its_message() {
         (StatusCode::CONFLICT, json!({ "ok": false, "code": "Not now", "message": "Not now" })),
         control(&party, json!({ "action": "pause" })).await
     );
+}
+
+#[tokio::test]
+async fn why_a_song_does_not_load_is_said_in_the_phones_language() {
+    let party = evening().await;
+    // The TV speaks Polish
+    let gone = Said::keyed("Ten film nie jest już dostępny na YouTube.".to_owned(), "error.unavailable", vec![]);
+    let file = SaidArg::Text("a.mp3".to_owned());
+    let missing = Said::keyed("Nie znaleziono pliku audio: a.mp3".to_owned(), "check.audio_missing", vec![file]);
+    let raw = Said::from("mpv: no");
+    party.app.party.lock().unwrap().cannot_load = Some(vec![gone, missing, raw]);
+
+    let ask = async |body: Value, language: Option<&str>| {
+        let mut request = party.post("/api/control", &body);
+        if let Some(language) = language {
+            request = request.header("Accept-Language", language);
+        }
+        let response = request.send().await.unwrap();
+        assert_eq!(StatusCode::CONFLICT, response.status());
+        let answer = response.json::<Value>().await.unwrap();
+        assert_eq!("not_loaded", answer["code"]);
+        answer["message"].as_str().unwrap().to_owned()
+    };
+    let polish = "Ten film nie jest już dostępny na YouTube.\nNie znaleziono pliku audio: a.mp3\nmpv: no";
+    let english = "This video is no longer available on YouTube.\nAudio file not found: a.mp3\nmpv: no";
+    for body in [json!({ "action": "sing-now", "songId": "abba" }), json!({ "action": "load", "songId": "abba" })] {
+        assert_eq!(english, ask(body.clone(), Some("en")).await);
+        assert_eq!(polish, ask(body.clone(), Some("pl-PL,pl;q=0.9")).await);
+        assert_eq!(polish, ask(body, None).await, "as the TV says it");
+    }
+    assert_eq!(StatusCode::OK, control(&party, json!({ "action": "pause" })).await.0, "only loads are refused");
 }
 
 #[tokio::test]
