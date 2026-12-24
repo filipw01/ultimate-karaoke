@@ -6,7 +6,7 @@ The server for the phones: one page for the whole evening (D23), its routes, the
 rules for requests, the catalog and the choice of address are in [`uk-core`](../uk-core/README.md); what phones get of the
 library and the queue, and whether the moment allows a command, is in [`uk-app`](../uk-app/README.md#the-songbook).
 
-The page is `pages/sofa.html`, at `/` and `/sofa`; `opened_page.rs` puts `songbook-search.js`, the words and the catalog's
+The page is joined from its parts by `pages/sofa.rs`, at `/` and `/sofa`; `opened_page.rs` puts `songbook-search.js`, the words and the catalog's
 version into it.
 
 ## Routes
@@ -14,6 +14,7 @@ version into it.
 | Route | PIN | Answer |
 |---|---|---|
 | `GET /`, `/sofa` | No | The page, gzipped, with its words in the phone's language; 304 when the phone has it already |
+| `GET /fonts/figtree.woff2`, `figtree-ext`, `bricolage`, `bricolage-ext` | No | The page's letters, to be kept for good: another version needs another name |
 | `GET /api/texts?lang=` | No | The words, in the first language asked for that the app has |
 | `GET /api/verify-pin` | Yes | 200, 401 |
 | `GET /api/library?v=` | Yes | The catalog, gzipped, to be kept for good: the version is in the address |

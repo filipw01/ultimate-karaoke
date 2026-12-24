@@ -4,7 +4,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Query, Request, State};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Query, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -85,6 +85,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/sofa", get(page))
         .route("/favicon.svg", get(async || icon("image/svg+xml", pages::ICON.as_bytes())))
         .route("/apple-touch-icon.png", get(async || icon("image/png", pages::TOUCH_ICON)))
+        .route("/fonts/{name}", get(font))
         .route("/api/texts", get(texts))
         .route("/api/verify-pin", get(async |_: Guest| StatusCode::OK))
         .route("/api/library", get(library))
@@ -163,6 +164,13 @@ async fn page<B: SongbookBackend>(
 /// Files of their own and not in the page: a phone asks for them when it has everything else, and then keeps them.
 fn icon(kind: &'static str, picture: &'static [u8]) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=604800")], picture)
+}
+
+/// Without the PIN, as the page that asks for it is written in them.
+async fn font(Path(name): Path<String>) -> Result<impl IntoResponse, StatusCode> {
+    let (_, font) = pages::FONTS.into_iter().find(|(known, _)| *known == name).ok_or(StatusCode::NOT_FOUND)?;
+    let headers = [(header::CONTENT_TYPE, "font/woff2"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")];
+    Ok((headers, font))
 }
 
 /// How the opening went, as the phone saw it: only for the log.

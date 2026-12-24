@@ -71,6 +71,18 @@ async fn the_page_names_its_icons_and_both_are_there() {
     }
 }
 
+#[tokio::test]
+async fn the_letters_need_no_pin_and_are_kept_for_good() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    for name in ["figtree", "figtree-ext", "bricolage", "bricolage-ext"] {
+        let font = party.get(&format!("/fonts/{name}.woff2")).await;
+        assert_eq!((StatusCode::OK, "font/woff2"), (font.status(), font.headers()[header::CONTENT_TYPE].to_str().unwrap()));
+        assert_eq!("public, max-age=31536000, immutable", font.headers()[header::CACHE_CONTROL]);
+        assert!(font.bytes().await.unwrap().starts_with(b"wOF2"), "{name}");
+    }
+    assert_eq!(StatusCode::NOT_FOUND, party.status_of("/fonts/OFL.txt").await);
+}
+
 /// Each further question before the songs are there costs a slow Wi-Fi a round trip.
 #[tokio::test]
 async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {

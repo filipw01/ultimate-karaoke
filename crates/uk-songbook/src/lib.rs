@@ -51,11 +51,19 @@ pub use tonight::{TonightScores, TonightSinger};
 
 /// The pages as they are served, for checks against the server.
 pub mod pages {
-    pub const SOFA: &str = include_str!("../pages/sofa.html");
+    /// `sofa.rs` joins it from its parts.
+    pub const SOFA: &str = include!("../pages/sofa.rs");
     /// Search: the rules of `uk_core::songs::SongSearch`.
     pub const SEARCH: &str = include_str!("../pages/songbook-search.js");
     /// Both drawn by `apps/desktop/src-tauri/icons/make.sh`.
     pub const ICON: &str = include_str!("../pages/favicon.svg");
     /// For the home screen of an iPhone, which takes no SVG.
     pub const TOUCH_ICON: &[u8] = include_bytes!("../pages/apple-touch-icon.png");
+    /// The page's letters by file name, each with the ones of other languages apart.
+    pub const FONTS: [(&str, &[u8]); 4] = [
+        ("figtree.woff2", include_bytes!("../pages/fonts/figtree.woff2")),
+        ("figtree-ext.woff2", include_bytes!("../pages/fonts/figtree-ext.woff2")),
+        ("bricolage.woff2", include_bytes!("../pages/fonts/bricolage.woff2")),
+        ("bricolage-ext.woff2", include_bytes!("../pages/fonts/bricolage-ext.woff2")),
+    ];
 }
