@@ -93,11 +93,12 @@ fn row(e: &SongbookEntry) -> Row<'_> {
 fn compress(catalog: &SongbookCatalog, version: u64) -> io::Result<Vec<u8>> {
     let songs = catalog.songs.iter().map(row).collect();
     let payload = Payload { v: version, languages: &catalog.languages, genres: &catalog.genres, songs };
-    gzipped(&payload)
+    // Once per version, and it is most of what a phone waits for
+    gzipped(&payload, Compression::best())
 }
 
-pub(crate) fn gzipped(answer: &impl Serialize) -> io::Result<Vec<u8>> {
-    let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
+pub(crate) fn gzipped(answer: &impl Serialize, how: Compression) -> io::Result<Vec<u8>> {
+    let mut gzip = GzEncoder::new(Vec::new(), how);
     serde_json::to_writer(io::BufWriter::new(&mut gzip), answer)?;
     gzip.flush()?;
     gzip.finish()

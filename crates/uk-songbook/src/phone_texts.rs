@@ -10,8 +10,28 @@ const ENGLISH: &str = "en";
 /// The app's languages: the name of the file and the name in itself, so everyone finds theirs in the list.
 pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("pl", "Polski")];
 
-/// Page labels and refusal codes returned by the host.
-const PREFIXES: [&str; 5] = ["sofa.", "difficulty.", "transport.", "queue.", "library."];
+/// The page's own words.
+const PREFIXES: [&str; 2] = ["sofa.", "difficulty."];
+/// The app's words that a phone shows too: one of the page's labels, and the codes with which a command is refused. Each phone
+/// loads them all with the page, so no others.
+const SHARED: [&str; 16] = [
+    "library.blacklisted_tip",
+    "library.filter_favourites",
+    "queue.queue_empty_add_songs",
+    "transport.gone",
+    "transport.instrumental",
+    "transport.load_blocked",
+    "transport.mix_knob",
+    "transport.pause",
+    "transport.play",
+    "transport.players_changed_assign_voices",
+    "transport.resume",
+    "transport.send_failed",
+    "transport.skip_not_now",
+    "transport.speed_round_controls_speed",
+    "transport.speed_tip",
+    "transport.vocals",
+];
 
 type Texts = BTreeMap<String, String>;
 
@@ -45,7 +65,8 @@ impl PhoneTexts {
         all.extend(others);
 
         let answer = |code, translated: &Texts| {
-            let texts = english.iter().filter(|(key, _)| PREFIXES.iter().any(|prefix| key.starts_with(prefix)));
+            let is_for_phones = |key: &str| PREFIXES.iter().any(|prefix| key.starts_with(prefix)) || SHARED.contains(&key);
+            let texts = english.iter().filter(|(key, _)| is_for_phones(key));
             let texts = texts.map(|(key, english)| {
                 let text = translated.get(key).filter(|text| !text.trim().is_empty()).unwrap_or(english);
                 (key.as_str(), text.as_str())

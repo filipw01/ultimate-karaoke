@@ -14,6 +14,8 @@ use crate::{PhoneTexts, pages};
 
 /// Where the search and the words of a phone go in.
 const PLACE: &str = "<script src=\"/songbook-search.js\"></script>";
+const STYLE: &str = "<style>";
+const STYLE_END: &str = "</style>";
 
 #[derive(Clone)]
 pub(crate) struct OpenedPage {
@@ -51,7 +53,36 @@ fn opened_page(texts: &[u8], library: u64) -> String {
     let texts = String::from_utf8_lossy(texts).replace('<', "\\u003c");
     let search = without_notes(pages::SEARCH);
     let scripts = format!("<script>\n{search}</script>\n<script>const OPENED = {{ library:{library}, texts:{texts} }};</script>");
-    without_notes(pages::SOFA).replacen(PLACE, &scripts, 1)
+    let page = without_notes(pages::SOFA);
+    let page = match page.split_once(STYLE).and_then(|(head, rest)| Some((head, rest.split_once(STYLE_END)?))) {
+        Some((head, (style, body))) => [head, STYLE, &squeezed(style), STYLE_END, body].concat(),
+        None => page,
+    };
+    page.replacen(PLACE, &scripts, 1)
+}
+
+/// A style sheet without the blanks around `{`, `}` and `;` and after `,`, and without comments. What is in quotes stays.
+fn squeezed(style: &str) -> String {
+    let mut out = String::with_capacity(style.len());
+    let mut rest = style;
+    while let Some(c) = rest.chars().next() {
+        let mut taken = c.len_utf8();
+        match c {
+            '/' if rest.starts_with("/*") => taken = rest.find("*/").map_or(rest.len(), |end| end + 2),
+            '"' | '\'' => {
+                taken = rest[1..].find(c).map_or(rest.len(), |end| end + 2);
+                out.push_str(&rest[..taken]);
+            }
+            '{' | '}' | ';' => {
+                out.truncate(out.trim_end().len());
+                out.push(c);
+            }
+            _ if c.is_whitespace() && (out.is_empty() || out.ends_with(['{', '}', ';', ','])) => {}
+            _ => out.push(c),
+        }
+        rest = &rest[taken..];
+    }
+    out
 }
 
 /// Without what only its writers read: indents, empty lines and comments that have their lines to themselves. No text of the
@@ -93,6 +124,17 @@ mod tests {
         let page = opened_page(b"{}", 7);
         assert!(page.contains("const OPENED = { library:7, texts:{} };"));
         assert!(!page.contains(PLACE) && !page.contains("\n//") && !page.contains("\n "));
+    }
+
+    #[test]
+    fn a_style_sheet_loses_only_blanks_that_mean_nothing() {
+        let style = "\n.a .b,\n.c > .d {\n--f:\"Segoe  UI\", x; margin:0 -1px ; }\n/* it's { */ @media (x) and (y) { .e::after { content:\"; }\" } }\n";
+        let squeezed_style = ".a .b,.c > .d{--f:\"Segoe  UI\",x;margin:0 -1px;}@media (x) and (y){.e::after{content:\"; }\"}}";
+        assert_eq!(squeezed_style, squeezed(style));
+
+        let page = opened_page(b"{}", 7);
+        let (style, _) = page.split_once(STYLE).unwrap().1.split_once(STYLE_END).unwrap();
+        assert!(style.len() > 10_000 && !style.contains(" {") && !style.contains("; ") && !style.contains("/*"));
     }
 
     /// Else a line inside it would lose its indent, or be left out.

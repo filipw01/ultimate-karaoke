@@ -269,7 +269,7 @@ async fn numbers<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest) -> R
     // Read first: a change in between is then seen by the next check.
     let version = app.numbers_version();
     let headers = [(header::CONTENT_TYPE, "application/json"), (header::CONTENT_ENCODING, "gzip"), NEVER_KEPT];
-    let answer = gzipped(&serde_json::json!({ "v": version, "songs": app.numbers() }));
+    let answer = gzipped(&serde_json::json!({ "v": version, "songs": app.numbers() }), flate2::Compression::default());
     answer.map(|answer| (headers, answer)).map_err(failed).into_response()
 }
 
