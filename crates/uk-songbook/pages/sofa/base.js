@@ -241,36 +241,6 @@ addEventListener('keydown', event => {
   else closeOpened();
 });
 
-// ── The PIN (D23). ──
-let pinTimer = null;
-function askPin(answer) {
-  stopListening();
-  for (const sheet of openSheets()) sheet.hidden = true;
-  closeOpened();
-  sheetsChanged();
-  showOnly('pinView');
-  const until = Date.now() + (answer.status === 429 ? 1000 * Number(answer.headers.get('Retry-After')) : 0);
-  const tick = () => {
-    const left = Math.ceil((until - Date.now()) / 1000);
-    el('pinSend').disabled = left > 0;
-    if (left > 0) say(el('pinError'), t('sofa.pin_wait', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')));
-    else { clearInterval(pinTimer); say(el('pinError'), answer.status === 401 && pin ? t('sofa.pin_wrong') : ''); }
-  };
-  clearInterval(pinTimer);
-  pinTimer = setInterval(tick, 500);
-  tick();
-}
-
-async function sendPin() {
-  pin = el('pinInput').value.trim();
-  const answer = await call('/api/verify-pin');
-  if (!answer.ok) return;
-  inTab.set('sofa_pin', pin);
-  // The time spent on the PIN is not the page's
-  if (!openingTold) openingSince = performance.now();
-  refresh();
-}
-
 // ── How the opening went, for the app's log: a slow phone or Wi-Fi, a slow page, a kept list and a load that never
 // finished can then be told apart. ──
 let openingSince = 0;

@@ -3,25 +3,23 @@ function micOf(slot) { return (state.mics || []).find(mic => mic.mic === slot); 
 function micName(mic) { return mic.name || t('sofa.mic_n', mic.mic); }
 /** A microphone's colour with its mark: small in a line of text, `l` and `xl` beside one. */
 function badge(mic, size = '') { return h('span.mb', { class:[mic?.color, mic?.mark, size].filter(Boolean).join(' ') }); }
+/** The same, large enough for a picture of a microphone in it. */
+function micDisc(mic, size = '') { return h('span.pp-disc', { class:size + (mic.usable ? '' : ' idle') }, badge(mic), icon(mic.usable ? 'mic' : 'mic-off')); }
+/** Somebody in a list: the first letter of the name. */
+const initial = name => h('span.pp-av', { 'aria-hidden':'true' }, [...name][0]?.toUpperCase());
 
 function showMics() {
   renew(el('mics'), (state.mics || []).map(mic => {
     const holder = mic.holder ? (mic.holder === state.me ? t('sofa.me', mic.holder) : mic.holder) : mic.unnamedVoice ? t('sofa.mic_unnamed') : '';
     const about = !mic.usable ? t('sofa.mic_off') : !holder ? t('sofa.mic_free') : mic.singing ? t('sofa.mic_singing', holder) : holder;
-    const button = (text, press) => h('button.x', { class:holder ? '' : 'w', data:{ key:'do', mic:mic.mic }, onclick:press }, t(text));
-    return h('div.mr', { data:{ key:mic.mic, slot:mic.mic, holder:mic.holder || '', unnamed:mic.unnamedVoice }, class:mic.usable ? '' : 'off' },
-      badge(mic, 'l'), h('div.who', null, h('b', null, micName(mic)), h('small', null, about)),
-      mic.usable && (mic.unnamedVoice ? button('sofa.name_it', () => openMic(mic, 'name')) : mic.holder ? button('sofa.pass', () => openMic(mic, 'pass'))
-        : button('sofa.take', () => micCommand({ action:'take', mic:mic.mic, name:state.me }))),
-      mic.usable && !holder && h('button.x', { data:{ key:'give', give:mic.mic }, onclick:() => openMic(mic, 'give') }, t('sofa.give')));
+    const button = (text, data, press) => h('button.btn.sm', { data, 'aria-label':t(text) + ': ' + micName(mic), onclick:press }, t(text));
+    const main = (text, press) => button(text, { key:'do', mic:mic.mic }, press);
+    return h('div.pp-slot', { data:{ key:mic.mic, slot:mic.mic, holder:mic.holder || '', unnamed:mic.unnamedVoice }, class:mic.usable ? '' : 'idle' },
+      micDisc(mic), h('span.tx', null, h('b', null, micName(mic)), h('small', null, about)),
+      mic.usable && !holder && button('sofa.give', { key:'give', give:mic.mic }, () => openMic(mic, 'give')),
+      mic.usable && (mic.unnamedVoice ? main('sofa.name_it', () => openMic(mic, 'name')) : mic.holder ? main('sofa.pass', () => openMic(mic, 'pass'))
+        : main('sofa.take', () => micCommand({ action:'take', mic:mic.mic, name:state.me }))));
   }));
-  const mine = myTake(state.next);
-  el('myPlan').hidden = !mine;
-  if (mine) {
-    const label = mine.mic ? micName(micOf(mine.mic)) : '';
-    renew(el('myPlan'), !mine.mic ? t('sofa.next_none') : mine.keeps ? t('sofa.next_keep', label) : mine.from ? t('sofa.next_take', label, mine.from) : t('sofa.next_table', label),
-      mine.voice != null && partLine(t('sofa.duet_line', mine.name, mine.voiceName || t('sofa.voice', mine.voice + 1))));
-  }
   if (!el('micSheet').hidden && micOpen) showMic();
 }
 /** From the stage: to the microphones, to take or give one. */
@@ -32,7 +30,7 @@ function openMics() {
 }
 
 // `what`: 'give' a free one, 'pass' a held one, 'name' the voice that holds it.
-let micOpen = null;
+let micOpen = null, micBusy = false;
 function openMic(mic, what) {
   if (!mic?.usable) return;
   micOpen = { mic:mic.mic, what, isNew:false };
@@ -41,26 +39,30 @@ function openMic(mic, what) {
   showSheet('micSheet');
   showMic();
 }
+/** Drawn again with every state: the sheet follows what others do, and goes when the microphone is switched off. */
 function showMic() {
   const { what, isNew } = micOpen, mic = micOf(micOpen.mic), isNaming = what === 'name';
   if (!mic?.usable) return closeMic();
   say(el('micTitle'), isNaming ? t('sofa.who_is_that') : t('sofa.pass_title', micName(mic)));
-  el('micNaming').hidden = el('micSave').hidden = !isNaming && !isNew;
+  renew(el('micDisc'), micDisc(mic, 'xl'));
+  say(el('micAbout'), isNaming ? t('sofa.voice_heard', micName(mic)) : '');
+  el('micName').hidden = el('micDo').hidden = !isNaming && !isNew;
   say(el('micSave'), t(isNaming ? 'sofa.save_name' : 'sofa.give_new'));
   say(el('micClose'), isNaming ? t('sofa.leave_as', micName(mic)) : t('sofa.cancel'));
-  let moves = false;
-  const people = state.singers.filter(singer => singer.name !== mic.holder).map(({ name }) => {
-    const has = !isNaming && state.mics.find(other => other.holder === name);
-    moves ||= Boolean(has);
-    return h('button.chip', { data:{ key:'n' + name, singer:name }, onclick:() => isNaming ? micNamed(name) : micCommand({ action:'pass', mic:mic.mic, to:{ name } }) },
-      name === state.me ? (isNaming ? t('sofa.its_me') : t('sofa.me', name)) : name, has && h('small', null, micName(has)));
-  });
-  el('micMoves').hidden = !moves;
-  renew(el('micPeople'), people, !isNaming && !isNew && h('button.chip', { id:'micOther', data:{ key:'other' }, onclick() {
+  const people = isNew ? [] : state.singers.filter(singer => singer.name !== mic.holder);
+  el('micPeople').className = isNaming ? 'wrap pp-chips' : '';
+  if (isNaming) return renew(el('micPeople'), people.map(({ name }) => h('button.chip', { data:{ key:'n' + name, singer:name }, onclick:() => micNamed(name) },
+    name === state.me ? t('sofa.its_me') : name)));
+  renew(el('micPeople'), people.map(({ name }) => {
+    // One microphone each: whoever has another one puts it down
+    const has = state.mics.find(other => other.holder === name);
+    return h('button.lrow.pp-who', { data:{ key:'n' + name, singer:name, moves:Boolean(has) }, onclick:() => micCommand({ action:'pass', mic:mic.mic, to:{ name } }) },
+      initial(name), h('span.tx', null, h('b', null, name === state.me ? t('sofa.me', name) : name), has && h('small', null, t('sofa.puts_down', micName(has)))));
+  }), !isNew && h('button.lrow.pp-who', { id:'micOther', data:{ key:'other' }, onclick() {
     micOpen.isNew = true;
     showMic();
     el('micName').focus();
-  } }, t('sofa.add_someone')));
+  } }, h('span.pp-av', null, icon('plus')), h('span.tx', null, h('b', null, t('sofa.add_someone')), h('small', null, t('sofa.new_name')))));
 }
 function closeMic() {
   hideSheet('micSheet');
@@ -79,24 +81,60 @@ function micRefusal(code, about) {
   if (['unknown_mic', 'unknown_singer'].includes(kind)) return t('sofa.queue_' + kind, value);
   return t('sofa.mic_' + kind);
 }
+/** Said where it was tapped: in the open sheet, else as a message. A change is sent once, so a second tap waits for the first. */
 async function micCommand(body, about) {
+  if (micBusy) return;
+  micBusy = true;
+  const wrong = text => { if (el('micSheet').hidden) toast(text); else el('micError').textContent = text; };
   try {
     const answer = await call('/api/mics', body);
-    if (!answer.ok) {
-      const text = micRefusal(await codeOf(answer), about || body.name || '');
-      if (el('micSheet').hidden) toast(text); else el('micError').textContent = text;
-    } else closeMic();
-    await refresh();
-  } catch { toast(t('sofa.offline')); }
+    if (answer.ok) closeMic();
+    else if (![401, 429].includes(answer.status)) wrong(micRefusal(await codeOf(answer), about || body.name || ''));
+  } catch { wrong(t('sofa.offline')); }
+  finally { micBusy = false; }
+  await refresh();
 }
 /** "Is this yours?" */
 function answerMine(action) { return micCommand({ action, name:state.me }); }
+
+// ── The PIN (D23): asked for by any answer that wants one, also in the middle of the evening. ──
+let pinTimer = null;
+function askPin(answer) {
+  stopListening();
+  for (const sheet of openSheets()) sheet.hidden = true;
+  closeOpened();
+  sheetsChanged();
+  showOnly('pinView');
+  showWall();
+  const until = Date.now() + (answer.status === 429 ? 1000 * Number(answer.headers.get('Retry-After')) : 0);
+  const tick = () => {
+    const left = Math.ceil((until - Date.now()) / 1000);
+    el('pinSend').disabled = left > 0;
+    if (left > 0) say(el('pinError'), t('sofa.pin_wait', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')));
+    else { clearInterval(pinTimer); say(el('pinError'), answer.status === 401 && pin ? t('sofa.pin_wrong') : ''); }
+  };
+  clearInterval(pinTimer);
+  pinTimer = setInterval(tick, 500);
+  tick();
+}
+async function sendPin() {
+  if (el('pinSend').disabled) return;
+  pin = el('pinInput').value.trim();
+  try { if (!(await call('/api/verify-pin')).ok) return; } catch { return say(el('pinError'), t('sofa.offline')); }
+  inTab.set('sofa_pin', pin);
+  // The time spent on the PIN is not the page's
+  if (!openingTold) openingSince = performance.now();
+  // The songs come while the name is typed
+  if (!library) songsAhead = ask('/api/library?v=' + OPENED.library, { headers:{ 'X-Pin':pin } }).catch(() => null);
+  refresh();
+}
 
 /** A refusal arrives as a code: "taken", "empty", "mic_name", "unknown", "later". */
 async function refusal(answer, name) { return t('sofa.refused_' + await codeOf(answer), name); }
 
 async function join() {
   const name = el('joinName').value;
+  if (el('joinSend').disabled) return;
   el('joinSend').disabled = true;
   try {
     const answer = await call('/api/singers', { action:'join', client, name });
@@ -108,11 +146,26 @@ async function join() {
   finally { el('joinSend').disabled = false; }
 }
 
+// ── The covers behind the first page. Drawn ones at once; the songs' own only when the list is here anyway, one of an artist. ──
+const WALL = 12;
+let wallSongs = null;
+async function showWall() {
+  const box = el('ppWall'), put = covers => renew(box, h('div', null, covers));
+  if (!box.firstChild) put(Array.from({ length:WALL }, (_, i) => cover(null, { title:'a'.repeat(i + 1), artist:'a' + String.fromCharCode(97 + i) })));
+  if (!state || wallSongs) return;
+  wallSongs = library || [];
+  // The list the page asked for ahead: a copy, as the songs read it too
+  if (!library) try { wallSongs = (await (await songsAhead).clone().json()).songs; } catch { /* the drawn ones stay */ }
+  const artists = new Map(wallSongs.filter(row => row[10]).map(row => [row[2], row]));
+  const found = [...artists.values()];
+  if (found.length >= WALL / 2) put(Array.from({ length:WALL }, (_, i) => cover(found[i % found.length])));
+}
+
 // ── This phone has no name (yet, or any more): a new one, or one of tonight's. ──
 let was = null, claiming = null;
 function showJoin() {
   if (el('joinView').hidden) {
-    const isSummary = !el('eveningSummary').hidden;
+    const isSummary = el('eveningSummary')?.hidden === false;
     for (const sheet of openSheets()) if (sheet.id !== 'eveningSheet' || !isSummary) closeOne(sheet);
     closeOpened();
     el('joinName').value = onPhone.get('sofa_name') || '';
@@ -124,10 +177,14 @@ function showJoin() {
     inTab.set('sofa_tab', tab);
     showOnly('joinView');
     scrollTo(0, 0);
+    showWall();
   }
   el('joinTonight').hidden = !state.singers.length;
-  renew(el('joinNames'), state.singers.map(singer => h('button.it', { data:{ key:singer.name, claim:singer.name },
-    onclick:() => singer.hasPhone ? askClaim(singer) : claim(singer.name, false) }, h('span.t', null, singer.name), h('span.x', null, t('sofa.thats_me')))));
+  renew(el('joinNames'), state.singers.map(singer => {
+    const held = (state.mics || []).find(mic => mic.usable && mic.holder === singer.name);
+    return h('button.chip', { data:{ key:singer.name, claim:singer.name }, onclick:() => singer.hasPhone ? askClaim(singer) : claim(singer.name, false) },
+      held && badge(held), singer.name);
+  }));
 }
 function askClaim(singer) {
   claiming = singer.name;
@@ -137,7 +194,10 @@ function askClaim(singer) {
   showSheet('claimSheet');
 }
 function closeClaim() { hideSheet('claimSheet'); }
+let claimBusy = false;
 async function claim(name, fromPhone) {
+  if (claimBusy) return;
+  claimBusy = true;
   const error = el(el('claimSheet').hidden ? 'joinError' : 'claimError');
   try {
     const answer = await call('/api/singers', { action:'claim', client, name, fromPhone });
@@ -147,17 +207,19 @@ async function claim(name, fromPhone) {
     if (code === 'has_phone') return askClaim({ name, hasPhone:true });
     error.textContent = t('sofa.refused_' + code, name);
   } catch { error.textContent = t('sofa.offline'); }
+  finally { claimBusy = false; }
 }
+
+/** What was said about a name goes when another one is typed. */
+addEventListener('input', event => { if (['joinName', 'micName', 'sheetName'].includes(event.target.id)) el(event.target.id.replace('Name', 'Error')).textContent = ''; }, true);
 
 // ── One name: add somebody without a phone, or rename or remove anybody. The phone's own name changes by joining
 // again. ──
 let editing = null;
 function showSingers() {
-  el('nobody').hidden = state.singers.length > 0;
-  el('singersHint').hidden = !state.singers.length;
-  renew(el('singers'), state.singers.map(singer => h('button.it', { data:{ key:singer.name, singer:singer.name, phone:singer.hasPhone },
-    class:singer.name === state.me ? 'me' : '', onclick:() => openSheet(singer) },
-  h('span.t', null, singer.name === state.me ? t('sofa.me', singer.name) : singer.name), !singer.hasPhone && h('span.a', null, t('sofa.no_phone')))));
+  renew(el('singers'), state.singers.map(singer => h('button.lrow', { data:{ key:singer.name, singer:singer.name, phone:singer.hasPhone },
+    'aria-description':t('sofa.singers_hint'), class:singer.name === state.me ? 'me' : '', onclick:() => openSheet(singer) },
+  initial(singer.name), h('span.tx', null, h('b', null, singer.name === state.me ? t('sofa.me', singer.name) : singer.name), !singer.hasPhone && h('small', null, t('sofa.no_phone'))), icon('pencil'))));
 }
 function openSheet(singer) {
   editing = singer;
@@ -166,7 +228,13 @@ function openSheet(singer) {
   el('sheetName').value = singer?.name || '';
   el('sheetError').dataset.code = '';
   el('sheetError').textContent = '';
-  el('sheetRemove').hidden = el('sheetNote').hidden = !singer || isMe;
+  el('sheetSave').textContent = t(singer ? 'sofa.save_name' : 'sofa.add');
+  el('sheetAdd').hidden = Boolean(singer);
+  el('sheetOut').hidden = !singer || isMe;
+  if (singer) {
+    el('sheetRemove').querySelector('b').textContent = t('sofa.remove_from', singer.name);
+    el('sheetNote').textContent = t('sofa.remove_hint', singer.name);
+  }
   showSheet('sheet');
   el('sheetName').focus();
 }
@@ -175,6 +243,9 @@ function closeSheet() {
   editing = null;
 }
 async function changeSheet(body, name) {
+  const buttons = [el('sheetSave'), el('sheetRemove')];
+  if (buttons[0].disabled) return;
+  buttons.forEach(button => button.disabled = true);
   try {
     const answer = await call('/api/singers', body);
     if (!answer.ok) {
@@ -185,6 +256,7 @@ async function changeSheet(body, name) {
     closeSheet();
     await refresh();
   } catch { el('sheetError').textContent = t('sofa.offline'); }
+  finally { buttons.forEach(button => button.disabled = false); }
 }
 function saveSheet() {
   const name = el('sheetName').value;
@@ -193,4 +265,3 @@ function saveSheet() {
   return changeSheet({ action:'rename', name:editing.name, new:name }, name.trim());
 }
 function removeSheet() { return changeSheet({ action:'remove', name:editing.name }, editing.name); }
-

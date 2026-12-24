@@ -258,13 +258,13 @@ async fn parts_check(party: &Party, pictures: PathBuf, only_speed: bool) -> Opti
     said_by(command).await
 }
 
-fn tool(name: &str) -> Command {
+pub fn tool(name: &str) -> Command {
     let mut command = Command::new("python3");
     command.arg("-B").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools").join(name));
     command
 }
 
-async fn said_by(mut command: Command) -> Option<String> {
+pub async fn said_by(mut command: Command) -> Option<String> {
     let Ok(ran) = tokio::task::spawn_blocking(move || command.output()).await.unwrap() else {
         eprintln!("not checked in a browser: no python3 here");
         return None;
@@ -332,7 +332,7 @@ async fn with_sound() -> Option<Party> {
     Some(party)
 }
 
-fn pictures_of(party: &Party) -> PathBuf {
+pub fn pictures_of(party: &Party) -> PathBuf {
     let folder = std::env::var_os("SOFA_PICTURES").map_or_else(|| party.folder.path().join("pictures"), PathBuf::from);
     std::fs::create_dir_all(&folder).unwrap();
     folder

@@ -2,32 +2,34 @@
 <div class="sheet" id="sheet" hidden onclick="if (event.target === this) closeSheet()">
   <div role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
     <div class="hd"><h2 id="sheetTitle"></h2><button class="ib" id="sheetClose" onclick="closeSheet()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <input type="text" id="sheetName" maxlength="40" data-tp="sofa.a_name" data-ta="sofa.a_name" onkeydown="if (event.key === 'Enter') saveSheet()">
+    <input type="text" id="sheetName" maxlength="24" data-tp="sofa.a_name" data-ta="sofa.a_name" onkeydown="if (event.key === 'Enter') saveSheet()">
     <div class="err" id="sheetError" role="status"></div>
-    <div class="stk"><button class="btn go" id="sheetSave" onclick="saveSheet()" data-t="sofa.save">Save</button>
-      <button class="btn" id="sheetRemove" onclick="removeSheet()" data-t="sofa.remove">Remove</button>
-      <div class="m" id="sheetNote" data-t="sofa.remove_hint" hidden></div></div>
+    <div class="stk"><button class="btn go" id="sheetSave" onclick="saveSheet()"></button></div>
+    <p class="m pp-hint" id="sheetAdd" data-t="sofa.add_hint" hidden></p>
+    <div id="sheetOut" hidden><div class="sep pp-sep"></div>
+      <button class="lrow pp-red" id="sheetRemove" onclick="removeSheet()" aria-describedby="sheetNote"><svg class="i"><use href="#i-trash"/></svg><span class="tx"><b></b></span></button>
+      <p class="m" id="sheetNote"></p></div>
   </div>
 </div>
 <!-- "That's me": a name of tonight moves to this phone. -->
 <div class="sheet" id="claimSheet" hidden onclick="if (event.target === this) closeClaim()">
-  <div role="dialog" aria-modal="true" aria-labelledby="claimTitle" tabindex="-1">
+  <div role="dialog" aria-modal="true" aria-labelledby="claimTitle" aria-describedby="claimHint" tabindex="-1">
     <div class="hd"><h2 id="claimTitle"></h2><button class="ib" onclick="closeClaim()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
-    <div class="m" id="claimHint"></div>
+    <p class="pp-about" id="claimHint"></p>
     <div class="err" id="claimError" role="status"></div>
     <div class="stk"><button class="btn go" id="claimYes" onclick="claim(claiming, true)" data-t="sofa.thats_me">That's me</button>
-      <button class="btn" onclick="closeClaim()" data-t="sofa.cancel">Cancel</button></div>
+      <button class="btn" id="claimNo" onclick="closeClaim()" data-t="sofa.claim_no">No, another name</button></div>
   </div>
 </div>
 <!-- Give a microphone to somebody, pass it on, or name the voice that holds it. -->
 <div class="sheet" id="micSheet" hidden onclick="if (event.target === this) closeMic()">
   <div role="dialog" aria-modal="true" aria-labelledby="micTitle" tabindex="-1">
-    <div class="hd"><h2 id="micTitle"></h2></div>
-    <div id="micNaming"><input type="text" id="micName" maxlength="40" data-tp="sofa.a_name" data-ta="sofa.a_name" onkeydown="if (event.key === 'Enter') micNamed(this.value)"></div>
-    <div class="wrap" id="micPeople"></div>
-    <div class="m" id="micMoves" style="margin-top:8px" data-t="sofa.give_moves">Whoever already has another one puts it down, and that one is free.</div>
+    <div class="hd"><h2 id="micTitle"></h2><button class="ib" onclick="closeMic()" data-ta="sofa.close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="pp-hero"><span id="micDisc"></span><p id="micAbout"></p></div>
+    <div id="micPeople"></div>
+    <input type="text" id="micName" maxlength="24" data-tp="sofa.a_name" data-ta="sofa.a_name" onkeydown="if (event.key === 'Enter') micNamed(this.value)">
     <div class="err" id="micError" role="status"></div>
-    <div class="stk"><button class="btn go" id="micSave" onclick="micNamed(el('micName').value)" data-t="sofa.save_name">Save the name</button>
-      <button class="btn" id="micClose" onclick="closeMic()" data-t="sofa.cancel">Cancel</button></div>
+    <div class="stk" id="micDo"><button class="btn go" id="micSave" onclick="micNamed(el('micName').value)"></button>
+      <button class="btn" id="micClose" onclick="closeMic()"></button></div>
   </div>
 </div>

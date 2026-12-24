@@ -28,6 +28,8 @@ WITHOUT_PHONE = {"en": "Kasia", "pl": "Zosia"}
 def people(page):
     """People and microphones, by its row in Tonight."""
     tab(page, "homeView")
+    # The scores come after the page and push the rows down
+    page.until("the scores", "tonight !== null")
     press(page, "#peopleOpen")
     page.until("people and microphones", shown("#peopleView"))
 
@@ -98,7 +100,7 @@ class Names:
         press(second, "#joinSend")
         second.until("the question", shown("#claimSheet"))
         assert second.js("el('joinError').textContent")
-        press(second, "#claimSheet .stk .btn:last-child")
+        press(second, "#claimNo")
         press(second, f"#joinNames [data-claim='{self.one}']")
         second.until("the question", shown("#claimSheet"))
         self.picture(second, "n2-claim")
@@ -120,8 +122,8 @@ class Names:
     def remove(self):
         first, second, check = self.first, self.second, self.check
         people(first)
-        first.until("the names", shown("#singersHint"))
-        first.js("el('singersHint').scrollIntoView({ block:'center', behavior:'instant' })")
+        first.until("the names", shown("#singers"))
+        first.js("el('singers').scrollIntoView({ block:'center', behavior:'instant' })")
         self.picture(first, "n4-names")
         press(first, f"#singers [data-singer='{self.one}']")
         first.until("what happens", shown("#sheetNote"))
@@ -166,7 +168,7 @@ class Names:
         # Somebody without a phone: a new name
         press(first, f"#mics [data-give='{one}']")
         first.until("the sheet", shown("#micSheet"))
-        assert not first.js(shown("#micName")) and not first.js(shown("#micMoves")), "names first"
+        assert not first.js(shown("#micName")) and not first.js(shown("#micPeople [data-moves=true]")), "names first"
         self.picture(first, "g2-give")
         press(first, "#micOther")
         first.until("a new name", shown("#micName"))
@@ -187,7 +189,7 @@ class Names:
         check.api("singers", action="remove", name=guest)
         first.until("free again", shown(f"#mics [data-give='{one}']"))
         press(first, f"#mics [data-give='{one}']")
-        first.until("what happens", shown("#micMoves"))
+        first.until("what happens", shown(f"#micPeople [data-singer='{self.two}'][data-moves=true]"))
         self.picture(first, "g4-moves")
         press(first, f"#micPeople [data-singer='{self.two}']")
         second.until("moved", f"{row(one)}.dataset.holder === {json.dumps(self.two)} && !{row(two)}.dataset.holder")

@@ -2,7 +2,7 @@
   <section id="pinView" class="join" hidden>
     <h1 data-t="sofa.pin_title">Party PIN</h1>
     <p class="m" data-t="sofa.pin_hint">It is on the TV, under the code.</p>
-    <input id="pinInput" inputmode="numeric" autocomplete="off" maxlength="8" data-ta="sofa.pin_title" onkeydown="if (event.key === 'Enter') sendPin()">
+    <input id="pinInput" class="pp-pin" inputmode="numeric" autocomplete="off" maxlength="8" data-ta="sofa.pin_title" onkeydown="if (event.key === 'Enter') sendPin()">
     <div class="err" id="pinError" role="status"></div>
     <button class="btn go" id="pinSend" onclick="sendPin()" data-t="sofa.pin_open">Open</button>
   </section>
@@ -11,29 +11,26 @@
   <section id="joinView" class="join" hidden>
     <h1 data-t="sofa.who">Who is singing?</h1>
     <p class="m" data-t="sofa.join_hint">A name is all it takes.</p>
-    <input type="text" id="joinName" autocomplete="nickname" maxlength="40" data-tp="sofa.your_name" data-ta="sofa.your_name" onkeydown="if (event.key === 'Enter') join()">
+    <input type="text" id="joinName" autocomplete="nickname" maxlength="24" data-tp="sofa.your_name" data-ta="sofa.your_name" onkeydown="if (event.key === 'Enter') join()">
     <div class="err" id="joinError" role="status"></div>
     <button class="btn go" id="joinSend" onclick="join()" data-t="sofa.join">Come in</button>
     <div id="joinTonight" hidden>
-      <div class="lbl" data-t="sofa.join_tonight">Already on tonight's list?</div>
-      <div id="joinNames"></div>
+      <div class="m" id="joinHere" data-t="sofa.join_tonight">Already here? Tap your name.</div>
+      <div id="joinNames" class="wrap" role="group" aria-labelledby="joinHere"></div>
     </div>
   </section>
+  <div class="pp-wall" id="ppWall" aria-hidden="true"></div>
 
   <!-- Who has which microphone, and everybody who sings tonight. -->
   <section id="peopleView" hidden>
     <div class="sub"><button class="ib" onclick="openTab('homeView')" data-ta="sofa.back"><svg class="i"><use href="#i-back"/></svg></button><h1 data-t="sofa.people">People and microphones</h1></div>
-    <div class="pad">
-      <h2 class="lbl" id="micsHead" data-t="sofa.mics">Microphones</h2>
-      <div id="mics"></div>
-      <div class="plan" id="myPlan" hidden></div>
-      <div class="m" style="margin-top:8px" data-t="sofa.mics_hint">No need to tap at all: before each song the TV says who takes which, and listens to check.</div>
-      <h2 class="lbl" data-t="sofa.singers">Tonight's singers</h2>
-      <div class="m" id="singersHint" data-t="sofa.singers_hint">Tap a name to change or remove it.</div>
+    <div class="grp" id="mics" role="group" data-ta="sofa.mics"></div>
+    <p class="m pp-hint" data-t="sofa.mics_hint">No need to tap: before each song the TV says who takes which.</p>
+    <div class="sh"><h2 data-t="sofa.singers">Tonight's singers</h2></div>
+    <div class="grp pp-close">
       <div id="singers"></div>
-      <div class="empty" id="nobody" data-t="sofa.nobody" hidden>Nobody yet.</div>
-      <button class="btn" id="addSinger" style="margin:12px 0" onclick="openSheet(null)" data-t="sofa.add_someone">+ someone else</button>
-      <div class="m" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</div>
+      <button class="lrow" id="addSinger" onclick="openSheet(null)"><span class="pp-av"><svg class="i"><use href="#i-plus"/></svg></span><span class="tx"><b data-t="sofa.add_someone">Somebody else</b><small data-t="sofa.add_someone_title">Somebody without a phone</small></span></button>
     </div>
+    <p class="m pp-hint" data-t="sofa.add_hint">For somebody without a phone, a name is enough. Who gives no name sings as the microphone.</p>
   </section>
 

@@ -504,11 +504,7 @@ def queue_and_controls(page, pictures, lang, check, solo, duet, singles, duets, 
             # As the TV loads it: it waits for its singers, and the phones see the plan
             check.load(entry)
             check.loaded(entry)
-            tap(page, "nav.tabs button[data-tab=homeView]")
             page.js("refresh()")
-            tap(page, "#peopleOpen")
-            page.until("my named part in the plan", shown("#myPlan .part"))
-            assert duets[0][8][0] in page.js("el('myPlan').textContent")
             page.js("scrollTo(0, 0)")
             stage(page, "next")
             open_stage(page)
@@ -616,7 +612,7 @@ def microphones(page, words, pictures, lang, check, slots):
     page.until("a free microphone and a voice", shown(free) + " && " + shown(nameless))
     if not still_waiting():
         return
-    tap(page, free + ' button')
+    tap(page, free + ' button[data-mic]')
     page.until("I hold the microphone", shown(f'#mics [data-slot="{second}"][data-holder="{me}"]'))
     fits(page, "microphones")
     page.picture(os.path.join(pictures, f"6-mics-{lang}.png"))
