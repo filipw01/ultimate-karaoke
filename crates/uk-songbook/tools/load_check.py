@@ -24,6 +24,8 @@ import time
 from urllib.parse import urlsplit
 
 READY = "typeof library !== 'undefined' && library !== null && document.querySelectorAll('#songs .song').length > 0"
+# Asked for in the same step that draws the list, or after it: nothing of it may come sooner
+AFTER_LIST = ("/fonts/", "/api/controls")
 JOIN = "document.querySelector('#joinView')?.checkVisibility() && typeof state !== 'undefined' && !!state"
 
 
@@ -127,12 +129,12 @@ class Phone:
         paint = page.js("performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0")
         requests = page.js("""[performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')].map(e =>
             [new URL(e.name).pathname, e.startTime, e.requestStart, e.responseStart, e.responseEnd, e.transferSize, e.decodedBodySize])""")
-        # The numbers belong to it, even when the list was drawn before they were asked for. The letters do not: the page asks for
-        # them once the list is there.
+        # The numbers belong to it, even when the list was drawn before they were asked for. What is
+        # asked for once the list is there does not, whichever comes first: that question or the drawing.
         listed = max((r[4] for r in requests if r[0] == "/api/library"), default=0)
-        early = [r[0] for r in requests if r[0].startswith("/fonts/") and r[1] < listed]
+        early = [r[0] for r in requests if r[0].startswith(AFTER_LIST) and r[1] < listed]
         assert until != "songsAt" or not early, f"asked for before the songs: {early}"
-        return {"ms": took, "paint": paint, "requests": [r for r in requests if (r[1] < took or r[0] == "/api/numbers") and not r[0].startswith("/fonts/")]}
+        return {"ms": took, "paint": paint, "requests": [r for r in requests if (r[1] < took or r[0] == "/api/numbers") and not r[0].startswith(AFTER_LIST)]}
 
     def run(self, start):
         # A phone's browser is already running when the QR code is read.
