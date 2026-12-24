@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phones: a song after another without changing tabs</title>
+<!-- Drawings only: nothing here runs in the app. The phones are drawn at their real size by the script at the end. Songs, names and points are invented. -->
+<style>
+  :root { --bg:#100e1f; --line:#ffffff14; --soft:#ffffff14; --soft2:#ffffff1c; --muted:#ffffff8c; --text:#fff; --sheet:#1b1830; --amber:#ffc46b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px; background:#e9e8ef; color:#1b1830; font:15px/1.45 -apple-system, "Segoe UI", Roboto, Inter, sans-serif; }
+  body > header, .about { max-width:1180px; }
+  body h1 { font-size:28px; margin:0 0 6px; } body h2 { font-size:23px; margin:0 0 4px; }
+  .dir { margin:44px 0 0; width:max-content; }
+  .about { display:grid; grid-template-columns:1fr 1fr; gap:6px 34px; margin-bottom:18px; } .about h2, .about .lead { grid-column:1/-1; } .about p { margin:0; }
+  table { border-collapse:collapse; margin:14px 0; background:#fff; border-radius:12px; overflow:hidden; } th, td { text-align:left; padding:8px 14px; border-bottom:1px solid #0000000f; vertical-align:top; } td.n { white-space:nowrap; font-variant-numeric:tabular-nums; } td small { color:#6a667f; display:block; }
+  .phones { display:flex; gap:26px; align-items:flex-start; }
+  .cap { width:390px; min-height:92px; margin-bottom:8px; font-size:14px; } .cap b { display:block; font-size:15px; } .tiny .cap { width:360px; }
+  .moments { display:flex; gap:22px; margin:12px 0; flex-wrap:wrap; } .moments > div { width:210px; font-size:13px; } .moments .stage { background:var(--bg); border-radius:14px; padding:10px; margin-bottom:6px; display:grid; place-items:center; }
+
+  /* The phone: what a browser leaves of the screen. */
+  .ph { width:390px; height:720px; border-radius:26px; background:var(--bg); color:var(--text); position:relative; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 10px 34px #1b183040; }
+  .tiny .ph { width:360px; height:640px; } .ph .chrome { flex:none; background:#2c2b33; color:#ffffff90; font-size:13px; display:grid; place-items:center; height:52px; } .ph .chrome i { font-style:normal; background:#ffffff14; border-radius:99px; padding:6px 60px; } .ph .chrome.low { height:44px; letter-spacing:44px; padding-left:44px; }
+  .view { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
+  .top { flex:none; display:flex; align-items:center; gap:8px; padding:8px 18px 2px; font-weight:800; height:52px; } .top .lang { margin-left:auto; color:var(--muted); font-size:13px; font-weight:400; height:44px; display:grid; place-items:center; padding:0 12px; border-radius:12px; background:var(--soft); } .top .gear { width:44px; height:44px; display:grid; place-items:center; font-size:22px; margin-right:-10px; font-weight:400; }
+  .in { flex:1; min-height:0; overflow:hidden; padding:4px 18px 0; position:relative; }
+  .ph h3 { font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.1; margin:6px 0 8px; }
+  .m { color:var(--muted); font-size:13px; } .lbl { font-size:11px; letter-spacing:.13em; text-transform:uppercase; color:var(--muted); margin:14px 0 4px; font-weight:700; }
+  .cut { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .two { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .btn { min-height:52px; border-radius:16px; display:grid; place-items:center; font-weight:800; font-size:16px; background:#fff; color:var(--bg); text-align:center; padding:6px 12px; } .btn.g { background:var(--soft2); color:var(--text); font-size:15px; min-height:46px; } .btn.wait { background:#ffd23f; }
+  .x { flex:none; min-height:44px; min-width:44px; display:grid; place-items:center; padding:0 14px; border-radius:99px; background:var(--soft2); font-size:13px; font-weight:800; } .x.give { background:none; border:2px solid var(--amber); color:var(--amber); } .x.n { background:none; color:var(--muted); padding:0; font-size:18px; }
+  .row { display:flex; gap:10px; align-items:center; } .row > .grow, .song > .grow { flex:1; min-width:0; } .row > .btn { flex:1; }
+  .song { display:flex; gap:10px; align-items:center; min-height:60px; padding:7px 0; border-bottom:1px solid var(--line); } .song b { display:block; line-height:1.25; } .song.sung b { font-weight:600; }
+  .pp { display:inline-block; width:12px; height:14px; border:solid currentColor; border-width:0 4px; vertical-align:-1px; } .big .pp { width:18px; height:22px; border-width:0 6px; }
+  .plus { width:44px; height:44px; border-radius:50%; background:var(--soft2); display:grid; place-items:center; font-size:20px; flex:none; }
+  .field { border-radius:14px; background:var(--soft); color:var(--muted); padding:12px 14px; font-size:16px; } .seg { display:flex; background:var(--soft); border-radius:12px; padding:3px; margin:8px 0; } .seg span { flex:1; min-height:44px; display:grid; place-items:center; padding:0 4px; border-radius:9px; color:var(--muted); font-weight:600; font-size:14px; } .seg .on { background:var(--soft2); color:#fff; }
+  .chips { display:flex; gap:6px; margin:8px 0; } .chips span { min-height:44px; display:flex; align-items:center; padding:0 14px; border-radius:99px; background:var(--soft); font-size:14px; font-weight:600; } .chips .on { background:#fff; color:var(--bg); }
+  .mb { --c:#4da3ff; display:inline-block; width:26px; height:26px; border-radius:50%; background:var(--c); flex:none; } .mb.s { width:14px; height:14px; vertical-align:-2px; margin-right:5px; } .red { --c:#ff4d5e; } .green { --c:#3ddc97; } .yellow { --c:#ffd23f; } .none { background:none; border:2px dashed var(--amber); }
+  .warn { color:var(--amber); }
+  .card { padding:14px; border-radius:18px; background:var(--soft); margin:8px 0; } .card .t { font-weight:800; font-size:21px; line-height:1.2; letter-spacing:-.01em; } .card.now { background:linear-gradient(160deg,#34276b,#1f1b3c); }
+  .take { display:flex; align-items:center; gap:10px; min-height:46px; } .take > div { flex:1; min-width:0; } .take b { font-size:16px; } .take .p { font-weight:800; font-size:20px; font-variant-numeric:tabular-nums; }
+  .sl { margin:9px 0; } .sl div { display:flex; justify-content:space-between; font-weight:600; font-size:14px; } .sl div span { color:var(--muted); font-weight:500; } .sl i { display:block; height:5px; border-radius:9px; margin:13px 11px 11px; background:linear-gradient(90deg,#fff var(--v),#ffffff2c 0); position:relative; } .sl i::after { content:""; position:absolute; left:var(--v); top:50%; width:22px; height:22px; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+  .toggle { flex:none; width:52px; height:30px; border-radius:99px; background:#fff; position:relative; } .toggle::after { content:""; position:absolute; right:3px; top:3px; width:24px; height:24px; border-radius:50%; background:var(--bg); }
+  .hold { flex:1; min-height:48px; border-radius:16px; background:var(--soft2); display:grid; place-items:center; align-content:center; font-weight:700; font-size:14px; line-height:1.2; border:2px solid #ffffff2c; } .hold small { font-weight:500; color:var(--muted); font-size:12px; }
+  .stars { display:flex; align-items:center; } .stars > span { flex:1; font-size:14px; line-height:1.2; } .stars i { width:44px; height:44px; display:grid; place-items:center; font-size:27px; font-style:normal; color:#ffffff40; } .stars i.on { color:#ffd23f; }
+  .tabs { flex:none; display:flex; border-top:1px solid var(--line); padding:4px 6px; background:var(--bg); position:relative; z-index:3; } .tabs span { flex:1; height:44px; display:grid; place-items:center; font-weight:700; font-size:13px; color:#ffffff80; position:relative; } .tabs .on { color:#fff; } .tabs em { position:absolute; top:5px; right:calc(50% - 26px); width:8px; height:8px; border-radius:50%; background:#3ddc97; }
+  .foot { flex:none; padding:8px 18px; background:var(--bg); z-index:3; }
+  /* A: the bar */
+  .bar { flex:none; margin:0 8px 6px; height:66px; border-radius:18px; background:#2f2a55; display:flex; align-items:center; gap:10px; padding:0 9px 0 14px; position:relative; z-index:3; overflow:hidden; box-shadow:0 -10px 20px #100e1f; } .bar > .grow { flex:1; min-width:0; line-height:1.25; } .bar b { display:block; font-size:15px; } .bar small { color:#ffffffa8; font-size:13px; display:block; } .bar .go { flex:none; width:104px; height:48px; border-radius:14px; background:#fff; color:var(--bg); font-weight:800; display:grid; place-items:center; font-size:15px; } .bar .go.wait { background:#ffd23f; } .bar u { position:absolute; left:0; bottom:0; height:3px; background:#fff; } .bar .up { color:#ffffff90; font-size:15px; }
+  .strip { position:absolute; left:8px; right:8px; bottom:8px; background:#2a2645; border-radius:16px; padding:6px 6px 4px 14px; box-shadow:0 -4px 26px #000a; z-index:2; }
+  .sheet { position:absolute; inset:44px 0 0; background:var(--sheet); border-radius:22px 22px 0 0; padding:6px 18px 0; overflow:hidden; z-index:2; box-shadow:0 -8px 40px #000c; } .sheet .grab { display:flex; align-items:center; min-height:44px; } .sheet .grab b { flex:1; font-size:18px; }
+  /* C: the dock */
+  .dock { flex:none; background:#1b1830; border-top:1px solid var(--line); z-index:3; position:relative; } .dock .say { height:32px; line-height:34px; text-align:center; font-size:13px; padding:0 14px; color:#ffffffc0; } .dock .say b { color:#fff; } .dock .d { display:flex; align-items:center; padding:0 6px 8px; } .dock .d > span { flex:1; height:56px; display:grid; place-items:center; font-weight:700; color:#ffffff80; font-size:15px; } .dock .d .on { color:#fff; } .dock .big { flex:none; width:68px; height:68px; border-radius:50%; background:#fff; color:var(--bg); display:grid; place-items:center; font-size:26px; font-weight:800; border:4px solid #1b1830; outline:4px solid #ffffff30; } .dock .big.off { background:#ffffff24; color:#ffffff60; } .dock .big.wait { background:#ffd23f; font-size:14px; }
+  .dock .ring { outline:none; border:none; background:conic-gradient(#3ddc97 0 41%,#ffffff30 0); } .dock .ring i { width:56px; height:56px; border-radius:50%; background:#fff; display:grid; place-items:center; font-style:normal; }
+  .who4 { display:flex; gap:8px; overflow:hidden; } .who4 span { flex:none; background:var(--soft); border-radius:99px; padding:0 13px; font-size:13px; font-weight:600; min-height:44px; display:flex; align-items:center; gap:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Phones: a song after another without changing tabs</h1>
+  <p>Three directions, to choose from and to change. Seven screens each: between songs, choosing songs, during a song, after a song, who sings into what, nothing in the queue, and a small phone (360 × 640 with the browser's bars) with a long title and four singers of whom one has no microphone. The others show the 390 × 720 that a browser leaves of a usual phone.</p>
+  <table id="counts"></table>
+  <p><b>The same in all three.</b> The main button never moves and always says what it does. A mistaken tap cannot start or end a song for the room:</p>
+  <div class="moments" id="moments"></div>
+  <p>For the first 0.7 s after the button changes its meaning it takes no tap, so a tap meant for Pause at the last second of a song does not start the next one, and a double tap does not cancel. Dragging the time moves the song; a tap on the line does nothing. The TV still starts by itself when everybody was heard in their microphone: then nobody taps at all.</p>
+</header>
+<script>
+'use strict';
+const PAUSE = '<span class="pp"></span>';
+const LONG = 'The Night We Forgot Where We Parked the Car (Live from the Harbour)';
+const mic = (color, small) => `<span class="mb ${color} ${small ? 's' : ''}"></span>`;
+const top_ = '<div class="top">Ultimate Karaoke<span class="lang">English</span><span class="gear">⚙</span></div>';
+const phone = (n, title, about, body, small) => `<div class="${small ? 'tiny' : 'full'}"><div class="cap"><b>${n} · ${title}</b>${about}</div><div class="ph">${small ? '<div class="chrome"><i>192.168.1.20</i></div>' : ''}<div class="view">${body}</div>${small ? '<div class="chrome low">‹›⋯</div>' : ''}</div></div>`;
+const tabs = (names, on, dot) => `<div class="tabs">${names.map(name => `<span class="${name === on ? 'on' : ''}">${name}${name === dot ? '<em></em>' : ''}</span>`).join('')}</div>`;
+const song = (title, line, right = '', more = '') => `<div class="song ${more}"><div class="grow"><b class="cut">${title}</b><div class="m cut">${line}</div></div>${right}</div>`;
+const slider = (name, value, share) => `<div class="sl"><div>${name}<span>${value}</span></div><i style="--v:${share}%"></i></div>`;
+const stars = (question, n) => `<div class="stars"><span>${question}</span>${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</div>`;
+const take = (color, name, line, right = '') => `<div class="take">${mic(color)}<div><b class="cut">${name}</b><div class="m cut">${line}</div></div>${right}</div>`;
+const point = value => `<span class="p">${value}</span>`;
+const seg = (...names) => `<div class="seg">${names.map((name, i) => `<span class="${i ? '' : 'on'}">${name}</span>`).join('')}</div>`;
+const holds = '<div class="row"><div class="hold">↺ Start again<small>hold</small></div><div class="hold">⏭ End this song<small>hold</small></div></div>';
+const music = '<div class="row" style="min-height:52px"><div class="grow"><b>Music between songs</b><div class="m cut">♪ Nora Fields – Seven Bicycles</div></div><span class="x">Another</span><span class="toggle"></span></div>';
+const queue = (from = 0) => [['Two Umbrellas', 'Ania · Tomek'], ['Ostatni tramwaj', 'Ola'], ['Paper Moon Motel', 'Ania · Kuba'], ['Copper Sky', 'Tomek'], ['Zielone światło', 'Ola · Kuba'], ['Red Balcony', 'Everyone']].slice(from).map(([title, who]) => song(title, who, '<span class="x n">⋯</span>')).join('');
+const list = [['Copper Sky', 'Glass Orchard'], ['Harbour Lights Again', 'Stary Port'], ['Kołysanka z trzeciego piętra', 'Kwartet Żółć'], ['Ostatni tramwaj', 'Poranny Autobus'], ['Paper Moon Motel', 'The Late Trams'], ['Red Balcony', 'Saint Avenue'], ['Seven Bicycles', 'Nora Fields']].map(([title, artist]) => song(title, artist, '<span class="plus">+</span>')).join('');
+const songs = '<div class="field">Search 214 songs</div>' + seg('Everywhere', 'Artist', 'Title') + '<div class="chips"><span class="on">All</span><span>Duets</span><span>Filter</span><span>🎲 Surprise me</span></div>' + list;
+const next2 = take('', 'Ania', 'Blue · has it already') + take('red', 'Tomek', 'Red · from the table');
+const next4 = take('', 'Ania', 'Blue · has it already') + take('red', 'Tomek', 'Red · Ola passes it on') + take('green', 'Aleksandra-Wiktoria', 'Green · from the table') + take('none', 'Kuba', '<span class="warn">No microphone is free</span>', '<span class="x give">Give one</span>');
+const whoBody = `<div class="card" style="padding:4px 14px">${take('', 'Ania', 'Blue · has it already · Medium', '<span class="x">Pass</span>')}${take('red', 'Tomek', 'Red · from the table · Easy', '<span class="x">Pass</span>')}${take('none', 'Kuba', '<span class="warn">No microphone is free</span>', '<span class="x give">Give one</span>')}</div><div class="btn g">Change who sings, and how hard</div><div class="lbl">The other microphones</div>${take('green', 'Green', 'Ola holds it', '<span class="x">Pass</span>')}${take('yellow', 'Yellow', 'Switched off')}<div class="m" style="margin-top:6px">Nobody has to tap here: sing into your microphone and the TV knows.</div>`;
+const sound = seg('Sound', 'Game') + slider('Music', 80, 80) + slider('Original singer', 35, 35) + slider('Our voices in the speakers', 55, 55) + slider('Everything', 70, 70);
+const time = slider('1:34', '3:51', 41);
+const result = take('', 'Ania', '91 % of the notes', point('9 240')) + take('red', 'Tomek', '84 % of the notes', point('8 610'));
+
+/* A: the bar */
+const A = ['Songs', 'Queue', 'Tonight'];
+const bar = (title, line, button, more = '', wait = '') => `<div class="bar"><span class="up">⌃</span><div class="grow"><b class="cut">${title}</b><small class="cut">${line}</small></div><div class="go ${wait}">${button}</div>${more}</div>`;
+const next = bar('Two Umbrellas', 'Next · Ania, Tomek', 'Start'), now = bar('Two Umbrellas', 'Now · Ania, Tomek', `<span>${PAUSE} Pause</span>`, '<u style="width:41%"></u>'), after = bar('Ostatni tramwaj', `Next · Ola ${mic('green', 1)}Green`, 'Start');
+const down = '<span class="x n">⌄</span>';
+const a = [
+  phone(1, 'Between songs', 'Start is under the thumb on every tab. The bar says what comes and who sings it.', top_ + `<div class="in"><h3>Queue</h3>${queue()}</div>` + next + tabs(A, 'Queue')),
+  phone(2, 'Choosing songs', 'The list goes on, the bar stays. On this tab too, one tap starts the next song.', top_ + `<div class="in">${songs}</div>` + next + tabs(A, 'Songs')),
+  phone(3, 'During a song', 'Pause on every tab. A tap on the bar opens everything that Controls had, above the bar and the tabs.', top_ + `<div class="in"></div><div class="sheet" style="bottom:124px"><div class="grab"><b>Now</b>${down}</div>${time}${holds}<div class="btn g" style="margin-top:8px">Skip the intro</div>${sound}</div>` + now + tabs(A, 'Songs')),
+  phone(4, 'After a song', 'Points and one question at a time lie over the list. The bar has the next song already.', top_ + `<div class="in"><h3>Queue</h3>${queue(1)}<div class="strip"><div class="row"><div class="grow"><b class="cut">Two Umbrellas</b><div class="m cut">Ania <b style="color:#fff">9 240</b> · Tomek <b style="color:#fff">8 610</b></div></div><span class="x n">✕</span></div>${stars('I liked it', 4)}</div></div>` + after + tabs(A, 'Queue')),
+  phone(5, 'Who sings, and into what', 'The same sheet between songs. A singer without a microphone is seen here and does not stop the start.', top_ + `<div class="in"></div><div class="sheet" style="bottom:124px"><div class="grab"><b class="cut">Next: Two Umbrellas</b>${down}</div>${whoBody}<div class="lbl"></div>${music}</div>` + bar('Two Umbrellas', 'Next · Ania, Tomek, <span class="warn">Kuba without</span>', 'Start') + tabs(A, 'Queue')),
+  phone(6, 'Nothing in the queue', 'The bar stays where it is and leads to the songs. On Songs it says “Tap a song” and has no button.', top_ + `<div class="in"><h3>Queue</h3><div class="m" style="margin:14px 0 22px;font-size:15px">Nothing is waiting. Whoever chooses first sings first.</div>${music}</div>` + bar('Nothing is next', 'The queue is empty', 'Choose') + tabs(A, 'Queue')),
+  phone(7, 'The hard case', 'A long title is cut in the bar and in the list; a tap shows all of it. Bar and tabs take 124 of 544 px.', top_ + `<div class="in"><h3>Queue</h3>${song(LONG, 'Ania · Tomek · Aleksandra-Wiktoria · Kuba', '<span class="x n">⋯</span>')}${queue(1)}</div>` + bar(LONG, 'Next · 4 sing, <span class="warn">1 without microphone</span>', 'Start') + tabs(A, 'Queue'), true),
+];
+
+/* B: Now */
+const B = ['Now', 'Songs', 'Queue', 'Tonight'];
+const foot = (label, wait = '') => `<div class="foot"><div class="btn ${wait}">${label}</div></div>`;
+const change = '<div class="row" style="margin-top:8px"><div class="btn g">Who sings</div><div class="btn g">Microphones</div></div>';
+const b = [
+  phone(1, 'Between songs', 'The first tab follows the evening by itself. Now it is the next song: who, into what, Start.', top_ + `<div class="in"><h3>Next</h3><div class="card now"><div class="t two">Two Umbrellas</div><div class="m">Mara Quill &amp; Joe Tandy · duet</div><div style="height:8px"></div>${next2}${change}</div>${music}<div class="lbl">Then</div>${queue(1)}</div>` + foot('Start') + tabs(B, 'Now')),
+  phone(2, 'Choosing songs', 'More room for the list. To start a song you go back to Now; its green dot says that one is ready.', top_ + `<div class="in">${songs}</div>` + tabs(B, 'Songs', 'Now')),
+  phone(3, 'During a song', 'The same tab is the remote now: time, sound, game. Pause is where Start was.', top_ + `<div class="in"><div class="m" style="margin-top:4px">Now · Ania, Tomek</div><div class="t cut" style="font-size:21px;font-weight:800">Two Umbrellas</div>${time}${holds}${sound}</div>` + foot(`<span>${PAUSE} Pause</span>`) + tabs(B, 'Now')),
+  phone(4, 'After a song', 'Points first, then both questions, then the next song. Start needs none of them answered.', top_ + `<div class="in"><h3>Two Umbrellas</h3><div class="card" style="padding:6px 14px">${result}</div><div class="card" style="padding:4px 8px 4px 14px">${stars('I liked it', 4)}${stars('Words and notes fit', 0)}</div><div class="btn g">Close the scores on the TV</div><div class="lbl">Next</div>${take('green', 'Ostatni tramwaj', 'Ola · Green, has it already')}</div>` + foot('Start “Ostatni tramwaj”') + tabs(B, 'Now')),
+  phone(5, 'Who sings, and into what', 'A sheet over Now, from “Who sings” or “Microphones”. Start and the tabs stay under it.', top_ + `<div class="in"></div><div class="sheet" style="bottom:121px"><div class="grab"><b class="cut">Next: Two Umbrellas</b>${down}</div>${whoBody}</div>` + foot('Start') + tabs(B, 'Now')),
+  phone(6, 'Nothing in the queue', 'The main button leads to the songs.', top_ + `<div class="in"><h3>Nothing is next</h3><div class="m" style="margin:8px 0 18px;font-size:15px">The queue is empty. Whoever chooses first sings first.</div>${music}<div class="lbl">Sung a moment ago</div>${song('Two Umbrellas', 'Ania 9 240 · Tomek 8 610', '<span class="x">Again</span>')}${song('Copper Sky', 'Ola 7 900', '<span class="x">Again</span>')}</div>` + foot('Choose a song') + tabs(B, 'Now')),
+  phone(7, 'The hard case', 'Two lines of title and four singers fill the small phone; the rest is further down. The main button and the tabs stay.', top_ + `<div class="in"><div class="card now" style="margin-top:0"><div class="m">Next</div><div class="t two">${LONG}</div><div style="height:4px"></div>${next4}${change}</div></div>` + foot('Start') + tabs(B, 'Now'), true),
+];
+
+/* C: the evening is one list */
+const dock = (on, say, button) => `<div class="dock"><div class="say cut">${say}</div><div class="d"><span class="${on === 'Evening' ? 'on' : ''}">Evening</span>${button}<span class="${on === 'Songs' ? 'on' : ''}">Songs</span></div></div>`;
+const play = '<div class="big">▶</div>', pause = `<div class="big ring"><i>${PAUSE}</i></div>`;
+const names = '<div class="who4"><span>👑 Ania 17 850</span><span>Tomek 16 200</span><span>Ola 7 900</span></div>';
+const nextCard = (title, line, takes) => `<div class="card now"><div class="m">Next</div><div class="t two">${title}</div><div class="m cut">${line}</div>${takes}</div>`;
+const c = [
+  phone(1, 'Between songs', 'The evening is one list: what was sung, what is next, what waits. The round button starts the bright card.', top_ + `<div class="in">${names}${song('3 songs sung', 'Last: Copper Sky · Ola 7 900', '<span class="x n">⌃</span>', 'sung')}${nextCard('Two Umbrellas', 'Mara Quill &amp; Joe Tandy · duet', next2)}${queue(1)}</div>` + dock('Evening', '▶ starts <b>Two Umbrellas</b> · Ania, Tomek', play)),
+  phone(2, 'Choosing songs', 'The other place. The same button, and one line above it that says what it will start.', top_ + `<div class="in">${songs}</div>` + dock('Songs', '▶ starts <b>Two Umbrellas</b> · Ania, Tomek', play)),
+  phone(3, 'During a song', 'The bright card becomes the remote. The ring shows the time, on Songs too.', top_ + `<div class="in"><div class="card now" style="margin-top:2px"><div class="m">Now · Ania, Tomek</div><div class="t cut">Two Umbrellas</div>${time}${holds}<div style="height:4px"></div>${slider('Our voices in the speakers', 55, 55)}${slider('Everything', 70, 70)}<div class="btn g">All sound and game</div></div>${queue(1)}</div>` + dock('Evening', 'Now: <b>Two Umbrellas</b> · 2:17 left', pause)),
+  phone(4, 'After a song', 'The song stays where it was sung and gets its points and stars. The next card is below it, the button is ready.', top_ + `<div class="in"><div class="card" style="margin-top:2px"><div class="m">Just sung</div><div class="t cut">Two Umbrellas</div>${result}${stars('I liked it', 4)}${stars('Words and notes fit', 0)}</div>${nextCard('Ostatni tramwaj', 'Poranny Autobus', take('green', 'Ola', 'Green · has it already'))}${queue(2)}</div>` + dock('Evening', '▶ starts <b>Ostatni tramwaj</b> · Ola', play)),
+  phone(5, 'Who sings, and into what', 'A tap on the bright card. The button and both places stay.', top_ + `<div class="in"></div><div class="sheet" style="bottom:109px"><div class="grab"><b class="cut">Next: Two Umbrellas</b>${down}</div>${whoBody}<div class="lbl"></div>${music}</div>` + dock('Evening', '▶ starts <b>Two Umbrellas</b> · Ania, Tomek, <span class="warn">Kuba without</span>', play)),
+  phone(6, 'Nothing in the queue', 'The round button rests; the way to the songs is where the next card would be.', top_ + `<div class="in">${names}${song('4 songs sung', 'Last: Two Umbrellas · Ania 9 240', '<span class="x n">⌃</span>', 'sung')}<div class="card now"><div class="t">Nothing is next</div><div class="m" style="margin:4px 0 14px">Whoever chooses first sings first.</div><div class="btn">Choose a song</div></div>${music}<div style="height:14px"></div><div class="btn g">End the evening</div></div>` + dock('Evening', 'The queue is empty', '<div class="big off">▶</div>')),
+  phone(7, 'The hard case', 'Two lines of title in the card, one above the button; a tap on the card shows all of it. The dock takes 109 of 544 px.', top_ + `<div class="in"><div style="height:1px"></div>${nextCard(LONG, 'The Late Trams with Mara Quill &amp; Joe Tandy', next4)}${queue(1)}</div>` + dock('Evening', `▶ starts <b>${LONG}</b>`, play), true),
+];
+
+const direction = (id, title, lead, controls, weak, phones) => `<section class="dir" id="${id}"><div class="about"><h2>${title}</h2><p class="lead">${lead}</p><p><b>Where Controls went.</b> ${controls}</p><p><b>Weakness.</b> ${weak}</p></div><div class="phones">${phones.join('')}</div></section>`;
+const row = (what, ...counts) => `<tr><td>${what}</td>${counts.map(count => `<td class="n">${count.replace(/\((.*)\)$/, '<small>$1</small>')}</td>`).join('')}</tr>`;
+document.getElementById('counts').innerHTML = '<tr><th>Taps / changes of tab</th><th>Today</th><th>A · bar</th><th>B · Now</th><th>C · one evening</th></tr>'
+  + row('Driver, after a song: start the next one, then pause it<small>from where the last song was driven: Controls, any tab, Now, any place</small>', '4 / 2 (Queue, Start, Controls, Pause)', '2 / 0 (Start, Pause)', '2 / 0 (Start, Pause)', '2 / 0 (Start, Pause)')
+  + row('The same, seeing points and microphones first', '5 / 3 (Tonight before)', '3 / 0 (the bar opens the microphones)', '2 / 0', '2 / 0 (from Songs 3 / 1)')
+  + row('The same, from the list of songs', '4 / 2', '2 / 0', '3 / 1', '2 / 0')
+  + row('Nothing plays: choose a song and sing it right away<small>from Songs</small>', '4 / 1 (song, Sing it next, Queue, Start)', '3 / 0', '4 / 1', '3 / 0')
+  + row('The queue is empty<small>from Queue; Now; Evening</small>', '5 / 2', '4 / 1', '5 / 2', '4 / 1')
+  + row('End a running song<small>from the list of songs</small>', '2 / 1', '2 / 0 (bar, hold)', '2 / 1 (Now, hold)', '2 / 1 (Evening, hold)')
+  + row('Guest: add a song with everybody<small>one tap more for each person who does not sing it</small>', '2 / 0', '2 / 0', '2 / 0', '2 / 0')
+  + row('Guest: is it my song next?<small>from the list of songs</small>', '1 / 1', '0 / 0', '1 / 1', '0 / 0')
+  + row('Guest: which microphone is mine?<small>from the list of songs</small>', '1 / 1', '1 / 0', '1 / 1', '1 / 1')
+  + row('Both ratings<small>from the list of songs</small>', '2 / 0', '2 / 0', '3 / 1', '3 / 1');
+document.getElementById('moments').innerHTML = [['Start', '', '<b>One tap starts.</b> No question.'], ['Cancel · 3', 'wait', '<b>For 3 seconds</b> the TV counts down and the button takes it back, on every phone.'], [`<span>${PAUSE} Pause</span>`, '', '<b>During the song</b> it only pauses. That can be undone.'], ['▶ Go on', '', '<b>Paused.</b> The same place goes on.']].map(([label, wait, text]) => `<div><div class="stage"><div class="btn ${wait}" style="width:130px">${label}</div></div>${text}</div>`).join('')
+  + `<div><div class="stage"><div class="hold" style="width:150px;background:linear-gradient(90deg,#ff4d5e90 62%,#ffffff1c 0);color:#fff">⏭ End this song<small>hold</small></div></div><b>Start again and End</b> want one second of holding; the button fills up meanwhile. With a screen reader: two presses.</div>`;
+document.body.insertAdjacentHTML('beforeend',
+  direction('a', 'A · A bar that is always there', 'What plays or comes next stands above the tabs on every tab, with one button for this moment. Three tabs: Controls is the opened bar.',
+    'Pause: the bar. Time, start again, end the song, skip the intro, the four volumes, and behind “Game” speed, speed round, hiding words, notes and points, duet voices and keep: the opened bar during a song. Music between songs: the opened bar between songs. The Game page is there between songs too, under the microphones.',
+    'The bar takes 72 px of every tab for good, also from those who only look for songs, and the sheet is one more layer to know about. The points are in a strip that lies over the list.', a)
+  + direction('b', 'B · Now is the first tab', 'One tab follows the evening: the next song, the remote, the points. The others stay as they are.',
+    'All of it is in Now during a song, in the same order as today. Between songs Now has the music, and Game is under the list “Then”.',
+    'Whoever is looking for a song still has to change the tab to start or pause, and that is the complaint. A page that changes by itself can also change under a finger.', b)
+  + direction('c', 'C · The evening is one list, with one round button', 'Queue, Controls and Tonight become one list in the order of the evening. Two places are left, Evening and Songs, and the button between them starts and pauses from both.',
+    'Pause: the round button. Time, start again, end the song and two volumes: the bright card. The other volumes, skip the intro and all of Game: “All sound and game” on it, a sheet. Music between songs: the sheet of the next song, and under the list. Tonight’s singers and points: the names on top. End the evening: under the list.',
+    'The biggest change: everybody has to learn it anew, and singers, microphones and points of the evening are one tap deeper. Ratings are only seen in Evening.', c));
+</script>
+</body>
+</html>
