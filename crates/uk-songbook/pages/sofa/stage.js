@@ -24,13 +24,13 @@ function noAnswer(say = toast) {
   refresh();
   refreshControls();
 }
-/** Whether the TV did it. */
-async function control(body) {
+/** Whether the TV did it. `isQuiet`: whoever asks says why not. */
+async function control(body, isQuiet = false) {
   let isDone = false;
   try {
     const answer = await call('/api/control', body);
     isDone = answer.ok;
-    if (!isDone && answer.status !== 401 && answer.status !== 429) {
+    if (!isDone && !isQuiet && answer.status !== 401 && answer.status !== 429) {
       // A code the phone words in its own language; free text as it is.
       let code = 'later', message = '';
       try { ({ code, message } = await answer.json()); } catch { /* later */ }

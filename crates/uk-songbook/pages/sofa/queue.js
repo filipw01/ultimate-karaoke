@@ -72,17 +72,20 @@ function whoQueued(about) {
   picking.isAlone = true;
   openWho();
 }
-/** Taken out; "Undo" puts it back for the same people, where it was. */
+/** Taken out; "Undo" puts it back for the same people, where it was: before the first that is left of those behind it. */
 async function removeQueued(about) {
-  const { row, entry, title, singers } = about, after = controls.queue[controls.queue.findIndex(queued => queued.id === entry) + 1]?.id ?? null;
+  const { row, entry, title, singers } = about, behind = controls.queue.slice(controls.queue.findIndex(queued => queued.id === entry) + 1);
   if (!await control({ action:'remove-queue', songId:entry })) return;
   toast(t('sofa.removed', title), row && { label:t('sofa.undo'), act:async () => {
     try {
       const answer = await call('/api/queue', { action:'add', songId:row[0], singers, next:false, client });
       if (!answer.ok) return toast(t('sofa.undo_late'));
       const { id } = await answer.json();
-      if (after) await control({ action:'move-to', songId:id, before:after }); else await refreshControls();
-    } catch { toast(t('sofa.offline')); }
+      await refreshControls();
+      const before = behind.find(one => controls.queue.some(queued => queued.id === one.id))?.id;
+      const isThere = !before || await control({ action:'move-to', songId:id, before }, true);
+      toast(t(isThere ? 'sofa.back_in_place' : 'sofa.back_at_end', title));
+    } catch { noAnswer(); }
   } });
 }
 

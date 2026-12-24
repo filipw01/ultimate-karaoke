@@ -25,7 +25,7 @@ NAMES = {"en": "Ania", "pl": "Ola"}
 WIDTH, HEIGHT = 360, 640
 # Before the page's own scripts: answers can be changed or refused, and what was sent is kept.
 BENT = """
-window.BEND = {}; window.REFUSE = {}; window.SENT = []; window.ERRORS = [];
+window.BEND = {}; window.REFUSE = {}; window.SENT = []; window.SLOW = {}; window.ERRORS = [];
 addEventListener('error', event => ERRORS.push(event.message));
 addEventListener('unhandledrejection', event => ERRORS.push(String(event.reason)));
 const real = window.fetch;
@@ -33,6 +33,7 @@ window.fetch = async (path, how) => {
   const name = String(path).match(/api\\/([a-z-]+)/)?.[1];
   if (how?.method === 'POST') {
     SENT.push([name, JSON.parse(typeof how.body === 'string' ? how.body : '{}')]);
+    if (SLOW[name]) await new Promise(later => setTimeout(later, SLOW[name]));
     if (REFUSE[name] === 'offline') throw new TypeError('no connection');
     if (REFUSE[name]) return new Response(JSON.stringify(REFUSE[name][1]), { status:REFUSE[name][0] });
   }
@@ -390,7 +391,7 @@ class Stage:
         open_who(page)
         for name in page.js("chosen.map(one => one.name)"):
             press(page, person(name) + " .pick")
-        assert page.js("['singLater', 'singNext'].every(id => el(id).disabled)"), "nobody chosen"
+        assert page.js("el('whoAdd').disabled"), "nobody chosen"
         press(page, person(me) + " .pick")
         press(page, "#whoClose")
         assert not page.js("el('singLater').disabled")
@@ -412,6 +413,105 @@ class Stage:
         page.js("void (REFUSE.queue = null, hideToast())")
         type_into(page, "#search", "")
         page.js("el('search').blur()")
+
+    def who_left(self):
+        """Whoever leaves is out of the choice at once, with only the song's sheet open, and also when the TV knows it first."""
+        page, me = self.page, NAMES[self.lang]
+        added = lambda: self.sent("queue", "add")[-1]["singers"]
+        for name in ("Cy", "Di", "Flo"):
+            self.check.api("singers", action="add", name=name)
+        page.until("they came", "refresh().then(() => ['Cy', 'Di', 'Flo'].every(name => state.singers.some(one => one.name === name)))")
+        pick_song(page, self.singles[0])
+        page.js("pickSingers([{ name:state.me }, { name:'Cy' }, { name:'Di' }])")
+        self.check.api("singers", action="remove", name="Cy")
+        page.until("out of the button", "refresh().then(() => el('whoSings').textContent === whoLabel([{ name:state.me }, { name:'Di' }]))")
+        page.js("void (REFUSE.queue = [409, { message:'unknown_singer|Di' }])")
+        press(page, "#singLater")
+        page.until("why", "el('songError').textContent === t('sofa.queue_unknown_singer', 'Di')")
+        page.js("void (REFUSE.queue = null)")
+        press(page, "#singLater")
+        page.until("added for who is left", "!" + shown("#songSheet"))
+        assert added() == [{"name": me}], added()
+        # Nobody left: no dead button, the list opens and says why
+        page.js("openSong(library[0]), pickSingers([{ name:'Flo' }])")
+        self.check.api("singers", action="remove", name="Flo")
+        page.until("nobody", "refresh().then(() => !chosen.length)")
+        for button in ("#singNext", "#singLater"):
+            press(page, button)
+            page.until("the list, and why", shown("#whoSheet") + " && el('whoError').textContent === t('sofa.queue_unknown_singer', 'Flo')")
+            press(page, "#whoClose")
+        page.js("pickSingers([])")
+        press(page, "#singLater")
+        page.until("nobody was chosen", shown("#whoSheet") + " && el('whoError').textContent === t('sofa.queue_singers')")
+        self.picture("s16-nobody-left")
+        self.check.api("singers", action="remove", name="Di")
+        page.js("closeSheets()")
+        type_into(page, "#search", "")
+        page.js("el('search').blur()")
+
+    def one_tap(self):
+        """On a slow line a second tap, and one on the button beside it, does nothing until the answer is there."""
+        page = self.page
+        page.js("closeOpened(), closeSheets(), void (SLOW.queue = SLOW.control = 500)")
+        songs = lambda: len(self.sent("queue", "add"))
+        before = songs()
+        page.js("openSong(library[0]), pickSingers([{ name:state.me }]), ['singLater', 'singLater', 'singNext', 'whoAdd'].forEach(id => el(id).click())")
+        page.until("added", "!" + shown("#songSheet"))
+        assert songs() == before + 1, "Add"
+        # Also when the list was drawn anew meanwhile
+        page.js("state.soloDefaults = [{ name:state.me }], document.querySelector('#songs .song .add').click(), forgetRows(), showSongs(false), document.querySelector('#songs .song .add').click()")
+        page.until("the +", "!adding.size")
+        assert songs() == before + 2, "+"
+        self.bend("state", "it.rating = null; it.next = null; it.askMine = null;")
+        self.bend("controls", READY)
+        page.until("Start", shown("#startNext"))
+        settled(page)
+        page.js("void (REFUSE.control = [409, { code:'later' }])")
+        before = len(self.sent("control", "play"))
+        page.js("el('startNext').click(), el('startNext')?.click(), startNext(), void 0")
+        page.until("answered", "!isStarting")
+        assert len(self.sent("control", "play")) == before + 1, "Start"
+        page.js("void (SLOW.queue = SLOW.control = 0, REFUSE.control = null)")
+        self.bend("controls")
+        self.bend("state")
+        page.js("refreshControls().then(() => Promise.all(controls.queue.map(one => control({ action:'remove-queue', songId:one.id }))))")
+        page.until("an empty queue", "!controls.queue.length")
+
+    def undone(self):
+        """Taken out and put back: before the first song that is left behind it, and the message says where."""
+        page = self.page
+        a, b, c, d = (json.dumps(song[0]) for song in (self.singles + self.singles)[:4])
+        page.js(f"(async () => {{ for (const id of [{a}, {b}, {c}, {d}]) await enqueue(charts.get(id), [{{ name:state.me }}], false); await refreshControls(); }})()")
+        page.until("four songs", "controls.queue.length === 4")
+        take_out = "(async at => { const one = controls.queue[at]; await removeQueued(songOf(one.songId, one.title, one.artist, one.id)); })"
+        titles = [one["title"] for one in page.js("controls.queue")]
+        last = page.js("controls.queue[2].id")
+        page.js(take_out + "(1)")
+        page.js(f"control({{ action:'remove-queue', songId:{json.dumps(last)} }})")
+        said = "el('toastText').textContent === t('%s', " + json.dumps(titles[1]) + ")"
+        page.js("el('toastDo').click()")
+        page.until("where it was", said % "sofa.back_in_place")
+        assert page.js("controls.queue.map(one => one.title)") == [titles[0], titles[1], titles[3]]
+        page.js(take_out + "(1)")
+        page.js("void (REFUSE.control = [409, { code:'library.unavailable', message:'gone' }]), el('toastDo').click()")
+        page.until("at the end", said % "sofa.back_at_end")
+        page.js("void (REFUSE.control = null)")
+        assert page.js("controls.queue.map(one => one.title)") == [titles[0], titles[3], titles[1]]
+        page.js("Promise.all(controls.queue.map(one => control({ action:'remove-queue', songId:one.id }))).then(hideToast)")
+        page.until("an empty queue", "!controls.queue.length")
+
+    def whole_names(self):
+        """A title and the names of a duet's parts are never cut on the song's sheet, however long."""
+        page = self.page
+        page.js("""(() => { const row = [...library[0]]; row[1] = 'A Very Long Title '.repeat(9).trim(); row[9] = 2; row[8] = ['The one who sings high above all of the others', 'Low'];
+            openSong(row); pickSingers([{ name:state.me, voice:0 }], { duet:true, parts:row[8] }); })()""")
+        cut = "[...document.querySelectorAll('%s')].filter(one => one.scrollHeight > one.clientHeight + 1 || one.scrollWidth > one.clientWidth + 1).length"
+        assert page.js(cut % "#songTitle") == 0 and page.js("getComputedStyle(el('songTitle')).webkitLineClamp") == "none"
+        self.picture("s17-long-title")
+        page.js("openWho()")
+        assert page.js(cut % "#voices .seg button") == 0 and page.js("getComputedStyle(document.querySelector('#voices .seg button')).webkitLineClamp") == "none"
+        self.picture("s17-long-parts")
+        page.js("closeSheets()")
 
     def refreshes(self):
         """What somebody types, where a list was left and what has the focus: all as before."""
@@ -659,7 +759,7 @@ class Stage:
 
     def run(self):
         self.open()
-        for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.refreshes, self.is_it_yours,
+        for part in (self.flow, self.sung_tonight, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.who_left, self.one_tap, self.undone, self.whole_names, self.refreshes, self.is_it_yours,
                      self.microphones, self.below_tonight, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)

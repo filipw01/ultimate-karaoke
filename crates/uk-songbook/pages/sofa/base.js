@@ -374,7 +374,7 @@ function show() {
   if (numbersVersion !== state.numbersVersion) loadNumbers(state.numbersVersion);
   showStage();
   showSound();
-  if (picking && !el('whoSheet').hidden) showVoices();
+  showWho();
   showSingers();
   showMics();
 }

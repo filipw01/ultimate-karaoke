@@ -739,6 +739,8 @@
   "sofa.anybody": "Kto trzyma mikrofon",
   "sofa.anyway": "Śpiewamy mimo to",
   "sofa.back": "Wstecz",
+  "sofa.back_at_end": "Znów w kolejce, na końcu: {0}",
+  "sofa.back_in_place": "Znów na swoim miejscu: {0}",
   "sofa.best_of": "Najlepszy wynik z {0} piosenek",
   "sofa.best_of_few": "Najlepszy wynik z {0} piosenek",
   "sofa.best_of_one": "Najlepszy wynik z {0} piosenki",

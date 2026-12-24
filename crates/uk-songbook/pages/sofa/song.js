@@ -1,13 +1,14 @@
 // ── Who sings: names of tonight or a microphone's unnamed voice, one or more, at most four; in a duet each in a voice.
 // A chosen singer is { name } or { mic }, with its voice. ──
 const MOST = 4;
-let song = null, chosen = [];
+let song = null, chosen = [], whoLeft = null, isAdding = false;
 // What is chosen for: `duet`, the names of its `parts`; `send`: keeps a choice at once (a song in the queue or being made) and
 // says whether it did, null for a song that is not added yet; `isLate`: said when it is too late.
 let picking = null;
 function pickSingers(singers, { duet = false, parts = null, send = null } = {}) {
   chosen = singers.map(one => ({ ...one, voice:one.voice ?? null }));
   picking = { duet, parts, send, from:JSON.stringify(singers) };
+  whoLeft = null;
   forgetGone();
   whoError('');
   showWho();
@@ -20,11 +21,19 @@ function whoError(text) {
 function sentSingers() {
   return chosen.map(pick => Object.assign(pick.mic ? { mic:pick.mic } : { name:pick.name }, pick.voice === null ? {} : { voice:pick.voice }));
 }
-/** Whoever left meanwhile drops out. */
-function forgetGone() { chosen = chosen.filter(pick => pick.mic || state.singers.some(one => one.name === pick.name)); }
-async function singersRefused(code) {
+/** Whoever left meanwhile drops out; `name`: the TV says so, the state here may not know it yet. */
+function forgetGone(name) {
+  const isHere = pick => pick.mic || pick.name !== name && state.singers.some(one => one.name === pick.name);
+  whoLeft = chosen.find(pick => !isHere(pick))?.name || whoLeft;
+  chosen = chosen.filter(isHere);
+}
+function singersRefused(code) {
   const [kind, value] = String(code).split('|');
-  if (kind === 'unknown_singer') await refresh();
+  if (kind === 'unknown_singer') {
+    forgetGone(value);
+    showWho();
+    refresh();
+  }
   whoError(t('sofa.queue_' + kind, value));
 }
 
@@ -41,7 +50,8 @@ function showWho() {
   if (!picking) return;
   forgetGone();
   say(el('whoSings').lastElementChild, whoLabel(chosen));
-  el('singNext').disabled = el('singLater').disabled = el('whoAdd').disabled = !chosen.length;
+  el('singNext').disabled = el('singLater').disabled = isAdding;
+  el('whoAdd').disabled = isAdding || !chosen.length;
   if (!el('whoSheet').hidden) showVoices();
 }
 function openWho() {
@@ -373,19 +383,33 @@ async function undoAdding(id) {
   } catch { noAnswer(); }
 }
 async function addSong(next) {
+  if (isAdding) return;
+  if (!chosen.length) {
+    openWho();
+    return whoError(whoLeft ? t('sofa.queue_unknown_singer', whoLeft) : t('sofa.queue_singers'));
+  }
   const picked = song;
+  isAdding = true;
+  showWho();
   try {
     await enqueue(picked, sentSingers(), next);
     if (song === picked) closeSong();
   } catch (refused) {
-    if (refused.code) await singersRefused(refused.code); else whoError(t('sofa.offline'));
+    if (refused.code) singersRefused(refused.code); else noAnswer(whoError);
+  } finally {
+    isAdding = false;
+    showWho();
   }
 }
 let doneButton = null;
+// Songs whose + waits for its answer, also when the list is drawn anew meanwhile
+const adding = new Set();
 /** The + beside a song: to the end of the queue, for whom the app proposes. */
 async function quickAdd(row, button) {
   const singers = row[9] ? state.duetDefaults : state.soloDefaults;
   if (!singers.length) return openSong(row);
+  if (adding.has(row[0])) return;
+  adding.add(row[0]);
   button.disabled = true;
   try {
     await enqueue(row, singers, false);
@@ -394,8 +418,13 @@ async function quickAdd(row, button) {
     button.classList.add('done');
     button.replaceChildren(icon('check'));
   } catch (refused) {
-    toast(refused.code ? t('sofa.queue_' + refused.code.split('|')[0], refused.code.split('|')[1]) : t('sofa.offline'));
-  } finally { button.disabled = false; }
+    if (!refused.code) return noAnswer();
+    toast(t('sofa.queue_' + refused.code.split('|')[0], refused.code.split('|')[1]));
+    refresh();
+  } finally {
+    adding.delete(row[0]);
+    button.disabled = false;
+  }
 }
 /** With the message the tick goes: the same song may be added again. */
 function toastHidden() {

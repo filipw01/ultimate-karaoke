@@ -739,6 +739,8 @@
   "sofa.anybody": "Whoever holds a microphone",
   "sofa.anyway": "Sing it anyway",
   "sofa.back": "Back",
+  "sofa.back_at_end": "{0} is back, at the end of the queue.",
+  "sofa.back_in_place": "{0} is back where it was.",
   "sofa.best_of": "Best score of {0} songs",
   "sofa.best_of_few": "Best score of {0} songs",
   "sofa.best_of_one": "Best score of {0} song",
