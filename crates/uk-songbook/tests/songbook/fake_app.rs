@@ -115,7 +115,10 @@ impl Party {
         if automatic {
             self.auto_started += 1;
             self.countdown = true;
-            self.queue.remove(self.on_stage.as_ref().unwrap());
+        }
+        // As in the app: it leaves the queue at the countdown
+        if let Some(id) = &self.on_stage {
+            self.queue.remove(id);
         }
     }
 
@@ -298,7 +301,9 @@ impl FakeApp {
     }
 
     pub fn find(&self, id: &str) -> Option<Song> {
-        self.songs.iter().find(|s| s.id == id).cloned()
+        // The one a phone had made is in the library by the time it is queued
+        let made = || (id == "made").then(|| song("made", "Fixture", "Home Song"));
+        self.songs.iter().find(|s| s.id == id).cloned().or_else(made)
     }
 
     pub fn commands(&self) -> Vec<GameCommand> {

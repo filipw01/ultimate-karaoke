@@ -106,7 +106,7 @@ async fn sing_now_from_two_phones_starts_one_song() {
 async fn a_start_is_taken_back_once_and_never_another_one() {
     let party = evening().await;
     let sing = json!({ "action": "sing-now", "songId": "duet" });
-    let start = control(&party, sing.clone()).await.1["start"]["id"].clone();
+    let start = control(&party, sing).await.1["start"]["id"].clone();
     for path in ["/api/state", "/api/controls"] {
         assert_eq!(start, party.json(path).await["start"]["id"], "every phone sees it: {path}");
     }
@@ -124,7 +124,12 @@ async fn a_start_is_taken_back_once_and_never_another_one() {
     assert!(party.app.party.lock().unwrap().numbers.is_empty(), "nothing was sung");
 
     // Started again: the late tap of a third phone is for the first start
-    assert_eq!("2", control(&party, sing).await.1["start"]["id"]);
+    {
+        let mut tv = party.app.party.lock().unwrap();
+        (tv.simulate_tv, tv.counts_down) = (true, true);
+    }
+    assert_eq!("2", control(&party, json!({ "action": "play" })).await.1["start"]["id"]);
+    assert_eq!(["queen", "toto"], queue(&party).await[..], "not sung a second time");
     assert_eq!(StatusCode::OK, cancel().await.0);
     assert_eq!("2", party.json("/api/state").await["start"]["id"], "it goes on");
     refused("too_late", control(&party, json!({ "action": "cancel-start", "startId": "7" })).await);
