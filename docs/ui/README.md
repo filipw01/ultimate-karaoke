@@ -117,7 +117,7 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
       "Sing now" is offered only between songs, "Sing next" always.
     - The look: plum ground, one tangerine button for the main thing to do, the stage in the colour of the song's cover.
     - Nothing moves from under a finger when an answer comes late, no message covers a button, and a button without an answer is
-      free again after a while and says so. The first opening stays under 68,500 bytes in both languages.
+      free again after a while and says so. The first opening stays under 70,000 bytes in both languages.
 
 ## Not drawn yet
 
