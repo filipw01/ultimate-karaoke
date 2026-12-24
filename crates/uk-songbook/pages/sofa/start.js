@@ -1,0 +1,22 @@
+// ── The page opens. ──
+(async () => {
+  const ahead = songsAhead;
+  await Promise.all([loadTexts(), refresh()]);
+  // The state may have come before the words.
+  show();
+  // Without a name the list is there too, only not shown yet. Refused for the PIN: told once it is in.
+  ahead.then(answer => { if (!answer) tellOpening('nowhere'); else if (answer.ok) tellOpening(songsCameFrom()); });
+
+  every(3000, refresh);
+  every(2000, () => isJoined() && Promise.all([
+    library && refreshControls(),
+    jobId && !el('makeSheet').hidden && checkJob(),
+    tab === 'homeView' && refreshTonight(),
+  ]));
+  // Back from another app: at once, not with the next turn.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state) return;
+    refresh();
+    if (isJoined() && library) refreshControls();
+  });
+})();
