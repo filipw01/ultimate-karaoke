@@ -236,16 +236,23 @@ class Tonight(Stage):
         press(page, "#makeLink")
         page.until("the words came along", "el('makeQuery').value === 'nowhere at all'")
         self.framed("makeView")
-        self.picture("m1-search")
         self.bend("make", "if (Array.isArray(it)) it.length = 0")
         press(page, "#makeFind")
-        page.until("no results", "el('makeError').textContent === t('sofa.make_empty')")
+        page.until("nothing found", "el('makeEmpty').textContent === t('sofa.make_empty')")
         assert not page.js(shown("#makeStart"))
+        self.legible("#makeView")
+        self.picture("m1-search")
+        page.js("showMake()")
+        assert page.js("el('makeEmpty').textContent"), "it stays on the page"
+        type_into(page, "#makeQuery", "nowhere at all, again")
+        assert not page.js("el('makeEmpty').textContent"), "other words"
         self.bend("make")
         for code in ("busy", "later"):
             page.js(f"void (REFUSE.make = [409, {{ code:'{code}' }}])")
             press(page, "#makeFind")
             page.until(code, f"el('makeError').textContent === t('sofa.make_{code}')")
+        type_into(page, "#makeQuery", "nowhere at all")
+        assert not page.js("el('makeError').textContent"), "said of the last words"
         page.js("void (REFUSE.make = null)")
         press(page, "#makeClear")
         assert page.js("el('makeQuery').value") == "" and self.focused("el('makeQuery')")
@@ -310,6 +317,21 @@ class Tonight(Stage):
         press(page, "#whoClose")
         self.bend("make")
         page.until("the search again", shown("#makeForm"))
+        # A message goes with what it was about: to another page, or on to the next song
+        told, is_told = "toast(t('sofa.singers_in_queue'))", "el('toast').classList.contains('show')"
+        page.js(told)
+        press(page, "#makeClose")
+        assert not page.js(is_told), "a message of the page before"
+        press(page, "#makeOpen")
+        page.js("toast('one with a button', { label:'Undo', act() {} })")
+        press(page, "#makeClose")
+        assert page.js(is_told), "Undo is there for its time"
+        press(page, "#makeOpen")
+        page.js(told)
+        type_into(page, "#makeQuery", "fixture")
+        press(page, "#makeFind")
+        page.until("the next search", "!makingRequest")
+        assert not page.js(is_told), "a message of the song before"
         # One request at a time
         type_into(page, "#makeQuery", "fixture twice")
         assert page.js("(() => { const before = SENT.length; findVideo(); findVideo(); return [SENT.length - before, el('makeFind').disabled]; })()") == [1, True]
@@ -558,6 +580,7 @@ class Tonight(Stage):
             page.until(code, f"el('eveningError').textContent === t('sofa.evening_{code}')")
         self.picture("o3-failed")
         page.js("void (REFUSE.evening = null)")
+        self.bend("evening", "window.OVER = JSON.parse(JSON.stringify(it))")
         press(page, "#eveningEnd")
         page.until("the summary", shown("#overView") + " && " + self.focused_js("overTitle"))
         assert not page.js(shown("#tabs")) and not page.js(shown("#stage .open")), "nobody has a name: nothing to go to"
@@ -571,8 +594,20 @@ class Tonight(Stage):
         self.picture("o4-summary")
         page.js("refresh().then(refreshControls)")
         assert page.js(shown("#overView")) and page.js("state.me") is None, "the next look at the TV takes it away"
+        # A long evening: "Close" stays at the bottom of the screen
+        page.js("showOver({ ...OVER, songs:Array.from({ length:15 }, (_, i) => ({ ...OVER.songs[i % 3], startedAt:'at' + i })) })")
+        for part in (0, 0.5, 1):
+            low = page.js(f"""(() => {{ scrollTo(0, {part} * document.documentElement.scrollHeight);
+                const box = el('eveningClose').getBoundingClientRect();
+                return [innerHeight - box.bottom, el('eveningClose').contains(document.elementFromPoint(180, box.top + box.height / 2)), scrollY]; }})()""")
+            assert 0 <= low[0] <= 24 and low[1] and (low[2] > 0) == (part > 0), (part, low)
+            if part == 0.5:
+                self.picture("o5-long-summary")
+        # One tap, also before the TV's answer that nobody has a name
+        page.js(f"state.me = {json.dumps(self.me)}; void (HOLD = 'state')")
         press(page, "#eveningClose")
-        page.until("a new evening", shown("#joinView") + " && !" + shown("#overView"))
+        assert page.js(shown("#joinView") + " && !" + shown("#overView")), "a name is asked for at once"
+        page.js("void (HOLD = null)")
         # Once more, without a song
         press(page, "#joinSend")
         page.until("joined", shown("#songsView"))

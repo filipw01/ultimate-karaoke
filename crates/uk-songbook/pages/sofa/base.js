@@ -208,6 +208,8 @@ function hideToast() {
   makeRoom(0);
   toastHidden();
 }
+/** Whoever goes on has read it; one with a button stays for its time. */
+function passToast() { if (el('toastDo').hidden) hideToast(); }
 
 // ── Sheets. What lies under one cannot be reached; the stage and the tabs stay. ──
 const focusBefore = new Map();
@@ -330,6 +332,7 @@ function openTab(view) {
   tab = view;
   inTab.set('sofa_tab', view);
   closeOpened();
+  passToast();
   showOnly(view);
   scrollTo({ top:isAgain ? 0 : places[view] || 0, behavior:'instant' });
   PAGE_OPENS[view]?.();

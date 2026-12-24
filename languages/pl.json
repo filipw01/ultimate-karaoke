@@ -829,7 +829,7 @@
   "sofa.make_busy": "Trwa inne zadanie. Spróbuj później.",
   "sofa.make_check": "Ostatnia kontrola",
   "sofa.make_download": "Pobieranie filmu",
-  "sofa.make_empty": "Brak wyników",
+  "sofa.make_empty": "Nic nie znaleziono. Wpisz inne słowa albo wklej link do YouTube.",
   "sofa.make_eta": "Jeszcze ok. {0} minut. Potem sama trafi do kolejki.",
   "sofa.make_eta_few": "Jeszcze ok. {0} minuty. Potem sama trafi do kolejki.",
   "sofa.make_eta_one": "Jeszcze ok. {0} minuta. Potem sama trafi do kolejki.",

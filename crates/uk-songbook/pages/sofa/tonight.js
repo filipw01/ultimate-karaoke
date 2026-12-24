@@ -146,5 +146,7 @@ function showOver(over) {
 function closeOver() {
   el('overView').hidden = true;
   tab = 'songsView';
+  // Also when the TV's answer that says so is still on its way
+  state.me = null;
   show();
 }

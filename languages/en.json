@@ -829,7 +829,7 @@
   "sofa.make_busy": "Busy. Try again later.",
   "sofa.make_check": "Last check",
   "sofa.make_download": "Download the video",
-  "sofa.make_empty": "No results",
+  "sofa.make_empty": "Nothing found. Try other words, or paste a YouTube link.",
   "sofa.make_eta": "About {0} minutes left. Then it joins the queue by itself.",
   "sofa.make_eta_few": "About {0} minutes left. Then it joins the queue by itself.",
   "sofa.make_eta_one": "About {0} minute left. Then it joins the queue by itself.",

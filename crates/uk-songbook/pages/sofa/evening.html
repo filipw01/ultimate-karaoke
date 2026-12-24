@@ -28,9 +28,10 @@
     <div class="ev-why" id="makeWhy" aria-live="polite" hidden></div>
     <div id="makeForm">
       <div class="pad"><div class="field"><svg class="i"><use href="#i-search"/></svg>
-        <input id="makeQuery" type="text" enterkeyhint="search" autocomplete="off" maxlength="512" data-tp="sofa.make_query" data-ta="sofa.make_query" oninput="showMake()" onkeydown="if (event.key === 'Enter') findVideo()">
+        <input id="makeQuery" type="text" enterkeyhint="search" autocomplete="off" maxlength="512" data-tp="sofa.make_query" data-ta="sofa.make_query" oninput="newQuery()" onkeydown="if (event.key === 'Enter') findVideo()">
         <button class="ib" id="makeClear" onclick="clearQuery()" data-ta="sofa.search_clear" hidden><svg class="i"><use href="#i-x"/></svg></button></div>
-        <button id="makeFind" class="btn go" onclick="findVideo()"></button></div>
+        <button id="makeFind" class="btn go" onclick="findVideo()"></button>
+        <div class="m" id="makeEmpty" role="status"></div></div>
       <div id="videos" role="radiogroup" data-ta="sofa.make_query"></div>
       <div class="pad" id="makeOptions" hidden>
         <div class="lbl" data-t="sofa.make_the_words">The words</div>

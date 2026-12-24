@@ -31,6 +31,7 @@ async function make(body, receive) {
   if (makingRequest) return;
   makingRequest = true;
   makeTurn++;
+  passToast();
   makeRefused();
   showMake();
   try {
@@ -105,6 +106,8 @@ function showMake() {
   renew(el('videos'), videos.map(video => h('button.ev-vid', { data:{ key:video.source }, role:'radio', 'aria-checked':video.source === source,
     onclick() { source = video.source; showMake(); } }, cover(null, aboutVideo(video.title)), h('span.tx', null, h('b', null, video.title), small(clock(video.durationSec))), h('span.ck', null, icon('check')))));
   el('makeOptions').hidden = !isChosen;
+  // It stays until other words are typed
+  say(el('makeEmpty'), query && query === searchedFor && !videos.length ? t('sofa.make_empty') : '');
 
   el('makeProgress').dataset.step = lastJob?.step || '';
   renew(el('makeProgress'), lastJob && !jobId ? h('div.mus.pad', null, icon(lastJob.step === 'queued' ? 'check' : 'stop'), h('div.tx', null, h('b', null, lastJob.title), small(t('sofa.make_' + lastJob.step)))) : jobId && jobParts());
@@ -143,15 +146,19 @@ function findVideo() {
   if (!query) return el('makeQuery').focus();
   el('makeQuery').blur();
   videos = [];
-  source = lastJob = null;
+  source = searchedFor = lastJob = null;
   make({ action:'search', query }, results => {
     [videos, searchedFor, source] = [results, query, results[0]?.source ?? null];
-    if (!results.length) say(el('makeError'), t('sofa.make_empty'));
   });
+}
+/** Other words: what was wrong with the last ones is over. */
+function newQuery() {
+  makeRefused();
+  showMake();
 }
 function clearQuery() {
   el('makeQuery').value = '';
-  showMake();
+  newQuery();
   el('makeQuery').focus();
 }
 function pasteWords(on) {
