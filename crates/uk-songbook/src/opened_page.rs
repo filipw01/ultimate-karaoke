@@ -49,7 +49,35 @@ impl OpenedPages {
 fn opened_page(texts: &[u8], library: u64) -> String {
     // "<" could end the script.
     let texts = String::from_utf8_lossy(texts).replace('<', "\\u003c");
-    let search = pages::SEARCH;
+    let search = without_notes(pages::SEARCH);
     let scripts = format!("<script>\n{search}</script>\n<script>const OPENED = {{ library:{library}, texts:{texts} }};</script>");
-    pages::SOFA.replacen(PLACE, &scripts, 1)
+    without_notes(pages::SOFA).replacen(PLACE, &scripts, 1)
+}
+
+/// Without what only its writers read: indents, empty lines and lines that are only a `//` comment. No text of the page's
+/// scripts goes over several lines, so none loses anything.
+fn without_notes(page: &str) -> String {
+    let lines = page.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("//"));
+    lines.flat_map(|line| [line, "\n"]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_gets_the_page_without_its_notes() {
+        assert_eq!("a {\nb: 'x // y'\n}\n", without_notes("// what\na {\n\n    b: 'x // y'\n  // why\n}"));
+        let page = opened_page(b"{}", 7);
+        assert!(page.contains("const OPENED = { library:7, texts:{} };"));
+        assert!(!page.contains(PLACE) && !page.contains("\n//") && !page.contains("\n "));
+    }
+
+    /// Else a line inside it would lose its indent, or be left out.
+    #[test]
+    fn no_text_of_the_scripts_goes_over_several_lines() {
+        for line in pages::SOFA.lines().chain(pages::SEARCH.lines()).filter(|line| !line.trim_start().starts_with("//")) {
+            assert!(line.replace("'`'", "").matches('`').count() % 2 == 0 && !line.ends_with('\\'), "{line}");
+        }
+    }
 }

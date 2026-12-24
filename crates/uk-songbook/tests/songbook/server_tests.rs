@@ -94,7 +94,9 @@ async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {
         assert_eq!("text/html; charset=utf-8", response.headers()[header::CONTENT_TYPE]);
         let page = unpacked_page(response).await;
 
-        assert!(page.contains(uk_songbook::pages::SEARCH) && !page.contains("<script src"), "{path}");
+        let mut search = uk_songbook::pages::SEARCH.lines().map(str::trim);
+        assert!(search.all(|line| line.starts_with("//") || page.contains(line)), "{path}");
+        assert!(!page.contains("<script src"), "{path}");
         let opened = page.split_once("const OPENED = { library:").unwrap().1.split_once(" };</script>").unwrap().0;
         let (library, texts) = opened.split_once(", texts:").unwrap();
         assert_eq!(version.to_string(), library);

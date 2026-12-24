@@ -119,6 +119,11 @@ impl Party {
         }
     }
 
+    /// The song of an entry of the queue; without entries of their own the two have the same id.
+    fn song_of<'a>(&'a self, id: &'a str) -> &'a str {
+        self.queued_ids.get(id).map_or(id, String::as_str)
+    }
+
     fn is_singing(&self) -> bool {
         !self.mics.singing.is_empty()
     }
@@ -224,7 +229,8 @@ impl Party {
             self.result_open = true;
             // The first song after the end opens the next evening
             self.evening_over = false;
-            let id = self.on_stage.take().unwrap();
+            let entry = self.on_stage.take().unwrap();
+            let id = self.song_of(&entry).to_owned();
             self.numbers.entry(id.clone()).or_default().plays += 1;
             self.numbers_version += 1;
             self.rating = Some(RatingCard { round: self.numbers_version.to_string(), song_id: id, liked: None, ..card() });
@@ -332,8 +338,12 @@ impl SongbookBackend for FakeApp {
         let queue = party.queue.items().iter().map(|s| GuestSong::new(s, "My songs")).collect();
         party.time_passes();
         let singing = party.on_stage.as_deref().filter(|_| !party.mics.singing.is_empty());
-        let now_playing =
-            party.loaded.as_deref().or(singing).and_then(|id| self.find(id)).map(|s| GuestSong::new(&s, "My songs"));
+        let now_playing = party
+            .loaded
+            .as_deref()
+            .or(singing)
+            .and_then(|id| self.find(party.song_of(id)))
+            .map(|s| GuestSong::new(&s, "My songs"));
         let rating = party.rating.clone().map(|card| match self.find(&card.song_id) {
             Some(Song { title, artist, .. }) => RatingCard { title, artist, ..card },
             None => card,
@@ -466,7 +476,7 @@ impl SongbookBackend for FakeApp {
         let on_stage = party
             .on_stage
             .as_deref()
-            .and_then(|id| party.queue.items().iter().find(|row| row.id == id).cloned().or_else(|| self.find(id)));
+            .and_then(|id| party.queue.items().iter().find(|row| row.id == id).cloned().or_else(|| self.find(party.song_of(id))));
         PhoneControls {
             voice_names: std::array::from_fn(|i| on_stage.as_ref()?.voice_name(i).map(str::to_owned)),
             is_duet: on_stage.as_ref().is_some_and(|s| s.is_duet),
@@ -475,7 +485,7 @@ impl SongbookBackend for FakeApp {
             on_stage: party
                 .on_stage
                 .as_ref()
-                .map(|id| OnStageSong { song_id: party.queued_ids.get(id).unwrap_or(id).clone(), entry_id: id.clone() }),
+                .map(|id| OnStageSong { song_id: party.song_of(id).to_owned(), entry_id: id.clone() }),
             can_pause: party.simulate_tv && party.is_singing() && !party.paused && party.counting().is_none(),
             can_resume: party.simulate_tv && party.is_singing() && party.paused,
             can_play: party.simulate_tv && on_stage.is_some() && party.mics.singing.is_empty(),
@@ -513,7 +523,7 @@ impl SongbookBackend for FakeApp {
                 .queue
                 .items()
                 .iter()
-                .map(|s| QueueSong { song_id: Some(party.queued_ids.get(&s.id).unwrap_or(&s.id).clone()), ..row(&s.id, s) })
+                .map(|s| QueueSong { song_id: Some(party.song_of(&s.id).to_owned()), ..row(&s.id, s) })
                 .collect(),
             players: vec![PhoneLane { id: 1, name: "Anna".to_owned(), selected: true, mix_gain: 0.5, voice: Some(-2) }],
             ..PhoneControls::default()
@@ -540,8 +550,8 @@ impl SongbookBackend for FakeApp {
             GameCommand::SingNow { song_id, .. } => party.sing_now(song_id)?,
             GameCommand::CancelStart { start_id } => {
                 let song = party.on_stage.clone().and_then(|id| {
-                    let of = party.queued_ids.get(&id).unwrap_or(&id);
-                    Some(Song { id: id.clone(), ..self.find(of)? })
+                    let song = self.find(party.song_of(&id))?;
+                    Some(Song { id, ..song })
                 });
                 party.cancel_start(start_id, song)?;
             }

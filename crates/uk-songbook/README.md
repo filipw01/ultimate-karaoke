@@ -6,8 +6,9 @@ The server for the phones: one page for the whole evening (D23), its routes, the
 rules for requests, the catalog and the choice of address are in [`uk-core`](../uk-core/README.md); what phones get of the
 library and the queue, and whether the moment allows a command, is in [`uk-app`](../uk-app/README.md#the-songbook).
 
-The page is joined from its parts by `pages/sofa.rs`, at `/` and `/sofa`; `opened_page.rs` puts `songbook-search.js`, the words and the catalog's
-version into it.
+The page is joined from its parts by `pages/sofa.rs`, at `/` and `/sofa`; `opened_page.rs` puts
+`songbook-search.js`, the words and the catalog's version into it and leaves out indents, empty lines and lines that are only a
+`//` comment.
 
 ## Routes
 
