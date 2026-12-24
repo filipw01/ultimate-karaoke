@@ -39,7 +39,7 @@ purpose. Whoever moves or drops something changes its row.
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| C1 | "Who is singing?", name field, Come in, Enter joins | join page. Changed: the line "You are on the living-room TV" is gone (not in the new design); the field takes 24 characters, the server's limit, instead of 40 | `people_check.py` join; nickname autofill: no browser test: an attribute; read in `people.html` |
+| C1 | "Who is singing?", name field, Come in, Enter joins | join page. "You are on the living-room TV" is the small line over the title. Changed: the field takes 24 characters, the server's limit, instead of 40 | `people_check.py` join; nickname autofill: no browser test: an attribute; read in `people.html` |
 | C2 | Name field filled with the last name of this phone | join page | `names_check.py` claim, end_unsung; `people_check.py` names |
 | C3 | Hint: no account needed, singing works without a phone | join page, under the title | no browser test: fixed text; seen in the pictures of `people_check.py` join |
 | C4 | Tonight's names to tap, hidden when there are none, refreshed while open | join page, "Already here? Tap your name.", with the microphone each one holds | `people_check.py` join, `names_check.py` claim; refreshed while open: no browser test: drawn with every state; read in the code |
@@ -47,7 +47,7 @@ purpose. Whoever moves or drops something changes its row.
 | C6 | It got a phone meanwhile: the question comes then | the same sheet | `people_check.py` join |
 | C7 | Typing a taken name: refusal and the question at once, own text when it is only on the list | join page and the same sheet | `people_check.py` join, `names_check.py` claim |
 | C8 | Refusals: empty, taken, name of a microphone, unknown any more, TV does not answer | under the name field, or in the sheet if it is open; typing clears them | `people_check.py` join; "later": no browser test: the same function shows it; read in the code |
-| C9 | Join button disabled while waiting | join page | no browser test: over within milliseconds here; read in the code |
+| C9 | Join button disabled while waiting | join page; free again after 10 s without an answer, which is said (new) | `people_check.py` silences |
 | C10 | Name taken over by another phone: "… is on another phone now. Who are you?"; sheets close, listening stops | join page | `names_check.py` claim (page and text); listening stops: no browser test: nothing plays in this check; read in the code |
 | C11 | Removed by somebody, or evening ended: back to joining, begins at Songs; the summary stays until it is closed | join page | `people_check.py` names, end; `names_check.py` remove, end_unsung, end_sung |
 | C12 | Change my own name; no Remove there | People and microphones, own row with the pencil | `people_check.py` names |
@@ -175,7 +175,7 @@ purpose. Whoever moves or drops something changes its row.
 |---|---|---|---|
 | L1 | All microphones: colour, mark (plain, striped, dot, ring), own name or "Microphone n" | Tonight > People and microphones | `people_check.py` mics (striped, dot, ring); plain: no browser test: the stand-in app has none; it is the disc without a mark |
 | L2 | Free; holder ("(me)"); singing now; somebody without a name; switched off, without buttons | second line of each microphone | `people_check.py` mics |
-| L3 | Take, Give, Pass, Name | buttons of each microphone | `people_check.py` mics, voice; `names_check.py` give |
+| L3 | Take, Give, Pass, Name | buttons of each microphone; free again after 10 s without an answer, which is said (new) | `people_check.py` mics, voice, silences; `names_check.py` give |
 | L4 | Give and Pass: the others, who puts which microphone down, somebody else with a new name | sheet "Who gets …?" | `people_check.py` mics; `names_check.py` give |
 | L5 | Naming a voice: "Who is that?", "It's me", names, a new name, Save, "Leave it as …" | sheet "Who is that?" | `people_check.py` voice ("It's me", "Leave it as …"); saving another name there: `people_check.py` voice, refused only; saved: no browser test: the same command as "It's me"; read in the code |
 | L6 | Refusals: empty, name of a microphone, no such singer, not set up, named already, TV does not answer | in the sheet, as a message if none is open | `people_check.py` mics, voice; taken, "not yet": no browser test: the same function shows them; read in the code |

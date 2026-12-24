@@ -9,6 +9,7 @@
 .pp-wall::after { content:""; position:absolute; inset:0; background:linear-gradient(#150e1859, #150e1840 30%, #150e18b0 65%, var(--g)); }
 #pinView, #joinView { min-height:calc(100dvh - 100px); }
 .join > .m { font-size:16px; line-height:24px; } .join > h1, .join > .m, #joinHere { text-shadow:0 0 12px var(--g), 0 0 4px var(--g); }
+.join > .pp-tv { font-size:13px; line-height:20px; }
 .join > input { margin-top:16px; } .pp-pin { font:700 28px/32px var(--d) !important; letter-spacing:.2em; }
 #joinHere { padding:24px 0 8px; } #joinNames { padding-bottom:16px; }
 #joinNames .chip { overflow-wrap:anywhere; }

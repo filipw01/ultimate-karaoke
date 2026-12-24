@@ -18,7 +18,7 @@
     <p class="pp-about" id="claimHint"></p>
     <div class="err" id="claimError" role="status"></div>
     <div class="stk"><button class="btn go" id="claimYes" onclick="claim(claiming, true)" data-t="sofa.thats_me">That's me</button>
-      <button class="btn" id="claimNo" onclick="closeClaim()" data-t="sofa.claim_no">No, another name</button></div>
+      <button class="btn" id="claimNo" onclick="closeClaim(); el('joinName').focus()" data-t="sofa.claim_no">No, another name</button></div>
   </div>
 </div>
 <!-- Give a microphone to somebody, pass it on, or name the voice that holds it. -->

@@ -72,6 +72,27 @@ class People:
         assert page.js("window.asked") == 1, "a change is sent once"
         page.js("window.fetch = window.realFetch")
 
+    def silent(self, page, press_it, locked, selector, is_done=False):
+        """The TV gets one command (`is_done`: and does it), but its answer never comes. The buttons wait, then it is said at the
+        field, the state is asked for at once, and nothing is sent twice. The page's wait is shortened."""
+        page.js("""changeMs = 600; window.realFetch = window.fetch; window.asked = 0; window.gaveUp = window.stateAt = null;
+            window.fetch = (url, how) => {
+              if (gaveUp && !stateAt && String(url).includes('/api/state')) stateAt = performance.now();
+              if (how?.method !== 'POST' || String(url).includes('/api/opened')) return realFetch(url, how);
+              asked++;
+              if (%s) realFetch(url, { ...how, signal:undefined });
+              return new Promise((_, no) => how.signal?.addEventListener('abort', () => { gaveUp = performance.now(); no(new DOMException('silent', 'AbortError')); }));
+            }""" % json.dumps(is_done))
+        press_it()
+        assert page.js(f"asked === 1 && ({locked})"), "locked while it waits"
+        press_it()
+        page.until("the state is asked for again", "gaveUp && stateAt")
+        assert page.js("stateAt - gaveUp") < 500, "at once"
+        self.text(page, selector, "sofa.offline")
+        page.until("free again", f"!({locked})")
+        assert page.js("asked") == 1, "a change is sent once"
+        page.js("window.fetch = realFetch; changeMs = 10000")
+
     def open(self, page, lang=None):
         page.go(self.check.base + "/")
         page.js(f"localStorage.clear(); sessionStorage.clear(); {'localStorage.setItem(`sofa_lang`, `' + lang + '`)' if lang else ''}")
@@ -112,7 +133,9 @@ class People:
         over = page.js("document.documentElement.scrollHeight - innerHeight")
         assert over <= 0, f"the PIN page is {over} px taller than the screen"
         type_into(page, "#pinInput", "99")
-        press(page, "#pinSend")
+        # A tap too many is no second wrong one
+        assert page.js("""(() => { const real = window.fetch; let asked = 0; window.fetch = (...all) => { asked += String(all[0]).includes('verify-pin'); return real(...all); };
+            el('pinSend').click(); el('pinSend').click(); window.fetch = real; return asked; })()""") == 1
         self.text(page, "#pinError", "sofa.pin_wrong")
         self.look(page, "pp02-pin-wrong")
         # The Wi-Fi is gone: it asks four times, then says so, and the button works again
@@ -152,6 +175,7 @@ class People:
         self.open(first, self.lang)
         first.until("the join page", shown("#joinView") + f" && document.documentElement.lang === '{self.lang}'")
         assert not first.js(shown("#joinTonight")), "nobody is there yet"
+        assert first.js("document.querySelector('.pp-tv').textContent === t('sofa.on_tv')") and first.js(shown(".pp-tv"))
         press(first, "#joinSend")
         self.text(first, "#joinError", "sofa.refused_empty")
         type_into(first, "#joinName", "Red, taped")
@@ -188,6 +212,15 @@ class People:
         second.until("the question", shown("#claimSheet"))
         self.text(second, "#claimHint", "sofa.claim_listed", self.two)
         self.text(second, "#joinError", "sofa.refused_taken", self.two)
+        # The focus is not lost: another name is typed, or the button was meant
+        press(second, "#claimNo")
+        assert second.js("document.activeElement.id") == "joinName"
+        press(second, "#joinSend")
+        second.until("the question", shown("#claimSheet"))
+        second.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27})
+        second.until("closed", f"!{shown('#claimSheet')} && document.activeElement.id === 'joinSend'")
+        press(second, "#joinSend")
+        second.until("the question", shown("#claimSheet"))
         press(second, "#claimYes")
         second.until("claimed", f"state.me === {quoted(self.two)}")
         # Gone meanwhile
@@ -348,6 +381,35 @@ class People:
         second.until("asked for a name", shown("#joinView") + " && !openSheets().length && el('tabs').hidden && el('stage').hidden")
         assert second.js("tab") == "songsView" and second.js("el('joinName').value") == self.two
 
+    def silences(self):
+        """One silent answer locks nothing for longer than the page waits for it."""
+        first, second = self.first, self.second
+        # A microphone: the row, the sheet
+        first.js("refresh()")
+        first.until("a free one", shown(self.row(2) + " [data-give]"))
+        self.silent(first, lambda: first.js(f"document.querySelector({quoted(self.row(2) + ' [data-mic]')}).click()"), "micBusy", "#toastText")
+        press(first, self.row(2) + " [data-give]")
+        first.until("who gets it", shown("#micPeople [data-singer]"))
+        self.silent(first, lambda: first.js("document.querySelector('#micPeople [data-singer]').click()"), "micBusy", "#micError")
+        press(first, "#micSheet .hd .ib")
+        # A name: added, but nobody heard of it
+        press(first, "#addSinger")
+        type_into(first, "#sheetName", self.two)
+        self.silent(first, lambda: first.js("void saveSheet()"), "el('sheetSave').disabled", "#sheetError", is_done=True)
+        first.until("it is there all the same", f"state.singers.some(one => one.name === {quoted(self.two)})")
+        press(first, "#sheetClose")
+        # The first page: a name of one's own, then one of tonight's, which was taken without an answer
+        type_into(second, "#joinName", self.guest)
+        self.silent(second, lambda: second.js("void join()"), "el('joinSend').disabled", "#joinError")
+        type_into(second, "#joinName", self.two)
+        press(second, "#joinSend")
+        second.until("the question", shown("#claimSheet"))
+        self.silent(second, lambda: second.js("el('claimYes').click()"), "claimBusy", "#claimError", is_done=True)
+        second.until("in", f"state.me === {quoted(self.two)} && " + shown("#songsView") + " && !openSheets().length")
+        self.check.api("singers", action="remove", name=self.two)
+        second.js("refresh()")
+        second.until("asked for a name", shown("#joinView"))
+
     def blocked_storage(self):
         """Even naming `localStorage` throws: the page goes on without it."""
         page, second = self.second, self.guest + " 2"
@@ -382,7 +444,7 @@ class People:
             page.until("a new evening", shown("#joinView") + " && !state.singers.length")
 
     def run(self):
-        for part in (self.pin, self.join, self.mics, self.voice, self.names, self.blocked_storage, self.old_tab, self.pin_wait, self.end):
+        for part in (self.pin, self.join, self.mics, self.voice, self.names, self.silences, self.blocked_storage, self.old_tab, self.pin_wait, self.end):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)
 

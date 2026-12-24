@@ -90,7 +90,7 @@ async function micCommand(body, about) {
     const answer = await call('/api/mics', body);
     if (answer.ok) closeMic();
     else if (![401, 429].includes(answer.status)) wrong(micRefusal(await codeOf(answer), about || body.name || ''));
-  } catch { wrong(t('sofa.offline')); }
+  } catch { return noAnswer(wrong); }
   finally { micBusy = false; }
   await refresh();
 }
@@ -98,7 +98,7 @@ async function micCommand(body, about) {
 function answerMine(action) { return micCommand({ action, name:state.me }); }
 
 // ── The PIN (D23): asked for by any answer that wants one, also in the middle of the evening. ──
-let pinTimer = null;
+let pinTimer = null, pinBusy = false;
 function askPin(answer) {
   stopListening();
   for (const sheet of openSheets()) sheet.hidden = true;
@@ -118,9 +118,12 @@ function askPin(answer) {
   tick();
 }
 async function sendPin() {
-  if (el('pinSend').disabled) return;
+  // A second tap would count as a second wrong one
+  if (el('pinSend').disabled || pinBusy) return;
+  pinBusy = true;
   pin = el('pinInput').value.trim();
   try { if (!(await call('/api/verify-pin')).ok) return; } catch { return say(el('pinError'), t('sofa.offline')); }
+  finally { pinBusy = false; }
   inTab.set('sofa_pin', pin);
   // The time spent on the PIN is not the page's
   if (!openingTold) openingSince = performance.now();
@@ -141,8 +144,8 @@ async function join() {
     el('joinError').textContent = answer.ok ? '' : await refusal(answer, name.trim());
     const same = state?.singers.find(one => one.name.toLowerCase() === name.trim().toLowerCase());
     if (!answer.ok && same) askClaim(same);
-    if (answer.ok) await refresh();
-  } catch { el('joinError').textContent = t('sofa.offline'); }
+    if (answer.ok) refresh();
+  } catch { noAnswer(text => el('joinError').textContent = text); }
   finally { el('joinSend').disabled = false; }
 }
 
@@ -191,6 +194,8 @@ function askClaim(singer) {
   el('claimHint').textContent = t(singer.hasPhone ? 'sofa.claim_phone' : 'sofa.claim_listed', singer.name);
   el('claimError').textContent = '';
   showSheet('claimSheet');
+  // Asked by "Come in", which is locked while it waits
+  if (focusBefore.get('claimSheet') === document.body) focusBefore.set('claimSheet', el('joinSend'));
 }
 function closeClaim() { hideSheet('claimSheet'); }
 let claimBusy = false;
@@ -200,12 +205,12 @@ async function claim(name, fromPhone) {
   const error = el(el('claimSheet').hidden ? 'joinError' : 'claimError');
   try {
     const answer = await call('/api/singers', { action:'claim', client, name, fromPhone });
-    if (answer.ok) { closeClaim(); el('joinError').textContent = ''; return await refresh(); }
+    if (answer.ok) { closeClaim(); el('joinError').textContent = ''; return refresh(); }
     const code = await codeOf(answer);
     // It got a phone since the list was drawn
     if (code === 'has_phone') return askClaim({ name, hasPhone:true });
     error.textContent = t('sofa.refused_' + code, name);
-  } catch { error.textContent = t('sofa.offline'); }
+  } catch { noAnswer(text => error.textContent = text); }
   finally { claimBusy = false; }
 }
 
@@ -216,6 +221,8 @@ addEventListener('input', event => { if (['joinName', 'micName', 'sheetName'].in
 // again. ──
 let editing = null;
 function showSingers() {
+  // A name was taken, though its answer never came: nothing left to ask
+  closeClaim();
   renew(el('singers'), state.singers.map(singer => h('button.lrow', { data:{ key:singer.name, singer:singer.name, phone:singer.hasPhone },
     'aria-description':t('sofa.singers_hint'), class:singer.name === state.me ? 'me' : '', onclick:() => openSheet(singer) },
   initial(singer.name), h('span.tx', null, h('b', null, singer.name === state.me ? t('sofa.me', singer.name) : singer.name), !singer.hasPhone && h('small', null, t('sofa.no_phone'))), icon('pencil'))));
@@ -253,8 +260,8 @@ async function changeSheet(body, name) {
       return;
     }
     closeSheet();
-    await refresh();
-  } catch { el('sheetError').textContent = t('sofa.offline'); }
+    refresh();
+  } catch { noAnswer(text => el('sheetError').textContent = text); }
   finally { buttons.forEach(button => button.disabled = false); }
 }
 function saveSheet() {
