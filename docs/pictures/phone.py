@@ -62,27 +62,30 @@ try:
         sofa.type_into(page, "#joinName", "Ania")
         sofa.tap(page, "#joinSend")
         page.until("the songs", sofa.shown("#songs .song"), 30)
+        sofa.tap(page, "nav.tabs button[data-tab=homeView]")
+        # Its rows come with the scores
+        page.until("tonight", sofa.shown("#peopleOpen"))
+        sofa.tap(page, "#peopleOpen")
+        page.until("the people", sofa.shown("#peopleView"))
         for name in ("Tomek", "Ola", "Kuba"):
-            sofa.tap(page, "nav.tabs button[data-tab=homeView]")
-            sofa.tap(page, "button.add")
+            sofa.tap(page, "#addSinger")
             sofa.type_into(page, "#sheetName", name)
             sofa.tap(page, "#sheetSave")
             page.until(f"{name} is there", sofa.shown(f'#singers [data-singer="{name}"]') + " && !" + sofa.shown("#sheet"))
+        sofa.tap(page, "nav.tabs button[data-tab=songsView]")
         for title, singers in ORDERS:
-            sofa.tap(page, "nav.tabs button[data-tab=songsView]")
-            sofa.type_into(page, "#search", title)
-            page.until(title, f"document.querySelector('#songs .song')?.textContent.includes({json.dumps(title)})")
-            sofa.tap(page, "#songs .song")
-            page.until("who sings", sofa.shown("#voices button[data-singer]"))
-            for name in ("Ania", "Tomek", "Ola", "Kuba"):
-                on = page.js(f"document.querySelector('#voices button[data-singer=\"{name}\"]').classList.contains('on')")
-                if on != (name in singers):
-                    sofa.tap(page, f'#voices button[data-singer="{name}"]')
+            sofa.pick_song(page, page.js(f"library.find(row => row[1] === {json.dumps(title)})"))
+            sofa.open_who(page)
+            # First those who sing, as one always has to be chosen
+            for wanted in (True, False):
+                for name in ("Ania", "Tomek", "Ola", "Kuba"):
+                    if (name in singers) == wanted and page.js(f"chosen.some(one => one.name === '{name}')") != wanted:
+                        sofa.tap(page, sofa.person(name) + " .pick")
+            sofa.tap(page, "#whoClose")
             sofa.tap(page, "#singLater")
             page.until("it is ordered", "!" + sofa.shown("#songSheet"))
         sofa.type_into(page, "#search", "")
-        time.sleep(1)
-        page.picture(work / "songs.png")
+        page.js("el('search').blur(); hideToast()")
         for tab in page.js("Array.from(document.querySelectorAll('nav.tabs button'), one => one.dataset.tab)"):
             sofa.tap(page, f"nav.tabs button[data-tab={tab}]")
             time.sleep(1)
