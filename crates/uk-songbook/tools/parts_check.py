@@ -616,7 +616,7 @@ class Parts:
         type_into(page, "#search", "")
 
         # The next song from the result, without closing it first.
-        page.js("scrollTo(0, 0)")
+        page.js("el('search').blur(); scrollTo(0, 0)")
         page.until("the result on the TV", shown("#closeResult"))
         settled(page)
         self.picture("p12-next-from-result")

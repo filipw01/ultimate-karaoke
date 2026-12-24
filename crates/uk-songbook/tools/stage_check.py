@@ -83,6 +83,10 @@ CONTRAST = """((async (texts, picture) => {
 # checkVisibility() takes a message that is faded out for one that is there
 MESSAGE = "(getComputedStyle(el('toast')).visibility === 'visible')"
 
+# A song waits on the stage
+READY = ("it.playback = 'loaded'; it.title = 'Song'; it.artist = 'Somebody'; it.canPlay = "
+         "true; it.onStage = { songId:'queen', entryId:'x' };")
+
 
 class Stage:
     def __init__(self, page, check, lang, pictures):
@@ -322,6 +326,41 @@ class Stage:
         page.until("hidden", "SENT.some(one => one[1].action === 'lyrics-hiding' && one[1].value === 4) && !held.has('hiding')")
         press(page, "#moreClose")
 
+    def in_one_line(self):
+        """Small, the stage still says it whole when there is no song to name; one without a title is not left blank."""
+        page = self.page
+        page.js("closeOpened(), closeSheets()")
+        cut = "[...document.querySelectorAll('#stage .ln .tx > *')].filter(one => one.scrollWidth > one.clientWidth).map(one => one.textContent)"
+        for kind, idle in (("empty", 0), ("idle", 1800)):
+            self.bend("controls", "it.playback = 'idle'; it.title = null; it.queue = []; it.onStage = null;")
+            self.bend("state", f"it.idleSec = {idle}; it.canEnd = true; it.rating = null;")
+            page.js("el('search').focus()")
+            page.until(kind, f"stageKind() === '{kind}' && document.querySelector('#stage .ln .tx') !== null")
+            assert page.js("document.querySelectorAll('#stage .ln .tx > *').length") == 2 and page.js(cut) == [], (kind, page.js(cut))
+            self.picture("s14-small-" + kind)
+            page.js("el('search').blur()")
+        self.bend("state")
+        self.running("it.title = null; it.time.canSkipToLyrics = true;")
+        page.until("a name for it", "document.querySelector('#stage .ln b').textContent === t('sofa.on_the_tv') && " + shown("#skipIntro"))
+        self.running()
+
+    def with_keys(self):
+        """Escape closes what lies on top, one at a time, and the focus goes back to the button that opened it."""
+        page = self.page
+        page.js("closeOpened(), closeSheets()")
+        pick_song(page, self.singles[0])
+        page.js("el('whoSings').focus(), el('whoSings').click()")
+        page.until("who sings", shown("#whoSheet"))
+        assert page.js("el('whoSheet').contains(document.activeElement)"), "the focus is in the sheet"
+        escape = lambda: [page.send("Input.dispatchKeyEvent", {"type": kind, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27}) for kind in ("keyDown", "keyUp")]
+        escape()
+        page.until("only the upper one is closed", "!" + shown("#whoSheet") + " && " + shown("#songSheet"))
+        assert page.js("document.activeElement.id") == "whoSings"
+        escape()
+        page.until("both", "!" + shown("#songSheet"))
+        type_into(page, "#search", "")
+        page.js("el('search').blur()")
+
     def not_added(self):
         """Nobody sings: no way into the queue. What the TV refuses is said in the open sheet, and the choice stays."""
         page, me = self.page, NAMES[self.lang]
@@ -378,7 +417,7 @@ class Stage:
         asked = "it.askMine = { planned:2, now:1 };"
         for opening in ("openStage()", "closeOpened(); openSound()", "closeSheets(); openSong(library[0]); openWho()", "closeSheets()"):
             self.bend("state")
-            self.bend("controls", "it.playback = 'loaded'; it.title = 'Song'; it.artist = 'Somebody'; it.canPlay = true; it.onStage = { songId:'queen', entryId:'x' };")
+            self.bend("controls", READY)
             page.js(f"void ({opening.replace('; ', ', ')})")
             self.bend("state", asked)
             page.until("asked", shown("#mineYes"))
@@ -401,6 +440,20 @@ class Stage:
         self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), "null") + "] };")
         page.until("a way to one", shown("#takeOne"))
         self.picture("s9-no-microphone")
+        # Kept, passed on by somebody, from the table; the same under a running song. In a duet, whose part it is.
+        mine = "{ name:%s, mic:2, voice:0, voiceName:'Freddie', keeps:%s, from:%s, voiceOf:null, heard:false }"
+        for how, keeps, giver, during, after in (("keep", "true", "null", "take_keep", "after_keep"), ("from", "false", "'Bo'", "take_from", "after_from"),
+                                                 ("take", "false", "null", "take_table", "after_take")):
+            said = lambda key: "t('sofa." + key + "', " + ("'Bo', " if how == "from" else "") + "micName(micOf(2)))"
+            self.bend("state", "it.next = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
+            page.until(how, f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(during)}")
+            page.js("openStage()")
+            page.until("my part", "document.querySelector('#opened .takes').textContent.includes('Freddie')")
+            page.js("closeOpened()")
+            self.bend("state", "it.afterThis = { takes:[" + mine % (json.dumps(me), keeps, giver) + "] };")
+            self.running()
+            page.until(how + " after this song", f"document.querySelector('#stage [data-take={how}] > span:last-child')?.textContent === {said(after)}")
+            self.bend("controls", READY)
         self.bend("state", "it.next = { takes:[" + take % (json.dumps(me), 2) + "," + take % ('"Bo"', "null") + "] };")
         page.until("who lacks one", shown("#giveMic") + " && document.querySelector('.lack').textContent.includes('Bo')")
         self.picture("s10-somebody-without")
@@ -414,6 +467,9 @@ class Stage:
             page.js(f"void (REFUSE.control = [409, {{ code:'{code}', message:'x' }}])")
             page.js("control({ action:'play' })")
             page.until(code, f"el('toastText').textContent === t('{text}')")
+        page.js("void (REFUSE.control = 'offline')")
+        page.js("control({ action:'play' })")
+        page.until("no connection", "el('toastText').textContent === t('sofa.offline')")
         page.js("void (REFUSE.control = [409, { code:'library.blacklisted_tip', message:'x' }], openSound())")
         page.js("control({ action:'sing-now', songId:'x', confirmBlacklisted:false })")
         page.until("the way out", MESSAGE + " && !el('toastDo').hidden")
@@ -537,7 +593,7 @@ class Stage:
 
     def run(self):
         self.open()
-        for part in (self.flow, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.not_added, self.refreshes, self.is_it_yours,
+        for part in (self.flow, self.rating, self.holding, self.time_line, self.duet, self.sound, self.for_this_song, self.in_one_line, self.with_keys, self.not_added, self.refreshes, self.is_it_yours,
                      self.microphones, self.refused, self.idle, self.covers, self.remembered, self.blocked):
             part()
             print(f"{self.lang}: {part.__name__} works", flush=True)

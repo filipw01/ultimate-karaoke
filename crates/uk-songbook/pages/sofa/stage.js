@@ -137,7 +137,7 @@ function stageAloud(kind, about) {
 const line = (...inside) => h('div.ln', { class:controls.time?.canSkipToLyrics ? 'intro' : '', data:{ key:'line' } }, inside);
 const small = (...text) => h('small', null, text);
 function opener(about, ...lines) {
-  return h('button.open', { data:{ key:'open' }, 'aria-describedby':'stageOpens', onclick:openStage }, coverOf(about), h('span.tx', null, h('b', null, about.title), lines));
+  return h('button.open', { data:{ key:'open' }, 'aria-describedby':'stageOpens', onclick:openStage }, coverOf(about), h('span.tx', null, h('b', null, about.title || t('sofa.on_the_tv')), lines));
 }
 const myTake = plan => plan?.takes.find(take => take.name && take.name === state.me);
 /** Which microphone is mine in the next song: "Take Green from the table"; while another one runs, "You are next: take Green". */

@@ -159,7 +159,8 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 .stage .ln { display:flex; align-items:center; gap:12px; min-height:64px; padding:8px; }
 .stage .open { flex:1; min-width:0; display:flex; align-items:center; gap:12px; min-height:48px; } .stage .ln .cv { --s:48px; }
 .stage .ln .btn, .stage .nxt .btn { width:auto; flex:none; }
-@media (max-width:399px) { .stage .ln.intro .cv { display:none; } .stage .ln.intro .open { padding-left:8px; } }
+/* Too narrow for the words beside a picture and a long button */
+@media (max-width:399px) { .stage .ln.intro .cv, .stage .ln > .disc { display:none; } .stage .ln.intro .open, .stage .ln > .disc + .tx { padding-left:8px; } }
 .prog { position:absolute !important; left:24px; right:24px; bottom:0; height:2px; border-radius:2px; background:#ffffff33; overflow:hidden; }
 .prog i { display:block; height:2px; background:#fff; transform-origin:0 0; transition:transform 2s linear; }
 .stage .big { padding:12px; display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; }
