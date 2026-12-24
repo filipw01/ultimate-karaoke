@@ -119,7 +119,8 @@ fn without_doubles(page: &str, words: &HashMap<String, String>) -> String {
     out + rest
 }
 
-/// A style sheet without the blanks around `{`, `}` and `;` and after `,`, and without comments. What is in quotes stays.
+/// A style sheet without the blanks around `{`, `}`, `;` and `>` and after `,`, without the last `;` of a rule and without
+/// comments. What is in quotes stays.
 fn squeezed(style: &str) -> String {
     let mut out = String::with_capacity(style.len());
     let mut rest = style;
@@ -131,11 +132,14 @@ fn squeezed(style: &str) -> String {
                 taken = rest[1..].find(c).map_or(rest.len(), |end| end + 2);
                 out.push_str(&rest[..taken]);
             }
-            '{' | '}' | ';' => {
+            '{' | '}' | ';' | '>' => {
                 out.truncate(out.trim_end().len());
+                if c == '}' && out.ends_with(';') {
+                    out.pop();
+                }
                 out.push(c);
             }
-            _ if c.is_whitespace() && (out.is_empty() || out.ends_with(['{', '}', ';', ','])) => {}
+            _ if c.is_whitespace() && (out.is_empty() || out.ends_with(['{', '}', ';', '>', ','])) => {}
             _ => out.push(c),
         }
         rest = &rest[taken..];
@@ -186,13 +190,16 @@ mod tests {
 
     #[test]
     fn a_style_sheet_loses_only_blanks_that_mean_nothing() {
-        let style = "\n.a .b,\n.c > .d {\n--f:\"Segoe  UI\", x; margin:0 -1px ; }\n/* it's { */ @media (x) and (y) { .e::after { content:\"; }\" } }\n";
-        let squeezed_style = ".a .b,.c > .d{--f:\"Segoe  UI\",x;margin:0 -1px;}@media (x) and (y){.e::after{content:\"; }\"}}";
+        let style = "\n.a .b,\n.c > .d {\n--f:\"Segoe  UI\", x; margin:0 -1px ; }\n/* it's { */ @media (x) and (y) { .e::after { content:\"; > }\" } }\n";
+        let squeezed_style = ".a .b,.c>.d{--f:\"Segoe  UI\",x;margin:0 -1px}@media (x) and (y){.e::after{content:\"; > }\"}}";
         assert_eq!(squeezed_style, squeezed(style));
 
         let page = opened_page(b"{}", 7);
         let (style, _) = page.split_once(STYLE).unwrap().1.split_once(STYLE_END).unwrap();
-        assert!(style.len() > 10_000 && !style.contains(" {") && !style.contains("; ") && !style.contains("/*"));
+        assert!(style.len() > 10_000);
+        for gone in [" {", "; ", ";}", " >", "> ", "/*"] {
+            assert!(!style.contains(gone), "{gone}");
+        }
     }
 
     #[test]
