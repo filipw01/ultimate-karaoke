@@ -406,7 +406,7 @@ class Stage:
             press(page, "#singLater")
             page.until(code, f"document.querySelector('#songSheet').textContent.includes({text})")
             assert page.js(shown("#songSheet")) and page.js("chosen.map(one => one.name)") == [me], "nothing is lost"
-        for refusal, text in (("[404, {}]", "sofa.queue_gone"), ("'offline'", "sofa.offline")):
+        for refusal, text in (("[404, {}]", "sofa.queue_gone"), ("'offline'", "sofa.add_unknown")):
             page.js(f"void (REFUSE.queue = {refusal})")
             press(page, "#singLater")
             page.until(text, f"document.querySelector('#songSheet').textContent.includes(t('{text}'))")
@@ -415,7 +415,7 @@ class Stage:
         # The + beside a song: the same, in the message
         page.js("void (REFUSE.queue = [404, {}])")
         press(page, "#songs .song .add")
-        page.until("why", "el('toastText').textContent === t('sofa.queue_gone')")
+        page.until("why, and which song", "el('toastText').textContent === document.querySelector('#songs .song b').textContent + ': ' + t('sofa.queue_gone')")
         page.js("void (REFUSE.queue = null, hideToast())")
         type_into(page, "#search", "")
         page.js("el('search').blur()")
@@ -620,6 +620,10 @@ class Stage:
         press(page, "#rateLine")
         page.until("the stars over a sheet", shown("#rateLiked") + " && " + shown("#soundSheet"))
         self.picture("s18-stars-over-a-sheet")
+        # By keyboard: the focus goes to the stars, and back to the line with them
+        page.js("closeSheets(), openSound(), el('rateLine').focus()")
+        page.send("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "text": "\r"})
+        page.until("the focus on the stars", "document.activeElement?.closest('#rateLiked') !== null && document.activeElement !== document.body")
         press(page, "#rateLiked [data-stars='4']")
         page.until("sent", "SENT.some(one => one[0] === 'rate' && one[1].liked === 4)")
         page.js("el('songsView').style.minHeight = '3000px', hideSheet('soundSheet'), scrollTo(0, 400)")
@@ -627,8 +631,8 @@ class Stage:
         settled(page)
         press(page, "#rateLine")
         page.until("where the list is", shown("#rateLiked") + " && scrollY > 300")
-        page.js("scrollBy(0, 200)")
-        page.until("and away with the list", f"{line} !== null")
+        page.js("document.querySelector('#rateLiked button').focus({ preventScroll:true }), scrollBy(0, 200)")
+        page.until("and away with the list", f"{line} !== null && document.activeElement.id === 'rateLine'")
         page.js("el('songsView').style.minHeight = '', scrollTo(0, 0), hideToast()")
         self.bend("state")
 
@@ -656,6 +660,7 @@ class Stage:
         settled(page)
         press(page, "#stage #openSound")
         page.until("the sound", shown("#soundSheet"))
+        assert page.js("[...document.querySelectorAll('.mus .tx > *')].every(one => one.scrollWidth <= one.clientWidth)"), "cut"
         self.picture("s20-sound-and-more")
         press(page, "#soundMore")
         page.until("more", shown("#moreSheet") + " && !" + shown("#soundSheet") + " && el('moreTitle').textContent === t('sofa.more')")
@@ -743,7 +748,7 @@ class Stage:
             page.until(code, f"el('toastText').textContent === t('{text}')")
         page.js("void (REFUSE.control = 'offline')")
         page.js("control({ action:'play' })")
-        page.until("no connection", "el('toastText').textContent === t('sofa.offline')")
+        page.until("no connection", "el('toastText').textContent === t('sofa.not_known')")
         page.js("void (REFUSE.control = [409, { code:'library.blacklisted_tip', message:'x' }], openSound())")
         page.js("control({ action:'sing-now', songId:'x', confirmBlacklisted:false })")
         page.until("the way out", MESSAGE + " && !el('toastDo').hidden")

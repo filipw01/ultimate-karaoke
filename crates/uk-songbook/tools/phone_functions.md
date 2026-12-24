@@ -13,7 +13,7 @@ purpose. Whoever moves or drops something changes its row.
 | A3 | A page kept from before works on; the catalog is kept by its version | the same | `server_tests` a_phone_that_has_the_page_is_told_only_that, `load_check.py` ("second"), `stall_check.py` run ("kept") |
 | A4 | A read without an answer is asked again, and a line says so | the line at the top of the page | `stall_check.py` load, also with a browser that ends the given-up request late |
 | A5 | A slow answer that keeps coming is not cut off | the same | `stall_check.py` run covers one that stops in the middle. No browser test for one that is only slow: seen on the slow line of `load_check.py` |
-| A6 | A change is sent once, never again by itself | the same; new: without an answer it is given up after 10 s, the buttons are free, the page says so and asks for the state | `stall_check.py` once and given_up, `people_check.py` offline and silences |
+| A6 | A change is sent once, never again by itself | the same; new: without an answer it is given up after 10 s, the buttons are free, and the state is asked for: it tells whether the TV is gone, whether the change was made after all (a song in the queue, a star, a setting), or that nobody knows. While the TV loads a song, reads folders or stops a song being made, the page says so and waits up to a minute | `slow_check.py`, `stall_check.py` once and given_up, `people_check.py` offline and silences |
 | A7 | "The TV does not answer" | the message above the stage; in an open sheet, at the button that was pressed | `stage_check.py` refused and not_added, `people_check.py` offline, `tonight_check.py` refused |
 | A8 | Goes on with what it knows, recovers by itself | the same | `stall_check.py` pocket and load |
 | A9 | State every 3 s, the open page every 2 s, never two questions at once | the same; the stage asks on every page | no browser test for the pace: read in `base.js` and `start.js`; the refresh itself is met in every check |
@@ -43,7 +43,7 @@ purpose. Whoever moves or drops something changes its row.
 | C2 | Name field filled with the last name of this phone | join page | `names_check.py` claim, end_unsung; `people_check.py` names |
 | C3 | Hint: no account needed, singing works without a phone | join page, under the title | no browser test: fixed text; seen in the pictures of `people_check.py` join |
 | C4 | Tonight's names to tap, hidden when there are none, refreshed while open | join page, "Already here? Tap your name.", with the microphone each one holds | `people_check.py` join, `names_check.py` claim; refreshed while open: no browser test: drawn with every state; read in the code |
-| C5 | Name without a phone: claimed at once. Name on another phone: asked first | join page, sheet "Are you …?" | `names_check.py` claim |
+| C5 | Name without a phone: claimed at once. Name on another phone: asked first | join page, sheet "Are you …?", also for a name taken a moment ago | `names_check.py` claim, `people_check.py` join |
 | C6 | It got a phone meanwhile: the question comes then | the same sheet | `people_check.py` join |
 | C7 | Typing a taken name: refusal and the question at once, own text when it is only on the list | join page and the same sheet | `people_check.py` join, `names_check.py` claim |
 | C8 | Refusals: empty, taken, name of a microphone, unknown any more, TV does not answer | under the name field, or in the sheet if it is open; typing clears them | `people_check.py` join; "later": no browser test: the same function shows it; read in the code |
@@ -96,14 +96,14 @@ purpose. Whoever moves or drops something changes its row.
 | E16 | Nobody chosen: no way to add | changed: the list of who sings opens and says why | `stage_check.py` not_added and who_left |
 | E17 | Whoever left drops out of the choice | the same, also with only the song's sheet open; nobody left: as E16, with the name of who left | `stage_check.py` refreshes and who_left |
 | E18 | To the end of the queue, or next | the same; new: Undo in the message, a + beside every song, and one tap adds one song however slow the line | `stage_check.py` one_tap, `parts_check.py` queue, `sofa_check.py` run, `start_tests` undo_takes_out_what_was_added_and_twice_does_no_harm |
-| E19 | Why the TV did not take it | above the two buttons; the choice stays, but for a singer the TV does not know any more: the next tap adds for the others | `stage_check.py` not_added and who_left |
+| E19 | Why the TV did not take it | above the two buttons; the choice stays, but for a singer the TV does not know any more: the next tap adds for the others. With the sheet closed it is a message with the song's name | `stage_check.py` not_added and who_left, `slow_check.py` add |
 
 ## F. Queue
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
 | F1 | What is on, and its state | the stage, on every page; one line on the pages below Tonight, large there only for stars, "Is Blue yours?" and no microphone. New: it says when all the songs that wait are not available | `stage_check.py` flow, for_this_song, idle, below_tonight and only_gone |
-| F2 | Start the next song | the stage: one tap; it can be taken back while it counts down. Beside Start stands the song it starts, also while the stars are open | `stage_check.py` flow, one_tap and stars_in_one_line, `start_tests` a_start_is_taken_back_once_and_never_another_one |
+| F2 | Start the next song | the stage: one tap; it can be taken back while it counts down. Beside Start stands the song it starts, also while the stars are open. Loading for long says "Loading…" and ends with what became of it | `stage_check.py` flow, one_tap and stars_in_one_line, `slow_check.py` starts and ends, `start_tests` a_start_is_taken_back_once_and_never_another_one |
 | F3 | Who sings it, voices, microphones; "Whoever holds a microphone" | the row in the queue; new: under the queue, the covers of what was sung tonight (`stage_check.py` sung_tonight) | `sofa_check.py` queue_and_controls and unnamed_voice; that nobody is named: no browser test, read in `queue.js` |
 | F4 | "next"; not available | the next one stands on the stage; the other is dimmed and says so | the stage: `parts_check.py` queue; dimmed: no browser test, read in `queue.js` |
 | F5 | The queue is empty | the same | `parts_check.py` queue |
@@ -242,5 +242,5 @@ purpose. Whoever moves or drops something changes its row.
 | P5 | Pressed or not; sliders say their value | the same | `stage_check.py` for_this_song, `parts_check.py` music, `sofa_check.py` game |
 | P6 | Read out by itself | the same places | the music track: `stage_check.py` read_out; the others: no browser test: needs a screen reader; the elements have `role=status` or `aria-live` |
 | P7 | Messages and refusals were not read out | changed: they are | as P6 |
-| P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet or the opened song and the focus goes back | `stage_check.py` with_keys, holding and read_out, `parts_check.py` queue, `people_check.py` pin |
+| P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet or the opened song and the focus goes back; from the star in the one line it goes to the stars | `stage_check.py` with_keys, holding, read_out and stars_in_one_line, `parts_check.py` queue, `people_check.py` pin |
 | P9 | The phone's Back button leaves the page | the same | – |

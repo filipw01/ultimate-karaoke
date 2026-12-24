@@ -142,8 +142,10 @@ async function join() {
   try {
     const answer = await call('/api/singers', { action:'join', client, name });
     el('joinError').textContent = answer.ok ? '' : await refusal(answer, name.trim());
-    const same = state?.singers.find(one => one.name.toLowerCase() === name.trim().toLowerCase());
-    if (!answer.ok && same) askClaim(same);
+    const sameNow = () => state?.singers.find(one => one.name.toLowerCase() === name.trim().toLowerCase());
+    // Taken a moment ago, the list here does not have it yet
+    if (!answer.ok && !sameNow()) await refresh();
+    if (!answer.ok && sameNow()) askClaim(sameNow());
     if (answer.ok) refresh();
   } catch { noAnswer(text => el('joinError').textContent = text); }
   finally { el('joinSend').disabled = false; }
@@ -249,19 +251,21 @@ function closeSheet() {
   editing = null;
 }
 async function changeSheet(body, name) {
+  const of = editing, isOpen = () => editing === of && !el('sheet').hidden;
+  const wrong = text => { if (isOpen()) el('sheetError').textContent = text; else toast(name + ': ' + text); };
   const buttons = [el('sheetSave'), el('sheetRemove')];
   if (buttons[0].disabled) return;
   buttons.forEach(button => button.disabled = true);
   try {
     const answer = await call('/api/singers', body);
     if (!answer.ok) {
-      const code = el('sheetError').dataset.code = await codeOf(answer);
-      el('sheetError').textContent = t('sofa.refused_' + code, name);
-      return;
+      const code = await codeOf(answer);
+      if (isOpen()) el('sheetError').dataset.code = code;
+      return wrong(t('sofa.refused_' + code, name));
     }
-    closeSheet();
+    if (isOpen()) closeSheet();
     refresh();
-  } catch { noAnswer(text => el('sheetError').textContent = text); }
+  } catch { noAnswer(wrong); }
   finally { buttons.forEach(button => button.disabled = false); }
 }
 function saveSheet() {

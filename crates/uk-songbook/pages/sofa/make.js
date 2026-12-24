@@ -34,8 +34,10 @@ async function make(body, receive) {
   passToast();
   makeRefused();
   showMake();
+  let isLost = false;
   try {
-    const answer = await call('/api/make', body), data = await answer.json();
+    const answer = await call('/api/make', body, () => say(el('makeError'), t('sofa.still_busy'))), data = await answer.json();
+    makeRefused();
     if (answer.ok) receive(data);
     else if (data.code === 'singers') {
       await singersRefused(data.message);
@@ -45,21 +47,24 @@ async function make(body, receive) {
       makeRefused(data.code);
       if (data.failure) say(el('makeError'), whyNot(data.failure));
     }
-  } catch { say(el('makeError'), t('sofa.offline')); }
+  } catch { isLost = true; }
   finally {
     makingRequest = false;
     showMake();
   }
+  if (!isLost) return;
+  if (body.action !== 'search') await checkJob(true);
+  noAnswer(text => say(el('makeError'), text), () => { makeRefused(); return body.action === 'stop' ? !jobId : body.action === 'retry' && !failedNow(); });
 }
 function makeRefused(code) {
   if (code) return showRefusal('make', code);
   el('makeError').dataset.code = '';
   say(el('makeError'), '');
 }
-/** Asked again and again: it takes no button away, and what was tapped meanwhile counts more. */
-async function checkJob() {
+/** Asked again and again: it takes no button away, and what was tapped meanwhile counts more. `isAsked`: also after it failed. */
+async function checkJob(isAsked = false) {
   const turn = makeTurn;
-  if (makingRequest || !jobId || failedNow()) return;
+  if (makingRequest || !jobId || failedNow() && !isAsked) return;
   try {
     const answer = await call('/api/make', { action:'status', id:jobId }), data = await answer.json();
     if (turn !== makeTurn) return;

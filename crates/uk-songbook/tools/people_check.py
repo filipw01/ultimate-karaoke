@@ -68,7 +68,7 @@ class People:
         page.js("window.realFetch = window.fetch; window.asked = 0; window.fetch = (url, how) => how?.method === 'POST'"
                 " ? (window.asked++, Promise.reject(new TypeError('gone'))) : window.realFetch(url, how)")
         press_it()
-        self.text(page, selector, "sofa.offline")
+        self.text(page, selector, "sofa.not_known")
         assert page.js("window.asked") == 1, "a change is sent once"
         page.js("window.fetch = window.realFetch")
 
@@ -88,7 +88,7 @@ class People:
         press_it()
         page.until("the state is asked for again", "gaveUp && stateAt")
         assert page.js("stateAt - gaveUp") < 500, "at once"
-        self.text(page, selector, "sofa.offline")
+        self.text(page, selector, "sofa.not_known")
         page.until("free again", f"!({locked})")
         assert page.js("asked") == 1, "a change is sent once"
         page.js("window.fetch = realFetch; changeMs = 10000")
@@ -208,7 +208,8 @@ class People:
         second.until("no", f"!{shown('#claimSheet')}")
         # Typed: on the list only
         type_into(second, "#joinName", self.two)
-        press(second, "#joinSend")
+        # Taken only a moment ago: the list here does not have it yet
+        second.js(f"state.singers = state.singers.filter(one => one.name !== {quoted(self.two)}), join()")
         second.until("the question", shown("#claimSheet"))
         self.text(second, "#claimHint", "sofa.claim_listed", self.two)
         self.text(second, "#joinError", "sofa.refused_taken", self.two)

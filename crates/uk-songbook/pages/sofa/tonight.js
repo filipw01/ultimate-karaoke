@@ -125,7 +125,7 @@ async function endEvening() {
       refreshTonight();
       refresh();
     } else say(el('eveningError'), t('sofa.evening_' + found.code));
-  } catch { say(el('eveningError'), t('sofa.offline')); }
+  } catch { noAnswer(text => say(el('eveningError'), text)); }
   finally { el('eveningEnd').disabled = false; }
 }
 /** Nobody has a name any more: the summary stays until it is closed, then this phone is asked for one. */

@@ -39,7 +39,8 @@ ENDS_LATE = """(() => { const real = window.fetch; window.fetch = (path, how) =>
 
 
 class Line:
-    """A TCP proxy. `faults`: path -> list of 'silent', 'closed' or 'half', one for each question to that path."""
+    """A TCP proxy. `faults`: path -> list of faults, one for each question to that path: 'silent', 'closed', 'half', 'lost' (the
+    TV does it, its answer never comes) or a number: for so many seconds the TV is busy with it."""
 
     def __init__(self, port):
         self.target, self.faults, self.asked, self.dead = port, {}, [], set()
@@ -79,6 +80,10 @@ class Line:
                     break
                 if fault == "half":
                     half.set()
+                if fault == "lost":
+                    self.dead.add(phone)
+                if isinstance(fault, float):
+                    time.sleep(fault)
                 tv.sendall(data)
         except OSError:
             pass
@@ -213,17 +218,17 @@ class Stalls:
         print(f"{self.lang}: a change is sent once", flush=True)
 
     def given_up(self):
-        """A change without an answer: its buttons are free after its time, the page says so and asks for the state again."""
+        """A change without an answer: its buttons are free after its time, the state is asked for and says what is known."""
         page, line = self.page, self.line
         assert page.js("changeMs") <= 10000
         page.js("void (changeMs = 600)")
-        for path, act, free in (("/api/control", "starting(() => control({ action:'play' }))", "!isStarting"),
+        for path, act, free in (("/api/control", "control({ action:'keep', value:1 })", "true"),
                                 ("/api/background", "changeMusic('skip')", "!changingMusic"),
                                 ("/api/rate", "(given.liked = 2, givenFor = 'r', state.rating = { round:'r' }, rate('liked', 5))", "given.liked === 2")):
             line.asked, line.faults = [], {path: ["silent"]}
             page.js(f"hideToast(), void {act}")
-            assert not page.js(free), path
-            page.until(f"{path}: free, and it is said", f"{free} && el('toast').classList.contains('show') && el('toastText').textContent === t('sofa.offline')", 3)
+            assert free == "true" or not page.js(free), path
+            page.until(f"{path}: free, and it is said", f"{free} && el('toast').classList.contains('show') && el('toastText').textContent === t('sofa.not_known')", 3)
             changed = next(i for i, asked in enumerate(line.asked) if asked[1] == path)
             wait_for("a new look at the state", lambda: any(asked[1] == "/api/state" for asked in line.asked[changed + 1:]))
             assert line.count(path) == 1, line.asked

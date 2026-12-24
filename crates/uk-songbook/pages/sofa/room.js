@@ -20,8 +20,9 @@ async function roomRequest(body) {
   say(el('roomError'), '');
   let isDone = false;
   try {
-    const answer = await call('/api/room', body), data = await answer.json();
+    const answer = await call('/api/room', body, () => say(el('roomError'), t('sofa.still_busy'))), data = await answer.json();
     isDone = answer.ok;
+    say(el('roomError'), '');
     if (isDone) { if (!roomChanges.size) roomSections = data; }
     else {
       roomChanges.clear();
@@ -31,12 +32,23 @@ async function roomRequest(body) {
     }
   } catch {
     roomChanges.clear();
-    say(el('roomError'), t('sofa.offline'));
+    isDone = await isRoomChanged(body);
   } finally {
     roomBusy = false;
     drawRoom();
   }
   if (!isDone) el('roomError').scrollIntoView({ block:'center' });
+  return isDone;
+}
+/** Without an answer the TV's own settings tell whether they changed; if they do not, it is said. */
+async function isRoomChanged({ page, id, value }) {
+  let now = null;
+  if (await isThere()) try {
+    const answer = await call('/api/room', { action:'read' });
+    if (answer.ok) now = roomSections = await answer.json();
+  } catch { /* gone meanwhile */ }
+  const isDone = now?.find(one => one.page === page)?.rows.find(row => row.id === id)?.value === value;
+  say(el('roomError'), isDone ? '' : t(now ? 'sofa.not_known' : 'sofa.offline'));
   return isDone;
 }
 async function saveRoom(row, value) {

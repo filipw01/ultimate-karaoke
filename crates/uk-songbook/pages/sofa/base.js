@@ -92,7 +92,8 @@ function aloud(text) { el('said').textContent = ''; setTimeout(() => el('said').
 // ── Words in the phone's language: the first the phone lists that the app has, unless one was picked here. ──
 let T = {};
 function t(key, ...values) {
-  let text = T[key] || key;
+  // Never the bare key, whatever code the TV answers with
+  let text = T[key] || T['sofa.not_done'] || '';
   values.forEach((value, i) => { text = text.split('{' + i + '}').join(value); });
   return text;
 }
@@ -148,9 +149,8 @@ function trying(why) {
   el('trying').hidden = !why;
   if (why) say(el('tryingText'), t(why));
 }
-/** One question and its whole answer. Throws when nothing came for `patience` ms. */
-async function askOnce(path, sent, patience) {
-  const giveUp = new AbortController();
+/** One question and its whole answer. Throws when nothing came for `patience` ms, or when `giveUp` ends it. */
+async function askOnce(path, sent, patience, giveUp = new AbortController()) {
   let silence;
   const heard = () => { clearTimeout(silence); silence = setTimeout(() => giveUp.abort(), patience); };
   try {
@@ -184,18 +184,37 @@ async function ask(path, sent) {
   }
 }
 
-// A change that is not answered may have been made or not, so it is given up and never sent again: whoever sent it frees its
-// buttons, says so and asks for the state, without waiting for that. A search on YouTube takes the TV up to 150 s.
-let changeMs = 10000;
-const SEARCH_MS = 155000;
-/** What only reads is asked again when no answer comes; what changes something is sent once. Both throw in the end. */
-async function call(path, body) {
+// A change that is not answered may have been made or not, so it is given up and never sent again; `noAnswer` says what is
+// known then. A song that is looked up and loaded, a folder that is read or a song that is made takes the TV longer: that
+// waits on while the TV answers other questions, for a minute at most. A search on YouTube takes up to 150 s.
+let changeMs = 10000, slowMs = 60000;
+const SEARCH_MS = 155000, THERE_MS = 4000;
+const isSlow = (path, body) => ['/api/make', '/api/room'].includes(path) || STARTS.includes(body.action);
+/** Whether the TV answers at all; what it shows now is asked for and seen with that. */
+const isThere = () => Promise.race([Promise.all([refresh(), refreshControls()]).then(([isHere]) => isHere),
+  new Promise(done => setTimeout(done, THERE_MS, false))]);
+/** What only reads is asked again when no answer comes; what changes something is sent once. Both throw in the end. `busy`:
+    called while the TV is long at it; false: what it shows says the end already. */
+async function call(path, body, busy = () => {}) {
   const sent = body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) };
   sent.headers = Object.assign(sent.headers || {}, { 'X-Pin':pin });
   const reads = body === undefined || ['status', 'read'].includes(body.action);
-  const answer = await (reads ? ask(path, sent) : askOnce(path, sent, body.action === 'search' ? SEARCH_MS : changeMs));
+  const answer = await (reads ? ask(path, sent) : isSlow(path, body) ? askSlowly(path, sent, body.action === 'search' ? SEARCH_MS : slowMs, busy)
+    : askOnce(path, sent, changeMs));
   if (answer.status === 401 || answer.status === 429) askPin(answer);
   return answer;
+}
+async function askSlowly(path, sent, patience, busy) {
+  const giveUp = new AbortController();
+  let isOver = false, timer = null;
+  const look = async () => {
+    const isHere = await isThere();
+    if (isOver) return;
+    if (!isHere || busy() === false) giveUp.abort(); else timer = setTimeout(look, changeMs);
+  };
+  timer = setTimeout(look, changeMs);
+  try { return await askOnce(path, sent, patience, giveUp); }
+  finally { isOver = true; clearTimeout(timer); }
 }
 
 /** The code a refusal carries. */
@@ -317,13 +336,16 @@ function every(ms, work) {
 }
 
 // ── The state, every three seconds. ──
+/** Whether the TV answered. */
 async function refresh() {
   try {
     const answer = await call('/api/state?client=' + client);
-    if (!answer.ok) return;
-    state = await answer.json();
-    show();
-  } catch { /* the line at the top says it */ }
+    if (answer.ok) {
+      state = await answer.json();
+      show();
+    }
+    return true;
+  } catch { return false; /* the line at the top says it */ }
 }
 
 // The pages of the three tabs, and those that open from Tonight: each keeps the tabs and the stage.

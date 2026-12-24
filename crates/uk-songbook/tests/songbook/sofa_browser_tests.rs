@@ -338,6 +338,28 @@ async fn a_page_copes_with_a_connection_that_goes_silent_in_a_browser() {
     said_by(command).await;
 }
 
+/// A TV that takes 13, 20 or 50 s, or never answers: Add, Start, Sing now, the folders and a song being made.
+async fn slow_check(language: &str) {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.rating) = (true, None);
+    }
+    let mut command = tool("slow_check.py");
+    command.args(["--strict", "--language", language]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
+#[tokio::test]
+async fn a_slow_tv_is_not_taken_for_one_that_is_gone_in_a_browser() {
+    slow_check("en").await;
+}
+
+#[tokio::test]
+async fn a_slow_tv_is_not_taken_for_one_that_is_gone_in_a_browser_in_polish() {
+    slow_check("pl").await;
+}
+
 /// The words of the phone's own language stay, and nothing is empty or a key.
 #[tokio::test]
 async fn a_language_whose_words_do_not_come_leaves_the_page_readable_in_a_browser() {

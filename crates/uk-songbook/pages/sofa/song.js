@@ -1,7 +1,9 @@
 // ── Who sings: names of tonight or a microphone's unnamed voice, one or more, at most four; in a duet each in a voice.
 // A chosen singer is { name } or { mic }, with its voice. ──
 const MOST = 4;
-let song = null, chosen = [], whoLeft = null, isAdding = false;
+let song = null, chosen = [], whoLeft = null;
+// Songs on their way into the queue, from their sheet or by the + beside them: one tap counts until its answer is there
+const adding = new Set();
 // What is chosen for: `duet`, the names of its `parts`; `send`: keeps a choice at once (a song in the queue or being made) and
 // says whether it did, null for a song that is not added yet; `isLate`: said when it is too late.
 let picking = null;
@@ -27,14 +29,16 @@ function forgetGone(name) {
   whoLeft = chosen.find(pick => !isHere(pick))?.name || whoLeft;
   chosen = chosen.filter(isHere);
 }
-function singersRefused(code) {
+/** For what comes late: at the list or the sheet it was asked from if that is still open, else as a message. */
+const sayTo = of => text => (picking === of && !(el('whoSheet').hidden && el('songSheet').hidden) ? whoError : toast)(text);
+function singersRefused(code, say = whoError) {
   const [kind, value] = String(code).split('|');
   if (kind === 'unknown_singer') {
     forgetGone(value);
     showWho();
     refresh();
   }
-  whoError(t('sofa.queue_' + kind, value));
+  say(t('sofa.queue_' + kind, value));
 }
 
 function nameOf(one) { return one.name ? (one.name === state.me ? t('sofa.you') : one.name) : micOf(one.mic) ? micName(micOf(one.mic)) : t('sofa.mic_n', one.mic); }
@@ -50,6 +54,7 @@ function showWho() {
   if (!picking) return;
   forgetGone();
   say(el('whoSings').lastElementChild, whoLabel(chosen));
+  const isAdding = adding.has(song?.[0]);
   el('singNext').disabled = el('singLater').disabled = isAdding;
   el('whoAdd').disabled = isAdding || !chosen.length;
   if (!el('whoSheet').hidden) showVoices();
@@ -94,6 +99,7 @@ function levelPick({ name, level }) {
   return pick;
 }
 async function changeLevel(name, pick) {
+  const of = picking;
   pick.disabled = true;
   whoError('');
   try {
@@ -101,7 +107,7 @@ async function changeLevel(name, pick) {
     if (!answer.ok) whoError(await refusal(answer, name));
     pick.blur();
     await refresh();
-  } catch { noAnswer(whoError); }
+  } catch { noAnswer(sayTo(of)); }
   finally { pick.disabled = false; showVoices(); }
 }
 
@@ -147,20 +153,20 @@ async function singersChanged() {
     }
     if (isKept && picking === of) aloud(t('sofa.saved'));
   } catch {
-    noAnswer(picking === of ? whoError : toast);
+    noAnswer(sayTo(of));
   } finally { of.isSending = false; }
 }
 
 async function addSomeone() {
-  const name = el('someoneName').value;
+  const name = el('someoneName').value, of = picking;
   try {
     const answer = await call('/api/singers', { action:'add', name });
     if (!answer.ok) return whoError(await refusal(answer, name.trim()));
     const added = (await answer.json()).name;
     el('someoneName').value = '';
     await refresh();
-    if (!chosen.some(pick => pick.name === added)) choose({ name:added });
-  } catch { noAnswer(whoError); }
+    if (picking === of && !chosen.some(pick => pick.name === added)) choose({ name:added });
+  } catch { noAnswer(sayTo(of)); }
 }
 
 // ── One song. ──
@@ -364,14 +370,29 @@ for (const type of ['timeupdate', 'durationchange', 'play', 'pause', 'playing', 
 listening.addEventListener('error', () => { if (listening.currentTime > 0) listeningFailed(listening.getAttribute('src')); });
 
 // ── Into the queue. ──
-/** Throws { code } when the TV refuses. */
+/** Throws { refused }, the TV's code, or { why }, a text, when no answer came and the queue does not have it. */
 async function enqueue(row, singers, next) {
-  const answer = await call('/api/queue', { action:'add', songId:row[0], singers, next, client });
-  if (!answer.ok) throw { code:answer.status === 404 ? 'gone' : await codeOf(answer) };
-  const { id } = await answer.json();
+  const before = (controls?.queue || []).map(one => one.id);
+  let id;
+  try {
+    const answer = await call('/api/queue', { action:'add', songId:row[0], singers, next, client });
+    if (!answer.ok) throw { refused:answer.status === 404 ? 'gone' : await codeOf(answer) };
+    ({ id } = await answer.json());
+  } catch (error) {
+    if (error.refused) throw error;
+    if (!await isThere()) throw { why:'sofa.offline' };
+    const isIt = ({ id, songId }) => songId === row[0] && !before.includes(id) && singers.every(one => controls.singers[id]?.some(other => isOne(one, other)));
+    id = controls?.queue.find(isIt)?.id;
+    if (!id) throw { why:'sofa.add_unknown' };
+  }
   toast(t(next ? 'sofa.added_next' : 'sofa.added', row[1]), id && { label:t('sofa.undo'), act:() => undoAdding(id) });
   refresh();
   refreshControls();
+}
+/** Why it is not in the queue: in its own sheet if that is still open, else as a message with its name. */
+function notAdded(row, { refused, why = 'sofa.not_known' }) {
+  const say = text => song === row && !el('songSheet').hidden ? whoError(text) : toast(row[1] + ': ' + text);
+  if (refused) singersRefused(refused, say); else say(t(why));
 }
 async function undoAdding(id) {
   try {
@@ -383,27 +404,25 @@ async function undoAdding(id) {
   } catch { noAnswer(); }
 }
 async function addSong(next) {
-  if (isAdding) return;
+  if (adding.has(song[0])) return;
   if (!chosen.length) {
     openWho();
     return whoError(whoLeft ? t('sofa.queue_unknown_singer', whoLeft) : t('sofa.queue_singers'));
   }
   const picked = song;
-  isAdding = true;
+  adding.add(picked[0]);
   showWho();
   try {
     await enqueue(picked, sentSingers(), next);
     if (song === picked) closeSong();
-  } catch (refused) {
-    if (refused.code) singersRefused(refused.code); else noAnswer(whoError);
+  } catch (error) {
+    notAdded(picked, error);
   } finally {
-    isAdding = false;
+    adding.delete(picked[0]);
     showWho();
   }
 }
 let doneButton = null;
-// Songs whose + waits for its answer, also when the list is drawn anew meanwhile
-const adding = new Set();
 /** The + beside a song: to the end of the queue, for whom the app proposes. */
 async function quickAdd(row, button) {
   const singers = row[9] ? state.duetDefaults : state.soloDefaults;
@@ -417,9 +436,8 @@ async function quickAdd(row, button) {
     doneButton = button;
     button.classList.add('done');
     button.replaceChildren(icon('check'));
-  } catch (refused) {
-    if (!refused.code) return noAnswer();
-    toast(t('sofa.queue_' + refused.code.split('|')[0], refused.code.split('|')[1]));
+  } catch (error) {
+    notAdded(row, error);
     refresh();
   } finally {
     adding.delete(row[0]);

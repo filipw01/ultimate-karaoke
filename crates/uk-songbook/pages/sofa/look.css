@@ -11,7 +11,7 @@ body { margin:0; min-height:100vh; min-height:100dvh; -webkit-font-smoothing:ant
 [hidden] { display:none !important; }
 button, input, select, textarea { font:inherit; color:inherit; }
 button { cursor:pointer; border:0; background:none; padding:0; text-align:inherit; touch-action:manipulation; }
-button:disabled { opacity:.45; cursor:default; }
+button:disabled { opacity:.45; cursor:default; } .busy:disabled { opacity:.85; }
 :focus-visible { outline:2px solid var(--tx); outline-offset:2px; }
 [tabindex="-1"]:focus { outline:none; }
 b { font-weight:600; } small { font-size:13px; line-height:18px; color:var(--dim); }
@@ -215,7 +215,7 @@ main { max-width:560px; margin:0 auto; padding:calc(var(--in-t) + 12px) 0 calc(v
 .ctl .hold { overflow:visible; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:88px; padding-top:8px; } .ctl .hold::before { display:none; } .ctl .hold.armed { box-shadow:none; color:var(--warn); }
 .rim { width:56px; height:56px; display:grid; place-items:center; } .rim svg:first-child { position:absolute; width:56px; height:56px; transform:rotate(-90deg); fill:none; stroke-width:3; } .rim .bg { stroke:#ffffff52; }
 .rim .fg { stroke:var(--tx); stroke-dasharray:170; stroke-dashoffset:170; } .hold[data-live=holding] .rim .fg { stroke-dashoffset:0; transition:stroke-dashoffset .9s linear; }
-.mus { display:flex; align-items:center; gap:12px; min-height:60px; } .mus .tx > b { white-space:normal; overflow-wrap:anywhere; }
+.mus { display:flex; align-items:center; gap:12px; min-height:60px; } .mus .tx > * { white-space:normal; overflow-wrap:anywhere; }
 
 /* Sheets: from the bottom, above the stage's line, which stays at hand. */
 .sheet { position:fixed; z-index:18; inset:0; display:flex; align-items:flex-end; background:#0b060dc0; padding:calc(var(--in-t) + 8px + var(--msg)) 8px calc(var(--dock) + var(--kb) + 8px); }

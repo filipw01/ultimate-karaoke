@@ -547,7 +547,7 @@ class Tonight(Stage):
         self.picture("r4-refused")
         page.js("void (window.fetch = (path, how) => String(how?.body).includes('\"change\"') ? Promise.reject(new TypeError('no answer')) : realFetch(path, how))")
         press(page, switch)
-        page.until("no answer", f"!roomBusy && el('roomError').textContent === t('sofa.offline')")
+        page.until("no answer", f"!roomBusy && el('roomError').textContent === t('sofa.not_known')")
         page.js("void (window.fetch = realFetch)")
         self.back()
         self.open_settings("sound")

@@ -18,17 +18,23 @@ async function refreshControls() {
 }
 
 const REFUSED = { later:'sofa.control_later', in_song:'sofa.in_song', loading:'sofa.loading', other_song:'sofa.other_song', too_late:'sofa.too_late' };
-/** To a change nobody knows more: said, and what the TV shows now is asked for. */
-function noAnswer(say = toast) {
-  say(t('sofa.offline'));
-  refresh();
-  refreshControls();
+// What the TV may take long for: the song is looked up and loaded first
+const STARTS = ['play', 'sing-now'];
+/** To a change without an answer: what the TV shows now decides. `isDone`: whether that tells the end of it, so that there is
+    nothing more to say. */
+async function noAnswer(say = toast, isDone = () => false) {
+  if (!await isThere()) say(t('sofa.offline'));
+  else if (!isDone()) say(t('sofa.not_known'));
 }
 /** Whether the TV did it. `isQuiet`: whoever asks says why not. */
 async function control(body, isQuiet = false) {
+  const starts = STARTS.includes(body.action);
   let isDone = false;
   try {
-    const answer = await call('/api/control', body);
+    const answer = await call('/api/control', body, () => {
+      if (isRunning()) return false;
+      aloud(t('sofa.loading_now'));
+    });
     isDone = answer.ok;
     if (!isDone && !isQuiet && answer.status !== 401 && answer.status !== 429) {
       // A code the phone words in its own language; free text as it is.
@@ -36,10 +42,14 @@ async function control(body, isQuiet = false) {
       try { ({ code, message } = await answer.json()); } catch { /* later */ }
       if (code === 'library.blacklisted_tip' && body.action === 'sing-now')
         toast(t(code), { label:t('sofa.anyway'), act:() => singNow(body.songId, true) });
-      else toast(REFUSED[code] ? t(REFUSED[code]) : T[code] || message || code);
+      else toast(REFUSED[code] ? t(REFUSED[code]) : T[code] || message || t('sofa.not_done'));
     }
   } catch {
-    noAnswer();
+    await noAnswer(toast, () => {
+      if (!starts || !controls || !isRunning()) return false;
+      if (controls.onStage && controls.onStage.entryId !== startingEntry) toast(t('sofa.other_song'));
+      return true;
+    });
     return false;
   }
   await refreshControls();
@@ -59,10 +69,11 @@ function songOnStage() {
 }
 const isRunning = () => ['countdown', 'playing', 'paused'].includes(controls.playback);
 const isWaiting = () => !isRunning() && !['idle', 'score'].includes(controls.playback) && Boolean(controls.title);
-/** What Start starts: the song that waits on the stage, else the first of the queue that is there. */
+/** What Start starts: the song this phone is starting, the one that waits on the stage, else the first of the queue that is there. */
 function songToCome() {
-  if (isWaiting()) return songOnStage();
-  const queued = controls.queue.find(entry => entry.available);
+  const loading = startingEntry && controls.queue.find(entry => entry.id === startingEntry);
+  if (!loading && isWaiting()) return songOnStage();
+  const queued = loading || controls.queue.find(entry => entry.available);
   return queued ? songOf(queued.songId, queued.title, queued.artist, queued.id) : null;
 }
 const coverOf = (about, big) => cover(about.row, { title:about.title, artist:about.artist, big });
@@ -100,14 +111,19 @@ let isUnfolded = false, unfoldedAt = 0;
 function unfoldStars() {
   if (isTyping()) document.activeElement.blur();
   [isUnfolded, unfoldedAt] = [true, scrollY];
+  const hadFocus = document.activeElement?.id === 'rateLine';
   showStage();
+  // Its own button is gone
+  if (hadFocus) document.querySelector('#rateLiked button')?.focus({ preventScroll:true });
 }
 const isTyping = () => document.activeElement?.matches('input:not([type=range]), textarea') || false;
 addEventListener('scroll', () => {
   const now = isScrolled ? scrollY > 20 : scrollY > 60;
   const isLeft = isUnfolded && Math.abs(scrollY - unfoldedAt) > 60;
+  const hadFocus = isLeft && el('rateCard')?.contains(document.activeElement);
   if (isLeft) isUnfolded = false;
   if (now !== isScrolled || isLeft) { isScrolled = now; showStage(); }
+  if (hadFocus) el('rateLine')?.focus({ preventScroll:true });
 }, { passive:true });
 for (const type of ['focusin', 'focusout']) addEventListener(type, () => setTimeout(() => { showStage(); measureDock(); }));
 
@@ -184,8 +200,8 @@ function progress(about) {
   return h('span.prog', { data:{ key:'prog' + about.title } }, h('i', { style:{ transform:`scaleX(${part.toFixed(4)})` } }));
 }
 function startButton(isShort) {
-  return h('button.btn.go', { id:'startNext', class:isShort ? 'sm' : '', disabled:isStarting || (isWaiting() && !controls.canPlay), onclick:startNext },
-    isStarting ? icon('loader', 's spin') : icon('play', 's'), t('sofa.start'));
+  return h('button.btn.go', { id:'startNext', class:(isShort ? 'sm' : '') + (isStarting ? ' busy' : ''), disabled:isStarting || (isWaiting() && !controls.canPlay), onclick:startNext },
+    icon(...isStarting ? ['loader', 's spin'] : ['play', 's']), t(isStarting ? 'sofa.loading_now' : 'sofa.start'));
 }
 const skipIntro = look => controls.time?.canSkipToLyrics
   && h('button.btn', { id:'skipIntro', class:look, data:{ key:'intro' }, onclick:() => control({ action:'skip-lyrics' }) }, t('sofa.skip_intro'));
@@ -276,22 +292,24 @@ function playPause() {
   const c = controls;
   return control({ action:c.canPause ? 'pause' : 'resume' });
 }
-let isStarting = false;
-async function starting(work) {
+// One start at a time, and which entry of the queue it is for
+let isStarting = false, startingEntry = null;
+async function starting(entry, body) {
   if (isStarting) return;
-  isStarting = true;
+  [isStarting, startingEntry] = [true, entry];
   showStage();
-  try { await work(); }
-  finally { isStarting = false; showStage(); showQueue(); }
+  showQueue();
+  try { await control(body); }
+  finally { [isStarting, startingEntry] = [false, null]; showStage(); showQueue(); }
 }
 /** The song that waits on the stage starts at once; one of the queue is loaded first. */
 function startNext() {
   const about = songToCome();
   if (!about) return;
-  return isWaiting() ? starting(() => control({ action:'play' })) : singNow(about.entry);
+  return isWaiting() ? starting(about.entry, { action:'play' }) : singNow(about.entry);
 }
 function singNow(entry, confirmBlacklisted = false) {
-  return starting(() => control({ action:'sing-now', songId:entry, confirmBlacklisted }));
+  return starting(entry, { action:'sing-now', songId:entry, confirmBlacklisted });
 }
 function cancelStart(startId) { return control({ action:'cancel-start', startId }); }
 
@@ -356,17 +374,18 @@ async function rate(part, value) {
   if (!card) return;
   given[part] = value;
   showStage();
-  let failed = null;
-  try {
-    const answer = await call('/api/rate', { songId:card.songId, client, [part]:value });
-    if (!answer.ok) failed = answer.status === 409 ? 'sofa.rate_closed' : 'sofa.offline';
-  } catch { failed = 'sofa.offline'; }
-  if (failed) {
+  const takeBack = () => {
     if (givenFor === card.round && given[part] === value) given[part] = before;
     showStage();
-    toast(t(failed));
-  }
-  refresh();
+  };
+  try {
+    const answer = await call('/api/rate', { songId:card.songId, client, [part]:value });
+    if (!answer.ok) {
+      takeBack();
+      toast(t(answer.status === 409 ? 'sofa.rate_closed' : 'sofa.not_done'));
+    }
+    refresh();
+  } catch { noAnswer(text => { takeBack(); toast(text); }, () => state.rating?.round === card.round && state.rating[part] === value); }
 }
 function closeRating() {
   onPhone.set('sofa_rated', state.rating.round);
@@ -503,9 +522,9 @@ async function changeMusic(action) {
   redraw();
   try {
     const answer = await call('/api/background', { action });
-    if (!answer.ok) toast(t('sofa.offline'));
+    if (!answer.ok) toast(t('sofa.not_done'));
     await refresh();
-  } catch { noAnswer(); }
+  } catch { await noAnswer(toast, () => action !== 'skip' && state.backgroundEnabled === (action === 'enable')); }
   changingMusic = false;
   redraw();
   // The next song takes a moment to begin.
