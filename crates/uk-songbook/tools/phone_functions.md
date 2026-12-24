@@ -22,7 +22,7 @@ purpose. Whoever moves or drops something changes its row.
 | A12 | Kept until the tab closes: PIN, page, song being made | the same names of the keys | `people_check.py` pin and old_tab, `tonight_check.py` make |
 | A13 | Not kept over a refresh: search, filters, order | the same | no browser test: nothing writes them; read in the source |
 | A14 | Blocked storage stopped the old page | changed: the page goes on without it | `stage_check.py` blocked, `people_check.py` blocked_storage |
-| A15 | A message on top, the newest replaces the last | above the stage, at the top while something is open; never over a button of what is open; read out | `stage_check.py` covers_nothing |
+| A15 | A message on top, the newest replaces the last | above the stage, at the top while something is open; never over a button of what is open; read out; a long one stays longer | `stage_check.py` covers_nothing, `slow_check.py` long_enough |
 | A16 | Words missing: the page's English stays | the same | no browser test: read in `loadTexts` |
 
 ## B. PIN

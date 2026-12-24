@@ -240,7 +240,8 @@ function toast(text, also = null) {
   el('toast').classList.add('show');
   makeRoom(openSheets().length ? el('toast').offsetHeight + 8 : 0);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, also ? 6000 : 3500);
+  // A long one takes longer to read
+  toastTimer = setTimeout(hideToast, Math.min(12000, Math.max(also ? 6000 : 3500, text.length * 85)));
 }
 function hideToast() {
   el('toast').classList.remove('show');

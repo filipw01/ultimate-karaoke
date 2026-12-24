@@ -220,6 +220,17 @@ class Slow(Stalls):
         page.until("stopped", "!jobId && !makingRequest")
         print(f"{self.lang}: other things the TV is long at", flush=True)
 
+    def long_enough(self):
+        """The long messages stay about twice as long as the short ones."""
+        stays = """(text => { const real = setTimeout; let last = 0;
+            window.setTimeout = (act, ms) => { last = ms; return real(act, ms); };
+            try { toast(text); } finally { window.setTimeout = real; }
+            hideToast(); return last; })(%s)"""
+        for text in ("t('sofa.not_known')", "'Waterloo: ' + t('sofa.add_unknown')"):
+            assert 6500 <= self.page.js(stays % text) <= 12000, (text, self.page.js(stays % text))
+        assert self.page.js(stays % "t('sofa.too_late')") == 3500, "a short one"
+        print(f"{self.lang}: how long a message stays", flush=True)
+
     def run(self):
         self.join()
         self.page.go(self.base + "/")
@@ -227,6 +238,7 @@ class Slow(Stalls):
         self.name = self.page.js("state.me")
         self.page.js(f"void (changeMs = 600, slowMs = 3600); {LISTEN}")
         self.songs = [row[0] for row in self.check.songs()[0]]
+        self.long_enough()
         self.add()
         self.starts()
         self.ends()
