@@ -35,8 +35,8 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 |---|---|
 | ![The start of the evening: a code to scan and the microphones](docs/pictures/start.png) | ![The songs, with tonight's queue beside them](docs/pictures/songs.png) |
 | The start of the evening: scan the code, or just pick up a microphone | All your songs, and what is sung tonight |
-| ![The Workshop: songs that are being made](docs/pictures/workshop.png) | <img src="docs/pictures/phone.png" alt="The queue on a phone" height="230"> |
-| The Workshop makes new songs | The same evening on a phone |
+| ![The Workshop: songs that are being made](docs/pictures/workshop.png) | <img src="docs/pictures/phone.png" alt="A phone: the songs, and below them the next one with who sings it, which microphone to take, and Start" height="230"> <img src="docs/pictures/phone-rating.png" alt="A phone after a song: the queue, stars for the song, and the next one to start" height="230"> |
+| The Workshop makes new songs | A phone says which microphone is yours and starts the song; after it you give stars |
 
 Every song and singer in these pictures is invented.
 
