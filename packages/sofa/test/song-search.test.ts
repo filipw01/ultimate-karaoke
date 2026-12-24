@@ -28,9 +28,8 @@ test("the songbook's pages search as the core does, the best hits first", () => 
 
 test('a found song says whether its title, its artist or both have the typed words', () => {
   const search = runInThisContext(`${read('crates/uk-songbook/pages/songbook-search.js')}; SongSearch`) as Search;
-  const songs: Row[] = [['1', 'Waterloo', 'ABBA'], ['2', 'Cabbage Song', 'Abbreviated'], ['3', 'Africa', 'Toto']];
-  search.index(songs);
-  const [waterloo, cabbage, africa] = songs;
+  const waterloo: Row = ['1', 'Waterloo', 'ABBA'], cabbage: Row = ['2', 'Cabbage Song', 'Abbreviated'], africa: Row = ['3', 'Africa', 'Toto'];
+  search.index([waterloo, cabbage, africa]);
   for (const [song, typed, place] of [
     [waterloo, 'water', 'title'], [waterloo, 'abba', 'artist'], [waterloo, 'abba water', 'other'],
     [cabbage, 'abb', 'artist'], [cabbage, 'bbage', 'title'], [africa, 'afrika', 'title'], [africa, 'tot', 'artist'],
