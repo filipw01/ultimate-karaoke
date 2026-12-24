@@ -22,24 +22,20 @@ for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => {
   // The click comes a little after the finger has left
   if (isTouched) setTimeout(() => { isTouched = false; showTonight(); }, 100);
 });
-let calmTimer = null;
 function drawCalmly(view, draw) {
   if (isTouched) return;
   const before = view.hidden ? [] : [...view.querySelectorAll('button')].map(one => [one, one.getBoundingClientRect().top]);
   draw();
   if (!before.some(([one, top]) => top && one.checkVisibility() && Math.abs(one.getBoundingClientRect().top - top) > 4)) return;
   view.style.pointerEvents = 'none';
-  clearTimeout(calmTimer);
-  calmTimer = setTimeout(() => { for (const id of ['homeView', 'sungView']) el(id).style.pointerEvents = ''; }, 400);
+  setTimeout(() => view.style.pointerEvents = '', 400);
 }
 async function refreshTonight() {
   try {
     const answer = await call('/api/tonight');
     if (!answer.ok) return;
     tonight = await answer.json();
-  } catch { /* the line at the top says it */ } finally {
-    knowHome();
-  }
+  } catch { /* the line at the top says it */ } finally { knowHome(); }
 }
 /** A page of Tonight's: from its top, with "Back" at hand for a keyboard. */
 function openSub(view) {
