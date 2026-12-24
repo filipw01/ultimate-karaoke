@@ -34,7 +34,7 @@ Three everyday activities in one app, on one song library:
 ### Not in this plan
 
 - New or changed AI algorithms, models or defaults (language auto-detection, new aligners, ONNX ports). They stay
-  on the [backlog](../creator/docs/plans/backlog.md) and in [future-stack.md](../creator/docs/plans/future-stack.md), and come after the unification.
+  on the [backlog](../creator/docs/plans/backlog.md) and in future-stack.md, and come after the unification.
 - A revision history with side-by-side comparison of charts. Replacing a chart takes a backup first (the existing
   backups); that is all for now.
 - New review states beyond **Draft** and done. `#TAGS:Draft` is what both apps understand today.
@@ -77,7 +77,7 @@ What stands in the way:
   iframe: no choice of audio device, and one stream per window. Its own conclusion: "Both are properties of
   *browser-hosted media*, not of Tauri or Rust" (`docs/00-vision.md`). So the rule that carries over is narrower,
   see [§3](#3-principles).
-- **The Creator Tool's weak spot is audio in the web view** ([future-stack.md](../creator/docs/plans/future-stack.md)): silent or stalled
+- **The Creator Tool's weak spot is audio in the web view** (future-stack.md): silent or stalled
   players and double key presses on Linux, MIDI tones timed by the drawing loop. The same narrower rule answers it.
 - **Generation is one function.** `generate_ultrastar_files` runs tempo, pitch, alignment, notes and writing in one
   call and keeps the results in memory until the end. Retrying from the middle needs checkpoints
@@ -288,7 +288,7 @@ window) and `apps/desktop/src-tauri` (windows, commands and events around it).
 > lyrics in every script need font fallback and shaping, which the web view has and a native renderer would have
 > to rebuild; the single-screen mode shows the game inside the main window, where controls and game share one
 > surface; and the editor's piano roll already proves that a canvas keeps up ("drawing, modals and the editor
-> worked everywhere", [future-stack.md](../creator/docs/plans/future-stack.md)). Spikes S1 and S5 measure it. If the web view cannot
+> worked everywhere", future-stack.md). Spikes S1 and S5 measure it. If the web view cannot
 > hold 60 frames a second over video on one system, that system gets the native renderer.
 
 ### 5.5 One library
@@ -578,7 +578,7 @@ longer needed.
 The largest single piece: a 13,700-line component with no component tests becomes a tested model with a thin
 view. The feature list is [features/overview.md](../creator/docs/features/overview.md), the keys are
 [features/shortcuts.md](../creator/docs/features/shortcuts.md), the manual checks are the
-[release checklist](../creator/docs/development/release-checklist.md); together they are the parity list.
+release checklist; together they are the parity list.
 
 | Step | Content |
 |---|---|
@@ -754,6 +754,12 @@ changed in the queue and while a song is made, filters. On the TV: the decade fi
 best hits first. The repository is prepared for publishing (README, licences, a setup proven on a clean clone except the
 making of a song) and public with its full history since this evening, on the owner's word.
 
+**State on 2026-12-24:** the app stands on its own (owner's word). The aligner and the pitch model come from their makers and
+live in the app's models folder; the engine names Ultimate Karaoke on the network. The import from Ultrastar DJ and from the
+Creator Tool is gone, and so are the Creator Tool's own desktop app, website and release tools. Both names remain in the
+README's thanks, in THIRD-PARTY.md, in this diary, and in two file names that are still read: `.ultrastar-creator` in song
+folders and `ultrastar-dj-backup.json` in backups. Documents this diary mentions without a link were removed that day.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who
@@ -846,7 +852,7 @@ making of a song) and public with its full history since this evening, on the ow
 | D9 | The app is called **Ultimate Karaoke** (owner, 2026-12-16): no "Ultrastar" in its name. UltraStar stays the name of the song format |
 
 | D10 | yt-dlp's JavaScript runtime is **quickjs-ng**, shipped as `qjs` next to yt-dlp (2026-12-17): 1–2.5 MB against Node's 146 MB, builds for all three systems, about 2.5 s more per YouTube lookup. One real lookup gave the same formats as Node |
-| D11 | The port follows Ultrastar DJ's newest local state, the branch at `ff2053f` (owner, 2026-12-17: "the latest local changes on this machine"; checked: it is the newest commit in any local branch or worktree, and its worktree is clean). Ported feature by feature in the [order of the port status](port-status.md#what-da8a41bff2053f-would-bring) |
+| D11 | The port follows Ultrastar DJ's newest local state, the branch at `ff2053f` (owner, 2026-12-17: "the latest local changes on this machine"; checked: it is the newest commit in any local branch or worktree, and its worktree is clean). Ported feature by feature in the order of the port status |
 | D12 | **The songbook** on a new install: starts with the app, local network only, PIN off (owner, 2026-12-17). **No public link at all** (owner, same day): DJ's Cloudflare link is not carried over, so no `cloudflared` is shipped or started, and an imported DJ setting for it is dropped. Different from DJ, whose default is not started, public link on |
 | D13 | **No app-wide difficulty.** Each player has their own, with a default on the player (owner, 2026-12-17), as DJ at `ff2053f` |
 | D14 | **Two languages: English and Polish** (owner, 2026-12-17, confirmed). DJ's other eleven and its translation editor are not carried over; every text exists in both. Polish terms chosen by the owner: a line of lyrics is "wers", the chart "plik nut", a display "ekran", a part "Głos 1", "Ślad wokalu", "Pewność", "Detektor nie był pewny", "Śpiewający" |
