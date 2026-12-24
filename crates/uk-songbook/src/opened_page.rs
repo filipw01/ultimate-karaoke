@@ -54,11 +54,29 @@ fn opened_page(texts: &[u8], library: u64) -> String {
     without_notes(pages::SOFA).replacen(PLACE, &scripts, 1)
 }
 
-/// Without what only its writers read: indents, empty lines and lines that are only a `//` comment. No text of the page's
-/// scripts goes over several lines, so none loses anything.
+/// Without what only its writers read: indents, empty lines and comments that have their lines to themselves. No text of the
+/// page's scripts goes over several lines, so none loses anything.
 fn without_notes(page: &str) -> String {
-    let lines = page.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("//"));
-    lines.flat_map(|line| [line, "\n"]).collect()
+    let lines: Vec<&str> = page.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+    let mut kept = String::with_capacity(page.len());
+    let mut at = 0;
+    while let Some(line) = lines.get(at) {
+        let after = if line.starts_with("//") { Some(at + 1) } else { after_block(&lines, at) };
+        if after.is_none() {
+            kept.extend([line, "\n"]);
+        }
+        at = after.unwrap_or(at + 1);
+    }
+    kept
+}
+
+/// The line after the block comment that begins line `at`. `None`: there is none, or something follows it in its last line.
+fn after_block(lines: &[&str], at: usize) -> Option<usize> {
+    let (open, close) = [("/*", "*/"), ("<!--", "-->")].into_iter().find(|(open, _)| lines[at].starts_with(open))?;
+    let first = &lines[at][open.len()..];
+    let inside = std::iter::once(first).chain(lines[at + 1..].iter().copied());
+    let (more, end) = inside.enumerate().find_map(|(i, line)| Some((i, line.split_once(close)?.1)))?;
+    end.is_empty().then_some(at + more + 1)
 }
 
 #[cfg(test)]
@@ -68,6 +86,10 @@ mod tests {
     #[test]
     fn a_phone_gets_the_page_without_its_notes() {
         assert_eq!("a {\nb: 'x // y'\n}\n", without_notes("// what\na {\n\n    b: 'x // y'\n  // why\n}"));
+        assert_eq!("a\nb /* c */\n", without_notes("/** one */\na\n /* two\n   lines */\nb /* c */\n<!-- d\n\n-->"));
+        for kept in ["/* a */ b\n", "/* a\nb */ c\n", "/*/\na\n", "<!-- a --><p>\n"] {
+            assert_eq!(kept, without_notes(kept));
+        }
         let page = opened_page(b"{}", 7);
         assert!(page.contains("const OPENED = { library:7, texts:{} };"));
         assert!(!page.contains(PLACE) && !page.contains("\n//") && !page.contains("\n "));
