@@ -46,7 +46,7 @@ render(() => (
 ), document.getElementById('app')!);
 
 globalThis.test = {
-  setLanguage, open, showSettings, said: () => said.splice(0), host: place.host, setPeople: place.setPeople,
+  setLanguage, open, showSettings, said: () => said.splice(0), host: place.host, setPeople: place.setPeople, setMost: place.setMost,
   /** As the app's Esc: the last one that was made is asked first. */
   back: () => steps.toReversed().some(step => step()),
   /** The list as it is when one comes to it. */
@@ -55,6 +55,7 @@ globalThis.test = {
     open(undefined);
     setShown(false);
     steps.splice(0);
+    place.setMost(4);
     void place.host.changeQuery({ search: '', searchIn: 'All', rating: null, language: null, genre: null, decade: null, tag: null, sourceIds: null, sortBy: 'Title', descending: false });
     setTimeout(() => setShown(true));
   },

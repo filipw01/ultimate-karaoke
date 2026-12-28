@@ -10,12 +10,15 @@ test('syllables become lines, each voice of a duet by itself, and what follows E
   assert.deepEqual(lyricsOf('#TITLE:x\n'), []);
 });
 
-test('a name is pressed on and off; four at most', () => {
+test('a name is pressed on and off; four at most, or as many as there are microphones', () => {
   const both = withSinger(withSinger([], ola), ben);
   assert.deepEqual(both, [{ who: ola }, { who: ben }]);
   assert.deepEqual(withSinger(both, ola), [{ who: ben }]);
   const four = [ola, ben, { name: 'Jan' }, { voice: 3 }].map(who => ({ who }));
   assert.deepEqual(withSinger(four, { name: 'Ewa' }), four);
+  const five = withSinger(four, { name: 'Ewa' }, undefined, 5);
+  assert.deepEqual(five, [...four, { who: { name: 'Ewa' } }]);
+  assert.deepEqual(withSinger(five, { name: 'Leo' }, undefined, 5), five);
 });
 
 test('in a duet: a name changes its voice, alone it sings both, and voices swap', () => {

@@ -25,6 +25,7 @@ const SCENES: Record<string, string> = {
   'song, words': 'test.open({ id: "7" })',
   'song, long names': 'test.open({ id: "4" })',
   'song, duet, surprise': 'test.open({ id: "0", isSurprise: true })',
+  'song, duet, five in one voice': 'test.setMost(8); test.open({ id: "0" }); await wait(); for (let i = 0; i < 5; i++) { document.querySelectorAll("[data-person]")[i].click(); await wait(); }',
   'song, broken, numbers': 'test.open({ id: "12" }); await wait(); press(\'[data-tab="numbers"]\')',
   'song, file': 'test.open({ id: "7" }); await wait(); press(\'[data-tab="file"]\')',
   'song, listening': 'test.open({ id: "7" }); await wait(); press(\'[data-do="chorus"]\')',
@@ -177,6 +178,20 @@ describe('the places Songs and Settings, in a browser', { skip: chromium ? false
       assert.deepEqual(await pressed(), ['Ania', 'Tomek']);
       await run(`press('[data-do="swap"]')`);
       assert.deepEqual(await pressed(), ['Tomek', 'Ania']);
+    });
+
+    test('as many are chosen as there are microphones', async () => {
+      const five = `for (const name of ['Ania', 'Tomek', 'Babcia Zosia', 'Kuba', 'Ola']) { press('[data-person="' + name + '"]'); await wait(); }`;
+      const pressed = () => count('[data-person][aria-pressed="true"]');
+      await run(`test.open({ id: "7" }); await wait(); ${five}`);
+      assert.equal(await pressed(), 4);
+      assert.equal(await page.js(`document.querySelector('[data-person="Ola"]').disabled`), true);
+      await anew();
+      await run(`test.setMost(5); test.open({ id: "7" }); await wait(); ${five}`);
+      assert.equal(await pressed(), 5);
+      await page.click('[data-do="add"]');
+      await page.js('wait()');
+      assert.deepEqual(await said(), ['add 7 Ania+Tomek+Babcia Zosia+Kuba+Ola']);
     });
 
     test('listening: from the start, from the chorus, and to a place', async () => {

@@ -28,15 +28,15 @@ export function lyricsOf(chart: string): string[][] {
 
 export const isSame = (a: Who, b: Who) => ('name' in a ? 'name' in b && a.name === b.name : 'voice' in b && a.voice === b.voice);
 
-/** As many as there can be microphones. */
+/** So many can sing where the host does not say how many microphones there are. */
 export const MOST = 4;
 
-/** Presses a name. `voice`: in a duet, the voice whose row it stands in; somebody is in one of them, or alone in both. */
-export function withSinger(chosen: readonly Named[], who: Who, voice?: 0 | 1): Named[] {
+/** Presses a name; at most `most` are chosen. `voice`: in a duet, the voice whose row it stands in; somebody is in one of them, or alone in both. */
+export function withSinger(chosen: readonly Named[], who: Who, voice?: 0 | 1, most = MOST): Named[] {
   const there = chosen.find(one => isSame(one.who, who));
   const others = chosen.filter(one => one !== there);
   if (there && (voice === undefined || there.voice === voice || !others.length)) return others;
-  if (others.length >= MOST) return [...chosen];
+  if (others.length >= most) return [...chosen];
   return [...others, voice === undefined ? { who } : { who, voice }];
 }
 

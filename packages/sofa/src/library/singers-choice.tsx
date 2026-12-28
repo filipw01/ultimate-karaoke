@@ -22,13 +22,14 @@ export function SingersChoice(props: SingersChoiceProps) {
   const { t, failed } = usePage();
   const [adds, setAdds] = createSignal(false);
   const voices = () => (props.isDuet ? ([0, 1] as const) : ([undefined] as const));
+  const most = () => props.host.mostSingers?.() ?? MOST;
   const names = () => parts(t, ...(props.voiceNames ?? []));
   const add = async (name: string) => {
     setAdds(false);
     if (!name.trim()) return;
     try {
       const kept = await props.host.addPerson(name.trim());
-      if (!singsVoice(props.chosen, { name: kept })) props.choose(withSinger(props.chosen, { name: kept }, props.isDuet ? (props.chosen.some(one => one.voice === 0) ? 1 : 0) : undefined));
+      if (!singsVoice(props.chosen, { name: kept })) props.choose(withSinger(props.chosen, { name: kept }, props.isDuet ? (props.chosen.some(one => one.voice === 0) ? 1 : 0) : undefined, most()));
     } catch (error) {
       failed(error);
     }
@@ -58,7 +59,7 @@ export function SingersChoice(props: SingersChoiceProps) {
                 {person => (
                   <button
                     type="button" class="ukp-pill" data-person={person().name} aria-pressed={singsVoice(props.chosen, person().who, voice) ? 'true' : 'false'}
-                    disabled={props.chosen.length >= MOST && !singsVoice(props.chosen, person().who)} onClick={() => props.choose(withSinger(props.chosen, person().who, voice))}
+                    disabled={props.chosen.length >= most() && !singsVoice(props.chosen, person().who)} onClick={() => props.choose(withSinger(props.chosen, person().who, voice, most()))}
                   >
                     <Mark person={person()} />{person().name}
                   </button>

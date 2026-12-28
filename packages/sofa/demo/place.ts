@@ -15,6 +15,8 @@ export function fakePlace(calls: string[], lang = 'en') {
   const songs = fakeSongs(calls, lang);
   const [people, setPeople] = createSignal<readonly string[]>(['Ania', 'Tomek', 'Babcia Zosia', 'Kuba', 'Ola']);
   const [named, setNamed] = createSignal<Record<number, readonly Named[]>>({});
+  /** As many as there are microphones. */
+  const [most, setMost] = createSignal(4);
   const [listening, hear] = createSignal<Listening | undefined>(undefined);
   const rows = new Map<string, SongRow>();
   /** The first song of the list has the longest names. */
@@ -40,6 +42,7 @@ export function fakePlace(calls: string[], lang = 'en') {
     anySong: not => all().find(song => song.id !== not && !songs.markOf(song.id).broken)?.id,
     make: search => calls.push(`make ${search}`),
     people: () => people().map((name, i) => ({ who: { name }, name, color: COLORS[i], mark: i ? 'striped' as const : 'plain' as const })),
+    mostSingers: most,
     async addPerson(name) {
       if (name === 'Red') throw new Error('This is the name of a microphone.');
       setPeople(now => (now.includes(name) ? now : [...now, name]));
@@ -69,5 +72,5 @@ export function fakePlace(calls: string[], lang = 'en') {
     },
     stopListening: () => void hear(undefined),
   };
-  return { host, setNamed, setPeople };
+  return { host, setMost, setNamed, setPeople };
 }
