@@ -61,6 +61,11 @@ const SCENES: Record<string, Scene> = {
   "four singers, a long title": { title: TITLE_46, singers: 4, cover: "small" },
   "eight singers, a duet, four phones": { title: "Two Umbrellas", singers: 8, duet: true, cover: "wide", phones: [2, 4, 6, 8], heard: 3, later: 9 },
   "nobody named": { title: "Copper Sky", singers: 2, nobodyNamed: true },
+  "five singers, a long title": { title: TITLE_46, singers: 5, cover: "big", later: 9 },
+  "six singers, a long title": { title: TITLE_46, singers: 6, cover: "small" },
+  "seven singers, a long title": { title: TITLE_46, singers: 7, later: 9 },
+  "eight singers, a duet, a long title": { title: TITLE_46, singers: 8, duet: true, cover: "wide", later: 9 },
+  "eight singers, a long title": { title: TITLE_46, singers: 8, cover: "big", later: 9, heard: 8 },
   "a phone as microphone": { title: "Paper Lanterns", artist: "The Slow Tides", singers: 3, cover: "big", phones: [2] },
   "no cover, all heard": { title: TITLE_46, artist: "Bright Water", singers: 2, heard: 2, later: 2 },
 };
