@@ -6,7 +6,7 @@ el('i-mic').parentNode.insertAdjacentHTML('beforeend', '<symbol id="i-phone" vie
   + '<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>'
   + '<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0M12 20h0"/></symbol>');
 
-const plain = { useTexts, micName, micDisc, mineLine, showMic, showMics, showStage, next:STAGE.next, singing:STAGE.singing };
+const plain = { useTexts, micName, micDisc, mineLine, showMic, showMics, showStage, next:STAGE.next, singing:STAGE.singing, paused:STAGE.paused, starting:STAGE.starting };
 useTexts = found => {
   Object.assign(found.texts, PHONE_TEXTS[found.lang]);
   plain.useTexts(found);
@@ -38,9 +38,21 @@ STAGE.next = (about, isSmall) => {
 STAGE.singing = about => {
   const made = plain.singing(about), mine = myTake(planOf(state.afterThis, songToCome()));
   if (mine && !mine.mic && isWanted() && !controls.time?.canSkipToLyrics) made[0].querySelector('#playPause')?.before(useButton('button.btn.sm'));
-  if (sound?.isUnlocked) made[0].querySelector('.tx > small, .tx > .you')?.replaceWith(small(t('phone.still')));
-  return made;
+  if (sound?.isUnlocked) made[0].querySelector('.tx > small, .tx > .you')?.replaceWith(h('small.wraps', null, t('phone.still')));
+  return withLock(made);
 };
+// The song's line stays below the locked screen: a lock where its buttons are, and one line also while it is paused
+STAGE.paused = (about, isSmall) => withLock(plain.paused(about, isSmall || isLocked()));
+STAGE.starting = about => withLock([plain.starting(about)])[0];
+const isLocked = () => Boolean(sound && sound.flags & 2 && !sound.isUnlocked);
+function withLock(made) {
+  if (!isLocked()) return made;
+  made[0].querySelector('#skipIntro')?.remove();
+  // Without that button there is room for the cover on a narrow phone too
+  made[0].classList.remove('intro');
+  made[0].querySelector('#playPause, #cancelStart')?.replaceWith(h('span.ib.ph-locked', null, icon('lock')));
+  return made;
+}
 
 // ── Among the microphones: a phone's row, and under them this phone, quietly. ──
 phoneSlot = mic => h('div.pp-slot', { data:{ key:mic.mic, slot:mic.mic, holder:mic.holder || '' } }, micDisc(mic),
@@ -389,7 +401,8 @@ HOLDS.phoneSing = { hold:'phone.hold_sing', again:'phone.tap_sing', act:() => mu
 HOLDS.phoneUnlock = { hold:'phone.hold_unlock', again:'phone.tap_unlock', act:unlock };
 
 function showLock() {
-  if (!sound || !(sound.flags & 2) || sound.isUnlocked) {
+  document.body.classList.toggle('ph-lock', isLocked());
+  if (!isLocked()) {
     if (lock.hidden) return;
     lock.hidden = true;
     el('dock').inert = false;
@@ -398,8 +411,13 @@ function showLock() {
   if (lock.hidden) {
     lock.hidden = false;
     closeSheets();
+    closeOpened();
     hideToast();
+    document.activeElement?.blur();
+    // Drawn anew: the line was drawn before it was known to be locked
+    plain.showStage();
   }
+  el('stage').classList.add('small');
   for (const id of ['main', 'opened', 'dock']) el(id).inert = true;
   const stalled = isStalled(), heard = sound.flags & 4 && !sound.isMuted, isWeak = !stalled && !sound.isMuted && Boolean(sound.flags & 8);
   const [says, sign] = stalled ? ['phone.not_heard', 'mic-off'] : sound.isMuted ? ['phone.muted', 'mic-off'] : isWeak ? ['phone.weak', 'wifi'] : heard ? ['phone.hears'] : ['phone.listens'];

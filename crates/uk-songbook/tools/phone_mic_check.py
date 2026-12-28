@@ -152,10 +152,15 @@ def came_back(phone):
 def singing(phone, folder):
     """While my song is on the page is dark and locked; it opens after the song."""
     page = phone.page
+    to_songs(page)
+    page.js("call('/api/control', { action:'sing-now', songId:controls.queue[0].id })")
+    wait(page, "the song runs", "el('stage').dataset.kind === 'singing'")
     ask(folder, "song")
     wait(page, "locked", shown("#phoneLock"))
     says(page, "phone.hears")
     assert page.js("el('main').inert && el('dock').inert"), "nothing behind it takes a tap"
+    wait(page, "a lock on the song's line", shown("#stage .ph-locked") + " && !document.querySelector('#stage #playPause')")
+    wait(page, "the line and the tabs below", shown("nav.tabs") + " && el('phoneLock').getBoundingClientRect().bottom <= el('stage').getBoundingClientRect().top + 1")
     assert page.js("[...el('phoneLock').childNodes].every(one => one.nodeType === 1)"), page.js("el('phoneLock').innerText")
     phone.picture("locked")
     hold(page, "#phoneMute")
@@ -175,13 +180,24 @@ def singing(phone, folder):
     page.js("void (window.TAKEN = false)")
     press(page, "#singOn")
     says(page, "phone.hears")
+    # Paused from another phone: still one line, with its lock
+    page.js("call('/api/control', { action:'pause' })")
+    wait(page, "paused under the lock", "el('stage').dataset.kind === 'paused' && el('stage').classList.contains('small') && !document.querySelector('#stage .big') && " + shown("#stage .ph-locked"))
+    page.js("call('/api/control', { action:'resume' })")
+    wait(page, "it runs again", "el('stage').dataset.kind === 'singing'")
     hold(page, "#phoneUnlock")
     wait(page, "unlocked", "el('phoneLock').hidden && !el('dock').inert && " + shown("#toastDo"))
+    wait(page, "the line says that it listens", "el('stage').textContent.includes(t('phone.still')) && " + shown("#stage #playPause"))
     phone.picture("unlocked")
     press(page, "#toastDo")
     wait(page, "locked again", shown("#phoneLock"))
     ask(folder, "over")
     wait(page, "open after the song", "el('phoneLock').hidden && !el('main').inert")
+    # The song ends and the next one waits
+    page.js("call('/api/control', { action:'skip-song' }).then(() => call('/api/queue', { action:'add', songId:library[1][0], singers:[{ name:state.me }], client }))")
+    wait(page, "a song to come", "refresh().then(() => el('stage').dataset.kind === 'next')")
+    press(page, 'nav.tabs [data-tab="homeView"]')
+    press(page, "#peopleOpen")
 
 
 def to_songs(page):
