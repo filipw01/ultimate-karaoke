@@ -1,11 +1,13 @@
 // ── What only more than four microphones need: up to eight sing. It comes once the TV has so many (show) and takes the
 // place of some functions of the page, or changes what they made. ──
 document.head.append(h('style', null, EIGHT_STYLE));
-const plain = { useTexts, namesOf, voiceRow, showVoices, showWho, lackLine, whoSings, nextParts, runningParts, next:STAGE.next };
+const plain = { t, useTexts, namesOf, voiceRow, showVoices, showWho, lackLine, whoSings, nextParts, runningParts, next:STAGE.next };
 useTexts = found => {
   Object.assign(found.texts, EIGHT_TEXTS[found.lang]);
   plain.useTexts(found);
 };
+// "At most four" is no longer true
+t = (key, ...values) => plain.t(key === 'sofa.queue_singers' && state.mics.length > 4 ? 'eight.singers' : key, ...values);
 
 // ── Who stands where: as the TV works it out (packages/game-view/src/rows.ts), by the same table of cases. ──
 const PAIRS_FROM = 5, MOST_ROWS = 4;

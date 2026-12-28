@@ -89,6 +89,11 @@ class Eight(Stage):
         assert page.js(f"chosen.length === {self.most} && el('whoError').textContent === t('sofa.most_singers', {self.most})"), page.js("el('whoError').textContent")
         self.check.api("singers", action="remove", name="Zed")
         page.js("refresh()")
+        # How many there may be, in words; a refusal of the TV says the same
+        said = page.js("[t('sofa.queue_singers'), T['eight.singers'], T['sofa.queue_singers']]")
+        assert said[0] == said[1] != said[2], said
+        four = page.js("(all => { state.mics = all.slice(0, 4); const said = t('sofa.queue_singers'); state.mics = all; return said; })(state.mics)")
+        assert four == said[2], four
         # One less, and back
         first = "#voices .pick[aria-checked=true]"
         press(page, first)
