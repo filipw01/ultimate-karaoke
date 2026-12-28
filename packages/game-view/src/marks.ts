@@ -57,8 +57,26 @@ function makePattern(painter: Painter, color: string, on: string, mark: 'striped
 /** The part of a sung bar that a ring leaves open. */
 export const ringInset = (barHeight: number): number => barHeight * RING_INSET;
 
-/** The microphone's badge: a disc in its colour and mark, around a middle. */
-export function drawBadge(painter: Painter, x: number, y: number, size: number, color: PlayerColor, mark: MicMark, level: number): void {
+/** Dark, on every microphone's colour. */
+const PHONE_DARK = '#1a1020';
+
+/** The sign of a phone on its badge: solid, so that stripes and dots do not eat it; inside a ring, it fits the hole. */
+function drawPhone(painter: Painter, x: number, y: number, size: number, color: PlayerColor, mark: MicMark): void {
+  const { ctx } = painter;
+  const paint = painter.players[color].color;
+  const [body, glass, s] = mark === 'ring' ? [paint, PHONE_DARK, size * 0.7] : [PHONE_DARK, paint, size];
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.roundRect(x - 0.21 * s, y - 0.32 * s, 0.42 * s, 0.64 * s, 0.09 * s);
+  ctx.fill();
+  ctx.fillStyle = glass;
+  ctx.beginPath();
+  ctx.roundRect(x - 0.12 * s, y - 0.23 * s, 0.24 * s, 0.4 * s, 0.02 * s);
+  ctx.fill();
+}
+
+/** The microphone's badge: a disc in its colour and mark, around a middle; a phone's with its sign. */
+export function drawBadge(painter: Painter, x: number, y: number, size: number, color: PlayerColor, mark: MicMark, level: number, phone = false): void {
   const { ctx } = painter;
   const paint = painter.players[color];
   const radius = size / 2;
@@ -76,9 +94,10 @@ export function drawBadge(painter: Painter, x: number, y: number, size: number, 
     ctx.strokeStyle = paint.color;
     ctx.lineWidth = width;
     ctx.stroke();
-    return;
+  } else {
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fillStyle = mark === 'plain' ? paint.color : markFill(painter, color, mark);
+    ctx.fill();
   }
-  ctx.arc(x, y, radius, 0, 2 * Math.PI);
-  ctx.fillStyle = mark === 'plain' ? paint.color : markFill(painter, color, mark);
-  ctx.fill();
+  if (phone) drawPhone(painter, x, y, size, color, mark);
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { createPainter, drawScreen, receive } from '../src/index.ts';
-import type { GameMessage, LaneInfo, MicMark, Picture, SettingsMessage, SongMessage } from '../src/index.ts';
+import type { GameMessage, LaneInfo, MicMark, Picture, SettingsMessage, SongMessage, TickMessage } from '../src/index.ts';
 import { pointsText } from '../src/draw-lane.ts';
 import { gameLayout, lineTop } from '../src/layout.ts';
 import type { Rect } from '../src/layout.ts';
@@ -126,6 +126,54 @@ describe('in each lane: the name, the microphone\'s badge and the points', () =>
     assert.deepEqual(late.texts().filter(t => t.startsWith('PLAYER')), ['PLAYER 1', 'PLAYER 2']);
     const boxes = gameLayout(1920, 1080, 2).boxes;
     assert.equal(late.painted.filter(p => p.call === 'fill' && boxes.some(b => p.rects[0]?.[1] === b.y && p.rects[0]?.[3] === b.height)).length, 2);
+  });
+});
+
+describe('a phone as a microphone', () => {
+  const SILENT = '<display.phone_silent>';
+  /** The body and the glass of the sign: the only upright boxes this small. */
+  const signs = (ctx: FakeContext) => ctx.painted.filter(p => p.call === 'fill' && p.rects.length === 1 && p.rects[0]![3]! > p.rects[0]![2]! && p.rects[0]![3]! < 40);
+  const drawn = (lanes: LaneInfo[], rest: Partial<TickMessage> = {}) => frame(singing(songOf(phrase, lanes), tickAt(1, { running: false, ...rest })), 1, { t });
+  const startOf = (ctx: FakeContext, text: string) => ctx.text(text)[0]!.args[1] as number;
+
+  test('its lane has the sign on the badge, on any mark, and no other lane', () => {
+    assert.equal(signs(drawn(lanesOf(2))).length, 0);
+    for (const mark of ['plain', 'striped', 'dotted', 'ring'] as const) {
+      const found = signs(drawn([laneOf(1), laneOf(2, 0, 0, { mark, phone: true })]));
+      assert.equal(found.length, 2, mark);
+      const lower = gameLayout(1920, 1080, 2).boxes[1]!;
+      assert.ok(found.every(p => p.rects[0]![1]! > lower.y), mark);
+      // Seen against the badge: inside a ring's hole it is the colour, elsewhere it is dark
+      assert.equal(found[0]!.color === RED, mark === 'ring', mark);
+    }
+  });
+
+  test('a phone that sends nothing is said in its lane only, beside the name, and only as long as that lasts', () => {
+    const lanes = [laneOf(1, 0, 0, { name: 'Tomek' }), laneOf(2, 0, 0, { name: 'Ola', phone: true })];
+    const ctx = drawn(lanes, { silent: [1] });
+    assert.equal(ctx.text(SILENT).length, 1);
+    assert.ok(startOf(ctx, SILENT) > startOf(ctx, 'OLA') && (ctx.text(SILENT)[0]!.args[2] as number) > gameLayout(1920, 1080, 2).boxes[1]!.y);
+    assert.equal(drawn(lanes).text(SILENT).length, 0);
+    const again = singing(songOf(phrase, lanes), tickAt(1, { silent: [1] }), tickAt(1.1, { running: false }));
+    assert.equal(frame(again, 1.1, { t }).text(SILENT).length, 0);
+  });
+
+  test('a long name makes room: what is said stays in the lane, short of the points', () => {
+    const name = 'Maksymilian Aleksander z Nowego Dworu, the second of that name at this party';
+    for (const count of [1, 4, 5, 8]) {
+      const lanes = lanesOf(count, { name, phone: true });
+      const ctx = drawn(lanes, { silent: lanes.map((_, i) => i), scores: lanes.map(() => 8888) });
+      const said = ctx.painted.filter(p => p.call === 'fillText' && `${p.args[0]}`.startsWith('<display.phone'));
+      const points = ctx.text('8\u202f888');
+      assert.equal(said.length, count);
+      for (const [i, one] of said.entries()) {
+        const size = Number(/([\d.]+)px/.exec(one.font)![1]);
+        const width = [...`${one.args[0]}`].length * 0.5 * size;
+        const pointsLeft = (points[i]!.args[1] as number) - [...'8\u202f888'].length * 0.5 * Number(/([\d.]+)px/.exec(points[i]!.font)![1]);
+        assert.ok((one.args[1] as number) + width <= pointsLeft, `${count} singers, lane ${i}`);
+        assert.equal(one.args[0], SILENT, `${count} singers: it is the name that is cut, not this`);
+      }
+    }
   });
 });
 

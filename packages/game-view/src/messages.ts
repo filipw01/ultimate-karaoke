@@ -15,6 +15,8 @@ export interface ScreenPlayer {
   /** The microphone's colour and mark. */
   readonly color: PlayerColor;
   readonly mark: MicMark;
+  /** The microphone is a phone. Sent only when it is. */
+  readonly phone?: boolean;
 }
 
 /** When a setting changes. The names are those of the settings document. */
@@ -100,6 +102,8 @@ export interface TickMessage {
   readonly scores: readonly number[];
   /** Per lane, `mic_activity::level`: 0 at the gate, 1 at full. */
   readonly levels: readonly number[];
+  /** The lanes, by index, whose phone sends nothing just now: in a call, locked, or gone from the Wi-Fi. Left out when none. */
+  readonly silent?: readonly number[];
   /**
    * Beats judged since the last tick, four numbers each: lane, beat, 1 right or 0 wrong, row pitch (`PitchTick`). Silent
    * ones are left out, the same beat may come again. The first tick after `song` carries all so far.

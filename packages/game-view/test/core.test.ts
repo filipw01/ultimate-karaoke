@@ -43,7 +43,7 @@ describe('as in crates/', () => {
     assert.deepEqual(members<keyof SongTimeline>({ startSec: true, endSec: true }), fields('uk-core/src/timing/song_timeline.rs', 'SongTimeline'));
   });
   test('the nine messages', () => {
-    const player = ['playerId', 'name', 'micName', 'color', 'mark'].filter(inRust);
+    const player = ['playerId', 'name', 'micName', 'color', 'mark', 'phone'].filter(inRust);
     const of = (name: string) => fields(MESSAGES, name).flatMap(field => (field === 'player' ? player : [field])).sort();
     type Of<K extends GameMessage['type']> = Record<Exclude<keyof Extract<GameMessage, { type: K }>, 'type'>, true>;
     const messages: { [K in GameMessage['type']]: Of<K> } = {
@@ -52,7 +52,7 @@ describe('as in crates/', () => {
       song: { title: true, artist: true, bpm: true, gapMs: true, timeline: true, voices: true, lanes: true, hideNotes: true, hidePoints: true, nextTitle: true },
       lyrics: { hiding: true },
       stage: { state: true, countdown: true, speedDrop: true, hasVideo: true },
-      tick: { atCoreSec: true, displaySec: true, clockSec: true, speed: true, running: true, scores: true, levels: true, beats: true },
+      tick: { atCoreSec: true, displaySec: true, clockSec: true, speed: true, running: true, scores: true, levels: true, silent: true, beats: true },
       phrase: { lane: true, atSec: true, rating: true, full: true },
       score: { atCoreSec: true, rows: true, stoppedAtSec: true, skippedNotes: true, speed: true, countsAsPlay: true, graph: true, tonight: true, next: true },
       syncTest: { running: true, firstClickCoreSec: true, latencyMs: true },
@@ -60,7 +60,7 @@ describe('as in crates/', () => {
     const sent = [...body(MESSAGES, 'enum GameMessage').matchAll(/(\w)(\w*)\((\w+)\)/g)].map(([, first, rest, struct]) => [first!.toLowerCase() + rest!, of(struct!)]);
     assert.deepEqual(Object.fromEntries(sent), Object.fromEntries(Object.entries(messages).map(([type, all]) => [type, members(all as Record<string, true>)])));
 
-    const screenPlayer = { playerId: true, name: true, micName: true, color: true, mark: true } as const;
+    const screenPlayer = { playerId: true, name: true, micName: true, color: true, mark: true, phone: true } as const;
     assert.deepEqual(members<keyof ScreenPlayer>(screenPlayer), of('ScreenPlayer'));
     assert.deepEqual(members<keyof LaneInfo>({ ...screenPlayer, voice: true, voiceName: true, micDelayMs: true }), of('Lane'));
     const row = members<keyof ScoreRow>({ ...screenPlayer, score: true, possibleScore: true, place: true, difficulty: true, points: true, rating: true, notesHitPercent: true, goldenHit: true, goldenTotal: true, bestLine: true, bestLineRating: true, voice: true, voiceName: true });

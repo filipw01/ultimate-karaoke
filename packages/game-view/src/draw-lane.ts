@@ -139,7 +139,7 @@ export function fit(painter: Painter, text: string, size: number, weight: 600 | 
 function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, index: number, t: (key: string) => string): void {
   const { ctx, shades, theme } = painter;
   const song = screen.song!;
-  const { info, score } = song.lanes[index]!;
+  const { info, score, silent } = song.lanes[index]!;
   const box = layout.boxes[index]!;
   const { unit, labelSize, badgeSize } = layout;
   ctx.fillStyle = !screen.stage.hasVideo ? shades.laneBox : song.plan ? shades.videoManyLanes : shades.videoLane;
@@ -150,23 +150,39 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   const top = box.y + 0.45 * unit;
   const meter = song.meters[index]!;
   const level = meter.reduce((sum, value) => sum + value, 0) / Math.max(1, meter.length);
-  drawBadge(painter, box.x + 0.8 * unit + badgeSize / 2, top + (labelSize * LINE_HEIGHT) / 2, badgeSize, info.color, info.mark, level);
+  drawBadge(painter, box.x + 0.8 * unit + badgeSize / 2, top + (labelSize * LINE_HEIGHT) / 2, badgeSize, info.color, info.mark, level, info.phone);
   const name = nameOf(info);
   const x = box.x + 0.8 * unit + badgeSize * 1.5;
   const duet = song.info.voices.length > 1 && (info.voice === 0 || info.voice === 1);
   const scoreRoom = !duet || song.info.hidePoints ? 0 : widthOf(painter, pointsText(score), layout.pointsSize, 700) + unit;
   const room = box.x + box.width - 0.9 * unit - x - scoreRoom;
   const { ink } = painter.players[info.color];
-  if (song.plan) drawSinger(painter, layout, name, duet ? { texts: voiceSigns(info, t), away: song.plan.places[index]!.away } : null, ink, x, top,
-    box.x + box.width - 1.9 * unit - x - (song.info.hidePoints ? 0 : widthOf(painter, pointsText(Math.max(score, 88888)), layout.pointsSize, 700)));
-  const singer = duet ? fit(painter, name, labelSize, 700, room * 0.5) : name;
-  if (!song.plan) drawText(painter, singer, x, top, labelSize, 700, ink);
-  if (duet && !song.plan) {
-    const voice = voiceName(info, t);
-    const size = labelSize * 0.82;
-    const offset = widthOf(painter, singer, labelSize, 700) + 0.65 * unit;
-    drawText(painter, fit(painter, voice, size, 600, room - offset), x + offset,
-      top + (labelSize - size) * BASELINE, size, 600, theme.text);
+  // A phone that sends nothing: said beside the name, and the name makes room for it, short of the points
+  const notice = silent ? t('display.phone_silent') : '';
+  const noticeSize = labelSize * 0.82;
+  const noticeRoom = notice ? widthOf(painter, notice, noticeSize, 700) + 0.65 * unit : 0;
+  const pointsRoom = song.info.hidePoints ? 0 : widthOf(painter, pointsText(Math.max(score, 88888)), layout.pointsSize, 700);
+  const right = box.x + box.width - 1.9 * unit - pointsRoom;
+  const sayAt = (at: number) => {
+    if (notice) drawText(painter, fit(painter, notice, noticeSize, 700, right - at), at, top + (labelSize - noticeSize) * BASELINE, noticeSize, 700, MANY);
+  };
+  if (song.plan) {
+    const sign = duet ? { texts: voiceSigns(info, t), away: song.plan.places[index]!.away } : null;
+    const end = drawSinger(painter, layout, name, sign, ink, x, top, right - x - noticeRoom);
+    sayAt(end + 0.65 * unit);
+  } else {
+    let singer = duet ? fit(painter, name, labelSize, 700, room * 0.5) : name;
+    if (notice) singer = fit(painter, singer, labelSize, 700, right - x - noticeRoom);
+    drawText(painter, singer, x, top, labelSize, 700, ink);
+    let end = x + widthOf(painter, singer, labelSize, 700);
+    if (duet) {
+      const size = labelSize * 0.82;
+      const at = end + 0.65 * unit;
+      const voice = fit(painter, voiceName(info, t), size, 600, (notice ? right - noticeRoom : x + room) - at);
+      drawText(painter, voice, at, top + (labelSize - size) * BASELINE, size, 600, theme.text);
+      end = at + widthOf(painter, voice, size, 600);
+    }
+    sayAt(end + 0.65 * unit);
   }
   if (!song.info.hidePoints) {
     drawText(painter, pointsText(score), box.x + box.width - 0.9 * unit, box.y + 0.35 * unit, layout.pointsSize, 700, theme.text, 'right');
@@ -190,12 +206,16 @@ export function voiceSigns(info: Pick<LaneInfo, 'voice' | 'voiceName'>, t: (key:
 export const MANY = '#ffd9a0';
 const ON_MANY = '#1a1224';
 
-/** One of many: the name, and in a duet the sign of the voice, filled when its words are on the other side. */
+/** One of many: the name, and in a duet the sign of the voice, filled when its words are on the other side. Tells where it ended. */
 function drawSinger(
   painter: Painter, { unit, labelSize }: GameLayout, name: string, sign: { texts: readonly string[]; away: boolean } | null, ink: string, x: number, top: number, room: number,
-): void {
+): number {
   const { ctx } = painter;
-  if (!sign) return drawText(painter, fit(painter, name, labelSize, 700, room), x, top, labelSize, 700, ink);
+  if (!sign) {
+    const singer = fit(painter, name, labelSize, 700, room);
+    drawText(painter, singer, x, top, labelSize, 700, ink);
+    return x + widthOf(painter, singer, labelSize, 700);
+  }
   const size = labelSize * 0.82, inside = sign.away ? 0.4 * unit : 0, before = 0.75 * unit;
   // The singer's name comes first: the part's name is at its words too
   const free = room - before - 2 * inside;
@@ -211,6 +231,7 @@ function drawSinger(
     ctx.fill();
   }
   drawText(painter, text, at + inside, top + (labelSize - size) * BASELINE, size, 700, sign.away ? ON_MANY : MANY);
+  return at + 2 * inside + widthOf(painter, text, size, 700);
 }
 
 function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {

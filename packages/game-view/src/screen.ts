@@ -104,6 +104,7 @@ function takeTick(screen: GameScreen, tick: TickMessage): void {
   song.lanes.forEach((lane, i) => {
     lane.score = tick.scores[i] ?? lane.score;
     lane.level = tick.levels[i] ?? 0;
+    lane.silent = tick.silent?.includes(i) ?? false;
   });
   screen.tick = tick;
 }

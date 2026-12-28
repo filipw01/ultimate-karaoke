@@ -119,13 +119,13 @@ function chipsItem(p: Painter, area: Area, players: readonly ScreenPlayer[], isM
     height: CHIP_HEIGHT + 22,
     draw: y => {
       let x = (area.width - widths.reduce((a, b) => a + b, 14 * (players.length - 1))) / 2;
-      players.forEach(({ color, mark, name }, i) => {
+      players.forEach(({ color, mark, name, phone }, i) => {
         const w = widths[i]!;
         ctx.fillStyle = '#09071bc9';
         ctx.beginPath();
         ctx.roundRect(x, y + 22, w, CHIP_HEIGHT, CHIP_HEIGHT / 2);
         ctx.fill();
-        drawBadge(p, x + 29, y + 50, 26, color, mark, 0);
+        drawBadge(p, x + 29, y + 50, 26, color, mark, 0, phone);
         drawPlain(p, fit(p, name, 24, 700, w - 76), x + 55, y + 35, 24, 700, '#ffffff');
         x += w + 14;
       });

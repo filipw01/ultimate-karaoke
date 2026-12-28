@@ -32,6 +32,8 @@ export interface SungLane {
   rated: PhraseMessage | null;
   score: number;
   level: number;
+  /** A phone that sends nothing just now. */
+  silent: boolean;
 }
 
 export function createLane(info: LaneInfo, track: NoteTrack): SungLane {
@@ -43,7 +45,7 @@ export function createLane(info: LaneInfo, track: NoteTrack): SungLane {
       else notesAt.set(beat, [note]);
     }
   }
-  return { info, track, notesAt, beats: new Map(), notes: new Map(), rated: null, score: 0, level: 0 };
+  return { info, track, notesAt, beats: new Map(), notes: new Map(), rated: null, score: 0, level: 0, silent: false };
 }
 
 /** The last word on a beat wins. `atSec`: display time. */

@@ -42,7 +42,7 @@ function crown({ ctx, theme }: Painter, x: number, y: number, size: number) {
 
 /** The name with its badge, and a crown for the best. */
 function nameLine(p: Painter, row: ScoreRow, x: number, y: number, size: number, room: number, alpha: number) {
-  drawBadge(p, x + size / 2, y + size * 0.62, size * 0.95, row.color, row.mark, 0);
+  drawBadge(p, x + size / 2, y + size * 0.62, size * 0.95, row.color, row.mark, 0, row.phone);
   const left = x + size * 1.35;
   const name = fit(p, row.name, size, 800, room - size * 2.6);
   drawText(p, name, left, y, size, 800, WHITE);
@@ -298,7 +298,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
     ctx.moveTo(end + 8, ends[i]!);
     ctx.lineTo(end + 28, y);
     ctx.stroke();
-    drawBadge(p, end + 46, y, size, row.color, row.mark, 0);
+    drawBadge(p, end + 46, y, size, row.color, row.mark, 0, row.phone);
     const room = box.x + box.width - 20 - end - 70;
     if (many) smaller(p, row.name, end + 70, y - size * 0.62, size, room, 800, WHITE);
     else label(p, row.name, end + 70, y - size * 0.62, size, room, WHITE, 800);
