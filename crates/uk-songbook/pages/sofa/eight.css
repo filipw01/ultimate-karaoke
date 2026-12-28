@@ -1,0 +1,30 @@
+/* More than four microphones: the place on the TV, and lists that hold eight. */
+.e-sg { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:7px; vertical-align:-4px; flex:none; color:var(--warn); }
+.e-sg::before { content:""; width:9px; height:8px; background:currentColor; clip-path:polygon(50% 0, 100% 100%, 0 100%); }
+.e-sg.low::before { clip-path:polygon(0 0, 100% 0, 50% 100%); }
+.e-sg.away { background:var(--warn); color:#2a1a02; }
+
+/* The TV, small, with my place in it */
+.e-place { display:flex; align-items:center; gap:16px; }
+.e-place .tx > * { white-space:normal; overflow-wrap:anywhere; } .e-place b { line-height:20px; } .e-place small .e-sg { margin-left:-4px; }
+.e-tv { width:72px; flex:none; display:grid; gap:3px; padding:5px; border-radius:8px; background:#0d0710; box-shadow:inset 0 0 0 1.5px #ffffff52; }
+.e-tv > span { display:flex; gap:3px; } .e-tv i { flex:1; height:6px; border-radius:2px; background:#ffffff38; }
+.e-tv i.mb { width:auto; background:var(--c); border:0; }
+.e-tv > .e-words { width:60%; height:3px; margin:1px auto; border-radius:2px; background:var(--warn); opacity:.75; }
+/* Eight microphones beside a song for whoever does not sing it: their names stand above */
+.stage .who > :first-child:nth-last-child(n+5) em, .stage .who > :first-child:nth-last-child(n+5) ~ * em { display:none; }
+
+/* Who sings */
+#whoSheet .hd h2 { flex:1; } .hd #swapVoices { width:auto; min-height:44px; padding:0 8px !important; gap:8px; color:var(--ac); font-size:13px; line-height:18px; } .hd #swapVoices .i { width:18px; height:18px; color:inherit; }
+#whoParts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 12px; font-size:13px; line-height:20px; color:var(--dim); padding-bottom:4px; } #whoParts span { min-width:0; overflow-wrap:anywhere; }
+.e-ud { width:100px; flex:none; } .e-ud button { padding:0; display:grid; place-items:center; } .e-ud .e-sg { color:inherit; }
+#whoSheet .person { min-height:52px; } #whoDetails { width:100%; margin:8px 0; }
+#whoSheet .how { align-items:center; } .how .mp { max-width:100%; } .how .mp > span:last-of-type { white-space:normal; overflow-wrap:anywhere; text-align:left; line-height:18px; }
+
+/* A duet in the queue: the singers of each voice behind its sign */
+.entry .e-vc { display:flex; flex-wrap:wrap; gap:0 10px; align-items:center; } .entry .e-vc > span { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; }
+.entry .e-vc em { white-space:normal; overflow-wrap:anywhere; } .entry .e-vc .e-sg { margin:-1px -6px -1px -4px; }
+
+#duetLine .part { white-space:normal; overflow-wrap:anywhere; }
+#overSingers > :first-child:nth-last-child(n+5) span span, #overSingers > :first-child:nth-last-child(n+5) ~ * span span { white-space:normal; overflow-wrap:anywhere; }
+#overSingers > div { display:flex; flex-direction:column; } #overSingers > div > span:first-child { flex:1; align-items:flex-start; } #overSingers .mb:not(.ev-bar) { margin-top:4px; }
