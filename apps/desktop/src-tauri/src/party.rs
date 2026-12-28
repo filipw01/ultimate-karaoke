@@ -409,6 +409,7 @@ impl Party {
         let mut go = Vec::new();
         self.phones.clear();
         self.phones_given.retain(|given| seats.contains(given));
+        self.floor.set_phones(&seats.iter().map(|(mic, _)| *mic).collect::<Vec<_>>());
         for seat in seats {
             let (mic, phone) = seat;
             let of = self.evening.of_phone_own(phone).map(|singer| singer.name.clone());
@@ -420,6 +421,9 @@ impl Party {
                 } else if self.has_left(*mic, &owner) {
                     go.push(seat.clone());
                 }
+            } else {
+                // The evening ended, or they left it: theirs again once they are back
+                self.phones_given.retain(|given| given != seat);
             }
             self.phones.push(PhoneSlot { mic: *mic, phone: phone.clone(), of });
         }
@@ -438,7 +442,8 @@ impl Party {
                 self.is_to_give(&(slot.mic, slot.phone.clone())) || self.has_left(slot.mic, &Holder::Name(name.clone()))
             })
         });
-        !same || has_news
+        let is_unmarked = seats.iter().any(|(mic, _)| self.floor.mics().iter().any(|now| now.mic == *mic && !now.phone));
+        !same || has_news || is_unmarked
     }
 
     /// A phone's place that the floor knows of and whose owner has not been given it yet.
@@ -2256,6 +2261,15 @@ mod tests {
         party.mic_command(MicCommand::Take { mic: 1, who: Holder::Name("Ola".into()) }).unwrap();
         assert!(party.phones_differ(&seats));
         assert_eq!(party.set_phones(&seats), seats);
+
+        // After an evening's end it is theirs again once they are back
+        party.end_evening();
+        party.set_phones(&seats);
+        assert_eq!(holder(&party, 5), None);
+        join(&mut party, "Ola");
+        assert!(party.phones_differ(&seats));
+        party.set_phones(&seats);
+        assert_eq!(holder(&party, 5), Some(Holder::Name("Ola".into())));
     }
 
     fn party_of_eight() -> Party {

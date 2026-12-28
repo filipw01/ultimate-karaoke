@@ -91,6 +91,17 @@ impl Floor {
         self.replan();
     }
 
+    /// Which of them are phones.
+    pub fn set_phones(&mut self, phones: &[i32]) {
+        if self.mics.iter().all(|now| now.phone == phones.contains(&now.mic)) {
+            return;
+        }
+        for now in &mut self.mics {
+            now.phone = phones.contains(&now.mic);
+        }
+        self.replan();
+    }
+
     /// The next song. `named`: as a phone or the host chose them; empty: whoever holds a microphone. `voices`: 2 for a duet.
     /// The same again keeps what was heard.
     pub fn prepare(&mut self, key: u32, named: Vec<NextSinger>, voices: usize) {
@@ -365,7 +376,7 @@ impl Floor {
 }
 
 fn unused(mic: i32) -> MicNow {
-    MicNow { mic, usable: false, holder: None, idle_since: 0 }
+    MicNow { mic, usable: false, holder: None, idle_since: 0, phone: false }
 }
 
 /// One singer of a song that starts.

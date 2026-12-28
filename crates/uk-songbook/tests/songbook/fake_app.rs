@@ -362,7 +362,7 @@ impl Party {
     }
 
     pub fn new() -> Self {
-        let now = (1..=4).map(|mic| MicNow { mic, usable: mic <= 3, holder: None, idle_since: 0 }).collect();
+        let now = (1..=4).map(|mic| MicNow { mic, usable: mic <= 3, holder: None, idle_since: 0, phone: false }).collect();
         Self { mics: MicsNow { players: mics(), now, ..MicsNow::default() }, rating: Some(card()), ..Self::default() }
     }
 
@@ -370,7 +370,7 @@ impl Party {
     pub fn add_mics(&mut self, added: &[i32]) {
         self.mics.players.extend(added.iter().map(|id| PlayerConfig::new(*id)));
         self.mics.players[1].mic_name = Some("Fioletowy z długim kablem".to_owned());
-        let now = |player: &PlayerConfig| MicNow { mic: player.id, usable: true, holder: None, idle_since: 0 };
+        let now = |player: &PlayerConfig| MicNow { mic: player.id, usable: true, holder: None, idle_since: 0, phone: false };
         self.mics.now = self.mics.players.iter().map(now).collect();
     }
 }
@@ -1029,7 +1029,7 @@ impl SongbookBackend for FakeApp {
         for (mic, phone) in (first..).zip(&self.phones.0.lock().unwrap().there) {
             if snapshot.players.iter().all(|player| player.id != mic) {
                 snapshot.players.push(PlayerConfig::new(mic));
-                snapshot.now.push(MicNow { mic, usable: true, holder: None, idle_since: 0 });
+                snapshot.now.push(MicNow { mic, usable: true, holder: None, idle_since: 0, phone: false });
             }
             snapshot.phones.push(PhoneSlot { mic, phone: phone.clone(), of: None });
         }

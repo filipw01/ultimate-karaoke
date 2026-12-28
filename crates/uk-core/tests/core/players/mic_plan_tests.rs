@@ -12,7 +12,7 @@ pub fn solo(names: &[&str]) -> Vec<NextSinger> {
 
 /// Microphone `mic`, switched on, held by `holder` ("" for nobody), free or last sung since `idle_since`.
 pub fn mic(mic: i32, holder: &str, idle_since: u64) -> MicNow {
-    MicNow { mic, usable: true, holder: (!holder.is_empty()).then(|| name(holder)), idle_since }
+    MicNow { mic, usable: true, holder: (!holder.is_empty()).then(|| name(holder)), idle_since, phone: false }
 }
 
 /// (singer, microphone, from) for each take.
@@ -149,4 +149,16 @@ fn from_five_singers_on_a_plan_is_shown_by_microphone() {
 
     assert_eq!(vec![Some(5), Some(3), Some(1), Some(4)], shown(&names[..4]));
     assert_eq!(vec![Some(1), Some(2), Some(3), Some(4), Some(5), None], shown(&names), "Eva has none");
+}
+
+#[test]
+fn a_phone_is_only_its_holders() {
+    let phone = |holder| MicNow { phone: true, ..mic(5, holder, 0) };
+    // Neither from its holder, who does not sing next, nor from the table
+    for holder in ["Dora", ""] {
+        let plan = plan_mics(&solo(&["Eve"]), &[phone(holder)]);
+        assert_eq!(plan.mic_of(&name("Eve")), None);
+    }
+    let plan = plan_mics(&solo(&["Eve", "Dora"]), &[mic(1, "", 0), phone("Dora")]);
+    assert_eq!((plan.mic_of(&name("Eve")), plan.mic_of(&name("Dora"))), (Some(1), Some(5)));
 }

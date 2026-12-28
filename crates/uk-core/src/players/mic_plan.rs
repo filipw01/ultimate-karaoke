@@ -48,6 +48,9 @@ pub struct MicNow {
     /// When it was put down, or when its holder last sang: any number that grows with time (a song's number, a second).
     /// Smaller is longer ago.
     pub idle_since: u64,
+    /// A phone is in the hand of whoever holds it: nobody else is told to take it, from them or from the table.
+    #[serde(default)]
+    pub phone: bool,
 }
 
 /// What one singer does before the song.
@@ -135,10 +138,11 @@ pub fn plan_mics(singers: &[NextSinger], mics: &[MicNow]) -> MicPlan {
     }
 
     let by_idle = |list: &mut Vec<&MicNow>| list.sort_by_key(|mic| (mic.idle_since, mic.mic));
-    let mut free: Vec<&MicNow> = usable.iter().copied().filter(|mic| mic.holder.is_none()).collect();
+    let on_the_table = usable.iter().copied().filter(|mic| !mic.phone);
+    let mut free: Vec<&MicNow> = on_the_table.clone().filter(|mic| mic.holder.is_none()).collect();
     by_idle(&mut free);
     let mut spare: Vec<&MicNow> =
-        usable.iter().copied().filter(|mic| mic.holder.as_ref().is_some_and(|holder| !sings_next(holder))).collect();
+        on_the_table.filter(|mic| mic.holder.as_ref().is_some_and(|holder| !sings_next(holder))).collect();
     by_idle(&mut spare);
     for (i, singer) in singers.iter().enumerate() {
         if given[i].is_some() || matches!(singer.who, Who::Voice(_)) {

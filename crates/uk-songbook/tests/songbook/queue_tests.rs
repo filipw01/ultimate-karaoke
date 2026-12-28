@@ -169,7 +169,7 @@ async fn of_more_than_four_the_one_ordering_comes_first_then_who_holds_a_microph
 async fn with_eight_microphones_eight_sing() {
     assert_eq!([4, 4, 5, 8, 8], [0, 4, 5, 8, 9].map(uk_songbook::most_singers));
     let party = evening_of(&["Ania", "Tomek", "Ola", "Ben", "Ewa", "Jan", "Zosia", "Iga", "Max"]).await;
-    let slot = |mic| MicNow { mic, usable: true, holder: None, idle_since: 0 };
+    let slot = |mic| MicNow { mic, usable: true, holder: None, idle_since: 0, phone: false };
     party.app.party.lock().unwrap().mics.now = (1..=8).map(slot).collect();
 
     assert_eq!(solo(&["Ania", "Tomek", "Ola", "Ben", "Ewa", "Jan", "Zosia", "Iga"]), chosen(&party, "soloDefaults").await);
