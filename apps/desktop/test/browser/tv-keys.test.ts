@@ -49,7 +49,7 @@ describe("the TV's controls between songs, with real keys", { skip: chromium ? f
 
   test("removing a name and ending the evening, each after a question", async () => {
     const tell = (revision: number, evening: string[]) => page.js(`tell("party-changed", ${JSON.stringify({
-      revision, evening, leftOver: evening.length > 0, players: [], newSongsFor: [], queue: [], requests: [], floor: { mics: [], lanes: [], mayStart: false }, phoneHelp: [],
+      revision, evening, leftOver: evening.length > 0, players: [], newSongsFor: [], queue: [], requests: [], floor: { mics: [], lanes: [], mayStart: false },
       stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false },
     })}); 0`);
     const has = (selector: string) => page.js<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`);

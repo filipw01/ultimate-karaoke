@@ -13,7 +13,6 @@ import { held } from "../shell/places";
 import { Icon } from "../ui/icon";
 import { Cover } from "./cover";
 import { PauseScreen } from "./pause";
-import { PhoneSign, PhoneWarning } from "./phone-help";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
 import { PAIRS_FROM, rowPlan } from "@uk/game-view";
@@ -78,7 +77,6 @@ function Start() {
         </Show>
         <Sofa />
         <Mics />
-        <PhoneWarning />
       </div>
       <Show when={songbook()?.qr}>{(qr) => <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code" />}</Show>
     </section>
@@ -110,7 +108,10 @@ function Badge(props: { mic: number }) {
   return (
     <span aria-hidden="true" class={[`uks-badge mark-${mark()}`, { "tv-phone": isPhone(props.mic) }]} style={{ "--c": playerColor(props.mic) }}>
       <Show when={isPhone(props.mic)}>
-        <PhoneSign />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <rect x="7" y="3" width="10" height="18" rx="2.5" />
+          <path d="M11 17.5h2" />
+        </svg>
       </Show>
     </span>
   );
@@ -200,7 +201,6 @@ function Between() {
           </div>
         )}
       </Show>
-      <PhoneWarning />
     </section>
   );
 }

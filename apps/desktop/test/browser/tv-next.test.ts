@@ -27,14 +27,12 @@ interface Scene {
   heard?: number;
   phones?: number[];
   nobodyNamed?: boolean;
-  /** Phones in the browser's warning. */
-  help?: { name: string | null; browser: string; address: string }[];
 }
 
 const songOf = (id: string, title: string, artist: string, isDuet = false) => ({ id, title, artist, isDuet, voiceNames: isDuet ? ["Mara", "Joe"] : [null, null], unavailable: null });
 
 /** Invented songs; `cover` names the picture the song has, if it has one. */
-function party({ title, artist = "Mara Quill & Joe Tandy", singers, later = 4, cover, duet = false, heard = 0, phones = [], nobodyNamed = false, help = [] }: Scene) {
+function party({ title, artist = "Mara Quill & Joe Tandy", singers, later = 4, cover, duet = false, heard = 0, phones = [], nobodyNamed = false }: Scene) {
   const who = (i: number) => (nobodyNamed ? { voice: i + 1 } : { name: NAMES[i] });
   const lanes = Array.from({ length: singers }, (_, i) => ({
     who: who(i), voice: duet ? (i < 5 ? 0 : 1) : null, voiceName: duet ? (i < 5 ? "Mara" : "Joe") : null, mic: i + 1, from: null, keeps: i % 2 === 0, heard: i < heard,
@@ -49,7 +47,7 @@ function party({ title, artist = "Mara Quill & Joe Tandy", singers, later = 4, c
   ];
   return {
     players: COLORS.map((color, i) => ({ id: i + 1, color, active: true, mark: i % 3 === 2 ? "striped" : "plain", difficulty: "Medium" })),
-    newSongsFor: [], queue, requests: [], evening: NAMES.slice(0, 4), leftOver: true, floor: { mics, lanes, mayStart: false }, phoneHelp: help,
+    newSongsFor: [], queue, requests: [], evening: NAMES.slice(0, 4), leftOver: true, floor: { mics, lanes, mayStart: false },
     stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false },
   };
 }
@@ -175,60 +173,7 @@ describe("between the songs", { skip: chromium ? false : "there is no Chromium: 
     });
   }
 
-  /** Where the next song's things are: none of them may move when the card comes. */
-  const placed = () =>
-    page.js<number[][]>(`[...document.querySelectorAll(".tv-cover, .tv-next > :not(.tv-status), .tv-singer, .tv-seat, .tv-add")].map(one => { const { x, y, width, height } = one.getBoundingClientRect(); return [x, y, width, height].map(Math.round); })`);
-  /** The card and what of the next song or the code it lies over. */
-  const under = () =>
-    page.js<string[]>(`(() => {
-      const card = document.querySelector(".tv-warning").getBoundingClientRect();
-      const found = [...document.querySelectorAll(".tv-next > *, .tv-singer, .tv-seat, .tv-add, .foot > *")].filter(one => {
-        const box = one.getBoundingClientRect();
-        return box.width && box.height && box.left < card.right - 1 && box.right > card.left + 1 && box.top < card.bottom - 1 && box.bottom > card.top + 1;
-      });
-      return found.map(one => one.className || one.tagName);
-    })()`);
-  const stuck = (browser: string, name: string | null = "Maksymilian Aleksander z Nowego Dworu") => ({ name, browser, address: "192.168.100.120" });
-
-  for (const singers of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    test(`somebody is stuck in the warning while ${singers} wait: the next song stays where it is`, async () => {
-      for (const language of ["en", "pl"]) {
-        await speak(language);
-        for (const browser of ["iphone", "android"]) {
-          const scene: Scene = { title: TITLE_46, singers, cover: "big", later: 9, duet: singers === 8 };
-          await show(scene);
-          const before = await placed();
-          await show({ ...scene, help: [stuck(browser)] });
-          if (pictures) writeFileSync(join(pictures, `${language}-warning-${browser}-${singers}-singers.png`), await page.picture());
-          const at = `${language}, ${browser}`;
-          assert.deepEqual(await placed(), before, at);
-          assert.deepEqual(await under(), [], at);
-          assert.deepEqual(await page.js<string[]>("faults()"), [], at);
-          assert.deepEqual(await page.js<string[]>(CONTRAST), [], at);
-          assert.equal(await style(".tv-then", "visibility"), "hidden", at);
-          const card = await page.js<{ text: string; smallest: number; steps: number }>(`(() => { const card = document.querySelector(".tv-warning");
-            return { text: card.textContent, steps: card.querySelectorAll("li").length, smallest: Math.min(...[...card.querySelectorAll("*")].filter(one => one.childElementCount === 0 && one.textContent.trim()).map(one => parseFloat(getComputedStyle(one).fontSize))) }; })()`);
-          assert.ok(card.text.includes("192.168.100.120"), card.text);
-          assert.equal(card.steps, browser === "iphone" ? 3 : 2, at);
-          assert.ok(card.smallest >= 24, `${at}: ${card.smallest}px`);
-        }
-      }
-    });
-  }
-
-  test("the card: the newest of the stuck, nobody's name, gone when they are through", async () => {
-    await speak("en");
-    await show({ title: "D", singers: 2, help: [stuck("android", "Ola"), stuck("iphone", null)] });
-    assert.equal(await page.js(`document.querySelector(".tv-warning strong").textContent`), "An iPhone shows a warning?");
-    await show({ title: "D", singers: 2, help: [stuck("android", "Ola")] });
-    assert.equal(await page.js(`document.querySelector(".tv-warning strong").textContent`), "Ola's phone shows a warning?");
-    assert.ok(await page.js(`document.querySelector(".tv-warning ol").textContent.includes("Proceed to 192.168.100.120")`));
-    await show({ title: "D", singers: 2 });
-    assert.equal(await page.js(`!!document.querySelector(".tv-warning")`), false);
-    assert.equal(await style(".tv-then", "visibility"), "visible");
-  });
-
-  test("at the start of the evening: phones among the microphones, and the card for one that is stuck", async () => {
+  test("at the start of the evening: phones among the microphones", async () => {
     const mics = [
       { mic: 1, label: "Blue", usable: true, speaking: false, holder: { name: "Kasia" }, phone: false },
       { mic: 2, label: "Red", usable: true, speaking: false, holder: { name: "Maksymilian" }, phone: false },
@@ -238,11 +183,10 @@ describe("between the songs", { skip: chromium ? false : "there is no Chromium: 
     for (const language of ["en", "pl"]) {
       await speak(language);
       const now = party({ title: "D", singers: 0 });
-      await tell("party-changed", { ...now, queue: [], floor: { mics, lanes: [], mayStart: false }, phoneHelp: [stuck("iphone", "Kuba")], revision: ++revision });
+      await tell("party-changed", { ...now, queue: [], floor: { mics, lanes: [], mayStart: false }, revision: ++revision });
       await wait(150);
       assert.deepEqual(await page.js<string[]>("faults()"), [], language);
       assert.equal(await page.js(`document.querySelectorAll(".tv-mic .tv-phone svg").length`), 2, language);
-      assert.equal(await page.js(`document.querySelectorAll(".tv-warning li").length`), 3, language);
       if (pictures) writeFileSync(join(pictures, `${language}-start-with-phones.png`), await page.picture());
     }
   });

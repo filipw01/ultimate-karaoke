@@ -34,7 +34,7 @@ const lanes = (count: number) =>
 interface Party { queue: { id: number }[]; [part: string]: unknown }
 const party = (change: object): Party => ({
   players: COLORS.map((color, i) => ({ id: i + 1, color, active: true, mark: "plain", difficulty: "Medium" })),
-  newSongsFor: [], queue: [], requests: [], evening: [], floor: { mics: [], lanes: [], mayStart: false }, phoneHelp: [], leftOver: true,
+  newSongsFor: [], queue: [], requests: [], evening: [], floor: { mics: [], lanes: [], mayStart: false }, leftOver: true,
   stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false }, ...change,
 });
 const start = (count: number, evening: string[] = []) => party({ evening, floor: { mics: mics(count, evening.length > 0), lanes: [], mayStart: false } });
