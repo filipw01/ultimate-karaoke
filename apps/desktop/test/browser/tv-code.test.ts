@@ -15,6 +15,8 @@ const decoder = join(import.meta.dirname, "decode-qr.py");
 const canDecode = spawnSync("python3", ["-I", decoder]).status === 0;
 
 const URL = "http://198.51.100.146:47470";
+/** A TV in a camera: a little blurred, and darker than it is. */
+const CAMERA = "blur(0.7px) brightness(0.6)";
 /** The code of `URL` as the core makes it, with its white edge. */
 const SQUARES = [
   ".................................", ".................................", ".................................", ".................................",
@@ -59,14 +61,15 @@ describe("the code to scan", { skip: chromium ? false : "there is no Chromium: g
   /** As the core does when the page asks for the code, or when it takes it away itself. */
   const core = (on: boolean) => page.js(`answers.show_songbook_code({ on: ${on} }); new Promise(done => setTimeout(done, 80))`);
 
-  /** What the codes inside this element say, as they are on the screen. */
-  async function read(selector: string): Promise<string[]> {
+  /** What the codes inside this element say, as they are on the screen, or as a camera sees them there, with `filter`. */
+  async function read(selector: string, filter = "none"): Promise<string[]> {
     const picture = (await page.picture()).toString("base64");
     const found = await page.js<{ width: number; height: number; grey: string }>(`new Promise(done => {
       const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(), image = new Image();
       image.onload = () => {
         const [x, y, width, height] = [box.x - 8, box.y - 8, box.width + 16, box.height + 16].map(Math.round);
         const at = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+        at.filter = ${JSON.stringify(filter)};
         at.drawImage(image, -x, -y);
         const rgba = at.getImageData(0, 0, width, height).data;
         let grey = "";
@@ -130,10 +133,12 @@ describe("the code to scan", { skip: chromium ? false : "there is no Chromium: g
         await page.size(width, height);
         await show(place);
         assert.deepEqual(await read(place.code), [URL], `small, ${width} × ${height}`);
+        assert.deepEqual(await read(place.code, CAMERA), [URL], `small through a camera, ${width} × ${height}`);
         await core(true);
         await wait(200);
         assert.deepEqual(await page.js<string[]>(`(() => { const card = document.querySelector(".ukd-full-code-card").getBoundingClientRect(); return card.top < 0 || card.bottom > innerHeight || [...document.querySelectorAll(".ukd-full-code p")].some(line => { const box = line.getBoundingClientRect(); return box.top < 0 || box.bottom > innerHeight; }) ? ["leaves the screen"] : []; })()`), []);
         assert.deepEqual(await read(".ukd-full-code-card"), [URL], `large, ${width} × ${height}`);
+        assert.deepEqual(await read(".ukd-full-code-card", CAMERA), [URL], `large through a camera, ${width} × ${height}`);
         await core(false);
       }
     });

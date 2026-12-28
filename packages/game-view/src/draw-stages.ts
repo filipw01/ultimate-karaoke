@@ -214,8 +214,8 @@ export function drawPaused(p: Painter, area: Area, t: Translate): void {
 // ──── Songbook ────
 
 const QR_SIZE = 240;
-/** A code's colours: a soft warm light and a very dark plum, not to dazzle a dark room. Dark on light, or some phones cannot read it. */
-export const CODE_LIGHT = '#f2e3c8';
+/** A code's colours: a muted lavender and a very dark plum, not to dazzle a dark room. Dark on light, or some phones cannot read it. */
+export const CODE_LIGHT = '#b9a5e0';
 export const CODE_DARK = '#1a1020';
 
 /** Every module is a whole number of device pixels: phones could not read blurred edges. */

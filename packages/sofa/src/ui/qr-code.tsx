@@ -21,7 +21,7 @@ export function QrCode(props: { qr: Squares; name: string; size: number }) {
   createEffect(() => props.qr, qr => {
     canvas.width = canvas.height = qr.length;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#f2e3c8';
+    ctx.fillStyle = '#b9a5e0';
     ctx.fillRect(0, 0, qr.length, qr.length);
     ctx.fillStyle = '#1a1020';
     qr.forEach((row, y) => row.forEach((isDark, x) => isDark && ctx.fillRect(x, y, 1, 1)));

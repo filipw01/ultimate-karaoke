@@ -25,7 +25,7 @@
   image-rendering: pixelated;
 }
 
-/* Over everything of the app, on the TV's dark room, whose two glows drift slowly; the code on a warm card */
+/* Over everything of the app, on the TV's dark room, whose two glows drift slowly; the code on a card of its own light tone */
 .ukd-full-code {
   position: fixed;
   inset: 0;
@@ -87,7 +87,7 @@
   display: grid;
   padding: 24px;
   border-radius: 32px;
-  background: #f2e3c8;
+  background: #b9a5e0;
   box-shadow: 0 20px 60px #0009;
 }
 
