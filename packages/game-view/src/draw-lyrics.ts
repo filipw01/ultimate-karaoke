@@ -17,6 +17,9 @@ import type { GameScreen } from './screen.ts';
 import { clockText, isSlowedOrFast, msToBeats, playedShare, remainingSec, secondsAt, speedText } from './timing.ts';
 
 const APART = ' · ';
+/** The label and the badges of a duet's words, in units, and their top in the box: small, to stay clear of the words. */
+const VOICE_LABEL = 0.82;
+const VOICE_LABEL_TOP = 0.1;
 /** A voice that is silent for longer is told when it goes on. */
 const REST_SEC = 6;
 
@@ -73,7 +76,8 @@ function drawVoices(painter: Painter, screen: GameScreen, layout: GameLayout, mo
 function drawApart(painter: Painter, screen: GameScreen, layout: GameLayout, panels: readonly Rect[], moment: Moment, t: Translate): void {
   const { ctx, shades } = painter;
   const { voices, lanes, info } = screen.song!;
-  const { unit, labelSize, lineSize } = layout;
+  const { unit, lineSize } = layout;
+  const labelSize = VOICE_LABEL * unit;
   const tracks = voices.map(voice => voice.track);
   const together = !tracks.every(track => isOver(track, moment.beat)) && isTogether(tracks[0]!, tracks[1]!, moment.beat);
   panels.forEach((box, i) => {
@@ -83,7 +87,7 @@ function drawApart(painter: Painter, screen: GameScreen, layout: GameLayout, pan
     ctx.fill();
 
     const singers = lanes.filter(lane => lane.info.voice === i);
-    const top = box.y + 0.3 * unit, step = labelSize * 1.45;
+    const top = box.y + VOICE_LABEL_TOP * unit, step = labelSize * 1.45;
     let x = box.x + 0.8 * unit;
     // Short of the bar that counts down to the first word, in the middle
     const room = layout.width * 0.35 - x - singers.length * step - 0.6 * unit;

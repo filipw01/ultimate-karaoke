@@ -149,6 +149,49 @@ describe('the words', () => {
   });
 });
 
+describe('the label and the words', () => {
+  // Inter's glyphs from the baseline, in text sizes: the highest are accented capitals, the lowest brackets
+  const UP = 1, DOWN = 0.235;
+  const TEXT = 'ÅŻ and every single window on the avenue was lit up for the both of us to-night (jy)';
+  const NAMES = ['Mara Quill-Montgomery of the Faraway Hills', 'Joe Tandy and the Valley Choir of the Lower Town'] as never;
+  const long = () => track(line(note(0, 10, 0, TEXT)), line(note(20, 10, 0, 'Ęgjpqy')));
+  const px = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
+
+  test('no label and no badge comes near the letters of the line, whoever sings it, on a large screen and a small one', () => {
+    for (const [width, height] of [[1920, 1080], [1280, 720]] as const) for (const voices of SPLITS) {
+      const what = `${width}×${height} ${voices.join('')}`;
+      // 4 px of 1920×1080
+      const clear = (4 * height) / 1080;
+      const tracks = [long(), { ...long(), player: 1 }];
+      const lanes = singers(voices, { phone: true }).map(info => ({ ...info, voiceName: NAMES[info.voice]! }));
+      const screen = screenAfter(songOf(tracks, lanes), stageOf('Playing'), tickAt(0.5, { running: false }));
+      const ctx = frame(screen, 0.5, { width, height, t: key => (key === 'display.together' ? 'together' : key) });
+      const { panels, lineSize, nextSize } = of(voices, [width, height]);
+      for (const panel of panels!) {
+        const inside = (y: number) => y > panel.y && y < bottomOf(panel);
+        const written = ctx.painted.filter(p => p.call === 'fillText' && inside(Number(p.args[2])));
+        const size = (p: (typeof written)[number]) => px(p.font);
+        const lines = written.filter(p => p.args[0] === TEXT), labels = written.filter(p => /^[▴▾]/.test(`${p.args[0]}`));
+        const badges = ctx.painted.filter(p => p.call === 'fill' || p.call === 'stroke').flatMap(p => p.rects)
+          .filter(([, y, wide, high]) => wide! < panel.width / 2 && inside(y! + high! / 2));
+        assert.ok(lines.length && labels.length && badges.length >= voices.length / 8, what);
+        assert.ok(labels.every(p => `${p.args[0]}`.endsWith('together')), what);
+        const letters = Math.min(...lines.map(p => Number(p.args[2]) - UP * size(p)));
+        const lowest = Math.max(...labels.map(p => Number(p.args[2]) + DOWN * size(p)), ...badges.map(([, y, , high]) => y! + high!));
+        assert.ok(letters - lowest >= clear, `${what}: ${(letters - lowest).toFixed(1)} px`);
+        // The words keep their size, and the next line stays in the box
+        assert.ok(lines.every(p => size(p) <= lineSize) && Math.min(lineSize, nextSize) > 0, what);
+        const next = written.filter(p => p.args[0] === 'Ęgjpqy');
+        assert.ok(next.length === 1 && Number(next[0]!.args[2]) + DOWN * size(next[0]!) <= bottomOf(panel), what);
+      }
+    }
+  });
+  test('the words boxes are as high as the drawing has them', () => {
+    assert.deepEqual([of([0, 1]), of([0, 0, 0, 1])].map(l => Math.round(l.panels![0]!.height)), [175, 149]);
+    assert.deepEqual([of([0, 1]), of([0, 0, 0, 1])].map(l => Math.round(l.lineSize)), [66, 56]);
+  });
+});
+
 describe('the result', () => {
   test('up to four: the first voice\'s cards are first, each voice in the order of its microphones', () => {
     const voices = [1, 0, 1, 0];

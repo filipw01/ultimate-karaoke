@@ -72,8 +72,12 @@ const NEXT_STEP = 1.3;
 const PAIRS_LABEL = 1;
 const PAIRS_POINTS = 1.25;
 const BETWEEN_HALVES = 0.9;
-/** A duet apart: above its words the label of the voice has a band of its own. */
-const APART_TOP = 1.25;
+/**
+ * A duet apart. Each words box is so much higher than its two lines, and nearly all of it is above them: there is the
+ * label of the voice, clear of the highest letter of the line, accents too.
+ */
+const APART_ROOM = 1.6;
+const APART_TOP = 1.62;
 /** The upper words from the top edge, and what is at least free between the two voices' lanes, in units. */
 const EDGE = 0.45;
 const BETWEEN_BLOCKS = 1.2;
@@ -165,7 +169,7 @@ export function apartLayout(width: number, height: number, plan: RowPlan, isMany
   // As `gameLayout` has it: over many rows the words are smaller, for the notes' sake
   const size = unit * (plan.rows > 2 ? SMALL : 1);
   const gap = GAP * unit;
-  const slot = (APART_TOP + LINE_BOTTOM) * size + lineSize * LINE_STEP + nextSize * NEXT_STEP;
+  const slot = APART_ROOM * size + lineSize * LINE_STEP + nextSize * NEXT_STEP;
   const { x, width: inner } = base.lyrics;
   const panels = [EDGE * unit, timeTop - ABOVE_TIME * unit - slot].map(y => ({ x, y, width: inner, height: slot }));
   const first = panels[0]!.y + slot + gap;
