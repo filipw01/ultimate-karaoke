@@ -4,14 +4,40 @@ const OLDEST_MS = 1000; // nobody can use an older block
 const SOCKET_WAIT_MS = 4000; // an iPhone may leave a socket "connecting" for ever
 const FULL = 32 * 1024; // so much may wait inside the socket: a third of a second
 
-let address, wanted, way, socket, stream = 0;
+let address, wanted, way, socket, rate, stream = 0;
 let queue = [], posting = false, socketsLost = 0, answers = [], lastAnswer = 0, askTimer;
 const count = { sent: 0, dropped: 0, posts: 0, posts_failed: 0, sockets_lost: 0 };
 
 const record = (bytes, fill) => { const view = new DataView(new ArrayBuffer(bytes)); fill(view); return new Uint8Array(view.buffer); };
 
-function block({ first, samples }) {
-  const stamp = performance.now();
+// Without WebAudio: the microphone's own pieces, counted one after the other.
+async function readMicrophone(pieces, frames) {
+  const reader = pieces.getReader();
+  let first = 0, samples = new Float32Array(frames), filled = 0;
+  for (;;) {
+    const { value: piece, done } = await reader.read();
+    if (done) return postMessage({ ended: true });
+    const all = new Float32Array(piece.numberOfFrames);
+    piece.copyTo(all, { planeIndex: 0, format: 'f32-planar' });
+    piece.close();
+    for (let at = 0; at < all.length;) {
+      const some = all.subarray(at, at + frames - filled);
+      samples.set(some, filled);
+      at += some.length;
+      filled += some.length;
+      if (filled === frames) {
+        // What is left of this piece was recorded after the block.
+        block({ first, samples, behindMs: (all.length - at) / rate * 1000 });
+        first += frames;
+        filled = 0;
+      }
+    }
+  }
+}
+
+function block({ first, samples, behindMs }) {
+  // How late it comes out of the browser's store is known and not the microphone's fault.
+  const stamp = performance.now() - behindMs;
   const bytes = record(24 + samples.length * 2, view => {
     view.setUint8(0, 1);
     view.setUint16(2, samples.length, true);
@@ -140,13 +166,17 @@ onmessage = ({ data }) => {
   if (data.start) {
     address = `phone=${encodeURIComponent(data.start.phone)}&rate=${data.start.rate}`;
     wanted = data.start.way;
+    rate = data.start.rate;
     // Higher than that of a page before this one, also after a reload.
     stream = Math.floor(Date.now() / 1000);
-    data.start.blocks.onmessage = ({ data }) => block(data);
+    if (data.start.blocks) data.start.blocks.onmessage = ({ data }) => block(data);
+    if (data.start.pieces) readMicrophone(data.start.pieces, data.start.frames);
     if (wanted === 'post') way = 'post'; else openSocket();
     ask();
     postMessage({ origin: performance.timeOrigin });
     setInterval(send, 20);
   }
+  // Opened again after the phone took it away: a new count.
+  if (data.pieces) { stream++; readMicrophone(data.pieces, data.frames); }
   if (data.stop) { clearTimeout(askTimer); close(); }
 };

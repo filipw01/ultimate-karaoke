@@ -27,7 +27,7 @@ const HELP: &str = "\
 phone-mic sim                        placing, in computed time, against the truth
 phone-mic serve [--port 4848] [--address 127.0.0.1] [--delay 150] [--refuse-socket true]
 phone-mic lab [--phones 4] [--seconds 300] [--wifi none|ordinary|bad] [--way socket|post|auto] [--pause <sec>,<sec>]
-              [--lose 0.01] [--delay 150] [--quiet true]   real browsers with a file as their microphone";
+              [--lose 0.01] [--delay 150] [--mic auto|worklet]   real browsers with a file as their microphone";
 
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
@@ -66,7 +66,7 @@ fn main() -> Result<()> {
                 pauses,
                 lose: option("lose", "0").parse()?,
                 delay_ms: option("delay", "150").parse()?,
-                quiet: option("quiet", "false").parse()?,
+                mic: option("mic", "auto"),
             }))
         }
         _ => {
@@ -198,8 +198,8 @@ struct Lab {
     pauses: Vec<(f64, f64)>,
     lose: f64,
     delay_ms: f64,
-    /// The page gives the speaker exact silence, as it did at first.
-    quiet: bool,
+    /// How the page reads its microphone: `worklet`, or `auto`: directly where the browser can.
+    mic: String,
 }
 
 fn chromium() -> Result<String> {
@@ -253,8 +253,7 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
         let wav = folder.join(format!("{name}.wav"));
         write_wav(&wav, &song)?;
         songs.push(song);
-        let quiet = if lab.quiet { "&quiet=1" } else { "" };
-        let address = format!("https://{door}/?auto=1&phone={name}&way={}{quiet}", lab.way);
+        let address = format!("https://{door}/?auto=1&phone={name}&way={}&mic={}", lab.way, lab.mic);
         browsers.push(Browser::open(&chromium, &folder.join(name), &wav, &address)?);
     }
     let mut here = BTreeSet::new();
@@ -283,9 +282,9 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
     drop(engine);
     drop(browsers);
 
-    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms, quiet } = lab;
+    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms, mic } = lab;
     println!(
-        "{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms, silent output {quiet}"
+        "{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms, microphone {mic}"
     );
     println!("engine: {pace:?}");
     let tapes = tapes.lock().unwrap();

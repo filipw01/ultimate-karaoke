@@ -36,7 +36,7 @@ async function look() {
   else tell('secure', 'no', 'The browser does not treat this page as safe, so it gives no microphone.');
   if (navigator.mediaDevices?.getUserMedia) tell('mic', 'perhaps', 'It has a microphone for pages. Press the button to try it.');
   else tell('mic', 'no', 'This browser gives no microphone to this page.');
-  if (!window.AudioWorkletNode) tell('worklet', 'no', 'It cannot read the microphone sample by sample (AudioWorklet).');
+  if (!window.AudioWorkletNode && !direct) tell('worklet', 'no', 'It cannot read the microphone sample by sample (AudioWorklet).');
   if (!('wakeLock' in navigator)) tell('awake', 'no', 'The page cannot keep the screen on: the phone will lock while you sing.');
   if (!window.RTCPeerConnection) tell('rtc', 'no', 'No WebRTC (only a spare way).');
   if (localStorage.usedAt) tell('before', 'perhaps', `This phone was here before, on ${new Date(+localStorage.usedAt).toLocaleString()}: the browser kept the page's data.`);
@@ -72,14 +72,28 @@ async function openMic() {
   return stream;
 }
 
-let source, node;
+// Chromium gives the microphone's own samples (MediaStreamTrackProcessor). Elsewhere, iPhones too, they come through WebAudio.
+const direct = query.get('mic') === 'worklet' ? false : 'MediaStreamTrackProcessor' in window;
+let source, node, frames, micStream;
+function pieces() {
+  // At most half a second waits in the browser.
+  const { readable } = new MediaStreamTrackProcessor({ track, maxBufferSize: 50 });
+  return readable;
+}
+function connect() {
+  source?.disconnect();
+  source = context.createMediaStreamSource(micStream);
+  source.connect(node);
+}
+
 async function again() {
   try {
-    const stream = await openMic();
-    source?.disconnect();
-    source = context.createMediaStreamSource(stream);
-    source.connect(node);
-    await context.resume();
+    micStream = await openMic();
+    if (direct) { const readable = pieces(); sender.postMessage({ pieces: readable, frames }, [readable]); } else {
+      node.port.postMessage({ fresh: true });
+      connect();
+      await context.resume();
+    }
     happened('the microphone listens again');
   } catch (e) { happened(`the microphone does not open again: ${e.name}`); }
 }
@@ -88,27 +102,39 @@ async function start() {
   $('start').disabled = true;
   try {
     // First, inside the press: Safari starts a context only there.
-    context = new AudioContext({ latencyHint: 'interactive' });
-    const resumed = context.resume();
-    const stream = await openMic();
+    const resumed = direct ? undefined : (context = new AudioContext({ latencyHint: 'interactive' })).resume();
+    micStream = await openMic();
     tell('mic', 'yes', 'The microphone is open.');
     tell('remembered', 'perhaps', 'The microphone is allowed now. Come back after closing the browser to see if it stays so.');
-    await resumed;
-    await context.audioWorklet.addModule('/worklet.js');
-    tell('worklet', 'yes', `It reads the microphone sample by sample, ${context.sampleRate} in a second.`);
-    // 20 ms, whatever the rate.
-    node = new AudioWorkletNode(context, 'mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { frames: Math.round(context.sampleRate / 50), quiet: query.has('quiet') } });
-    node.port.onmessage = ({ data }) => { report.holes = data.holes; happened(`the browser had no sound for a moment (${data.holes})`); };
-    source = context.createMediaStreamSource(stream);
-    // Safari runs only what leads to the speaker. What the worklet writes there cannot be heard.
-    source.connect(node).connect(context.destination);
-    context.onstatechange = () => { happened(`sound: ${context.state}`); if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); };
-
     sender = new Worker('/sender.js');
     sender.onmessage = heardFromSender;
-    const channel = new MessageChannel();
-    node.port.postMessage(channel.port1, [channel.port1]);
-    sender.postMessage({ start: { phone, rate: context.sampleRate, way: query.get('way') ?? 'auto', blocks: channel.port2 } }, [channel.port2]);
+    const begin = (more, rate, handed) => {
+      frames = Math.round(rate / 50);
+      sender.postMessage({ start: { phone, rate, frames, way: query.get('way') ?? 'auto', ...more } }, handed);
+    };
+    if (direct) {
+      const rate = track.getSettings().sampleRate, readable = pieces();
+      tell('worklet', 'yes', `The browser gives the microphone's own samples, ${rate} in a second.`);
+      begin({ pieces: readable }, rate, [readable]);
+    } else {
+      await resumed;
+      await context.audioWorklet.addModule('/worklet.js');
+      tell('worklet', 'yes', `It reads the microphone through WebAudio, ${context.sampleRate} samples in a second.`);
+      node = new AudioWorkletNode(context, 'mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { frames: Math.round(context.sampleRate / 50) } });
+      node.port.onmessage = ({ data }) => {
+        report.holes = (report.holes ?? 0) + 1;
+        happened(`the browser had no sound for a moment; it is ${data.behindMs.toFixed(0)} ms behind`);
+        // Too little time would be left for the Wi-Fi: a new store begins empty.
+        if (data.behindMs > 30) { node.port.postMessage({ fresh: true }); connect(); }
+      };
+      connect();
+      // Safari runs only what leads to the speaker. What the worklet writes there cannot be heard.
+      node.connect(context.destination);
+      context.onstatechange = () => { happened(`sound: ${context.state}`); if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); };
+      const channel = new MessageChannel();
+      node.port.postMessage({ to: channel.port1 }, [channel.port1]);
+      begin({ blocks: channel.port2 }, context.sampleRate, [channel.port2]);
+    }
     localStorage.usedAt = Date.now();
     await stayAwake();
     looking = setInterval(showState, 500);
@@ -150,7 +176,7 @@ async function showState() {
       'The browser had no sound for a moment': `${report.holes ?? 0} times`,
       'Clocks run apart by': `${placer.driftPpm.toFixed(0)} millionths`,
       'The computer waits for late pieces': ms(delayMs),
-      'The phone itself says it needs': ms((context.baseLatency + (track.getSettings().latency ?? 0)) * 1000),
+      'The phone itself says it needs': ms(((context?.baseLatency ?? 0) + (track.getSettings().latency ?? 0)) * 1000),
     });
     $('note').textContent = heard?.midi > 0 ? `${NAMES[heard.midi % 12]}${Math.floor(heard.midi / 12) - 1}` : '';
     $('level').firstElementChild.style.width = `${Math.min(100, Math.max(0, 100 + 1.7 * 20 * Math.log10(Math.max(1e-5, heard?.level ?? 0))))}%`;
@@ -162,8 +188,8 @@ function sayReport() {
 
 document.addEventListener('visibilitychange', async () => {
   happened(document.hidden ? 'the page is hidden' : 'the page is back');
-  if (document.hidden || !context) return;
-  await context.resume().catch(() => {});
+  if (document.hidden || !track) return;
+  await context?.resume().catch(() => {});
   if (track?.readyState === 'ended' || track?.muted) await again();
   await stayAwake();
 });
