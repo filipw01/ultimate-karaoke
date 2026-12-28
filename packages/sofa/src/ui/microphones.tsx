@@ -145,9 +145,7 @@ function MicRow(props: { mic: MicView; host: MicrophonesHost; view: MicrophonesV
         <Slider name={t('mics.gate_of', props.mic.micName)} scale={GATE} value={gate.value()} onInput={gate.set} valueAt="above" />
       </span>
       <span role="cell">
-        <Show when={!props.mic.phone}>
-          <Slider name={t('mics.mix_of', props.mic.micName)} scale={MIX} value={mix.value()} onInput={mix.set} valueAt="above" />
-        </Show>
+        <Slider name={t('mics.mix_of', props.mic.micName)} scale={MIX} value={mix.value()} onInput={mix.set} valueAt="above" />
       </span>
       <span role="cell" class="uks-delay">
         <Slider
@@ -241,14 +239,12 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
         </span>
         <span>{t('mics.try')}</span>
         <span class="uks-line wrap">
-          <Show when={!props.mic.phone}>
-            <Button
-              disabled={props.view.inSong || !props.mic.mic || !props.mic.connected || props.mic.offTonight}
-              onClick={() => run(() => props.host.setHeard(heard() ? null : id()))}
-            >
-              {t(heard() ? 'mics.test_stop' : 'mics.test')}
-            </Button>
-          </Show>
+          <Button
+            disabled={props.view.inSong || !props.mic.mic || !props.mic.connected || props.mic.offTonight}
+            onClick={() => run(() => props.host.setHeard(heard() ? null : id()))}
+          >
+            {t(heard() ? 'mics.test_stop' : 'mics.test')}
+          </Button>
           <Button onClick={() => run(() => props.host.setOffTonight(id(), !props.mic.offTonight))}>
             {t(props.mic.offTonight ? 'mics.on_again' : 'mics.off_tonight')}
           </Button>

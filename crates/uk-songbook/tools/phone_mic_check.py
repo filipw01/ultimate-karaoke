@@ -13,6 +13,7 @@ app only (tests/songbook/fake_app.rs), which writes the file "arrived" once it g
 
 import sys
 sys.dont_write_bytecode = True
+import json
 import os
 import tempfile
 import time
@@ -232,6 +233,7 @@ def singing(phone, folder):
     wait(page, "locked again", shown("#phoneLock"))
     hold(page, "#phoneUnlock")
     wait(page, "unlocked again", "el('phoneLock').hidden")
+    own_volume(phone)
     time.sleep(13)
     assert page.js("el('phoneLock').hidden"), "not before its time"
     wait(page, "locked again by itself", shown("#phoneLock"), 5)
@@ -241,6 +243,57 @@ def singing(phone, folder):
     page.js("call('/api/control', { action:'skip-song' }).then(() => call('/api/queue', { action:'add', songId:library[1][0], singers:[{ name:state.me }], client }))")
     wait(page, "a song to come", "refresh().then(() => el('stage').dataset.kind === 'next')")
     to_people(page)
+
+
+MINE = "state.mics.find(mic => mic.mine).mic"
+# The knob of each microphone in the speakers, from 0 to 1, as the TV has it
+KNOBS = "refreshControls().then(() => Object.fromEntries(controls.players.map(one => [one.id, one.mixKnob])))"
+
+
+def own_volume(phone):
+    """While I sing: unlocked, the song's line, Sound, and there is my own voice beside the voices of all."""
+    page = phone.page
+    before = page.js(KNOBS)
+    press(page, "#stage .open")
+    press(page, "#opened #openSound")
+    slider = "#volumes [data-key='phone.mix'] input"
+    wait(page, "my own slider", shown(slider))
+    page.js(f"const range = document.querySelector({json.dumps(slider)}); range.value = 80; range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change'))")
+    mine = str(page.js(MINE))
+    wait(page, "the TV has it", f"{KNOBS}.then(knobs => Math.abs(knobs[{mine}] - .8) < .01)")
+    others = {mic: knob for mic, knob in page.js(KNOBS).items() if mic != mine}
+    assert others == {mic: knob for mic, knob in before.items() if mic != mine}, "only my own"
+    wait(page, "it stays there", f"document.querySelector({json.dumps(slider)}).value === '80'")
+    phone.picture("own-mix")
+    press(page, "#soundClose")
+    page.js("closeOpened()")
+
+
+def speaker_mix(phone, folder):
+    """In the settings the place of a phone has the slider for the speakers, as a real microphone has, and no device."""
+    page = phone.page
+    mine = page.js(MINE)
+    ask(folder, "settings")
+    page.js("openTab('homeView'), openSub('roomView')")
+    wait(page, "the settings", "!roomBusy && " + shown("#roomBody [data-page=microphones]"))
+    press(page, "#roomBody [data-page=microphones]")
+    for slot, name in ((mine, "phone"), (1, "real")):
+        press(page, f".ev-mics [data-slot='{slot}']")
+        row = f"[data-setting='{slot}.room_mix']"
+        wait(page, "the slider for the speakers", shown(row + " input"))
+        has_device = page.js(f"document.querySelector(\"[data-setting='{slot}.room_mics_device']\") !== null")
+        assert has_device == (name == "real"), (name, has_device)
+        value = f"Number(document.querySelector({json.dumps(row + ' input')}).value)"
+        was = page.js(value)
+        press(page, row + " .step:last-child")
+        wait(page, "one step louder", f"!roomBusy && {value} === {was + 1}")
+        page.js("readRoom().then(() => openRoom('microphones'))")
+        press(page, f".ev-mics [data-slot='{slot}']")
+        wait(page, "the TV has it", f"{value} === {was + 1}")
+        page.js(f"document.querySelector({json.dumps(row)}).scrollIntoView({{ block:'center' }})")
+        phone.picture("mix-" + name)
+    ask(folder, "songs")
+    page.js("openTab('homeView')")
 
 
 def to_songs(page):
@@ -349,6 +402,8 @@ def whole_way(phone, folder, pin, post, worklet, others):
     wait(page, "the phone among the microphones", "document.querySelector('#mics .pp-slot use[href=\\'#i-phone\\']') !== null")
     assert not page.js(shown("#useIt")), "once a microphone, it is not offered again"
     phone.picture("people-mine")
+    speaker_mix(phone, folder)
+    to_people(page)
     singing(phone, folder)
     low_battery(phone)
     opened_again(phone)

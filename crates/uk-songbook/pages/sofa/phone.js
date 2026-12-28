@@ -100,6 +100,12 @@ async function without() {
   await refresh();
 }
 
+// ── How loud I am in the speakers, under the voices of all: whoever sings into this phone needs no Settings for it. ──
+ownVolume = () => {
+  const mine = state.mics.find(mic => mic.mine), player = mine && controls.players.find(one => one.id === mine.mic);
+  return player && slider('phone.mix', 'phone', player.mixKnob, value => control({ action:'mic-mix', playerId:player.id, value }));
+};
+
 // ── The sheet of this way. ──
 const box = h('div', { role:'dialog', 'aria-modal':'true', 'aria-labelledby':'phoneTitle', tabindex:'-1' });
 const sheet = h('div.sheet#phoneSheet', { hidden:'', onclick:event => event.target === sheet && hideSheet('phoneSheet') }, box);
@@ -229,6 +235,11 @@ function openContext() {
   context.resume().catch(() => {});
   return context;
 }
+/** What the phone really does to the voice, which is all asked off: it is heard now, and only the log can tell. */
+function given(track) {
+  const has = track.getSettings(), is = value => value === undefined ? 'unsaid' : value ? 'on' : 'off';
+  return `echo ${is(has.echoCancellation)} noise ${is(has.noiseSuppression)} gain ${is(has.autoGainControl)} ${has.sampleRate || 0} Hz`;
+}
 async function openStream() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio:RAW }), track = stream.getAudioTracks()[0];
   track.onended = () => { report('sound_ended'); again().then(showLock); };
@@ -274,7 +285,7 @@ async function turnOn() {
     }
     sound = made;
     sender.onmessage = fromSender;
-    report('mic_ok');
+    report('mic_ok', given(stream.getAudioTracks()[0]));
     report(direct ? 'direct' : 'worklet');
     if (direct) begin(rate, { pieces }, [pieces]);
     else {

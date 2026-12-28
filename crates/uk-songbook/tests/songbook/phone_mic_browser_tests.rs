@@ -12,13 +12,15 @@ const ENOUGH: usize = 50;
 /// What no phone can do: the script asks for it with a file, which goes when it is done. 1 listen, 2 my song is on,
 /// 4 heard, 8 weak Wi-Fi.
 fn done(party: &Party, folder: &Path) {
-    for what in ["off", "on", "song", "weak", "over", "full"] {
+    for what in ["off", "on", "song", "weak", "over", "full", "settings", "songs"] {
         let asked = folder.join(format!("do {what}"));
         if !asked.exists() {
             continue;
         }
         match what {
             "full" => party.app.phones.0.lock().unwrap().full = true,
+            // The settings open only while no song is being prepared to be sung (the test app's live check)
+            "settings" | "songs" => party.app.party.lock().unwrap().live_check = what == "songs",
             // The fourth is switched off from the start
             "off" | "on" => party.app.party.lock().unwrap().mics.now.iter_mut().take(3).for_each(|mic| mic.usable = what == "on"),
             _ => {

@@ -117,6 +117,8 @@ fn why(code: &str) -> Failure {
 #[derive(Default)]
 pub struct Party {
     pub queue: Playlist,
+    /// How loud each microphone is in the speakers, where a phone set it.
+    pub mix: HashMap<i32, f64>,
     pub settings: Vec<uk_songbook::room::Section>,
     pub tv_settings: bool,
     pub simulate_tv: bool,
@@ -222,7 +224,8 @@ impl Party {
     }
 
     /// Each microphone, and who sings into it: an unnamed voice in a song only if it was heard.
-    fn lanes(&self, is_duet: bool) -> Vec<PhoneLane> {
+    /// `phones`: so many have a place after the set-up microphones.
+    fn lanes(&self, is_duet: bool, phones: usize) -> Vec<PhoneLane> {
         let plan = self.sung.as_ref().filter(|_| self.is_singing() || self.is_over).or(self.mics.next.as_ref());
         let takes = plan.map(|check| check.plan.takes.as_slice()).unwrap_or_default();
         let lane = |player: &PlayerConfig| {
@@ -237,11 +240,11 @@ impl Party {
                 name: player.mic_label(),
                 selected: take.is_some_and(|take| is_before || take.heard || singer.is_some()),
                 singer,
-                mix_gain: 0.5,
+                mix_gain: self.mix.get(&player.id).copied().unwrap_or(0.5),
                 voice: is_duet.then(|| take.and_then(|take| take.singer.voice).map_or(-2, |voice| voice as i32)),
             }
         };
-        self.mics.players.iter().map(lane).collect()
+        with_phones(&self.mics.players, phones).iter().map(lane).collect()
     }
 
     /// The song of an entry of the queue; without entries of their own the two have the same id.
@@ -660,7 +663,7 @@ impl SongbookBackend for FakeApp {
                 .iter()
                 .map(|s| QueueSong { song_id: Some(party.song_of(&s.id).to_owned()), ..row(&s.id, s) })
                 .collect(),
-            players: party.lanes(on_stage.as_ref().is_some_and(|song| song.is_duet)),
+            players: party.lanes(on_stage.as_ref().is_some_and(|song| song.is_duet), self.phones.0.lock().unwrap().there.len()),
             ..PhoneControls::default()
         }
     }
@@ -767,6 +770,7 @@ impl SongbookBackend for FakeApp {
             GameCommand::HidePoints(on) => party.switches.points_hidden = *on,
             GameCommand::Keep(on) => party.switches.keep = *on,
             GameCommand::SetVolume(volume) => party.switches.volume = *volume,
+            GameCommand::SetMicGain { player_id, gain } => _ = party.mix.insert(*player_id, *gain),
             _ => {}
         }
         party.commands.push(command);
@@ -906,7 +910,8 @@ impl SongbookBackend for FakeApp {
             return Err(RoomError::Later);
         }
         if party.settings.is_empty() {
-            party.settings = room_fixture(&party.mics.players);
+            let phones = self.phones.0.lock().unwrap().there.len();
+            party.settings = room_fixture(&with_phones(&party.mics.players, phones), party.mics.players.len());
         }
         match request {
             Request::Read => {}
@@ -931,7 +936,9 @@ impl SongbookBackend for FakeApp {
                 {
                     let name = value.clone();
                     let slot = id[0..1].parse::<usize>().unwrap();
-                    party.mics.players[slot - 1].mic_name = Some(name);
+                    if let Some(player) = party.mics.players.get_mut(slot - 1) {
+                        player.mic_name = Some(name);
+                    }
                 }
             }
         }
@@ -1084,7 +1091,14 @@ fn session() -> PhoneSession {
     PhoneSession { id: 3, name: Some("Birthday".to_owned()), started_at, ended_at: None, songs: 1 }
 }
 
-fn room_fixture(mics: &[PlayerConfig]) -> Vec<uk_songbook::room::Section> {
+/// The set-up microphones and after them the places of so many phones.
+fn with_phones(players: &[PlayerConfig], phones: usize) -> Vec<PlayerConfig> {
+    let first = i32::try_from(players.len()).unwrap() + 1;
+    players.iter().cloned().chain((first..).take(phones).map(PlayerConfig::new)).collect()
+}
+
+/// `set_up`: the places after so many are phones', which have no device to choose.
+fn room_fixture(mics: &[PlayerConfig], set_up: usize) -> Vec<uk_songbook::room::Section> {
     use uk_songbook::room::{Choice, Control::*, Page, Row, Section};
     let section = |page, key: &str, control| Section {
         page,
@@ -1095,7 +1109,12 @@ fn room_fixture(mics: &[PlayerConfig]) -> Vec<uk_songbook::room::Section> {
             page: Page::Microphones,
             rows: mics
                 .iter()
-                .flat_map(|m| uk_songbook::room::microphone(m, 40, &["USB".into()], false, false))
+                .enumerate()
+                .flat_map(|(place, m)| {
+                    let mut rows = uk_songbook::room::microphone(m, 40, &["USB".into()], false, false);
+                    rows.retain(|row| place < set_up || !["room_mics_device", "room_mics_side"].iter().any(|id| row.id.ends_with(id)));
+                    rows
+                })
                 .chain([uk_songbook::room::default_difficulty(Difficulty::Easy)])
                 .collect(),
         },

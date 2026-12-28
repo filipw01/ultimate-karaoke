@@ -541,6 +541,8 @@ async function changeMusic(action) {
   // The next song takes a moment to begin.
   setTimeout(refresh, 1000);
 }
+/** A phone that is a microphone has its own voice here too (phone.js). */
+let ownVolume = () => null;
 /** A slider the finger is on keeps its place until the TV has it. */
 function slider(key, name, value, act) {
   const at = held.has(key) ? el('volumes').querySelector(`[data-key="${key}"] input`).value : String(Math.round(value * 100));
@@ -560,7 +562,7 @@ function showSound() {
       slider('sofa.vol_original', 'singer', c.vocalsGain, value => control({ action:'vocals-gain', value }))],
     slider('sofa.vol_voices', 'mic', voices.length ? voices[0].mixKnob : 0.5, async value => {
       for (const player of voices) await control({ action:'mic-mix', playerId:player.id, value });
-    }));
+    }), ownVolume());
   for (const row of el('volumes').children) {
     const range = row.querySelector('input');
     if (range.value !== row.dataset.value) range.value = row.dataset.value;
