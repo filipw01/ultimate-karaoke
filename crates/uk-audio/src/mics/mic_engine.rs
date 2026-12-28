@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
@@ -6,6 +7,7 @@ use uk_core::players::MicBinding;
 
 use super::worker::Worker;
 use super::{ANALYZE_PERIOD, MicInput, MicPace, MicPipeline, PitchSample, StreamPace};
+use crate::phones::is_phone;
 use crate::{AudioBackend, AudioError, AudioLine, InputAccess, InputCallback, LineStats, clock};
 
 /// What to open for one player.
@@ -247,6 +249,7 @@ fn analysis(
     let mut streams = vec![StreamPace::default(); pipelines.len()];
     let mut frames = vec![0; pipelines.len()];
     let mut analyzed_us: Option<f64> = None;
+    let mut signals = BTreeMap::<i32, Signal>::new();
     move || {
         let now_us = clock::now_us();
         if let Some(before_us) = analyzed_us.replace(now_us) {
@@ -266,7 +269,13 @@ fn analysis(
                 }
             }
             let is_heard = device.is_heard.load(SeqCst);
+            let first = samples.len();
             samples.extend(pipelines.iter_mut().map(|p| if is_heard { p.analyze() } else { p.silence() }));
+            if is_heard && !is_phone(&device.id) {
+                for sample in &samples[first..] {
+                    signals.entry(sample.player_id).or_default().look(&device.id, sample, now_us);
+                }
+            }
             if is_heard != *told {
                 *told = is_heard;
                 let id = device.id.clone();
@@ -284,6 +293,38 @@ fn analysis(
         }
     }
 }
+
+/// What a microphone delivers, for the log: a receiver whose microphone is switched off may deliver nothing but zeros,
+/// which a quiet room never does. Said when it has been so, or the other way, for [`SIGNAL_AFTER_US`].
+#[derive(Default)]
+struct Signal {
+    is_zero: bool,
+    since_us: Option<f64>,
+    told: Option<bool>,
+}
+
+impl Signal {
+    fn look(&mut self, id: &str, sample: &PitchSample, now_us: f64) {
+        let is_zero = sample.level_rms == 0.0;
+        if is_zero != self.is_zero || self.since_us.is_none() {
+            (self.is_zero, self.since_us) = (is_zero, Some(now_us));
+            return;
+        }
+        if self.told == Some(is_zero) || self.since_us.is_some_and(|since| now_us - since < SIGNAL_AFTER_US) {
+            return;
+        }
+        self.told = Some(is_zero);
+        let player = sample.player_id;
+        if is_zero {
+            log::info!("Mic {id}, microphone {player}: nothing but digital silence");
+        } else {
+            let db = 20.0 * (sample.level_rms / sample.input_gain.max(1e-6)).log10();
+            log::info!("Mic {id}, microphone {player}: a signal, {db:.0} dB");
+        }
+    }
+}
+
+const SIGNAL_AFTER_US: f64 = 3e6;
 
 /// Once for every stream: when its microphone began to deliver, to be held against the start of the song. `frames` is what
 /// it had at the last look; fewer now: it is another stream.
