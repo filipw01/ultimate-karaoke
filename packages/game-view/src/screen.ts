@@ -21,6 +21,8 @@ export interface SongOnScreen {
   readonly meters: readonly number[][];
   /** Who stands where from five singers on; fixed for the song. `null`: up to four, below each other. */
   readonly plan: RowPlan | null;
+  /** The same when both voices of a duet are sung, from two singers on: their words are apart. */
+  readonly apart: RowPlan | null;
 }
 
 export interface GameScreen {
@@ -84,10 +86,11 @@ function startSong(screen: GameScreen, message: SongMessage): void {
     if (!track) throw new Error(`Player ${lane.playerId} sings voice ${lane.voice}, but the song has ${info.voices.length}`);
     return createLane(lane, track);
   });
-  const plan = lanes.length < PAIRS_FROM ? null : rowPlan(info.lanes.map(lane => lane.voice));
+  const rows = rowPlan(info.lanes.map(lane => lane.voice));
+  const plan = lanes.length < PAIRS_FROM ? null : rows, apart = rows.apart ? rows : null;
   // The first voice's words are above, whoever sings it.
-  const byVoice = plan ? [...info.lanes].sort((a, b) => a.voice - b.voice) : info.lanes;
-  screen.song = { info, lanes, voices: voicesOf(byVoice, info.voices), meters: lanes.map(() => Array<number>(METER_BARS).fill(0)), plan };
+  const byVoice = plan || apart ? [...info.lanes].sort((a, b) => a.voice - b.voice) : info.lanes;
+  screen.song = { info, lanes, voices: voicesOf(byVoice, info.voices), meters: lanes.map(() => Array<number>(METER_BARS).fill(0)), plan, apart };
   screen.tick = null;
 }
 

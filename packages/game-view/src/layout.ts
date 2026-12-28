@@ -33,7 +33,7 @@ export interface GameLayout {
   /** In it, one room for each voice's current line with the next one below it; and one in the middle for the same words. */
   readonly voices: readonly Rect[];
   readonly together: Rect;
-  /** A duet of five and more: a panel of its own for each voice, the first one's above. */
+  /** A duet with both voices sung: the grounds of the two voices' words, at the top and at the bottom. */
   readonly panels?: readonly Rect[] | undefined;
   /** From the top of such a room to its line: the bar that counts down to the first word is there. */
   readonly leadIn: number;
@@ -72,7 +72,11 @@ const NEXT_STEP = 1.3;
 const PAIRS_LABEL = 1;
 const PAIRS_POINTS = 1.25;
 const BETWEEN_HALVES = 0.9;
-const BETWEEN_VOICES = 0.3;
+/** A duet apart: above its words the label of the voice has a band of its own. */
+const APART_TOP = 1.25;
+/** The upper words from the top edge, and what is at least free between the two voices' lanes, in units. */
+const EDGE = 0.45;
+const BETWEEN_BLOCKS = 1.2;
 /** A 16:9 screen is 62.5 units wide and 35.16 high. */
 const UNITS_WIDE = 62.5;
 const UNITS_HIGH = 35.16;
@@ -136,33 +140,63 @@ function notesIn(boxes: readonly Rect[], unit: number, labelSize: number, rowsOf
   return { lanes, rows, rowHeight: notesHeight / rows, barHeight: Math.max((notesHeight / rows) * 0.8, Math.min(few ? 40 : 28, notesHeight * 0.16)) };
 }
 
-/** Five to eight singers: rows as the plan has them, all equally high. A duet's voices have a panel each. */
-export function pairsLayout(width: number, height: number, plan: RowPlan, voices: number): GameLayout {
-  const base = gameLayout(width, height, plan.rows, voices);
+/** Five to eight singers on one voice: rows as the plan has them around the words, all equally high. */
+export function pairsLayout(width: number, height: number, plan: RowPlan): GameLayout {
+  const base = gameLayout(width, height, plan.rows);
   const { unit, timeTop } = base;
-  const side = SIDE * unit, inner = base.lyrics.width, gap = GAP * unit, top = height * LANES_TOP;
+  const gap = GAP * unit, top = height * LANES_TOP;
   const lyricsHeight = base.lyrics.height;
   const boxHeight = Math.max(0, (timeTop - ABOVE_TIME * unit - top - lyricsHeight - gap * plan.rows) / plan.rows);
   const lyricsTop = top + plan.above * (boxHeight + gap);
-  const between2 = BETWEEN_HALVES * unit;
-  const boxes = plan.places.map(({ row, column, of }) => {
-    const wide = Math.max(0, (inner - (of - 1) * between2) / of);
-    return {
-      x: side + column * (wide + between2), width: wide, height: boxHeight,
-      y: row < plan.above ? top + row * (boxHeight + gap) : lyricsTop + lyricsHeight + gap + (row - plan.above) * (boxHeight + gap),
-    };
-  });
-  const labelSize = PAIRS_LABEL * unit;
-  const notes = notesIn(boxes, unit, labelSize, plan.rows);
-  const lyrics = { ...base.lyrics, y: lyricsTop };
+  const yOf = (row: number) => row < plan.above ? top + row * (boxHeight + gap) : lyricsTop + lyricsHeight + gap + (row - plan.above) * (boxHeight + gap);
   const moved = (room: Rect): Rect => ({ ...room, y: room.y - base.lyrics.y + lyricsTop });
-  const between = BETWEEN_VOICES * unit, high = (lyricsHeight - between) / 2;
-  const panels = voices > 1 ? [0, 1].map(i => ({ ...lyrics, y: lyricsTop + i * (high + between), height: high })) : undefined;
   return {
-    ...base, ...notes, labelSize, badgeSize: labelSize, pointsSize: PAIRS_POINTS * unit, boxes, barRadius: notes.barHeight / 2, lyrics,
-    voices: panels ? panels.map((panel, i) => ({ ...moved(base.voices[i]!), y: panel.y + 0.1 * unit })) : base.voices.map(moved),
-    together: moved(base.together), panels,
+    ...base, ...many(base, plan, yOf, boxHeight), lyrics: { ...base.lyrics, y: lyricsTop }, voices: base.voices.map(moved), together: moved(base.together),
   };
+}
+
+/**
+ * A duet with both voices sung: the first voice's words at the very top, the second's at the very bottom, and each voice's
+ * lanes hang on its words. What room is left over is in the middle. `isMany`: five singers and more.
+ */
+export function apartLayout(width: number, height: number, plan: RowPlan, isMany: boolean): GameLayout {
+  const base = gameLayout(width, height, plan.rows, 2);
+  const { unit, timeTop, lineSize, nextSize } = base;
+  // As `gameLayout` has it: over many rows the words are smaller, for the notes' sake
+  const size = unit * (plan.rows > 2 ? SMALL : 1);
+  const gap = GAP * unit;
+  const slot = (APART_TOP + LINE_BOTTOM) * size + lineSize * LINE_STEP + nextSize * NEXT_STEP;
+  const { x, width: inner } = base.lyrics;
+  const panels = [EDGE * unit, timeTop - ABOVE_TIME * unit - slot].map(y => ({ x, y, width: inner, height: slot }));
+  const first = panels[0]!.y + slot + gap;
+  const between = BETWEEN_BLOCKS * unit;
+  const boxHeight = Math.max(0, (panels[1]!.y - gap - first - gap * (plan.rows - 2) - between) / plan.rows);
+  const yOf = (row: number) => first + row * (boxHeight + gap) + (row >= plan.above ? between - gap : 0);
+  const voices = panels.map(panel => ({ x: x + LYRICS_SIDE * unit, y: panel.y, width: Math.max(0, inner - 2 * LYRICS_SIDE * unit), height: slot }));
+  const lanes = isMany ? many(base, plan, yOf, boxHeight) : boxed(inRows(base, plan, yOf, boxHeight), unit, base.labelSize, plan.rows);
+  return { ...base, ...lanes, leadIn: APART_TOP * size, lyrics: panels[0]!, voices, together: voices[0]!, panels };
+}
+
+const boxed = (boxes: readonly Rect[], unit: number, labelSize: number, rows: number) => {
+  const notes = notesIn(boxes, unit, labelSize, rows);
+  return { boxes, ...notes, barRadius: notes.barHeight / 2 };
+};
+
+/** A lane for each singer, those of a row side by side. */
+function inRows(base: GameLayout, plan: RowPlan, yOf: (row: number) => number, boxHeight: number): Rect[] {
+  const { x, width: inner } = base.lyrics;
+  const between = BETWEEN_HALVES * base.unit;
+  return plan.places.map(({ row, column, of }) => {
+    const wide = Math.max(0, (inner - (of - 1) * between) / of);
+    return { x: x + column * (wide + between), y: yOf(row), width: wide, height: boxHeight };
+  });
+}
+
+/** The lanes of five and more: names and points larger, for who stands further away. */
+function many(base: GameLayout, plan: RowPlan, yOf: (row: number) => number, boxHeight: number) {
+  const { unit } = base;
+  const labelSize = PAIRS_LABEL * unit;
+  return { ...boxed(inRows(base, plan, yOf, boxHeight), unit, labelSize, plan.rows), labelSize, badgeSize: labelSize, pointsSize: PAIRS_POINTS * unit };
 }
 
 /** Top of the current line in a voice's room; the next one is below it. */

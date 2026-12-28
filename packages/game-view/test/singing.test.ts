@@ -291,32 +291,24 @@ test('nothing else on the screen while a song runs', () => {
 
 describe('the lyrics', () => {
   const duet = [track(line(note(0, 20, 0, 'first'))), track(line(note(0, 20, 0, 'second')))];
-  test('a duet with four singers: two lines between the lanes, each in its first singer\'s colour', () => {
-    const ctx = frame(singing(songOf(duet, [laneOf(1), laneOf(2, 1), laneOf(3), laneOf(4, 1)]), tickAt(1, { running: false })), 1);
-    const lyric = (text: string) => ctx.text(text).filter(p => p.font.startsWith('700'));
-    assert.deepEqual([lyric('first')[1]!.color, lyric('second')[1]!.color], [BLUE, RED]);
-    const size = (text: string) => Number(/([\d.]+)px/.exec(lyric(text)[0]!.font)![1]);
-    assert.ok(size('first') < 66 && size('first') > 50);
-    const { boxes } = gameLayout(1920, 1080, 4, 2);
-    const at = (text: string) => lyric(text)[0]!.args[2] as number;
-    assert.ok(at('first') > bottomOf(boxes[1]!) && at('first') < at('second') && at('second') < boxes[2]!.y);
+  test('a duet nobody sings here: two lines in the middle, one above the other', () => {
+    const ctx = frame(singing(songOf(duet, []), tickAt(1, { running: false })), 1);
+    const at = (text: string) => Number(ctx.text(text)[0]!.args[2]);
+    assert.ok(at('first') < at('second') && at('first') > 300 && at('second') < 800);
   });
   test('in a duet no words change their place when the other voice begins or ends', () => {
     const later = [track(line(note(0, 60, 0, 'long'))), track(line(note(40, 10, 0, 'short')), line(note(200, 10, 0, 'far')))];
     const at = (sec: number) => frame(singing(songOf(later, [laneOf(1), laneOf(2, 1)]), tickAt(sec, { running: false })), sec);
     const [alone, both] = [at(0.5), at(4.5)];
-    assert.equal(alone.text('short').filter(p => p.font.startsWith('700')).length, 0);
-    assert.equal(both.text('short').filter(p => p.font.startsWith('700')).length, 2);
-    assert.equal(alone.text('long')[0]!.args[2], both.text('long')[0]!.args[2]);
+    for (const text of ['long', 'short']) {
+      const y = (ctx: typeof alone) => ctx.text(text).filter(p => p.font.startsWith('700'))[0]!.args[2];
+      assert.equal(y(alone), y(both), text);
+    }
   });
-  test('both voices sing the same words: once, in the middle, in both colours', () => {
+  test('both voices sing the same words and nobody sings here: once, in the middle', () => {
     const same = [duet[0]!, { ...duet[0]!, player: 1 }];
-    const ctx = frame(singing(songOf(same, [laneOf(1), laneOf(2, 1)]), tickAt(1, { running: false })), 1);
-    const words = ctx.text('first').filter(p => p.font.startsWith('700'));
-    assert.equal(words.length, 2);
-    const sweep: unknown = words[1]!.color;
-    assert.ok(isGradient(sweep));
-    assert.deepEqual([...new Set(sweep.stops.map(([, color]) => color))], [BLUE, RED]);
+    const ctx = frame(singing(songOf(same, []), tickAt(1, { running: false })), 1);
+    assert.equal(ctx.text('first').filter(p => p.font.startsWith('700')).length, 2);
   });
   test('the same words now but others next: each voice keeps its own, also for the next line', () => {
     const [now, a, b] = [line(note(0, 20, 0, 'now')), line(note(24, 10, 0, 'for one')), line(note(24, 10, 0, 'for two'))];

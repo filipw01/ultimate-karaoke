@@ -9,7 +9,7 @@ import {
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { drawGround, groundOf } from './ground.ts';
-import { gameLayout, pairsLayout } from './layout.ts';
+import { apartLayout, gameLayout, pairsLayout } from './layout.ts';
 import type { GameLayout } from './layout.ts';
 import { markFill } from './marks.ts';
 import { SYLLABLE_SIZE, drawText, makeImages, useBars } from './painter.ts';
@@ -125,8 +125,8 @@ function drawGame(painter: Painter, screen: GameScreen, around: Surroundings, no
   drawStrip(painter, screen, layout, moment, tick.clockSec + ahead, around.t);
 }
 
-const layoutOf = ({ lanes, voices, plan }: SongOnScreen, width: number, height: number): GameLayout =>
-  plan ? pairsLayout(width, height, plan, voices.length) : gameLayout(width, height, lanes.length, voices.length);
+const layoutOf = ({ lanes, voices, plan, apart }: SongOnScreen, width: number, height: number): GameLayout =>
+  apart ? apartLayout(width, height, apart, !!plan) : plan ? pairsLayout(width, height, plan) : gameLayout(width, height, lanes.length, voices.length);
 
 /** Darker at the bottom, for the time over any video. The lanes and the lyrics have a ground of their own. */
 function drawShade({ ctx }: Painter, { width, height }: GameLayout): void {

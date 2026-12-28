@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FloorTake_Deserialize as FloorTake } from "../src/bindings.ts";
-import { firstNames, seats } from "../src/tv/seats.ts";
+import { byVoice, firstNames, seats } from "../src/tv/seats.ts";
 
 const take = (mic: number | null, voice: number | null = null) => ({ mic, voice, heard: false }) as FloorTake;
 /** A seat as its microphone, and how many stand in its row. */
@@ -10,6 +10,13 @@ const shown = (list: { take: FloorTake; of: number }[]) => list.map(({ take: { m
 test("up to four singers have no seats: they stand as always", () => {
   assert.equal(seats([1, 2, 3, 4].map((mic) => take(mic))), undefined);
   assert.equal(seats([...[1, 2, 3, 4].map((mic) => take(mic)), take(null)]), undefined, "one without a microphone does not sing");
+});
+
+test("a duet's cards up to four: the first voice's first, each voice as the microphones are; otherwise as they came", () => {
+  const mics = (lanes: readonly FloorTake[]) => lanes.map((lane) => lane.mic);
+  assert.deepEqual(mics(byVoice([take(1, 1), take(2, 0), take(3, 1), take(4, 0)])), [2, 4, 1, 3]);
+  assert.deepEqual(mics(byVoice([take(1, 1), take(2, 1)])), [1, 2], "everybody took the same one");
+  assert.deepEqual(mics(byVoice([take(1), take(2)])), [1, 2]);
 });
 
 test("from five in the order of the microphones, not of the singers", () => {

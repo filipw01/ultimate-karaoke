@@ -3,10 +3,11 @@ import { firstNoteBeat } from './core.ts';
 import { LEAD_IN_SEC, activeLine } from './lane.ts';
 import { LINE_STEP, lineTop } from './layout.ts';
 import type { GameLayout, Rect } from './layout.ts';
-import { isTogether, sweptTo, voicesAt } from './lyrics.ts';
+import { goesOnAt, isOver, isTogether, sweptTo, voicesAt } from './lyrics.ts';
 import type { Voice } from './lyrics.ts';
 import type { PlayerColor } from './core.ts';
 import { MANY, fit, voiceSigns } from './draw-lane.ts';
+import { drawBadge } from './marks.ts';
 import type { Moment } from './draw-lane.ts';
 import { fillIn } from './draw-stages.ts';
 import type { Translate } from './draw-stages.ts';
@@ -16,6 +17,8 @@ import type { GameScreen } from './screen.ts';
 import { clockText, isSlowedOrFast, msToBeats, playedShare, remainingSec, secondsAt, speedText } from './timing.ts';
 
 const APART = ' · ';
+/** A voice that is silent for longer is told when it goes on. */
+const REST_SEC = 6;
 
 export function drawStrip(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, clockSec: number, t: Translate): void {
   drawVoices(painter, screen, layout, moment, t);
@@ -39,12 +42,15 @@ function drawTime(painter: Painter, screen: GameScreen, layout: GameLayout, mome
   drawText(painter, left + then, width - timeSide, timeTop, timeSize, 600, shades.timeText, 'right', width / 2 - timeSide - timeSize);
 }
 
-/** Each voice has its own room, the first singers' nearer to the lanes above, so no words change their place. */
+/**
+ * The words between the lanes. A duet has here each voice's own room only when nobody sings it here: with singers its
+ * words are apart, see `drawApart`.
+ */
 function drawVoices(painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, t: Translate): void {
   const { ctx, shades } = painter;
   const { info, voices } = screen.song!;
   const { lyrics, together } = layout;
-  if (layout.panels) return drawPanels(painter, screen, layout, layout.panels, moment, t);
+  if (layout.panels) return drawApart(painter, screen, layout, layout.panels, moment, t);
   ctx.fillStyle = screen.stage.hasVideo ? shades.videoLyrics : shades.laneBox;
   ctx.beginPath();
   ctx.roundRect(lyrics.x, lyrics.y, lyrics.width, lyrics.height, layout.boxRadius);
@@ -52,55 +58,63 @@ function drawVoices(painter: Painter, screen: GameScreen, layout: GameLayout, mo
   const shown = voicesAt(voices, moment.beat, msToBeats(info.bpm, LEAD_IN_SEC * 1000));
   const [first, second] = shown;
   if (first && second && isTogether(first.track, second.track, moment.beat)) {
-    return drawLine(painter, screen, layout, moment, 'together', [first, second], together);
+    return drawLine(painter, screen, layout, moment, 'together', first, together);
   }
   for (const voice of shown) {
     const at = voices.indexOf(voice);
-    drawLine(painter, screen, layout, moment, `voice ${at}`, [voice], layout.voices[at] ?? together);
+    drawLine(painter, screen, layout, moment, `voice ${at}`, voice, layout.voices[at] ?? together);
   }
 }
 
-/** A duet of many: each voice's words in a panel of their own beside its singers, and in one while both sing the same. */
-function drawPanels(painter: Painter, screen: GameScreen, layout: GameLayout, panels: readonly Rect[], moment: Moment, t: Translate): void {
+/**
+ * A duet with both voices sung: each voice's words at its own edge of the screen, where they stay, with its name and the
+ * badge of everyone who sings it. The same words are at both.
+ */
+function drawApart(painter: Painter, screen: GameScreen, layout: GameLayout, panels: readonly Rect[], moment: Moment, t: Translate): void {
   const { ctx, shades } = painter;
-  const { voices, lanes } = screen.song!;
-  const { unit, together } = layout;
-  // Clear of a line as wide as the panel, below it
-  const size = layout.labelSize * 0.72;
-  const signs = [0, 1].map(voice => voiceSigns(lanes.find(lane => lane.info.voice === voice)!.info, t)[0]!);
-  const panel = (box: Rect, text: string) => {
+  const { voices, lanes, info } = screen.song!;
+  const { unit, labelSize, lineSize } = layout;
+  const tracks = voices.map(voice => voice.track);
+  const together = !tracks.every(track => isOver(track, moment.beat)) && isTogether(tracks[0]!, tracks[1]!, moment.beat);
+  panels.forEach((box, i) => {
     ctx.fillStyle = screen.stage.hasVideo ? shades.videoLyrics : shades.laneBox;
     ctx.beginPath();
     ctx.roundRect(box.x, box.y, box.width, box.height, layout.boxRadius);
     ctx.fill();
-    // As far as the bar that counts down to the first word
-    drawText(painter, fit(painter, text, size, 700, box.width * 0.3), box.x + 0.8 * unit, box.y + 0.15 * unit, size, 700, MANY);
-  };
-  if (isTogether(voices[0]!.track, voices[1]!.track, moment.beat)) {
-    panel(layout.lyrics, signs.join('   '));
-    return drawLine(painter, screen, layout, moment, 'together', voices, together);
-  }
-  panels.forEach((box, i) => {
-    panel(box, signs[i]!);
-    drawLine(painter, screen, layout, moment, `voice ${i}`, [voices[i]!], layout.voices[i]!);
+
+    const singers = lanes.filter(lane => lane.info.voice === i);
+    const top = box.y + 0.3 * unit, step = labelSize * 1.45;
+    let x = box.x + 0.8 * unit;
+    // Short of the bar that counts down to the first word, in the middle
+    const room = layout.width * 0.35 - x - singers.length * step - 0.6 * unit;
+    const also = together ? APART + t('display.together') : '';
+    const sign = fit(painter, voiceSigns(singers[0]!.info, t)[0]!, labelSize, 700, room - widthOf(painter, also, labelSize, 700)) + also;
+    drawText(painter, sign, x, top, labelSize, 700, MANY);
+    x += widthOf(painter, sign, labelSize, 700) + 0.6 * unit;
+    for (const { info: { color, mark, phone } } of singers) {
+      drawBadge(painter, x + labelSize / 2, top + (labelSize * LINE_HEIGHT) / 2, labelSize, color, mark, 0, phone);
+      x += step;
+    }
+
+    const voice = voices[i]!;
+    const area = layout.voices[i]!;
+    const goesOn = goesOnAt(voice.track, moment.beat, msToBeats(info.bpm, LEAD_IN_SEC * 1000), msToBeats(info.bpm, REST_SEC * 1000));
+    if (goesOn !== null) {
+      const wait = Math.ceil((secondsAt(goesOn, info.bpm, info.gapMs) - moment.sec) / (moment.speed || 1));
+      drawText(painter, fillIn(t('display.goes_on'), wait), area.x + area.width / 2, lineTop(layout, area) + lineSize * 0.2, lineSize * 0.7, 700, shades.nextLine, 'center');
+    } else if (!isOver(voice.track, moment.beat)) {
+      // In a voice of one the colour is theirs; several have one that is nobody's
+      drawLine(painter, screen, layout, moment, `voice ${i}`, voice, area, singers.length > 1);
+    }
   });
 }
 
-/** Of one voice, or of two that sing the same: then half of each letter has the colour of either. */
-function sweepColor({ ctx, theme, players }: Painter, voices: readonly Voice<PlayerColor>[], top: number, size: number): string | CanvasGradient {
-  const [first, second] = voices.map(({ color }) => (color ? players[color].ink : theme.leadIn));
-  if (!second || first === second) return first!;
-  const both = ctx.createLinearGradient(0, top + size * 0.3, 0, top + size * 1.1);
-  for (const [at, color] of [[0, first!], [0.45, first!], [0.55, second], [1, second]] as const) both.addColorStop(at, color);
-  return both;
-}
-
 function drawLine(
-  painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, place: string, voices: readonly Voice<PlayerColor>[], area: Rect,
+  painter: Painter, screen: GameScreen, layout: GameLayout, moment: Moment, place: string, { track, color }: Voice<PlayerColor>, area: Rect,
+  isShared = !!screen.song!.plan,
 ): void {
   const { ctx, theme, shades } = painter;
-  const { info, plan } = screen.song!;
-  const { track } = voices[0]!;
+  const { info } = screen.song!;
   const line = activeLine(track, moment.beat);
   if (!line) return;
   const { lineSize, nextSize } = layout;
@@ -114,7 +128,7 @@ function drawLine(
   const left = middle - width / 2;
   ctx.direction = lyric.rightToLeft ? 'rtl' : 'ltr';
   // On a light colour the sweep would not show over white.
-  const light = !plan && voices.some(({ color }) => color && painter.players[color].light);
+  const light = !isShared && !!color && painter.players[color].light;
   drawText(painter, lyric.text, left, lineY, size, 700, light ? shades.nextLine : theme.text);
   const swept = sweptTo(lyric, moment.beat) * perSize(size);
   if (swept > 0) {
@@ -124,7 +138,7 @@ function drawLine(
     ctx.beginPath();
     ctx.rect(lyric.rightToLeft ? left + width - swept : left - open, lineY - size / 2, swept + open, size * 2.2);
     ctx.clip();
-    drawText(painter, lyric.text, left, lineY, size, 700, plan ? MANY : sweepColor(painter, voices, lineY, size));
+    drawText(painter, lyric.text, left, lineY, size, 700, isShared ? MANY : color ? painter.players[color].ink : theme.leadIn);
     ctx.restore();
   }
 

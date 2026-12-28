@@ -47,6 +47,20 @@ function isSame(a: LyricLine, b: LyricLine): boolean {
   });
 }
 
+/**
+ * A voice that rests between two of its lines for longer than `restBeats`: the beat it goes on at, until that line shows
+ * with its count-down, `leadInBeats` before. `null`: it sings or soon will, or has not sung yet, or is done.
+ */
+export function goesOnAt(track: NoteTrack, beat: number, leadInBeats: number, restBeats: number): number | null {
+  const at = track.lines.findIndex(line => beat < endBeat(line));
+  if (at <= 0) return null;
+  const start = firstNoteBeat(track.lines[at]!);
+  return start - endBeat(track.lines[at - 1]!) > restBeats && beat < start - leadInBeats ? start : null;
+}
+
+/** Nothing of the voice is left to sing. */
+export const isOver = (track: NoteTrack, beat: number): boolean => track.lines.every(line => beat >= endBeat(line));
+
 /** A line measured for the strip. Made once when the line appears. */
 export interface LyricText {
   readonly line: LyricLine;

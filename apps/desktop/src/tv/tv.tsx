@@ -16,7 +16,7 @@ import { PauseScreen } from "./pause";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
 import { PAIRS_FROM, rowPlan } from "@uk/game-view";
-import { type Seat, seats } from "./seats";
+import { byVoice, type Seat, seats } from "./seats";
 import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, upNext, waitedFor, whoName } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
@@ -244,7 +244,7 @@ function NextSong(props: { next: Next }) {
         when={seats(props.next.lanes)}
         fallback={
           <div class="tv-singers">
-            <For each={props.next.lanes}>{(take) => <Lane take={take} duet={song().isDuet} />}</For>
+            <For each={byVoice(props.next.lanes)}>{(take) => <Lane take={take} duet={song().isDuet} />}</For>
           </div>
         }
       >

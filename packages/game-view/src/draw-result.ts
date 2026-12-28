@@ -373,7 +373,9 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
     const { cards, graph } = many ? pairsResult(score.rows, all) : resultLayout(count, all);
     const since = now - score.atCoreSec;
     const ranks = placesOf(score.rows.map(row => row.score));
-    score.rows.forEach((row, i) => (many ? flatCard(p, row, ranks[i]!, cards[i]!, (all.width - GAP) / 2, since, t) : card(p, score, row, cards[i]!, since, t)));
+    // Of up to four in a duet the first voice's cards come first, as its lanes were above
+    const order = !many && rowPlan(score.rows.map(row => row.voice)).apart ? score.rows.map((_, i) => i).sort((a, b) => score.rows[a]!.voice! - score.rows[b]!.voice! || a - b) : null;
+    score.rows.forEach((row, i) => (many ? flatCard(p, row, ranks[i]!, cards[i]!, (all.width - GAP) / 2, since, t) : card(p, score, row, cards[order?.indexOf(i) ?? i]!, since, t)));
     drawGraph(p, score, graph, since, t);
   }
   if (ranked) ranking(p, score, { x: 1388, y: 126, width: 450, height: 804 }, t);

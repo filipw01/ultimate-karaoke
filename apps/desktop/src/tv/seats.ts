@@ -20,6 +20,12 @@ export function seats(lanes: readonly FloorTake[]): { above: Seat[]; below: Seat
   return { above: those(true), below: those(false), without: lanes.filter((take) => take.mic == null), isDuet: plan.apart };
 }
 
+/** Up to four: the cards as the microphones are, and in a duet the first voice's before the second's. */
+export function byVoice(lanes: readonly FloorTake[]): readonly FloorTake[] {
+  if (!rowPlan(lanes.map((take) => take.voice)).apart) return lanes;
+  return [...lanes].sort((a, b) => (a.voice ?? 0) - (b.voice ?? 0));
+}
+
 const NAMED = 3;
 
 /** So many names that a line holds them, and how many are left. One left is named too: "and 1 more" is no shorter. */
