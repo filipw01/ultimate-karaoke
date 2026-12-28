@@ -55,6 +55,8 @@ pub use tonight::{TonightScores, TonightSinger};
 pub mod pages {
     /// `sofa.rs` joins it from its parts.
     pub const SOFA: &str = include!("../pages/sofa.rs");
+    /// What only five and more microphones need: a script of its own, so that the page stays small for everybody else.
+    pub const EIGHT: &str = include!("../pages/eight.rs");
     /// Search: the rules of `uk_core::songs::SongSearch`.
     pub const SEARCH: &str = include_str!("../pages/songbook-search.js");
     /// Both drawn by `apps/desktop/src-tauri/icons/make.sh`.

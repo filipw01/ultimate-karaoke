@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Write};
 use std::num::NonZeroU64;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use axum::body::Bytes;
 use flate2::Compression;
@@ -16,6 +16,8 @@ use crate::{PhoneTexts, pages};
 
 /// Where the search and the words of a phone go in.
 const PLACE: &str = "<script src=\"/songbook-search.js\"></script>";
+/// The keys of what [`OpenedPages::eight`] says. They are not in the page nor in `/api/texts`.
+const EIGHT_TEXTS: &str = "eight.";
 const STYLE: &str = "<style>";
 const STYLE_END: &str = "</style>";
 /// How often zopfli looks for a tighter packing: more than this saves ten bytes and takes twice as long.
@@ -28,9 +30,12 @@ pub(crate) struct OpenedPage {
     pub tag: String,
 }
 
-/// By language, each for the library version it was built for.
 #[derive(Default)]
-pub(crate) struct OpenedPages(Mutex<HashMap<&'static str, (u64, OpenedPage)>>);
+pub(crate) struct OpenedPages {
+    /// By language, each for the library version it was built for.
+    pages: Mutex<HashMap<&'static str, (u64, OpenedPage)>>,
+    eight: OnceLock<OpenedPage>,
+}
 
 /// A page that was packed quickly, for [`OpenedPages::pack`].
 pub(crate) struct Loose {
@@ -39,25 +44,40 @@ pub(crate) struct Loose {
     page: String,
 }
 
+impl OpenedPage {
+    fn of(content: &str) -> io::Result<Self> {
+        let mut hasher = DefaultHasher::new();
+        content.hash(&mut hasher);
+        let mut gzip = GzEncoder::new(Vec::new(), Compression::best());
+        gzip.write_all(content.as_bytes())?;
+        Ok(Self { gzipped: gzip.finish()?.into(), tag: format!("\"{:016x}\"", hasher.finish()) })
+    }
+}
+
 impl OpenedPages {
     /// `library`: the version of the catalog, so that the page can ask for it without asking for the state first. The first
     /// phone gets it packed quickly, and with it comes what is to be packed better for the others.
     pub fn get(&self, texts: &PhoneTexts, accepted: Option<&str>, library: u64) -> io::Result<(OpenedPage, Option<Loose>)> {
         let language = texts.language(accepted);
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((_, page)) = kept.get(language).filter(|(of, _)| *of == library) {
             return Ok((page.clone(), None));
         }
 
         let page = opened_page(&texts.answer(accepted), library);
-        let mut hasher = DefaultHasher::new();
-        page.hash(&mut hasher);
-        let tag = format!("\"{:016x}\"", hasher.finish());
-        let mut gzip = GzEncoder::new(Vec::new(), Compression::best());
-        gzip.write_all(page.as_bytes())?;
-        let packed = OpenedPage { gzipped: gzip.finish()?.into(), tag: tag.clone() };
+        let packed = OpenedPage::of(&page)?;
         kept.insert(language, (library, packed.clone()));
-        Ok((packed, Some(Loose { language, tag, page })))
+        Ok((packed.clone(), Some(Loose { language, tag: packed.tag, page })))
+    }
+
+    /// The script for five and more microphones, with its words in every language in front.
+    pub fn eight(&self, texts: &PhoneTexts) -> io::Result<OpenedPage> {
+        if let Some(script) = self.eight.get() {
+            return Ok(script.clone());
+        }
+        let words = serde_json::to_string(&texts.starting_with(EIGHT_TEXTS))?;
+        let script = OpenedPage::of(&format!("const EIGHT_TEXTS = {words};\n{}", without_notes(pages::EIGHT)))?;
+        Ok(self.eight.get_or_init(|| script).clone())
     }
 
     /// 5 % smaller, and still gzip as any browser reads it. Takes 0.2 s, in which the others get the quick one. Blocks.
@@ -67,7 +87,7 @@ impl OpenedPages {
         if let Err(e) = zopfli::compress(how, zopfli::Format::Gzip, loose.page.as_bytes(), &mut gzipped) {
             return log::warn!("The phone page stays larger than it could be: {e}");
         }
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut kept = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
         // The library may be another one by now
         if let Some((_, page)) = kept.get_mut(loose.language).filter(|(_, page)| page.tag == loose.tag) {
             page.gzipped = gzipped.into();

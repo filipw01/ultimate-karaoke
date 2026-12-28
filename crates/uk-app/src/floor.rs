@@ -313,7 +313,7 @@ impl Floor {
             holder: now.holder.clone().map(Into::into),
             speaking: self.speaking.contains(&now.mic),
         });
-        let lanes = self.plan().map(|plan| plan.takes.iter().map(FloorTake::from).collect()).unwrap_or_default();
+        let lanes = self.plan().map(|plan| plan.as_shown().into_iter().map(FloorTake::from).collect()).unwrap_or_default();
         FloorView { mics: mics.collect(), lanes, may_start: self.may_start() }
     }
 
@@ -448,7 +448,7 @@ impl From<&uk_core::players::MicTake> for FloorTake {
 pub struct FloorView {
     /// 1 to 4, and those of 5 to 8 that were added.
     pub mics: Vec<FloorMic>,
-    /// The next song's singers in their order; empty: no song is coming.
+    /// The next song's singers, as [`MicPlan::as_shown`] orders them; empty: no song is coming.
     pub lanes: Vec<FloorTake>,
     /// Every singer with a microphone was heard: the song starts by itself.
     pub may_start: bool,

@@ -89,6 +89,20 @@ impl PhoneTexts {
         self.answers[self.language(accepted)].clone()
     }
 
+    /// The texts whose key starts with `prefix`, by language; English where one lacks it.
+    pub(crate) fn starting_with(&self, prefix: &str) -> BTreeMap<&str, BTreeMap<&str, &str>> {
+        let mut all = BTreeMap::new();
+        for (code, texts) in self.texts.iter() {
+            let english = self.texts[ENGLISH].iter().filter(|(key, _)| key.starts_with(prefix));
+            let own = english.map(|(key, english)| {
+                let text = texts.get(key).filter(|text| !text.trim().is_empty()).unwrap_or(english);
+                (key.as_str(), text.as_str())
+            });
+            all.insert(*code, own.collect());
+        }
+        all
+    }
+
     /// What the app said, in a phone's language, one line each. A text without a key, or that is not in the files, as it is.
     pub(crate) fn say(&self, accepted: &str, said: &[Said]) -> String {
         let texts = &self.texts[self.language(Some(accepted))];
@@ -108,4 +122,20 @@ fn read(folder: &Path, code: &str) -> Option<Texts> {
     let texts = fs::read(&path).map_err(|e| e.to_string());
     let texts = texts.and_then(|json| serde_json::from_slice(&json).map_err(|e| e.to_string()));
     texts.inspect_err(|e| log::warn!("No songbook texts from {}: {e}", path.display())).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texts_by_prefix_are_english_where_a_language_lacks_them() {
+        let folder = tempfile::tempdir().unwrap();
+        let write = |name: &str, json: &str| fs::write(folder.path().join(name), json).unwrap();
+        write("en.json", r#"{"eight.a":"A","eight.b":"B","sofa.c":"C"}"#);
+        write("pl.json", r#"{"eight.a":" ","eight.b":"Be"}"#);
+        let texts = PhoneTexts::read(folder.path());
+        let found = serde_json::to_string(&texts.starting_with("eight.")).unwrap();
+        assert_eq!(r#"{"en":{"eight.a":"A","eight.b":"B"},"pl":{"eight.a":"A","eight.b":"Be"}}"#, found);
+    }
 }

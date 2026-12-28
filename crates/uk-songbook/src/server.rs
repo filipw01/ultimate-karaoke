@@ -84,6 +84,7 @@ fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/sofa", get(page))
+        .route("/sofa-eight.js", get(eight))
         .route("/favicon.svg", get(async || icon("image/svg+xml", pages::ICON.as_bytes())))
         .route("/apple-touch-icon.png", get(async || icon("image/png", pages::TOUCH_ICON)))
         .route("/fonts/{name}", get(font))
@@ -174,6 +175,20 @@ async fn page<B: SongbookBackend>(
     }
     let packed = [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
     (kept, packed, page.gzipped).into_response()
+}
+
+/// The phone asks for it once there are more than four microphones. Open like the page: a script's address cannot carry the PIN.
+async fn eight<B: SongbookBackend>(State(door): State<Door<B>>, headers: HeaderMap) -> Response {
+    let script = match door.songbook.pages.eight(&door.songbook.texts) {
+        Ok(script) => script,
+        Err(e) => return failed(e).into_response(),
+    };
+    let kept = [(header::ETAG, script.tag.as_str()), (header::CACHE_CONTROL, "no-cache")];
+    if headers.get(header::IF_NONE_MATCH).is_some_and(|had| had.as_bytes() == script.tag.as_bytes()) {
+        return (StatusCode::NOT_MODIFIED, kept).into_response();
+    }
+    let packed = [(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
+    (kept, packed, script.gzipped).into_response()
 }
 
 /// Files of their own and not in the page: a phone asks for them when it has everything else, and then keeps them.

@@ -759,7 +759,7 @@ export type FloorView = FloorView_Serialize | FloorView_Deserialize;
 export type FloorView_Deserialize = {
 	/**  1 to 4, and those of 5 to 8 that were added. */
 	mics: FloorMic_Deserialize[],
-	/**  The next song's singers in their order; empty: no song is coming. */
+	/**  The next song's singers, as [`MicPlan::as_shown`] orders them; empty: no song is coming. */
 	lanes: FloorTake_Deserialize[],
 	/**  Every singer with a microphone was heard: the song starts by itself. */
 	mayStart: boolean,
@@ -768,7 +768,7 @@ export type FloorView_Deserialize = {
 export type FloorView_Serialize = {
 	/**  1 to 4, and those of 5 to 8 that were added. */
 	mics: FloorMic_Serialize[],
-	/**  The next song's singers in their order; empty: no song is coming. */
+	/**  The next song's singers, as [`MicPlan::as_shown`] orders them; empty: no song is coming. */
 	lanes: FloorTake_Serialize[],
 	/**  Every singer with a microphone was heard: the song starts by itself. */
 	mayStart: boolean,

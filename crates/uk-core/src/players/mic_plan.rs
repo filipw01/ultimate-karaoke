@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::PlayerConfig;
 use crate::casing::eq_ignore_case;
 
 /// A singer: a name of the evening, or the unnamed voice of a microphone ("Red, taped"), which sings as it.
@@ -82,6 +83,16 @@ impl MicPlan {
     pub fn all_heard(&self) -> bool {
         let with_mic = || self.takes.iter().filter(|take| take.mic.is_some());
         with_mic().next().is_some() && with_mic().all(|take| take.heard)
+    }
+
+    /// In the order of the singers. More than four stand on the screen by the numbers of their microphones, and so they are
+    /// here; whoever has none comes last.
+    pub fn as_shown(&self) -> Vec<&MicTake> {
+        let mut takes: Vec<&MicTake> = self.takes.iter().collect();
+        if takes.len() > PlayerConfig::ALWAYS_THERE as usize {
+            takes.sort_by_key(|take| take.mic.unwrap_or(i32::MAX));
+        }
+        takes
     }
 
     /// The microphone this singer is to take.

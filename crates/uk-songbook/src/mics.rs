@@ -250,7 +250,7 @@ impl PhonePlan {
             Who::Name(name) => Some(name.clone()),
             Who::Voice(_) => None,
         };
-        let takes = check.plan.takes.iter().map(|take| PhoneTake {
+        let takes = check.plan.as_shown().into_iter().map(|take| PhoneTake {
             name: name(&take.singer.who),
             voice: take.singer.voice,
             voice_name: take.singer.voice.and_then(|i| voice_names.get(i)?.clone()),

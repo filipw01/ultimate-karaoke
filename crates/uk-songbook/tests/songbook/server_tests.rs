@@ -83,6 +83,30 @@ async fn the_letters_need_no_pin_and_are_kept_for_good() {
     assert_eq!(StatusCode::NOT_FOUND, party.status_of("/fonts/OFL.txt").await);
 }
 
+/// A script's address cannot carry the PIN.
+#[tokio::test]
+async fn the_script_for_more_than_four_microphones_is_apart_with_its_words_in_every_language() {
+    let party = Party::with(|document| document.pin_enabled = true).start().await;
+    let response = party.get("/sofa-eight.js").await;
+    let header = |name| response.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(StatusCode::OK, response.status());
+    assert_eq!("text/javascript; charset=utf-8", header(header::CONTENT_TYPE));
+    assert_eq!("no-cache", header(header::CACHE_CONTROL));
+    let tag = header(header::ETAG);
+    let script = unpacked_page(response).await;
+    let (texts, rest) = script.strip_prefix("const EIGHT_TEXTS = ").unwrap().split_once(";\n").unwrap();
+    let texts: serde_json::Value = serde_json::from_str(texts).unwrap();
+    let keys = |language: &str| texts[language].as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+    assert_eq!(keys("en"), keys("pl"));
+    assert!(keys("en").iter().all(|key| key.starts_with("eight.")));
+    assert!(rest.starts_with("const EIGHT_STYLE = `"), "{rest}");
+
+    let again = http_client().get(party.url("/sofa-eight.js")).header(header::IF_NONE_MATCH, tag).send().await.unwrap();
+    assert_eq!(StatusCode::NOT_MODIFIED, again.status());
+    assert!(!party.get("/api/texts").await.text().await.unwrap().contains("\"eight."), "nobody else pays for them");
+    assert!(!unpacked_page(party.get("/").await).await.contains("\"eight."));
+}
+
 /// Each further question before the songs are there costs a slow Wi-Fi a round trip.
 #[tokio::test]
 async fn the_page_brings_the_search_the_words_and_the_version_of_the_catalog() {

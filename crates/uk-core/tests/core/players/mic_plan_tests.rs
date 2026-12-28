@@ -139,3 +139,14 @@ fn a_take_is_what_the_phones_and_the_tv_show() {
     };
     assert_eq!(vec![expected], plan.takes);
 }
+
+/// The places on the screen go by the microphones; for up to four it is the order of the singers, as it always was.
+#[test]
+fn from_five_singers_on_a_plan_is_shown_by_microphone() {
+    let names = ["Anna", "Bob", "Cid", "Dana", "Eva", "Fay"];
+    let mics = [mic(5, "Anna", 0), mic(3, "Bob", 0), mic(1, "Cid", 0), mic(4, "Dana", 0), mic(2, "Fay", 0)];
+    let shown = |names: &[&str]| plan_mics(&solo(names), &mics).as_shown().iter().map(|take| take.mic).collect::<Vec<_>>();
+
+    assert_eq!(vec![Some(5), Some(3), Some(1), Some(4)], shown(&names[..4]));
+    assert_eq!(vec![Some(1), Some(2), Some(3), Some(4), Some(5), None], shown(&names), "Eva has none");
+}
