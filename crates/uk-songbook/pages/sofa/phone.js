@@ -4,7 +4,7 @@
 document.head.append(h('style', null, PHONE_STYLE));
 el('i-mic').parentNode.insertAdjacentHTML('beforeend', '<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>');
 
-const plain = { useTexts, micName, micDisc, mineLine, showMics, next:STAGE.next };
+const plain = { useTexts, micName, micDisc, mineLine, showMic, showMics, showStage, next:STAGE.next, singing:STAGE.singing };
 useTexts = found => {
   Object.assign(found.texts, PHONE_TEXTS[found.lang]);
   plain.useTexts(found);
@@ -21,28 +21,65 @@ mineLine = (mine, isAfter) => {
   return mic?.mine ? h('span.you', { data:{ take:'phone' } }, badge(mic), h('span', null, t(isAfter ? 'phone.after' : 'phone.next'))) : plain.mineLine(mine, isAfter);
 };
 /** "Take one" is "Use my phone" when there is no real one to take. */
+const useButton = look => h(look, { id:'usePhone', onclick:usePhone }, icon('phone'), t('phone.use'));
+const isWanted = () => state.phoneMics && !state.mics.some(isFreeReal);
 STAGE.next = (about, isSmall) => {
   const made = plain.next(about, isSmall);
-  if (!isSmall && state.phoneMics && !state.mics.some(isFreeReal))
-    made.querySelector('#takeOne')?.replaceWith(h('button.btn', { id:'usePhone', onclick:usePhone }, icon('phone'), t('phone.use')));
+  if (!isSmall && isWanted()) made.querySelector('#takeOne')?.replaceWith(useButton('button.btn'));
+  return made;
+};
+/** While the song before still runs is the best time to see to it. */
+STAGE.singing = about => {
+  const made = plain.singing(about), mine = myTake(planOf(state.afterThis, songToCome()));
+  if (mine && !mine.mic && isWanted() && !controls.time?.canSkipToLyrics) made[0].querySelector('#playPause')?.before(useButton('button.btn.sm'));
+  if (sound?.isUnlocked) made[0].querySelector('.tx > small, .tx > .you')?.replaceWith(small(t('phone.still')));
   return made;
 };
 
-// ── Under the microphones, quietly. ──
+// ── Among the microphones: a phone's row, and under them this phone, quietly. ──
+phoneSlot = mic => h('div.pp-slot', { data:{ key:mic.mic, slot:mic.mic, holder:mic.holder || '' } }, micDisc(mic),
+  h('span.tx', null, h('b', null, micName(mic)), h('small', null, mic.mine ? t('phone.on_this') : mic.holder || '')),
+  // This phone: somebody else may sing into it, or it is none any more. Not listening yet: that first
+  mic.mine && [h('button.btn.sm', { data:{ key:'do' }, onclick:() => sound ? openMic(mic, 'pass') : usePhone() }, t(sound ? 'sofa.pass' : 'phone.use_it')),
+    h('button.btn.sm', { id:'stopPhone', data:{ key:'stop' }, onclick:without }, t('phone.stop'))]);
 const row = h('div#phoneRow');
 el('mics').after(row);
 let isOffered = false;
 showMics = () => {
   plain.showMics();
   const isMine = state.mics.some(mic => mic.mine);
-  renew(row, state.phoneMics && !isMine && h('div.pp-slot', { data:{ key:'phone' } }, h('span.pp-disc.ph-none', null, icon('phone')),
-    h('span.tx', null, h('b', null, t('phone.this')), h('small', null, t('phone.can'))), h('button.btn.sm', { id:'useIt', onclick:usePhone }, t('phone.use_it'))));
+  renew(row, isMine ? h('p.m.pp-hint', null, t('phone.pass_note'))
+    : state.phoneMics && h('div.pp-slot', { data:{ key:'phone' } }, h('span.pp-disc.ph-none', null, icon('phone')),
+      h('span.tx', null, h('b', null, t('phone.this')), h('small', null, t('phone.can'))), h('button.btn.sm', { id:'useIt', onclick:usePhone }, t('phone.use_it'))));
   // Opened again as the microphone it is: one tap and it listens
   if (location.protocol === 'https:' && isMine && !sound && !isOffered && onPhone.get('sofa_mic')) {
     isOffered = true;
     showTurnOn();
   }
+  // All are taken: said once, on coming in, and over nothing
+  const isComingIn = performance.now() < 60000 && tab === 'songsView' && !openSheets().length && !el('toast').classList.contains('show');
+  if (isComingIn && !isMine && !inTab.get('sofa_taken') && isWanted() && state.mics.some(mic => !mic.phone && mic.usable)) {
+    inTab.set('sofa_taken', '1');
+    toast(t('phone.taken'), { label:t('phone.use'), act:usePhone });
+  }
 };
+// Where I choose what I sing into, the last and small choice
+const other = h('button.lrow', { id:'micPhone', onclick() { closeMic(); usePhone(); } }, h('span.pp-av', null, icon('phone')), h('span.tx'));
+el('micPeople').after(other);
+showMic = () => {
+  plain.showMic();
+  if (!micOpen) return;
+  const isMine = micOf(micOpen.mic)?.holder === state.me || myTake(state.next)?.mic === micOpen.mic;
+  say(other.lastChild, t('phone.use'));
+  other.hidden = !state.phoneMics || !isMine || micOpen.what === 'name' || state.mics.some(mic => mic.mine);
+};
+/** No microphone any more. */
+async function without() {
+  hideSheet('phoneSheet');
+  try { await tell({ action:'stop' }); } catch { return toast(t('sofa.offline')); }
+  stop();
+  await refresh();
+}
 
 // ── The sheet of this way. ──
 const box = h('div', { role:'dialog', 'aria-modal':'true', 'aria-labelledby':'phoneTitle', tabindex:'-1' });
@@ -96,11 +133,28 @@ function showSteps(way) {
   const steps = Array.from({ length:IS_APPLE ? 3 : 2 }, (_, i) => h('li', null, t(`phone.${browser}_${i + 1}`, way.address)));
   showPhone('steps', t('phone.sing_title'), h('p', null, t('phone.warns', IS_APPLE ? 'Safari' : 'Chrome')), h('ol.ph-steps', null, steps),
     h('p.ph-note', null, icon('tv'), h('span', null, t('phone.must_say', way.address))),
-    h('div.stk', null, h('button.btn.go', { id:'goOn', async onclick() {
-      await tell({ action:'warning', browser }).catch(() => {});
-      location.assign(way.url);
-    } }, t('phone.go_on'))));
+    h('div.stk', null, h('button.btn.go', { id:'goOn', onclick:() => goOn(way) }, t('phone.go_on'))));
 }
+async function goOn(way) {
+  await tell({ action:'warning', browser:IS_APPLE ? 'iphone' : 'android' }).catch(() => {});
+  // Whoever comes back from the warning is asked about it
+  inTab.set('sofa_warned', JSON.stringify(way));
+  location.assign(way.url);
+}
+async function cameBack() {
+  let way = null;
+  try { way = JSON.parse(inTab.get('sofa_warned')); } catch { /* nothing kept */ }
+  if (!way || location.protocol === 'https:') return;
+  inTab.drop('sofa_warned');
+  tell({ action:'back' }).catch(() => {});
+  // It did open, and this is the way back from there
+  try { return await fetch(way.ready, { mode:'no-cors', cache:'no-store', signal:AbortSignal.timeout(3000) }); } catch { /* it did not */ }
+  showPhone('back', t('phone.not_open'), h('p', null, t('phone.no_harm')),
+    h('div.stk', null, h('button.btn.go', { id:'tryAgain', onclick:() => goOn(way) }, t('phone.try_again')),
+      h('button.btn', { id:'stepsAgain', onclick:() => showSteps(way) }, t('phone.again_steps'))),
+    h('p.m', null, t('phone.closed_way')));
+}
+addEventListener('pageshow', event => event.persisted && cameBack());
 
 /** The secure page knows nothing of this phone yet: the token says who it is. */
 async function enter(token) {
@@ -122,7 +176,8 @@ async function enter(token) {
 
 function showTurnOn(why) {
   showPhone('turnOn', t(why ? 'phone.refused' : 'phone.title'), why ? h('p', { role:'status' }, t(why)) : [h('h3', null, t('phone.odd_over')), h('p', null, t('phone.asks'))],
-    h('div.stk', null, h('button.btn.go', { id:'turnOn', onclick:turnOn }, icon('mic'), t(why ? 'phone.try_again' : 'phone.turn_on'))));
+    h('div.stk', null, h('button.btn.go', { id:'turnOn', onclick:turnOn }, icon('mic'), t(why ? 'phone.try_again' : 'phone.turn_on')),
+      why && h('button.btn', { id:'withoutPhone', onclick:without }, t('phone.without'))));
 }
 
 function showHearing() {
@@ -142,8 +197,10 @@ function openContext() {
   return context;
 }
 async function openStream() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio:RAW });
-  stream.getAudioTracks()[0].onended = () => { report('sound_ended'); again(); };
+  const stream = await navigator.mediaDevices.getUserMedia({ audio:RAW }), track = stream.getAudioTracks()[0];
+  track.onended = () => { report('sound_ended'); again().then(showLock); };
+  // A call, or another app
+  track.onmute = track.onunmute = () => showLock();
   return stream;
 }
 /** Chromium gives the microphone's own samples; elsewhere, iPhones too, they come through WebAudio. */
@@ -175,7 +232,7 @@ async function turnOn() {
     }
     const sender = new Worker('/sofa-phone-sender.js');
     const begin = (rate, more, handed) => sender.postMessage({ start:{ client, key:onPhone.get('sofa_mic'), pin, rate, frames:Math.round(rate / 50), way:'auto', ...more } }, handed);
-    const made = { stream, context, sender, frames:Math.round(rate / 50), isDirect:direct, flags:0, isHeard:false, lock:null };
+    const made = { stream, context, sender, frames:Math.round(rate / 50), isDirect:direct, flags:0, isHeard:false, isMuted:false, isUnlocked:false, lock:null };
     if (!direct) {
       await context.audioWorklet.addModule('/sofa-phone-worklet.js');
       rate = context.sampleRate;
@@ -193,20 +250,20 @@ async function turnOn() {
       connect();
       // Safari runs only what leads to the speaker. What the worklet writes there cannot be heard
       sound.node.connect(context.destination);
-      context.onstatechange = () => { if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); };
+      context.onstatechange = () => { if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); showLock(); };
       const channel = new MessageChannel();
       sound.node.port.postMessage({ to:channel.port1 }, [channel.port1]);
       begin(rate, { blocks:channel.port2 }, [channel.port2]);
     }
-    await stayAwake();
     showHearing();
+    stayAwake();
   } catch (e) {
     stream?.getTracks().forEach(track => track.stop());
     context?.close();
     sound = null;
     const isRefused = e.name === 'NotAllowedError';
     report(isRefused ? 'mic_refused' : 'mic_failed', e.name);
-    showTurnOn(isRefused ? 'phone.refused_why' : 'phone.failed');
+    showTurnOn(isRefused ? 'phone.refused_' + (IS_APPLE ? 'iphone' : 'android') : 'phone.failed');
   } finally { isOpening = false; }
 }
 
@@ -239,6 +296,7 @@ function stop() {
   sound.lock?.release().catch(() => {});
   sound = null;
   if (shows === 'hearing') hideSheet('phoneSheet');
+  showLock();
 }
 
 function fromSender({ data }) {
@@ -247,12 +305,15 @@ function fromSender({ data }) {
   if (data.socket === 'refused') report('socket_refused', data.why);
   if (data.way === 'post' && !sound.isPosting) { sound.isPosting = true; report('post'); }
   if (data.slippedMs && sound.node) { sound.node.port.postMessage({ fresh:true }); connect(); }
-  if (data.flags !== undefined) {
+  if (data.flags !== undefined && data.flags !== sound.flags) {
     sound.flags = data.flags;
+    // The song is over: the next one begins locked and heard
+    if (!(data.flags & 2)) { if (sound.isMuted) mute(false); sound.isUnlocked = false; }
     if (data.flags & 4 && !sound.isHeard) {
       sound.isHeard = true;
       if (shows === 'hearing' && !sheet.hidden) showHearing();
     }
+    showStage();
   }
   if (data.gone) { stop(); toast(t('phone.gone')); }
   // The key or the PIN is not the one any more
@@ -267,10 +328,90 @@ document.addEventListener('visibilitychange', async () => {
   const track = sound.stream.getAudioTracks()[0];
   if (track.readyState === 'ended' || track.muted) await again();
   await stayAwake();
+  showLock();
 });
+
+// ── While I sing the page is dark and locked: a phone before the mouth is touched by accident. ──
+const lock = h('div#phoneLock', { hidden:'', role:'dialog', 'aria-modal':'true', 'aria-labelledby':'lockSays' });
+document.body.append(lock);
+let battery = null, relock = null;
+navigator.getBattery?.().then(found => {
+  battery = found;
+  found.onlevelchange = found.onchargingchange = () => showLock();
+});
+
+/** The phone took the sound away, and only a tap gets it back. */
+function isStalled() {
+  const track = sound.stream.getAudioTracks()[0];
+  return track.readyState === 'ended' || track.muted || sound.context && sound.context.state !== 'running';
+}
+async function singOn() {
+  sound.context?.resume().catch(() => {});
+  await again();
+  await stayAwake();
+  showLock();
+}
+function mute(isMuted) {
+  sound.isMuted = isMuted;
+  sound.sender.postMessage({ muted:isMuted });
+  showLock();
+}
+/** Locked again after a while without a touch. */
+function unlock() {
+  sound.isUnlocked = true;
+  showStage();
+  toast(t('phone.unlocked'), { label:t('phone.lock'), act:lockNow });
+  relockLater();
+}
+function relockLater() {
+  clearTimeout(relock);
+  relock = setTimeout(lockNow, 15000);
+}
+function lockNow() {
+  clearTimeout(relock);
+  if (sound) sound.isUnlocked = false;
+  showStage();
+}
+addEventListener('pointerdown', () => sound?.isUnlocked && relockLater(), true);
+HOLDS.phoneMute = { hold:'phone.hold_mute', again:'phone.tap_mute', act:() => mute(true) };
+HOLDS.phoneSing = { hold:'phone.hold_sing', again:'phone.tap_sing', act:() => mute(false) };
+HOLDS.phoneUnlock = { hold:'phone.hold_unlock', again:'phone.tap_unlock', act:unlock };
+
+function showLock() {
+  if (!sound || !(sound.flags & 2) || sound.isUnlocked) {
+    if (lock.hidden) return;
+    lock.hidden = true;
+    el('dock').inert = false;
+    return sheetsChanged();
+  }
+  if (lock.hidden) {
+    lock.hidden = false;
+    closeSheets();
+    hideToast();
+  }
+  for (const id of ['main', 'opened', 'dock']) el(id).inert = true;
+  const stalled = isStalled(), heard = sound.flags & 4 && !sound.isMuted;
+  const says = stalled ? 'phone.not_heard' : sound.isMuted ? 'phone.muted' : heard ? 'phone.hears' : 'phone.listens';
+  // Only Android tells; a level of nothing is a browser that does not know
+  const isLow = Boolean(battery) && !battery.charging && battery.level > 0 && battery.level < .15;
+  const mic = state.mics.find(one => one.mine);
+  renew(lock, h('p.ph-says', { id:'lockSays', role:'status', class:heard && !stalled ? 'heard' : '', data:{ key:'says' } }, t(says)),
+    stalled ? [h('button.ph-big.stalled', { id:'singOn', data:{ key:'big' }, onclick:singOn, 'aria-label':t('phone.tap_on') }, icon('mic')),
+      h('h2', { data:{ key:'on' } }, t('phone.tap_on')), h('p', { data:{ key:'why' } }, t('phone.locked_why'))]
+      : [h('div.ph-big', { class:heard ? 'heard' : '', data:{ key:'big' } }, icon(sound.isMuted ? 'mic-off' : 'mic')),
+        h('h2', { data:{ key:'on' } }, state.me), h('p', { data:{ key:'why' } }, mic ? micName(mic) : '')],
+    Boolean(sound.flags & 8) && h('p.ph-warn', { data:{ key:'weak' } }, h('b', null, t('phone.weak')), ' ', t('phone.weak_why')),
+    isLow && h('p.ph-warn', { data:{ key:'battery' } }, t('phone.battery', Math.round(battery.level * 100))),
+    h('div.stk', { data:{ key:'keys' } }, !stalled && holdButton(sound.isMuted ? 'phoneSing' : 'phoneMute', 'btn'), holdButton('phoneUnlock', 'btn')));
+}
+showStage = () => {
+  plain.showStage();
+  showLock();
+};
 
 // The words that are there get those of this script
 useTexts(Object.keys(T).length ? { lang:language(), texts:T, languages:OPENED.texts.languages } : OPENED.texts);
 const token = location.protocol === 'https:' && location.hash.split('#mic=')[1];
 if (token) entering = enter(token).catch(() => toast(t('phone.again')));
+cameBack();
 })();

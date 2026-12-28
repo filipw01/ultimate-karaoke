@@ -8,8 +8,11 @@ function micDisc(mic, size = '') { return h('span.pp-disc', { class:size + (mic.
 /** Somebody in a list: the first letter of the name. */
 const initial = name => h('span.pp-av', { 'aria-hidden':'true' }, [...name][0]?.toUpperCase());
 
+/** A phone's row, once phone.js is there. */
+let phoneSlot;
 function showMics() {
   renew(el('mics'), (state.mics || []).map(mic => {
+    if (mic.phone && phoneSlot) return phoneSlot(mic);
     const holder = mic.holder ? (mic.holder === state.me ? t('sofa.me', mic.holder) : mic.holder) : mic.unnamedVoice ? t('sofa.mic_unnamed') : '';
     const about = !mic.usable ? t('sofa.mic_off') : !holder ? t('sofa.mic_free') : mic.singing ? t('sofa.mic_singing', holder) : holder;
     const button = (text, data, press) => h('button.btn.sm', { data, 'aria-label':t(text) + ': ' + micName(mic), onclick:press }, t(text));
@@ -38,6 +41,7 @@ function openMic(mic, what) {
   el('micName').value = '';
   showSheet('micSheet');
   showMic();
+  if (state.phoneMics) loadPhone();
 }
 /** Drawn again with every state: the sheet follows what others do, and goes when the microphone is switched off. */
 function showMic() {

@@ -1,5 +1,6 @@
 //! A phone as a microphone in a real browser, in both languages (`tools/phone_mic_check.py`).
 
+use std::path::Path;
 use std::time::Duration;
 
 use crate::party::Party;
@@ -7,6 +8,29 @@ use crate::sofa_browser_tests::{pictures_of, said_by, tool};
 
 /// A second of blocks of 20 ms: more than what could be left over from the start.
 const ENOUGH: usize = 50;
+
+/// What no phone can do: the script asks for it with a file, which goes when it is done. 1 listen, 2 my song is on,
+/// 4 heard, 8 weak Wi-Fi.
+fn done(party: &Party, folder: &Path) {
+    for what in ["off", "on", "song", "weak", "over"] {
+        let asked = folder.join(format!("do {what}"));
+        if !asked.exists() {
+            continue;
+        }
+        match what {
+            // The fourth is switched off from the start
+            "off" | "on" => party.app.party.lock().unwrap().mics.now.iter_mut().take(3).for_each(|mic| mic.usable = what == "on"),
+            _ => {
+                party.app.phones.0.lock().unwrap().flags = match what {
+                    "song" => 1 | 2 | 4,
+                    "weak" => 1 | 2 | 4 | 8,
+                    _ => 1 | 4,
+                }
+            }
+        }
+        std::fs::remove_file(asked).unwrap();
+    }
+}
 
 async fn whole_way(party: Party, language: &str, more: &[&str]) {
     let party = party.start().await;
@@ -16,7 +40,8 @@ async fn whole_way(party: Party, language: &str, more: &[&str]) {
     }
     // The TV listens and hears a voice.
     party.app.phones.0.lock().unwrap().flags = 1 | 4;
-    let folder = pictures_of(&party).join(language);
+    // Its own: another test's requests by file would be taken from it
+    let folder = pictures_of(&party).join("phone-mic").join(language);
     std::fs::create_dir_all(&folder).unwrap();
     let arrived = folder.join("arrived");
     drop(std::fs::remove_file(&arrived));
@@ -29,9 +54,12 @@ async fn whole_way(party: Party, language: &str, more: &[&str]) {
             said = &mut checks => {
                 // Without a browser nothing was sent
                 let phones = party.app.phones.0.lock().unwrap();
-                return assert!(said.is_none() || phones.there.len() == 1 && phones.blocks >= ENOUGH, "{} blocks", phones.blocks);
+                // By "Stop", and by "Without my phone" after the refusal
+                let sent = phones.stopped.len() == 2 && phones.blocks >= ENOUGH;
+                return assert!(said.is_none() || sent, "{} blocks, stopped {:?}", phones.blocks, phones.stopped);
             }
-            () = tokio::time::sleep(Duration::from_millis(100)) => {
+            () = tokio::time::sleep(Duration::from_millis(30)) => {
+                done(&party, &folder);
                 if party.app.phones.0.lock().unwrap().blocks >= ENOUGH && !arrived.exists() {
                     std::fs::write(&arrived, "").unwrap();
                 }

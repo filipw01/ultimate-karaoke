@@ -8,4 +8,10 @@
 .ph-big { width:128px; height:128px; margin:12px auto 16px; border-radius:50%; display:grid; place-items:center; background:#6d56b8; }
 .ph-big .i { width:56px; height:56px; }
 .ph-big.heard { box-shadow:0 0 0 12px #6d56b866; }
+#phoneLock { position:fixed; z-index:30; inset:0; overflow-y:auto; display:flex; flex-direction:column; align-items:center; padding:calc(var(--in-t) + 20px) 24px calc(var(--in-b) + 20px); background:#0b060d; text-align:center; }
+#phoneLock[hidden] { display:none; }
+#phoneLock p { margin:4px 0; color:var(--dim); } #phoneLock .ph-says { font-weight:650; } #phoneLock .ph-says.heard { color:#3ddc97; }
+#phoneLock .ph-big { flex:none; margin:auto auto 16px; } #phoneLock .stk { width:100%; max-width:360px; margin-top:auto; padding-top:16px; }
+#phoneLock .ph-warn { color:var(--warn); }
+.ph-big.stalled { background:var(--ac); color:var(--on); }
 .pp-slot .pp-disc.ph-none { box-shadow:inset 0 0 0 2px #ffffff52; border-radius:50%; color:var(--tx); }

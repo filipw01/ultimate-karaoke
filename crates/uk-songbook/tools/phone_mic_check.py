@@ -3,8 +3,9 @@
 
     phone_mic_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl] [--pin 4321] [--post] [--worklet]
 
-The offer on People and microphones, the steps before the browser's warning, the secure page, the microphone, and sound that
-arrives at the TV. `--post`: the WebSocket is refused and short requests carry it. `--worklet`: as a browser without
+The offer on the stage and on People and microphones, the steps before the browser's warning, coming back from it, the
+secure page, the microphone, sound that arrives at the TV, the locked screen while singing, mute, weak Wi-Fi, a microphone
+that is taken away, Stop, a refused microphone, and the word that all microphones are taken. `--post`: the WebSocket is refused and short requests carry it. `--worklet`: as a browser without
 MediaStreamTrackProcessor reads the microphone, iPhones too. `--pin`: the party has this PIN. Works against the test's own
 app only (tests/songbook/fake_app.rs), which writes the file "arrived" once it got enough sound.
 """
@@ -16,8 +17,8 @@ import tempfile
 import time
 
 from phone_check import Check, arguments
-from parts_check import press
-from sofa_check import Browser, browser, shown, type_into
+from parts_check import mouse, place, press
+from sofa_check import Browser, browser, pick_song, shown, type_into
 from stage_check import NAMES, Stage
 
 
@@ -39,7 +40,7 @@ def wait(page, what, expression, seconds=15):
         except RuntimeError:
             pass
         time.sleep(0.1)
-    raise AssertionError(f"waited in vain until {what}: {page.js('document.body.innerText.slice(0, 600)')}")
+    raise AssertionError(f"waited in vain until {what}: {page.js('document.body.innerText.slice(-600)')}")
 
 
 def join(phone, pin):
@@ -83,19 +84,144 @@ def reports(page):
     return [one.get("what") for one in page.js("TOLD") if one["action"] == "report"]
 
 
+def ask(folder, what):
+    """What no phone can do: the test does it, and takes the file away."""
+    asked = os.path.join(folder, "do " + what)
+    open(asked, "w").close()
+    end = time.monotonic() + 10
+    while os.path.exists(asked):
+        assert time.monotonic() < end, "nobody did " + what
+        time.sleep(0.05)
+
+
+def hold(page, selector):
+    """Pressed and kept for a second, as with a thumb."""
+    wait(page, selector + " to be there", shown(selector))
+    at = place(page, selector)
+    mouse(page, "mousePressed", at)
+    time.sleep(1.2)
+    mouse(page, "mouseReleased", at)
+
+
+def says(page, key):
+    wait(page, key, shown("#lockSays") + f" && el('lockSays').textContent === t('{key}')")
+
+
+def offered_on_the_stage(phone, folder):
+    """No real microphone: the phone is offered where mine is missing. With a free one it is not."""
+    page = phone.page
+    ask(folder, "off")
+    wait(page, "a list", "refresh().then(() => library !== null)")
+    pick_song(page, page.js("library[0]"))
+    press(page, "#singLater")
+    wait(page, "added", "el('songSheet').hidden")
+    # The whole stage again: it is one line while somebody types
+    type_into(page, "#search", "")
+    page.js("document.activeElement.blur(); scrollTo(0, 0)")
+    wait(page, "the offer on the stage", shown("#stage #usePhone"))
+    phone.picture("stage")
+    ask(folder, "on")
+    wait(page, "no offer with a free microphone", "refresh().then(() => !document.querySelector('#stage #usePhone'))")
+
+
+def chosen_quietly(phone):
+    """With a microphone in my hand the phone is only the last small choice where it is passed on."""
+    page = phone.page
+    press(page, '#mics button[data-key="do"][data-mic="1"]')
+    wait(page, "the small choice", shown("#micPhone"))
+    phone.picture("quiet")
+    press(page, "#micSheet .hd .ib")
+    wait(page, "closed", "el('micSheet').hidden")
+
+
+def came_back(phone):
+    """The warning was not passed: the page says that nothing happened."""
+    page = phone.page
+    press(page, "#goOn")
+    wait(page, "the browser's warning", "location.protocol !== 'http:'")
+    history = page.send("Page.getNavigationHistory")
+    page.send("Page.navigateToHistoryEntry", {"entryId": history["entries"][history["currentIndex"] - 1]["id"]})
+    wait(page, "asked whether it did not open", shown("#tryAgain"))
+    phone.picture("came-back")
+    press(page, "#stepsAgain")
+    wait(page, "the steps once more", shown("#goOn"))
+
+
+def singing(phone, folder):
+    """While my song is on the page is dark and locked; it opens after the song."""
+    page = phone.page
+    ask(folder, "song")
+    wait(page, "locked", shown("#phoneLock"))
+    says(page, "phone.hears")
+    assert page.js("el('main').inert && el('dock').inert"), "nothing behind it takes a tap"
+    assert page.js("[...el('phoneLock').childNodes].every(one => one.nodeType === 1)"), page.js("el('phoneLock').innerText")
+    phone.picture("locked")
+    hold(page, "#phoneMute")
+    says(page, "phone.muted")
+    phone.picture("muted")
+    hold(page, "#phoneSing")
+    says(page, "phone.hears")
+    ask(folder, "weak")
+    wait(page, "told of the Wi-Fi", shown("#phoneLock .ph-warn"))
+    phone.picture("weak")
+    # A call takes the microphone: only a tap gets it back
+    page.js("window.TAKEN = true; Object.defineProperty(MediaStreamTrack.prototype, 'muted', { get:() => window.TAKEN }); void 0")
+    ask(folder, "song")
+    says(page, "phone.not_heard")
+    phone.picture("not-heard")
+    page.js("void (window.TAKEN = false)")
+    press(page, "#singOn")
+    says(page, "phone.hears")
+    hold(page, "#phoneUnlock")
+    wait(page, "unlocked", "el('phoneLock').hidden && !el('dock').inert && " + shown("#toastDo"))
+    phone.picture("unlocked")
+    press(page, "#toastDo")
+    wait(page, "locked again", shown("#phoneLock"))
+    ask(folder, "over")
+    wait(page, "open after the song", "el('phoneLock').hidden && !el('main').inert")
+
+
+def stopped_refused_and_taken(phone):
+    """Stop takes the microphone away; a phone that may not listen says how to allow it; all taken is said once."""
+    page = phone.page
+    wait(page, "Stop", shown("#stopPhone"))
+    press(page, "#stopPhone")
+    wait(page, "offered again", shown("#useIt"))
+    assert not page.js('Boolean(document.querySelector(\'#mics use[href="#i-phone"]\'))')
+    page.js("void (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')))")
+    press(page, "#useIt")
+    wait(page, "asked again", shown("#turnOn"))
+    press(page, "#turnOn")
+    wait(page, "how to allow it", shown("#withoutPhone"))
+    assert "mic_refused" in reports(page), reports(page)
+    phone.picture("refused")
+    press(page, "#withoutPhone")
+    wait(page, "closed", "el('phoneSheet').hidden")
+    press(page, 'nav.tabs [data-tab="songsView"]')
+    for mic, name in enumerate(["Kuba", "Basia", "Tomek"], 1):
+        page.js(f"call('/api/singers', {{ action:'add', name:'{name}' }}).then(() => call('/api/mics', {{ action:'give', mic:{mic}, name:'{name}' }}))")
+    wait(page, "all are taken", "refresh().then(() => el('toastText').textContent === t('phone.taken'))")
+    phone.picture("taken")
+
+
 def whole_way(phone, folder, pin, post, worklet):
     page = phone.page
     join(phone, pin)
+    offered_on_the_stage(phone, folder)
     press(page, 'nav.tabs [data-tab="homeView"]')
     press(page, "#peopleOpen")
     wait(page, "the phone is offered", shown("#useIt"))
     phone.picture("people")
+    press(page, '#mics button[data-key="do"][data-mic="1"]')
+    wait(page, "taken", "document.querySelector('#mics .pp-slot[data-slot=\\'1\\']').dataset.holder === state.me")
+    chosen_quietly(phone)
 
     # The browser does not know the new page yet: what it will show is said first
     press(page, "#useIt")
     wait(page, "the steps", shown("#goOn"))
     assert "ready_failed" in reports(page), page.js("TOLD")
     phone.picture("steps")
+    came_back(phone)
     page.send("Security.enable")
     page.send("Security.setIgnoreCertificateErrors", {"ignore": True})
     press(page, "#goOn")
@@ -125,6 +251,8 @@ def whole_way(phone, folder, pin, post, worklet):
     wait(page, "the phone among the microphones", "document.querySelector('#mics .pp-slot use[href=\\'#i-phone\\']') !== null")
     assert not page.js(shown("#useIt")), "once a microphone, it is not offered again"
     phone.picture("people-mine")
+    singing(phone, folder)
+    stopped_refused_and_taken(phone)
 
 
 def main():

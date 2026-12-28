@@ -378,6 +378,8 @@ fn the_script_for_a_phone_as_a_microphone_has_its_texts() {
     keys.extend([1, 2].map(|step| format!("phone.android_{step}")));
     // Named by the TV's refusals
     keys.extend(["phone.full", "phone.port"].map(String::from));
+    // By the kind of phone
+    keys.extend(["phone.refused_iphone", "phone.refused_android"].map(String::from));
     for lang in ["en", "pl"] {
         let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
         let there =
