@@ -777,8 +777,8 @@ people and microphones.
 page the microphone only over HTTPS, so there is a second port for it (4849, opened at the first wish) with a certificate the app makes itself.
 The sound comes by WebSocket, or by short requests where a browser refuses that; every block is placed by the phone's own count of
 samples, 150 ms late, and the scoring takes that off. It is never played over the speakers. The page's part is a script of its own, loaded
-when a phone may be wanted. Tested in the real app with one and two made-up phones, alone and beside two and four microphones; **no real
-phone was tried yet**.
+when a phone may be wanted. Tested in the real app with one and two made-up phones, alone and beside two and four microphones. The
+owner sang with an iPhone (Safari) the same day: no late, no missing block. Not tried: Android, several real phones.
 
 **Between songs, 2026-12-28:** the next song was hard to find among everything else (owner). Four ideas were drawn, the one with the big cover was
 drawn again with real songs and the app's own elements, and built ([docs/ui](ui/README.md), rule 27).
