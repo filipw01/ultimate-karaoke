@@ -27,7 +27,8 @@ const HELP: &str = "\
 phone-mic sim                        placing, in computed time, against the truth
 phone-mic serve [--port 4848] [--address 127.0.0.1] [--delay 150] [--refuse-socket true]
 phone-mic lab [--phones 4] [--seconds 300] [--wifi none|ordinary|bad] [--way socket|post|auto] [--pause <sec>,<sec>]
-              [--lose 0.01] [--delay 150] [--mic auto|worklet]   real browsers with a file as their microphone";
+              [--lose 0.01] [--delay 150] [--mic auto|worklet] [--stall no|yes|ignored]
+                                     real browsers with a file as their microphone";
 
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
@@ -67,6 +68,7 @@ fn main() -> Result<()> {
                 lose: option("lose", "0").parse()?,
                 delay_ms: option("delay", "150").parse()?,
                 mic: option("mic", "auto"),
+                stall: option("stall", "no"),
             }))
         }
         _ => {
@@ -200,6 +202,8 @@ struct Lab {
     delay_ms: f64,
     /// How the page reads its microphone: `worklet`, or `auto`: directly where the browser can.
     mic: String,
+    /// `yes`: the browser's sound stands still for 40 ms every 15 s; `ignored`: and the page does nothing about it.
+    stall: String,
 }
 
 fn chromium() -> Result<String> {
@@ -253,7 +257,7 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
         let wav = folder.join(format!("{name}.wav"));
         write_wav(&wav, &song)?;
         songs.push(song);
-        let address = format!("https://{door}/?auto=1&phone={name}&way={}&mic={}", lab.way, lab.mic);
+        let address = format!("https://{door}/?auto=1&phone={name}&way={}&mic={}&stall={}", lab.way, lab.mic, lab.stall);
         browsers.push(Browser::open(&chromium, &folder.join(name), &wav, &address)?);
     }
     let mut here = BTreeSet::new();
@@ -282,9 +286,9 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
     drop(engine);
     drop(browsers);
 
-    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms, mic } = lab;
+    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms, mic, stall } = lab;
     println!(
-        "{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms, microphone {mic}"
+        "{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms, microphone {mic}, stalls {stall}"
     );
     println!("engine: {pace:?}");
     let tapes = tapes.lock().unwrap();
@@ -343,6 +347,15 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
 fn tell(verdict: &Verdict) {
     let middle = quantile(&verdict.places, 0.5);
     let off: Vec<f64> = verdict.places.iter().map(|p| (p - middle).abs()).collect();
+    // Every stretch that is more than 5 ms off: from, to (seconds of the song), at most (ms).
+    let mut stretches: Vec<(f64, f64, f64)> = vec![];
+    for (second, off) in verdict.seconds.iter().zip(&off).filter(|(_, off)| **off > 5.0) {
+        match stretches.last_mut().filter(|(_, to, _)| second - *to < 0.5) {
+            Some((_, to, most)) => (*to, *most) = (*second, most.max(*off)),
+            None => stretches.push((*second, *second, *off)),
+        }
+    }
+    println!("  more than 5 ms off (from s, to s, at most ms): {stretches:.1?}");
     let [half, most, worst] = [0.5, 0.99, 1.0].map(|share| quantile(&off, share));
     let within = 100.0 * off.iter().filter(|o| **o <= 20.0).count() as f64 / off.len().max(1) as f64;
     println!(

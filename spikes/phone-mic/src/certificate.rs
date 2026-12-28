@@ -21,7 +21,8 @@ const LEFT: Duration = Duration::from_secs(30 * 86_400);
 /// The one in `folder` if it is for this address and still good, else a new one, kept there. The same one evening after
 /// evening matters: a browser that remembers a warning remembers it for one certificate.
 pub fn server_config(folder: &Path, address: IpAddr) -> Result<Arc<ServerConfig>, Box<dyn Error>> {
-    let file = folder.join("certificate.pem");
+    // One for each address, so that a test here does not replace the one a phone has accepted.
+    let file = folder.join(format!("{}.pem", address.to_string().replace(':', "-")));
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
     let kept = fs::read_to_string(&file).ok().filter(|text| is_good(text, address, now));
     let text = match kept {

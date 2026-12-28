@@ -73,8 +73,10 @@ async function openMic() {
 }
 
 // Chromium gives the microphone's own samples (MediaStreamTrackProcessor). Elsewhere, iPhones too, they come through WebAudio.
-const direct = query.get('mic') === 'worklet' ? false : 'MediaStreamTrackProcessor' in window;
+// That is Chrome's own, no standard for sound: if it is missing or refuses, WebAudio does it.
+let direct = query.get('mic') !== 'worklet' && 'MediaStreamTrackProcessor' in window;
 let source, node, frames, micStream;
+const stalls = ['yes', 'ignored'].includes(query.get('stall')); // for the lab
 function pieces() {
   // At most half a second waits in the browser.
   const { readable } = new MediaStreamTrackProcessor({ track, maxBufferSize: 50 });
@@ -102,8 +104,15 @@ async function start() {
   $('start').disabled = true;
   try {
     // First, inside the press: Safari starts a context only there.
-    const resumed = direct ? undefined : (context = new AudioContext({ latencyHint: 'interactive' })).resume();
+    const openContext = () => (context = new AudioContext({ latencyHint: 'interactive' })).resume();
+    let resumed = direct ? undefined : openContext();
     micStream = await openMic();
+    const rate = track.getSettings().sampleRate;
+    let readable;
+    if (direct) {
+      try { if (rate) readable = pieces(); } catch (e) { happened(`the direct way is refused: ${e.name}`); }
+      if (!readable) { direct = false; resumed = openContext(); }
+    }
     tell('mic', 'yes', 'The microphone is open.');
     tell('remembered', 'perhaps', 'The microphone is allowed now. Come back after closing the browser to see if it stays so.');
     sender = new Worker('/sender.js');
@@ -113,7 +122,6 @@ async function start() {
       sender.postMessage({ start: { phone, rate, frames, way: query.get('way') ?? 'auto', ...more } }, handed);
     };
     if (direct) {
-      const rate = track.getSettings().sampleRate, readable = pieces();
       tell('worklet', 'yes', `The browser gives the microphone's own samples, ${rate} in a second.`);
       begin({ pieces: readable }, rate, [readable]);
     } else {
@@ -130,11 +138,13 @@ async function start() {
       connect();
       // Safari runs only what leads to the speaker. What the worklet writes there cannot be heard.
       node.connect(context.destination);
-      context.onstatechange = () => { happened(`sound: ${context.state}`); if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); };
+      context.onstatechange = () => { happened(`sound: ${context.state}`); if (context.state !== 'running' && !document.hidden && !stalls) context.resume().catch(() => {}); };
       const channel = new MessageChannel();
       node.port.postMessage({ to: channel.port1 }, [channel.port1]);
       begin({ blocks: channel.port2 }, context.sampleRate, [channel.port2]);
     }
+    // The sound's thread stands still for a moment, as on a busy phone.
+    if (stalls && context) setInterval(async () => { await context.suspend(); setTimeout(() => context.resume(), 40); }, 15000);
     localStorage.usedAt = Date.now();
     await stayAwake();
     looking = setInterval(showState, 500);
@@ -153,6 +163,11 @@ function heardFromSender({ data }) {
   if (data.socket === 'open') tell('socket', 'yes', 'The fast way to the computer is open (WebSocket).');
   if (data.socket === 'refused') { tell('socket', 'no', `The browser refuses the fast way (WebSocket, ${data.why}).`); happened(`WebSocket refused: ${data.why}`); }
   if (data.socket === 'lost') happened(`the connection was lost (${data.why}); trying again`);
+  if (data.slippedMs) {
+    report.slips = (report.slips ?? 0) + 1;
+    happened(`the browser's sound stood still for ${data.slippedMs.toFixed(0)} ms; its store begins anew`);
+    if (query.get('stall') !== 'ignored') { node.port.postMessage({ fresh: true }); connect(); }
+  }
   if (data.way === 'post') tell('post', 'yes', 'The second way is used (short requests).');
   if (data.origin) report.senderOrigin = data.origin;
   if (data.count) report.count = data.count;

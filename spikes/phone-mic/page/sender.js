@@ -35,9 +35,28 @@ async function readMicrophone(pieces, frames) {
   }
 }
 
-function block({ first, samples, behindMs }) {
+// Only for WebAudio. When its thread stood still for a moment, the microphone went on filling the store before it: the count
+// is late from then on, and so is the sound in it, and nobody can say by how much. A new store begins empty.
+const SLIP_MS = 8, SLIP_BLOCKS = 15;
+let usual = [], newest = [];
+function lookForSlip(late) {
+  newest.push(late);
+  if (newest.length < SLIP_BLOCKS) return;
+  const best = Math.min(...newest);
+  newest = [];
+  if (usual.length && best > Math.min(...usual) + SLIP_MS) {
+    postMessage({ slippedMs: best - Math.min(...usual) });
+    usual = [];
+    return;
+  }
+  usual.push(best);
+  if (usual.length > 20) usual.shift(); // 6 s: clocks that run apart are no slip
+}
+
+function block({ first, samples, behindMs, isWebAudio }) {
   // How late it comes out of the browser's store is known and not the microphone's fault.
   const stamp = performance.now() - behindMs;
+  if (isWebAudio) lookForSlip(stamp - first / rate * 1000);
   const bytes = record(24 + samples.length * 2, view => {
     view.setUint8(0, 1);
     view.setUint16(2, samples.length, true);
@@ -169,7 +188,7 @@ onmessage = ({ data }) => {
     rate = data.start.rate;
     // Higher than that of a page before this one, also after a reload.
     stream = Math.floor(Date.now() / 1000);
-    if (data.start.blocks) data.start.blocks.onmessage = ({ data }) => block(data);
+    if (data.start.blocks) data.start.blocks.onmessage = ({ data }) => block({ ...data, isWebAudio: true });
     if (data.start.pieces) readMicrophone(data.start.pieces, data.start.frames);
     if (wanted === 'post') way = 'post'; else openSocket();
     ask();

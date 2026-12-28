@@ -1,13 +1,14 @@
 // Opens the page as a phone would show it, presses the button, hides it and brings it back, and prints what it says.
-//   HEAVY_NO_LOCK=1 HEAVY_MEM=2G tools/heavy.sh tools/own-sound.sh node spikes/phone-mic/page-check.mjs [--refuse-socket]
+//   HEAVY_NO_LOCK=1 HEAVY_MEM=2G tools/heavy.sh tools/own-sound.sh node spikes/phone-mic/page-check.mjs [--refuse-socket] [--worklet]
+// With both it goes the way expected of an iPhone.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const here = import.meta.dirname;
-const refuse = process.argv.includes('--refuse-socket');
-const folder = join(here, 'local', `page-${process.pid}`), port = refuse ? 4849 : 4850;
+const refuse = process.argv.includes('--refuse-socket'), asIphone = process.argv.includes('--worklet');
+const folder = join(here, 'local', `page-${process.pid}`), port = 4849 + refuse + 2 * asIphone;
 mkdirSync(folder, { recursive: true });
 const cache = join(homedir(), '.cache/ms-playwright');
 const chromium = process.env.CHROMIUM ?? join(cache, readdirSync(cache).filter(n => n.startsWith('chromium_headless_shell-')).sort().at(-1), 'chrome-linux/headless_shell');
@@ -30,7 +31,7 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await send('Page.navigate', { url: `https://127.0.0.1:${port}/` });
+  await send('Page.navigate', { url: `https://127.0.0.1:${port}/${asIphone ? '?mic=worklet' : ''}` });
   await wait(800);
   await picture('page-before.png');
   await js(`document.getElementById('start').click()`);

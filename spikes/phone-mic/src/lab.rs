@@ -156,6 +156,8 @@ impl AudioBackend for Taped {
 pub struct Verdict {
     /// Of every 20 ms of the song that were heard: where they are on the tape less where they are in the song, ms.
     pub places: Vec<f64>,
+    /// Which second of the song each of them is.
+    pub seconds: Vec<f64>,
     /// Its share that is silence on the tape, and the share that is there but fits nowhere near.
     pub silent_share: f64,
     pub unknown_share: f64,
@@ -205,7 +207,8 @@ fn find(song: &[f32], tape: &[f32], at: usize, length: usize, step: usize, from:
 pub fn judge(song: &[f32], tape: &[f32]) -> Option<Verdict> {
     const PIECE: usize = 960;
     let begins_at = begins_at(song, tape)?;
-    let (mut places, mut silent, mut unknown, mut pieces) = (vec![], 0u32, 0u32, 0u32);
+    let (mut places, mut seconds) = (vec![], vec![]);
+    let (mut silent, mut unknown, mut pieces) = (0u32, 0u32, 0u32);
     let mut near = begins_at;
     for at in (RATE..song.len().saturating_sub(RATE)).step_by(PIECE) {
         let begin = at as i64 + near;
@@ -232,10 +235,11 @@ pub fn judge(song: &[f32], tape: &[f32]) -> Option<Verdict> {
         }
         near = found.0;
         places.push(found.0 as f64 / RATE as f64 * 1e3);
+        seconds.push(at as f64 / RATE as f64);
     }
     let share = |n: u32| f64::from(n) / f64::from(pieces.max(1));
     let pitch = pitch(song, tape, begins_at);
-    Some(Verdict { places, silent_share: share(silent), unknown_share: share(unknown), begins_at, pitch })
+    Some(Verdict { places, seconds, silent_share: share(silent), unknown_share: share(unknown), begins_at, pitch })
 }
 
 /// The app's own chain (gate, YIN, median) on both, at the same places of the song.

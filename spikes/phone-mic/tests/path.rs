@@ -56,20 +56,20 @@ fn anything_else_is_refused_and_breaks_nothing() {
 }
 
 #[test]
-fn the_certificate_stays_the_same_until_the_address_changes() {
+fn every_address_keeps_its_own_certificate() {
     let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("certificate");
     let _ = std::fs::remove_dir_all(&folder);
-    let pem = || std::fs::read_to_string(folder.join("certificate.pem")).unwrap();
-    server_config(&folder, "127.0.0.1".parse().unwrap()).unwrap();
-    let first = pem();
-    server_config(&folder, "127.0.0.1".parse().unwrap()).unwrap();
-    assert_eq!(pem(), first);
-    server_config(&folder, "192.0.2.7".parse().unwrap()).unwrap();
-    assert_ne!(pem(), first);
+    let make = |address: &str| {
+        server_config(&folder, address.parse().unwrap()).unwrap();
+        std::fs::read_to_string(folder.join(format!("{address}.pem"))).unwrap()
+    };
+    let (first, other) = (make("127.0.0.1"), make("192.0.2.7"));
+    assert_ne!(first, other);
+    assert_eq!((make("127.0.0.1"), make("192.0.2.7")), (first, other));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(std::fs::metadata(folder.join("certificate.pem")).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(std::fs::metadata(folder.join("127.0.0.1.pem")).unwrap().permissions().mode() & 0o777, 0o600);
     }
 }
 
