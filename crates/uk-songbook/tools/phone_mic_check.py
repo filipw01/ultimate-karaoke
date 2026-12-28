@@ -26,6 +26,8 @@ from stage_check import NAMES, Stage
 TOLD = """window.TOLD = []; const fetched = fetch; window.fetch = (path, sent) => {
   if (String(path).startsWith('/api/phone-mic')) TOLD.push(JSON.parse(sent.body));
   return fetched(path, sent); };"""
+# The battery is as full as the test says
+BATTERY = """window.LEVEL = 1; navigator.getBattery = () => Promise.resolve({ charging: false, get level() { return window.LEVEL; } });"""
 # A WebSocket that is refused, as some browsers refuse one to a certificate of one's own
 NO_SOCKET = """self.WebSocket = class { static OPEN = 1; readyState = 3; close() {} constructor() { setTimeout(() => this.onclose({ code: 1006 }), 10); } };"""
 
@@ -162,7 +164,8 @@ def singing(phone, folder):
     hold(page, "#phoneSing")
     says(page, "phone.hears")
     ask(folder, "weak")
-    wait(page, "told of the Wi-Fi", shown("#phoneLock .ph-warn"))
+    says(page, "phone.weak")
+    assert page.js(shown("#weakWhy"))
     phone.picture("weak")
     # A call takes the microphone: only a tap gets it back
     page.js("window.TAKEN = true; Object.defineProperty(MediaStreamTrack.prototype, 'muted', { get:() => window.TAKEN }); void 0")
@@ -179,6 +182,20 @@ def singing(phone, folder):
     wait(page, "locked again", shown("#phoneLock"))
     ask(folder, "over")
     wait(page, "open after the song", "el('phoneLock').hidden && !el('main').inert")
+
+
+def low_battery(phone):
+    """Between songs the stage says that the phone runs low."""
+    page = phone.page
+    press(page, 'nav.tabs [data-tab="songsView"]')
+    page.js("window.LEVEL = .14; showStage()")
+    wait(page, "told of the battery", shown("#lowBattery"))
+    wait(page, "the songs laid out", "document.querySelector('#songs .song button').getBoundingClientRect().height > 0")
+    phone.picture("battery")
+    page.js("window.LEVEL = 1; showStage()")
+    wait(page, "no word of it", "!document.querySelector('#lowBattery')")
+    press(page, 'nav.tabs [data-tab="homeView"]')
+    press(page, "#peopleOpen")
 
 
 def stopped_refused_and_taken(phone):
@@ -252,6 +269,7 @@ def whole_way(phone, folder, pin, post, worklet):
     assert not page.js(shown("#useIt")), "once a microphone, it is not offered again"
     phone.picture("people-mine")
     singing(phone, folder)
+    low_battery(phone)
     stopped_refused_and_taken(phone)
 
 
@@ -277,7 +295,7 @@ def main():
             page.open_page()
             if worklet:
                 page.send("Page.addScriptToEvaluateOnNewDocument", {"source": "delete window.MediaStreamTrackProcessor"})
-            page.send("Page.addScriptToEvaluateOnNewDocument", {"source": TOLD})
+            page.send("Page.addScriptToEvaluateOnNewDocument", {"source": TOLD + BATTERY})
             phone = Stage(page, check, args.language or "en", args.pictures)
             phone.picture = lambda name, take=phone.picture: take("phone-mic-" + name)
             whole_way(phone, args.pictures, pin, post, worklet)

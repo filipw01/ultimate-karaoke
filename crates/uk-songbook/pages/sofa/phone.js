@@ -2,7 +2,9 @@
 // (base.js: loadPhone), with `PHONE_TEXTS` before it, and takes the place of some functions of the page. ──
 (() => {
 document.head.append(h('style', null, PHONE_STYLE));
-el('i-mic').parentNode.insertAdjacentHTML('beforeend', '<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>');
+el('i-mic').parentNode.insertAdjacentHTML('beforeend', '<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>'
+  + '<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>'
+  + '<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0M12 20h0"/></symbol>');
 
 const plain = { useTexts, micName, micDisc, mineLine, showMic, showMics, showStage, next:STAGE.next, singing:STAGE.singing };
 useTexts = found => {
@@ -26,6 +28,8 @@ const isWanted = () => state.phoneMics && !state.mics.some(isFreeReal);
 STAGE.next = (about, isSmall) => {
   const made = plain.next(about, isSmall);
   if (!isSmall && isWanted()) made.querySelector('#takeOne')?.replaceWith(useButton('button.btn'));
+  // Between songs there is still time to plug it in. Only Android tells; a level of nothing is a browser that does not know
+  if (!isSmall && sound && battery && !battery.charging && battery.level > 0 && battery.level < .15) made.querySelector('.top').after(h('p.ph-warn', { id:'lowBattery' }, t('phone.battery', Math.round(battery.level * 100))));
   return made;
 };
 /** While the song before still runs is the best time to see to it. */
@@ -174,8 +178,13 @@ async function enter(token) {
   showTurnOn();
 }
 
+/** Only the person can take a "no" back: where that is done. */
+const refused = why => [h('p', { role:'status' }, t(why)),
+  h('ol.ph-steps', null, h('li', null, h('span', null, t(why + '_1'), ' ', h('span.ph-at', null, location.hostname))), h('li', null, t(why + '_2')))];
+
 function showTurnOn(why) {
-  showPhone('turnOn', t(why ? 'phone.refused' : 'phone.title'), why ? h('p', { role:'status' }, t(why)) : [h('h3', null, t('phone.odd_over')), h('p', null, t('phone.asks'))],
+  showPhone('turnOn', t(!why ? 'phone.title' : 'phone.refused'),
+    !why ? [h('h3', null, t('phone.odd_over')), h('p', null, t('phone.asks'))] : why === 'phone.failed' ? h('p', { role:'status' }, t(why)) : refused(why),
     h('div.stk', null, h('button.btn.go', { id:'turnOn', onclick:turnOn }, icon('mic'), t(why ? 'phone.try_again' : 'phone.turn_on')),
       why && h('button.btn', { id:'withoutPhone', onclick:without }, t('phone.without'))));
 }
@@ -337,7 +346,7 @@ document.body.append(lock);
 let battery = null, relock = null;
 navigator.getBattery?.().then(found => {
   battery = found;
-  found.onlevelchange = found.onchargingchange = () => showLock();
+  found.onlevelchange = found.onchargingchange = () => showStage();
 });
 
 /** The phone took the sound away, and only a tap gets it back. */
@@ -390,19 +399,16 @@ function showLock() {
     hideToast();
   }
   for (const id of ['main', 'opened', 'dock']) el(id).inert = true;
-  const stalled = isStalled(), heard = sound.flags & 4 && !sound.isMuted;
-  const says = stalled ? 'phone.not_heard' : sound.isMuted ? 'phone.muted' : heard ? 'phone.hears' : 'phone.listens';
-  // Only Android tells; a level of nothing is a browser that does not know
-  const isLow = Boolean(battery) && !battery.charging && battery.level > 0 && battery.level < .15;
+  const stalled = isStalled(), heard = sound.flags & 4 && !sound.isMuted, isWeak = !stalled && !sound.isMuted && Boolean(sound.flags & 8);
+  const [says, sign] = stalled ? ['phone.not_heard', 'mic-off'] : sound.isMuted ? ['phone.muted', 'mic-off'] : isWeak ? ['phone.weak', 'wifi'] : heard ? ['phone.hears'] : ['phone.listens'];
   const mic = state.mics.find(one => one.mine);
-  renew(lock, h('p.ph-says', { id:'lockSays', role:'status', class:heard && !stalled ? 'heard' : '', data:{ key:'says' } }, t(says)),
+  renew(lock, h('p.ph-says', { id:'lockSays', role:'status', class:sign ? 'wn' : heard ? 'heard' : '', data:{ key:'says' } }, sign && icon(sign, 's'), t(says)),
     stalled ? [h('button.ph-big.stalled', { id:'singOn', data:{ key:'big' }, onclick:singOn, 'aria-label':t('phone.tap_on') }, icon('mic')),
       h('h2', { data:{ key:'on' } }, t('phone.tap_on')), h('p', { data:{ key:'why' } }, t('phone.locked_why'))]
-      : [h('div.ph-big', { class:heard ? 'heard' : '', data:{ key:'big' } }, icon(sound.isMuted ? 'mic-off' : 'mic')),
+      : [h('div.ph-big', { class:sound.isMuted ? 'muted' : heard ? 'heard' : '', data:{ key:'big' } }, icon('phone')),
         h('h2', { data:{ key:'on' } }, state.me), h('p', { data:{ key:'why' } }, mic ? micName(mic) : '')],
-    Boolean(sound.flags & 8) && h('p.ph-warn', { data:{ key:'weak' } }, h('b', null, t('phone.weak')), ' ', t('phone.weak_why')),
-    isLow && h('p.ph-warn', { data:{ key:'battery' } }, t('phone.battery', Math.round(battery.level * 100))),
-    h('div.stk', { data:{ key:'keys' } }, !stalled && holdButton(sound.isMuted ? 'phoneSing' : 'phoneMute', 'btn'), holdButton('phoneUnlock', 'btn')));
+    isWeak && h('p', { id:'weakWhy', data:{ key:'weak' } }, t('phone.weak_why')),
+    h('div.ctl', { data:{ key:'keys' } }, !stalled && holdButton(sound.isMuted ? 'phoneSing' : 'phoneMute', '', ring(sound.isMuted ? 'mic' : 'mic-off')), holdButton('phoneUnlock', '', ring('lock'))));
 }
 showStage = () => {
   plain.showStage();
