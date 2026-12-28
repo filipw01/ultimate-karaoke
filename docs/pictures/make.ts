@@ -130,14 +130,19 @@ const eightInDemo = (code: string) => code
   .replace("luck >= 11 - player", "luck >= [10, 8, 9, 7, 9, 8, 10, 8][player - 1]");
 
 for (const [name, singers] of [["singing", 2], ["eight", 8]] as const) if (wanted(name)) {
-  // Two voices over 40 beats; the demo sings them
+  // Two lines over 60 beats, for eight as a duet with words of its own for each voice; the demo sings them
   const line = (at: number, words: [string, number, number, string?][]) => {
     let beat = at;
     return words.map(([text, length, pitch, kind = ":"]) => { const row = `${kind} ${beat} ${length} ${pitch} ${text}`; beat += length + 1; return row; });
   };
+  const first = [...line(0, [["Two ", 3, 0], ["um", 2, 4], ["brel", 4, 7, "*"], ["las ", 3, 5], ["in ", 2, 4], ["the ", 2, 2], ["rain", 6, 0]]), "- 30",
+    ...line(32, [["and ", 2, 2], ["no", 2, 4], ["bo", 2, 5], ["dy ", 3, 4], ["else ", 3, 7, "*"], ["a", 2, 5], ["round", 6, 4]])];
+  const second = [
+    ...line(0, [["one ", 3, 5], ["for ", 2, 4], ["me ", 4, 2], ["and ", 3, 4], ["one ", 2, 5], ["for ", 2, 4], ["you", 6, 2]]), "- 30",
+    ...line(32, [["walk", 2, 4], ["ing ", 2, 5], ["home ", 2, 7], ["the ", 3, 5], ["long ", 3, 4, "*"], ["way ", 2, 2], ["round", 6, 0]]),
+  ];
   const chart = ["#TITLE:Two Umbrellas", "#ARTIST:Mara Quill & Joe Tandy", "#MP3:a.mp3", "#BPM:300", "#GAP:1000",
-    ...line(0, [["Two ", 3, 0], ["um", 2, 4], ["brel", 4, 7, "*"], ["las ", 3, 5], ["in ", 2, 4], ["the ", 2, 2], ["rain", 6, 0]]), "- 30",
-    ...line(32, [["and ", 2, 2], ["no", 2, 4], ["bo", 2, 5], ["dy ", 3, 4], ["else ", 3, 7, "*"], ["a", 2, 5], ["round", 6, 4]]), "E", ""].join("\n");
+    ...(singers > 4 ? ["#P1:Mara", "#P2:Joe", "P1", ...first, "P2", ...second] : first), "E", ""].join("\n");
   execFileSync(process.execPath, [join(root, "packages/game-view/demo/build.ts")], { stdio: "ignore" });
   const html = readFileSync(join(root, "packages/game-view/local/demo.html"), "utf8")
     .replace("FIXTURES = {", () => `ready = true; FIXTURES = {"mine": ${JSON.stringify(chart)}, `)
