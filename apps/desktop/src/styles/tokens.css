@@ -41,6 +41,11 @@
   --player-orange: #ff9a3c;
   --player-white: #f2f2f2;
   --player-pink: #ff5c8a;
+  --player-purple: #8a4fd0;
+  --player-teal: #1fa3a3;
+  /* Letters in these, on a dark ground */
+  --player-purple-ink: #c99cf2;
+  --player-teal-ink: #8ad8e6;
   --player-blue: #4f8ef7;
   --player-red: #f75f5f;
   --player-green: #4ecb71;

@@ -349,3 +349,103 @@
 .tv-difficulty {
   font-size: 0.75em !important;
 }
+
+/* --- Five singers and more: rows of two as their lanes will be, a full one for who is alone --- */
+
+.tv-mics.tv-many {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em 1em;
+}
+
+.tv-mic.tv-full,
+.tv-seat.tv-full {
+  grid-column: 1 / -1;
+}
+
+.tv-between.tv-many .tv-title {
+  margin-top: 0.1em;
+  font-size: 3em;
+}
+
+.tv-between.tv-many .tv-lead {
+  margin-top: 0.1em;
+}
+
+.tv-between.tv-many .tv-start-pill {
+  margin-top: 0.9em;
+  font-size: 1.05em;
+}
+
+.tv-between.tv-many .tv-hint {
+  margin: 0.5em 0 0;
+}
+
+.tv-voice {
+  margin: 0.5em 0 -0.2em;
+  color: #ffd9a0;
+  font-size: 0.95em;
+  font-weight: 700;
+}
+
+.tv-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5em 1em;
+  margin-top: 0.7em;
+}
+
+.tv-seat {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+  padding: 0.42em 0.9em;
+  border-left: 0.3em solid var(--singer);
+  border-radius: 0.8em;
+  background: #ffffff0c;
+}
+
+.tv-seat .uks-badge {
+  flex: none;
+}
+
+.tv-seat > span:last-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tv-seat strong {
+  font-size: 1.1em;
+}
+
+.tv-seat small {
+  color: #ffd08a;
+  font-size: 0.85em;
+}
+
+.tv-seat[data-heard="true"] {
+  background: #ffffff26;
+  box-shadow: 0 0 0 0.12em var(--singer);
+}
+
+.tv-seat[data-heard="true"] small {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.tv-seat[data-heard="true"] small::before {
+  content: "✓ ";
+}
+
+/* The sign of the voice, on the other side than its words */
+.tv-away {
+  padding: 0 0.6em;
+  border-radius: 9em;
+  background: #ffd9a0;
+  color: #1a1224;
+  font-size: 0.8em;
+  white-space: nowrap;
+}

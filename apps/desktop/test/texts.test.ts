@@ -59,10 +59,10 @@ test("in Polish no noun stands behind a number that changes, unless all three fo
 import { usedTexts } from "./used-texts.ts";
 
 test("every app text has a reader in the desktop, a crate, a package or the phone page", () => {
-  // The phone's own test checks its sofa.* keys including generated Room labels.
+  // The phone's own test checks its sofa.* and eight.* keys including generated Room labels.
   const used = usedTexts();
   for (const lang of ["en", "pl"]) {
-    const unused = keys(`languages/${lang}.json`).filter((key) => !key.startsWith("sofa.") && !used.has(key));
+    const unused = keys(`languages/${lang}.json`).filter((key) => !/^(sofa|eight)\./.test(key) && !used.has(key));
     assert.deepEqual(unused, []);
   }
 });

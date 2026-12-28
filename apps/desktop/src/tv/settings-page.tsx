@@ -79,6 +79,7 @@ export function RoomWindow() {
         voicesVolume: 0,
         startWhen: "StartPressed",
         askNewMic: false,
+        canAdd: false,
       };
     const { revision, input, output } = current;
     const { defaults, players, heard } = get();
@@ -94,8 +95,10 @@ export function RoomWindow() {
         stereo: live.some((o) => o.mic.deviceId === deviceId && o.mic.side === "Left"),
       }),
     );
-    const mics = input.players.map((p) => {
-      const slot = players.find((s) => s.id === p.id)!;
+    const mics = input.players.flatMap((p) => {
+      const slot = players.find((s) => s.id === p.id);
+      // Just added: its settings are being read.
+      if (!slot) return [];
       const deviceLabel = p.mic?.deviceId ?? "";
       return {
         ...p,
@@ -118,6 +121,7 @@ export function RoomWindow() {
       voicesVolume: defaults.voices,
       startWhen: defaults.manualStart ? "StartPressed" : "AllHeard",
       askNewMic: defaults.askNewMic,
+      canAdd: input.canAddPlayer,
     };
   };
   const [naming, askName] = createSignal<number>();
@@ -161,6 +165,7 @@ export function RoomWindow() {
     );
   }
 
+  const added = hostOf<Pick<MicrophonesHost, "addMic" | "calibrateAll"> & { removeMic(id: number): Promise<void> }>({ addMic: c.addPlayer, removeMic: c.removePlayer, calibrateAll: c.calibrateAll });
   const micHost: MicrophonesHost = {
     ...inputHost,
     setMic: assignMicrophone,
@@ -173,15 +178,15 @@ export function RoomWindow() {
     setHeard: (id) => edit("microphones", "heard", id ?? 0),
     setMicDelay: (id, v) => mic(id, "room_delay", v),
     setOffTonight: (id, v) => mic(id, "room_mics_off_tonight", v),
-    forget: (id) => mic(id, "room_mics_forget", null),
+    addMic: added.addMic,
+    // The first four stay, only emptied; one that was added goes itself.
+    forget: (id) => (id > 4 ? added.removeMic(id) : mic(id, "room_mics_forget", null)),
     setDefaultDifficulty: (v) => edit("microphones", "room_default", v),
     setVoicesVolume: (v) => setVolume("voices", v),
     setStartWhen: (v) => edit("microphones", "manual", v === "StartPressed"),
     setAskNewMic: (on) => edit("microphones", "ask", on),
     copyLoudness: (id) => edit("microphones", "copy", id),
-    async calibrateAll() {
-      for (const p of microphones().mics) if (p.connected && !p.offTonight) await inputHost.calibrate(p.id);
-    },
+    calibrateAll: added.calibrateAll,
   };
   const output = (): SoundView => {
     const current = audio();

@@ -30,6 +30,11 @@ export const activePlayers = () => party().players.filter((player) => player.act
 export const playerName = (id: number) => audio()?.input.players.find((p) => p.id === id)?.name || t("player.mic_name", id);
 /** The core names the colours; tokens.css has them. */
 export const playerColor = (id: number) => `var(--player-${party().players.find((player) => player.id === id)?.color ?? "blue"})`;
+/** For letters: the dark colours have a lighter one. */
+export const playerInk = (id: number) => {
+  const color = party().players.find((player) => player.id === id)?.color ?? "blue";
+  return `var(--player-${color}-ink, var(--player-${color}))`;
+};
 export const isSinging = () => ["Countdown", "Playing", "Paused"].includes(party().stage.state);
 
 function show(next: PartyChanged) {

@@ -14,9 +14,10 @@ import {
 import { view } from "../app-state";
 import { asksEnd, asksRemove } from "../party/sessions";
 import { gameLayer } from "../game/state";
-import { load, loadNext, party, playerColor, playerName } from "../party/state";
+import { load, loadNext, party, playerInk, playerName } from "../party/state";
 import { card, playOrPause } from "../sound/player";
 import { type TextKey, t } from "../texts";
+import { firstNames } from "./seats";
 
 /** `lanes`: the plan, who takes which microphone; empty: nobody can sing it (no microphone is set up). */
 export type Next = { song: PartySong; singers: readonly Singer[]; lanes: readonly FloorTake[]; entry: QueueEntry | null };
@@ -44,9 +45,16 @@ export function whoName(who: FloorWho) {
 /** Who sings a song of the queue, as a phone or the host chose them; nobody chosen: whoever holds a microphone. */
 export function queuedSingers(entry: QueueEntry): readonly { name: string; color: string }[] {
   if (entry.named.length) {
-    return entry.named.map(({ who }) => ({ name: whoName(who), color: who.voice ? playerColor(who.voice) : "inherit" }));
+    return entry.named.map(({ who }) => ({ name: whoName(who), color: who.voice ? playerInk(who.voice) : "inherit" }));
   }
-  return entry.who.players?.length ? entry.singers.map((s) => ({ name: singerName(s.playerId), color: playerColor(s.playerId) })) : [];
+  return entry.who.players?.length ? entry.singers.map((s) => ({ name: singerName(s.playerId), color: playerInk(s.playerId) })) : [];
+}
+
+/** "Kuba, Ola": who was not heard yet; `undefined`: all were. */
+export function waitedFor(lanes: readonly FloorTake[]): string | undefined {
+  const { names, more } = firstNames(lanes.filter((take) => take.mic != null && !take.heard).map((take) => whoName(take.who)));
+  if (!names) return undefined;
+  return more ? t("tv.and_more", names, more) : names;
 }
 
 /** What comes after the next one. */

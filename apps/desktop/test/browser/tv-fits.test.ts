@@ -17,6 +17,10 @@ const SIZES = [[1280, 720], [1920, 1080], [3840, 2160], [1920, 1010], [1420, 860
 const COLORS = ["blue", "red", "green", "yellow"];
 const NAMES = ["Kasia", "Maksymilian", "Ola i Tomek", "Wujek Zbyszek"];
 const LABELS = ["Blue, taped", "Red", "Receiver 2 · A", "Receiver 2 · B"];
+/** From five on: who comes after the four, also with the longest names. */
+const MANY_COLORS = [...COLORS, "purple", "orange", "teal", "white"];
+const MANY_NAMES = [...NAMES, "Aleksandra-Wiktoria", "Święćżółta", "Maksymilian Aleksander z Nowego Dworu", "Igor"];
+const MANY_LABELS = [...LABELS, "Purple", "Orange, taped", "Teal", "White"];
 const LONG = "Bohemian Rhapsody (Live Aid 1985, Remastered Extended Anniversary Version)";
 const mics = (count: number, isHeld = true) =>
   LABELS.slice(0, count).map((label, i) => ({ mic: i + 1, label, usable: true, speaking: i === 1, holder: isHeld ? { name: NAMES[i] } : null }));
@@ -27,7 +31,8 @@ const entry = (id: number, title: string, artist?: string) => ({
 });
 const lanes = (count: number) =>
   NAMES.slice(0, count).map((name, i) => ({ who: { name }, voice: i % 2, voiceName: null, mic: i + 1, from: { name: NAMES[3 - i] }, keeps: false, heard: i === 0 }));
-const party = (change: object) => ({
+interface Party { queue: { id: number }[]; [part: string]: unknown }
+const party = (change: object): Party => ({
   players: COLORS.map((color, i) => ({ id: i + 1, color, active: true, mark: "plain", difficulty: "Medium" })),
   newSongsFor: [], queue: [], requests: [], evening: [], floor: { mics: [], lanes: [], mayStart: false }, leftOver: true,
   stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false }, ...change,
@@ -39,6 +44,23 @@ const between = (count: number, title: string, artist: string, later: number, is
   return party({ evening: NAMES, queue: [first, ...rest], floor: { mics: mics(count), lanes: lanes(count), mayStart: false } });
 };
 
+const many = (now: ReturnType<typeof party>) =>
+  ({ ...now, players: MANY_COLORS.map((color, i) => ({ id: i + 1, color, active: true, mark: i % 3 === 2 ? "striped" : "plain", difficulty: "Medium" })) });
+const manyMics = (count: number, isHeld = true) =>
+  MANY_LABELS.slice(0, count).map((label, i) => ({ mic: i + 1, label, usable: true, speaking: i === 1, holder: isHeld ? { name: MANY_NAMES[i] } : null }));
+const startMany = (count: number, evening: string[] = []) => many(party({ evening, floor: { mics: manyMics(count, evening.length > 0), lanes: [], mayStart: false } }));
+/** `voices`: "11122", of a duet. `heard`: so many were heard. */
+const betweenMany = (count: number, title: string, later: number, { voices = "", heard = 2, parts = ["Mara", "Joe"], extra = 0 } = {}) => {
+  const now = between(4, title, "Mara Quill & Joe Tandy", later, !!voices);
+  const all = MANY_NAMES.slice(0, count).map((name, i) => ({
+    who: { name }, voice: voices ? Number(voices[i]) - 1 : null, voiceName: voices ? parts[Number(voices[i]) - 1] ?? null : null, mic: i + 1,
+    from: i === 3 ? { name: MANY_NAMES[0] } : null, keeps: i % 2 === 0, heard: i < heard,
+  }));
+  const without = Array.from({ length: extra }, (_, i) => ({ who: { name: `Guest ${i + 1}` }, voice: null, voiceName: null, mic: null, from: null, keeps: false, heard: false }));
+  const queue = now.queue.map((one) => (one.id === 2 ? { ...one, named: MANY_NAMES.map((name) => ({ who: { name }, voice: null })) } : one));
+  return many({ ...now, queue, floor: { mics: manyMics(count), lanes: [...all, ...without], mayStart: false } });
+};
+
 const SCENES: Record<string, { party: object; phones: boolean }> = {
   "start, 1 microphone": { party: start(1), phones: true },
   "start, 2 microphones": { party: start(2), phones: true },
@@ -46,6 +68,14 @@ const SCENES: Record<string, { party: object; phones: boolean }> = {
   "start, 4 microphones, their singers": { party: start(4, NAMES), phones: true },
   "start, 4 microphones, 14 singers": { party: start(4, [...NAMES, ...Array.from({ length: 10 }, (_, i) => `Guest number ${i + 1}`)]), phones: true },
   "start, 4 microphones, phones off": { party: start(4), phones: false },
+  "start, 5 microphones": { party: startMany(5), phones: true },
+  "start, 7 microphones, their singers": { party: startMany(7, MANY_NAMES.slice(0, 7)), phones: true },
+  "start, 8 microphones, 14 singers": { party: startMany(8, [...MANY_NAMES, ...Array.from({ length: 6 }, (_, i) => `Guest number ${i + 1}`)]), phones: true },
+  "between, 5 singers": { party: betweenMany(5, "Copper Sky", 3, { heard: 4 }), phones: true },
+  "between, 6 singers, all heard": { party: betweenMany(6, "Copper Sky", 3, { heard: 6 }), phones: true },
+  "between, a duet with 7": { party: betweenMany(7, "Two Umbrellas", 3, { voices: "1111122", heard: 5 }), phones: true },
+  "between, a duet with 8, five and three, no names": { party: betweenMany(8, "Two Umbrellas", 9, { voices: "11111222", parts: [] }), phones: true },
+  "between, long titles, 8 singers and two without": { party: betweenMany(8, LONG, 9, { heard: 0, extra: 2 }), phones: true },
   "between, a short title": { party: between(1, "Waterloo", "ABBA", 0), phones: false },
   "between, a long queue": { party: between(2, "Waterloo", "ABBA", 9, true), phones: true },
   "between, long titles, 4 singers": { party: between(4, LONG, "Queen feat. Everybody Else on the Stage", 9, true), phones: true },
@@ -84,6 +114,8 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
           for (const [width, height] of SIZES) {
             await page.size(width, height);
             for (const fault of await page.js<string[]>("faults()")) wrong.push(`${width} × ${height}, ${language}, music ${isEnabled ? "on" : "off"}: ${fault}`);
+            const hidden = await page.js<string>(`[...document.querySelectorAll(".tv, .tv *")].filter(one => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight + 1).map(one => one.className).join()`);
+            if (hidden) wrong.push(`${width} × ${height}, ${language}: not all of ${hidden} is seen`);
           }
         }
         if (pictures) {

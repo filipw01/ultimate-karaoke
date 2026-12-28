@@ -4,6 +4,8 @@ export { createScreen, isMoving, receive } from './screen.ts';
 export type { GameScreen, SongOnScreen } from './screen.ts';
 export { FrameMonitor, struggled } from './frame-monitor.ts';
 export type { FrameCounts } from './frame-monitor.ts';
+export { PAIRS_FROM, rowPlan } from './rows.ts';
+export type { Place, RowPlan } from './rows.ts';
 export { DEFAULT_THEME } from './theme.ts';
 export type { GameTheme } from './theme.ts';
 export { createPainter } from './painter.ts';

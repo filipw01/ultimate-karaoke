@@ -14,7 +14,9 @@ import { Icon } from "../ui/icon";
 import { PauseScreen } from "./pause";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
-import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, startsWhenLoaded, upNext, whoName } from "./next";
+import { PAIRS_FROM, rowPlan } from "@uk/game-view";
+import { type Seat, seats } from "./seats";
+import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, startsWhenLoaded, upNext, waitedFor, whoName } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
 
@@ -106,14 +108,18 @@ function Badge(props: { mic: number }) {
 }
 
 function Mics() {
+  const usable = () => party().floor.mics.filter((mic) => mic.usable);
+  /** From five on they stand as the lanes will. */
+  const isMany = () => usable().length >= PAIRS_FROM;
+  const isFull = (at: number) => isMany() && rowPlan(usable().map(() => null)).places[at]?.side === "full";
   return (
-    <Show when={party().floor.mics.some((mic) => mic.usable)}>
+    <Show when={usable().length > 0}>
       <p class="tv-kicker tv-sofa-title">{t("tv.mics")}</p>
-      <div class="tv-mics">
-        <For each={party().floor.mics.filter((mic) => mic.usable)}>
-          {(mic) => (
+      <div class={["tv-mics", { "tv-many": isMany() }]}>
+        <For each={usable()}>
+          {(mic, at) => (
             <span
-              class="tv-mic"
+              class={["tv-mic", { "tv-full": isFull(at()) }]}
               data-usable={mic.usable ? "true" : "false"}
               data-speaking={mic.speaking ? "true" : "false"}
               style={{ "--singer": playerColor(mic.mic) }}
@@ -126,16 +132,23 @@ function Mics() {
           )}
         </For>
       </div>
-      <p class="tv-hint">{t("tv.mics_hint")}</p>
+      <p class="tv-hint">{t(isMany() ? "tv.mics_hint_many" : "tv.mics_hint")}</p>
     </Show>
   );
 }
 
 function Between() {
+  const many = () => {
+    const next = upNext();
+    return next && seats(next.lanes) ? next.lanes.filter((take) => take.mic != null).length : undefined;
+  };
   return (
-    <section class="tv-between" data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
+    <section class={["tv-between", { "tv-many": !!many() }]} data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
       <div class="tv-next">
-        <p class="tv-kicker">{t("tv.up_next")}</p>
+        <p class="tv-kicker">
+          {t("tv.up_next")}
+          <Show when={many()}>{(count) => <> · {t("tv.singers_many", count())}</>}</Show>
+        </p>
         <Show when={upNext()} fallback={<Loading />}>
           {(next) => <NextSong next={next()} />}
         </Show>
@@ -153,7 +166,7 @@ function Between() {
                       <small>{entry.song.artist}</small>
                     </span>
                     <span class="tv-then-who">
-                      <For each={queuedSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
+                      <For each={shownSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
                         {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
                       </For>
                     </span>
@@ -179,6 +192,12 @@ function Between() {
   );
 }
 
+/** Many would fill the list: the first, and how many more. */
+function shownSingers(entry: Parameters<typeof queuedSingers>[0]) {
+  const all = queuedSingers(entry);
+  return all.length < PAIRS_FROM ? all : [all[0]!, { name: t("tv.and_others", all.length - 1), color: "inherit" }];
+}
+
 function Loading() {
   return (
     <Show when={party().stage.loading}>
@@ -195,6 +214,7 @@ function Loading() {
 
 function NextSong(props: { next: Next }) {
   const song = () => props.next.song;
+  const waits = () => waitedFor(props.next.lanes);
   return (
     <>
       {/* The title and the artist over the song's own video, as in the drawing: no picture of its own (owner) */}
@@ -203,17 +223,84 @@ function NextSong(props: { next: Next }) {
         {song().artist}
         <Show when={song().isDuet}> · {t("tv.duet")}</Show>
       </p>
-      <div class="tv-singers">
-        <For each={props.next.lanes}>{(take) => <Lane take={take} duet={song().isDuet} />}</For>
-      </div>
+      <Show
+        when={seats(props.next.lanes)}
+        fallback={
+          <div class="tv-singers">
+            <For each={props.next.lanes}>{(take) => <Lane take={take} duet={song().isDuet} />}</For>
+          </div>
+        }
+      >
+        {(all) => (
+          <>
+            <Rows seats={all().above} voice={all().isDuet ? 0 : undefined} />
+            <Rows seats={all().below} voice={all().isDuet ? 1 : undefined} />
+            <Rows seats={all().without.map((take) => ({ take, isFull: false, isAway: false }))} voice={undefined} />
+          </>
+        )}
+      </Show>
       <p class="tv-start-pill" data-starting={startsWhenLoaded() || !!party().stage.loading ? "true" : "false"}>
         {party().stage.loading
           ? t("tv.loading")
-          : props.next.lanes.some((take) => take.mic != null)
-            ? t("tv.voice_start_hint")
-            : t("tv.start_hint")}
+          : seats(props.next.lanes)
+            ? waits()
+              ? t("tv.waiting_for", waits()!)
+              : t("mics.start.all_heard")
+            : props.next.lanes.some((take) => take.mic != null)
+              ? t("tv.voice_start_hint")
+              : t("tv.start_hint")}
       </p>
+      <Show when={seats(props.next.lanes) && !party().stage.loading}>
+        <p class="tv-hint">{t("tv.starts_by_itself")}</p>
+      </Show>
     </>
+  );
+}
+
+/** What one of many does before the song. */
+const doing = (take: FloorTake) => {
+  if (take.heard) return t("tv.lane_heard");
+  if (take.mic == null) return t("tv.lane_no_mic");
+  if (take.from) return t("tv.lane_takes_from", micLabel(take.mic), whoName(take.from));
+  return t(take.keeps ? "tv.lane_keeps" : "tv.lane_takes", micLabel(take.mic));
+};
+
+const partOf = (take: FloorTake) => take.voiceName?.trim() || t("book.voice", (take.voice ?? 0) + 1);
+
+/** Rows of two, as the lanes will be. `voice`: of a duet, whose words are on this side. */
+function Rows(props: { seats: readonly Seat[]; voice: 0 | 1 | undefined }) {
+  const own = () => props.seats.find((seat) => !seat.isAway);
+  return (
+    <Show when={props.seats.length > 0}>
+      <Show when={props.voice !== undefined && own()}>
+        {(seat) => <p class="tv-voice">{t(props.voice === 0 ? "tv.upper_words" : "tv.lower_words", partOf(seat().take))}</p>}
+      </Show>
+      <div class="tv-seats">
+        <For each={props.seats}>
+          {(seat) => (
+            <div
+              class={["tv-seat", { "tv-full": seat.isFull }]}
+              data-heard={seat.take.heard ? "true" : "false"}
+              style={{ "--singer": seat.take.mic != null ? playerColor(seat.take.mic) : "#ffffff55" }}
+            >
+              <Show when={seat.take.mic}>{(at) => <Badge mic={at()} />}</Show>
+              <span>
+                <strong>
+                  {whoName(seat.take.who)}
+                  <Show when={seat.isAway}>
+                    {" "}
+                    <span class="tv-away">
+                      {seat.take.voice === 0 ? "▴" : "▾"} {partOf(seat.take)}
+                    </span>
+                  </Show>
+                </strong>
+                <small>{doing(seat.take)}</small>
+              </span>
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
   );
 }
 
