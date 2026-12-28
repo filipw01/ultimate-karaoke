@@ -783,6 +783,9 @@ phone was tried yet**.
 **Between songs, 2026-12-28:** the next song was hard to find among everything else (owner). Four ideas were drawn, the one with the big cover was
 drawn again with real songs and the app's own elements, and built ([docs/ui](ui/README.md), rule 27).
 
+**Duets, 2026-12-28:** two voices' words side by side were easy to confuse (owner). Now they stand at the top and at the bottom of the screen with their
+singers beside them, for every split from 1 and 1 to 7 and 1 ([docs/ui](ui/README.md), rules 2 and 26). Not tried: a real TV, a real song.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who

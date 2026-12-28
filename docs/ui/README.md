@@ -44,6 +44,11 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
    2026-12-22; `tv-singing.html` still has them below): one singer: lane, lyrics; two: lane, lyrics, lane; three:
    two lanes, lyrics, lane; four: two, lyrics, two. Time is a thin line along the bottom edge over the full width, with the time left in
    small type above it. Nothing else is on the screen while a song runs: no button of any kind.
+   **A duet with both voices sung** (owner, 2026-12-28, from drawings), from two singers up: the first voice's words are at the very top
+   with its lanes right under them, the second's at the very bottom with its lanes right over them; spare room is in the middle, and nobody
+   stands on the other voice's side. Each box of words names its voice (▴, ▾) and shows the badges of those who sing it. The same words
+   stand at both places, marked "together". A voice that rests for more than 6 s says when it goes on. Where several sing a
+   voice, its words fill in cream. The phone's small picture of the TV shows the same.
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
    title card, no error. A video that arrives late fades in.
 4. **Settings.** The ⚙ is small and is shown at the start of the evening and on the pause screen, never over a running song
@@ -120,8 +125,8 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
 26. **Five to eight singers** (owner, 2026-12-28, from drawings; up to four nothing changes). Lanes stand in rows of two, in the order of
     the microphones; the last of an odd number has a full row. The words are below the second row. Nothing moves during a song.
     - One rule for all screens: `packages/game-view/src/rows.ts`, with its cases in `test/rows-cases.json`; the phone follows the same cases.
-    - A duet: the first voice's singers and words above, the second's below, with the signs ▴ and ▾. With eight split 5 and 3 or 7 and 1 one
-      singer stands on the other side, with a filled sign. If nobody sings one of the voices, it is laid out like a song with one voice.
+    - A duet: as in rule 2. A voice's rows, counted from its words, for one to seven singers: 1 · 1+1 · 2+1 · 2+2 · 3+2 · 3+3 · 3+2+2; at most four
+      rows on the screen, all equally high. If nobody sings one of the voices, it is laid out like a song with one voice.
     - The result: a card with its place for everybody, and the graph shows who is ahead and behind instead of the points.
     - Numbers 5 to 8 begin purple, orange, teal and white. Violet is too near blue for red-green colour blindness, mint too near green.
     - The phone shows a small picture of the TV with one's own place. What only more than four microphones need is loaded after the page.
@@ -140,7 +145,6 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
 
 ## Not drawn yet
 
-- A duet whose two voices have different words at the same time: one lyric line is not enough.
 - The editor's dialogs (tap the BPM, backups, song files, sing it again, split by vibrato, make a duet), the
   result of a song with four singers, and the settings pages other than those drawn. They follow the drawn ones.
 - Two people who never give a name and share one microphone during an evening share its points.

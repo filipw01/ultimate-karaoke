@@ -13,3 +13,5 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Up to eight can sing together: when four microphones are set up, add a fifth to an eighth in the settings.
 - Between songs the TV shows the next song beside its big cover, and less around it.
 - A phone can be a microphone: when none is free the phone page offers it, and always under People and microphones.
+- A phone's lane has its own sign and says when no sound comes from the phone.
+- Duets: the first voice's words are at the very top of the screen and the second's at the very bottom, each with its singers right beside them.
