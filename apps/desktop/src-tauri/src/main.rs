@@ -318,9 +318,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let id = percent_decoded(request.uri().path().trim_start_matches('/'));
                 responder.respond(match id.as_str() {
                     "stage/background" => game::serve_background(&app),
-                    id => details::serve_picture(app.state::<Desktop>().song(id), |video| {
-                        app.state::<youtube::YouTube>().thumbnail(video)
-                    }),
+                    id => match id.strip_prefix("cover/") {
+                        Some(id) => details::serve_cover(app.state::<Desktop>().song(id)),
+                        None => details::serve_picture(app.state::<Desktop>().song(id), |video| {
+                            app.state::<youtube::YouTube>().thumbnail(video)
+                        }),
+                    },
                 });
             });
         })

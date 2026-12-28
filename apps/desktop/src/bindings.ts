@@ -705,6 +705,8 @@ export type FloorMic_Deserialize = {
 	holder?: FloorWho | null,
 	/**  A voice is in it now. */
 	speaking: boolean,
+	/**  It is a phone. `false` here: the app fills it in. */
+	phone: boolean,
 };
 
 export type FloorMic_Serialize = {
@@ -717,6 +719,8 @@ export type FloorMic_Serialize = {
 	holder: FloorWho | null,
 	/**  A voice is in it now. */
 	speaking: boolean,
+	/**  It is a phone. `false` here: the app fills it in. */
+	phone: boolean,
 };
 
 /**  What one singer does before the song: "Ola takes Blue, from Ania". */

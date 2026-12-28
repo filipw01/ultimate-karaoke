@@ -312,6 +312,7 @@ impl Floor {
             usable: now.usable,
             holder: now.holder.clone().map(Into::into),
             speaking: self.speaking.contains(&now.mic),
+            phone: false,
         });
         let lanes = self.plan().map(|plan| plan.as_shown().into_iter().map(FloorTake::from).collect()).unwrap_or_default();
         FloorView { mics: mics.collect(), lanes, may_start: self.may_start() }
@@ -407,6 +408,8 @@ pub struct FloorMic {
     pub holder: Option<FloorWho>,
     /// A voice is in it now.
     pub speaking: bool,
+    /// It is a phone. `false` here: the app fills it in.
+    pub phone: bool,
 }
 
 /// What one singer does before the song: "Ola takes Blue, from Ania".

@@ -1258,6 +1258,7 @@ impl Party {
             });
         }
         for mic in &mut view.mics {
+            mic.phone = self.phones.iter().any(|slot| slot.mic == mic.mic);
             let player = self.players.iter().find(|player| player.id == mic.mic);
             mic.label = player
                 .map_or_else(|| text::format("player.mic_name", "Microphone {0}", &[mic.mic.into()]), PlayerConfig::mic_label);

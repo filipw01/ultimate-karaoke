@@ -177,6 +177,12 @@ pub fn serve_picture(song: Option<Song>, thumbnail: impl Fn(&str) -> Option<Path
     serve_file(song.and_then(|song| picture(&song, thumbnail)))
 }
 
+/// Answers `picture://localhost/cover/<song id>`: the song's own cover and nothing in its place, so that the page can
+/// draw its own where there is none.
+pub fn serve_cover(song: Option<Song>) -> http::Response<Vec<u8>> {
+    serve_file(song.and_then(|song| song.cover_path).filter(|path| DiskFiles.exists(path)))
+}
+
 pub fn serve_file(path: Option<impl AsRef<Path>>) -> http::Response<Vec<u8>> {
     let bytes = path.and_then(|path| std::fs::read(path).ok());
     let answer = http::Response::builder();
@@ -253,5 +259,17 @@ mod tests {
         let answer = serve_picture(Some(song), offline);
         assert_eq!((answer.status().as_u16(), answer.headers()["Content-Type"].to_str().unwrap()), (200, "image/png"));
         assert_eq!(serve_picture(None, offline).status(), 404);
+    }
+
+    #[test]
+    fn a_cover_is_served_only_where_the_song_has_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let song = song(folder.path());
+        std::fs::write(folder.path().join("video.jpg"), [0xff, 0xd8, 1]).unwrap();
+        let on_youtube = Song { youtube_id: Some("abc".into()), ..song.clone() };
+        assert_eq!(serve_cover(Some(on_youtube)).status(), 404);
+        std::fs::write(folder.path().join("cover.jpg"), [0x89, b'P', b'N', b'G', 1]).unwrap();
+        assert_eq!(serve_cover(Some(song)).status(), 200);
+        assert_eq!(serve_cover(None).status(), 404);
     }
 }
