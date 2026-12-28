@@ -23,7 +23,7 @@ describe('where things are', () => {
     const sizes = (l: GameLayout) => [...round(l.boxes[0]!.height, l.boxes[0]!.width, l.barHeight), Number(l.rowHeight.toFixed(1)), ...round(l.labelSize, l.pointsSize, l.lineSize, l.nextSize)];
     assert.deepEqual(sizes(of(solo(5))), [258, 879, 28, 15.6, 31, 38, 66, 38]);
     assert.deepEqual(sizes(of(solo(8))), [190, 879, 19, 9.9, 31, 38, 66, 38]);
-    assert.deepEqual(sizes(of([0, 0, 0, 1, 1])), [220, 879, 24, 12.5, 31, 38, 56, 33]);
+    assert.deepEqual(sizes(of([0, 0, 0, 1, 1])), [162, 879, 15, 7.6, 31, 38, 56, 33]);
     assert.deepEqual(sizes(of([0, 0, 0, 0, 1, 1, 1, 1])), [162, 879, 15, 7.6, 31, 38, 56, 33]);
     assert.equal(Math.round(of(solo(7)).boxes[6]!.width), 1785);
   });
@@ -67,7 +67,7 @@ describe('the song', () => {
     const [name] = at(1).text('PLAYER 5');
     assert.equal(name!.color, DEFAULT_THEME.names!.purple);
   });
-  test('the first voice is the upper one, also when somebody else is first; who is away has a filled sign', () => {
+  test('the first voice is the upper one, also when somebody else is first; nobody has a filled sign', () => {
     const [a, b] = [track(line(note(0, 20, 0, 'upper'))), track(line(note(0, 20, 0, 'lower')))];
     const drawn = (voices: number[], names: [string | null, string | null] = ['Mara Quill', 'Joe']) => {
       const lanes = singers(voices).map(lane => ({ ...lane, voiceName: names[lane.voice]! }));
@@ -78,9 +78,8 @@ describe('the song', () => {
     assert.ok(Math.min(...top('upper')) < Math.min(...top('lower')));
     assert.equal(ctx.text('▴ Mara Quill').length, 3 + 1);
     assert.equal(ctx.text('▾ Joe').length, 2 + 1);
-    const filled = (c: typeof ctx) => c.in('#ffd9a0').filter(p => p.call === 'fill').length;
-    assert.equal(filled(ctx), 0);
-    assert.equal(filled(drawn([0, 0, 0, 0, 0, 1, 1, 1])), 1);
+    for (const voices of [[1, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1, 1, 1], [0, 1, 1, 1, 1, 1, 1, 1]])
+      assert.equal(drawn(voices).in('#ffd9a0').filter(p => p.call === 'fill').length, 0, `${voices}`);
     assert.ok(drawn([0, 1, 0, 1, 0], [null, null]).texts().includes('▾ Voice 2'));
   });
   test('a long name stays whole, the name of the part gets shorter', () => {
@@ -103,7 +102,7 @@ describe('the result', () => {
     const all = { x: 82, y: 126, width: 1756, height: 804 };
     for (const voices of [solo(5), [0, 1, 1, 1, 1, 1], solo(7), [0, 0, 0, 0, 0, 1, 1, 1]]) {
       const { cards, graph } = pairsResult(voices.map(voice => ({ voice })), all), plan = rowPlan(voices);
-      cards.forEach((card, i) => assert.equal(card.width === all.width, plan.places[i]!.side === 'full'));
+      cards.forEach((card, i) => assert.equal(card.width === all.width, plan.places[i]!.of === 1));
       assert.ok(cards.every((card, i) => card.y + card.height < graph.y && cards.every((other, k) => i >= k || !overlap(card, other))));
       assert.ok(graph.height > 350 && Math.round(graph.y + graph.height) === 930);
     }

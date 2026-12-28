@@ -123,7 +123,7 @@ function Mics() {
   const usable = () => party().floor.mics.filter((mic) => mic.usable);
   /** From five on they stand as the lanes will. */
   const isMany = () => usable().length >= PAIRS_FROM;
-  const isFull = (at: number) => isMany() && rowPlan(usable().map(() => null)).places[at]?.side === "full";
+  const isFull = (at: number) => isMany() && rowPlan(usable().map(() => null)).places[at]?.of === 1;
   return (
     <Show when={usable().length > 0}>
       <p class="tv-kicker tv-sofa-title">{t("tv.mics")}</p>
@@ -252,7 +252,7 @@ function NextSong(props: { next: Next }) {
           <>
             <Rows seats={all().above} voice={all().isDuet ? 0 : undefined} />
             <Rows seats={all().below} voice={all().isDuet ? 1 : undefined} />
-            <Rows seats={all().without.map((take) => ({ take, isFull: false, isAway: false }))} voice={undefined} />
+            <Rows seats={all().without.map((take) => ({ take, of: 2 }))} voice={undefined} />
           </>
         )}
       </Show>
@@ -278,33 +278,24 @@ const doing = (take: FloorTake) => {
 
 const partOf = (take: FloorTake) => take.voiceName?.trim() || t("book.voice", (take.voice ?? 0) + 1);
 
-/** Rows of two, as the lanes will be. `voice`: of a duet, whose words are on this side. */
+/** Rows as the lanes will be. `voice`: of a duet, whose words are at this end. */
 function Rows(props: { seats: readonly Seat[]; voice: 0 | 1 | undefined }) {
-  const own = () => props.seats.find((seat) => !seat.isAway);
   return (
     <Show when={props.seats.length > 0}>
-      <Show when={props.voice !== undefined && own()}>
-        {(seat) => <p class="tv-voice">{t(props.voice === 0 ? "tv.upper_words" : "tv.lower_words", partOf(seat().take))}</p>}
+      <Show when={props.voice !== undefined}>
+        <p class="tv-voice">{t(props.voice === 0 ? "tv.upper_words" : "tv.lower_words", partOf(props.seats[0]!.take))}</p>
       </Show>
       <div class="tv-seats">
         <For each={props.seats}>
           {(seat) => (
             <div
-              class={["tv-seat", { "tv-full": seat.isFull }]}
+              class={["tv-seat", { "tv-full": seat.of === 1, "tv-third": seat.of === 3 }]}
               data-heard={seat.take.heard ? "true" : "false"}
               style={{ "--singer": seat.take.mic != null ? playerColor(seat.take.mic) : "#ffffff55" }}
             >
               <Show when={seat.take.mic}>{(at) => <Badge mic={at()} />}</Show>
               <span>
-                <strong>
-                  {whoName(seat.take.who)}
-                  <Show when={seat.isAway}>
-                    {" "}
-                    <span class="tv-away">
-                      {seat.take.voice === 0 ? "▴" : "▾"} {partOf(seat.take)}
-                    </span>
-                  </Show>
-                </strong>
+                <strong>{whoName(seat.take.who)}</strong>
                 <small>{doing(seat.take)}</small>
               </span>
             </div>

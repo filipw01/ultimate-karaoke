@@ -136,7 +136,7 @@ function notesIn(boxes: readonly Rect[], unit: number, labelSize: number, rowsOf
   return { lanes, rows, rowHeight: notesHeight / rows, barHeight: Math.max((notesHeight / rows) * 0.8, Math.min(few ? 40 : 28, notesHeight * 0.16)) };
 }
 
-/** Five to eight singers: rows of two, a full one for who is alone, all equally high. A duet's voices have a panel each. */
+/** Five to eight singers: rows as the plan has them, all equally high. A duet's voices have a panel each. */
 export function pairsLayout(width: number, height: number, plan: RowPlan, voices: number): GameLayout {
   const base = gameLayout(width, height, plan.rows, voices);
   const { unit, timeTop } = base;
@@ -144,11 +144,14 @@ export function pairsLayout(width: number, height: number, plan: RowPlan, voices
   const lyricsHeight = base.lyrics.height;
   const boxHeight = Math.max(0, (timeTop - ABOVE_TIME * unit - top - lyricsHeight - gap * plan.rows) / plan.rows);
   const lyricsTop = top + plan.above * (boxHeight + gap);
-  const half = Math.max(0, (inner - BETWEEN_HALVES * unit) / 2);
-  const boxes = plan.places.map(({ row, side: at }) => ({
-    x: at === 'right' ? side + inner - half : side, width: at === 'full' ? inner : half, height: boxHeight,
-    y: row < plan.above ? top + row * (boxHeight + gap) : lyricsTop + lyricsHeight + gap + (row - plan.above) * (boxHeight + gap),
-  }));
+  const between2 = BETWEEN_HALVES * unit;
+  const boxes = plan.places.map(({ row, column, of }) => {
+    const wide = Math.max(0, (inner - (of - 1) * between2) / of);
+    return {
+      x: side + column * (wide + between2), width: wide, height: boxHeight,
+      y: row < plan.above ? top + row * (boxHeight + gap) : lyricsTop + lyricsHeight + gap + (row - plan.above) * (boxHeight + gap),
+    };
+  });
   const labelSize = PAIRS_LABEL * unit;
   const notes = notesIn(boxes, unit, labelSize, plan.rows);
   const lyrics = { ...base.lyrics, y: lyricsTop };

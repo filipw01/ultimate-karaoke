@@ -167,7 +167,7 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
     if (notice) drawText(painter, fit(painter, notice, noticeSize, 700, right - at), at, top + (labelSize - noticeSize) * BASELINE, noticeSize, 700, MANY);
   };
   if (song.plan) {
-    const sign = duet ? { texts: voiceSigns(info, t), away: song.plan.places[index]!.away } : null;
+    const sign = duet ? voiceSigns(info, t) : null;
     const end = drawSinger(painter, layout, name, sign, ink, x, top, right - x - noticeRoom);
     sayAt(end + 0.65 * unit);
   } else {
@@ -204,34 +204,26 @@ export function voiceSigns(info: Pick<LaneInfo, 'voice' | 'voiceName'>, t: (key:
 
 /** Many sing it: nobody's colour. For the words, and for the signs that lead to them. */
 export const MANY = '#ffd9a0';
-const ON_MANY = '#1a1224';
 
-/** One of many: the name, and in a duet the sign of the voice, filled when its words are on the other side. Tells where it ended. */
+/** One of many: the name, and in a duet the sign of the voice. Tells where it ended. */
 function drawSinger(
-  painter: Painter, { unit, labelSize }: GameLayout, name: string, sign: { texts: readonly string[]; away: boolean } | null, ink: string, x: number, top: number, room: number,
+  painter: Painter, { unit, labelSize }: GameLayout, name: string, sign: readonly string[] | null, ink: string, x: number, top: number, room: number,
 ): number {
-  const { ctx } = painter;
   if (!sign) {
     const singer = fit(painter, name, labelSize, 700, room);
     drawText(painter, singer, x, top, labelSize, 700, ink);
     return x + widthOf(painter, singer, labelSize, 700);
   }
-  const size = labelSize * 0.82, inside = sign.away ? 0.4 * unit : 0, before = 0.75 * unit;
+  const size = labelSize * 0.82, before = 0.75 * unit;
   // The singer's name comes first: the part's name is at its words too
-  const free = room - before - 2 * inside;
-  const singer = fit(painter, name, labelSize, 700, free - widthOf(painter, sign.texts.at(-1)!, size, 700));
+  const free = room - before;
+  const singer = fit(painter, name, labelSize, 700, free - widthOf(painter, sign.at(-1)!, size, 700));
   const singerWidth = widthOf(painter, singer, labelSize, 700);
-  const text = sign.texts.find(one => widthOf(painter, one, size, 700) <= free - singerWidth) ?? sign.texts.at(-1)!;
+  const text = sign.find(one => widthOf(painter, one, size, 700) <= free - singerWidth) ?? sign.at(-1)!;
   const at = x + singerWidth + before;
   drawText(painter, singer, x, top, labelSize, 700, ink);
-  if (sign.away) {
-    ctx.fillStyle = MANY;
-    ctx.beginPath();
-    ctx.roundRect(at, top + 0.03 * unit, widthOf(painter, text, size, 700) + 2 * inside, labelSize * 1.2, labelSize * 0.6);
-    ctx.fill();
-  }
-  drawText(painter, text, at + inside, top + (labelSize - size) * BASELINE, size, 700, sign.away ? ON_MANY : MANY);
-  return at + 2 * inside + widthOf(painter, text, size, 700);
+  drawText(painter, text, at, top + (labelSize - size) * BASELINE, size, 700, MANY);
+  return at + widthOf(painter, text, size, 700);
 }
 
 function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {

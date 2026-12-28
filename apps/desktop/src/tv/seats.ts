@@ -4,25 +4,20 @@ import type { FloorTake_Deserialize as FloorTake } from "../bindings";
 
 export interface Seat {
   readonly take: FloorTake;
-  readonly isFull: boolean;
-  /** Stands with the other voice of a duet. */
-  readonly isAway: boolean;
+  /** So many stand in the row: one, two or three. */
+  readonly of: number;
 }
 
-/** From five singers with a microphone on they stand as their lanes will: the rows above the words, and those below. */
+/** From five singers with a microphone on they stand as their lanes will: the upper rows, and the lower ones. */
 export function seats(lanes: readonly FloorTake[]): { above: Seat[]; below: Seat[]; isDuet: boolean; without: FloorTake[] } | undefined {
   const singing = lanes.filter((take) => take.mic != null).sort((a, b) => a.mic! - b.mic!);
   if (singing.length < PAIRS_FROM) return undefined;
   const plan = rowPlan(singing.map((take) => take.voice));
   const all = plan.places
     .map((place, i) => ({ take: singing[i]!, place }))
-    .sort((a, b) => a.place.row - b.place.row || Number(a.place.side === "right") - Number(b.place.side === "right"));
-  const those = (isAbove: boolean) =>
-    all.filter(({ place }) => place.row < plan.above === isAbove).map(({ take, place }) => ({ take, isFull: place.side === "full", isAway: place.away }));
-  return {
-    above: those(true), below: those(false), without: lanes.filter((take) => take.mic == null),
-    isDuet: [0, 1].every((voice) => singing.some((take) => take.voice === voice)),
-  };
+    .sort((a, b) => a.place.row - b.place.row || a.place.column - b.place.column);
+  const those = (isAbove: boolean) => all.filter(({ place }) => place.row < plan.above === isAbove).map(({ take, place }) => ({ take, of: place.of }));
+  return { above: those(true), below: those(false), without: lanes.filter((take) => take.mic == null), isDuet: plan.apart };
 }
 
 const NAMED = 3;

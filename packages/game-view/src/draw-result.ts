@@ -338,10 +338,10 @@ export function resultLayout(count: number, all: Rect): { cards: Rect[]; graph: 
 /** Five and more: their cards stand as their lanes did. */
 export function pairsResult(singers: readonly Pick<ScoreRow, 'voice'>[], all: Rect): { cards: Rect[]; graph: Rect } {
   const plan = rowPlan(singers.map(({ voice }) => voice));
-  const half = (all.width - GAP) / 2;
-  const cards = plan.places.map(({ row, side }) => ({
-    x: side === 'right' ? all.x + half + GAP : all.x, y: all.y + row * (FLAT + BETWEEN_FLAT), width: side === 'full' ? all.width : half, height: FLAT,
-  }));
+  const cards = plan.places.map(({ row, column, of }) => {
+    const width = (all.width - (of - 1) * GAP) / of;
+    return { x: all.x + column * (width + GAP), y: all.y + row * (FLAT + BETWEEN_FLAT), width, height: FLAT };
+  });
   const y = all.y + plan.rows * (FLAT + BETWEEN_FLAT) - BETWEEN_FLAT + GAP;
   return { cards, graph: { x: all.x, y, width: all.width, height: all.y + all.height - y } };
 }

@@ -580,14 +580,16 @@
   font-weight: 700;
 }
 
+/* Sixths: two or three stand in a row */
 .tv-seats {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.5em 1em;
   margin-top: 0.4em;
 }
 
 .tv-seat {
+  grid-column: span 3;
   display: flex;
   align-items: center;
   gap: 0.7em;
@@ -631,14 +633,8 @@
   content: "✓ ";
 }
 
-/* The sign of the voice, on the other side than its words */
-.tv-away {
-  padding: 0 0.6em;
-  border-radius: 9em;
-  background: #ffd9a0;
-  color: #1a1224;
-  font-size: 0.8em;
-  white-space: nowrap;
+.tv-seat.tv-third {
+  grid-column: span 2;
 }
 
 /* A microphone that is a phone: its sign in the badge */

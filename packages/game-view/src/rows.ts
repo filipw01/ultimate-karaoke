@@ -1,7 +1,12 @@
 /**
  * Who stands where, worked out once when the song begins: the TV's song, its result and the plan between songs, and by the
- * same table of cases (`test/rows-cases.json`) the phone's page. One to four singers have a row each. From five on they
- * stand in pairs, in the order of their microphones, and the last of an odd number has a full row.
+ * same table of cases (`test/rows-cases.json`) the phone's page.
+ *
+ * One voice sung: one to four singers have a row each. From five on they stand in pairs, in the order of their
+ * microphones, and the last of an odd number has a full row.
+ *
+ * Both voices of a duet sung: the first voice's rows are above, under its words at the top; the second's below, over its
+ * words at the bottom. Nobody stands on the other voice's side. Each voice's rows are as `APART` says.
  */
 
 /** 0 or 1 for a part of a duet; anything else is a song with one voice. */
@@ -10,51 +15,54 @@ export type Voice = number | null | undefined;
 export interface Place {
   /** From the top, 0 first. */
   readonly row: number;
-  readonly side: 'full' | 'left' | 'right';
-  /** In a duet: on the other side of the words than the own voice's. */
-  readonly away: boolean;
+  /** From the left, 0 first, and how many stand in the row. */
+  readonly column: number;
+  readonly of: number;
 }
 
 export interface RowPlan {
   /** One for each singer, in their order. */
   readonly places: readonly Place[];
   readonly rows: number;
-  /** So many of the rows are above the words. */
+  /** So many of the rows are the upper ones: above the words, or the first voice's. */
   readonly above: number;
+  /** Both voices are sung: their words are apart, at the top and at the bottom. */
+  readonly apart: boolean;
 }
 
-/** From so many singers on they stand in pairs. */
+/** From so many singers on they stand in pairs, also with one voice. */
 export const PAIRS_FROM = 5;
-/** The notes would be too low in more. */
-const MOST_ROWS = 4;
+/**
+ * So many singers of a voice: so many in each row, counted from that voice's words. Never three below each other, and
+ * with these no screen has more than four rows.
+ */
+const APART: readonly (readonly number[])[] = [[], [1], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [3, 2, 2]];
 
 /** `voices`: what each one sings, in the order of the microphones. */
 export function rowPlan(voices: readonly Voice[]): RowPlan {
   const all = voices.map((_, i) => i);
-  if (voices.length < PAIRS_FROM) return planOf(all.map(i => [i]), Math.ceil(voices.length / 2), voices);
-
   const [first, second] = [0, 1].map(voice => all.filter(i => voices[i] === voice)) as [number[], number[]];
+  if (first.length && second.length) {
+    // The second voice's words are below: its first row is the lowest one. Read from the top left, the order stays.
+    const above = cut(first, APART[first.length]!);
+    return planOf([...above, ...cut(second, [...APART[second.length]!].reverse())], above.length, true);
+  }
   // One voice only, also when nobody sings a duet's other one.
-  if (!first.length || !second.length) {
-    const rows = pairs(all);
-    return planOf(rows, Math.ceil(rows.length / 2), voices);
-  }
-  // Two odd groups of eight: the last of the larger one goes to the smaller one's free half.
-  if (Math.ceil(first.length / 2) + Math.ceil(second.length / 2) > MOST_ROWS) {
-    if (first.length > second.length) second.push(first.pop()!);
-    else first.push(second.pop()!);
-  }
-  const above = pairs(first);
-  return planOf([...above, ...pairs(second)], above.length, voices, true);
+  if (voices.length < PAIRS_FROM) return planOf(all.map(i => [i]), Math.ceil(voices.length / 2), false);
+  const rows = cut(all, Array.from({ length: Math.ceil(all.length / 2) }, () => 2));
+  return planOf(rows, Math.ceil(rows.length / 2), false);
 }
 
-const pairs = (singers: readonly number[]): number[][] =>
-  Array.from({ length: Math.ceil(singers.length / 2) }, (_, i) => singers.slice(2 * i, 2 * i + 2));
+/** The singers in rows of these sizes; the last may have fewer. */
+function cut(singers: readonly number[], sizes: readonly number[]): number[][] {
+  let at = 0;
+  return sizes.map(size => singers.slice(at, (at += size)));
+}
 
-function planOf(rows: readonly (readonly number[])[], above: number, voices: readonly Voice[], duet = false): RowPlan {
+function planOf(rows: readonly (readonly number[])[], above: number, apart: boolean): RowPlan {
   const places: Place[] = [];
-  rows.forEach((singers, row) => singers.forEach((singer, i) => {
-    places[singer] = { row, side: singers.length === 1 ? 'full' : i ? 'right' : 'left', away: duet && (voices[singer] === 0) !== row < above };
+  rows.forEach((singers, row) => singers.forEach((singer, column) => {
+    places[singer] = { row, column, of: singers.length };
   }));
-  return { places, rows: rows.length, above };
+  return { places, rows: rows.length, above, apart };
 }

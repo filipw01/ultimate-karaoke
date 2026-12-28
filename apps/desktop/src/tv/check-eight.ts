@@ -39,7 +39,7 @@ export async function eightSteps(report: Record<string, unknown>) {
   await until("eight seats before the song", () => party().stage.state === "Loaded" && all(".tv-seat").length === 8, 20_000);
   report.seats = all(".tv-seat").map((seat) => seat.textContent);
   expect("two voices", all(".tv-voice").length === 2);
-  expect("the fifth stands on the other side", all(".tv-seat").at(-1)?.querySelector(".tv-away") != null);
+  expect("five stand with the upper words and three with the lower: nobody on the other side", all(".tv-seats").map((side) => side.children.length).join() === "5,3");
   await picture("plan");
   await commands.checkReport("speak", "{}");
   await until("all are heard and it starts by itself", () => ["Countdown", "Playing"].includes(party().stage.state), 20_000);

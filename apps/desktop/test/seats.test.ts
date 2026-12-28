@@ -4,8 +4,8 @@ import type { FloorTake_Deserialize as FloorTake } from "../src/bindings.ts";
 import { firstNames, seats } from "../src/tv/seats.ts";
 
 const take = (mic: number | null, voice: number | null = null) => ({ mic, voice, heard: false }) as FloorTake;
-const shown = (list: { take: FloorTake; isFull: boolean; isAway: boolean }[]) =>
-  list.map(({ take: { mic }, isFull, isAway }) => `${mic}${isFull ? " full" : ""}${isAway ? " away" : ""}`);
+/** A seat as its microphone, and how many stand in its row. */
+const shown = (list: { take: FloorTake; of: number }[]) => list.map(({ take: { mic }, of }) => `${mic}/${of}`);
 
 test("up to four singers have no seats: they stand as always", () => {
   assert.equal(seats([1, 2, 3, 4].map((mic) => take(mic))), undefined);
@@ -14,16 +14,16 @@ test("up to four singers have no seats: they stand as always", () => {
 
 test("from five in the order of the microphones, not of the singers", () => {
   const found = seats([take(7), take(2), take(null), take(1), take(4), take(3)])!;
-  assert.deepEqual([...shown(found.above), ...shown(found.below)], ["1", "2", "3", "4", "7 full"]);
+  assert.deepEqual([...shown(found.above), ...shown(found.below)], ["1/2", "2/2", "3/2", "4/2", "7/1"]);
   assert.equal(found.isDuet, false);
   assert.equal(found.without.length, 1);
 });
 
-test("a duet: the first voice above, and five to three has one on the other side", () => {
+test("a duet: each voice on its own side, five to three in rows of three, two, one and two", () => {
   const found = seats([0, 0, 0, 0, 0, 1, 1, 1].map((voice, i) => take(i + 1, voice)))!;
   assert.equal(found.isDuet, true);
-  assert.deepEqual(shown(found.above), ["1", "2", "3", "4"]);
-  assert.deepEqual(shown(found.below), ["6", "7", "8", "5 away"]);
+  assert.deepEqual(shown(found.above), ["1/3", "2/3", "3/3", "4/2", "5/2"]);
+  assert.deepEqual(shown(found.below), ["6/1", "7/2", "8/2"]);
 });
 
 test("a duet nobody sings the second voice of is no duet", () => {
