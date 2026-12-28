@@ -84,7 +84,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
     await wait(30);
   }
   const party = (evening: string[], change: object = {}) => tell("party-changed", {
-    revision: ++revision, evening, leftOver: evening.length > 0, players: [], newSongsFor: [], queue: [], requests: [], floor: { mics: [], lanes: [], mayStart: false },
+    revision: ++revision, evening, leftOver: evening.length > 0, players: [], newSongsFor: [], queue: [], requests: [], floor: { mics: [], lanes: [], mayStart: false }, phoneHelp: [],
     stage: { state: "Idle", song: null, loading: null, guest: null, who: { players: [] }, singers: [], canLoad: false }, ...change,
   });
 
