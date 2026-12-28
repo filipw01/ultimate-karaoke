@@ -64,9 +64,13 @@ describe('where things are', () => {
       for (const room of layout.voices) assert.ok(lineTop(layout, room) + layout.lineSize * 1.15 + layout.nextSize * 1.21 <= bottomOf(room) + 0.01, voices.join(''));
     }
   });
-  test('at most four rows, and 3 and 1 have three of them: taller than two and two', () => {
-    for (const voices of SPLITS) assert.ok(new Set(of(voices).boxes.map(box => box.y)).size <= 4, voices.join(''));
-    assert.ok(of(split(3, 1)).boxes[0]!.height > of(split(2, 2)).boxes[0]!.height + 40);
+  test('at most four rows; up to four singers every lane is as wide as the screen, 3 and 1 as 2 and 2', () => {
+    for (const voices of SPLITS) {
+      const { boxes, lyrics } = of(voices);
+      assert.ok(new Set(boxes.map(box => box.y)).size <= 4, voices.join(''));
+      if (voices.length <= 4) assert.ok(boxes.every(box => box.width === lyrics.width), voices.join(''));
+    }
+    near(of(split(3, 1)).boxes[0]!.height, of(split(2, 2)).boxes[0]!.height, '3+1');
   });
   test('the drawing uses this plan only when both voices are sung', () => {
     const sorted = (at: number[]) => [...at].sort((a, b) => a - b);

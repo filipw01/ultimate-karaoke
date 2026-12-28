@@ -53,12 +53,16 @@ test('with both voices sung nobody stands on the other side, and each keeps the 
   }
 });
 
-test('a voice\'s rows, counted from its words: as few as go without three below each other', () => {
+test('up to four singers no two stand side by side', () => {
+  for (const voices of everyone()) if (voices.length <= 4) assert.ok(rowPlan(voices).places.every(place => place.of === 1), `${voices}`);
+});
+
+test('a voice\'s rows, counted from its words, with one singer on the other voice', () => {
   const fromWords = (count: number) => {
     const plan = rowPlan([...Array<number>(count).fill(0), 1]);
     return rowsOf(plan).slice(0, plan.above).map(row => row.length);
   };
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(fromWords), [[1], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [3, 2, 2]]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(fromWords), [[1], [1, 1], [1, 1, 1], [2, 2], [3, 2], [3, 3], [3, 2, 2]]);
   // The second voice's words are at the bottom: the same rows, the other way up
   const lower = rowPlan([0, 1, 1, 1, 1, 1, 1, 1]);
   assert.deepEqual(rowsOf(lower), [[1], [2, 3], [4, 5], [6, 7, 8]]);
