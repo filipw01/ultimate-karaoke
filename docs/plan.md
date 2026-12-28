@@ -776,7 +776,8 @@ people and microphones.
 **Phones as microphones, 2026-12-28:** after a trial ([spikes/phone-mic](../spikes/phone-mic/RESULT.md)) built into the app (owner). A browser gives a
 page the microphone only over HTTPS, so there is a second port for it (4849, opened at the first wish) with a certificate the app makes itself.
 The sound comes by WebSocket, or by short requests where a browser refuses that; every block is placed by the phone's own count of
-samples, 150 ms late, and the scoring takes that off. It is never played over the speakers. The page's part is a script of its own, loaded
+samples, 150 ms late, and the scoring takes that off. First it was not played over the speakers; now it is, by a second, shorter way
+(owner). The page's part is a script of its own, loaded
 when a phone may be wanted. Tested in the real app with one and two made-up phones, alone and beside two and four microphones. The
 owner sang with an iPhone (Safari) the same day: no late, no missing block. Not tried: Android, several real phones.
 

@@ -134,7 +134,8 @@ With no real microphone, or beside them: up to eight together. Tried with one iP
 3. Tap **Turn on the microphone**, allow it, and sing something until it says **We hear you**.
 
 Hold the lower edge before your mouth, a hand away. Keep the page open and the screen on; while you sing, its buttons are locked.
-Your voice is scored, not played over the speakers. It goes over your Wi-Fi to your computer, on port **4849**, which opens the
+Your voice comes out of the speakers like any microphone's, a little later, with a volume of its own (MIX). Keep the phone away from
+the speakers, or it may howl. The sound goes over your Wi-Fi to your computer, on port **4849**, which opens the
 first time a phone asks for it.
 
 ## Make a song

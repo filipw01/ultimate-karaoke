@@ -143,6 +143,8 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     - The way through the browser's warning is told on the phone, before the warning. **The TV says nothing about it** (owner, 2026-12-28).
     - While its person sings, the phone is dark and locked: mute and unlock are held; the song's line and the tabs stay in their places, dimmed.
     - Trouble never stops the song for the others. The lane says "no sound from the phone", and one tap on the phone brings it back.
+    - It is heard in the speakers like any microphone, with its own MIX and test (owner, 2026-12-28: "don't make an exception"). Its voice takes a
+      short way of its own there, about a tenth of a second plus the speakers' own delay; the scoring keeps its longer, safer one.
 29. **A code to scan** (owner, 2026-12-28) is dark plum (`#1a1020`) on warm light (`#f2e3c8`), never inverted and never pure white, with 4 squares of
     quiet ground around it and nothing over it. Every code on the TV is a button: it opens the large one, on a card over the drifting dark
     ground, with the address, the PIN and one line of what to do. A click or any key closes it, and so does a starting song.
