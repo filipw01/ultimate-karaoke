@@ -74,7 +74,7 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                 running: true,
                 scores: vec![4120],
                 levels: vec![0.5],
-                silent: vec![],
+                silent: vec![0],
                 beats: vec![
                     SungBeat { lane: 0, beat: 395, correct: true, row_pitch: 7.0 },
                     SungBeat { lane: 1, beat: -2, correct: false, row_pitch: 4.25 },
