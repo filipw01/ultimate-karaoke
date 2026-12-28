@@ -47,8 +47,6 @@ for index, name in enumerate(NAMES):
 song, = api(f"library?v={api('state')['libraryVersion']}")["songs"]
 api("queue", action="add", songId=song[0], singers=[{"name": name, "voice": int(i > 4)} for i, name in enumerate(NAMES)], client="telephone0")
 wait("speak")
-# The microphones know the quiet room by then
-time.sleep(4)
 # One pitch in every microphone is the TV, and nobody is held (uk-audio, mics/voice.rs)
 sing(lambda i: 3, lambda i: round(160 * 2 ** ((7 - i) / 8)))
 wait("sing")
