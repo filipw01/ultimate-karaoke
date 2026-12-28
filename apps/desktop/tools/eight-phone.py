@@ -29,13 +29,13 @@ def wait(step):
     sys.exit(f"TV did not signal {step}")
 
 
-def sing(seconds):
-    """All at once, each into their own microphone: `seconds(i)` long."""
+def sing(seconds, hertz):
+    """All at once, each into their own microphone: `seconds(i)` long, at `hertz(i)`."""
     voices = []
     for i in range(8):
-        voice = folder.parent / f"voice-{seconds(i)}.wav"
+        voice = folder.parent / f"voice-{seconds(i)}-{hertz(i)}.wav"
         if not voice.exists():
-            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=frequency=220:duration={seconds(i)}", "-ar", "48000", str(voice)], check=True)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=frequency={hertz(i)}:duration={seconds(i)}", "-ar", "48000", str(voice)], check=True)
         voices.append(subprocess.Popen(["paplay", f"--device=uk_check{i + 1 if i else ''}", str(voice)]))
     if any(voice.wait() for voice in voices):
         sys.exit("a voice was not played")
@@ -47,6 +47,10 @@ for index, name in enumerate(NAMES):
 song, = api(f"library?v={api('state')['libraryVersion']}")["songs"]
 api("queue", action="add", songId=song[0], singers=[{"name": name, "voice": int(i > 4)} for i, name in enumerate(NAMES)], client="telephone0")
 wait("speak")
-sing(lambda i: 3)
+# The microphones know the quiet room by then
+time.sleep(4)
+# One pitch in every microphone is the TV, and nobody is held (uk-audio, mics/voice.rs)
+sing(lambda i: 3, lambda i: round(160 * 2 ** ((7 - i) / 8)))
 wait("sing")
-sing(lambda i: 14 - i)
+# An E is in every line of the song (song-check-song.py)
+sing(lambda i: 14 - i, lambda i: 330)
