@@ -47,8 +47,12 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
    **A duet with both voices sung** (owner, 2026-12-28, from drawings), from two singers up: the first voice's words are at the very top
    with its lanes right under them, the second's at the very bottom with its lanes right over them; spare room is in the middle, and nobody
    stands on the other voice's side. Each box of words names its voice (▴, ▾) and shows the badges of those who sing it. The same words
-   stand at both places, marked "together". A voice that rests for more than 6 s says when it goes on. Where several sing a
+   stand at both places, marked "together". Where several sing a
    voice, its words fill in cream. The phone's small picture of the TV shows the same.
+   **A wait of 4 s or more before a line** (owner, 2026-12-28), from the line before or from the song's start, is counted down to its first note,
+   in every song. While the line before is sung, "· in N s" follows the small next line. Once it is over, the coming line stands dimmed,
+   with "goes on in N s" ("start in N s" before the first line) above it until the lead-in bar takes its place. Hidden words stay hidden; the
+   count still shows.
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
    title card, no error. A video that arrives late fades in.
 4. **Settings.** The ⚙ is small and is shown at the start of the evening and on the pause screen, never over a running song

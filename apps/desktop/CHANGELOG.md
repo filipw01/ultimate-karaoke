@@ -17,3 +17,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - A phone's voice comes out of the speakers like any microphone's, with its own MIX.
 - Duets: the first voice's words are at the very top of the screen and the second's at the very bottom, each with its singers right beside them.
 - A click on the code to scan shows it large. The codes are dark plum on muted lavender instead of glaring white.
+- When a line is 4 seconds or more away, the TV counts down to it: beside the next line while you sing, then above the dimmed line. The intro too.

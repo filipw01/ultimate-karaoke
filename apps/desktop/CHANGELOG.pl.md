@@ -17,3 +17,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Głos z telefonu słychać w głośnikach jak z każdego mikrofonu, z własnym MIX.
 - Duety: słowa pierwszego głosu są na samej górze ekranu, a drugiego na samym dole, a śpiewający zaraz przy swoich słowach.
 - Kliknięcie kodu do zeskanowania pokazuje go w dużym rozmiarze. Kody są ciemnośliwkowe na przygaszonym lawendowym zamiast na rażącej bieli.
+- Gdy do wersu są co najmniej 4 sekundy, telewizor je odlicza: obok następnego wersu, kiedy śpiewasz, a potem nad przygaszonym wersem. We wstępie też.
