@@ -176,7 +176,7 @@ export async function betweenSteps(report: Record<string, unknown>) {
   // --- The singing sessions, for somebody who does not know where they are ---
   setView("sing");
   await until("the TV", () => shown(".foot").length > 0);
-  const open = shown('.foot [data-do="sessions"]')[0];
+  const open = shown('.places [data-view="sessions"]')[0];
   expect("the TV names the singing sessions", !!open?.textContent.includes(t("panel.Sessions")));
   clickSeen(open, "singing sessions");
   await until("their page, with tonight", () => view() === "sessions" && !!one('.ukp-evening[aria-current]'));

@@ -4,7 +4,7 @@
  */
 import { chooseLanguage, view } from "../app-state";
 import { commands } from "../bindings";
-import { expect, one, overTheSong, picture, press, queueByKey, until } from "../check-tools";
+import { expect, one, overTheSong, picture, press, queueByKey, shown, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
 import { party } from "../party/state";
 import { card } from "../sound/player";
@@ -49,7 +49,7 @@ export async function tvSteps(report: Record<string, unknown>) {
   await until("the first one is loaded by itself, and the TV knows whether it has a picture", () =>
     stage().state === "Loaded" && ["Shown", "None"].includes(one(".tv-between")?.dataset.picture ?? ""), 20_000);
   report.betweenPicture = one(".tv-between")?.dataset.picture;
-  expect("the small settings button is there", !!one('.foot [data-do="settings"]'));
+  expect("the settings are in the row only", shown('.places [data-view="settings"]').length === 1 && !shown('.foot [data-do="settings"]').length);
   await picture("4-between");
 
   const focused = document.activeElement;

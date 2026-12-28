@@ -14,6 +14,7 @@ import { type TextKey, language, t } from "../texts";
 import { MusicLine } from "../tv/music";
 import { isStart, upNext } from "../tv/next";
 import { waitsWithPicture, picture } from "../tv/picture";
+import { remoteUsed } from "../tv/remote";
 import { Icon } from "../ui/icon";
 import { footEnd, go, held, songRuns } from "./places";
 
@@ -134,6 +135,8 @@ function Foot() {
 
 function SingsEnd() {
   const songs = () => result()?.total ?? rows().length;
+  /** Between the songs the code to scan stands here, and the row has the sessions and the settings already. */
+  const isBetween = () => view() === "sing" && !held() && !isStart();
   return (
     <>
       <Show when={!held()}>
@@ -141,17 +144,23 @@ function SingsEnd() {
           <span class="foot-text">{t(songsReady(songs(), language()), songs())}</span>
         </Show>
         <Show when={canEnd()}>
-          <button type="button" class="pill" data-do="end-evening" onClick={() => askEnd(true)}>
+          {/* Rarely needed: between the songs it shows when somebody uses the remote or the mouse. Tab finds it always */}
+          <button type="button" class="pill" data-do="end-evening" data-away={isBetween() && !remoteUsed() ? "true" : undefined} onClick={() => askEnd(true)}>
             {t("session.end")}
           </button>
         </Show>
-        <button type="button" class="pill" data-do="sessions" onClick={() => go("sessions")}>
-          <Icon name="leaderboard" /> {t("panel.Sessions")}
-        </button>
       </Show>
-      <button type="button" class="round" data-do="settings" aria-label={t("tv.row_settings")} title={tip(t("tv.row_settings"))} onClick={() => go("settings")}>
-        <Icon name="settings" />
-      </button>
+      {/* Hidden, not gone: the music beside it keeps its length */}
+      <span class="foot-own" data-away={isBetween() ? "true" : undefined}>
+        <Show when={!held()}>
+          <button type="button" class="pill" data-do="sessions" onClick={() => go("sessions")}>
+            <Icon name="leaderboard" /> {t("panel.Sessions")}
+          </button>
+        </Show>
+        <button type="button" class="round" data-do="settings" aria-label={t("tv.row_settings")} title={tip(t("tv.row_settings"))} onClick={() => go("settings")}>
+          <Icon name="settings" />
+        </button>
+      </span>
     </>
   );
 }

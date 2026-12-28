@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type OpenPage, openHtml } from "../../../../packages/sofa/test/browser/chromium.ts";
 
 const app = resolve(import.meta.dirname, "../..");
@@ -38,16 +39,19 @@ const STAND_IN = `
     },
   };`;
 
-function bundled(): string {
+/** `pictures`: a folder that stands for the Rust side's `picture://localhost`. */
+function bundled(pictures?: string): string {
   const folder = mkdtempSync(join(tmpdir(), "app-page-"));
   try {
     execFileSync(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--outDir", folder, "--emptyOutDir", "--logLevel", "error"], { cwd: app });
     const file = (path: string) => readFileSync(join(folder, path));
     const html = file("index.html").toString();
-    const script = /src="([^"]+)"/.exec(html)![1]!;
+    const source = /src="([^"]+)"/.exec(html)![1]!;
     const css = /href="([^"]+\.css)"/.exec(html)![1]!;
     // From a file nothing else can be loaded: all in one, the fonts too
     const styles = file(css).toString().replace(/url\(["']?(\/assets\/[^)"']+\.woff2)["']?\)/g, (_, font: string) => `url(data:font/woff2;base64,${file(font).toString("base64")})`);
+    const built = file(source).toString();
+    const code = pictures ? built.replaceAll("picture://localhost", pathToFileURL(pictures).href) : built;
     return `<!doctype html><html lang="en"><meta charset="utf-8"><style>${styles}</style><body><div id="root"></div>
 <script>${STAND_IN}
   const TEXTS = ${JSON.stringify({ en: languages("en"), pl: languages("pl") }).replaceAll("</", "<\\/")};
@@ -64,11 +68,11 @@ function bundled(): string {
       settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
   });
 </script>
-<script type="module">${file(script).toString().replaceAll("</script", "<\\/script")}</script>
+<script type="module">${code.replaceAll("</script", "<\\/script")}</script>
 <script type="module">document.fonts.load('600 16px "Inter Variable"').then(() => setTimeout(() => (window.ready = true), 300));</script></body></html>`;
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-export const openApp = (chromium: string): Promise<OpenPage> => openHtml(chromium, bundled());
+export const openApp = (chromium: string, pictures?: string): Promise<OpenPage> => openHtml(chromium, bundled(pictures));

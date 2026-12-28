@@ -17,7 +17,7 @@ async function bothLanguages(name: string) {
     await picture(name + "-" + code);
     if (name === "scores" && changed) expect("scores redrawn in " + code, shownGame?.frames.at(-1) !== lastFrame);
     if (name === "plan") {
-      const prompt = document.querySelector(".tv-start-pill");
+      const prompt = document.querySelector(".tv-status");
       expect("start prompt fits in " + code, !!prompt && prompt.getBoundingClientRect().bottom <= innerHeight);
     }
   }

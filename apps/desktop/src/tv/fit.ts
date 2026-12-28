@@ -9,11 +9,29 @@ export function fitted(section: HTMLElement) {
   const fits = () => {
     const style = getComputedStyle(section);
     const room = section.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    return [...section.children].every((column) => getComputedStyle(column).position === "absolute" || (column as HTMLElement).offsetHeight <= room + 1);
+    const isHigh = [...section.children].every(
+      (column) => ["absolute", "fixed"].includes(getComputedStyle(column).position) || (column as HTMLElement).offsetHeight <= room + 1,
+    );
+    // Rows below one another are higher together than each
+    return isHigh && section.scrollHeight <= section.clientHeight + 1;
+  };
+  /** The next song's title gives way first: on one line if a little smaller does it, else on two, and smaller still. */
+  const fitTitle = () => {
+    const title = section.querySelector<HTMLElement>(".tv-title");
+    if (!title) return;
+    title.style.fontSize = "";
+    const lines = () => Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight));
+    const full = parseFloat(getComputedStyle(title).fontSize) / parseFloat(getComputedStyle(title.parentElement!).fontSize);
+    let size = full;
+    const set = (to: number) => (title.style.fontSize = `${(size = to)}em`);
+    while (lines() > 1 && size > full * 0.76) set(size - 0.2);
+    if (lines() > 2) set(full * 0.67);
+    while (!fits() && size > full * 0.6) set(size - 0.2);
   };
   const fit = () => {
     let size = 1;
     section.style.fontSize = "";
+    fitTitle();
     while (!fits() && size > SMALLEST) {
       size -= 0.04;
       section.style.fontSize = `${size}em`;

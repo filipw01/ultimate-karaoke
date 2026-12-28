@@ -17,6 +17,7 @@ import { startStutter } from "./sound/stutter";
 import { t } from "./texts";
 import { listenToPhones } from "./tv/pause";
 import { startPictures } from "./tv/picture";
+import { watchRemote } from "./tv/remote";
 
 /** A song without a picture shows what lies behind it, not the sign for a broken one. */
 const showPicture = (is: boolean) => ({ target }: Event) => {
@@ -29,6 +30,7 @@ async function main() {
   document.addEventListener("load", showPicture(true), true);
   const info = await start();
   render(() => <App />, document.getElementById("root")!);
+  watchRemote();
   // Other weights of the font are fetched when first used, which would shift the text: fetch them now (spike S5)
   void Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)));
   const all = [

@@ -157,6 +157,25 @@
   margin-left: auto;
 }
 
+/* The room the code takes between the songs, so that "End the evening" stands clear of it */
+.foot-own {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.9em;
+  min-width: 15.5em;
+}
+
+.foot-own[data-away] {
+  visibility: hidden;
+}
+
+/* There for the keyboard, not to be seen and not to be hit */
+.foot [data-away][data-do="end-evening"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .foot-end:has(> .foot-room) {
   display: grid;
 }

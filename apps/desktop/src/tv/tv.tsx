@@ -11,12 +11,13 @@ import { t } from "../texts";
 import { fitted } from "./fit";
 import { held } from "../shell/places";
 import { Icon } from "../ui/icon";
+import { Cover } from "./cover";
 import { PauseScreen } from "./pause";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
 import { PAIRS_FROM, rowPlan } from "@uk/game-view";
 import { type Seat, seats } from "./seats";
-import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, startsWhenLoaded, upNext, waitedFor, whoName } from "./next";
+import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, upNext, waitedFor, whoName } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
 
@@ -104,8 +105,19 @@ function Sofa() {
 /** The four microphones: who holds which, and which one hears a voice now. */
 function Badge(props: { mic: number }) {
   const mark = () => party().players.find((player) => player.id === props.mic)?.mark ?? "plain";
-  return <span aria-hidden="true" class={`uks-badge mark-${mark()}`} style={{ "--c": playerColor(props.mic) }} />;
+  return (
+    <span aria-hidden="true" class={[`uks-badge mark-${mark()}`, { "tv-phone": isPhone(props.mic) }]} style={{ "--c": playerColor(props.mic) }}>
+      <Show when={isPhone(props.mic)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <rect x="7" y="3" width="10" height="18" rx="2.5" />
+          <path d="M11 17.5h2" />
+        </svg>
+      </Show>
+    </span>
+  );
 }
+
+const isPhone = (mic: number) => !!party().floor.mics.find((it) => it.mic === mic)?.phone;
 
 function Mics() {
   const usable = () => party().floor.mics.filter((mic) => mic.usable);
@@ -140,59 +152,63 @@ function Mics() {
 function Between() {
   const many = () => {
     const next = upNext();
-    return next && seats(next.lanes) ? next.lanes.filter((take) => take.mic != null).length : undefined;
+    return !!next && !!seats(next.lanes);
   };
+  /** The song whose cover it is: the next one, or what is being loaded, of which only the names are known. */
+  const shown = () => upNext()?.song ?? party().stage.loading;
   return (
-    <section class={["tv-between", { "tv-many": !!many() }]} data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
+    <section class={["tv-between", { "tv-many": many() }]} data-picture={waitsWithPicture() ? picture() : "None"} ref={fitted}>
+      <Cover songId={upNext()?.song.id} title={shown()?.title ?? ""} artist={shown()?.artist ?? ""} />
       <div class="tv-next">
-        <p class="tv-kicker">
-          {t("tv.up_next")}
-          <Show when={many()}>{(count) => <> · {t("tv.singers_many", count())}</>}</Show>
-        </p>
+        <p class="tv-kicker">{t("tv.up_next")}</p>
         <Show when={upNext()} fallback={<Loading />}>
           {(next) => <NextSong next={next()} />}
         </Show>
       </div>
-      <Show when={later().length > 0 || songbook()?.qr}>
+      <Show when={later().length > 0}>
         <aside class="tv-then">
-          <Show when={later().length > 0}>
-            <p class="tv-kicker">{t("tv.then")}</p>
-            <ol>
-              <For each={later().slice(0, 5)}>
-                {(entry) => (
-                  <li>
-                    <span class="tv-then-song">
-                      <strong>{entry.song.title}</strong>
-                      <small>{entry.song.artist}</small>
-                    </span>
-                    <span class="tv-then-who">
-                      <For each={shownSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
-                        {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
-                      </For>
-                    </span>
-                  </li>
-                )}
-              </For>
-            </ol>
-          </Show>
-          <Show when={songbook()?.qr}>
-            {(qr) => (
-              <div class="tv-add">
-                <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code-small" />
-                <span>
-                  <strong>{t("tv.add_yours")}</strong>
-                  <small>{t("tv.add_yours_detail")}</small>
-                </span>
-              </div>
-            )}
+          <p class="tv-kicker">{t("tv.then")}</p>
+          <ol>
+            <For each={later().slice(0, LATER)}>
+              {(entry) => (
+                <li>
+                  <span class="tv-then-song">
+                    <strong>{entry.song.title}</strong>
+                    <small>{entry.song.artist}</small>
+                  </span>
+                  <span class="tv-then-who">
+                    <For each={shownSingers(entry)} fallback={<span>{t("tv.whoever_holds")}</span>}>
+                      {(singer) => <span style={{ color: singer.color }}>{singer.name}</span>}
+                    </For>
+                  </span>
+                </li>
+              )}
+            </For>
+          </ol>
+          <Show when={later().length > LATER}>
+            <span class="tv-more">{t("tv.more", later().length - LATER)}</span>
           </Show>
         </aside>
+      </Show>
+      <Show when={songbook()?.qr}>
+        {(qr) => (
+          <div class="tv-add">
+            <Code qr={qr()} name={songbook()?.url ?? ""} class="tv-code-small" />
+            <span>
+              <strong>{t("tv.add_yours")}</strong>
+              <small>{t("tv.add_yours_detail")}</small>
+            </span>
+          </div>
+        )}
       </Show>
     </section>
   );
 }
 
-/** Many would fill the list: the first, and how many more. */
+/** Of what comes later, so many are named; the rest are counted. All of them are under Songs. */
+const LATER = 2;
+
+/** Many would fill the line: the first, and how many more. */
 function shownSingers(entry: Parameters<typeof queuedSingers>[0]) {
   const all = queuedSingers(entry);
   return all.length < PAIRS_FROM ? all : [all[0]!, { name: t("tv.and_others", all.length - 1), color: "inherit" }];
@@ -205,7 +221,7 @@ function Loading() {
         <>
           <h1 class="tv-title">{loading().title}</h1>
           <p class="tv-lead">{loading().artist}</p>
-          <p class="tv-start-pill">{t("tv.loading")}</p>
+          <p class="tv-status">{t("tv.loading")}</p>
         </>
       )}
     </Show>
@@ -215,9 +231,10 @@ function Loading() {
 function NextSong(props: { next: Next }) {
   const song = () => props.next.song;
   const waits = () => waitedFor(props.next.lanes);
+  const hasMics = () => props.next.lanes.some((take) => take.mic != null);
+  const isLoading = () => !!party().stage.loading;
   return (
     <>
-      {/* The title and the artist over the song's own video, as in the drawing: no picture of its own (owner) */}
       <h1 class="tv-title">{song().title}</h1>
       <p class="tv-lead">
         {song().artist}
@@ -239,19 +256,12 @@ function NextSong(props: { next: Next }) {
           </>
         )}
       </Show>
-      <p class="tv-start-pill" data-starting={startsWhenLoaded() || !!party().stage.loading ? "true" : "false"}>
-        {party().stage.loading
-          ? t("tv.loading")
-          : seats(props.next.lanes)
-            ? waits()
-              ? t("tv.waiting_for", waits()!)
-              : t("mics.start.all_heard")
-            : props.next.lanes.some((take) => take.mic != null)
-              ? t("tv.voice_start_hint")
-              : t("tv.start_hint")}
-      </p>
-      <Show when={seats(props.next.lanes) && !party().stage.loading}>
-        <p class="tv-hint">{t("tv.starts_by_itself")}</p>
+      {/* What it waits for is a sentence, not a button. Without a microphone nothing is waited for: Enter starts it */}
+      <Show when={isLoading() || hasMics()}>
+        <p class="tv-status">{isLoading() ? t("tv.loading") : waits() ? t("tv.waiting_for", waits()!) : t("mics.start.all_heard")}</p>
+      </Show>
+      <Show when={!isLoading()}>
+        <p class="tv-hint">{t(hasMics() ? "tv.starts_by_itself" : "tv.start_hint")}</p>
       </Show>
     </>
   );
@@ -261,6 +271,7 @@ function NextSong(props: { next: Next }) {
 const doing = (take: FloorTake) => {
   if (take.heard) return t("tv.lane_heard");
   if (take.mic == null) return t("tv.lane_no_mic");
+  if (isPhone(take.mic)) return t("tv.lane_phone");
   if (take.from) return t("tv.lane_takes_from", micLabel(take.mic), whoName(take.from));
   return t(take.keeps ? "tv.lane_keeps" : "tv.lane_takes", micLabel(take.mic));
 };
@@ -310,6 +321,7 @@ function Lane(props: { take: FloorTake; duet: boolean }) {
   const what = () => {
     const at = mic();
     if (at == null) return t("tv.lane_no_mic");
+    if (isPhone(at)) return t("tv.lane_phone");
     if (props.take.from) return t("tv.lane_takes_from", micLabel(at), whoName(props.take.from));
     return props.take.keeps ? t("tv.lane_keeps", micLabel(at)) : t("tv.lane_takes", micLabel(at));
   };
@@ -320,11 +332,14 @@ function Lane(props: { take: FloorTake; duet: boolean }) {
       style={{ "--singer": mic() != null ? playerColor(mic()!) : "#ffffff55" }}
     >
       <strong>
-        <Show when={mic()}>{(at) => <Badge mic={at()} />}</Show> {whoName(props.take.who)}
-        <Show when={props.take.who.name && props.duet && props.take.voice != null}>
-          {" "}
-          · {props.take.voiceName ? t("tv.sings_part", props.take.voiceName) : t("tv.lane_voice", (props.take.voice ?? 0) + 1)}
-        </Show>
+        <Show when={mic()}>{(at) => <Badge mic={at()} />}</Show>
+        <span>
+          {whoName(props.take.who)}
+          <Show when={props.take.who.name && props.duet && props.take.voice != null}>
+            {" "}
+            · {props.take.voiceName ? t("tv.sings_part", props.take.voiceName) : t("tv.lane_voice", (props.take.voice ?? 0) + 1)}
+          </Show>
+        </span>
       </strong>
       <Show when={props.take.who.name}>
         <small>{props.take.heard ? t("tv.lane_heard") : what()}</small>

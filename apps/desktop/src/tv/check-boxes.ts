@@ -23,7 +23,7 @@ export function faults(): string[] {
   };
   for (const of of document.querySelectorAll(".shell *")) {
     if (getComputedStyle(of).visibility === "hidden" || !of.getClientRects().length) continue;
-    if (of.matches("button, input, canvas, img, .tv-chip, .tv-mic, .tv-singer, .tv-start-pill, [role=switch], [role=slider], [data-box]")) {
+    if (of.matches("button, input, canvas, img, .tv-chip, .tv-mic, .tv-singer, .tv-cover, [role=switch], [role=slider], [data-box]")) {
       const what = of.textContent || of.getAttribute("aria-label") || of.getAttribute("placeholder") || "";
       add(`${of.tagName.toLowerCase()} ${what.trim().slice(0, 40)}`, of, of.getBoundingClientRect(), 0);
     }
