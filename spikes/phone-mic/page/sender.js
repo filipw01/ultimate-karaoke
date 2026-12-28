@@ -1,0 +1,152 @@
+// A Worker of its own, so that a busy page delays nothing: stamps every block, compares the clocks, and sends by
+// WebSocket, or by POST where a WebSocket is refused. The records are described in src/protocol.rs.
+const OLDEST_MS = 1000; // nobody can use an older block
+const SOCKET_WAIT_MS = 4000; // an iPhone may leave a socket "connecting" for ever
+const FULL = 32 * 1024; // so much may wait inside the socket: a third of a second
+
+let address, wanted, way, socket, stream = 0;
+let queue = [], posting = false, socketsLost = 0, answers = [], lastAnswer = 0, askTimer;
+const count = { sent: 0, dropped: 0, posts: 0, posts_failed: 0, sockets_lost: 0 };
+
+const record = (bytes, fill) => { const view = new DataView(new ArrayBuffer(bytes)); fill(view); return new Uint8Array(view.buffer); };
+
+function block({ first, samples }) {
+  const stamp = performance.now();
+  const bytes = record(24 + samples.length * 2, view => {
+    view.setUint8(0, 1);
+    view.setUint16(2, samples.length, true);
+    view.setUint32(4, stream, true);
+    view.setFloat64(8, first, true);
+    view.setFloat64(16, stamp, true);
+    for (let n = 0; n < samples.length; n++) view.setInt16(24 + n * 2, Math.max(-32768, Math.min(32767, Math.round(samples[n] * 32768))), true);
+  });
+  queue.push({ stamp, bytes });
+  send();
+}
+
+function forgetOld() {
+  const now = performance.now();
+  while (queue.length && now - queue[0].stamp > OLDEST_MS) { queue.shift(); count.dropped++; }
+}
+
+function send() {
+  forgetOld();
+  if (way === 'socket') {
+    while (queue.length && socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < FULL) {
+      socket.send(queue.shift().bytes);
+      count.sent++;
+    }
+  } else if (way === 'post') post();
+}
+
+const joined = parts => {
+  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) { all.set(part, at); at += part.length; }
+  return all;
+};
+
+async function postBytes(bytes) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 3000);
+  try {
+    const answer = await fetch(`/mic/post?${address}`, { method: 'POST', body: bytes, signal: stop.signal, cache: 'no-store' });
+    if (!answer.ok) throw new Error(String(answer.status));
+    return await answer.arrayBuffer();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// One at a time: what is recorded meanwhile goes with the next, so slow Wi-Fi makes them bigger, not more.
+async function post() {
+  if (posting || (!queue.length && !answers.length)) return;
+  posting = true;
+  const taken = queue, told = answers;
+  queue = []; answers = [];
+  try {
+    await postBytes(joined([...told, ...taken.map(one => one.bytes)]));
+    count.sent += taken.length;
+    count.posts++;
+  } catch {
+    count.posts_failed++;
+    queue = [...taken, ...queue];
+    answers = [...told, ...answers];
+    await new Promise(done => setTimeout(done, 100));
+  }
+  posting = false;
+  forgetOld();
+  if (queue.length) post();
+}
+
+const question = () => record(16, view => { view.setUint8(0, 3); view.setFloat64(8, performance.now(), true); });
+
+function answered(bytes) {
+  const had = performance.now();
+  const view = new DataView(bytes);
+  for (let at = 0; at + 24 <= view.byteLength; at += 24) {
+    const asked = view.getFloat64(at + 8, true);
+    const synced = record(32, out => {
+      out.setUint8(0, 2);
+      out.setFloat64(8, asked, true);
+      out.setFloat64(16, view.getFloat64(at + 16, true), true);
+      out.setFloat64(24, had, true);
+    });
+    if (way === 'socket' && socket?.readyState === WebSocket.OPEN) socket.send(synced); else answers.push(synced);
+    lastAnswer = had;
+    postMessage({ roundTrip: had - asked, way, count });
+  }
+}
+
+let asked = 0;
+function ask() {
+  asked++;
+  askTimer = setTimeout(ask, asked < 12 ? 150 : 1000);
+  if (way === 'socket') {
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    // Open and yet nobody there: the Wi-Fi was away.
+    if (performance.now() - lastAnswer > 3500) return socket.close();
+    if (socket.bufferedAmount < FULL) socket.send(question());
+  } else if (way === 'post') {
+    // On a second connection: it does not wait behind the samples.
+    postBytes(question()).then(answered).catch(() => {});
+  }
+}
+
+function openSocket() {
+  way = 'socket';
+  const mine = socket = new WebSocket(`wss://${location.host}/mic?${address}`);
+  mine.binaryType = 'arraybuffer';
+  let opened = false, over = false;
+  const lost = why => {
+    if (over || socket !== mine) return;
+    over = true;
+    clearTimeout(timer);
+    try { mine.close(); } catch { /* it never was */ }
+    count.sockets_lost++;
+    socketsLost = opened ? 0 : socketsLost + 1;
+    postMessage({ socket: opened ? 'lost' : 'refused', why });
+    // One refusal is enough at the start; one that worked before gets another chance.
+    if (wanted === 'auto' && socketsLost >= 1) { way = 'post'; asked = 0; postMessage({ way, count }); send(); } else setTimeout(openSocket, 300);
+  };
+  const timer = setTimeout(() => lost('no answer'), SOCKET_WAIT_MS);
+  mine.onopen = () => { clearTimeout(timer); opened = true; lastAnswer = performance.now(); asked = 0; postMessage({ socket: 'open', way, count }); send(); };
+  mine.onmessage = ({ data }) => answered(data);
+  mine.onclose = ({ code }) => lost(`code ${code}`);
+  mine.onerror = () => {};
+}
+
+onmessage = ({ data }) => {
+  if (data.start) {
+    address = `phone=${encodeURIComponent(data.start.phone)}&rate=${data.start.rate}`;
+    wanted = data.start.way;
+    // Higher than that of a page before this one, also after a reload.
+    stream = Math.floor(Date.now() / 1000);
+    data.start.blocks.onmessage = ({ data }) => block(data);
+    if (wanted === 'post') way = 'post'; else openSocket();
+    ask();
+    postMessage({ origin: performance.timeOrigin });
+    setInterval(send, 20);
+  }
+  if (data.stop) { clearTimeout(askTimer); close(); }
+};

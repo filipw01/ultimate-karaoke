@@ -1,0 +1,25 @@
+[package]
+name = "phone-mic"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Spike: a phone's browser as a microphone, placed in time and read like any other"
+
+[dependencies]
+uk-audio = { path = "../../crates/uk-audio" }
+uk-core = { path = "../../crates/uk-core" }
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["pem", "ring"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.151"
+tokio = { version = "1.54.2", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+
+[workspace]
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+debug = 1
