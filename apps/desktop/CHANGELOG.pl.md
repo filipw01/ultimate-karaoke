@@ -15,3 +15,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Telefon może być mikrofonem: strona na telefonie proponuje to, gdy żaden nie jest wolny, a zawsze jest to w części o ludziach i mikrofonach.
 - Tor telefonu ma swój znak i mówi, gdy z telefonu nie dochodzi dźwięk.
 - Duety: słowa pierwszego głosu są na samej górze ekranu, a drugiego na samym dole, a śpiewający zaraz przy swoich słowach.
+- Kliknięcie kodu do zeskanowania pokazuje go w dużym rozmiarze. Kody są w ciepłym, jasnym kolorze i ciemnej śliwce zamiast rażącej bieli.
