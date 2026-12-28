@@ -13,6 +13,8 @@ mod covers_tests;
 mod game_command_tests;
 mod mics_tests;
 mod people_browser_tests;
+mod phone_mic_browser_tests;
+mod phone_port_tests;
 mod phone_texts_tests;
 mod phone_track_tests;
 mod preview_clips_tests;

@@ -1,6 +1,8 @@
 // ── The page opens. ──
 (async () => {
   const ahead = songsAhead;
+  // The secure page first learns who it is (phone.js)
+  if (location.protocol === 'https:') { await loadPhone(); await entering; }
   await Promise.all([loadTexts(), refresh()]);
   // The state may have come before the words.
   show();

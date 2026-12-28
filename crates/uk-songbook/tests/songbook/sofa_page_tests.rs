@@ -82,6 +82,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/verify-pin",
         "/api/words",
         "/sofa-eight.js",
+        "/sofa-phone.js",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate", "opened"];
@@ -365,6 +366,22 @@ async fn the_script_for_eight_gets_every_field_and_text_it_reads() {
         let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
         let there =
             source.as_object().unwrap().iter().filter(|(key, text)| key.starts_with("eight.") && text.as_str() != Some(""));
+        assert_eq!(keys, there.map(|(key, _)| key.clone()).collect(), "{lang}");
+    }
+}
+
+/// The script for a phone as a microphone says what the languages have for it.
+#[test]
+fn the_script_for_a_phone_as_a_microphone_has_its_texts() {
+    let mut keys = all(r"'(phone\.\w*[a-z])'", pages::PHONE);
+    keys.extend([1, 2, 3].map(|step| format!("phone.iphone_{step}")));
+    keys.extend([1, 2].map(|step| format!("phone.android_{step}")));
+    // Named by the TV's refusals
+    keys.extend(["phone.full", "phone.port"].map(String::from));
+    for lang in ["en", "pl"] {
+        let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
+        let there =
+            source.as_object().unwrap().iter().filter(|(key, text)| key.starts_with("phone.") && text.as_str() != Some(""));
         assert_eq!(keys, there.map(|(key, _)| key.clone()).collect(), "{lang}");
     }
 }

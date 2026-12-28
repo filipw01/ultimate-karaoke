@@ -95,7 +95,7 @@ def browser():
 class Browser:
     """One browser over --remote-debugging-pipe: JSON messages ending in a zero byte, fd 3 in, fd 4 out."""
 
-    def __init__(self, program, profile):
+    def __init__(self, program, profile, *more):
         to_browser_r, self.to_browser = os.pipe()
         self.from_browser, from_browser_w = os.pipe()
         os.set_inheritable(to_browser_r, True)
@@ -106,7 +106,7 @@ class Browser:
             os.dup2(from_browser_w, 4)
 
         args = [program, "--remote-debugging-pipe", "--no-first-run", "--no-default-browser-check", "--mute-audio",
-                "--disable-gpu", f"--user-data-dir={profile}", "about:blank"]
+                "--disable-gpu", f"--user-data-dir={profile}", *more, "about:blank"]
         # Not pass_fds: the fds it keeps are closed after preexec_fn has put the pipes on 3 and 4.
         self.process = subprocess.Popen(args, preexec_fn=fds, close_fds=False,
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

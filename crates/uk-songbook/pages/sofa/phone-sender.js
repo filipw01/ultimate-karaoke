@@ -1,10 +1,12 @@
 // A Worker of its own, so that a busy page delays nothing: stamps every block, compares the clocks, and sends by
-// WebSocket, or by POST where a WebSocket is refused. The records are described in src/protocol.rs.
+// WebSocket, or by POST where a WebSocket is refused. The records are described in src/phone_mic (little endian): from the
+// phone 1 sound, 2 the clocks compared, 3 a question, 5 muted or not; from the TV 3 the answer and 4 what it wants.
 const OLDEST_MS = 1000; // nobody can use an older block
 const SOCKET_WAIT_MS = 4000; // an iPhone may leave a socket "connecting" for ever
 const FULL = 32 * 1024; // so much may wait inside the socket: a third of a second
 
 let address, wanted, way, socket, rate, stream = 0;
+let flags = 0, isMuted = false; // what the TV wants: 1 it listens
 let queue = [], posting = false, socketsLost = 0, answers = [], lastAnswer = 0, askTimer;
 const count = { sent: 0, dropped: 0, posts: 0, posts_failed: 0, sockets_lost: 0 };
 
@@ -57,6 +59,8 @@ function block({ first, samples, behindMs, isWebAudio }) {
   // How late it comes out of the browser's store is known and not the microphone's fault.
   const stamp = performance.now() - behindMs;
   if (isWebAudio) lookForSlip(stamp - first / rate * 1000);
+  // Nothing is sent that nobody asked for; the count goes on
+  if (!(flags & 1) || isMuted) return;
   const bytes = record(24 + samples.length * 2, view => {
     view.setUint8(0, 1);
     view.setUint16(2, samples.length, true);
@@ -96,7 +100,7 @@ async function postBytes(bytes) {
   const timer = setTimeout(() => stop.abort(), 3000);
   try {
     const answer = await fetch(`/mic/post?${address}`, { method: 'POST', body: bytes, signal: stop.signal, cache: 'no-store' });
-    if (!answer.ok) throw new Error(String(answer.status));
+    if (!answer.ok) { ends(answer.status); throw new Error(String(answer.status)); }
     return await answer.arrayBuffer();
   } finally {
     clearTimeout(timer);
@@ -110,7 +114,7 @@ async function post() {
   const taken = queue, told = answers;
   queue = []; answers = [];
   try {
-    await postBytes(joined([...told, ...taken.map(one => one.bytes)]));
+    answered(await postBytes(joined([...told, ...taken.map(one => one.bytes)])));
     count.sent += taken.length;
     count.posts++;
   } catch {
@@ -125,22 +129,42 @@ async function post() {
 }
 
 const question = () => record(16, view => { view.setUint8(0, 3); view.setFloat64(8, performance.now(), true); });
+const says = () => record(8, view => { view.setUint8(0, 5); view.setUint8(1, isMuted ? 1 : 0); });
+const tellNow = bytes => { if (way === 'socket' && socket?.readyState === WebSocket.OPEN) socket.send(bytes); else answers.push(bytes); };
 
 function answered(bytes) {
   const had = performance.now();
   const view = new DataView(bytes);
-  for (let at = 0; at + 24 <= view.byteLength; at += 24) {
+  for (let at = 0, size; at < view.byteLength; at += size) {
+    const kind = view.getUint8(at);
+    size = kind === 3 ? 24 : 8;
+    if (at + size > view.byteLength) return;
+    if (kind === 4) {
+      flags = view.getUint8(at + 1);
+      // Not the old sound once it listens again
+      if (!(flags & 1)) queue = [];
+      postMessage({ flags });
+    }
+    if (kind !== 3) continue;
     const asked = view.getFloat64(at + 8, true);
-    const synced = record(32, out => {
+    const answeredAt = view.getFloat64(at + 16, true);
+    tellNow(record(32, out => {
       out.setUint8(0, 2);
       out.setFloat64(8, asked, true);
-      out.setFloat64(16, view.getFloat64(at + 16, true), true);
+      out.setFloat64(16, answeredAt, true);
       out.setFloat64(24, had, true);
-    });
-    if (way === 'socket' && socket?.readyState === WebSocket.OPEN) socket.send(synced); else answers.push(synced);
+    }));
     lastAnswer = had;
     postMessage({ roundTrip: had - asked, way, count });
   }
+}
+
+// What the TV says about this phone itself ends it: 410 no microphone any more, 403 not let in
+function ends(status) {
+  if (status !== 410 && status !== 403) return;
+  clearTimeout(askTimer);
+  postMessage(status === 410 ? { gone: true } : { denied: true });
+  close();
 }
 
 let asked = 0;
@@ -151,10 +175,10 @@ function ask() {
     if (socket?.readyState !== WebSocket.OPEN) return;
     // Open and yet nobody there: the Wi-Fi was away.
     if (performance.now() - lastAnswer > 3500) return socket.close();
-    if (socket.bufferedAmount < FULL) socket.send(question());
+    if (socket.bufferedAmount < FULL) { socket.send(question()); if (isMuted) socket.send(says()); }
   } else if (way === 'post') {
     // On a second connection: it does not wait behind the samples.
-    postBytes(question()).then(answered).catch(() => {});
+    postBytes(isMuted ? joined([says(), question()]) : question()).then(answered).catch(() => {});
   }
 }
 
@@ -177,13 +201,14 @@ function openSocket() {
   const timer = setTimeout(() => lost('no answer'), SOCKET_WAIT_MS);
   mine.onopen = () => { clearTimeout(timer); opened = true; lastAnswer = performance.now(); asked = 0; postMessage({ socket: 'open', way, count }); send(); };
   mine.onmessage = ({ data }) => answered(data);
-  mine.onclose = ({ code }) => lost(`code ${code}`);
+  mine.onclose = ({ code }) => code === 4001 ? ends(410) : code === 4003 ? ends(403) : lost(`code ${code}`);
   mine.onerror = () => {};
 }
 
 onmessage = ({ data }) => {
   if (data.start) {
-    address = `phone=${encodeURIComponent(data.start.phone)}&rate=${data.start.rate}`;
+    const { client, key, pin } = data.start;
+    address = new URLSearchParams({ client, key, rate: data.start.rate, ...pin && { pin } }).toString();
     wanted = data.start.way;
     rate = data.start.rate;
     // Higher than that of a page before this one, also after a reload.
@@ -194,6 +219,12 @@ onmessage = ({ data }) => {
     ask();
     postMessage({ origin: performance.timeOrigin });
     setInterval(send, 20);
+  }
+  if (data.muted !== undefined) {
+    isMuted = data.muted;
+    if (isMuted) queue = [];
+    tellNow(says());
+    send();
   }
   // Opened again after the phone took it away: a new count.
   if (data.pieces) { stream++; readMicrophone(data.pieces, data.frames); }

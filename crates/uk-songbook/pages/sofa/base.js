@@ -408,8 +408,16 @@ function show() {
   showMics();
   // What only more than four microphones need is a script of its own (eight.js). Without it all of them can be chosen too
   if (!eight && state.mics.length > 4) document.head.append(eight = h('script', { src:'/sofa-eight.js', onload:show, onerror() { eight = eight.remove(); } }));
+  // The phone as a microphone is a script too (phone.js): here once a phone may be wanted
+  if (state.phoneMics && (tab === 'peopleView' || !state.mics.some(isFreeReal) || state.mics.some(mic => mic.phone))) loadPhone();
 }
 let eight;
+/** A real microphone I could sing into. */
+const isFreeReal = mic => !mic.phone && mic.usable && (mic.holder ? mic.holder === state.me : !mic.unnamedVoice);
+let phoneLoad, entering;
+const loadPhone = () => phoneLoad ||= new Promise(done => document.head.append(h('script', { src:'/sofa-phone.js',
+  onload() { done(); show(); }, onerror() { this.remove(); phoneLoad = null; done(); } })));
+PAGE_OPENS.peopleView = () => state?.phoneMics && loadPhone();
 
 /** "0:42" */
 function clock(sec) {
