@@ -185,11 +185,6 @@ pub trait PartyHost: Send + Sync + 'static {
         None
     }
 
-    /// Somebody's phone is in the browser's warning (the browser and the songbook's address), or out of it.
-    fn phone_warning(&self, client: &str, warning: Option<(&str, &str)>) {
-        let _ = (client, warning);
-    }
-
     /// By [`MicCommand::apply`].
     fn mic_command(&self, command: MicCommand) -> Result<(), MicRefused> {
         drop(command);

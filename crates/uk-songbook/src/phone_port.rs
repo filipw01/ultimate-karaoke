@@ -249,7 +249,7 @@ pub(crate) async fn wish<B: SongbookBackend>(State(door): State<Door<B>>, reques
     let Some(port) = door.phones() else { return StatusCode::NOT_FOUND.into_response() };
     let agent = browser_of(&headers);
     if wish.action == "enter" {
-        return enter(&door, &port, &wish.token, &agent).await;
+        return enter(&door, &port, &wish.token, &agent);
     }
     if let Err(refused) = guest.map(|_| ()) {
         log::info!("Phone microphones: {agent} refused: wrong PIN");
@@ -295,16 +295,13 @@ pub(crate) async fn wish<B: SongbookBackend>(State(door): State<Door<B>>, reques
         "stop" => {
             lock(&port.stopped).insert(wish.client.clone());
             phones.stop(&wish.client);
-            door.songbook.app.phone_warning(&wish.client, None).await;
             log::info!("Phone microphones: {agent} stops being one");
             StatusCode::OK.into_response()
         }
+        // For the log only: the TV shows nothing of the warning
         "warning" | "back" => {
             let shown = (wish.action == "warning").then(|| plain(&wish.browser));
             log::info!("Phone microphones: {agent} {}", if shown.is_some() { "goes to the warning" } else { "came back" });
-            let address = port.address(&headers).map(|address| address.to_string()).unwrap_or_default();
-            let warning = shown.as_deref().map(|browser| (browser, address.as_str()));
-            door.songbook.app.phone_warning(&wish.client, warning).await;
             StatusCode::OK.into_response()
         }
         "report" => {
@@ -318,7 +315,7 @@ pub(crate) async fn wish<B: SongbookBackend>(State(door): State<Door<B>>, reques
     }
 }
 
-async fn enter<B: SongbookBackend>(door: &Door<B>, port: &PhonePort, token: &str, agent: &str) -> Response {
+fn enter<B: SongbookBackend>(door: &Door<B>, port: &PhonePort, token: &str, agent: &str) -> Response {
     if !door.is_secure() {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -330,7 +327,6 @@ async fn enter<B: SongbookBackend>(door: &Door<B>, port: &PhonePort, token: &str
     let Some(key) = key_of(door, &client) else { return StatusCode::INTERNAL_SERVER_ERROR.into_response() };
     lock(&port.ways).remove(&client);
     log::info!("Phone microphones: {agent} is behind the warning");
-    door.songbook.app.phone_warning(&client, None).await;
     Json(json!({ "client": client, "lang": lang, "pin": door.songbook.pin(), "key": key })).into_response()
 }
 

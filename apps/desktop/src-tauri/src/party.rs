@@ -6,7 +6,6 @@
 //! twice) and its singers; the rules (who sings which voice, requests, playback) are `uk-core`'s.
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -31,8 +30,6 @@ use uk_songbook::{
 use uk_store::documents::Document;
 
 use crate::mirrors;
-
-const STUCK_FOR: Duration = Duration::from_secs(180);
 
 // --- What is kept ---
 
@@ -211,18 +208,6 @@ pub struct StageView {
     pub can_load: bool,
 }
 
-/// A phone in the browser's warning: the TV can show the way through it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PhoneHelp {
-    /// Tonight's singer it belongs to.
-    pub name: Option<String>,
-    /// "iphone" or "android".
-    pub browser: String,
-    /// The address that phone opened the songbook by: the number its warning shows.
-    pub address: String,
-}
-
 /// Everything, after every change: it is small.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type, Event)]
 #[serde(rename_all = "camelCase")]
@@ -241,7 +226,6 @@ pub struct PartyChanged {
     pub left_over: bool,
     /// The microphones between songs, and who takes which for the next song.
     pub floor: FloorView,
-    pub phone_help: Vec<PhoneHelp>,
 }
 
 // --- The party ---
@@ -303,8 +287,6 @@ pub struct Party {
     phones: Vec<PhoneSlot>,
     /// Those of them whose owner was given theirs.
     phones_given: Vec<(i32, String)>,
-    /// Phones in the browser's warning, on the way to being microphones: whose, what is shown of it, since when.
-    stuck: Vec<(String, PhoneHelp, Instant)>,
     changed_at: Option<DateTime<Utc>>,
     /// The last song of this evening. Not kept over a restart: the history has it.
     song_ended_at: Option<DateTime<Utc>>,
@@ -1262,32 +1244,7 @@ impl Party {
             evening: self.evening.all().iter().map(|singer| singer.name.clone()).collect(),
             left_over: self.left_over(),
             floor: self.floor_view(),
-            phone_help: self.phone_help(),
         }
-    }
-
-    fn phone_help(&self) -> Vec<PhoneHelp> {
-        let help = |(client, help, _): &(String, PhoneHelp, Instant)| PhoneHelp {
-            name: self.evening.of_phone_own(client).map(|singer| singer.name.clone()),
-            ..help.clone()
-        };
-        self.stuck.iter().map(help).collect()
-    }
-
-    /// A phone is in the browser's warning (the browser and the songbook's address), or (`None`) out of it.
-    pub fn set_phone_warning(&mut self, client: &str, warning: Option<(&str, &str)>) {
-        self.stuck.retain(|(phone, ..)| phone != client);
-        if let Some((browser, address)) = warning {
-            let help = PhoneHelp { name: None, browser: browser.to_owned(), address: address.to_owned() };
-            self.stuck.push((client.to_owned(), help, Instant::now()));
-        }
-    }
-
-    /// Nobody stands three minutes before a warning: they gave up. `true`: some were dropped.
-    pub fn drop_old_warnings(&mut self, now: Instant) -> bool {
-        let before = self.stuck.len();
-        self.stuck.retain(|(.., since)| now.duration_since(*since) < STUCK_FOR);
-        self.stuck.len() != before
     }
 
     fn floor_view(&self) -> FloorView {
@@ -2313,22 +2270,6 @@ mod tests {
         assert!(party.phones_differ(&seats));
         party.set_phones(&seats);
         assert_eq!(holder(&party, 5), Some(Holder::Name("Ola".into())));
-    }
-
-    #[test]
-    fn the_tv_is_told_whose_phone_is_in_the_warning_and_for_three_minutes_at_most() {
-        let mut party = Party::default();
-        join(&mut party, "Ola");
-        party.set_phone_warning("phone of Ola", Some(("iphone", "192.168.1.20")));
-        party.set_phone_warning("a stranger's", Some(("android", "10.0.0.2")));
-        let told = |party: &Party| party.phone_help().into_iter().map(|help| (help.name, help.browser, help.address)).collect::<Vec<_>>();
-        let other = (None, "android".into(), "10.0.0.2".into());
-        assert_eq!(told(&party), [(Some("Ola".into()), "iphone".into(), "192.168.1.20".into()), other.clone()]);
-        party.set_phone_warning("phone of Ola", None);
-        assert_eq!(told(&party), [other]);
-        assert!(!party.drop_old_warnings(Instant::now()));
-        assert!(party.drop_old_warnings(Instant::now() + STUCK_FOR));
-        assert!(told(&party).is_empty());
     }
 
     fn party_of_eight() -> Party {

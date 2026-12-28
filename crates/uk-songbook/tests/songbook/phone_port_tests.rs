@@ -112,21 +112,12 @@ async fn the_key_of_a_phone_stays_from_one_evening_to_the_next() {
     assert_eq!(first, again);
 }
 
-async fn said(party: &Party, body: &Value) {
-    let answer = party.post("/api/phone-mic", body).send().await.unwrap();
-    assert_eq!(answer.status(), StatusCode::OK, "{body}");
-}
-
 #[tokio::test]
-async fn the_tv_hears_of_a_phone_in_the_warning_until_it_is_past_it() {
+async fn the_page_may_say_it_goes_to_the_warning_and_that_it_came_back() {
     let party = Party::new().start().await;
-    let in_it = json!({ "action": "warning", "client": CLIENT, "browser": "iphone" });
-    said(&party, &in_it).await;
-    said(&party, &json!({ "action": "back", "client": CLIENT })).await;
-    said(&party, &in_it).await;
-    enter(&party, &past_the_warning()).await;
-    said(&party, &in_it).await;
-    said(&party, &json!({ "action": "stop", "client": CLIENT })).await;
-    let iphone = Some("iphone 127.0.0.1".to_owned());
-    assert_eq!(party.app.phones.0.lock().unwrap().warnings, [iphone.clone(), None, iphone.clone(), None, iphone, None]);
+    for body in [json!({ "action": "warning", "client": CLIENT, "browser": "iphone" }), json!({ "action": "back", "client": CLIENT })]
+    {
+        let answer = party.post("/api/phone-mic", &body).send().await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK, "{body}");
+    }
 }
