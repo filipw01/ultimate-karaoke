@@ -12,3 +12,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Nowa strona na telefon: start, oceny i kolejka bez zmieniania zakładek, z okładkami.
 - Razem może śpiewać do ośmiu osób: gdy cztery mikrofony są ustawione, w ustawieniach można dodać od piątego do ósmego.
 - Między piosenkami telewizor pokazuje następną obok jej dużej okładki, a wokół niej jest spokojniej.
+- Telefon może być mikrofonem: strona na telefonie proponuje to, gdy żaden nie jest wolny, a zawsze jest to w części o ludziach i mikrofonach.

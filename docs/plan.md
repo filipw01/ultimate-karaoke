@@ -773,8 +773,15 @@ than four open microphones a voice with a pitch of its own counts too; up to fou
 microphones. `CHECK_PART=eight tools/song-check.sh` (in `apps/desktop`) sings a duet of 5 and 3 in the real app. Not tried: eight real
 people and microphones.
 
-**Phones as microphones, 2026-12-28:** a trial only, in [spikes/phone-mic](../spikes/phone-mic/RESULT.md): eight browsers are placed in time.
-Real phones are still to be tried, above all an iPhone.
+**Phones as microphones, 2026-12-28:** after a trial ([spikes/phone-mic](../spikes/phone-mic/RESULT.md)) built into the app (owner). A browser gives a
+page the microphone only over HTTPS, so there is a second port for it (4849, opened at the first wish) with a certificate the app makes itself.
+The sound comes by WebSocket, or by short requests where a browser refuses that; every block is placed by the phone's own count of
+samples, 150 ms late, and the scoring takes that off. It is never played over the speakers. The page's part is a script of its own, loaded
+when a phone may be wanted. Tested in the real app with one and two made-up phones, alone and beside two and four microphones; **no real
+phone was tried yet**.
+
+**Between songs, 2026-12-28:** the next song was hard to find among everything else (owner). Four ideas were drawn, the one with the big cover was
+drawn again with real songs and the app's own elements, and built ([docs/ui](ui/README.md), rule 27).
 
 ### Phase 7: Consolidation
 

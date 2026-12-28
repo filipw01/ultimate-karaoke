@@ -130,6 +130,13 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     "+N more". The foot has neither ⚙ nor "Singing sessions", the row has both; "End the evening" shows there only while the remote, the
     mouse or Tab is in use. A cover under 500 px is not stretched but stands in a frame of its own blurred colours; without one there is a
     pattern with the artist's initials.
+28. **A phone can be a microphone** (owner, 2026-12-28). It is one like the others: a colour, a holder, a place among the eight after the real ones; it
+    goes with its person. The TV marks it with a small phone.
+    - "Use my phone" is on the stage only when no usable microphone is free for this person. Else it is offered quietly: under People and
+      microphones, and last where one's own microphone is passed on.
+    - The way through the browser's warning is told on the phone, before the warning. **The TV says nothing about it** (owner, 2026-12-28).
+    - While its person sings, the phone is dark and locked: mute and unlock are held; the song's line and the tabs stay in their places, dimmed.
+    - Trouble never stops the song for the others. The lane says "no sound from the phone", and one tap on the phone brings it back.
 
 ## Not drawn yet
 

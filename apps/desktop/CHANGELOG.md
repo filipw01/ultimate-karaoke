@@ -12,3 +12,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - The phone page is new: start, rate and queue songs without changing tabs, with covers.
 - Up to eight can sing together: when four microphones are set up, add a fifth to an eighth in the settings.
 - Between songs the TV shows the next song beside its big cover, and less around it.
+- A phone can be a microphone: when none is free the phone page offers it, and always under People and microphones.
