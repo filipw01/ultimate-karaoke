@@ -92,6 +92,12 @@ fn look_after(app: &AppHandle, sound: &Sound) {
         .filter_map(|seat| Some((seat.player_id, seat.device_id.strip_prefix(PREFIX)?.to_owned())))
         .collect();
     let desktop = app.state::<Desktop>();
+    let gave_up = lock(&desktop.party).drop_old_warnings(Instant::now());
+    if gave_up
+        && let Err(e) = desktop.change_party(app, |_| Ok(()))
+    {
+        log::warn!("A phone in the warning: {e}");
+    }
     let differ = lock(&desktop.party).phones_differ(&seats);
     if differ {
         let (mut go, mut owners) = (Vec::new(), Vec::new());

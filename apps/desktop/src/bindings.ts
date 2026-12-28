@@ -1215,6 +1215,7 @@ export type PartyChanged_Deserialize = {
 	leftOver: boolean,
 	/**  The microphones between songs, and who takes which for the next song. */
 	floor: FloorView_Deserialize,
+	phoneHelp: PhoneHelp_Deserialize[],
 };
 
 /**  Everything, after every change: it is small. */
@@ -1233,6 +1234,7 @@ export type PartyChanged_Serialize = {
 	leftOver: boolean,
 	/**  The microphones between songs, and who takes which for the next song. */
 	floor: FloorView_Serialize,
+	phoneHelp: PhoneHelp_Serialize[],
 };
 
 /**  A song in the queue, requested or on stage. */
@@ -1270,6 +1272,25 @@ export type PersonLineView = {
 };
 
 export type PhoneAsked = TvAction;
+
+/**  A phone in the browser's warning: the TV can show the way through it. */
+export type PhoneHelp = PhoneHelp_Serialize | PhoneHelp_Deserialize;
+
+/**  A phone in the browser's warning: the TV can show the way through it. */
+export type PhoneHelp_Deserialize = {
+	/**  Tonight's singer it belongs to. */
+	name?: string | null,
+	/**  "iphone" or "android". */
+	browser: string,
+};
+
+/**  A phone in the browser's warning: the TV can show the way through it. */
+export type PhoneHelp_Serialize = {
+	/**  Tonight's singer it belongs to. */
+	name: string | null,
+	/**  "iphone" or "android". */
+	browser: string,
+};
 
 /**  The loaded song's picture. */
 export type Picture = 
