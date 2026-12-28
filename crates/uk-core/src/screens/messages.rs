@@ -39,6 +39,9 @@ pub struct ScreenPlayer {
     /// A [`MicColor`](crate::players::MicColor) key.
     pub color: String,
     pub mark: MicMark,
+    /// The microphone is a phone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub phone: bool,
     /// [`PlayerConfig::singer_name`]: whose points they are when the round begins with this player. Not sent.
     #[serde(skip)]
     pub singer_name: Option<String>,
@@ -55,6 +58,7 @@ impl ScreenPlayer {
             mic_name: player.mic_label(),
             color: player.mic_color().key().to_owned(),
             mark: player.mark,
+            phone: false,
             singer_name: player.singer_name.clone(),
             given_mic_name: player.mic_name.clone(),
         }
@@ -172,6 +176,9 @@ pub struct TickMessage {
     pub scores: Vec<i32>,
     /// Per lane: 0 at the gate, 1 at full ([`mic_activity::level`](crate::players::mic_activity::level)).
     pub levels: Vec<f64>,
+    /// The lanes whose phone sends nothing just now.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub silent: Vec<usize>,
     /// What changed since the last tick; all beats so far in the first one after `song`.
     #[serde(serialize_with = "four_numbers_each")]
     pub beats: Vec<SungBeat>,

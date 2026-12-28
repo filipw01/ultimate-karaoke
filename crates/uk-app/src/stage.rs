@@ -10,10 +10,12 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use uk_audio::mics::MicPace;
+use uk_audio::phones::is_phone;
 use uk_core::game::{Difficulty, LyricsHiding, Singer};
 use uk_core::history::{Performance, PerformanceTracker};
 use uk_core::localization::text;
 use uk_core::playback::PlaybackState;
+use uk_core::players::PlayerConfig;
 use uk_core::screens::{
     COUNTDOWN_SEC, ClockReading, GameMessage, GameScreens, MicReading, NextStep, RoundSinger, SKIP_STEP_SEC, ScreenPlayer,
     ScreenSettings, SongbookCode, SyncTest,
@@ -687,6 +689,7 @@ impl Inner {
         self.mics.read(&mut readings);
         let reading = self.reading(state);
         state.listen(reading, &readings);
+        state.screens.set_silent(self.mics.silent());
         let next = state.screens.advance(reading, &readings);
         state.readings = readings;
         match next {
@@ -825,7 +828,7 @@ impl State {
         let with_mic = |(singer, level): &(Singer, Option<Difficulty>)| {
             let player = players.iter().find(|p| p.id == singer.player_id && p.mic.is_some())?;
             Some(RoundSinger {
-                player: ScreenPlayer::new(player),
+                player: on_stage(player),
                 voice: singer.voice,
                 mic_delay_ms: mics.mic_delay_ms(player.id),
                 difficulty: level.unwrap_or_else(|| player.difficulty()),
@@ -842,5 +845,10 @@ impl State {
 }
 
 fn on_screen(mics: &dyn Microphones) -> Vec<ScreenPlayer> {
-    mics.players().iter().filter(|p| p.mic.is_some()).map(ScreenPlayer::new).collect()
+    mics.players().iter().filter(|p| p.mic.is_some()).map(on_stage).collect()
+}
+
+fn on_stage(player: &PlayerConfig) -> ScreenPlayer {
+    let phone = player.mic.as_ref().is_some_and(|mic| is_phone(&mic.device_id));
+    ScreenPlayer { phone, ..ScreenPlayer::new(player) }
 }

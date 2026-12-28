@@ -78,6 +78,27 @@ fn a_message_is_answered_with_the_answers_and_the_state() {
     assert!(phones.there().is_empty());
 }
 
+#[test]
+fn a_phone_that_is_listened_to_and_sends_no_sound_is_silent() {
+    let phones = PhoneBackend::start();
+    let id = device_id("abc");
+    let send = |bytes: &[u8]| drop(phones.take("abc", OUT_RATE, bytes).unwrap());
+    send(&question(1.0));
+    // Just asked to listen: nothing is missed yet
+    phones.tell("abc", true, true, false);
+    assert!(!phones.is_silent(&id));
+    sleep(Duration::from_millis(1600));
+    send(&question(2.0));
+    assert!(phones.is_silent(&id), "questions are no sound");
+    send(&block(0.0, 20.0, &[1; 960]));
+    assert!(!phones.is_silent(&id));
+    send(&[5, 1, 0, 0, 0, 0, 0, 0]);
+    assert!(phones.is_silent(&id), "a call");
+    phones.forget("abc");
+    assert!(phones.is_silent(&id));
+    assert!(!phones.is_silent("Mic 1"));
+}
+
 /// Blocks of 20 ms over a Wi-Fi that holds some back for a long time: placed where they were sung, not where they arrived.
 #[test]
 fn late_blocks_of_a_bad_wifi_are_still_placed_where_they_were_sung() {

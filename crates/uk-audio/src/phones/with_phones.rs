@@ -44,6 +44,10 @@ impl AudioBackend for WithPhones {
         self.of(device_id).input_access(device_id)
     }
 
+    fn is_silent(&self, device_id: &str) -> bool {
+        self.of(device_id).is_silent(device_id)
+    }
+
     fn later_ms(&self, device_id: &str) -> f64 {
         self.of(device_id).later_ms(device_id)
     }

@@ -19,6 +19,7 @@ fn anna() -> ScreenPlayer {
         mic_name: "Microphone 1".into(),
         color: "blue".into(),
         mark: MicMark::Striped,
+        phone: false,
         singer_name: Some("Anna".into()),
         given_mic_name: None,
     }
@@ -73,6 +74,7 @@ fn one_of_each() -> Vec<(&'static str, GameMessage)> {
                 running: true,
                 scores: vec![4120],
                 levels: vec![0.5],
+                silent: vec![],
                 beats: vec![
                     SungBeat { lane: 0, beat: 395, correct: true, row_pitch: 7.0 },
                     SungBeat { lane: 1, beat: -2, correct: false, row_pitch: 4.25 },

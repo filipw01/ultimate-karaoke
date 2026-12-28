@@ -112,6 +112,8 @@ struct VoiceTap {
 struct Heard {
     samples: Vec<PitchSample>,
     thresholds: Vec<(i32, f64)>,
+    /// The singers' places that are phones.
+    phones: Vec<PhoneSeat>,
 }
 
 struct State {
@@ -761,6 +763,12 @@ impl Microphones for AudioDesk {
         });
     }
 
+    fn silent(&self) -> Vec<i32> {
+        let phones = lock(&self.inner.heard).phones.clone();
+        let is_silent = |seat: &PhoneSeat| self.inner.backend.is_silent(&seat.device_id);
+        phones.into_iter().filter(is_silent).map(|seat| seat.player_id).collect()
+    }
+
     fn read(&self, readings: &mut Vec<MicReading>) {
         let heard = lock(&self.inner.heard);
         readings.clear();
@@ -920,6 +928,8 @@ impl State {
     fn open_mics(&mut self, inner: &Inner, player_ids: &[i32]) {
         let slots: Vec<MicSlot> = self.players.iter().filter(|p| player_ids.contains(&p.id)).filter_map(slot_of).collect();
         self.engine += 1;
+        let seats = self.seats.all().into_iter();
+        lock(&inner.heard).phones = seats.filter(|seat| player_ids.contains(&seat.player_id)).collect();
         let asked = self.players.iter().filter(|p| player_ids.contains(&p.id));
         self.asked = asked.filter_map(|p| Some((p.id, p.mic.clone()?))).collect();
         let (engine, sender, heard, voices) = (self.engine, inner.inbox.clone(), inner.heard.clone(), inner.voices.clone());

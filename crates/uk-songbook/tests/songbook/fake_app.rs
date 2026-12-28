@@ -61,7 +61,7 @@ pub struct Phones {
     /// Every place is taken.
     pub full: bool,
     pub stopped: Vec<String>,
-    /// What the TV was told of phones in the browser's warning: the browser, or out of it.
+    /// What the TV was told of phones in the browser's warning: browser and address, or out of it.
     pub warnings: Vec<Option<String>>,
 }
 
@@ -1024,8 +1024,9 @@ impl SongbookBackend for FakeApp {
         Some(self.phones.clone())
     }
 
-    async fn phone_warning(&self, _client: &str, browser: Option<&str>) {
-        self.phones.0.lock().unwrap().warnings.push(browser.map(str::to_owned));
+    async fn phone_warning(&self, _client: &str, warning: Option<(&str, &str)>) {
+        let said = warning.map(|(browser, address)| format!("{browser} {address}"));
+        self.phones.0.lock().unwrap().warnings.push(said);
     }
 
     async fn microphones(&self) -> MicsNow {

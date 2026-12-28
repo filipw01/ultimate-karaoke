@@ -88,6 +88,8 @@ pub struct GameScreens {
     singers: Vec<RoundSinger>,
     countdown: Option<Countdown>,
     round: Option<Round>,
+    /// The players whose phone sends nothing just now.
+    silent: Vec<i32>,
     /// What the score screen shows.
     score: Option<ScoreMessage>,
     /// The last one, for a view that comes up between two passes.
@@ -278,6 +280,11 @@ impl GameScreens {
             self.send_stage();
             true
         }
+    }
+
+    /// The players whose phone sends nothing just now: the ticks say it of their lanes.
+    pub fn set_silent(&mut self, players: Vec<i32>) {
+        self.silent = players;
     }
 
     /// Who sings, and which voice ([`duet_voices::singers`]). A song that runs goes on with those who started it.
@@ -726,6 +733,7 @@ impl GameScreens {
     fn tick_message(&self, beats: Beats) -> Option<GameMessage> {
         let round = self.round.as_ref()?;
         let beats_of = |(lane, &singer): (usize, &usize)| round.beats_of(singer, lane, beats == Beats::All);
+        let is_silent = |&singer: &usize| self.silent.contains(&round.singers[singer].player.player_id);
         Some(GameMessage::Tick(TickMessage {
             at_core_sec: self.reading.at_core_sec,
             display_sec: self.position_sec(self.reading),
@@ -734,6 +742,7 @@ impl GameScreens {
             running: self.state == PlaybackState::Playing && self.reading.running,
             scores: self.lanes.iter().map(|&singer| round.score_of(singer)).collect(),
             levels: self.lanes.iter().map(|&singer| round.level_of(singer)).collect(),
+            silent: self.lanes.iter().enumerate().filter(|(_, s)| is_silent(s)).map(|(lane, _)| lane).collect(),
             beats: self.lanes.iter().enumerate().flat_map(beats_of).collect(),
         }))
     }

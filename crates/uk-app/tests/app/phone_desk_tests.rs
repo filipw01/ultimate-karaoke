@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use uk_app::desk::AudioDesk;
+use uk_app::ports::Microphones;
 use uk_audio::phones::{PhoneBackend, WithPhones, device_id};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_store::JsonSettingsStore;
@@ -110,4 +111,20 @@ fn phones_stand_beside_the_microphones_there_are() {
     room.comes("def");
     assert_eq!((room.place("abc"), room.place("def")), (Some(5), Some(6)));
     assert_eq!(room.usable(), [1, 2, 5, 6]);
+}
+
+#[test]
+fn of_those_who_sing_the_desk_names_the_phones_that_send_nothing() {
+    let room = phoned(1);
+    room.comes("abc");
+    room.comes("def");
+    room.desk.start(&[1, 5]);
+    assert_eq!(room.desk.silent(), [5], "it has sent no sound, and the other phone does not sing");
+    let mut block = vec![1, 0, 1, 0, 1, 0, 0, 0];
+    block.extend([0f64, 20.0].iter().flat_map(|n| n.to_le_bytes()));
+    block.extend([0, 0]);
+    room.phones.take("abc", 48_000.0, &block).unwrap();
+    assert!(room.desk.silent().is_empty());
+    room.desk.stop();
+    assert!(room.desk.silent().is_empty());
 }

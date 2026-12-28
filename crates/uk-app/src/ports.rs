@@ -56,6 +56,10 @@ pub trait Microphones: Send + Sync {
     fn players(&self) -> Vec<PlayerConfig>;
     /// [`latency_model::mic_delay`](uk_core::timing::latency_model::mic_delay) of a player on the game's output.
     fn mic_delay_ms(&self, player_id: i32) -> f64;
+    /// Of the players who sing, those whose phone sends nothing just now. Asked for every pass.
+    fn silent(&self) -> Vec<i32> {
+        Vec::new()
+    }
     /// Of the game's output. Asked for every pass.
     fn output_latency_ms(&self) -> f64;
     /// Opens the microphones of a song's singers, and lets them be heard. Can take seconds when one does not answer.

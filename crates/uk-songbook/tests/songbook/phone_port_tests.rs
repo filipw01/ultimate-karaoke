@@ -127,6 +127,6 @@ async fn the_tv_hears_of_a_phone_in_the_warning_until_it_is_past_it() {
     enter(&party, &past_the_warning()).await;
     said(&party, &in_it).await;
     said(&party, &json!({ "action": "stop", "client": CLIENT })).await;
-    let iphone = Some("iphone".to_owned());
+    let iphone = Some("iphone 127.0.0.1".to_owned());
     assert_eq!(party.app.phones.0.lock().unwrap().warnings, [iphone.clone(), None, iphone.clone(), None, iphone, None]);
 }

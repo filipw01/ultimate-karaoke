@@ -287,8 +287,8 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.phone_mics()
     }
 
-    async fn phone_warning(&self, client: &str, browser: Option<&str>) {
-        self.host.phone_warning(client, browser);
+    async fn phone_warning(&self, client: &str, warning: Option<(&str, &str)>) {
+        self.host.phone_warning(client, warning);
     }
 
     async fn microphones(&self) -> MicsNow {

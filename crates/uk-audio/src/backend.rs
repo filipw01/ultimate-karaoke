@@ -161,6 +161,11 @@ pub trait AudioBackend: Send + Sync {
         self.input_access(device_id).later_ms()
     }
 
+    /// It is there to sing into and nothing comes from it just now: a phone in a call, locked, or out of the Wi-Fi.
+    fn is_silent(&self, _device_id: &str) -> bool {
+        false
+    }
+
     /// The output id that plays on a sound server's sink (Linux: PipeWire or PulseAudio, by the sink's name). It is not
     /// in [`devices`](Self::devices), but [`find`](Self::find) and [`open_output`](Self::open_output) take it.
     fn sink_output_id(&self, sink_name: &str) -> Option<String>;

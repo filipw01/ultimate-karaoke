@@ -253,9 +253,9 @@ impl PartyHost for GuestHost {
         crate::phones::microphones(&self.app)
     }
 
-    fn phone_warning(&self, client: &str, browser: Option<&str>) {
+    fn phone_warning(&self, client: &str, warning: Option<(&str, &str)>) {
         let told = self.desktop().change_party(&self.app, |party| {
-            party.set_phone_warning(client, browser);
+            party.set_phone_warning(client, warning);
             Ok(())
         });
         if let Err(e) = told {

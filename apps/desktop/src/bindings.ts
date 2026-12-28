@@ -1282,6 +1282,8 @@ export type PhoneHelp_Deserialize = {
 	name?: string | null,
 	/**  "iphone" or "android". */
 	browser: string,
+	/**  The address that phone opened the songbook by: the number its warning shows. */
+	address: string,
 };
 
 /**  A phone in the browser's warning: the TV can show the way through it. */
@@ -1290,6 +1292,8 @@ export type PhoneHelp_Serialize = {
 	name: string | null,
 	/**  "iphone" or "android". */
 	browser: string,
+	/**  The address that phone opened the songbook by: the number its warning shows. */
+	address: string,
 };
 
 /**  The loaded song's picture. */

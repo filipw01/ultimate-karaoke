@@ -22,6 +22,8 @@ const FRAMES: usize = 480;
 const PERIOD_US: f64 = FRAMES as f64 / OUT_RATE * 1e6;
 /// A phone that sent nothing for so long is unplugged. Shorter than that is silence, and the stream goes on.
 const GONE_US: f64 = 5e6;
+/// A phone that is listened to and sent no sound for so long is said to be silent.
+const QUIET_US: f64 = 1.5e6;
 /// The log says so often what arrived, while a phone is listened to.
 const TOLD_EVERY_US: f64 = 10e6;
 /// The window over which a weak Wi-Fi is told, and the share of the sound that may miss in it.
@@ -43,6 +45,8 @@ struct Phone {
     placer: Mutex<Placer>,
     /// The core's clock at its last message.
     heard_us: AtomicU64,
+    /// Its last block of sound, or when it was last asked to listen, whichever is later.
+    sound_us: AtomicU64,
     open: Mutex<Option<Open>>,
     /// [`LISTEN`], [`IN_SONG`], [`HEARD`], as the app says.
     flags: AtomicU8,
@@ -146,6 +150,7 @@ impl PhoneBackend {
                         rate,
                         placer: Mutex::new(Placer::new(rate)),
                         heard_us: AtomicU64::new(0),
+                        sound_us: AtomicU64::new(0),
                         open: Mutex::default(),
                         flags: AtomicU8::new(0),
                         weak: AtomicBool::new(false),
@@ -165,6 +170,9 @@ impl PhoneBackend {
         let now_ms = clock::now_us() / 1e3;
         let mut answer = vec![];
         let read = protocol::read(bytes, now_ms, &mut lock(&phone.placer), &mut answer)?;
+        if read.blocks > 0 {
+            phone.sound_us.store(clock::now_us() as u64, Relaxed);
+        }
         if let Some(muted) = read.muted
             && phone.muted.swap(muted, Relaxed) != muted
         {
@@ -185,7 +193,9 @@ impl PhoneBackend {
     pub fn tell(&self, id: &str, listen: bool, in_song: bool, heard: bool) {
         if let Some(phone) = self.get(id) {
             let flags = if listen { LISTEN } else { 0 } | if in_song { IN_SONG } else { 0 } | if heard { HEARD } else { 0 };
-            phone.flags.store(flags, Relaxed);
+            if phone.flags.swap(flags, Relaxed) & LISTEN == 0 && listen {
+                phone.sound_us.store(clock::now_us() as u64, Relaxed);
+            }
         }
     }
 
@@ -357,6 +367,15 @@ impl AudioBackend for PhoneBackend {
 
     fn refresh_devices(&self) -> bool {
         true
+    }
+
+    fn is_silent(&self, device_id: &str) -> bool {
+        let Some(id) = device_id.strip_prefix(PREFIX) else { return false };
+        self.get(id).is_none_or(|phone| {
+            // The core's clock starts near 0, so "never" cannot be told by the time passed
+            let sound = phone.sound_us.load(Relaxed);
+            phone.muted.load(Relaxed) || sound == 0 || clock::now_us() - sound as f64 > QUIET_US
+        })
     }
 
     fn find(&self, device_id: &str) -> Option<AudioDevice> {

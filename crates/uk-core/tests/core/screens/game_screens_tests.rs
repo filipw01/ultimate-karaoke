@@ -45,6 +45,7 @@ fn player(player_id: i32) -> ScreenPlayer {
         mic_name: format!("Microphone {player_id}"),
         color: "blue".into(),
         mark: MicMark::Plain,
+        phone: false,
         singer_name: Some(format!("P{player_id}")),
         given_mic_name: None,
     }
@@ -276,6 +277,15 @@ fn the_audience_hears_the_song_later_than_the_player_plays_it() {
     let tick = only!(party.told(), Tick).pop().unwrap();
     assert_close(tick.clock_sec - 0.2, tick.display_sec, 9);
     assert_eq!(party.core_sec, tick.at_core_sec);
+}
+
+#[test]
+fn a_tick_names_the_lanes_whose_phone_sends_nothing() {
+    let mut party = Party::playing(solo(), vec![singer(1, 0), singer(2, 0)]);
+    // A player who does not sing has no lane to say it in
+    party.screens.set_silent(vec![2, 5]);
+    party.sing_until(1.0);
+    assert_eq!(only!(party.told(), Tick).pop().unwrap().silent, [1]);
 }
 
 #[test]

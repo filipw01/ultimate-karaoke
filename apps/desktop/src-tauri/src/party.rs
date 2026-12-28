@@ -219,6 +219,8 @@ pub struct PhoneHelp {
     pub name: Option<String>,
     /// "iphone" or "android".
     pub browser: String,
+    /// The address that phone opened the songbook by: the number its warning shows.
+    pub address: String,
 }
 
 /// Everything, after every change: it is small.
@@ -301,8 +303,8 @@ pub struct Party {
     phones: Vec<PhoneSlot>,
     /// Those of them whose owner was given theirs.
     phones_given: Vec<(i32, String)>,
-    /// Phones in the browser's warning, on the way to being microphones: whose, which browser, since when.
-    stuck: Vec<(String, String, Instant)>,
+    /// Phones in the browser's warning, on the way to being microphones: whose, what is shown of it, since when.
+    stuck: Vec<(String, PhoneHelp, Instant)>,
     changed_at: Option<DateTime<Utc>>,
     /// The last song of this evening. Not kept over a restart: the history has it.
     song_ended_at: Option<DateTime<Utc>>,
@@ -1265,18 +1267,19 @@ impl Party {
     }
 
     fn phone_help(&self) -> Vec<PhoneHelp> {
-        let help = |(client, browser, _): &(String, String, Instant)| PhoneHelp {
+        let help = |(client, help, _): &(String, PhoneHelp, Instant)| PhoneHelp {
             name: self.evening.of_phone_own(client).map(|singer| singer.name.clone()),
-            browser: browser.clone(),
+            ..help.clone()
         };
         self.stuck.iter().map(help).collect()
     }
 
-    /// A phone is in the browser's warning, or (`None`) out of it.
-    pub fn set_phone_warning(&mut self, client: &str, browser: Option<&str>) {
+    /// A phone is in the browser's warning (the browser and the songbook's address), or (`None`) out of it.
+    pub fn set_phone_warning(&mut self, client: &str, warning: Option<(&str, &str)>) {
         self.stuck.retain(|(phone, ..)| phone != client);
-        if let Some(browser) = browser {
-            self.stuck.push((client.to_owned(), browser.to_owned(), Instant::now()));
+        if let Some((browser, address)) = warning {
+            let help = PhoneHelp { name: None, browser: browser.to_owned(), address: address.to_owned() };
+            self.stuck.push((client.to_owned(), help, Instant::now()));
         }
     }
 
@@ -2316,12 +2319,13 @@ mod tests {
     fn the_tv_is_told_whose_phone_is_in_the_warning_and_for_three_minutes_at_most() {
         let mut party = Party::default();
         join(&mut party, "Ola");
-        party.set_phone_warning("phone of Ola", Some("iphone"));
-        party.set_phone_warning("a stranger's", Some("android"));
-        let told = |party: &Party| party.phone_help().into_iter().map(|help| (help.name, help.browser)).collect::<Vec<_>>();
-        assert_eq!(told(&party), [(Some("Ola".into()), "iphone".into()), (None, "android".into())]);
+        party.set_phone_warning("phone of Ola", Some(("iphone", "192.168.1.20")));
+        party.set_phone_warning("a stranger's", Some(("android", "10.0.0.2")));
+        let told = |party: &Party| party.phone_help().into_iter().map(|help| (help.name, help.browser, help.address)).collect::<Vec<_>>();
+        let other = (None, "android".into(), "10.0.0.2".into());
+        assert_eq!(told(&party), [(Some("Ola".into()), "iphone".into(), "192.168.1.20".into()), other.clone()]);
         party.set_phone_warning("phone of Ola", None);
-        assert_eq!(told(&party), [(None, "android".into())]);
+        assert_eq!(told(&party), [other]);
         assert!(!party.drop_old_warnings(Instant::now()));
         assert!(party.drop_old_warnings(Instant::now() + STUCK_FOR));
         assert!(told(&party).is_empty());

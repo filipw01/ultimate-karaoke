@@ -102,6 +102,7 @@ fn main() {
             mic_name: format!("Microphone {player_id}"),
             color: "blue".into(),
             mark: MicMark::Plain,
+            phone: false,
             singer_name: None,
             given_mic_name: None,
         },

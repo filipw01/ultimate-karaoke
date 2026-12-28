@@ -63,9 +63,9 @@ pub trait SongbookBackend: Send + Sync + 'static {
         None
     }
 
-    /// Somebody's phone is in the browser's warning (`browser`: "iphone", "android"), or out of it (`None`): the TV can
-    /// help.
-    fn phone_warning(&self, _client: &str, _browser: Option<&str>) -> impl Future<Output = ()> + Send {
+    /// Somebody's phone is in the browser's warning, or out of it (`None`): the TV can help. `warning`: the browser
+    /// ("iphone", "android") and the address that phone opened the songbook by.
+    fn phone_warning(&self, _client: &str, _warning: Option<(&str, &str)>) -> impl Future<Output = ()> + Send {
         async {}
     }
 
