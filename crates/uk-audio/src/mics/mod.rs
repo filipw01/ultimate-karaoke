@@ -17,7 +17,7 @@ pub use mic_pipeline::{ANALYSIS_WINDOW, MicPipeline, PitchSample};
 pub(crate) use mic_pipeline::{MIN_CLARITY, is_silent};
 pub use recorder::{Recorder, Take};
 pub use voice::{
-    CLEARLY_LOUDER_DB, CLEARLY_RISEN_DB, FLOOR_TICKS, HEARD_TICKS, LOUDER_AGAIN_DB, VOICED_CLARITY, VoiceEvent, Voices,
+    CLEARLY_LOUDER_DB, CLEARLY_RISEN_DB, FLOOR_TICKS, HEARD_TICKS, LOUDER_AGAIN_DB, OwnPitch, VOICED_CLARITY, VoiceEvent, Voices,
     WINDOW_TICKS,
 };
 

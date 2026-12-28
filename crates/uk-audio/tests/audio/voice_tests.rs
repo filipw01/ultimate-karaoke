@@ -414,6 +414,20 @@ fn eight_who_sing_at_the_same_time_are_all_held() {
     }
 }
 
+/// The microphones were just opened, or what they heard was forgotten, and everybody sings already: there is no quiet before
+/// the voices to compare with, and nobody stops.
+#[test]
+fn eight_who_sing_already_when_the_microphones_open_are_all_held() {
+    for bleed in BLEEDS_DB {
+        for quiet_sec in [0.0, 0.3] {
+            let voices: Vec<Vec<f32>> =
+                (0..8).map(|i| joined(&[&seconds(quiet_sec), &talker(PITCHES[i], 0.0, 5.0, i as u64)])).collect();
+            let held = held_of_eight(&voices, bleed);
+            assert!(held.iter().all(|at| at.is_some_and(|at| at < 3.0)), "{bleed} dB, {quiet_sec} s: {held:?}");
+        }
+    }
+}
+
 /// With up to four it is as it always was: held is only who is clearly louder than every other one.
 #[test]
 fn of_four_who_sing_at_the_same_time_none_is_held() {
@@ -438,8 +452,8 @@ fn recorded_the_tv_holds_none_of_eight() {
     let mut wrong = vec![];
     for name in ["room_tv", "tv_chorus", "tv_start"] {
         let tv = material(name).unwrap();
-        for spread_db in [0.0, 1.5, 3.0] {
-            let at = |i: usize| joined(&[&vec![0.0; i * 150], &scaled(&tv, -spread_db * (i % 4) as f64)]);
+        for (spread_db, later) in [(0.0, 150), (1.5, 150), (2.0, 400), (3.0, 150), (3.0, 700)] {
+            let at = |i: usize| joined(&[&vec![0.0; i * later], &scaled(&tv, -spread_db * (i % 4) as f64)]);
             let mics: Vec<Vec<f32>> = (0..8).map(|i| with_noise(&at(i), -60.0, 60 + i as u64)).collect();
             let held = first_held(&mics);
             let mut sung = mics.clone();
@@ -470,5 +484,7 @@ fn recorded_eight_who_talk_at_once() {
             })
             .collect();
         println!("{bleed} dB: {:?}", held_of_eight(&voices, bleed));
+        let already: Vec<Vec<f32>> = voices.iter().map(|voice| voice[3 * RATE as usize..].to_vec()).collect();
+        println!("{bleed} dB, already talking: {:?}", held_of_eight(&already, bleed));
     }
 }

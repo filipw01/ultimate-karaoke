@@ -1204,6 +1204,7 @@ impl Party {
 
 #[cfg(test)]
 mod tests {
+    use uk_audio::mics::OwnPitch;
     use uk_core::players::{MicBinding, MicChannelSide};
     use uk_core::songs::NoteTrack;
     use uk_store::JsonSettingsStore;
@@ -1519,7 +1520,7 @@ mod tests {
     }
 
     fn held(mic: i32) -> VoiceEvent {
-        VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None, own_pitch: false }
+        VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None, own_pitch: OwnPitch::No }
     }
 
     #[test]

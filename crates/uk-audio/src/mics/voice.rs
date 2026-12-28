@@ -24,6 +24,8 @@
 //! microphone is held as well when nobody is clearly louder, it is clearly louder than its own floor, and it has a pitch of
 //! its own: the TV and a talker beside the table give the same pitch to every microphone they reach. And one that was heard
 //! only from the neighbour is told again once it is held.
+//! Whoever sings already when the microphones are opened, or when the room's music changes, has no floor but their own voice:
+//! for them it is enough that the pitch is clearly their own ([`OwnPitch::Clear`]).
 
 use std::collections::VecDeque;
 
@@ -52,10 +54,25 @@ pub const CLEARLY_RISEN_DB: f64 = 12.0;
 pub const LOUDER_AGAIN_DB: f64 = 10.0;
 /// More open microphones than this are a crowd.
 const CROWD: usize = 4;
+/// Ticks of the window with a pitch of its own that need no floor. Eight microphones that hear the TV's songs, up to 9 dB and
+/// 100 ms apart, had 9 at the most; eight steady singers 25 to 44.
+const CLEAR_TICKS: usize = 18;
 /// Two microphones closer than this, half a semitone, hear the same voice.
 const SAME_PITCH: f64 = 1.03;
 /// A level of nothing at all.
 const FLOOR_DB: f64 = -120.0;
+
+/// In a crowd: at how many of its voiced moments no other microphone that is about as loud had the same pitch.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OwnPitch {
+    /// Not at most of them, or there is no crowd.
+    #[default]
+    No,
+    /// At most of them.
+    Mostly,
+    /// At most of them, and for [`CLEAR_TICKS`] of the window.
+    Clear,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum VoiceEvent {
@@ -71,8 +88,7 @@ pub enum VoiceEvent {
         /// How much louder it is than its own floor (the median level of the [`FLOOR_TICKS`] before the window). `None`:
         /// it was not open long enough before.
         rise_db: Option<f64>,
-        /// In a crowd: at most of its voiced moments no other microphone that is about as loud had the same pitch.
-        own_pitch: bool,
+        own_pitch: OwnPitch,
     },
     /// Nothing voiced for [`WINDOW_TICKS`].
     Quiet { player_id: i32 },
@@ -87,13 +103,17 @@ impl VoiceEvent {
 
     /// Held and talked into, not lying on the table and hearing the room or the TV: [`CLEARLY_LOUDER_DB`] louder than every
     /// other microphone; with no other one open, [`CLEARLY_RISEN_DB`] louder than its own floor. In a crowd also with a pitch
-    /// of its own, while no other one is clearly louder.
+    /// of its own, while no other one is clearly louder: louder than its own floor, or clearly its own.
     pub fn is_held(&self) -> bool {
         match *self {
             Self::Heard { lead_db: Some(lead), .. } if lead >= CLEARLY_LOUDER_DB => true,
             Self::Heard { lead_db, rise_db, own_pitch, .. } => {
-                let is_beside_others = own_pitch && lead_db.is_some_and(|lead| lead >= -CLEARLY_LOUDER_DB);
-                (lead_db.is_none() || is_beside_others) && rise_db.is_some_and(|rise| rise >= CLEARLY_RISEN_DB)
+                let has_risen = rise_db.is_some_and(|rise| rise >= CLEARLY_RISEN_DB);
+                match (lead_db, own_pitch) {
+                    (None, _) => has_risen,
+                    (Some(_), OwnPitch::No) => false,
+                    (Some(lead), own) => lead >= -CLEARLY_LOUDER_DB && (has_risen || own == OwnPitch::Clear),
+                }
             }
             Self::Quiet { .. } => false,
         }
@@ -219,7 +239,12 @@ impl Mic {
             let floor =
                 (floor_ticks >= LEAST_FLOOR_TICKS).then(|| median(self.ticks.iter().take(floor_ticks).map(|t| t.level_db)));
             let rise_db = floor.map(|floor| level_db - floor);
-            let own_pitch = 2 * window().filter(|t| t.voiced && t.own_pitch).count() > self.voiced;
+            let own = window().filter(|t| t.voiced && t.own_pitch).count();
+            let own_pitch = match own {
+                own if 2 * own <= self.voiced => OwnPitch::No,
+                CLEAR_TICKS.. => OwnPitch::Clear,
+                _ => OwnPitch::Mostly,
+            };
             let heard = VoiceEvent::Heard { player_id: self.player_id, level_db, lead_db, rise_db, own_pitch };
             if is_known && !heard.is_held() {
                 return None;

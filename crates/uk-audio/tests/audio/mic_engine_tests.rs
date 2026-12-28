@@ -263,7 +263,7 @@ fn wait_back(events: &Receiver<MicEvent>) -> Option<MicEvent> {
 /// it is heard again as soon as somebody talks into it.
 #[test]
 fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
-    use uk_audio::mics::{VoiceEvent, Voices};
+    use uk_audio::mics::{OwnPitch, VoiceEvent, Voices};
     let backend = Arc::new(FakeBackend::new(dongles()));
     backend.plugged_in(&["dongle 1", "dongle 2"]);
     let (_engine, events) = start(&backend, &[slot(1, "dongle 1", Left), slot(2, "dongle 2", Left)]);
@@ -285,7 +285,7 @@ fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
         }
         panic!("{what}: never; but {devices:?}");
     };
-    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None, rise_db: None, own_pitch: false };
+    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None, rise_db: None, own_pitch: OwnPitch::No };
     sing(&backend, "dongle 1");
     let (first, _) = until(heard, "heard");
     assert!(matches!(first, VoiceEvent::Heard { lead_db: Some(lead), .. } if lead > 60.0), "{first:?}");
