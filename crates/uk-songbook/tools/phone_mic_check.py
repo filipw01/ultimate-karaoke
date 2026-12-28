@@ -184,16 +184,38 @@ def singing(phone, folder):
     wait(page, "open after the song", "el('phoneLock').hidden && !el('main').inert")
 
 
+def to_songs(page):
+    """The list is laid out a moment after its tab is pressed, and a picture measures its buttons."""
+    press(page, 'nav.tabs [data-tab="songsView"]')
+    wait(page, "the songs laid out", "[...document.querySelectorAll('#songs .song button')].every(one => one.getBoundingClientRect().height > 0)")
+
+
 def low_battery(phone):
     """Between songs the stage says that the phone runs low."""
     page = phone.page
-    press(page, 'nav.tabs [data-tab="songsView"]')
+    to_songs(page)
     page.js("window.LEVEL = .14; showStage()")
     wait(page, "told of the battery", shown("#lowBattery"))
-    wait(page, "the songs laid out", "document.querySelector('#songs .song button').getBoundingClientRect().height > 0")
     phone.picture("battery")
     page.js("window.LEVEL = 1; showStage()")
     wait(page, "no word of it", "!document.querySelector('#lowBattery')")
+    press(page, 'nav.tabs [data-tab="homeView"]')
+    press(page, "#peopleOpen")
+
+
+def opened_again(phone):
+    """The page was closed: opened again it is the microphone it was, one tap and it listens."""
+    page = phone.page
+    page.go(page.js("location.origin + '/'"))
+    wait(page, "asked to turn it on", shown("#turnOn"))
+    before = page.js("TOLD.filter(one => one.what === 'mic_ok').length")
+    press(page, "#turnOn")
+    wait(page, "the TV hears it again", shown("#phoneDone"))
+    wait(page, "it listens", f"TOLD.filter(one => one.what === 'mic_ok').length > {before}")
+    press(page, "#phoneDone")
+    to_songs(page)
+    wait(page, "the stage says so", "showStage() || " + shown("#phoneHeard"))
+    phone.picture("again")
     press(page, 'nav.tabs [data-tab="homeView"]')
     press(page, "#peopleOpen")
 
@@ -270,6 +292,7 @@ def whole_way(phone, folder, pin, post, worklet):
     phone.picture("people-mine")
     singing(phone, folder)
     low_battery(phone)
+    opened_again(phone)
     stopped_refused_and_taken(phone)
 
 

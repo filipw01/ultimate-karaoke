@@ -279,3 +279,4 @@ short requests and the sound read through WebAudio. No check runs on a real phon
 | R8 | Not heard (locked, a call), one tap; weak Wi-Fi; battery under 15 % between songs (Android only) | the locked screen; the battery on the stage | `phone_mic_check.py` singing and low_battery |
 | R9 | The phone among the microphones: Pass, Stop | People and microphones | `phone_mic_check.py` whole_way and stopped_refused_and_taken |
 | R10 | The screen stays on; what a phone refuses goes to the app's log | wake lock, `report` | `phone_mic_check.py` reads the reports; that the screen stays on: no browser test |
+| R11 | Opened again (the page was closed, another evening): one tap and it listens; the stage says "We hear you" | the sheet by itself; the stage, under the song to come | `phone_mic_check.py` opened_again; the page was opened again, not the whole browser |

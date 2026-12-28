@@ -28,6 +28,8 @@ const isWanted = () => state.phoneMics && !state.mics.some(isFreeReal);
 STAGE.next = (about, isSmall) => {
   const made = plain.next(about, isSmall);
   if (!isSmall && isWanted()) made.querySelector('#takeOne')?.replaceWith(useButton('button.btn'));
+  // Another evening it is one tap, and this says that it took
+  if (!isSmall && sound?.flags & 4) made.querySelector('.top').after(h('p.ph-heard', { id:'phoneHeard' }, icon('check', 's'), t('phone.of', state.me) + '. ' + t('phone.we_hear')));
   // Between songs there is still time to plug it in. Only Android tells; a level of nothing is a browser that does not know
   if (!isSmall && sound && battery && !battery.charging && battery.level > 0 && battery.level < .15) made.querySelector('.top').after(h('p.ph-warn', { id:'lowBattery' }, t('phone.battery', Math.round(battery.level * 100))));
   return made;
