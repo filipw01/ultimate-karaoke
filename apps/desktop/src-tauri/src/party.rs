@@ -1519,7 +1519,7 @@ mod tests {
     }
 
     fn held(mic: i32) -> VoiceEvent {
-        VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None }
+        VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None, own_pitch: false }
     }
 
     #[test]

@@ -320,3 +320,155 @@ fn recorded_a_single_microphone_beside_the_tv() {
         println!("{name:16} {told:?}");
     }
 }
+
+/// Somebody who says something: a voice of this pitch that glides a little, half a second of it and a short pause, over and over.
+fn talker(hz: f64, db: f64, seconds: f64, seed: u64) -> Vec<f32> {
+    let mut noise = Noise(seed);
+    let mut phase = 0.0;
+    let (word, pause) = (0.45 + 0.05 * (seed % 5) as f64, 0.10 + 0.04 * (seed % 4) as f64);
+    let gain = 10f64.powf(db / 20.0);
+    (0..(seconds * RATE) as usize)
+        .map(|i| {
+            let t = i as f64 / RATE;
+            let at = (t + 0.13 * seed as f64) % (word + pause);
+            let loud = (at / 0.03).min((word - at) / 0.05).clamp(0.0, 1.0);
+            phase += hz * (1.0 + 0.06 * (TAU * 0.7 * t + seed as f64).sin()) / RATE;
+            let voice: f64 = [0.5, 0.35, 0.2, 0.1].iter().zip(1..).map(|(a, h)| a * (TAU * phase * f64::from(h)).sin()).sum();
+            (0.25 * gain * loud * (voice + 0.03 * f64::from(noise.next()))) as f32
+        })
+        .collect()
+}
+
+/// What eight microphones get when `voices[i]` goes into microphone i: each hears every other `bleed_db` lower (a hand's
+/// breadth to a metre away; next to each other louder than across the room), and the noise of the room.
+fn in_a_room(voices: &[Vec<f32>], bleed_db: f64) -> Vec<Vec<f32>> {
+    let long = voices.iter().map(Vec::len).max().unwrap_or(0);
+    (0..voices.len())
+        .map(|mic| {
+            let mut all = vec![0f32; long];
+            for (from, voice) in voices.iter().enumerate() {
+                let away = mic.abs_diff(from).min(voices.len() - mic.abs_diff(from));
+                let db = if away == 0 { 0.0 } else { bleed_db - 2.0 * (away - 1) as f64 };
+                for (sum, sample) in all.iter_mut().zip(voice) {
+                    *sum += sample * 10f64.powf(db / 20.0) as f32;
+                }
+            }
+            with_noise(&all, -60.0, 100 + mic as u64)
+        })
+        .collect()
+}
+
+const PITCHES: [f64; 8] = [110.0, 220.0, 131.0, 262.0, 165.0, 294.0, 147.0, 196.0];
+
+/// When each microphone was first said to be held, in seconds.
+fn first_held(mics: &[Vec<f32>]) -> Vec<Option<f64>> {
+    let recordings: Vec<&[f32]> = mics.iter().map(Vec::as_slice).collect();
+    let events = listen(&recordings);
+    (1..=mics.len() as i32)
+        .map(|id| events.iter().find(|(_, e)| e.player_id() == id && e.is_held()).map(|(tick, _)| *tick as f64 / 30.0))
+        .collect()
+}
+
+/// `voices[i]` goes into microphone i of eight that hear each other; who of them passes as held, and after how long.
+fn held_of_eight(voices: &[Vec<f32>], bleed_db: f64) -> Vec<Option<f64>> {
+    first_held(&in_a_room(voices, bleed_db))
+}
+
+/// How much lower a microphone hears the singer beside it: from shoulder to shoulder to a metre apart.
+const BLEEDS_DB: [f64; 3] = [-15.0, -20.0, -26.0];
+
+#[test]
+fn of_eight_microphones_the_one_sung_into_is_held_and_no_other() {
+    for bleed in BLEEDS_DB {
+        let voices: Vec<Vec<f32>> =
+            (0..8).map(|i| if i == 2 { joined(&[&seconds(1.0), &talker(PITCHES[i], 0.0, 4.0, 2)]) } else { vec![] }).collect();
+        let held = held_of_eight(&voices, bleed);
+        assert!(held[2].is_some_and(|at| at < 2.0), "{bleed} dB: {held:?}");
+        assert_eq!(1, held.iter().flatten().count(), "{bleed} dB: {held:?}");
+    }
+}
+
+/// Nobody waits for the one before to be quiet: each was heard in every other microphone already.
+#[test]
+fn eight_who_try_theirs_one_right_after_the_other_are_all_held() {
+    for bleed in BLEEDS_DB {
+        let begins = |i: usize| 1.0 + 1.5 * i as f64;
+        let voices: Vec<Vec<f32>> =
+            (0..8).map(|i| joined(&[&seconds(begins(i)), &talker(PITCHES[i], 0.0, 1.6, i as u64)])).collect();
+        let held = held_of_eight(&voices, bleed);
+        for (i, at) in held.iter().enumerate() {
+            assert!(at.is_some_and(|at| (begins(i)..begins(i) + 1.6).contains(&at)), "{bleed} dB: {held:?}");
+        }
+    }
+}
+
+#[test]
+fn eight_who_sing_at_the_same_time_are_all_held() {
+    for bleed in BLEEDS_DB {
+        for quieter_db in [0.0, 6.0] {
+            let sings = |i: usize| talker(PITCHES[i], -quieter_db * (i % 3) as f64 / 2.0, 3.0, i as u64);
+            let voices: Vec<Vec<f32>> = (0..8).map(|i| joined(&[&seconds(3.0), &sings(i)])).collect();
+            let held = held_of_eight(&voices, bleed);
+            assert!(held.iter().all(|at| at.is_some_and(|at| at < 5.0)), "{bleed} dB, {quieter_db} dB apart: {held:?}");
+        }
+    }
+}
+
+/// With up to four it is as it always was: held is only who is clearly louder than every other one.
+#[test]
+fn of_four_who_sing_at_the_same_time_none_is_held() {
+    let voices: Vec<Vec<f32>> = (0..4).map(|i| joined(&[&seconds(3.0), &talker(PITCHES[i], 0.0, 3.0, i as u64)])).collect();
+    assert_eq!(vec![None; 4], held_of_eight(&voices, -20.0));
+}
+
+/// One voice reaches all of them about equally loud, with the same pitch, out of a quiet room.
+#[test]
+fn a_talker_beside_eight_microphones_on_the_table_holds_none() {
+    let voice = joined(&[&seconds(4.0), &talker(180.0, -12.0, 5.0, 3)]);
+    let mics: Vec<Vec<f32>> =
+        (0..8).map(|i| with_noise(&scaled(&voice, -1.5 * f64::from(i % 4)), -60.0, 40 + i as u64)).collect();
+    assert_eq!(vec![None; 8], first_held(&mics));
+}
+
+/// The TV's songs in eight microphones about the room (`tests/voice_material.py`), each a little louder or quieter and later:
+/// none is held. Printed as well: somebody who sings into one over it.
+#[test]
+#[ignore = "needs the material of tests/voice_material.py"]
+fn recorded_the_tv_holds_none_of_eight() {
+    let mut wrong = vec![];
+    for name in ["room_tv", "tv_chorus", "tv_start"] {
+        let tv = material(name).unwrap();
+        for spread_db in [0.0, 1.5, 3.0] {
+            let at = |i: usize| joined(&[&vec![0.0; i * 150], &scaled(&tv, -spread_db * (i % 4) as f64)]);
+            let mics: Vec<Vec<f32>> = (0..8).map(|i| with_noise(&at(i), -60.0, 60 + i as u64)).collect();
+            let held = first_held(&mics);
+            let mut sung = mics.clone();
+            let from = sung[4].len() / 2;
+            for (sum, voice) in sung[4][from..].iter_mut().zip(talker(196.0, 0.0, 6.0, 1)) {
+                *sum += voice;
+            }
+            println!("{name}, {spread_db} dB apart: {held:?}; sung into 5: {:?}", first_held(&sung));
+            if held.iter().any(Option::is_some) {
+                wrong.push((name, spread_db));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Eight recorded voices at once, in microphones that hear each other.
+#[test]
+#[ignore = "needs the material of tests/voice_material.py"]
+fn recorded_eight_who_talk_at_once() {
+    let names = ["speech_pl", "speech_en", "speech_flite", "singing"];
+    for bleed in BLEEDS_DB {
+        let voices: Vec<Vec<f32>> = (0..8)
+            .map(|i| {
+                let voice = material(names[i % 4]).unwrap();
+                // The second four begin elsewhere in the recording.
+                joined(&[&seconds(3.0), &voice[(i / 4) * voice.len() / 3..]])
+            })
+            .collect();
+        println!("{bleed} dB: {:?}", held_of_eight(&voices, bleed));
+    }
+}

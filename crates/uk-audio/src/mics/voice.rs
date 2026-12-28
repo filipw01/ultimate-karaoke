@@ -18,6 +18,12 @@
 //! when its voice becomes [`LOUDER_AGAIN_DB`] louder: somebody picked up the microphone that was hearing the TV. That
 //! works while the TV reaches the microphone well below the voice (20 dB measured); a microphone lying beside a loud
 //! speaker, 10 dB below the voice, cannot tell somebody picking it up from the music.
+//!
+//! With more than four microphones open ([`CROWD`]) singers try theirs at the same time, or one right after the other, and
+//! waiting for a moment in which one is alone takes too long (`voice_tests`, eight microphones that hear each other). There a
+//! microphone is held as well when nobody is clearly louder, it is clearly louder than its own floor, and it has a pitch of
+//! its own: the TV and a talker beside the table give the same pitch to every microphone they reach. And one that was heard
+//! only from the neighbour is told again once it is held.
 
 use std::collections::VecDeque;
 
@@ -44,6 +50,10 @@ pub const CLEARLY_RISEN_DB: f64 = 12.0;
 /// the start of a song after a quiet room was heard again with a rise of 10.4–10.9 dB; a voice over a loud TV never
 /// rose more than 9.7 dB at any step.
 pub const LOUDER_AGAIN_DB: f64 = 10.0;
+/// More open microphones than this are a crowd.
+const CROWD: usize = 4;
+/// Two microphones closer than this, half a semitone, hear the same voice.
+const SAME_PITCH: f64 = 1.03;
 /// A level of nothing at all.
 const FLOOR_DB: f64 = -120.0;
 
@@ -61,6 +71,8 @@ pub enum VoiceEvent {
         /// How much louder it is than its own floor (the median level of the [`FLOOR_TICKS`] before the window). `None`:
         /// it was not open long enough before.
         rise_db: Option<f64>,
+        /// In a crowd: at most of its voiced moments no other microphone that is about as loud had the same pitch.
+        own_pitch: bool,
     },
     /// Nothing voiced for [`WINDOW_TICKS`].
     Quiet { player_id: i32 },
@@ -74,11 +86,15 @@ impl VoiceEvent {
     }
 
     /// Held and talked into, not lying on the table and hearing the room or the TV: [`CLEARLY_LOUDER_DB`] louder than every
-    /// other microphone; with no other one open, [`CLEARLY_RISEN_DB`] louder than its own floor.
+    /// other microphone; with no other one open, [`CLEARLY_RISEN_DB`] louder than its own floor. In a crowd also with a pitch
+    /// of its own, while no other one is clearly louder.
     pub fn is_held(&self) -> bool {
         match *self {
-            Self::Heard { lead_db: Some(lead), .. } => lead >= CLEARLY_LOUDER_DB,
-            Self::Heard { lead_db: None, rise_db, .. } => rise_db.is_some_and(|rise| rise >= CLEARLY_RISEN_DB),
+            Self::Heard { lead_db: Some(lead), .. } if lead >= CLEARLY_LOUDER_DB => true,
+            Self::Heard { lead_db, rise_db, own_pitch, .. } => {
+                let is_beside_others = own_pitch && lead_db.is_some_and(|lead| lead >= -CLEARLY_LOUDER_DB);
+                (lead_db.is_none() || is_beside_others) && rise_db.is_some_and(|rise| rise >= CLEARLY_RISEN_DB)
+            }
             Self::Quiet { .. } => false,
         }
     }
@@ -105,6 +121,8 @@ struct Mic {
     voiced: usize,
     /// The level it was last heard at.
     heard_at_db: Option<f64>,
+    /// Told as held since it was quiet.
+    told_held: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -112,6 +130,7 @@ struct Tick {
     voiced: bool,
     level_db: f64,
     lead_db: Option<f64>,
+    own_pitch: bool,
 }
 
 impl Voices {
@@ -126,6 +145,14 @@ impl Voices {
         let db = |rms: f64| if rms > 0.0 { (20.0 * rms.log10()).max(FLOOR_DB) } else { FLOOR_DB };
         // What reached the microphone: the gain the user set taken out.
         let before_gain = |s: &PitchSample| db(s.level_rms / s.input_gain.max(1e-6));
+        let is_crowd = samples.len() > CROWD;
+        // As loud, or louder, with the same pitch: both hear one voice, or the TV.
+        let is_same = |s: &PitchSample, o: &PitchSample| {
+            o.player_id != s.player_id
+                && before_gain(o) > before_gain(s) - CLEARLY_LOUDER_DB
+                && o.frequency_hz > 0.0
+                && (s.frequency_hz / o.frequency_hz).max(o.frequency_hz / s.frequency_hz) < SAME_PITCH
+        };
         let mut events = vec![];
         for sample in samples {
             let loudest_other = samples.iter().filter(|o| o.player_id != sample.player_id).map(before_gain).reduce(f64::max);
@@ -133,6 +160,7 @@ impl Voices {
                 voiced: sample.frequency_hz > 0.0 && sample.clarity >= VOICED_CLARITY,
                 level_db: db(sample.level_rms),
                 lead_db: loudest_other.map(|other| before_gain(sample) - other),
+                own_pitch: is_crowd && sample.frequency_hz > 0.0 && !samples.iter().any(|other| is_same(sample, other)),
             };
             let at = match self.mics.iter().position(|m| m.player_id == sample.player_id) {
                 Some(at) => at,
@@ -141,7 +169,7 @@ impl Voices {
                     self.mics.len() - 1
                 }
             };
-            events.extend(self.mics[at].push(tick));
+            events.extend(self.mics[at].push(tick, is_crowd));
         }
         events
     }
@@ -159,10 +187,16 @@ impl Voices {
 
 impl Mic {
     fn new(player_id: i32) -> Self {
-        Self { player_id, ticks: VecDeque::with_capacity(FLOOR_TICKS + WINDOW_TICKS + 1), voiced: 0, heard_at_db: None }
+        Self {
+            player_id,
+            ticks: VecDeque::with_capacity(FLOOR_TICKS + WINDOW_TICKS + 1),
+            voiced: 0,
+            heard_at_db: None,
+            told_held: false,
+        }
     }
 
-    fn push(&mut self, tick: Tick) -> Option<VoiceEvent> {
+    fn push(&mut self, tick: Tick, is_crowd: bool) -> Option<VoiceEvent> {
         self.voiced += usize::from(tick.voiced);
         self.ticks.push_back(tick);
         if self.ticks.len() > WINDOW_TICKS {
@@ -176,18 +210,26 @@ impl Mic {
         let window = || self.ticks.iter().skip(floor_ticks);
         if self.voiced >= HEARD_TICKS {
             let level_db = median(window().filter(|t| t.voiced).map(|t| t.level_db));
-            if self.heard_at_db.is_some_and(|before| level_db < before + LOUDER_AGAIN_DB) {
+            let is_known = self.heard_at_db.is_some_and(|before| level_db < before + LOUDER_AGAIN_DB);
+            if is_known && (self.told_held || !is_crowd) {
                 return None;
             }
-            self.heard_at_db = Some(level_db);
             let leads: Vec<f64> = window().filter(|t| t.voiced).filter_map(|t| t.lead_db).collect();
             let lead_db = (!leads.is_empty()).then(|| median(leads.into_iter()));
             let floor =
                 (floor_ticks >= LEAST_FLOOR_TICKS).then(|| median(self.ticks.iter().take(floor_ticks).map(|t| t.level_db)));
             let rise_db = floor.map(|floor| level_db - floor);
-            return Some(VoiceEvent::Heard { player_id: self.player_id, level_db, lead_db, rise_db });
+            let own_pitch = 2 * window().filter(|t| t.voiced && t.own_pitch).count() > self.voiced;
+            let heard = VoiceEvent::Heard { player_id: self.player_id, level_db, lead_db, rise_db, own_pitch };
+            if is_known && !heard.is_held() {
+                return None;
+            }
+            self.heard_at_db = Some(level_db);
+            self.told_held = heard.is_held();
+            return Some(heard);
         }
         if self.voiced == 0 && self.heard_at_db.take().is_some() {
+            self.told_held = false;
             return Some(VoiceEvent::Quiet { player_id: self.player_id });
         }
         None

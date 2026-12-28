@@ -285,7 +285,7 @@ fn a_microphone_that_drops_out_is_quiet_and_heard_again_when_it_is_back() {
         }
         panic!("{what}: never; but {devices:?}");
     };
-    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None, rise_db: None };
+    let heard = VoiceEvent::Heard { player_id: 1, level_db: 0.0, lead_db: None, rise_db: None, own_pitch: false };
     sing(&backend, "dongle 1");
     let (first, _) = until(heard, "heard");
     assert!(matches!(first, VoiceEvent::Heard { lead_db: Some(lead), .. } if lead > 60.0), "{first:?}");

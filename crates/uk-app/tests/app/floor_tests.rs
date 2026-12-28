@@ -3,12 +3,12 @@ use uk_audio::mics::VoiceEvent;
 use uk_core::players::{Heard, NextSinger, Swap, Who};
 
 fn held(mic: i32) -> VoiceEvent {
-    VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None }
+    VoiceEvent::Heard { player_id: mic, level_db: -20.0, lead_db: Some(20.0), rise_db: None, own_pitch: false }
 }
 
 /// Heard, but the room or the TV: not clearly louder than the others.
 fn on_the_table(mic: i32) -> VoiceEvent {
-    VoiceEvent::Heard { player_id: mic, level_db: -40.0, lead_db: Some(2.0), rise_db: None }
+    VoiceEvent::Heard { player_id: mic, level_db: -40.0, lead_db: Some(2.0), rise_db: None, own_pitch: false }
 }
 
 fn name(name: &str) -> Who {
