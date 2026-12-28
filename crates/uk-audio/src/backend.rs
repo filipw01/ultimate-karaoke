@@ -89,6 +89,11 @@ pub trait AudioLine: Send + Sync {
     /// The delay the driver reports for this stream.
     fn latency_sec(&self) -> f64;
     fn stats(&self) -> LineStats;
+    /// An input whose sound is placed late for the scoring has a second stream for the speakers, as soon as it is there:
+    /// mono, at [`sample_rate_hz`](Self::sample_rate_hz). `false`: it has none, the speakers take the first one.
+    fn set_monitor(&self, _callback: InputCallback) -> bool {
+        false
+    }
 }
 
 /// Counted in the callback since the stream opened. Each under- and overflow is a drop-out one can hear.

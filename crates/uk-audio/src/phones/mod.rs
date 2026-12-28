@@ -4,11 +4,13 @@
 
 mod backend;
 mod clock_fit;
+mod live;
 mod placer;
 pub mod protocol;
 mod with_phones;
 
 pub use backend::{DELAY_MS, PhoneBackend, PhoneStats, Taken};
+pub use live::{Live, LiveStats};
 pub use placer::{OUT_RATE, Placer, PlacerStats};
 pub use with_phones::WithPhones;
 

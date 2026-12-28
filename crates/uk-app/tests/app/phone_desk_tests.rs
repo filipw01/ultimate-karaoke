@@ -1,9 +1,12 @@
 //! The places phones take at the desk.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::time::{Duration, Instant};
 
 use uk_app::desk::AudioDesk;
 use uk_app::ports::Microphones;
+use uk_audio::clock::now_us;
 use uk_audio::phones::{PhoneBackend, WithPhones, device_id};
 use uk_core::players::{MicBinding, MicChannelSide, PlayerConfig};
 use uk_store::JsonSettingsStore;
@@ -14,6 +17,7 @@ use crate::room::{Boxes, Room, mic, speaker};
 struct Phoned {
     desk: AudioDesk,
     phones: Arc<PhoneBackend>,
+    room: Arc<Room>,
     folder: tempfile::TempDir,
 }
 
@@ -32,10 +36,10 @@ fn phoned(mics: usize) -> Phoned {
     devices.push(speaker("Built-in"));
     let room = Room::with(devices);
     let phones = PhoneBackend::start();
-    let backend = Arc::new(WithPhones { computer: room, phones: phones.clone() });
+    let backend = Arc::new(WithPhones { computer: room.clone(), phones: phones.clone() });
     let desk = AudioDesk::new(backend, Boxes::with(&["Built-in"]), store, |_| {});
     desk.look_at_speakers();
-    Phoned { desk, phones, folder }
+    Phoned { desk, phones, room, folder }
 }
 
 impl Phoned {
@@ -127,4 +131,55 @@ fn of_those_who_sing_the_desk_names_the_phones_that_send_nothing() {
     assert!(room.desk.silent().is_empty());
     room.desk.stop();
     assert!(room.desk.silent().is_empty());
+}
+
+#[test]
+fn a_phone_is_in_the_speakers_like_any_microphone_as_loud_as_it_is_mixed() {
+    let phoned = phoned(0);
+    phoned.comes("abc");
+    phoned.desk.start(&[5]);
+    phoned.phones.tell("abc", true, true, false);
+    let stop = Arc::new(AtomicBool::new(false));
+    let sings = {
+        let (phones, stop) = (phoned.phones.clone(), stop.clone());
+        // A phone that sings loudly in real time, block after block
+        std::thread::spawn(move || {
+            let began = Instant::now();
+            for n in 0u32.. {
+                std::thread::sleep(Duration::from_millis(u64::from(n + 1) * 20).saturating_sub(began.elapsed()));
+                if stop.load(Relaxed) {
+                    break;
+                }
+                let mut block = vec![1, 0, 0xc0, 3, 1, 0, 0, 0];
+                block.extend([f64::from(n) * 960.0, now_us() / 1e3].iter().flat_map(|n| n.to_le_bytes()));
+                let sine = |k: u32| (0.4 * (std::f64::consts::TAU * 440.0 * f64::from(n * 960 + k) / 48_000.0).sin() * 32767.0) as i16;
+                block.extend((0..960).flat_map(|k| sine(k).to_le_bytes()));
+                let now = (now_us() / 1e3).to_le_bytes();
+                let synced = [&[2, 0, 0, 0, 0, 0, 0, 0][..], &now, &now, &now].concat();
+                phones.take("abc", 48_000.0, &[synced, block].concat()).unwrap();
+            }
+        })
+    };
+    let loudness = || {
+        std::thread::sleep(Duration::from_millis(300));
+        phoned.room.loudness(150)
+    };
+    let full = loudness();
+    // A new microphone's gain and MIX, 0.8 each
+    assert!((0.23..=0.28).contains(&full), "{full}");
+    phoned.desk.set_mix_gain(5, 0.5).unwrap();
+    let half = loudness();
+    assert!((half - full / 2.0).abs() < 0.05, "{half} of {full}");
+    phoned.desk.voices_gain(0.0);
+    assert_eq!(loudness(), 0.0);
+    phoned.desk.voices_gain(1.0);
+    phoned.desk.set_mix_muted(5, true).unwrap();
+    assert_eq!(loudness(), 0.0);
+    phoned.desk.set_mix_muted(5, false).unwrap();
+    assert!(loudness() > 0.1);
+    // Not asked to send any more: its song is over for it
+    phoned.phones.tell("abc", false, false, false);
+    assert_eq!(loudness(), 0.0);
+    stop.store(true, Relaxed);
+    sings.join().unwrap();
 }

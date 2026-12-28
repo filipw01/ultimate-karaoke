@@ -984,9 +984,7 @@ impl State {
             };
             input.set_input_gain(player.input_gain);
             input.set_threshold(player.threshold);
-            // A phone is never played over the speakers: it comes too late to sing with.
-            let heard = if self.seats.is_phone(player.id) { 0.0 } else { player.mix() * self.voices_gain };
-            self.monitor.set_gain(player.id, heard);
+            self.monitor.set_gain(player.id, player.mix() * self.voices_gain);
             if self.in_song || !self.audition {
                 self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
             }

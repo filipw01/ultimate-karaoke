@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::Duration;
 
+use super::live::{Live, LiveStats};
 use super::placer::{OUT_RATE, Placer, PlacerStats};
 use super::protocol::{self, HEARD, IN_SONG, LISTEN, WEAK};
 use super::{PREFIX, device_id};
@@ -20,6 +21,11 @@ pub const DELAY_MS: f64 = 150.0;
 /// Handed on at a time, as a driver would: 10 ms.
 const FRAMES: usize = 480;
 const PERIOD_US: f64 = FRAMES as f64 / OUT_RATE * 1e6;
+/// For the speakers in smaller pieces, 5 ms: every piece waits in the mixer for its whole length.
+const SPEAKER_FRAMES: usize = 240;
+const SPEAKER_PERIOD_US: f64 = SPEAKER_FRAMES as f64 / OUT_RATE * 1e6;
+/// So far behind, the speakers' way goes on from now: nothing is caught up there.
+const BEHIND_US: f64 = 1e5;
 /// A phone that sent nothing for so long is unplugged. Shorter than that is silence, and the stream goes on.
 const GONE_US: f64 = 5e6;
 /// A phone that is listened to and sent no sound for so long is said to be silent.
@@ -64,6 +70,14 @@ struct Open {
     due_us: f64,
     began_us: f64,
     stats: LineStats,
+    speakers: Option<Speakers>,
+}
+
+/// The second stream of an open phone: what the speakers play.
+struct Speakers {
+    callback: InputCallback,
+    due_us: f64,
+    buffer: Live,
 }
 
 /// What one message of a phone did.
@@ -79,6 +93,8 @@ pub struct Taken {
 pub struct PhoneStats {
     pub number: u32,
     pub placer: PlacerStats,
+    /// Of the speakers' way, while it is open.
+    pub speakers: Option<LiveStats>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -227,7 +243,10 @@ impl PhoneBackend {
     }
 
     pub fn stats(&self, id: &str) -> Option<PhoneStats> {
-        self.get(id).map(|phone| PhoneStats { number: phone.number, placer: lock(&phone.placer).stats })
+        self.get(id).map(|phone| {
+            let speakers = lock(&phone.open).as_ref().and_then(|open| open.speakers.as_ref().map(|s| s.buffer.stats()));
+            PhoneStats { number: phone.number, placer: lock(&phone.placer).stats, speakers }
+        })
     }
 }
 
@@ -244,6 +263,7 @@ struct Told {
 /// a block that is handed on a moment later is still the same block.
 fn hand_on(backend: &Weak<PhoneBackend>) {
     let mut block = [0f32; FRAMES];
+    let mut piece = [0f32; SPEAKER_FRAMES];
     let mut told: BTreeMap<u32, Told> = BTreeMap::new();
     while let Some(backend) = backend.upgrade() {
         let mut is_changed = false;
@@ -269,6 +289,19 @@ fn hand_on(backend: &Weak<PhoneBackend>) {
                     stats.first_block_ms.get_or_insert(stats.ran_sec * 1e3);
                     stats.longest_ms = stats.longest_ms.max((now_us - started_us) / 1e3);
                 }
+                if let Some(speakers) = &mut open.speakers {
+                    let flags = phone.flags.load(Relaxed);
+                    let audible = is_there && flags & LISTEN != 0 && !phone.muted.load(Relaxed);
+                    let now_us = clock::now_us();
+                    if now_us - speakers.due_us > BEHIND_US {
+                        speakers.due_us = now_us;
+                    }
+                    while speakers.due_us <= now_us {
+                        speakers.buffer.render(&lock(&phone.placer), now_us / 1e3, audible, &mut piece);
+                        (speakers.callback)(&piece, SPEAKER_FRAMES, 1, &BlockTime { at_us: speakers.due_us });
+                        speakers.due_us += SPEAKER_PERIOD_US;
+                    }
+                }
             }
             reckon(&phone, told.entry(phone.number).or_default());
         }
@@ -276,7 +309,7 @@ fn hand_on(backend: &Weak<PhoneBackend>) {
             backend.say_changed();
         }
         drop(backend);
-        thread::sleep(Duration::from_millis(5));
+        thread::sleep(Duration::from_millis(2));
     }
 }
 
@@ -317,6 +350,16 @@ fn reckon(phone: &Phone, told: &mut Told) {
             stats.steps.saturating_sub(told.log.steps),
             stats.round_trip_ms,
         );
+        if let Some(speakers) = lock(&phone.open).as_ref().and_then(|open| open.speakers.as_ref().map(|s| s.buffer.stats())) {
+            log::info!(
+                "Phone {} to the speakers: {:.0} ms after it was sung, at least {:.0} ms in hand, {} gaps, {} skips",
+                phone.number,
+                speakers.age_ms,
+                speakers.floor_ms,
+                speakers.gaps,
+                speakers.skips,
+            );
+        }
         (told.at_us, told.log) = (now_us, stats);
     }
 }
@@ -344,6 +387,13 @@ impl AudioLine for Line {
 
     fn stats(&self) -> LineStats {
         lock(&self.phone.open).as_ref().map(|open| open.stats).unwrap_or_default()
+    }
+
+    fn set_monitor(&self, callback: InputCallback) -> bool {
+        let mut open = lock(&self.phone.open);
+        let Some(open) = open.as_mut() else { return false };
+        open.speakers = Some(Speakers { callback, due_us: clock::now_us(), buffer: Live::default() });
+        true
     }
 }
 
@@ -406,7 +456,7 @@ impl AudioBackend for PhoneBackend {
             return Err(AudioError::Failed(format!("{device_id}: open already")));
         }
         let began_us = clock::now_us();
-        *open = Some(Open { callback, due_us: began_us, began_us, stats: LineStats::default() });
+        *open = Some(Open { callback, due_us: began_us, began_us, stats: LineStats::default(), speakers: None });
         drop(open);
         Ok(Box::new(Line { phone }))
     }

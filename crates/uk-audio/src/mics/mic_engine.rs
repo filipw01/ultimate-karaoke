@@ -125,6 +125,9 @@ impl MicEngine {
             let pipeline = MicPipeline::new(slot.player_id, slot.mic.channel, info.default_sample_rate_hz);
             pipeline.input().set_input_gain(slot.input_gain);
             pipeline.input().set_threshold(slot.threshold);
+            if is_phone(&info.id) {
+                pipeline.input().set_monitor_apart();
+            }
             match wanted.iter_mut().find(|(id, _)| *id == info.id) {
                 Some((_, pipelines)) => pipelines.push(pipeline),
                 None => wanted.push((info.id, vec![pipeline])),
@@ -136,7 +139,10 @@ impl MicEngine {
             let inputs: Vec<Arc<MicInput>> = pipelines.iter().map(|p| p.input().clone()).collect();
             let line = if is_there(&*backend, &id) {
                 match backend.open_input(&id, 2, input_callback(inputs.clone())) {
-                    Ok(line) => Some(line),
+                    Ok(line) => {
+                        line.set_monitor(monitor_callback(inputs.clone()));
+                        Some(line)
+                    }
                     Err(AudioError::NotResponding(_)) => {
                         not_responding.extend(inputs.iter().map(|i| i.player_id()));
                         continue;
@@ -373,8 +379,9 @@ fn look(devices: &Weak<Vec<Device>>, backend: &dyn AudioBackend) {
         {
             continue;
         }
-        match backend.open_input(&id, 2, input_callback(inputs)) {
+        match backend.open_input(&id, 2, input_callback(inputs.clone())) {
             Ok(line) => {
+                line.set_monitor(monitor_callback(inputs));
                 // Stopped meanwhile: the stream is closed again.
                 let Some(devices) = devices.upgrade() else { return };
                 *devices[n].line() = Some(line);
@@ -394,6 +401,18 @@ pub fn input_callback(inputs: Vec<Arc<MicInput>>) -> InputCallback {
         for block in interleaved.chunks(scratch.len() * channels) {
             for input in &inputs {
                 input.process(block, block.len() / channels, channels, &mut scratch);
+            }
+        }
+    })
+}
+
+/// The same for the second stream of an input that has one for the speakers.
+fn monitor_callback(inputs: Vec<Arc<MicInput>>) -> InputCallback {
+    let mut scratch = vec![0f32; 4096];
+    Box::new(move |mono, _, _, _| {
+        for piece in mono.chunks(scratch.len()) {
+            for input in &inputs {
+                input.process_monitor(piece, &mut scratch);
             }
         }
     })

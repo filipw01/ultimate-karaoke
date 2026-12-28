@@ -28,6 +28,11 @@ pub struct MicInput {
     /// Sum of squares of the block that is not full yet. Only the callback uses it.
     open_block: AtomicF64,
     monitor: SampleRing,
+    /// The monitor is fed by [`process_monitor`](Self::process_monitor) alone: a phone's own way to the speakers.
+    monitor_apart: AtomicBool,
+    /// Sum of squares and length of the piece before, so that its gate judges 10 ms as the other one does.
+    before_sum: AtomicF64,
+    before_len: AtomicU64,
 }
 
 #[derive(Default)]
@@ -73,6 +78,9 @@ impl MicInput {
             blocks: (0..half_second / GATE_BLOCK + 2).map(|_| Verdict::default()).collect(),
             open_block: AtomicF64::default(),
             monitor: SampleRing::new(half_second),
+            monitor_apart: AtomicBool::default(),
+            before_sum: AtomicF64::default(),
+            before_len: AtomicU64::default(),
         }
     }
 
@@ -119,6 +127,26 @@ impl MicInput {
         &self.monitor
     }
 
+    /// Set before it gets its first sound.
+    pub fn set_monitor_apart(&self) {
+        self.monitor_apart.store(true, Relaxed);
+    }
+
+    /// Audio thread: a piece for the speakers alone, with the same gain and gate. `scratch` holds at least as much.
+    pub fn process_monitor(&self, samples: &[f32], scratch: &mut [f32]) {
+        let mono = &mut scratch[..samples.len()];
+        let gain = self.gain.get() as f32;
+        mono.iter_mut().zip(samples).for_each(|(to, from)| *to = from * gain);
+        let sum: f64 = mono.iter().map(|s| f64::from(s * s)).sum();
+        let len = self.before_len.swap(mono.len() as u64, Relaxed) + mono.len() as u64;
+        let before = self.before_sum.get();
+        self.before_sum.set(sum);
+        if ((before + sum) / len.max(1) as f64).sqrt() < self.threshold.get() {
+            mono.fill(0.0);
+        }
+        self.monitor.write(mono);
+    }
+
     /// The device is gone: the meter and the gate show silence, until it delivers again.
     pub(super) fn silence(&self) {
         self.level_rms.set(0.0);
@@ -149,7 +177,9 @@ impl MicInput {
             rest = after;
         }
         // At once, so `SampleRing::largest_write` tells the monitor how bursty the driver is.
-        self.monitor.write(mono);
+        if !self.monitor_apart.load(Relaxed) {
+            self.monitor.write(mono);
+        }
     }
 
     /// Writes a piece of one gate block and says whether the gate cuts it.

@@ -135,6 +135,21 @@ impl Placer {
         self.end = self.end.max(end);
     }
 
+    /// What the phone records with.
+    pub(super) fn rate(&self) -> f64 {
+        self.rate
+    }
+
+    /// One behind the newest sample.
+    pub(super) fn end(&self) -> i64 {
+        self.end
+    }
+
+    /// Which recording of the phone this is.
+    pub(super) fn stream(&self) -> u32 {
+        self.stream
+    }
+
     /// The core's time (ms) of a sample count, `None` until both steps are known.
     pub fn core_ms(&self, count: f64) -> Option<f64> {
         let audio_ms = count / self.rate * 1e3;
@@ -199,7 +214,7 @@ impl Placer {
     }
 
     /// Between samples a cubic (Catmull-Rom), at the edge of a hole a straight line.
-    fn sample(&self, at: f64) -> Option<f32> {
+    pub(super) fn sample(&self, at: f64) -> Option<f32> {
         let whole = at.floor();
         let (n, t) = (whole as i64, at - whole);
         let [before, a, b, after] = [-1, 0, 1, 2].map(|by| f64::from(self.kept(n + by)));
