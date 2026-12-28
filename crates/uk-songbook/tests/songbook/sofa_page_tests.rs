@@ -359,7 +359,7 @@ async fn the_script_for_eight_gets_every_field_and_text_it_reads() {
 
     let mut keys = all(r"'(eight\.\w*[a-z0-9])'", pages::EIGHT);
     keys.extend(["bottom", "top", "second", "third"].map(|row| format!("eight.row_{row}")));
-    keys.extend(["full", "left", "right"].map(|side| format!("eight.side_{side}")));
+    keys.extend(["full", "left", "middle", "right"].map(|side| format!("eight.side_{side}")));
     keys.insert("eight.and_others_few".into());
     keys.extend(["_one", "_few"].map(|form| format!("eight.people{form}")));
     for lang in ["en", "pl"] {

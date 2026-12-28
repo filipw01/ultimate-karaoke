@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Five to eight singers on a phone of 360 px, with more than four microphones, in a real browser.
 
-    eight_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl] [--settings]
+    eight_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl] [--settings | --few]
 
 Everybody chosen, a duet of any split, my place on the TV by the table of cases the TV has too, and every page that shows singers:
 nothing cut off, nothing over something else, every button as large as a finger. Works against the test's own app only
 (tests/songbook/fake_app.rs), with five, six, seven or eight microphones, whose numbers may have gaps. `--settings`: only the page
-of the TV's settings, which the test's app has while it is not simulating an evening.
+of the TV's settings, which the test's app has while it is not simulating an evening. `--few`: the test's app with its own four
+microphones, where only a duet of both voices changes anything: my place on the TV.
 """
 
 import sys
@@ -44,8 +45,13 @@ class Eight(Stage):
         """Notes what in `where` is cut or lies over something else, and takes a picture."""
         page = self.page
         page.js("document.fonts.ready.then(() => null)")
-        # A long title ends in dots on the running song's line, as with four
-        cut = [text for text in page.js(CUT % json.dumps(where + " *")) if text != ": " + (page.js("songOnStage()?.title") or "")]
+        cut = page.js(CUT % json.dumps(where + " *"))
+        if cut:
+            # A long title ends in dots on the running song's line, as with four; so do the names under the next song's with four
+            dots = {": " + (page.js("songOnStage()?.title") or "")}
+            if self.most == 4:
+                dots.add(": " + (page.js("document.querySelector('#stage .open small')?.textContent") or ""))
+            cut = [text for text in cut if text not in dots]
         texts, over = page.js(OVER % json.dumps(where))
         outside = [one["text"] for one in texts if one["x"] < 0 or one["x"] + one["w"] > self.width + 1]
         self.faults += [(name, what, found) for what, found in (("cut", cut), ("over each other", over), ("outside", outside)) if found]
@@ -61,12 +67,12 @@ class Eight(Stage):
             voices = [voice - 1 for voice in case["voices"]] if case["voices"] else [None] * case["singers"]
             plan = page.js(f"rowPlan({json.dumps(voices)})")
             rows = [[] for _ in range(plan["rows"])]
-            for side in ("full", "left", "right"):
-                for i, place in enumerate(plan["places"]):
-                    if place["side"] == side:
-                        rows[place["row"]].append(i + 1)
-            away = [i + 1 for i, place in enumerate(plan["places"]) if place["isAway"]]
-            assert (rows[:plan["above"]], rows[plan["above"]:], away) == (case["above"], case["below"], case["away"]), (case, plan)
+            for i, place in sorted(enumerate(plan["places"]), key=lambda one: one[1]["column"]):
+                rows[place["row"]].append(i + 1)
+                assert place["column"] == len(rows[place["row"]]) - 1, (case, plan)
+            assert all(place["of"] == len(rows[place["row"]]) for place in plan["places"]), (case, plan)
+            assert plan["apart"] == (len(set(voices)) == 2), (case, plan)
+            assert (rows[:plan["above"]], rows[plan["above"]:]) == (case["above"], case["below"]), (case, plan)
 
     def everybody(self):
         """All are chosen at first, one for each microphone; one more is refused, in words."""
@@ -114,6 +120,31 @@ class Eight(Stage):
         return self.page.js("""[...document.querySelectorAll('.e-tv > span')].map(row => row.className === 'e-words' ? 'words'
             : [...row.children].map(one => one.classList.contains('mb') ? 'me' : '-').join(''))""")
 
+    def seat(self):
+        """My place by the plan the TV sent: the picture of the TV has it, and the words name it. The rows are the page's own,
+        which `table` holds to the TV's table."""
+        page = self.page
+        takes = sorted((take for take in page.js("state.next.takes") if take["mic"]), key=lambda take: take["mic"])
+        me = next(i for i, take in enumerate(takes) if take["name"] == self.me)
+        plan = page.js(f"rowPlan({json.dumps([take['voice'] for take in takes])})")
+        rows = [[i for _, i in sorted((place["column"], i) for i, place in enumerate(plan["places"]) if place["row"] == row)]
+                for row in range(plan["rows"])]
+        shown_rows = ["".join("me" if i == me else "-" for i in row) for row in rows]
+        words = ["words"]
+        wanted = words + shown_rows + words if plan["apart"] else shown_rows[:plan["above"]] + words + shown_rows[plan["above"]:]
+        assert self.my_place() == wanted, (self.my_place(), wanted)
+        place = plan["places"][me]
+        row = "bottom" if place["row"] == plan["rows"] - 1 else ["top", "second", "third"][place["row"]]
+        side = "full" if place["of"] == 1 else "left" if not place["column"] else "right" if place["column"] == place["of"] - 1 else "middle"
+        said = page.js("document.querySelector('.e-place b').textContent")
+        assert said == page.js(f"t('eight.place', t('eight.row_{row}'), t('eight.side_{side}'))"), (said, row, side)
+        if plan["apart"]:
+            voice = takes[me]["voice"]
+            said = page.js("document.querySelector('.e-place small').textContent")
+            words = "eight.lower_words" if voice else "eight.upper_words"
+            assert said == page.js(f"t('{words}', {json.dumps(takes[me]['voiceName'])} || partName(songToCome().row[8], {voice}))"), said
+        return plan
+
     def places(self):
         """With five and more the stage says where on the TV I am; with four it does not."""
         page, all_of_us = self.page, [self.me] + OTHERS
@@ -130,8 +161,7 @@ class Eight(Stage):
             # Everybody holds a microphone, and I the last one: the full row of an odd number
             self.order(self.singles[0], all_of_us[1:count] + [self.me])
             page.until("planned", "refresh().then(() => document.querySelector('.e-tv .mb') !== null)")
-            seat = self.expected(None)
-            assert self.my_place() == seat, (self.my_place(), seat)
+            self.seat()
             said = page.js("document.querySelector('.e-place').textContent")
             assert page.js("t('eight.your_place')") in said and page.js("namesOf(songToCome().singers)") in page.js("el('stage').textContent"), said
             assert str(count - 1) in page.js("namesOf(songToCome().singers)")
@@ -144,20 +174,8 @@ class Eight(Stage):
             page.js("closeOpened()")
             self.empty_queue()
 
-    def expected(self, voices):
-        """My place by the table, from the plan the TV sent."""
-        takes = sorted((take for take in self.page.js("state.next.takes") if take["mic"]), key=lambda take: take["mic"])
-        me = next(i for i, take in enumerate(takes) if take["name"] == self.me) + 1
-        wanted = None if voices is None else [take["voice"] + 1 for take in takes]
-        case = next((case for case in json.loads(CASES.read_text()) if case["singers"] == len(takes) and case["voices"] == wanted), None)
-        if case is None:
-            # Not every order of the voices stands in the table; the rows still have to hold everybody
-            return self.my_place()
-        rows = [["".join("me" if one == me else "-" for one in row) for row in case[part]] for part in ("above", "below")]
-        return rows[0] + ["words"] * (1 if voices is None else 2) + rows[1]
-
     def both_voices(self):
-        """Any split of the voices, chosen by hand; five and three with the sign filled for whoever stands on the other side."""
+        """Any split of the voices, chosen by hand: nobody stands with the other voice. Five and three of eight in rows of three."""
         page, count = self.page, self.most
         pick_song(page, self.duets[0])
         open_who(page)
@@ -184,17 +202,14 @@ class Eight(Stage):
         type_into(page, "#search", "")
         page.js("el('search').blur(); scrollTo(0, 0), hideToast()")
         page.until("planned", "refresh().then(() => document.querySelector('.e-tv .mb') !== null)")
-        assert self.my_place() == self.expected(True), self.my_place()
-        said = page.js("document.querySelector('.e-place small').textContent")
-        assert page.js(f"t('eight.upper_words', partName(songToCome().row[8], 0))") == said, said
+        plan = self.seat()
+        assert plan["apart"] and plan["rows"] <= 4, plan
+        # Five upper ones: three and two
+        assert max(place["of"] for place in plan["places"]) == 3, plan
         settled(page)
         self.looks("#stage", f"duet-5-{count - 5}-next")
-        # Whoever stands with the other voice has a filled sign: only five and three of eight
-        away = page.js("state.next.takes.filter((take, i) => placesOf(state.next).plan.places[i].isAway).map(take => take.name)")
-        assert len(away) == (1 if count == 8 else 0), away
         open_stage(page)
-        filled = page.js("[...document.querySelectorAll('#opened .takes button')].filter(one => one.querySelector('.e-sg.away')).map(one => one.dataset.taker)")
-        assert filled == away and page.js("document.querySelectorAll('#opened .takes .e-sg').length") == count, filled
+        assert page.js("document.querySelectorAll('#opened .takes .e-sg').length") == count
         self.looks("#opened", f"duet-5-{count - 5}-opened")
         # Edited while it waits: I go over to the lower voice, and the place follows
         press(page, "#nextWho")
@@ -203,8 +218,72 @@ class Eight(Stage):
         press(page, "#whoClose")
         page.js("closeOpened()")
         page.until("the lower words", "document.querySelector('.e-place small').textContent === t('eight.lower_words', partName(songToCome().row[8], 1))")
+        self.seat()
         settled(page)
         self.looks("#stage", f"duet-4-{count - 4}-next")
+        # All but one with the first voice
+        self.empty_queue()
+        self.order(self.duets[0], order[1:] + [self.me], [0] * (count - 1) + [1])
+        page.until("planned", "refresh().then(() => state.next?.takes.length === state.mics.length && document.querySelector('.e-tv .mb') !== null)")
+        # Three, two and two above one of eight; three and two above one of six
+        assert self.seat()["rows"] == (4 if count == 8 else 3)
+        settled(page)
+        self.looks("#stage", f"duet-{count - 1}-1-next")
+
+    def few(self):
+        """Four microphones: a duet of both voices shows my place on the TV; everything else is as it was, "Who sings?" too."""
+        page, others = self.page, OTHERS[:3]
+        for name in others:
+            self.check.api("singers", action="add", name=name)
+        page.js("refresh()")
+        everybody = [self.me] + others
+        came = "performance.getEntriesByName(location.origin + '/sofa-eight.js').length"
+
+        def planned(song, singers, voices):
+            self.empty_queue()
+            page.until("nothing waits", "refresh().then(() => !state.next?.takes.length)")
+            self.order(song, singers, voices)
+            stage(page, "next")
+            page.until("planned", f"refresh().then(() => state.next?.takes.length === {len(singers)})")
+        def one_voice(name):
+            """The next song of one voice, as a picture."""
+            planned(self.singles[0], everybody, None)
+            page.js("hideToast(), scrollTo(0, 0)")
+            settled(page)
+            self.looks("#stage", name)
+            return Path(self.pictures, f"phone-{name}-{self.lang}{self.size}.png").read_bytes()
+        before = one_voice("few-one-voice")
+        assert page.js(came) == 0 and page.js("document.querySelector('.e-place')") is None
+        for voices in ([0, 0, 1], [0, 0, 0, 1], [0, 1], [1, 1, 0, 0]):
+            name = f"few-{voices.count(0)}-{voices.count(1)}"
+            planned(self.duets[0], everybody[:len(voices)], voices)
+            page.until("my place", "refresh().then(() => document.querySelector('.e-tv .mb') !== null)")
+            assert self.seat()["apart"]
+            settled(page)
+            self.looks("#stage", f"{name}-next")
+            open_stage(page)
+            assert page.js("document.querySelectorAll('#opened .takes .e-sg').length") == len(voices)
+            self.looks("#opened", f"{name}-opened")
+            page.js("closeOpened()")
+        self.table()
+        # Everybody took the same voice, and a song of one: no place, no signs
+        for song, voices in ((self.duets[0], [0, 0, 0]), (self.singles[0], None)):
+            planned(song, everybody[:3], voices)
+            page.until("no place", "refresh().then(() => document.querySelector('#stage [data-take]') !== null && !document.querySelector('.e-place'))")
+            open_stage(page)
+            assert page.js("document.querySelector('#opened .e-sg')") is None
+            page.js("closeOpened()")
+        # The second script is there now: not one pixel of a song of one voice is other than before
+        assert one_voice("few-one-voice-after") == before
+        self.empty_queue()
+        # "Who sings?" keeps its own look, for a duet too, though the second script is there
+        assert page.js(came) == 1
+        pick_song(page, self.duets[0])
+        open_who(page)
+        assert page.js("document.querySelectorAll('#voices .seg').length") > 0
+        assert page.js("el('whoDetails') === null && el('whoParts') === null && !document.querySelector('.e-ud') && !el('whoTitle').parentNode.contains(el('swapVoices'))")
+        self.looks("#whoSheet", "few-who-sings")
+        page.js("closeSheets()")
 
     def queue(self):
         """The queue holds all their names, in a duet behind the sign of their voice."""
@@ -337,17 +416,17 @@ class Eight(Stage):
         self.looks("#joinView", "names")
         assert not page.js("ERRORS"), page.js("ERRORS")
 
-    def run(self, settings_only):
+    def run(self, settings_only, is_few):
         page, self.me = self.page, NAMES[self.lang]
         self.screen(WIDTH, HEIGHT)
         self.faults = []
         self.open()
         self.slots = page.js("state.mics.map(mic => mic.mic)")
         self.most = len(self.slots)
-        parts = (self.table, self.settings) if settings_only else (
+        parts = (self.few,) if is_few else (self.table, self.settings) if settings_only else (
             self.table, self.everybody, self.places, self.both_voices, self.queue, self.sung, self.evening, self.people, self.makers, self.another_language,
             self.lost, self.claiming)
-        if self.most < 8:
+        if 4 < self.most < 8:
             self.size = "-gaps"
         for part in parts:
             part()
@@ -358,6 +437,7 @@ class Eight(Stage):
 
 def main():
     settings_only = "--settings" in sys.argv and sys.argv.remove("--settings") is None
+    is_few = "--few" in sys.argv and sys.argv.remove("--few") is None
     args = arguments(pictures=True)
     program = browser()
     if not program:
@@ -370,7 +450,7 @@ def main():
         try:
             page.open_page()
             page.send("Page.addScriptToEvaluateOnNewDocument", {"source": BENT})
-            Eight(page, Check(args), lang, args.pictures).run(settings_only)
+            Eight(page, Check(args), lang, args.pictures).run(settings_only, is_few)
         except Exception:
             page.picture(os.path.join(args.pictures, f"failed-eight-{lang}.png"))
             print("errors in the page:", page.js("window.ERRORS"), file=sys.stderr)

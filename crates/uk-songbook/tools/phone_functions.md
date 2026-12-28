@@ -245,7 +245,7 @@ purpose. Whoever moves or drops something changes its row.
 | P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet or the opened song and the focus goes back; from the star in the one line it goes to the stars | `stage_check.py` with_keys, holding, read_out and stars_in_one_line, `parts_check.py` queue, `people_check.py` pin |
 | P9 | The phone's Back button leaves the page | the same | – |
 
-## Q. With more than four microphones
+## Q. With more than four microphones, and a duet of both voices
 
 New, a script of its own (`eight.js`, `eight.css`) that comes once the TV has more than four microphones; until it is there, or if it
 cannot be fetched, everybody can be chosen as with four, and it is asked for again with the next state. All of `eight_check.py` runs in
@@ -254,8 +254,8 @@ With four nothing of it is on the page.
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| Q1 | My place on the TV before a song of five or more: a small picture of its rows with my line in my microphone's colour, and in words | the stage, under the microphone I take. Worked out as on the TV, by the same table of cases (`packages/game-view/test/rows-cases.json`) | `eight_check.py` table, places and both_voices |
-| Q2 | A duet of five or more: ▲ the upper voice, ▼ the lower one, filled for whoever stands on the other side | who sings, the opened song, the queue, and in words on the stage; while it is sung the signs are never filled | `eight_check.py` both_voices, queue and sung |
+| Q1 | My place on the TV before a song of five or more, and before a duet of both voices with two to eight: a small picture of its rows and words with my line in my microphone's colour, and in words. Nothing for one voice with four | the stage, under the microphone I take. Worked out as on the TV, by the same table of cases (`packages/game-view/test/rows-cases.json`) | `eight_check.py` table, places, both_voices and few |
+| Q2 | ▲ the upper voice, ▼ the lower one, never filled: nobody stands with the other voice | on the stage in words; at the names in the opened song of a duet of both voices; with five or more also who sings, the queue and the running song | `eight_check.py` both_voices, few, queue and sung |
 | Q3 | Who sings: one line for each, in a duet with both signs; how hard and which microphone behind a button; how many are chosen in the button that adds | the sheet | `eight_check.py` everybody and both_voices |
 | Q4 | "you and 6 others" instead of five to eight names | the stage, a song's sheet, a song being made | `eight_check.py` places; a song being made: `eight_check.py` makers counts them only |
 | Q5 | Eight singers: the queue, the running song, its rating, tonight, sung tonight, the evening's summary, people and microphones, the join page | where they are with four, and nothing is cut off at 360 px but a long title on the running song's line, as with four | `eight_check.py` queue, sung, evening, people and claiming |

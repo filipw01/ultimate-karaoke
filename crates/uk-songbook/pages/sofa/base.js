@@ -406,8 +406,9 @@ function show() {
   showWho();
   showSingers();
   showMics();
-  // What only more than four microphones need is a script of its own (eight.js). Without it all of them can be chosen too
-  if (!eight && state.mics.length > 4) document.head.append(eight = h('script', { src:'/sofa-eight.js', onload:show, onerror() { eight = eight.remove(); } }));
+  // What only more than four microphones need is a script of its own (eight.js). Without it all of them can be chosen too. It
+  // has my place on the TV too, which a duet of both voices needs
+  if (!eight && (state.mics.length > 4 || state.next?.takes.some(take => take.voice))) document.head.append(eight = h('script', { src:'/sofa-eight.js', onload:show, onerror() { eight = eight.remove(); } }));
   // The phone as a microphone is a script too (phone.js): here once a phone may be wanted
   if (state.phoneMics && (tab === 'peopleView' || !state.mics.some(isFreeReal) || state.mics.some(mic => mic.phone) || inTab.get('sofa_warned'))) loadPhone();
 }

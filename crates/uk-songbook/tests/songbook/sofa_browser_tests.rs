@@ -362,6 +362,21 @@ async fn the_settings_have_a_place_for_each_of_six_microphones_in_a_browser() {
     said_by(command).await;
 }
 
+/// Four microphones: only a duet of both voices changes something.
+#[tokio::test]
+async fn a_duet_shows_my_place_with_four_microphones_in_a_browser() {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.live_check, p.sung_through, p.rating) = (true, true, true, None);
+        // All four are connected
+        p.add_mics(&[]);
+    }
+    let mut command = tool("eight_check.py");
+    command.args(["--strict", "--few", "--language", "pl"]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
 /// The numbers of the microphones have gaps.
 #[tokio::test]
 async fn six_sing_from_their_phones_in_a_browser() {
