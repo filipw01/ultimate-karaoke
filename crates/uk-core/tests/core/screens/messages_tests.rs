@@ -19,7 +19,7 @@ fn anna() -> ScreenPlayer {
         mic_name: "Microphone 1".into(),
         color: "blue".into(),
         mark: MicMark::Striped,
-        phone: false,
+        phone: true,
         singer_name: Some("Anna".into()),
         given_mic_name: None,
     }
