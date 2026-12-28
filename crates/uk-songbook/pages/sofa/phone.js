@@ -154,7 +154,7 @@ function showSteps(way) {
   const browser = IS_APPLE ? 'iphone' : 'android';
   const steps = Array.from({ length:IS_APPLE ? 3 : 2 }, (_, i) => h('li', null, t(`phone.${browser}_${i + 1}`, way.address)));
   showPhone('steps', t('phone.sing_title'), h('p', null, t('phone.warns', IS_APPLE ? 'Safari' : 'Chrome')), h('ol.ph-steps', null, steps),
-    h('p.ph-note', null, icon('tv'), h('span', null, t('phone.must_say', way.address))),
+    h('p.ph-note', null, t('phone.must_say', way.address)),
     h('div.stk', null, h('button.btn.go', { id:'goOn', onclick:() => goOn(way) }, t('phone.go_on'))));
 }
 async function goOn(way) {
