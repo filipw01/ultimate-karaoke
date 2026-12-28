@@ -212,6 +212,17 @@ describe("between the songs", { skip: chromium ? false : "there is no Chromium: 
     assert.deepEqual([await box(".tv-cover"), await box(".tv-next")], without);
   });
 
+  test("a song that is only being loaded has the same screen, and the cover stays where it is", async () => {
+    await speak("en");
+    const now = party({ title: "D", artist: "Bright Water", singers: 2, later: 0 });
+    await tell("party-changed", { ...now, queue: [], floor: { mics: [], lanes: [], mayStart: false }, stage: { ...now.stage, loading: { title: "D", artist: "Bright Water" } }, revision: ++revision });
+    await wait(150);
+    assert.deepEqual(await page.js(`[document.querySelector(".tv-status").textContent, document.querySelector(".tv-cover").dataset.initials]`), ["Loading…", "BW"]);
+    const loading = await box(".tv-cover");
+    await show({ title: "D", artist: "Bright Water", singers: 2, later: 0 });
+    assert.deepEqual(await box(".tv-cover"), loading);
+  });
+
   test("two later songs and how many more", async () => {
     await speak("en");
     for (const [later, rows, more] of [[9, 2, "+7 more"], [3, 2, "+1 more"], [2, 2, null], [0, 0, null]] as const) {
@@ -222,7 +233,7 @@ describe("between the songs", { skip: chromium ? false : "there is no Chromium: 
 
   test("the sessions and the gear are only in the row; the end of the evening comes with the remote, the mouse or Tab", async () => {
     await speak("en");
-    await show({ title: "F", singers: 2 });
+    await show({ title: "Two Umbrellas", singers: 2, cover: "big" });
     const end = '.foot [data-do="end-evening"]';
     for (const selector of ['.foot [data-do="sessions"]', '.foot [data-do="settings"]']) assert.equal(await style(selector, "visibility"), "hidden", selector);
     assert.equal(await style(end, "opacity"), "0");
