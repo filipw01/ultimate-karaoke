@@ -287,8 +287,12 @@
   font-weight: 800;
 }
 
-.tv-next > .tv-hint {
+/* Beside the status; without one it starts where everything does */
+.tv-next > .tv-status + .tv-hint {
   grid-column: 2;
+}
+
+.tv-next > .tv-hint {
   align-self: center;
   max-width: 25em;
   margin: 1.1em 0 0;

@@ -187,6 +187,10 @@ describe("between the songs", { skip: chromium ? false : "there is no Chromium: 
     assert.equal(await style(".tv-status", "border-top-width"), "0px");
     assert.equal(await style(".tv-status", "color"), "rgb(255, 217, 160)");
     assert.ok(await page.js(`!!document.querySelector(".tv-hint").textContent.includes("starts by itself")`));
+    // No microphone, nothing to wait for: what starts it stands where everything else does
+    await show({ title: "Two Umbrellas", singers: 0 });
+    assert.equal(await page.js(`!!document.querySelector(".tv-status")`), false);
+    assert.equal((await box(".tv-hint")).x, (await box(".tv-title")).x);
   });
 
   test("a big cover fills the square, a small one is at most twice its size, a wide one is whole", async () => {
