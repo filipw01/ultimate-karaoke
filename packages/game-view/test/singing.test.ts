@@ -286,7 +286,8 @@ describe('the time line', () => {
 test('nothing else on the screen while a song runs', () => {
   const ctx = frame(sungAt1(songOf(phrase, lanesOf(2))), 1, { t });
   assert.deepEqual(ctx.texts().filter(text => text !== 'one' && text !== 'two').sort(),
-    ['0', '4\u202f820', 'PLAYER 1', 'PLAYER 2', 'next', 'one two', 'one two', '1:39 left'].sort());
+    // The next line is more than 4 s away: its count
+    ['0', '4\u202f820', 'PLAYER 1', 'PLAYER 2', 'next', 'one two', 'one two', '1:39 left', ' · <display.in>'].sort());
 });
 
 describe('the lyrics', () => {

@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import type { LaneInfo, ScoreMessage, SongMessage } from '../src/index.ts';
 import { apartLayout, gameLayout, lineTop } from '../src/layout.ts';
 import type { Rect } from '../src/layout.ts';
-import { goesOnAt, isOver } from '../src/lyrics.ts';
+import { isOver } from '../src/lyrics.ts';
 import { rowPlan } from '../src/rows.ts';
 import { DEFAULT_THEME } from '../src/theme.ts';
 import { frame, laneOf, line, note, screenAfter, songOf, stageOf, tickAt, track } from './helpers.ts';
@@ -29,7 +29,7 @@ const duet = [words([0, 'first'], [20, 'again']), words([0, 'second'], [20, 'oth
 const drawn = (voices: number[], { sec = 0.5, tracks = duet, names = ['Mara', 'Joe'] as const, lane = {} as Partial<LaneInfo>, song = {} as Partial<SongMessage>, speed = 1, hasVideo = true } = {}) => {
   const lanes = singers(voices, lane).map(info => ({ ...info, voiceName: names[info.voice]! }));
   const screen = screenAfter(songOf(tracks, lanes, song), stageOf('Playing', { hasVideo }), tickAt(sec, { running: false, speed }));
-  const t = (key: string) => ({ 'display.together': 'together', 'display.goes_on': 'goes on in {0} s', 'book.voice': 'Voice {0}' })[key] ?? key;
+  const t = (key: string) => ({ 'display.together': 'together', 'book.voice': 'Voice {0}' })[key] ?? key;
   return frame(screen, sec, { t });
 };
 /** The words of the strip, not those on the notes. */
@@ -118,33 +118,15 @@ describe('the words', () => {
     assert.equal(yOf(at(0.5), 'long')[0], yOf(at(2.5), 'longer')[0]);
     assert.equal(yOf(at(2.5), 'late')[0], yOf(at(0.5), 'late')[0]);
   });
-  test('a voice that rests longer than a few seconds says when it goes on, at the speed of the song', () => {
-    // The first voice: 0 to 1 s, then from 30 s. The second sings all the time.
-    const tracks = [words([0, 'first'], [300, 'back']), words(...Array.from({ length: 30 }, (_, i): [number, string] => [i * 12, 'on']))];
-    const at = (sec: number, speed = 1) => drawn([0, 1], { sec, tracks, speed }).texts();
-    assert.ok(at(11).includes('goes on in 19 s'));
-    assert.ok(at(11, 2).includes('goes on in 10 s'));
-    assert.ok(!at(11).includes('back'));
-    // Three seconds before, the line shows with its count-down
-    assert.ok(at(28).includes('back') && !at(28).some(text => text.startsWith('goes on')));
-    const short = [words([0, 'first'], [60, 'back']), tracks[1]!];
-    assert.ok(!drawn([0, 1], { sec: 1.5, tracks: short }).texts().some(text => text.startsWith('goes on')));
-  });
   test('a voice that is done says nothing; before its first line that line shows', () => {
     const tracks = [words([0, 'first']), words([200, 'late'])];
     const ctx = drawn([0, 1], { sec: 5, tracks });
     assert.equal(lyric(ctx, 'first').length, 0);
-    assert.ok(!ctx.texts().some(text => text.startsWith('goes on') || text.includes('together')));
+    assert.ok(!ctx.texts().some(text => text.includes('together')));
     assert.equal(lyric(ctx, 'late').length, 1);
   });
-  test('when a voice goes on', () => {
+  test('when a voice is done', () => {
     const voice = words([0, 'a'], [100, 'b'], [130, 'c']);
-    assert.equal(goesOnAt(voice, 5, 30, 60), null, 'sings');
-    assert.equal(goesOnAt(voice, 20, 30, 60), 100);
-    assert.equal(goesOnAt(voice, 70, 30, 60), null, 'soon');
-    assert.equal(goesOnAt(voice, 115, 30, 60), null, 'a short rest');
-    assert.equal(goesOnAt(voice, 500, 30, 60), null, 'done');
-    assert.equal(goesOnAt(words([200, 'a']), 5, 30, 60), null, 'has not sung yet');
     assert.deepEqual([isOver(voice, 139), isOver(voice, 140)], [false, true]);
   });
   test('over a video each has its dark ground', () => {

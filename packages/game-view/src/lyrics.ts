@@ -47,15 +47,27 @@ function isSame(a: LyricLine, b: LyricLine): boolean {
   });
 }
 
+/** A wait before a line that is this long or longer, as heard, is announced (docs/ui, rule 2). */
+export const WAIT_SEC = 4;
+
+export interface Wait {
+  /** The first note of the line waited for. */
+  readonly beat: number;
+  /** From the line before, or from the song's start, as heard. */
+  readonly sec: number;
+}
+
 /**
- * A voice that rests between two of its lines for longer than `restBeats`: the beat it goes on at, until that line shows
- * with its count-down, `leadInBeats` before. `null`: it sings or soon will, or has not sung yet, or is done.
+ * The wait before the voice's line `at`, if it is to be announced: from the line before, or for the first line from the
+ * song's start, `startBeat`. `beatSec`: how long a beat is as heard. `null`: a shorter wait, or there is no such line.
  */
-export function goesOnAt(track: NoteTrack, beat: number, leadInBeats: number, restBeats: number): number | null {
-  const at = track.lines.findIndex(line => beat < endBeat(line));
-  if (at <= 0) return null;
-  const start = firstNoteBeat(track.lines[at]!);
-  return start - endBeat(track.lines[at - 1]!) > restBeats && beat < start - leadInBeats ? start : null;
+export function goesOnAt(track: NoteTrack, at: number, startBeat: number, beatSec: number): Wait | null {
+  const line = track.lines[at];
+  if (!line) return null;
+  const beat = firstNoteBeat(line);
+  const sec = (beat - (at ? endBeat(track.lines[at - 1]!) : startBeat)) * beatSec;
+  // Whole beats make 4 s only nearly
+  return sec > WAIT_SEC - 1e-6 ? { beat, sec } : null;
 }
 
 /** Nothing of the voice is left to sing. */
