@@ -3,6 +3,8 @@ export const DIFFICULTIES: readonly Difficulty[] = ['Easy', 'Medium', 'Hard'];
 
 export interface PlayerView {
   readonly id: number;
+  /** A phone holds this place: no device and no channel to choose, and never in the speakers. */
+  readonly phone?: boolean;
   readonly name: string;
   /** blue, red, green or yellow: `--player-…` of the app's tokens. */
   readonly color: string;

@@ -117,7 +117,11 @@ function MicRow(props: { mic: MicView; host: MicrophonesHost; view: MicrophonesV
   onSettled(() => props.shows(show));
   createEffect(canHear, can => void (can || show(null)));
 
-  const device = () => (props.mic.mic ? (props.mic.connected ? props.mic.deviceLabel : t('mics.not_connected', props.mic.deviceLabel)) : t('mics.no_device'));
+  const device = () => {
+    if (!props.mic.mic) return t('mics.no_device');
+    const label = props.mic.phone ? t('mics.phone') : props.mic.deviceLabel;
+    return props.mic.connected ? label : t('mics.not_connected', label);
+  };
   return (
     <div class={['uks-row', { sel: props.chosen, off: props.mic.offTonight }]} role="row" onPointerDown={() => props.choose()}>
       <span role="cell" class="uks-name">
@@ -141,7 +145,9 @@ function MicRow(props: { mic: MicView; host: MicrophonesHost; view: MicrophonesV
         <Slider name={t('mics.gate_of', props.mic.micName)} scale={GATE} value={gate.value()} onInput={gate.set} valueAt="above" />
       </span>
       <span role="cell">
-        <Slider name={t('mics.mix_of', props.mic.micName)} scale={MIX} value={mix.value()} onInput={mix.set} valueAt="above" />
+        <Show when={!props.mic.phone}>
+          <Slider name={t('mics.mix_of', props.mic.micName)} scale={MIX} value={mix.value()} onInput={mix.set} valueAt="above" />
+        </Show>
       </span>
       <span role="cell" class="uks-delay">
         <Slider
@@ -210,7 +216,7 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
         <span>{t('mics.mark')}</span>
         <MarkPicker name={t('mics.mark')} value={props.mic.mark} color={props.mic.color} change={mark => run(() => props.host.setMark(id(), mark))} />
         <span>{t('mics.device')}</span>
-        <span class="uks-line">
+        <Show when={!props.mic.phone} fallback={<span>{t('mics.phone')}</span>}><span class="uks-line">
           <Dropdown name={t('mics.device')} options={choices()} value={props.mic.mic?.deviceId ?? ''} change={chooseDevice} />
           <Show when={props.mic.mic}>
             {mic => (
@@ -224,7 +230,7 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
               />
             )}
           </Show>
-        </span>
+        </span></Show>
         <span>{t('mics.state')}</span>
         <span class={{ warn: props.mic.micBlocked }}>{state()}</span>
         <span>{t('mics.column.delay')}</span>
@@ -235,12 +241,14 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
         </span>
         <span>{t('mics.try')}</span>
         <span class="uks-line wrap">
-          <Button
-            disabled={props.view.inSong || !props.mic.mic || !props.mic.connected || props.mic.offTonight}
-            onClick={() => run(() => props.host.setHeard(heard() ? null : id()))}
-          >
-            {t(heard() ? 'mics.test_stop' : 'mics.test')}
-          </Button>
+          <Show when={!props.mic.phone}>
+            <Button
+              disabled={props.view.inSong || !props.mic.mic || !props.mic.connected || props.mic.offTonight}
+              onClick={() => run(() => props.host.setHeard(heard() ? null : id()))}
+            >
+              {t(heard() ? 'mics.test_stop' : 'mics.test')}
+            </Button>
+          </Show>
           <Button onClick={() => run(() => props.host.setOffTonight(id(), !props.mic.offTonight))}>
             {t(props.mic.offTonight ? 'mics.on_again' : 'mics.off_tonight')}
           </Button>
