@@ -10,6 +10,7 @@ mod latency_test_tests;
 mod mic_engine_tests;
 mod mic_gate_tests;
 mod mic_pace_tests;
+mod phone_tests;
 mod microphone_in_use_tests;
 mod monitor_mixer_tests;
 mod realtime_tests;

@@ -155,6 +155,12 @@ pub trait AudioBackend: Send + Sync {
         InputAccess::Direct
     }
 
+    /// How much later than a device's own sound this one's arrives, on top of what [`InputAccess::later_ms`] says of
+    /// the way it is had: a phone's samples are held back for the Wi-Fi.
+    fn later_ms(&self, device_id: &str) -> f64 {
+        self.input_access(device_id).later_ms()
+    }
+
     /// The output id that plays on a sound server's sink (Linux: PipeWire or PulseAudio, by the sink's name). It is not
     /// in [`devices`](Self::devices), but [`find`](Self::find) and [`open_output`](Self::open_output) take it.
     fn sink_output_id(&self, sink_name: &str) -> Option<String>;

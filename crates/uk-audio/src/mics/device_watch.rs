@@ -5,6 +5,7 @@ use std::time::Duration;
 use uk_core::players::mic_presence::{DeviceChange, diff};
 
 use super::worker::Worker;
+use crate::phones::is_phone;
 use crate::{AudioBackend, AudioDevice, InputAccess};
 
 /// Things that record, but that nobody sings into.
@@ -14,7 +15,8 @@ const HIDDEN: [&str; 5] = ["blackhole", "loopback", "audio recorder", "screen re
 pub fn offered_inputs(devices: &[AudioDevice]) -> impl Iterator<Item = &AudioDevice> {
     devices.iter().filter(|d| {
         let name = d.name.to_lowercase();
-        d.is_input() && !HIDDEN.iter().any(|h| name.contains(h)) && (!cfg!(target_os = "linux") || name.contains("(hw:"))
+        let is_card = !cfg!(target_os = "linux") || name.contains("(hw:") || is_phone(&d.id);
+        d.is_input() && !HIDDEN.iter().any(|h| name.contains(h)) && is_card
     })
 }
 
