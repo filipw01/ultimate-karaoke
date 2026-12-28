@@ -637,6 +637,12 @@
   grid-column: span 2;
 }
 
+/* Three in a row are narrow: less space around the words. The type stays, for who reads it from the sofa */
+.tv-seat.tv-third {
+  gap: 0.4em;
+  padding-inline: 0.5em;
+}
+
 /* A microphone that is a phone: its sign in the badge */
 .uks-badge.tv-phone {
   display: inline-grid;
