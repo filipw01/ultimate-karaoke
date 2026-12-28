@@ -1,6 +1,7 @@
 /** Five to eight singers. Up to four are tested where they always were. */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { widest } from '../src/draw-stages.ts';
 import type { LaneInfo, ScoreMessage } from '../src/index.ts';
 import { pairsResult } from '../src/draw-result.ts';
 import { gameLayout, pairsLayout } from '../src/layout.ts';
@@ -117,4 +118,10 @@ describe('the result', () => {
     assert.deepEqual(aheadOfMiddle([[0, 10], [0, 20], [0, 60]], 2), [[0, -20], [0, -10], [0, 30]]);
     assert.deepEqual([[[0]], [[-1400]], [[20100, -3]], [[99999]]].map(farthest), [100, 1500, 25000, 100000]);
   });
+});
+
+test('the names before the first song: only those too wide for the row give way', () => {
+  assert.equal(widest([100, 100, 300, 100], 700), Infinity, 'all fit, so none is cut');
+  assert.equal(widest([100, 400, 100, 300], 700), 250, 'the two long ones share what is left');
+  assert.equal(widest([400, 400], 600), 300);
 });

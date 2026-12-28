@@ -96,11 +96,25 @@ const CHIP_HEIGHT = 56;
 /** So many in a row from five microphones on. */
 const CHIPS = 4;
 
+/** The widest there may be so that all fit in `room`: only those that are wider give way. */
+export function widest(widths: readonly number[], room: number): number {
+  let left = room;
+  const sorted = widths.toSorted((a, b) => a - b);
+  for (const [i, width] of sorted.entries()) {
+    const share = left / (sorted.length - i);
+    if (width > share) return share;
+    left -= width;
+  }
+  return Infinity;
+}
+
 /** The same marks as on the lanes. Leave room for the guest code. */
-function chipsItem(p: Painter, area: Area, players: readonly ScreenPlayer[]): Item {
+function chipsItem(p: Painter, area: Area, players: readonly ScreenPlayer[], isMany: boolean): Item {
   const { ctx } = p;
-  const max = (area.width - 80) / players.length - 14;
-  const widths = players.map(player => Math.min(max, widthOf(p, player.name, 24, 700) + 82));
+  const whole = players.map(player => widthOf(p, player.name, 24, 700) + 82);
+  const room = area.width - 80 - 14 * players.length;
+  const max = isMany ? widest(whole, room) : (area.width - 80) / players.length - 14;
+  const widths = whole.map(width => Math.min(max, width));
   return {
     height: CHIP_HEIGHT + 22,
     draw: y => {
@@ -140,7 +154,7 @@ export function drawStart(p: Painter, screen: GameScreen, area: Area, appName: s
     } }] : []),
     title(p, area, appName, 76),
     ...(display.players.length < PAIRS_FROM ? [display.players] : [display.players.slice(0, CHIPS), display.players.slice(CHIPS)])
-      .filter(row => row.length).map(row => chipsItem(p, area, row)),
+      .filter(row => row.length).map(row => chipsItem(p, area, row, display.players.length >= PAIRS_FROM)),
   ], 18, area);
 }
 
