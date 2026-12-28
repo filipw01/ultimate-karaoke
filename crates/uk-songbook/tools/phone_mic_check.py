@@ -46,7 +46,13 @@ def wait(page, what, expression, seconds=15):
     raise AssertionError(f"waited in vain until {what}: {page.js('document.body.innerText.slice(-600)')}")
 
 
-def join(phone, pin):
+def turn_on(page):
+    """Pressed once its sheet stands: a tap while it is on its way up lands beside it, and closes it."""
+    wait(page, "the sheet stands", shown("#turnOn") + " && el('phoneSheet').getAnimations({ subtree:true }).every(one => one.playState !== 'running')")
+    press(page, "#turnOn")
+
+
+def join(phone, pin, name=None):
     """A new guest, through the PIN if the party has one."""
     page = phone.page
     page.go(phone.check.base + "/")
@@ -57,7 +63,7 @@ def join(phone, pin):
         type_into(page, "#pinInput", pin)
         press(page, "#pinSend")
     wait(page, "the join view", shown("#joinView") + f" && document.documentElement.lang === '{phone.lang}'")
-    type_into(page, "#joinName", NAMES[phone.lang])
+    type_into(page, "#joinName", name or NAMES[phone.lang])
     press(page, "#joinSend")
     wait(page, "the songs", shown("#songs .song"))
 
@@ -247,7 +253,7 @@ def opened_again(phone):
     page.go(page.js("location.origin + '/'"))
     wait(page, "asked to turn it on", shown("#turnOn"))
     before = page.js("TOLD.filter(one => one.what === 'mic_ok').length")
-    press(page, "#turnOn")
+    turn_on(page)
     wait(page, "the TV hears it again", shown("#phoneDone"))
     wait(page, "it listens", f"TOLD.filter(one => one.what === 'mic_ok').length > {before}")
     press(page, "#phoneDone")
@@ -268,7 +274,7 @@ def stopped_refused_and_taken(phone, others):
     page.js("void (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')))")
     press(page, "#useIt")
     wait(page, "asked again", shown("#turnOn"))
-    press(page, "#turnOn")
+    turn_on(page)
     wait(page, "how to allow it", shown("#withoutPhone"))
     assert "mic_refused" in reports(page), reports(page)
     phone.picture("refused")
@@ -308,9 +314,9 @@ def whole_way(phone, folder, pin, post, worklet, others):
     phone.picture("turn-on")
 
     if post:
-        refuse_socket(page, lambda: press(page, "#turnOn"))
+        refuse_socket(page, lambda: turn_on(page))
     else:
-        press(page, "#turnOn")
+        turn_on(page)
     wait(page, "the TV hears it", shown("#phoneDone") + " && el('phoneSheet').textContent.includes(t('phone.we_hear'))")
     phone.picture("hearing")
     end = time.monotonic() + 15

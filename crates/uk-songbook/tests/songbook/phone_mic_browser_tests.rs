@@ -12,12 +12,13 @@ const ENOUGH: usize = 50;
 /// What no phone can do: the script asks for it with a file, which goes when it is done. 1 listen, 2 my song is on,
 /// 4 heard, 8 weak Wi-Fi.
 fn done(party: &Party, folder: &Path) {
-    for what in ["off", "on", "song", "weak", "over"] {
+    for what in ["off", "on", "song", "weak", "over", "full"] {
         let asked = folder.join(format!("do {what}"));
         if !asked.exists() {
             continue;
         }
         match what {
+            "full" => party.app.phones.0.lock().unwrap().full = true,
             // The fourth is switched off from the start
             "off" | "on" => party.app.party.lock().unwrap().mics.now.iter_mut().take(3).for_each(|mic| mic.usable = what == "on"),
             _ => {
@@ -88,4 +89,43 @@ async fn a_phone_is_a_microphone_beside_two_real_ones() {
         p.mics.now.truncate(2);
     }
     whole_way(party, "two", "en", &["--two"]).await;
+}
+
+#[tokio::test]
+async fn eight_phones_are_microphones_in_a_browser() {
+    let party = Party::new();
+    {
+        let mut p = party.app.party.lock().unwrap();
+        p.mics.players.clear();
+        p.mics.now.clear();
+    }
+    let party = party.start().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.rating, p.simulate_tv, p.live_check) = (None, true, true);
+    }
+    party.app.phones.0.lock().unwrap().flags = 1 | 4;
+    let folder = pictures_of(&party).join("phone-mic").join("eight");
+    std::fs::create_dir_all(&folder).unwrap();
+    let arrived = folder.join("arrived");
+    drop(std::fs::remove_file(&arrived));
+    let mut command = tool("phone_mic_eight_check.py");
+    command.args(["--strict", "--language", "en"]).arg(party.url("")).arg(&folder);
+    let checks = said_by(command);
+    tokio::pin!(checks);
+    loop {
+        tokio::select! {
+            said = &mut checks => {
+                let phones = party.app.phones.0.lock().unwrap();
+                let sent = phones.there.len() == 8 && phones.blocks >= 8 * ENOUGH && phones.stopped.is_empty();
+                return assert!(said.is_none() || sent, "{} phones, {} blocks, stopped {:?}", phones.there.len(), phones.blocks, phones.stopped);
+            }
+            () = tokio::time::sleep(Duration::from_millis(30)) => {
+                done(&party, &folder);
+                if party.app.phones.0.lock().unwrap().blocks >= 8 * ENOUGH && !arrived.exists() {
+                    std::fs::write(&arrived, "").unwrap();
+                }
+            }
+        }
+    }
 }
