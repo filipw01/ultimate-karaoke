@@ -118,6 +118,14 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     - The look: plum ground, one tangerine button for the main thing to do, the stage in the colour of the song's cover.
     - Nothing moves from under a finger when an answer comes late, no message covers a button, and a button without an answer is
       free again after a while and says so. The first opening stays under 70,000 bytes in both languages.
+26. **Five to eight singers** (owner, 2026-12-28, from drawings; up to four nothing changes). Lanes stand in rows of two, in the order of
+    the microphones; the last of an odd number has a full row. The words are below the second row. Nothing moves during a song.
+    - One rule for all screens: `packages/game-view/src/rows.ts`, with its cases in `test/rows-cases.json`; the phone follows the same cases.
+    - A duet: the first voice's singers and words above, the second's below, with the signs ▴ and ▾. With eight split 5 and 3 or 7 and 1 one
+      singer stands on the other side, with a filled sign. If nobody sings one of the voices, it is laid out like a song with one voice.
+    - The result: a card with its place for everybody, and the graph shows who is ahead and behind instead of the points.
+    - Numbers 5 to 8 begin purple, orange, teal and white. Violet is too near blue for red-green colour blindness, mint too near green.
+    - The phone shows a small picture of the TV with one's own place. What only more than four microphones need is loaded after the page.
 
 ## Not drawn yet
 

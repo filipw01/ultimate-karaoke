@@ -766,6 +766,16 @@ are in [docs/ui](ui/README.md), rule 25. New in the program: covers for phones, 
 "Sing now" in one step. The page is joined from parts in `crates/uk-songbook/pages/sofa/`. So that nothing was left out, a
 second agent listed all 161 things the old page did before it saw the design, and checked the new page against that list.
 
+**Eight singers, 2026-12-28:** up to eight microphones (owner). Players 5 to 8 are in a file of their own, `players-more.json`, because
+versions before this replace a list of players that has not exactly four. Eight lanes were measured before they were built: 99 % of the
+pictures within 9 ms at 1080p and 4K. "10 dB louder than every other" does not find anybody when eight sing at once, so with more
+than four open microphones a voice with a pitch of its own counts too; up to four it is as before, until it is tried with real
+microphones. `CHECK_PART=eight tools/song-check.sh` (in `apps/desktop`) sings a duet of 5 and 3 in the real app. Not tried: eight real
+people and microphones.
+
+**Phones as microphones, 2026-12-28:** a trial only, in [spikes/phone-mic](../spikes/phone-mic/RESULT.md): eight browsers are placed in time.
+Real phones are still to be tried, above all an iPhone.
+
 ### Phase 7: Consolidation
 
 - [ ] One installer per system; the engine as a component downloaded on first use of Creator mode, so people who

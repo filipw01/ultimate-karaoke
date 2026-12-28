@@ -22,7 +22,7 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 ## What it does
 
-- **Sing UltraStar songs** with one to four microphones: notes, words, points, duets, and the song's video behind them.
+- **Sing UltraStar songs** with one to eight microphones: notes, words, points, duets, and the song's video behind them.
 - **Everybody's phone is a remote.** Scan the code on the TV, give a name, choose a song. No app and no account.
 - **Nobody has to sign in to sing.** Pick up a microphone and sing a few notes: the song starts.
 - **Make a song that is missing** from a YouTube link or an audio file. The computer separates the voice, finds the words
@@ -45,7 +45,7 @@ Every song and singer in these pictures is invented.
 **A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
 and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
 
-**Microphones**: one to four, USB or a USB receiver. Two microphones on one receiver work when each has its own channel.
+**Microphones**: one to eight, USB or a USB receiver. Two microphones on one receiver work when each has its own channel.
 
 **Wi-Fi** that the computer and the phones share.
 
