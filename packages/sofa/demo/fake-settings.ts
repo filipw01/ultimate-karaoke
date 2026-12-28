@@ -54,7 +54,7 @@ export class FakeSettings implements MicrophonesHost, SoundHost {
     }));
     this.#mics = {
       revision: 1, mics, devices: DEVICES, outputName: 'HDMI 4', status: '', calibration: null, heardId: null, inSong: false, defaultDifficulty: 'Medium', voicesVolume: 0.55,
-      startWhen: 'AllHeard', askNewMic: true,
+      startWhen: 'AllHeard', askNewMic: true, canAdd: true,
     };
     this.#sound = {
       revision: 1, options: OUTPUTS, output: { key: 'hdmi4|0', name: 'HDMI 4 (TV)', gain: 0.7, playingKey: 'hdmi4|0', note: null },
@@ -160,6 +160,15 @@ export class FakeSettings implements MicrophonesHost, SoundHost {
   }
   async calibrateAll() {
     await this.#answer('calibrateAll');
+    const all = this.#mics.mics.filter(mic => mic.connected && !mic.offTonight);
+    for (const [i, { id }] of all.entries()) {
+      const step = { at: i + 1, of: all.length };
+      this.#tellMics({ calibration: { playerId: id, running: true, text: 'Listening for tone 1 of 5…', trialsMs: [], step } });
+      await this.#wait(1500);
+      if (!this.#mics.calibration?.running) return;
+      this.#mic(id, { calibrated: true, micDelayMs: 43 });
+      this.#tellMics({ calibration: { playerId: id, running: false, text: 'Measured 43 ms from 5 tones.', trialsMs: [42, 43, 43, 44, 43], step } });
+    }
   }
   async stopCalibration() {
     await this.#answer('stopCalibration');
@@ -181,6 +190,14 @@ export class FakeSettings implements MicrophonesHost, SoundHost {
   async setOffTonight(playerId: number, off: boolean) {
     await this.#answer(`setOffTonight ${playerId} ${off}`);
     this.#mic(playerId, { offTonight: off });
+  }
+  async addMic() {
+    await this.#answer('addMic');
+    const { mics } = this.#mics;
+    const id = mics.at(-1)!.id + 1;
+    const color = (['purple', 'orange', 'teal', 'white'] as const)[id - 5] ?? 'blue';
+    this.#tellMics({ mics: [...mics, { ...mics[0]!, id, micName: `Microphone ${id}`, color, mark: 'plain', mic: null, calibrated: false }] });
+    return id;
   }
   async forget(playerId: number) {
     await this.#answer(`forget ${playerId}`);
@@ -271,7 +288,7 @@ export class FakeSettings implements MicrophonesHost, SoundHost {
       return { ...mic, micOptions, connected, open, deviceLabel: device && mic.mic ? `${device.label} — ${SIDE_LABELS[mic.mic.side]}` : '' };
     });
     const estimated = mics.filter(mic => mic.mic && !mic.calibrated).length;
-    this.#mics = { ...next, mics, revision: this.#mics.revision + 1 };
+    this.#mics = { ...next, mics, canAdd: mics.length < 8 && mics.every(mic => mic.mic), revision: this.#mics.revision + 1 };
     if (this.#sound) this.#tellSound({ micDelays: { calibrated: mics.filter(mic => mic.mic && mic.calibrated).length, estimated } });
     for (const listener of this.#micListeners) listener(this.#mics);
   }

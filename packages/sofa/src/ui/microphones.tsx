@@ -32,6 +32,7 @@ export function Microphones(props: MicrophonesProps) {
   const mics = () => props.view.mics;
   const [chosenId, choose] = createSignal<number | null>(null);
   const chosen = createMemo(() => mics().find(mic => mic.id === chosenId()) ?? mics()[0] ?? null);
+  const step = () => props.view.calibration?.step;
   const isCalibrating = () => !!props.view.calibration?.running;
 
   const rows = new Map<number, ShowMeter>();
@@ -57,7 +58,9 @@ export function Microphones(props: MicrophonesProps) {
     <>
       <PageHead title={t('settings.page.microphones')} description={t('mics.summary', setUp(), connected())}>
         <Button onClick={() => run(() => props.host.refreshDevices())}>{t('mics.refresh')}</Button>
-        <Button disabled={props.view.inSong || isCalibrating() || connected() === 0} onClick={() => run(() => props.host.calibrateAll())}>{t('mics.calibrate_all')}</Button>
+        <Button disabled={props.view.inSong || isCalibrating() || connected() === 0} onClick={() => run(() => props.host.calibrateAll())}>
+          {isCalibrating() && step() ? t('mics.calibrating_of', step()!.at, step()!.of) : t('mics.calibrate_all')}
+        </Button>
       </PageHead>
       <div class="uks-mics" role="table" aria-label={t('settings.page.microphones')}>
         <div class="uks-row head" role="row">
@@ -82,7 +85,7 @@ export function Microphones(props: MicrophonesProps) {
       <div class="uks-two">
         {/* One card, made again only for another microphone: a new view must not take the name being typed */}
         <For each={chosen() ? [chosen()!] : []} keyed={mic => mic.id}>{mic => <MicCard mic={mic()} host={props.host} view={props.view} />}</For>
-        <AllMics view={props.view} host={props.host} chosen={chosen()} />
+        <AllMics view={props.view} host={props.host} chosen={chosen()} choose={id => void choose(id)} />
       </div>
     </>
   );
@@ -259,7 +262,7 @@ function MicCard(props: { mic: MicView; host: MicrophonesHost; view: Microphones
   );
 }
 
-function AllMics(props: { view: MicrophonesView; host: MicrophonesHost; chosen: MicView | null }) {
+function AllMics(props: { view: MicrophonesView; host: MicrophonesHost; chosen: MicView | null; choose: (id: number) => void }) {
   const { t } = usePage();
   const run = useRun();
   const voices = createSetting(() => props.view.voicesVolume, gain => props.host.setVoicesVolume(gain));
@@ -293,6 +296,10 @@ function AllMics(props: { view: MicrophonesView; host: MicrophonesHost; chosen: 
             {t('mics.copy')}
           </Button>
         </span>
+        <Show when={props.view.canAdd && !props.view.inSong}>
+          <span />
+          <span class="uks-line"><Button onClick={() => run(async () => props.choose(await props.host.addMic()))}>{t('mics.add')}</Button></span>
+        </Show>
       </div>
     </Box>
   );

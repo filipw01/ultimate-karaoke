@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { findChromium, openPage } from './chromium.ts';
 import type { OpenPage } from './chromium.ts';
+import { faults } from './faults.ts';
 
 const chromium = findChromium();
 const skip = chromium ? false : 'there is no Chromium: give its path in CHROMIUM';
+
+/** MIC_PICTURES=<folder>: eight microphones, in both languages. */
+const pictures = process.env['MIC_PICTURES'];
 
 interface Box { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 
@@ -245,5 +250,99 @@ describe('in a browser', { skip }, () => {
       }
     }
     assert.deepEqual(wrong, []);
+  });
+
+  describe('more than four microphones', () => {
+    const wait = () => page.js('new Promise(done => setTimeout(done, 40))');
+    const sized = (width: number) => page.js(`Object.assign(document.querySelector('.demo-place').style, { width: '${width * 0.91}px', height: '${width * (9 / 16 - 9.5 * 0.015)}px', fontSize: '${width * 0.015}px' }); 0`);
+    const buttons = () => page.js<string[]>('[...document.querySelectorAll(".uks-pane button")].map(one => one.textContent)');
+    const press = async (name: string) => {
+      await page.js(`[...document.querySelectorAll(".uks-pane button")].find(one => one.textContent === ${JSON.stringify(name)}).click()`);
+      await wait();
+    };
+    const plug = async (id: number, side: string) => {
+      await page.js(`test.core.setMic(${id}, { deviceId: test.core.micsView.devices[0].deviceId, side: "${side}" })`);
+      await wait();
+    };
+    before(async () => {
+      await page.js('test.room.language.host.chooseLanguage("en")');
+      await visit('microphones');
+      for (const id of [1, 2, 3, 4]) await plug(id, 'Left');
+    });
+
+    test('the way to a fifth is among what is for all of them, and makes the page no longer', async () => {
+      for (const language of ['en', 'pl']) {
+        await page.js(`test.room.language.host.chooseLanguage("${language}")`);
+        await page.size(1920, 1080);
+        await sized(1920);
+        await wait();
+        if (pictures) {
+          mkdirSync(pictures, { recursive: true });
+          writeFileSync(join(pictures, `${language}-settings-4.png`), await page.picture());
+        }
+        assert.deepEqual(await page.js(`(${faults})('.uks-pane')`), []);
+        const [withIt, without] = await page.js<number[]>(`(() => {
+          const pane = document.querySelector('.uks-pane'), row = pane.querySelector('.wide > .uks-line:last-child');
+          const height = pane.scrollHeight;
+          row.style.display = 'none';
+          const less = pane.scrollHeight;
+          row.style.display = '';
+          return [height, less];
+        })()`);
+        assert.equal(withIt, without, language);
+      }
+      await page.js('test.room.language.host.chooseLanguage("en")');
+    });
+
+    test('one is added at a time, once all have a device, and there are at most eight', async () => {
+      for (const id of [5, 6, 7, 8]) {
+        await press('Add a microphone');
+        assert.equal(await page.js('document.querySelectorAll(".uks-mics .uks-row:not(.head)").length'), id);
+        assert.equal(await text('.uks-row.sel b'), `Microphone ${id}`, 'the new one is chosen');
+        assert.ok(!(await buttons()).includes('Add a microphone'), 'not before it has a device');
+        await plug(id, 'Left');
+      }
+      assert.ok(!(await buttons()).includes('Add a microphone'), 'eight is all');
+    });
+
+    test('all are calibrated in one go, and the button counts', async () => {
+      await page.js('test.hold()');
+      await press('Calibrate all');
+      const of = await page.js<number>('test.core.micsView.mics.filter(one => one.connected).length');
+      const shown = await buttons();
+      await page.js('test.letGo()');
+      assert.ok(shown.includes(`Calibrating 1 of ${of}`), shown.join());
+      await wait();
+      assert.ok((await buttons()).includes('Calibrate all'));
+    });
+
+    test('eight fit the width in both languages, nothing lies over anything, and the end is reached', async () => {
+      const wrong: string[] = [];
+      await page.js('test.core.setMicName(7, "Maksymilian z Nowego Dwo"); 0');
+      if (pictures) mkdirSync(pictures, { recursive: true });
+      for (const language of ['en', 'pl']) {
+        await page.js(`test.room.language.host.chooseLanguage("${language}")`);
+        for (const [width, height] of [[1280, 720], [1920, 1080], [3840, 2160]] as const) {
+          await page.size(width, height);
+          await sized(width);
+          for (const end of [false, true]) {
+            await page.js(`(() => { const pane = document.querySelector('.uks-pane'); pane.scrollTop = ${end} ? pane.scrollHeight : 0; })()`);
+            await wait();
+            for (const fault of await page.js<string[]>(`(${faults})('.uks-pane')`)) wrong.push(`${width}, ${language}: ${fault}`);
+            if (pictures && width === 1920) writeFileSync(join(pictures, `${language}-settings-8${end ? '-end' : ''}.png`), await page.picture());
+          }
+          if (await page.js(`(() => { const pane = document.querySelector('.uks-pane'); return Math.max(...[...pane.children].map(one => one.getBoundingClientRect().bottom)) > pane.getBoundingClientRect().bottom + 1; })()`)) wrong.push(`${width}, ${language}: its end cannot be reached`);
+        }
+      }
+      assert.deepEqual(wrong, []);
+    });
+
+    test('one that was added is forgotten and goes', async () => {
+      await page.js('test.room.language.host.chooseLanguage("en")');
+      await page.js('test.core.forget(8)');
+      await wait();
+      assert.equal(await page.js('document.querySelectorAll(".uks-mics .uks-row:not(.head)").length'), 7);
+      assert.ok((await buttons()).includes('Add a microphone'));
+    });
   });
 });

@@ -31,7 +31,9 @@ const input = (name: string) => (value: number) => {
   setValues(now => ({ ...now, [name]: value }));
 };
 
-const core = new FakeSettings(() => Promise.resolve());
+/** What a calibration waits for, while `test.hold` holds it. */
+let held: (() => void)[] | null = null;
+const core = new FakeSettings(ms => new Promise(done => void (held && ms > 1000 ? held.push(done) : done())));
 const room = fakeRoom(core.calls);
 const [mics, setMics] = createSignal(core.micsView);
 core.onMics(view => setMics(() => view));
@@ -60,6 +62,12 @@ globalThis.test = {
   calls: () => core.calls.splice(0),
   said: () => said.splice(0),
   open: (start: SettingsPage | null) => showPlace(start),
+  hold: () => void (held = []),
+  letGo: () => {
+    const waiting = held ?? [];
+    held = null;
+    for (const done of waiting) done();
+  },
   core, room,
 };
 globalThis.ready = true;

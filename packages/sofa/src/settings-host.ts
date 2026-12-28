@@ -11,7 +11,7 @@ import type { LyricsHiding } from './audio-host.ts';
 import type { SongbookView, SongbookHost } from './songbook-host.ts';
 
 /** As `uk_core::players::MicColor` and `MicMark`, and @uk/game-view. */
-export const MIC_COLORS = ['blue', 'red', 'yellow', 'green', 'violet', 'orange', 'white', 'pink'] as const;
+export const MIC_COLORS = ['blue', 'red', 'yellow', 'green', 'violet', 'orange', 'white', 'pink', 'purple', 'teal'] as const;
 export type MicColor = (typeof MIC_COLORS)[number];
 export const MIC_MARKS = ['plain', 'striped', 'dotted', 'ring'] as const;
 export type MicMark = (typeof MIC_MARKS)[number];
@@ -67,6 +67,8 @@ export interface MicrophonesView {
   /** New: when a song starts (built underneath), and asking to name a new microphone. */
   readonly startWhen: StartWhen;
   readonly askNewMic: boolean;
+  /** Every microphone here has a device, and there are fewer than eight. */
+  readonly canAdd: boolean;
 }
 
 export interface MicrophonesHost {
@@ -94,7 +96,9 @@ export interface MicrophonesHost {
   /** One after the other. */
   calibrateAll(): Promise<void>;
   setOffTonight(playerId: number, off: boolean): Promise<void>;
-  /** Its settings go; the slot is free. */
+  /** One more place for a microphone, after the first four; its number. */
+  addMic(): Promise<number>;
+  /** Its settings go; the slot is free. One that was added goes itself. */
   forget(playerId: number): Promise<void>;
   /** For a singer who has not chosen; each singer's own stays theirs. */
   setDefaultDifficulty(difficulty: Difficulty): Promise<void>;

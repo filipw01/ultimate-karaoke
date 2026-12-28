@@ -50,6 +50,8 @@ export interface CalibrationView {
   readonly text: string;
   /** What was measured so far, one per tone that was heard. */
   readonly trialsMs: readonly number[];
+  /** Of all, one after the other: which one it is. */
+  readonly step?: { readonly at: number; readonly of: number } | null;
 }
 
 export interface OutputOption {

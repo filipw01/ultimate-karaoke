@@ -11,6 +11,7 @@ export const PAGE_NAMES = {
 
 export const COLOR_NAMES = {
   blue: 'color.blue', red: 'color.red', yellow: 'color.yellow', green: 'color.green', violet: 'color.violet', orange: 'color.orange', white: 'color.white', pink: 'color.pink',
+  purple: 'color.purple', teal: 'color.teal',
 } as const satisfies Record<MicColor, TextKey>;
 
 export const MARK_NAMES = { plain: 'mark.plain', striped: 'mark.striped', dotted: 'mark.dotted', ring: 'mark.ring' } as const satisfies Record<MicMark, TextKey>;
