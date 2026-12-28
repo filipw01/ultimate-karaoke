@@ -137,6 +137,8 @@ function SingsEnd() {
   const songs = () => result()?.total ?? rows().length;
   /** Between the songs the code to scan stands here, and the row has the sessions and the settings already. */
   const isBetween = () => view() === "sing" && !held() && !isStart();
+  /** Between the songs the foot keeps the code's room on every page, so that the music's line has one length on all. */
+  const codeHere = () => !held() && !isStart();
   return (
     <>
       <Show when={!held()}>
@@ -151,7 +153,7 @@ function SingsEnd() {
         </Show>
       </Show>
       {/* Hidden, not gone: the music beside it keeps its length */}
-      <span class="foot-own" data-away={isBetween() ? "true" : undefined}>
+      <span class="foot-own" data-away={isBetween() ? "true" : undefined} data-code={codeHere() ? "true" : undefined}>
         <Show when={!held()}>
           <button type="button" class="pill" data-do="sessions" onClick={() => go("sessions")}>
             <Icon name="leaderboard" /> {t("panel.Sessions")}

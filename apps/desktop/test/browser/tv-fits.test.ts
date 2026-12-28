@@ -216,6 +216,32 @@ describe("the TV without a song", { skip: chromium ? false : "there is no Chromi
       assert.deepEqual(wrong, []);
     });
 
+    test("the music's title has all the room that is free in the foot, and keeps the code's room between the songs", async () => {
+      await tell("music-changed", { isEnabled: true, song: song("Seven Bicycles", "Nora Fields") });
+      await speak("en");
+      await press('.places [data-view="sing"]');
+      /** What is cut off the title, and the empty room after the music and inside the buttons at the right. */
+      const foot = () => page.js<{ cut: number; free: number; code: number }>(`(() => {
+        const title = document.querySelector(".foot-song"), own = document.querySelector(".foot-own"), end = own.closest(".foot-end");
+        const music = document.querySelector(".foot-music"), gap = parseFloat(getComputedStyle(document.querySelector(".foot")).columnGap);
+        const inside = own.getBoundingClientRect().width - [...own.children].reduce((sum, one) => sum + one.getBoundingClientRect().width, 0) - parseFloat(getComputedStyle(own).columnGap) * (own.children.length - 1);
+        return { cut: title.scrollWidth - title.clientWidth, free: end.getBoundingClientRect().left - music.getBoundingClientRect().right - gap + inside, code: Math.round(own.getBoundingClientRect().width / parseFloat(getComputedStyle(own).fontSize) * 10) / 10 };
+      })()`);
+      await tell("party-changed", { ...start(4), revision: ++revision });
+      for (const [width, height] of SIZES) {
+        await page.size(width, height);
+        const found = await foot();
+        assert.ok(found.cut <= 0 || found.free < 1, `start, ${width} × ${height}: ${found.cut}px cut, ${found.free}px free`);
+      }
+      await page.size(1920, 1080);
+      if (pictures) writeFileSync(join(pictures, "foot-start.png"), await page.picture());
+      await tell("music-changed", { isEnabled: true, song: song("Sun", "Ola") });
+      await press('.places [data-view="sing"]');
+      assert.equal((await foot()).cut, 0, "a short title is whole on a full screen");
+      await tell("party-changed", { ...between(4, "Waterloo", "ABBA", 9, true), revision: ++revision });
+      assert.ok((await foot()).code >= 15.5, "the code's room");
+    });
+
     test("a message above the foot is whole, also with details and buttons", async () => {
       const wrong: string[] = [];
       await page.size(1920, 1080);

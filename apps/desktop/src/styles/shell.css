@@ -163,6 +163,10 @@
   justify-content: flex-end;
   align-items: center;
   gap: 0.9em;
+}
+
+/* Only there: otherwise the music's title has all the room that is free */
+.foot-own[data-code] {
   min-width: 15.5em;
 }
 
