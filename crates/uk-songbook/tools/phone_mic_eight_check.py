@@ -18,7 +18,7 @@ from phone_check import Check, arguments
 from parts_check import press
 from sofa_check import HEIGHT, WIDTH, Browser, browser, shown
 from stage_check import Stage
-from phone_mic_check import ask, join, says, turn_on, wait
+from phone_mic_check import ask, join, says, to_people, turn_on, wait
 
 NAMES = ["Ania", "Basia", "Celina", "Darek", "Ela", "Franek", "Gosia", "Heniek", "Iza"]
 
@@ -31,14 +31,14 @@ def another_phone(page):
     page.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
     page.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
     page.send("Page.enable")
+    page.slow()
     return page.session
 
 
 def asks_for_it(phone, name):
     page = phone.page
     join(phone, None, name)
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
     wait(page, "the phone is offered", shown("#useIt"))
     press(page, "#useIt")
 
@@ -74,8 +74,7 @@ def eight(phone, folder):
     for session in phones:
         page.session = session
         wait(page, "open again", "el('phoneLock').hidden")
-        press(page, 'nav.tabs [data-tab="homeView"]')
-        press(page, "#peopleOpen")
+        to_people(page)
         wait(page, "eight phones, one of them this", "refresh().then(() => document.querySelectorAll('#mics use[href=\\'#i-phone\\']').length === 8"
              " && document.querySelectorAll('#stopPhone').length === 1)")
     phone.picture("eight-people")

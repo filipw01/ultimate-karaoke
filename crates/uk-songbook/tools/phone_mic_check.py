@@ -47,9 +47,25 @@ def wait(page, what, expression, seconds=15):
 
 
 def turn_on(page):
-    """Pressed once its sheet stands: a tap while it is on its way up lands beside it, and closes it."""
-    wait(page, "the sheet stands", shown("#turnOn") + " && el('phoneSheet').getAnimations({ subtree:true }).every(one => one.playState !== 'running')")
+    """The bar is under the sheet from the start: coming later, it would push the button up from under a finger."""
+    wait(page, "the sheet stands", shown("#turnOn"))
+    assert page.js("!el('stage').hidden"), "the sheet came before the bar under it"
     press(page, "#turnOn")
+
+
+def to_people(page):
+    """Tonight, then the microphones. Rows that have just moved take no tap for a moment (tonight.js: drawCalmly), so that it
+    does not land on another one; they move when the evening's scores come. A person then taps again."""
+    press(page, 'nav.tabs [data-tab="homeView"]')
+    end = time.monotonic() + 15
+    while not page.js(shown("#peopleView")):
+        assert time.monotonic() < end, "People and microphones does not open"
+        if page.js("el('homeView').style.pointerEvents === ''"):
+            try:
+                press(page, "#peopleOpen")
+            except AssertionError:
+                pass  # They moved between the look and the press
+        time.sleep(0.1)
 
 
 def join(phone, pin, name=None):
@@ -224,8 +240,7 @@ def singing(phone, folder):
     # The song ends and the next one waits
     page.js("call('/api/control', { action:'skip-song' }).then(() => call('/api/queue', { action:'add', songId:library[1][0], singers:[{ name:state.me }], client }))")
     wait(page, "a song to come", "refresh().then(() => el('stage').dataset.kind === 'next')")
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
 
 
 def to_songs(page):
@@ -243,16 +258,19 @@ def low_battery(phone):
     phone.picture("battery")
     page.js("window.LEVEL = 1; showStage()")
     wait(page, "no word of it", "!document.querySelector('#lowBattery')")
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
 
 
 def opened_again(phone):
     """The page was closed: opened again it is the microphone it was, one tap and it listens."""
     page = phone.page
+    # A slow phone or Wi-Fi: the songs, and so the bar with them, are a while on the way
+    slow = page.send("Page.addScriptToEvaluateOnNewDocument", {"source": "const real = fetch; window.fetch = (url, how) => String(url).includes('/api/library')"
+                     " ? new Promise(done => setTimeout(done, 1500)).then(() => real(url, how)) : real(url, how)"})["identifier"]
     page.go(page.js("location.origin + '/'"))
     wait(page, "asked to turn it on", shown("#turnOn"))
     before = page.js("TOLD.filter(one => one.what === 'mic_ok').length")
+    page.send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": slow})
     turn_on(page)
     wait(page, "the TV hears it again", shown("#phoneDone"))
     wait(page, "it listens", f"TOLD.filter(one => one.what === 'mic_ok').length > {before}")
@@ -260,8 +278,7 @@ def opened_again(phone):
     to_songs(page)
     wait(page, "the stage says so", "showStage() || " + shown("#phoneHeard"))
     phone.picture("again")
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
 
 
 def stopped_refused_and_taken(phone, others):
@@ -291,8 +308,7 @@ def whole_way(phone, folder, pin, post, worklet, others):
     page = phone.page
     join(phone, pin)
     offered_on_the_stage(phone, folder)
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
     wait(page, "the phone is offered", shown("#useIt"))
     phone.picture("people")
     press(page, '#mics button[data-key="do"][data-mic="1"]')
@@ -329,8 +345,7 @@ def whole_way(phone, folder, pin, post, worklet, others):
     assert post or "post" not in said, said
 
     press(page, "#phoneDone")
-    press(page, 'nav.tabs [data-tab="homeView"]')
-    press(page, "#peopleOpen")
+    to_people(page)
     wait(page, "the phone among the microphones", "document.querySelector('#mics .pp-slot use[href=\\'#i-phone\\']') !== null")
     assert not page.js(shown("#useIt")), "once a microphone, it is not offered again"
     phone.picture("people-mine")

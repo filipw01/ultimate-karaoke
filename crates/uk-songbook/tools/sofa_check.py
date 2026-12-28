@@ -146,6 +146,13 @@ class Browser:
         self.send("Emulation.setDeviceMetricsOverride", {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 2, "mobile": True})
         self.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
         self.send("Page.enable")
+        self.slow()
+
+    def slow(self):
+        """A guest's phone is slower than this computer: SOFA_CPU_SLOW=6 makes the page six times slower."""
+        rate = float(os.getenv("SOFA_CPU_SLOW") or 1)
+        if rate > 1:
+            self.send("Emulation.setCPUThrottlingRate", {"rate": rate})
 
     def go(self, url):
         self.send("Page.navigate", {"url": url})

@@ -66,7 +66,8 @@ class People:
     def offline(self, page, press_it, selector):
         """The Wi-Fi is gone for one command: said at the field, nothing sent twice, and it works again after it."""
         page.js("window.realFetch = window.fetch; window.asked = 0; window.fetch = (url, how) => how?.method === 'POST'"
-                " ? (window.asked++, Promise.reject(new TypeError('gone'))) : window.realFetch(url, how)")
+                # The page's own line for the app's log (how the opening went) is no change, and comes when the songs do
+                " && !String(url).includes('/api/opened') ? (window.asked++, Promise.reject(new TypeError('gone'))) : window.realFetch(url, how)")
         press_it()
         self.text(page, selector, "sofa.not_known")
         assert page.js("window.asked") == 1, "a change is sent once"

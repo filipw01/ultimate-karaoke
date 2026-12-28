@@ -74,10 +74,7 @@ showMics = () => {
     : state.phoneMics && h('div.pp-slot', { data:{ key:'phone' } }, h('span.pp-disc.ph-none', null, icon('phone')),
       h('span.tx', null, h('b', null, t('phone.this')), h('small', null, t('phone.can'))), h('button.btn.sm', { id:'useIt', onclick:usePhone }, t('phone.use_it'))));
   // Opened again as the microphone it is: one tap and it listens
-  if (location.protocol === 'https:' && isMine && !sound && !isOffered && onPhone.get('sofa_mic')) {
-    isOffered = true;
-    showTurnOn();
-  }
+  if (location.protocol === 'https:' && isMine && !sound && !isOffered && onPhone.get('sofa_mic')) offerTurnOn();
   // All are taken: said once, on coming in, and over nothing
   const isComingIn = performance.now() < 60000 && tab === 'songsView' && !openSheets().length && !el('toast').classList.contains('show');
   if (isComingIn && !isMine && !inTab.get('sofa_taken') && isWanted() && state.mics.some(mic => !mic.phone && mic.usable)) {
@@ -113,6 +110,8 @@ function showPhone(what, title, ...inside) {
   renew(box, h('div.hd', { data:{ key:'hd' } }, h('h2#phoneTitle', null, title),
     h('button.ib', { 'aria-label':t('sofa.close'), onclick:() => hideSheet('phoneSheet') }, icon('x'))), ...inside);
   showSheet('phoneSheet');
+  // The bar under it is small now: the sheet takes its place at once, not a frame later
+  measureDock();
 }
 
 // ── Asking the TV. ──
@@ -192,8 +191,15 @@ async function enter(token) {
     await loadTexts();
   // Used or too old: a page that was let in before goes on with what it kept
   } else if (!onPhone.get('sofa_mic')) return toast(t('phone.again'));
+  await offerTurnOn();
+}
+/** The bar under the sheet comes with the controls and pushes it up: on a slow phone a tap meant for the button then lands
+    on the bar. So the bar is drawn first, then the sheet. */
+async function offerTurnOn() {
   isOffered = true;
-  showTurnOn();
+  await refresh();
+  await refreshControls();
+  if (!sound) showTurnOn();
 }
 
 /** Only the person can take a "no" back: where that is done. */
