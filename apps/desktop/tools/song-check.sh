@@ -46,7 +46,8 @@ echo "{\"game\":$out,\"preview\":$out,\"latencyMs\":{}}" > "$W/data/settings/out
 # In this house only, for some seconds, with an invented song
 echo '{"port":18973,"pinEnabled":true,"pin":"1234","autoStart":false,"requestsClosed":false}' > "$W/data/settings/songbook.json"
 
-if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor ]]; then
+if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio || ${CHECK_PART:-} = room || ${CHECK_PART:-} = floor || ${CHECK_PART:-} = eight ]]; then
+  [[ $CHECK_PART != eight ]] || MICS=8
   source "$HERE/four-mics.sh"
   mkdir -p "$W/bin"
   printf '#!/bin/sh\ncase "$*" in *--version*) echo 2026.12.01+stand-in;; *) exit 1;; esac\n' > "$W/bin/yt-dlp"
@@ -55,7 +56,7 @@ if [[ ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio || ${CHECK_PART:-} = room 
   [[ $(yt-dlp --version) == *+stand-in ]] || exit 1
 fi
 # CHECK_PART=floor uses four separate inputs. Only the first gets a generated voice.
-if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio ]]; then
+if [[ ${CHECK_PART:-} = floor || ${CHECK_PART:-} = duo || ${CHECK_PART:-} = trio || ${CHECK_PART:-} = eight ]]; then
   python3 - "$W/songs/Nobody - Twenty seconds/song.txt" "$CHECK_PART" <<'DUET'
 from pathlib import Path
 import re
@@ -64,11 +65,13 @@ chart = Path(sys.argv[1])
 headers, notes = chart.read_text().split(": ", 1)
 notes = ": " + notes.removesuffix("E\n")
 # Two singers have words of their own, four sing the same
-second = re.sub(r"(?m)^([:*F] \S+ \S+ \S+ ).*$", r"\1oh ", notes) if sys.argv[2] == "duo" else notes
-chart.write_text(headers + "#P1:Freddie Mercury\n#P2:David Bowie\nP1\n" + notes + "P2\n" + second + "E\n")
+second = re.sub(r"(?m)^([:*F] \S+ \S+ \S+ ).*$", r"\1oh ", notes) if sys.argv[2] in ("duo", "eight") else notes
+names = ("Upper", "Lower") if sys.argv[2] == "eight" else ("Freddie Mercury", "David Bowie")
+chart.write_text(headers + f"#P1:{names[0]}\n#P2:{names[1]}\nP1\n" + notes + "P2\n" + second + "E\n")
 DUET
   echo '{"difficulty":"Medium"}' > "$W/data/settings/game-defaults.json"
-  python3 "$HERE/floor-phone.py" "$W/check" "$CHECK_PART" > "$W/phone.log" 2>&1 &
+  script=floor-phone; [ $CHECK_PART != eight ] || script=eight-phone
+  python3 "$HERE/$script.py" "$W/check" "$CHECK_PART" > "$W/phone.log" 2>&1 &
   phone=$!
 fi
 
@@ -109,7 +112,7 @@ if h: print("tones after the clock: median {medianMs:.0f}, highest {highestMs:.0
 # video, over 6000 with it)
 case ${CHECK_PART:-song} in
   song) steps="2-between 5-playing 7-nothing-over-it";;
-  floor|duo|trio) steps="lanes";;
+  floor|duo|trio|eight) steps="lanes";;
   video-preview) steps="1-preview 2-again";;
   *) steps="";;
 esac
