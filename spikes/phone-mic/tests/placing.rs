@@ -80,3 +80,11 @@ fn nothing_is_silence_before_the_clocks_are_known() {
     placer.render(0.0, &mut out);
     assert!(out.iter().all(|s| *s == 0.0));
 }
+
+#[test]
+fn ten_ms_that_the_browser_puts_in_do_not_stay() {
+    let outcome = run(&Case { interruption: Some((100_000.0, -10.0)), ..case() });
+    assert!(outcome.stats.steps >= 1);
+    let after: Vec<f64> = outcome.errors.iter().zip(&outcome.times).filter(|(_, t)| **t > 101_000.0).map(|(e, _)| e.abs()).collect();
+    assert!(quantile(&after, 0.99) < 3.0, "{}", quantile(&after, 0.99));
+}

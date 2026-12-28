@@ -8,6 +8,7 @@ cargo clippy --release --all-targets -j 6 -q
 cargo build --release -j 6 -q
 cargo test --release -j 6 -q
 mkdir -p local/out
+target/release/phone-mic sim
 rm -f local/out/*.txt
 n=0
 for arguments in "$@"; do

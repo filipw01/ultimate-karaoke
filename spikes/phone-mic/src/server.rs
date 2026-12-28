@@ -36,6 +36,8 @@ pub struct Served {
     pub heard: Heard,
     /// For tests: this share of the blocks is thrown away on arrival.
     pub lose: f64,
+    /// For tests: a browser that takes the page but not the WebSocket.
+    pub refuse_socket: bool,
     /// Told when a phone begins to send.
     pub began: mpsc::UnboundedSender<String>,
 }
@@ -88,6 +90,9 @@ fn take(served: &Served, phone: &Phone, bytes: &[u8], random: &mut Random) -> Op
 async fn by_socket(State(served): State<Served>, Query(who): Query<Who>, upgrade: WebSocketUpgrade) -> Response {
     if !who.is_good() {
         return StatusCode::BAD_REQUEST.into_response();
+    }
+    if served.refuse_socket {
+        return StatusCode::FORBIDDEN.into_response();
     }
     upgrade.max_message_size(LONGEST_MESSAGE).on_upgrade(move |socket| listen(served, who, socket))
 }

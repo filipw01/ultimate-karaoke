@@ -25,9 +25,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 const HELP: &str = "\
 phone-mic sim                        placing, in computed time, against the truth
-phone-mic serve [--port 4848] [--address 127.0.0.1] [--delay 150]
+phone-mic serve [--port 4848] [--address 127.0.0.1] [--delay 150] [--refuse-socket true]
 phone-mic lab [--phones 4] [--seconds 300] [--wifi none|ordinary|bad] [--way socket|post|auto] [--pause <sec>,<sec>]
-              [--lose 0.01] [--delay 150]   real browsers with a file as their microphone";
+              [--lose 0.01] [--delay 150] [--quiet true]   real browsers with a file as their microphone";
 
 fn main() -> Result<()> {
     let mut args = env::args().skip(1);
@@ -46,7 +46,7 @@ fn main() -> Result<()> {
         }
         "serve" => {
             let address = SocketAddr::new(option("address", "127.0.0.1").parse()?, option("port", "4848").parse()?);
-            runtime.block_on(serve(address, option("delay", "150").parse()?))
+            runtime.block_on(serve(address, option("delay", "150").parse()?, option("refuse-socket", "false").parse()?))
         }
         "lab" => {
             let mut pauses = vec![];
@@ -66,6 +66,7 @@ fn main() -> Result<()> {
                 pauses,
                 lose: option("lose", "0").parse()?,
                 delay_ms: option("delay", "150").parse()?,
+                quiet: option("quiet", "false").parse()?,
             }))
         }
         _ => {
@@ -97,7 +98,7 @@ fn simulate() {
     );
     println!("{:<46}{:>8}{:>8}{:>8}{:>8}{:>10}{:>7}", "", "off 50%", "99 %", "worst", "drift", "silent %", "jumps");
     type Change = fn(&mut Case);
-    let cases: [(&str, Change); 9] = [
+    let cases: [(&str, Change); 10] = [
         ("no Wi-Fi trouble", |c| c.wifi = Wifi::None),
         ("ordinary Wi-Fi", |_| {}),
         ("ordinary, converter +200 ppm", |c| c.converter_ppm = 200.0),
@@ -105,6 +106,7 @@ fn simulate() {
         ("ordinary, 2 % of the blocks lost", |c| c.lose = 0.02),
         ("ordinary, a pause of 2 s", |c| c.pauses = vec![(100_000.0, 2_000.0)]),
         ("ordinary, the phone stands still for 5 s", |c| c.interruption = Some((100_000.0, 5_000.0))),
+        ("ordinary, the browser puts in 10 ms", |c| c.interruption = Some((100_000.0, -10.0))),
         ("bad Wi-Fi", |c| c.wifi = Wifi::Bad),
         ("bad Wi-Fi, 300 ms to wait", |c| (c.wifi, c.delay_ms) = (Wifi::Bad, 300.0)),
     ];
@@ -142,12 +144,12 @@ fn simulate() {
 }
 
 /// The page, for a browser on this computer. What the phones do is printed.
-async fn serve(address: SocketAddr, delay_ms: f64) -> Result<()> {
+async fn serve(address: SocketAddr, delay_ms: f64, refuse_socket: bool) -> Result<()> {
     let config = server_config(&local().join("certificate"), address.ip())?;
     let backend = PhoneBackend::start(delay_ms);
     let (began, mut phones) = mpsc::unbounded_channel();
     let heard = Heard::default();
-    let served = Served { backend: backend.clone(), heard: heard.clone(), lose: 0.0, began };
+    let served = Served { backend: backend.clone(), heard: heard.clone(), lose: 0.0, refuse_socket, began };
     let listener = TcpListener::bind(address).await?;
     println!("https://{address}/   (Ctrl+C ends it)");
     let tls = Tls::new(listener, config)?;
@@ -196,6 +198,8 @@ struct Lab {
     pauses: Vec<(f64, f64)>,
     lose: f64,
     delay_ms: f64,
+    /// The page gives the speaker exact silence, as it did at first.
+    quiet: bool,
 }
 
 fn chromium() -> Result<String> {
@@ -228,7 +232,7 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
     let phones = PhoneBackend::start(lab.delay_ms);
     let (began, mut arrived) = mpsc::unbounded_channel();
     let heard = Heard::default();
-    let served = Served { backend: phones.clone(), heard: heard.clone(), lose: lab.lose, began };
+    let served = Served { backend: phones.clone(), heard: heard.clone(), lose: lab.lose, refuse_socket: false, began };
     let tls = Tls::new(listener, config)?;
     tokio::spawn(async move { axum::serve(tls, router(served)).await });
     // The invented Wi-Fi has a thread of its own, which does not count as the app's.
@@ -249,7 +253,8 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
         let wav = folder.join(format!("{name}.wav"));
         write_wav(&wav, &song)?;
         songs.push(song);
-        let address = format!("https://{door}/?auto=1&phone={name}&way={}", lab.way);
+        let quiet = if lab.quiet { "&quiet=1" } else { "" };
+        let address = format!("https://{door}/?auto=1&phone={name}&way={}{quiet}", lab.way);
         browsers.push(Browser::open(&chromium, &folder.join(name), &wav, &address)?);
     }
     let mut here = BTreeSet::new();
@@ -278,8 +283,10 @@ async fn measure_in(folder: &Path, lab: Lab) -> Result<()> {
     drop(engine);
     drop(browsers);
 
-    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms } = lab;
-    println!("{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms");
+    let Lab { phones: count, seconds: length, wifi, way, pauses, lose, delay_ms, quiet } = lab;
+    println!(
+        "{count} phones, {length} s, Wi-Fi {wifi:?}, way {way}, pauses {pauses:?}, lost {lose}, wait {delay_ms} ms, silent output {quiet}"
+    );
     println!("engine: {pace:?}");
     let tapes = tapes.lock().unwrap();
     // Every phone's tape is judged on a thread of its own.

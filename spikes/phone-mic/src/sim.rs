@@ -21,7 +21,7 @@ pub struct Case {
     pub lose: f64,
     /// The Wi-Fi is away: from, length, ms.
     pub pauses: Vec<(f64, f64)>,
-    /// The phone records nothing (a call): from, length, ms.
+    /// The phone records nothing (a call): from, length, ms. Below 0: the browser counts so much that was never recorded.
     pub interruption: Option<(f64, f64)>,
     pub seed: u64,
 }

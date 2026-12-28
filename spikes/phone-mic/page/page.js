@@ -97,9 +97,10 @@ async function start() {
     await context.audioWorklet.addModule('/worklet.js');
     tell('worklet', 'yes', `It reads the microphone sample by sample, ${context.sampleRate} in a second.`);
     // 20 ms, whatever the rate.
-    node = new AudioWorkletNode(context, 'mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { frames: Math.round(context.sampleRate / 50) } });
+    node = new AudioWorkletNode(context, 'mic', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit', processorOptions: { frames: Math.round(context.sampleRate / 50), quiet: query.has('quiet') } });
+    node.port.onmessage = ({ data }) => { report.holes = data.holes; happened(`the browser had no sound for a moment (${data.holes})`); };
     source = context.createMediaStreamSource(stream);
-    // Safari runs only what leads to the speaker. The worklet writes nothing there, so it is silent.
+    // Safari runs only what leads to the speaker. What the worklet writes there cannot be heard.
     source.connect(node).connect(context.destination);
     context.onstatechange = () => { happened(`sound: ${context.state}`); if (context.state !== 'running' && !document.hidden) context.resume().catch(() => {}); };
 
@@ -126,7 +127,7 @@ function heardFromSender({ data }) {
   if (data.socket === 'open') tell('socket', 'yes', 'The fast way to the computer is open (WebSocket).');
   if (data.socket === 'refused') { tell('socket', 'no', `The browser refuses the fast way (WebSocket, ${data.why}).`); happened(`WebSocket refused: ${data.why}`); }
   if (data.socket === 'lost') happened(`the connection was lost (${data.why}); trying again`);
-  if (data.way === 'post' && !report.works.post) tell('post', 'yes', 'The second way is used (short requests).');
+  if (data.way === 'post') tell('post', 'yes', 'The second way is used (short requests).');
   if (data.origin) report.senderOrigin = data.origin;
   if (data.count) report.count = data.count;
   if (data.roundTrip != null) { trips.push(data.roundTrip); if (trips.length > 60) trips.shift(); }
@@ -136,6 +137,7 @@ const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 async function showState() {
   try {
     const { placer, delayMs, heard } = await (await fetch(`/mic/state?phone=${encodeURIComponent(phone)}`, { cache: 'no-store' })).json();
+    if (report.works.socket?.is === 'yes' && !report.works.post) tell('post', 'yes', 'The second way would work too (short requests).');
     const sorted = [...trips].sort((a, b) => a - b), at = share => sorted[Math.floor(share * (sorted.length - 1))];
     numbers({
       'To the computer and back, usually': ms(at(0.5)),
@@ -145,6 +147,7 @@ async function showState() {
       'Thrown away on the phone': String(report.count?.dropped ?? 0),
       'Heard as silence': `${(placer.missingFrames / 48).toFixed(0)} ms of ${(placer.outFrames / 48000).toFixed(0)} s`,
       'The recording stood still': `${placer.steps} times`,
+      'The browser had no sound for a moment': `${report.holes ?? 0} times`,
       'Clocks run apart by': `${placer.driftPpm.toFixed(0)} millionths`,
       'The computer waits for late pieces': ms(delayMs),
       'The phone itself says it needs': ms((context.baseLatency + (track.getSettings().latency ?? 0)) * 1000),

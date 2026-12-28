@@ -17,7 +17,10 @@ const JUMP_MS: f64 = 15.0;
 const BEND: f64 = 0.001;
 /// So many blocks in a row that are all this late in the phone itself: it recorded nothing for a while.
 const STEP_BLOCKS: usize = 15;
-const STEP_MS: f64 = 10.0;
+/// Chrome puts in or leaves out 10 ms at a time when its microphone and its speaker run out of step.
+const STEP_MS: f64 = 4.0;
+/// An answer that is off by more than it can be, and this.
+const SYNC_STEP_MS: f64 = 10.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -80,7 +83,7 @@ impl Placer {
         }
         let (x, y, unsure_ms) = ((asked_ms + had_ms) / 2.0, answered_ms - (asked_ms + had_ms) / 2.0, round_trip_ms / 2.0);
         // The answer lies between question and receipt, so more than that is no bad luck: a clock stood still.
-        if self.synced.line().is_some_and(|line| (y - line.at(x)).abs() > unsure_ms + STEP_MS) {
+        if self.synced.line().is_some_and(|line| (y - line.at(x)).abs() > unsure_ms + SYNC_STEP_MS) {
             self.synced.restart();
             self.stats.steps += 1;
         }
@@ -113,6 +116,8 @@ impl Placer {
             self.recorded.restart();
             self.lateness = [0.0; STEP_BLOCKS];
             self.stats.steps += 1;
+            // The sound itself has a break here, so the way out need not bend.
+            self.at = None;
         }
         self.recorded.add(x, y, 0.0);
 
