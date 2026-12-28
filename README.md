@@ -25,7 +25,8 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 - **Sing UltraStar songs** with one to eight microphones, real ones or [phones](#a-phone-as-a-microphone): notes, words, points,
   duets, and the song's video behind them. In a duet for two or more, one voice's words are at the top of the screen and the
-  other's at the bottom, each with its singers beside them. After each song the TV shows places, points and how the song went.
+  other's at the bottom, each with its singers beside them. Before a long break or intro the TV counts
+  down to the next words. After each song the TV shows places, points and how the song went.
 - **Everybody's phone is a remote.** Scan the code on the TV, give a name, choose a song. No app and no account. A phone
   also starts and pauses, orders the queue, says who sings, sets the volumes and the settings, and rates the song.
 - **Nobody has to sign in to sing.** Choose a song, pick up a microphone and sing a few notes: it starts.
@@ -115,7 +116,7 @@ that. You do not need Python 3.12: the setup brings its own, into this folder on
    you, so the points are fair. A [phone](#a-phone-as-a-microphone) is calibrated the same way.
 3. **The TV.** Move the window to the TV and make it full screen with your desktop (in KDE: right-click the title bar →
    More Actions → Full Screen).
-4. **Phones.** Scan the code on the TV with the phone's camera, or type the address below it. Give a name, choose a song, done.
+4. **Phones.** Scan the code on the TV with the phone's camera (a click on the code shows it large), or type the address. Give a name, choose a song, done.
 5. **Sing.** The TV says who takes which microphone. The song starts when everyone was heard, or with Enter, or with
    **Start** on a phone.
 
@@ -134,8 +135,9 @@ With no real microphone, or beside them: up to eight together. Tried with one iP
 3. Tap **Turn on the microphone**, allow it, and sing something until it says **We hear you**.
 
 Hold the lower edge before your mouth, a hand away. Keep the page open and the screen on; while you sing, its buttons are locked.
-Your voice comes out of the speakers like any microphone's, a little later, with a volume of its own (MIX). Keep the phone away from
-the speakers, or it may howl. The sound goes over your Wi-Fi to your computer, on port **4849**, which opens the
+Your voice comes out of the speakers like any microphone's, a little later. Its volume is on the phone under **Sound** →
+**Your voice in the speakers**, and in Settings → **Microphones** as MIX; at 0 you are still scored. Keep the phone away from the
+speakers, or it may howl. The sound goes over your Wi-Fi to your computer, on port **4849**, which opens the
 first time a phone asks for it.
 
 ## Make a song
