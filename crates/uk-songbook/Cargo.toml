@@ -11,15 +11,17 @@ workspace = true
 [dependencies]
 uk-core = { path = "../uk-core" }
 uk-store = { path = "../uk-store" }
-axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
 chrono = { version = "0.4.45", default-features = false }
 flate2 = "1.1.11"
 getrandom = "0.4.3"
 log = "0.4.35"
 netdev = { version = "0.48.1", default-features = false }
+rcgen = { version = "=0.14.12", default-features = false, features = ["pem", "ring"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.151"
 tokio = { version = "1.54.2", features = ["fs", "io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
 tokio-util = { version = "0.7.20", features = ["io", "rt"] }
 zopfli = { version = "0.8.4", default-features = false, features = ["gzip", "std"] }
 

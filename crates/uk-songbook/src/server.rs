@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Path, Query, Request, State};
@@ -9,6 +9,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::serve::Listener;
 use axum::{Json, Router};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -18,8 +19,9 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 use uk_core::songs::SongRating;
 
 use crate::catalog::gzipped;
-use crate::connections::{Phone, Phones};
+use crate::connections::{Delayed, Phone, Phones};
 use crate::openings::{Openings, SILENT_AFTER, Told};
+use crate::phone_port::PhonePort;
 use crate::ranges::send_file;
 use crate::songbook::Shared;
 use crate::wrong_pins::PinCheck;
@@ -43,12 +45,25 @@ pub(crate) struct Server {
 
 impl Server {
     /// With port 0 the system picks a free one.
-    pub async fn start<B: SongbookBackend>(songbook: Arc<Shared<B>>, address: SocketAddr) -> io::Result<Self> {
+    pub async fn start<B: SongbookBackend>(
+        songbook: Arc<Shared<B>>,
+        address: SocketAddr,
+        phones: Weak<PhonePort>,
+    ) -> io::Result<Self> {
         let listener = TcpListener::bind(address).await?;
-        let port = listener.local_addr()?.port();
         let stop = CancellationToken::new();
-        let routes = routes(Door { songbook, openings: Arc::default(), stopping: stop.clone() })
-            .into_make_service_with_connect_info::<Phone>();
+        let door = Door { songbook, openings: Arc::default(), stopping: stop.clone(), phones, is_secure: false };
+        Self::serve(listener, routes(door), stop)
+    }
+
+    /// Serves until the server is dropped or `stop` is cancelled.
+    pub fn serve<L>(listener: L, routes: Router, stop: CancellationToken) -> io::Result<Self>
+    where
+        L: Listener<Addr = SocketAddr>,
+        L::Io: Unpin + Delayed,
+    {
+        let port = listener.local_addr()?.port();
+        let routes = routes.into_make_service_with_connect_info::<Phone>();
         let server = axum::serve(Phones::new(listener), routes).with_graceful_shutdown(stop.clone().cancelled_owned());
         let task = tokio::spawn(async move {
             if let Err(e) = server.await {
@@ -68,23 +83,56 @@ impl Server {
     }
 }
 
-struct Door<B> {
-    songbook: Arc<Shared<B>>,
+pub(crate) struct Door<B> {
+    pub songbook: Arc<Shared<B>>,
     openings: Arc<Openings>,
-    stopping: CancellationToken,
+    pub stopping: CancellationToken,
+    /// The port of the phones that are microphones; it holds the servers, so they hold it only weakly.
+    phones: Weak<PhonePort>,
+    /// This is the phones' port.
+    is_secure: bool,
 }
 
 impl<B> Clone for Door<B> {
     fn clone(&self) -> Self {
-        Self { songbook: self.songbook.clone(), openings: self.openings.clone(), stopping: self.stopping.clone() }
+        Self {
+            songbook: self.songbook.clone(),
+            openings: self.openings.clone(),
+            stopping: self.stopping.clone(),
+            phones: self.phones.clone(),
+            is_secure: self.is_secure,
+        }
     }
 }
 
-fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
+impl<B> Door<B> {
+    /// The same door for the phone port, which stops with `stopping`.
+    pub fn secure(&self, stopping: CancellationToken) -> Self {
+        Self { stopping, is_secure: true, ..self.clone() }
+    }
+
+    pub fn with_phones(&self, phones: Weak<PhonePort>) -> Self {
+        Self { phones, ..self.clone() }
+    }
+
+    pub fn phones(&self) -> Option<Arc<PhonePort>> {
+        self.phones.upgrade()
+    }
+
+    pub fn is_secure(&self) -> bool {
+        self.is_secure
+    }
+}
+
+pub(crate) fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/sofa", get(page))
         .route("/sofa-eight.js", get(eight))
+        .route("/sofa-phone.js", get(phone_script))
+        .route("/sofa-phone-sender.js", get(async || script(pages::PHONE_SENDER)))
+        .route("/sofa-phone-worklet.js", get(async || script(pages::PHONE_WORKLET)))
+        .route("/api/phone-mic", post(crate::phone_port::wish))
         .route("/favicon.svg", get(async || icon("image/svg+xml", pages::ICON.as_bytes())))
         .route("/apple-touch-icon.png", get(async || icon("image/png", pages::TOUCH_ICON)))
         .route("/fonts/{name}", get(font))
@@ -191,6 +239,25 @@ async fn eight<B: SongbookBackend>(State(door): State<Door<B>>, headers: HeaderM
     (kept, packed, script.gzipped).into_response()
 }
 
+/// Asked for when somebody wants their phone as a microphone.
+async fn phone_script<B: SongbookBackend>(State(door): State<Door<B>>, headers: HeaderMap) -> Response {
+    let script = match door.songbook.pages.phone(&door.songbook.texts) {
+        Ok(script) => script,
+        Err(e) => return failed(e).into_response(),
+    };
+    let kept = [(header::ETAG, script.tag.as_str()), (header::CACHE_CONTROL, "no-cache")];
+    if headers.get(header::IF_NONE_MATCH).is_some_and(|had| had.as_bytes() == script.tag.as_bytes()) {
+        return (StatusCode::NOT_MODIFIED, kept).into_response();
+    }
+    let packed = [(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CONTENT_ENCODING, "gzip")];
+    (kept, packed, script.gzipped).into_response()
+}
+
+/// The two that run as threads of their own, as they are.
+fn script(script: &'static str) -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], script)
+}
+
 /// Files of their own and not in the page: a phone asks for them when it has everything else, and then keeps them.
 fn icon(kind: &'static str, picture: &'static [u8]) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "max-age=604800")], picture)
@@ -216,11 +283,20 @@ async fn opened<B: SongbookBackend>(
 }
 
 /// Why a phone does not get what it asks for.
-enum Refused {
+pub(crate) enum Refused {
     /// The PIN is missing or wrong.
     Pin,
     /// Too many wrong ones came from its address.
     Wait(Duration),
+}
+
+impl Refused {
+    pub fn why(&self) -> &'static str {
+        match self {
+            Self::Pin => "pin",
+            Self::Wait(_) => "wait",
+        }
+    }
 }
 
 impl IntoResponse for Refused {
@@ -236,7 +312,7 @@ impl IntoResponse for Refused {
 }
 
 /// Proof that the phone sent the party PIN, or that none is needed. The PIN is the host's too.
-struct Guest;
+pub(crate) struct Guest;
 
 impl<B: SongbookBackend> FromRequestParts<Door<B>> for Guest {
     type Rejection = Refused;
@@ -259,7 +335,7 @@ fn check_pin<B>(parts: &Parts, door: &Door<B>) -> Result<(), Refused> {
 }
 
 /// A JSON body. Other sites cannot send one from a guest's browser.
-struct Sent<T>(T);
+pub(crate) struct Sent<T>(T);
 
 impl<T: DeserializeOwned, S: Send + Sync> FromRequest<S> for Sent<T> {
     type Rejection = StatusCode;
@@ -382,6 +458,8 @@ struct GuestAnswer<'a> {
     /// The name this phone joined with.
     me: Option<String>,
     /// The microphones.
+    /// Phones can be microphones.
+    phone_mics: bool,
     mics: Vec<PhoneMic>,
     /// The next song's plan while the TV listens.
     next: Option<PhonePlan>,
@@ -419,7 +497,8 @@ async fn guest_state<B: SongbookBackend>(
         duet_defaults: everybody(true),
         ask_mine: me.as_deref().and_then(|me| mics.ask_mine(me)),
         me,
-        mics: mics.phone_mics(),
+        phone_mics: songbook.app.phone_mics().is_some(),
+        mics: mics.phone_mics(client.as_deref()),
         next: mics.phone_plan(),
         after_this: mics.phone_plan_after(),
         start: songbook.app.start().await,
@@ -825,7 +904,7 @@ async fn control<B: SongbookBackend>(
 }
 
 /// A phone's random id: only a key, never shown.
-fn is_client(id: &str) -> bool {
+pub(crate) fn is_client(id: &str) -> bool {
     (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 

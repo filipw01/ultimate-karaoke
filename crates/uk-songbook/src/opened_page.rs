@@ -18,6 +18,8 @@ use crate::{PhoneTexts, pages};
 const PLACE: &str = "<script src=\"/songbook-search.js\"></script>";
 /// The keys of what [`OpenedPages::eight`] says. They are not in the page nor in `/api/texts`.
 const EIGHT_TEXTS: &str = "eight.";
+/// The same for [`OpenedPages::phone`].
+const PHONE_TEXTS: &str = "phone.";
 const STYLE: &str = "<style>";
 const STYLE_END: &str = "</style>";
 /// How often zopfli looks for a tighter packing: more than this saves ten bytes and takes twice as long.
@@ -35,6 +37,7 @@ pub(crate) struct OpenedPages {
     /// By language, each for the library version it was built for.
     pages: Mutex<HashMap<&'static str, (u64, OpenedPage)>>,
     eight: OnceLock<OpenedPage>,
+    phone: OnceLock<OpenedPage>,
 }
 
 /// A page that was packed quickly, for [`OpenedPages::pack`].
@@ -72,12 +75,12 @@ impl OpenedPages {
 
     /// The script for five and more microphones, with its words in every language in front.
     pub fn eight(&self, texts: &PhoneTexts) -> io::Result<OpenedPage> {
-        if let Some(script) = self.eight.get() {
-            return Ok(script.clone());
-        }
-        let words = serde_json::to_string(&texts.starting_with(EIGHT_TEXTS))?;
-        let script = OpenedPage::of(&format!("const EIGHT_TEXTS = {words};\n{}", without_notes(pages::EIGHT)))?;
-        Ok(self.eight.get_or_init(|| script).clone())
+        with_words(&self.eight, texts, "EIGHT_TEXTS", EIGHT_TEXTS, pages::EIGHT)
+    }
+
+    /// The script of the phone as a microphone, the same way.
+    pub fn phone(&self, texts: &PhoneTexts) -> io::Result<OpenedPage> {
+        with_words(&self.phone, texts, "PHONE_TEXTS", PHONE_TEXTS, pages::PHONE)
     }
 
     /// 5 % smaller, and still gzip as any browser reads it. Takes 0.2 s, in which the others get the quick one. Blocks.
@@ -202,6 +205,22 @@ fn squeezed(style: &str) -> String {
         rest = &rest[taken..];
     }
     out
+}
+
+/// A script with the words that start with `prefix`, of every language, in front of it as `name`.
+fn with_words(
+    kept: &OnceLock<OpenedPage>,
+    texts: &PhoneTexts,
+    name: &str,
+    prefix: &str,
+    script: &str,
+) -> io::Result<OpenedPage> {
+    if let Some(script) = kept.get() {
+        return Ok(script.clone());
+    }
+    let words = serde_json::to_string(&texts.starting_with(prefix))?;
+    let script = OpenedPage::of(&format!("const {name} = {words};\n{}", without_notes(script)))?;
+    Ok(kept.get_or_init(|| script).clone())
 }
 
 /// Without what only its writers read: indents, empty lines and comments that have their lines to themselves. No text of the

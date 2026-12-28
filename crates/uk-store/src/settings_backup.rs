@@ -1,7 +1,7 @@
 //! Backup of what cannot be rebuilt: the settings documents (players and mics, outputs and latency, sources, songbook, app
 //! settings, song marks) as one zip. Left out are the song index, the USDB catalog, cache and logs (a scan and a sync
-//! rebuild them), the USDB login (its password is plain text, and a backup on a stick must not hold it) and the last
-//! party's queue and requests.
+//! rebuild them), the USDB login (its password is plain text, and a backup on a stick must not hold it), the secrets of
+//! the phones that are microphones, and the last party's queue and requests.
 //!
 //! A restore is staged and applied at the next start, before anything loads its settings: the running app would otherwise
 //! save over the restored files on its way out.
@@ -21,7 +21,7 @@ use crate::settings_store::{write_atomically, write_private};
 /// The file that makes a zip a backup: what is written, and the name in backups made before 2026-12-24.
 pub const MANIFEST_NAMES: [&str; 2] = ["ultimate-karaoke-backup.json", "ultrastar-dj-backup.json"];
 const PENDING_FOLDER: &str = "restore-pending";
-const EXCLUDED: [&str; 2] = ["usdb.json", "party.json"];
+const EXCLUDED: [&str; 3] = ["usdb.json", "party.json", "phone-keys.json"];
 
 /// Why a file cannot be restored; prints as a sentence for the host.
 #[derive(Debug)]

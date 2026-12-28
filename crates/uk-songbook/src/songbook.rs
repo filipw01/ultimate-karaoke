@@ -1,4 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
@@ -10,6 +11,7 @@ use uk_store::documents::{Document, SongbookDocument, new_pin};
 
 use crate::catalog::CatalogCache;
 use crate::opened_page::OpenedPages;
+use crate::phone_port::{PhonePort, USUAL_PORT};
 use crate::server::Server;
 use crate::song_streams::SongStreams;
 use crate::wrong_pins::{PinCheck, WrongPins};
@@ -39,6 +41,8 @@ pub struct Songbook<B> {
     shared: Arc<Shared<B>>,
     /// Held while it starts or stops.
     running: tokio::sync::Mutex<Option<Server>>,
+    /// The port of the phones that are microphones; open once one wants to be.
+    phones: Arc<PhonePort>,
 }
 
 pub(crate) struct Shared<B> {
@@ -90,7 +94,19 @@ impl<B: SongbookBackend> Songbook<B> {
             wrong_pins: Mutex::default(),
             now: Box::new(now),
         };
-        Self { shared: Arc::new(shared), running: tokio::sync::Mutex::default() }
+        Self { shared: Arc::new(shared), running: tokio::sync::Mutex::default(), phones: Arc::new(PhonePort::new(None)) }
+    }
+
+    /// For tests: the phone port listens, and is named, at `address`, on a port the system picks.
+    pub fn with_phone_address(mut self, address: Ipv4Addr) -> Self {
+        self.phones = Arc::new(PhonePort::new(Some(address)));
+        self
+    }
+
+    /// Takes effect when the phone port opens next. Ports below 1024 belong to the system.
+    pub fn set_phone_port(&self, port: u16) {
+        let port = port.max(1024);
+        self.shared.change_document(|document| document.phone_port = Some(port).filter(|port| *port != USUAL_PORT));
     }
 
     pub fn status(&self) -> SongbookStatus {
@@ -138,7 +154,8 @@ impl<B: SongbookBackend> Songbook<B> {
         }
 
         let port = self.shared.state().document.port;
-        match Server::start(self.shared.clone(), (Ipv4Addr::UNSPECIFIED, port).into()).await {
+        let phones = Arc::downgrade(&self.phones);
+        match Server::start(self.shared.clone(), (Ipv4Addr::UNSPECIFIED, port).into(), phones).await {
             Ok(server) => {
                 log::info!("Songbook listening on port {}", server.port);
                 self.shared.change(|state| {
@@ -159,6 +176,7 @@ impl<B: SongbookBackend> Songbook<B> {
     pub async fn stop(&self) {
         let mut running = self.running.lock().await;
         let Some(server) = running.take() else { return };
+        self.phones.stop().await;
         server.stop().await;
         log::info!("Songbook stopped");
         self.shared.change(|state| state.port = None);
@@ -220,9 +238,21 @@ impl<B> Shared<B> {
         Some(self.wrong_pins().check(address, sent, &pin, (self.now)()))
     }
 
-    fn pin(&self) -> Option<String> {
+    pub(crate) fn pin(&self) -> Option<String> {
         let document = &self.state().document;
         document.pin_enabled.then(|| document.pin.trim().to_owned()).filter(|pin| !pin.is_empty())
+    }
+
+    pub fn settings(&self) -> &JsonSettingsStore {
+        &self.settings
+    }
+
+    pub fn folder(&self) -> &Path {
+        self.settings.folder()
+    }
+
+    pub fn phone_port(&self) -> u16 {
+        self.state().document.phone_port.unwrap_or(USUAL_PORT)
     }
 
     pub fn requests_open(&self) -> bool {

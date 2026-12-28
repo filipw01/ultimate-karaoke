@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,7 @@ use uk_songbook::{
     GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, OnStageSong, PhoneAudio, PhoneControls, PhoneLane,
     PhoneNamed, PhoneRefused, PhoneSession, PhoneSessionSinger, PhoneSessionSong, PhoneSessionSummary, PhoneSingerScore,
     PhoneStart, PhoneTime, Preview, QueueAdd, QueueRefused, QueueSong, RatingCard, RequestDesk, SingerChange, SingerRefused,
-    SongWords, SongbookBackend, WordsLine,
+    SongWords, SongbookBackend, WordsLine, PhoneMicrophones, PhoneSlot,
 };
 
 /// How long a song takes in an app where they are [sung through](Party::sung_through).
@@ -40,6 +40,73 @@ pub struct FakeApp {
     /// Song, phone, and the stars for both questions.
     pub rated: Mutex<Vec<Rated>>,
     pub catalogs_built: AtomicUsize,
+    /// What the phones that are microphones send.
+    pub phones: Arc<FakePhones>,
+}
+
+/// Phones as microphones: what they send is counted, and a test says what they are told. A phone that sent is a microphone
+/// from slot 5 on.
+#[derive(Default)]
+pub struct FakePhones(pub Mutex<Phones>);
+
+#[derive(Default)]
+pub struct Phones {
+    /// The phones that are microphones, in the order they came.
+    pub there: Vec<String>,
+    /// Messages and blocks of 20 ms of all of them.
+    pub messages: usize,
+    pub blocks: usize,
+    /// The flags of the state record: 1 listen, 2 in song, 4 heard, 8 weak.
+    pub flags: u8,
+    /// Every place is taken.
+    pub full: bool,
+    pub stopped: Vec<String>,
+}
+
+impl PhoneMicrophones for FakePhones {
+    fn take(&self, phone: &str, _rate: f64, mut bytes: &[u8]) -> Option<Vec<u8>> {
+        let mut phones = self.0.lock().unwrap();
+        if !phones.there.iter().any(|one| one == phone) {
+            phones.there.push(phone.to_owned());
+        }
+        phones.messages += 1;
+        let mut answer = vec![];
+        while let Some(kind) = bytes.first() {
+            let length = match *kind {
+                1 => {
+                    phones.blocks += 1;
+                    24 + usize::from(u16::from_le_bytes(bytes.get(2..4)?.try_into().ok()?)) * 2
+                }
+                2 => 32,
+                3 => {
+                    answer.extend([3, 0, 0, 0, 0, 0, 0, 0]);
+                    answer.extend(bytes.get(8..16)?);
+                    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?;
+                    answer.extend((now.as_secs_f64() * 1e3).to_le_bytes());
+                    16
+                }
+                5 => 8,
+                _ => return None,
+            };
+            bytes = bytes.get(length..)?;
+        }
+        answer.extend([4, phones.flags, 0, 0, 0, 0, 0, 0]);
+        Some(answer)
+    }
+
+    fn state(&self, _phone: &str) -> Option<Vec<u8>> {
+        Some(vec![4, self.0.lock().unwrap().flags, 0, 0, 0, 0, 0, 0])
+    }
+
+    fn stop(&self, phone: &str) {
+        let mut phones = self.0.lock().unwrap();
+        phones.there.retain(|one| one != phone);
+        phones.stopped.push(phone.to_owned());
+    }
+
+    fn is_full(&self, _phone: &str) -> bool {
+        self.0.lock().unwrap().full
+    }
 }
 
 fn why(code: &str) -> Failure {
@@ -356,6 +423,7 @@ impl FakeApp {
             audio: Mutex::new(PhoneAudio::None),
             previews: Mutex::default(),
             rated: Mutex::default(),
+            phones: Arc::default(),
             catalogs_built: AtomicUsize::new(0),
         }
     }
@@ -946,9 +1014,20 @@ impl SongbookBackend for FakeApp {
         Ok(())
     }
 
+    fn phone_mics(&self) -> Option<Arc<dyn PhoneMicrophones>> {
+        Some(self.phones.clone())
+    }
+
     async fn microphones(&self) -> MicsNow {
         let mut p = self.party.lock().unwrap();
         let mut snapshot = p.mics.clone();
+        for (mic, phone) in (5..).zip(&self.phones.0.lock().unwrap().there) {
+            if snapshot.players.iter().all(|player| player.id != mic) {
+                snapshot.players.push(PlayerConfig::new(mic));
+                snapshot.now.push(MicNow { mic, usable: true, holder: None, idle_since: 0 });
+            }
+            snapshot.phones.push(PhoneSlot { mic, phone: phone.clone(), of: None });
+        }
         if let Some(entry) = p.planned_entry().filter(|_| p.simulate_tv) {
             if snapshot.next.is_none() && p.on_stage.is_none() {
                 snapshot.next = p.plan_for(&entry);

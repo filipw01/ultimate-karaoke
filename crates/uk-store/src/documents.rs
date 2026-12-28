@@ -396,6 +396,9 @@ pub struct SongbookDocument {
     pub pin: String,
     pub auto_start: bool,
     pub requests_closed: bool,
+    /// Of the phones that are microphones; `None`: the usual one, and the file says nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone_port: Option<u16>,
 }
 
 impl SongbookDocument {
@@ -404,7 +407,14 @@ impl SongbookDocument {
 
 impl Default for SongbookDocument {
     fn default() -> Self {
-        Self { port: Self::PORT, pin_enabled: false, pin: new_pin(), auto_start: false, requests_closed: false }
+        Self {
+            port: Self::PORT,
+            pin_enabled: false,
+            pin: new_pin(),
+            auto_start: false,
+            requests_closed: false,
+            phone_port: None,
+        }
     }
 }
 
@@ -414,6 +424,36 @@ impl Document for SongbookDocument {
     /// Guests on the Wi-Fi find it at once.
     fn first_start() -> Self {
         Self { auto_start: true, ..Self::default() }
+    }
+}
+
+/// The secrets of the phones that are microphones, by their ids. In no backup.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PhoneKeysDocument {
+    pub keys: BTreeMap<String, String>,
+}
+
+impl Document for PhoneKeysDocument {
+    const NAME: &str = "phone-keys";
+
+    fn first_start() -> Self {
+        Self::default()
+    }
+}
+
+/// What a phone that is a microphone was set up with, by its id: gain, difficulty, calibrations.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PhoneMicsDocument {
+    pub phones: BTreeMap<String, PlayerConfig>,
+}
+
+impl Document for PhoneMicsDocument {
+    const NAME: &str = "phone-mics";
+
+    fn first_start() -> Self {
+        Self::default()
     }
 }
 

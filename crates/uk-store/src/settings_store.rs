@@ -19,6 +19,10 @@ impl JsonSettingsStore {
         Self { folder: folder.into() }
     }
 
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
     fn path_of(&self, name: &str) -> PathBuf {
         self.folder.join(format!("{name}.json"))
     }

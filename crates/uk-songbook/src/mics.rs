@@ -22,6 +22,18 @@ pub struct MicsNow {
     pub after_this: Option<NextPlan>,
     /// The microphones of the song that runs.
     pub singing: Vec<i32>,
+    /// The slots that are phones.
+    pub phones: Vec<PhoneSlot>,
+}
+
+/// A slot that is a phone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PhoneSlot {
+    pub mic: i32,
+    /// The phone's own id, as it sends it.
+    pub phone: String,
+    /// Whose phone it is, by name.
+    pub of: Option<String>,
 }
 
 /// Who would sing a song into which microphone.
@@ -164,6 +176,10 @@ pub struct PhoneMic {
     pub unnamed_voice: bool,
     /// It is in the song that runs.
     pub singing: bool,
+    /// It is a phone, and `of` whom; `mine`: the one that asks.
+    pub phone: bool,
+    pub mine: bool,
+    pub of: Option<String>,
 }
 
 /// One singer's microphone for the next song.
@@ -202,15 +218,17 @@ pub struct AskMine {
 }
 
 impl MicsNow {
-    pub fn phone_mics(&self) -> Vec<PhoneMic> {
+    /// `client`: the phone that asks.
+    pub fn phone_mics(&self, client: Option<&str>) -> Vec<PhoneMic> {
         self.players
             .iter()
             .map(|player| {
                 let now = self.now.iter().find(|m| m.mic == player.id);
                 let holder = now.and_then(|m| m.holder.as_ref());
+                let phone = self.phones.iter().find(|phone| phone.mic == player.id);
                 PhoneMic {
                     mic: player.id,
-                    name: player.mic_name.clone(),
+                    name: player.mic_name.clone().filter(|_| phone.is_none()),
                     color: player.mic_color().key().to_owned(),
                     mark: player.mark,
                     usable: now.is_some_and(|m| m.usable),
@@ -220,6 +238,9 @@ impl MicsNow {
                     },
                     unnamed_voice: matches!(holder, Some(Who::Voice(_))),
                     singing: self.singing.contains(&player.id),
+                    phone: phone.is_some(),
+                    mine: phone.is_some_and(|phone| Some(phone.phone.as_str()) == client),
+                    of: phone.and_then(|phone| phone.of.clone()),
                 }
             })
             .collect()

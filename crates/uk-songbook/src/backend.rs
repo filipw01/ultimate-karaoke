@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde::Serialize;
 use uk_core::game::{Difficulty, LyricsHiding};
@@ -12,7 +13,7 @@ use uk_core::songs::Song;
 
 use uk_core::players::{EveningSingers, NextSinger};
 
-use crate::{
+use crate::{PhoneMicrophones, 
     AllNumbers, Cover, CoverWidth, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneAudio, QueueAdd,
     QueueRefused, SingerChange, SingerRefused, SongWords,
 };
@@ -55,6 +56,17 @@ pub trait SongbookBackend: Send + Sync + 'static {
     /// The cover's main colour, dark enough for white text: "#7a2b3c".
     fn cover_color(&self, _song_id: &str) -> impl Future<Output = Cover<String>> + Send {
         async { Cover::None }
+    }
+
+    /// What hears the phones that are microphones; `None`: this computer has no sound.
+    fn phone_mics(&self) -> Option<Arc<dyn PhoneMicrophones>> {
+        None
+    }
+
+    /// Somebody's phone is in the browser's warning (`browser`: "iphone", "android"), or out of it (`None`): the TV can
+    /// help.
+    fn phone_warning(&self, _client: &str, _browser: Option<&str>) -> impl Future<Output = ()> + Send {
+        async {}
     }
 
     /// `client_id`: the phone's random id, for its own requests.

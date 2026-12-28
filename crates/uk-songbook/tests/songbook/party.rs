@@ -80,7 +80,8 @@ impl Party {
                 move || _ = changes.fetch_add(1, Ordering::Relaxed)
             }),
             move || began + Duration::from_secs(later.load(Ordering::Relaxed)),
-        );
+        )
+        .with_phone_address(std::net::Ipv4Addr::LOCALHOST);
         let http = http_client();
         Self { app, songbook, changes, later_sec, settings, folder, http }
     }

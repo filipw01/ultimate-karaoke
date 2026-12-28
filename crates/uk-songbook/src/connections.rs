@@ -21,34 +21,53 @@ const QUIET: Duration = Duration::from_secs(15);
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Phone(pub SocketAddr);
 
-impl Connected<IncomingStream<'_, Phones>> for Phone {
-    fn connect_info(stream: IncomingStream<'_, Phones>) -> Self {
+impl<L: Listener<Addr = SocketAddr>> Connected<IncomingStream<'_, Phones<L>>> for Phone
+where
+    L::Io: Unpin + Delayed,
+{
+    fn connect_info(stream: IncomingStream<'_, Phones<L>>) -> Self {
         Self(*stream.remote_addr())
     }
 }
 
+/// A connection that may hold back the end of an answer until the phone has confirmed what came before it.
+pub(crate) trait Delayed {
+    fn do_not_delay(&self) {}
+}
+
+impl Delayed for TcpStream {
+    fn do_not_delay(&self) {
+        if let Err(e) = self.set_nodelay(true) {
+            log::debug!("A phone's connection stays with Nagle's delay: {e}");
+        }
+    }
+}
+
+/// The phones' port does it as it accepts.
+impl Delayed for tokio_rustls::server::TlsStream<TcpStream> {}
+
 /// The songbook's listener.
-pub(crate) struct Phones {
-    listener: TcpListener,
+pub(crate) struct Phones<L = TcpListener> {
+    listener: L,
     quiet: Duration,
 }
 
-impl Phones {
-    pub fn new(listener: TcpListener) -> Self {
+impl<L> Phones<L> {
+    pub fn new(listener: L) -> Self {
         Self { listener, quiet: QUIET }
     }
 }
 
-impl Listener for Phones {
-    type Io = EndsQuiet<TcpStream>;
+impl<L: Listener<Addr = SocketAddr>> Listener for Phones<L>
+where
+    L::Io: Unpin + Delayed,
+{
+    type Io = EndsQuiet<L::Io>;
     type Addr = SocketAddr;
 
     async fn accept(&mut self) -> (Self::Io, SocketAddr) {
-        let (stream, address) = Listener::accept(&mut self.listener).await;
-        // The end of an answer does not wait until the phone has confirmed what came before it.
-        if let Err(e) = stream.set_nodelay(true) {
-            log::debug!("A phone's connection stays with Nagle's delay: {e}");
-        }
+        let (stream, address) = self.listener.accept().await;
+        stream.do_not_delay();
         (EndsQuiet::new(stream, self.quiet), address)
     }
 

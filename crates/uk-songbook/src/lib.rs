@@ -5,6 +5,8 @@
 
 mod addresses;
 mod backend;
+mod browser;
+mod certificate;
 mod catalog;
 mod connections;
 mod controls;
@@ -15,6 +17,7 @@ pub mod making;
 mod mics;
 mod opened_page;
 mod openings;
+mod phone_port;
 mod phone_texts;
 mod phone_track;
 mod preview_clips;
@@ -41,7 +44,8 @@ pub use controls::{GameSwitches, PhoneNamed};
 pub use covers::{COVERS_CAP_BYTES, Cover, CoverFile, CoverWidth, Covers};
 pub use evening::{PhoneSinger, SingerChange, SingerRefused};
 pub use game_command::{ControlAction, GameCommand};
-pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, NextPlan, PhoneMic, PhonePlan, PhoneTake};
+pub use mics::{AskMine, MicCommand, MicRefused, MicsNow, NextPlan, PhoneMic, PhonePlan, PhoneSlot, PhoneTake};
+pub use phone_port::PhoneMicrophones;
 pub use phone_texts::{LANGUAGES, PhoneTexts};
 pub use phone_track::{AudioProbe, PhoneAudio, PhoneTrack};
 pub use preview_clips::{ClipChoice, ClipInput, PreviewClips, clip_arguments};
@@ -57,6 +61,10 @@ pub mod pages {
     pub const SOFA: &str = include!("../pages/sofa.rs");
     /// What only five and more microphones need: a script of its own, so that the page stays small for everybody else.
     pub const EIGHT: &str = include!("../pages/eight.rs");
+    /// What a phone as a microphone needs: a script asked for then, and two that run as threads of their own.
+    pub const PHONE: &str = include!("../pages/phone.rs");
+    pub const PHONE_SENDER: &str = include!("../pages/phone_sender.rs");
+    pub const PHONE_WORKLET: &str = include!("../pages/phone_worklet.rs");
     /// Search: the rules of `uk_core::songs::SongSearch`.
     pub const SEARCH: &str = include_str!("../pages/songbook-search.js");
     /// Both drawn by `apps/desktop/src-tauri/icons/make.sh`.
