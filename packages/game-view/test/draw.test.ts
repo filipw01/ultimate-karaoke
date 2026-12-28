@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { createPainter, drawScreen, isCodeAt, receive, warmUp } from '../src/index.ts';
+import { CODE_DARK, CODE_LIGHT, createPainter, drawScreen, isCodeAt, receive, warmUp } from '../src/index.ts';
 import type { DisplayMessage, GameMessage, LaneInfo, NoteType, ScoreMessage, SettingsMessage } from '../src/index.ts';
 import { blurPicture } from '../src/draw.ts';
 import { fillIn, wrapText } from '../src/draw-stages.ts';
@@ -423,10 +423,16 @@ describe('the other screens', () => {
     const flashes = (sec: number) => frame(s, sec).painted.some(p => p.call === 'fill' && p.color === DEFAULT_THEME.text && p.rects[0]?.[2] === 2 * 720 * 0.22);
     assert.deepEqual([100.1, 100.25, 100.4, 101.25].map(flashes), [false, true, false, true]);
   });
-  test('the code: whole device pixels, and white around it as it came', () => {
+  test('the code\'s colours: dark on light, far enough apart, and neither pure', () => {
+    const light = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0);
+    assert.ok((light(CODE_LIGHT) + 0.05) / (light(CODE_DARK) + 0.05) >= 7);
+    assert.ok(![CODE_LIGHT, CODE_DARK].some(color => color === '#ffffff' || color === '#000000'));
+  });
+  test('the code: whole device pixels, and the light around it as it came', () => {
     const qr = Array.from({ length: 33 }, (_, r) => Array.from({ length: 33 }, (_, c) => (r + c) % 2 === 0));
     const s = screenAfter({ ...display, songbook: { qr, pin: null } });
-    const modules = frame(s, 0, { scale: 1.5 }).in('#000000').find(p => p.rects.length > 100)!.rects;
+    const modules = frame(s, 0, { scale: 1.5 }).in(CODE_DARK).find(p => p.rects.length > 100)!.rects;
     assert.equal(modules.length, 545);
     for (const value of modules.flat()) assert.ok(Math.abs(value * 2.25 - Math.round(value * 2.25)) < 1e-6);
     assert.equal(modules[0]![2]! * 2.25, 16);

@@ -3,7 +3,8 @@
  * and between the songs what comes next and after it. Enter starts the next song.
  */
 import { For, Show, createEffect } from "solid-js";
-import { tip } from "../app-state";
+import { attempt, tip } from "../app-state";
+import { commands } from "../bindings";
 import { askRemove } from "../party/sessions";
 import { party, playerColor } from "../party/state";
 import { songbook } from "../sound/songbook";
@@ -15,13 +16,13 @@ import { Cover } from "./cover";
 import { PauseScreen } from "./pause";
 import { picture, waitsWithPicture } from "./picture";
 import type { FloorTake_Deserialize as FloorTake } from "../bindings";
-import { PAIRS_FROM, rowPlan } from "@uk/game-view";
+import { CODE_DARK, CODE_LIGHT, PAIRS_FROM, rowPlan } from "@uk/game-view";
 import { byVoice, type Seat, seats } from "./seats";
 import { type Next, isStart, later, micLabel, queuedSingers, singerDifficulty, upNext, waitedFor, whoName } from "./next";
 
 type Squares = readonly (readonly boolean[])[];
 
-/** Black on white, one canvas pixel per square, scaled without smoothing. */
+/** One canvas pixel per square, scaled without smoothing. A click shows it over the whole window, for who stands far. */
 function Code(props: { qr: Squares; name: string; class: string }) {
   let canvas!: HTMLCanvasElement;
   createEffect(
@@ -29,13 +30,27 @@ function Code(props: { qr: Squares; name: string; class: string }) {
     (qr) => {
       canvas.width = canvas.height = qr.length;
       const ctx = canvas.getContext("2d")!;
-      ctx.fillStyle = "#fff";
+      ctx.fillStyle = CODE_LIGHT;
       ctx.fillRect(0, 0, qr.length, qr.length);
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = CODE_DARK;
       qr.forEach((row, y) => row.forEach((isDark, x) => isDark && ctx.fillRect(x, y, 1, 1)));
     },
   );
-  return <canvas class={props.class} role="img" aria-label={props.name} ref={(element) => (canvas = element)} />;
+  return (
+    <button
+      type="button"
+      class="tv-code-open"
+      data-do="show-code"
+      aria-label={t("room.code")}
+      onClick={(event) => {
+        // A click does not focus a button everywhere, and the focus comes back here when the large code closes
+        event.currentTarget.focus({ preventScroll: true });
+        void attempt(commands.showSongbookCode(true));
+      }}
+    >
+      <canvas class={props.class} role="img" aria-label={props.name} ref={(element) => (canvas = element)} />
+    </button>
+  );
 }
 
 /** The address without "http://", as people type it. */

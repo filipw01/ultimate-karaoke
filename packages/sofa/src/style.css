@@ -19,14 +19,13 @@
 
 /* ──── Songbook ──── */
 
-/* White also around a code that does not fill it */
 .ukd-qr {
   justify-self: start;
   border-radius: var(--radius-md);
   image-rendering: pixelated;
 }
 
-/* Over everything of the app, on the TV's dark room; the code itself stays black on white with its white edge */
+/* Over everything of the app, on the TV's dark room, whose two glows drift slowly; the code on a warm card */
 .ukd-full-code {
   position: fixed;
   inset: 0;
@@ -34,14 +33,44 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow: hidden;
   padding: var(--space-6);
-  background:
-    radial-gradient(60% 80% at 12% 8%, #4a1f8a 0, transparent 62%),
-    radial-gradient(55% 75% at 92% 95%, #0b5a7e 0, transparent 60%),
-    #0d0b1a;
+  background: #0d0b1a;
   color: #fff;
   text-align: center;
   cursor: pointer;
+}
+
+.ukd-full-code::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(40% 55% at 24% 22%, #4a1f8a 0, transparent 100%),
+    radial-gradient(40% 55% at 76% 80%, #0b5a7e 0, transparent 100%);
+  animation: ukd-full-code-drift 40s ease-in-out infinite alternate;
+}
+
+.ukd-full-code > * {
+  position: relative;
+}
+
+@keyframes ukd-full-code-drift {
+  from { transform: translate(-6%, -3%) scale(1); }
+  to { transform: translate(6%, 4%) scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ukd-full-code::before {
+    animation: none;
+  }
+}
+
+.ukd-full-code-what {
+  margin-bottom: 8px;
+  font-size: clamp(24px, 3.7vh, 56px);
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .ukd-full-code-room {
@@ -50,28 +79,31 @@
   place-items: center;
   align-self: stretch;
   min-height: 0;
-  margin-bottom: 8px;
+  margin-block: 8px;
+}
+
+/* 24px of edge: `CARD_EDGE` in qr-code.tsx */
+.ukd-full-code-card {
+  display: grid;
+  padding: 24px;
+  border-radius: 32px;
+  background: #f2e3c8;
+  box-shadow: 0 20px 60px #0009;
 }
 
 .ukd-full-code .ukd-qr {
   justify-self: center;
-  border-radius: 24px;
-  box-shadow: 0 20px 60px #0009;
+  border-radius: 0;
 }
 
 .ukd-full-code-line {
-  font-size: 40px;
+  font-size: clamp(24px, 3.7vh, 56px);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
-.ukd-full-code > .small {
-  margin-top: 8px;
-  font-size: var(--text-base);
-  opacity: 0.6;
-}
 .ukd-chart {
   display: block;
   width: 100%;

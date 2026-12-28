@@ -350,7 +350,7 @@
   "chart.title": "Wykresy wyników",
   "chart.when": "{0:d MMM yyyy, HH:mm}",
   "display.pin": "PIN {0}",
-  "display.qr_close": "Kliknij lub naciśnij dowolny klawisz, aby zamknąć",
+  "display.qr_scan": "Zeskanuj aparatem telefonu i śpiewaj",
   "display.sung_at_speed": "Śpiewane w tempie {0}",
   "panel.Sessions": "Sesje śpiewania",
   "session.date_name": "{0:d MMM yyyy}",

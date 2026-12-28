@@ -106,7 +106,23 @@
   height: 17em;
   padding: 1em;
   border-radius: 1.2em;
-  background: #fff;
+  background: #f2e3c8;
+}
+
+/* A click on a code shows it large: the button is the card itself */
+.tv-code-open {
+  display: grid;
+  flex: none;
+  border-radius: 1.2em;
+}
+
+.tv-add .tv-code-open {
+  border-radius: 0.4em;
+}
+
+.shell .tv-code-open:focus-visible {
+  outline: 0.16em solid #fff;
+  outline-offset: 0.16em;
 }
 
 /* --- Between songs: the cover, beside it who sings, along the bottom what comes later and the code --- */
@@ -396,7 +412,7 @@
   height: 4.6em;
   padding: 0.3em;
   border-radius: 0.4em;
-  background: #fff;
+  background: #f2e3c8;
 }
 
 /* --- Paused --- */

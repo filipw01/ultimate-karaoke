@@ -13,3 +13,4 @@ export type { Painter } from './painter.ts';
 export { blurPicture, drawScreen, isCodeAt, warmUp } from './draw.ts';
 export type { Surroundings } from './draw.ts';
 export type { Picture, Translate } from './draw-stages.ts';
+export { CODE_DARK, CODE_LIGHT } from './draw-stages.ts';
