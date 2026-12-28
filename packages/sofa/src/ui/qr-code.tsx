@@ -36,6 +36,8 @@ export interface FullScreenCodeProps {
   readonly url: string;
   readonly pin: string | null;
   readonly close: () => void;
+  /** Where the focus goes back to, if the screen was drawn anew meanwhile and what opened this is gone. */
+  readonly back?: () => HTMLElement | null;
 }
 
 /** The card's edge around the code, on each side (style.css). */
@@ -68,7 +70,9 @@ export function FullScreenCode(props: FullScreenCodeProps) {
     return () => {
       sizes.disconnect();
       window.removeEventListener('keydown', onKey, true);
-      if (byHand && before instanceof HTMLElement) before.focus({ preventScroll: true });
+      if (!byHand) return;
+      const to = before instanceof HTMLElement && before.isConnected ? before : props.back?.();
+      to?.focus({ preventScroll: true });
     };
   });
   const lines = () => [props.url, ...(props.pin ? [props.page.t('display.pin', props.pin)] : [])];

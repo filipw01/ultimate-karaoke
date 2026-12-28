@@ -139,6 +139,20 @@ describe("the code to scan", { skip: chromium ? false : "there is no Chromium: g
     });
   }
 
+  test("a song queued while it is large draws the screen anew: the focus goes to the code that is there now", async () => {
+    const [start, between] = PLACES;
+    await page.size(1920, 1080);
+    await show(start!);
+    await page.click(start!.code);
+    await wait();
+    await show(between!);
+    assert.ok(await isLarge(), "it stays");
+    await page.key("Escape");
+    await wait();
+    assert.ok(await page.js<boolean>(`document.activeElement === document.querySelector(${JSON.stringify(between!.code)}).closest("button")`));
+    await show(start!);
+  });
+
   test("pictures", { skip: pictures ? false : "TV_PICTURES is not set" }, async () => {
     await page.size(1920, 1080);
     for (const language of ["en", "pl"]) {

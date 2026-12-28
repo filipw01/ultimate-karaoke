@@ -17,6 +17,7 @@ import { sessions } from "../party/sessions";
 import { music, party } from "../party/state";
 import { audio } from "../sound/audio";
 import { card } from "../sound/player";
+import { isCodeFullScreen } from "../sound/songbook";
 import { t } from "../texts";
 
 const state = () => party().stage.state;
@@ -332,4 +333,28 @@ export async function startSteps() {
       for (const fault of faults()) expect(`${code}, ${name}: ${fault}`, false);
     }
   }
+  await showsLarge(".tv-start .tv-code", "start");
+  await commands.enqueue(songNamed("Noise 2").id, null);
+  await until("the small code between songs", () => shown(".tv-add .tv-code-small").length > 0, 20_000);
+  await showsLarge(".tv-add .tv-code-small", "between");
+}
+
+/** A code on the TV: large by a click and by Enter, gone by a click and by Escape, and the focus back on it. */
+async function showsLarge(selector: string, where: string) {
+  const code = () => shown(selector)[0]?.closest("button") ?? undefined;
+  const large = () => document.querySelector<HTMLElement>(".ukd-full-code") ?? undefined;
+  const isShown = () => isCodeFullScreen() && !!large();
+  const isGone = () => !isCodeFullScreen() && !large() && document.activeElement === code();
+  clickSeen(code(), `the code, ${where}`);
+  await until(`${where}: a click shows it large`, isShown);
+  await picture(`${where}-large`);
+  // It closes as the button of the mouse goes down
+  inSight(large(), "the large code");
+  large()?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  await until(`${where}: a click closes it, the focus on the code`, isGone);
+  press("Enter");
+  await until(`${where}: Enter shows it large`, isShown);
+  press("Escape");
+  await until(`${where}: Escape closes it, the focus on the code`, isGone);
+  await picture(`${where}-closed`);
 }
