@@ -8,6 +8,8 @@ import type {
   DisplayMessage, GameMessage, ScoreMessage, SettingsMessage, SongMessage, StageMessage, SyncTestMessage, TickMessage,
 } from './messages.ts';
 import type { PlayerColor } from './core.ts';
+import { PAIRS_FROM, rowPlan } from './rows.ts';
+import type { RowPlan } from './rows.ts';
 import { SCORE_SETTLED_SEC } from './score.ts';
 import { createLane, singBeat } from './sung.ts';
 import type { SungLane } from './sung.ts';
@@ -17,6 +19,8 @@ export interface SongOnScreen {
   readonly lanes: readonly SungLane[];
   readonly voices: readonly Voice<PlayerColor>[];
   readonly meters: readonly number[][];
+  /** Who stands where from five singers on; fixed for the song. `null`: up to four, below each other. */
+  readonly plan: RowPlan | null;
 }
 
 export interface GameScreen {
@@ -80,7 +84,10 @@ function startSong(screen: GameScreen, message: SongMessage): void {
     if (!track) throw new Error(`Player ${lane.playerId} sings voice ${lane.voice}, but the song has ${info.voices.length}`);
     return createLane(lane, track);
   });
-  screen.song = { info, lanes, voices: voicesOf(info.lanes, info.voices), meters: lanes.map(() => Array<number>(METER_BARS).fill(0)) };
+  const plan = lanes.length < PAIRS_FROM ? null : rowPlan(info.lanes.map(lane => lane.voice));
+  // The first voice's words are above, whoever sings it.
+  const byVoice = plan ? [...info.lanes].sort((a, b) => a.voice - b.voice) : info.lanes;
+  screen.song = { info, lanes, voices: voicesOf(byVoice, info.voices), meters: lanes.map(() => Array<number>(METER_BARS).fill(0)), plan };
   screen.tick = null;
 }
 

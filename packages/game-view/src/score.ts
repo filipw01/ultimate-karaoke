@@ -58,6 +58,21 @@ export function pieces({ atSec, skipped }: ScoreGraph): { from: number; to: numb
   return found;
 }
 
+/** Each one's points less the middle of all, at every time: who is ahead of the others, and who behind. */
+export function aheadOfMiddle(points: readonly (readonly number[])[], times: number): number[][] {
+  const middles = Array.from({ length: times }, (_, at) => points.reduce((sum, own) => sum + (own[at] ?? 0), 0) / Math.max(1, points.length));
+  return points.map(own => middles.map((middle, at) => (own[at] ?? 0) - middle));
+}
+
+const FAR_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+
+/** How far up and down such a graph goes: the round number that holds all. */
+export function farthest(ahead: readonly (readonly number[])[]): number {
+  const most = Math.max(100, ...ahead.map(own => own.reduce((far, points) => Math.max(far, Math.abs(points)), 0)));
+  const power = 10 ** Math.floor(Math.log10(most));
+  return Math.round(FAR_STEPS.find(step => step * power >= most)! * power);
+}
+
 /**
  * Lines that lie on each other, side by side: for each line its heights, at least `most` pixels from the others' at every
  * time, moved as little as that allows, evenly to both sides. All begin as one: until somebody has points they are at 0,

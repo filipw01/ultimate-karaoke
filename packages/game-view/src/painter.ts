@@ -36,6 +36,8 @@ interface FlarePaint { readonly borders: readonly string[]; readonly glows: read
 /** Everything drawn in one player's colour. */
 export interface PlayerPaint {
   readonly color: string;
+  /** For letters in this colour. */
+  readonly ink: string;
   /** Too light for white text on it. */
   readonly light: boolean;
   readonly sung: string;
@@ -54,7 +56,7 @@ const shadesOf = (theme: GameTheme) => ({
   freestyleBar: withAlpha(theme.freestyle, 0.12), freestyleBorder: withAlpha(theme.freestyle, 0.85),
   perfectGlow: withAlpha(theme.goldenSung, 0.3), greatGlow: withAlpha(theme.text, 0.2),
   nextLine: withAlpha(theme.text, 0.72), timeTrack: withAlpha(theme.text, 0.13), timePlayed: withAlpha(theme.text, 0.69),
-  timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)', videoLane: 'rgba(0, 0, 0, 0.55)',
+  timeText: withAlpha(theme.text, 0.55), laneBox: 'rgba(0, 0, 0, 0.26)', videoLane: 'rgba(0, 0, 0, 0.55)', videoManyLanes: 'rgba(0, 0, 0, 0.66)',
   // White text on it has 9:1 over a white picture
   videoLyrics: 'rgba(0, 0, 0, 0.72)',
 });
@@ -104,15 +106,15 @@ export function createPainter(
     const steps = Array.from({ length: FLARE_STEPS + 1 }, (_, i) => flareAt(curve, i / FLARE_STEPS));
     return { borders: steps.map(s => withAlpha(color, s.border)), glows: steps.map(s => glowOf(color, s.glow, s.blur)) };
   };
-  const paintOf = (color: string): PlayerPaint => ({
-    color, light: isLight(color), sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
+  const paintOf = (color: string, ink = color): PlayerPaint => ({
+    color, ink, light: isLight(color), sung: withAlpha(color, 0.85), wrong: withAlpha(color, 0.5),
     glow: glowOf(color, 0.3, 7), freestyleBorder: mix(color, 0.9, '#ffffff', 1), freestyleGlow: glowOf(color, 0.5, 16),
     textGlow: withAlpha(color, 0.35), star: starOf(withAlpha(color, 0.85), STAR_WHITE),
   });
   const { players } = theme;
   return {
     ctx, theme, createCanvas, glows, shades: shadesOf(theme),
-    players: Object.fromEntries(PLAYER_COLORS.map(color => [color, paintOf(players[color])])) as Record<PlayerColor, PlayerPaint>,
+    players: Object.fromEntries(PLAYER_COLORS.map(color => [color, paintOf(players[color], theme.names?.[color])])) as Record<PlayerColor, PlayerPaint>,
     flares: {
       golden: flareOf(FLARES.golden, theme.goldenSung), rap: flareOf(FLARES.rap, theme.rap),
     },

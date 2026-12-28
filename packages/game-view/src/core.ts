@@ -42,7 +42,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export type StageLayer = 'None' | 'BlurredPicture' | 'Picture' | 'Backdrop' | 'Video';
 
 /** `PlayerConfig::COLORS`: the eight a microphone may have. */
-export const PLAYER_COLORS = ['blue', 'red', 'green', 'yellow', 'violet', 'orange', 'white', 'pink'] as const;
+export const PLAYER_COLORS = ['blue', 'red', 'green', 'yellow', 'violet', 'orange', 'white', 'pink', 'purple', 'teal'] as const;
 export type PlayerColor = (typeof PLAYER_COLORS)[number];
 
 /** Tells microphones of one colour apart, also for the colour-blind. */

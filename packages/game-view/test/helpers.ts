@@ -140,6 +140,7 @@ export class FakeContext {
   createLinearGradient(...at: number[]) { return gradient(...at); }
   createRadialGradient(...at: number[]) { return gradient(...at); }
   /** Every letter is half as wide as its font is high. */
+  strokeText() {}
   measureText(text: string) { return { width: [...text].length * 0.5 * Number(/(\d+(\.\d+)?)px/.exec(this.font)![1]) }; }
 
   in = (color: string): Painted[] => this.painted.filter(p => p.color === color);

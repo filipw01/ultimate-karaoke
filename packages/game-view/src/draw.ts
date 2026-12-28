@@ -1,7 +1,7 @@
 /** One frame of the game. */
 import { drawScores } from './draw-result.ts';
 import { stageLayer } from './core.ts';
-import { drawLane, makeRatings } from './draw-lane.ts';
+import { drawLane, drawOpening, makeRatings } from './draw-lane.ts';
 import type { Moment } from './draw-lane.ts';
 import { drawStrip } from './draw-lyrics.ts';
 import {
@@ -9,7 +9,7 @@ import {
 } from './draw-stages.ts';
 import type { Area, Picture, Translate } from './draw-stages.ts';
 import { drawGround, groundOf } from './ground.ts';
-import { gameLayout } from './layout.ts';
+import { gameLayout, pairsLayout } from './layout.ts';
 import type { GameLayout } from './layout.ts';
 import { markFill } from './marks.ts';
 import { SYLLABLE_SIZE, drawText, makeImages, useBars } from './painter.ts';
@@ -125,8 +125,8 @@ function drawGame(painter: Painter, screen: GameScreen, around: Surroundings, no
   drawStrip(painter, screen, layout, moment, tick.clockSec + ahead, around.t);
 }
 
-const layoutOf = ({ lanes, voices }: SongOnScreen, width: number, height: number): GameLayout =>
-  gameLayout(width, height, lanes.length, voices.length);
+const layoutOf = ({ lanes, voices, plan }: SongOnScreen, width: number, height: number): GameLayout =>
+  plan ? pairsLayout(width, height, plan, voices.length) : gameLayout(width, height, lanes.length, voices.length);
 
 /** Darker at the bottom, for the time over any video. The lanes and the lyrics have a ground of their own. */
 function drawShade({ ctx }: Painter, { width, height }: GameLayout): void {
@@ -172,6 +172,7 @@ function warm(painter: Painter, screen: GameScreen, around: Surroundings): void 
     drawText(unseen, text, width / 2, height / 2, layout.nextSize, 600, color, 'center');
     if (song.lanes.length) drawText(unseen, text, width / 2, height / 2, SYLLABLE_SIZE, 600, color, 'center');
   }
+  if (song.plan) song.lanes.forEach((lane, i) => drawOpening(unseen, layout.lanes[i]!, lane, 1));
   // Reading a pixel makes the browser draw now.
   ctx.getImageData(0, 0, 1, 1);
   // Its memory goes at once

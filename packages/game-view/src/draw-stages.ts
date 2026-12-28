@@ -7,6 +7,7 @@ import type { Context, Painter, Picture, Weight } from './painter.ts';
 import type { GameScreen } from './screen.ts';
 import type { ScreenPlayer } from './messages.ts';
 import type { Rect } from './layout.ts';
+import { PAIRS_FROM } from './rows.ts';
 import { speedText, syncFlashOn } from './timing.ts';
 
 export type { Picture } from './painter.ts';
@@ -92,6 +93,8 @@ const textItem = (painter: Painter, area: Area, text: string, size: number, weig
 };
 
 const CHIP_HEIGHT = 56;
+/** So many in a row from five microphones on. */
+const CHIPS = 4;
 
 /** The same marks as on the lanes. Leave room for the guest code. */
 function chipsItem(p: Painter, area: Area, players: readonly ScreenPlayer[]): Item {
@@ -136,7 +139,8 @@ export function drawStart(p: Painter, screen: GameScreen, area: Area, appName: s
       p.ctx.restore();
     } }] : []),
     title(p, area, appName, 76),
-    ...(display.players.length ? [chipsItem(p, area, display.players)] : []),
+    ...(display.players.length < PAIRS_FROM ? [display.players] : [display.players.slice(0, CHIPS), display.players.slice(CHIPS)])
+      .filter(row => row.length).map(row => chipsItem(p, area, row)),
   ], 18, area);
 }
 

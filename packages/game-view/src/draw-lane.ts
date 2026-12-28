@@ -1,18 +1,19 @@
 /** One lane: the singer's name, the microphone's badge and the points, the bars with what was sung, the wrong notes, the phrase's word. */
-import { isRap } from './core.ts';
-import type { LyricLine, Note, PlayerColor } from './core.ts';
+import { firstNoteBeat, isRap } from './core.ts';
+import type { LyricLine, Note, NoteTrack, PlayerColor } from './core.ts';
 import { burst, flareShare, goldenSparkles, noteStars, ratingAt, shimmer, tipAlpha, tipRadius } from './effects.ts';
 import { PITCH_SETTLE_MS, LEAD_IN_SEC, activeLine, pitchToRow, roundHalfEven, shareAt } from './lane.ts';
 import type { LanePage, NoteBox } from './lane.ts';
 import { barTop } from './layout.ts';
 import type { GameLayout, Rect } from './layout.ts';
+import type { LaneInfo, SongMessage } from './messages.ts';
 import { RING_HOLE, drawBadge, markFill, ringInset } from './marks.ts';
-import { BASELINE, LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, pageFor, widthOf, withStars, wordImage } from './painter.ts';
+import { BASELINE, LINE_HEIGHT, SYLLABLE_SIZE, drawGlow, drawText, flareStep, fontOf, pageFor, widthOf, withStars, wordImage } from './painter.ts';
 import type { Painter, PlayerPaint } from './painter.ts';
 import type { GameScreen } from './screen.ts';
 import { segmentEnd } from './sung.ts';
 import type { SungLane, SungNote } from './sung.ts';
-import { msToBeats } from './timing.ts';
+import { msToBeats, secondsAt } from './timing.ts';
 
 const STAVE = 'rgba(255, 255, 255, 0.133)';
 const UNDER_DASHES = 'rgba(0, 0, 0, 0.4)';
@@ -45,10 +46,32 @@ export function drawLane(
   const area = layout.lanes[index]!;
   const paint = painter.players[lane.info.color];
   drawHead(painter, screen, layout, index, t);
+  if (song.plan) {
+    const beforeSec = firstWordSec(song.info, lane.track) - moment.sec - OPENING_ENDS_SEC;
+    if (beforeSec > 0) return drawOpening(painter, area, lane, Math.min(1, beforeSec / OPENING_FADES_SEC));
+  }
   if (line) drawPhrase(painter, screen, layout, index, moment, line, sungBeat, showPlayhead);
   // Also in an empty lane, after the last phrase or in a long pause: the word is not cut off.
   drawRating(painter, screen, area, lane, paint, moment.sec, t);
 }
+
+/** Until so long before a lane's first word it shows only whose it is. */
+const OPENING_ENDS_SEC = 1.5;
+const OPENING_FADES_SEC = 0.3;
+
+const firstWordSec = ({ bpm, gapMs }: SongMessage, { lines }: NoteTrack): number =>
+  lines[0] ? secondsAt(firstNoteBeat(lines[0]), bpm, gapMs) : -Infinity;
+
+/** Of many singers everybody finds their lane: the name in it, large. */
+export function drawOpening(painter: Painter, area: Rect, { info }: SungLane, alpha: number): void {
+  const text = nameOf(info);
+  const size = Math.min(area.height * 0.56, (area.width * 0.9 * 60) / Math.max(1, widthOf(painter, text, 60, 800)));
+  painter.ctx.globalAlpha = alpha;
+  drawText(painter, text, area.x + area.width / 2, area.y + area.height / 2 - size * 0.68, size, 800, painter.players[info.color].ink, 'center');
+  painter.ctx.globalAlpha = 1;
+}
+
+const nameOf = (info: LaneInfo): string => (info.name || info.micName).toLocaleUpperCase();
 
 function drawPhrase(
   painter: Painter, screen: GameScreen, layout: GameLayout, index: number, moment: Moment, line: LyricLine, sungBeat: number, showPlayhead: boolean,
@@ -63,7 +86,9 @@ function drawPhrase(
     ctx.fillStyle = STAVE;
     for (let row = 0; row < layout.rows; row += 2) ctx.fillRect(area.x, Math.round(area.y + (row + 0.5) * layout.rowHeight), area.width, 1);
   }
-  const view: View = { painter, layout, area, page, lane, paint, screen, sec: moment.sec, sungBeat };
+  // In half lanes syllables here and there would be a riddle: all of a line, or none.
+  const labels = song.plan ? page.boxes.every(box => !box.label || Math.max(3, area.width * box.width) > box.labelWidth + 6) : undefined;
+  const view: View = { painter, layout, area, page, lane, paint, screen, sec: moment.sec, sungBeat, labels };
   for (const box of page.boxes) drawNote(view, box, song.info.hideNotes);
   for (const box of page.boxes) if (isPitched(box.note)) drawWrong(view, box.note);
   if (showPlayhead && moment.beat >= page.startBeat && moment.beat <= page.startBeat + page.beats) {
@@ -82,6 +107,8 @@ interface View {
   readonly screen: GameScreen;
   readonly sec: number;
   readonly sungBeat: number;
+  /** Whether the bars have their syllables; `undefined`: each one that has room. */
+  readonly labels: boolean | undefined;
 }
 
 const NOT_SUNG: SungNote = { segments: [], perfect: false, correctSinceSec: null, hitAtSec: null };
@@ -115,7 +142,7 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   const { info, score } = song.lanes[index]!;
   const box = layout.boxes[index]!;
   const { unit, labelSize, badgeSize } = layout;
-  ctx.fillStyle = screen.stage.hasVideo ? shades.videoLane : shades.laneBox;
+  ctx.fillStyle = !screen.stage.hasVideo ? shades.laneBox : song.plan ? shades.videoManyLanes : shades.videoLane;
   ctx.beginPath();
   ctx.roundRect(box.x, box.y, box.width, box.height, layout.boxRadius);
   ctx.fill();
@@ -124,15 +151,18 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   const meter = song.meters[index]!;
   const level = meter.reduce((sum, value) => sum + value, 0) / Math.max(1, meter.length);
   drawBadge(painter, box.x + 0.8 * unit + badgeSize / 2, top + (labelSize * LINE_HEIGHT) / 2, badgeSize, info.color, info.mark, level);
-  const name = (info.name || info.micName).toLocaleUpperCase();
+  const name = nameOf(info);
   const x = box.x + 0.8 * unit + badgeSize * 1.5;
   const duet = song.info.voices.length > 1 && (info.voice === 0 || info.voice === 1);
   const scoreRoom = !duet || song.info.hidePoints ? 0 : widthOf(painter, pointsText(score), layout.pointsSize, 700) + unit;
   const room = box.x + box.width - 0.9 * unit - x - scoreRoom;
+  const { ink } = painter.players[info.color];
+  if (song.plan) drawSinger(painter, layout, name, duet ? { texts: voiceSigns(info, t), away: song.plan.places[index]!.away } : null, ink, x, top,
+    box.x + box.width - 1.9 * unit - x - (song.info.hidePoints ? 0 : widthOf(painter, pointsText(Math.max(score, 88888)), layout.pointsSize, 700)));
   const singer = duet ? fit(painter, name, labelSize, 700, room * 0.5) : name;
-  drawText(painter, singer, x, top, labelSize, 700, painter.players[info.color].color);
-  if (duet) {
-    const voice = info.voiceName?.trim() || t('book.voice').replace('{0}', String(info.voice + 1));
+  if (!song.plan) drawText(painter, singer, x, top, labelSize, 700, ink);
+  if (duet && !song.plan) {
+    const voice = voiceName(info, t);
     const size = labelSize * 0.82;
     const offset = widthOf(painter, singer, labelSize, 700) + 0.65 * unit;
     drawText(painter, fit(painter, voice, size, 600, room - offset), x + offset,
@@ -141,6 +171,46 @@ function drawHead(painter: Painter, screen: GameScreen, layout: GameLayout, inde
   if (!song.info.hidePoints) {
     drawText(painter, pointsText(score), box.x + box.width - 0.9 * unit, box.y + 0.35 * unit, layout.pointsSize, 700, theme.text, 'right');
   }
+}
+
+const voiceName = (info: Pick<LaneInfo, 'voice' | 'voiceName'>, t: (key: string) => string): string =>
+  info.voiceName?.trim() || t('book.voice').replace('{0}', String(info.voice + 1));
+
+/**
+ * The first voice of a duet is always the upper one, the second the lower one: at the names and at the words. The longest
+ * first: with the part's name, with its first word, and alone.
+ */
+export function voiceSigns(info: Pick<LaneInfo, 'voice' | 'voiceName'>, t: (key: string) => string): readonly string[] {
+  const sign = info.voice === 0 ? '▴' : '▾';
+  const first = info.voiceName?.trim().split(/\s+/)[0];
+  return [`${sign} ${voiceName(info, t)}`, ...(first ? [`${sign} ${first}`] : []), sign];
+}
+
+/** Many sing it: nobody's colour. For the words, and for the signs that lead to them. */
+export const MANY = '#ffd9a0';
+const ON_MANY = '#1a1224';
+
+/** One of many: the name, and in a duet the sign of the voice, filled when its words are on the other side. */
+function drawSinger(
+  painter: Painter, { unit, labelSize }: GameLayout, name: string, sign: { texts: readonly string[]; away: boolean } | null, ink: string, x: number, top: number, room: number,
+): void {
+  const { ctx } = painter;
+  if (!sign) return drawText(painter, fit(painter, name, labelSize, 700, room), x, top, labelSize, 700, ink);
+  const size = labelSize * 0.82, inside = sign.away ? 0.4 * unit : 0, before = 0.75 * unit;
+  // The singer's name comes first: the part's name is at its words too
+  const free = room - before - 2 * inside;
+  const singer = fit(painter, name, labelSize, 700, free - widthOf(painter, sign.texts.at(-1)!, size, 700));
+  const singerWidth = widthOf(painter, singer, labelSize, 700);
+  const text = sign.texts.find(one => widthOf(painter, one, size, 700) <= free - singerWidth) ?? sign.texts.at(-1)!;
+  const at = x + singerWidth + before;
+  drawText(painter, singer, x, top, labelSize, 700, ink);
+  if (sign.away) {
+    ctx.fillStyle = MANY;
+    ctx.beginPath();
+    ctx.roundRect(at, top + 0.03 * unit, widthOf(painter, text, size, 700) + 2 * inside, labelSize * 1.2, labelSize * 0.6);
+    ctx.fill();
+  }
+  drawText(painter, text, at + inside, top + (labelSize - size) * BASELINE, size, 700, sign.away ? ON_MANY : MANY);
 }
 
 function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
@@ -181,10 +251,18 @@ function drawNote(view: View, box: NoteBox, hideNotes: boolean): void {
   }
   if (hideNotes) return;
 
-  if (box.label && bar.width > box.labelWidth + 6) {
+  if (box.label && (view.labels ?? bar.width > box.labelWidth + 6)) {
     const middle = bar.x + bar.width / 2;
     const top = bar.y + (bar.height - SYLLABLE_SIZE * LINE_HEIGHT) / 2;
-    if (lane.info.mark !== 'plain' && sung.segments.some(segment => segment.correct || note.type === 'Freestyle')) {
+    if (screen.song!.plan) {
+      // The bars are low: a dark rim keeps the letters clear of colours, marks and the lines
+      ctx.font = fontOf(painter, SYLLABLE_SIZE, 600);
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = 'rgba(9, 8, 24, 0.85)';
+      ctx.strokeText(box.label, middle, top + SYLLABLE_SIZE * BASELINE);
+    } else if (lane.info.mark !== 'plain' && sung.segments.some(segment => segment.correct || note.type === 'Freestyle')) {
       // Keep the white stripes and dots out of the letters, even halfway through a syllable.
       const height = SYLLABLE_SIZE * LINE_HEIGHT;
       ctx.fillStyle = 'rgba(9, 8, 24, 0.88)';

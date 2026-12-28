@@ -10,6 +10,8 @@ export interface GameTheme {
   readonly background: Hex;
   readonly text: Hex;
   readonly players: Readonly<Record<PlayerColor, Hex>>;
+  /** What letters have instead, where a colour is too dark for them on a dark ground. */
+  readonly names?: Readonly<Partial<Record<PlayerColor, Hex>>>;
   /** The lead-in bar, and the lyrics when nobody sings here. */
   readonly leadIn: Hex;
   /** Bars of golden notes, what is sung of them, rap and freestyle: hues no player has. */
@@ -24,9 +26,12 @@ export const DEFAULT_THEME: GameTheme = {
   background: '#000000',
   text: '#ffffff',
   // The first four and pink as in docs/ui; violet, orange and white made to go with them.
+  // Purple and teal (the fifth's and the seventh's) stay apart from the others also for the red-green blind.
   players: {
     blue: '#4da3ff', red: '#ff4d5e', green: '#3ddc97', yellow: '#ffd23f', violet: '#a37bff', orange: '#ff9a3c', white: '#f2f2f2', pink: '#ff5c8a',
+    purple: '#8a4fd0', teal: '#1fa3a3',
   },
+  names: { purple: '#c99cf2', teal: '#8ad8e6' },
   leadIn: '#4da3ff',
   golden: '#ffd23c',
   goldenSung: '#ffd700',

@@ -1,13 +1,14 @@
-import { fit, pointsText } from './draw-lane.ts';
+import { fit, pointsText, voiceSigns } from './draw-lane.ts';
 import { fillIn } from './draw-stages.ts';
 import type { Area, Translate } from './draw-stages.ts';
 import type { Rect } from './layout.ts';
 import { drawBadge } from './marks.ts';
 import type { ScoreMessage, ScoreRow } from './messages.ts';
-import { drawText, widthOf } from './painter.ts';
+import { BASELINE, drawText, widthOf } from './painter.ts';
 import type { Painter, Weight } from './painter.ts';
+import { PAIRS_FROM, rowPlan } from './rows.ts';
 import {
-  TIME_STEPS, countedScore, graphShare, percentText, pieces, pointTicks, scoreShare, settledAlpha, sideBySide, spread, ticks,
+  TIME_STEPS, aheadOfMiddle, countedScore, farthest, graphShare, percentText, pieces, pointTicks, scoreShare, settledAlpha, sideBySide, spread, ticks,
 } from './score.ts';
 import type { GameScreen } from './screen.ts';
 import { clockText, isSlowedOrFast, speedText } from './timing.ts';
@@ -78,7 +79,7 @@ function statRows(p: Painter, stats: [string, string][], x: number, y: number, r
 function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: number, t: Translate) {
   const { ctx } = p;
   const count = score.rows.length;
-  const { color } = p.players[row.color];
+  const { color, ink } = p.players[row.color];
   const pad = 28;
   const left = box.x + pad, right = box.x + box.width - pad, room = right - left;
   const alpha = settledAlpha(since);
@@ -102,7 +103,7 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
     const half = room * 0.47;
     nameLine(p, row, left, top + 4, 42, half, alpha);
     label(p, sangOn, left, top + 62, 24, half, MUTED, 600);
-    drawText(p, points, left, top + 92, 104, 800, color, 'left', half);
+    drawText(p, points, left, top + 92, 104, 800, ink, 'left', half);
     const x = left + room * 0.53;
     label(p, rank, x, top + 8, 36, right - x - 110);
     label(p, share, right, top + 10, 34, 105, MUTED, 700, 'right');
@@ -110,12 +111,12 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
   } else if (count < 4) {
     nameLine(p, row, left, top, 34, room, alpha);
     label(p, sangOn, left, top + 46, 21, room, MUTED, 600);
-    drawText(p, points, left, top + 72, 76, 800, color, 'left', room * 0.52);
+    drawText(p, points, left, top + 72, 76, 800, ink, 'left', room * 0.52);
     label(p, rank, right, top + 88, 26, room * 0.45, WHITE, 700, 'right');
     label(p, share, right, top + 122, 24, room * 0.45, MUTED, 600, 'right');
     statRows(p, stats, left, top + 170, room, 35, 22);
   } else {
-    drawText(p, points, right, top - 8, 62, 800, color, 'right', room * 0.38);
+    drawText(p, points, right, top - 8, 62, 800, ink, 'right', room * 0.38);
     nameLine(p, row, left, top - 2, 34, room * 0.6, alpha);
     label(p, join(rank, share, sangOn), left, top + 43, 21, room - widthOf(p, pointsText(row.score), 62, 800) - 20, MUTED, 600);
     ctx.fillStyle = '#ffffff22';
@@ -132,10 +133,51 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
   }
 }
 
+/** From five singers on: a flat card each, in the rows of their lanes. */
+const FLAT = 88;
+const BETWEEN_FLAT = 12;
+
+function flatCard(p: Painter, row: ScoreRow, box: Rect, column: number, since: number, t: Translate) {
+  const { ctx } = p;
+  const { color, ink } = p.players[row.color];
+  const full = box.width > column;
+  panel(p, box, '#17142bd9', 22);
+  panel(p, box, '#ffffff10', 22);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = color;
+  ctx.fillRect(box.x, box.y, 9, box.height);
+  ctx.restore();
+  const left = box.x + 34, right = box.x + box.width - 28, inside = left + 56;
+  drawText(p, String(row.place), left + 16, box.y + 17, 44, 800, row.place === 1 ? p.theme.golden : MUTED, 'center');
+  drawText(p, pointsText(countedScore(row, since)), right, box.y + 13, 52, 800, ink, 'right');
+  const room = right - widthOf(p, pointsText(row.score), 52, 800) - 24 - inside;
+  const stats = join(
+    row.notesHitPercent == null ? '' : `${row.notesHitPercent} %`,
+    row.goldenTotal && row.goldenHit != null ? fillIn(t('result.gold_short'), row.goldenHit).replace('{1}', String(row.goldenTotal)) : '',
+    row.bestLine == null ? '' : fillIn(t('result.best_short'), row.bestLine),
+  );
+  // A full one has the name in its left half and the rest in the right one, below the others' cards
+  nameLine(p, row, inside, box.y + (full ? 22 : 9), 34, (full ? column - 90 : room) + 45, settledAlpha(since));
+  const at = full ? box.x + column + GAP + 90 : inside;
+  const signs = row.voice === 0 || row.voice === 1 ? voiceSigns({ voice: row.voice, voiceName: row.voiceName ?? null }, t) : [''];
+  const free = full ? inside + room - at : room;
+  const lines = signs.map(sign => join(sign, stats));
+  smaller(p, lines.find(line => widthOf(p, line, 21, 600) <= free) ?? lines.at(-1)!, at, box.y + (full ? 31 : 53), 21, free, 600, MUTED);
+}
+
+/** Nothing of it is cut off: it gets smaller. */
+function smaller(p: Painter, text: string, x: number, y: number, size: number, room: number, weight: Weight, ink: string) {
+  const fitting = Math.min(size, (size * room) / Math.max(1, widthOf(p, text, size, weight)));
+  drawText(p, text, x, y + (size - fitting) * BASELINE, fitting, weight, ink);
+}
+
 const GRID = '#ffffff1f';
 const LINE = 7;
+const MANY_LINE = 5;
 /** Between the middles of two lines that would lie on each other: both are seen. */
 const APART = 11;
+const MANY_APART = 3;
 /** The points' labels: their size, how far one is from the next in text sizes, and how many steps look calm at most. */
 const POINTS_SIZE = 21;
 const POINTS_APART = 1.6;
@@ -143,7 +185,7 @@ const MOST_STEPS = 5;
 const NAMES_APART = 1.45;
 
 /** One singer's line: in the microphone's colour, with its mark as on the bars: white stripes or dots, or a hole. */
-function strokeLine(p: Painter, row: ScoreRow, path: () => void, isSkipped: boolean) {
+function strokeLine(p: Painter, row: ScoreRow, path: () => void, isSkipped: boolean, thick: number) {
   const { ctx, players } = p;
   const { color, light } = players[row.color];
   const stroke = (style: string, width: number, dash: number[] = []) => {
@@ -161,7 +203,7 @@ function strokeLine(p: Painter, row: ScoreRow, path: () => void, isSkipped: bool
     return ctx.setLineDash([]);
   }
   const mark = light ? '#000000b0' : WHITE;
-  const width = row.mark === 'plain' ? LINE : LINE + 4;
+  const width = row.mark === 'plain' ? thick : thick + 4;
   ctx.lineCap = ctx.lineJoin = 'round';
   // Dark around it: lines that cross stay apart
   stroke('#0b0918', width + 5);
@@ -174,20 +216,27 @@ function strokeLine(p: Painter, row: ScoreRow, path: () => void, isSkipped: bool
   ctx.setLineDash([]);
 }
 
-/** The points over the time of the song just sung: a line for each singer, with their name at its end. */
+/**
+ * The points over the time of the song just sung: a line for each singer, with their name at its end. Many lines of points
+ * would lie on each other, so from five singers on they show who was ahead of the others and who behind.
+ */
 function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: number, t: Translate) {
   const { ctx } = p;
+  const many = rows.length >= PAIRS_FROM;
+  const lines = many ? aheadOfMiddle(rows.map(row => row.points), graph.atSec.length) : rows.map(row => graph.atSec.map((_, i) => row.points[i] ?? 0));
+  const far = many ? farthest(lines) : 0;
   panel(p, box, '#17142bd9', 28);
-  label(p, t('result.graph'), box.x + 28, box.y + 16, 24, box.width - 56, MUTED);
+  label(p, t(many ? 'result.graph_ahead' : 'result.graph'), box.x + 28, box.y + 16, 24, box.width - 56, MUTED);
   const height = box.height - 66 - 52;
-  const heights = pointTicks(rows, Math.min(MOST_STEPS, Math.floor(height / (POINTS_SIZE * POINTS_APART))));
+  const heights = many ? [-far, 0, far] : pointTicks(rows, Math.min(MOST_STEPS, Math.floor(height / (POINTS_SIZE * POINTS_APART))));
   // More for a label from a million on
-  const left = Math.max(118, 14 + widthOf(p, pointsText(heights.at(-1)!), POINTS_SIZE, 600) + 20);
-  const plot = { x: box.x + left, y: box.y + 66, width: box.width - left - 300, height };
+  const heightText = (points: number) => !many ? pointsText(points) : points ? (points > 0 ? '+' : '−') + pointsText(Math.abs(points)) : t('result.middle');
+  const left = Math.max(118, 14 + Math.max(...heights.slice(-2).map(points => widthOf(p, heightText(points), POINTS_SIZE, 600))) + 20);
+  const plot = { x: box.x + left, y: box.y + 66, width: box.width - left - (many ? 400 : 300), height };
   const [bottom, end] = [plot.y + plot.height, plot.x + plot.width];
   const length = Math.max(0.001, graph.endSec - graph.startSec);
   const xAt = (sec: number) => plot.x + (plot.width * (sec - graph.startSec)) / length;
-  const yAt = (points: number) => bottom - (plot.height * points) / heights.at(-1)!;
+  const yAt = (points: number) => many ? bottom - (plot.height * (points + far)) / (2 * far) : bottom - (plot.height * points) / heights.at(-1)!;
 
   for (const [from, to] of graph.skipped) {
     const [x, width] = [xAt(from), xAt(to) - xAt(from)];
@@ -199,7 +248,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
   for (const points of heights) {
     ctx.fillStyle = GRID;
     ctx.fillRect(plot.x, yAt(points) - 0.75, plot.width, 1.5);
-    drawText(p, pointsText(points), plot.x - 14, yAt(points) - 13, POINTS_SIZE, 600, MUTED, 'right');
+    drawText(p, heightText(points), plot.x - 14, yAt(points) - 13, POINTS_SIZE, 600, MUTED, 'right');
   }
   for (const sec of ticks(length, TIME_STEPS, 8)) {
     const x = xAt(graph.startSec + sec);
@@ -208,7 +257,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
     drawText(p, clockText(sec), x, bottom + 23, 21, 600, MUTED, 'center');
   }
 
-  const drawn = sideBySide(rows.map(row => graph.atSec.map((_, i) => yAt(row.points[i] ?? 0))), APART, bottom);
+  const drawn = sideBySide(lines.map(line => line.map(yAt)), many ? MANY_APART : APART, bottom);
 
   ctx.save();
   ctx.beginPath();
@@ -225,7 +274,7 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
           if (i === piece.from) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
-      }, piece.skipped);
+      }, piece.skipped, many ? MANY_LINE : LINE);
     }
   }
   ctx.restore();
@@ -247,7 +296,9 @@ function drawGraph(p: Painter, { rows, graph }: ScoreMessage, box: Rect, since: 
     ctx.lineTo(end + 28, y);
     ctx.stroke();
     drawBadge(p, end + 46, y, size, row.color, row.mark, 0);
-    label(p, row.name, end + 70, y - size * 0.62, size, box.x + box.width - 20 - end - 70, WHITE, 800);
+    const room = box.x + box.width - 20 - end - 70;
+    if (many) smaller(p, row.name, end + 70, y - size * 0.62, size, room, 800, WHITE);
+    else label(p, row.name, end + 70, y - size * 0.62, size, room, WHITE, 800);
   });
   ctx.globalAlpha = 1;
 }
@@ -281,6 +332,17 @@ export function resultLayout(count: number, all: Rect): { cards: Rect[]; graph: 
   return { cards, graph: { x: all.x, y, width: all.width, height: all.y + all.height - y } };
 }
 
+/** Five and more: their cards stand as their lanes did. */
+export function pairsResult(singers: readonly Pick<ScoreRow, 'voice'>[], all: Rect): { cards: Rect[]; graph: Rect } {
+  const plan = rowPlan(singers.map(({ voice }) => voice));
+  const half = (all.width - GAP) / 2;
+  const cards = plan.places.map(({ row, side }) => ({
+    x: side === 'right' ? all.x + half + GAP : all.x, y: all.y + row * (FLAT + BETWEEN_FLAT), width: side === 'full' ? all.width : half, height: FLAT,
+  }));
+  const y = all.y + plan.rows * (FLAT + BETWEEN_FLAT) - BETWEEN_FLAT + GAP;
+  return { cards, graph: { x: all.x, y, width: all.width, height: all.y + all.height - y } };
+}
+
 export function drawScores(p: Painter, screen: GameScreen, area: Area, now: number, t: Translate) {
   const { score, song } = screen;
   if (!score) return;
@@ -299,14 +361,15 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
   if (note) drawText(p, note, 82, 81, 25, 600, WHITE, 'left', 1756);
 
   const count = score.rows.length;
-  const ranked = !!score.tonight?.length;
+  const many = count >= PAIRS_FROM;
+  const ranked = !!score.tonight?.length && !many;
   const all = { x: 82, y: 126, width: ranked ? 1280 : 1756, height: 804 };
   if (!count) {
     drawText(p, t('result.nobody'), all.x + all.width / 2, 482, 58, 800, WHITE, 'center', all.width - 48);
   } else {
-    const { cards, graph } = resultLayout(count, all);
+    const { cards, graph } = many ? pairsResult(score.rows, all) : resultLayout(count, all);
     const since = now - score.atCoreSec;
-    score.rows.forEach((row, i) => card(p, score, row, cards[i]!, since, t));
+    score.rows.forEach((row, i) => (many ? flatCard(p, row, cards[i]!, (all.width - GAP) / 2, since, t) : card(p, score, row, cards[i]!, since, t)));
     drawGraph(p, score, graph, since, t);
   }
   if (ranked) ranking(p, score, { x: 1388, y: 126, width: 450, height: 804 }, t);

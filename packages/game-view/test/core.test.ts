@@ -100,6 +100,9 @@ test('every TV text exists in English and Polish', () => {
   for (const rating of [6, 7, 8]) {
     frame(screenAfter(song, stageOf('Playing'), tickAt(1), { type: 'phrase', lane: 0, atSec: 0.9, rating, full: false }), 1, { t });
   }
+  // From five singers on
+  const many = Array.from({ length: 5 }, (_, i) => ({ ...score.rows[0]!, voice: i % 2, notesHitPercent: 50, goldenTotal: 2, goldenHit: 1, bestLine: 1 }));
+  frame(screenAfter(song, { ...score, rows: many }, stageOf('Score')), 9, { t });
   frame(screenAfter({ type: 'syncTest', running: true, firstClickCoreSec: null, latencyMs: 0 }), 0, { t });
   frame(screenAfter(song, { ...score, rows: [] }, stageOf('Score')), 9, { t });
   for (let rating = 0; rating <= 8; rating++) {
