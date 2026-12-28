@@ -289,6 +289,9 @@ export async function namesSteps() {
   await until("between songs the end is there too", () => shown(".tv-between").length > 0 && !!endButton(), 20_000);
   for (const fault of faults()) expect(fault, false);
   await picture("names-3-between");
+  // It shows once the remote is used
+  press("Shift");
+  await sleep(100);
   clickSeen(endButton(), "end the evening");
   await until("it asks first", () => !!one("dialog.ukp-question[open]"));
   expect("it says that there is no summary", !!one("dialog.ukp-question")?.textContent.includes(t("session.end_unsung")));
