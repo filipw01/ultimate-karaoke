@@ -52,7 +52,7 @@ pub enum Channel {
 /// What the stage needs of the microphones: the [`AudioDesk`](crate::desk::AudioDesk), or
 /// [`RecordedMics`](crate::rehearsal::RecordedMics).
 pub trait Microphones: Send + Sync {
-    /// All four, as they are set up now.
+    /// All of them, as they are set up now.
     fn players(&self) -> Vec<PlayerConfig>;
     /// [`latency_model::mic_delay`](uk_core::timing::latency_model::mic_delay) of a player on the game's output.
     fn mic_delay_ms(&self, player_id: i32) -> f64;

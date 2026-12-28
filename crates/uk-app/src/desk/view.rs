@@ -32,6 +32,8 @@ pub struct AudioInputView {
     pub calibration: Option<CalibrationView>,
     /// The microphones are a song's: no test and no calibration now.
     pub in_song: bool,
+    /// Every player has a microphone and there is room for one more ([`AudioDesk::add_player`](super::AudioDesk::add_player)).
+    pub can_add_player: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -41,7 +43,7 @@ pub struct PlayerView {
     pub id: i32,
     /// Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22).
     pub name: String,
-    /// Colour key: blue, red, green, yellow.
+    /// Colour key: blue, red, green, yellow, purple, orange, teal, white …
     pub color: String,
     pub active: bool,
     /// Their own, or that of all while they have none. Not to be changed while a song runs.
@@ -115,6 +117,16 @@ pub struct CalibrationView {
     pub text: String,
     /// What was measured so far, one per tone that was heard.
     pub trials_ms: Vec<f64>,
+    /// While all are calibrated one after the other: which one this is. `None`: only this one.
+    pub step: Option<CalibrationStep>,
+}
+
+/// "2 of 6"
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct CalibrationStep {
+    pub at: u32,
+    pub of: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -203,6 +215,7 @@ impl State {
                 status: self.status.clone(),
                 calibration: self.calibration.clone(),
                 in_song: self.in_song,
+                can_add_player: self.next_player().is_some(),
             },
             output: AudioOutputView {
                 options: self.outputs.options(backend),
@@ -293,7 +306,7 @@ impl CalibrationView {
             "Calibrating {0}: 5 tones on the game speakers — hold the mic in front of them",
             &[player.mic_label().into()],
         );
-        Self { player_id: player.id, running: true, text, trials_ms: vec![] }
+        Self { player_id: player.id, running: true, text, trials_ms: vec![], step: None }
     }
 
     pub(super) fn heard(&mut self, player: &PlayerConfig, ms: f64) {
@@ -314,11 +327,11 @@ impl CalibrationView {
                 trials.join(", ").into(),
             ],
         );
-        Self { player_id: player.id, running: false, text, trials_ms: result.trials_ms.clone() }
+        Self { player_id: player.id, running: false, text, trials_ms: result.trials_ms.clone(), step: None }
     }
 
     pub(super) fn failed(player_id: i32, text: String) -> Self {
-        Self { player_id, running: false, text, trials_ms: vec![] }
+        Self { player_id, running: false, text, trials_ms: vec![], step: None }
     }
 }
 

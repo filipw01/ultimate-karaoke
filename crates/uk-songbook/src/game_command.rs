@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use uk_core::game::{DuetChoice, LyricsHiding};
-use uk_core::players::mix_scale;
+use uk_core::players::{PlayerConfig, mix_scale};
 
 use crate::PhoneRefused;
 
@@ -160,8 +160,6 @@ impl TryFrom<ControlAction> for GameCommand {
     }
 }
 
-const MAX_PLAYERS: usize = 4;
-
 fn duet_choice(voice1: Option<Vec<i32>>, voice2: Option<Vec<i32>>) -> Result<DuetChoice, PhoneRefused> {
     let (Some(voice1), Some(voice2)) = (voice1, voice2) else { return Err(players_changed()) };
     let mut assigned: Vec<i32> = voice1.iter().chain(&voice2).copied().collect();
@@ -172,7 +170,7 @@ fn duet_choice(voice1: Option<Vec<i32>>, voice2: Option<Vec<i32>>) -> Result<Due
     let count = assigned.len();
     assigned.sort_unstable();
     assigned.dedup();
-    if count == 0 || assigned.len() != count || voice1.len() > MAX_PLAYERS || voice2.len() > MAX_PLAYERS {
+    if count == 0 || assigned.len() != count || count > PlayerConfig::MAX_PLAYERS as usize {
         return Err(players_changed());
     }
 

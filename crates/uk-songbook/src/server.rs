@@ -366,7 +366,7 @@ struct GuestAnswer<'a> {
     difficulty: uk_core::game::Difficulty,
     /// The name this phone joined with.
     me: Option<String>,
-    /// The four microphones.
+    /// The microphones.
     mics: Vec<PhoneMic>,
     /// The next song's plan while the TV listens.
     next: Option<PhonePlan>,

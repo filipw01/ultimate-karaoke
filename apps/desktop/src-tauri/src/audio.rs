@@ -47,6 +47,18 @@ pub async fn set_mic(app: AppHandle, player_id: i32, mic: Option<Mic>) -> Answer
     desk(app, move |desk| desk.set_mic(player_id, mic)).await?
 }
 
+/// A fifth to eighth microphone; the answer is its number.
+#[tauri::command]
+pub async fn add_player(app: AppHandle) -> Answer<i32> {
+    desk(app, AudioDesk::add_player).await?
+}
+
+/// Only one that was added.
+#[tauri::command]
+pub async fn remove_player(app: AppHandle, player_id: i32) -> Answer<()> {
+    desk(app, move |desk| desk.remove_player(player_id)).await?
+}
+
 #[tauri::command]
 pub async fn set_player_difficulty(app: AppHandle, player_id: i32, difficulty: Difficulty) -> Answer<()> {
     desk(app, move |desk| desk.set_difficulty(player_id, difficulty.into())).await?
@@ -90,6 +102,17 @@ pub async fn calibrate(app: AppHandle, player_id: i32) -> Answer<()> {
         let sound = sound(app)?;
         let _silence = sound.music.hold();
         sound.show.desk.calibrate(player_id)
+    })
+    .await?
+}
+
+/// All that are plugged in, one after the other. The answer names those that failed.
+#[tauri::command]
+pub async fn calibrate_all(app: AppHandle) -> Answer<()> {
+    away(app, move |app, _| {
+        let sound = sound(app)?;
+        let _silence = sound.music.hold();
+        sound.show.desk.calibrate_all()
     })
     .await?
 }

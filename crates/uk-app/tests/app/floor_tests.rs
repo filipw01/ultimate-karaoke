@@ -239,3 +239,35 @@ fn a_new_evening_gives_out_the_first_microphone_first() {
         floor.end_evening();
     }
 }
+
+#[test]
+fn a_fifth_microphone_is_there_once_it_was_added_and_all_eight_sing() {
+    let mut floor = floor(&[1, 2, 3, 4]);
+    assert_eq!(floor.view().mics.len(), 4);
+    floor.set_slots(&(1..=8).collect::<Vec<_>>());
+    floor.set_usable(&(1..=8).collect::<Vec<_>>());
+    floor.prepare(1, vec![], 2);
+    let planned: Vec<_> = floor.view().lanes.iter().map(|take| (take.mic, take.voice)).collect();
+    let expected: Vec<_> = (1..=8).map(|mic| (Some(mic), Some((mic as u32 - 1) % 2))).collect();
+    assert_eq!(planned, expected, "nobody chose the voices of the duet: in turn");
+    (1..=8).for_each(|mic| {
+        assert!(!floor.may_start());
+        floor.hear(&held(mic));
+    });
+    assert!(floor.may_start());
+    assert_eq!(floor.start().iter().map(|lane| lane.mic).collect::<Vec<_>>(), (1..=8).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_microphone_removed_during_a_song_is_sung_into_to_its_end() {
+    let mut floor = floor(&[1]);
+    floor.set_slots(&[1, 2, 3, 4, 5]);
+    floor.set_usable(&[1, 5]);
+    floor.prepare(1, vec![], 1);
+    floor.start();
+    floor.set_slots(&[1, 2, 3, 4]);
+    assert_eq!((floor.view().mics.len(), floor.view().lanes.len()), (5, 2));
+    floor.ended();
+    floor.set_slots(&[1, 2, 3, 4]);
+    assert_eq!(floor.view().mics.len(), 4);
+}

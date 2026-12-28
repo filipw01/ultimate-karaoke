@@ -18,7 +18,7 @@ impl Default for GameSwitches {
     }
 }
 
-/// One singer of a song, as the page shows and sends them: a name of tonight's, or a microphone's (1–4) unnamed voice.
+/// One singer of a song, as the page shows and sends them: a name of tonight's, or a microphone's (1–8) unnamed voice.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PhoneNamed {

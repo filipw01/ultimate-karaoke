@@ -191,7 +191,9 @@ pub async fn name_singers(
                 QueueRefused::UnknownSinger(name) => {
                     text::format("party.unknown_singer", "{0} is no longer there tonight.", &[name.as_str().into()])
                 }
-                QueueRefused::Singers => text::get("party.singers_do_not_fit", "One to four singers can sing a song."),
+                QueueRefused::Singers => {
+                    text::format("party.singers_do_not_fit", "1 to {0} singers can sing a song.", &[party.most_singers().into()])
+                }
                 other => other.to_string(),
             })
         })

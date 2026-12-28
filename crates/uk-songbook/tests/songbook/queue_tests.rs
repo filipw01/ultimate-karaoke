@@ -1,7 +1,7 @@
 //! A phone adds a song with its singers, directly (step S3, "who sings").
 
 use serde_json::{Value, json};
-use uk_core::players::{NextSinger, Who};
+use uk_core::players::{MicNow, NextSinger, Who};
 use uk_http::reqwest::StatusCode;
 
 use crate::party::{CLIENT, Party};
@@ -162,6 +162,19 @@ async fn of_more_than_four_the_one_ordering_comes_first_then_who_holds_a_microph
     let last = party.json("/api/state?client=fedcba9876543210").await;
     let names: Vec<_> = last["soloDefaults"].as_array().unwrap().iter().map(|one| one["name"].as_str().unwrap()).collect();
     assert_eq!(["Zosia", "Jan", "Ania", "Tomek"], names[..]);
+}
+
+/// As many as there are microphones, never fewer than four: nobody with four of them gets a song for five.
+#[tokio::test]
+async fn with_eight_microphones_eight_sing() {
+    assert_eq!([4, 4, 5, 8, 8], [0, 4, 5, 8, 9].map(uk_songbook::most_singers));
+    let party = evening_of(&["Ania", "Tomek", "Ola", "Ben", "Ewa", "Jan", "Zosia", "Iga", "Max"]).await;
+    let slot = |mic| MicNow { mic, usable: true, holder: None, idle_since: 0 };
+    party.app.party.lock().unwrap().mics.now = (1..=8).map(slot).collect();
+
+    assert_eq!(solo(&["Ania", "Tomek", "Ola", "Ben", "Ewa", "Jan", "Zosia", "Iga"]), chosen(&party, "soloDefaults").await);
+    let duet: Vec<_> = chosen(&party, "duetDefaults").await.into_iter().map(|(_, voice)| voice.unwrap()).collect();
+    assert_eq!(vec![0, 1, 0, 1, 0, 1, 0, 1], duet);
 }
 
 async fn rename(party: &Party, entry: &str, singers: Value) -> (StatusCode, Value) {

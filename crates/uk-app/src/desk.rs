@@ -30,8 +30,8 @@ use crate::ports::{Channel, Microphones, Speakers};
 use crate::{Answer, Listener, Notice, NoticeAction, Said, lock};
 
 pub use view::{
-    AudioInputView, AudioOutputView, AudioView, CalibrationView, ChosenOutput, Meter, Mic, MicOption, PlayerView, QuietMicHint,
-    Side,
+    AudioInputView, AudioOutputView, AudioView, CalibrationStep, CalibrationView, ChosenOutput, Meter, Mic, MicOption,
+    PlayerView, QuietMicHint, Side,
 };
 
 /// How often the meters move while a microphone is open.
@@ -285,6 +285,45 @@ impl AudioDesk {
 
     // ── The players ─────────────────────────────────────────────────────
 
+    /// One more slot, 5 to 8, once all there are have a microphone. The answer is its number. It is kept from its first change
+    /// on.
+    pub fn add_player(&self) -> Answer<i32> {
+        self.inner.change(|state| {
+            let id = state.next_player().ok_or_else(|| text::get("player.no_more", "There is room for eight microphones."))?;
+            let at = state.players.iter().position(|p| p.id > id).unwrap_or(state.players.len());
+            state.players.insert(at, PlayerConfig::new(id));
+            state.say(DeskEvent::PlayersChanged);
+            state.say(DeskEvent::Changed);
+            Ok(id)
+        })
+    }
+
+    /// A slot that was added goes with all that was set up. The first four stay, and nobody goes during a song.
+    pub fn remove_player(&self, player_id: i32) -> Answer<()> {
+        self.inner.change(|state| {
+            state.player(player_id)?;
+            if player_id <= PlayerConfig::ALWAYS_THERE {
+                return Err(format!("player {player_id} is always there"));
+            }
+            if state.in_song || state.song_runs || state.calibration.as_ref().is_some_and(|c| c.running) {
+                return Err(text::get("sync.not_while_song", "Not while a song is running"));
+            }
+            let players: Vec<_> = state.players.iter().filter(|p| p.id != player_id).cloned().collect();
+            PlayersDocument { players: players.clone() }.save(&self.inner.store).map_err(|e| e.to_string())?;
+            state.players = players;
+            state.off_tonight.remove(&player_id);
+            state.answered.remove(&player_id);
+            state.calibration.take_if(|c| c.player_id == player_id);
+            if state.tested.remove(&player_id) {
+                state.apply_tests(&self.inner);
+            }
+            state.listen_again(&self.inner);
+            state.say(DeskEvent::PlayersChanged);
+            state.say(DeskEvent::Changed);
+            Ok(())
+        })
+    }
+
     /// `None`: no microphone.
     pub fn set_mic(&self, player_id: i32, mic: Option<Mic>) -> Answer<()> {
         let mic: Option<MicBinding> = mic.map(Into::into);
@@ -404,6 +443,39 @@ impl AudioDesk {
 
     /// The same with other tones; the player's own gain is used.
     pub fn calibrate_with(&self, player_id: i32, test: LatencyTest) -> Answer<()> {
+        self.inner.stop_calibration.store(false, Relaxed);
+        self.calibrate_one(player_id, test, None)
+    }
+
+    /// Every microphone that is plugged in and not switched off, one after the other: about ten seconds each. One that fails
+    /// does not hold up the others; the answer says which did.
+    pub fn calibrate_all(&self) -> Answer<()> {
+        self.calibrate_all_with(LatencyTest::default())
+    }
+
+    pub fn calibrate_all_with(&self, test: LatencyTest) -> Answer<()> {
+        self.inner.stop_calibration.store(false, Relaxed);
+        let players: Vec<PlayerConfig> = {
+            let state = self.inner.state();
+            let is_there = |p: &&PlayerConfig| {
+                !state.off_tonight.contains(&p.id) && p.mic.as_ref().is_some_and(|mic| self.connected_input(&mic.device_id))
+            };
+            state.players.iter().filter(is_there).cloned().collect()
+        };
+        let mut failed: Vec<String> = vec![];
+        for (at, player) in (1..).zip(&players) {
+            let step = CalibrationStep { at, of: players.len() as u32 };
+            if let Err(why) = self.calibrate_one(player.id, test.clone(), Some(step)) {
+                failed.push(format!("{}: {why}", player.mic_label()));
+            }
+            if self.inner.stop_calibration.load(Relaxed) {
+                return Ok(());
+            }
+        }
+        if failed.is_empty() { Ok(()) } else { Err(failed.join("\n")) }
+    }
+
+    fn calibrate_one(&self, player_id: i32, test: LatencyTest, step: Option<CalibrationStep>) -> Answer<()> {
         let inner = &self.inner;
         let (player, output, key) = inner.change(|state| {
             let player = state.player(player_id)?.clone();
@@ -416,12 +488,11 @@ impl AudioDesk {
             let output = state.outputs.game_device(&*inner.backend).ok_or_else(output_missing)?;
             state.close_mics(inner);
             state.stop_sync();
-            state.calibration = Some(CalibrationView::started(&player));
+            state.calibration = Some(CalibrationView { step, ..CalibrationView::started(&player) });
             state.say(DeskEvent::Changed);
             Ok((player, output, state.outputs.game_key().to_owned()))
         })?;
 
-        inner.stop_calibration.store(false, Relaxed);
         let Some(mic) = &player.mic else {
             return Ok(());
         };
@@ -443,7 +514,7 @@ impl AudioDesk {
                     let total_ms = (result.median_ms - later_ms).round();
                     state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
                         let delay = state.player(player_id).map(|p| state.mic_delay(&*inner.backend, p).ms).unwrap_or_default();
-                        state.calibration = Some(CalibrationView::done(&player, &result, delay));
+                        state.calibration = Some(CalibrationView { step, ..CalibrationView::done(&player, &result, delay) });
                     })
                 }
                 Err(AudioError::Cancelled) => {
@@ -458,7 +529,7 @@ impl AudioDesk {
                 }
             };
             if let Err(message) = &answer {
-                state.calibration = Some(CalibrationView::failed(player_id, message.clone()));
+                state.calibration = Some(CalibrationView { step, ..CalibrationView::failed(player_id, message.clone()) });
             }
             state.apply_tests(inner);
             answer
@@ -740,6 +811,12 @@ impl State {
 
     fn player(&self, player_id: i32) -> Answer<&PlayerConfig> {
         self.players.iter().find(|p| p.id == player_id).ok_or_else(|| format!("there is no player {player_id}"))
+    }
+
+    /// The lowest number that is free, once every slot has a microphone.
+    fn next_player(&self) -> Option<i32> {
+        let is_free = |id: &i32| self.players.iter().all(|p| p.id != *id);
+        (1..=PlayerConfig::MAX_PLAYERS).find(is_free).filter(|_| self.players.iter().all(|p| p.mic.is_some()))
     }
 
     /// Changes a player, saves, and applies what needs no new stream.

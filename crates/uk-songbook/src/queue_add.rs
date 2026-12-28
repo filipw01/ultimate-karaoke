@@ -7,10 +7,12 @@ use uk_core::players::{EveningSingers, NextSinger, PlayerConfig, Who};
 
 use crate::MicsNow;
 
-/// The most who sing one song: one microphone each.
-pub const MOST_SINGERS: usize = PlayerConfig::MAX_PLAYERS as usize;
+/// The most who sing one song with so many microphones set up: one each. Four also where there are fewer, eight at the most.
+pub fn most_singers(mics: usize) -> usize {
+    mics.clamp(PlayerConfig::ALWAYS_THERE as usize, PlayerConfig::MAX_PLAYERS as usize)
+}
 
-/// Who sings a song unless somebody says otherwise: everybody (owner, 2026-12-23). More than [`MOST_SINGERS`]: `me`, the one
+/// Who sings a song unless somebody says otherwise: everybody (owner, 2026-12-23). More than [`most_singers`]: `me`, the one
 /// ordering, first, then who holds a microphone, then the others as they came. Without any names, all usable microphones.
 pub fn everybody(me: Option<&str>, is_duet: bool, evening: &EveningSingers, mics: &MicsNow) -> Vec<NextSinger> {
     let mut all: Vec<Who> = evening.all().iter().map(|singer| Who::Name(singer.name.clone())).collect();
@@ -23,7 +25,7 @@ pub fn everybody(me: Option<&str>, is_duet: bool, evening: &EveningSingers, mics
         all = mics.now.iter().filter(|mic| mic.usable).map(|mic| Who::Voice(mic.mic)).collect();
     }
     let voiced = |(index, who)| NextSinger { who, voice: is_duet.then_some(index % 2) };
-    all.into_iter().take(MOST_SINGERS).enumerate().map(voiced).collect()
+    all.into_iter().take(most_singers(mics.now.len())).enumerate().map(voiced).collect()
 }
 
 /// A song for the queue, as a phone asks for it.
@@ -48,7 +50,7 @@ pub enum QueueRefused {
     UnknownSinger(String),
     /// A microphone that is not set up.
     UnknownMic(i32),
-    /// Nobody, more than four, somebody twice, or voices that do not fit the song.
+    /// Nobody, more than [`most_singers`], somebody twice, or voices that do not fit the song.
     Singers,
     /// The app does not take songs from the sofa page yet.
     Later,
@@ -93,7 +95,7 @@ pub fn checked(
     evening: &EveningSingers,
     mics: &[PlayerConfig],
 ) -> Result<Vec<NextSinger>, QueueRefused> {
-    let count_fits = (1..=MOST_SINGERS).contains(&singers.len());
+    let count_fits = (1..=most_singers(mics.len())).contains(&singers.len());
     let voices_fit = singers.iter().all(|s| if is_duet { matches!(s.voice, Some(0 | 1)) } else { s.voice.is_none() });
     let twice = singers.iter().enumerate().any(|(i, s)| singers[..i].iter().any(|before| before.who.is(&s.who)));
     if !count_fits || !voices_fit || twice {

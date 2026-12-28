@@ -132,6 +132,10 @@ export const commands = {
 	audioView: (options?: InvokeOptions) => __TAURI_INVOKE<AudioView_Serialize>("audio_view", undefined, options),
 	roomSettings: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("room_settings", { requestJson }, options),
 	setMic: (playerId: number, mic: Mic | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_mic", { playerId, mic }, options),
+	/** A fifth to eighth microphone; the answer is its number. */
+	addPlayer: (options?: InvokeOptions) => __TAURI_INVOKE<number>("add_player", undefined, options),
+	/** Only one that was added. */
+	removePlayer: (playerId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_player", { playerId }, options),
 	setPlayerDifficulty: (playerId: number, difficulty: Difficulty, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_player_difficulty", { playerId, difficulty }, options),
 	turnPlayerKnob: (playerId: number, knob: PlayerKnob, to: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("turn_player_knob", { playerId, knob, to }, options),
 	setMixMuted: (playerId: number, muted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_mix_muted", { playerId, muted }, options),
@@ -141,6 +145,8 @@ export const commands = {
 	refreshDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_devices", undefined, options),
 	/** Takes about ten seconds; how it goes is in the view. The room is silent meanwhile: the microphone listens for a tone. */
 	calibrate: (playerId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("calibrate", { playerId }, options),
+	/** All that are plugged in, one after the other. The answer names those that failed. */
+	calibrateAll: (options?: InvokeOptions) => __TAURI_INVOKE<null>("calibrate_all", undefined, options),
 	stopCalibration: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_calibration", undefined, options),
 	chooseOutput: (channel: OutputChannel, key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("choose_output", { channel, key }, options),
 	/** 0 to 1. */
@@ -399,18 +405,22 @@ export type AudioInputView_Deserialize = {
 	players: PlayerView_Deserialize[],
 	/**  What is wrong with the test; usually empty. */
 	status: string,
-	calibration?: CalibrationView | null,
+	calibration?: CalibrationView_Deserialize | null,
 	/**  The microphones are a song's: no test and no calibration now. */
 	inSong: boolean,
+	/**  Every player has a microphone and there is room for one more ([`AudioDesk::add_player`](super::AudioDesk::add_player)). */
+	canAddPlayer: boolean,
 };
 
 export type AudioInputView_Serialize = {
 	players: PlayerView_Serialize[],
 	/**  What is wrong with the test; usually empty. */
 	status: string,
-	calibration: CalibrationView | null,
+	calibration: CalibrationView_Serialize | null,
 	/**  The microphones are a song's: no test and no calibration now. */
 	inSong: boolean,
+	/**  Every player has a microphone and there is room for one more ([`AudioDesk::add_player`](super::AudioDesk::add_player)). */
+	canAddPlayer: boolean,
 };
 
 export type AudioOutputView = AudioOutputView_Serialize | AudioOutputView_Deserialize;
@@ -471,13 +481,34 @@ export type BestScore = {
 	title: string,
 };
 
-export type CalibrationView = {
+/**  "2 of 6" */
+export type CalibrationStep = {
+	at: number,
+	of: number,
+};
+
+export type CalibrationView = CalibrationView_Serialize | CalibrationView_Deserialize;
+
+export type CalibrationView_Deserialize = {
 	playerId: number,
 	running: boolean,
 	/**  How it goes, how it ended, or why it failed. */
 	text: string,
 	/**  What was measured so far, one per tone that was heard. */
 	trialsMs: number[],
+	/**  While all are calibrated one after the other: which one this is. `None`: only this one. */
+	step?: CalibrationStep | null,
+};
+
+export type CalibrationView_Serialize = {
+	playerId: number,
+	running: boolean,
+	/**  How it goes, how it ended, or why it failed. */
+	text: string,
+	/**  What was measured so far, one per tone that was heard. */
+	trialsMs: number[],
+	/**  While all are calibrated one after the other: which one this is. `None`: only this one. */
+	step: CalibrationStep | null,
 };
 
 export type ChartSong = {
@@ -726,7 +757,7 @@ export type FloorTake_Serialize = {
 export type FloorView = FloorView_Serialize | FloorView_Deserialize;
 
 export type FloorView_Deserialize = {
-	/**  Slots 1–4. */
+	/**  1 to 4, and those of 5 to 8 that were added. */
 	mics: FloorMic_Deserialize[],
 	/**  The next song's singers in their order; empty: no song is coming. */
 	lanes: FloorTake_Deserialize[],
@@ -735,7 +766,7 @@ export type FloorView_Deserialize = {
 };
 
 export type FloorView_Serialize = {
-	/**  Slots 1–4. */
+	/**  1 to 4, and those of 5 to 8 that were added. */
 	mics: FloorMic_Serialize[],
 	/**  The next song's singers in their order; empty: no song is coming. */
 	lanes: FloorTake_Serialize[],
@@ -1311,7 +1342,7 @@ export type PlayerView_Deserialize = {
 	id: number,
 	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
-	/**  Colour key: blue, red, green, yellow. */
+	/**  Colour key: blue, red, green, yellow, purple, orange, teal, white … */
 	color: string,
 	active: boolean,
 	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
@@ -1340,7 +1371,7 @@ export type PlayerView_Serialize = {
 	id: number,
 	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
-	/**  Colour key: blue, red, green, yellow. */
+	/**  Colour key: blue, red, green, yellow, purple, orange, teal, white … */
 	color: string,
 	active: boolean,
 	/**  Their own, or that of all while they have none. Not to be changed while a song runs. */
@@ -2107,7 +2138,7 @@ export type Who = Who_Serialize | Who_Deserialize;
 export type Who_Deserialize = {
 	/**  Empty: everyone who is set up. */
 	players?: number[],
-	/**  The host's choice for a duet. None: the first two take a voice each. */
+	/**  The host's choice for a duet. None: the first two take a voice each; of more than four everyone sings, in turn. */
 	voices?: Voices | null,
 };
 
@@ -2115,7 +2146,7 @@ export type Who_Deserialize = {
 export type Who_Serialize = {
 	/**  Empty: everyone who is set up. */
 	players: number[],
-	/**  The host's choice for a duet. None: the first two take a voice each. */
+	/**  The host's choice for a duet. None: the first two take a voice each; of more than four everyone sings, in turn. */
 	voices?: Voices,
 };
 

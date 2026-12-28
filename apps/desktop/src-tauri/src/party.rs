@@ -71,7 +71,7 @@ impl Document for PartyDocument {
 pub struct Who {
     /// Empty: everyone who is set up.
     pub players: Vec<i32>,
-    /// The host's choice for a duet. None: the first two take a voice each.
+    /// The host's choice for a duet. None: the first two take a voice each; of more than four everyone sings, in turn.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub voices: Option<Voices>,
@@ -316,6 +316,7 @@ impl Party {
         let mut party =
             Self { players, evening: document.evening, new_songs_for: document.new_songs_for, desk, ..Self::default() };
         party.changed_at = document.changed_at;
+        party.follow_slots();
         for (mic, holder) in document.holders {
             party.floor.take(mic, holder);
         }
@@ -466,6 +467,11 @@ impl Party {
         };
         self.follow_floor();
         Ok(id)
+    }
+
+    /// So many can sing one song with the microphones there are.
+    pub fn most_singers(&self) -> usize {
+        uk_songbook::most_singers(self.players.len())
     }
 
     /// From a phone: others sing a queued song, which keeps its place. Also the one that waits on the stage, until its
@@ -705,8 +711,14 @@ impl Party {
         Some(uk_core::screens::NextSong { title: song.title.clone(), artist: song.artist.clone(), singers })
     }
 
+    fn follow_slots(&mut self) {
+        let slots: Vec<i32> = self.players.iter().map(|player| player.id).collect();
+        self.floor.set_slots(&slots);
+    }
+
     /// The floor plans the song that comes next: the one on stage, else the first of the queue. Not during a song.
     fn follow_floor(&mut self) {
+        self.follow_slots();
         let usable: Vec<i32> = self.players.iter().filter(|p| p.active && p.mic.is_some()).map(|p| p.id).collect();
         self.floor.set_usable(&usable);
         if self.is_singing() {
@@ -2144,5 +2156,61 @@ mod tests {
         assert_eq!((before.queue, before.floor.mics), (after.queue, after.floor.mics));
         assert_eq!(party.evening.of_phone_own("new phone").unwrap().name, "Ola");
         assert!(party.evening.of_phone_own("phone of Ola").is_none());
+    }
+
+    /// Eight slots, each with a microphone.
+    fn party_of_eight() -> Party {
+        let mut party = Party::restore(PartyDocument::default(), (1..=8).map(PlayerConfig::new).collect(), find);
+        let mut players = party.players.clone();
+        for player in &mut players {
+            player.active = true;
+        }
+        party.set_players(players);
+        give_microphones(&mut party);
+        party
+    }
+
+    #[test]
+    fn eight_named_singers_sing_the_song_they_were_queued_for() {
+        let mut party = party_of_eight();
+        let names: Vec<String> = (1..=9).map(|id| format!("Singer {id}")).collect();
+        names.iter().for_each(|name| join(&mut party, name));
+        let singers = |count: usize| names[..count].iter().map(|name| named(name)).collect::<Vec<_>>();
+        assert_eq!(add(&mut party, "1", singers(9), false), Err(QueueRefused::Singers), "no more than eight");
+        let in_turn = |(at, singer)| NextSinger { voice: Some(at % 2), ..singer };
+        add(&mut party, "duet", singers(8).into_iter().enumerate().map(in_turn).collect(), false).unwrap();
+
+        let id = party.queue[0].id;
+        assert!(load(&mut party, LoadFrom::Queue(id)));
+        party.stage_is(PlaybackState::Loaded);
+        assert_eq!(who(&party.placed()), (1..=8).map(|id| (id, (id - 1) % 2)).collect::<Vec<_>>());
+        (1..=8).for_each(|mic| {
+            party.hear(&held(mic));
+        });
+        assert!(look(&mut party).floor.may_start);
+        let sung: Vec<_> = (1..).zip(&names[..8]).map(|(id, name)| (id, Some(name.clone()))).collect();
+        assert_eq!(party.lane_names(), sung);
+        party.stage_is(PlaybackState::Playing);
+        party.stage_is(PlaybackState::Score);
+
+        // A restart keeps what each of them holds.
+        let mut again = Party::restore(party.to_save(), party.players.clone(), find);
+        let holders = |party: &mut Party| look(party).floor.mics.into_iter().map(|mic| mic.holder).collect::<Vec<_>>();
+        assert_eq!(holders(&mut again), holders(&mut party));
+        assert_eq!(holders(&mut again)[7], Some(FloorWho::Name("Singer 8".into())));
+    }
+
+    #[test]
+    fn a_queue_for_a_microphone_that_was_removed_still_loads() {
+        let mut party = party_of_eight();
+        party.enqueue(song("1"), Some(vec![2, 7]));
+        party.enqueue(song("2"), Some(vec![7]));
+        let four = party.players[..4].to_vec();
+        assert_eq!((party.most_singers(), Party::restore(PartyDocument::default(), four.clone(), find).most_singers()), (8, 4));
+        let mut again = Party::restore(party.to_save(), four, find);
+        let state = look(&mut again);
+        assert_eq!(state.floor.mics.len(), 4);
+        assert_eq!(who(&state.queue[0].singers), [(2, 0)]);
+        assert_eq!(who(&state.queue[1].singers), [(1, 0), (2, 0), (3, 0), (4, 0)], "everyone instead");
     }
 }

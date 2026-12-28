@@ -361,3 +361,21 @@ fn a_session_without_a_song_can_be_removed_and_leaves_no_scores() {
     drop(history);
     assert!(open_at(&folder, at(3)).view(&[]).past.is_empty());
 }
+
+#[test]
+fn all_eight_singers_are_in_the_evening_the_history_and_the_ranking() {
+    let folder = tempfile::tempdir().unwrap();
+    let names: Vec<String> = (1..=8).map(|id| format!("Singer {id}")).collect();
+    {
+        let history = open_at(&folder, at(0));
+        let singers = (1..).zip(&names).map(|(id, name)| singer(id, Some(name), 1000 * id)).collect();
+        history.record_tonight(sung("Choir", 1, singers));
+    }
+    let history = open_at(&folder, at(2));
+    let ranked: Vec<(String, i64)> = history.standings(&[]).into_iter().map(|s| (s.name, s.score)).collect();
+    let expected: Vec<(String, i64)> = (1..=8).rev().map(|id| (format!("Singer {id}"), 1000 * id)).collect();
+    assert_eq!(ranked, expected);
+    let evening = history.open_session().unwrap();
+    assert_eq!(evening.songs, 1);
+    assert_eq!(history.score_lines(None).people.len(), 8);
+}

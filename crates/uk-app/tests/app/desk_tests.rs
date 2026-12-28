@@ -646,3 +646,117 @@ fn room_and_tv_edit_the_same_mic() {
     assert_eq!(setup.saved()[0].mark, uk_core::players::MicMark::Ring);
     assert_eq!(setup.desk.view().input.players[0].mic_delay_ms, 130.);
 }
+
+/// Four microphones on two dongles, as many households have.
+fn four_microphones() -> Setup {
+    let side = |id| if id % 2 == 1 { MicChannelSide::Left } else { MicChannelSide::Right };
+    let mic_of = |id: i32| MicBinding::new(if id <= 2 { "SingStar" } else { "Second" }, side(id));
+    let players = (1..=4).map(|id| PlayerConfig { mic: Some(mic_of(id)), ..PlayerConfig::new(id) }).collect();
+    setup_with(players, |room, _| {
+        room.plug_in(mic("Second", 2));
+        room.plug_in(mic("Third", 2));
+        room.plug_in(mic("Fourth", 2));
+    })
+}
+
+fn ids(setup: &Setup) -> Vec<i32> {
+    setup.desk.view().input.players.iter().map(|player| player.id).collect()
+}
+
+#[test]
+fn a_fifth_microphone_is_offered_once_all_four_are_set_up() {
+    let setup = setup();
+    assert!(!setup.desk.view().input.can_add_player);
+    assert!(setup.desk.add_player().is_err());
+    assert_eq!(ids(&setup), [1, 2, 3, 4]);
+
+    let setup = four_microphones();
+    assert!(setup.desk.view().input.can_add_player);
+    for id in 5..=8 {
+        assert_eq!(setup.desk.add_player(), Ok(id));
+        assert!(!setup.desk.view().input.can_add_player, "one at a time");
+        let mic = Mic {
+            device_id: if id <= 6 { "Third" } else { "Fourth" }.into(),
+            side: if id % 2 == 1 { Side::Left } else { Side::Right },
+        };
+        setup.desk.set_mic(id, Some(mic)).unwrap();
+    }
+    assert_eq!(setup.desk.add_player().unwrap_err(), "There is room for eight microphones.");
+    assert_eq!(setup.saved().len(), 8);
+    let colors: Vec<String> = setup.desk.view().input.players.into_iter().map(|player| player.color).collect();
+    assert_eq!(colors, ["blue", "red", "green", "yellow", "purple", "orange", "teal", "white"]);
+    assert_eq!(setup.desk.usable_mics(), (1..=8).collect::<Vec<_>>(), "all can sing");
+
+    for device in ["SingStar", "Second", "Third", "Fourth"] {
+        setup.room.sing(device, tone);
+    }
+    setup.desk.start(&(1..=8).collect::<Vec<_>>());
+    let mut readings = vec![];
+    until("all eight notes", || {
+        setup.desk.read(&mut readings);
+        readings.len() == 8 && readings.iter().all(|r| r.midi_note == 57.0)
+    });
+    assert!(setup.desk.remove_player(8).is_err(), "not during a song");
+    setup.desk.stop();
+}
+
+#[test]
+fn an_added_microphone_can_go_again_and_its_number_is_free() {
+    let setup = four_microphones();
+    setup.desk.add_player().unwrap();
+    setup.desk.set_mic(5, Some(Mic { device_id: "Third".into(), side: Side::Left })).unwrap();
+    setup.desk.add_player().unwrap();
+    setup.desk.set_mic(6, Some(Mic { device_id: "Third".into(), side: Side::Right })).unwrap();
+    assert!(setup.desk.remove_player(4).is_err(), "the first four stay");
+    assert!(setup.desk.remove_player(7).is_err());
+    setup.take();
+    setup.desk.remove_player(5).unwrap();
+    assert!(setup.take().contains(&DeskEvent::PlayersChanged));
+    assert_eq!(ids(&setup), [1, 2, 3, 4, 6]);
+    assert_eq!(setup.saved().iter().map(|p| p.id).collect::<Vec<_>>(), [1, 2, 3, 4, 6]);
+    assert_eq!(setup.desk.add_player(), Ok(5));
+    assert_eq!(ids(&setup), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(setup.desk.view().input.players[4].mic, None);
+}
+
+#[test]
+fn all_microphones_are_calibrated_one_after_the_other() {
+    let setup = setup();
+    setup.room.microphones_hear_the_speakers_after(150.0);
+    let test = LatencyTest { trials: 1, ..Default::default() };
+    setup.take();
+    let steps = std::thread::scope(|scope| {
+        let all = scope.spawn(|| setup.desk.calibrate_all_with(test));
+        let mut steps = vec![];
+        while !all.is_finished() {
+            let step = setup.desk.view().input.calibration.and_then(|c| Some((c.player_id, c.step?.at, c.step?.of)));
+            if step.is_some() && steps.last() != step.as_ref() {
+                steps.extend(step);
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        all.join().unwrap().unwrap();
+        steps
+    });
+    assert_eq!(steps, [(1, 1, 2), (2, 2, 2)], "3 and 4 have no microphone");
+    assert!(setup.desk.view().input.players[..2].iter().all(|player| player.calibrated));
+}
+
+#[test]
+fn calibrating_all_names_those_that_failed_and_can_be_stopped() {
+    let setup = setup();
+    let why = setup.desk.calibrate_all_with(LatencyTest { trials: 1, ..Default::default() }).unwrap_err();
+    let lines: Vec<&str> = why.lines().collect();
+    assert_eq!(lines.len(), 2, "one that fails does not hold up the next: {why}");
+    assert!(lines[0].starts_with("Microphone 1: ") && lines[1].starts_with("Microphone 2: "), "{why}");
+
+    std::thread::scope(|scope| {
+        let all = scope.spawn(|| setup.desk.calibrate_all());
+        until("it runs", || setup.desk.view().input.calibration.is_some_and(|c| c.running));
+        std::thread::sleep(Duration::from_millis(100));
+        setup.desk.stop_calibration();
+        all.join().unwrap().unwrap();
+    });
+    assert_eq!(None, setup.desk.view().input.calibration, "the second did not begin");
+    assert!(setup.room.open().is_empty());
+}

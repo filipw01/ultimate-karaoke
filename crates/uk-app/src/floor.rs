@@ -9,10 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use uk_audio::mics::VoiceEvent;
-use uk_core::players::{Heard, MicCheck, MicNow, MicPlan, NextSinger, Who, plan_mics};
-
-/// The slots.
-const SLOTS: [i32; 4] = [1, 2, 3, 4];
+use uk_core::players::{Heard, MicCheck, MicNow, MicPlan, NextSinger, PlayerConfig, Who, plan_mics};
 
 #[derive(Debug, Clone)]
 pub struct Floor {
@@ -47,9 +44,8 @@ struct Next {
 
 impl Default for Floor {
     fn default() -> Self {
-        let mics = SLOTS.iter().map(|&mic| MicNow { mic, usable: false, holder: None, idle_since: 0 }).collect();
         Self {
-            mics,
+            mics: (1..=PlayerConfig::ALWAYS_THERE).map(unused).collect(),
             speaking: Vec::new(),
             sang: Vec::new(),
             held: Vec::new(),
@@ -69,6 +65,18 @@ impl Floor {
 
     pub fn mics(&self) -> &[MicNow] {
         &self.mics
+    }
+
+    /// The microphones there are, by number. One that is no more is on the stage until its song is over.
+    pub fn set_slots(&mut self, slots: &[i32]) {
+        let mut mics = self.mics.clone();
+        mics.retain(|now| self.in_song || slots.contains(&now.mic));
+        mics.extend(slots.iter().filter(|slot| self.mics.iter().all(|now| now.mic != **slot)).map(|&slot| unused(slot)));
+        mics.sort_by_key(|now| now.mic);
+        if mics != self.mics {
+            self.mics = mics;
+            self.replan();
+        }
     }
 
     /// Connected and switched on.
@@ -355,6 +363,10 @@ impl Floor {
     }
 }
 
+fn unused(mic: i32) -> MicNow {
+    MicNow { mic, usable: false, holder: None, idle_since: 0 }
+}
+
 /// One singer of a song that starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lane {
@@ -434,7 +446,7 @@ impl From<&uk_core::players::MicTake> for FloorTake {
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
 pub struct FloorView {
-    /// Slots 1–4.
+    /// 1 to 4, and those of 5 to 8 that were added.
     pub mics: Vec<FloorMic>,
     /// The next song's singers in their order; empty: no song is coming.
     pub lanes: Vec<FloorTake>,

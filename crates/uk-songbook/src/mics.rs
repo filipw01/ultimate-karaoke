@@ -10,7 +10,7 @@ use uk_core::players::{EveningSingers, MicCheck, MicMark, MicNow, NameRefused, P
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MicsNow {
     pub voice_names: [Option<String>; 2],
-    /// The four slots as set up: name, colour, mark.
+    /// The slots as set up: name, colour, mark.
     pub players: Vec<PlayerConfig>,
     /// Who holds which, which are connected and switched on.
     pub now: Vec<MicNow>,
@@ -150,7 +150,7 @@ impl MicCommand {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhoneMic {
-    /// The slot, 1–4.
+    /// The slot, 1–8.
     pub mic: i32,
     /// The name it was given; `None`: the page calls it "Microphone 1" … in the phone's language.
     pub name: Option<String>,

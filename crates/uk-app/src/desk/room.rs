@@ -47,7 +47,7 @@ impl AudioDesk {
     pub fn copy_loudness(&self, id: i32) -> Answer<()> {
         self.inner.change(|s| {
             let source = s.player(id)?.clone();
-            for target in 1..=PlayerConfig::MAX_PLAYERS {
+            for target in s.players.iter().map(|player| player.id).collect::<Vec<_>>() {
                 s.update(&self.inner, target, |p| {
                     p.input_gain = source.input_gain;
                     p.threshold = source.threshold;
@@ -104,6 +104,7 @@ impl AudioDesk {
             }),
             ("room_mics_off_tonight", Value::On(off)) => self.set_active(id, !off),
             ("room_mics_calibrate", Value::Press) => self.calibrate(id),
+            ("room_mics_forget", Value::Press) if id > PlayerConfig::ALWAYS_THERE => self.remove_player(id),
             ("room_mics_forget", Value::Press) => {
                 self.set_mic(id, None)?;
                 self.inner.change(|s| s.update(&self.inner, id, |p| *p = PlayerConfig::new(id)))?;
