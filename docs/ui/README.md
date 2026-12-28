@@ -126,7 +126,8 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     the microphones; the last of an odd number has a full row. The words are below the second row. Nothing moves during a song.
     - One rule for all screens: `packages/game-view/src/rows.ts`, with its cases in `test/rows-cases.json`; the phone follows the same cases.
     - A duet: as in rule 2. A voice's rows, counted from its words, for one to seven singers: 1 · 1+1 · 2+1 · 2+2 · 3+2 · 3+3 · 3+2+2; at most four
-      rows on the screen, all equally high. If nobody sings one of the voices, it is laid out like a song with one voice.
+      rows on the screen, all equally high. With up to four singers in all, every lane has a full row, also three of one voice: side by side is
+      only for more than four (owner, 2026-12-28). If nobody sings one of the voices, it is laid out like a song with one voice.
     - The result: a card with its place for everybody, and the graph shows who is ahead and behind instead of the points.
     - Numbers 5 to 8 begin purple, orange, teal and white. Violet is too near blue for red-green colour blindness, mint too near green.
     - The phone shows a small picture of the TV with one's own place. What only more than four microphones need is loaded after the page.
