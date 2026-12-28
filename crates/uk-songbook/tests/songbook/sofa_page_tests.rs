@@ -363,7 +363,8 @@ async fn the_script_for_eight_gets_every_field_and_text_it_reads() {
     keys.extend(["_one", "_few"].map(|form| format!("eight.people{form}")));
     for lang in ["en", "pl"] {
         let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
-        let there = source.as_object().unwrap().iter().filter(|(key, text)| key.starts_with("eight.") && text.as_str() != Some(""));
+        let there =
+            source.as_object().unwrap().iter().filter(|(key, text)| key.starts_with("eight.") && text.as_str() != Some(""));
         assert_eq!(keys, there.map(|(key, _)| key.clone()).collect(), "{lang}");
     }
 }

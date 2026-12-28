@@ -17,6 +17,7 @@
 /* Who sings */
 #whoSheet .hd h2 { flex:1; } .hd #swapVoices { width:auto; min-height:44px; padding:0 8px !important; gap:8px; color:var(--ac); font-size:13px; line-height:18px; } .hd #swapVoices .i { width:18px; height:18px; color:inherit; }
 #whoParts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 12px; font-size:13px; line-height:20px; color:var(--dim); padding-bottom:4px; } #whoParts > span { display:flex; min-width:0; overflow-wrap:anywhere; }
+#whoParts.cols { flex-wrap:nowrap; gap:0; width:100px; margin-left:auto; padding:0; line-height:16px; } #whoParts.cols > span { flex:1; justify-content:center; text-align:center; } .cols .e-sg { display:none; }
 .e-ud { width:100px; flex:none; } .e-ud button { padding:0; display:grid; place-items:center; } .e-ud .e-sg { color:inherit; }
 #whoSheet .person { min-height:52px; } #whoDetails { width:100%; margin:8px 0; }
 #whoSheet .how { align-items:center; } .how .mp { max-width:100%; } .how .mp > span:last-of-type { white-space:normal; overflow-wrap:anywhere; text-align:left; line-height:18px; }

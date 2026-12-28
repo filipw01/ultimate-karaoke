@@ -101,7 +101,10 @@ voiceRow = one => {
 };
 showVoices = () => {
   plain.showVoices();
-  renew(el('whoParts'), picking.duet && [0, 1].map(voice => h('span', null, sign(voice), h('span', null, partName(picking.parts, voice)))));
+  const names = picking.duet ? [0, 1].map(voice => partName(picking.parts, voice)) : [];
+  renew(el('whoParts'), names.map((name, voice) => h('span', null, sign(voice), h('span', null, name))));
+  // Short ones stand above their column of the signs
+  el('whoParts').classList.toggle('cols', names.every(name => name.length <= 7));
   el('whoDetails').classList.toggle('on', showsDetails);
   el('whoDetails').setAttribute('aria-pressed', showsDetails);
 };

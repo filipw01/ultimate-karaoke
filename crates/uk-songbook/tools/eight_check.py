@@ -158,6 +158,13 @@ class Eight(Stage):
         open_who(page)
         assert page.js("chosen.length") == count
         self.looks("#whoSheet", "duet-who-sings")
+        # Short names stand above the signs they belong to
+        page.js("window.PARTS = picking.parts, picking.parts = ['Mara', 'Joe'], showVoices()")
+        over = page.js("[...document.querySelectorAll('#whoParts > span')].map((name, i) => { const a = name.getBoundingClientRect(),"
+                       " b = document.querySelectorAll('#voices .e-ud button')[i].getBoundingClientRect(); return Math.abs(a.x + a.width / 2 - b.x - b.width / 2); })")
+        assert len(over) == 2 and max(over) <= 4, over
+        self.looks("#whoSheet", "duet-who-sings-short")
+        page.js("picking.parts = PARTS, showVoices()")
         # The first five in the upper voice, the others in the lower one
         order = [self.me] + OTHERS[:count - 1]
         for i, name in enumerate(order):
