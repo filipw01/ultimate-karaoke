@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -74,7 +75,6 @@ struct Token {
 
 struct Running {
     server: Server,
-    address: IpAddr,
 }
 
 /// The phone port while it runs, and what it keeps in memory.
@@ -100,31 +100,39 @@ impl PhonePort {
         }
     }
 
-    /// The address and port it listens on; it starts if it does not run yet.
-    pub async fn open<B: SongbookBackend>(self: &Arc<Self>, door: &Door<B>) -> Result<(IpAddr, u16), String> {
+    /// The port it listens on; it starts if it does not run yet.
+    pub async fn open<B: SongbookBackend>(self: &Arc<Self>, door: &Door<B>) -> Result<u16, String> {
         let mut running = self.running.lock().await;
         if let Some(running) = running.as_ref() {
-            return Ok((running.address, running.server.port));
+            return Ok(running.server.port);
         }
-        let address: IpAddr = match self.test_address {
-            Some(address) => address.into(),
-            None => best_address(&local_addresses()).and_then(|ip| ip.parse().ok()).ok_or("no address in a network")?,
-        };
-        let folder = door.songbook.folder().join("phone-mic-certificates");
-        let config = certificate::server_config(&folder, address).map_err(|e| format!("certificate: {e}"))?;
         let (bind, port) = match self.test_address {
             Some(address) => (address, 0),
             None => (Ipv4Addr::UNSPECIFIED, door.songbook.phone_port()),
         };
         let listener = TcpListener::bind((bind, port)).await.map_err(|e| format!("port {port}: {e}"))?;
-        let listener = Tls::new(listener, config).map_err(|e| e.to_string())?;
+        let folder = door.songbook.folder().join("phone-mic-certificates");
+        let listener = Tls::new(listener, folder).map_err(|e| e.to_string())?;
         let stopping = CancellationToken::new();
         let routes = routes(door.secure(stopping.clone()), Arc::downgrade(self));
         let server = Server::serve(listener, routes, stopping).map_err(|e| e.to_string())?;
         let port = server.port;
         log::info!("Phone microphones: listening on port {port}");
-        *running = Some(Running { server, address });
-        Ok((address, port))
+        *running = Some(Running { server });
+        Ok(port)
+    }
+
+    /// The address a phone is sent to: the one it opened the songbook by, so that the secure page is reached the same way.
+    fn address(&self, headers: &HeaderMap) -> Option<IpAddr> {
+        let host = headers.get(header::HOST).and_then(|host| host.to_str().ok());
+        match self.test_address {
+            Some(address) => Some(address.into()),
+            None => {
+                let local = local_addresses();
+                let mine: Vec<&str> = local.iter().map(|address| address.ip.as_str()).collect();
+                address_for(host, &mine, best_address(&local))
+            }
+        }
     }
 
     pub async fn stop(&self) {
@@ -141,6 +149,13 @@ impl PhonePort {
         tokens.insert(token.clone(), Token { client, lang, at: Instant::now() });
         token
     }
+}
+
+/// `host` as the browser says it, with or without a port; `mine`: this computer's addresses. A name, or an address that is
+/// not this computer's, is answered with `best`.
+fn address_for(host: Option<&str>, mine: &[&str], best: Option<&str>) -> Option<IpAddr> {
+    let opened = host.map(|host| host.split(':').next().unwrap_or(host)).filter(|host| mine.contains(host));
+    opened.or(best).and_then(|ip| ip.parse().ok())
 }
 
 fn random_hex() -> String {
@@ -253,7 +268,11 @@ pub(crate) async fn wish<B: SongbookBackend>(State(door): State<Door<B>>, reques
                 log::info!("Phone microphones: {agent} refused: every place is taken");
                 return (StatusCode::CONFLICT, Json(json!({ "message": "phone_mic.full" }))).into_response();
             }
-            match port.open(&door).await {
+            let opened = match port.address(&headers) {
+                Some(address) => port.open(&door).await.map(|number| (address, number)),
+                None => Err("no address in a network".to_owned()),
+            };
+            match opened {
                 Ok((address, number)) => {
                     lock(&port.stopped).remove(&wish.client);
                     phones.start(&wish.client);
@@ -475,10 +494,12 @@ pub(crate) struct Tls {
 }
 
 impl Tls {
-    fn new(listener: TcpListener, config: Arc<ServerConfig>) -> io::Result<Self> {
+    /// Every connection gets the certificate of the address it came to: a computer can have two, a cable and Wi-Fi.
+    fn new(listener: TcpListener, folder: PathBuf) -> io::Result<Self> {
         let (send, ready) = mpsc::channel(16);
-        let (acceptor, address) = (TlsAcceptor::from(config), listener.local_addr()?);
+        let address = listener.local_addr()?;
         tokio::spawn(async move {
+            let mut certificates: HashMap<IpAddr, Arc<ServerConfig>> = HashMap::new();
             // Ends with the server: it takes the receiver with it, and the port is free again.
             loop {
                 let accepted = tokio::select! {
@@ -489,9 +510,20 @@ impl Tls {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                     continue;
                 };
+                let Ok(to) = stream.local_addr().map(|to| to.ip()) else { continue };
+                let config = match certificates.get(&to) {
+                    Some(config) => config.clone(),
+                    None => match certificate::server_config(&folder, to) {
+                        Ok(config) => certificates.entry(to).or_insert(config).clone(),
+                        Err(e) => {
+                            log::warn!("Phone microphones: no certificate: {e}");
+                            continue;
+                        }
+                    },
+                };
                 // Else a block waits for the answer to the one before.
                 let _ = stream.set_nodelay(true);
-                let (send, acceptor) = (send.clone(), acceptor.clone());
+                let (send, acceptor) = (send.clone(), TlsAcceptor::from(config));
                 tokio::spawn(async move {
                     match tokio::time::timeout(Duration::from_secs(10), acceptor.accept(stream)).await {
                         Ok(Ok(stream)) => drop(send.send((stream, from)).await),
@@ -519,5 +551,23 @@ impl Listener for Tls {
 
     fn local_addr(&self) -> io::Result<SocketAddr> {
         Ok(self.address)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_is_sent_to_the_address_it_opened_the_songbook_by() {
+        let mine = ["192.0.2.7", "192.0.2.8"];
+        let sent = |host| address_for(host, &mine, Some("192.0.2.7")).map(|ip| ip.to_string());
+        assert_eq!(sent(Some("192.0.2.8:4747")), Some("192.0.2.8".to_owned()));
+        assert_eq!(sent(Some("192.0.2.8")), Some("192.0.2.8".to_owned()));
+        // A name, somebody else's address and nothing at all: the best one.
+        for host in [Some("karaoke.local:4747"), Some("203.0.113.1:4747"), None] {
+            assert_eq!(sent(host), Some("192.0.2.7".to_owned()));
+        }
+        assert_eq!(address_for(None, &[], None), None);
     }
 }
