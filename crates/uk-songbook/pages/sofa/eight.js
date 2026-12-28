@@ -13,7 +13,7 @@ t = (key, ...values) => plain.t(key === 'sofa.queue_singers' && state.mics.lengt
 
 // ── Who stands where: as the TV works it out (packages/game-view/src/rows.ts), by the same table of cases. ──
 const PAIRS_FROM = 5;
-/** So many singers of a voice: so many in each row, counted from that voice's words. */
+/** Of five singers and more, so many of a voice: so many in each row, counted from that voice's words. Up to four, each has a row. */
 const APART = [[], [1], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [3, 2, 2]];
 /** `voices`: 0, 1 or none for each who sings, in the order of the microphones. `column` from the left, `of` so many in the row;
     so many of the `rows` are `above`; `apart`: both voices are sung, their words at the top and at the bottom. */
@@ -27,8 +27,9 @@ function rowPlan(voices) {
   const [first, second] = [0, 1].map(voice => all.filter(i => voices[i] === voice));
   if (first.length && second.length) {
     // The second voice's words are below: its first row is the lowest one
-    const above = cut(first, APART[first.length]);
-    return planOf([...above, ...cut(second, [...APART[second.length]].reverse())], above.length, true);
+    const sizes = count => voices.length < PAIRS_FROM ? Array(count).fill(1) : APART[count];
+    const above = cut(first, sizes(first.length));
+    return planOf([...above, ...cut(second, [...sizes(second.length)].reverse())], above.length, true);
   }
   // One voice only, also when nobody sings a duet's other one
   if (voices.length < PAIRS_FROM) return planOf(all.map(i => [i]), Math.ceil(voices.length / 2), false);

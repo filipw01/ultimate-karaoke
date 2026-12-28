@@ -254,11 +254,13 @@ class Eight(Stage):
             return Path(self.pictures, f"phone-{name}-{self.lang}{self.size}.png").read_bytes()
         before = one_voice("few-one-voice")
         assert page.js(came) == 0 and page.js("document.querySelector('.e-place')") is None
-        for voices in ([0, 0, 1], [0, 0, 0, 1], [0, 1], [1, 1, 0, 0]):
+        for voices in ([0, 0, 1], [0, 0, 0, 1], [1, 1, 1, 0], [0, 1], [1, 1, 0, 0]):
             name = f"few-{voices.count(0)}-{voices.count(1)}"
             planned(self.duets[0], everybody[:len(voices)], voices)
             page.until("my place", "refresh().then(() => document.querySelector('.e-tv .mb') !== null)")
-            assert self.seat()["apart"]
+            # Lanes side by side are for five and more
+            plan = self.seat()
+            assert plan["apart"] and plan["rows"] == len(voices) and all(place["of"] == 1 for place in plan["places"]), plan
             settled(page)
             self.looks("#stage", f"{name}-next")
             open_stage(page)
