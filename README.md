@@ -18,7 +18,7 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 > [!IMPORTANT]
 > **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
-> untested. Five to eight singers were never tried with that many people, and phones as microphones not on many phones yet.
+> untested. Five to eight singers were never tried with that many people, and phones as microphones never with a real phone.
 > There is no ready-made download yet: you build it yourself, with one script.
 
 ## What it does
@@ -123,7 +123,8 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 
 ## A phone as a microphone
 
-With no real microphone, or beside them: up to eight together. **It has not been tried on many phones yet.**
+With no real microphone, or beside them: up to eight together. Tried only with made-up phones in Chromium, **never on a real
+iPhone or Android phone**.
 
 1. On the phone's page: **Tonight** → **People and microphones** → **This phone**, **Use it**. When you are to sing and no real
    microphone is left for you, the page offers **Use my phone** itself.
