@@ -137,7 +137,10 @@ function card(p: Painter, score: ScoreMessage, row: ScoreRow, box: Rect, since: 
 const FLAT = 88;
 const BETWEEN_FLAT = 12;
 
-function flatCard(p: Painter, row: ScoreRow, box: Rect, column: number, since: number, t: Translate) {
+/** Every singer's place; the core gives only the first three, for the medals. Equal scores share one, and without points there is none (0). */
+export const placesOf = (scores: readonly number[]) => scores.map(score => (score > 0 ? 1 + scores.filter(other => other > score).length : 0));
+
+function flatCard(p: Painter, row: ScoreRow, place: number, box: Rect, column: number, since: number, t: Translate) {
   const { ctx } = p;
   const { color, ink } = p.players[row.color];
   const full = box.width > column;
@@ -149,8 +152,7 @@ function flatCard(p: Painter, row: ScoreRow, box: Rect, column: number, since: n
   ctx.fillRect(box.x, box.y, 9, box.height);
   ctx.restore();
   const left = box.x + 34, right = box.x + box.width - 28, inside = left + 56;
-  // Nobody without points has a place
-  drawText(p, row.place ? String(row.place) : '–', left + 16, box.y + 17, 44, 800, row.place === 1 ? p.theme.golden : MUTED, 'center');
+  drawText(p, place ? String(place) : '–', left + 16, box.y + 17, 44, 800, place === 1 ? p.theme.golden : MUTED, 'center');
   drawText(p, pointsText(countedScore(row, since)), right, box.y + 13, 52, 800, ink, 'right');
   const room = right - widthOf(p, pointsText(row.score), 52, 800) - 24 - inside;
   const stats = join(
@@ -370,7 +372,8 @@ export function drawScores(p: Painter, screen: GameScreen, area: Area, now: numb
   } else {
     const { cards, graph } = many ? pairsResult(score.rows, all) : resultLayout(count, all);
     const since = now - score.atCoreSec;
-    score.rows.forEach((row, i) => (many ? flatCard(p, row, cards[i]!, (all.width - GAP) / 2, since, t) : card(p, score, row, cards[i]!, since, t)));
+    const ranks = placesOf(score.rows.map(row => row.score));
+    score.rows.forEach((row, i) => (many ? flatCard(p, row, ranks[i]!, cards[i]!, (all.width - GAP) / 2, since, t) : card(p, score, row, cards[i]!, since, t)));
     drawGraph(p, score, graph, since, t);
   }
   if (ranked) ranking(p, score, { x: 1388, y: 126, width: 450, height: 804 }, t);

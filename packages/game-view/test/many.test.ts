@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { widest } from '../src/draw-stages.ts';
 import type { LaneInfo, ScoreMessage } from '../src/index.ts';
-import { pairsResult } from '../src/draw-result.ts';
+import { pairsResult, placesOf } from '../src/draw-result.ts';
 import { gameLayout, pairsLayout } from '../src/layout.ts';
 import type { GameLayout, Rect } from '../src/layout.ts';
 import { rowPlan } from '../src/rows.ts';
@@ -95,7 +95,7 @@ describe('the result', () => {
   const score = (voices: (number | null)[]): ScoreMessage => ({
     type: 'score', atCoreSec: 0, stoppedAtSec: null, skippedNotes: false, speed: 1, countsAsPlay: true, graph: { startSec: 0, endSec: 60, atSec: [0, 30, 60], skipped: [] },
     tonight: [{ name: 'Ola', color: 'blue', mark: 'plain', score: 2 }],
-    rows: voices.map((voice, i) => ({ playerId: i + 1, name: `Singer ${i + 1}`, micName: '', color: COLORS[i]!, mark: 'plain', voice, score: 1000 * (i + 1), possibleScore: 9000, place: voices.length - i, difficulty: 'Medium', points: [0, 500 * i, 1000 * (i + 1)] })),
+    rows: voices.map((voice, i) => ({ playerId: i + 1, name: `Singer ${i + 1}`, micName: '', color: COLORS[i]!, mark: 'plain', voice, score: 1000 * (i + 1), possibleScore: 9000, place: voices.length - i > 3 ? 0 : voices.length - i, difficulty: 'Medium', points: [0, 500 * i, 1000 * (i + 1)] })),
   });
   const drawn = (voices: (number | null)[]) => frame(screenAfter(songOf([track(line(note(0, 20)))]), score(voices), stageOf('Score')), 60).texts();
 
@@ -114,11 +114,14 @@ describe('the result', () => {
     assert.ok(five.includes('<result.graph_ahead>') && five.includes('<result.middle>') && five.includes('+2\u202f000') && five.includes('−2\u202f000'));
     assert.ok(!five.includes('<RESULT.TONIGHT>') && !five.includes('<result.graph>'));
   });
-  test('nobody without points has a place', () => {
+  test('all have a place, though the core gives only three; nobody without points has one', () => {
+    assert.deepEqual(placesOf([6600, 3200, 3200, 3200, 2500, 0]), [1, 2, 2, 2, 5, 0]);
+    const eight = drawn(solo(8));
+    assert.deepEqual(['1', '2', '3', '4', '5', '6', '7', '8'].filter(place => !eight.includes(place)), []);
+    assert.ok(!eight.includes('–'));
     const message = score(solo(5));
-    const texts = frame(screenAfter(songOf([track(line(note(0, 20)))]), { ...message, rows: message.rows.map((row, i) => i ? row : { ...row, score: 0, place: 0 }) }, stageOf('Score')), 60).texts();
-    assert.equal(texts.filter(text => text === '–').length, 1);
-    assert.ok(!drawn(solo(5)).includes('–'));
+    const silent = { ...message, rows: message.rows.map((row, i) => (i ? row : { ...row, score: 0 })) };
+    assert.equal(frame(screenAfter(songOf([track(line(note(0, 20)))]), silent, stageOf('Score')), 60).texts().filter(text => text === '–').length, 1);
   });
   test('ahead of the middle of all', () => {
     assert.deepEqual(aheadOfMiddle([[0, 10], [0, 20], [0, 60]], 2), [[0, -20], [0, -10], [0, 30]]);
