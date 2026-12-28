@@ -18,13 +18,14 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 > [!IMPORTANT]
 > **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
-> untested. Five to eight singers were never tried with that many people, and phones as microphones never with a real phone.
+> untested. Five to eight singers were never tried with that many people, and phones as microphones not on many phones yet.
 > There is no ready-made download yet: you build it yourself, with one script.
 
 ## What it does
 
 - **Sing UltraStar songs** with one to eight microphones, real ones or [phones](#a-phone-as-a-microphone): notes, words, points,
-  duets, and the song's video behind them. After each song the TV shows places, points and how the song went.
+  duets, and the song's video behind them. In a duet for two or more, one voice's words are at the top of the screen and the
+  other's at the bottom, each with its singers beside them. After each song the TV shows places, points and how the song went.
 - **Everybody's phone is a remote.** Scan the code on the TV, give a name, choose a song. No app and no account. A phone
   also starts and pauses, orders the queue, says who sings, sets the volumes and the settings, and rates the song.
 - **Nobody has to sign in to sing.** Choose a song, pick up a microphone and sing a few notes: it starts.
@@ -122,8 +123,7 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 
 ## A phone as a microphone
 
-With no real microphone, or beside them: up to eight together. Tried only with made-up phones in Chromium, **never on a real
-iPhone or Android phone**.
+With no real microphone, or beside them: up to eight together. **It has not been tried on many phones yet.**
 
 1. On the phone's page: **Tonight** → **People and microphones** → **This phone**, **Use it**. When you are to sing and no real
    microphone is left for you, the page offers **Use my phone** itself.
