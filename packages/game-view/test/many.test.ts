@@ -114,6 +114,12 @@ describe('the result', () => {
     assert.ok(five.includes('<result.graph_ahead>') && five.includes('<result.middle>') && five.includes('+2\u202f000') && five.includes('−2\u202f000'));
     assert.ok(!five.includes('<RESULT.TONIGHT>') && !five.includes('<result.graph>'));
   });
+  test('nobody without points has a place', () => {
+    const message = score(solo(5));
+    const texts = frame(screenAfter(songOf([track(line(note(0, 20)))]), { ...message, rows: message.rows.map((row, i) => i ? row : { ...row, score: 0, place: 0 }) }, stageOf('Score')), 60).texts();
+    assert.equal(texts.filter(text => text === '–').length, 1);
+    assert.ok(!drawn(solo(5)).includes('–'));
+  });
   test('ahead of the middle of all', () => {
     assert.deepEqual(aheadOfMiddle([[0, 10], [0, 20], [0, 60]], 2), [[0, -20], [0, -10], [0, 30]]);
     assert.deepEqual([[[0]], [[-1400]], [[20100, -3]], [[99999]]].map(farthest), [100, 1500, 25000, 100000]);

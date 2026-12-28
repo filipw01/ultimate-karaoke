@@ -149,7 +149,8 @@ function flatCard(p: Painter, row: ScoreRow, box: Rect, column: number, since: n
   ctx.fillRect(box.x, box.y, 9, box.height);
   ctx.restore();
   const left = box.x + 34, right = box.x + box.width - 28, inside = left + 56;
-  drawText(p, String(row.place), left + 16, box.y + 17, 44, 800, row.place === 1 ? p.theme.golden : MUTED, 'center');
+  // Nobody without points has a place
+  drawText(p, row.place ? String(row.place) : '–', left + 16, box.y + 17, 44, 800, row.place === 1 ? p.theme.golden : MUTED, 'center');
   drawText(p, pointsText(countedScore(row, since)), right, box.y + 13, 52, 800, ink, 'right');
   const room = right - widthOf(p, pointsText(row.score), 52, 800) - 24 - inside;
   const stats = join(
