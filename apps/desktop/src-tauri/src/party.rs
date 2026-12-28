@@ -285,6 +285,8 @@ pub struct Party {
     floor: Floor,
     /// The places that are phones, and whose.
     phones: Vec<PhoneSlot>,
+    /// Those of them whose owner was given theirs.
+    phones_given: Vec<(i32, String)>,
     changed_at: Option<DateTime<Utc>>,
     /// The last song of this evening. Not kept over a restart: the history has it.
     song_ended_at: Option<DateTime<Utc>>,
@@ -404,25 +406,19 @@ impl Party {
     /// The places that are phones now, each with its phone's id. A new one is its owner's to hold; one whose owner took
     /// another microphone since is to go: those are the answer.
     pub fn set_phones(&mut self, seats: &[(i32, String)]) -> Vec<(i32, String)> {
-        let had = std::mem::take(&mut self.phones);
         let mut go = Vec::new();
-        for (mic, phone) in seats {
+        self.phones.clear();
+        self.phones_given.retain(|given| seats.contains(given));
+        for seat in seats {
+            let (mic, phone) = seat;
             let of = self.evening.of_phone_own(phone).map(|singer| singer.name.clone());
-            let holder =
-                |mics: &Floor, mic: i32| mics.mics().iter().find(|now| now.mic == mic).and_then(|now| now.holder.clone());
             if let Some(name) = &of {
                 let owner = Holder::Name(name.clone());
-                let is_new = !had.iter().any(|slot| slot.mic == *mic && slot.phone == *phone && slot.of.is_some());
-                let free = holder(&self.floor, *mic).is_none();
-                let has_another = self
-                    .floor
-                    .mics()
-                    .iter()
-                    .any(|now| now.mic != *mic && now.holder.as_ref().is_some_and(|holder| holder.is(&owner)));
-                if is_new {
+                if self.is_to_give(seat) {
                     self.floor.take(*mic, owner);
-                } else if free && has_another {
-                    go.push((*mic, phone.clone()));
+                    self.phones_given.push(seat.clone());
+                } else if self.has_left(*mic, &owner) {
+                    go.push(seat.clone());
                 }
             }
             self.phones.push(PhoneSlot { mic: *mic, phone: phone.clone(), of });
@@ -437,18 +433,24 @@ impl Party {
                 let of = self.evening.of_phone_own(phone).map(|singer| &singer.name);
                 slot.mic == *mic && slot.phone == *phone && slot.of.as_ref() == of
             });
-        let has_moved = self.phones.iter().any(|slot| {
-            let holds = |mic: i32| {
-                let now = self.floor.mics().iter().find(|now| now.mic == mic);
-                now.and_then(|now| now.holder.clone())
-            };
+        let has_news = self.phones.iter().any(|slot| {
             slot.of.as_ref().is_some_and(|name| {
-                let owner = Holder::Name(name.clone());
-                holds(slot.mic).is_none()
-                    && self.floor.mics().iter().any(|now| now.holder.as_ref().is_some_and(|holder| holder.is(&owner)))
+                self.is_to_give(&(slot.mic, slot.phone.clone())) || self.has_left(slot.mic, &Holder::Name(name.clone()))
             })
         });
-        !same || has_moved
+        !same || has_news
+    }
+
+    /// A phone's place that the floor knows of and whose owner has not been given it yet.
+    fn is_to_give(&self, seat: &(i32, String)) -> bool {
+        !self.phones_given.contains(seat) && self.floor.mics().iter().any(|now| now.mic == seat.0)
+    }
+
+    /// Nobody holds this microphone and its owner holds another one.
+    fn has_left(&self, mic: i32, owner: &Holder) -> bool {
+        let now = self.floor.mics();
+        now.iter().any(|now| now.mic == mic && now.holder.is_none())
+            && now.iter().any(|now| now.mic != mic && now.holder.as_ref().is_some_and(|holder| holder.is(owner)))
     }
 
     /// What a phone at this place is told: whether its person's song is on, whether it is to be heard for the one that
@@ -2225,6 +2227,37 @@ mod tests {
     }
 
     /// Eight slots, each with a microphone.
+    #[test]
+    fn a_phone_is_its_owners_until_they_take_another_microphone() {
+        let mut party = an_evening();
+        let seats = vec![(5, "phone of Ola".to_owned())];
+        // The place comes before the floor knows of it: its owner is given it once it does
+        assert_eq!(party.set_phones(&seats), []);
+        assert!(!party.phones_differ(&seats));
+        let mut players = party.players.clone();
+        players.push(PlayerConfig::new(5));
+        players.last_mut().unwrap().mic = Some(MicBinding { device_id: "phone:x".into(), channel: MicChannelSide::Mono });
+        players.last_mut().unwrap().active = true;
+        party.set_players(players);
+        assert!(party.phones_differ(&seats));
+        assert_eq!(party.set_phones(&seats), []);
+        let holder = |party: &Party, mic: i32| {
+            party.microphones().now.iter().find(|now| now.mic == mic).and_then(|now| now.holder.clone())
+        };
+        assert_eq!(holder(&party, 5), Some(Holder::Name("Ola".into())));
+        assert!(!party.phones_differ(&seats));
+        assert_eq!(party.microphones().phones[0].of.as_deref(), Some("Ola"));
+
+        // Somebody else sings into it: it stays a phone
+        party.mic_command(MicCommand::Pass { mic: 5, to: Holder::Name("Ben".into()) }).unwrap();
+        assert_eq!(party.set_phones(&seats), []);
+        // It comes back to her, and she takes a real one: it is none any more
+        party.mic_command(MicCommand::Pass { mic: 5, to: Holder::Name("Ola".into()) }).unwrap();
+        party.mic_command(MicCommand::Take { mic: 1, who: Holder::Name("Ola".into()) }).unwrap();
+        assert!(party.phones_differ(&seats));
+        assert_eq!(party.set_phones(&seats), seats);
+    }
+
     fn party_of_eight() -> Party {
         let mut party = Party::restore(PartyDocument::default(), (1..=8).map(PlayerConfig::new).collect(), find);
         let mut players = party.players.clone();

@@ -1344,6 +1344,8 @@ export type PlayerView = PlayerView_Serialize | PlayerView_Deserialize;
 
 export type PlayerView_Deserialize = {
 	id: number,
+	/**  A phone holds this place: it has no device and no channel to choose. */
+	phone: boolean,
 	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
 	/**  Colour key: blue, red, green, yellow, purple, orange, teal, white … */
@@ -1373,6 +1375,8 @@ export type PlayerView_Deserialize = {
 
 export type PlayerView_Serialize = {
 	id: number,
+	/**  A phone holds this place: it has no device and no channel to choose. */
+	phone: boolean,
 	/**  Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22). */
 	name: string,
 	/**  Colour key: blue, red, green, yellow, purple, orange, teal, white … */

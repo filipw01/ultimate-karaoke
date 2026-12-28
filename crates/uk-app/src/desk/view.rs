@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use uk_audio::mics::offered_inputs;
 use uk_audio::monitor::LatencyResult;
+use uk_audio::phones::is_phone;
 use uk_audio::{AudioBackend, InputAccess};
 use uk_core::game::Difficulty;
 use uk_core::localization::text;
@@ -41,6 +42,8 @@ pub struct AudioInputView {
 #[serde(rename_all = "camelCase")]
 pub struct PlayerView {
     pub id: i32,
+    /// A phone holds this place: it has no device and no channel to choose.
+    pub phone: bool,
     /// Who sings into it: the one who holds it, else the microphone's name ("Microphone 2"), as the TV shows it (D22).
     pub name: String,
     /// Colour key: blue, red, green, yellow, purple, orange, teal, white …
@@ -238,6 +241,7 @@ impl State {
         let access = player.mic.as_ref().map(|mic| backend.input_access(&mic.device_id));
         PlayerView {
             id: player.id,
+            phone: self.seats.is_phone(player.id),
             name: player.screen_name(),
             color: player.color.clone(),
             active: !self.off_tonight.contains(&player.id),
@@ -245,7 +249,11 @@ impl State {
             mic: player.mic.clone().map(Mic::from),
             mic_blocked: access.as_ref().is_some_and(InputAccess::is_blocked),
             mic_note: access.and_then(|a| a.note()),
-            mic_options: with_chosen(options.iter().map(own).collect(), player.mic.as_ref()),
+            // A phone's own is in nobody's list
+            mic_options: with_chosen(
+                options.iter().map(own).collect(),
+                player.mic.as_ref().filter(|mic| !is_phone(&mic.device_id)),
+            ),
             input_gain_db: input_gain_scale::to_db(player.input_gain),
             gate_db: gate_db(player.threshold),
             // Older settings went up to 2.

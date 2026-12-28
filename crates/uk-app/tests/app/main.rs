@@ -6,6 +6,7 @@ mod floor_tests;
 mod hearing_tests;
 mod history_tests;
 mod outputs_tests;
+mod phone_desk_tests;
 mod ratings_tests;
 mod rehearsal_tests;
 mod room;

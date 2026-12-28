@@ -39,7 +39,13 @@ impl AudioDesk {
         let mut rows = vec![room::default_difficulty(difficulty)];
         for player in &s.players {
             let delay = s.mic_delay(&*self.inner.backend, player).ms.round() as usize;
-            rows.extend(room::microphone(player, delay, &devices, s.off_tonight.contains(&player.id), s.in_song));
+            let mut of_player = room::microphone(player, delay, &devices, s.off_tonight.contains(&player.id), s.in_song);
+            // A phone has no device to choose, and it is never played over the speakers
+            if s.seats.is_phone(player.id) {
+                let of_a_device = ["room_mics_device", "room_mics_side", "room_mix"];
+                of_player.retain(|row| !of_a_device.iter().any(|id| row.id.ends_with(id)));
+            }
+            rows.extend(of_player);
         }
         Section { page: Page::Microphones, rows }
     }
