@@ -2,7 +2,7 @@
  * The README's pictures, from the app's own page and its own drawing code: node docs/pictures/make.ts
  * Needs the setup (tools/setup.sh) and a Chromium: one that Playwright has left, or its path in CHROMIUM. Every song,
  * singer, cover and address in them is invented; keep it so. Names after the command make only those (start songs workshop
- * singing eight); OUT=<folder> puts them there, to compare before they replace the ones here.
+ * next singing eight); OUT=<folder> puts them there, to compare before they replace the ones here.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +13,24 @@ import { openApp } from "../../apps/desktop/test/browser/app-page.ts";
 const root = resolve(import.meta.dirname, "../..");
 const chromium = findChromium();
 if (!chromium) throw new Error("There is no Chromium: give its path in CHROMIUM");
+/** Covers for the next song's screen: two colours and a drawing, 100 units wide, by the song's id. */
+const COVERS = Object.fromEntries(([
+  ["s2", "#7a2a12", "#f7a63c", '<circle cx="50" cy="56" r="24" fill="#ffe0a3"/><path d="M0 62h100M0 71h100M0 80h100" stroke="#7a2a12" stroke-width="5"/>'],
+] as const).map(([id, dark, light, drawing]) => [id, `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="600" height="600"><linearGradient id="g" x2="1" y2="1"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>${drawing}</svg>`)}`]));
+/** In the page: the app asks its Rust side for a cover by an address of its own; here that picture is one of those above. */
+const COVER_HOOK = `(() => {
+  const covers = ${JSON.stringify(COVERS)}, asked = new WeakMap(), { setAttribute, getAttribute } = Element.prototype;
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  const given = (image, address) => {
+    const cover = String(address).includes("/cover/") && covers[String(address).split("/").pop()];
+    if (cover) asked.set(image, address);
+    return cover || address;
+  };
+  Element.prototype.setAttribute = function (name, value) { setAttribute.call(this, name, this.tagName === "IMG" && name === "src" ? given(this, value) : value); };
+  Element.prototype.getAttribute = function (name) { return name === "src" && asked.has(this) ? asked.get(this) : getAttribute.call(this, name); };
+  Object.defineProperty(HTMLImageElement.prototype, "src", { get: src.get, set(value) { src.set.call(this, given(this, value)); } });
+})(); 0`;
 const save = async (page: OpenPage, name: string) => writeFileSync(join(process.env["OUT"] ?? import.meta.dirname, `${name}.png`), await page.picture());
 const only = process.argv.slice(2);
 const wanted = (name: string) => !only.length || only.includes(name);
@@ -46,8 +64,9 @@ const job = (i: number, state: string, at: number, more: object = {}) => ({
   progress: state === "lyrics" ? { step: STEPS[at], percent: 60 } : null, ...more,
 });
 
-if (["start", "songs", "workshop"].some(wanted)) {
+if (["start", "songs", "workshop", "next"].some(wanted)) {
   const page = await openApp(chromium);
+  await page.js(COVER_HOOK);
   const tell = (event: string, payload: unknown) => page.js(`tell(${JSON.stringify(event)}, ${JSON.stringify(payload)}); new Promise(done => setTimeout(done, 200))`);
   const go = async (place: string) => (await page.click(`.places [data-view="${place}"]`), await page.js("new Promise(done => setTimeout(done, 700))"));
   const rows = SONGS.map(([title, artist, year, isDuet], i) => ({
@@ -86,6 +105,16 @@ if (["start", "songs", "workshop"].some(wanted)) {
   await go("workshop");
   await page.js("new Promise(done => setTimeout(done, 1500))");
   if (wanted("workshop")) await save(page, "workshop");
+  // Between songs: three are next, one with their phone, and one of them was heard already
+  const take = (name: string, mic: number, more: object = {}) => ({ who: { name }, voice: null, voiceName: null, mic, from: null, keeps: false, heard: false, ...more });
+  const five = party(3, {}).players.concat({ id: 5, color: "purple", active: true, mark: "plain", difficulty: "Medium" });
+  await tell("party-changed", party(3, {
+    players: five,
+    queue: [entry(2, ["Ania", "Tomek", "Ola"]), entry(9, ["Kuba"]), entry(6, ["Ania", "Kuba"]), entry(7, ["Tomek"]), entry(4, ["Ola"])],
+    floor: { mics: [...mics, { mic: 5, label: "", usable: true, speaking: false, holder: { name: "Ola" }, phone: true }], lanes: [take("Ania", 1, { keeps: true, heard: true }), take("Tomek", 2), take("Ola", 5, { keeps: true })], mayStart: false },
+  }));
+  await go("sing");
+  if (wanted("next")) await save(page, "next");
   await page.close();
 }
 

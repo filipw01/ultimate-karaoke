@@ -18,13 +18,13 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 > [!IMPORTANT]
 > **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
-> untested, and five to eight singers were never tried with that many people and microphones. There is no ready-made
-> download yet: you build it yourself, with one script.
+> untested. Five to eight singers were never tried with that many people, and phones as microphones never with a real phone.
+> There is no ready-made download yet: you build it yourself, with one script.
 
 ## What it does
 
-- **Sing UltraStar songs** with one to eight microphones: notes, words, points, duets, and the song's video behind them.
-  After each song the TV shows places, points and how the song went.
+- **Sing UltraStar songs** with one to eight microphones, real ones or [phones](#a-phone-as-a-microphone): notes, words, points,
+  duets, and the song's video behind them. After each song the TV shows places, points and how the song went.
 - **Everybody's phone is a remote.** Scan the code on the TV, give a name, choose a song. No app and no account. A phone
   also starts and pauses, orders the queue, says who sings, sets the volumes and the settings, and rates the song.
 - **Nobody has to sign in to sing.** Choose a song, pick up a microphone and sing a few notes: it starts.
@@ -40,8 +40,8 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 | The start of the evening: scan the code, or just pick up a microphone | All your songs, and what is sung tonight |
 | ![The Workshop: songs that are being made](docs/pictures/workshop.png) | <img src="docs/pictures/phone.png" alt="A phone: the songs, and below them the next one with who sings it, which microphone to take, and Start" height="230"> <img src="docs/pictures/phone-rating.png" alt="A phone after a song: the queue, stars for the song, and the next one to start" height="230"> |
 | The Workshop makes new songs | A phone says which microphone is yours and starts the song; after it you give stars |
-| ![Eight singers on the TV: their notes in pairs, the words between them](docs/pictures/eight.png) | |
-| Eight can sing at once: from five on they stand in pairs | |
+| ![Eight singers on the TV: their notes in pairs, the words between them](docs/pictures/eight.png) | ![The TV between songs: the big cover of the next song, and who takes which microphone](docs/pictures/next.png) |
+| Eight can sing at once: from five on they stand in pairs | Between songs: what is next, and who takes which microphone |
 
 Every song and singer in these pictures is invented.
 
@@ -50,8 +50,9 @@ Every song and singer in these pictures is invented.
 **A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
 and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
 
-**Microphones**: one to eight, USB or a USB receiver. Two microphones on one receiver work when each has its own channel.
-The settings offer four; when all four are set up, **Add a microphone** brings the fifth to the eighth, one by one.
+**Microphones**: one to eight, USB or a USB receiver, or [phones](#a-phone-as-a-microphone): no real one is needed. Two on one
+receiver work when each has its own channel. The settings offer four real ones; when all four are set up, **Add a microphone**
+brings the fifth to the eighth, one by one. A phone takes a place by itself.
 
 **Wi-Fi** that the computer and the phones share.
 
@@ -110,7 +111,7 @@ that. You do not need Python 3.12: the setup brings its own, into this folder on
 
 2. **Microphones.** Settings → **Microphones**: choose a device for each, and its channel if two share a receiver. Give it a
    name and a colour. Then **Calibrate**: hold it in front of the speakers for five tones. The app learns how late it hears
-   you, so the points are fair.
+   you, so the points are fair. A [phone](#a-phone-as-a-microphone) is calibrated the same way.
 3. **The TV.** Move the window to the TV and make it full screen with your desktop (in KDE: right-click the title bar →
    More Actions → Full Screen).
 4. **Phones.** Scan the code on the TV with the phone's camera, or type the address below it. Give a name, choose a song, done.
@@ -118,6 +119,22 @@ that. You do not need Python 3.12: the setup brings its own, into this folder on
    **Start** on a phone.
 
 Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses, Esc goes back, and `?` shows every key.
+
+## A phone as a microphone
+
+With no real microphone, or beside them: up to eight together. Tried only with made-up phones in Chromium, **never on a real
+iPhone or Android phone**.
+
+1. On the phone's page: **Tonight** → **People and microphones** → **This phone**, **Use it**. When you are to sing and no real
+   microphone is left for you, the page offers **Use my phone** itself.
+2. The browser warns that it does not know the page, and the page says beforehand what to tap. A browser gives a page the
+   microphone only over HTTPS, and your computer made the certificate for that itself, so nobody vouches for it. The browser
+   may warn again another day.
+3. Tap **Turn on the microphone**, allow it, and sing something until it says **We hear you**.
+
+Hold the lower edge before your mouth, a hand away. Keep the page open and the screen on; while you sing, its buttons are locked.
+Your voice is scored, not played over the speakers. It goes over your Wi-Fi to your computer, on port **4849**, which opens the
+first time a phone asks for it.
 
 ## Make a song
 
@@ -137,7 +154,7 @@ Without a phone the keyboard does it all: Tab and the arrows move, Enter chooses
 | | |
 |---|---|
 | Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
-| Settings, scores, song list, work of the Workshop | `~/.config/UltimateKaraoke` |
+| Settings, scores, song list, work of the Workshop, the certificate for phones | `~/.config/UltimateKaraoke` |
 | AI models | the aligner, FCPE and GAME in `~/.config/UltimateKaraoke/creator/models`; Whisper, Demucs and the word models in `~/.cache/huggingface` and `~/.cache/torch` |
 | The installed app | `~/.local/share/ultimate-karaoke` |
 
@@ -173,6 +190,7 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 |---|---|
 | The phone does not open the page | Is it on the same Wi-Fi, not a guest network and not mobile data? A firewall may block port 4747. Fedora: `sudo firewall-cmd --add-port=4747/tcp` (add `--permanent` to keep it). Another program may use the port: close it first |
 | The points are too low although the singing is right | Calibrate the microphone again, with the speakers you sing with. Every speaker has its own delay, Bluetooth the longest |
+| A phone as a microphone: no page after the warning, or the TV does not hear it | A firewall may block port 4849. Fedora: `sudo firewall-cmd --add-port=4849/tcp` (add `--permanent` to keep it). Keep the page open and allow the microphone. If the warning offers no way on, try another browser |
 | A microphone is not heard | Settings → Microphones: does its bar move? If not, choose the device again, or the other channel |
 | A YouTube song does not play or download | To play it, yt-dlp must be installed (start the app again after that). YouTube changes often: Settings → YouTube and USDB, look for a new yt-dlp. If YouTube refuses for a while, the app waits and asks again by itself |
 | "Song engine" says it failed | Run `tools/setup.sh` again. If you moved the cloned folder, delete `.venv` in it first, then set up and install again |
@@ -189,7 +207,7 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 | `creator/` | The song engine, in Python ([README](creator/README.md)) |
 | `docs/` | The [plan](docs/plan.md), decisions, and the [drawings and rules of the interface](docs/ui/README.md) |
 | `tools/` | Setup, install, and guards for heavy jobs and for sound in tests ([README](tools/README.md)) |
-| `fixtures/`, `spikes/` | Shared test data; experiments, such as [phones as microphones](spikes/phone-mic/RESULT.md): a trial, never tried on a real phone |
+| `fixtures/`, `spikes/` | Shared test data; experiments, such as the [first one with phones as microphones](spikes/phone-mic/RESULT.md) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a problem or change something |
 
 ## Licence
