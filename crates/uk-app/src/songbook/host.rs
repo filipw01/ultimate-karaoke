@@ -10,8 +10,8 @@ use uk_core::songbook::QueueView;
 use uk_core::songs::Song;
 use uk_media::youtube::YouTubeResolver;
 use uk_songbook::{
-    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneRefused, PhoneStart,
-    QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, PhoneControls, PhoneMicrophones, PhoneRefused,
+    PhoneStart, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::Library;
 
@@ -178,6 +178,16 @@ pub trait PartyHost: Send + Sync + 'static {
     /// The microphones as set up, who holds which, the next song's check while the TV listens, and the song's.
     fn microphones(&self) -> MicsNow {
         MicsNow::default()
+    }
+
+    /// What hears the phones that are microphones; `None`: no sound.
+    fn phone_mics(&self) -> Option<Arc<dyn PhoneMicrophones>> {
+        None
+    }
+
+    /// Somebody's phone is in the browser's warning (`browser`), or out of it.
+    fn phone_warning(&self, client: &str, browser: Option<&str>) {
+        let _ = (client, browser);
     }
 
     /// By [`MicCommand::apply`].

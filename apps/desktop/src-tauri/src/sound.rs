@@ -12,6 +12,7 @@ use uk_app::editor_audio::fetch_from_engine;
 use uk_app::playback::{Media, Music, MusicView, Playback};
 use uk_app::stage::GameDefaults;
 use uk_app::{Parts, Show};
+use uk_audio::phones::{PhoneBackend, WithPhones};
 use uk_audio::port_audio::PortAudioBackend;
 use uk_core::songs::Song;
 use uk_media::mpv::MpvPlayerFactory;
@@ -30,6 +31,8 @@ pub struct Sound {
     pub playback: Arc<Playback>,
     pub show: Arc<Show>,
     pub media: Arc<Media>,
+    /// The phones that are microphones; the desk hears them beside the computer's.
+    pub phones: Arc<PhoneBackend>,
     /// Looks every video up once, for the stage and for the phones.
     pub youtube: YouTubeResolver,
 }
@@ -64,7 +67,9 @@ pub fn stop(app: &AppHandle) {
 
 fn open(app: &AppHandle) -> Answer<Sound> {
     let desktop = app.state::<Desktop>();
-    let backend = Arc::new(PortAudioBackend::new().map_err(|e| e.to_string())?);
+    let computer = Arc::new(PortAudioBackend::new().map_err(|e| e.to_string())?);
+    let phones = PhoneBackend::start();
+    let backend = Arc::new(WithPhones { computer, phones: phones.clone() });
     let youtube = YouTubeResolver::new({
         let app = app.clone();
         move || app.state::<YouTube>().programs()
@@ -90,6 +95,16 @@ fn open(app: &AppHandle) -> Answer<Sound> {
         let app = app.clone();
         move |event| on_news::show(&app, event)
     }));
+    // On a thread of its own: it may be said while the desk or a server holds something
+    let (came_or_went, coming_and_going) = std::sync::mpsc::channel();
+    phones.on_change(move || {
+        let _ = came_or_went.send(());
+    });
+    let desk = show.desk.clone();
+    std::thread::Builder::new()
+        .name("phones come".into())
+        .spawn(move || coming_and_going.iter().for_each(|()| desk.phones_changed()))
+        .map_err(|e| e.to_string())?;
     let playback = Playback::start(media.clone(), show.stage.clone(), missing_drive(app), {
         let app = app.clone();
         move |event| on_news::playback(&app, event)
@@ -109,7 +124,7 @@ fn open(app: &AppHandle) -> Answer<Sound> {
     let (of_songs, of_news) = (app.clone(), app.clone());
     let songs = move || songs_for_music(&of_songs);
     let music = Music::start(&media, &playback, is_wanted, is_measuring, songs, move || on_news::music(&of_news));
-    Ok(Sound { music: Arc::new(music), playback: Arc::new(playback), show, media, youtube })
+    Ok(Sound { music: Arc::new(music), playback: Arc::new(playback), show, media, youtube, phones })
 }
 
 /// The name of the drive a song is on, if it is not plugged in now.

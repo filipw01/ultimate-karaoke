@@ -58,7 +58,7 @@ async fn every_phone_sees_the_four_microphones_with_their_names_colours_and_hold
     assert_eq!(4, mics.len());
     assert_eq!(
         json!({ "mic": 1, "name": "Red, taped", "color": "red", "mark": "striped", "usable": true, "holder": null,
-        "unnamedVoice": false, "singing": false }),
+        "unnamedVoice": false, "singing": false, "phone": false, "mine": false, "of": null }),
         mics[0]
     );
     assert_eq!(Value::Null, mics[1]["name"], "the page words it");

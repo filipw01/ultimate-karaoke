@@ -180,7 +180,14 @@ fn songbook() {
         json!({
             "port": 5000, "pinEnabled": true, "pin": "0042", "autoStart": true, "requestsClosed": true,
         }),
-        SongbookDocument { port: 5000, pin_enabled: true, pin: "0042".into(), auto_start: true, requests_closed: true },
+        SongbookDocument {
+            port: 5000,
+            pin_enabled: true,
+            pin: "0042".into(),
+            auto_start: true,
+            requests_closed: true,
+            phone_port: None,
+        },
     );
 
     let first = SongbookDocument::first_start();

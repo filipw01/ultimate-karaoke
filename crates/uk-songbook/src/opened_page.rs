@@ -208,13 +208,7 @@ fn squeezed(style: &str) -> String {
 }
 
 /// A script with the words that start with `prefix`, of every language, in front of it as `name`.
-fn with_words(
-    kept: &OnceLock<OpenedPage>,
-    texts: &PhoneTexts,
-    name: &str,
-    prefix: &str,
-    script: &str,
-) -> io::Result<OpenedPage> {
+fn with_words(kept: &OnceLock<OpenedPage>, texts: &PhoneTexts, name: &str, prefix: &str, script: &str) -> io::Result<OpenedPage> {
     if let Some(script) = kept.get() {
         return Ok(script.clone());
     }

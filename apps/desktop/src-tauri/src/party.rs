@@ -24,7 +24,8 @@ use uk_core::queue::{SavedParty, SavedQueueEntry, SavedRequest};
 use uk_core::songbook::{NewRequest, QueueView};
 use uk_core::songs::Song;
 use uk_songbook::{
-    DeskRequest, MicCommand, MicRefused, MicsNow, NextPlan, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    DeskRequest, MicCommand, MicRefused, MicsNow, NextPlan, PhoneSlot, QueueAdd, QueueRefused, RequestDesk, SingerChange,
+    SingerRefused,
 };
 use uk_store::documents::Document;
 
@@ -282,6 +283,8 @@ pub struct Party {
     /// orders are not.
     ordered: HashMap<String, Vec<NextSinger>>,
     floor: Floor,
+    /// The places that are phones, and whose.
+    phones: Vec<PhoneSlot>,
     changed_at: Option<DateTime<Utc>>,
     /// The last song of this evening. Not kept over a restart: the history has it.
     song_ended_at: Option<DateTime<Utc>>,
@@ -396,6 +399,66 @@ impl Party {
     pub fn set_players(&mut self, players: Vec<PlayerConfig>) {
         self.players = players;
         self.follow_floor();
+    }
+
+    /// The places that are phones now, each with its phone's id. A new one is its owner's to hold; one whose owner took
+    /// another microphone since is to go: those are the answer.
+    pub fn set_phones(&mut self, seats: &[(i32, String)]) -> Vec<(i32, String)> {
+        let had = std::mem::take(&mut self.phones);
+        let mut go = Vec::new();
+        for (mic, phone) in seats {
+            let of = self.evening.of_phone_own(phone).map(|singer| singer.name.clone());
+            let holder =
+                |mics: &Floor, mic: i32| mics.mics().iter().find(|now| now.mic == mic).and_then(|now| now.holder.clone());
+            if let Some(name) = &of {
+                let owner = Holder::Name(name.clone());
+                let is_new = !had.iter().any(|slot| slot.mic == *mic && slot.phone == *phone && slot.of.is_some());
+                let free = holder(&self.floor, *mic).is_none();
+                let has_another = self
+                    .floor
+                    .mics()
+                    .iter()
+                    .any(|now| now.mic != *mic && now.holder.as_ref().is_some_and(|holder| holder.is(&owner)));
+                if is_new {
+                    self.floor.take(*mic, owner);
+                } else if free && has_another {
+                    go.push((*mic, phone.clone()));
+                }
+            }
+            self.phones.push(PhoneSlot { mic: *mic, phone: phone.clone(), of });
+        }
+        go
+    }
+
+    /// Whether [`set_phones`](Self::set_phones) would change something.
+    pub fn phones_differ(&self, seats: &[(i32, String)]) -> bool {
+        let same = self.phones.len() == seats.len()
+            && self.phones.iter().zip(seats).all(|(slot, (mic, phone))| {
+                let of = self.evening.of_phone_own(phone).map(|singer| &singer.name);
+                slot.mic == *mic && slot.phone == *phone && slot.of.as_ref() == of
+            });
+        let has_moved = self.phones.iter().any(|slot| {
+            let holds = |mic: i32| {
+                let now = self.floor.mics().iter().find(|now| now.mic == mic);
+                now.and_then(|now| now.holder.clone())
+            };
+            slot.of.as_ref().is_some_and(|name| {
+                let owner = Holder::Name(name.clone());
+                holds(slot.mic).is_none()
+                    && self.floor.mics().iter().any(|now| now.holder.as_ref().is_some_and(|holder| holder.is(&owner)))
+            })
+        });
+        !same || has_moved
+    }
+
+    /// What a phone at this place is told: whether its person's song is on, whether it is to be heard for the one that
+    /// waits on the stage, and whether a voice is heard from it.
+    pub fn phone_hears(&self, mic: i32) -> (bool, bool, bool) {
+        let in_song = self.floor.singing().contains(&mic);
+        let planned = self.stage.on.is_some()
+            && self.floor.check().is_some_and(|check| check.plan.takes.iter().any(|take| take.mic == Some(mic)));
+        let heard = self.floor.view().mics.iter().any(|now| now.mic == mic && now.speaking);
+        (in_song, planned, heard)
     }
 
     /// Who is there to sing. On the stage they also need a microphone: [`placed`](Self::placed).
@@ -629,6 +692,7 @@ impl Party {
             next_entry_id: self.floor.next_key().map(|key| key.to_string()).unwrap_or_default(),
             after_this: self.after_this(),
             singing: self.floor.singing(),
+            phones: self.phones.clone(),
         }
     }
 

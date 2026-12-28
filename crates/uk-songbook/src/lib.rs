@@ -6,8 +6,8 @@
 mod addresses;
 mod backend;
 mod browser;
-mod certificate;
 mod catalog;
+mod certificate;
 mod connections;
 mod controls;
 mod covers;

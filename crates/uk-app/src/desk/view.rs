@@ -260,7 +260,8 @@ impl State {
 
 /// Every microphone, a device with two channels three times.
 pub(super) fn mic_options(backend: &dyn AudioBackend) -> Vec<MicOption> {
-    let devices = backend.devices();
+    // A phone takes its place by itself, so it is offered to nobody.
+    let devices: Vec<_> = backend.devices().into_iter().filter(|d| !uk_audio::phones::is_phone(&d.id)).collect();
     let option = |id: &str, side, label| MicOption {
         mic: Mic { device_id: id.to_owned(), side },
         label,

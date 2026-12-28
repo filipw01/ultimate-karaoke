@@ -17,6 +17,9 @@ const QUESTION: u8 = 3;
 const STATE: u8 = 4;
 const SAYS: u8 = 5;
 
+/// The level a voice reaches and a quiet room does not.
+const LOUD: f32 = 0.05;
+
 /// Flags of the state: send blocks now.
 pub const LISTEN: u8 = 1;
 /// The phone's person's song is on: the page is dark and locked.
@@ -35,6 +38,8 @@ pub struct Read {
     pub blocks: u32,
     /// The last thing it said of itself, if it did.
     pub muted: Option<bool>,
+    /// A block of this message was louder than a quiet room.
+    pub loud: bool,
 }
 
 fn f64_at(bytes: &[u8], at: usize) -> Option<f64> {
@@ -58,6 +63,7 @@ pub fn read(mut bytes: &[u8], now_ms: f64, placer: &mut Placer, answer: &mut Vec
                 let samples = bytes.get(24..24 + frames * 2)?;
                 if (0.0..1e12).contains(&first) {
                     let samples = samples.as_chunks::<2>().0.iter().map(|s| f32::from(i16::from_le_bytes(*s)) / 32768.0);
+                    let samples = samples.inspect(|sample| said.loud |= sample.abs() > LOUD);
                     placer.block(stream, first as i64, stamp_ms, samples);
                     said.blocks += 1;
                 }

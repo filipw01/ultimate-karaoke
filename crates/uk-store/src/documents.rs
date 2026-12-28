@@ -407,14 +407,7 @@ impl SongbookDocument {
 
 impl Default for SongbookDocument {
     fn default() -> Self {
-        Self {
-            port: Self::PORT,
-            pin_enabled: false,
-            pin: new_pin(),
-            auto_start: false,
-            requests_closed: false,
-            phone_port: None,
-        }
+        Self { port: Self::PORT, pin_enabled: false, pin: new_pin(), auto_start: false, requests_closed: false, phone_port: None }
     }
 }
 

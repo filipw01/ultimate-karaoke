@@ -45,7 +45,8 @@ mod tests {
         let android = "Mozilla/5.0 (Linux; Android 15; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) \
                        SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36";
         assert_eq!(name(android), "Android Samsung Internet 27");
-        let chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
+        let chrome =
+            "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
         assert_eq!(name(chrome), "Android Chrome 140");
         assert_eq!(name(""), "a device another browser");
     }

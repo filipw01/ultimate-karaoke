@@ -54,6 +54,12 @@ pub trait PhoneMicrophones: Send + Sync + 'static {
     fn stop(&self, phone: &str);
     /// Every place is taken and this phone has none.
     fn is_full(&self, phone: &str) -> bool;
+    /// The app took its place back: its person holds another microphone now. It asks again to be one.
+    fn is_stopped(&self, _phone: &str) -> bool {
+        false
+    }
+    /// It asked to be a microphone again.
+    fn start(&self, _phone: &str) {}
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -250,6 +256,7 @@ pub(crate) async fn wish<B: SongbookBackend>(State(door): State<Door<B>>, reques
             match port.open(&door).await {
                 Ok((address, number)) => {
                     lock(&port.stopped).remove(&wish.client);
+                    phones.start(&wish.client);
                     let token = port.token(wish.client, plain(&wish.lang));
                     let base = format!("https://{address}:{number}");
                     log::info!("Phone microphones: {agent} asks to be one");
@@ -324,12 +331,13 @@ enum Refusal {
     Stopped,
 }
 
-fn check_key<B>(door: &Door<B>, port: &PhonePort, who: &Who) -> Result<(), Refusal> {
+fn check_key<B: SongbookBackend>(door: &Door<B>, port: &PhonePort, who: &Who) -> Result<(), Refusal> {
     let keys = PhoneKeysDocument::load(door.songbook.settings()).keys;
     if !crate::server::is_client(&who.client) || keys.get(&who.client) != Some(&who.key) {
         return Err(Refusal::WrongKey);
     }
-    if lock(&port.stopped).contains(&who.client) {
+    let app_stopped = door.songbook.app.phone_mics().is_some_and(|phones| phones.is_stopped(&who.client));
+    if app_stopped || lock(&port.stopped).contains(&who.client) {
         return Err(Refusal::Stopped);
     }
     Ok(())
@@ -387,7 +395,7 @@ async fn listen(phones: Arc<dyn PhoneMicrophones>, port: Weak<PhonePort>, who: W
             message = socket.recv() => {
                 let Some(Ok(message)) = message else { return };
                 let Message::Binary(bytes) = message else { continue };
-                if port.upgrade().is_none_or(|port| lock(&port.stopped).contains(&who.client)) {
+                if phones.is_stopped(&who.client) || port.upgrade().is_none_or(|port| lock(&port.stopped).contains(&who.client)) {
                     return close(socket, STOPPED).await;
                 }
                 let Some(answer) = phones.take(&who.client, who.rate(), &bytes) else {
@@ -402,7 +410,7 @@ async fn listen(phones: Arc<dyn PhoneMicrophones>, port: Weak<PhonePort>, who: W
                 }
             }
             _ = look.tick() => {
-                if port.upgrade().is_none_or(|port| lock(&port.stopped).contains(&who.client)) {
+                if phones.is_stopped(&who.client) || port.upgrade().is_none_or(|port| lock(&port.stopped).contains(&who.client)) {
                     return close(socket, STOPPED).await;
                 }
                 if let Some(state) = phones.state(&who.client).filter(|state| *state != said) {

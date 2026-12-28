@@ -9,8 +9,8 @@ use uk_core::songs::Song;
 use uk_songbook::{
     AllNumbers, BackgroundAction, COVERS_CAP_BYTES, Cover, CoverFile, CoverWidth, Covers, EveningNotEnded, GameCommand,
     GameSwitches, GuestRating, GuestRefusal, GuestSong, GuestState, LibraryVersion, MicCommand, MicRefused, MicsNow, PhoneAudio,
-    PhoneControls, PhoneRefused, PhoneSessionSummary, PhoneStart, Preview, QueueAdd, QueueRefused, RatingCard, SingerChange,
-    SingerRefused, SongNumbers, SongWords, SongbookBackend,
+    PhoneControls, PhoneMicrophones, PhoneRefused, PhoneSessionSummary, PhoneStart, Preview, QueueAdd, QueueRefused, RatingCard,
+    SingerChange, SingerRefused, SongNumbers, SongWords, SongbookBackend,
 };
 
 use super::host::{PartyHost, SongLibrary};
@@ -281,6 +281,14 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
 
     async fn change_singers(&self, change: SingerChange) -> Result<String, SingerRefused> {
         self.host.change_singers(change)
+    }
+
+    fn phone_mics(&self) -> Option<Arc<dyn PhoneMicrophones>> {
+        self.host.phone_mics()
+    }
+
+    async fn phone_warning(&self, client: &str, browser: Option<&str>) {
+        self.host.phone_warning(client, browser);
     }
 
     async fn microphones(&self) -> MicsNow {

@@ -20,6 +20,7 @@ mod making;
 mod mirrors;
 mod on_news;
 mod party;
+mod phones;
 mod placement;
 mod player;
 mod room;
@@ -363,6 +364,7 @@ fn open(app: &AppHandle, paths: AppPaths, site: Site, quiet: bool) -> Result<(),
     app.manage(audio::LevelMeters::default());
     on_news::start(app);
     sound::start(app, !quiet || std::env::args().any(|word| word == "--check-sound"));
+    phones::start(app);
 
     let size = if quiet && std::env::args().any(|arg| arg == "--check-compact") { (1280., 720.) } else { placement::SIZE };
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())

@@ -13,6 +13,8 @@ use crate::{
     AudioBackend, AudioDevice, AudioError, AudioLine, BlockTime, InputCallback, LineStats, OutputCallback, OutputOptions, clock,
 };
 
+/// For so long after something loud it is still heard.
+const HEARD_US: f64 = 600_000.0;
 /// From singing to handing on, the same for every sample of the evening. It is all the time a block has for the Wi-Fi.
 pub const DELAY_MS: f64 = 150.0;
 /// Handed on at a time, as a driver would: 10 ms.
@@ -46,6 +48,8 @@ struct Phone {
     flags: AtomicU8,
     weak: AtomicBool,
     muted: AtomicBool,
+    /// When it last sent something loud; 0: never.
+    loud_us: AtomicU64,
     /// Whether it was there when last looked.
     was_there: AtomicBool,
 }
@@ -146,6 +150,7 @@ impl PhoneBackend {
                         flags: AtomicU8::new(0),
                         weak: AtomicBool::new(false),
                         muted: AtomicBool::new(false),
+                        loud_us: AtomicU64::new(0),
                         was_there: AtomicBool::new(false),
                     });
                     log::info!("Phone {number} sends at {rate} Hz");
@@ -164,6 +169,9 @@ impl PhoneBackend {
             && phone.muted.swap(muted, Relaxed) != muted
         {
             log::info!("Phone {} {}", phone.number, if muted { "muted" } else { "sings on" });
+        }
+        if read.loud {
+            phone.loud_us.store(clock::now_us() as u64, Relaxed);
         }
         answer.extend(protocol::state(phone.state()));
         if is_back {
@@ -184,6 +192,14 @@ impl PhoneBackend {
     /// The state record's flags as they are now, for a socket that says when they change.
     pub fn state_of(&self, id: &str) -> Option<u8> {
         self.get(id).map(|phone| phone.state())
+    }
+
+    /// Whether something loud came from it a moment ago: what the page's own try shows, outside any song.
+    pub fn hears(&self, id: &str) -> bool {
+        self.get(id).is_some_and(|phone| {
+            let loud_us = phone.loud_us.load(Relaxed) as f64;
+            loud_us > 0.0 && clock::now_us() - loud_us < HEARD_US
+        })
     }
 
     /// The ids of the phones that send now.

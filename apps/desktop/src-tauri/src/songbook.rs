@@ -26,7 +26,7 @@ use uk_media::youtube::YouTubeResolver;
 use uk_songbook::making::{Failure, Reason};
 use uk_songbook::{
     BackgroundAction, GameCommand, GameSwitches, MicCommand, MicRefused, MicsNow, OnStageSong, PhoneControls, PhoneLane,
-    PhoneRefused, PhoneStart, PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
+    PhoneMicrophones, PhoneRefused, PhoneStart, PhoneTime, QueueAdd, QueueRefused, RequestDesk, SingerChange, SingerRefused,
 };
 use uk_store::{Library, SidecarLocator};
 
@@ -247,6 +247,10 @@ impl PartyHost for GuestHost {
         }
         send(&self.app, crate::tv::PhoneAsked(action));
         Ok(())
+    }
+
+    fn phone_mics(&self) -> Option<Arc<dyn PhoneMicrophones>> {
+        crate::phones::microphones(&self.app)
     }
 
     fn microphones(&self) -> MicsNow {

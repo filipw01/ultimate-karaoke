@@ -3,8 +3,12 @@
 //!
 //! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
 
+mod phones;
 mod room;
 mod view;
+
+pub use phones::PhoneSeat;
+use phones::Seats;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
@@ -15,6 +19,7 @@ use std::time::Duration;
 
 use uk_audio::mics::{DeviceWatch, MicEngine, MicEvent, MicPace, MicSlot, PitchSample, VoiceEvent, Voices, offered_inputs};
 use uk_audio::monitor::{FirstClick, LatencyTest, MonitorMixer, SyncClicks};
+use uk_audio::phones::is_phone;
 use uk_audio::{AudioBackend, AudioError, AudioLine, InputAccess, OutputOptions};
 use uk_core::game::Difficulty;
 use uk_core::localization::text;
@@ -114,6 +119,8 @@ struct State {
     outputs: Outputs,
     /// Inputs plugged in.
     present: HashSet<String>,
+    /// The places that are phones.
+    seats: Seats,
     watch: Option<DeviceWatch>,
     mics: Option<MicEngine>,
     /// Counts the engines opened.
@@ -182,6 +189,7 @@ impl AudioDesk {
             players,
             outputs: Outputs::new(document),
             present,
+            seats: Seats::default(),
             watch: None,
             mics: None,
             engine: 0,
@@ -302,15 +310,19 @@ impl AudioDesk {
     pub fn remove_player(&self, player_id: i32) -> Answer<()> {
         self.inner.change(|state| {
             state.player(player_id)?;
-            if player_id <= PlayerConfig::ALWAYS_THERE {
+            if player_id <= PlayerConfig::ALWAYS_THERE && !state.seats.is_phone(player_id) {
                 return Err(format!("player {player_id} is always there"));
             }
             if state.in_song || state.song_runs || state.calibration.as_ref().is_some_and(|c| c.running) {
                 return Err(text::get("sync.not_while_song", "Not while a song is running"));
             }
-            let players: Vec<_> = state.players.iter().filter(|p| p.id != player_id).cloned().collect();
-            PlayersDocument { players: players.clone() }.save(&self.inner.store).map_err(|e| e.to_string())?;
-            state.players = players;
+            if state.seats.is_phone(player_id) {
+                state.unseat(player_id);
+            } else {
+                let players: Vec<_> = state.players.iter().filter(|p| p.id != player_id).cloned().collect();
+                state.seats.kept(&players).save(&self.inner.store).map_err(|e| e.to_string())?;
+                state.players = players;
+            }
             state.off_tonight.remove(&player_id);
             state.answered.remove(&player_id);
             state.calibration.take_if(|c| c.player_id == player_id);
@@ -328,6 +340,9 @@ impl AudioDesk {
     pub fn set_mic(&self, player_id: i32, mic: Option<Mic>) -> Answer<()> {
         let mic: Option<MicBinding> = mic.map(Into::into);
         self.inner.change(|state| {
+            if state.seats.is_phone(player_id) || mic.as_ref().is_some_and(|mic| is_phone(&mic.device_id)) {
+                return Err(text::get("mic.phone_place", "A phone is in this place."));
+            }
             let uses = |p: &&PlayerConfig| {
                 p.id != player_id && p.mic.as_ref().zip(mic.as_ref()).is_some_and(|(a, b)| a.conflicts_with(b))
             };
@@ -427,7 +442,7 @@ impl AudioDesk {
         self.inner.change(|state| {
             let now = inputs_of(&*self.inner.backend);
             let change = mic_presence::diff(&state.present, &now);
-            state.inputs_changed(&change);
+            state.inputs_changed(&self.inner, &change);
             state.say(DeskEvent::Changed);
         });
         Ok(())
@@ -510,7 +525,7 @@ impl AudioDesk {
             let answer = match result {
                 Ok(result) => {
                     // As if it came from the device itself: next time it may.
-                    let later_ms = inner.backend.input_access(&mic.device_id).later_ms();
+                    let later_ms = inner.backend.later_ms(&mic.device_id);
                     let total_ms = (result.median_ms - later_ms).round();
                     state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
                         let delay = state.player(player_id).map(|p| state.mic_delay(&*inner.backend, p).ms).unwrap_or_default();
@@ -608,6 +623,63 @@ impl AudioDesk {
         });
     }
 
+    // ── Phones ──────────────────────────────────────────────────────────
+
+    /// A phone came or went: the same as the device watch would say, at once.
+    pub fn phones_changed(&self) {
+        let now: HashSet<String> = self.inner.backend.devices().into_iter().map(|d| d.id).filter(|id| is_phone(id)).collect();
+        self.inner.change(|state| {
+            let had: HashSet<String> = state.present.iter().filter(|id| is_phone(id)).cloned().collect();
+            let change =
+                DeviceChange { added: now.difference(&had).cloned().collect(), removed: had.difference(&now).cloned().collect() };
+            if let Some(watch) = &state.watch {
+                change.removed.iter().for_each(|id| watch.lost(id));
+            }
+            if !change.is_empty() {
+                state.inputs_changed_now(&self.inner, &change);
+            }
+        });
+    }
+
+    /// The places that are phones now.
+    pub fn phone_seats(&self) -> Vec<PhoneSeat> {
+        self.inner.state().seats.all()
+    }
+
+    /// The place of the phone with this device id, and whether it could still get one.
+    pub fn phone_place(&self, device_id: &str) -> (Option<i32>, bool) {
+        let state = self.inner.state();
+        (state.place_of_phone(device_id), state.has_place_for_a_phone())
+    }
+
+    /// Whether this place's microphone is being tried or calibrated now.
+    pub fn is_checked(&self, player_id: i32) -> bool {
+        let state = self.inner.state();
+        let calibrating = state.calibration.as_ref().is_some_and(|c| c.running && c.player_id == player_id);
+        calibrating || state.tested.contains(&player_id)
+    }
+
+    /// Whose phone it is, for what the TV calls it.
+    pub fn call_phone(&self, device_id: &str, owner: Option<&str>) {
+        self.inner.change(|state| state.call_phone(device_id, owner));
+    }
+
+    /// It is no microphone any more: its place is what it was.
+    pub fn forget_phone(&self, device_id: &str) {
+        self.inner.change(|state| {
+            let Some(id) = state.place_of_phone(device_id) else { return };
+            if !state.listened.is_empty() {
+                state.close_mics(&self.inner);
+            }
+            state.unseat(id);
+            state.present.remove(device_id);
+            if !state.tested.is_empty() {
+                state.apply_tests(&self.inner);
+            }
+            state.listen_again(&self.inner);
+        });
+    }
+
     /// Forgets what the microphones heard: the room got louder or quieter (other music, a preview).
     pub fn reset_voices(&self) {
         lock(&self.inner.voices).voices.reset();
@@ -653,7 +725,7 @@ impl AudioDesk {
             state.players.iter().find(|p| p.mic.as_ref() == Some(mic)).map(|p| state.mic_delay(&*self.inner.backend, p).ms);
         let latency_ms = state.outputs.game_latency_ms();
         let delay = delay.unwrap_or_else(|| {
-            let later_ms = self.inner.backend.input_access(&mic.device_id).later_ms();
+            let later_ms = self.inner.backend.later_ms(&mic.device_id);
             latency_model::mic_delay(None, latency_ms, state.outputs.game_kind()).ms + later_ms
         });
         delay + latency_ms
@@ -764,7 +836,7 @@ impl Inner {
                 if let Some(watch) = &state.watch {
                     change.removed.iter().for_each(|id| watch.lost(id));
                 }
-                state.inputs_changed(&change);
+                state.inputs_changed(self, &change);
             }
             Inbox::Voice { engine, event } if engine == state.engine => state.say(DeskEvent::Voice(event)),
             Inbox::MicChanged { .. } | Inbox::Voice { .. } => {}
@@ -827,7 +899,8 @@ impl State {
         if players == self.players {
             return Ok(());
         }
-        PlayersDocument { players: players.clone() }.save(&inner.store).map_err(|e| e.to_string())?;
+        self.seats.kept(&players).save(&inner.store).map_err(|e| e.to_string())?;
+        self.keep_phones(inner, &players)?;
         self.players = players;
         self.apply_mix(inner);
         self.say(DeskEvent::PlayersChanged);
@@ -838,7 +911,7 @@ impl State {
     /// How late a player's microphone is on the game's output, the way it comes to us now.
     fn mic_delay(&self, backend: &dyn AudioBackend, player: &PlayerConfig) -> MicDelay {
         let delay = self.outputs.mic_delay(player);
-        let later_ms = player.mic.as_ref().map_or(0.0, |mic| backend.input_access(&mic.device_id).later_ms());
+        let later_ms = player.mic.as_ref().map_or(0.0, |mic| backend.later_ms(&mic.device_id));
         MicDelay { ms: delay.ms + later_ms, ..delay }
     }
 
@@ -901,7 +974,9 @@ impl State {
             };
             input.set_input_gain(player.input_gain);
             input.set_threshold(player.threshold);
-            self.monitor.set_gain(player.id, player.mix() * self.voices_gain);
+            // A phone is never played over the speakers: it comes too late to sing with.
+            let heard = if self.seats.is_phone(player.id) { 0.0 } else { player.mix() * self.voices_gain };
+            self.monitor.set_gain(player.id, heard);
             if self.in_song || !self.audition {
                 self.monitor.set_muted(player.id, player.muted_in_monitor(self.in_song));
             }
@@ -1034,7 +1109,7 @@ impl State {
 
     /// A player keeps a microphone that is away: wireless receivers drop out for seconds. The engine and the watch both
     /// report it; it is told once.
-    fn inputs_changed(&mut self, change: &DeviceChange) {
+    fn inputs_changed(&mut self, inner: &Inner, change: &DeviceChange) {
         if change.is_empty() {
             // How a microphone can be had changed, and with it how late it is.
             self.say(DeskEvent::PlayersChanged);
@@ -1046,11 +1121,19 @@ impl State {
             *opened = *opened && !change.removed.contains(&mic.device_id);
         }
         self.answered.retain(|_, (mic, _)| !change.added.contains(&mic.device_id));
-        let removed: Vec<&str> = change.removed.iter().map(String::as_str).filter(|id| self.present.remove(*id)).collect();
-        let added: Vec<&str> = change.added.iter().map(String::as_str).filter(|id| self.present.insert((*id).into())).collect();
+        let mut removed: Vec<&str> = change.removed.iter().map(String::as_str).filter(|id| self.present.remove(*id)).collect();
+        let mut added: Vec<&str> =
+            change.added.iter().map(String::as_str).filter(|id| self.present.insert((*id).into())).collect();
         if removed.is_empty() && added.is_empty() {
             return;
         }
+        // A phone takes a place; the TV says in its lane when it is away, not in a message.
+        let phones: Vec<String> = added.iter().filter(|id| is_phone(id)).map(|id| (*id).to_owned()).collect();
+        for device in phones {
+            self.seat_phone(inner, &device);
+        }
+        removed.retain(|id| !is_phone(id));
+        added.retain(|id| !is_phone(id));
         let gone = self.who_is_on(&removed);
         if !gone.is_empty() {
             self.tell(Notice::warning(disconnected(), waiting_detail(&gone)).during_song());
@@ -1068,7 +1151,7 @@ impl State {
 
     /// The same, and the microphones open between songs follow.
     fn inputs_changed_now(&mut self, inner: &Inner, change: &DeviceChange) {
-        self.inputs_changed(change);
+        self.inputs_changed(inner, change);
         self.listen_again(inner);
     }
 

@@ -70,7 +70,7 @@ async fn a_phone_gets_in_over_https_and_sends_with_its_key_only() {
     assert_eq!(state["phoneMics"], true);
     let mine: Vec<_> = state["mics"].as_array().unwrap().iter().filter(|mic| mic["mine"] == true).collect();
     assert_eq!((mine.len(), &mine[0]["phone"], &mine[0]["mic"]), (1, &json!(true), &json!(5)));
-    assert!(party.json("/api/state?client=anotherphone").await["mics"].as_array().unwrap().iter().all(|mic| mic["mine"] == false));
+    assert!(party.json("/api/state?client=anotherphone").await["mics"].as_array().unwrap().iter().all(|mic| mic["mine"] != true));
 
     let stop = json!({ "action": "stop", "client": CLIENT });
     assert_eq!(party.post("/api/phone-mic", &stop).send().await.unwrap().status(), StatusCode::OK);

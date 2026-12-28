@@ -152,12 +152,8 @@ fn the_engine_hears_a_phone_like_any_microphone() {
     assert_eq!(backend.later_ms(&device_id("abc")), DELAY_MS);
     let events = Arc::new(Mutex::new(vec![]));
     let told = events.clone();
-    let slot = MicSlot {
-        player_id: 7,
-        mic: MicBinding::new(device_id("abc"), MicChannelSide::Left),
-        input_gain: 1.0,
-        threshold: 0.003,
-    };
+    let slot =
+        MicSlot { player_id: 7, mic: MicBinding::new(device_id("abc"), MicChannelSide::Left), input_gain: 1.0, threshold: 0.003 };
     let engine = MicEngine::start(backend.clone(), &[slot], move |event| told.lock().unwrap().push(event));
     assert!(engine.is_open(7));
 
