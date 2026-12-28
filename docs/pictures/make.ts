@@ -1,7 +1,8 @@
 /**
  * The README's pictures, from the app's own page and its own drawing code: node docs/pictures/make.ts
  * Needs the setup (tools/setup.sh) and a Chromium: one that Playwright has left, or its path in CHROMIUM. Every song,
- * singer, cover and address in them is invented; keep it so.
+ * singer, cover and address in them is invented; keep it so. Names after the command make only those (start songs workshop
+ * singing eight); OUT=<folder> puts them there, to compare before they replace the ones here.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import { openApp } from "../../apps/desktop/test/browser/app-page.ts";
 const root = resolve(import.meta.dirname, "../..");
 const chromium = findChromium();
 if (!chromium) throw new Error("There is no Chromium: give its path in CHROMIUM");
-const save = async (page: OpenPage, name: string) => writeFileSync(join(import.meta.dirname, `${name}.png`), await page.picture());
+const save = async (page: OpenPage, name: string) => writeFileSync(join(process.env["OUT"] ?? import.meta.dirname, `${name}.png`), await page.picture());
 const only = process.argv.slice(2);
 const wanted = (name: string) => !only.length || only.includes(name);
 
@@ -88,7 +89,18 @@ if (["start", "songs", "workshop"].some(wanted)) {
   await page.close();
 }
 
-if (wanted("singing")) {
+/** The demo has four made-up singers. These are eight, in the colours of the app's microphones. */
+const EIGHT = ["Ania", "Michał", "Ola", "Kuba", "Tomek", "Zosia", "Jan", "Ewa"].map((name, i) => {
+  const color = ["blue", "red", "green", "yellow", "purple", "orange", "teal", "white"][i]!;
+  return { name, micName: color, color, mark: "plain" };
+});
+const eightInDemo = (code: string) => code
+  .replace(/drawing: \[[\s\S]*?\n  \],/, () => `drawing: ${JSON.stringify(EIGHT)},`)
+  .replace("[140, 220, 90, 340]", "[140, 220, 90, 340, 160, 200, 110, 260]")
+  // So that the eight do not fall off one after the other: each misses a little
+  .replace("luck >= 11 - player", "luck >= [10, 8, 9, 7, 9, 8, 10, 8][player - 1]");
+
+for (const [name, singers] of [["singing", 2], ["eight", 8]] as const) if (wanted(name)) {
   // Two voices over 40 beats; the demo sings them
   const line = (at: number, words: [string, number, number, string?][]) => {
     let beat = at;
@@ -102,11 +114,11 @@ if (wanted("singing")) {
     .replace("FIXTURES = {", () => `ready = true; FIXTURES = {"mine": ${JSON.stringify(chart)}, `)
     // The names the demo has of its own are in its modules
     .replace(/data:text\/javascript;base64,([\w+/=]+)/g, (_, code: string) =>
-      `data:text/javascript;base64,${Buffer.from(Buffer.from(code, "base64").toString().replaceAll("The Test Cats", "Mara Quill & Joe Tandy").replaceAll("Houdini", "Copper Sky").replaceAll("Dua Lipa", "Glass Orchard")).toString("base64")}`);
+      `data:text/javascript;base64,${Buffer.from((singers > 4 ? eightInDemo : String)(Buffer.from(code, "base64").toString()).replaceAll("The Test Cats", "Mara Quill & Joe Tandy").replaceAll("Houdini", "Copper Sky").replaceAll("Dua Lipa", "Glass Orchard")).toString("base64")}`);
   const page = await openHtml(chromium, html);
   await page.size(1600, 900);
   await page.js(`new Promise(done => setTimeout(done, 800))`);
-  await page.js(`document.body.classList.add("full"); demo.load("mine", 2, "drawing"); demo.core.go("Countdown"); new Promise(done => setTimeout(done, 9300))`);
-  await save(page, "singing");
+  await page.js(`document.body.classList.add("full"); demo.load("mine", ${singers}, "drawing"); demo.core.go("Countdown"); new Promise(done => setTimeout(done, 9300))`);
+  await save(page, name);
   await page.close();
 }
