@@ -49,11 +49,23 @@ pub enum MicColor {
     Orange,
     White,
     Pink,
+    Purple,
+    Teal,
 }
 
 impl MicColor {
-    pub const ALL: [Self; 8] =
-        [Self::Blue, Self::Red, Self::Yellow, Self::Green, Self::Violet, Self::Orange, Self::White, Self::Pink];
+    pub const ALL: [Self; 10] = [
+        Self::Blue,
+        Self::Red,
+        Self::Yellow,
+        Self::Green,
+        Self::Violet,
+        Self::Orange,
+        Self::White,
+        Self::Pink,
+        Self::Purple,
+        Self::Teal,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -65,6 +77,8 @@ impl MicColor {
             Self::Orange => "orange",
             Self::White => "white",
             Self::Pink => "pink",
+            Self::Purple => "purple",
+            Self::Teal => "teal",
         }
     }
 
@@ -92,7 +106,7 @@ impl MicMark {
     }
 }
 
-/// One of the four fixed player slots, which is a microphone (D22): its device and sound, and its name, colour and mark,
+/// One of the player slots, which is a microphone (D22): its device and sound, and its name, colour and mark,
 /// which a household sets up once. Persisted as a settings document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -159,7 +173,11 @@ pub(super) fn default_threshold() -> f64 {
 }
 
 impl PlayerConfig {
-    pub const MAX_PLAYERS: i32 = 4;
+    /// The most who sing one song.
+    pub const MAX_PLAYERS: i32 = 8;
+
+    /// So many slots are always there, set up or not; the others only once somebody added them.
+    pub const ALWAYS_THERE: i32 = 4;
 
     /// Input gain and monitor mix of a new player: 80 %, headroom for loud singers and a quieter monitor.
     pub const DEFAULT_GAIN: f64 = 0.8;
@@ -170,9 +188,10 @@ impl PlayerConfig {
     /// Longest singer name kept: it shows beside the score on the displays.
     pub const MAX_NAME_LENGTH: usize = 24;
 
-    pub const COLORS: [&str; 4] = ["blue", "red", "green", "yellow"];
+    pub const COLORS: [&str; Self::MAX_PLAYERS as usize] =
+        ["blue", "red", "green", "yellow", "purple", "orange", "teal", "white"];
 
-    /// The slot as it is before anyone set it up. `id` is 1–4.
+    /// The slot as it is before anyone set it up. `id` is 1–8.
     pub fn new(id: i32) -> Self {
         Self {
             id,

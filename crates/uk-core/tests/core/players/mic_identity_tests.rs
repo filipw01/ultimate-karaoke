@@ -4,20 +4,21 @@ use uk_core::players::{MicColor, MicMark, PlayerConfig};
 
 #[test]
 fn a_new_microphone_has_the_colour_of_its_number_no_name_and_no_mark() {
-    let colors: Vec<MicColor> = (1..=4).map(|id| PlayerConfig::new(id).mic_color()).collect();
+    let colors: Vec<MicColor> = (1..=8).map(|id| PlayerConfig::new(id).mic_color()).collect();
 
-    assert_eq!(vec![MicColor::Blue, MicColor::Red, MicColor::Green, MicColor::Yellow], colors);
+    use MicColor::{Blue, Green, Orange, Purple, Red, Teal, White, Yellow};
+    assert_eq!(vec![Blue, Red, Green, Yellow, Purple, Orange, Teal, White], colors);
     assert_eq!(None, PlayerConfig::new(1).mic_name);
     assert_eq!(MicMark::Plain, PlayerConfig::new(1).mark);
 }
 
 #[test]
-fn eight_colours_and_four_marks_by_their_keys() {
+fn ten_colours_and_four_marks_by_their_keys() {
     let keys: Vec<&str> = MicColor::ALL.iter().map(|color| color.key()).collect();
 
-    assert_eq!(vec!["blue", "red", "yellow", "green", "violet", "orange", "white", "pink"], keys);
+    assert_eq!(vec!["blue", "red", "yellow", "green", "violet", "orange", "white", "pink", "purple", "teal"], keys);
     assert!(MicColor::ALL.iter().all(|color| MicColor::from_key(color.key()) == Some(*color)));
-    assert_eq!(None, MicColor::from_key("teal"));
+    assert_eq!(None, MicColor::from_key("mint"));
     let marks: Vec<String> = MicMark::ALL.iter().map(|mark| serde_json::to_string(mark).unwrap()).collect();
     assert_eq!(vec![r#""plain""#, r#""striped""#, r#""dotted""#, r#""ring""#], marks);
 }
@@ -32,7 +33,7 @@ fn a_chosen_colour_is_kept_as_its_key() {
 
 #[test]
 fn an_unknown_colour_key_falls_back_to_the_colour_of_the_number() {
-    let mic = PlayerConfig { color: "teal".into(), ..PlayerConfig::new(2) };
+    let mic = PlayerConfig { color: "mint".into(), ..PlayerConfig::new(2) };
 
     assert_eq!(MicColor::Red, mic.mic_color());
 }

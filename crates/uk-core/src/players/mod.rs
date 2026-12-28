@@ -1,4 +1,4 @@
-//! The four player slots, which are the microphones (D22), the singers of an evening and who takes which microphone.
+//! The player slots, which are the microphones (D22), the singers of an evening and who takes which microphone.
 
 pub mod input_gain_scale;
 pub mod mic_activity;

@@ -11,7 +11,7 @@ use crate::timing::SongTimeline;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SingerResult {
-    /// 1–4.
+    /// 1–8.
     pub player_id: i32,
     /// [`PlayerConfig::singer_name`] when the song began; `None` = unnamed: they sang as the microphone.
     pub name: Option<String>,

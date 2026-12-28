@@ -49,6 +49,17 @@ impl Folders {
     }
 }
 
+#[test]
+fn microphones_five_to_eight_are_in_the_backup() {
+    let folders = Folders::new();
+    write(folders.file("players-more.json"), r#"{"players":["the fifth"]}"#);
+    folders.create();
+    write(folders.file("players-more.json"), r#"{"players":[]}"#);
+    folders.stage().unwrap();
+    folders.apply();
+    assert!(fs::read_to_string(folders.file("players-more.json")).unwrap().contains("the fifth"));
+}
+
 fn zip_with(path: &Path, entries: &[&str]) {
     let mut zip = ZipWriter::new(File::create(path).unwrap());
     for entry in entries {

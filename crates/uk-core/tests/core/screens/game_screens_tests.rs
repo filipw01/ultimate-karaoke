@@ -61,7 +61,7 @@ struct Party {
     clock_sec: f64,
     latency_ms: f64,
     /// MIDI note per player, 1 first.
-    sung: [f64; 4],
+    sung: [f64; 8],
     steps: Vec<NextStep>,
 }
 
@@ -72,7 +72,7 @@ impl Party {
             core_sec: 100.0,
             clock_sec: 0.0,
             latency_ms: 0.0,
-            sung: [SILENCE; 4],
+            sung: [SILENCE; 8],
             steps: Vec::new(),
         }
     }
@@ -283,7 +283,7 @@ fn each_singer_is_judged_behind_their_own_microphone() {
     let late = RoundSinger { mic_delay_ms: 250.0, ..singer(2, 0) };
     let mut party = Party::playing(solo(), vec![singer(1, 0), late]);
     party.clock_sec = 9.5 * BEAT_SEC;
-    party.sung = [C4; 4];
+    party.sung = [C4; 8];
     party.pass();
     party.clock_sec = 11.5 * BEAT_SEC;
     party.core_sec += 1.0;
@@ -383,7 +383,7 @@ fn phrases_before_a_later_start_are_not_rated() {
 #[test]
 fn a_view_that_comes_up_late_gets_everything_once_with_all_beats() {
     let mut party = Party::playing(solo(), vec![singer(1, 0), singer(2, 0)]);
-    party.sung = [C4, C4 + 6.0, SILENCE, SILENCE];
+    party.sung[..2].copy_from_slice(&[C4, C4 + 6.0]);
     party.sing_until(2.5);
     party.told();
 
@@ -405,7 +405,7 @@ fn without_singers_there_are_lyrics_only() {
     let mut party = Party::loaded(solo(), Vec::new());
     party.screens.set_players(vec![player(2)]);
     party.begin();
-    party.sung = [C4; 4];
+    party.sung = [C4; 8];
     party.sing_until(2.1);
 
     let told = party.told();
@@ -547,7 +547,8 @@ fn at_its_end_the_song_stops_once() {
 #[test]
 fn an_early_stop_says_when_and_what_was_possible_until_then() {
     let mut party = Party::playing(solo(), vec![singer(2, 0), singer(1, 0)]);
-    party.sung = [SILENCE, C4, SILENCE, SILENCE];
+    party.sung = [SILENCE; 8];
+    party.sung[1] = C4;
     party.sing_until(2.9);
     party.told();
 
@@ -862,6 +863,39 @@ fn in_a_duet_the_singers_of_one_part_have_their_lanes_together() {
     assert_eq!(vec![(1, 0), (2, 0), (3, 0), (4, 0)], lanes(&[0, 0, 0, 0]));
 }
 
+/// From five on the rows are the drawing's business: it gets the lanes by number, whoever sings what.
+#[test]
+fn from_five_singers_on_the_lanes_are_in_the_order_of_the_numbers() {
+    for count in 5..=8 {
+        let mut party = Party::loaded(duet(), (1..=count).map(|id| singer(id, 0)).collect());
+        // As the floor may place them: not in the order of the microphones.
+        party.screens.set_singers((1..=count).rev().map(|id| singer(id, i32::from(id > 2))).collect());
+        party.told();
+        party.screens.tell_everything();
+        let lanes: Vec<_> = only!(party.told(), Song)[0].lanes.iter().map(|lane| (lane.player.player_id, lane.voice)).collect();
+        assert_eq!((1..=count).map(|id| (id, usize::from(id > 2))).collect::<Vec<_>>(), lanes);
+    }
+}
+
+#[test]
+fn each_of_eight_singers_has_a_score_of_their_own() {
+    let mut party = Party::playing(solo(), (1..=8).map(|id| singer(id, 0)).collect());
+    for id in [1, 4, 5, 8] {
+        party.sung[id - 1] = C4;
+    }
+    party.sing_until(2.5);
+    let ticks = only!(party.told(), Tick);
+    assert_eq!(8, ticks.last().unwrap().scores.len());
+
+    let score = result(&mut party);
+
+    assert_whole(&score);
+    let hit: Vec<i32> = score.rows.iter().filter(|row| row.score > 0).map(|row| row.player.player_id).collect();
+    assert_eq!((8, vec![1, 4, 5, 8]), (score.rows.len(), hit));
+    let sung = performance(&party).unwrap();
+    assert_eq!((1..=8).collect::<Vec<_>>(), sung.singers.iter().map(|s| s.player_id).collect::<Vec<_>>());
+}
+
 // ── Speed, the party rules and skipping ahead ─────────────────────────────────────────────────────
 
 #[test]
@@ -992,7 +1026,7 @@ fn the_speed_round_switched_on_in_the_song_has_the_speed_of_its_place() {
 fn each_singer_is_judged_on_their_own_difficulty() {
     let on = |difficulty, id| RoundSinger { difficulty, ..singer(id, 0) };
     let mut party = Party::playing(solo(), vec![on(Difficulty::Easy, 1), on(Difficulty::Hard, 2)]);
-    party.sung = [C4 + 2.0; 4];
+    party.sung = [C4 + 2.0; 8];
     party.sing_until(2.1);
     party.told();
 

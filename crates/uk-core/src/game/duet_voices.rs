@@ -1,11 +1,12 @@
 //! Who sings a song, and which voice (note track). Solo: everyone set up, voice 1. Duet: all players the host assigned to
-//! either voice; by default the first two set up take one voice each. A single player sings both voices merged
+//! either voice; by default the first two set up take one voice each, and of more than four everyone sings, the voices in turn. A single player sings both voices merged
 //! ([`BOTH_VOICES`]).
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::players::PlayerConfig;
 use crate::songs::{LyricLine, NoteTrack};
 
 /// The singer sings both voices, merged into one track.
@@ -66,7 +67,9 @@ pub fn singers(available: &[i32], tracks: usize, chosen: Option<&DuetChoice>) ->
         }
     }
 
-    available.iter().zip(0..2).map(|(&player_id, voice)| Singer { player_id, voice }).collect()
+    // Nobody chose: up to four as it always was, the first two.
+    let count = if available.len() > PlayerConfig::ALWAYS_THERE as usize { available.len() } else { 2 };
+    available.iter().take(count).zip([0, 1].into_iter().cycle()).map(|(&player_id, voice)| Singer { player_id, voice }).collect()
 }
 
 fn distinct(ids: &[i32]) -> Vec<i32> {

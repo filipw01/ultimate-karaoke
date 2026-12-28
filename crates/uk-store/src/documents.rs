@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uk_core::game::Difficulty;
-use uk_core::players::{EveningSingers, PlayerConfig};
+use uk_core::players::{EveningSingers, MicBinding, PlayerConfig};
 use uk_core::queue::SavedParty;
 pub use uk_core::screens::NoteBarStyle;
 use uk_core::screens::ScreenSettings;
@@ -227,16 +227,17 @@ impl Document for PlayersDocument {
     const NAME: &str = "players";
 
     fn first_start() -> Self {
-        Self { players: (1..=PlayerConfig::MAX_PLAYERS).map(PlayerConfig::new).collect() }
+        Self { players: (1..=PlayerConfig::ALWAYS_THERE).map(PlayerConfig::new).collect() }
     }
 
-    /// Always four players. An old single calibration is moved to its output, the old difficulty of all to the players
-    /// without one, and the document saved in the new shape.
+    /// The first four always, the others only if they were set up. An old single calibration is moved to its output, the old
+    /// difficulty of all to the players without one, and the document saved in the new shape.
     fn load(settings: &impl SettingsStore) -> Self {
         let mut document = settings.load(Self::NAME, Self::first_start());
-        if document.players.len() != PlayerConfig::MAX_PLAYERS as usize {
+        if document.players.len() != PlayerConfig::ALWAYS_THERE as usize {
             document = Self::first_start();
         }
+        document.add_more(settings.load(MorePlayers::NAME, MorePlayers::default()));
 
         let has_old_calibration = document.players.iter().any(|player| player.calibrated_total_ms.is_some());
         if has_old_calibration {
@@ -252,9 +253,49 @@ impl Document for PlayersDocument {
 
         document
     }
+
+    fn save(&self, settings: &impl SettingsStore) -> Result<(), StoreError> {
+        let (first, more) = self.players.iter().cloned().partition(|player| player.id <= PlayerConfig::ALWAYS_THERE);
+        let more = MorePlayers { players: more };
+        // Whoever never had more than four gets no second file.
+        if settings.load(MorePlayers::NAME, MorePlayers::default()) != more {
+            settings.save(MorePlayers::NAME, &more)?;
+        }
+        settings.save(Self::NAME, &Self { players: first })
+    }
+}
+
+/// Players 5 to 8. In a file of their own: a version before 2026-12-28 replaces a list of players that has not exactly four
+/// by an empty one, and it never touches this file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct MorePlayers {
+    players: Vec<PlayerConfig>,
+}
+
+impl MorePlayers {
+    const NAME: &str = "players-more";
 }
 
 impl PlayersDocument {
+    /// Behind the first four, in the order of their numbers. One that was added and never set up is left out. A microphone
+    /// that a player before them has too (an older version, which does not know them, gave it away) stays with that one.
+    fn add_more(&mut self, more: MorePlayers) {
+        let mut more = more.players;
+        more.sort_by_key(|player| player.id);
+        for mut player in more {
+            let is_free = (PlayerConfig::ALWAYS_THERE + 1..=PlayerConfig::MAX_PLAYERS).contains(&player.id)
+                && self.players.iter().all(|before| before.id != player.id);
+            if !is_free || player == PlayerConfig::new(player.id) {
+                continue;
+            }
+            let has_it =
+                |mic: &mut MicBinding| self.players.iter().filter_map(|p| p.mic.as_ref()).any(|of| of.conflicts_with(mic));
+            player.mic.take_if(has_it);
+            self.players.push(player);
+        }
+    }
+
     /// For the players without one of their own. `false`: there are none.
     pub(crate) fn give_difficulty(&mut self, difficulty: Difficulty) -> bool {
         let without = self.players.iter_mut().filter(|player| player.difficulty.is_none());

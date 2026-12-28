@@ -4,7 +4,8 @@ use std::fmt::Debug;
 
 use serde_json::{Value, json};
 use uk_core::game::Difficulty;
-use uk_core::players::{MicColor, MicMark, PlayerConfig};
+use uk_core::players::MicChannelSide::{Left, Right};
+use uk_core::players::{MicBinding, MicColor, MicMark, PlayerConfig};
 use uk_core::queue::SavedParty;
 use uk_core::settings::SettingsStore;
 use uk_core::songs::{SongMark, SongSource, UsdbTextsMode};
@@ -240,13 +241,77 @@ fn party() {
 }
 
 #[test]
-fn players_are_always_four() {
+fn four_players_are_always_there() {
     let dir = temp_dir();
     let store = JsonSettingsStore::new(dir.path());
     assert_eq!(vec![1, 2, 3, 4], PlayersDocument::load(&store).players.iter().map(|p| p.id).collect::<Vec<_>>());
 
     PlayersDocument { players: vec![PlayerConfig::new(1)] }.save(&store).unwrap();
     assert_eq!(PlayersDocument::first_start(), PlayersDocument::load(&store));
+}
+
+fn microphone(id: i32) -> PlayerConfig {
+    PlayerConfig {
+        mic: Some(MicBinding::new(format!("Dongle {}", (id + 1) / 2), if id % 2 == 1 { Left } else { Right })),
+        mic_name: Some(format!("Nr {id}")),
+        difficulty: Some(Difficulty::Hard),
+        ..PlayerConfig::new(id)
+    }
+}
+
+/// A version before 2026-12-28 wipes a list that has not exactly four players, and does not touch a file it does not know.
+#[test]
+fn players_five_to_eight_are_in_a_file_the_older_app_leaves_alone() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    let four = PlayersDocument { players: (1..=4).map(microphone).collect() };
+    four.save(&store).unwrap();
+    assert!(!dir.path().join("players-more.json").exists(), "nobody with four has a second file");
+    let file_of_four = std::fs::read(dir.path().join("players.json")).unwrap();
+
+    let eight = PlayersDocument { players: (1..=8).map(microphone).collect() };
+    eight.save(&store).unwrap();
+    assert_eq!(file_of_four, std::fs::read(dir.path().join("players.json")).unwrap());
+    assert_eq!(eight, PlayersDocument::load(&store));
+
+    four.save(&store).unwrap();
+    assert_eq!(four, PlayersDocument::load(&store), "removed for good");
+}
+
+#[test]
+fn only_what_was_set_up_of_five_to_eight_comes_back() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    let mut players: Vec<PlayerConfig> = (1..=4).map(microphone).collect();
+    // Never set up, and out of order.
+    players.extend([microphone(8), PlayerConfig::new(5), microphone(6)]);
+    PlayersDocument { players }.save(&store).unwrap();
+    let ids = |store: &JsonSettingsStore| PlayersDocument::load(store).players.iter().map(|p| p.id).collect::<Vec<_>>();
+    assert_eq!(vec![1, 2, 3, 4, 6, 8], ids(&store));
+
+    let odd = json!({ "players": [microphone(6), microphone(6), microphone(9), microphone(2)] });
+    write(dir.path().join("players-more.json"), odd.to_string());
+    assert_eq!(vec![1, 2, 3, 4, 6], ids(&store));
+
+    write(dir.path().join("players-more.json"), "half writ");
+    assert_eq!(vec![1, 2, 3, 4], ids(&store), "the first four do not suffer");
+}
+
+/// The older app does not know 5 to 8, so it offers their microphones to the others.
+#[test]
+fn a_microphone_given_away_by_the_older_app_stays_with_its_new_player() {
+    let dir = temp_dir();
+    let store = JsonSettingsStore::new(dir.path());
+    PlayersDocument { players: (1..=6).map(microphone).collect() }.save(&store).unwrap();
+    let mut four: Vec<PlayerConfig> = (1..=4).map(microphone).collect();
+    four[3].mic = microphone(5).mic;
+    write(dir.path().join("players.json"), json!({ "players": four }).to_string());
+
+    let players = PlayersDocument::load(&store).players;
+
+    assert_eq!(microphone(5).mic, players[3].mic);
+    assert_eq!((None, Some("Nr 5".into())), (players[4].mic.clone(), players[4].mic_name.clone()));
+    assert_eq!(microphone(6), players[5]);
 }
 
 /// As written before the microphones had a name, a colour of their own and a mark (D22).

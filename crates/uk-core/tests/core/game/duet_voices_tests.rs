@@ -32,6 +32,25 @@ fn duet_three_or_four_players_the_first_two_sing_the_others_sit_out() {
     assert_eq!(vec![(1, 0), (2, 1)], sing(2, None, &[1, 2, 3, 4]));
 }
 
+/// With more than four nobody is left standing: the voices in turn, as the floor gives them out.
+#[test]
+fn duet_five_to_eight_players_all_sing_the_voices_in_turn() {
+    for count in 5..=8 {
+        let players: Vec<i32> = (1..=count).collect();
+        let expected: Vec<(i32, i32)> = players.iter().map(|id| (*id, (id - 1) % 2)).collect();
+        assert_eq!(expected, sing(2, None, &players));
+        // A choice that is no longer possible is no choice.
+        assert_eq!(expected, sing(2, Some(DuetChoice::one_each(1, 9)), &players));
+    }
+}
+
+#[test]
+fn duet_eight_players_as_the_host_chose() {
+    let choice = DuetChoice { voice1_player_ids: vec![8], voice2_player_ids: (1..=7).collect() };
+    let expected: Vec<(i32, i32)> = [(8, 0)].into_iter().chain((1..=7).map(|id| (id, 1))).collect();
+    assert_eq!(expected, sing(2, Some(choice), &(1..=8).collect::<Vec<_>>()));
+}
+
 #[test]
 fn duet_the_hosts_choice_wins() {
     assert_eq!(vec![(4, 0), (2, 1)], sing(2, Some(DuetChoice::one_each(4, 2)), &[1, 2, 3, 4]));

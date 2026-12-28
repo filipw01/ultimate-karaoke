@@ -11,7 +11,7 @@ use crate::timing::beat_math;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GamePlayer {
-    /// 1–4.
+    /// 1–8.
     pub player_id: i32,
     /// Which [`NoteTrack`] the player sings (0 for solo songs; duet P2 = 1; [`duet_voices::BOTH_VOICES`] = a single
     /// singer of a duet, both voices merged).

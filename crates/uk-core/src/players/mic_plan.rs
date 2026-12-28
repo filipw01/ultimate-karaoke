@@ -38,7 +38,7 @@ pub struct NextSinger {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MicNow {
-    /// The slot, 1–4.
+    /// The slot, 1–8.
     pub mic: i32,
     /// Connected and switched on.
     pub usable: bool,

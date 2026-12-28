@@ -8,6 +8,7 @@ use super::{
 use crate::game::{GameSession, LyricsHiding, NoNotes, duet_voices};
 use crate::history::Performance;
 use crate::playback::{PlaybackEvent, PlaybackState, skip_target};
+use crate::players::PlayerConfig;
 use crate::songs::Song;
 use crate::timing::{SongTimeline, latency_model, speed_round};
 
@@ -742,10 +743,14 @@ impl GameScreens {
 ///
 /// By number; but in a duet the singers of one part are together, for the words are between the lanes (docs/ui, rule 2),
 /// each part's nearest to its own singers: the part with more of them first, and where it also has a lane below the words,
-/// the other part's lane is above that one.
+/// the other part's lane is above that one. More than four singers stand in rows of two, which the view works out: always by
+/// number.
 fn lanes_of(players: &[ScreenPlayer], singers: &[RoundSinger]) -> Vec<usize> {
     let mut lanes: Vec<usize> =
         players.iter().filter_map(|p| singers.iter().position(|s| s.player.player_id == p.player_id)).collect();
+    if lanes.len() > PlayerConfig::ALWAYS_THERE as usize {
+        return lanes;
+    }
     let Some(first) = lanes.first().map(|&lane| singers[lane].voice) else { return lanes };
     let of_first = lanes.iter().filter(|&&lane| singers[lane].voice == first).count();
     let first_is_on_top = 2 * of_first >= lanes.len();
