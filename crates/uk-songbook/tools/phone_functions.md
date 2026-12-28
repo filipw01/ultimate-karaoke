@@ -87,10 +87,10 @@ purpose. Whoever moves or drops something changes its row.
 | E7 | Silence with the sheet closed, another song, without a name | the same | the sheet: `parts_check.py` listen; the others call the same `stopListening` |
 | E8 | The words; in a duet, whose line it is | the same | `parts_check.py` words |
 | E9 | Why there are no words | the same | `parts_check.py` listen |
-| E10 | Who sings, all of tonight, up to four chosen | a sheet of its own, behind a button that names them | `parts_check.py` everybody |
+| E10 | Who sings, all of tonight, as many chosen as there are microphones, never fewer than four | a sheet of its own, behind a button that names them | `parts_check.py` everybody |
 | E11 | A microphone's voice without a name | the same, with its mark | `sofa_check.py` unnamed_voice |
 | E12 | Duet: each in a voice | the voice's button beside the name; new: Swap | `parts_check.py` everybody, `sofa_check.py` run |
-| E13 | Four at most | the same | `parts_check.py` everybody |
+| E13 | Four at most | changed: as many as there are microphones, four with fewer; the TV refuses more too | `parts_check.py` everybody, `eight_check.py` everybody |
 | E14 | Someone else, by name | the same | `parts_check.py` everybody |
 | E15 | How hard, for each singer | the same | `sofa_check.py` run |
 | E16 | Nobody chosen: no way to add | changed: the list of who sings opens and says why | `stage_check.py` not_added and who_left |
@@ -220,7 +220,7 @@ purpose. Whoever moves or drops something changes its row.
 |---|---|---|---|
 | O1 | The 11 pages | Tonight, Settings | `tonight_check.py` settings |
 | O2 | Open settings on the TV; not in a song | Settings, last row; new: a message says it is done | `tonight_check.py` settings |
-| O3 | Microphones: default difficulty; name, colour, mark, device, channel, gain, gate, mix, delay, calibrate, off for tonight, forget (twice) | Settings, Microphones: a tab for each microphone, colours as dots | `tonight_check.py` microphones and every_row; channel and calibrate only as switched off: no browser test for a tap: the stand-in has no device; same kinds of rows |
+| O3 | Microphones: default difficulty; name, colour, mark, device, channel, gain, gate, mix, delay, calibrate, off for tonight, forget (twice) | Settings, Microphones: a tab for each microphone, up to eight and in two columns from five on, colours as dots | `tonight_check.py` microphones and every_row, `eight_check.py` settings; channel and calibrate only as switched off: no browser test for a tap: the stand-in has no device; same kinds of rows |
 | O4 | Channel and Calibrate off without a device, Calibrate also in a song | the same | `tonight_check.py` microphones; in a song: no browser test: the server decides it, the page shows any row that is off |
 | O5 | Sound: delay, hold the picture back, five volumes, output device, refresh the list | Settings, Sound and timing | `tonight_check.py` sound and every_row |
 | O6 | Game: hide notes, points, words; speed round | Settings, Game | `tonight_check.py` settings and every_row |
@@ -244,3 +244,19 @@ purpose. Whoever moves or drops something changes its row.
 | P7 | Messages and refusals were not read out | changed: they are | as P6 |
 | P8 | Everything by keyboard, Enter in the fields | the same; new: Escape closes the uppermost sheet or the opened song and the focus goes back; from the star in the one line it goes to the stars | `stage_check.py` with_keys, holding, read_out and stars_in_one_line, `parts_check.py` queue, `people_check.py` pin |
 | P9 | The phone's Back button leaves the page | the same | – |
+
+## Q. With more than four microphones
+
+New, a script of its own (`eight.js`, `eight.css`) that comes once the TV has more than four microphones; until it is there, or if it
+cannot be fetched, everybody can be chosen as with four, and it is asked for again with the next state. All of `eight_check.py` runs in
+English and Polish with eight microphones, and in Polish with the numbers 1, 2, 3, 4, 6 and 8. That it is asked for again: `eight_check.py` lost.
+With four nothing of it is on the page.
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| Q1 | My place on the TV before a song of five or more: a small picture of its rows with my line in my microphone's colour, and in words | the stage, under the microphone I take. Worked out as on the TV, by the same table of cases (`packages/game-view/test/rows-cases.json`) | `eight_check.py` table, places and both_voices |
+| Q2 | A duet of five or more: ▲ the upper voice, ▼ the lower one, filled for whoever stands on the other side | who sings, the opened song, the queue, and in words on the stage; while it is sung the signs are never filled | `eight_check.py` both_voices, queue and sung |
+| Q3 | Who sings: one line for each, in a duet with both signs; how hard and which microphone behind a button; how many are chosen in the button that adds | the sheet | `eight_check.py` everybody and both_voices |
+| Q4 | "you and 6 others" instead of five to eight names | the stage, a song's sheet, a song being made | `eight_check.py` places; a song being made: `eight_check.py` makers counts them only |
+| Q5 | Eight singers: the queue, the running song, its rating, tonight, sung tonight, the evening's summary, people and microphones, the join page | where they are with four, and nothing is cut off at 360 px but a long title on the running song's line, as with four | `eight_check.py` queue, sung, evening, people and claiming |
+| Q6 | Its words in the phone's language, changed with the others | the same | `eight_check.py` another_language, `sofa_page_tests` the_script_for_eight_gets_every_field_and_text_it_reads |

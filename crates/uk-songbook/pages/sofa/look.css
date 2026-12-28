@@ -81,7 +81,7 @@ input[type=range]::-moz-range-thumb { width:24px; height:24px; border:0; border-
 .mb.dotted { background:radial-gradient(circle, #fff 0 22%, var(--c) 28%); }
 .mb.ring { background:none; border:calc(var(--z) * .24) solid var(--c); }
 .mb.red { --c:#ff4d5e; } .mb.yellow { --c:#ffd23f; } .mb.green { --c:#3ddc97; }
-.mb.violet { --c:#a78bfa; } .mb.orange { --c:#ff9a3c; } .mb.white { --c:#dfe2ea; } .mb.pink { --c:#ff7ab8; }
+.mb.violet { --c:#a78bfa; } .mb.orange { --c:#ff9a3c; } .mb.white { --c:#dfe2ea; } .mb.pink { --c:#ff7ab8; } .mb.purple { --c:#8a4fd0; } .mb.teal { --c:#1fa3a3; }
 .mb.no { background:none; border:1.5px solid var(--warn); }
 .mb.l { --z:32px; } .mb.xl { --z:52px; }
 .who { display:inline-flex; gap:12px; min-width:0; color:var(--tx); } .who > span { display:inline-flex; align-items:center; gap:6px; min-width:0; }

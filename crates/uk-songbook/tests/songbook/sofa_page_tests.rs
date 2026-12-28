@@ -53,6 +53,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
 
     let mut asked = all(r#"(?:call|fetch|ask|sendBeacon)\('(/[a-z/-]*)"#, pages::SOFA);
     asked.extend(all(r#"src="(/[a-z./-]*)""#, pages::SOFA));
+    asked.extend(all(r"src:'(/[a-z./-]*)'", pages::SOFA));
     asked.extend(all(r"= '(/api/[a-z]+)\?' \+", pages::SOFA));
 
     assert!(asked.remove("/songbook-search.js"), "the server puts it into the page");
@@ -80,6 +81,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/tonight",
         "/api/verify-pin",
         "/api/words",
+        "/sofa-eight.js",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
     let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate", "opened"];
@@ -339,6 +341,30 @@ async fn every_text_of_the_page_is_there_in_both_languages() {
         let texts = answer["texts"].as_object().unwrap();
         let missing: Vec<&String> = keys.iter().filter(|key| !texts.contains_key(*key)).collect();
         assert!(missing.is_empty(), "{lang}: {missing:?}");
+    }
+}
+
+/// The script for more than four microphones reads what the server sends, and says what the languages have for it.
+#[tokio::test]
+async fn the_script_for_eight_gets_every_field_and_text_it_reads() {
+    let party = evening().await;
+    microphones_in_use(&party);
+    let state = party.json("/api/state").await;
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bstate\.(\w+)", pages::EIGHT), &state));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\btake\.(\w+)", pages::EIGHT), &state["next"]["takes"][0]));
+    let controls = party.json(&format!("/api/controls?pin=1234&client={CLIENT}")).await;
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bplayer\.(\w+)", pages::EIGHT), &controls["players"][0]));
+    assert_eq!(Vec::<String>::new(), missing(all(r"\bcontrols\.(\w+)", pages::EIGHT), &controls));
+
+    let mut keys = all(r"'(eight\.\w*[a-z0-9])'", pages::EIGHT);
+    keys.extend(["bottom", "top", "second", "third"].map(|row| format!("eight.row_{row}")));
+    keys.extend(["full", "left", "right"].map(|side| format!("eight.side_{side}")));
+    keys.insert("eight.and_others_few".into());
+    keys.extend(["_one", "_few"].map(|form| format!("eight.people{form}")));
+    for lang in ["en", "pl"] {
+        let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
+        let there = source.as_object().unwrap().iter().filter(|(key, text)| key.starts_with("eight.") && text.as_str() != Some(""));
+        assert_eq!(keys, there.map(|(key, _)| key.clone()).collect(), "{lang}");
     }
 }
 

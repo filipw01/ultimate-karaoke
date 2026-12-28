@@ -328,7 +328,7 @@ def last_sung(page, words, pictures, lang, solo, duet):
     open_who(page)
     # Not the last line-up: everybody, one voice after the other
     wanted = page.js("state.duetDefaults.map(one => one.name)")
-    assert wanted[0] == words["heard"] and len(wanted) == page.js("Math.min(MOST, state.singers.length)") > 2, wanted
+    assert wanted[0] == words["heard"] and len(wanted) == page.js("Math.min(4, state.singers.length)") > 2, wanted
     on = page.js(CHOSEN_VOICES)
     assert dict(on).keys() == set(wanted), on
     assert sorted(voice for _, voice in on) == sorted(at % 2 for at in range(len(wanted)))
@@ -445,7 +445,7 @@ def unnamed_voice(page, check, singles, pictures, lang):
     mark = ".striped" if check.strict else ""
     voice = "#voices > div:not([data-slot='']) .pick"
     page.until("a voice with its badge", shown(voice + " .mb" + mark))
-    if page.js("chosen.length === MOST"):
+    if page.js("chosen.length === 4"):
         tap(page, "#voices .pick[aria-checked=true]")
     if page.js(f"document.querySelector({json.dumps(voice)}).getAttribute('aria-checked') === 'false'"):
         tap(page, voice)

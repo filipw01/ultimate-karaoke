@@ -406,7 +406,10 @@ function show() {
   showWho();
   showSingers();
   showMics();
+  // What only more than four microphones need is a script of its own (eight.js). Without it all of them can be chosen too
+  if (!eight && state.mics.length > 4) document.head.append(eight = h('script', { src:'/sofa-eight.js', onload:show, onerror() { eight = eight.remove(); } }));
 }
+let eight;
 
 /** "0:42" */
 function clock(sec) {

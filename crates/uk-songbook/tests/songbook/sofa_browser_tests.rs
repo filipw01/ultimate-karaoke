@@ -330,6 +330,44 @@ async fn the_stage_is_enough_for_an_evening_in_a_browser_in_polish() {
     stage_check("pl").await;
 }
 
+/// Five to eight singers. `added`: the numbers of the microphones after the first four.
+async fn eight_check(language: &str, added: &[i32]) {
+    let party = Party::started().await;
+    {
+        let mut p = party.app.party.lock().unwrap();
+        (p.simulate_tv, p.live_check, p.sung_through, p.rating) = (true, true, true, None);
+        p.add_mics(added);
+    }
+    let mut command = tool("eight_check.py");
+    command.args(["--strict", "--language", language]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
+#[tokio::test]
+async fn eight_sing_from_their_phones_in_a_browser() {
+    eight_check("en", &[5, 6, 7, 8]).await;
+}
+
+#[tokio::test]
+async fn eight_sing_from_their_phones_in_a_browser_in_polish() {
+    eight_check("pl", &[5, 6, 7, 8]).await;
+}
+
+#[tokio::test]
+async fn the_settings_have_a_place_for_each_of_six_microphones_in_a_browser() {
+    let party = Party::started().await;
+    party.app.party.lock().unwrap().add_mics(&[6, 8]);
+    let mut command = tool("eight_check.py");
+    command.args(["--strict", "--settings", "--language", "pl"]).arg(party.url("")).arg(pictures_of(&party));
+    said_by(command).await;
+}
+
+/// The numbers of the microphones have gaps.
+#[tokio::test]
+async fn six_sing_from_their_phones_in_a_browser() {
+    eight_check("pl", &[6, 8]).await;
+}
+
 /// Connections that go silent, end, or stop in the middle of the list.
 #[tokio::test]
 async fn a_page_copes_with_a_connection_that_goes_silent_in_a_browser() {

@@ -138,7 +138,7 @@ let isAway = false, isBrief = false;
 const wantsAnswer = (kind, about) => ['rate', 'mine'].includes(kind) || kind === 'next' && myTake(planOf(state.next, about))?.mic === null;
 const awayButton = () => SUBPAGES.includes(tab) && h('button.ib', { id:'stageAway', 'aria-label':t('sofa.close'), onclick() { isAway = true; showStage(); } }, icon('x'));
 
-const MIC_TINTS = { red:'#c03a48', green:'#23805a', yellow:'#8a6d14', white:'#5c6070', orange:'#a55c1b', violet:'#6d56b8', pink:'#a8497a' };
+const MIC_TINTS = { red:'#c03a48', green:'#23805a', yellow:'#8a6d14', white:'#5c6070', orange:'#a55c1b', violet:'#6d56b8', pink:'#a8497a', purple:'#8a4fd0', teal:'#177f7f' };
 function showStage() {
   const box = el('stage'), kind = stageKind();
   if (!kind || !isJoined()) {

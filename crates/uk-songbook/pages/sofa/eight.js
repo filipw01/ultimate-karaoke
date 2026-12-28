@@ -1,4 +1,4 @@
-// ── What only more than four microphones need: up to eight sing. It comes once the TV has so many (loadEight) and takes the
+// ── What only more than four microphones need: up to eight sing. It comes once the TV has so many (show) and takes the
 // place of some functions of the page, or changes what they made. ──
 document.head.append(h('style', null, EIGHT_STYLE));
 const plain = { useTexts, namesOf, voiceRow, showVoices, showWho, lackLine, whoSings, nextParts, runningParts, next:STAGE.next };
@@ -101,7 +101,7 @@ voiceRow = one => {
 };
 showVoices = () => {
   plain.showVoices();
-  renew(el('whoParts'), picking.duet && [0, 1].map(voice => h('span', null, sign(voice), partName(picking.parts, voice))));
+  renew(el('whoParts'), picking.duet && [0, 1].map(voice => h('span', null, sign(voice), h('span', null, partName(picking.parts, voice)))));
   el('whoDetails').classList.toggle('on', showsDetails);
   el('whoDetails').setAttribute('aria-pressed', showsDetails);
 };

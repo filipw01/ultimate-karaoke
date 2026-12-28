@@ -254,7 +254,7 @@ impl Party {
 
     fn checked(&self, sent: Vec<PhoneNamed>, is_duet: bool) -> Result<Vec<NextSinger>, QueueRefused> {
         let singers: Vec<_> = sent.into_iter().filter_map(PhoneNamed::singer).collect();
-        uk_songbook::checked(&singers, is_duet, &self.singers, &mics())
+        uk_songbook::checked(&singers, is_duet, &self.singers, &self.mics.players)
     }
 
     fn left_over(&self) -> bool {
@@ -295,6 +295,14 @@ impl Party {
     pub fn new() -> Self {
         let now = (1..=4).map(|mic| MicNow { mic, usable: mic <= 3, holder: None, idle_since: 0 }).collect();
         Self { mics: MicsNow { players: mics(), now, ..MicsNow::default() }, rating: Some(card()), ..Self::default() }
+    }
+
+    /// Microphones with these numbers were added to the first four; all are connected.
+    pub fn add_mics(&mut self, added: &[i32]) {
+        self.mics.players.extend(added.iter().map(|id| PlayerConfig::new(*id)));
+        self.mics.players[1].mic_name = Some("Fioletowy z długim kablem".to_owned());
+        let now = |player: &PlayerConfig| MicNow { mic: player.id, usable: true, holder: None, idle_since: 0 };
+        self.mics.now = self.mics.players.iter().map(now).collect();
     }
 }
 
@@ -826,7 +834,7 @@ impl SongbookBackend for FakeApp {
             return Err(RoomError::Later);
         }
         if party.settings.is_empty() {
-            party.settings = room_fixture();
+            party.settings = room_fixture(&party.mics.players);
         }
         match request {
             Request::Read => {}
@@ -870,7 +878,8 @@ impl SongbookBackend for FakeApp {
             _ => None,
         };
         let is_removal = matches!(change, SingerChange::Remove { .. });
-        let kept = change.apply(&mut party.singers, &mics())?;
+        let players = party.mics.players.clone();
+        let kept = change.apply(&mut party.singers, &players)?;
         if is_removal {
             let who = Who::Name(kept.clone());
             let party = &mut *party;
@@ -909,7 +918,7 @@ impl SongbookBackend for FakeApp {
     async fn add_to_queue(&self, add: QueueAdd) -> Result<String, QueueRefused> {
         let mut song = self.find(&add.song_id).ok_or(QueueRefused::UnknownSong)?;
         let mut party = self.party.lock().unwrap();
-        let singers = add.checked(song.is_duet, &party.singers, &mics())?;
+        let singers = add.checked(song.is_duet, &party.singers, &party.mics.players)?;
         if party.live_check {
             let id = (party.added.len() + 1).to_string();
             party.queued_ids.insert(id.clone(), song.id);
@@ -929,7 +938,7 @@ impl SongbookBackend for FakeApp {
         let party = &mut *self.party.lock().unwrap();
         let sings = party.on_stage.as_deref() == Some(id) && !party.mics.singing.is_empty();
         let song = party.queue.items().iter().find(|song| song.id == id && !sings).ok_or(QueueRefused::UnknownSong)?;
-        let singers = uk_songbook::checked(&singers, song.is_duet, &party.singers, &mics())?;
+        let singers = uk_songbook::checked(&singers, song.is_duet, &party.singers, &party.mics.players)?;
         match party.added.iter_mut().rev().find(|(added, ..)| added == id) {
             Some(entry) => entry.1 = singers,
             None => party.added.push((id.to_owned(), singers, false)),
@@ -991,7 +1000,7 @@ fn session() -> PhoneSession {
     PhoneSession { id: 3, name: Some("Birthday".to_owned()), started_at, ended_at: None, songs: 1 }
 }
 
-fn room_fixture() -> Vec<uk_songbook::room::Section> {
+fn room_fixture(mics: &[PlayerConfig]) -> Vec<uk_songbook::room::Section> {
     use uk_songbook::room::{Choice, Control::*, Page, Row, Section};
     let section = |page, key: &str, control| Section {
         page,
@@ -1000,7 +1009,7 @@ fn room_fixture() -> Vec<uk_songbook::room::Section> {
     vec![
         uk_songbook::room::Section {
             page: Page::Microphones,
-            rows: mics()
+            rows: mics
                 .iter()
                 .flat_map(|m| uk_songbook::room::microphone(m, 40, &["USB".into()], false, false))
                 .chain([uk_songbook::room::default_difficulty(Difficulty::Easy)])

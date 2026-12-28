@@ -72,7 +72,7 @@ function openRoom(page) {
   drawRoom();
   scrollTo(0, 0);
 }
-const slotOf = row => row.id.match(/^([1-4])[.]/)?.[1];
+const slotOf = row => row.id.match(/^([1-8])[.]/)?.[1];
 
 /** Drawn after a tap or an answer, never by a refresh: nothing is taken from under a finger. */
 function drawRoom() {

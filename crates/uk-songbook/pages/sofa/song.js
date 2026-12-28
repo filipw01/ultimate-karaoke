@@ -1,6 +1,5 @@
-// ── Who sings: names of tonight or a microphone's unnamed voice, one or more, at most four; in a duet each in a voice.
-// A chosen singer is { name } or { mic }, with its voice. ──
-const MOST = 4;
+// ── Who sings: names of tonight or a microphone's unnamed voice, one or more, as many as there are microphones (four with
+// fewer); in a duet each in a voice. A chosen singer is { name } or { mic }, with its voice. ──
 let song = null, chosen = [], whoLeft = null;
 // Songs on their way into the queue, from their sheet or by the + beside them: one tap counts until its answer is there
 const adding = new Set();
@@ -73,22 +72,24 @@ function showVoices() {
   forgetGone();
   const people = state.singers.map(singer => ({ name:singer.name, level:singer.difficulty || '' }))
     .concat((state.mics || []).filter(mic => mic.usable && mic.unnamedVoice || chosen.some(pick => pick.mic === mic.mic)).map(mic => ({ mic:mic.mic })));
-  renew(el('voices'), people.map(one => {
-    const pick = chosen.find(other => isOne(other, one)), key = one.name ? 'n' + one.name : 'm' + one.mic;
-    const held = one.mic ? micOf(one.mic) : state.mics.find(mic => mic.usable && mic.holder === one.name);
-    const label = one.mic ? [badge(held), ' ', micName(held), ' ', h('small', null, t('sofa.no_name'))] : one.name === state.me ? t('sofa.me', one.name) : one.name;
-    return h('div', { data:{ key, person:one.name || '', slot:one.mic || '' } },
-      h('div.person', null,
-        h('button.pick', { role:'checkbox', 'aria-checked':Boolean(pick), onclick:() => choose(one) }, h('span.ck', null, icon('check')), h('span', null, label)),
-        one.name && held && h('button.mp', { 'aria-label':t('sofa.pass_title', micName(held)), onclick:() => openMic(held, 'pass') }, badge(held), h('span', null, micName(held)))),
-      pick && (picking.duet || one.name) && h('div.how', null,
-        picking.duet && h('div.seg', { role:'group', 'aria-label':nameOf(one) }, [0, 1].map(voice => h('button', { data:{ voice }, class:pick.voice === voice ? 'on' : '',
-          'aria-pressed':pick.voice === voice, title:partName(picking.parts, voice), onclick:() => chooseVoice(one, voice) }, partName(picking.parts, voice)))),
-        one.name && levelPick(one)));
-  }));
+  renew(el('voices'), people.map(voiceRow));
   for (const level of el('voices').querySelectorAll('.level'))
     if (document.activeElement !== level && !level.disabled) level.value = level.dataset.level;
   el('swapVoices').hidden = !picking.duet || !chosen.length;
+}
+/** Somebody to choose, with their voice, how hard it is for them and their microphone. */
+function voiceRow(one) {
+  const pick = chosen.find(other => isOne(other, one)), key = one.name ? 'n' + one.name : 'm' + one.mic;
+  const held = one.mic ? micOf(one.mic) : state.mics.find(mic => mic.usable && mic.holder === one.name);
+  const label = one.mic ? [badge(held), ' ', micName(held), ' ', h('small', null, t('sofa.no_name'))] : one.name === state.me ? t('sofa.me', one.name) : one.name;
+  return h('div', { data:{ key, person:one.name || '', slot:one.mic || '' } },
+    h('div.person', null,
+      h('button.pick', { role:'checkbox', 'aria-checked':Boolean(pick), onclick:() => choose(one) }, h('span.ck', null, icon('check')), h('span', null, label)),
+      one.name && held && h('button.mp', { 'aria-label':t('sofa.pass_title', micName(held)), onclick:() => openMic(held, 'pass') }, badge(held), h('span', null, micName(held)))),
+    pick && (picking.duet || one.name) && h('div.how', null,
+      picking.duet && h('div.seg', { role:'group', 'aria-label':nameOf(one) }, [0, 1].map(voice => h('button', { data:{ voice }, class:pick.voice === voice ? 'on' : '',
+        'aria-pressed':pick.voice === voice, title:partName(picking.parts, voice), onclick:() => chooseVoice(one, voice) }, partName(picking.parts, voice)))),
+      one.name && levelPick(one)));
 }
 /** How hard it is for this person, tonight; the first choice is the app's own. */
 function levelPick({ name, level }) {
@@ -117,7 +118,7 @@ function choose({ name, mic }) {
   // A song that has its singers keeps at least one
   if (at >= 0 && chosen.length === 1 && picking.send) return whoError(t('sofa.queue_singers'));
   if (at >= 0) chosen.splice(at, 1);
-  else if (chosen.length >= MOST) return whoError(t('sofa.most_singers', MOST));
+  else if (chosen.length >= Math.max(4, state.mics.length)) return whoError(t('sofa.most_singers', chosen.length));
   else chosen.push({ ...one, voice:picking.duet ? fewerIn() : null });
   singersChanged();
 }
