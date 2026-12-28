@@ -260,3 +260,22 @@ With four nothing of it is on the page.
 | Q4 | "you and 6 others" instead of five to eight names | the stage, a song's sheet, a song being made | `eight_check.py` places; a song being made: `eight_check.py` makers counts them only |
 | Q5 | Eight singers: the queue, the running song, its rating, tonight, sung tonight, the evening's summary, people and microphones, the join page | where they are with four, and nothing is cut off at 360 px but a long title on the running song's line, as with four | `eight_check.py` queue, sung, evening, people and claiming |
 | Q6 | Its words in the phone's language, changed with the others | the same | `eight_check.py` another_language, `sofa_page_tests` the_script_for_eight_gets_every_field_and_text_it_reads |
+
+## R. The phone as a microphone
+
+New. A script of its own (`phone.js`, `phone.css`, the worker `phone-sender.js`) that comes once a phone may be wanted; a party with
+free microphones and nobody who asks never fetches it. `phone_mic_check.py` runs in English with a WebSocket and in Polish with a PIN,
+short requests and the sound read through WebAudio. No check runs on a real phone or in Safari.
+
+| # | What | Where it is now | Test |
+|---|---|---|---|
+| R1 | "Use my phone" when no real microphone is there or free for me | the stage, in place of "Take one"; during the song before mine too | `phone_mic_check.py` offered_on_the_stage; during the song before: no browser test |
+| R2 | A phone although there are microphones, quietly | under the list in People and microphones, and the last row where I pass on or name my own | `phone_mic_check.py` chosen_quietly and whole_way |
+| R3 | "All microphones are taken", once | a message, on coming in, on Songs with nothing open | `phone_mic_check.py` stopped_refused_and_taken |
+| R4 | What the browser's warning will say and what to tap; back from it without passing | a sheet before leaving; a sheet on coming back | `phone_mic_check.py` whole_way and came_back |
+| R5 | On the secure page: turn the microphone on, "we hear you" | sheets; the token is gone from the address, the PIN comes with it | `phone_mic_check.py` whole_way |
+| R6 | A microphone that is refused: where to allow it, again or without | the sheet, by kind of phone | `phone_mic_check.py` stopped_refused_and_taken (Android words; the iPhone's are not seen) |
+| R7 | While my song is on: dark and locked, mute and unlock by holding (or two taps), locks again after 15 s | over the whole page | `phone_mic_check.py` singing; the 15 s: no browser test |
+| R8 | Not heard (locked, a call), one tap; weak Wi-Fi; battery under 15 % between songs (Android only) | the locked screen; the battery on the stage | `phone_mic_check.py` singing and low_battery |
+| R9 | The phone among the microphones: Pass, Stop | People and microphones | `phone_mic_check.py` whole_way and stopped_refused_and_taken |
+| R10 | The screen stays on; what a phone refuses goes to the app's log | wake lock, `report` | `phone_mic_check.py` reads the reports; that the screen stays on: no browser test |
