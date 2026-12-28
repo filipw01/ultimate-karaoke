@@ -104,7 +104,7 @@ fn opened_page(texts: &[u8], library: u64) -> String {
     let words = serde_json::from_slice(texts).map_or_else(|_| HashMap::new(), |words: Words| words.texts);
     // "<" could end the script.
     let texts = String::from_utf8_lossy(texts).replace('<', "\\u003c");
-    let search = without_notes(pages::SEARCH);
+    let search = tightened(&without_notes(pages::SEARCH));
     // The words first: near the same ones in the page's HTML they pack better
     let scripts = format!("<script>const OPENED = {{ library:{library}, texts:{texts} }};</script>\n<script>\n{search}</script>");
     let page = without_doubles(&without_notes(pages::SOFA), &words);
@@ -112,7 +112,44 @@ fn opened_page(texts: &[u8], library: u64) -> String {
         Some((head, (style, body))) => [head, STYLE, &squeezed(style), STYLE_END, body].concat(),
         None => page,
     };
-    page.replacen(PLACE, &scripts, 1)
+    match page.split_once(PLACE) {
+        Some((html, script)) => [html, &scripts, &tightened(script)].concat(),
+        None => page,
+    }
+}
+
+/// Lines of a script without the blanks beside `{ } ( ) , ; = ? :`, where they mean nothing. A line with a slash (a comment, a
+/// pattern, the end of an element) or a text with values in it stays as it is, and so does what is in quotes.
+fn tightened(script: &str) -> String {
+    const MARKS: [char; 10] = ['{', '}', '(', ')', ',', ';', '=', '?', ':', '\n'];
+    let mut out = String::with_capacity(script.len());
+    for line in script.split_inclusive('\n') {
+        if line.contains(['/', '`']) {
+            out.push_str(line);
+            continue;
+        }
+        let mut rest = line;
+        while let Some(c) = rest.chars().next() {
+            let mut taken = c.len_utf8();
+            let after_mark = out.ends_with(MARKS);
+            match c {
+                '"' | '\'' => {
+                    let mut is_escaped = false;
+                    let end = rest[1..].find(|now| {
+                        let ends = now == c && !is_escaped;
+                        is_escaped = now == '\\' && !is_escaped;
+                        ends
+                    });
+                    taken = end.map_or(rest.len(), |end| end + 2);
+                    out.push_str(&rest[..taken]);
+                }
+                ' ' if after_mark || rest[1..].starts_with(MARKS) => {}
+                _ => out.push(c),
+            }
+            rest = &rest[taken..];
+        }
+    }
+    out
 }
 
 /// Without the English in the elements that get their words from `words` before anything is drawn. An element whose words are
@@ -220,6 +257,24 @@ mod tests {
         for gone in [" {", "; ", ";}", " >", "> ", "/*"] {
             assert!(!style.contains(gone), "{gone}");
         }
+    }
+
+    #[test]
+    fn a_script_loses_only_blanks_that_mean_nothing() {
+        let script =
+            "if (a && b) { c = d ? 'x ; \\' = y' : \"( , )\"; }\nconst f = async ({ a, b }) => a + +b;\nreturn a in b;\n";
+        let tight = "if(a && b){c=d?'x ; \\' = y':\"( , )\";}\nconst f=async({a,b})=> a + +b;\nreturn a in b;\n";
+        assert_eq!(tight, tightened(script));
+        for kept in ["a = b / c; // d\n", "x = `${ a } = b`;\n", "say('never closed = ; )\n"] {
+            assert_eq!(kept, tightened(kept));
+        }
+        let page = opened_page(b"{}", 7);
+        let script = page.split_once("texts:{} };</script>").unwrap().1;
+        let loose = pages::SOFA.split_once(PLACE).unwrap().1;
+        assert!(script.len() > 100_000 && !script.contains(") {\n"), "{}", script.len());
+        // Nothing but blanks and notes is missing.
+        let bare = |text: &str| without_notes(text).replace(' ', "");
+        assert!(bare(script).ends_with(&bare(loose)) && bare(script).contains(&bare(pages::SEARCH)));
     }
 
     #[test]
