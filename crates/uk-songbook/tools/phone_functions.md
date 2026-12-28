@@ -269,13 +269,13 @@ short requests and the sound read through WebAudio. No check runs on a real phon
 
 | # | What | Where it is now | Test |
 |---|---|---|---|
-| R1 | "Use my phone" when no real microphone is there or free for me | the stage, in place of "Take one"; during the song before mine too | `phone_mic_check.py` offered_on_the_stage; during the song before: no browser test |
+| R1 | "Use my phone" when no real microphone is there or free for me | the stage, in place of "Take one"; during the song before mine too | `phone_mic_check.py` offered_on_the_stage and during_the_song_before; also with two real microphones |
 | R2 | A phone although there are microphones, quietly | under the list in People and microphones, and the last row where I pass on or name my own | `phone_mic_check.py` chosen_quietly and whole_way |
 | R3 | "All microphones are taken", once | a message, on coming in, on Songs with nothing open | `phone_mic_check.py` stopped_refused_and_taken |
 | R4 | What the browser's warning will say and what to tap; back from it without passing | a sheet before leaving; a sheet on coming back | `phone_mic_check.py` whole_way and came_back |
 | R5 | On the secure page: turn the microphone on, "we hear you" | sheets; the token is gone from the address, the PIN comes with it | `phone_mic_check.py` whole_way |
 | R6 | A microphone that is refused: where to allow it, again or without | the sheet, by kind of phone | `phone_mic_check.py` stopped_refused_and_taken (Android words; the iPhone's are not seen) |
-| R7 | While my song is on: dark and locked, mute and unlock by holding (or two taps), locks again after 15 s | over the page; the song’s line, with a lock, and the tabs stay below, dimmed and taking no tap | `phone_mic_check.py` singing; the 15 s: no browser test |
+| R7 | While my song is on: dark and locked, mute and unlock by holding (or two taps), locks again after 15 s | over the page; the song’s line, with a lock, and the tabs stay below, dimmed and taking no tap | `phone_mic_check.py` singing |
 | R8 | Not heard (locked, a call), one tap; weak Wi-Fi; battery under 15 % between songs (Android only) | the locked screen; the battery on the stage | `phone_mic_check.py` singing and low_battery |
 | R9 | The phone among the microphones: Pass, Stop | People and microphones | `phone_mic_check.py` whole_way and stopped_refused_and_taken |
 | R10 | The screen stays on; what a phone refuses goes to the app's log | wake lock, `report` | `phone_mic_check.py` reads the reports; that the screen stays on: no browser test |

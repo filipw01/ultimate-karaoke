@@ -32,7 +32,8 @@ fn done(party: &Party, folder: &Path) {
     }
 }
 
-async fn whole_way(party: Party, language: &str, more: &[&str]) {
+/// `name`: a folder of its own for the pictures and for what the script asks by file, or another test's would be taken.
+async fn whole_way(party: Party, name: &str, language: &str, more: &[&str]) {
     let party = party.start().await;
     {
         let mut p = party.app.party.lock().unwrap();
@@ -40,8 +41,7 @@ async fn whole_way(party: Party, language: &str, more: &[&str]) {
     }
     // The TV listens and hears a voice.
     party.app.phones.0.lock().unwrap().flags = 1 | 4;
-    // Its own: another test's requests by file would be taken from it
-    let folder = pictures_of(&party).join("phone-mic").join(language);
+    let folder = pictures_of(&party).join("phone-mic").join(name);
     std::fs::create_dir_all(&folder).unwrap();
     let arrived = folder.join("arrived");
     drop(std::fs::remove_file(&arrived));
@@ -70,11 +70,22 @@ async fn whole_way(party: Party, language: &str, more: &[&str]) {
 
 #[tokio::test]
 async fn a_phone_is_a_microphone_in_a_browser() {
-    whole_way(Party::new(), "en", &[]).await;
+    whole_way(Party::new(), "en", "en", &[]).await;
 }
 
 #[tokio::test]
 async fn a_phone_is_a_microphone_over_short_requests_with_a_pin_in_polish() {
     let party = Party::with(|document| (document.pin_enabled, document.pin) = (true, "4321".into()));
-    whole_way(party, "pl", &["--pin", "4321", "--post", "--worklet"]).await;
+    whole_way(party, "pl", "pl", &["--pin", "4321", "--post", "--worklet"]).await;
+}
+
+#[tokio::test]
+async fn a_phone_is_a_microphone_beside_two_real_ones() {
+    let party = Party::new();
+    {
+        let mut p = party.app.party.lock().unwrap();
+        p.mics.players.truncate(2);
+        p.mics.now.truncate(2);
+    }
+    whole_way(party, "two", "en", &["--two"]).await;
 }

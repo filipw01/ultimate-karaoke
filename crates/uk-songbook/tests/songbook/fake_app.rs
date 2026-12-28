@@ -45,7 +45,7 @@ pub struct FakeApp {
 }
 
 /// Phones as microphones: what they send is counted, and a test says what they are told. A phone that sent is a microphone
-/// from slot 5 on.
+/// in the place after the set-up microphones.
 #[derive(Default)]
 pub struct FakePhones(pub Mutex<Phones>);
 
@@ -132,6 +132,8 @@ pub struct Party {
     pub start: Option<(String, Instant)>,
     pub taken_back: Option<String>,
     pub paused: bool,
+    /// A phone skipped to the words.
+    pub intro_skipped: bool,
     /// How long ago the last song ended, as a test sets it.
     pub idle_sec: Option<u64>,
     pub ended_at: Option<Instant>,
@@ -649,7 +651,7 @@ impl SongbookBackend for FakeApp {
                 start_sec: 0.0,
                 end_sec: 200.0,
                 playing: !party.paused,
-                can_skip_to_lyrics: true,
+                can_skip_to_lyrics: !party.intro_skipped,
             }),
             speed: party.speed.unwrap_or(1.0),
             queue: party
@@ -752,7 +754,9 @@ impl SongbookBackend for FakeApp {
             }
 
             GameCommand::SetLyricsHiding(hiding) => party.hiding = Some(*hiding),
+            GameCommand::SkipToLyrics if party.simulate_tv => party.intro_skipped = true,
             GameCommand::SkipSong if party.simulate_tv => {
+                party.intro_skipped = false;
                 party.mics.singing.clear();
                 party.is_over = false;
                 if let Some(id) = party.on_stage.take() {
@@ -1021,7 +1025,8 @@ impl SongbookBackend for FakeApp {
     async fn microphones(&self) -> MicsNow {
         let mut p = self.party.lock().unwrap();
         let mut snapshot = p.mics.clone();
-        for (mic, phone) in (5..).zip(&self.phones.0.lock().unwrap().there) {
+        let first = i32::try_from(snapshot.players.len()).unwrap() + 1;
+        for (mic, phone) in (first..).zip(&self.phones.0.lock().unwrap().there) {
             if snapshot.players.iter().all(|player| player.id != mic) {
                 snapshot.players.push(PlayerConfig::new(mic));
                 snapshot.now.push(MicNow { mic, usable: true, holder: None, idle_since: 0 });

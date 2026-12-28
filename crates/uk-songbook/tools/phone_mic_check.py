@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """A phone as a microphone, the whole way in a real browser with a made-up microphone.
 
-    phone_mic_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl] [--pin 4321] [--post] [--worklet]
+    phone_mic_check.py <address of the tests' own songbook> <folder for the pictures> [--language pl] [--pin 4321] [--post] [--worklet] [--two]
 
 The offer on the stage and on People and microphones, the steps before the browser's warning, coming back from it, the
 secure page, the microphone, sound that arrives at the TV, the locked screen while singing, mute, weak Wi-Fi, a microphone
 that is taken away, Stop, a refused microphone, and the word that all microphones are taken. `--post`: the WebSocket is refused and short requests carry it. `--worklet`: as a browser without
-MediaStreamTrackProcessor reads the microphone, iPhones too. `--pin`: the party has this PIN. Works against the test's own
+MediaStreamTrackProcessor reads the microphone, iPhones too. `--pin`: the party has this PIN. `--two`: it has two real
+microphones. Works against the test's own
 app only (tests/songbook/fake_app.rs), which writes the file "arrived" once it got enough sound.
 """
 
@@ -122,8 +123,24 @@ def offered_on_the_stage(phone, folder):
     page.js("document.activeElement.blur(); scrollTo(0, 0)")
     wait(page, "the offer on the stage", shown("#stage #usePhone"))
     phone.picture("stage")
+    during_the_song_before(phone)
     ask(folder, "on")
     wait(page, "no offer with a free microphone", "refresh().then(() => !document.querySelector('#stage #usePhone'))")
+
+
+def during_the_song_before(phone):
+    """While the song before mine runs is the best time: the offer is on its line."""
+    page = phone.page
+    page.js("call('/api/singers', { action:'add', name:'Kuba' }).then(() => call('/api/queue', { action:'add', songId:library[1][0], singers:[{ name:'Kuba' }], next:true, client }))"
+            ".then(answer => answer.json()).then(({ id }) => call('/api/control', { action:'sing-now', songId:id }))")
+    wait(page, "the song before runs", "refreshControls().then(() => el('stage').dataset.kind === 'singing')")
+    # While its intro may be skipped that button has the place
+    page.js("document.querySelector('#stage #skipIntro') && control({ action:'skip-lyrics' })")
+    wait(page, "the offer while it runs", "refreshControls().then(() => " + shown("#stage #usePhone") + ")")
+    assert page.js("el('stage').getBoundingClientRect().height") < 120, "it is still one line"
+    phone.picture("during")
+    page.js("call('/api/control', { action:'skip-song' })")
+    wait(page, "my song is next", "refreshControls().then(() => el('stage').dataset.kind === 'next' && songToCome().title === library[0][1])")
 
 
 def chosen_quietly(phone):
@@ -191,6 +208,11 @@ def singing(phone, folder):
     phone.picture("unlocked")
     press(page, "#toastDo")
     wait(page, "locked again", shown("#phoneLock"))
+    hold(page, "#phoneUnlock")
+    wait(page, "unlocked again", "el('phoneLock').hidden")
+    time.sleep(13)
+    assert page.js("el('phoneLock').hidden"), "not before its time"
+    wait(page, "locked again by itself", shown("#phoneLock"), 5)
     ask(folder, "over")
     wait(page, "open after the song", "el('phoneLock').hidden && !el('main').inert")
     # The song ends and the next one waits
@@ -236,7 +258,7 @@ def opened_again(phone):
     press(page, "#peopleOpen")
 
 
-def stopped_refused_and_taken(phone):
+def stopped_refused_and_taken(phone, others):
     """Stop takes the microphone away; a phone that may not listen says how to allow it; all taken is said once."""
     page = phone.page
     wait(page, "Stop", shown("#stopPhone"))
@@ -253,13 +275,13 @@ def stopped_refused_and_taken(phone):
     press(page, "#withoutPhone")
     wait(page, "closed", "el('phoneSheet').hidden")
     press(page, 'nav.tabs [data-tab="songsView"]')
-    for mic, name in enumerate(["Kuba", "Basia", "Tomek"], 1):
+    for mic, name in enumerate(others, 1):
         page.js(f"call('/api/singers', {{ action:'add', name:'{name}' }}).then(() => call('/api/mics', {{ action:'give', mic:{mic}, name:'{name}' }}))")
     wait(page, "all are taken", "refresh().then(() => el('toastText').textContent === t('phone.taken'))")
     phone.picture("taken")
 
 
-def whole_way(phone, folder, pin, post, worklet):
+def whole_way(phone, folder, pin, post, worklet, others):
     page = phone.page
     join(phone, pin)
     offered_on_the_stage(phone, folder)
@@ -309,12 +331,13 @@ def whole_way(phone, folder, pin, post, worklet):
     singing(phone, folder)
     low_battery(phone)
     opened_again(phone)
-    stopped_refused_and_taken(phone)
+    stopped_refused_and_taken(phone, others)
 
 
 def main():
     post = "--post" in sys.argv and sys.argv.remove("--post") is None
     worklet = "--worklet" in sys.argv and sys.argv.remove("--worklet") is None
+    two = "--two" in sys.argv and sys.argv.remove("--two") is None
     pin = None
     if "--pin" in sys.argv:
         at = sys.argv.index("--pin")
@@ -337,7 +360,7 @@ def main():
             page.send("Page.addScriptToEvaluateOnNewDocument", {"source": TOLD + BATTERY})
             phone = Stage(page, check, args.language or "en", args.pictures)
             phone.picture = lambda name, take=phone.picture: take("phone-mic-" + name)
-            whole_way(phone, args.pictures, pin, post, worklet)
+            whole_way(phone, args.pictures, pin, post, worklet, ["Kuba", "Basia", "Tomek"][:2 if two else 3])
         finally:
             page.close()
     print("The whole way of a phone as a microphone is sound")

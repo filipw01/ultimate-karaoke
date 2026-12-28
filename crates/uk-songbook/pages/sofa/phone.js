@@ -23,11 +23,11 @@ mineLine = (mine, isAfter) => {
   return mic?.mine ? h('span.you', { data:{ take:'phone' } }, badge(mic), h('span', null, t(isAfter ? 'phone.after' : 'phone.next'))) : plain.mineLine(mine, isAfter);
 };
 /** "Take one" is "Use my phone" when there is no real one to take. */
-const useButton = look => h(look, { id:'usePhone', onclick:usePhone }, icon('phone'), t('phone.use'));
+const useButton = (look, sign) => h(look, { id:'usePhone', onclick:usePhone }, sign && icon(sign), t('phone.use'));
 const isWanted = () => state.phoneMics && !state.mics.some(isFreeReal);
 STAGE.next = (about, isSmall) => {
   const made = plain.next(about, isSmall);
-  if (!isSmall && isWanted()) made.querySelector('#takeOne')?.replaceWith(useButton('button.btn'));
+  if (!isSmall && isWanted()) made.querySelector('#takeOne')?.replaceWith(useButton('button.btn', 'phone'));
   // Another evening it is one tap, and this says that it took
   if (!isSmall && sound?.flags & 4) made.querySelector('.top').after(h('p.ph-heard', { id:'phoneHeard' }, icon('check', 's'), t('phone.of', state.me) + '. ' + t('phone.we_hear')));
   // Between songs there is still time to plug it in. Only Android tells; a level of nothing is a browser that does not know
@@ -37,7 +37,11 @@ STAGE.next = (about, isSmall) => {
 /** While the song before still runs is the best time to see to it. */
 STAGE.singing = about => {
   const made = plain.singing(about), mine = myTake(planOf(state.afterThis, songToCome()));
-  if (mine && !mine.mic && isWanted() && !controls.time?.canSkipToLyrics) made[0].querySelector('#playPause')?.before(useButton('button.btn.sm'));
+  if (mine && !mine.mic && isWanted() && !controls.time?.canSkipToLyrics) {
+    made[0].querySelector('#playPause')?.before(useButton('button.btn.sm'));
+    // As beside "Skip the intro": on a narrow phone the cover makes room for the words
+    made[0].classList.add('intro');
+  }
   if (sound?.isUnlocked) made[0].querySelector('.tx > small, .tx > .you')?.replaceWith(h('small.wraps', null, t('phone.still')));
   return withLock(made);
 };
