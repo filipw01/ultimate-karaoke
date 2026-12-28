@@ -46,10 +46,9 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
    small type above it. Nothing else is on the screen while a song runs: no button of any kind.
 3. **No video.** The song starts on time. The screen shows the cover's colours, slowly drifting; no square, no
    title card, no error. A video that arrives late fades in.
-4. **Settings.** The ⚙ is small and is shown between songs and on the pause screen, never over a running song
-   (Esc, or Pause on a phone, pauses). Settings is a place in the row, not a window: the pages are listed on the
-   left, in type that can be read from the sofa. Every setting the app has is there. The same pages open on a phone under
-   Tonight, Settings.
+4. **Settings.** The ⚙ is small and is shown at the start of the evening and on the pause screen, never over a running song
+   (Esc, or Pause on a phone, pauses). Settings is a place in the row, not a window: the pages are listed on the left, in type
+   that can be read from the sofa. Every setting the app has is there. The same pages open on a phone under Tonight, Settings.
 5. **Sliders in the settings.** Every number is set with a slider that has a small − at its start and a small +
    at its end for single steps. The value is shown in small type beside the slider, or above it where room is tight. Values are
    not typed.
@@ -126,6 +125,11 @@ The names, numbers and lyric lines in the drawings are invented; some titles are
     - The result: a card with its place for everybody, and the graph shows who is ahead and behind instead of the points.
     - Numbers 5 to 8 begin purple, orange, teal and white. Violet is too near blue for red-green colour blindness, mint too near green.
     - The phone shows a small picture of the TV with one's own place. What only more than four microphones need is loaded after the page.
+27. **The next song, between songs** (owner, 2026-12-28, from drawings with real songs): it is what is seen first. Its cover is large on the left;
+    beside it "Up next", title, artist and the singers' cards. "Waiting for …" is plain text, not a button. Later songs are a strip with two and
+    "+N more". The foot has neither ⚙ nor "Singing sessions", the row has both; "End the evening" shows there only while the remote, the
+    mouse or Tab is in use. A cover under 500 px is not stretched but stands in a frame of its own blurred colours; without one there is a
+    pattern with the artist's initials.
 
 ## Not drawn yet
 

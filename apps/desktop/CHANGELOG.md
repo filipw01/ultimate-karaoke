@@ -11,3 +11,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Parties: the game, microphones, the queue, the songbook on the guests' phones, USDB.
 - The phone page is new: start, rate and queue songs without changing tabs, with covers.
 - Up to eight can sing together: when four microphones are set up, add a fifth to an eighth in the settings.
+- Between songs the TV shows the next song beside its big cover, and less around it.

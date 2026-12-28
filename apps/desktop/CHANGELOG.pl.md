@@ -11,3 +11,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Imprezy: gra, mikrofony, kolejka, śpiewnik na telefonach gości, USDB.
 - Nowa strona na telefon: start, oceny i kolejka bez zmieniania zakładek, z okładkami.
 - Razem może śpiewać do ośmiu osób: gdy cztery mikrofony są ustawione, w ustawieniach można dodać od piątego do ósmego.
+- Między piosenkami telewizor pokazuje następną obok jej dużej okładki, a wokół niej jest spokojniej.
