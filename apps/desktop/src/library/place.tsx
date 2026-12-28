@@ -93,6 +93,7 @@ const host: PlaceHost = {
   addFolder,
   party,
   activePlayers,
+  mostSingers: () => Math.max(4, party().players.length),
   playerName: (id) => {
     const holder = holderOf(id);
     return holder ? whoName(holder) : micLabel(id);

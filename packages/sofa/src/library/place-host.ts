@@ -24,6 +24,8 @@ export interface PlaceHost extends Pick<SongsHost,
   'query' | 'changeQuery' | 'sources' | 'result' | 'scanning' | 'rowCount' | 'songAt' | 'selectedRow' | 'select' | 'markOf' | 'changeMark'
   | 'numbers' | 'failures' | 'songDetails' | 'pictureOf' | 'showSongInFolder' | 'openSongOnUsdb' | 'openSongOnYoutube' | 'edit' | 'addFolder'
   | 'party' | 'activePlayers' | 'playerName' | 'setNewSongsFor' | 'moveInQueue' | 'removeFromQueue' | 'clearQueue' | 'acceptRequest' | 'dismissRequest'> {
+  /** So many can sing one song at most: as many as there are microphones, 4 to 8. None: 4. */
+  mostSingers?(): number;
   songById(id: string): SongRow | undefined;
   /** Any song that can be sung now and is not marked; not this one again. */
   anySong(not?: string): string | undefined;
