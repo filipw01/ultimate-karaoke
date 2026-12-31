@@ -35,3 +35,24 @@ so they end even when the script is killed (`kill -9`: then only its folder `$TM
 removed; `OWN_SOUND_LOGS=<folder>` keeps the servers' logs.
 
 A test that needs a real output says so in its name (`…_on_the_real_output`), is `#[ignore]`d and is never run by a script.
+
+## Apple Silicon
+
+`mac/build.sh` builds the [Mac installer](../README.md#apple-silicon-mac). On macOS, `heavy.sh` uses a file
+lock and samples the process group's resident memory once per second. It can miss short spikes and children
+that create their own group. Nested jobs share the outer budget. The PipeWire isolation in `own-sound.sh`
+requires Linux. Keep Mac tests silent.
+
+To test a new installer in a temporary home and check navigation without touching an installed copy:
+
+```sh
+stage=$(mktemp -d)
+HOME="$stage" local/Install-Ultimate-Karaoke.command
+tools/mac/check.sh "$stage/Applications/Ultimate Karaoke.app"
+tools/heavy.sh clang -fobjc-arc -framework AppKit -framework QuartzCore -framework WebKit \
+  tools/mac/video-check.m -o local/video-check
+tools/heavy.sh local/video-check
+```
+
+The last check uses one synthetic pixel to verify the view order, coordinate conversion, colour, frame
+ownership and cleanup. Full-screen playback still needs a manual check.

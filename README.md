@@ -14,12 +14,12 @@ Both were the great inspiration for it, and both are its base:
 - **[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ)**, the karaoke party with a DJ booth on a laptop
 - **[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool)**, which makes UltraStar songs with the help of AI
 
-Do you run parties from a DJ booth, or want an installer for Windows or a Mac? Take those two: they have one, this has not.
+For a DJ booth or a Windows installer, see the two projects above.
 
 > [!IMPORTANT]
-> **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
-> untested. Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
-> There is no ready-made download yet: you build it yourself, with one script.
+> **This is early.** The full setup was tested on Linux (Bazzite, KDE Plasma, Wayland). The
+> [Apple Silicon Mac installer](#apple-silicon-mac) is experimental. Windows is untested.
+> Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
 
 ## What it does
 
@@ -47,7 +47,42 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 Every song and singer in these pictures is invented.
 
+## Apple Silicon Mac
+
+If you have **`Install-Ultimate-Karaoke.command`**, double-click it in Finder. It requires
+[Homebrew](https://brew.sh) in its usual `/opt/homebrew` location. If the file lost its executable bit, run
+`bash ~/Downloads/Install-Ultimate-Karaoke.command` from Terminal. Only run an installer you trust.
+The app is signed locally and has no Apple notarization. macOS may block a downloaded copy.
+
+The installer contains the built app and the workshop code. It needs internet access to install missing
+Homebrew packages (mpv, PortAudio, FFmpeg, FFmpeg 7 for TorchCodec, yt-dlp and uv), Python 3.12 and the
+engine packages. Models are downloaded separately with your consent. Allow several GB of free space.
+Open **Ultimate Karaoke** in your home folder's **Applications** folder. Allow microphone and local network
+access when you want to sing and connect phones.
+
+To build the installer from source on Apple Silicon with Xcode Command Line Tools, Rust and Node.js 22.12 or later:
+
+```sh
+git clone https://github.com/filipw01/ultimate-karaoke.git
+cd ultimate-karaoke
+tools/setup.sh --check
+tools/setup.sh
+local/Install-Ultimate-Karaoke.command
+```
+
+Tested on macOS 27.3 (arm64) with a fresh installation in an isolated folder. The engine health check,
+a synthetic video frame and silent navigation through Songs, Settings and Sing passed.
+Live microphones, speakers, phones, full-song video and AI model runs still need a Mac trial. Intel Macs are untested.
+
+**Updates and removal.** Quit the app and move `~/Applications/Ultimate Karaoke.app` aside before running
+a newer installer. The installer refuses to overwrite the app. It reuses the Python environment under
+`~/Library/Application Support/Ultimate Karaoke Engine`. To uninstall, move the app and that environment
+to the Trash. Keep `~/Library/Application Support/UltimateKaraoke` for settings, scores and the library.
+Homebrew packages and shared model caches stay in place.
+
 ## What you need
+
+These instructions are for Linux. Mac users can skip to [The first evening](#the-first-evening) after installation.
 
 **A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
 and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
@@ -74,7 +109,7 @@ On Fedora, `ffmpeg` with all formats comes from [RPM Fusion](https://rpmfusion.o
 To sing songs that play from YouTube, as many from USDB do, install **yt-dlp** too: the app does not fetch it by itself for
 that. You do not need Python 3.12: the setup brings its own, into this folder only.
 
-## Install
+## Install on Linux
 
 1. Get the code:
 
@@ -155,6 +190,8 @@ first time a phone asks for it.
 
 ## Where your data is
 
+For Mac paths see [Apple Silicon Mac](#apple-silicon-mac). The following paths are for Linux.
+
 | | |
 |---|---|
 | Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
@@ -167,7 +204,7 @@ runs it also checks at youtube.com that the internet is there, and at its start 
 Anyone on your Wi-Fi can open the phone page; Settings → **Phones** has a PIN for it. **Your USDB password is stored as plain
 text** in the settings folder, so use one you use nowhere else.
 
-## Update and remove
+## Update and remove on Linux
 
 Update, in the folder you cloned:
 
