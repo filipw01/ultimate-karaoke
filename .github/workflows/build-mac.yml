@@ -1,0 +1,67 @@
+name: Build macOS
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == format('refs/tags/{0}', inputs.tag))
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+      # A dedicated VM can have under 4 GiB free even before the first compile.
+      # Keep the 6 GiB process-group cap and limit parallelism on the runner.
+      HEAVY_NEED_GB: 1
+      HEAVY_WAIT_MIN: 3
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      - name: Build and verify the disk image
+        run: |
+          jq -e '.plugins.updater.pubkey | length > 0' apps/desktop/src-tauri/tauri.conf.json
+          brew install minisign uv mpv ffmpeg ffmpeg@7 sdl3 portaudio
+          rustup update stable
+          rustup default stable
+          tools/setup.sh --check
+          tools/mac/build.sh "$TAG"
+          tools/mac/verify.sh "local/Ultimate-Karaoke-$TAG-arm64.dmg"
+      - name: Sign the verified bundle
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export UK_SIGNING_KEY_FILE="$(mktemp "$RUNNER_TEMP/uk-key.XXXXXX")"
+          trap 'rm -f "$UK_SIGNING_KEY_FILE"' EXIT
+          printf '%s\n' "${SIGNING_KEY:?Set MAC_UPDATER_PRIVATE_KEY}" > "$UK_SIGNING_KEY_FILE"
+          unset SIGNING_KEY
+          tools/mac/sign.sh "$TAG"
+      - name: Verify the signature and replace a disposable app with Tauri
+        if: github.event_name != 'pull_request'
+        run: |
+          tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+            --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored signed_package_replaces_only_the_test_bundle
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: verified-mac
+          path: |
+            local/*.dmg
+            local/Ultimate-Karaoke-arm64.app.tar.gz
+            local/macos-arm64.json
+          if-no-files-found: error
+          compression-level: 0

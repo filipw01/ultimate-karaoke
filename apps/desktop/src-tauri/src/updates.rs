@@ -1,4 +1,4 @@
-//! Only a packaged Mac app is replaceable. The signed release tag distinguishes two previews
+//! Only a packaged desktop app is replaceable. The signed release tag distinguishes two previews
 //! with the same Cargo version. The web view never supplies URLs, keys or package bytes.
 use crate::commands::Answer;
 use tauri::AppHandle;
@@ -10,30 +10,56 @@ pub struct Offer {
 }
 
 pub fn installed() -> Option<String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).ok()?;
         if config["plugins"]["updater"]["pubkey"].as_str()?.is_empty() {
             return None;
         }
         let exe = std::env::current_exe().ok()?;
+        #[cfg(not(windows))]
         let root = exe.parent()?.parent()?.parent()?;
-        if root.extension()? != "app" || !exe.ends_with("Contents/MacOS/ultimate-karaoke") {
-            return None;
-        }
-        let stamp = std::fs::read_to_string(root.join("Contents/Resources/VERSION")).ok()?;
+        #[cfg(target_os = "macos")]
+        let path = {
+            if root.extension()? != "app" || !exe.ends_with("Contents/MacOS/ultimate-karaoke") {
+                return None;
+            }
+            root.join("Contents/Resources/VERSION")
+        };
+        #[cfg(target_os = "linux")]
+        let path = {
+            let image = std::path::PathBuf::from(std::env::var_os("APPIMAGE")?);
+            let dir = std::path::PathBuf::from(std::env::var_os("APPDIR")?);
+            if !image.is_absolute()
+                || !image.is_file()
+                || dir.canonicalize().ok()? != root
+                || !exe.ends_with("usr/bin/ultimate-karaoke")
+            {
+                return None;
+            }
+            root.join("usr/VERSION")
+        };
+        #[cfg(windows)]
+        let path = {
+            let dir = exe.parent()?;
+            if !dir.join("unins000.exe").is_file() {
+                return None;
+            }
+            dir.join("VERSION")
+        };
+        let stamp = std::fs::read_to_string(path).ok()?;
         let version = stamp.split_whitespace().next()?.strip_prefix('v')?;
         return semver::Version::parse(version).ok().map(|v| v.to_string());
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     None
 }
 
 #[tauri::command]
 pub async fn check_app_update(app: AppHandle, previews: bool) -> Answer<Option<Offer>> {
-    #[cfg(target_os = "macos")]
-    return mac::check(app, previews).await.map_err(|e| e.to_string());
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    return packaged::check(app, previews).await.map_err(|e| e.to_string());
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     {
         let _ = (app, previews);
         Ok(None)
@@ -49,31 +75,31 @@ pub enum UpdateResult {
 
 #[tauri::command]
 pub fn cancel_app_update(app: AppHandle) {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     {
         use tauri::Manager;
         app.state::<Pending>().cancel();
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     let _ = app;
 }
 
 #[tauri::command]
 pub async fn install_app_update(app: AppHandle, version: String) -> Answer<UpdateResult> {
-    #[cfg(target_os = "macos")]
-    return mac::install(app, version).await;
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    return packaged::install(app, version).await;
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     {
         let _ = (app, version);
         Ok(UpdateResult::Blocked)
     }
 }
 
-#[cfg(target_os = "macos")]
-pub use mac::Pending;
+#[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+pub use packaged::Pending;
 
-#[cfg(target_os = "macos")]
-mod mac {
+#[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+mod packaged {
     use super::*;
     use crate::desktop::{Desktop, lock};
     use crate::engine::EngineState;
@@ -87,8 +113,20 @@ mod mac {
 
     const RELEASES: &str = "https://api.github.com/repos/filipw01/ultimate-karaoke/releases?per_page=100";
     const DOWNLOAD: &str = "https://github.com/filipw01/ultimate-karaoke/releases/download";
+    #[cfg(target_os = "macos")]
     const MANIFEST: &str = "macos-arm64.json";
+    #[cfg(target_os = "macos")]
     const ARCHIVE: &str = "Ultimate-Karaoke-arm64.app.tar.gz";
+
+    #[cfg(target_os = "linux")]
+    const MANIFEST: &str = "linux-x86_64.json";
+    #[cfg(target_os = "linux")]
+    const ARCHIVE: &str = "Ultimate-Karaoke-x86_64.AppImage";
+
+    #[cfg(windows)]
+    const MANIFEST: &str = "windows-x86_64.json";
+    #[cfg(windows)]
+    const ARCHIVE: &str = "Ultimate-Karaoke-x64-Setup.exe";
 
     #[derive(Default)]
     pub struct Pending {
@@ -152,6 +190,7 @@ mod mac {
     struct Manifest {
         version: String,
         signature: String,
+        #[cfg(target_os = "macos")]
         minimum: String,
     }
 
@@ -165,6 +204,7 @@ mod mac {
         .then_some(v)
     }
 
+    #[cfg(target_os = "macos")]
     fn os_version(text: &str) -> Option<[u32; 3]> {
         let mut parts = [0; 3];
         for (i, part) in text.split('.').enumerate() {
@@ -175,6 +215,18 @@ mod mac {
 
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
+    impl Manifest {
+        fn compatible(&self) -> Result<bool, Error> {
+            #[cfg(target_os = "macos")]
+            {
+                let os = os_version(&sysinfo::System::os_version()?).ok_or("unknown macOS version")?;
+                Ok(os >= os_version(&self.minimum).ok_or("invalid minimum macOS version")?)
+            }
+            #[cfg(not(target_os = "macos"))]
+            Ok(true)
+        }
+    }
+
     pub async fn check(app: AppHandle, previews: bool) -> Result<Option<Offer>, Error> {
         let Some(current) = installed() else { return Ok(None) };
         let current = Version::parse(&current)?;
@@ -184,7 +236,6 @@ mod mac {
         let list: Vec<Release> = client.get(RELEASES).send().await?.error_for_status()?.json().await?;
         let mut newer: Vec<_> = list.iter().filter_map(|r| Some((candidate(r, &current, previews)?, r))).collect();
         newer.sort_by(|a, b| b.0.cmp_precedence(&a.0));
-        let os = os_version(&sysinfo::System::os_version()?).ok_or("unknown macOS version")?;
         for (version, release) in newer {
             let base = format!("{DOWNLOAD}/v{version}");
             let endpoint = format!("{base}/{MANIFEST}");
@@ -192,13 +243,15 @@ mod mac {
             if manifest.version != version.to_string() {
                 return Err("unexpected release version".into());
             }
-            if os < os_version(&manifest.minimum).ok_or("invalid minimum macOS version")? {
+            if !manifest.compatible()? {
                 continue;
             }
             // restore_update requires the Minisign trusted comment to bind the version.
             let expected = version.clone();
-            let updater = app
-                .updater_builder()
+            let builder = app.updater_builder();
+            #[cfg(windows)]
+            let builder = builder.restart_after_install(false).installer_args(["/SILENT", "/NORESTART", "/UKRESTART=1"]);
+            let updater = builder
                 .endpoints(vec![endpoint.parse()?])?
                 .version_comparator(move |_, remote| remote.version == expected)
                 .build()?;
@@ -263,6 +316,9 @@ mod mac {
             if party.update_blocked() || busy(&desktop) {
                 return Ok(UpdateResult::Blocked);
             }
+            // Windows hands off to Setup and exits without the usual RunEvent::Exit.
+            #[cfg(windows)]
+            desktop.engine.stop_with_app();
             update.install(bytes).map_err(|e| e.to_string())?;
             desktop.closing.store(true, Ordering::Relaxed);
             drop(party);
@@ -301,23 +357,36 @@ mod mac {
         assert_eq!(state.download(|| {}, async { 3 }).await, Some(3));
     }
 
-    /// Exercise Tauri's actual signature check and macOS bundle swap in a disposable directory.
+    /// Exercise Tauri's signature check and replacement in a disposable directory.
     #[test]
-    #[ignore = "requires signed release assets from tools/mac/sign.sh"]
+    #[ignore = "requires signed release assets in local/"]
     fn signed_package_replaces_only_the_test_bundle() {
-        use std::{fs, process::Command};
+        use std::fs;
         use tauri::test::{mock_builder, mock_context, noop_assets};
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../local");
         let manifest: Manifest = serde_json::from_slice(&fs::read(path.join(MANIFEST)).unwrap()).unwrap();
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let mut context = mock_context(noop_assets());
         context.config_mut().plugins = serde_json::from_value(config["plugins"].clone()).unwrap();
+        #[cfg(not(target_os = "macos"))]
+        if let Ok(key) = std::env::var("UK_TEST_PUBLIC_KEY") {
+            context.config_mut().plugins.0.get_mut("updater").unwrap()["pubkey"] = key.into();
+        }
         let app = mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let temp = tempfile::tempdir().unwrap();
+        #[cfg(not(target_os = "macos"))]
+        let exe = temp.path().join(ARCHIVE);
+        #[cfg(target_os = "macos")]
         let bundle = temp.path().join("Test.app");
+        #[cfg(target_os = "macos")]
         let exe = bundle.join("Contents/MacOS/ultimate-karaoke");
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::write(&exe, "previous").unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+        }
         let updater = app
             .updater_builder()
             .executable_path(&exe)
@@ -337,10 +406,24 @@ mod mac {
         update.version = "9999.0.0".into();
         assert!(update.verify(&archive).is_err());
         update.version = manifest.version;
+        // Successful Windows installation exits the process. CI runs Setup separately.
+        #[cfg(windows)]
+        update.verify(&archive).unwrap();
+        #[cfg(not(windows))]
         update.install(&archive).unwrap();
-        let stamp = fs::read_to_string(bundle.join("Contents/Resources/VERSION")).unwrap();
-        assert_eq!(stamp.split_whitespace().next().unwrap(), format!("v{}", update.version));
-        assert!(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(bundle).status().unwrap().success());
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&exe).unwrap().permissions().mode() & 0o777, 0o755);
+            assert!(fs::read(&exe).unwrap() == archive);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            use std::process::Command;
+            let stamp = fs::read_to_string(bundle.join("Contents/Resources/VERSION")).unwrap();
+            assert_eq!(stamp.split_whitespace().next().unwrap(), format!("v{}", update.version));
+            assert!(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(bundle).status().unwrap().success());
+        }
     }
 
     #[test]
@@ -365,6 +448,7 @@ mod mac {
         release.draft = false;
         release.assets.pop();
         assert!(candidate(&release, &current, true).is_none());
+        #[cfg(target_os = "macos")]
         assert!(os_version("27.10").unwrap() > os_version("27.2.1").unwrap());
     }
 }

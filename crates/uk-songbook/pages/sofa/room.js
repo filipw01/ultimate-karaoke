@@ -4,12 +4,39 @@ let roomPage = null, roomSections = [], roomBusy = false, roomSlot = '1', roomAs
 const roomChanges = new Map();
 const ROOM_ICONS = { microphones:'mic', sound:'volume', game:'singer', video:'image', songs:'folder', online:'globe', phones:'phone', making:'wand', language:'languages', shortcuts:'keyboard', log:'log' };
 PAGE_OPENS.roomView = readRoom;
+let disposeCheck = null;
+addEventListener('pagehide', leaveMicCheck);
+addEventListener('pageshow', event => {
+  if (event.persisted && tab === 'roomView') drawRoom();
+});
+function leaveMicCheck() {
+  disposeCheck?.();
+  disposeCheck = null;
+}
+async function checkRequest(body) {
+  const response = await call('/api/mic-check', body);
+  const data = await response.json();
+  if (!response.ok) throw data.code;
+  return data;
+}
+function startMicCheck() {
+  if (roomBusy || roomChanges.size || disposeCheck) return;
+  disposeCheck = globalThis.mountMicCheck(el('roomBody'), Number(roomSlot), checkRequest, t, finishMicCheck);
+  scrollTo(0, 0);
+}
+function finishMicCheck() {
+  leaveMicCheck();
+  drawRoom();
+  void roomRequest({action:'read'});
+}
 function readRoom() {
+  leaveMicCheck();
   roomPage = null;
   drawRoom();
   return roomRequest({ action:'read' }).then(sendRoom);
 }
 function roomBack() {
+  if (disposeCheck) return finishMicCheck();
   if (roomPage) { readRoom(); scrollTo(0, 0); } else openTab('homeView');
 }
 /** Whether the TV did it. Refused, the page shows again what the TV has. */
@@ -76,6 +103,7 @@ const slotOf = row => row.id.match(/^([1-8])[.]/)?.[1];
 
 /** Drawn after a tap or an answer, never by a refresh: nothing is taken from under a finger. */
 function drawRoom() {
+  if (disposeCheck) return;
   const section = roomSections.find(part => part.page === roomPage);
   say(el('roomTitle'), t(section ? 'sofa.room_' + section.page : 'sofa.room'));
   if (tab === 'roomView' && isJoined()) el('langRow').hidden = Boolean(section);
@@ -87,7 +115,11 @@ function drawRoom() {
   const slots = [...new Set(section.rows.map(slotOf).filter(Boolean))];
   if (slots.length && !slots.includes(roomSlot)) roomSlot = slots[0];
   const rows = section.rows.filter(row => [undefined, roomSlot].includes(slotOf(row)));
-  renew(el('roomBody'), slots.length > 0 && h('div.seg.ev-mics', { data:{ key:'slots' }, role:'group', 'aria-label':t('sofa.mics') }, slots.map(slot => {
+  const check = roomPage === 'microphones' && slots.length > 0 && h('button.btn.go', {
+    data:{ key:'check' }, onclick:startMicCheck, disabled:roomBusy || roomChanges.size > 0 ||
+      !section.rows.some(row => row.id.endsWith('.room_mics_calibrate') && !row.disabled)
+  }, t('sofa.check_start'));
+  renew(el('roomBody'), check, slots.length > 0 && h('div.seg.ev-mics', { data:{ key:'slots' }, role:'group', 'aria-label':t('sofa.mics') }, slots.map(slot => {
     const mic = micOf(Number(slot));
     return h('button', { data:{ key:slot, slot }, class:slot === roomSlot ? 'on' : '', 'aria-pressed':slot === roomSlot, 'aria-label':mic ? micName(mic) : t('sofa.mic_n', slot), onclick() { roomSlot = slot; drawRoom(); } },
       mic && badge(mic), h('span', null, mic?.name || slot));

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+usr=${APPDIR:?}/usr
+export PATH="$usr/bin:$PATH" LD_LIBRARY_PATH="$usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+unset PYTHONHOME PYTHONPATH
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+export NUMBA_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/ultimate-karaoke/numba"
+exec "$usr/bin/ultimate-karaoke" --engine-python "$usr/python/bin/python3.12" --engine-folder "$usr/backend" "$@"

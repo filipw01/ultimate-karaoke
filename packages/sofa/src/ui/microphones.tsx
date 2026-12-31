@@ -52,11 +52,22 @@ export function Microphones(props: MicrophonesProps) {
     };
   });
 
+  function Guide() {
+    let root!: HTMLDivElement;
+    onSettled(() => props.host.check!.mount(root));
+    return <div class="mg-host" ref={el => (root = el)} />;
+  }
   const setUp = () => mics().filter(mic => mic.mic).length;
   const connected = () => mics().filter(mic => mic.mic && mic.connected).length;
   return (
     <>
+      <Show when={props.host.check?.player !== undefined}><Guide /></Show>
       <PageHead title={t('settings.page.microphones')} description={t('mics.summary', setUp(), connected())}>
+        <Show when={props.host.check}>
+          <Button kind="white" disabled={props.view.inSong || isCalibrating() || !tested()} onClick={() => props.host.check!.start(chosen()?.id ?? 0)}>
+            {props.host.check!.label}
+          </Button>
+        </Show>
         <Button onClick={() => run(() => props.host.refreshDevices())}>{t('mics.refresh')}</Button>
         <Button disabled={props.view.inSong || isCalibrating() || connected() === 0} onClick={() => run(() => props.host.calibrateAll())}>
           {isCalibrating() && step() ? t('mics.calibrating_of', step()!.at, step()!.of) : t('mics.calibrate_all')}

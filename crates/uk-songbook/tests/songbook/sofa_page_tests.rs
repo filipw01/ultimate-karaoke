@@ -69,6 +69,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/api/evening",
         "/api/library",
         "/api/make",
+        "/api/mic-check",
         "/api/mics",
         "/api/numbers",
         "/api/opened",
@@ -85,7 +86,7 @@ async fn the_page_is_served_and_every_address_it_asks_for_is_there() {
         "/sofa-phone.js",
     ];
     assert_eq!(BTreeSet::from(expected.map(str::to_owned)), asked);
-    let sent_to = ["room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate", "opened"];
+    let sent_to = ["mic-check", "room", "make", "singers", "queue", "mics", "control", "background", "evening", "rate", "opened"];
     for path in asked {
         let status = if sent_to.iter().any(|name| path == format!("/api/{name}")) {
             let status = party.sent(&format!("{path}?pin=1234"), json!({})).await;
@@ -224,6 +225,7 @@ async fn every_action_the_page_sends_is_understood() {
     );
     expected.extend(["search", "start", "singers", "status", "stop", "retry"].map(str::to_owned));
     expected.extend(["read", "openTv", "change"].map(str::to_owned));
+    expected.extend(["begin", "sample", "measure", "cancel", "save"].map(str::to_owned));
     expected.insert("end".to_owned());
     expected.extend(CONTROLS.map(|(action, _)| action.to_owned()));
     assert_eq!(expected, actions);
@@ -379,7 +381,9 @@ fn the_script_for_a_phone_as_a_microphone_has_its_texts() {
     // Named by the TV's refusals
     keys.extend(["phone.full", "phone.port"].map(String::from));
     // By the kind of phone
-    keys.extend(["iphone", "android"].iter().flat_map(|phone| ["", "_1", "_2"].map(|step| format!("phone.refused_{phone}{step}"))));
+    keys.extend(
+        ["iphone", "android"].iter().flat_map(|phone| ["", "_1", "_2"].map(|step| format!("phone.refused_{phone}{step}"))),
+    );
     for lang in ["en", "pl"] {
         let source: Value = serde_json::from_slice(&std::fs::read(languages().join(format!("{lang}.json"))).unwrap()).unwrap();
         let there =
@@ -396,6 +400,17 @@ fn the_page_knows_no_way_over_the_internet_and_only_plays_a_song_somebody_listen
     for word in ["https://", "http://", "<audio", "<video", "<iframe", "audiocontext", "getusermedia", "mediarecorder"] {
         assert!(!page.contains(word), "{word}");
     }
+}
+
+#[tokio::test]
+async fn microphone_checks_require_room_access_and_never_accept_a_delay() {
+    let party = Party::with(|d| d.pin_enabled = true).start().await;
+    let start = json!({"action":"begin","id":1});
+    assert_eq!(party.sent("/api/mic-check", start.clone()).await, StatusCode::UNAUTHORIZED);
+    let path = "/api/mic-check?pin=1234";
+    assert_eq!(party.sent(path, start).await, StatusCode::CONFLICT);
+    let forged = json!({"action":"save","token":1,"db":0,"measured":true,"delay_ms":100});
+    assert_eq!(party.sent(path, forged).await, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

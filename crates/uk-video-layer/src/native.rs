@@ -1,24 +1,32 @@
-//! AppKit views live on the main thread. The decoder only replaces a pending frame.
+//! Native views live on the main thread. The decoder only replaces a pending frame.
 use super::*;
 use std::ffi::c_void;
 use std::sync::Mutex;
 
 type View = *mut c_void;
 unsafe extern "C" {
+    #[cfg(windows)]
+    fn uk_draw(view: View, bytes: *const u8, width: usize, height: usize, stride: usize) -> bool;
     fn uk_backing(web: View) -> View;
     fn uk_picture(backing: View) -> View;
     fn uk_remove(view: View);
     fn uk_rect(view: View, x: i32, y: i32, width: i32, height: i32);
+    #[cfg(target_os = "macos")]
     fn uk_schedule(draw: extern "C" fn(*const c_void), context: *const c_void);
+    #[cfg(target_os = "macos")]
     fn uk_draw(view: View, bytes: *const u8, width: usize, height: usize, stride: usize);
 }
 
-pub struct VideoLayer(View);
+#[cfg(windows)]
+type Schedule = Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>;
+
+pub struct VideoLayer(View, #[cfg(windows)] Schedule);
 pub struct VideoPicture(View, Arc<Queue>);
 
 impl VideoLayer {
     /// # Safety
     /// Pass a live WKWebView on the main thread.
+    #[cfg(target_os = "macos")]
     pub unsafe fn attach(web: View, _: Option<LayerKind>) -> Result<Self, LayerError> {
         let view = unsafe { uk_backing(web) };
         if view.is_null() {
@@ -27,14 +35,35 @@ impl VideoLayer {
         Ok(Self(view))
     }
 
+    /// # Safety
+    /// Supply a live HWND and dispatch callbacks on its owning thread.
+    #[cfg(windows)]
+    pub unsafe fn attach(hwnd: View, schedule: Schedule) -> Result<Self, LayerError> {
+        let view = unsafe { uk_backing(hwnd) };
+        if view.is_null() {
+            return Err(LayerError("DirectComposition setup failed".into()));
+        }
+        Ok(Self(view, schedule))
+    }
+
     pub fn kind(&self) -> LayerKind {
+        #[cfg(windows)]
+        return LayerKind::DirectComposition;
+        #[cfg(target_os = "macos")]
         LayerKind::CoreAnimation
     }
 
     pub fn picture(&self) -> VideoPicture {
         // SAFETY: the retained view belongs to this non-Send layer.
         let view = unsafe { uk_picture(self.0) };
-        VideoPicture(view, Arc::new(Queue(Mutex::new(State { view: view as usize, ..State::default() }))))
+        VideoPicture(
+            view,
+            Arc::new(Queue(
+                Mutex::new(State { view: view as usize, ..State::default() }),
+                #[cfg(windows)]
+                self.1.clone(),
+            )),
+        )
     }
 }
 
@@ -84,7 +113,7 @@ impl State {
     }
 }
 
-struct Queue(Mutex<State>);
+struct Queue(Mutex<State>, #[cfg(windows)] Schedule);
 struct Sender(std::sync::Weak<Queue>);
 
 impl Sender {
@@ -92,8 +121,16 @@ impl Sender {
         let Some(queue) = self.0.upgrade() else { return };
         let schedule = queue.0.lock().unwrap().replace(frame);
         if schedule {
+            #[cfg(windows)]
+            {
+                let pending = queue.clone();
+                (queue.1)(Box::new(move || draw(Arc::into_raw(pending).cast())));
+            }
+            #[cfg(target_os = "macos")]
             // dispatch_async_f runs draw exactly once, consuming this reference.
-            unsafe { uk_schedule(draw, Arc::into_raw(queue).cast()) }
+            unsafe {
+                uk_schedule(draw, Arc::into_raw(queue).cast())
+            }
         }
     }
 }
@@ -123,11 +160,20 @@ extern "C" fn draw(context: *const c_void) {
         let stride = frame.stride();
         let bytes = frame.bytes();
         if w > 0 && h > 0 && w <= stride / 4 && h <= bytes.len() / stride {
-            unsafe { uk_draw(view, bytes.as_ptr(), w, h, stride) }
+            #[cfg(windows)]
+            if !unsafe { uk_draw(view, bytes.as_ptr(), w, h, stride) } {
+                return;
+            }
+            #[cfg(target_os = "macos")]
+            unsafe {
+                uk_draw(view, bytes.as_ptr(), w, h, stride)
+            }
             queue.0.lock().unwrap().stats.shown += 1;
         }
     } else {
-        unsafe { uk_draw(view, std::ptr::null(), 0, 0, 0) }
+        unsafe {
+            uk_draw(view, std::ptr::null(), 0, 0, 0);
+        }
     }
 }
 
