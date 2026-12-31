@@ -80,9 +80,23 @@ Tested on macOS 27.3 with silent navigation, a synthetic video frame and the eng
 Live microphones, speakers, phones, full-song video and AI model runs still need a Mac trial.
 Intel Macs are unsupported. For source builds and releases see [Mac tools](tools/README.md#apple-silicon).
 
+## Linux AppImage
+
+For an **x86_64 PC** with Ubuntu 24.04 or a compatible desktop, look for
+**Ultimate-Karaoke-x86_64.AppImage** in [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
+If there is no Linux release yet, use the [source build](#install-on-linux).
+
+1. Save the AppImage in a folder you can write to, such as **Home → Applications**.
+2. Right-click it, open **Properties** and enable **Executable as Program** or **Allow executing file as program**.
+3. Double-click the file to start. Continue with [The first evening](#the-first-evening).
+
+The file includes Python, the CPU Workshop, FFmpeg, mpv, PortAudio and yt-dlp. Your desktop supplies
+GTK 3, WebKitGTK 4.1, graphics drivers and FUSE for mounting the image. Optional AI models download
+when you choose to set up the Workshop. Leave the file in a writable folder for in-app updates.
+
 ## What you need
 
-These instructions are for Linux. Mac users can skip to [The first evening](#the-first-evening) after installation.
+The build tools below are only for building from source on Linux.
 
 **A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
 and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
@@ -201,7 +215,7 @@ For Mac paths see [Apple Silicon Mac](#apple-silicon-mac). The following paths a
 | Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
 | Settings, scores, song list, work of the Workshop, the certificate for phones | `~/.config/UltimateKaraoke` |
 | AI models | the aligner, FCPE and GAME in `~/.config/UltimateKaraoke/creator/models`; Whisper, Demucs and the word models in `~/.cache/huggingface` and `~/.cache/torch` |
-| The installed app | `~/.local/share/ultimate-karaoke` |
+| The app | The AppImage where you saved it, or `~/.local/share/ultimate-karaoke` for a source installation |
 
 There is no account and no server of ours. The app goes online for what you use (YouTube, USDB, lyrics, models). While it
 runs it also checks at youtube.com that the internet is there, and at its start it asks GitHub for a newer yt-dlp.
@@ -210,7 +224,13 @@ text** in the settings folder, so use one you use nowhere else.
 
 ## Update and remove on Linux
 
-Update, in the folder you cloned:
+**AppImage**. Open **Settings → About → Check for updates**, then **Review update → Update now**.
+Finish your session and save your work first. The app verifies the signature, replaces the AppImage
+and restarts. Enable **Include preview releases** to receive previews. For a manual update, quit the app,
+replace the file and enable execution again. To uninstall, delete the AppImage. Your library, settings
+and scores stay in place.
+
+**Source installation**. Update in the folder you cloned:
 
 ```sh
 git pull
