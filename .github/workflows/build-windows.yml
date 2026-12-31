@@ -1,0 +1,67 @@
+name: Build Windows
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == format('refs/tags/{0}', inputs.tag))
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      TAG: ${{ inputs.tag }}
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          cache-on-failure: true
+      - name: Prepare Windows
+        run: |
+          rustup update stable
+          rustup default stable
+          if (!(Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup -y --version=6.4.3 }
+      - name: Build installer
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/build.ps1 "$TAG"
+      - name: Test installation
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/verify.ps1 "$TAG"
+      - name: Sign a disposable update
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/sign.ps1 "$TAG" -TestKey
+      - name: Sign a verified release
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/sign.ps1 "$TAG"
+      - name: Test release selection and signature rejection
+        shell: bash
+        run: |
+          tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+            --manifest-path apps/desktop/src-tauri/Cargo.toml -- --include-ignored updates:: updates_wait_for_loading_playback_and_the_queue
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            local/Ultimate-Karaoke-x64-Setup.exe
+            local/windows-x86_64.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5

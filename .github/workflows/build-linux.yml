@@ -1,0 +1,80 @@
+name: Build Linux
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY:
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == format('refs/tags/{0}', inputs.tag))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      TAG: ${{ inputs.tag }}
+      HEAVY_NEED_GB: 5
+      HEAVY_MEM: 9G
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          cache-on-failure: true
+      - name: Prepare Ubuntu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libmpv2 libportaudio2 ffmpeg squashfs-tools xvfb xauth pipewire-pulse wireplumber pulseaudio-utils minisign
+          rustup update stable
+          rustup default stable
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          systemd-run --user --scope --quiet --collect -- true
+          df -h .
+      - run: tools/linux/build.sh "$TAG"
+      - run: tools/heavy.sh tools/linux/verify.sh "$TAG"
+      - name: Sign a test update with a disposable key
+        if: github.event_name == 'pull_request'
+        run: |
+          key=$(mktemp -d)
+          trap 'rm -rf "$key"' EXIT
+          minisign -G -W -s "$key/secret" -p "$key/public"
+          export UK_TEST_PUBLIC_KEY=$(base64 -w0 "$key/public")
+          echo "UK_TEST_PUBLIC_KEY=$UK_TEST_PUBLIC_KEY" >> "$GITHUB_ENV"
+          UK_SIGNING_KEY_FILE="$key/secret" tools/linux/sign.sh "$TAG"
+      - name: Sign the verified release
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+        run: |
+          umask 077
+          export UK_SIGNING_KEY_FILE=$(mktemp)
+          trap 'rm -f "$UK_SIGNING_KEY_FILE"' EXIT
+          printf '%s\n' "${SIGNING_KEY:?Missing updater key}" > "$UK_SIGNING_KEY_FILE"
+          unset SIGNING_KEY
+          tools/linux/sign.sh "$TAG"
+      - name: Exercise update selection, tamper rejection and AppImage replacement
+        run: |
+          tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+            --manifest-path apps/desktop/src-tauri/Cargo.toml -- --include-ignored updates:: updates_wait_for_loading_playback_and_the_queue
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: linux-x86_64
+          path: |
+            local/Ultimate-Karaoke-x86_64.AppImage
+            local/linux-x86_64.json
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
