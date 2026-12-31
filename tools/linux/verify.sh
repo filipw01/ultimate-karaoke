@@ -8,9 +8,10 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
-export HOME=$work/home APPIMAGE="$PWD/local/Ultimate-Karaoke-x86_64.AppImage" APPDIR="$work/squashfs-root"
+image="$PWD/local/Ultimate-Karaoke-x86_64.AppImage"
+export HOME=$work/home APPDIR="$work/squashfs-root"
 mkdir -p "$HOME" "$work/data/settings"
-(cd "$work" && "$APPIMAGE" --appimage-extract >/dev/null)
+(cd "$work" && "$image" --appimage-extract >/dev/null)
 usr=$APPDIR/usr
 [[ $(cat "$usr/VERSION") == "$1 $(git rev-parse HEAD)" ]]
 export PATH="$usr/bin:/usr/bin:/bin" LD_LIBRARY_PATH="$usr/lib" PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
@@ -40,8 +41,10 @@ kill "$pid"
 wait "$pid" || true
 pid=
 echo '{"port":18979,"autoStart":false}' > "$work/data/settings/songbook.json"
-unset LD_LIBRARY_PATH APPDIR
+rm -rf "$work/squashfs-root"
+unset LD_LIBRARY_PATH APPDIR APPIMAGE
 export PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 tools/own-sound.sh xvfb-run -a -s '-screen 0 1920x1080x24' dbus-run-session -- \
-  "$APPIMAGE" --appimage-extract-and-run --data-dir "$work/data" --check "$work/results" --check-part smoke --check-seconds 60
+  "$image" --appimage-extract-and-run --data-dir "$work/data" --check "$work/results" --check-part smoke --check-seconds 60
 cat "$work/results/check.json"
+jq -e --arg version "${1#v}" '.version == $version and .problems == []' "$work/results/check.json"

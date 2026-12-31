@@ -34,7 +34,7 @@ while read -r path; do
   case "$name" in libGL*|libEGL*|libdrm*|libgbm*|libvulkan*|libwayland*|libX*|libxcb*) continue;; esac
   cp -L "$path" "$usr/lib/"
 done
-uv python install --no-bin --install-dir "$work/managed" 3.12.16
+uv python install --no-bin --install-dir "$work/managed" cpython-3.12.16-linux-x86_64-gnu
 mv "$work/managed"/cpython-3.12.16-linux-x86_64-gnu "$usr/python"
 site="$usr/python/lib/python3.12/site-packages"
 mv "$site" "$work/original"
@@ -53,4 +53,6 @@ image="$work/Ultimate-Karaoke-x86_64.AppImage"
 mksquashfs "$app" "$image" -noappend -no-progress -all-root -comp zstd -b 1M -offset "$(stat -c%s "$work/runtime")"
 dd if="$work/runtime" of="$image" conv=notrunc status=none
 chmod +x "$image"
+# Keep one file below the GitHub release asset limit.
+[[ $(stat -c%s "$image") -lt 2147483648 ]] || { echo "AppImage exceeds 2 GiB" >&2; exit 1; }
 mv "$image" local/

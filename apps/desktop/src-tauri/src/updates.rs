@@ -145,6 +145,19 @@ mod packaged {
 
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
+    impl Manifest {
+        fn compatible(&self) -> Result<bool, Error> {
+            #[cfg(target_os = "macos")]
+            {
+                let os = os_version(&sysinfo::System::os_version()?).ok_or("unknown macOS version")?;
+                Ok(os >= os_version(&self.minimum).ok_or("invalid minimum macOS version")?)
+            }
+            // Linux builds share the same Ubuntu 24.04 baseline.
+            #[cfg(target_os = "linux")]
+            Ok(true)
+        }
+    }
+
     pub async fn check(app: AppHandle, previews: bool) -> Result<Option<Offer>, Error> {
         let Some(current) = installed() else { return Ok(None) };
         let current = Version::parse(&current)?;
@@ -154,8 +167,6 @@ mod packaged {
         let list: Vec<Release> = client.get(RELEASES).send().await?.error_for_status()?.json().await?;
         let mut newer: Vec<_> = list.iter().filter_map(|r| Some((candidate(r, &current, previews)?, r))).collect();
         newer.sort_by(|a, b| b.0.cmp_precedence(&a.0));
-        #[cfg(target_os = "macos")]
-        let os = os_version(&sysinfo::System::os_version()?).ok_or("unknown macOS version")?;
         for (version, release) in newer {
             let base = format!("{DOWNLOAD}/v{version}");
             let endpoint = format!("{base}/{MANIFEST}");
@@ -163,8 +174,7 @@ mod packaged {
             if manifest.version != version.to_string() {
                 return Err("unexpected release version".into());
             }
-            #[cfg(target_os = "macos")]
-            if os < os_version(&manifest.minimum).ok_or("invalid minimum macOS version")? {
+            if !manifest.compatible()? {
                 continue;
             }
             // restore_update requires the Minisign trusted comment to bind the version.
@@ -241,24 +251,36 @@ mod packaged {
         .map_err(|e| e.to_string())?
     }
 
-    #[cfg(target_os = "macos")]
-    /// Exercise Tauri's actual signature check and macOS bundle swap in a disposable directory.
+    /// Exercise Tauri's signature check and replacement in a disposable directory.
     #[test]
-    #[ignore = "requires signed release assets from tools/mac/sign.sh"]
+    #[ignore = "requires signed release assets in local/"]
     fn signed_package_replaces_only_the_test_bundle() {
-        use std::{fs, process::Command};
+        use std::fs;
         use tauri::test::{mock_builder, mock_context, noop_assets};
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../local");
         let manifest: Manifest = serde_json::from_slice(&fs::read(path.join(MANIFEST)).unwrap()).unwrap();
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let mut context = mock_context(noop_assets());
         context.config_mut().plugins = serde_json::from_value(config["plugins"].clone()).unwrap();
+        #[cfg(target_os = "linux")]
+        if let Ok(key) = std::env::var("UK_TEST_PUBLIC_KEY") {
+            context.config_mut().plugins.0.get_mut("updater").unwrap()["pubkey"] = key.into();
+        }
         let app = mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let temp = tempfile::tempdir().unwrap();
+        #[cfg(target_os = "linux")]
+        let exe = temp.path().join(ARCHIVE);
+        #[cfg(target_os = "macos")]
         let bundle = temp.path().join("Test.app");
+        #[cfg(target_os = "macos")]
         let exe = bundle.join("Contents/MacOS/ultimate-karaoke");
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::write(&exe, "previous").unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+        }
         let updater = app
             .updater_builder()
             .executable_path(&exe)
@@ -279,9 +301,19 @@ mod packaged {
         assert!(update.verify(&archive).is_err());
         update.version = manifest.version;
         update.install(&archive).unwrap();
-        let stamp = fs::read_to_string(bundle.join("Contents/Resources/VERSION")).unwrap();
-        assert_eq!(stamp.split_whitespace().next().unwrap(), format!("v{}", update.version));
-        assert!(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(bundle).status().unwrap().success());
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&exe).unwrap().permissions().mode() & 0o777, 0o755);
+            assert!(fs::read(&exe).unwrap() == archive);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            use std::process::Command;
+            let stamp = fs::read_to_string(bundle.join("Contents/Resources/VERSION")).unwrap();
+            assert_eq!(stamp.split_whitespace().next().unwrap(), format!("v{}", update.version));
+            assert!(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(bundle).status().unwrap().success());
+        }
     }
 
     #[test]

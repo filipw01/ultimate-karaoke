@@ -7,6 +7,10 @@ on:
       - 'apps/desktop/src-tauri/src/updates.rs'
   workflow_dispatch:
     inputs:
+      notes:
+        description: Changes shown in the app, one per line
+        required: true
+        type: string
       tag:
         description: Release tag
         required: true
@@ -15,6 +19,7 @@ permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -43,14 +48,62 @@ jobs:
           sudo loginctl enable-linger "$USER"
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
-          systemctl --user status --no-pager || true
+          systemd-run --user --scope --quiet --collect -- true
           df -h .
       - run: tools/linux/build.sh "$TAG"
       - run: tools/heavy.sh tools/linux/verify.sh "$TAG"
+      - name: Sign a test update with a disposable key
+        if: github.event_name == 'pull_request'
+        run: |
+          key=$(mktemp -d)
+          trap 'rm -rf "$key"' EXIT
+          minisign -G -W -s "$key/secret" -p "$key/public"
+          export UK_TEST_PUBLIC_KEY=$(base64 -w0 "$key/public")
+          echo "UK_TEST_PUBLIC_KEY=$UK_TEST_PUBLIC_KEY" >> "$GITHUB_ENV"
+          UK_SIGNING_KEY_FILE="$key/secret" tools/linux/sign.sh "$TAG"
+      - name: Sign the verified release on main
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          SIGNING_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+        run: |
+          umask 077
+          export UK_SIGNING_KEY_FILE=$(mktemp)
+          trap 'rm -f "$UK_SIGNING_KEY_FILE"' EXIT
+          printf '%s\n' "${SIGNING_KEY:?Missing updater key}" > "$UK_SIGNING_KEY_FILE"
+          unset SIGNING_KEY
+          tools/linux/sign.sh "$TAG"
+      - name: Exercise update selection, tamper rejection and AppImage replacement
+        run: |
+          tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+            --manifest-path apps/desktop/src-tauri/Cargo.toml -- --include-ignored updates:: updates_wait_for_loading_playback_and_the_queue
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x86_64
-          path: local/Ultimate-Karaoke-x86_64.AppImage
+          path: |
+            local/Ultimate-Karaoke-x86_64.AppImage
+            local/linux-x86_64.json
           compression-level: 0
           if-no-files-found: error
           retention-days: 5
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x86_64
+      - name: Prepare a draft release for review
+        env:
+          TAG: ${{ inputs.tag }}
+          NOTES: ${{ inputs.notes }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          printf '%s\n\n## Installation\n' "$NOTES" > notes.md
+          echo 'Save the AppImage in a writable folder and enable execution in Properties. Double-click to start. Requires GTK 3 and WebKitGTK 4.1. The JSON file is for automatic updates.' >> notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft "${flags[@]}" \
+            --title "Ultimate Karaoke $TAG" --notes-file notes.md Ultimate-Karaoke-x86_64.AppImage linux-x86_64.json
