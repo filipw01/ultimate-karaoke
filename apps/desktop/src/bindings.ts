@@ -9,6 +9,9 @@ export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/** What this version brought, from CHANGELOG.md or its Polish copy. */
 	whatsNew: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", { language }, options),
+	checkAppUpdate: (previews: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Offer | null>("check_app_update", { previews }, options),
+	/** False if a session or other work started before the app could be replaced. */
+	installAppUpdate: (version: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("install_app_update", { version }, options),
 	/** The page listens for [`AreYouThere`] from now on. */
 	watchPage: (options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_page", undefined, options),
 	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),
@@ -355,6 +358,7 @@ export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
 	version: string,
+	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
@@ -369,6 +373,7 @@ export type AppInfo_Deserialize = {
 
 export type AppInfo_Serialize = {
 	version: string,
+	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
@@ -1160,6 +1165,11 @@ export type Notice_Serialize = {
 	detail: Said_Serialize,
 	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
 	duringSong: boolean,
+};
+
+export type Offer = {
+	version: string,
+	notes: string[],
 };
 
 export type Opened = {

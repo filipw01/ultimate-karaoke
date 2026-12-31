@@ -47,6 +47,13 @@ webkit2gtk = { version = "3", features = ["v2_40"] }
 # Keeps the screens awake. The version Tauri's plugins bring.
 zbus = "5.19.0"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+semver = "1"
+tauri-plugin-updater = "2"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+tauri = { version = "=2.13.1", features = ["test"] }
+
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1.54.2", features = ["macros", "rt"] }

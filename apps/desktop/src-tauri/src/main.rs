@@ -30,6 +30,7 @@ mod stage;
 mod system;
 mod texts;
 mod tv;
+mod updates;
 mod usdb;
 mod usdb_commands;
 mod window_icon;
@@ -52,6 +53,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             commands::app_info,
             commands::whats_new,
+            updates::check_app_update,
+            updates::install_app_update,
             diagnostics::watch_page,
             diagnostics::page_answers,
             diagnostics::log_page_fault,
@@ -319,6 +322,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }));
     }
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(updates::Pending::default());
     let specta = specta_builder();
     builder
         .plugin(tauri_plugin_dialog::init())

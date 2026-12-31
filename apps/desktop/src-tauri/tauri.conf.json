@@ -11,5 +11,6 @@
       "csp": "default-src 'self'; img-src 'self' picture: http://picture.localhost https://i.ytimg.com; connect-src ipc: http://ipc.localhost http://127.0.0.1:*"
     }
   },
+  "plugins": { "updater": { "pubkey": "", "requireSignedVersion": true } },
   "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico"] }
 }

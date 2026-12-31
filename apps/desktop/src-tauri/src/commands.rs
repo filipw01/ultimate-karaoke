@@ -41,6 +41,7 @@ pub fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct AppInfo {
     pub version: String,
+    pub can_update: bool,
     pub languages: Vec<Language>,
     /// False until the host chose one: the page then uses the system's.
     pub language_chosen: bool,
@@ -55,8 +56,10 @@ pub struct AppInfo {
 
 #[tauri::command]
 pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> AppInfo {
+    let release = crate::updates::installed();
     AppInfo {
-        version: env!("CARGO_PKG_VERSION").into(),
+        can_update: release.is_some() && !check.is_on(),
+        version: release.unwrap_or_else(|| env!("CARGO_PKG_VERSION").into()),
         languages: texts::languages(),
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),
