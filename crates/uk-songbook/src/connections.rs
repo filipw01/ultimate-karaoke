@@ -214,10 +214,15 @@ mod tests {
             let heard = timeout(5 * SEC, phone.read(&mut [0; 1024])).await.expect("neither answered nor ended");
             matches!(heard, Ok(1..))
         };
-        let asked: Vec<_> = (0..200).map(|i| tokio::spawn(ask(Duration::from_micros(290_000 + 100 * i)))).collect();
+        // A burst of 200 exceeds the macOS listen backlog before the first request.
         let mut answered = 0;
-        for one in asked {
-            answered += usize::from(one.await.unwrap());
+        for batch in 0..4 {
+            let asked: Vec<_> = (0..50)
+                .map(|i| tokio::spawn(ask(Duration::from_micros(290_000 + 100 * (4 * i + batch)))))
+                .collect();
+            for one in asked {
+                answered += usize::from(one.await.unwrap());
+            }
         }
         println!("{answered} of 200 answered, the others ended");
         server.abort();

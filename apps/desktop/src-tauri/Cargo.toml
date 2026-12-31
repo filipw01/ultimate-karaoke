@@ -19,7 +19,7 @@ serde_json = "1"
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 specta-typescript = "=0.0.16"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
-tauri = "=2.13.1"
+tauri = { version = "=2.13.1", features = ["macos-private-api"] }
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-single-instance = "=2.5.5"
@@ -46,6 +46,13 @@ cairo-rs = { version = "0.22", features = ["png"] }
 webkit2gtk = { version = "3", features = ["v2_40"] }
 # Keeps the screens awake. The version Tauri's plugins bring.
 zbus = "5.19.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+semver = "1"
+tauri-plugin-updater = "2"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+tauri = { version = "=2.13.1", features = ["test"] }
 
 [dev-dependencies]
 tempfile = "3"

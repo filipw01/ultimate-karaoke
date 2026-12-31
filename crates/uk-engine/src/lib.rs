@@ -224,6 +224,15 @@ fn start(config: &Config) -> Result<Engine, Error> {
         // Straight into the file, not through a pipe: the log goes on, and no write fails, when the app is gone.
         .stdout(log.try_clone()?)
         .stderr(log);
+    #[cfg(target_os = "macos")]
+    if config.working_dir.ends_with("Contents/Resources/backend") {
+        // Keep bytecode out of the signed bundle. Only TorchCodec needs FFmpeg 7.
+        command.env("PYTHONDONTWRITEBYTECODE", "1")
+            .env("PYTHONNOUSERSITE", "1")
+            .env_remove("PYTHONHOME")
+            .env_remove("PYTHONPATH")
+            .env("DYLD_LIBRARY_PATH", config.working_dir.join("../codec"));
+    }
     process::own_group(&mut command, scope.is_none());
     let mut child = command.spawn()?;
 

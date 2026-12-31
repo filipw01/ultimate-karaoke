@@ -155,6 +155,9 @@ pub fn api() -> &'static Api {
 fn find_library(dirs: &[PathBuf]) -> Result<Api, String> {
     let shipped = dirs.iter().flat_map(|dir| FILE_NAMES.iter().map(move |name| dir.join(name))).filter(|p| p.is_file());
     let system = FILE_NAMES.iter().map(PathBuf::from);
+    #[cfg(target_os = "macos")]
+    let system = ["/opt/homebrew/lib/libmpv.2.dylib", "/usr/local/lib/libmpv.2.dylib"]
+        .into_iter().map(PathBuf::from).chain(system);
     let mut reason = None;
     for path in shipped.chain(system) {
         match open(&path) {

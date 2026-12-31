@@ -5,6 +5,7 @@ import { startEngineState } from "./creator/engine";
 import { startCreator } from "./creator/state";
 import { startGameLayer } from "./game/state";
 import { startLibrary } from "./library/state";
+import { startUpdates } from "./panels/updates";
 import { startNotices } from "./notices";
 import { startSessions } from "./party/sessions";
 import { startParty } from "./party/state";
@@ -31,6 +32,7 @@ async function main() {
   const info = await start();
   render(() => <App />, document.getElementById("root")!);
   watchRemote();
+  startUpdates();
   // Other weights of the font are fetched when first used, which would shift the text: fetch them now (spike S5)
   void Promise.all([400, 600].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)));
   const all = [

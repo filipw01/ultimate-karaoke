@@ -35,3 +35,58 @@ so they end even when the script is killed (`kill -9`: then only its folder `$TM
 removed; `OWN_SOUND_LOGS=<folder>` keeps the servers' logs.
 
 A test that needs a real output says so in its name (`…_on_the_real_output`), is `#[ignore]`d and is never run by a script.
+
+## Apple Silicon
+
+`mac/build.sh` builds the [Mac installer](../README.md#apple-silicon-mac). On macOS, `heavy.sh` uses a file
+lock and samples the process group's resident memory once per second. It can miss short spikes and children
+that create their own group. Nested jobs share the outer budget. The PipeWire isolation in `own-sound.sh`
+requires Linux. Keep Mac tests silent.
+
+For a local build, install Xcode Command Line Tools, Rust, Node.js 22.12 or later and Homebrew.
+Only builders need these tools. Run from the checkout root.
+
+```sh
+brew install uv mpv portaudio ffmpeg ffmpeg@7 sdl3
+tools/setup.sh --check
+tools/setup.sh
+tools/mac/verify.sh local/Ultimate-Karaoke-v0.1.0-arm64.dmg
+tools/heavy.sh clang -fobjc-arc -framework AppKit -framework QuartzCore -framework WebKit \
+  tools/mac/video-check.m -o local/video-check
+tools/heavy.sh local/video-check
+```
+
+The last check uses one synthetic pixel to verify the view order, coordinate conversion, colour, frame
+ownership and cleanup. Full-screen playback still needs a manual check.
+
+The verifier mounts the DMG read-only, copies the app, ejects the image and checks the signature,
+bundled tools, isolated engine and silent UI with a temporary home. The highest deployment target among
+the native playback libraries sets the minimum macOS version. Check it before announcing a release.
+
+### Publishing Mac updates
+
+After the workflow lands on main, use **Actions → Mac release → Run workflow** on main.
+Enter a fresh tag matching the version in `tools/mac/Info.plist`, such as `v0.1.0-macos.2`, and
+short release notes for the app. A suffix marks a prerelease. An existing tag stops publication.
+
+Before the first signed release, put the base64 encoding of the entire Minisign `.pub` file
+in `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json` and commit the public key.
+An empty value disables the updater. The workflow needs the raw Ed25519 Minisign secret key
+in the GitHub Actions secret `MAC_UPDATER_PRIVATE_KEY`.
+Keep an offline backup outside the checkout. Losing the private key requires another
+manual DMG installation for existing users.
+Only run signing on reviewed code. Update signing is separate from Apple notarization.
+
+For a local release, build and verify the DMG from a clean commit. Install Minisign and set
+`UK_SIGNING_KEY_FILE` to the matching private key path outside the checkout. Run:
+
+```sh
+tools/mac/sign.sh v0.1.0-macos.2
+tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+  --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored signed_package_replaces_only_the_test_bundle
+```
+
+The signer checks the embedded tag and commit, then signs the app archive with the version in
+the trusted comment. The test rejects tampering and installs into a disposable bundle. Publish
+the DMG, `Ultimate-Karaoke-arm64.app.tar.gz` and `macos-arm64.json` together under that tag.
+The app skips incomplete releases and builds requiring a newer macOS.

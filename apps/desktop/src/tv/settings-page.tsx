@@ -10,7 +10,9 @@ import {
   type VolumeKey,
   type GameHost,
 } from "@uk/sofa";
-import { attempt, hostOf, changeSettings, openSettings, page, settings, target } from "../app-state";
+import { atFootEnd } from "../shell/places";
+import { t } from "../texts";
+import { info, setAboutOpen, attempt, hostOf, changeSettings, openSettings, page, settings, target } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party } from "../party/state";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
@@ -45,6 +47,9 @@ interface State {
   hiding: number;
 }
 export function RoomWindow() {
+  if (info()?.can_update) {
+    atFootEnd(() => <button type="button" class="pill" data-do="about" onClick={() => setAboutOpen(true)}>{t("about.title")}</button>);
+  }
   const [state, show] = createSignal<State>();
   let revision = 0;
   const read = async (request: object = { action: "read" }) => {

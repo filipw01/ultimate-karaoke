@@ -14,12 +14,12 @@ Both were the great inspiration for it, and both are its base:
 - **[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ)**, the karaoke party with a DJ booth on a laptop
 - **[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool)**, which makes UltraStar songs with the help of AI
 
-Do you run parties from a DJ booth, or want an installer for Windows or a Mac? Take those two: they have one, this has not.
+For a DJ booth or a Windows installer, see the two projects above.
 
 > [!IMPORTANT]
-> **This is early.** It was tested on one computer only: Linux (Bazzite, KDE Plasma, Wayland). Windows and macOS are
-> untested. Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
-> There is no ready-made download yet: you build it yourself, with one script.
+> **This is early.** The full setup was tested on Linux (Bazzite, KDE Plasma, Wayland). The
+> [Apple Silicon Mac installer](#apple-silicon-mac) is experimental. Windows is untested.
+> Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
 
 ## What it does
 
@@ -47,7 +47,42 @@ Do you run parties from a DJ booth, or want an installer for Windows or a Mac? T
 
 Every song and singer in these pictures is invented.
 
+## Apple Silicon Mac
+
+1. Download the **arm64.dmg** file from [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
+   The [first Mac preview](https://github.com/filipw01/ultimate-karaoke/releases/tag/v0.1.0-macos.1)
+   requires macOS 27.2 or newer.
+2. Open the disk image, drag **Ultimate Karaoke** onto **Applications**, then eject the disk image.
+3. Open the app from Applications. Allow microphone and local network access when you want to sing and connect phones.
+
+The app includes the playback tools, Python and the workshop. Installation needs no Terminal, Homebrew
+or separate downloads. Online features and optional AI model downloads still need internet access.
+The app is locally signed without Apple notarization. macOS may block it on first launch.
+Only for a copy you trust, look for **Open Anyway** under System Settings → Privacy & Security.
+
+**Updating from the first preview** (`v0.1.0-macos.1`) requires one more manual installation.
+Quit the app and replace it with a newer DMG build. If you used the earlier `.command` installer,
+check for a second copy in your home folder's Applications folder.
+
+**Starting with [the second preview](https://github.com/filipw01/ultimate-karaoke/releases/tag/v0.1.0-macos.2)**, the app checks GitHub at launch. Choose **Review update**
+to read what changed, then **Update now** to download, verify and restart. Finish your session and
+save your work first. You can also use **Settings → About → Check for updates**.
+Preview builds include previews by default. Turn off **Include preview releases** to wait for a
+newer stable version. If the update fails, retry or install the latest compatible DMG manually.
+The `.tar.gz` and `.json` downloads on GitHub are for the app.
+
+
+The DMG no longer uses the old `~/Library/Application Support/Ultimate Karaoke Engine` environment.
+To uninstall, move the app to the Trash. Keep `~/Library/Application Support/UltimateKaraoke`
+for settings, scores and the library.
+
+Tested on macOS 27.3 with silent navigation, a synthetic video frame and the engine health check.
+Live microphones, speakers, phones, full-song video and AI model runs still need a Mac trial.
+Intel Macs are unsupported. For source builds and releases see [Mac tools](tools/README.md#apple-silicon).
+
 ## What you need
+
+These instructions are for Linux. Mac users can skip to [The first evening](#the-first-evening) after installation.
 
 **A computer** with Linux on x86_64. To sing, any PC of the last years should do. To make songs, plan for 16 GB of memory
 and 10 GB of free disk space (5 GB for the app and its song engine, almost 4 GB for the AI models); a graphics card is not needed.
@@ -74,7 +109,7 @@ On Fedora, `ffmpeg` with all formats comes from [RPM Fusion](https://rpmfusion.o
 To sing songs that play from YouTube, as many from USDB do, install **yt-dlp** too: the app does not fetch it by itself for
 that. You do not need Python 3.12: the setup brings its own, into this folder only.
 
-## Install
+## Install on Linux
 
 1. Get the code:
 
@@ -155,6 +190,8 @@ first time a phone asks for it.
 
 ## Where your data is
 
+For Mac paths see [Apple Silicon Mac](#apple-silicon-mac). The following paths are for Linux.
+
 | | |
 |---|---|
 | Your songs | where they were. New ones go to the folder you choose in Settings → Making songs |
@@ -167,7 +204,7 @@ runs it also checks at youtube.com that the internet is there, and at its start 
 Anyone on your Wi-Fi can open the phone page; Settings → **Phones** has a PIN for it. **Your USDB password is stored as plain
 text** in the settings folder, so use one you use nowhere else.
 
-## Update and remove
+## Update and remove on Linux
 
 Update, in the folder you cloned:
 
