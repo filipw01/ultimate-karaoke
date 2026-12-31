@@ -10,8 +10,8 @@ export const commands = {
 	/** What this version brought, from CHANGELOG.md or its Polish copy. */
 	whatsNew: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", { language }, options),
 	checkAppUpdate: (previews: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Offer | null>("check_app_update", { previews }, options),
-	/** False if a session or other work started before the app could be replaced. */
-	installAppUpdate: (version: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("install_app_update", { version }, options),
+	installAppUpdate: (version: string, options?: InvokeOptions) => __TAURI_INVOKE<UpdateResult>("install_app_update", { version }, options),
+	cancelAppUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_app_update", undefined, options),
 	/** The page listens for [`AreYouThere`] from now on. */
 	watchPage: (options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_page", undefined, options),
 	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),
@@ -2094,6 +2094,8 @@ export type TvAction = "Settings" |
 
 /**  The messages have no types for the page's side here: they are `@uk/game-view`'s. */
 export type Untyped = unknown;
+
+export type UpdateResult = "Blocked" | "Cancelled" | "Restarting";
 
 /**  [`UsdbState`] is another one. */
 export type UsdbChanged = null;

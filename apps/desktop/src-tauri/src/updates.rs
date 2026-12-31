@@ -66,15 +66,32 @@ pub async fn check_app_update(app: AppHandle, previews: bool) -> Answer<Option<O
     }
 }
 
-/// False if a session or other work started before the app could be replaced.
+#[derive(serde::Serialize, specta::Type)]
+pub enum UpdateResult {
+    Blocked,
+    Cancelled,
+    Restarting,
+}
+
 #[tauri::command]
-pub async fn install_app_update(app: AppHandle, version: String) -> Answer<bool> {
+pub fn cancel_app_update(app: AppHandle) {
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    {
+        use tauri::Manager;
+        app.state::<Pending>().cancel();
+    }
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
+    let _ = app;
+}
+
+#[tauri::command]
+pub async fn install_app_update(app: AppHandle, version: String) -> Answer<UpdateResult> {
     #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     return packaged::install(app, version).await;
     #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     {
         let _ = (app, version);
-        Ok(false)
+        Ok(UpdateResult::Blocked)
     }
 }
 
@@ -89,9 +106,10 @@ mod packaged {
     use semver::Version;
     use serde::Deserialize;
     use std::sync::{Mutex, atomic::Ordering};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
     use tauri::{Emitter, Manager};
     use tauri_plugin_updater::{Update, UpdaterExt};
+    use tokio::sync::oneshot;
 
     const RELEASES: &str = "https://api.github.com/repos/filipw01/ultimate-karaoke/releases?per_page=100";
     const DOWNLOAD: &str = "https://github.com/filipw01/ultimate-karaoke/releases/download";
@@ -114,6 +132,44 @@ mod packaged {
     pub struct Pending {
         offer: Mutex<Option<Update>>,
         installing: tokio::sync::Mutex<()>,
+        cancel: Mutex<Option<oneshot::Sender<()>>>,
+    }
+
+    impl Pending {
+        pub fn cancel(&self) {
+            if let Some(sender) = lock(&self.cancel).take() {
+                let _ = sender.send(());
+            }
+        }
+
+        // Taking the sender decides the race between the final chunk and a cancel click.
+        // Dropping the download future closes the response and discards buffered bytes.
+        async fn download<T>(&self, ready: impl FnOnce(), transfer: impl Future<Output = T>) -> Option<T> {
+            let (sender, cancelled) = oneshot::channel();
+            *lock(&self.cancel) = Some(sender);
+            ready();
+            let result = tokio::select! {
+                biased;
+                _ = cancelled => return None,
+                result = transfer => result,
+            };
+            lock(&self.cancel).take().map(|_| result)
+        }
+    }
+
+    #[derive(Clone, serde::Serialize)]
+    struct Progress {
+        downloaded: u64,
+        total: Option<u64>,
+        remaining_sec: Option<u64>,
+    }
+
+    fn progress(downloaded: u64, total: Option<u64>, elapsed: Duration) -> Progress {
+        let total = total.filter(|&n| n > 0 && n >= downloaded);
+        let remaining_sec = total
+            .filter(|&n| n > downloaded && downloaded > 0 && elapsed.as_secs() >= 1)
+            .map(|n| (elapsed.as_secs_f64() * (n - downloaded) as f64 / downloaded as f64).ceil() as u64);
+        Progress { downloaded, total, remaining_sec }
     }
 
     #[derive(Deserialize)]
@@ -220,41 +276,45 @@ mod packaged {
             || matches!(desktop.engine.status().state, EngineState::Busy | EngineState::Starting | EngineState::Stopping)
     }
 
-    pub async fn install(app: AppHandle, version: String) -> Answer<bool> {
+    pub async fn install(app: AppHandle, version: String) -> Answer<UpdateResult> {
         let pending = app.state::<Pending>();
         let _install = pending.installing.try_lock().map_err(|_| "update in progress")?;
         let desktop = app.state::<Desktop>();
         if busy(&desktop) || lock(&desktop.party).update_blocked() {
-            return Ok(false);
+            return Ok(UpdateResult::Blocked);
         }
         let mut update = lock(&pending.offer).as_ref().filter(|u| u.version == version).cloned().ok_or("check again")?;
         update.timeout = Some(Duration::from_secs(1800));
-        let (mut downloaded, mut previous) = (0_u64, 0);
-        let bytes = update
-            .download(
-                |chunk, total| {
-                    downloaded += chunk as u64;
-                    if let Some(size) = total.filter(|size| *size > 0) {
-                        let percent = (100 * downloaded / size).min(99);
-                        if percent != previous {
-                            previous = percent;
-                            let _ = app.emit("app-update-progress", percent);
-                        }
-                    }
-                },
-                || {
-                    let _ = app.emit("app-update-progress", 100);
-                },
-            )
-            .await
-            .map_err(|e| e.to_string())?;
+        let mut downloaded = 0;
+        let start = Instant::now();
+        let mut last = Duration::ZERO;
+        let report = |value| {
+            let _ = app.emit("app-update-progress", value);
+        };
+        let transfer = update.download(
+            |chunk, total| {
+                let elapsed = start.elapsed();
+                let first = downloaded == 0;
+                downloaded += chunk as u64;
+                if first || elapsed - last >= Duration::from_millis(200) || total == Some(downloaded) {
+                    report(Some(progress(downloaded, total, elapsed)));
+                    last = elapsed;
+                }
+            },
+            || {},
+        );
+        let Some(result) = pending.download(|| report(Some(progress(0, None, Duration::ZERO))), transfer).await else {
+            return Ok(UpdateResult::Cancelled);
+        };
+        let bytes = result.map_err(|e| e.to_string())?;
+        report(None);
         let handle = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let desktop = handle.state::<Desktop>();
             // No phone or UI load may slip between this check and the bundle swap.
             let party = lock(&desktop.party);
             if party.update_blocked() || busy(&desktop) {
-                return Ok(false);
+                return Ok(UpdateResult::Blocked);
             }
             // Windows hands off to Setup and exits without the usual RunEvent::Exit.
             #[cfg(windows)]
@@ -263,10 +323,38 @@ mod packaged {
             desktop.closing.store(true, Ordering::Relaxed);
             drop(party);
             handle.request_restart();
-            Ok(true)
+            Ok(UpdateResult::Restarting)
         })
         .await
         .map_err(|e| e.to_string())?
+    }
+
+    #[test]
+    fn estimate_needs_a_known_size_and_a_sample() {
+        let elapsed = Duration::from_secs(2);
+        assert_eq!(progress(30, Some(100), elapsed).remaining_sec, Some(5));
+        assert_eq!(progress(30, Some(100), Duration::ZERO).remaining_sec, None);
+        assert_eq!(progress(30, None, elapsed).remaining_sec, None);
+        assert_eq!(progress(30, Some(0), elapsed).total, None);
+        assert_eq!(progress(0, Some(100), elapsed).remaining_sec, None);
+    }
+
+    #[tokio::test]
+    async fn cancellation_discards_even_a_completed_transfer_and_allows_retry() {
+        let state = Pending::default();
+        assert_eq!(state.download(|| state.cancel(), std::future::pending::<u8>()).await, None);
+        assert_eq!(
+            state
+                .download(|| {}, async {
+                    state.cancel();
+                    1
+                })
+                .await,
+            None
+        );
+        assert_eq!(state.download(|| {}, async { 2 }).await, Some(2));
+        state.cancel();
+        assert_eq!(state.download(|| {}, async { 3 }).await, Some(3));
     }
 
     /// Exercise Tauri's signature check and replacement in a disposable directory.

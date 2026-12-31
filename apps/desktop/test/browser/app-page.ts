@@ -59,7 +59,7 @@ function bundled(pictures?: string, updater = false): string {
   Object.assign(answers, {
     whats_new: [],
     check_app_update: ({previews}) => previews ? {version: "0.1.0-macos.3", notes: ["New release notes"]} : null,
-    install_app_update: ({version}) => { window.requested = version; return false; },
+    install_app_update: ({version}) => { window.requested = version; return "Blocked"; },
     app_texts: () => texts("en"), choose_language: ({ code }) => texts(code),
     // An empty library; a test gives another and tells "library-changed"
     songs: { revision: 1, rows: [] }, sources: [], marks: [], song_numbers: { plays: {}, ratings: {} },

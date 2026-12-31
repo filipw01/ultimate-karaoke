@@ -55,6 +55,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             commands::whats_new,
             updates::check_app_update,
             updates::install_app_update,
+            updates::cancel_app_update,
             diagnostics::watch_page,
             diagnostics::page_answers,
             diagnostics::log_page_fault,
