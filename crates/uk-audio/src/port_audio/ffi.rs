@@ -182,6 +182,8 @@ fn candidates() -> Vec<PathBuf> {
     let beside = env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
     let folders = beside.iter().flat_map(|dir| [dir.clone(), dir.join("../Frameworks")]);
     let own = folders.flat_map(|dir| names.iter().map(move |n| dir.join(n))).filter(|path| path.exists());
+    #[cfg(target_os = "macos")]
+    let own = own.chain(["/opt/homebrew/lib/libportaudio.2.dylib", "/usr/local/lib/libportaudio.2.dylib"].map(PathBuf::from));
     env::var_os("UK_PORTAUDIO").map(PathBuf::from).into_iter().chain(own).chain(names.iter().map(PathBuf::from)).collect()
 }
 

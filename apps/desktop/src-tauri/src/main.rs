@@ -259,6 +259,13 @@ fn option(name: &str) -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Finder launches without Homebrew on PATH. Do this before starting any threads.
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("PATH") {
+        let paths = [PathBuf::from("/opt/homebrew/bin"), PathBuf::from("/usr/local/bin")];
+        let joined = std::env::join_paths(paths.into_iter().chain(std::env::split_paths(&path)))?;
+        unsafe { std::env::set_var("PATH", joined) };
+    }
     // SAFETY: there is no other thread yet.
     unsafe { uk_audio::port_audio::use_short_pipewire_cycle() };
     if std::env::args().any(|word| word == "--export-bindings") {

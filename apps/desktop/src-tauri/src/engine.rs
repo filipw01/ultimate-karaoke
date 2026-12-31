@@ -86,6 +86,17 @@ impl EngineControl {
     /// `python` and `folder` as given on the command line; without them, the ones of this source folder. An installed app
     /// will look beside itself.
     pub fn new(data: &Path, python: Option<PathBuf>, folder: Option<PathBuf>, idle_after: Option<Duration>) -> Self {
+        #[cfg(target_os = "macos")]
+        let (python, folder) = {
+            let resources = std::env::current_exe().ok().and_then(|exe| {
+                let contents = exe.parent()?.parent()?;
+                (contents.file_name()? == "Contents").then(|| contents.join("Resources"))
+            });
+            match resources {
+                Some(dir) => (python.or_else(|| Some(dir.join("engine"))), folder.or_else(|| Some(dir.join("backend")))),
+                None => (python, folder),
+            }
+        };
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let python = python
             .unwrap_or_else(|| repository.join(if cfg!(windows) { ".venv/Scripts/python.exe" } else { ".venv/bin/python" }));

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>app.ultimate-karaoke.desktop</string>
+  <key>CFBundleName</key><string>Ultimate Karaoke</string>
+  <key>CFBundleExecutable</key><string>ultimate-karaoke</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>karaoke.icns</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>NSMicrophoneUsageDescription</key><string>Hear singers and score their pitch. Mikrofon służy do oceny wysokości śpiewanych dźwięków.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Connect phones as remotes and microphones. Połącz telefony jako piloty i mikrofony.</string>
+</dict>
+</plist>

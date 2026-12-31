@@ -6,7 +6,7 @@
  */
 
 import { commands } from "./bindings";
-import { pictureAlsoIn, problems } from "./check-tools";
+import { pictureAlsoIn, problems, toPlace } from "./check-tools";
 
 export async function runCheck(asked: string) {
   const [part = "", also] = asked.split("+");
@@ -15,7 +15,11 @@ export async function runCheck(asked: string) {
   window.addEventListener("error", (event) => problems.push(`error in the page: ${event.message}`));
   window.addEventListener("unhandledrejection", (event) => problems.push(`error in the page: ${event.reason}`));
   try {
-    if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
+    if (part === "smoke") {
+      // A fresh install has no library, microphones or accounts.
+      for (const place of ["songs", "settings", "sing"] as const) await toPlace(place);
+      report.title = document.title;
+    } else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "sofa") await (await import("./check-phones")).sofaSteps();
     else if (part === "frames") await (await import("./shell/check-frames")).framesSteps(report);
     else if (part === "songs") await (await import("./library/check-songs")).songsSteps(report);
