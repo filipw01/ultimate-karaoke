@@ -28,12 +28,17 @@ No terminal is needed. The app uses the JSON files and Mac archive for automatic
 
 | Computer | Download | Status |
 |---|---|---|
-| [Apple Silicon Mac](#apple-silicon-mac) | [v0.1.0-macos.3 DMG](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-macos.3/Ultimate-Karaoke-v0.1.0-macos.3-arm64.dmg) | Preview with guided microphone setup, macOS 27.2 or newer |
-| [Windows x64](#windows-x64) | `Ultimate-Karaoke-x64-Setup.exe` | Installer verified on Windows Server 2025, first public build pending |
-| [Linux x86_64](#linux-appimage) | `Ultimate-Karaoke-x86_64.AppImage` | AppImage verified on Ubuntu 24.04, first public build pending |
+| [Apple Silicon Mac](#apple-silicon-mac) | [Download DMG](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.1/Ultimate-Karaoke-v0.1.0-preview.1-arm64.dmg) | macOS 15.8.2 or newer |
+| [Windows x64](#windows-x64) | [Download Setup](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.1/Ultimate-Karaoke-x64-Setup.exe) | Requires WebView2 |
+| [Linux x86_64](#linux-appimage) | [Download AppImage](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.1/Ultimate-Karaoke-x86_64.AppImage) | Verified on Ubuntu 24.04 |
 
 Already installed? Open **Settings → About → Check for updates**. Enable **Include preview releases**
 to receive prereleases. Finish singing and save your work before updating.
+
+**Coming after v0.1.0-preview.1 on all three platforms.** Updates show the amount downloaded,
+plus the total size and estimated time remaining when available. Choose **Cancel download**
+to discard the partial download and keep the current app. You can retry from the same window.
+Once installation begins, let it finish.
 
 ## What it does
 
@@ -64,7 +69,6 @@ Every song and singer in these pictures is invented.
 ## Windows x64
 
 1. Look for **Ultimate-Karaoke-x64-Setup.exe** in [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
-   If there is no Windows release yet, the installer is still in testing.
 2. On a 64-bit Windows PC with the Microsoft Edge WebView2 Runtime, double-click Setup and follow the prompts.
    Setup installs for your account. Windows may show an unknown publisher warning because the installer
    has no Authenticode certificate. Only run a download you trust.
@@ -100,10 +104,6 @@ check for a second copy in your home folder's Applications folder.
 to read what changed, then **Update now** to download, verify and restart. Finish your session and
 save your work first. You can also use **Settings → About → Check for updates**.
 
-Builds after the second preview show download progress, size and estimated time remaining when
-the server provides a total. **Cancel download** discards the partial download and keeps the
-current app. You can retry from the same window. Once installation begins, let it finish.
-
 Preview builds include previews by default. Turn off **Include preview releases** to wait for a
 newer stable version. If the update fails, retry or install the latest compatible DMG manually.
 The `.tar.gz` and `.json` downloads on GitHub are for the app.
@@ -121,7 +121,6 @@ Intel Macs are unsupported. For source builds and releases see [Mac tools](tools
 
 For an **x86_64 PC** with Ubuntu 24.04 or a compatible desktop, look for
 **Ultimate-Karaoke-x86_64.AppImage** in [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
-If there is no Linux release yet, use the [source build](#install-on-linux).
 
 1. Save the AppImage in a folder you can write to, such as **Home → Applications**.
 2. Right-click it, open **Properties** and enable **Executable as Program** or **Allow executing file as program**.
