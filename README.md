@@ -21,6 +21,20 @@ For a DJ booth, see the two projects above.
 > [Mac](#apple-silicon-mac), [Linux](#linux-appimage) and [Windows](#windows-x64) downloads are experimental.
 > Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
 
+## Downloads
+
+Choose one installer from [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
+No terminal is needed. The app uses the JSON files and Mac archive for automatic updates.
+
+| Computer | Download | Status |
+|---|---|---|
+| [Apple Silicon Mac](#apple-silicon-mac) | [v0.1.0-macos.3 DMG](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-macos.3/Ultimate-Karaoke-v0.1.0-macos.3-arm64.dmg) | Preview with guided microphone setup, macOS 27.2 or newer |
+| [Windows x64](#windows-x64) | `Ultimate-Karaoke-x64-Setup.exe` | Installer verified on Windows Server 2025, first public build pending |
+| [Linux x86_64](#linux-appimage) | `Ultimate-Karaoke-x86_64.AppImage` | AppImage verified on Ubuntu 24.04, first public build pending |
+
+Already installed? Open **Settings → About → Check for updates**. Enable **Include preview releases**
+to receive prereleases. Finish singing and save your work before updating.
+
 ## What it does
 
 - **Sing UltraStar songs** with one to eight microphones, real ones or [phones](#a-phone-as-a-microphone): notes, words, points,
@@ -281,6 +295,9 @@ models are in it and go too. The others are in `~/.cache/huggingface` and `~/.ca
 | Something else | Settings → **Log and problems** has the logs. Look through them before you share them: they can name your songs and folders |
 
 ## For developers
+
+[Release automation](tools/README.md#release-all-platforms) builds, tests and signs all three
+downloads from a single version tag. A normal merge to `main` does not publish an update.
 
 | Folder | Contents |
 |---|---|

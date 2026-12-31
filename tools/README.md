@@ -36,6 +36,35 @@ removed; `OWN_SOUND_LOGS=<folder>` keeps the servers' logs.
 
 A test that needs a real output says so in its name (`…_on_the_real_output`), is `#[ignore]`d and is never run by a script.
 
+## Release all platforms
+
+Use [Release all platforms](../.github/workflows/release.yml) for a shared release.
+After the workflow is merged, push a **new annotated tag** on a reviewed commit from `main`.
+The base version must match `apps/desktop/src-tauri/tauri.conf.json`, its Cargo package
+and `tools/mac/Info.plist`. For version 0.1.0, use `v0.1.0-preview.1` or `v0.1.0-rc.1`
+for a prerelease, or `v0.1.0` for a stable release. Increase the final number for each preview.
+The shared preview sequence sorts after `v0.1.0-macos.3`.
+
+For example, after checking the commit and choosing a fresh tag, replace the message with
+short release notes. The app displays the tag message above the installation instructions.
+
+```sh
+git fetch origin main
+git tag -a v0.1.0-preview.1 origin/main -m "Set microphone levels and check timing from the TV or a phone."
+git push origin refs/tags/v0.1.0-preview.1
+```
+
+**Pushing the tag authorizes publication.** The three native builds run in parallel.
+Each uses the repository secret `MAC_UPDATER_PRIVATE_KEY` for update signatures.
+The publishing job checks the tag still points to the built commit, validates the three
+manifests, uploads a draft and compares all seven SHA-256 digests before making it public.
+A failed build blocks publication. If an upload failed, inspect the draft and remove only
+the incomplete draft before rerunning the failed job. Never move a published tag.
+
+The platform-specific workflows below remain available for individual releases.
+Use distinct platform tags for those manual runs. Pull requests use disposable keys on
+Windows and Linux and skip Mac release signing. They cannot publish through these workflows.
+
 ## Apple Silicon
 
 `mac/build.sh` builds the [Mac installer](../README.md#apple-silicon-mac). On macOS, `heavy.sh` uses a file
@@ -65,7 +94,7 @@ the native playback libraries sets the minimum macOS version. Check it before an
 
 ### Publishing Mac updates
 
-After the workflow lands on main, use **Actions → Mac release → Run workflow** on main.
+For a Mac-only release, use **Actions → Mac release → Run workflow** on main.
 Enter a fresh tag matching the version in `tools/mac/Info.plist`, such as `v0.1.0-macos.2`, and
 short release notes for the app. A suffix marks a prerelease. An existing tag stops publication.
 
@@ -95,7 +124,7 @@ The app skips incomplete releases and builds requiring a newer macOS.
 
 Build on Ubuntu 24.04 x86_64 with the Linux source prerequisites, uv, jq, curl and squashfs-tools.
 The verification step also uses Xvfb, xauth, D-Bus, PipeWire, WirePlumber and pactl.
-See [the workflow](../.github/workflows/linux.yml) for the package list. Use a clean commit
+See [the workflow](../.github/workflows/build-linux.yml) for the package list. Use a clean commit
 because the Workshop comes from Git and the desktop is built from the working tree.
 
 ```sh
@@ -117,7 +146,7 @@ Publish the AppImage and `linux-x86_64.json` together. The updater skips release
 
 ## Windows x64
 
-The [Windows installer workflow](../.github/workflows/windows.yml) builds on a Windows 2025
+The [Windows installer workflow](../.github/workflows/build-windows.yml) builds on a Windows 2025
 runner with Visual Studio C++ tools, Rust, Node, uv, 7-Zip and Inno Setup 6.
 The CPU package versions are pinned in `creator/backend/requirements-lock/win32-x86_64-py3.12.txt`.
 The Workshop source comes from the current commit. Setup installs per user under
