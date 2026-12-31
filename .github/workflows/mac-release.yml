@@ -2,6 +2,10 @@ name: Mac release
 on:
   workflow_dispatch:
     inputs:
+      notes:
+        description: Changes shown in the app, one per line
+        type: string
+        required: true
       tag:
         description: New tag matching the app version (for example v0.1.0-macos.2)
         type: string
@@ -10,6 +14,7 @@ permissions:
   contents: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -25,16 +30,35 @@ jobs:
           node-version: 26
       - name: Build and verify the disk image
         run: |
-          brew install uv mpv ffmpeg ffmpeg@7 sdl3 portaudio
+          jq -e '.plugins.updater.pubkey | length > 0' apps/desktop/src-tauri/tauri.conf.json
+          brew install minisign uv mpv ffmpeg ffmpeg@7 sdl3 portaudio
           rustup update stable
           rustup default stable
           tools/setup.sh --check
           tools/mac/build.sh "$TAG"
           tools/mac/verify.sh "local/Ultimate-Karaoke-$TAG-arm64.dmg"
+      - name: Sign the verified bundle
+        env:
+          SIGNING_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export UK_SIGNING_KEY_FILE="$(mktemp "$RUNNER_TEMP/uk-key.XXXXXX")"
+          trap 'rm -f "$UK_SIGNING_KEY_FILE"' EXIT
+          printf '%s\n' "${SIGNING_KEY:?Set MAC_UPDATER_PRIVATE_KEY}" > "$UK_SIGNING_KEY_FILE"
+          unset SIGNING_KEY
+          tools/mac/sign.sh "$TAG"
+      - name: Verify the signature and replace a disposable app with Tauri
+        run: |
+          tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+            --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored signed_package_replaces_only_the_test_bundle
       - uses: actions/upload-artifact@v4
         with:
           name: verified-mac
-          path: local/*.dmg
+          path: |
+            local/*.dmg
+            local/Ultimate-Karaoke-arm64.app.tar.gz
+            local/macos-arm64.json
           if-no-files-found: error
           compression-level: 0
   publish:
@@ -48,6 +72,7 @@ jobs:
           name: verified-mac
       - name: Create a new tag and release
         env:
+          NOTES: ${{ inputs.notes }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
@@ -56,6 +81,8 @@ jobs:
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          printf '%s\n\n%s\n' "$NOTES" '## Installation' > notes.md
+          echo 'Open the Apple Silicon DMG and drag Ultimate Karaoke into Applications. The .tar.gz and .json files are for automatic updates. Locally signed without Apple notarization.' >> notes.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
-            --title "Ultimate Karaoke $TAG" --notes "Apple Silicon. Open the DMG and drag Ultimate Karaoke into Applications. Locally signed, without Apple notarization." \
-            "Ultimate-Karaoke-$TAG-arm64.dmg"
+            --title "Ultimate Karaoke $TAG" --notes-file notes.md \
+            "Ultimate-Karaoke-$TAG-arm64.dmg" Ultimate-Karaoke-arm64.app.tar.gz macos-arm64.json

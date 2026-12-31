@@ -63,7 +63,30 @@ The verifier mounts the DMG read-only, copies the app, ejects the image and chec
 bundled tools, isolated engine and silent UI with a temporary home. The highest deployment target among
 the native playback libraries sets the minimum macOS version. Check it before announcing a release.
 
-Once the workflow is on the default branch, use **Actions → Mac release → Run workflow** on the
-revision to ship. Enter a new tag matching the version in `tools/mac/Info.plist`, such as
-`v0.1.0-macos.2`. A suffix marks a prerelease. The workflow builds and verifies the disk image before
-creating the tag and publishing one DMG. An existing tag stops publication.
+### Publishing Mac updates
+
+After the workflow lands on main, use **Actions → Mac release → Run workflow** on main.
+Enter a fresh tag matching the version in `tools/mac/Info.plist`, such as `v0.1.0-macos.2`, and
+short release notes for the app. A suffix marks a prerelease. An existing tag stops publication.
+
+Before the first signed release, put the base64 encoding of the entire Minisign `.pub` file
+in `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json` and commit the public key.
+An empty value disables the updater. The workflow needs the raw Ed25519 Minisign secret key
+in the GitHub Actions secret `MAC_UPDATER_PRIVATE_KEY`.
+Keep an offline backup outside the checkout. Losing the private key requires another
+manual DMG installation for existing users.
+Only run signing on reviewed code. Update signing is separate from Apple notarization.
+
+For a local release, build and verify the DMG from a clean commit. Install Minisign and set
+`UK_SIGNING_KEY_FILE` to the matching private key path outside the checkout. Run:
+
+```sh
+tools/mac/sign.sh v0.1.0-macos.2
+tools/heavy.sh cargo test --release --locked --features tauri/custom-protocol \
+  --manifest-path apps/desktop/src-tauri/Cargo.toml -- --ignored signed_package_replaces_only_the_test_bundle
+```
+
+The signer checks the embedded tag and commit, then signs the app archive with the version in
+the trusted comment. The test rejects tampering and installs into a disposable bundle. Publish
+the DMG, `Ultimate-Karaoke-arm64.app.tar.gz` and `macos-arm64.json` together under that tag.
+The app skips incomplete releases and builds requiring a newer macOS.

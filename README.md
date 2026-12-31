@@ -60,8 +60,18 @@ or separate downloads. Online features and optional AI model downloads still nee
 The app is locally signed without Apple notarization. macOS may block it on first launch.
 Only for a copy you trust, look for **Open Anyway** under System Settings → Privacy & Security.
 
-**Updating** works the same way. Quit the old app before replacing it. If you used the earlier
-`.command` installer, check for a second copy in your home folder's Applications folder.
+**Updating from the first preview** (`v0.1.0-macos.1`) requires one more manual installation.
+Quit the app and replace it with a newer DMG build. If you used the earlier `.command` installer,
+check for a second copy in your home folder's Applications folder.
+
+**Starting with the second preview**, the app checks GitHub at launch. Choose **Review update**
+to read what changed, then **Update now** to download, verify and restart. Finish your session and
+save your work first. You can also use **Settings → About → Check for updates**.
+Preview builds include previews by default. Turn off **Include preview releases** to wait for a
+newer stable version. If the update fails, retry or install the latest compatible DMG manually.
+The `.tar.gz` and `.json` downloads on GitHub are for the app.
+
+
 The DMG no longer uses the old `~/Library/Application Support/Ultimate Karaoke Engine` environment.
 To uninstall, move the app to the Trash. Keep `~/Library/Application Support/UltimateKaraoke`
 for settings, scores and the library.
