@@ -147,8 +147,12 @@ that. You do not need Python 3.12: the setup brings its own, into this folder on
    ```
 
 2. **Microphones.** Settings → **Microphones**: choose a device for each, and its channel if two share a receiver. Give it a
-   name and a colour. Then **Calibrate**: hold it in front of the speakers for five tones. The app learns how late it hears
-   you, so the points are fair. A [phone](#a-phone-as-a-microphone) is calibrated the same way.
+   name and a colour. Between songs, choose **Check microphones** here or on a joined phone under **Tonight → Settings →
+   Microphones**. Sing a loud line and adjust the gain until the peaks land in the green zone. If the input clips even
+   with the gain turned down, reduce the level on the receiver or move the mic farther away.
+   Choose **Check timing**, hold the mic near the speakers and play five tones to measure the delay for scoring.
+   **Skip for now** keeps the current delay. Review the result, then save or go on to the next microphone.
+   Cancel discards changes for the current mic. A [phone](#a-phone-as-a-microphone) can be checked the same way.
 3. **The TV.** Move the window to the TV and make it full screen with your desktop (in KDE: right-click the title bar →
    More Actions → Full Screen).
 4. **Phones.** Scan the code on the TV with the phone's camera (a click on the code shows it large), or type the address. Give a name, choose a song, done.

@@ -110,6 +110,13 @@ impl PartyHost for GuestHost {
             .map_err(|said| Failure::new(Reason::Other, Some(said)))?
     }
 
+    async fn mic_check(
+        &self,
+        request: uk_songbook::room::MicCheck,
+    ) -> Result<uk_songbook::room::CheckReply, uk_songbook::room::Refused> {
+        crate::audio::check(self.app.clone(), request).await
+    }
+
     async fn room(
         &self,
         request: uk_songbook::room::Request,

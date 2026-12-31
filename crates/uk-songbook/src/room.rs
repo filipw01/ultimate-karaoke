@@ -222,3 +222,34 @@ pub fn sound(latency_ms: usize, hold_picture: bool, percent: [usize; 5]) -> Sect
     }
     Section { page: Page::Sound, rows }
 }
+
+/// TV and joined phones use the same staged microphone check. Only the server can supply a delay.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
+pub enum MicCheck {
+    Begin { id: i32 },
+    Sample { token: u32 },
+    Measure { token: u32, db: f64 },
+    Stop { token: u32 },
+    Save { token: u32, db: f64, measured: bool },
+    Cancel { token: u32 },
+}
+
+#[derive(Debug, Serialize)]
+pub struct CheckMic {
+    pub id: i32,
+    pub name: String,
+    pub color: MicColor,
+    pub mark: MicMark,
+    pub device: Option<String>,
+    pub side: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum CheckReply {
+    Started { token: u32, id: i32, db: f64, output: String, mics: Vec<CheckMic>, calibrated: bool, delay_ms: f64 },
+    Reading { peak: f64, trials: usize },
+    Measured { delay_ms: f64 },
+    Done,
+}

@@ -123,6 +123,13 @@ pub trait PartyHost: Send + Sync + 'static {
         async { Err(uk_songbook::making::Refused::Later) }
     }
 
+    fn mic_check(
+        &self,
+        _request: uk_songbook::room::MicCheck,
+    ) -> impl Future<Output = Result<uk_songbook::room::CheckReply, uk_songbook::room::Refused>> + Send {
+        async { Err(uk_songbook::room::Refused::Later) }
+    }
+
     fn room(
         &self,
         _request: uk_songbook::room::Request,
