@@ -1,0 +1,75 @@
+name: Release all platforms
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/*.yml'
+      - 'tools/release/**'
+permissions:
+  contents: read
+concurrency: release-${{ github.ref }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test release policy and draft verification
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          tools/heavy.sh python3 -m unittest discover -s tools/release
+        env:
+          HEAVY_NEED_GB: 2
+          HEAVY_MEM: 1G
+      - name: Accept only a new version tag on main
+        if: github.event_name == 'push'
+        run: |
+          test "${{ github.event.created }}" = true
+          git merge-base --is-ancestor HEAD origin/main
+          python3 tools/release/release.py check
+  mac:
+    if: github.event_name == 'push'
+    needs: check
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+  linux:
+    if: github.event_name == 'push'
+    needs: check
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+  windows:
+    if: github.event_name == 'push'
+    needs: check
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MAC_UPDATER_PRIVATE_KEY: ${{ secrets.MAC_UPDATER_PRIVATE_KEY }}
+  publish:
+    needs: [mac, linux, windows]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: local/assets
+      - name: Verify the full draft before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release/release.py publish
