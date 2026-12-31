@@ -52,9 +52,9 @@ impl Drop for Folder {
         let folder = self.0.path().display().to_string();
         let pids = fs::read_to_string(self.0.path().join("pids")).unwrap_or_default();
         for pid in pids.lines().filter_map(|pid| pid.parse::<u32>().ok()) {
-            let command = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+            let command = process_field(pid, "command");
             // Not a stranger that got the number
-            if String::from_utf8_lossy(&command).contains(&folder) {
+            if command.contains(&folder) {
                 // SAFETY: a plain system call.
                 unsafe { libc::kill(pid as i32, libc::SIGKILL) };
             }
@@ -83,8 +83,14 @@ fn starts(dir: &Path) -> usize {
     fs::read(dir.join("starts")).map_or(0, |b| b.len())
 }
 
+fn process_field(pid: u32, field: &str) -> String {
+    let output = Command::new("ps").args(["-ww", "-p", &pid.to_string(), "-o", &format!("{field}=")]).output().unwrap();
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
 fn alive(pid: u32) -> bool {
-    fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| !s.contains(") Z "))
+    let status = process_field(pid, "stat");
+    !status.is_empty() && !status.starts_with('Z')
 }
 
 fn comes_true(mut what: impl FnMut() -> bool) -> bool {
@@ -315,9 +321,8 @@ fn without_systemd_it_runs_at_low_priority() {
     let (_folder, config) = setup(&[]);
     let mut engine = ensure(&Config { use_scope: false, ..config }).unwrap();
     assert!(engine.record.scope.is_none());
-    let stat = fs::read_to_string(format!("/proc/{}/stat", engine.record.pid)).unwrap();
-    // More than 10 if the test itself runs at a lower priority
-    let nice: i32 = stat.rsplit_once(')').unwrap().1.split_whitespace().nth(16).unwrap().parse().unwrap();
+    // SAFETY: query only the priority of the stand-in we just started.
+    let nice = unsafe { libc::getpriority(libc::PRIO_PROCESS, engine.record.pid as _) };
     assert!(nice >= 10, "{nice}");
     assert!(!engine.set_background(true).unwrap());
     assert!(engine.stop(PATIENCE).unwrap());
