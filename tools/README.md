@@ -90,3 +90,27 @@ The signer checks the embedded tag and commit, then signs the app archive with t
 the trusted comment. The test rejects tampering and installs into a disposable bundle. Publish
 the DMG, `Ultimate-Karaoke-arm64.app.tar.gz` and `macos-arm64.json` together under that tag.
 The app skips incomplete releases and builds requiring a newer macOS.
+
+## Linux AppImage
+
+Build on Ubuntu 24.04 x86_64 with the Linux source prerequisites, uv, jq, curl and squashfs-tools.
+The verification step also uses Xvfb, xauth, D-Bus, PipeWire, WirePlumber and pactl.
+See [the workflow](../.github/workflows/linux.yml) for the package list. Use a clean commit
+because the Workshop comes from Git and the desktop is built from the working tree.
+
+```sh
+tools/linux/build.sh v0.1.0-linux.1
+tools/linux/verify.sh v0.1.0-linux.1
+```
+
+The output is `local/Ultimate-Karaoke-x86_64.AppImage`. Verification extracts it, checks the
+media tools and the engine in a temporary home, then starts the AppImage under Xvfb with isolated
+sound and data. It checks the version shown to the UI. This does not test FUSE or physical devices.
+
+Pull requests use a disposable Minisign key for the replacement test. Only the test process
+accepts this temporary public key. The AppImage always uses the public key in the desktop config.
+
+For a release, run **Linux AppImage** on reviewed `main` with a new tag matching the app version
+and release notes. The workflow uses the existing updater key (`MAC_UPDATER_PRIVATE_KEY`),
+tests signature and version rejection and replacement, and creates a draft for review.
+Publish the AppImage and `linux-x86_64.json` together. The updater skips releases missing either file.

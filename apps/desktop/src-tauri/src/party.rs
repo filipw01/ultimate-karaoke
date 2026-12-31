@@ -368,7 +368,7 @@ impl Party {
         !self.evening.is_empty() || is_held || !self.queue.is_empty() || !self.desk.waiting().is_empty()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
     pub fn update_blocked(&self) -> bool {
         self.left_over() || self.stage.loading.is_some() || self.stage.on.is_some() || self.stage.state != PlaybackState::Idle
     }
@@ -1309,7 +1309,7 @@ mod tests {
         Party::restore(PartyDocument::default(), PlayersDocument::first_start().players, find)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
     #[test]
     fn updates_wait_for_loading_playback_and_the_queue() {
         let mut p = party();
