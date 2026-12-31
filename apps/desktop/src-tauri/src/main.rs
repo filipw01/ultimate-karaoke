@@ -323,7 +323,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }));
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(updates::Pending::default());
     let specta = specta_builder();
     builder
