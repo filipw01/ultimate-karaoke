@@ -67,6 +67,11 @@ check for a second copy in your home folder's Applications folder.
 **Starting with [the second preview](https://github.com/filipw01/ultimate-karaoke/releases/tag/v0.1.0-macos.2)**, the app checks GitHub at launch. Choose **Review update**
 to read what changed, then **Update now** to download, verify and restart. Finish your session and
 save your work first. You can also use **Settings → About → Check for updates**.
+
+Builds after the second preview show download progress, size and estimated time remaining when
+the server provides a total. **Cancel download** discards the partial download and keeps the
+current app. You can retry from the same window. Once installation begins, let it finish.
+
 Preview builds include previews by default. Turn off **Include preview releases** to wait for a
 newer stable version. If the update fails, retry or install the latest compatible DMG manually.
 The `.tar.gz` and `.json` downloads on GitHub are for the app.
