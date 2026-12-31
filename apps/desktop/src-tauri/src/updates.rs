@@ -256,6 +256,9 @@ mod packaged {
             if party.update_blocked() || busy(&desktop) {
                 return Ok(false);
             }
+            // Windows hands off to Setup and exits without the usual RunEvent::Exit.
+            #[cfg(windows)]
+            desktop.engine.stop_with_app();
             update.install(bytes).map_err(|e| e.to_string())?;
             desktop.closing.store(true, Ordering::Relaxed);
             drop(party);
