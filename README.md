@@ -64,7 +64,7 @@ Only for a copy you trust, look for **Open Anyway** under System Settings → Pr
 Quit the app and replace it with a newer DMG build. If you used the earlier `.command` installer,
 check for a second copy in your home folder's Applications folder.
 
-**Starting with the second preview**, the app checks GitHub at launch. Choose **Review update**
+**Starting with [the second preview](https://github.com/filipw01/ultimate-karaoke/releases/tag/v0.1.0-macos.2)**, the app checks GitHub at launch. Choose **Review update**
 to read what changed, then **Update now** to download, verify and restart. Finish your session and
 save your work first. You can also use **Settings → About → Check for updates**.
 Preview builds include previews by default. Turn off **Include preview releases** to wait for a
