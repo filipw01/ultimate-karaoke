@@ -22,7 +22,10 @@ ffmpeg -version >/dev/null
 ffprobe -version >/dev/null
 yt-dlp --version
 "$python" -c 'import ctypes, torchcodec, whisperx, demucs, onnxruntime, fastapi
-for name in ("libmpv.so.2", "libportaudio.so.2"): ctypes.CDLL(name)'
+import os
+for name in ("libmpv.so.2", "libportaudio.so.2"):
+    ctypes.CDLL(name)
+    assert os.path.join(os.environ["LD_LIBRARY_PATH"], name) in open("/proc/self/maps").read()'
 port=$("$python" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
 (
   cd "$usr/backend"
