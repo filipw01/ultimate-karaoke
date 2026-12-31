@@ -5231,6 +5231,7 @@ dependencies = [
 name = "uk-video-layer"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "glow",
  "gtk",
  "libloading 0.8.9",

@@ -50,9 +50,16 @@ A setting that cannot work here is replaced, and the log says so. `layer.kind()`
 
 `picture.stats()`: on Wayland `shown` is what the compositor reports as on the screen; for the widgets it is what was drawn.
 
-## Windows and macOS: not written
+## macOS
 
-`VideoLayer::attach` returns an error there, so the app runs without a picture. The interface is the same except for what
+The Apple Silicon build places a black AppKit view below the transparent WKWebView. Each picture has a
+Core Animation layer. The decoder queues at most one main-thread callback per picture, replacing stale frames.
+Core Graphics copies the newest BGRX frame so the player can reuse its memory. The layer counts submissions,
+not display refreshes. Run the synthetic view test described in [tools](../../tools/README.md).
+
+## Windows and the original porting plan
+
+On Windows `VideoLayer::attach` returns an error, so the app runs without a picture. The interface is the same except for what
 `attach` takes (the window's `HWND`, the `WKWebView`). What belongs behind it, with the sources and risks:
 [WINDOWS-MACOS.md](../../spikes/s1-video-layer/WINDOWS-MACOS.md).
 
@@ -64,7 +71,7 @@ With the one window (the plan's D18) there is less to do and to find out than S1
 - Left: the layer itself, about 300 lines for each system, with two pictures in one window; whether the web view's
   transparency holds in the installed versions, over hours and after sleep; the power use on macOS.
 
-### What to build and run first
+### Original experiments and remaining acceptance checks
 
 In this order; each step decides whether the next is worth doing. Use an ordinary machine (a laptop from about 2020).
 On 2026-12-17, before the display windows went, all our crates and the app passed `cargo check` for

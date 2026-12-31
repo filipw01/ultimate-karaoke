@@ -67,7 +67,8 @@ fn system_layer(window: &WebviewWindow, _: &tauri::webview::PlatformWebview) -> 
 
 #[cfg(target_os = "macos")]
 fn system_layer(_: &WebviewWindow, view: &tauri::webview::PlatformWebview) -> Result<VideoLayer, String> {
-    VideoLayer::attach(view.inner().cast(), None).map_err(|e| e.to_string())
+    // SAFETY: with_webview supplies the live WKWebView on the main thread.
+    unsafe { VideoLayer::attach(view.inner(), None) }.map_err(|e| e.to_string())
 }
 
 /// False: there is no video here.
