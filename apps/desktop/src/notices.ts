@@ -20,7 +20,12 @@ export async function startNotices() {
     say(online ? "Success" : "Warning", () => t(title), () => t(detail));
   });
   await events.notice.listen(({ payload }) =>
-    say(payload.kind, fromSaid(payload.title), fromSaid(payload.detail), { duringSong: payload.duringSong }),
+    say(payload.kind, fromSaid(payload.title), fromSaid(payload.detail), {
+      duringSong: payload.duringSong,
+      ...(payload.title.key === "mic.connected" && !isSinging() && view() !== "settings"
+        ? { buttons: [{ label: t("settings.page.microphones"), act: () => void (isSinging() || openSettings("microphones")) }] }
+        : {}),
+    }),
   );
   await events.notCalibrated.listen(({ payload }) => say("Warning", fromSaid(payload.title), fromSaid(payload.detail), { buttons: toAudioInput() }));
 }

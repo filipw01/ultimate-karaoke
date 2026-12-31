@@ -6,6 +6,7 @@ concat!(
     include_str!("sofa/look.css"),
     include_str!("sofa/people.css"),
     include_str!("sofa/evening.css"),
+    include_str!("sofa/mic-check.css"),
     "</style>\n</head>\n<body>\n",
     include_str!("sofa/icons.html"),
     // The pages inside `<main>`, then what lies over them.
@@ -25,6 +26,7 @@ concat!(
     include_str!("sofa/people.js"),
     include_str!("sofa/tonight.js"),
     include_str!("sofa/make.js"),
+    include_str!("sofa/mic-check.js"),
     include_str!("sofa/room.js"),
     include_str!("sofa/start.js"),
     "</script>\n</body>\n</html>\n"

@@ -72,6 +72,12 @@ export interface MicrophonesView {
 }
 
 export interface MicrophonesHost {
+  readonly check?: {
+    readonly label: string;
+    readonly player: number | undefined;
+    start(id: number): void;
+    mount(root: HTMLElement): () => void;
+  };
   setMic(playerId: number, mic: Mic | null): Promise<void>;
   setInputGain(playerId: number, db: number): Promise<void>;
   setGate(playerId: number, db: number): Promise<void>;
