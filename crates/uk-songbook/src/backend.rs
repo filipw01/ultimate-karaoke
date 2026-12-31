@@ -110,6 +110,13 @@ pub trait SongbookBackend: Send + Sync + 'static {
     }
 
     /// Return the current pages after each change. Validate ids and values against live settings.
+    fn mic_check(
+        &self,
+        _request: crate::room::MicCheck,
+    ) -> impl Future<Output = Result<crate::room::CheckReply, crate::room::Refused>> + Send {
+        async { Err(crate::room::Refused::Later) }
+    }
+
     fn room(
         &self,
         _request: crate::room::Request,

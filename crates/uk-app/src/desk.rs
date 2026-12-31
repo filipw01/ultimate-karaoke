@@ -3,6 +3,7 @@
 //!
 //! One state behind one lock. Whatever changes it says so with a [`DeskEvent`]. What the drivers report from their threads waits in an inbox for [`AudioDesk::pump`].
 
+mod check;
 mod phones;
 mod room;
 mod view;
@@ -150,6 +151,7 @@ struct State {
     /// What is wrong with the test, for the panel.
     status: String,
     calibration: Option<CalibrationView>,
+    check: Option<check::Draft>,
     sync: Option<RunningSync>,
     /// A song runs, counting down included: no test sync, no announcements.
     song_runs: bool,
@@ -210,6 +212,7 @@ impl AudioDesk {
             quiet: HashMap::new(),
             status: String::new(),
             calibration: None,
+            check: None,
             sync: None,
             song_runs: false,
             revision: 0,
@@ -422,7 +425,16 @@ impl AudioDesk {
 
     pub fn testing(&self, player_ids: &[i32], audition: bool) {
         self.inner.change(|state| {
-            if state.in_song || state.calibration.as_ref().is_some_and(|c| c.running) {
+            if state.in_song || state.song_runs && !player_ids.is_empty() {
+                return;
+            }
+            // Leaving Settings during a check must not reopen its tests when the last tone ends.
+            if state.calibration.as_ref().is_some_and(|c| c.running) {
+                if player_ids.is_empty() {
+                    state.tested.clear();
+                    state.audition = false;
+                    state.heard_id = None;
+                }
                 return;
             }
             state.tested = player_ids.iter().copied().collect();
@@ -461,7 +473,7 @@ impl AudioDesk {
     /// The same with other tones; the player's own gain is used.
     pub fn calibrate_with(&self, player_id: i32, test: LatencyTest) -> Answer<()> {
         self.inner.stop_calibration.store(false, Relaxed);
-        self.calibrate_one(player_id, test, None)
+        self.calibrate_one(player_id, test, None, None)
     }
 
     /// Every microphone that is plugged in and not switched off, one after the other: about ten seconds each. One that fails
@@ -482,7 +494,7 @@ impl AudioDesk {
         let mut failed: Vec<String> = vec![];
         for (at, player) in (1..).zip(&players) {
             let step = CalibrationStep { at, of: players.len() as u32 };
-            if let Err(why) = self.calibrate_one(player.id, test.clone(), Some(step)) {
+            if let Err(why) = self.calibrate_one(player.id, test.clone(), Some(step), None) {
                 failed.push(format!("{}: {why}", player.mic_label()));
             }
             if self.inner.stop_calibration.load(Relaxed) {
@@ -492,10 +504,16 @@ impl AudioDesk {
         if failed.is_empty() { Ok(()) } else { Err(failed.join("\n")) }
     }
 
-    fn calibrate_one(&self, player_id: i32, test: LatencyTest, step: Option<CalibrationStep>) -> Answer<()> {
+    fn calibrate_one(
+        &self,
+        player_id: i32,
+        test: LatencyTest,
+        step: Option<CalibrationStep>,
+        preview: Option<(u32, f64)>,
+    ) -> Answer<()> {
         let inner = &self.inner;
         let (player, output, key) = inner.change(|state| {
-            let player = state.player(player_id)?.clone();
+            let mut player = state.player(player_id)?.clone();
             if state.in_song || state.song_runs || state.calibration.as_ref().is_some_and(|c| c.running) {
                 return Err(text::get("sync.not_while_song", "Not while a song is running"));
             }
@@ -503,6 +521,11 @@ impl AudioDesk {
                 return Err(text::get("audio_input.bind_mic_first", "Bind a mic to calibrate"));
             }
             let output = state.outputs.game_device(&*inner.backend).ok_or_else(output_missing)?;
+            if let Some((token, db)) = preview {
+                state.start_preview(token, player_id)?;
+                player.input_gain = gain_of(db);
+                inner.stop_calibration.store(false, Relaxed);
+            }
             state.close_mics(inner);
             state.stop_sync();
             state.calibration = Some(CalibrationView { step, ..CalibrationView::started(&player) });
@@ -529,10 +552,15 @@ impl AudioDesk {
                     // As if it came from the device itself: next time it may.
                     let later_ms = inner.backend.later_ms(&mic.device_id);
                     let total_ms = (result.median_ms - later_ms).round();
-                    state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
-                        let delay = state.player(player_id).map(|p| state.mic_delay(&*inner.backend, p).ms).unwrap_or_default();
-                        state.calibration = Some(CalibrationView { step, ..CalibrationView::done(&player, &result, delay) });
-                    })
+                    if let Some((token, _)) = preview {
+                        state.finish_preview(token, &key, total_ms)
+                    } else {
+                        state.update(inner, player_id, |p| *p = p.clone().with_calibration(&key, total_ms)).map(|()| {
+                            let delay =
+                                state.player(player_id).map(|p| state.mic_delay(&*inner.backend, p).ms).unwrap_or_default();
+                            state.calibration = Some(CalibrationView { step, ..CalibrationView::done(&player, &result, delay) });
+                        })
+                    }
                 }
                 Err(AudioError::Cancelled) => {
                     state.calibration = None;
@@ -545,10 +573,21 @@ impl AudioDesk {
                     Err(e.to_string())
                 }
             };
-            if let Err(message) = &answer {
+            if preview.is_some() {
+                state.calibration = None;
+                if let Some(check) = &mut state.check {
+                    check.measuring = false;
+                }
+            } else if let Err(message) = &answer {
                 state.calibration = Some(CalibrationView { step, ..CalibrationView::failed(player_id, message.clone()) });
             }
-            state.apply_tests(inner);
+            if !state.in_song {
+                if !state.song_runs {
+                    state.apply_tests(inner);
+                } else {
+                    state.say(DeskEvent::Changed);
+                }
+            }
             answer
         })
     }
@@ -606,6 +645,7 @@ impl AudioDesk {
                 return;
             }
             if song_runs {
+                state.end_check(&self.inner);
                 state.stop_sync();
             }
             state.listen_again(&self.inner);
@@ -753,6 +793,7 @@ impl Microphones for AudioDesk {
             state.tested.clear();
             state.stop_sync();
             state.close_mics(&self.inner);
+            state.end_check(&self.inner);
             state.in_song = true;
             if !player_ids.is_empty() {
                 state.open_mics(&self.inner, player_ids);
@@ -1151,7 +1192,7 @@ impl State {
             self.tell(Notice::info(Said::get("mic.reconnected", "Microphone back"), back).during_song());
         }
         for id in added.into_iter().filter(|id| self.who_is_on(&[id]).is_empty()).collect::<Vec<_>>() {
-            let detail = Said::format("mic.connected_detail", "{0} — assign it to a player under Audio Input.", &[id.into()]);
+            let detail = Said::format("mic.connected_detail", "{0} — assign it in Settings → Microphones, then check its level and timing.", &[id.into()]);
             self.tell(Notice::info(Said::get("mic.connected", "Microphone connected"), detail));
         }
         self.say(DeskEvent::Changed);

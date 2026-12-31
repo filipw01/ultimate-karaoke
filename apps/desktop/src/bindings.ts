@@ -146,6 +146,7 @@ export const commands = {
 	testMics: (players: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("test_mics", { players }, options),
 	stopMicTests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_mic_tests", undefined, options),
 	refreshDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_devices", undefined, options),
+	micCheck: (request: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("mic_check", { request }, options),
 	/** Takes about ten seconds; how it goes is in the view. The room is silent meanwhile: the microphone listens for a tone. */
 	calibrate: (playerId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("calibrate", { playerId }, options),
 	/** All that are plugged in, one after the other. The answer names those that failed. */

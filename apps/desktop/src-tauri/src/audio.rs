@@ -13,6 +13,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager, State, ipc::Channel as PageChannel};
 use tauri_specta::Event;
 use uk_app::desk::{AudioDesk, AudioView, Meter, Mic};
+use uk_songbook::room::{CheckReply, MicCheck, Refused};
 
 use crate::commands::{Answer, away};
 use crate::desktop::lock;
@@ -93,6 +94,25 @@ pub async fn stop_mic_tests(app: AppHandle) -> Answer<()> {
 #[tauri::command]
 pub async fn refresh_devices(app: AppHandle) -> Answer<()> {
     desk(app, AudioDesk::refresh_devices).await?
+}
+
+pub async fn check(app: AppHandle, request: MicCheck) -> Result<CheckReply, Refused> {
+    away(app, move |app, _| {
+        let s = sound(app).map_err(|_| Refused::Busy)?;
+        let _quiet = matches!(request, MicCheck::Measure { .. }).then(|| s.music.hold());
+        s.show.desk.mic_check(request)
+    })
+    .await
+    .map_err(|_| Refused::Failed)?
+}
+
+#[tauri::command]
+pub async fn mic_check(app: AppHandle, request: String) -> Answer<String> {
+    let request = serde_json::from_str(&request).map_err(|e| e.to_string())?;
+    let result = check(app, request)
+        .await
+        .map_err(|code| serde_json::to_value(code).unwrap_or_default().as_str().unwrap_or("failed").to_string())?;
+    serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
 /// Takes about ten seconds; how it goes is in the view. The room is silent meanwhile: the microphone listens for a tone.

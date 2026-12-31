@@ -760,3 +760,77 @@ fn calibrating_all_names_those_that_failed_and_can_be_stopped() {
     assert_eq!(None, setup.desk.view().input.calibration, "the second did not begin");
     assert!(setup.room.open().is_empty());
 }
+
+#[test]
+fn guided_check_uses_real_peaks_and_only_saves_on_confirmation() {
+    use uk_songbook::room::{CheckReply, MicCheck::*};
+    let setup = setup();
+    setup.room.sing("SingStar", tone);
+    setup.desk.set_listening(true);
+    let check = |r| setup.desk.mic_check(r);
+    let before = setup.saved();
+    let CheckReply::Started { token, .. } = check(Begin { id: 1 }).unwrap() else { panic!() };
+    assert!(check(Begin { id: 2 }).is_err());
+    until(
+        "a peak before gain",
+        || matches!(check(Sample { token }), Ok(CheckReply::Reading { peak, .. }) if (0.18..0.21).contains(&peak)),
+    );
+    assert!(check(Save { token, db: 5., measured: true }).is_err());
+    assert!(check(Save { token, db: 100., measured: false }).is_err());
+    check(Cancel { token }).unwrap();
+    assert!(check(Save { token, db: 5., measured: false }).is_err());
+    assert_eq!(before, setup.saved());
+    let CheckReply::Started { token, .. } = check(Begin { id: 2 }).unwrap() else { panic!() };
+    check(Save { token, db: 0., measured: false }).unwrap();
+    assert_eq!(setup.saved()[1].input_gain, 1.);
+    assert_eq!(setup.saved()[0], before[0]);
+    let CheckReply::Started { token, .. } = check(Begin { id: 2 }).unwrap() else { panic!() };
+    setup.desk.set_song_runs(true);
+    assert!(check(Save { token, db: 5., measured: false }).is_err());
+    assert!(check(Begin { id: 1 }).is_err());
+    assert!(check(Measure { token, db: 5. }).is_err());
+}
+
+#[test]
+fn guided_check_holds_the_measurement_until_save() {
+    use uk_songbook::room::{CheckReply, MicCheck::*};
+    let setup = setup();
+    setup.room.microphones_hear_the_speakers_after(150.0);
+    setup.desk.test_mics(&[1, 2]);
+    let before = setup.saved();
+    let check = |r| setup.desk.mic_check(r);
+    let CheckReply::Started { token, .. } = check(Begin { id: 1 }).unwrap() else { panic!() };
+    let CheckReply::Measured { delay_ms } = check(Measure { token, db: -3. }).unwrap() else { panic!() };
+    assert_eq!(before, setup.saved());
+    check(Save { token, db: -3., measured: true }).unwrap();
+    assert_eq!(setup.desk.mic_delay_ms(1), delay_ms);
+    assert!(setup.desk.view().input.players[0].calibrated);
+    assert_eq!(setup.saved()[1], before[1]);
+}
+
+#[test]
+fn stopping_a_guided_check_keeps_the_old_settings_and_releases_the_inputs() {
+    use uk_songbook::room::{CheckReply, MicCheck::*};
+    let setup = setup();
+    setup.desk.test_mics(&[1, 2]);
+    let before = setup.saved();
+    let check = |r| setup.desk.mic_check(r);
+    let CheckReply::Started { token, .. } = check(Begin { id: 1 }).unwrap() else { panic!() };
+    std::thread::scope(|scope| {
+        let test = scope.spawn(|| check(Measure { token, db: 2. }));
+        until("listening for tones", || setup.desk.view().input.calibration.is_some_and(|c| c.running));
+        assert!(check(Stop { token: token.wrapping_add(1) }).is_err());
+        setup.desk.stop_tests();
+        check(Stop { token }).unwrap();
+        assert!(test.join().unwrap().is_err());
+    });
+    assert!(setup.room.open().is_empty());
+    assert_eq!(before, setup.saved());
+    check(Cancel { token }).unwrap();
+    setup.desk.test_mics(&[1, 2]);
+    let CheckReply::Started { token, .. } = check(Begin { id: 2 }).unwrap() else { panic!() };
+    setup.desk.set_input_gain_db(2, 4.).unwrap();
+    let changed = setup.saved();
+    assert!(check(Save { token, db: 0., measured: false }).is_err());
+    assert_eq!(changed, setup.saved());
+}

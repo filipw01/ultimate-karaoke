@@ -139,6 +139,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             audio::test_mics,
             audio::stop_mic_tests,
             audio::refresh_devices,
+            audio::mic_check,
             audio::calibrate,
             audio::calibrate_all,
             audio::stop_calibration,
