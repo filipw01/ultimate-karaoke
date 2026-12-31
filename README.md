@@ -49,36 +49,26 @@ Every song and singer in these pictures is invented.
 
 ## Apple Silicon Mac
 
-If you have **`Install-Ultimate-Karaoke.command`**, double-click it in Finder. It requires
-[Homebrew](https://brew.sh) in its usual `/opt/homebrew` location. If the file lost its executable bit, run
-`bash ~/Downloads/Install-Ultimate-Karaoke.command` from Terminal. Only run an installer you trust.
-The app is signed locally and has no Apple notarization. macOS may block a downloaded copy.
+1. Download the **arm64.dmg** file from [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
+   The [first Mac preview](https://github.com/filipw01/ultimate-karaoke/releases/tag/v0.1.0-macos.1)
+   requires macOS 27.2 or newer.
+2. Open the disk image, drag **Ultimate Karaoke** onto **Applications**, then eject the disk image.
+3. Open the app from Applications. Allow microphone and local network access when you want to sing and connect phones.
 
-The installer contains the built app and the workshop code. It needs internet access to install missing
-Homebrew packages (mpv, PortAudio, FFmpeg, FFmpeg 7 for TorchCodec, yt-dlp and uv), Python 3.12 and the
-engine packages. Models are downloaded separately with your consent. Allow several GB of free space.
-Open **Ultimate Karaoke** in your home folder's **Applications** folder. Allow microphone and local network
-access when you want to sing and connect phones.
+The app includes the playback tools, Python and the workshop. Installation needs no Terminal, Homebrew
+or separate downloads. Online features and optional AI model downloads still need internet access.
+The app is locally signed without Apple notarization. macOS may block it on first launch.
+Only for a copy you trust, look for **Open Anyway** under System Settings → Privacy & Security.
 
-To build the installer from source on Apple Silicon with Xcode Command Line Tools, Rust and Node.js 22.12 or later:
+**Updating** works the same way. Quit the old app before replacing it. If you used the earlier
+`.command` installer, check for a second copy in your home folder's Applications folder.
+The DMG no longer uses the old `~/Library/Application Support/Ultimate Karaoke Engine` environment.
+To uninstall, move the app to the Trash. Keep `~/Library/Application Support/UltimateKaraoke`
+for settings, scores and the library.
 
-```sh
-git clone https://github.com/filipw01/ultimate-karaoke.git
-cd ultimate-karaoke
-tools/setup.sh --check
-tools/setup.sh
-local/Install-Ultimate-Karaoke.command
-```
-
-Tested on macOS 27.3 (arm64) with a fresh installation in an isolated folder. The engine health check,
-a synthetic video frame and silent navigation through Songs, Settings and Sing passed.
-Live microphones, speakers, phones, full-song video and AI model runs still need a Mac trial. Intel Macs are untested.
-
-**Updates and removal.** Quit the app and move `~/Applications/Ultimate Karaoke.app` aside before running
-a newer installer. The installer refuses to overwrite the app. It reuses the Python environment under
-`~/Library/Application Support/Ultimate Karaoke Engine`. To uninstall, move the app and that environment
-to the Trash. Keep `~/Library/Application Support/UltimateKaraoke` for settings, scores and the library.
-Homebrew packages and shared model caches stay in place.
+Tested on macOS 27.3 with silent navigation, a synthetic video frame and the engine health check.
+Live microphones, speakers, phones, full-song video and AI model runs still need a Mac trial.
+Intel Macs are unsupported. For source builds and releases see [Mac tools](tools/README.md#apple-silicon).
 
 ## What you need
 

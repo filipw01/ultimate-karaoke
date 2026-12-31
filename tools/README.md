@@ -43,12 +43,14 @@ lock and samples the process group's resident memory once per second. It can mis
 that create their own group. Nested jobs share the outer budget. The PipeWire isolation in `own-sound.sh`
 requires Linux. Keep Mac tests silent.
 
-To test a new installer in a temporary home and check navigation without touching an installed copy:
+For a local build, install Xcode Command Line Tools, Rust, Node.js 22.12 or later and Homebrew.
+Only builders need these tools. Run from the checkout root.
 
 ```sh
-stage=$(mktemp -d)
-HOME="$stage" local/Install-Ultimate-Karaoke.command
-tools/mac/check.sh "$stage/Applications/Ultimate Karaoke.app"
+brew install uv mpv portaudio ffmpeg ffmpeg@7 sdl3
+tools/setup.sh --check
+tools/setup.sh
+tools/mac/verify.sh local/Ultimate-Karaoke-v0.1.0-arm64.dmg
 tools/heavy.sh clang -fobjc-arc -framework AppKit -framework QuartzCore -framework WebKit \
   tools/mac/video-check.m -o local/video-check
 tools/heavy.sh local/video-check
@@ -56,3 +58,12 @@ tools/heavy.sh local/video-check
 
 The last check uses one synthetic pixel to verify the view order, coordinate conversion, colour, frame
 ownership and cleanup. Full-screen playback still needs a manual check.
+
+The verifier mounts the DMG read-only, copies the app, ejects the image and checks the signature,
+bundled tools, isolated engine and silent UI with a temporary home. The highest deployment target among
+the native playback libraries sets the minimum macOS version. Check it before announcing a release.
+
+Once the workflow is on the default branch, use **Actions → Mac release → Run workflow** on the
+revision to ship. Enter a new tag matching the version in `tools/mac/Info.plist`, such as
+`v0.1.0-macos.2`. A suffix marks a prerelease. The workflow builds and verifies the disk image before
+creating the tag and publishing one DMG. An existing tag stops publication.

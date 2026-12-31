@@ -1,0 +1,61 @@
+name: Mac release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New tag matching the app version (for example v0.1.0-macos.2)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+      HEAVY_NEED_GB: 4
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Build and verify the disk image
+        run: |
+          brew install uv mpv ffmpeg ffmpeg@7 sdl3 portaudio
+          rustup update stable
+          rustup default stable
+          tools/setup.sh --check
+          tools/mac/build.sh "$TAG"
+          tools/mac/verify.sh "local/Ultimate-Karaoke-$TAG-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-mac
+          path: local/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-mac
+      - name: Create a new tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
+            --title "Ultimate Karaoke $TAG" --notes "Apple Silicon. Open the DMG and drag Ultimate Karaoke into Applications. Locally signed, without Apple notarization." \
+            "Ultimate-Karaoke-$TAG-arm64.dmg"
