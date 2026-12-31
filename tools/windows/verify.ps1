@@ -6,7 +6,10 @@ $app = "$work\Test App"
 $setup = "$PWD\local\Ultimate-Karaoke-x64-Setup.exe"
 function Run-Checked($program, $arguments) {
     $p = Start-Process $program -ArgumentList $arguments -PassThru -Wait
-    if ($p.ExitCode -ne 0) { throw "$program failed with $($p.ExitCode)" }
+    if ($p.ExitCode -ne 0) {
+        Get-ChildItem "$work/data" -Recurse -Filter "*.log" -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_ -Tail 30 }
+        throw "$program failed with $($p.ExitCode)"
+    }
 }
 Run-Checked $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`""
 if ((Get-Content "$app/VERSION") -ne "$Tag $(git rev-parse HEAD)") { throw 'Incorrect installed version' }
@@ -37,7 +40,7 @@ New-Item -Type Directory "$work/data/settings" -Force | Out-Null
 '{"port":18979,"autoStart":false}' | Set-Content "$work/data/settings/songbook.json"
 Run-Checked "$app/ultimate-karaoke.exe" "--data-dir `"$work/data`" --check `"$work/results`" --check-part smoke --check-seconds 90"
 $report = Get-Content "$work/results/check.json" -Raw | ConvertFrom-Json
-$report
+$report | ConvertTo-Json -Depth 4
 if ($report.version -ne $Tag.Substring(1) -or $report.problems.Count) { throw 'Desktop check failed' }
 if ($report.video.Count -ne 2 -or ($report.video | Where-Object shown -lt 1)) { throw 'Native frame check failed' }
 # Exercise upgrade in the same folder and make sure user data survives.

@@ -119,7 +119,7 @@ Publish the AppImage and `linux-x86_64.json` together. The updater skips release
 
 The [Windows installer workflow](../.github/workflows/windows.yml) builds on a Windows 2025
 runner with Visual Studio C++ tools, Rust, Node, uv, 7-Zip and Inno Setup 6.
-It uses the Linux CPU package pins except for triton and uvloop, which are excluded on Windows.
+The CPU package versions are pinned in `creator/backend/requirements-lock/win32-x86_64-py3.12.txt`.
 The Workshop source comes from the current commit. Setup installs per user under
 `%LOCALAPPDATA%\Programs\Ultimate Karaoke` by default.
 

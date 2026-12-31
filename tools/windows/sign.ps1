@@ -7,7 +7,7 @@ try {
     curl.exe -fsSL --retry 3 https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-win64.zip -o "$work/tool.zip"
     if ((Get-FileHash "$work/tool.zip").Hash -ne 'c96dba875b7b8ad9c0e5f1341182ee1854f03f8b0315dfd7faa39a9770297bf9') { throw 'Invalid Minisign checksum' }
     Expand-Archive "$work/tool.zip" "$work/tool"
-    $tool = (Get-ChildItem "$work/tool" -Recurse -Filter minisign.exe | Select-Object -First 1).FullName
+    $tool = "$work/tool/minisign-win64/x86_64/minisign.exe"
     if ($TestKey) {
         & $tool -G -E -W -s "$work/key" -p "$work/pub"
         "UK_TEST_PUBLIC_KEY=$([Convert]::ToBase64String([IO.File]::ReadAllBytes("$work/pub")))" >> $env:GITHUB_ENV
