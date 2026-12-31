@@ -1,0 +1,47 @@
+name: Windows installer
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'tools/windows/**'
+      - 'apps/desktop/src-tauri/src/updates.rs'
+      - 'crates/uk-video-layer/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      TAG: v0.1.0-windows.0
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          cache-on-failure: true
+      - name: Prepare Windows
+        run: |
+          rustup update stable
+          rustup default stable
+          if (!(Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup -y --version=6.4.3 }
+      - name: Build installer
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/build.ps1 "$TAG"
+      - name: Test installation
+        shell: bash
+        run: tools/heavy.sh pwsh -NoProfile -File tools/windows/verify.ps1 "$TAG"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-x64
+          path: local/Ultimate-Karaoke-x64-Setup.exe
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
