@@ -263,6 +263,19 @@ fn option(name: &str) -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    if let Some(dir) = std::env::current_exe()?.parent().filter(|dir| dir.join("VERSION").is_file()) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let paths = std::iter::once(dir.to_owned()).chain(std::env::split_paths(&path));
+        // SAFETY: before the first thread. Workshop subprocesses also need FFmpeg.
+        unsafe {
+            std::env::set_var("PATH", std::env::join_paths(paths)?);
+            std::env::set_var("PYTHONNOUSERSITE", "1");
+            std::env::set_var("PYTHONDONTWRITEBYTECODE", "1");
+            std::env::remove_var("PYTHONHOME");
+            std::env::remove_var("PYTHONPATH");
+        }
+    }
     // Finder launches without Homebrew on PATH. Do this before starting any threads.
     #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("PATH") {
@@ -323,7 +336,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }));
     }
-    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(updates::Pending::default());
     let specta = specta_builder();
     builder

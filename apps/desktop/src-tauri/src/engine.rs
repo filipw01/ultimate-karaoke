@@ -93,9 +93,18 @@ impl EngineControl {
                 (contents.file_name()? == "Contents").then(|| contents.join("Resources"))
             });
             match resources {
-                Some(dir) => (python.or_else(|| Some(dir.join("python/bin/python3.12"))), folder.or_else(|| Some(dir.join("backend")))),
+                Some(dir) => {
+                    (python.or_else(|| Some(dir.join("python/bin/python3.12"))), folder.or_else(|| Some(dir.join("backend"))))
+                }
                 None => (python, folder),
             }
+        };
+        #[cfg(windows)]
+        let (python, folder) = match std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_owned)) {
+            Some(dir) if dir.join("VERSION").is_file() => {
+                (python.or_else(|| Some(dir.join("python/python.exe"))), folder.or_else(|| Some(dir.join("backend"))))
+            }
+            _ => (python, folder),
         };
         let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let python = python
