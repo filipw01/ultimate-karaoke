@@ -12,7 +12,9 @@ try {
         & $tool -G -E -W -s "$work/key" -p "$work/pub"
         "UK_TEST_PUBLIC_KEY=$([Convert]::ToBase64String([IO.File]::ReadAllBytes("$work/pub")))" >> $env:GITHUB_ENV
     } else {
-        if (!$env:SIGNING_KEY -or $env:GITHUB_REF -ne 'refs/heads/main') { throw 'Missing release key or wrong branch' }
+        $manual = $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and $env:GITHUB_REF -eq 'refs/heads/main'
+        $tagged = $env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -ceq "refs/tags/$Tag"
+        if (!$env:SIGNING_KEY -or !($manual -or $tagged)) { throw 'Missing release key or wrong branch' }
         [IO.File]::WriteAllText("$work/key", $env:SIGNING_KEY.Trim() + "`n")
         Remove-Item Env:SIGNING_KEY
         $public = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
