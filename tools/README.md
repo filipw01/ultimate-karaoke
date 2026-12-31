@@ -114,3 +114,22 @@ For a release, run **Linux AppImage** on reviewed `main` with a new tag matching
 and release notes. The workflow uses the existing updater key (`MAC_UPDATER_PRIVATE_KEY`),
 tests signature and version rejection and replacement, and creates a draft for review.
 Publish the AppImage and `linux-x86_64.json` together. The updater skips releases missing either file.
+
+## Windows x64
+
+The [Windows installer workflow](../.github/workflows/windows.yml) builds on a Windows 2025
+runner with Visual Studio C++ tools, Rust, Node, uv, 7-Zip and Inno Setup 6.
+The CPU package versions are pinned in `creator/backend/requirements-lock/win32-x86_64-py3.12.txt`.
+The Workshop source comes from the current commit. Setup installs per user under
+`%LOCALAPPDATA%\Programs\Ultimate Karaoke` by default.
+
+Pull requests use a disposable signing key. The checks install into a fresh temporary folder,
+load the native libraries, start the engine on a private port, exercise the UI and both video
+layers, reinstall over a previous version marker, uninstall and check that settings remain.
+The updater test verifies the signature and rejects changed bytes and mismatched versions.
+Setup runs separately because the production updater exits after handing off to Windows.
+
+For a release, run **Windows installer** from reviewed `main` with a new tag such as
+`v0.1.0-windows.1` and release notes. The workflow signs the verified installer using the shared
+`MAC_UPDATER_PRIVATE_KEY` secret and prepares a draft with `Ultimate-Karaoke-x64-Setup.exe`
+and `windows-x86_64.json`. Publish both together. Update signing is separate from Authenticode.

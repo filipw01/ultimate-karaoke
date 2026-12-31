@@ -14,11 +14,11 @@ Both were the great inspiration for it, and both are its base:
 - **[Ultrastar DJ](https://github.com/retotito/Ultrastar-DJ)**, the karaoke party with a DJ booth on a laptop
 - **[Ultrastar Creator Tool](https://github.com/retotito/UltrastarCreatorTool)**, which makes UltraStar songs with the help of AI
 
-For a DJ booth or a Windows installer, see the two projects above.
+For a DJ booth, see the two projects above.
 
 > [!IMPORTANT]
 > **This is early.** The full setup was tested on Linux (Bazzite, KDE Plasma, Wayland). The
-> [Apple Silicon Mac installer](#apple-silicon-mac) is experimental. Windows is untested.
+> [Mac](#apple-silicon-mac), [Linux](#linux-appimage) and [Windows](#windows-x64) downloads are experimental.
 > Five to eight singers were never tried with that many people, and phones as microphones only with one iPhone.
 
 ## What it does
@@ -46,6 +46,24 @@ For a DJ booth or a Windows installer, see the two projects above.
 | Eight can sing at once, here a duet: each voice has its own edge of the screen | Between songs: what is next, and who takes which microphone |
 
 Every song and singer in these pictures is invented.
+
+## Windows x64
+
+1. Look for **Ultimate-Karaoke-x64-Setup.exe** in [GitHub Releases](https://github.com/filipw01/ultimate-karaoke/releases).
+   If there is no Windows release yet, the installer is still in testing.
+2. On a 64-bit Windows PC with the Microsoft Edge WebView2 Runtime, double-click Setup and follow the prompts.
+   Setup installs for your account. Windows may show an unknown publisher warning because the installer
+   has no Authenticode certificate. Only run a download you trust.
+3. Start **Ultimate Karaoke** from the Start menu and follow [The first evening](#the-first-evening).
+
+Setup includes the CPU Workshop, Python, FFmpeg, mpv, PortAudio and yt-dlp. Optional AI models
+download separately when you choose to set up the Workshop.
+
+To update, finish your session and save your work. Open **Settings → About → Check for updates**.
+Choose **Review update → Update now**. The app verifies the signature, launches Setup and reopens
+after installation. For a manual update, close the app and run the newer installer.
+To uninstall, use **Settings → Apps → Installed apps**. Your settings and scores stay in
+`%APPDATA%\UltimateKaraoke`, separate from the program.
 
 ## Apple Silicon Mac
 

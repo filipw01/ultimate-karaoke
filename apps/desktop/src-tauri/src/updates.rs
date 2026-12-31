@@ -1,4 +1,4 @@
-//! Only a packaged Mac app or Linux AppImage is replaceable. The signed release tag distinguishes two previews
+//! Only a packaged desktop app is replaceable. The signed release tag distinguishes two previews
 //! with the same Cargo version. The web view never supplies URLs, keys or package bytes.
 use crate::commands::Answer;
 use tauri::AppHandle;
@@ -10,13 +10,14 @@ pub struct Offer {
 }
 
 pub fn installed() -> Option<String> {
-    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).ok()?;
         if config["plugins"]["updater"]["pubkey"].as_str()?.is_empty() {
             return None;
         }
         let exe = std::env::current_exe().ok()?;
+        #[cfg(not(windows))]
         let root = exe.parent()?.parent()?.parent()?;
         #[cfg(target_os = "macos")]
         let path = {
@@ -38,19 +39,27 @@ pub fn installed() -> Option<String> {
             }
             root.join("usr/VERSION")
         };
+        #[cfg(windows)]
+        let path = {
+            let dir = exe.parent()?;
+            if !dir.join("unins000.exe").is_file() {
+                return None;
+            }
+            dir.join("VERSION")
+        };
         let stamp = std::fs::read_to_string(path).ok()?;
         let version = stamp.split_whitespace().next()?.strip_prefix('v')?;
         return semver::Version::parse(version).ok().map(|v| v.to_string());
     }
-    #[cfg(not(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64"))))]
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     None
 }
 
 #[tauri::command]
 pub async fn check_app_update(app: AppHandle, previews: bool) -> Answer<Option<Offer>> {
-    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     return packaged::check(app, previews).await.map_err(|e| e.to_string());
-    #[cfg(not(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64"))))]
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     {
         let _ = (app, previews);
         Ok(None)
@@ -60,19 +69,19 @@ pub async fn check_app_update(app: AppHandle, previews: bool) -> Answer<Option<O
 /// False if a session or other work started before the app could be replaced.
 #[tauri::command]
 pub async fn install_app_update(app: AppHandle, version: String) -> Answer<bool> {
-    #[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     return packaged::install(app, version).await;
-    #[cfg(not(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64"))))]
+    #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     {
         let _ = (app, version);
         Ok(false)
     }
 }
 
-#[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
 pub use packaged::Pending;
 
-#[cfg(any(target_os = "macos", all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
 mod packaged {
     use super::*;
     use crate::desktop::{Desktop, lock};
@@ -95,6 +104,11 @@ mod packaged {
     const MANIFEST: &str = "linux-x86_64.json";
     #[cfg(target_os = "linux")]
     const ARCHIVE: &str = "Ultimate-Karaoke-x86_64.AppImage";
+
+    #[cfg(windows)]
+    const MANIFEST: &str = "windows-x86_64.json";
+    #[cfg(windows)]
+    const ARCHIVE: &str = "Ultimate-Karaoke-x64-Setup.exe";
 
     #[derive(Default)]
     pub struct Pending {
@@ -152,8 +166,7 @@ mod packaged {
                 let os = os_version(&sysinfo::System::os_version()?).ok_or("unknown macOS version")?;
                 Ok(os >= os_version(&self.minimum).ok_or("invalid minimum macOS version")?)
             }
-            // Linux builds share the same Ubuntu 24.04 baseline.
-            #[cfg(target_os = "linux")]
+            #[cfg(not(target_os = "macos"))]
             Ok(true)
         }
     }
@@ -179,8 +192,10 @@ mod packaged {
             }
             // restore_update requires the Minisign trusted comment to bind the version.
             let expected = version.clone();
-            let updater = app
-                .updater_builder()
+            let builder = app.updater_builder();
+            #[cfg(windows)]
+            let builder = builder.restart_after_install(false).installer_args(["/SILENT", "/NORESTART", "/UKRESTART=1"]);
+            let updater = builder
                 .endpoints(vec![endpoint.parse()?])?
                 .version_comparator(move |_, remote| remote.version == expected)
                 .build()?;
@@ -241,6 +256,9 @@ mod packaged {
             if party.update_blocked() || busy(&desktop) {
                 return Ok(false);
             }
+            // Windows hands off to Setup and exits without the usual RunEvent::Exit.
+            #[cfg(windows)]
+            desktop.engine.stop_with_app();
             update.install(bytes).map_err(|e| e.to_string())?;
             desktop.closing.store(true, Ordering::Relaxed);
             drop(party);
@@ -262,13 +280,13 @@ mod packaged {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let mut context = mock_context(noop_assets());
         context.config_mut().plugins = serde_json::from_value(config["plugins"].clone()).unwrap();
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         if let Ok(key) = std::env::var("UK_TEST_PUBLIC_KEY") {
             context.config_mut().plugins.0.get_mut("updater").unwrap()["pubkey"] = key.into();
         }
         let app = mock_builder().plugin(tauri_plugin_updater::Builder::new().build()).build(context).unwrap();
         let temp = tempfile::tempdir().unwrap();
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         let exe = temp.path().join(ARCHIVE);
         #[cfg(target_os = "macos")]
         let bundle = temp.path().join("Test.app");
@@ -300,6 +318,10 @@ mod packaged {
         update.version = "9999.0.0".into();
         assert!(update.verify(&archive).is_err());
         update.version = manifest.version;
+        // Successful Windows installation exits the process. CI runs Setup separately.
+        #[cfg(windows)]
+        update.verify(&archive).unwrap();
+        #[cfg(not(windows))]
         update.install(&archive).unwrap();
         #[cfg(target_os = "linux")]
         {
