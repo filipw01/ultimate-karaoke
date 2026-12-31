@@ -19,6 +19,7 @@ export async function runCheck(asked: string) {
       // A fresh install has no library, microphones or accounts.
       for (const place of ["songs", "settings", "sing"] as const) await toPlace(place);
       report.title = document.title;
+      report.video = await commands.videoStats();
       report.version = (await commands.appInfo()).version;
     } else if (part === "evening") await (await import("./check-evening")).eveningSteps(report);
     else if (part === "sofa") await (await import("./check-phones")).sofaSteps();

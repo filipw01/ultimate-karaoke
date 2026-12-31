@@ -44,6 +44,13 @@ pub fn attach(app: &AppHandle, window: &WebviewWindow) {
             });
             (source, pass, picture)
         });
+        #[cfg(windows)]
+        if crate::option("--check").is_some() && crate::option("--check-part").as_deref() == Some(std::path::Path::new("smoke")) {
+            for (_, _, picture) in &holes {
+                picture.set_rect(Some(Rect { x: 0, y: 0, width: 16, height: 16 }));
+                picture.sink().show(std::sync::Arc::new(TestFrame));
+            }
+        }
         PICTURES.set(Some(Pictures { holes, _layer: layer }));
     });
     if let Err(e) = attached {
@@ -62,7 +69,18 @@ fn system_layer(window: &WebviewWindow, view: &tauri::webview::PlatformWebview) 
 #[cfg(windows)]
 fn system_layer(window: &WebviewWindow, _: &tauri::webview::PlatformWebview) -> Result<VideoLayer, String> {
     let handle = window.hwnd().map_err(|e| e.to_string())?;
-    VideoLayer::attach(handle.0.cast(), None).map_err(|e| e.to_string())
+    use tauri::Manager;
+    let app = window.app_handle().clone();
+    // SAFETY: with_webview supplies the live HWND and Tauri dispatches on the owning thread.
+    unsafe {
+        VideoLayer::attach(
+            handle.0.cast(),
+            std::sync::Arc::new(move |draw| {
+                let _ = app.run_on_main_thread(draw);
+            }),
+        )
+    }
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "macos")]
@@ -91,4 +109,23 @@ pub fn stats() -> Vec<(VideoOf, LayerStats)> {
 /// The app closes.
 pub fn take_away() {
     PICTURES.take();
+}
+
+#[cfg(windows)]
+struct TestFrame;
+
+#[cfg(windows)]
+impl uk_video_layer::Frame for TestFrame {
+    fn size(&self) -> (usize, usize) {
+        (2, 2)
+    }
+    fn stride(&self) -> usize {
+        8
+    }
+    fn seq(&self) -> u64 {
+        1
+    }
+    fn bytes(&self) -> &[u8] {
+        &[0x40; 16]
+    }
 }
