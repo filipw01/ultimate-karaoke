@@ -93,7 +93,7 @@ impl EngineControl {
                 (contents.file_name()? == "Contents").then(|| contents.join("Resources"))
             });
             match resources {
-                Some(dir) => (python.or_else(|| Some(dir.join("engine"))), folder.or_else(|| Some(dir.join("backend")))),
+                Some(dir) => (python.or_else(|| Some(dir.join("python/bin/python3.12"))), folder.or_else(|| Some(dir.join("backend")))),
                 None => (python, folder),
             }
         };

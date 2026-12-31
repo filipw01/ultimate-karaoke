@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Ultimate Karaoke in this folder on Linux (x86_64) or makes an installer on Apple Silicon.
-# Run it again after every update. The Mac installer needs Homebrew when you run it.
+# Run it again after every update. Only building the Mac disk image needs Homebrew.
 #
 #   tools/setup.sh               the app and its song engine
 #   tools/setup.sh --no-engine   Linux only, just the app: enough to sing songs you have, not to make new ones
@@ -34,6 +34,10 @@ if [ "$(uname -s)" = Darwin ]; then
   [ "$(uname -m)" = arm64 ] || { echo "The Mac installer requires Apple Silicon." >&2; exit 1; }
   [ -n "$engine" ] || { echo "The Mac installer always includes the engine." >&2; exit 2; }
   need python3 "Python 3"
+  need uv "uv"
+  for formula in mpv portaudio ffmpeg ffmpeg@7 sdl3; do
+    [ -d "/opt/homebrew/opt/$formula" ] || missing+=("brew install $formula")
+  done
   need cc "Xcode Command Line Tools"
   if [ ${#missing[@]} -gt 0 ]; then
     printf 'Missing: %s\n' "${missing[@]}" >&2

@@ -262,7 +262,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Finder launches without Homebrew on PATH. Do this before starting any threads.
     #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("PATH") {
-        let paths = [PathBuf::from("/opt/homebrew/bin"), PathBuf::from("/usr/local/bin")];
+        let natives = std::env::current_exe()?.parent().unwrap().join("../Resources/natives");
+        let paths = if natives.is_dir() {
+            vec![natives]
+        } else {
+            vec![PathBuf::from("/opt/homebrew/bin"), PathBuf::from("/usr/local/bin")]
+        };
         let joined = std::env::join_paths(paths.into_iter().chain(std::env::split_paths(&path)))?;
         unsafe { std::env::set_var("PATH", joined) };
     }
