@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { chartProblems } from '@uk/chart';
 import {
   deleteNotes, endTyping, fixSpaces, insertBreak, insertNote, linkSingers, mergeNote, mergePartner, moveBoundary, moveBreak, moveNotes,
-  nextLyric, noteFromTrace, noteTypeOf, nudgeBreak, replaceRange, resizeNote, secondsOf, setActiveSinger, setLyric, setNoteType, setText, setWordEnd,
+  nextLyric, noteFromTrace, noteTypeOf, nudgeBreak, replaceRange, resizeNote, secondsOf, setActiveSinger, setLength, setLyric, setNoteType, setText, setWordEnd,
   splitByPitch, splitNote, touchingPair, undo,
 } from '../src/index.ts';
 import type { EditorState, NoteType } from '../src/index.ts';
@@ -81,6 +81,22 @@ describe('resizing', () => {
     assert.deepEqual(show(moveBoundary(pair, -9)).slice(0, 2), [': 0 1 60 Hel', ': 1 7 62 lo_']);
     unchanged(select(solo, 1, 3), s => moveBoundary(s, 1));
     unchanged(select(solo, 0, 1, 3), s => moveBoundary(s, 1));
+  });
+});
+
+describe('the length of all selected notes', () => {
+  test('the same for all, or each by so much; one undo step', () => {
+    const all = select(solo, 0, 1, 3);
+    const same = setLength(all, 3);
+    assert.deepEqual([show(same), steps(same)], [[': 0 3 60 Hel', ': 4 3 62 lo_', '- 9', '* 10 3 64 world_'], 1]);
+    assert.deepEqual(show(setLength(setLength(select(same, 0), 1), { by: 2 }))[0], ': 0 3 60 Hel');
+    unchanged(all, s => setLength(s, 4));
+    unchanged(solo, s => setLength(s, 3));
+  });
+
+  test('one beat at least, and not past the song\'s end', () => {
+    assert.deepEqual(show(setLength(select(short, 0, 1), { by: 20 })), [': 0 24 60 a', ': 30 10 62 b']);
+    assert.deepEqual(show(setLength(select(short, 0, 1), -5)), [': 0 1 60 a', ': 30 1 62 b']);
   });
 });
 

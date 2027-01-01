@@ -28,6 +28,7 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Grid alignment** (Shift+B) — snap the entire beat grid to match the audio
 - **GAP adjustment** (Ctrl+G) — click any grid line to set the GAP position
 - **BPM tapper** — tap the beat in a modal (click or press Enter) to measure BPM; shows live BPM with apply buttons for 1×–8× multipliers; play/pause and jump-to-GAP controls included; metronome muted while tapper is open
+- **Inspector** — type the selected note's syllable, pitch (`C4` or a number), beat and length, or change all selected notes at once; the song's title, artist and language are in its Song tab and are saved at once (Ctrl+Z leaves them)
 - **Text editor** — edit raw Ultrastar content with live preview
 - **Session notes** — jot down reminders while editing; saved automatically per session and restored next time you open the editor
 - **Flag markers** — place green marker lines anywhere on the canvas (right-click → Add Flag); drag, nudge ±1 beat, or delete via right-click; shown as green ticks on the scrollbar; persisted per session

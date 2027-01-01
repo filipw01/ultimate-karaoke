@@ -4,7 +4,7 @@ import {
   addCleanup, addFlag, insertBreak, moveNotes, scrollRange, setBpm, setGap, undo,
 } from '@uk/editor-model';
 import {
-  beatToX, createViewport, follow, formatRuler, formatTime, isWhole, middleBeat, noteHeight, pitchName, pitchToY, rowHeight, rulerStep, scrollAtEdge,
+  beatToX, createViewport, follow, formatRuler, formatTime, isWhole, middleBeat, noteHeight, pitchName, pitchOf, pitchToY, rowHeight, rulerStep, scrollAtEdge,
   scrollBy, scrollTo, settle, showBeat, showPlayhead, showSelection, showSpan, showWhole, sliderOf, stepOf, visibleBeats, xToBeat, yToPitch, wholeZoom, zoomOfSlider, zoomTo,
 } from '../src/index.ts';
 import type { Viewport } from '../src/index.ts';
@@ -162,5 +162,7 @@ describe('labels', () => {
 
   test('of a pitch', () => {
     assert.deepEqual([60, 61, 59, 0, -1].map(pitchName), ['C4', 'C#4', 'B3', 'C-1', 'B-2']);
+    assert.deepEqual(['C4', ' c#4', 'Db4', 'h3', 'b3', 'bb3', 'C-1', '64', 'G9'].map(pitchOf), [60, 61, 61, 59, 59, 58, 0, 64, 127]);
+    assert.deepEqual(['', 'C', 'K4', '4C', 'G#9', '128', '-3', '6.5'].map(pitchOf), Array(8).fill(null));
   });
 });

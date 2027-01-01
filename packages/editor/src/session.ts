@@ -1394,12 +1394,7 @@ export class Session {
       const { song: old } = before;
       const { song } = next;
       try {
-        if (song.title !== old.title || song.artist !== old.artist || song.language !== old.language) {
-          const [language, second] = languageCodes(song.language);
-          if (!language && song.language) return this.tell('editor.refused_language', song.language), false;
-          await this.#engine.updateMetadata(this.#id, song.artist, song.title, language, language ? second ?? '' : undefined);
-          this.#late(editor => setSong(editor, { title: song.title, artist: song.artist, language: song.language }));
-        }
+        if (!await this.#saveNames(old, song)) return false;
         if (song.draft !== old.draft || song.tags.join() !== old.tags.join()) {
           const { tags, draft } = song;
           await this.#engine.setSongTags(this.#id, { tags: [...tags], draft });
@@ -1414,6 +1409,39 @@ export class Session {
     }
     this.openWindow(null);
     return true;
+  }
+
+  /** false: the engine doesn't know the language, and the user is told. */
+  async #saveNames(old: Song, { title, artist, language }: Song): Promise<boolean> {
+    if (title === old.title && artist === old.artist && language === old.language) return true;
+    // An unchanged language isn't sent: the engine looks for its subtitles again
+    const [code, second] = language === old.language ? [] : languageCodes(language);
+    if (!code && language && language !== old.language) return this.tell('editor.refused_language', language), false;
+    await this.#engine.updateMetadata(this.#id, artist, title, code, code ? second ?? '' : undefined);
+    this.#late(editor => setSong(editor, { title, artist, language }));
+    return true;
+  }
+
+  #renaming: Promise<unknown> = Promise.resolve();
+
+  /** Title, artist or language: in the song's file at once, not undone with Ctrl+Z. false: nothing changed, and the user is told why. */
+  rename(changes: Partial<Pick<Song, 'title' | 'artist' | 'language'>>): Promise<boolean> {
+    // One after the other: each sends all the names
+    const done = this.#renaming.then(async () => {
+      // Saving writes the same file
+      while (this.#saving) await this.#saving;
+      const { song } = this.stage.editor;
+      const next = { ...song, ...changes };
+      if (!next.title || !next.artist) return this.tell('editor.refused_nameless'), false;
+      try {
+        return await this.#saveNames(song, next);
+      } catch (error) {
+        this.tell('editor.save_failed', errorText(error));
+        return false;
+      }
+    });
+    this.#renaming = done;
+    return done;
   }
 
   /** A change by an answer that comes later, also into the chart from before a drag. */

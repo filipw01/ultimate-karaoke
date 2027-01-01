@@ -243,3 +243,13 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** "C4" for 60. */
 export const pitchName = (pitch: number): string => `${NAMES[((pitch % 12) + 12) % 12]}${Math.floor(pitch / 12) - 1}`;
+
+/** The pitch of "C4", "c#4", "Db4" or "60"; null for anything else. H is B, as in German and Polish. */
+export function pitchOf(text: string): number | null {
+  const typed = text.trim();
+  const [, letter, sign, octave] = /^([a-h])([#♯b♭]?) ?(-?\d)$/i.exec(typed) ?? [];
+  const natural = letter && NAMES.indexOf(letter.toUpperCase().replace('H', 'B'));
+  const pitch = typeof natural === 'number' ? natural + (sign ? (/[#♯]/.test(sign) ? 1 : -1) : 0) + (Number(octave) + 1) * 12
+    : /^\d+$/.test(typed) ? Number(typed) : NaN;
+  return pitch >= 0 && pitch <= 127 ? pitch : null;
+}

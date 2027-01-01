@@ -10,17 +10,20 @@ const NAMES = `af Afrikaans|sq Albanian|am Amharic|ar Arabic|hy Armenian|az Azer
 |sv Swedish|tl Tagalog|tg Tajik|ta Tamil|tt Tatar|te Telugu|th Thai|bo Tibetan|tr Turkish|tk Turkmen|uk Ukrainian|ur Urdu
 |uz Uzbek|vi Vietnamese|cy Welsh|yi Yiddish|yo Yoruba`.split('|').map(entry => {
   const [code = '', ...name] = entry.trim().split(' ');
-  return { code, name: name.join(' ').toLowerCase() };
+  return { code, name: name.join(' ') };
 });
 
 /** The codes of "English, Italian" (or "en"), two at most; unknown names are left out. */
 export function languageCodes(header: string): string[] {
   const codes = header.split(',').flatMap(part => {
     const word = part.trim().toLowerCase();
-    return NAMES.find(({ code, name }) => name === word || code === word)?.code ?? [];
+    return NAMES.find(({ code, name }) => name.toLowerCase() === word || code === word)?.code ?? [];
   });
   return [...new Set(codes)].slice(0, 2);
 }
+
+/** What #LANGUAGE says for a code: its English name. */
+export const languageHeader = (code: string): string => NAMES.find(language => language.code === code)?.name ?? '';
 
 /** The interface's language first, then English, then the others. */
 export const languageRank = (code: string, locale: string): number => (code === locale.split('-')[0] ? 0 : code === 'en' ? 1 : 2);

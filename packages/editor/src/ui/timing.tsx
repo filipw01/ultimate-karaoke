@@ -5,10 +5,11 @@ import {
 } from '@uk/editor-model';
 import type { PickMode } from '@uk/editor-model';
 import { For, Show, createEffect, createMemo } from 'solid-js';
+import { languageChoices, languageCodes, languageHeader } from '../languages.ts';
 import type { TextKey } from '../texts.ts';
 import { isToolShown } from '../tools.ts';
 import { useEditor } from './context.ts';
-import { Dialog, Tool } from './controls.tsx';
+import { Dialog, Field, Tool } from './controls.tsx';
 import type { IconName } from './icon.tsx';
 
 /** The song's settings, in the inspector. */
@@ -18,6 +19,8 @@ export function SongSettings() {
   const chart = createMemo(() => state().editor.chart);
   const late = () => startPastFirstNote(state().editor);
   return (
+    <>
+    <section><Names /></section>
     <section class="uke-settings">
       <div class="uke-setting">
         <Bpm />
@@ -46,6 +49,38 @@ export function SongSettings() {
         label={<><span class="muted">{t('editor.tags')}</span> <span class="ellipsis">{state().editor.song.tags.join(', ')}</span></>}
       />
     </section>
+    </>
+  );
+}
+
+/** They are in the song's file at once, and Ctrl+Z leaves them. */
+function Names() {
+  const { session, state, t, locale } = useEditor();
+  const song = createMemo(() => state().editor.song);
+  const choices = createMemo(() => languageChoices(locale()));
+  // None, two of them, or one that isn't in the list: shown as it is written
+  const other = () => languageCodes(song().language).length !== 1 || song().language.includes(',');
+  const language = () => (other() ? '' : languageCodes(song().language)[0]!);
+  let select!: HTMLSelectElement;
+  const name = (key: 'title' | 'artist', text: TextKey) => (
+    <>
+      <span>{t(text)}</span>
+      <Field name={t(text)} value={song()[key]} onType={typed => session.rename({ [key]: typed.trim() })} />
+    </>
+  );
+  return (
+    <div class="uke-form-rows">
+      {name('title', 'editor.song_title')}
+      {name('artist', 'editor.song_artist')}
+      <span>{t('editor.language')}</span>
+      <select
+        ref={el => (select = el)} class="uke-choice" aria-label={t('editor.language')} value={language()}
+        onChange={event => void session.rename({ language: languageHeader(event.currentTarget.value) }).then(() => (select.value = language()))}
+      >
+        <Show when={other()}><option value="">{song().language || t('editor.not_set')}</option></Show>
+        <For each={choices()}>{({ code, name }) => <option value={code}>{name}</option>}</For>
+      </select>
+    </div>
   );
 }
 

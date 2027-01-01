@@ -24,7 +24,7 @@ describe('writing on the notes, in a browser', { skip: chromium ? false : 'there
     return (document.activeElement === field && all ? '' : 'not ready: ') + field.value;
   })()`);
   const onCanvas = () => page.js<boolean>(`document.activeElement === document.querySelector('.uke-roll > canvas')`);
-  const syllable = () => page.js<string>(`document.querySelector('.uke-inspector dd').textContent`);
+  const syllable = () => page.js<string>(`document.querySelector('.uke-inspector [aria-label=Syllable]').value`);
   const undo = () => page.click('[aria-label="Undo"]');
 
   beforeEach(async () => {

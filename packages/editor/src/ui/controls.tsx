@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { Show, onSettled } from 'solid-js';
+import { Show, createEffect, onSettled } from 'solid-js';
 import { keyLabel } from '../help.ts';
 import { useEditor } from './context.ts';
 import { Icon } from './icon.tsx';
@@ -25,6 +25,49 @@ export function Tool(props: {
       <Show when={props.icon}>{icon => <Icon name={icon()} class="md" />}</Show>
       {props.label}
     </button>
+  );
+}
+
+/**
+ * A value to type: kept with Enter or when the field is left, Escape takes it back. What is refused shows as it was. `onStep`: the
+ * arrow keys and two buttons go up and down.
+ */
+export function Field(props: {
+  name: string; value: string; hint?: string; placeholder?: string; onType: (text: string) => void | Promise<unknown>; onStep?: (by: 1 | -1) => void;
+}) {
+  const { focusCanvas } = useEditor();
+  let field!: HTMLInputElement;
+  const show = (value: string) => {
+    field.value = value;
+  };
+  createEffect(() => props.value, show);
+  const keep = async () => {
+    const text = field.value;
+    if (text === props.value) return;
+    await props.onType(text);
+    if (field.value === text) show(props.value);
+  };
+  return (
+    <span class="uke-typed">
+      <input
+        ref={el => (field = el)} type="text" class="text" autocomplete="off" spellcheck={false} aria-label={props.name} title={props.hint}
+        placeholder={props.placeholder} onChange={() => void keep()}
+        onKeyDown={event => {
+          const by = { ArrowUp: 1, ArrowDown: -1 }[event.key] as 1 | -1 | undefined;
+          if (by && props.onStep) {
+            event.preventDefault();
+            void keep().then(() => props.onStep?.(by));
+          }
+          if (event.key === 'Escape') show(props.value);
+          if (event.key === 'Escape' || event.key === 'Enter') focusCanvas();
+        }}
+      />
+      <Show when={props.onStep}>
+        {/* Not with Tab: the field has the arrow keys */}
+        <button type="button" tabindex={-1} aria-label={`${props.name} −1`} onClick={() => props.onStep?.(-1)}>−</button>
+        <button type="button" tabindex={-1} aria-label={`${props.name} +1`} onClick={() => props.onStep?.(1)}>+</button>
+      </Show>
+    </span>
   );
 }
 

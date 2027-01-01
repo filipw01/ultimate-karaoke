@@ -1166,9 +1166,21 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-tabs button:hover { background: var(--hover); }
 .uke-tabs button[aria-selected=true] { background: var(--selected); color: var(--uke-pressed); }
 .uke-inspector h3 { margin: 0 0 .55em; font-size: 1em; font-weight: 600; }
-.uke-inspector dl { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .35em; margin: 0; }
-.uke-inspector dt { color: var(--on-surface-variant); }
-.uke-inspector dd { margin: 0; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.uke-form-rows { display: grid; grid-template-columns: minmax(5.2em,2fr) minmax(0,3fr); align-items: center; gap: .4em .6em; }
+.uke-form-rows > span:not(.uke-typed) { color: var(--on-surface-variant); }
+.uke-form-rows > span > small { opacity: .75; font-variant-numeric: tabular-nums; }
+.uke-form-rows > b { font-variant-numeric: tabular-nums; }
+.uke-form-rows > .uke-wide { grid-column: 1 / -1; }
+.uke-typed { display: flex; gap: 2px; min-width: 0; }
+.uk-editor .uke-typed input { flex: 1; width: 0; min-width: 0; height: 2.1em; padding: 0 .55em; font-size: 1em; }
+.uk-editor .uke-form-rows .uke-choice { width: 100%; min-width: 0; max-width: none; height: 2.1em; padding: 0 .3em; border: 1px solid var(--outline-variant); border-radius: .42em; background: var(--surface); color: inherit; font: inherit; }
+.uke-typed button { width: 1.9em; }
+.uke-picks { display: flex; flex-wrap: wrap; gap: 2px; }
+:is(.uke-typed, .uke-picks) button { flex: none; white-space: nowrap; height: 2.1em; border-radius: .42em; background: var(--uke-key); }
+:is(.uke-typed, .uke-picks) button:hover { background: var(--hover); }
+.uke-picks button { padding: 0 .6em; }
+.uke-picks:not(.uke-wide) button { flex: 1; padding: 0 .2em; }
+.uke-picks button[aria-pressed=true] { background: var(--selected); color: var(--uke-pressed); font-weight: 600; }
 .uke-inspector section > button:not(.uke-tool) { width: 100%; margin-top: .35em; padding: .45em .65em; border-radius: .42em; background: var(--uke-key); }
 .uke-inspector section > button:not(.uke-tool):hover { background: var(--hover); }
 .uke-inspector button:disabled { opacity: var(--disabled); }

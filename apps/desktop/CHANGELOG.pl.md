@@ -34,3 +34,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Podgląd w edytorze odtwarza teledysk piosenki, bez dźwięku i równo ze wskaźnikiem odtwarzania. Pod nim są wersy piosenki: śpiewany jest zaznaczony, a kliknięcie przenosi do wybranego.
 - Edytor nut ma jeden rząd przycisków zamiast pięciu, więc nuty zajmują dwie trzecie okna. Narzędzia ścieżki są obok niej, ustawienia piosenki w inspektorze, a rzadziej używane w menu ⋯.
 - Wokal i muzyka to w edytorze nut osobne ścieżki, każda z wyciszeniem i solo. Można posłuchać samej muzyki.
+- Inspektor w edytorze nut to formularz: wpisz sylabę, wysokość, uderzenie i długość nuty albo zmień naraz wszystkie zaznaczone. Są tam też tytuł, wykonawca i język piosenki.

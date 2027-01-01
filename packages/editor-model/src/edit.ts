@@ -49,6 +49,18 @@ export function resizeNote(state: EditorState, edge: 'left' | 'right', beats: nu
   return commit(state, { notes: inOrder(withChanges(state.chart.notes, changes)) });
 }
 
+/** All selected notes: so many beats long, or each `by` beats longer. As with `resizeNote` they start where they did. */
+export function setLength(state: EditorState, length: number | { readonly by: number }): EditorState {
+  const { last } = songBeats(state);
+  const changes = new Map<number, Change>();
+  for (const note of selectedNotes(state)) {
+    const wanted = Math.round(typeof length === 'number' ? length : note.duration + length.by);
+    const duration = clamp(wanted, 1, Math.max(note.duration, last - note.startBeat));
+    if (duration !== note.duration) changes.set(note.id, { duration });
+  }
+  return changes.size ? commit(state, { notes: withChanges(state.chart.notes, changes) }) : state;
+}
+
 /** Two selected notes that touch, and where; null for anything else. */
 export function touchingPair(state: EditorState): { left: ChartNote; right: ChartNote; beat: number } | null {
   const [left, right, ...more] = selectedNotes(state);

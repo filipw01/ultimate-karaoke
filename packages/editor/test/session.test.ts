@@ -366,6 +366,19 @@ describe('as text', () => {
     assert.match(text(o), /#TITLE:Other/);
   });
 
+  test('the names alone: at once, one after the other, the language only when it changed', async () => {
+    const o = await open();
+    const { song } = o.session.stage.editor;
+    assert.deepEqual(await Promise.all([o.session.rename({ title: 'Other' }), o.session.rename({ artist: 'Ann' }), o.session.rename({ language: 'German' })]), [true, true, true]);
+    assert.deepEqual(o.engine.calls.slice(1), ['metadata Band - Other undefined undefined', 'metadata Ann - Other undefined undefined', 'metadata Ann - Other de ']);
+    assert.deepEqual(o.session.state.editor.song, { ...song, title: 'Other', artist: 'Ann', language: 'German' });
+    assert.equal(await o.session.rename({ title: '' }), false);
+    assert.equal(o.toast(), 'A song needs a title and an artist');
+    Object.assign(o.engine, { updateMetadata: async () => { throw new Error('no disk'); } });
+    assert.equal(await o.session.rename({ title: 'Third' }), false);
+    assert.deepEqual([o.session.state.editor.song.title, o.toast()], ['Other', 'Saving failed: no disk']);
+  });
+
   test('refused: the window stays open and nothing changes', async () => {
     const o = await open();
     o.session.openWindow('text');

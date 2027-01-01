@@ -30,6 +30,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Pitch ±1 semitone, octave with Shift or Ctrl | model | `moveNotes` | `edit: moving`, `keymap: the arrows` | ✔ `editor/keys: Shift+↑` |
 | Stay inside the song; a group keeps its distances | model | `moveNotes` `songBeats` | `edit: a group stops at the ends of the song, and keeps its distances` | ✔ |
 | Resize right and left edge: drag, Ctrl+←/→, Ctrl+Shift+←/→ | model, view | `resizeNote` `hitAt` `pointerMove` | `edit: resizing`, `view/hit: a note's body and its edges, five pixels wide`, `view/gestures: of one note` | ✔ `editor/keys: Ctrl/Cmd+Shift+←/→` |
+| Typed values in the inspector: syllable, end of word, pitch, beat, length, kind; of several notes all at once | model, view, app | `setLength` `moveNotes` `setLyric` `setWordEnd` `setNoteType` `pitchOf` | `edit: the length of all selected notes`, `view/viewport: of a pitch` | ✔ `editor/inspector.browser: each value of a note is typed; each is an undo step`, `editor/inspector.browser: several notes: all change together, and where they differ it says so` |
 | Move the boundary of two touching notes: drag, Shift+Alt+←/→ | model, view | `moveBoundary` `touchingPair` `hitAt` `pointerMove` | `edit: the boundary of two notes that touch; both keep a beat`, `view/hit: where two selected notes touch, at the height of either`, `view/gestures: where two selected notes touch, both` | ✔ `editor/keys: Shift+Option+→` |
 | Split: S or Ctrl+B (at the playhead), menu | model | `splitNote` | `edit: splitting`, `keymap: S and Mod+B split at the playhead inside the note, else in the middle` | ✔ `editor/keys: S`, `editor/parts: of one note` |
 | The blade: B, then a click splits the note there; a dashed line shows where; A or Escape puts it away | view, app | `splitNote` `cutAt` `pointerDown` `drawFrame` | `view/gestures: a click splits the note there, at a whole beat, as one undo step`, `view/gestures: a second click there, one at the edge, and a note of one beat change nothing`, `view/draw: where the blade cuts, and what something has snapped to` | ✔ `editor/keys: B`, `editor/session: the blade ends with Escape before the selection; snapping is kept for all songs` |
@@ -209,6 +210,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | The song's own video in the preview, silent and in step with the playhead; without one the background or the cover | app | | | ✔ `editor/video.browser: standing, sought, playing, stopped, at other speeds: within 0.1 s of the playhead`, `editor/video.browser: wound with J and L it goes along; stopped, it is at the place`, `editor/video.browser: what cannot be shown is passed over; with nothing left, and without a video, the ground stays`. The app says where the file is |
 | J, K, L wind, stop and play, as in DaVinci Resolve | model, app | `lookUpKey` | `keymap: what the view has to do is left to it` | ✔ `editor/keys: L plays, then winds on twice as fast with every press; K stops there` |
 | Menus: note, line break, group, flag, range, waveform, empty place | view, app | `openMenu` `menuTargetAt` | `view/hit: what a menu is for` | ✔ `editor/parts: menus` |
+| Title, artist and language in the inspector: saved at once, not undone | app, engine | `setSong` | | ✔ `editor/session: the names alone: at once, one after the other, the language only when it changed`, `editor/inspector.browser: title, artist and language` |
 | Toolbar layout: hide tools | app | `EDITOR_TOOLS` (packages/chart) | | ✔ `editor/session: the toolbar's layout is kept for all songs`, `editor/parts: a hidden tool shows while it is in use`. Differs: one row of controls, what belongs to a track beside it, the song's settings in the inspector, the rest in the ⋯ menu: `editor/layout.browser: every control there was can be reached` |
 | Help window | app | `KEY_MAP` can fill its list | | ✔ `editor/keys: has every key of the editor, and no other` |
 | Every shortcut | model, app | `KEY_MAP` `keyName` `lookUpKey` `runKey` | `keymap: every shortcut of creator/docs/features/shortcuts.md is in the map`, `keymap: the arrows` | ✔ `editor/keys: the document` |
@@ -262,6 +264,7 @@ Besides the rows above:
 | Grid alignment | ✔ |
 | GAP adjustment | ✔ |
 | BPM tapper | ✔ |
+| Inspector | ✔ |
 | Text editor | ✔ There is no live preview, and there was none before |
 | Session notes | ✔ Differs: saved while typing, not on closing |
 | Flag markers | ✔ |
