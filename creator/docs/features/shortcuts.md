@@ -92,7 +92,14 @@ in a duet song). Not hideable: Play, the time, audio source and volume, MIDI, BP
 | **Shift+B** | Grid Align mode (align grid to music) |
 | **Ctrl/Cmd+G** | Set GAP mode (pick which grid line is beat 0) |
 | **Space** | Play/pause playback |
-| **R** | Toggle loop on/off |
+| **R** | Toggle loop on/off, on the marked range if there is one |
+| **I** | Mark the beginning of a range at the playhead |
+| **O** | Mark the end of a range at the playhead |
+| **Option+X** | Clear the range and the loop |
+| **/** | Play around the selection, then go back to where the playhead was |
+| **Shift+Z** | Show the whole song; again: back to where you were |
+| **Ctrl/Cmd+=** | Zoom in |
+| **Ctrl/Cmd+-** | Zoom out |
 | **T** | Toggle mic sing-along |
 | **9** | Toggle MIDI playback |
 | **0** | Toggle metronome |

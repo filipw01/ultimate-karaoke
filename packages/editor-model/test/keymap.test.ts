@@ -199,7 +199,8 @@ test('every shortcut of creator/docs/features/shortcuts.md is in the map', () =>
     .filter(keys => !/click|drag/i.test(keys))
     .flatMap(keys => {
       const parts = keys.replace('Ctrl/Cmd', 'Mod').replace('Option', 'Alt').split('+');
-      const keysAtEnd = parts.pop()!.split(/ ?\/ ?/);
+      const last = parts.pop()!;
+      const keysAtEnd = last === '/' ? [last] : last.split(/ ?\/ ?/);
       const modifiers = ['Mod', 'Alt', 'Shift'].filter(m => parts.includes(m)).map(m => `${m}+`).join('');
       return keysAtEnd.map(key => `${modifiers}${arrow[key] ?? key}`);
     });

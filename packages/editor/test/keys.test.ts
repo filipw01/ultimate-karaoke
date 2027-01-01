@@ -259,6 +259,51 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('R');
     assert.equal(o.audio.calls.at(-1), 'loop off');
   }),
+  'Tools & Modes | I': song(o => {
+    o.session.seek(3000);
+    o.key('I');
+    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop], [{ inBeat: 40, outBeat: null }, null]);
+  }),
+  'Tools & Modes | O': song(o => {
+    o.session.seek(3000);
+    o.key('I');
+    o.session.seek(4000);
+    o.key('O');
+    assert.deepEqual(o.session.state.editor.range, { inBeat: 40, outBeat: 60 });
+    o.key('R');
+    assert.equal(o.audio.calls.at(-1), 'loop 3000-4000');
+    o.key('Mod+/');
+    assert.deepEqual([o.audio.calls.at(-1), o.session.state.editor.range], ['loop off', { inBeat: 40, outBeat: 60 }]);
+  }),
+  'Tools & Modes | Option+X': song(o => {
+    o.key('I');
+    o.key('R');
+    o.key('Alt+X');
+    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop, o.audio.calls.at(-1)], [null, null, 'loop off']);
+  }),
+  'Tools & Modes | /': note(async o => {
+    o.session.seek(20_000);
+    o.key('/');
+    await o.pass(STARTS_MS + 200);
+    assert.deepEqual([o.session.state.playing, seconds(o)], [true, 0.8], '"world" is at 1.6');
+    await o.pass(2300);
+    assert.deepEqual([o.session.state.playing, seconds(o)], [false, 20]);
+  }),
+  'Tools & Modes | Shift+Z': song(o => {
+    const { view } = o.session.stage;
+    o.key('Shift+Z');
+    assert.equal(o.session.seesWhole, true);
+    o.key('Shift+Z');
+    assert.deepEqual(o.session.stage.view, view);
+  }),
+  'Tools & Modes | Ctrl/Cmd+=': song(o => {
+    o.key('Mod+=');
+    assert.equal(Math.round(o.session.stage.view.zoom), 28);
+  }),
+  'Tools & Modes | Ctrl/Cmd+-': song(o => {
+    o.key('Mod+-');
+    assert.equal(Math.round(o.session.stage.view.zoom), 14);
+  }),
   'Tools & Modes | T': song(async o => {
     o.key('T');
     await o.pass(40);
@@ -314,57 +359,6 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     assert.equal(o.session.state.editor.loop, null);
   }),
 };
-
-/** What the document doesn't have yet. */
-const NEW: Record<string, () => Promise<void>> = {
-  'I': song(o => {
-    o.session.seek(3000);
-    o.key('I');
-    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop], [{ inBeat: 40, outBeat: null }, null]);
-  }),
-  'O': song(o => {
-    o.session.seek(3000);
-    o.key('I');
-    o.session.seek(4000);
-    o.key('O');
-    assert.deepEqual(o.session.state.editor.range, { inBeat: 40, outBeat: 60 });
-    o.key('R');
-    assert.equal(o.audio.calls.at(-1), 'loop 3000-4000');
-    o.key('Mod+/');
-    assert.deepEqual([o.audio.calls.at(-1), o.session.state.editor.range], ['loop off', { inBeat: 40, outBeat: 60 }]);
-  }),
-  'Alt+X': song(o => {
-    o.key('I');
-    o.key('R');
-    o.key('Alt+X');
-    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop, o.audio.calls.at(-1)], [null, null, 'loop off']);
-  }),
-  '/': note(async o => {
-    o.session.seek(20_000);
-    o.key('/');
-    await o.pass(STARTS_MS + 200);
-    assert.deepEqual([o.session.state.playing, seconds(o)], [true, 0.8], '"world" is at 1.6');
-    await o.pass(2300);
-    assert.deepEqual([o.session.state.playing, seconds(o)], [false, 20]);
-  }),
-  'Shift+Z': song(o => {
-    const { view } = o.session.stage;
-    o.key('Shift+Z');
-    assert.equal(o.session.seesWhole, true);
-    o.key('Shift+Z');
-    assert.deepEqual(o.session.stage.view, view);
-  }),
-  'Mod+= and Mod+-': song(o => {
-    o.key('Mod+=');
-    assert.equal(Math.round(o.session.stage.view.zoom), 28);
-    o.key('Mod+-');
-    assert.equal(Math.round(o.session.stage.view.zoom), 20);
-  }),
-};
-
-describe('the range, what is around the selection, and zoom', () => {
-  for (const [name, check] of Object.entries(NEW)) test(name, check);
-});
 
 describe('the document', () => {
   const text = readFileSync(new URL('../../../creator/docs/features/shortcuts.md', import.meta.url), 'utf8');
