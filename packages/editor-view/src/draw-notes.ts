@@ -71,7 +71,7 @@ function drawNote(ctx: Context, scene: Scene, { type, label, problem, other: oth
   const colors = theme.notes[type];
   const singer = arranged.duet && note.singer != null && !isLinked(note) ? note.singer as Singer
     : arranged.duet ? editor.activeSinger : 1;
-  const radius = type === 'rap' || type === 'goldenRap' ? 0 : Math.min(height / 2, 3);
+  const radius = type === 'rap' || type === 'goldenRap' ? 1 : Math.min(height / 2, 3);
   const gold = type === 'golden' || type === 'goldenRap';
   ctx.fillStyle = arranged.duet && type !== 'freestyle' ? theme.singers[singer] : colors.fill ?? theme.singers[singer];
   ctx.globalAlpha = opacity * (hollow ? (selected ? fill.hollowSelected : fill.hollow)
