@@ -76,6 +76,14 @@ fn open(app: &AppHandle) -> Answer<Sound> {
     });
     // `--library-dir <folder>`: where libmpv is, if not with the system's libraries.
     let folders: Vec<PathBuf> = crate::option("--library-dir").into_iter().collect();
+    #[cfg(target_os = "macos")]
+    let folders = {
+        let mut dirs = folders;
+        if let Ok(exe) = std::env::current_exe() {
+            dirs.push(exe.parent().unwrap().join("../Frameworks"));
+        }
+        dirs
+    };
     let players = MpvPlayerFactory::new(&folders, youtube.clone()).map_err(|e| e.to_string())?;
     log::info!("mpv {}", players.version());
     let media = Media::new(Arc::new(players));

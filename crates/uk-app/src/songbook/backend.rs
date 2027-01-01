@@ -264,6 +264,13 @@ impl<H: PartyHost> SongbookBackend for Backend<H> {
         self.host.make(request).await
     }
 
+    async fn mic_check(
+        &self,
+        request: uk_songbook::room::MicCheck,
+    ) -> Result<uk_songbook::room::CheckReply, uk_songbook::room::Refused> {
+        self.host.mic_check(request).await
+    }
+
     async fn room(
         &self,
         request: uk_songbook::room::Request,

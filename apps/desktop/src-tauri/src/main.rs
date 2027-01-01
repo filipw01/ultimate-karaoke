@@ -30,6 +30,7 @@ mod stage;
 mod system;
 mod texts;
 mod tv;
+mod updates;
 mod usdb;
 mod usdb_commands;
 mod window_icon;
@@ -52,6 +53,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         .commands(collect_commands![
             commands::app_info,
             commands::whats_new,
+            updates::check_app_update,
+            updates::install_app_update,
+            updates::cancel_app_update,
             diagnostics::watch_page,
             diagnostics::page_answers,
             diagnostics::log_page_fault,
@@ -136,6 +140,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             audio::test_mics,
             audio::stop_mic_tests,
             audio::refresh_devices,
+            audio::mic_check,
             audio::calibrate,
             audio::calibrate_all,
             audio::stop_calibration,
@@ -259,6 +264,31 @@ fn option(name: &str) -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(windows)]
+    if let Some(dir) = std::env::current_exe()?.parent().filter(|dir| dir.join("VERSION").is_file()) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let paths = std::iter::once(dir.to_owned()).chain(std::env::split_paths(&path));
+        // SAFETY: before the first thread. Workshop subprocesses also need FFmpeg.
+        unsafe {
+            std::env::set_var("PATH", std::env::join_paths(paths)?);
+            std::env::set_var("PYTHONNOUSERSITE", "1");
+            std::env::set_var("PYTHONDONTWRITEBYTECODE", "1");
+            std::env::remove_var("PYTHONHOME");
+            std::env::remove_var("PYTHONPATH");
+        }
+    }
+    // Finder launches without Homebrew on PATH. Do this before starting any threads.
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("PATH") {
+        let natives = std::env::current_exe()?.parent().unwrap().join("../Resources/natives");
+        let paths = if natives.is_dir() {
+            vec![natives]
+        } else {
+            vec![PathBuf::from("/opt/homebrew/bin"), PathBuf::from("/usr/local/bin")]
+        };
+        let joined = std::env::join_paths(paths.into_iter().chain(std::env::split_paths(&path)))?;
+        unsafe { std::env::set_var("PATH", joined) };
+    }
     // SAFETY: there is no other thread yet.
     unsafe { uk_audio::port_audio::use_short_pipewire_cycle() };
     if std::env::args().any(|word| word == "--export-bindings") {
@@ -307,6 +337,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }));
     }
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(updates::Pending::default());
     let specta = specta_builder();
     builder
         .plugin(tauri_plugin_dialog::init())

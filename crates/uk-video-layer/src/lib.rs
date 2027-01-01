@@ -13,7 +13,8 @@
 //! |---|---|---|
 //! | Linux, Wayland | [`LayerKind::Subsurface`] | [`LayerKind::Gl`] |
 //! | Linux, X11 | [`LayerKind::Cairo`] | [`LayerKind::Gl`] |
-//! | Windows, macOS | not written yet, see `README.md` | – |
+//! | macOS | [`LayerKind::CoreAnimation`] | – |
+//! | Windows | DirectComposition | WARP |
 //!
 //! Why these: `spikes/s1-video-layer/RESULT.md`.
 
@@ -26,10 +27,15 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{VideoLayer, VideoPicture};
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod missing;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub use missing::{VideoLayer, VideoPicture};
+
+#[cfg(any(windows, target_os = "macos"))]
+mod native;
+#[cfg(any(windows, target_os = "macos"))]
+pub use native::{VideoLayer, VideoPicture};
 
 /// One picture: 32 bits a pixel, blue first, the fourth byte unused, top row first. Nobody writes to it while an `Arc`
 /// of it exists.
@@ -93,10 +99,19 @@ pub enum LayerKind {
     Cairo,
     /// A widget that draws with OpenGL.
     Gl,
+    #[cfg(target_os = "macos")]
+    CoreAnimation,
+    #[cfg(windows)]
+    DirectComposition,
 }
 
 impl LayerKind {
-    const NAMES: [(Self, &str); 3] = [(Self::Subsurface, "subsurface"), (Self::Cairo, "cairo"), (Self::Gl, "gl")];
+    const NAMES: &[(Self, &str)] = &[
+        #[cfg(target_os = "macos")]
+        (Self::CoreAnimation, "core-animation"),
+        #[cfg(windows)]
+        (Self::DirectComposition, "direct-composition"),
+        (Self::Subsurface, "subsurface"), (Self::Cairo, "cairo"), (Self::Gl, "gl")];
 }
 
 impl fmt::Display for LayerKind {
@@ -173,7 +188,7 @@ mod tests {
 
     #[test]
     fn the_setting_reads_what_it_wrote() {
-        for (kind, name) in LayerKind::NAMES {
+        for &(kind, name) in LayerKind::NAMES {
             assert_eq!(kind.to_string(), name);
             assert_eq!(name.parse(), Ok(kind));
         }

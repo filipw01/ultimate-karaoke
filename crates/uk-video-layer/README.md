@@ -50,21 +50,25 @@ A setting that cannot work here is replaced, and the log says so. `layer.kind()`
 
 `picture.stats()`: on Wayland `shown` is what the compositor reports as on the screen; for the widgets it is what was drawn.
 
-## Windows and macOS: not written
+## macOS
 
-`VideoLayer::attach` returns an error there, so the app runs without a picture. The interface is the same except for what
-`attach` takes (the window's `HWND`, the `WKWebView`). What belongs behind it, with the sources and risks:
-[WINDOWS-MACOS.md](../../spikes/s1-video-layer/WINDOWS-MACOS.md).
+The Apple Silicon build places a black AppKit view below the transparent WKWebView. Each picture has a
+Core Animation layer. The decoder queues at most one main-thread callback per picture, replacing stale frames.
+Core Graphics copies the newest BGRX frame so the player can reuse its memory. The layer counts submissions,
+not display refreshes. Run the synthetic view test described in [tools](../../tools/README.md).
 
-With the one window (the plan's D18) there is less to do and to find out than S1 expected:
+## Windows and the original porting plan
 
-- Gone: one picture in several windows (an assumption on both systems), windows placed on a certain screen, fullscreen on
-  two screens at once (macOS Spaces), a screen that is unplugged under a singers' window, and all the app's own code for
-  these, which never ran there.
-- Left: the layer itself, about 300 lines for each system, with two pictures in one window; whether the web view's
-  transparency holds in the installed versions, over hours and after sleep; the power use on macOS.
+Windows attaches DirectComposition behind the WebView2 child window. Each picture has its own
+visual and a BGRA surface. The UI thread copies the newest frame into the rectangle returned by
+`BeginDraw` and fits it to the hole at the window’s DPI. Direct3D uses WARP if hardware device creation
+fails. Windows and macOS share the queue in `src/native.rs`.
 
-### What to build and run first
+The Windows installer check requires both visuals to accept a synthetic frame. A person still needs
+to verify WebView2 transparency, scaling on an external TV, motion and recovery from sleep.
+See the [original porting plan](../../spikes/s1-video-layer/WINDOWS-MACOS.md).
+
+### Original experiments and remaining acceptance checks
 
 In this order; each step decides whether the next is worth doing. Use an ordinary machine (a laptop from about 2020).
 On 2026-12-17, before the display windows went, all our crates and the app passed `cargo check` for
@@ -83,9 +87,8 @@ cd apps/desktop && npm install && npm run build
 cargo run --release --manifest-path src-tauri/Cargo.toml -- --data-dir <new folder> --songs <folder> --library-dir <folder of libmpv>
 ```
 
-Play a local song with a video. Expected: the game fills the window with sound, lyrics and notes, black where the video
-belongs, the scores, and 14 s later the app's page again; in the log `no video layer: not written for windows yet` (or
-`macos`). If this fails, repair it first: it says nothing about the video.
+Play a local song with a video. Check that the game fills the window with sound, video,
+lyrics and notes, then displays the scores and returns to the app.
 
 **2. One colour under the web view.** A day's work at most. A Tauri window with `transparent: true` and a page that is
 see-through in one rectangle and has a button over it:

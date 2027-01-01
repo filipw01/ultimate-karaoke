@@ -368,6 +368,11 @@ impl Party {
         !self.evening.is_empty() || is_held || !self.queue.is_empty() || !self.desk.waiting().is_empty()
     }
 
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    pub fn update_blocked(&self) -> bool {
+        self.left_over() || self.stage.loading.is_some() || self.stage.on.is_some() || self.stage.state != PlaybackState::Idle
+    }
+
     /// Nobody touched what is left for six hours. Not while a song runs or loads.
     pub fn is_over(&self, now: DateTime<Utc>) -> bool {
         let is_quiet = !self.is_singing() && self.stage.loading.is_none();
@@ -1302,6 +1307,25 @@ mod tests {
 
     fn party() -> Party {
         Party::restore(PartyDocument::default(), PlayersDocument::first_start().players, find)
+    }
+
+    #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+    #[test]
+    fn updates_wait_for_loading_playback_and_the_queue() {
+        let mut p = party();
+        assert!(!p.update_blocked());
+        p.begin_loading(&song("one")).unwrap();
+        assert!(p.update_blocked());
+        p.cancel_loading();
+        for state in
+            [PlaybackState::Loaded, PlaybackState::Countdown, PlaybackState::Playing, PlaybackState::Paused, PlaybackState::Score]
+        {
+            p.stage.state = state;
+            assert!(p.update_blocked());
+        }
+        p.stage.state = PlaybackState::Idle;
+        p.enqueue(song("two"), None);
+        assert!(p.update_blocked());
     }
 
     fn look(party: &mut Party) -> PartyChanged {

@@ -10,12 +10,22 @@ import {
   type VolumeKey,
   type GameHost,
 } from "@uk/sofa";
-import { attempt, hostOf, changeSettings, openSettings, page, settings, target } from "../app-state";
+import { atFootEnd } from "../shell/places";
+import { t } from "../texts";
+import { info, setAboutOpen, attempt, hostOf, changeSettings, openSettings, page, settings, target } from "../app-state";
 import { commands as c, type Difficulty, type LyricsHiding } from "../bindings";
 import { party } from "../party/state";
 import { audio, inputHost, outputHost, noSound } from "../sound/audio";
 import { Dialog } from "../ui/dialog";
+import "../../../../crates/uk-songbook/pages/sofa/mic-check.js";
+import "../../../../crates/uk-songbook/pages/sofa/mic-check.css";
 import { otherSettings } from "./other-settings";
+
+declare global {
+  function mountMicCheck(
+    root: HTMLElement, player: number, request: (data: object) => Promise<unknown>, translate: typeof t, close: () => void,
+  ): () => void;
+}
 
 const HIDING: LyricsHiding[] = ["None", "LastWord", "EveryThirdWord", "EveryOtherWord", "AllButFirstWord", "All"];
 const keys: Record<VolumeKey, string> = {
@@ -45,6 +55,9 @@ interface State {
   hiding: number;
 }
 export function RoomWindow() {
+  if (info()?.can_update) {
+    atFootEnd(() => <button type="button" class="pill" data-do="about" onClick={() => setAboutOpen(true)}>{t("about.title")}</button>);
+  }
   const [state, show] = createSignal<State>();
   let revision = 0;
   const read = async (request: object = { action: "read" }) => {
@@ -124,6 +137,7 @@ export function RoomWindow() {
       canAdd: input.canAddPlayer,
     };
   };
+  const [checking, checkMic] = createSignal<number>();
   const [naming, askName] = createSignal<number>();
   async function assignMicrophone(id: number, binding: Parameters<MicrophonesHost["setMic"]>[1]) {
     const previous = microphones().mics.find((m) => m.id === id)?.mic;
@@ -138,7 +152,9 @@ export function RoomWindow() {
     async function submit(event: SubmitEvent) {
       event.preventDefault();
       if (!field.value.trim()) return;
+      const check = (event.submitter as HTMLButtonElement | null)?.value === "check";
       await mic(id, "room_mic_name", field.value.trim());
+      if (check && !microphones().inSong) checkMic(id);
       close();
     }
     return (
@@ -160,6 +176,9 @@ export function RoomWindow() {
           <button type="submit" class="button go">
             {page.t("sofa.save")}
           </button>
+          <button type="submit" class="button" value="check" disabled={microphones().inSong}>
+            {page.t("mic.save_check")}
+          </button>
         </form>
       </Dialog>
     );
@@ -168,6 +187,17 @@ export function RoomWindow() {
   const added = hostOf<Pick<MicrophonesHost, "addMic" | "calibrateAll"> & { removeMic(id: number): Promise<void> }>({ addMic: c.addPlayer, removeMic: c.removePlayer, calibrateAll: c.calibrateAll });
   const micHost: MicrophonesHost = {
     ...inputHost,
+    check: {
+      get label() { return t("sofa.check_start"); },
+      get player() { return checking(); },
+      start: id => checkMic(id),
+      mount(root) {
+        const close = () => checkMic(undefined);
+        const dispose = globalThis.mountMicCheck(root, checking()!, async data =>
+          JSON.parse(await c.micCheck(JSON.stringify(data))), t, close);
+        return () => { dispose(); close(); };
+      },
+    },
     setMic: assignMicrophone,
     stopTests: async () => {
       if (audio()) await inputHost.stopTests();

@@ -150,6 +150,10 @@ fn folder_without_known_songs_is_scanned_at_start_and_not_again() {
     // Changed while the app is closed: a start does not look.
     world.write("Cher/Cher.txt", chart("Cher", "Believe"));
 
+    // FSEvents can deliver a batch of earlier writes to a newly attached watcher.
+    // Let this write settle while the library is still closed.
+    #[cfg(target_os = "macos")]
+    a_while();
     let again = world.start();
 
     assert_eq!(["Waterloo", "Song 2"], again.titles().as_slice());

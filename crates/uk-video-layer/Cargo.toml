@@ -22,3 +22,6 @@ wayland-protocols = { version = "0.32.9", features = ["client", "staging"] }
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 rustix = { version = "1.1.2", features = ["fs", "mm"] }
 webkit2gtk = { version = "3.0.0", features = ["v2_8"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.build-dependencies]
+cc = "1"

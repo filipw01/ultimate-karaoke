@@ -61,3 +61,12 @@ them [Tauri](https://github.com/tauri-apps/tauri): `Cargo.lock` in `crates/` and
 
 There are no songs here. Song files, recordings and lyrics belong to their authors; use what you have the right to use.
 [USDB](https://usdb.animux.de) and [LRCLIB](https://lrclib.net) are services of others with rules of their own.
+
+## Mac disk image
+
+The app includes the native playback libraries, FFmpeg and PortAudio. See
+`Contents/Resources/Licenses/Sources.txt` inside the app for upstream source locations and versions,
+and the adjacent folders for Homebrew build recipes and notices. The [yt-dlp binary](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12)
+is bundled unchanged. [Python 3.12](https://github.com/astral-sh/python-build-standalone) and the
+[Mac packages](creator/backend/requirements-lock/macos-arm64-py3.12.txt) are included under
+`Contents/Resources/python` with their distribution metadata.

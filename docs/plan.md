@@ -817,6 +817,8 @@ singers beside them, for every split from 1 and 1 to 7 and 1 ([docs/ui](ui/READM
       whole program when a source vanishes. Ship `qjs` (quickjs-ng) and a current yt-dlp, or fetch them after a yes.
 - [ ] Updates through Tauri's updater (the Creator uses it today; DJ's Velopack channel ends with a last release
       that points to the new app).
+  - Apple Silicon DMGs use GitHub releases and version-bound Minisign signatures. The app checks at launch
+    and asks before installing. The first preview needs a manual upgrade. See [Mac releases](../tools/README.md#publishing-mac-updates).
 - [ ] An import of DJ's settings, marks and saved party on first start (built; read back whole from a copy of
       the owner's real DJ folder). The Creator's projects are imported from the old app's data folder by choice
       (built: Settings, "Import projects…"; the owner's folder has 42 projects, 3.52 GB).

@@ -155,6 +155,7 @@ pub(crate) fn routes<B: SongbookBackend>(door: Door<B>) -> Router {
         .route("/api/background", post(background))
         .route("/api/make", post(make))
         .route("/api/room", post(room))
+        .route("/api/mic-check", post(mic_check))
         .route("/api/singers", post(singers))
         .route("/api/queue", post(queue))
         .route("/api/mics", post(mics))
@@ -821,6 +822,17 @@ async fn controls<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, req
         start: app.start().await,
     };
     ([NEVER_KEPT], packed(&request, &answer))
+}
+
+async fn mic_check<B: SongbookBackend>(
+    State(door): State<Door<B>>,
+    _: Guest,
+    Sent(request): Sent<crate::room::MicCheck>,
+) -> Response {
+    match door.songbook.app.mic_check(request).await {
+        Ok(answer) => Json(answer).into_response(),
+        Err(code) => (StatusCode::CONFLICT, Json(serde_json::json!({"code":code}))).into_response(),
+    }
 }
 
 async fn room<B: SongbookBackend>(State(door): State<Door<B>>, _: Guest, Sent(request): Sent<crate::room::Request>) -> Response {

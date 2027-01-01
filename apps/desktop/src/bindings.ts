@@ -9,6 +9,9 @@ export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/** What this version brought, from CHANGELOG.md or its Polish copy. */
 	whatsNew: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("whats_new", { language }, options),
+	checkAppUpdate: (previews: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Offer | null>("check_app_update", { previews }, options),
+	installAppUpdate: (version: string, options?: InvokeOptions) => __TAURI_INVOKE<UpdateResult>("install_app_update", { version }, options),
+	cancelAppUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_app_update", undefined, options),
 	/** The page listens for [`AreYouThere`] from now on. */
 	watchPage: (options?: InvokeOptions) => __TAURI_INVOKE<void>("watch_page", undefined, options),
 	pageAnswers: (options?: InvokeOptions) => __TAURI_INVOKE<void>("page_answers", undefined, options),
@@ -143,6 +146,7 @@ export const commands = {
 	testMics: (players: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("test_mics", { players }, options),
 	stopMicTests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_mic_tests", undefined, options),
 	refreshDevices: (options?: InvokeOptions) => __TAURI_INVOKE<null>("refresh_devices", undefined, options),
+	micCheck: (request: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("mic_check", { request }, options),
 	/** Takes about ten seconds; how it goes is in the view. The room is silent meanwhile: the microphone listens for a tone. */
 	calibrate: (playerId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("calibrate", { playerId }, options),
 	/** All that are plugged in, one after the other. The answer names those that failed. */
@@ -355,6 +359,7 @@ export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
 	version: string,
+	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
@@ -369,6 +374,7 @@ export type AppInfo_Deserialize = {
 
 export type AppInfo_Serialize = {
 	version: string,
+	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
 	language_chosen: boolean,
@@ -1160,6 +1166,11 @@ export type Notice_Serialize = {
 	detail: Said_Serialize,
 	/**  It changes the singing right now: shown also while a song runs. All else waits (docs/ui, rule 2). */
 	duringSong: boolean,
+};
+
+export type Offer = {
+	version: string,
+	notes: string[],
 };
 
 export type Opened = {
@@ -2083,6 +2094,8 @@ export type TvAction = "Settings" |
 
 /**  The messages have no types for the page's side here: they are `@uk/game-view`'s. */
 export type Untyped = unknown;
+
+export type UpdateResult = "Blocked" | "Cancelled" | "Restarting";
 
 /**  [`UsdbState`] is another one. */
 export type UsdbChanged = null;

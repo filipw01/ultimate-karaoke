@@ -8,7 +8,8 @@ import { join } from 'node:path';
 export function findChromium(): string | undefined {
   const cache = join(homedir(), '.cache/ms-playwright');
   const left = existsSync(cache) ? readdirSync(cache).filter(name => name.startsWith('chromium_headless_shell-')).sort().reverse() : [];
-  return [process.env['CHROMIUM'], ...left.map(name => join(cache, name, 'chrome-linux/headless_shell'))].find(path => path && existsSync(path));
+  const chrome = process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : undefined;
+  return [process.env['CHROMIUM'], chrome, ...left.map(name => join(cache, name, 'chrome-linux/headless_shell'))].find(path => path && existsSync(path));
 }
 
 export interface OpenPage {
@@ -48,7 +49,8 @@ export function openPage(chromium: string, page: string): Promise<OpenPage> {
 export async function openHtml(chromium: string, html: string | Buffer): Promise<OpenPage> {
   const folder = mkdtempSync(join(tmpdir(), 'sofa-'));
   writeFileSync(join(folder, 'page.html'), html);
-  const child = spawn(chromium, ['--no-sandbox', '--disable-gpu', '--window-size=1200,900', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, 'about:blank'], { stdio: 'ignore' });
+  const flags = process.platform === 'darwin' ? ['--headless', '--mute-audio', '--no-first-run'] : ['--no-sandbox'];
+  const child = spawn(chromium, [...flags, '--disable-gpu', '--window-size=1200,900', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, 'about:blank'], { stdio: 'ignore' });
   const ended = new Promise<void>(done => child.once('exit', () => done()));
   const close = async () => {
     child.kill();

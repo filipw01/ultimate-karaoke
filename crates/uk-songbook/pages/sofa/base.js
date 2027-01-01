@@ -189,7 +189,7 @@ async function ask(path, sent) {
 // waits on while the TV answers other questions, for a minute at most. A search on YouTube takes up to 150 s.
 let changeMs = 10000, slowMs = 60000;
 const SEARCH_MS = 155000, THERE_MS = 4000;
-const isSlow = (path, body) => ['/api/make', '/api/room'].includes(path) || STARTS.includes(body.action);
+const isSlow = (path, body) => ['/api/make', '/api/room', '/api/mic-check'].includes(path) || STARTS.includes(body.action);
 /** Whether the TV answers at all; what it shows now is asked for and seen with that. */
 const isThere = () => Promise.race([Promise.all([refresh(), refreshControls()]).then(([isHere]) => isHere),
   new Promise(done => setTimeout(done, THERE_MS, false))]);
@@ -374,6 +374,7 @@ function showOnly(view) {
 // Where each page was left
 const places = {};
 function openTab(view) {
+  if (tab === 'roomView') leaveMicCheck();
   if (!el(tab).hidden) places[tab] = scrollY;
   const isAgain = tab === view && !el(view).hidden;
   tab = view;

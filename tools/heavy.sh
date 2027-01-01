@@ -28,6 +28,14 @@ if [ "$#" -eq 0 ]; then
 fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "$(uname -s)" = Darwin ]; then
+  exec python3 "$root/tools/heavy-mac.py" "$@"
+fi
+# Windows hosted runners are disposable VMs with one job each, no systemd.
+if [[ $(uname -s) == MINGW* && ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  export HEAVY_HELD=1
+  exec "$@"
+fi
 mem="${HEAVY_MEM:-6G}"
 mem_gb="${mem%[Gg]}"
 need_gb="${HEAVY_NEED_GB:-$((mem_gb + 4))}"

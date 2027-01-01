@@ -287,7 +287,12 @@ fn an_unplugged_output_stops_it_and_the_next_one_goes_on() {
     setup.send(mix(Source::Vocals));
     setup.send(EditorCommand::Seek { ms: 1000.0 });
     setup.send(EditorCommand::Play);
-    until("it plays", || setup.playback().last().is_some_and(|p| p.playing && p.position_ms > 1100.0));
+    // The reported position can still be queued in the output buffer. Wait until it is audible.
+    until("it plays", || {
+        setup.playback().last().is_some_and(|p| {
+            p.playing && p.position_ms + (uk_audio::clock::now_us() / 1e3 - p.at_ms) * p.speed > 1100.0
+        })
+    });
     let jump = setup.playback().last().unwrap().jump;
     *setup.desk.output.lock().unwrap() = None;
     setup.room.unplug("Speaker");
