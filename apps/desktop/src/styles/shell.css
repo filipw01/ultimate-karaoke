@@ -276,26 +276,30 @@
   background: var(--w3);
 }
 
-/* Messages stand in a strip of their own above the foot where one works: the page gets lower for them */
+/* Messages stand in a row of their own above the foot where one works: the page gets lower for them */
 .app .toasts:not(.during-song) {
+  --notice-size: max(13px, 0.64 * var(--tv-size));
   left: calc(3 * var(--tv-size));
   bottom: calc(4.1 * var(--tv-size));
+  width: min(40em, 100vw - 6 * var(--tv-size));
+  font-size: var(--notice-size);
 }
 
 .app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
-  --notice-height: 64px;
+  --notice-size: max(13px, 0.64 * var(--tv-size));
+  --notice-height: calc(4.6 * var(--notice-size));
 
   /* A line more for its details, one for its buttons; opened, the details are read in place */
   &:has(> .toasts .toast-details) {
-    --notice-height: 92px;
+    --notice-height: calc(6.3 * var(--notice-size));
   }
 
   &:has(> .toasts .row-of-buttons) {
-    --notice-height: 116px;
+    --notice-height: calc(7.6 * var(--notice-size));
   }
 
   &:has(> .toasts [open]) {
-    --notice-height: 200px;
+    --notice-height: calc(14 * var(--notice-size));
   }
 
   .place {
@@ -307,19 +311,22 @@
     width: auto;
     height: var(--notice-height);
     display: flex;
+    align-items: flex-end;
+    gap: 0.7em;
     overflow: auto;
-    border-radius: 14px;
-    background: #1c1930;
+    scrollbar-width: thin;
   }
 
   .toast {
-    border: 0;
-    border-radius: 0;
-    flex: 1 0 min(460px, 100%);
-    min-height: min-content;
-    align-self: flex-start;
+    flex: 0 1 auto;
+    min-width: min(24em, 100%);
+    max-width: 44em;
+    max-height: 100%;
+    overflow: auto;
     align-items: center;
-    padding: 8px 12px;
+    padding: 0.6em 0.9em;
+    border-radius: 1em;
+    line-height: 1.35;
     box-shadow: none;
   }
 }

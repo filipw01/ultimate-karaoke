@@ -20,3 +20,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - When a line is 4 seconds or more away, the TV counts down to it: beside the next line while you sing, then above the dimmed line. The intro too.
 - The windows for adding songs, searching YouTube and downloading what is missing are new: results beside what you chose, and each download with its progress and its error.
 - At the first start the app asks where your songs should be kept, and making a song asks again while there is no folder.
+- The note editor's windows, the choice of lyrics, a song's menu and the messages at the bottom look like the rest of the Workshop; the cover and the background stand side by side.
