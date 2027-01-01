@@ -326,7 +326,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let faults = diagnostics::start(&paths.logs);
     let system = sysinfo::System::long_os_version().unwrap_or_else(|_| std::env::consts::OS.into());
-    log::info!("Ultimate Karaoke {} on {system}, data in {}", env!("CARGO_PKG_VERSION"), paths.data.display());
+    log::info!("Ultimate Karaoke {} on {system}, data in {}", updates::version(), paths.data.display());
 
     let mut builder = tauri::Builder::default();
     // Two apps on one data folder would overwrite each other's settings. A folder of its own is for tests.
@@ -403,7 +403,7 @@ fn open(app: &AppHandle, paths: AppPaths, site: Site, quiet: bool) -> Result<(),
 
     let size = if quiet && std::env::args().any(|arg| arg == "--check-compact") { (1280., 720.) } else { placement::SIZE };
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Ultimate Karaoke")
+        .title(updates::window_title())
         .inner_size(size.0, size.1)
         .min_inner_size(placement::MIN_SIZE.0, placement::MIN_SIZE.1)
         .visible(false)

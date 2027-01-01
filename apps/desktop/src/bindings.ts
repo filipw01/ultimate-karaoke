@@ -359,6 +359,8 @@ export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
 	version: string,
+	/**  Built from a checkout, not a release. */
+	development: boolean,
 	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
@@ -374,6 +376,8 @@ export type AppInfo_Deserialize = {
 
 export type AppInfo_Serialize = {
 	version: string,
+	/**  Built from a checkout, not a release. */
+	development: boolean,
 	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */

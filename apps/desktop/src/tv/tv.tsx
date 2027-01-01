@@ -3,7 +3,7 @@
  * and between the songs what comes next and after it. Enter starts the next song.
  */
 import { For, Show, createEffect } from "solid-js";
-import { attempt, tip } from "../app-state";
+import { appName, attempt, tip } from "../app-state";
 import { commands } from "../bindings";
 import { askRemove } from "../party/sessions";
 import { party, playerColor } from "../party/state";
@@ -73,7 +73,7 @@ function Start() {
   return (
     <section class="tv-start" ref={fitted}>
       <div class="tv-start-words">
-        <p class="tv-kicker">{t("tv.brand")}</p>
+        <p class="tv-kicker">{appName()}</p>
         <Show
           when={songbook()?.qr && address()}
           fallback={

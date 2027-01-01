@@ -56,6 +56,9 @@ export const workshopTheme = () => (settings().lightTheme ? "light" : "dark");
 /** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);
 
+/** The app's name, told apart from the installed release's. */
+export const appName = () => `${t("tv.brand")}${info()?.development ? " Dev" : ""}`;
+
 export async function start(): Promise<AppInfo> {
   const info = await commands.appInfo();
   setTexts(await commands.appTexts(navigator.language));

@@ -21,8 +21,9 @@ hdiutil verify -quiet "$dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg"
 attached=1
 [[ $(readlink "$mount/Applications") == /Applications ]]
-app="$work/Ultimate Karaoke.app"
-ditto "$mount/Ultimate Karaoke.app" "$app"
+bundles=("$mount"/*.app)
+app="$work/$(basename "${bundles[0]}")"
+ditto "${bundles[0]}" "$app"
 hdiutil detach "$mount"
 attached=
 export HOME="$work/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin

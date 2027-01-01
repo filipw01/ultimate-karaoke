@@ -7,9 +7,13 @@ mkdir -p local
 work=$(mktemp -d "$PWD/local/package.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 image="$work/image"
-app="$image/Ultimate Karaoke.app"
 version=$(plutil -extract CFBundleShortVersionString raw tools/mac/Info.plist)
-tag=${1:-v$version}
+# Without a release tag it is a development version: an app of its own beside the installed one, named as such
+commit=$(git rev-parse --short HEAD)
+tag=${1:-v$version-dev.g$commit}
+name="Ultimate Karaoke"
+if [[ $tag == *-dev.* ]]; then name+=" Dev"; fi
+app="$image/$name.app"
 [[ $tag == "v$version" || $tag == "v$version-"* ]] && [[ $tag =~ ^v[0-9A-Za-z.-]+$ ]] || {
   echo "Tag $tag does not match app version $version" >&2
   exit 1
@@ -18,6 +22,10 @@ resources="$app/Contents/Resources"
 mkdir -p "$resources/backend" "$app/Contents/MacOS" "$work/karaoke.iconset"
 cp apps/desktop/src-tauri/target/release/ultimate-karaoke "$app/Contents/MacOS/"
 cp tools/mac/Info.plist "$app/Contents/"
+if [[ $name == *" Dev" ]]; then
+  plutil -replace CFBundleName -string "$name" "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string app.ultimate-karaoke.desktop.dev "$app/Contents/Info.plist"
+fi
 cp LICENSE THIRD-PARTY.md "$resources/"
 git archive HEAD creator/backend | tar -xf - -C "$resources/backend" --strip-components=2
 
@@ -43,8 +51,8 @@ echo "$tag $(git rev-parse HEAD)" > "$resources/VERSION"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$image/Applications"
-name="Ultimate-Karaoke-$tag-arm64.dmg"
-hdiutil create -quiet -volname "Ultimate Karaoke" -fs HFS+ -srcfolder "$image" -format UDZO "$work/$name"
-hdiutil verify -quiet "$work/$name"
-mv "$work/$name" "local/$name"
-echo "Ready: $PWD/local/$name"
+file="Ultimate-Karaoke-$tag-arm64.dmg"
+hdiutil create -quiet -volname "$name" -fs HFS+ -srcfolder "$image" -format UDZO "$work/$file"
+hdiutil verify -quiet "$work/$file"
+mv "$work/$file" "local/$file"
+echo "Ready: $PWD/local/$file"

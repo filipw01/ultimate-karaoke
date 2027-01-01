@@ -55,7 +55,7 @@ interface State {
   hiding: number;
 }
 export function RoomWindow() {
-  if (info()?.can_update) {
+  if (info()?.can_update || info()?.development) {
     atFootEnd(() => <button type="button" class="pill" data-do="about" onClick={() => setAboutOpen(true)}>{t("about.title")}</button>);
   }
   const [state, show] = createSignal<State>();

@@ -40,7 +40,7 @@ const STAND_IN = `
   };`;
 
 /** `pictures`: a folder that stands for the Rust side's `picture://localhost`. */
-function bundled(pictures?: string, updater = false): string {
+function bundled(pictures?: string, updater = false, development = false): string {
   const folder = mkdtempSync(join(tmpdir(), "app-page-"));
   try {
     execFileSync(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--outDir", folder, "--emptyOutDir", "--logLevel", "error"], { cwd: app });
@@ -67,7 +67,7 @@ function bundled(pictures?: string, updater = false): string {
       ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
     } },
     creator_document: { language: null, unfinished: false }, save_creator_document: null,
-    app_info: { can_update: ${updater}, version: "0.1.0-macos.2", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
+    app_info: { development: ${development}, can_update: ${updater}, version: "0.1.0-macos.2", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
       settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
   });
 </script>
@@ -78,4 +78,4 @@ function bundled(pictures?: string, updater = false): string {
   }
 }
 
-export const openApp = (chromium: string, pictures?: string, updater = false): Promise<OpenPage> => openHtml(chromium, bundled(pictures, updater));
+export const openApp = (chromium: string, pictures?: string, updater = false, development = false): Promise<OpenPage> => openHtml(chromium, bundled(pictures, updater, development));

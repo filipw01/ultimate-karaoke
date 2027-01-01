@@ -41,6 +41,8 @@ pub fn told<T>(result: Result<T, StoreError>) -> Answer<T> {
 #[derive(Debug, Clone, Serialize, Type)]
 pub struct AppInfo {
     pub version: String,
+    /// Built from a checkout, not a release.
+    pub development: bool,
     pub can_update: bool,
     pub languages: Vec<Language>,
     /// False until the host chose one: the page then uses the system's.
@@ -59,7 +61,8 @@ pub fn app_info(desktop: State<Desktop>, check: State<crate::check::Check>) -> A
     let release = crate::updates::installed();
     AppInfo {
         can_update: release.is_some() && !check.is_on(),
-        version: release.unwrap_or_else(|| env!("CARGO_PKG_VERSION").into()),
+        version: crate::updates::version(),
+        development: release.is_none(),
         languages: texts::languages(),
         language_chosen: desktop.document().language.is_some(),
         settings: desktop.settings(),

@@ -140,7 +140,7 @@ mkdir -p "$(dirname "$launcher")" "$(dirname "$link")"
 cat > "$launcher" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Ultimate Karaoke
+Name=Ultimate Karaoke Dev
 Comment=Karaoke for the TV, with phones as remotes
 Exec=$app/launch
 Icon=ultimate-karaoke
